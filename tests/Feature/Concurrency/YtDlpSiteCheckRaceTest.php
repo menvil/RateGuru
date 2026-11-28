@@ -17,10 +17,11 @@ const SITE_CHECK_RACE_SKIP = 'PostgreSQL only: the runs find each other through 
 
 /**
  * One process of the race: `seed` commits a Coub import and yesterday's
- * failure; `a` runs the check, its lock lapsing two seconds after it took it,
+ * failure; `a` runs the check, its lock lapsing three seconds after it took it,
  * and waits with its results written and its lock's row held until `b` is
- * seen waiting behind it; `b` runs the check once `a` holds and its lock has
- * lapsed. Each says what it ran and how many sites it reported.
+ * seen waiting behind it, then, committed, lets go of its lock only once `b`
+ * has taken it; `b` runs the check once `a` holds and its lock has lapsed.
+ * Each says what it ran and how many sites it reported.
  *
  * @return array{process: resource, pipes: array<int, resource>}
  */
@@ -116,6 +117,25 @@ function siteCheckRaceCompetitor(string $directory, string $label): array
                         'b never waited for a',
                     );
                 }
+            });
+
+            // Its results committed, it lets go of its lock only once b has
+            // taken the lapsed lock over. A release getting in first leaves b
+            // no lock to take, so b skips the run, which is harmless (a's run
+            // is saved) but leaves nothing here to show b reading a's results.
+            $committed = false;
+
+            Illuminate\Support\Facades\Event::listen(Illuminate\Database\Events\TransactionCommitted::class, function () use (&$committed, $db, $directory, $await): void {
+                if ($committed) {
+                    return;
+                }
+
+                $committed = true;
+                $expires = (int) file_get_contents("{$directory}/expires");
+                $await(
+                    fn (): bool => (int) $db->table('cache_locks')->where('key', 'like', '%'.App\Support\Import\YtDlpSiteCheck::LOCK_NAME)->value('expiration') > $expires,
+                    'b did not take the lapsed lock over',
+                );
             });
         }
 
