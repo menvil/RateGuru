@@ -54,23 +54,23 @@ it('asks an arriving page to measure its visitor, and marks its click on screen,
     expect($measured)->toBeTrue();
 
     // On screen three seconds after it loaded behind the window; nothing touched yet; a Linux machine calling itself Windows.
-    reportPresence($arrival, ['vis0' => '0', 'tvis' => '41000', 'visms' => '3000', 'plat' => 'Linux x86_64', 'gl' => 'hw', 'sw' => '1920', 'sh' => '1080', 'ww' => '1280', 'wh' => '700', 'mtp' => '0']);
+    reportPresence($arrival, ['vis0' => '0', 'tvis' => '41000', 'tload' => '1800', 'visms' => '3000', 'plat' => 'Linux x86_64', 'gl' => 'hw', 'sw' => '1920', 'sh' => '1080', 'ww' => '1280', 'wh' => '700', 'mtp' => '0']);
     $visit->refresh();
 
     expect($visit->seen_at?->toDateTimeString())->toBe('2026-11-17 12:00:00')
         ->and($visit->engaged_at)->toBeNull()
         ->and($visit->quality_flags)->toBe(PresenceChecks::PLATFORM)
-        ->and($visit->detail->presence)->toMatchArray(['to_visible_ms' => 41000, 'platform' => 'Linux x86_64']);
+        ->and($visit->detail->presence)->toMatchArray(['to_visible_ms' => 41000, 'to_load_ms' => 1800, 'platform' => 'Linux x86_64']);
 
     CarbonImmutable::setTestNow('2026-11-17 12:00:05');
-    reportPresence($arrival, ['vis0' => '0', 'tvis' => '41000', 'visms' => '8000', 'tin' => '2200', 'inkind' => 'pointer', 'ins' => '2', 'unt' => '3', 'plat' => 'Win32']);
+    reportPresence($arrival, ['vis0' => '0', 'tvis' => '41000', 'tload' => '2500', 'visms' => '8000', 'tin' => '2200', 'inkind' => 'pointer', 'ins' => '2', 'unt' => '3', 'plat' => 'Win32']);
     $visit->refresh();
 
     expect($visit->seen_at?->toDateTimeString())->toBe('2026-11-17 12:00:00')
         ->and($visit->engaged_at?->toDateTimeString())->toBe('2026-11-17 12:00:05')
         // Scripted events beside the visitor's own say nothing.
         ->and($visit->quality_flags)->toBe(PresenceChecks::PLATFORM)
-        ->and($visit->detail->presence)->toMatchArray(['to_input_ms' => 2200, 'inputs' => 2, 'visible_ms' => 8000, 'platform' => 'Linux x86_64']);
+        ->and($visit->detail->presence)->toMatchArray(['to_input_ms' => 2200, 'to_load_ms' => 1800, 'inputs' => 2, 'visible_ms' => 8000, 'platform' => 'Linux x86_64']);
 });
 
 it('puts a report without a token on the browser’s visit seen last, never on an older paid click that only still holds it', function () {

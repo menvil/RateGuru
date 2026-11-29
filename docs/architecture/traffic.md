@@ -756,13 +756,31 @@ Private Relay — is not flagged. The visit keeps the network's ASN
 second browser takes over takes its ASN too. `flagMetrics()` counts the flag
 as `datacenters`.
 
+`BotSignals::NOT_A_PAGE` (64) is what only the request for the page itself
+shows (`BotSignals::ofPage()`): a Sec-Fetch-Mode other than `navigate` or a
+Sec-Fetch-Dest other than `document` — a script's fetch, an image, a frame.
+A paid click reads it from its own request (`RequestSignals::readPage()`);
+an unpaid page carries it in its token (`page_flags`), and the visit its
+script's call records takes it. A browser that sends neither header says
+nothing; a Chromium one that leaves out Sec-Fetch-Mode, which it sends with
+every request to a secure site, is marked No browser headers, as one without
+its hints is. `BotSignals::HINTS_MISMATCH` (128) is Client Hints that say
+another browser than the User-Agent: hints from a browser that sends none
+(Safari, Firefox, anything on iOS), another major version of Chromium,
+another system (a phone asking for the desktop site sends a Linux
+User-Agent with its Android hints, which is no contradiction), or a phone's
+User-Agent whose hints say it is no phone, or the other way round — as a
+real Chrome whose User-Agent a script set gives away. `flagMetrics()` counts
+them as `not_pages` and `hint_mismatches`.
+
 ### Presence
 
 While `traffic_settings.presence_enabled` is on (with `capture_enabled`;
 `TrafficSetting::captureFlags()['presence']`), a page drawn for an arrival —
 the layout's or the game player's token (`TrafficArrival::arrived()`) —
 prints `<meta name="rg-presence" content="1">`, and `resources/js/traffic.js`
-measures its visitor: visible at start, milliseconds to first visible and
+measures its visitor: visible at start, milliseconds to first visible,
+to loaded (the window's first page only: `loadEventEnd` from its start) and
 visible in all, the first trusted (`isTrusted`) pointer, touch, key or wheel
 input and its time after first visible, untrusted and hidden-time inputs, and
 once a few browser facts (time zone and offset, languages, platform, screen

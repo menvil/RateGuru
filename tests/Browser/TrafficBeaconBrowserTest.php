@@ -12,6 +12,7 @@ use App\Models\TrafficVisit;
 use App\Models\TrafficVisitPost;
 use App\Models\User;
 use App\Support\Traffic\Capture\ArrivalToken;
+use App\Support\Traffic\Capture\BotSignals;
 use App\Support\Traffic\Capture\PresenceChecks;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 
@@ -144,10 +145,12 @@ it('measures an arriving page in the browser: on screen, used, and what the head
     eventually(fn () => expect(TrafficVisit::query()->sole())->seen_at->not->toBeNull()->engaged_at->not->toBeNull());
     $visit = TrafficVisit::query()->sole();
 
-    expect($visit->detail->presence)->toHaveKeys(['visible_at_start', 'to_input_ms', 'input_kind', 'graphics', 'platform', 'screen_width', 'window_width', 'time_zone'])
+    expect($visit->detail->presence)->toHaveKeys(['visible_at_start', 'to_load_ms', 'to_input_ms', 'input_kind', 'graphics', 'platform', 'screen_width', 'window_width', 'time_zone'])
         ->and($visit->detail->presence['input_kind'])->toBe('key')
         // Playwright's Chromium says it is driven: WebDriver, or BotD naming it.
-        ->and($visit->quality_flags & (PresenceChecks::WEBDRIVER | PresenceChecks::AUTOMATION))->not->toBe(0);
+        ->and($visit->quality_flags & (PresenceChecks::WEBDRIVER | PresenceChecks::AUTOMATION))->not->toBe(0)
+        // Opened as a page, with every header a browser sends; its hints are the Chromium it is, not the Windows Chrome its User-Agent names.
+        ->and($visit->bot_flags & (BotSignals::NOT_A_PAGE | BotSignals::NO_BROWSER_HEADERS | BotSignals::HINTS_MISMATCH))->toBe(BotSignals::HINTS_MISMATCH);
 });
 
 it('measures a page a wire:navigate move brings in on its own, and never puts what happens on it on the page before', function () {

@@ -25,12 +25,19 @@ final readonly class RequestSignals
 
     public function read(): VisitorSignals
     {
-        $agent = $this->request->userAgent();
-        $headers = [];
+        return $this->signals(0);
+    }
 
-        foreach (['sec-purpose', 'purpose', 'x-moz', 'x-purpose', 'sec-ch-ua', 'accept-language'] as $name) {
-            $headers[$name] = $this->request->headers->get($name);
-        }
+    /** The signals of a request for a page itself, as a paid click is: with what only such a request shows (BotSignals::ofPage()). */
+    public function readPage(): VisitorSignals
+    {
+        return $this->signals(BotSignals::ofPage($this->headers()));
+    }
+
+    private function signals(int $pageFlags): VisitorSignals
+    {
+        $agent = $this->request->userAgent();
+        $headers = $this->headers();
 
         $ip = $this->request->ip();
         $referrer = $this->request->headers->get('referer');
@@ -38,7 +45,7 @@ final readonly class RequestSignals
 
         return new VisitorSignals(
             device: DeviceClassifier::classify($agent, $this->request->headers->get('sec-ch-ua-mobile'), $this->request->headers->get('sec-ch-ua-platform')),
-            botFlags: BotSignals::of($agent, $headers) | ($network->isHosting() ? BotSignals::DATACENTER : 0),
+            botFlags: BotSignals::of($agent, $headers) | $pageFlags | ($network->isHosting() ? BotSignals::DATACENTER : 0),
             location: $this->geo->lookup($ip),
             ipHash: $ip === null ? null : IpAddressHash::of($ip, (string) config('app.key')),
             os: self::os($agent),
@@ -50,6 +57,18 @@ final readonly class RequestSignals
             path: mb_substr('/'.ltrim($this->request->path(), '/'), 0, 255),
             network: $network,
         );
+    }
+
+    /** @return array<string, string|null> the headers the bot signs are read from, by lower-case name */
+    private function headers(): array
+    {
+        $headers = [];
+
+        foreach (['sec-purpose', 'purpose', 'x-moz', 'x-purpose', 'sec-ch-ua', 'sec-ch-ua-mobile', 'sec-ch-ua-platform', 'sec-fetch-mode', 'sec-fetch-dest', 'accept-language'] as $name) {
+            $headers[$name] = $this->request->headers->get($name);
+        }
+
+        return $headers;
     }
 
     private static function os(?string $agent): ?string

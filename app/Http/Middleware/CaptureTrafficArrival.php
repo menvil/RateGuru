@@ -12,6 +12,7 @@ use App\Support\Analytics\UtmTags;
 use App\Support\Games\Play\GameVisitorResolver;
 use App\Support\Observability\DomainLogger;
 use App\Support\Traffic\Capture\ArrivalToken;
+use App\Support\Traffic\Capture\BotSignals;
 use App\Support\Traffic\Capture\ChannelClassifier;
 use App\Support\Traffic\Capture\TrafficArrival;
 use Carbon\CarbonImmutable;
@@ -150,6 +151,8 @@ final class CaptureTrafficArrival
             'host' => $host,
             ...self::postOf($request, $route),
             ...($tags === [] ? [] : ['tags' => $tags]),
+            // What only this request shows — a page drawn inside a frame — for the visit its script's call records.
+            ...(($page = BotSignals::ofPage(['sec-fetch-mode' => $request->headers->get('sec-fetch-mode'), 'sec-fetch-dest' => $request->headers->get('sec-fetch-dest')])) === 0 ? [] : ['page_flags' => $page]),
         ], $this->visitors->ensureBrowserHash(), CarbonImmutable::now('UTC')->getTimestamp()));
 
         return ! $onGame;
@@ -208,7 +211,7 @@ final class CaptureTrafficArrival
             $request->user()?->getAuthIdentifier() === null ? null : (int) $request->user()->getAuthIdentifier(),
             $route,
             in_array($route, self::GAME_ROUTES, true) && is_string($request->route('slug')) ? $request->route('slug') : null,
-            app(RequestSignals::class)->read(),
+            app(RequestSignals::class)->readPage(),
             $now,
             self::postOf($request, $route)['post'] ?? null,
         );

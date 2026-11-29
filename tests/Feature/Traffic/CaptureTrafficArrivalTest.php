@@ -21,6 +21,7 @@ use App\Models\TrafficVisitDetail;
 use App\Models\User;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Traffic\Capture\ArrivalToken;
+use App\Support\Traffic\Capture\BotSignals;
 use App\Support\Traffic\Capture\TrafficArrival;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\Events\RetrievingKey;
@@ -148,6 +149,15 @@ it('counts one network click once, however often its page is asked for', functio
     clickOn('/games/'.$this->slug.'?rg_src=exo&cid=tag-5');
 
     expect(TrafficVisit::query()->count())->toBe(1);
+});
+
+it('marks a paid click whose page was not opened as one — inside a frame, by a script — and one whose hints are another browser’s', function () {
+    clickOn('/?rg_src=exo&cid=tag-top', 'browserAbrowserAbrowserAbrowserAbrowserA');
+    clickOn('/?rg_src=exo&cid=tag-framed', 'browserBbrowserBbrowserBbrowserBbrowserB', ['Sec-Fetch-Dest' => 'iframe']);
+    clickOn('/?rg_src=exo&cid=tag-fetched', 'browserCbrowserCbrowserCbrowserCbrowserC', ['Sec-Fetch-Mode' => 'cors', 'Sec-Fetch-Dest' => 'empty']);
+    clickOn('/?rg_src=exo&cid=tag-hinted', 'browserDbrowserDbrowserDbrowserDbrowserD', ['Sec-CH-UA-Platform' => '"Linux"']);
+
+    expect(TrafficVisit::query()->orderBy('id')->pluck('bot_flags')->all())->toBe([0, BotSignals::NOT_A_PAGE, BotSignals::NOT_A_PAGE, BotSignals::HINTS_MISMATCH]);
 });
 
 it('passes a click no browser has run yet to the browser that asks for it, and keeps an opened one with its own', function () {

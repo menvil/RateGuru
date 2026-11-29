@@ -109,7 +109,8 @@ document.addEventListener('livewire:navigated', rgTrafficPageIn);
 // What an arriving page's visitor sees and does, while Traffic sources records
 // it (the server prints <meta name="rg-presence"> on such a page): whether the
 // page was on screen when it began and how long until it was — a popunder
-// loads behind the window — how long it stayed on screen, the first touch,
+// loads behind the window — how long the window's first page took to load,
+// how long it stayed on screen, the first touch,
 // click, key or wheel the browser itself made (isTrusted) and how long after
 // the page was first on screen, inputs a script made instead, and input while
 // hidden; and, once, a few facts of the browser a server compares with what it
@@ -216,6 +217,7 @@ function rgPresenceFields(state) {
     var fields = Object.assign({}, state.browser, {
         vis0: state.vis0 ? 1 : 0,
         tvis: state.firstVisible === null ? '' : Math.max(0, Math.round(state.firstVisible - state.start)),
+        tload: rgPresenceLoadMs(state),
         visms: Math.round(visible),
         tin: state.firstInput === null || state.firstVisible === null ? '' : Math.max(0, Math.round(state.firstInput - state.firstVisible)),
         inkind: state.inputKind || '',
@@ -362,11 +364,22 @@ function rgPresenceListen() {
     });
 }
 
+function rgPresenceNavigation() {
+    return performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] || null : null;
+}
+
 // When the window's first page was shown: its navigation began the clock, or — prerendered — its activation did.
 function rgPresenceActivation() {
-    var entry = performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
+    var entry = rgPresenceNavigation();
 
     return entry && entry.activationStart ? entry.activationStart : 0;
+}
+
+// How long the window's first page took to load, from its start, once it has; a page a move brought in loads no document.
+function rgPresenceLoadMs(state) {
+    var entry = state.first ? rgPresenceNavigation() : null;
+
+    return entry && entry.loadEventEnd > 0 ? Math.max(0, Math.round(entry.loadEventEnd - state.start)) : '';
 }
 
 function rgPresenceStart() {
@@ -375,7 +388,8 @@ function rgPresenceStart() {
     }
 
     // Times on the page count from its own start: a page a move brought in starts now, on the window's clock.
-    var start = rgPresenceLoaded ? performance.now() : rgPresenceActivation();
+    var first = !rgPresenceLoaded;
+    var start = first ? rgPresenceActivation() : performance.now();
     rgPresenceLoaded = true;
 
     var measured = !!document.querySelector('meta[name="rg-presence"]');
@@ -402,6 +416,7 @@ function rgPresenceStart() {
     var visible = document.visibilityState === 'visible';
     var state = rgPresence = {
         page: page,
+        first: first,
         start: start,
         arrival: arrival ? arrival.content : null,
         vis0: visible,
