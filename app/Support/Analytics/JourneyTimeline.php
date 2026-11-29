@@ -243,7 +243,16 @@ final class JourneyTimeline
             $starts = $visit['entry'] === $visit['id'];
             [$icon, $title, $body] = $starts ? $this->arrival($visit) : $this->moveOn($visit);
             $flags = is_array($visit['flags'] ?? null) ? $visit['flags'] : [];
+            // On screen and used are two facts: a report can say the second without the first.
+            $onScreen = ($visit['onScreen'] ?? null) !== null;
+            $engaged = ($visit['engagedAt'] ?? null) !== null;
             $add($visit['at'], 'visit', $icon, $title, $body.($visit['opened'] ? '' : ' The page never ran in a browser.')
+                .match (true) {
+                    $onScreen && $engaged => ' On screen; the visitor touched, clicked, typed or scrolled.',
+                    $onScreen => ' On screen; no touch, click, key or scroll.',
+                    $engaged => ' A touch, click, key or scroll, though the page was never reported on screen.',
+                    default => '',
+                }
                 .($flags === [] ? '' : ' Signs of a bot: '.strtolower(implode(', ', $flags)).'.'), $this->visitMeta($visit, $starts));
 
             if ($visit['login'] !== null) {
