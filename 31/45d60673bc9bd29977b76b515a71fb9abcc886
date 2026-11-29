@@ -1,0 +1,22 @@
+app/Livewire/Feed/UploadPostForm.php
+  s_1f43f39fbe0537::t_383691c891c27d 236-241
+tests/Feature/Import/YtDlpImportTest.php
+  s_1f43f39fbe0537::t_13d91cfa622653 783,789,792,795,800-814
+  s_1f43f39fbe0537::t_e2f205ae0b9870 784
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "3145d60673bc9bd29977b76b515a71fb9abcc886",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
