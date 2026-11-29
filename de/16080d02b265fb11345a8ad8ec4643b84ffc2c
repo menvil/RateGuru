@@ -1,0 +1,43 @@
+app/Support/Analytics/JourneyTimeline.php
+  s_4b9dc6ab6b25d3::t_df03827489f28c 135,221
+  s_4b9dc6ab6b25d3::t_dd9adda34b6e41 154,226-227,257
+docs/architecture/traffic.md
+  ai_agent 762-766
+resources/css/filament/admin/components.css
+  s_4b9dc6ab6b25d3::t_dd9adda34b6e41 15284-15319
+resources/views/filament/pages/traffic-sources/logs.blade.php
+  s_4b9dc6ab6b25d3::t_fc16e193fe9cb8 132-138
+resources/views/filament/pages/traffic-sources/visit-facts.blade.php
+  s_4b9dc6ab6b25d3::t_fc16e193fe9cb8 1-17
+tests/Feature/Analytics/AnalyticsJourneysTabTest.php
+  s_4b9dc6ab6b25d3::t_a820016e96a755 12,15,417-434
+app/Support/Traffic/Capture/PresenceFactsView.php
+  s_4b9dc6ab6b25d3::t_985ef3290f5196 1-90
+tests/Feature/Traffic/TrafficReportPageTest.php
+  s_4b9dc6ab6b25d3::t_a820016e96a755 1314-1320,1322-1326
+  s_4b9dc6ab6b25d3::t_8844cb685bf5f1 1321
+tests/Unit/Support/Traffic/PresenceFactsViewTest.php
+  s_4b9dc6ab6b25d3::t_a820016e96a755 1-47
+resources/views/filament/pages/analytics/journeys.blade.php
+  s_4b9dc6ab6b25d3::t_dd9adda34b6e41 80-82
+docs/admin/traffic-sources.md
+  ai_agent 435-441
+app/Queries/Analytics/JourneyQuery.php
+  s_4b9dc6ab6b25d3::t_dd9adda34b6e41 25-26,148,187,192,198,405
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "de16080d02b265fb11345a8ad8ec4643b84ffc2c",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
