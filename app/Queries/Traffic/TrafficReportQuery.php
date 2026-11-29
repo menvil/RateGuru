@@ -660,8 +660,8 @@ final class TrafficReportQuery implements RawSqlPersistenceBoundary
 
     /**
      * What a row's landing pages measured of their visitors (VisitQuality),
-     * as SQL — read from the visits only, as the flags are: how many were
-     * on screen and used, how many in a browser something drives, how many
+     * as SQL — read from the visits only, as the flags are: how many pages
+     * reported at all, how many were on screen and used, how many in a browser something drives, how many
      * with any sign that counts only together with another, and how many look
      * like a person's. The signs counted one CASE each, so no engine needs a
      * bit count of its own.
@@ -674,6 +674,7 @@ final class TrafficReportQuery implements RawSqlPersistenceBoundary
         [$human, $humanBindings] = self::humanLikeTest();
 
         return [implode(', ', [
+            'SUM(CASE WHEN measured_at IS NOT NULL THEN 1 ELSE 0 END) AS measured',
             'SUM(CASE WHEN seen_at IS NOT NULL THEN 1 ELSE 0 END) AS seen',
             'SUM(CASE WHEN engaged_at IS NOT NULL THEN 1 ELSE 0 END) AS engaged',
             'SUM(CASE WHEN '.$automated.' THEN 1 ELSE 0 END) AS automated',

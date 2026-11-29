@@ -46,6 +46,7 @@ final readonly class ReportFigures
         public int $datacenters = 0,
         public int $notPages = 0,
         public int $hintMismatches = 0,
+        public int $measured = 0,
         public int $seen = 0,
         public int $engaged = 0,
         public int $automated = 0,
@@ -85,6 +86,7 @@ final readonly class ReportFigures
             datacenters: (int) ($row['datacenters'] ?? 0),
             notPages: (int) ($row['not_pages'] ?? 0),
             hintMismatches: (int) ($row['hint_mismatches'] ?? 0),
+            measured: (int) ($row['measured'] ?? 0),
             seen: (int) ($row['seen'] ?? 0),
             engaged: (int) ($row['engaged'] ?? 0),
             automated: (int) ($row['automated'] ?? 0),
@@ -122,6 +124,7 @@ final readonly class ReportFigures
             datacenters: $this->datacenters + $other->datacenters,
             notPages: $this->notPages + $other->notPages,
             hintMismatches: $this->hintMismatches + $other->hintMismatches,
+            measured: $this->measured + $other->measured,
             seen: $this->seen + $other->seen,
             engaged: $this->engaged + $other->engaged,
             automated: $this->automated + $other->automated,
@@ -155,25 +158,28 @@ final readonly class ReportFigures
     }
 
     /**
-     * A share of the visits, 0–1, of what their landing pages measured
-     * (VisitQuality): seen on screen, used, in a browser something drives,
-     * with a sign that counts only together, from a hosting, cloud or VPN
-     * network, or looking like a person's; null without visits.
+     * A share, 0–1, of what the visits' landing pages measured and what their
+     * signs say (VisitQuality): seen on screen, used and looking like a
+     * person's, of the visits whose page reported — none where none did,
+     * so visits nobody measured count on neither side; and in a browser
+     * something drives, with a sign that counts only together, or from a
+     * hosting, cloud or VPN network, of every visit — read off the request
+     * as much as off a report — none without visits.
      *
      * @param  'seen'|'engaged'|'automated'|'mismatched'|'datacenter'|'human'  $what
      */
     public function presenceRate(string $what): ?float
     {
-        $count = match ($what) {
-            'seen' => $this->seen,
-            'engaged' => $this->engaged,
-            'automated' => $this->automated,
-            'mismatched' => $this->mismatched,
-            'datacenter' => $this->datacenters,
-            'human' => $this->humanLike,
+        [$count, $of] = match ($what) {
+            'seen' => [$this->seen, $this->measured],
+            'engaged' => [$this->engaged, $this->measured],
+            'human' => [$this->humanLike, $this->measured],
+            'automated' => [$this->automated, $this->visits],
+            'mismatched' => [$this->mismatched, $this->visits],
+            'datacenter' => [$this->datacenters, $this->visits],
         };
 
-        return $this->visits === 0 ? null : $count / $this->visits;
+        return $of === 0 ? null : min($count, $of) / $of;
     }
 
     /** Visits from an address the same place sent another from, of those with an address on record, 0–1. */

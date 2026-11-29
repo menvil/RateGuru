@@ -159,7 +159,7 @@ final class AnalyticsVisitsQuery implements RawSqlPersistenceBoundary
      * group (UNNAMED_LISTED).
      *
      * @param  list<array<string, int|string|null>>  $keep
-     * @return array{rows: list<array{keys: array<string, int|string|null>, figures: VisitorFigures, visits: int, tagged: int, humanLike: int}>, rest: array{figures: VisitorFigures, visits: int, tagged: int, humanLike: int}|null, unnamed: array{figures: VisitorFigures, visits: int, tagged: int, humanLike: int}|null}
+     * @return array{rows: list<array{keys: array<string, int|string|null>, figures: VisitorFigures, visits: int, tagged: int, humanLike: int, measured: int}>, rest: array{figures: VisitorFigures, visits: int, tagged: int, humanLike: int, measured: int}|null, unnamed: array{figures: VisitorFigures, visits: int, tagged: int, humanLike: int, measured: int}|null}
      */
     public function by(AnalyticsFilter $filter, AnalyticsDimension $dimension, ?int $limit = null, int $least = 1, string $unnamed = self::UNNAMED_LISTED, array $keep = []): array
     {
@@ -334,7 +334,7 @@ final class AnalyticsVisitsQuery implements RawSqlPersistenceBoundary
      * the others whose page never ran; and what the paid clicks cost, how
      * much of it estimated.
      *
-     * @return array{visitors: int, direct: int, paidClicks: int, crawlers: int, neverRan: int, spend: string, spendEstimated: string, opened: int, seen: int, datacenter: int, automated: int, humanLike: int}
+     * @return array{visitors: int, direct: int, paidClicks: int, crawlers: int, neverRan: int, spend: string, spendEstimated: string, opened: int, measured: int, seen: int, datacenter: int, automated: int, humanLike: int}
      */
     public function quality(AnalyticsFilter $filter): array
     {
@@ -351,6 +351,7 @@ final class AnalyticsVisitsQuery implements RawSqlPersistenceBoundary
             'spend' => TrafficMoney::stored($row['spend'] ?? 0),
             'spendEstimated' => TrafficMoney::stored($row['spend_estimated'] ?? 0),
             'opened' => (int) ($row['opened_visits'] ?? 0),
+            'measured' => (int) ($row['measured_visits'] ?? 0),
             'seen' => (int) ($row['seen_visits'] ?? 0),
             'datacenter' => (int) ($row['datacenter_visits'] ?? 0),
             'automated' => (int) ($row['automated_visits'] ?? 0),
@@ -364,9 +365,10 @@ final class AnalyticsVisitsQuery implements RawSqlPersistenceBoundary
         $measured = [];
         $bindings = [];
 
-        foreach (['seen', 'datacenter', 'automated', 'human_like'] as $name) {
+        // Seen, driven and human-like of the visits whose page reported, as the cells count them; a datacenter of every one.
+        foreach (['measured' => false, 'seen' => true, 'automated' => true, 'human_like' => true, 'datacenter' => false] as $name => $ofMeasured) {
             [$test, $testBindings] = $this->qualityTest($name);
-            $measured[] = 'SUM(CASE WHEN '.$this->test('opened').' AND '.$test.' THEN 1 ELSE 0 END) AS '.$name.'_visits';
+            $measured[] = 'SUM(CASE WHEN '.$this->test('opened').($ofMeasured ? ' AND '.$this->qualityTest('measured')[0] : '').' AND '.$test.' THEN 1 ELSE 0 END) AS '.$name.'_visits';
             $bindings = [...$bindings, ...$testBindings];
         }
 
@@ -399,6 +401,7 @@ final class AnalyticsVisitsQuery implements RawSqlPersistenceBoundary
                 'COALESCE(SUM(paid_spend), 0) AS spend',
                 'COALESCE(SUM(paid_spend_estimated), 0) AS spend_estimated',
                 'COALESCE(SUM(visits), 0) AS opened_visits',
+                'COALESCE(SUM(measured_visits), 0) AS measured_visits',
                 'COALESCE(SUM(seen_visits), 0) AS seen_visits',
                 'COALESCE(SUM(datacenter_visits), 0) AS datacenter_visits',
                 'COALESCE(SUM(automated_visits), 0) AS automated_visits',
@@ -494,7 +497,7 @@ final class AnalyticsVisitsQuery implements RawSqlPersistenceBoundary
      * through is left out.
      *
      * @param  list<int|string>  $values
-     * @return array<int|string, array{figures: VisitorFigures, visits: int, tagged: int, humanLike: int}>
+     * @return array<int|string, array{figures: VisitorFigures, visits: int, tagged: int, humanLike: int, measured: int}>
      */
     public function of(AnalyticsFilter $filter, AnalyticsDimension $dimension, array $values): array
     {
@@ -522,7 +525,7 @@ final class AnalyticsVisitsQuery implements RawSqlPersistenceBoundary
             $value = $row['keys'][$column];
 
             if ($value !== null) {
-                $groups[$value] = ['figures' => $row['figures'], 'visits' => $row['visits'], 'tagged' => $row['tagged'], 'humanLike' => $row['humanLike']];
+                $groups[$value] = ['figures' => $row['figures'], 'visits' => $row['visits'], 'tagged' => $row['tagged'], 'humanLike' => $row['humanLike'], 'measured' => $row['measured']];
             }
         }
 
@@ -541,7 +544,7 @@ final class AnalyticsVisitsQuery implements RawSqlPersistenceBoundary
      *
      * @param  list<int|string>  $firstValues
      * @param  list<array<string, int|string|null>>  $only
-     * @return list<array{keys: array<string, int|string|null>, figures: VisitorFigures, visits: int, tagged: int, humanLike: int}>
+     * @return list<array{keys: array<string, int|string|null>, figures: VisitorFigures, visits: int, tagged: int, humanLike: int, measured: int}>
      */
     public function among(AnalyticsFilter $filter, AnalyticsDimension $dimension, array $firstValues, array $only = []): array
     {
@@ -789,10 +792,10 @@ final class AnalyticsVisitsQuery implements RawSqlPersistenceBoundary
      * listed ones not kept themselves once the limit is reached.
      *
      * @param  list<string>  $columns
-     * @param  list<array{keys: array<string, int|string|null>, figures: VisitorFigures, visits: int, tagged: int, humanLike: int}>  $read
-     * @param  list<array{keys: array<string, int|string|null>, figures: VisitorFigures, visits: int, tagged: int, humanLike: int}>  $rows
+     * @param  list<array{keys: array<string, int|string|null>, figures: VisitorFigures, visits: int, tagged: int, humanLike: int, measured: int}>  $read
+     * @param  list<array{keys: array<string, int|string|null>, figures: VisitorFigures, visits: int, tagged: int, humanLike: int, measured: int}>  $rows
      * @param  list<array<string, int|string|null>>  $keep
-     * @return list<array{keys: array<string, int|string|null>, figures: VisitorFigures, visits: int, tagged: int, humanLike: int}>
+     * @return list<array{keys: array<string, int|string|null>, figures: VisitorFigures, visits: int, tagged: int, humanLike: int, measured: int}>
      */
     private function keeping(AnalyticsFilter $filter, ?AnalyticsCellLevel $level, array $columns, array $read, array $rows, array $keep, int $limit, string $unnamed): array
     {
@@ -958,6 +961,7 @@ final class AnalyticsVisitsQuery implements RawSqlPersistenceBoundary
             ['SUM(CASE WHEN spend_estimated THEN spend ELSE 0 END) AS spend_estimated', []],
             ['COUNT(*) AS visits', []],
             ['SUM(CASE WHEN '.$this->test('tagged').' THEN 1 ELSE 0 END) AS tagged', []],
+            ['SUM(CASE WHEN '.$this->qualityTest('measured')[0].' THEN 1 ELSE 0 END) AS measured_visits', []],
             ['SUM(CASE WHEN '.$this->qualityTest('human_like')[0].' THEN 1 ELSE 0 END) AS human_like_visits', $this->qualityTest('human_like')[1]],
         ];
 
@@ -1058,10 +1062,10 @@ final class AnalyticsVisitsQuery implements RawSqlPersistenceBoundary
      * activate are over, of the same groups, conditions and narrowing. The
      * rows' groups as they are when the split reads the visits.
      *
-     * @param  list<array{keys: array<string, int|string|null>, figures: VisitorFigures, visits: int, tagged: int, humanLike: int}>  $rows
+     * @param  list<array{keys: array<string, int|string|null>, figures: VisitorFigures, visits: int, tagged: int, humanLike: int, measured: int}>  $rows
      * @param  list<string>  $columns
      * @param  (Closure(Builder<covariant Model>): Builder<covariant Model>)|null  $narrow  what else the split read narrows the cells by
-     * @return list<array{keys: array<string, int|string|null>, figures: VisitorFigures, visits: int, tagged: int, humanLike: int}>
+     * @return list<array{keys: array<string, int|string|null>, figures: VisitorFigures, visits: int, tagged: int, humanLike: int, measured: int}>
      */
     private function maturing(array $rows, AnalyticsFilter $filter, ?AnalyticsCellLevel $level, array $columns, ?Closure $narrow = null): array
     {
@@ -1137,7 +1141,7 @@ final class AnalyticsVisitsQuery implements RawSqlPersistenceBoundary
             $parts[] = 'COALESCE(rb_cardinality(rb_or_agg('.$people.'::roaringbitmap)), 0) AS '.$people;
         }
 
-        foreach (['votes', 'comments', 'posts', 'spend', 'spend_estimated', 'visits', 'tagged', 'human_like_visits'] as $sum) {
+        foreach (['votes', 'comments', 'posts', 'spend', 'spend_estimated', 'visits', 'tagged', 'measured_visits', 'human_like_visits'] as $sum) {
             $parts[] = 'COALESCE(SUM('.$sum.'), 0) AS '.$sum;
         }
 
@@ -1168,11 +1172,11 @@ final class AnalyticsVisitsQuery implements RawSqlPersistenceBoundary
 
     /**
      * @param  array<string, mixed>  $row
-     * @return array{figures: VisitorFigures, visits: int, tagged: int, humanLike: int}
+     * @return array{figures: VisitorFigures, visits: int, tagged: int, humanLike: int, measured: int}
      */
     private static function counted(array $row): array
     {
-        return ['figures' => VisitorFigures::fromRow($row), 'visits' => (int) ($row['visits'] ?? 0), 'tagged' => (int) ($row['tagged'] ?? 0), 'humanLike' => (int) ($row['human_like_visits'] ?? 0)];
+        return ['figures' => VisitorFigures::fromRow($row), 'visits' => (int) ($row['visits'] ?? 0), 'tagged' => (int) ($row['tagged'] ?? 0), 'humanLike' => (int) ($row['human_like_visits'] ?? 0), 'measured' => (int) ($row['measured_visits'] ?? 0)];
     }
 
     /**
@@ -1180,7 +1184,7 @@ final class AnalyticsVisitsQuery implements RawSqlPersistenceBoundary
      * (VisitQuality), as SQL on the rows read with what it binds: a column of
      * Analytics' own rows, or worked out from the visit's own columns.
      *
-     * @param  'seen'|'datacenter'|'automated'|'human_like'  $name
+     * @param  'measured'|'seen'|'datacenter'|'automated'|'human_like'  $name
      * @return array{0: string, 1: list<int>}
      */
     private function qualityTest(string $name): array
@@ -1190,6 +1194,7 @@ final class AnalyticsVisitsQuery implements RawSqlPersistenceBoundary
         }
 
         return match ($name) {
+            'measured' => ['measured_at IS NOT NULL', []],
             'seen' => ['seen_at IS NOT NULL', []],
             'datacenter' => ['(bot_flags & ?) <> 0', [BotSignals::DATACENTER]],
             'automated' => TrafficReportQuery::automatedTest(),

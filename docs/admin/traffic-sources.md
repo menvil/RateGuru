@@ -441,15 +441,16 @@ memory, graphics, WebDriver, automation marks, BotD and a frame. Kept 90
 days, as a visit's details are; a journey shows them for each of its visits.
 
 **On the way here** adds two steps between opening the page and starting the
-game: **Seen on screen** and **Touched, clicked, typed or scrolled**. They
-show while pages measure, or where some did on the filters.
+game: **Seen on screen** and **Touched, clicked, typed or scrolled**, each
+of the visits whose page reported what it measured. They show wherever a
+page reported on the filters.
 
 In **Sites & zones**, **Columns → Quality: who the visitors were** swaps the
 money for what each place's visitors were:
 
-- **Seen**, **Used** — the share of its visits whose page was on screen, and
-  whose visitor touched, clicked, typed or scrolled it;
-- **Human-like** — the share that looks like a person's: the page seen and
+- **Seen**, **Used** — of its visits whose page reported, the share on
+  screen, and the share whose visitor touched, clicked, typed or scrolled it;
+- **Human-like** — of the same, the share that looks like a person's: the page seen and
   used, no sign that is enough by itself (a crawler, a headless or automated
   browser, a datacenter or VPN network, a page not opened as one or inside a
   frame), and at most one sign that counts only together with another;
@@ -458,11 +459,14 @@ money for what each place's visitors were:
   any sign that counts only together (time zone, touch, screen, graphics,
   system, hints, input while hidden, scripted input); **Repeat address**.
 
-Each sorts, and **Where** keeps the places whose share is above or below a
-percent — Human-like below 5 %, say. Where no page ever measured on the
-filters these columns show “—”: nothing measured is not nobody seeing. A
-block rule built on them comes once a week or two of data shows where the
-line falls.
+**Datacenter**, **Automated** and **Mismatch** are shares of every visit:
+they are read off the request as much as off the page's report. Each sorts,
+and **Where** keeps the places whose share is above or below a percent —
+Human-like below 5 %, say. A place none of whose pages reported shows “—”
+for Seen, Used and Human-like, and is on neither side of such a filter:
+visits recorded before pages measured, or whose report never came, are not
+counted as unseen. A block rule built on them comes once a week or two of
+data shows where the line falls.
 
 ## Logs
 

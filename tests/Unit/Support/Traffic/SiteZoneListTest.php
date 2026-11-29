@@ -94,7 +94,7 @@ it('sorts by the impressions paid and the share that reached RateGuru, the rows 
 });
 
 it('sorts and keeps rows by the shares of their visits their landing pages measured, a row without visits last', function () {
-    $row = fn (string $ref, int $visits, int $human, int $seen) => [...siteRow($ref, 'early', $visits, '0.1'), 'figures' => new ReportFigures(visits: $visits, opened: $visits, seen: $seen, engaged: $seen, humanLike: $human)];
+    $row = fn (string $ref, int $visits, int $human, int $seen) => [...siteRow($ref, 'early', $visits, '0.1'), 'figures' => new ReportFigures(visits: $visits, opened: $visits, measured: $visits, seen: $seen, engaged: $seen, humanLike: $human)];
     $rows = [$row('1', 100, 2, 60), $row('2', 100, 40, 80), $row('3', 0, 0, 0), $row('4', 100, 15, 30)];
     $keys = fn (string $sort, string $direction, ?array $share = null): array => SiteZoneList::of($rows, 'all', '', 0, $sort, $direction, 1, $share)['matching'];
 

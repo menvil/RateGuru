@@ -405,7 +405,7 @@ final class TrafficSourcesView
                 'steps' => [
                     ['name' => 'Visits from ad networks', 'count' => $network->visits, 'of' => null, 'note' => 'On these filters'],
                     ['name' => 'Opened the page', 'count' => $network->opened, 'of' => $network->visits, 'note' => 'Of those visits'],
-                    ...self::presenceSteps($network->opened, $network->seen, $network->engaged),
+                    ...self::presenceSteps($network->measured, $network->seen, $network->engaged),
                     ['name' => 'Started the game', 'count' => $network->started, 'of' => $network->opened, 'note' => 'Of those that opened the page'],
                 ],
                 'lost' => null,
@@ -422,7 +422,7 @@ final class TrafficSourcesView
                 ['name' => 'Paid impressions (network)', 'count' => $total->impressions, 'of' => null, 'note' => $one ? 'What the network billed for, by its own count' : 'What the networks billed for, by their own count'],
                 ['name' => 'Reached '.site_name(), 'count' => $total->reached, 'of' => $total->impressions, 'note' => $country === null ? 'Visits of the same days, campaigns and sites' : 'Visits of the same days, campaigns, sites and country'],
                 ['name' => 'Opened the page', 'count' => $total->opened, 'of' => $total->reached, 'note' => 'Of those that reached '.site_name()],
-                ...self::presenceSteps($total->opened, $total->seen, $total->engaged),
+                ...self::presenceSteps($total->measured, $total->seen, $total->engaged),
                 ['name' => 'Started the game', 'count' => $total->started, 'of' => $total->opened, 'note' => 'Of those that opened the page'],
             ],
             'lost' => 'Paid, never reached: '.number_format($total->neverReached()).' ('.self::share($total->neverReachedRate() ?? 0.0).') · ≈ '.TrafficMoney::format($total->lostAmount()).' of the '.($one ? 'network’s ' : 'networks’ ').TrafficMoney::format($total->amount),
@@ -433,20 +433,24 @@ final class TrafficSourcesView
     /**
      * The steps between opening the page and starting the game that a
      * landing page measures: seen on screen — a popunder opens behind the
-     * window — and used. None while no page measures and none ever did on
-     * these filters: nothing to show is not nobody seeing.
+     * window — and used, each of the visits whose page reported what it
+     * measured, so a visit no page measured counts on neither side. None
+     * where no page reported on these filters: nothing measured is not
+     * nobody seeing.
      *
      * @return list<array{name: string, count: int, of: int, note: string}>
      */
-    private static function presenceSteps(int $opened, int $seen, int $engaged): array
+    private static function presenceSteps(int $measured, int $seen, int $engaged): array
     {
-        if (! TrafficSetting::captureFlags()['presence'] && $seen === 0 && $engaged === 0) {
+        if ($measured === 0) {
             return [];
         }
 
+        $note = 'Of the '.number_format($measured).' whose page reported';
+
         return [
-            ['name' => 'Seen on screen', 'count' => $seen, 'of' => $opened, 'note' => 'Of those that opened the page'],
-            ['name' => 'Touched, clicked, typed or scrolled', 'count' => $engaged, 'of' => $seen, 'note' => 'Of those seen'],
+            ['name' => 'Seen on screen', 'count' => $seen, 'of' => $measured, 'note' => $note],
+            ['name' => 'Touched, clicked, typed or scrolled', 'count' => $engaged, 'of' => $measured, 'note' => $note],
         ];
     }
 
@@ -1071,8 +1075,6 @@ final class TrafficSourcesView
             'copyIds' => $ticked->pluck('ref')->implode("\n"),
             'from' => count($list['matching']) === 0 ? 0 : ($list['page'] - 1) * SiteZoneList::PER_PAGE + 1,
             'to' => min(count($list['matching']), $list['page'] * SiteZoneList::PER_PAGE),
-            // What landing pages measure means something only where they measure, or ever did on these filters.
-            'measured' => TrafficSetting::captureFlags()['presence'] || $all->contains(fn (array $row): bool => $row['figures']->seen > 0 || $row['figures']->engaged > 0),
         ];
     }
 

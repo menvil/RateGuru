@@ -56,11 +56,13 @@ final class AnalyticsCellsQuery implements RawSqlPersistenceBoundary
         'attempts' => 'COALESCE(SUM(v.attempts) FILTER (WHERE v.opened), 0)',
         'share_clicks' => 'COALESCE(SUM(v.share_clicks) FILTER (WHERE v.opened), 0)',
         'shared_results' => 'COALESCE(SUM(v.shared_results) FILTER (WHERE v.opened), 0)',
-        // What the landing pages of those visits measured and what their signs say (VisitQuality).
-        'seen_visits' => 'COUNT(*) FILTER (WHERE v.opened AND v.seen)',
+        // Of those visits, how many pages reported what they measured, and of those (VisitQuality) how many were seen,
+        // in a driven browser or looking like a person's — and of every one, how many came from a datacenter network.
+        'measured_visits' => 'COUNT(*) FILTER (WHERE v.opened AND v.measured)',
+        'seen_visits' => 'COUNT(*) FILTER (WHERE v.opened AND v.measured AND v.seen)',
+        'automated_visits' => 'COUNT(*) FILTER (WHERE v.opened AND v.measured AND v.automated)',
+        'human_like_visits' => 'COUNT(*) FILTER (WHERE v.opened AND v.measured AND v.human_like)',
         'datacenter_visits' => 'COUNT(*) FILTER (WHERE v.opened AND v.datacenter)',
-        'automated_visits' => 'COUNT(*) FILTER (WHERE v.opened AND v.automated)',
-        'human_like_visits' => 'COUNT(*) FILTER (WHERE v.opened AND v.human_like)',
         // Every paid click, its page run or not.
         'paid_clicks' => 'COUNT(*) FILTER (WHERE v.source_id IS NOT NULL)',
         'crawlers' => 'COUNT(*) FILTER (WHERE v.source_id IS NOT NULL AND v.crawler)',

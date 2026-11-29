@@ -5,25 +5,26 @@
     share with any bot flag — which, with how many, on hover — from a
     hosting, cloud or VPN network, in a browser something drives, with a sign
     that counts only together with another; and the share from an address
-    the place sent another visit from. What landing pages measure shows “—”
-    where none ever measured on these filters ($measured).
+    the place sent another visit from. Seen, used and human-like are shares
+    of the visits whose page reported, “—” where none did; the signs, of
+    every visit (ReportFigures::presenceRate()).
 --}}
 @php
     $share = fn (int $part, int $whole): string => $whole === 0 ? '—' : number_format($part * 100 / $whole, 2).'%';
-    $measuredRate = fn (string $what, int $count): array => [$measured ? ($f->presenceRate($what) === null ? '—' : number_format($f->presenceRate($what) * 100, 2).'%') : '—', $measured && $count > 0 ? number_format($count) : null];
+    $rate = fn (string $what, int $count): array => [($r = $f->presenceRate($what)) === null ? '—' : number_format($r * 100, 2).'%', $r !== null && $count > 0 ? number_format($count) : null];
     $flagRate = $f->flaggedRate();
     $repeatRate = $f->repeatAddressRate();
     $flagTip = implode(', ', array_map(fn (string $word, int $count): string => $word.' '.number_format($count), array_keys($f->flags()), $f->flags()));
     $cells = [
-        'seen' => $measuredRate('seen', $f->seen),
-        'engaged' => $measuredRate('engaged', $f->engaged),
+        'seen' => $rate('seen', $f->seen),
+        'engaged' => $rate('engaged', $f->engaged),
     ];
     $signs = [
-        'datacenter' => [$f->presenceRate('datacenter') === null ? '—' : number_format($f->presenceRate('datacenter') * 100, 2).'%', $f->datacenters > 0 ? number_format($f->datacenters) : null],
-        'automated' => $measuredRate('automated', $f->automated),
-        'mismatched' => $measuredRate('mismatched', $f->mismatched),
+        'datacenter' => $rate('datacenter', $f->datacenters),
+        'automated' => $rate('automated', $f->automated),
+        'mismatched' => $rate('mismatched', $f->mismatched),
     ];
-    [$human, $humanCount] = $measuredRate('human', $f->humanLike);
+    [$human, $humanCount] = $rate('human', $f->humanLike);
 @endphp
 <span class="rg-admin-traffic__fig" role="gridcell"><strong>{{ number_format($f->visits) }}</strong></span>
 <span class="rg-admin-traffic__fig" role="gridcell"><strong>{{ number_format($f->opened) }}</strong><small>{{ $share($f->opened, $f->visits) }}</small></span>

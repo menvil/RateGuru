@@ -124,7 +124,7 @@ it('counts each place’s visits with a sign of a bot, and each sign, from the v
 });
 
 it('counts each place’s visits seen, used, driven, with a sign that counts only together, and looking like a person’s, from the visits alone', function () {
-    $seen = ['seen_at' => '2026-11-15 10:00:03'];
+    $seen = ['measured_at' => '2026-11-15 10:00:03', 'seen_at' => '2026-11-15 10:00:03'];
     $used = [...$seen, 'engaged_at' => '2026-11-15 10:00:05'];
     // A person: seen and used, one sign that counts only together.
     reportVisit($this->source, ['site_ref' => 's1', ...$used, 'quality_flags' => PresenceChecks::TIME_ZONE]);
@@ -141,8 +141,10 @@ it('counts each place’s visits seen, used, driven, with a sign that counts onl
     $site = app(TrafficReportQuery::class)->zones($this->filter, false)[0]['figures'];
     $summary = collect(app(TrafficReportQuery::class)->summary($this->filter))->reduce(fn (ReportFigures $sum, array $row): ReportFigures => $sum->plus($row['figures']), new ReportFigures);
 
-    expect([$site->visits, $site->seen, $site->engaged, $site->automated, $site->mismatched, $site->humanLike, $site->datacenters])->toBe([6, 5, 4, 2, 2, 1, 1])
-        ->and($site->presenceRate('human'))->toBe(1 / 6)
+    expect([$site->visits, $site->measured, $site->seen, $site->engaged, $site->automated, $site->mismatched, $site->humanLike, $site->datacenters])->toBe([6, 5, 5, 4, 2, 2, 1, 1])
+        // Seen, used and human-like of the five whose page reported; the signs of all six.
+        ->and($site->presenceRate('human'))->toBe(1 / 5)
+        ->and($site->presenceRate('automated'))->toBe(2 / 6)
         ->and([$summary->seen, $summary->engaged, $summary->humanLike])->toBe([5, 4, 1]);
 });
 

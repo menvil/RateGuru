@@ -35,9 +35,9 @@
     $sortTips = [
         'flagged' => 'Visits with any sign of not being a person: a crawler or link preview, a prefetch, a headless browser, no browser headers, a burst from one address, an address on a hosting, cloud or VPN network, a page not opened as one, or client hints not of its User-Agent. Point at a row\'s share for which.',
         'repeat' => 'Visits from an address this place sent another visit from too, of those whose address is still on record (90 days). Mobile networks share addresses, so compare places of one source and device.',
-        'seen' => 'Visits whose page was on screen at some point. A popunder opens behind the window, and many are closed unseen.',
-        'engaged' => 'Visits whose visitor touched, clicked, typed or scrolled the page, as the browser itself reported (a script\'s events don\'t count).',
-        'human' => 'Visits that look like a person\'s: the page seen and used, no sign that is enough by itself (crawler, headless or automated browser, datacenter or VPN network, a page not opened as one or inside a frame), and at most one sign that counts only together with another.',
+        'seen' => 'Of the visits whose page reported, those on screen at some point. A popunder opens behind the window, and many are closed unseen.',
+        'engaged' => 'Of the visits whose page reported, those whose visitor touched, clicked, typed or scrolled the page, as the browser itself reported (a script\'s events don\'t count).',
+        'human' => 'Of the visits whose page reported, those that look like a person\'s: the page seen and used, no sign that is enough by itself (crawler, headless or automated browser, datacenter or VPN network, a page not opened as one or inside a frame), and at most one sign that counts only together with another.',
         'datacenter' => 'Visits from a hosting, cloud or VPN provider\'s network. iCloud Private Relay is not counted.',
         'automated' => 'Visits in a browser something drives: WebDriver, an automation tool\'s marks, BotD calling it a bot, or a headless browser.',
         'mismatched' => 'Visits with any sign that counts only together: a time zone, touch, screen, graphics or system not of what the browser says it is, input while hidden, scripted input, or client hints not of its User-Agent.',
@@ -168,7 +168,7 @@
                         @endif
                     </span>
                     @if ($quality)
-                        @include('filament.pages.traffic-sources.presence-cells', ['f' => $row['figures'], 'measured' => $list['measured']])
+                        @include('filament.pages.traffic-sources.presence-cells', ['f' => $row['figures']])
                     @else
                         @include('filament.pages.traffic-sources.reach-cells', ['r' => $row['reach']])
                         @include('filament.pages.traffic-sources.figure-cells', ['f' => $row['figures']])
@@ -179,7 +179,7 @@
             <div class="rg-admin-traffic__perf-row rg-admin-traffic__perf-row--total" role="row">
                 <span class="rg-admin-traffic__perf-name" role="gridcell"><span class="rg-admin-traffic__perf-label"><span class="rg-admin-traffic__perf-title">Total · {{ number_format(count($list['matching'])) }} {{ $noun }}</span><span class="rg-admin-traffic__note">{{ $segment === 'all' ? 'Every page' : 'Every page of '.strtolower($segments[$segment][0]) }}</span></span></span>
                 @if ($quality)
-                    @include('filament.pages.traffic-sources.presence-cells', ['f' => $list['total'], 'measured' => $list['measured']])
+                    @include('filament.pages.traffic-sources.presence-cells', ['f' => $list['total']])
                 @else
                     @include('filament.pages.traffic-sources.reach-cells', ['r' => $list['reach']])
                     @include('filament.pages.traffic-sources.figure-cells', ['f' => $list['total']])

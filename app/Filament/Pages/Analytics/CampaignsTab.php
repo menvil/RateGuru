@@ -711,7 +711,7 @@ final class CampaignsTab implements AnalyticsTab
      * none while none of them has activated anyone. A tie goes to the
      * creative with more people.
      *
-     * @param  list<array{keys: array<string, int|string|null>, figures: VisitorFigures, visits: int, tagged: int, humanLike: int}>  $creatives  the most people first
+     * @param  list<array{keys: array<string, int|string|null>, figures: VisitorFigures, visits: int, tagged: int, humanLike: int, measured: int}>  $creatives  the most people first
      */
     private static function best(array $creatives, int $minimum): ?string
     {

@@ -20,7 +20,7 @@ use Brick\Math\BigDecimal;
  */
 final class ReachTally
 {
-    /** @var array<int, array<int|string, list<int>>> per source and campaign ('' for none): impressions, amount, reached, opened, started, seen, engaged */
+    /** @var array<int, array<int|string, list<int>>> per source and campaign ('' for none): impressions, amount, reached, opened, started, seen, engaged, measured */
     private array $totals = [];
 
     /** @var array<int, array<int|string, array<string, true>>> per source and campaign: the days not closed yet */
@@ -51,7 +51,7 @@ final class ReachTally
         $campaign = $slice['campaign_id'] ?? '';
         $day = $slice['day'];
         $figures = $slice['figures'];
-        $add = [$figures->impressions, TrafficMoney::of($figures->amount)->getUnscaledValue()->toInt(), $figures->reached, $figures->opened, $figures->started, $figures->seen, $figures->engaged];
+        $add = [$figures->impressions, TrafficMoney::of($figures->amount)->getUnscaledValue()->toInt(), $figures->reached, $figures->opened, $figures->started, $figures->seen, $figures->engaged, $figures->measured];
         $place = match (true) {
             $slice['zone_ref'] !== '' => $source.':zone:'.$slice['zone_ref'],
             $slice['site_ref'] !== '' => $source.':site:'.$slice['site_ref'],
@@ -249,6 +249,6 @@ final class ReachTally
     /** @param  list<int>|null  $sum */
     private static function figures(?array $sum): ReachFigures
     {
-        return $sum === null ? new ReachFigures : new ReachFigures($sum[0], (string) BigDecimal::ofUnscaledValue($sum[1], TrafficMoney::SCALE), $sum[2], $sum[3], $sum[4], $sum[5], $sum[6]);
+        return $sum === null ? new ReachFigures : new ReachFigures($sum[0], (string) BigDecimal::ofUnscaledValue($sum[1], TrafficMoney::SCALE), $sum[2], $sum[3], $sum[4], $sum[5], $sum[6], $sum[7]);
     }
 }

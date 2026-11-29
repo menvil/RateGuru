@@ -495,6 +495,7 @@ it('counts what the people leave out: the unattributed, and the paid clicks of c
         'spend' => '0.20000000',
         'spendEstimated' => '0.05000000',
         'opened' => 3,
+        'measured' => 0,
         'seen' => 0,
         'datacenter' => 0,
         'automated' => 0,
@@ -503,19 +504,22 @@ it('counts what the people leave out: the unattributed, and the paid clicks of c
 });
 
 it('counts the visits whose page ran that were seen, from a datacenter, driven and looking like a person’s, and each source’s that looked like a person’s', function () {
-    $used = ['seen_at' => '2026-11-15 10:00:03', 'engaged_at' => '2026-11-15 10:00:05'];
+    $reported = ['measured_at' => '2026-11-15 10:00:03'];
+    $used = [...$reported, 'seen_at' => '2026-11-15 10:00:03', 'engaged_at' => '2026-11-15 10:00:05'];
     analyticsVisit('person', [...$used, 'source_key' => 'reddit:organic']);
-    analyticsVisit('unseen', ['source_key' => 'reddit:organic']);
+    analyticsVisit('unseen', [...$reported, 'source_key' => 'reddit:organic']);
+    // A visit no page measured counts in none of the shares of those that reported.
+    analyticsVisit('silent', ['source_key' => 'reddit:organic']);
     analyticsVisit('vpn', [...$used, 'bot_flags' => BotSignals::DATACENTER]);
     analyticsVisit('driven', [...$used, 'quality_flags' => PresenceChecks::WEBDRIVER]);
     // A headless browser whose page never ran counts in none of them.
     analyticsVisit('headless', ['opened_at' => null, 'bot_flags' => BotSignals::HEADLESS]);
 
     $quality = analyticsQuery()->quality(analyticsFilter());
-    $sources = collect(analyticsQuery()->by(analyticsFilter(), AnalyticsDimension::Source)['rows'])->mapWithKeys(fn (array $row): array => [$row['keys']['source_key'] => [$row['visits'], $row['humanLike']]]);
+    $sources = collect(analyticsQuery()->by(analyticsFilter(), AnalyticsDimension::Source)['rows'])->mapWithKeys(fn (array $row): array => [$row['keys']['source_key'] => [$row['visits'], $row['measured'], $row['humanLike']]]);
 
-    expect(array_intersect_key($quality, array_flip(['opened', 'seen', 'datacenter', 'automated', 'humanLike'])))->toBe(['opened' => 4, 'seen' => 3, 'datacenter' => 1, 'automated' => 1, 'humanLike' => 1])
-        ->and($sources->sortKeys()->all())->toBe([AnalyticsSource::DIRECT => [2, 0], 'reddit:organic' => [2, 1]]);
+    expect(array_intersect_key($quality, array_flip(['opened', 'measured', 'seen', 'datacenter', 'automated', 'humanLike'])))->toBe(['opened' => 5, 'measured' => 4, 'seen' => 3, 'datacenter' => 1, 'automated' => 1, 'humanLike' => 1])
+        ->and($sources->sortKeys()->all())->toBe([AnalyticsSource::DIRECT => [2, 2, 0], 'reddit:organic' => [3, 2, 1]]);
 });
 
 it('counts the attempts played on the period’s visits, and the results their share buttons shared', function () {

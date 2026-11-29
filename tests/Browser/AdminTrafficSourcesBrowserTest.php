@@ -575,7 +575,7 @@ it('keeps every filter’s menu whole on the screen, a long campaign name and al
 it('swaps Sites & zones to the Quality columns, every cell under its heading, the page no wider at any width', function (int $width) {
     $today = CarbonImmutable::now('UTC')->startOfDay();
     $source = TrafficSource::factory()->create(['name' => 'PopAds main', 'block_level' => TrafficBlockLevel::Site]);
-    TrafficVisit::factory()->count(3)->create(['source_id' => $source->id, 'site_ref' => '40123', 'arrived_at' => $today->subDay()->setTime(10, 0), 'network_day' => $today->subDay()->toDateString(), 'opened_at' => $today->subDay()->setTime(10, 0), 'seen_at' => $today->subDay()->setTime(10, 0), 'engaged_at' => $today->subDay()->setTime(10, 0)]);
+    TrafficVisit::factory()->count(3)->create(['source_id' => $source->id, 'site_ref' => '40123', 'arrived_at' => $today->subDay()->setTime(10, 0), 'network_day' => $today->subDay()->toDateString(), 'opened_at' => $today->subDay()->setTime(10, 0), 'measured_at' => $today->subDay()->setTime(10, 0), 'seen_at' => $today->subDay()->setTime(10, 0), 'engaged_at' => $today->subDay()->setTime(10, 0)]);
     $page = visitAdminEditor('/admin/traffic-sources?view=sites', $width);
 
     waitForScript($page, "document.querySelector('[data-testid=\"traffic-list-columns\"]') !== null", true, 10.0);
