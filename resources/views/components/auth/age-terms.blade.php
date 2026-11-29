@@ -19,6 +19,6 @@
 @endphp
 
 <label for="{{ $id }}" {{ $attributes->class(['flex items-start gap-2']) }} data-testid="{{ $testid }}">
-    <input type="checkbox" id="{{ $id }}" name="age_terms" value="1" @if ($requiredWhen === null) required @else x-bind:required="{{ $requiredWhen }}" @endif @checked($checked) class="mt-1 size-4 shrink-0 rounded border-rg-border2 bg-rg-card text-rg-accent focus:ring-rg-accent" data-testid="{{ $testid }}-box">
+    <input type="checkbox" id="{{ $id }}" name="age_terms" value="1" @if ($requiredWhen === null) required @else x-bind:required="{{ $requiredWhen }}" @endif @checked($checked) class="mt-1 size-4 shrink-0 rounded border-rg-border2 bg-rg-card text-rg-accent checked:border-rg-accent checked:bg-rg-accent focus:ring-rg-accent" data-testid="{{ $testid }}-box">
     <span class="{{ $labelClass }}">{!! __('auth.register.age_terms', ['terms' => $link('pages.terms', __('auth.register.terms_link')), 'privacy' => $link('pages.privacy', __('auth.register.privacy_link'))]) !!}</span>
 </label>
