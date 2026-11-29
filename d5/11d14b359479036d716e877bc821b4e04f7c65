@@ -1,0 +1,47 @@
+bootstrap/app.php
+  s_4b9dc6ab6b25d3::t_1b201dfbec3986 31-32
+resources/views/pages/contact.blade.php
+  s_4b9dc6ab6b25d3::t_1b201dfbec3986 15,21
+resources/views/components/cookie-settings.blade.php
+  s_4b9dc6ab6b25d3::t_5de6dbbe8b0b58 3-8,14-36,40-48,53,55,61,63,66-69
+  s_4b9dc6ab6b25d3::t_1a0685a8513f0d 37
+tests/Feature/Privacy/MeasurementChoiceTest.php
+  s_4b9dc6ab6b25d3::t_ba4716d8543857 1-16,18-32,34-43,45-50,52-59,61-93
+  s_4b9dc6ab6b25d3::t_c02170a6976a01 17,33,44,51
+  s_4b9dc6ab6b25d3::t_52b668fe09e04f 60
+app/Http/Controllers/Privacy/MeasurementChoiceController.php
+  s_4b9dc6ab6b25d3::t_1b201dfbec3986 1-33
+app/Support/Privacy/MeasurementChoice.php
+  s_4b9dc6ab6b25d3::t_1b201dfbec3986 10-15,25-26
+app/Http/Requests/Privacy/MeasurementChoiceRequest.php
+  s_4b9dc6ab6b25d3::t_1b201dfbec3986 1-22
+app/Support/Games/Play/GameVisitorResolver.php
+  s_4b9dc6ab6b25d3::t_1b201dfbec3986 63-78
+resources/views/pages/static.blade.php
+  s_4b9dc6ab6b25d3::t_1b201dfbec3986 15,25
+routes/web.php
+  s_4b9dc6ab6b25d3::t_5de6dbbe8b0b58 8
+  s_4b9dc6ab6b25d3::t_1b201dfbec3986 86
+lang/en/ui.php
+  s_4b9dc6ab6b25d3::t_5de6dbbe8b0b58 352-353
+lang/ru/ui.php
+  s_4b9dc6ab6b25d3::t_5de6dbbe8b0b58 356-357
+resources/views/components/cookie-notice.blade.php
+  s_4b9dc6ab6b25d3::t_5de6dbbe8b0b58 4-7,12-15,25,30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "d511d14b359479036d716e877bc821b4e04f7c65",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
