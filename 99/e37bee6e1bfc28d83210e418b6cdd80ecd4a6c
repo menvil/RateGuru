@@ -1,0 +1,59 @@
+app/Http/Middleware/CaptureTrafficArrival.php
+  s_4b9dc6ab6b25d3::t_ba5a8b419fd11b 15,154-155,214
+tests/Pest.php
+  s_4b9dc6ab6b25d3::t_65200028f36974 15621
+resources/js/traffic.js
+  s_4b9dc6ab6b25d3::t_b913621782667c 112-113,220,367-370,373,378-384,391-392,419
+app/Support/Traffic/Capture/PresenceFacts.php
+  s_4b9dc6ab6b25d3::t_b913621782667c 11-12
+  s_4b9dc6ab6b25d3::t_e041af29f58599 48,108
+app/Http/Requests/Traffic/VisitSignalRequest.php
+  s_4b9dc6ab6b25d3::t_e041af29f58599 20
+tests/Feature/Traffic/VisitPresenceTest.php
+  s_4b9dc6ab6b25d3::t_65200028f36974 57,63,66,73
+app/Actions/Traffic/OpenTrafficVisitAction.php
+  s_4b9dc6ab6b25d3::t_ba5a8b419fd11b 115,202,256-257
+app/Queries/Traffic/TrafficReportQuery.php
+  s_4b9dc6ab6b25d3::t_c37500c2d392a7 648-649
+tests/Feature/Traffic/TrafficReportsTest.php
+  s_4b9dc6ab6b25d3::t_65200028f36974 111,119-120
+tests/Feature/Traffic/CaptureTrafficArrivalTest.php
+  s_4b9dc6ab6b25d3::t_65200028f36974 24,154-160
+docs/admin/traffic-sources.md
+  s_4b9dc6ab6b25d3::t_3816a522cbdb7e 359-363,458-459
+app/Support/Traffic/Reports/ReportFigures.php
+  s_4b9dc6ab6b25d3::t_c37500c2d392a7 45-46,79-80,111-112,161-162
+app/Services/Traffic/RequestSignals.php
+  s_4b9dc6ab6b25d3::t_ba5a8b419fd11b 28-29,31-40,48,62-71
+tests/Feature/Traffic/OpenTrafficVisitTest.php
+  s_4b9dc6ab6b25d3::t_b250514b51abb1 81
+  s_4b9dc6ab6b25d3::t_65200028f36974 25,74-80
+app/Support/Traffic/Capture/BotSignals.php
+  s_4b9dc6ab6b25d3::t_eca567b9dd9015 9-13,30-34,43-44,72-74,78-81,85-101,117-163
+tests/Feature/Traffic/VisitNetworkTest.php
+  s_4b9dc6ab6b25d3::t_8da9d53a252adc 30
+tests/Unit/Support/Traffic/CaptureClassifiersTest.php
+  s_4b9dc6ab6b25d3::t_65200028f36974 11-14,60,69-71,73,78-105
+tests/Browser/TrafficBeaconBrowserTest.php
+  s_4b9dc6ab6b25d3::t_a0ae4e8d139755 15,151-153
+  s_4b9dc6ab6b25d3::t_0c2f671f160250 148
+docs/architecture/traffic.md
+  s_4b9dc6ab6b25d3::t_3816a522cbdb7e 759-775
+  s_4b9dc6ab6b25d3::t_7884e3ea4fd646 782-783
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "99e37bee6e1bfc28d83210e418b6cdd80ecd4a6c",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
