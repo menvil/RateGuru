@@ -84,6 +84,7 @@ it('tells Client Hints that say another browser than the User-Agent does', funct
     'Edge on Windows, as it is' => ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0', ['sec-ch-ua' => '"Microsoft Edge";v="131", "Chromium";v="131"', 'sec-ch-ua-platform' => '"Windows"'], false],
     'a phone, as it is' => [CLASSIFIER_CHROME_PHONE, ['sec-ch-ua' => '"Chromium";v="131"', 'sec-ch-ua-mobile' => '?1', 'sec-ch-ua-platform' => '"Android"'], false],
     'a phone asking for the desktop site' => ['Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36', ['sec-ch-ua' => '"Chromium";v="131"', 'sec-ch-ua-mobile' => '?0', 'sec-ch-ua-platform' => '"Android"'], false],
+    'a Googlebook, an Android laptop that names itself ChromeOS' => ['Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36', ['sec-ch-ua' => '"Chromium";v="131"', 'sec-ch-ua-mobile' => '?0', 'sec-ch-ua-platform' => '"Android"'], false],
     'a system it keeps to itself' => [CLASSIFIER_CHROME_WINDOWS, ['sec-ch-ua' => '"Chromium";v="131"', 'sec-ch-ua-platform' => '"Unknown"'], false],
     'Firefox, which sends none' => ['Mozilla/5.0 (Windows NT 10.0; rv:133.0) Gecko/20100101 Firefox/133.0', [], false],
     'Windows on a Linux machine' => [CLASSIFIER_CHROME_WINDOWS, ['sec-ch-ua' => '"Chromium";v="131"', 'sec-ch-ua-platform' => '"Linux"'], true],
@@ -102,6 +103,8 @@ it('tells a request for a page opened as one from a script’s fetch, an image o
     'a script’s fetch' => [['sec-fetch-mode' => 'cors', 'sec-fetch-dest' => 'empty'], BotSignals::NOT_A_PAGE],
     'an image' => [['sec-fetch-mode' => 'no-cors', 'sec-fetch-dest' => 'image'], BotSignals::NOT_A_PAGE],
     'inside a frame' => [['sec-fetch-mode' => 'navigate', 'sec-fetch-dest' => 'iframe'], BotSignals::NOT_A_PAGE],
+    'a wire:navigate move, which fetches the page' => [['sec-fetch-mode' => 'cors', 'sec-fetch-dest' => 'empty', 'sec-fetch-site' => 'same-origin', 'x-livewire-navigate' => '1'], 0],
+    'another site’s fetch calling itself one' => [['sec-fetch-mode' => 'cors', 'sec-fetch-dest' => 'empty', 'sec-fetch-site' => 'cross-site', 'x-livewire-navigate' => '1'], BotSignals::NOT_A_PAGE],
 ]);
 
 it('finds the unpaid channel a visit came through', function (?string $referrer, bool $result, ?string $route, ?string $agent, TrafficChannel $channel, ?string $origin) {

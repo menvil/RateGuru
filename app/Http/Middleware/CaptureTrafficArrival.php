@@ -12,7 +12,6 @@ use App\Support\Analytics\UtmTags;
 use App\Support\Games\Play\GameVisitorResolver;
 use App\Support\Observability\DomainLogger;
 use App\Support\Traffic\Capture\ArrivalToken;
-use App\Support\Traffic\Capture\BotSignals;
 use App\Support\Traffic\Capture\ChannelClassifier;
 use App\Support\Traffic\Capture\TrafficArrival;
 use Carbon\CarbonImmutable;
@@ -152,7 +151,7 @@ final class CaptureTrafficArrival
             ...self::postOf($request, $route),
             ...($tags === [] ? [] : ['tags' => $tags]),
             // What only this request shows — a page drawn inside a frame — for the visit its script's call records.
-            ...(($page = BotSignals::ofPage(['sec-fetch-mode' => $request->headers->get('sec-fetch-mode'), 'sec-fetch-dest' => $request->headers->get('sec-fetch-dest')])) === 0 ? [] : ['page_flags' => $page]),
+            ...(($page = app(RequestSignals::class)->pageFlags()) === 0 ? [] : ['page_flags' => $page]),
         ], $this->visitors->ensureBrowserHash(), CarbonImmutable::now('UTC')->getTimestamp()));
 
         return ! $onGame;

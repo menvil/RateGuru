@@ -86,8 +86,9 @@ final class BotSignals
      * What only the request for a page itself can show: a browser opening a
      * page asks for it as a navigation (Sec-Fetch-Mode: navigate) of a
      * document of its own (Sec-Fetch-Dest: document). A script's fetch, an
-     * image or a frame asks otherwise. A browser that sends neither header
-     * says nothing here (of() marks a Chromium one).
+     * image or a frame asks otherwise. So does a wire:navigate move, which
+     * fetches the page from the site's own page — and is one. A browser that
+     * sends neither header says nothing here (of() marks a Chromium one).
      *
      * @param  array<string, string|null>  $headers  lower-case header name => value
      */
@@ -95,6 +96,10 @@ final class BotSignals
     {
         $mode = strtolower(trim((string) ($headers['sec-fetch-mode'] ?? '')));
         $dest = strtolower(trim((string) ($headers['sec-fetch-dest'] ?? '')));
+
+        if (($headers['x-livewire-navigate'] ?? null) !== null && strtolower(trim((string) ($headers['sec-fetch-site'] ?? ''))) === 'same-origin') {
+            return 0;
+        }
 
         return ($mode !== '' && $mode !== 'navigate') || ($dest !== '' && $dest !== 'document') ? self::NOT_A_PAGE : 0;
     }
@@ -147,7 +152,8 @@ final class BotSignals
         $systems = match (true) {
             stripos($agent, 'Android') !== false => ['android'],
             stripos($agent, 'Windows') !== false => ['windows'],
-            stripos($agent, 'CrOS') !== false => ['chrome os', 'chromium os'],
+            // A Googlebook, a laptop running Android, names itself ChromeOS.
+            stripos($agent, 'CrOS') !== false => ['chrome os', 'chromium os', 'android'],
             stripos($agent, 'Macintosh') !== false || stripos($agent, 'Mac OS X') !== false => ['macos'],
             stripos($agent, 'Linux') !== false => ['linux', 'android'],
             default => null,

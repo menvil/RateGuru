@@ -28,10 +28,16 @@ final readonly class RequestSignals
         return $this->signals(0);
     }
 
-    /** The signals of a request for a page itself, as a paid click is: with what only such a request shows (BotSignals::ofPage()). */
+    /** The signals of a request for a page itself, as a paid click is: with what only such a request shows (pageFlags()). */
     public function readPage(): VisitorSignals
     {
-        return $this->signals(BotSignals::ofPage($this->headers()));
+        return $this->signals($this->pageFlags());
+    }
+
+    /** What only a request for a page itself shows: not opened as one (BotSignals::ofPage()). */
+    public function pageFlags(): int
+    {
+        return BotSignals::ofPage($this->headers());
     }
 
     private function signals(int $pageFlags): VisitorSignals
@@ -64,7 +70,7 @@ final readonly class RequestSignals
     {
         $headers = [];
 
-        foreach (['sec-purpose', 'purpose', 'x-moz', 'x-purpose', 'sec-ch-ua', 'sec-ch-ua-mobile', 'sec-ch-ua-platform', 'sec-fetch-mode', 'sec-fetch-dest', 'accept-language'] as $name) {
+        foreach (['sec-purpose', 'purpose', 'x-moz', 'x-purpose', 'sec-ch-ua', 'sec-ch-ua-mobile', 'sec-ch-ua-platform', 'sec-fetch-mode', 'sec-fetch-dest', 'sec-fetch-site', 'x-livewire-navigate', 'accept-language'] as $name) {
             $headers[$name] = $this->request->headers->get($name);
         }
 

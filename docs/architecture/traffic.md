@@ -758,8 +758,10 @@ as `datacenters`.
 
 `BotSignals::NOT_A_PAGE` (64) is what only the request for the page itself
 shows (`BotSignals::ofPage()`): a Sec-Fetch-Mode other than `navigate` or a
-Sec-Fetch-Dest other than `document` — a script's fetch, an image, a frame.
-A paid click reads it from its own request (`RequestSignals::readPage()`);
+Sec-Fetch-Dest other than `document` — a script's fetch, an image, a frame;
+a `wire:navigate` move fetches its page too, so a same-origin request with
+`X-Livewire-Navigate` is one. A paid click reads it from its own request
+(`RequestSignals::readPage()`);
 an unpaid page carries it in its token (`page_flags`), and the visit its
 script's call records takes it. A browser that sends neither header says
 nothing; a Chromium one that leaves out Sec-Fetch-Mode, which it sends with
@@ -768,7 +770,8 @@ its hints is. `BotSignals::HINTS_MISMATCH` (128) is Client Hints that say
 another browser than the User-Agent: hints from a browser that sends none
 (Safari, Firefox, anything on iOS), another major version of Chromium,
 another system (a phone asking for the desktop site sends a Linux
-User-Agent with its Android hints, which is no contradiction), or a phone's
+User-Agent with its Android hints, and a Googlebook — an Android laptop — a
+ChromeOS one, which are no contradiction), or a phone's
 User-Agent whose hints say it is no phone, or the other way round — as a
 real Chrome whose User-Agent a script set gives away. `flagMetrics()` counts
 them as `not_pages` and `hint_mismatches`.
