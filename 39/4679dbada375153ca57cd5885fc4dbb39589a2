@@ -1,0 +1,39 @@
+app/Services/Media/MediaOrphanScanner.php
+  s_4b9dc6ab6b25d3::t_85b6330169b2c8 40-43,46
+docs/architecture/media.md
+  s_4b9dc6ab6b25d3::t_23f690b6b67f1a 1040-1049
+tests/Feature/Actions/FinalizedRemovalMediaTest.php
+  s_4b9dc6ab6b25d3::t_abcd5070831cb6 6,10,91-113
+app/Support/Observability/SentryPrivacy.php
+  s_4b9dc6ab6b25d3::t_1b9db4cf1165cc 5,11-17,35-43,65-70,84,94-98,106-121,123
+  s_4b9dc6ab6b25d3::t_48db5af2774d59 122,124
+routes/console.php
+  s_4b9dc6ab6b25d3::t_9c72a9e1149c34 23-27
+docs/observability/external-integrations.md
+  s_4b9dc6ab6b25d3::t_23f690b6b67f1a 46,48-52
+app/Console/Commands/MediaWithdrawRemovedCommand.php
+  s_4b9dc6ab6b25d3::t_9c72a9e1149c34 1-53
+app/Services/Media/MediaReferenceChecker.php
+  s_4b9dc6ab6b25d3::t_abcd5070831cb6 5
+  s_4b9dc6ab6b25d3::t_48db5af2774d59 54-58,64
+app/Services/Media/MediaLifecycleService.php
+  s_4b9dc6ab6b25d3::t_85b6330169b2c8 340
+tests/Feature/Observability/SentryServedRequestPrivacyTest.php
+  s_4b9dc6ab6b25d3::t_abcd5070831cb6 4-5,9-13,39-66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "394679dbada375153ca57cd5885fc4dbb39589a2",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
