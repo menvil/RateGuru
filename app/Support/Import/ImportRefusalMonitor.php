@@ -75,10 +75,12 @@ final class ImportRefusalMonitor
     /**
      * The reason as it is logged and reported: yt-dlp's own words may quote
      * the page it asked for, so any link in them is shown as the link is.
+     * A link runs to the next space or quote — parentheses included, which
+     * a path may carry — so no part of its query is left behind.
      */
     private static function said(string $reason): string
     {
-        $said = preg_replace_callback('#https?://[^\s<>"\'()]+#i', fn (array $match): string => self::shown($match[0]), $reason);
+        $said = preg_replace_callback('#https?://[^\s<>"\']+#i', fn (array $match): string => self::shown($match[0]), $reason);
 
         return mb_strimwidth($said ?? '', 0, 500, '…');
     }

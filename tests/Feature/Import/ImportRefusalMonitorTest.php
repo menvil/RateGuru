@@ -52,6 +52,15 @@ it('reports a link quoted in the reason without its query, fragment or credentia
     Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context): bool => ! str_contains($context['reason'], 'token') && ! str_contains($context['reason'], 'secret'));
 });
 
+it('reports a link with parentheses in its path, quoted in the reason, without its query', function () {
+    Log::spy();
+
+    app(ImportRefusalMonitor::class)->record('https://x.com/a/status/1', 'ERROR: [twitter] 1: Unable to download https://api.x.com/graphql/q(foo)?token=abc (HTTP Error 429: Too Many Requests)');
+
+    Exceptions::assertReported(fn (ImportSiteRefusingException $exception): bool => $exception->getMessage() === 'x.com refused https://x.com/a/status/1 (ERROR: [twitter] 1: Unable to download https://api.x.com/graphql/q(foo) (HTTP Error 429: Too Many Requests)); it may be blocking this server.');
+    Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context): bool => ! str_contains($context['reason'], 'token'));
+});
+
 it('counts a refusal the transport raises itself, from a transfer that broke off after the site said no', function () {
     bindFakeHostResolver(['news.example.org' => ['93.184.216.40']]);
     app()->instance(ImportHttpTransport::class, new class implements ImportHttpTransport
