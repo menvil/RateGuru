@@ -77,10 +77,10 @@ php artisan migrate
 ln -sfn ../storage/app/public public/storage
 ```
 
-If `public/storage` is a folder rather than a link, `ln` puts the link inside
-it instead: move what the folder holds into `storage/app/public` and remove it
-first. `composer setup` stops with that message rather than go on without a
-link.
+If `public/storage` is a file or a folder rather than a link, move it out of
+the way first: `ln` replaces a file without asking, and puts the link inside a
+folder instead. Move what a folder holds into `storage/app/public`, then remove
+it. `composer setup` stops on either rather than go on without a link.
 
 The hosts make their own link at every deploy, to the target's shared storage;
 this one is for a local checkout only.
