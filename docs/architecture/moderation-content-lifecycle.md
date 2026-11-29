@@ -36,7 +36,12 @@ VISIBLE/PUBLISHED --hide--> HIDDEN (reversible, forever)
   exposed publicly. Sets only `moderation_removed_at` (posts also
   normalize `needs_review` — finalization is a completed moderation
   decision) and writes exactly one log with the honest derived transition
-  `hidden -> removal_finalized`. Nothing is physically deleted.
+  `hidden -> removal_finalized`. Nothing is physically deleted, but once
+  it is committed a post's picture leaves the public disk, so its address
+  stops answering (`MediaLifecycleService::withdraw()`, docs/architecture/media.md
+  "Withdrawn pictures"): the files and their rows move to the private disk
+  and wait there for the post's purge. A picture something else still shows
+  stays; a failure is reported and never undoes the decision.
   Irreversible in the normal lifecycle: both Restore actions reject a
   finalized row, `DeleteCommentAction` refuses to pull a finalized comment
   into ordinary author cleanup, and there is no "unfinalize".

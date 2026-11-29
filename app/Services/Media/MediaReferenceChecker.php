@@ -48,6 +48,24 @@ class MediaReferenceChecker
     }
 
     /**
+     * Whether anything may still show the asset: everything isReferenced()
+     * counts but a post whose removal a moderator finalised, which never
+     * returns publicly (FinalizePostRemovalAction) — the test
+     * MediaLifecycleService::withdraw() takes a picture off the public disk
+     * by. Its references stay: purging still waits for that post.
+     */
+    public function isServedBeyondRemovedPosts(MediaAsset $asset): bool
+    {
+        return Post::withTrashed()->where('image_asset_id', $asset->id)->whereNull('moderation_removed_at')->exists()
+            || User::where('avatar_asset_id', $asset->id)->exists()
+            || StudioPlan::query()->where('image_asset_id', $asset->id)->exists()
+            || Game::query()->where('cover_asset_id', $asset->id)->exists()
+            || GameRoundOption::query()->where('asset_id', $asset->id)->exists()
+            || GameResultProfile::query()->where('share_asset_id', $asset->id)->exists()
+            || $asset->gameVersions()->exists();
+    }
+
+    /**
      * Batched form of isReferenced(), for chunked reporting callers
      * (media:audit) that would otherwise issue a query per source and asset.
      * One query per source, regardless of how many ids are passed — and none

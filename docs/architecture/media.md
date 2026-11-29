@@ -1026,6 +1026,21 @@ grace period (`MEDIA_PURGE_GRACE_DAYS`, default 7 days,
 is a recovery window against mistakes and races, not a user-facing undo
 feature.
 
+**Withdrawn pictures**: once a moderator finalises a post's removal
+(`FinalizePostRemovalAction`), `MediaLifecycleService::withdraw()` takes its
+picture off the public disk, so its address stops answering rather than
+whenever the post is purged. The master and every variant are copied to the
+private disk under `media/withdrawn/` (`WITHDRAWN_DIRECTORY`, the public path
+kept beneath it), the asset and variant rows are moved to those copies in one
+transaction — the asset made `Private`, which no URL resolver serves — and
+only then are the public files deleted: a failure before the rows move takes
+the copies back. Nothing is soft-deleted or purged: the post still
+references its picture, `media:audit` finds every file where its row says,
+and the post's purge deletes the files from the private disk. A picture
+anything but finalised posts still shows
+(`MediaReferenceChecker::isServedBeyondRemovedPosts()`) stays where it is; so
+does one already private, and one whose purge lock is held.
+
 **`MediaReferenceChecker`** (`app/Services/Media/MediaReferenceChecker.php`)
 is the single source of truth for "is this asset still owned by anything" —
 checked against the only three real FK usages that exist anywhere in this app:

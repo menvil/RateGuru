@@ -42,7 +42,11 @@ artifact's own `release.json`, so it can never drift from what is running.
   which `ExceptionContextBuilder` builds and `SensitiveDataRedactor` redacts,
   and which the SDK attaches as `exception_context`;
 - `user_id` again as the Sentry user ID — the maximum identity ever sent, with
-  `send_default_pii` off so the SDK collects no email, username or IP itself.
+  `send_default_pii` off so the SDK collects no email, username or IP itself;
+- the request being served as far as its path only: `max_request_body_size`
+  is `never`, so no form a person sent goes with an error, and
+  `SentryPrivacy` drops the query string and fragment, where a click's ID or
+  a reset token rides, from every event and transaction.
 
 **Local development and CI:** no DSN, so Sentry is inert and the application
 behaves identically. Tests never reach the network.

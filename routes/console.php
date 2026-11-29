@@ -161,6 +161,12 @@ Schedule::command('disposable:update')->weekly()->withoutOverlapping();
 // Staff, Personas and Google or Facebook sign-ins are never among them.
 Schedule::command('users:purge-unconfirmed')->daily()->withoutOverlapping();
 
+// What has no use once its moment passed (docs/legal/data-inventory.md):
+// password reset tokens past their hour, and failed queue jobs — a contact
+// message among them — after 30 days.
+Schedule::command('auth:clear-resets')->daily()->withoutOverlapping();
+Schedule::command('queue:prune-failed --hours=720')->daily()->withoutOverlapping();
+
 // Content Studio's dispatcher (docs/architecture/studio-plans.md, "Running a
 // plan"): sends the approved plans' actions that are due and sends again
 // those lost on their way. The schedule and the recovery: an approval, a run
