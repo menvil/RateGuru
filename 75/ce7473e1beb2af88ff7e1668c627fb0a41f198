@@ -1,0 +1,47 @@
+docs/architecture/analytics.md
+  s_4b9dc6ab6b25d3::t_ae9b1160540536 345-361
+app/Filament/Pages/Analytics/CampaignsTab.php
+  s_4b9dc6ab6b25d3::t_21949c7f4bc6a5 714
+app/Queries/Traffic/TrafficReportQuery.php
+  s_4b9dc6ab6b25d3::t_19a35535621dec 673-674,679,681-712
+app/Queries/Analytics/AnalyticsVisitsQuery.php
+  s_4b9dc6ab6b25d3::t_d716bef1de6477 162,497,525,544,792-793,795,1061,1064
+  s_4b9dc6ab6b25d3::t_940ff0427eaf1e 14,337,353-357,364-372,382-384,401-405,961,1140,1171,1175-1197
+database/migrations/2026_11_29_100000_add_visit_quality_to_analytics_tables.php
+  s_4b9dc6ab6b25d3::t_d1c8031c11aaa2 1-43
+resources/views/filament/pages/analytics/overview.blade.php
+  s_4b9dc6ab6b25d3::t_3f6538148c6209 155
+docs/design/admin/design-contract.md
+  s_4b9dc6ab6b25d3::t_ae9b1160540536 1581
+  s_4b9dc6ab6b25d3::t_fb66aa9a1a5436 1500
+tests/Feature/Analytics/GrowthAnalyticsPageTest.php
+  s_4b9dc6ab6b25d3::t_15fb35e4f9319b 20,452-470,498-499,515
+app/Support/Analytics/AnalyticsVisitRow.php
+  s_4b9dc6ab6b25d3::t_e5d26250533060 7,32,45,57,158-159,229-234
+app/Filament/Pages/Analytics/OverviewTab.php
+  s_4b9dc6ab6b25d3::t_3f6538148c6209 241,250-254,270,282-283,291,305,346,363,370-400
+  s_4b9dc6ab6b25d3::t_21949c7f4bc6a5 240,317
+tests/Feature/Queries/AnalyticsVisitsQueryTest.php
+  s_4b9dc6ab6b25d3::t_26d8642b2320f7 518
+  s_4b9dc6ab6b25d3::t_a66125e572f6f9 16,497-501,505-517
+resources/css/filament/admin/components.css
+  s_4b9dc6ab6b25d3::t_3f6538148c6209 18790-18791
+app/Queries/Analytics/AnalyticsCellsQuery.php
+  s_4b9dc6ab6b25d3::t_e82d7c66ebbccf 59-63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "75ce7473e1beb2af88ff7e1668c627fb0a41f198",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
