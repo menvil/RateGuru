@@ -4,6 +4,7 @@ namespace App\Support\Import;
 
 use App\Enums\MediaTool;
 use App\Exceptions\Import\ImportFetchException;
+use App\Exceptions\Import\YtDlpChallengeUnsolvedException;
 use App\Services\Media\MediaToolRunner;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\Process\ExecutableFinder;
@@ -49,6 +50,8 @@ final class YtDlp
             '--',
             $url,
         ], max(1, $timeoutSeconds ?? (int) config('import.ytdlp.probe_timeout_seconds')));
+
+        self::reportUnsolvedChallenge($extractor, $result->errorOutput);
 
         if (! $result->succeeded()) {
             // yt-dlp's own answer for a post with no video in it — an
@@ -175,6 +178,8 @@ final class YtDlp
             throw $exception;
         }
 
+        self::reportUnsolvedChallenge($extractor, $result->errorOutput);
+
         if (! $result->succeeded()) {
             $this->isolation->take($directory, null);
 
@@ -212,7 +217,38 @@ final class YtDlp
             '--use-extractors', $extractor,
             '--no-playlist',
             '--socket-timeout', '15',
+            ...self::jsRuntime(),
         ];
+    }
+
+    /**
+     * The pinned Deno, for YouTube's player challenge: named, as ffmpeg is,
+     * since a worker's PATH need not lead to it. Where none is found yt-dlp
+     * is asked as before, and says it found no runtime.
+     *
+     * @return list<string>
+     */
+    private static function jsRuntime(): array
+    {
+        $configured = (string) config('import.ytdlp.deno_binary', 'deno');
+        $found = str_contains($configured, '/')
+            ? (is_file($configured) && is_executable($configured) ? $configured : null)
+            : (new ExecutableFinder)->find($configured, null, (array) config('media.video.search_directories', []));
+
+        return $found === null ? [] : ['--js-runtimes', 'deno:'.$found];
+    }
+
+    /**
+     * A site's JavaScript challenge yt-dlp could not solve — no runtime found,
+     * or Deno failing at it — is reported, whatever came of the run: YouTube
+     * then lists fewer formats, and in time none. yt-dlp says so on stderr
+     * even when it goes on with what it has.
+     */
+    private static function reportUnsolvedChallenge(string $extractor, string $errorOutput): void
+    {
+        if (preg_match('/^.*(?:No supported JavaScript runtime could be found|challenge solving failed|Error running deno process).*$/mi', $errorOutput, $line) === 1) {
+            report(YtDlpChallengeUnsolvedException::of($extractor, mb_substr(trim($line[0]), 0, 300)));
+        }
     }
 
     /**
