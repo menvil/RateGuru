@@ -59,6 +59,7 @@
             "@php -r \"file_exists('.env') || copy('.env.example', '.env');\"",
             "@php artisan key:generate",
             "@php artisan migrate --force",
+            "@php -r \"if (is_link('public/storage') && ! unlink('public/storage')) { fwrite(STDERR, 'Could not remove the old public/storage link.'.PHP_EOL); exit(1); } if (file_exists('public/storage')) { fwrite(STDERR, 'public/storage is a file or a folder, not a link: move it out of the way (what a folder holds into storage/app/public) and run this again.'.PHP_EOL); exit(1); } if (! symlink('../storage/app/public', 'public/storage')) { fwrite(STDERR, 'Could not link public/storage to ../storage/app/public.'.PHP_EOL); exit(1); }\"",
             "npm install --ignore-scripts",
             "npm run build"
         ],
