@@ -759,7 +759,11 @@ gives each as a share of the visits. Sites & zones shows them under
 sort and filter), with “—” where no page measured on the filters and the
 switch is off. `TrafficReachQuery` counts seen and used visits per slice too,
 and On the way here shows them between Opened and Started while pages measure
-or where some did.
+or where some did. `PresenceFactsView::lines()` reads a visit's
+`traffic_visit_details.presence` as label–value lines, whether it looks like
+a person's (`VisitQuality::isHumanLike()`) first; Logs → Clicks and a
+journey's visit step (`JourneyQuery` reads the details' `presence`) fold them
+under the visit's signs (`traffic-sources/visit-facts.blade.php`).
 
 `BotSignals::DATACENTER` (32) is set from the address's network, not the
 request: `RequestSignals` asks `NetworkLookup` (docs/architecture/geo.md,

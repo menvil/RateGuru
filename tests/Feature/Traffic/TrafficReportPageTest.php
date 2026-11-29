@@ -1311,6 +1311,19 @@ it('names in Logs → Clicks each sign of a bot a click carried', function () {
         ->assertSee('Not opened · headless browser · burst from one address');
 });
 
+it('folds what a click’s landing page measured under its signs in Logs → Clicks, and nothing for a click whose page never reported', function () {
+    $measured = TrafficVisit::factory()->create(['source_id' => $this->source->id, 'arrived_at' => now()->subHour(), 'seen_at' => now(), 'engaged_at' => now()]);
+    TrafficVisitDetail::query()->forceCreate(['visit_id' => $measured->id, 'landing_path' => '/games/x', 'presence' => ['visible_at_start' => true, 'input_kind' => 'touch', 'to_input_ms' => 900, 'inputs' => 1, 'time_zone' => 'Europe/Berlin'], 'created_at' => now()]);
+    $silent = TrafficVisit::factory()->create(['source_id' => $this->source->id, 'arrived_at' => now()->subHours(2)]);
+    TrafficVisitDetail::query()->forceCreate(['visit_id' => $silent->id, 'landing_path' => '/games/y', 'created_at' => now()]);
+
+    $html = Livewire::withQueryParams(['tab' => 'logs', 'log' => 'clicks'])->test(TrafficSourcesPage::class)->call('load')
+        ->assertSeeInOrder(['Facts the page measured', 'Looks like a person', 'Yes', 'First input', 'A touch, 0.9 s after it was on screen', 'Time zone', 'Berlin'])
+        ->html();
+
+    expect(substr_count($html, 'data-testid="traffic-log-click-facts"'))->toBe(1);
+});
+
 it('shows a click’s spend under a cent in full, and says on hovering where it comes from', function () {
     $api = TrafficSource::factory()->create(['name' => 'ExoClick API', 'link_key' => 'exo', 'spend_mode' => 'api']);
     $click = fn (TrafficSource $source, array $spend): TrafficVisit => TrafficVisit::factory()->create(['source_id' => $source->id, 'arrived_at' => now()->subHour(), ...$spend]);

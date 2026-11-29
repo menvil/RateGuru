@@ -15281,6 +15281,44 @@
         color: var(--rg-admin-text-secondary);
     }
 
+    /* What a visit's landing page measured, folded under its signs in Logs and in a journey. */
+    .rg-admin-traffic__facts {
+        margin-top: 4px;
+    }
+
+    .rg-admin-traffic__facts-toggle {
+        cursor: pointer;
+        width: fit-content;
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        font-weight: var(--rg-admin-weight-medium);
+        color: var(--rg-admin-text-primary);
+    }
+
+    .rg-admin-traffic__facts-list {
+        display: grid;
+        gap: 2px;
+        margin: 6px 0 0;
+    }
+
+    .rg-admin-traffic__facts-line {
+        display: grid;
+        grid-template-columns: minmax(120px, max-content) minmax(0, 1fr);
+        gap: 8px;
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+    }
+
+    .rg-admin-traffic__facts-line > dt {
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-traffic__facts-line > dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+        color: var(--rg-admin-text-secondary);
+    }
+
     /* Under a field a note is its hint, the size of the kit's hint beside it. */
     .rg-admin-field > .rg-admin-traffic__note {
         font-size: var(--rg-admin-text-micro);

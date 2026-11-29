@@ -22,6 +22,8 @@ use App\Support\Analytics\AnalyticsSource;
 use App\Support\Analytics\JourneyTimeline;
 use App\Support\Traffic\Capture\BotSignals;
 use App\Support\Traffic\Capture\PresenceChecks;
+use App\Support\Traffic\Capture\PresenceFactsView;
+use App\Support\Traffic\Capture\VisitQuality;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -143,7 +145,7 @@ final class JourneyQuery
     {
         $most = JourneyTimeline::MOST_STEPS;
         $visits = $browsers === [] ? collect() : TrafficVisit::query()->whereIn('visitor_hash', $browsers)
-            ->with('detail:visit_id,landing_path,referrer_host')
+            ->with('detail:visit_id,landing_path,referrer_host,presence')
             ->orderByDesc('arrived_at')->orderByDesc('id')->limit($most + 1)->get(self::VISIT_COLUMNS);
         $cut = $visits->count() > $most;
         $visits = $visits->take($most);
@@ -182,18 +184,18 @@ final class JourneyQuery
         // The visits the sign-up names, when they aren't among those read; and the very first, when only the latest were.
         $read = $visits->pluck('id')->all();
         $named = array_values(array_diff(array_filter([$attribution?->credited_visit_id, $attribution?->expired_visit_id]), $read));
-        $credited = $named === [] ? collect() : TrafficVisit::query()->whereKey($named)->with('detail:visit_id,landing_path,referrer_host')->get(self::VISIT_COLUMNS);
+        $credited = $named === [] ? collect() : TrafficVisit::query()->whereKey($named)->with('detail:visit_id,landing_path,referrer_host,presence')->get(self::VISIT_COLUMNS);
         // The attempt the sign-up is credited to, when it isn't among those read: older than the latest, it is still what the account is credited to.
         $creditedAttemptId = $attribution?->credited_attempt_id;
         $creditedAttempt = $creditedAttemptId === null || $attempts->contains('id', $creditedAttemptId) ? null
             : GameAttempt::query()->whereKey($creditedAttemptId)->first(self::ATTEMPT_COLUMNS);
-        $first = $cut && $browsers !== [] ? TrafficVisit::query()->whereIn('visitor_hash', $browsers)->with('detail:visit_id,landing_path,referrer_host')
+        $first = $cut && $browsers !== [] ? TrafficVisit::query()->whereIn('visitor_hash', $browsers)->with('detail:visit_id,landing_path,referrer_host,presence')
             ->orderBy('arrived_at')->orderBy('id')->first(self::VISIT_COLUMNS) : null;
         // The last non-direct touch, which may be older than the visits read: the latest visit that began a session from somewhere named.
         $lastNamed = $cut && $browsers !== [] ? TrafficVisit::query()->whereIn('visitor_hash', $browsers)
             ->where(fn (Builder $query) => $query->whereColumn('entry_visit_id', 'id')->orWhereNull('entry_visit_id'))
             ->whereNotIn('source_key', [AnalyticsSource::DIRECT, AnalyticsSource::INTERNAL])
-            ->with('detail:visit_id,landing_path,referrer_host')
+            ->with('detail:visit_id,landing_path,referrer_host,presence')
             ->orderByDesc('arrived_at')->orderByDesc('id')->first(self::VISIT_COLUMNS) : null;
 
         $periods = $assignments->isEmpty() ? collect() : GameTrafficPeriod::query()->whereKey($assignments->pluck('period_id')->unique()->all())
@@ -400,6 +402,7 @@ final class JourneyQuery
             'flags' => [...BotSignals::words((int) $visit->bot_flags), ...PresenceChecks::words((int) $visit->quality_flags)],
             'onScreen' => $visit->seen_at?->utc(),
             'engagedAt' => $visit->engaged_at?->utc(),
+            'facts' => PresenceFactsView::lines($detail->presence ?? [], VisitQuality::isHumanLike((int) $visit->bot_flags, (int) $visit->quality_flags, $visit->seen_at !== null, $visit->engaged_at !== null)),
         ];
     }
 

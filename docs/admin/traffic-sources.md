@@ -432,7 +432,13 @@ about the browser contradicts what it says it is:
 
 None of them alone proves a bot — a VPN moves an address, a privacy browser
 hides its zone — so they are counted, not acted on. Logs → Clicks and
-Journeys show **seen**, **engaged** and each finding on a visit.
+Journeys show **seen**, **engaged** and each finding on a visit, and under
+them **Facts the page measured**: whether the visit looks like a person's,
+then what the page reported — on screen when it began, how long until it was
+and until it loaded, how long on screen, the first input and how many, the
+time zone, languages, system, screen and window, touch points, cores and
+memory, graphics, WebDriver, automation marks, BotD and a frame. Kept 90
+days, as a visit's details are; a journey shows them for each of its visits.
 
 **On the way here** adds two steps between opening the page and starting the
 game: **Seen on screen** and **Touched, clicked, typed or scrolled**. They
