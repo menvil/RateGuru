@@ -348,7 +348,7 @@ return [
     'cookie_notice' => [
         'label' => 'Cookie',
         'text' => 'Мы используем cookie, чтобы считать посещения.',
-        'short' => 'Cookie помогают нам считать посещения.',
+        'short' => 'Cookie помогают считать посещения.',
         'settings' => 'Настройки',
         'ok' => 'OK',
     ],
