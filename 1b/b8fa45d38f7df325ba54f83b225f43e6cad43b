@@ -1,0 +1,74 @@
+tests/Pest.php
+  s_4b9dc6ab6b25d3::t_7629d70db66da9 16072,16077
+tests/Feature/Traffic/TrafficReportPageTest.php
+  s_4b9dc6ab6b25d3::t_7629d70db66da9 171-172,188-190,192-193,195-200,784,786,789,791-792
+app/Queries/Analytics/AnalyticsVisitsQuery.php
+  s_4b9dc6ab6b25d3::t_9602609f0752ed 162,337,354,368-369,371,404,500,528,547,795-796,798,964,1065,1068,1144,1175,1179,1187,1197
+tests/Browser/AdminTrafficSourcesBrowserTest.php
+  s_4b9dc6ab6b25d3::t_f93a865db8eaaa 578
+tests/Feature/Analytics/GrowthAnalyticsPageTest.php
+  s_4b9dc6ab6b25d3::t_7629d70db66da9 453-454,456-457,467,469-471,501
+docs/architecture/traffic.md
+  s_4b9dc6ab6b25d3::t_0143a51c93090c 751-754,759-768
+tests/Unit/Support/Traffic/SiteZoneListTest.php
+  s_4b9dc6ab6b25d3::t_7629d70db66da9 97
+database/migrations/2026_11_29_100000_add_measured_at_to_traffic_visits_table.php
+  s_4b9dc6ab6b25d3::t_3896a490e9019e 1-30
+app/Queries/Traffic/TrafficReachQuery.php
+  s_4b9dc6ab6b25d3::t_9a36517bc18970 176,200,213,230,322-323,342
+database/migrations/2026_11_29_100100_add_visit_quality_to_analytics_tables.php
+  s_4b9dc6ab6b25d3::t_3896a490e9019e 3,6,13-16,20-21,24,34,40-42,48,52
+app/Actions/Traffic/RecordVisitPresenceAction.php
+  s_4b9dc6ab6b25d3::t_3896a490e9019e 19-20,75
+app/Models/TrafficVisit.php
+  s_4b9dc6ab6b25d3::t_85c972daf5738b 56,156
+resources/views/filament/pages/traffic-sources/presence-cells.blade.php
+  s_4b9dc6ab6b25d3::t_9a36517bc18970 8-10,14,19-20,23-25,27
+app/Filament/Pages/Analytics/CampaignsTab.php
+  s_4b9dc6ab6b25d3::t_9602609f0752ed 714
+app/Queries/Traffic/TrafficReportQuery.php
+  s_4b9dc6ab6b25d3::t_85c972daf5738b 663-664,677
+app/Support/Traffic/Reports/ReachFigures.php
+  s_4b9dc6ab6b25d3::t_9a36517bc18970 13-14,30,43
+tests/Feature/Traffic/VisitPresenceTest.php
+  s_4b9dc6ab6b25d3::t_7629d70db66da9 61,77-83
+app/Support/Traffic/Reports/ReachTally.php
+  s_4b9dc6ab6b25d3::t_9a36517bc18970 23,54,252
+app/Support/Traffic/Reports/ReportFigures.php
+  s_4b9dc6ab6b25d3::t_85c972daf5738b 49,89,127,161-167,173-179,182
+app/Filament/Pages/TrafficSources/TrafficSourcesView.php
+  s_4b9dc6ab6b25d3::t_9a36517bc18970 408,425,436-439,443,445,449-450,452-453
+app/Filament/Pages/Analytics/OverviewTab.php
+  s_4b9dc6ab6b25d3::t_e53e7ece6c60ea 250-251,253,269,281-282,290,304,370-374,376,382-384,387,389-390,392-393,396-398
+  s_4b9dc6ab6b25d3::t_9602609f0752ed 240-241,316,345
+app/Queries/Analytics/AnalyticsCellsQuery.php
+  s_4b9dc6ab6b25d3::t_9602609f0752ed 59-64
+app/Support/Analytics/AnalyticsVisitRow.php
+  s_4b9dc6ab6b25d3::t_9602609f0752ed 32,45,57,229-230
+tests/Feature/Traffic/TrafficReportsTest.php
+  s_4b9dc6ab6b25d3::t_7629d70db66da9 127,144-147
+docs/admin/traffic-sources.md
+  s_4b9dc6ab6b25d3::t_0143a51c93090c 444-446,451-453,462-469
+resources/views/filament/pages/traffic-sources/sites.blade.php
+  s_4b9dc6ab6b25d3::t_9a36517bc18970 38-40,171,182
+docs/architecture/analytics.md
+  s_4b9dc6ab6b25d3::t_0143a51c93090c 347-352,355-363
+tests/Feature/Queries/AnalyticsVisitsQueryTest.php
+  s_4b9dc6ab6b25d3::t_7629d70db66da9 498,507-508,510-512,519,521-522
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "1bb8fa45d38f7df325ba54f83b225f43e6cad43b",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
