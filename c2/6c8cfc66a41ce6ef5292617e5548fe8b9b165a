@@ -1,0 +1,28 @@
+tests/Feature/Import/YtDlpImportTest.php
+  s_1f43f39fbe0537::t_2b089272ff78e6 11
+  s_1f43f39fbe0537::t_46cd1eb4f8b9d9 70,72,77,86-87,126-135,143,153-206
+docs/architecture/media.md
+  s_1f43f39fbe0537::t_f9da7bd765c94b 669-686
+app/Exceptions/Import/YtDlpChallengeUnsolvedException.php
+  s_1f43f39fbe0537::t_d05f7620b00877 1-20
+app/Support/Import/YtDlp.php
+  s_1f43f39fbe0537::t_7bcd28dcbd10d5 7,53-54,174-175,209,213-240
+config/import.php
+  s_1f43f39fbe0537::t_95f3226223a74b 24-30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "c26c8cfc66a41ce6ef5292617e5548fe8b9b165a",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
