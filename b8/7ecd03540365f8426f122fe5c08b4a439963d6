@@ -1,0 +1,39 @@
+lang/ru/ui.php
+  s_4b9dc6ab6b25d3::t_cb8bfd4c3cac81 348-364
+resources/views/components/cookie-settings.blade.php
+  s_4b9dc6ab6b25d3::t_cb8bfd4c3cac81 1-33,35-41
+  s_4b9dc6ab6b25d3::t_b09cab114b560e 34
+app/Support/Games/Play/GameVisitorResolver.php
+  s_4b9dc6ab6b25d3::t_57e9d1f1b761ac 7,55-57
+resources/views/components/cookie-notice.blade.php
+  s_4b9dc6ab6b25d3::t_fa75e434f57235 4,13
+  s_4b9dc6ab6b25d3::t_cb8bfd4c3cac81 1-3,5-12,14-29
+bootstrap/app.php
+  s_4b9dc6ab6b25d3::t_57e9d1f1b761ac 14,31-32
+app/Support/Privacy/MeasurementChoice.php
+  s_4b9dc6ab6b25d3::t_57e9d1f1b761ac 1-33
+resources/views/pages/static.blade.php
+  s_4b9dc6ab6b25d3::t_cb8bfd4c3cac81 19-22
+resources/views/layouts/app.blade.php
+  s_4b9dc6ab6b25d3::t_cb8bfd4c3cac81 495-499
+app/Http/Middleware/CaptureTrafficArrival.php
+  s_4b9dc6ab6b25d3::t_57e9d1f1b761ac 14,128-129
+lang/en/ui.php
+  s_4b9dc6ab6b25d3::t_cb8bfd4c3cac81 344-360
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "b87ecd03540365f8426f122fe5c08b4a439963d6",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
