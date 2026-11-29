@@ -123,7 +123,8 @@ document.addEventListener('livewire:navigated', rgTrafficPageIn);
 // page is first on screen, half a second after the first input, after 15
 // seconds whatever happened, and when the page is hidden or left — only when
 // something changed, and past four reports only for something seen first
-// (the page on screen, the first input, BotD's verdict), eight at most. A
+// (the page on screen, its load, the first input, BotD's verdict), eight at
+// most. A
 // timer reports only while the page is on screen, but for the one at 15
 // seconds. A page a wire:navigate move brings in is measured on its own, with
 // a count and a clock of its own, once the page it replaced has reported what
@@ -241,8 +242,8 @@ function rgPresenceReport(state, leaving) {
     var fields = rgPresenceFields(state);
     // Visible time alone moves on by itself: a report only for something new, rounded so a page left on screen isn't one.
     var key = JSON.stringify(Object.assign({}, fields, { visms: Math.floor((fields.visms || 0) / 10000) }));
-    // What a report must carry whatever went before: the page first on screen, the first input, BotD's verdict.
-    var firsts = [fields.tvis !== undefined, fields.tin !== undefined || fields.ins > 0, fields.botd !== undefined].join();
+    // What a report must carry whatever went before: the page first on screen, its load, the first input, BotD's verdict.
+    var firsts = [fields.tvis !== undefined, fields.tload !== undefined, fields.tin !== undefined || fields.ins > 0, fields.botd !== undefined].join();
 
     if (key === state.lastKey || (state.reports >= 4 && firsts === state.lastFirsts) || state.reports >= 8) {
         return;

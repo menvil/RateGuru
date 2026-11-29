@@ -164,7 +164,8 @@ final class BotSignals
         }
 
         $phone = preg_match('/\bMobile\b/', $agent) === 1;
-        $desktop = preg_match('/Windows|Macintosh|CrOS/', $agent) === 1;
+        // A desktop by its User-Agent, or by its hints: a phone's say Android, a phone asking for the desktop site's too.
+        $desktop = preg_match('/Windows|Macintosh|CrOS/', $agent) === 1 || in_array($platform, ['windows', 'macos', 'linux', 'chrome os', 'chromium os'], true);
 
         return ($mobile === '?0' && $phone) || ($mobile === '?1' && $desktop);
     }
