@@ -1,12 +1,16 @@
 <?php
 
 use App\Support\Observability\SentryPrivacy;
+use Illuminate\Http\Request;
+use Sentry\Breadcrumb;
 use Sentry\Event;
 
 /*
- * The request being served reaches Sentry without its query string, fragment
- * or body: a network's click ID, a reset link's token, a comment's text or a
- * contact message would ride there with an error.
+ * The request being served reaches Sentry as far as its route — the route's
+ * template for its path — without its query string, fragment, referring page
+ * or body, and a Livewire breadcrumb without what its component held: a
+ * network's click ID, a reset link's token, a comment's text or a contact
+ * message would ride there with an error.
  */
 
 it('sends an error without the query string or fragment of the request being served, keeping its path and method', function () {
@@ -31,4 +35,33 @@ it('leaves an event with no request as it is', function () {
 
 it('is built never to read a request’s body', function () {
     expect(config('sentry.max_request_body_size'))->toBe('never');
+});
+
+it('sends the matched route’s template for the path, never a token in it, and never the referring page', function () {
+    $request = Request::create('https://tits.example/reset-password/SECRET-TOKEN?email=ada%40example.invalid');
+    $request->setRouteResolver(fn () => app('router')->getRoutes()->match($request));
+    app()->instance('request', $request);
+    $event = Event::createEvent();
+    $event->setRequest(['url' => 'https://tits.example/reset-password/SECRET-TOKEN?email=ada%40example.invalid', 'method' => 'GET', 'headers' => ['Referer' => 'https://tits.example/games/taste?cid=CLICK-ID', 'User-Agent' => 'Mozilla/5.0']]);
+
+    expect(SentryPrivacy::beforeSend($event)->getRequest())->toBe(['url' => 'https://tits.example/reset-password/{token}', 'method' => 'GET', 'headers' => ['User-Agent' => 'Mozilla/5.0']]);
+});
+
+it('sends a transaction’s own address as its route’s template', function () {
+    $request = Request::create('https://tits.example/reset-password/SECRET-TOKEN');
+    $request->setRouteResolver(fn () => app('router')->getRoutes()->match($request));
+    app()->instance('request', $request);
+    $event = Event::createTransaction();
+    $event->setContext('trace', ['op' => 'http.server', 'data' => ['url' => '/reset-password/SECRET-TOKEN', 'http.request.method' => 'GET']]);
+
+    expect(SentryPrivacy::beforeSendTransaction($event)->getContexts()['trace']['data'])->toBe(['url' => '/reset-password/{token}', 'http.request.method' => 'GET']);
+});
+
+it('sends a Livewire breadcrumb without what its component held', function () {
+    $breadcrumb = new Breadcrumb(Breadcrumb::LEVEL_INFO, Breadcrumb::TYPE_DEFAULT, 'livewire', 'Component hydrated: comment-form', ['body' => 'A comment typed in', 'search' => 'a search']);
+
+    $sent = SentryPrivacy::beforeBreadcrumb($breadcrumb);
+
+    expect($sent->getMetadata())->toBe([])
+        ->and($sent->getMessage())->toBe('Component hydrated: comment-form');
 });

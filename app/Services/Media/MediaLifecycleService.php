@@ -337,7 +337,7 @@ final class MediaLifecycleService
                     try {
                         $this->storage->deleteIfExists($location);
                     } catch (Throwable) {
-                        // The copy stays behind, unnamed: media:audit finds it as an orphan.
+                        // The copy stays behind, unnamed: media:audit finds it as an orphan (MediaOrphanScanner scans the withdrawn directory).
                     }
                 }
 

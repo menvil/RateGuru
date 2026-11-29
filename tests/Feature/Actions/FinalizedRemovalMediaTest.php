@@ -3,9 +3,11 @@
 use App\Actions\Moderation\FinalizePostRemovalAction;
 use App\Enums\MediaVariantName;
 use App\Enums\MediaVisibility;
+use App\Enums\StudioPlanStatus;
 use App\Models\MediaAsset;
 use App\Models\MediaVariant;
 use App\Models\Post;
+use App\Models\StudioPlan;
 use App\Models\User;
 use App\Services\Media\MediaLifecycleService;
 use Illuminate\Support\Facades\Storage;
@@ -85,4 +87,28 @@ it('puts back nothing it copied when the rows cannot follow, and moves nothing',
     expect(MediaAsset::query()->findOrFail($asset->id)->disk)->toBe('public')
         ->and(Storage::disk('public')->exists('media/post-images/2026/11/pic.jpg'))->toBeTrue()
         ->and(Storage::disk($private)->allFiles(MediaLifecycleService::WITHDRAWN_DIRECTORY))->toBe([]);
+});
+
+it('takes a Content Studio post’s picture off the public disk once its plan is done with, never while a plan still shows it', function (StudioPlanStatus $status, string $disk) {
+    $post = hiddenPostWithFiles();
+    StudioPlan::factory()->create(['status' => $status, 'image_asset_id' => $post->image_asset_id]);
+
+    app(FinalizePostRemovalAction::class)->handle($this->admin, $post, 'Copyright claim.');
+
+    expect(MediaAsset::query()->findOrFail($post->image_asset_id)->disk)->toBe($disk === 'private' ? (string) config('media.disks.private') : 'public');
+})->with([
+    'completed: its post made' => [StudioPlanStatus::Completed, 'private'],
+    'cancelled' => [StudioPlanStatus::Cancelled, 'private'],
+    'a draft still showing it' => [StudioPlanStatus::Draft, 'public'],
+]);
+
+it('takes off every day the pictures of finalised posts still on the public disk, and leaves the rest', function () {
+    $finalised = hiddenPostWithFiles();
+    $finalised->forceFill(['moderation_removed_at' => now()])->save();
+    $hidden = Post::factory()->hidden()->withImage()->create();
+
+    $this->artisan('media:withdraw-removed')->expectsOutputToContain('Moved 1 picture(s)')->assertSuccessful();
+
+    expect(MediaAsset::query()->findOrFail($finalised->image_asset_id)->disk)->toBe((string) config('media.disks.private'))
+        ->and(MediaAsset::query()->findOrFail($hidden->image_asset_id)->disk)->toBe('public');
 });

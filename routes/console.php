@@ -20,6 +20,11 @@ Schedule::command('media:purge')->daily()->withoutOverlapping();
 // files of failed uploads, and uploads whose job was lost.
 Schedule::command('media:sweep-videos')->hourly()->withoutOverlapping();
 
+// The pictures of posts whose removal was finalised that are still on the
+// public disk — finalised before pictures were taken off at once, or whose
+// move failed (docs/architecture/media.md, "Withdrawn pictures").
+Schedule::command('media:withdraw-removed')->dailyAt('04:40')->withoutOverlapping();
+
 // Whether yt-dlp still takes videos from each site it may import from; a site
 // broken two days running is reported.
 Schedule::command('import:check-ytdlp-sites')->dailyAt('04:20')->withoutOverlapping(30)->runInBackground();
