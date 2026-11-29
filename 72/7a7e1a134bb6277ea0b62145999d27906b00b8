@@ -1,0 +1,42 @@
+docs/architecture/media.md
+  s_4b9dc6ab6b25d3::t_5e669dfe1b3a10 1029-1043
+config/sentry.php
+  s_4b9dc6ab6b25d3::t_d3e59585306fe2 135-137,140-144
+app/Services/Media/MediaReferenceChecker.php
+  s_4b9dc6ab6b25d3::t_537e228c401011 51-67
+docs/observability/external-integrations.md
+  s_4b9dc6ab6b25d3::t_5e669dfe1b3a10 45-49
+app/Services/Media/MediaLifecycleService.php
+  s_4b9dc6ab6b25d3::t_537e228c401011 6,40-42,276-375
+tests/Feature/Console/PrivacyCleanupScheduleTest.php
+  s_4b9dc6ab6b25d3::t_c029e33535b991 1-36
+routes/console.php
+  s_4b9dc6ab6b25d3::t_6904a50084998d 164-169
+tests/Feature/Actions/FinalizedRemovalMediaTest.php
+  s_4b9dc6ab6b25d3::t_6c527df345f618 68
+docs/architecture/moderation-content-lifecycle.md
+  s_4b9dc6ab6b25d3::t_5e669dfe1b3a10 39-44
+app/Actions/Moderation/FinalizePostRemovalAction.php
+  s_4b9dc6ab6b25d3::t_537e228c401011 9,12,16,23-30,38,103-112
+tests/Feature/Observability/SentryServedRequestPrivacyTest.php
+  s_4b9dc6ab6b25d3::t_c38befa84a1e8a 1-34
+app/Support/Observability/SentryPrivacy.php
+  s_4b9dc6ab6b25d3::t_5b24e880eb3bd8 72,80-82
+  s_4b9dc6ab6b25d3::t_d3e59585306fe2 9-13,46,51-52,64-71,73-79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "727a7e1a134bb6277ea0b62145999d27906b00b8",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
