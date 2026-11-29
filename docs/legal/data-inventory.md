@@ -1,0 +1,241 @@
+# Data inventory
+
+What RateGuru collects, where it keeps it, why, for how long and who else
+receives it — read from the code and configuration, as the source the Privacy
+Policy, the Cookie Policy and the cookie notice are written from. Keep it in
+step with the code: a change that adds, keeps longer or sends out personal
+data updates this page and, where the pages say otherwise, the pages.
+
+Production `.env` values are not in the repository; where behaviour depends on
+one, the line says so.
+
+## Switches that decide what is collected
+
+| Switch | Default | Where |
+|---|---|---|
+| Record visits (`traffic_settings.capture_enabled`) | off | `database/migrations/2026_11_17_100400_create_traffic_price_sets_and_settings_tables.php` |
+| Record site visits (`site_capture_enabled`) | off | `database/migrations/2026_11_18_100400_add_site_capture_enabled_to_traffic_settings_table.php` |
+| Send postbacks (`postbacks_enabled`) | off | as Record visits |
+| Record what visitors see and do (`presence_enabled`) | off | `database/migrations/2026_11_28_100200_add_presence_to_traffic_visits_and_settings.php` |
+| Games (`feature_flags.allow_games`) | off | `app/Support/Settings/ProjectSettingsManager.php` |
+| Keep IP addresses (`feature_flags.keep_ip_addresses`) | off | as Games |
+| Registration screening (`registration.screening_mode`) | `report` | `config/registration.php` |
+| Cloudflare Turnstile | on with both keys set | `config/services.php` |
+| Sentry | on with `SENTRY_DSN` | `config/sentry.php` |
+| OpenAI language checks | on once the Translation OpenAI key is set | `app/Support/Languages/LanguageRankingSettings.php` |
+| Content Studio OpenAI | off | `config/content_studio.php` |
+
+## Accounts
+
+- **Account** (`users`, `app/Models/User.php`): name, display name, username,
+  email (and, for Gmail, the mailbox without dots and +tags), password hash
+  (bcrypt), remember token, verification dates, role, status, trust level,
+  locale (the page's language at sign-up), theme, notification and rating
+  activity choices, bio, website, avatar, last seen and previous visit. Kept
+  while the account is; anonymised on deletion. Public: username, display
+  name, avatar, bio, website, published posts, follow counts; votes and rating
+  activity are private unless the member makes them public, saved posts always
+  private (`docs/profile/profile-privacy-rules.md`).
+- **Google and Facebook sign-in** (`app/Enums/SocialProvider.php`,
+  `app/Support/Auth/SocialIdentityNormalizer.php`): Google `openid profile
+  email`, Facebook `email` (name and email). Kept: provider, provider user ID
+  and email, whether the provider vouched for it; no tokens, avatar or raw
+  profile. Until unlinked or the account is deleted.
+- **Verification and password reset** (`config/auth.php`): signed links valid
+  a day; reset tokens hashed, valid 60 minutes, deleted on anonymisation — no
+  scheduled cleanup.
+- **Unconfirmed accounts** (`app/Actions/Users/PurgeUnconfirmedAccountAction.php`):
+  an account that never confirmed an address and has no Google or Facebook
+  identity is purged after 7 days with its posts, comments, votes, reports,
+  game plays and attribution, then anonymised.
+- **Deleting an account** (`app/Actions/Profile/AnonymizeUserAccountAction.php`,
+  `docs/architecture/user-lifecycle.md`): name, username and email replaced;
+  profile, preferences, verification, places and IPs emptied; password
+  replaced; follows, saves, social accounts, browsers, notifications, sessions
+  and reset tokens deleted; the avatar's files purged after 7 days. Kept and
+  shown as "Deleted user": posts, comments, votes, reports, post media, game
+  plays (with their user and browser hash), attribution (browser hash
+  emptied), activity days (400 days), moderation logs.
+- **No self-service data export** exists.
+- **Sign-up and last visit place** (`app/Actions/Users/RecordMemberPlaceAction.php`,
+  `app/Support/Privacy/IpAddressHash.php`): country and city from the local IP
+  database and an HMAC-SHA256 of the address under the application key, at
+  sign-up and at each new visit (the latest only); the raw address only while
+  Keep IP addresses is on — switching it off empties every one. To find fake
+  and duplicate accounts; admins only.
+- **Personas** (`docs/architecture/studio-personas.md`): accounts the operators
+  run, with `@persona.invalid` addresses; nothing on the site tells them from
+  members.
+
+## Content
+
+- **Posts** (`posts`): author, title, description, source URL, category, tags,
+  ratings, language, content rating. Public once published. An author's
+  delete is purged after 30 days (`config/posts.php`); posts a moderator hid
+  are kept. Kept when the account is deleted.
+- **Media** (`media_assets`, `config/media.php`): owner, original filename,
+  type, size, dimensions, checksum, import URL. Images are re-encoded and
+  videos transcoded without metadata — EXIF and GPS removed
+  (`docs/architecture/media.md`). Video originals deleted 7 days after
+  processing; released files 7 days after release.
+- **Link imports** (`config/import.php`): the server fetches the URL a member
+  pastes; the URL is kept with the post.
+- **Comments, votes, ratings, saves, follows**: comments public, an author's
+  delete purged after 30 days; votes and ratings kept (private unless made
+  public); saves and follows deleted with the account.
+- **Notifications**: kept until the account is deleted — no purge.
+- **Reports** (reason and free-text message) and **moderation logs**: kept
+  indefinitely, staff only. No dedicated DMCA flow: copyright is a report
+  reason.
+- **Contact form** (`app/Actions/Contact/SendContactMessageAction.php`): name,
+  email, subject and message mailed to the admins; not stored in a table, but
+  held in the queue and, should delivery fail, in `failed_jobs` (no pruning).
+
+## Visits, games and tracking
+
+- **`rg_game_visitor`** (`config/games.php`): a random token in an encrypted,
+  HttpOnly, SameSite=Lax first-party cookie for a year; only its SHA-256 is
+  stored. Set on a game page or a game share link while Games is on —
+  whatever the traffic switches say — and, while Record visits is on, on a
+  paid click, a game arrival, signing up or in, and, with Record site visits,
+  on the site's own pages. It links visits, game plays and, once the browser
+  signs in, the account (`account_browsers`).
+- **Visits** (`traffic_visits`, 400 days; `config/traffic.php`): channel,
+  source, campaign, site, zone, creative, referring host, a hash of the
+  network's click ID, the browser hash, device, country, region, city,
+  network (ASN), game and version, bot signs, each step's time, sign-up steps
+  (never form values), UTM tags, counts of votes, comments and posts, spend
+  and worth, and what the landing page measured (seen, used, measured, its
+  signs). No user ID, no IP address.
+- **Visit details** (`traffic_visit_details`, 90 days): the network's click ID,
+  up to 20 other query parameters, landing path, referring host, the IP's
+  HMAC, OS and browser family (not the User-Agent), first language, and the
+  landing page's facts.
+- **What a landing page measures** (`resources/js/traffic.js`,
+  `app/Support/Traffic/Capture/PresenceFacts.php`; only with Record what
+  visitors see and do): whether and how long the page was on screen, its load
+  time, the first genuine input and how many, scripted or hidden input,
+  WebDriver, automation marks, a frame, BotD's verdict (bundled, calls no
+  one), the graphics class (never the renderer), time zone, first two
+  languages, `navigator.platform`, screen and window sizes, pixel ratio,
+  touch points, cores, memory, plugin count. Nothing stored in the browser.
+  To tell people from bots.
+- **Other tracking tables**: posts a browser opened (90 days); postbacks
+  (90 days); account attribution and account browsers (no purge; the hash
+  emptied, the browsers deleted, with the account); member activity days
+  (400 days, members only); Analytics' own copies (`docs/architecture/analytics.md`,
+  "Data kept"). Every Journeys lookup by an admin is logged.
+- **Games** (`config/games.php`): assignments, attempts, answers — no purge;
+  events 400 days; emails left in a game 365 days, with the consent wording
+  shown — nothing is ever sent to them. A member's result page shows their
+  username.
+- **Postbacks to ad networks** (`app/Support/Traffic/Postbacks/PostbackTemplate.php`;
+  only with Send postbacks and a rule): a server-side GET to the network
+  saying which of its clicks reached which step (a confirmed account among
+  them), with the click ID, value, device, game and the click's own
+  parameters. No IP, email or user ID. Never for a known visitor.
+- **PopAds and ExoClick APIs**: the account's key, and spend, impressions,
+  campaigns and block lists. No visitor data.
+
+## Security
+
+- **Registration screening** (`app/Actions/Auth/ScreenRegistrationAction.php`):
+  a honeypot, the time the form took, sign-ups per network (HMAC of the
+  address, in the cache), disposable domains, duplicate Gmail spellings,
+  Turnstile. Findings logged with the raw IP, User-Agent and referrer — never
+  the name or email.
+- **Cloudflare Turnstile** (`resources/js/turnstile.js`,
+  `app/Support/Auth/TurnstileVerifier.php`): Cloudflare's script on the email
+  sign-up forms only; the server checks the token without sending the IP.
+- **Rate limits** (`config/rate_limits.php`): keys hashed, short-lived, in the
+  cache.
+- **Logs and other stores holding addresses**:
+  - security log (`config/logging.php`): raw IP, User-Agent, referrer — daily
+    files, 30 days;
+  - application log: designed without personal data; rotation depends on
+    `LOG_STACK` (unset in the production template);
+  - sessions (`config/session.php`, driver `database` unless set otherwise):
+    session ID, user, raw IP and full User-Agent for the session's life;
+  - nginx access log: IP, URL, referrer, User-Agent — rotation set on the host,
+    not in the repository;
+  - Postfix log: recipient addresses — likewise.
+
+## Cookies and browser storage
+
+| Name | Purpose | Lifetime | Party |
+|---|---|---|---|
+| `rateguru-session` (by `APP_NAME`) | the session | 120 minutes | first, HttpOnly, Lax |
+| `XSRF-TOKEN` | the forms' CSRF token | as the session | first, readable by scripts |
+| `remember_web_…` | "Remember me" on a password sign-in | about 400 days | first, HttpOnly |
+| `locale` | a language the visitor chose | 1 year | first, HttpOnly, encrypted |
+| `rg_game_visitor` | game versions, visits and attribution (above) | 1 year | first, HttpOnly, encrypted |
+| localStorage `rateguru.theme.preference` | light, dark or system theme | persistent | first |
+| localStorage `filament:*` | the admin panel's own layout (staff) | persistent | first |
+| Cloudflare Turnstile | on the sign-up forms, when configured | Cloudflare's | third |
+
+No analytics or advertising scripts, social SDKs or embeds; fonts are bundled.
+There is no consent mechanism.
+
+## Third parties
+
+- **Sentry** (with a DSN): errors with the internal user ID, request ID,
+  route and locale; `send_default_pii` off. The request's URL with its query,
+  headers and up to about 10 KB of body can still go with an error, as
+  `config/sentry.php` sets no data collection limits.
+- **Mail**: the site's own Postfix delivers straight to each recipient's
+  server; no email service provider.
+- **OpenAI** (`store: false`): post titles, descriptions and comment bodies,
+  stripped of links, addresses, handles, tags and digits, for language checks
+  (on by default once the key is set, up to 3,000 a day); the project's own
+  texts for translation; and, only when an admin asks, Content Studio drafts
+  and photos.
+- **Google, Facebook** (sign-in), **Cloudflare** (Turnstile), **ad networks**
+  (postbacks, APIs) as above.
+- **Downloads only**, no visitor data sent: the IP databases (npm, jsDelivr,
+  DB-IP), the network lists (GitHub, Apple), the disposable-domain list.
+- **Backblaze B2** (backups): the database, uploaded media and `.env`; 30 days
+  on the host, 90 days off it.
+- No CDN, no inbound webhooks.
+
+## Pages today
+
+`/about`, `/privacy`, `/terms` and `/contact` (`app/Http/Controllers/StaticPageController.php`)
+show plain text from Project settings → Static pages — no headings, lists or
+links — translated in Translation Center. The defaults (`config/static-pages.php`)
+are placeholders. What the privacy page must say before a switch goes on is
+in `docs/admin/project-settings.md` ("Before keeping IP addresses"),
+`docs/admin/traffic-sources.md` ("Privacy page"), `docs/admin/games.md`
+("Privacy") and `docs/admin/analytics.md`.
+
+## Age and adult content
+
+No age gate, date of birth or terms acceptance at sign-up; no RTA label.
+Content ratings exist but no classifier runs and no SFW mode shows them yet.
+Members with a confirmed email publish without pre-moderation; Personas'
+posts always wait.
+
+## Open points
+
+1. "We don't keep your IP address", as the suggested privacy sentences say, is
+   not true as written: raw addresses sit in the sessions table (with the
+   database driver), the security log (30 days) and the nginx log.
+2. Unknown in production: `SESSION_DRIVER`, `LOG_STACK`, `CACHE_STORE`,
+   `MAIL_MAILER`.
+3. `rg_game_visitor` is set for every game visitor while Games is on, whatever
+   the traffic switches.
+4. No retention: game attempts, answers and assignments; account attribution
+   and browsers (until deletion); notifications; reports; moderation logs;
+   votes; `failed_jobs`; password reset tokens.
+5. After deletion, game attempts keep the user and browser hash, and a
+   credited visit keeps its browser hash for 400 days.
+6. Sentry may receive query strings, headers and part of a request's body.
+7. OpenAI receives members' post and comment text by default.
+8. What Cloudflare Turnstile sets in the browser is not visible in the code.
+9. Postbacks tell an adult-traffic network that its click led to an account.
+10. Deleted data stays in backups up to 90 days.
+11. nginx and Postfix log retention is not in the repository.
+12. No data export, age gate or terms acceptance.
+13. Personas are not labelled.
+14. Whether a hidden or deleted post's files stay reachable by their URL until
+    purged is not verified.
+15. The live privacy and terms text is not known here.
