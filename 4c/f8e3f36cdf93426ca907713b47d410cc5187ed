@@ -1,0 +1,21 @@
+app/Support/Import/ImportRefusalMonitor.php
+  s_1f43f39fbe0537::t_d2ec727ea0f7d6 78-79,83
+tests/Feature/Import/ImportRefusalMonitorTest.php
+  s_1f43f39fbe0537::t_d2ec727ea0f7d6 55-63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "4cf8e3f36cdf93426ca907713b47d410cc5187ed",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
