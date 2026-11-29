@@ -32,6 +32,7 @@ use Illuminate\Support\Facades\DB;
  * @property CarbonImmutable|null $geo_refresh_requested_at
  * @property bool $capture_enabled
  * @property bool $site_capture_enabled
+ * @property bool $presence_enabled
  * @property bool $postbacks_enabled
  * @property int|null $updated_by_user_id
  * @property int $lock_version
@@ -40,7 +41,18 @@ use Illuminate\Support\Facades\DB;
  */
 class TrafficSetting extends Model
 {
-    private const string CAPTURE_FLAGS_KEY = 'traffic-capture-flags';
+    /**
+     * Named by the switches it holds: a release that adds one reads a key of
+     * its own, never a value cached before it — so nothing cached is ever
+     * thrown away, which could throw away what a save had just stored.
+     */
+    private const string CAPTURE_FLAGS_KEY = 'traffic-capture-switches:capture,site,presence';
+
+    /** Held across a refresh's read of the row and its write, by every process. */
+    private const string CAPTURE_FLAGS_LOCK = 'traffic-capture-switches-refresh';
+
+    /** How long a refresh may hold its lock, and wait for another's. */
+    private const int CAPTURE_FLAGS_LOCK_SECONDS = 10;
 
     private const string BLOCK_RULE_RAN_KEY = 'traffic-block-rule-ran-at';
 
@@ -68,12 +80,25 @@ class TrafficSetting extends Model
             'geo_refresh_requested_at' => 'immutable_datetime',
             'capture_enabled' => 'boolean',
             'site_capture_enabled' => 'boolean',
+            'presence_enabled' => 'boolean',
             'postbacks_enabled' => 'boolean',
             'updated_by_user_id' => 'integer',
             'lock_version' => 'integer',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
+    }
+
+    /**
+     * The city database chosen to place visitors: the networks' database names
+     * networks and places no one, so a value that ever named it reads as the
+     * default.
+     */
+    public function cityEdition(): GeoEdition
+    {
+        $edition = $this->geo_edition ?? GeoEdition::GeoLite2City;
+
+        return $edition->isCity() ? $edition : GeoEdition::GeoLite2City;
     }
 
     /** The row, or the defaults while nobody has saved one; never written here. */
@@ -90,12 +115,13 @@ class TrafficSetting extends Model
             'block_grace_days' => 3,
             'block_target_multiple' => '2.0',
             'block_bot_clicks' => 100,
-            'block_start_clicks' => 60,
+            'block_start_clicks' => 1000,
             'block_start_percent' => 60,
             'geo_edition' => GeoEdition::GeoLite2City->value,
             'geo_refresh_requested_at' => null,
             'capture_enabled' => false,
             'site_capture_enabled' => false,
+            'presence_enabled' => false,
             'postbacks_enabled' => false,
             'updated_by_user_id' => null,
             'lock_version' => 1,
@@ -103,26 +129,50 @@ class TrafficSetting extends Model
     }
 
     /**
-     * The two recording switches, as every page reads them: whether visits
-     * are recorded, and whether the site's own pages record one too — only
-     * ever with the first. One read of the cache, which keeps them until the
-     * row is saved again; a page that asks costs no query.
+     * The recording switches, as every page reads them: whether visits are
+     * recorded, whether the site's own pages record one too, and whether a
+     * landing page measures what its visitor sees and does — each of the
+     * last two only ever with the first. One read of the cache, which a save
+     * of the row stores afresh; a page that asks costs no query.
      *
-     * @return array{capture: bool, site: bool}
+     * @return array{capture: bool, site: bool, presence: bool}
      */
     public static function captureFlags(): array
     {
-        return Cache::rememberForever(self::CAPTURE_FLAGS_KEY, function (): array {
-            $settings = self::current();
+        $cached = Cache::get(self::CAPTURE_FLAGS_KEY);
 
-            return ['capture' => (bool) $settings->capture_enabled, 'site' => (bool) $settings->capture_enabled && (bool) $settings->site_capture_enabled];
-        });
+        if (! is_array($cached) || array_diff(['capture', 'site', 'presence'], array_keys($cached)) !== []) {
+            $cached = self::flagsOf(self::current());
+            // Kept only where nothing is yet: a save that commits after this read stores its own switches (refreshCaptureFlags()),
+            // which this read, older, must never overwrite — or recording would go on once it is switched off. A lifetime makes the
+            // store's own add() do it, at once; without one the cache would look, then write.
+            Cache::add(self::CAPTURE_FLAGS_KEY, $cached, now()->addYears(10));
+        }
+
+        return ['capture' => (bool) $cached['capture'], 'site' => (bool) $cached['site'], 'presence' => (bool) $cached['presence']];
     }
 
-    /** Lets the next page read the switches from the row again. */
-    public static function forgetCaptureFlags(): void
+    /**
+     * Stores the switches as the row has them now, for every page after: what
+     * a save does once it is committed. One refresh at a time, in whatever
+     * process: one that read the row before a later save committed would
+     * otherwise write after that save's own refresh, and keep recording on
+     * once it is switched off.
+     */
+    public static function refreshCaptureFlags(): void
     {
-        Cache::forget(self::CAPTURE_FLAGS_KEY);
+        Cache::lock(self::CAPTURE_FLAGS_LOCK, self::CAPTURE_FLAGS_LOCK_SECONDS)
+            ->block(self::CAPTURE_FLAGS_LOCK_SECONDS, fn () => Cache::forever(self::CAPTURE_FLAGS_KEY, self::flagsOf(self::current())));
+    }
+
+    /** @return array{capture: bool, site: bool, presence: bool} */
+    private static function flagsOf(self $settings): array
+    {
+        return [
+            'capture' => (bool) $settings->capture_enabled,
+            'site' => (bool) $settings->capture_enabled && (bool) $settings->site_capture_enabled,
+            'presence' => (bool) $settings->capture_enabled && (bool) $settings->presence_enabled,
+        ];
     }
 
     /**
@@ -146,7 +196,7 @@ class TrafficSetting extends Model
 
     protected static function booted(): void
     {
-        // Whoever saves the row — the Tracking card, a seeder — the switches are read afresh once it is committed.
-        static::saved(fn () => DB::afterCommit(fn () => self::forgetCaptureFlags()));
+        // Whoever saves the row — the Tracking card, a seeder — the switches are stored afresh once it is committed.
+        static::saved(fn () => DB::afterCommit(fn () => self::refreshCaptureFlags()));
     }
 }

@@ -102,6 +102,8 @@
     <x-admin.ui.switch label="Record visits" id="rg-admin-traffic-capture" :checked="(bool) $settings['capture_enabled']" on-hint="Paid clicks and visits are recorded." off-hint="Nothing is recorded and no visitor cookie is set." wire:model.live="settings.capture_enabled" />
     {{-- Counts only with Record visits, so it is off and can't be turned on while that is off. --}}
     <x-admin.ui.switch label="Record site visits" id="rg-admin-traffic-site-capture" :checked="(bool) $settings['capture_enabled'] && (bool) ($settings['site_capture_enabled'] ?? false)" :disabled="! $settings['capture_enabled']" on-hint="Feed, posts, profiles and pages, one visit per browser every 30 minutes. Needs Record visits." off-hint="Feed, posts, profiles and pages, one visit per browser every 30 minutes. Needs Record visits." wire:model="settings.site_capture_enabled" />
+    {{-- Measures on landing pages only with Record visits, and only once the privacy page says so (docs/admin/traffic-sources.md, Privacy page). --}}
+    <x-admin.ui.switch label="Record what visitors see and do" id="rg-admin-traffic-presence" :checked="(bool) $settings['capture_enabled'] && (bool) ($settings['presence_enabled'] ?? false)" :disabled="! $settings['capture_enabled']" on-hint="Landing pages tell whether they were on screen, touched or clicked, and what about the browser contradicts what it says it is. Needs Record visits; say so on the privacy page first." off-hint="Landing pages measure nothing about the visitor. Needs Record visits; say so on the privacy page first." wire:model="settings.presence_enabled" data-testid="traffic-presence-switch" />
     <x-admin.ui.switch label="Send postbacks" id="rg-admin-traffic-postbacks" :checked="(bool) $settings['postbacks_enabled']" on-hint="Networks are told of the steps their clicks reach." off-hint="Nothing is sent to any network." wire:model="settings.postbacks_enabled" />
     <x-admin.ui.radio-cards label="IP database" :options="[
         'geolite2_city' => ['label' => 'GeoLite2 City', 'help' => 'MaxMind, updated twice a week. The default.'],
@@ -114,6 +116,15 @@
         @else
             {{ $geo['credit']['text'] }}
         @endif
+    </p>
+    <p class="rg-admin-traffic__note" data-testid="traffic-tracking-networks">
+        {{ 'Networks: '.implode(' · ', array_filter([
+            isset($ipNetworks['installed']['version']) ? 'DB-IP ASN Lite, build '.$ipNetworks['installed']['version'] : 'DB-IP ASN Lite, none yet',
+            $ipNetworks['error'] !== null ? 'last error: '.$ipNetworks['error'] : null,
+            ($ipNetworks['hosting'] === null ? 'no hosting list yet' : number_format($ipNetworks['hosting']).' hosting and VPN networks').($ipNetworks['hostingError'] !== null ? ' (last error: '.$ipNetworks['hostingError'].')' : ''),
+            ($ipNetworks['relay'] === null ? 'no Private Relay list yet' : number_format($ipNetworks['relay']).' Private Relay ranges').($ipNetworks['relayError'] !== null ? ' (last error: '.$ipNetworks['relayError'].')' : ''),
+        ])).'. A visit from a hosting or VPN network is flagged, never refused.' }}
+        <a href="{{ $ipNetworks['credit']['url'] }}" target="_blank" rel="noopener">{{ $ipNetworks['credit']['text'] }}</a>
     </p>
     <div class="rg-admin-traffic__row">
         <x-admin.ui.button size="sm" icon="refresh-cw" wire:click="refreshGeo">Update now</x-admin.ui.button>

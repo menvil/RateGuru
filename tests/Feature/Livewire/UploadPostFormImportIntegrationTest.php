@@ -2,6 +2,7 @@
 
 use App\Actions\Import\StoreImportedImageAction;
 use App\Livewire\Feed\UploadPostForm;
+use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Models\User;
 use App\Support\Import\ImportHttpTransport;
@@ -41,20 +42,15 @@ it('switches to upload mode when applying import preview', function () {
         ->assertSet('activeTab', 'upload');
 });
 
-it('upload form has import tab option', function () {
-    $user = User::factory()->create();
-
-    Livewire::actingAs($user)
+it('takes a file or a link in one block, with no tabs to switch between', function () {
+    Livewire::actingAs(User::factory()->create())
         ->test(UploadPostForm::class)
-        ->assertSee('data-testid="image-tab-url"', false);
-});
-
-it('upload form has upload tab option', function () {
-    $user = User::factory()->create();
-
-    Livewire::actingAs($user)
-        ->test(UploadPostForm::class)
-        ->assertSee('data-testid="image-tab-file"', false);
+        ->assertSeeHtml('data-testid="upload-media-input"')
+        ->assertSeeHtml('data-testid="upload-image-dropzone"')
+        ->assertSeeHtml('data-testid="upload-image-url-input"')
+        ->assertSee(__('ui.upload.or_paste_link'))
+        ->assertDontSeeHtml('data-testid="image-tab-file"')
+        ->assertDontSeeHtml('data-testid="image-tab-url"');
 });
 
 it('submit downloads importedImageUrl before validation and creates post', function () {
@@ -78,6 +74,9 @@ it('submit downloads importedImageUrl before validation and creates post', funct
         ->assertDispatched('post-uploaded')
         ->assertDispatched('toast', message: __('ui.upload.success_published'))
         ->assertHasNoErrors();
+
+    // The link it was taken from stays on the file, for moderators to open.
+    expect(Post::query()->where('title', 'Imported Dish')->sole()->imageAsset->takenFrom())->toBe('https://example.com/image.jpg');
 });
 
 it('cleans up the imported temp file even when post creation fails validation, clears the stale image, and re-downloads on a corrected retry', function () {

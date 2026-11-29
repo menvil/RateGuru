@@ -113,7 +113,7 @@ final class OpenTrafficVisitAction
      * as the arrival asks.
      *
      * @param  array{visit?: int, channel?: string, origin?: string|null, slug?: string|null, result?: bool, route?: string|null, path?: string, host?: string|null, post?: int, tags?: array<string, string>}  $arrival
-     * @param  array{capture: bool, site: bool}  $flags
+     * @param  array{capture: bool, site: bool, presence: bool}  $flags
      */
     private function credit(array $arrival, array $flags, string $browserHash, ?int $userId, ?int $gameId, ?int $versionId, VisitorSignals $signals, CarbonImmutable $now): ?int
     {
@@ -254,6 +254,7 @@ final class OpenTrafficVisitAction
                 'country_group' => $group['key'],
                 'worth_percent' => $group['percent'],
                 'bot_flags' => $signals->botFlags,
+                'asn' => $signals->network->asn,
                 'arrived_at' => $now,
                 'network_day' => $now->setTimezone('UTC')->format('Y-m-d'),
                 'last_seen_at' => $now,
