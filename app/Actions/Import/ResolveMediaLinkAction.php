@@ -64,12 +64,11 @@ final class ResolveMediaLinkAction
      */
     public function handle(User $author, string $url): ResolvedMediaLink
     {
-        $url = self::fullLink($url);
-
         // A site the administrators blocked is said so as the link is pasted,
         // a picture's link too — which is otherwise fetched only on submit.
-        // Checked on the full link, so a youtu.be link is YouTube's.
-        app(BlockedImportDomains::class)->assertAllowed($url);
+        self::assertLinkAllowed(app(BlockedImportDomains::class), $url);
+
+        $url = self::fullLink($url);
 
         app(ActionRateLimiter::class)->hitOrFail(
             key: RateLimitKey::userAction('link-import', $author),
@@ -150,8 +149,7 @@ final class ResolveMediaLinkAction
     {
         $blocked = app(BlockedImportDomains::class);
 
-        // On the full link, as handle() checks it: a youtu.be link is YouTube's.
-        $blocked->assertAllowed(self::fullLink(trim($url)));
+        self::assertLinkAllowed($blocked, $url);
 
         if ($resolved->videoUrl !== null) {
             $blocked->assertAllowed($resolved->videoUrl);
@@ -251,6 +249,19 @@ final class ResolveMediaLinkAction
         }
 
         return $store->lock($key, 30);
+    }
+
+    /**
+     * A link held to the blocked sites as it was pasted and as it is read: a
+     * youtu.be link is YouTube's, and youtu.be's too, should that alone be
+     * blocked.
+     *
+     * @throws UnsafeImportUrlException
+     */
+    private static function assertLinkAllowed(BlockedImportDomains $blocked, string $url): void
+    {
+        $blocked->assertAllowed(trim($url));
+        $blocked->assertAllowed(self::fullLink(trim($url)));
     }
 
     /**

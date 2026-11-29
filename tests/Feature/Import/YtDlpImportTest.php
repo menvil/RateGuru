@@ -891,13 +891,14 @@ it('refuses a previewed page\'s video when its site was blocked before it was po
 })->with([
     'its own site' => ['https://www.redgifs.com/watch/aloop', 'redgifs.com', []],
     'a youtu.be link, once YouTube is blocked' => ['https://youtu.be/jNQXAC9IVRw', 'youtube.com', []],
+    'a youtu.be link, once youtu.be alone is blocked' => ['https://youtu.be/jNQXAC9IVRw', 'youtu.be', []],
     // An allowed page that only carries a YouTube video: yt-dlp answered
     // with YouTube's page, which the preview kept.
     'an embedded YouTube video, once YouTube is blocked' => ['https://www.redgifs.com/watch/aloop', 'youtube.com', ['webpage_url' => 'https://www.youtube.com/watch?v=jNQXAC9IVRw']],
 ]);
 
-it('refuses a youtu.be link once YouTube is blocked, as YouTube\'s own', function () {
-    blockImportsFrom('youtube.com');
+it('refuses a youtu.be link once YouTube is blocked, as YouTube\'s own, or youtu.be alone', function (string $site) {
+    blockImportsFrom($site);
     $runner = ytDlpStandIn(ytDlpVideoJson());
 
     Livewire::actingAs(User::factory()->create())
@@ -906,7 +907,10 @@ it('refuses a youtu.be link once YouTube is blocked, as YouTube\'s own', functio
         ->assertSee(__('import.errors.domain_blocked'));
 
     expect($runner->calls)->toBe([]);
-});
+})->with([
+    'YouTube' => 'youtube.com',
+    'youtu.be alone' => 'youtu.be',
+]);
 
 it('downloads nothing from a site blocked after the link was posted, and fails the post\'s media for good', function () {
     $runner = ytDlpStandIn();
