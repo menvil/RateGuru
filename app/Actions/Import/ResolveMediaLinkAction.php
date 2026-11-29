@@ -168,7 +168,16 @@ final class ResolveMediaLinkAction
         }
 
         try {
-            return app(YtDlp::class)->probe($url);
+            $video = app(YtDlp::class)->probe($url);
+
+            // The page the video is on may be another site's — a YouTube
+            // video embedded in an allowed page: a blocked one is refused
+            // here, before anything of it is downloaded.
+            if ($video?->pageUrl !== null) {
+                app(BlockedImportDomains::class)->assertAllowed($video->pageUrl);
+            }
+
+            return $video;
         } catch (YtDlpProbeException $exception) {
             // Not "no video": a carousel with one among its photos, or a
             // page of a site yt-dlp knows that it could not read — never

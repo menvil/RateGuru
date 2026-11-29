@@ -15,17 +15,12 @@ use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Support\Facades\Exceptions;
 use Livewire\Livewire;
 
-/**
+/*
  * The sites a link may not be imported from, named in Project settings:
  * nothing is fetched from them — the link itself or a redirect onto one —
  * and the author is told the site is not supported, as any other we cannot
- * take: no error is reported for it.
+ * take: no error is reported for it. (blockImportsFrom() is in tests/Pest.php.)
  */
-function blockImportsFrom(string ...$domains): void
-{
-    ProjectSettings::factory()->create(['blocked_import_domains' => $domains]);
-    app(ProjectSettingsManager::class)->flush();
-}
 
 it('keeps the domains an administrator typed as a list of plain domains, naming what is not one', function () {
     expect(BlockedImportDomains::parse("Example.com\nhttps://www.Pics.example.net/a/b?c=1, cdn.example.org/path\n\nexample.com\nnot-a-domain\ncom\nbad_host.com"))
@@ -33,6 +28,13 @@ it('keeps the domains an administrator typed as a list of plain domains, naming 
             'domains' => ['example.com', 'pics.example.net', 'cdn.example.org'],
             'invalid' => ['not-a-domain', 'com', 'bad_host.com'],
         ]);
+});
+
+it('keeps the commas of a pasted link\'s path and query, and still parts names and links at commas', function () {
+    expect(BlockedImportDomains::parse('https://images.example/photos/a,other.example?x=1,2'))
+        ->toBe(['domains' => ['images.example'], 'invalid' => []])
+        ->and(BlockedImportDomains::parse('a.example,b.example,,https://c.example/x,y,https://d.example'))
+        ->toBe(['domains' => ['a.example', 'b.example', 'c.example', 'd.example'], 'invalid' => []]);
 });
 
 it('blocks a domain and every host under it, never a name that only ends the same', function (string $host, bool $blocked) {

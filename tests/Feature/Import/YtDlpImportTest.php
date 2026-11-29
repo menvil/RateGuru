@@ -850,3 +850,52 @@ it('tells the author a site refusing this server is to be uploaded from instead,
     'a check that it is no robot' => 'ERROR: [youtube] abc: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication.',
     'a rate limit' => 'ERROR: [Instagram] ABC: Requested content is not available, rate-limit reached or login required.',
 ]);
+
+it('refuses a page\'s video when yt-dlp takes it from a blocked site, before anything of it is downloaded', function () {
+    blockImportsFrom('youtube.com');
+    // An allowed page that only carries a YouTube video: yt-dlp answers with YouTube's page.
+    ytDlpStandIn(ytDlpVideoJson(['webpage_url' => 'https://www.youtube.com/watch?v=jNQXAC9IVRw']));
+    Exceptions::fake();
+
+    Livewire::actingAs(User::factory()->create())
+        ->test(UploadPostForm::class)
+        ->call('previewLink', 'https://www.redgifs.com/watch/aloop')
+        ->assertSee(__('import.errors.domain_blocked'))
+        ->set('title', 'Embedded')
+        ->set('importedImageUrl', 'https://www.redgifs.com/watch/aloop')
+        ->call('submit')
+        ->assertSet('submitError', __('import.errors.domain_blocked'));
+
+    expect(Post::query()->count())->toBe(0);
+    Queue::assertNotPushed(ImportVideoAssetJob::class);
+    Exceptions::assertNothingReported();
+});
+
+it('refuses a previewed page\'s video when its site was blocked before it was posted', function () {
+    ytDlpStandIn(ytDlpVideoJson());
+
+    $form = Livewire::actingAs(User::factory()->create())
+        ->test(UploadPostForm::class)
+        ->call('previewLink', 'https://www.redgifs.com/watch/aloop')
+        ->assertHasNoErrors();
+
+    blockImportsFrom('redgifs.com');
+
+    $form->set('title', 'Previewed')
+        ->set('importedImageUrl', 'https://www.redgifs.com/watch/aloop')
+        ->call('submit')
+        ->assertSet('submitError', __('import.errors.domain_blocked'));
+
+    expect(Post::query()->count())->toBe(0);
+});
+
+it('downloads nothing from a site blocked after the link was posted, and fails the post\'s media for good', function () {
+    $runner = ytDlpStandIn();
+    $post = app(CreatePostAction::class)->handle(User::factory()->create(), new CreatePostData(title: 'Blocked since', videoUrl: 'https://www.redgifs.com/watch/aloop'));
+    blockImportsFrom('redgifs.com');
+
+    app()->call([new ImportVideoAssetJob((int) $post->image_asset_id), 'handle']);
+
+    expect(MediaAsset::query()->findOrFail($post->image_asset_id)->status)->toBe(MediaStatus::Failed)
+        ->and(collect($runner->calls)->where('tool', MediaTool::YtDlp))->toBeEmpty();
+});

@@ -57,7 +57,7 @@ final class BlockedImportDomains
         $domains = [];
         $invalid = [];
 
-        foreach (preg_split('/[\s,]+/', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $entry) {
+        foreach (self::entries($text) as $entry) {
             $domain = self::domainOf($entry);
 
             if ($domain === null) {
@@ -70,6 +70,35 @@ final class BlockedImportDomains
         }
 
         return ['domains' => array_keys($domains), 'invalid' => array_values(array_unique($invalid))];
+    }
+
+    /**
+     * The entries of what was typed: apart where there is a space or a line
+     * break, and where there is a comma — but a pasted link keeps the commas
+     * in its path and query, and is ended by a comma only where the next link
+     * starts.
+     *
+     * @return list<string>
+     */
+    private static function entries(string $text): array
+    {
+        $entries = [];
+
+        foreach (preg_split('/\s+/', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $chunk) {
+            foreach (preg_split('#,+(?=[a-z][a-z0-9+.-]*://)#i', $chunk) ?: [] as $piece) {
+                $parts = preg_match('#^[a-z][a-z0-9+.-]*://#i', $piece) === 1 ? [$piece] : explode(',', $piece);
+
+                foreach ($parts as $part) {
+                    $part = trim($part, ',');
+
+                    if ($part !== '') {
+                        $entries[] = $part;
+                    }
+                }
+            }
+        }
+
+        return $entries;
     }
 
     private static function domainOf(string $entry): ?string

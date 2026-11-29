@@ -28,6 +28,7 @@ use App\Services\Media\Exceptions\VideoIngestException;
 use App\Services\Media\Exceptions\VideoTooLargeException;
 use App\Services\Media\Exceptions\VideoTooLongException;
 use App\Support\Games\Play\GameVisitorResolver;
+use App\Support\Import\BlockedImportDomains;
 use App\Support\Posts\PostContentRules;
 use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Settings\ProjectSettingsManager;
@@ -222,6 +223,9 @@ final class UploadPostForm extends Component
                 if (! app(ProjectSettingsManager::class)->featureEnabled('allow_url_imports')) {
                     throw new UrlImportDisabledException;
                 }
+
+                // A site blocked since the preview is blocked for it too.
+                app(BlockedImportDomains::class)->assertAllowed(trim((string) $this->importedImageUrl));
 
                 // The link its preview read is taken as it came to, once:
                 // neither read twice nor counted twice against the import
