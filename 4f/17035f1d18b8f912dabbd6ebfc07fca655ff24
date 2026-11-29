@@ -1,0 +1,144 @@
+app/Support/Games/Flow/InternalPath.php
+  s_4b9dc6ab6b25d3::t_7ae1f2586ee581 14
+tests/Feature/I18n/UserTextDirectionTest.php
+  s_4b9dc6ab6b25d3::t_0a8ec2a9f12396 277-278
+lang/hi/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/en/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/ur/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 46-48
+lang/bg/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+routes/web.php
+  s_4b9dc6ab6b25d3::t_7ae1f2586ee581 84-86
+lang/nb/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/zh/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/mk/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+docs/i18n/project-translation-lifecycle.md
+  s_4b9dc6ab6b25d3::t_fd87b8e864dd95 138-142
+lang/hu/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+docs/legal/data-inventory.md
+  s_4b9dc6ab6b25d3::t_fd87b8e864dd95 45-46,89-91,94-95,185-187,203,205-209
+  s_4b9dc6ab6b25d3::t_6d0733e2750fcd 221-255
+lang/th/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+config/static-pages.php
+  s_4b9dc6ab6b25d3::t_29e299a366ee95 18,53,69,85,109,240,249
+  s_4b9dc6ab6b25d3::t_3fcde63d74c700 5-9,15-17,19-26,32-52,54-68,70-84,86-108,110-142,148-239,241-248,250-262
+lang/pl/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/da/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/fil/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+app/Http/Controllers/StaticPageController.php
+  s_4b9dc6ab6b25d3::t_7ae1f2586ee581 29-43
+lang/cs/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/ro/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+app/Http/Middleware/CaptureTrafficArrival.php
+  s_4b9dc6ab6b25d3::t_7ae1f2586ee581 63
+lang/id/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+app/Support/Analytics/LandingRoute.php
+  s_4b9dc6ab6b25d3::t_985578c09a6b36 41-43
+lang/sr/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/ms/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/sk/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+database/migrations/2026_11_29_110000_replace_placeholder_legal_pages_in_project_settings.php
+  s_4b9dc6ab6b25d3::t_16db0e9ba634d0 1-60
+resources/views/layouts/partials/app-sidebar-content.blade.php
+  s_4b9dc6ab6b25d3::t_7ae1f2586ee581 64-66
+tests/Feature/Routes/StaticPageRouteTest.php
+  s_4b9dc6ab6b25d3::t_0a8ec2a9f12396 4,8-9,37,46,56-58,87,116
+lang/sl/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/fi/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/vi/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/et/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/lt/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/it/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/ar/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 45-47
+lang/ja/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/el/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/uk/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/hr/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/pt/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/ru/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/fr/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/tr/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/nl/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/lv/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/bs/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/cnr/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/ka/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/he/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 45-47
+lang/is/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+tests/Feature/Filament/TranslationCenterPageTest.php
+  s_4b9dc6ab6b25d3::t_5d7f1d8ad87899 290
+  s_4b9dc6ab6b25d3::t_35b2e28b892372 293
+resources/views/pages/static.blade.php
+  s_4b9dc6ab6b25d3::t_021bf96965e9c5 20-22
+lang/es/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/sv/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/en/admin.php
+  s_4b9dc6ab6b25d3::t_7ae1f2586ee581 61-63
+resources/css/app.css
+  s_4b9dc6ab6b25d3::t_021bf96965e9c5 217-300
+lang/de/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+app/Support/Pages/PageMarkdown.php
+  s_4b9dc6ab6b25d3::t_021bf96965e9c5 1-28
+lang/bn/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+lang/sq/ui.php
+  s_4b9dc6ab6b25d3::t_a191b99799ef7d 42-44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "4f17035f1d18b8f912dabbd6ebfc07fca655ff24",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
