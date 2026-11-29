@@ -1,0 +1,24 @@
+tests/Feature/Import/BlockedImportDomainsTest.php
+  s_1f43f39fbe0537::t_af87587e1ba754 124-146
+  s_1f43f39fbe0537::t_d882d4a0028131 7,17
+app/Livewire/Feed/UploadPostForm.php
+  s_1f43f39fbe0537::t_0bea0ab8d840d9 225-227,234-237
+app/Actions/Import/ResolveMediaLinkAction.php
+  s_1f43f39fbe0537::t_5094ce9884d361 137-157
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "9f4d405c4e079954afbcb68bb68189c7f301d9f5",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
