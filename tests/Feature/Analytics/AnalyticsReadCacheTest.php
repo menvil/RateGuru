@@ -35,7 +35,7 @@ beforeEach(function () {
     $this->admin = User::factory()->admin()->create();
     $this->actingAs($this->admin);
     TrafficSetting::current()->forceFill(['capture_enabled' => true, 'site_capture_enabled' => true])->save();
-    TrafficSetting::forgetCaptureFlags();
+    TrafficSetting::refreshCaptureFlags();
 });
 
 it('keeps a slow tab’s figures for ten minutes once read, saying when, and reads them again on Refresh or once older', function () {

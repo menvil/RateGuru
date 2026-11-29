@@ -3,9 +3,11 @@
 use App\Models\TrafficSetting;
 use App\Models\TrafficSource;
 use App\Models\TrafficVisit;
+use App\Support\Traffic\Capture\ArrivalToken;
 use App\Support\Traffic\Capture\PresenceChecks;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /**
  * What a landing page measured of its visitor, while Traffic sources records
@@ -20,7 +22,7 @@ const PRESENCE_BROWSER = 'presenceBrowserpresenceBrowserpresenceBr';
 beforeEach(function () {
     CarbonImmutable::setTestNow('2026-11-17 12:00:00');
     recordTraffic()->forceFill(['presence_enabled' => true])->save();
-    TrafficSetting::forgetCaptureFlags();
+    TrafficSetting::refreshCaptureFlags();
     $this->source = TrafficSource::factory()->create(['link_key' => 'exo']);
 });
 
@@ -83,11 +85,48 @@ it('puts a report without a token on the browser’s visit seen last, never on a
         ->and($now->fresh())->seen_at->not->toBeNull()->engaged_at->not->toBeNull();
 });
 
+it('stops recording once switched off, though a page read the switches just before the save and kept them after it', function () {
+    expect(TrafficSetting::captureFlags()['presence'])->toBeTrue();
+    // Nothing cached, so the next page reads the row.
+    Cache::forget('traffic-capture-flags');
+
+    // The save commits, and stores its switches, between a page's read of the row and its keeping what it read.
+    $saved = false;
+    DB::listen(function ($query) use (&$saved): void {
+        if (! $saved && str_contains($query->sql, 'traffic_settings') && str_starts_with(strtolower(ltrim($query->sql)), 'select')) {
+            $saved = true;
+            TrafficSetting::query()->whereKey(1)->update(['presence_enabled' => false]);
+            TrafficSetting::refreshCaptureFlags();
+        }
+    });
+
+    expect(TrafficSetting::captureFlags()['presence'])->toBeTrue()
+        ->and($saved)->toBeTrue()
+        ->and(TrafficSetting::captureFlags()['presence'])->toBeFalse();
+});
+
 it('reads the switches whole again when the value cached before measuring came lacks it', function () {
     Cache::forever('traffic-capture-flags', ['capture' => true, 'site' => false]);
 
     expect(TrafficSetting::captureFlags())->toBe(['capture' => true, 'site' => false, 'presence' => true])
         ->and(landing('tag-cache')[1])->toBeTrue();
+});
+
+it('drops a report that comes before its page’s opening rather than put it on an earlier visit of the browser', function () {
+    $earlier = TrafficVisit::factory()->create(['visitor_hash' => browserHashOf(PRESENCE_BROWSER), 'source_id' => null, 'arrived_at' => now()->subMinutes(10), 'last_seen_at' => now()->subMinutes(10), 'network_day' => '2026-11-17']);
+    // A page of the site drawn now: its visit is made, or the earlier one touched, only when its opening comes back.
+    $arrival = ArrivalToken::make(['channel' => 'direct', 'route' => 'feed', 'path' => '/'], browserHashOf(PRESENCE_BROWSER), now()->getTimestamp());
+
+    // Left at once: its departure report comes first.
+    reportPresence($arrival, ['vis0' => '1', 'tvis' => '0', 'visms' => '200', 'tin' => '100', 'ins' => '1']);
+
+    expect($earlier->fresh())->seen_at->toBeNull()->engaged_at->toBeNull();
+
+    // Once the opening touched it, the page's report is that visit's.
+    $earlier->forceFill(['last_seen_at' => now()])->save();
+    reportPresence($arrival, ['vis0' => '1', 'tvis' => '0', 'visms' => '200', 'tin' => '100', 'ins' => '1']);
+
+    expect($earlier->fresh())->seen_at->not->toBeNull()->engaged_at->not->toBeNull();
 });
 
 it('puts a report without a token on the visit the browser is on now', function () {
@@ -100,7 +139,7 @@ it('puts a report without a token on the visit the browser is on now', function 
 
 it('neither asks a page to measure nor records a report while it is switched off, and never for a crawler', function () {
     TrafficSetting::current()->forceFill(['presence_enabled' => false])->save();
-    TrafficSetting::forgetCaptureFlags();
+    TrafficSetting::refreshCaptureFlags();
     [$arrival, $measured] = landing('tag-3');
 
     reportPresence($arrival, ['vis0' => '1', 'tvis' => '300', 'wd' => '1']);
@@ -109,7 +148,7 @@ it('neither asks a page to measure nor records a report while it is switched off
         ->and(TrafficVisit::query()->sole())->seen_at->toBeNull()->quality_flags->toBe(0);
 
     TrafficSetting::current()->forceFill(['presence_enabled' => true])->save();
-    TrafficSetting::forgetCaptureFlags();
+    TrafficSetting::refreshCaptureFlags();
     reportPresence($arrival, ['vis0' => '1', 'tvis' => '300', 'wd' => '1'], 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)');
 
     expect(TrafficVisit::query()->sole())->seen_at->toBeNull()->quality_flags->toBe(0);

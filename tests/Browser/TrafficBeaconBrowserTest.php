@@ -133,7 +133,7 @@ it('names the post the sign-in dialog opens on, crediting the game that sent the
 
 it('measures an arriving page in the browser: on screen, used, and what the headless browser it runs in gives away', function () {
     recordTraffic()->forceFill(['presence_enabled' => true])->save();
-    TrafficSetting::forgetCaptureFlags();
+    TrafficSetting::refreshCaptureFlags();
     TrafficSource::factory()->create(['link_key' => 'exo']);
 
     $page = visit('/?rg_src=exo&cid=tag-presence')->withUserAgent(DESKTOP_CHROME_USER_AGENT);
@@ -148,4 +148,36 @@ it('measures an arriving page in the browser: on screen, used, and what the head
         ->and($visit->detail->presence['input_kind'])->toBe('key')
         // Playwright's Chromium says it is driven: WebDriver, or BotD naming it.
         ->and($visit->quality_flags & (PresenceChecks::WEBDRIVER | PresenceChecks::AUTOMATION))->not->toBe(0);
+});
+
+it('measures a page a wire:navigate move brings in on its own, and never puts what happens on it on the page before', function () {
+    recordTraffic(site: true)->forceFill(['presence_enabled' => true])->save();
+    TrafficSetting::refreshCaptureFlags();
+    TrafficSource::factory()->create(['link_key' => 'exo']);
+    User::factory()->create(['username' => 'presence_author']);
+    // The arrival token each presence report carries, in the order they come.
+    $reports = new ArrayObject;
+    $this->app['events']->listen(RequestHandled::class, function (RequestHandled $event) use ($reports): void {
+        if ($event->request->is('visit/signal') && $event->request->input('signal') === 'presence') {
+            $reports[] = (string) $event->request->input('arrival');
+        }
+    });
+
+    $page = visit('/?rg_src=exo&cid=tag-moved')->withUserAgent(DESKTOP_CHROME_USER_AGENT);
+    waitForScript($page, "document.querySelector('meta[name=\"rg-presence\"]') !== null");
+    $landing = (string) $page->script("() => document.querySelector('meta[name=\"rg-arrival\"]').content");
+    eventually(fn () => expect(TrafficVisit::query()->sole())->seen_at->not->toBeNull());
+
+    // A move the page's own script makes, so nothing on the landing page is touched, clicked or typed.
+    $page->script("() => { setTimeout(() => window.Livewire.navigate('/u/presence_author'), 0); return true; }");
+    waitForScript($page, "location.pathname === '/u/presence_author' && document.querySelector('[data-testid=\"profile-page\"]') !== null");
+    $moved = (string) $page->script("() => document.querySelector('meta[name=\"rg-arrival\"]').content");
+    $page->keys('html > body', 'Shift');
+
+    // The key is the profile page's: its own report says so, under its own token.
+    eventually(fn () => expect(in_array($moved, $reports->getArrayCopy(), true))->toBeTrue());
+
+    expect($moved)->not->toBe($landing)
+        // The paid click the landing page arrived on was on screen, and was never used: the key came on the next page.
+        ->and(TrafficVisit::query()->where('source_id', '!=', null)->sole()->engaged_at)->toBeNull();
 });

@@ -51,6 +51,33 @@ final class ArrivalToken
     /** @return array{visit?: int, channel?: string, origin?: string|null, slug?: string|null, result?: bool, route?: string|null, path?: string, host?: string|null, post?: int, tags?: array<string, string>}|null */
     public static function read(?string $token, string $browserHash, int $now): ?array
     {
+        $data = self::contents($token, $browserHash, $now);
+
+        if ($data === null) {
+            return null;
+        }
+
+        unset($data['browser'], $data['at']);
+
+        return $data;
+    }
+
+    /** When the page that printed a token was drawn, as a Unix time; null for a token read() would not read. */
+    public static function issuedAt(?string $token, string $browserHash, int $now): ?int
+    {
+        $at = self::contents($token, $browserHash, $now)['at'] ?? null;
+
+        return is_int($at) ? $at : null;
+    }
+
+    /**
+     * A token's contents, with the browser and the moment it was made, when
+     * it is this browser's and still good.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function contents(?string $token, string $browserHash, int $now): ?array
+    {
         if ($token === null || $token === '' || strlen($token) > self::MAX_LENGTH) {
             return null;
         }
@@ -64,8 +91,6 @@ final class ArrivalToken
         if (! is_array($data) || ($data['browser'] ?? null) !== $browserHash || ! is_int($data['at'] ?? null) || $now - $data['at'] > self::LIFETIME || $data['at'] > $now + 60) {
             return null;
         }
-
-        unset($data['browser'], $data['at']);
 
         return $data;
     }

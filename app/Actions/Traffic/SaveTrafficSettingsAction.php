@@ -70,7 +70,7 @@ final class SaveTrafficSettingsAction
             return $settings;
         });
 
-        TrafficSetting::forgetCaptureFlags();
+        TrafficSetting::refreshCaptureFlags();
 
         return $saved;
     }

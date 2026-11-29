@@ -122,8 +122,16 @@ document.addEventListener('livewire:navigated', rgTrafficPageIn);
 // page is first on screen, half a second after the first input, after 15
 // seconds whatever happened, and when the page is hidden or left — only when
 // something changed, and past four reports only for something seen first
-// (the page on screen, the first input, BotD's verdict), eight at most.
+// (the page on screen, the first input, BotD's verdict), eight at most. A
+// timer reports only while the page is on screen, but for the one at 15
+// seconds. A page a wire:navigate move brings in is measured on its own, with
+// a count of its own, once the page it replaced has reported what it had;
+// what happens on it is never put on the page before.
 var rgPresence = null;
+// BotD judges the browser, not the page: loaded once a window, its verdict goes with each page measured after it.
+var rgPresenceBotd = null;
+var rgPresenceBotdLoading = false;
+var rgPresenceListening = false;
 
 function rgPresenceGraphics() {
     try {
@@ -246,9 +254,10 @@ function rgPresenceReport(state, leaving) {
         var body = new URLSearchParams(Object.assign({ signal: 'presence', _token: csrf ? csrf.content : '' }, state.arrival ? { arrival: state.arrival } : {}, fields));
 
         try {
-            navigator.sendBeacon('/visit/signal', body);
-
-            return;
+            // A beacon the browser would not queue — too large, or too many queued — goes the ordinary way below.
+            if (navigator.sendBeacon('/visit/signal', body)) {
+                return;
+            }
         } catch (e) {}
     }
 
@@ -262,39 +271,38 @@ function rgPresenceReport(state, leaving) {
         .catch(function () {});
 }
 
-function rgPresenceLater(state, delay) {
+// A timer reports only for the page it was set on, and only while that page is on screen — but the one at 15 seconds:
+// a hidden page reports when it is hidden or left.
+function rgPresenceLater(state, delay, always) {
     window.setTimeout(function () {
-        rgPresenceReport(state, false);
+        if (state === rgPresence && (always || document.visibilityState === 'visible')) {
+            rgPresenceReport(state, false);
+        }
     }, delay);
 }
 
-function rgPresenceStart() {
-    if (rgPresence || !document.querySelector('meta[name="rg-presence"]')) {
+// The page being measured: its own token, or — on a game page, whose player took the token — its address.
+function rgPresencePage() {
+    var arrival = document.querySelector('meta[name="rg-arrival"]');
+
+    return arrival && arrival.content ? arrival.content : location.href;
+}
+
+// Once a window: each listener works on the page measured now, never on one a move replaced.
+function rgPresenceListen() {
+    if (rgPresenceListening) {
         return;
     }
 
-    var arrival = document.querySelector('meta[name="rg-arrival"]');
-    var visible = document.visibilityState === 'visible';
-    var state = rgPresence = {
-        arrival: arrival ? arrival.content : null,
-        vis0: visible,
-        firstVisible: visible ? performance.now() : null,
-        visibleSince: visible ? performance.now() : null,
-        visibleMs: 0,
-        firstInput: null,
-        inputKind: null,
-        inputs: 0,
-        untrusted: 0,
-        hiddenInput: false,
-        botd: null,
-        browser: null,
-        reports: 0,
-        lastKey: '',
-        lastFirsts: '',
-    };
+    rgPresenceListening = true;
 
     document.addEventListener('visibilitychange', function () {
+        var state = rgPresence;
         var now = performance.now();
+
+        if (!state) {
+            return;
+        }
 
         if (document.visibilityState === 'visible') {
             if (state.firstVisible === null) {
@@ -317,6 +325,12 @@ function rgPresenceStart() {
 
     Object.keys(kinds).forEach(function (type) {
         window.addEventListener(type, function (event) {
+            var state = rgPresence;
+
+            if (!state) {
+                return;
+            }
+
             if (!event.isTrusted) {
                 // A password manager types into fields with keys a script makes: only clicks, touches and wheels count.
                 if (type === 'keydown') {
@@ -340,16 +354,71 @@ function rgPresenceStart() {
     });
 
     window.addEventListener('pagehide', function () {
-        rgPresenceReport(state, true);
+        if (rgPresence) {
+            rgPresenceReport(rgPresence, true);
+        }
     });
+}
+
+function rgPresenceStart() {
+    if (document.prerendering) {
+        return;
+    }
+
+    var measured = !!document.querySelector('meta[name="rg-presence"]');
+    var page = rgPresencePage();
+
+    // The page measured already: Livewire's event for the first page comes beside the page's own.
+    if (rgPresence && measured && rgPresence.page === page) {
+        return;
+    }
+
+    // A page a move replaced reports what it had and is done; its timers find it is no longer the page measured.
+    if (rgPresence) {
+        rgPresenceReport(rgPresence, false);
+        rgPresence = null;
+    }
+
+    if (!measured) {
+        return;
+    }
+
+    rgPresenceListen();
+
+    var arrival = document.querySelector('meta[name="rg-arrival"]');
+    var visible = document.visibilityState === 'visible';
+    var state = rgPresence = {
+        page: page,
+        arrival: arrival ? arrival.content : null,
+        vis0: visible,
+        firstVisible: visible ? performance.now() : null,
+        visibleSince: visible ? performance.now() : null,
+        visibleMs: 0,
+        firstInput: null,
+        inputKind: null,
+        inputs: 0,
+        untrusted: 0,
+        hiddenInput: false,
+        botd: rgPresenceBotd,
+        browser: null,
+        reports: 0,
+        lastKey: '',
+        lastFirsts: '',
+    };
 
     if (visible) {
         rgPresenceLater(state, 3000);
     }
 
-    rgPresenceLater(state, 15000);
+    rgPresenceLater(state, 15000, true);
 
-    // BotD in a chunk of its own, after the page is in; its verdict rides along with the next report.
+    if (rgPresenceBotdLoading) {
+        return;
+    }
+
+    rgPresenceBotdLoading = true;
+
+    // BotD in a chunk of its own, after the page is in; its verdict rides along with the next report of the page measured then.
     window.setTimeout(function () {
         import('@fingerprintjs/botd')
             .then(function (botd) {
@@ -357,7 +426,11 @@ function rgPresenceStart() {
             })
             .then(function (detector) {
                 var result = detector.detect();
-                state.botd = result.bot ? String(result.botKind || 'unknown') : 'none';
+                rgPresenceBotd = result.bot ? String(result.botKind || 'unknown') : 'none';
+
+                if (rgPresence) {
+                    rgPresence.botd = rgPresenceBotd;
+                }
             })
             .catch(function () {});
     }, 0);
@@ -370,3 +443,6 @@ if (document.prerendering) {
 } else {
     rgPresenceStart();
 }
+
+// A page a wire:navigate move brought in: the page before reports what it had, and this one is measured on its own.
+document.addEventListener('livewire:navigated', rgPresenceStart);

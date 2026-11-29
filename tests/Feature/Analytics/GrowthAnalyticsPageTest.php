@@ -44,7 +44,7 @@ beforeEach(function () {
 function recordAnalyticsVisits(bool $site = true): void
 {
     TrafficSetting::current()->forceFill(['capture_enabled' => true, 'site_capture_enabled' => $site])->save();
-    TrafficSetting::forgetCaptureFlags();
+    TrafficSetting::refreshCaptureFlags();
 }
 
 /** The open Overview's figures, read as the page reads them once it is in a browser. */

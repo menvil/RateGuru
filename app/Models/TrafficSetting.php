@@ -121,36 +121,45 @@ class TrafficSetting extends Model
      * The recording switches, as every page reads them: whether visits are
      * recorded, whether the site's own pages record one too, and whether a
      * landing page measures what its visitor sees and does — each of the
-     * last two only ever with the first. One read of the cache, which keeps them until the
-     * row is saved again; a page that asks costs no query.
+     * last two only ever with the first. One read of the cache, which a save
+     * of the row stores afresh; a page that asks costs no query.
      *
      * @return array{capture: bool, site: bool, presence: bool}
      */
     public static function captureFlags(): array
     {
-        $read = function (): array {
-            $settings = self::current();
-
-            return [
-                'capture' => (bool) $settings->capture_enabled,
-                'site' => (bool) $settings->capture_enabled && (bool) $settings->site_capture_enabled,
-                'presence' => (bool) $settings->capture_enabled && (bool) $settings->presence_enabled,
-            ];
-        };
         $cached = Cache::get(self::CAPTURE_FLAGS_KEY);
 
         // Kept forever, so it outlives a release that adds a switch: a value cached before one is read again whole.
         if (! is_array($cached) || array_diff(['capture', 'site', 'presence'], array_keys($cached)) !== []) {
-            Cache::forever(self::CAPTURE_FLAGS_KEY, $cached = $read());
+            if ($cached !== null) {
+                Cache::forget(self::CAPTURE_FLAGS_KEY);
+            }
+
+            $cached = self::flagsOf(self::current());
+            // Kept only where nothing is yet: a save that commits after this read stores its own switches (refreshCaptureFlags()),
+            // which this read, older, must never overwrite — or recording would go on once it is switched off. A lifetime makes the
+            // store's own add() do it, at once; without one the cache would look, then write.
+            Cache::add(self::CAPTURE_FLAGS_KEY, $cached, now()->addYears(10));
         }
 
         return ['capture' => (bool) $cached['capture'], 'site' => (bool) $cached['site'], 'presence' => (bool) $cached['presence']];
     }
 
-    /** Lets the next page read the switches from the row again. */
-    public static function forgetCaptureFlags(): void
+    /** Stores the switches as the row has them now, for every page after: what a save does once it is committed. */
+    public static function refreshCaptureFlags(): void
     {
-        Cache::forget(self::CAPTURE_FLAGS_KEY);
+        Cache::forever(self::CAPTURE_FLAGS_KEY, self::flagsOf(self::current()));
+    }
+
+    /** @return array{capture: bool, site: bool, presence: bool} */
+    private static function flagsOf(self $settings): array
+    {
+        return [
+            'capture' => (bool) $settings->capture_enabled,
+            'site' => (bool) $settings->capture_enabled && (bool) $settings->site_capture_enabled,
+            'presence' => (bool) $settings->capture_enabled && (bool) $settings->presence_enabled,
+        ];
     }
 
     /**
@@ -174,7 +183,7 @@ class TrafficSetting extends Model
 
     protected static function booted(): void
     {
-        // Whoever saves the row — the Tracking card, a seeder — the switches are read afresh once it is committed.
-        static::saved(fn () => DB::afterCommit(fn () => self::forgetCaptureFlags()));
+        // Whoever saves the row — the Tracking card, a seeder — the switches are stored afresh once it is committed.
+        static::saved(fn () => DB::afterCommit(fn () => self::refreshCaptureFlags()));
     }
 }
