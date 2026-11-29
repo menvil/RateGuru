@@ -871,9 +871,9 @@ it('refuses a page\'s video when yt-dlp takes it from a blocked site, before any
     Exceptions::assertNothingReported();
 });
 
-it('refuses a previewed page\'s video when its site was blocked before it was posted', function (string $link, string $site) {
+it('refuses a previewed page\'s video when its site was blocked before it was posted', function (string $link, string $site, array $answer) {
     bindFakeHostResolver(['www.redgifs.com' => ['104.18.0.1'], 'www.youtube.com' => ['142.250.0.1']]);
-    ytDlpStandIn(ytDlpVideoJson());
+    ytDlpStandIn(ytDlpVideoJson($answer));
 
     $form = Livewire::actingAs(User::factory()->create())
         ->test(UploadPostForm::class)
@@ -889,8 +889,11 @@ it('refuses a previewed page\'s video when its site was blocked before it was po
 
     expect(Post::query()->count())->toBe(0);
 })->with([
-    'its own site' => ['https://www.redgifs.com/watch/aloop', 'redgifs.com'],
-    'a youtu.be link, once YouTube is blocked' => ['https://youtu.be/jNQXAC9IVRw', 'youtube.com'],
+    'its own site' => ['https://www.redgifs.com/watch/aloop', 'redgifs.com', []],
+    'a youtu.be link, once YouTube is blocked' => ['https://youtu.be/jNQXAC9IVRw', 'youtube.com', []],
+    // An allowed page that only carries a YouTube video: yt-dlp answered
+    // with YouTube's page, which the preview kept.
+    'an embedded YouTube video, once YouTube is blocked' => ['https://www.redgifs.com/watch/aloop', 'youtube.com', ['webpage_url' => 'https://www.youtube.com/watch?v=jNQXAC9IVRw']],
 ]);
 
 it('refuses a youtu.be link once YouTube is blocked, as YouTube\'s own', function () {

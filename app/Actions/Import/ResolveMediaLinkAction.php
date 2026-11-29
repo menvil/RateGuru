@@ -101,7 +101,7 @@ final class ResolveMediaLinkAction
                 throw MediaLinkRefusedException::tooLong($maxSeconds);
             }
 
-            return new ResolvedMediaLink(null, $url, self::withoutQuery($url), previewImageUrl: $pageVideo->thumbnail, durationSeconds: $pageVideo->durationSeconds);
+            return new ResolvedMediaLink(null, $url, self::withoutQuery($url), previewImageUrl: $pageVideo->thumbnail, durationSeconds: $pageVideo->durationSeconds, pageUrl: $pageVideo->pageUrl);
         }
 
         // No video on the page, or a site yt-dlp does not know: the link
@@ -155,6 +155,12 @@ final class ResolveMediaLinkAction
 
         if ($resolved->videoUrl !== null) {
             $blocked->assertAllowed($resolved->videoUrl);
+        }
+
+        // And the page yt-dlp said the video is on: an embedded YouTube
+        // video's is YouTube's.
+        if ($resolved->pageUrl !== null) {
+            $blocked->assertAllowed($resolved->pageUrl);
         }
 
         return $resolved;
