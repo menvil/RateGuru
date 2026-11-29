@@ -60,7 +60,7 @@ final class CaptureTrafficArrival
     private const array RESULT_ROUTES = ['games.result', 'games.player-result'];
 
     /** @var list<string> */
-    private const array SITE_ROUTES = ['feed', 'posts.show', 'profile.show', 'pages.about', 'pages.privacy', 'pages.terms', 'pages.contact', 'login', 'register', 'saved-posts.index'];
+    private const array SITE_ROUTES = ['feed', 'posts.show', 'profile.show', 'pages.about', 'pages.privacy', 'pages.terms', 'pages.cookies', 'pages.guidelines', 'pages.copyright', 'pages.contact', 'login', 'register', 'saved-posts.index'];
 
     public function __construct(
         private readonly GameVisitorResolver $visitors,

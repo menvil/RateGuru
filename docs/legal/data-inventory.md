@@ -42,8 +42,8 @@ one, the line says so.
   and email, whether the provider vouched for it; no tokens, avatar or raw
   profile. Until unlinked or the account is deleted.
 - **Verification and password reset** (`config/auth.php`): signed links valid
-  a day; reset tokens hashed, valid 60 minutes, deleted on anonymisation — no
-  scheduled cleanup.
+  a day; reset tokens hashed, valid 60 minutes, cleared once expired
+  (`auth:clear-resets`, daily) and deleted on anonymisation.
 - **Unconfirmed accounts** (`app/Actions/Users/PurgeUnconfirmedAccountAction.php`):
   an account that never confirmed an address and has no Google or Facebook
   identity is purged after 7 days with its posts, comments, votes, reports,
@@ -86,10 +86,13 @@ one, the line says so.
 - **Notifications**: kept until the account is deleted — no purge.
 - **Reports** (reason and free-text message) and **moderation logs**: kept
   indefinitely, staff only. No dedicated DMCA flow: copyright is a report
-  reason.
+  reason. Once a moderator finalises a post's removal, its picture leaves the
+  public disk at once (`MediaLifecycleService::withdraw()`), kept privately
+  until the post is purged.
 - **Contact form** (`app/Actions/Contact/SendContactMessageAction.php`): name,
   email, subject and message mailed to the admins; not stored in a table, but
-  held in the queue and, should delivery fail, in `failed_jobs` (no pruning).
+  held in the queue and, should delivery fail, in `failed_jobs` — pruned after
+  30 days (`queue:prune-failed`, daily).
 
 ## Visits, games and tracking
 
@@ -179,9 +182,9 @@ There is no consent mechanism.
 ## Third parties
 
 - **Sentry** (with a DSN): errors with the internal user ID, request ID,
-  route and locale; `send_default_pii` off. The request's URL with its query,
-  headers and up to about 10 KB of body can still go with an error, as
-  `config/sentry.php` sets no data collection limits.
+  route and locale; `send_default_pii` off; the request being served without
+  its query string, fragment or body (`SentryPrivacy`,
+  `max_request_body_size: never`).
 - **Mail**: the site's own Postfix delivers straight to each recipient's
   server; no email service provider.
 - **OpenAI** (`store: false`): post titles, descriptions and comment bodies,
@@ -197,12 +200,13 @@ There is no consent mechanism.
   on the host, 90 days off it.
 - No CDN, no inbound webhooks.
 
-## Pages today
+## Pages
 
-`/about`, `/privacy`, `/terms` and `/contact` (`app/Http/Controllers/StaticPageController.php`)
-show plain text from Project settings → Static pages — no headings, lists or
-links — translated in Translation Center. The defaults (`config/static-pages.php`)
-are placeholders. What the privacy page must say before a switch goes on is
+`/about`, `/privacy`, `/cookies`, `/terms`, `/guidelines`, `/copyright` and
+`/contact` (`app/Http/Controllers/StaticPageController.php`) show Markdown
+from Project settings → Static pages, any HTML stripped
+(`app/Support/Pages/PageMarkdown.php`), translated in Translation Center. The
+repository's English (`config/static-pages.php`) is written from this page. What the privacy page must say before a switch goes on is
 in `docs/admin/project-settings.md` ("Before keeping IP addresses"),
 `docs/admin/traffic-sources.md` ("Privacy page"), `docs/admin/games.md`
 ("Privacy") and `docs/admin/analytics.md`.
@@ -214,28 +218,38 @@ Content ratings exist but no classifier runs and no SFW mode shows them yet.
 Members with a confirmed email publish without pre-moderation; Personas'
 posts always wait.
 
-## Open points
+## Decisions and open points
 
-1. "We don't keep your IP address", as the suggested privacy sentences say, is
-   not true as written: raw addresses sit in the sessions table (with the
-   database driver), the security log (30 days) and the nginx log.
-2. Unknown in production: `SESSION_DRIVER`, `LOG_STACK`, `CACHE_STORE`,
-   `MAIL_MAILER`.
-3. `rg_game_visitor` is set for every game visitor while Games is on, whatever
-   the traffic switches.
-4. No retention: game attempts, answers and assignments; account attribution
-   and browsers (until deletion); notifications; reports; moderation logs;
-   votes; `failed_jobs`; password reset tokens.
-5. After deletion, game attempts keep the user and browser hash, and a
-   credited visit keeps its browser hash for 400 days.
-6. Sentry may receive query strings, headers and part of a request's body.
-7. OpenAI receives members' post and comment text by default.
-8. What Cloudflare Turnstile sets in the browser is not visible in the code.
-9. Postbacks tell an adult-traffic network that its click led to an account.
-10. Deleted data stays in backups up to 90 days.
-11. nginx and Postfix log retention is not in the repository.
-12. No data export, age gate or terms acceptance.
-13. Personas are not labelled.
-14. Whether a hidden or deleted post's files stay reachable by their URL until
-    purged is not verified.
-15. The live privacy and terms text is not known here.
+Production (checked 2026-11-29): sessions in the database (`SESSION_DRIVER`),
+daily application logs kept 14 days (`LOG_STACK=daily`), Redis cache, SMTP
+mail; nginx logs rotated daily, 14 kept; Sentry, Turnstile and the OpenAI
+translation key set.
+
+Settled with the owner, and how the pages say it:
+
+1. Addresses are kept in server logs (14 days), the security log (30 days)
+   and an active session — the privacy page says so, never that no address
+   is kept.
+2. `rg_game_visitor` is set for every game visitor while Games is on: the
+   cookie page lists it.
+3. Data with no retention period of its own (game plays, attribution,
+   notifications, reports, moderation logs, votes) is kept by a criterion the
+   pages name: as long as the account, or as long as moderation and claims
+   need.
+4. OpenAI and other AI services are named; their use stays.
+5. Accounts the team runs are disclosed in the terms, not labelled.
+6. No self-service data export: a request on the contact page, answered
+   within a month.
+7. Sign-up asks for confirmation of being 18 and acceptance of the terms and
+   privacy policy.
+
+Still open:
+
+1. Who runs the site — its legal name and place — for the privacy page and
+   the terms, and the law that governs them.
+2. A lawyer's review of the pages, above all for visitors in the EU.
+3. What Cloudflare Turnstile sets in the browser is not visible in the code.
+4. Postfix log retention on the host is not known here.
+5. A post an author deleted, or a moderator only hid, keeps its files
+   reachable by their address until it is purged (30 days for an author's
+   delete); finalising the removal takes them off at once.

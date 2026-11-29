@@ -61,5 +61,8 @@
     <a href="{{ route('pages.about') }}" class="transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">{{ __('ui.nav.about') }}</a>
     <a href="{{ route('pages.terms') }}" class="transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">{{ __('ui.nav.terms') }}</a>
     <a href="{{ route('pages.privacy') }}" class="transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">{{ __('ui.nav.privacy') }}</a>
+    <a href="{{ route('pages.cookies') }}" class="transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">{{ __('ui.nav.cookies') }}</a>
+    <a href="{{ route('pages.guidelines') }}" class="transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">{{ __('ui.nav.guidelines') }}</a>
+    <a href="{{ route('pages.copyright') }}" class="transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">{{ __('ui.nav.copyright') }}</a>
     <a href="{{ route('pages.contact') }}" class="transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">{{ __('ui.nav.contact') }}</a>
 </div>

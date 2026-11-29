@@ -274,7 +274,8 @@ it('lets a page of the site that an administrator writes read its own way, the s
     $html = $this->get(route('pages.about'))->assertOk()->getContent();
 
     expect(writtenTextMark($html, 'About us?'))->toBe('auto')
-        ->and(writtenTextMark($html, 'We rate photos.'))->toBe('auto')
+        // The page's text is Markdown: its paragraphs take the direction its block reads its own way in.
+        ->and(livewireDom($html)->query('//*[@data-testid="static-page-content"][@dir="auto"]/p[normalize-space(.) = "We rate photos."]')->length)->toBe(1)
         ->and(livewireDom($html)->query('//*[@data-testid="static-page"]/p/bdi[normalize-space(.) = "RateGuru!"]')->length)->toBe(1);
 });
 
