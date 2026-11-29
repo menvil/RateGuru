@@ -90,6 +90,7 @@ it('tells Client Hints that say another browser than the User-Agent does', funct
     'Windows on a Linux machine' => [CLASSIFIER_CHROME_WINDOWS, ['sec-ch-ua' => '"Chromium";v="131"', 'sec-ch-ua-platform' => '"Linux"'], true],
     'another Chromium than it names' => [CLASSIFIER_CHROME_WINDOWS, ['sec-ch-ua' => '"Chromium";v="125"', 'sec-ch-ua-platform' => '"Windows"'], true],
     'a phone that is no phone' => [CLASSIFIER_CHROME_PHONE, ['sec-ch-ua' => '"Chromium";v="131"', 'sec-ch-ua-mobile' => '?0', 'sec-ch-ua-platform' => '"Android"'], true],
+    'a Linux machine whose hints say it is a phone' => ['Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36', ['sec-ch-ua' => '"Chromium";v="131"', 'sec-ch-ua-mobile' => '?1', 'sec-ch-ua-platform' => '"Linux"'], true],
     'a desktop that is a phone' => [CLASSIFIER_CHROME_WINDOWS, ['sec-ch-ua' => '"Chromium";v="131"', 'sec-ch-ua-mobile' => '?1', 'sec-ch-ua-platform' => '"Windows"'], true],
     'an iPhone sending Chromium’s hints' => ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', ['sec-ch-ua' => '"Chromium";v="131"', 'sec-ch-ua-mobile' => '?1'], true],
     'Firefox sending Chromium’s hints' => ['Mozilla/5.0 (Windows NT 10.0; rv:133.0) Gecko/20100101 Firefox/133.0', ['sec-ch-ua' => '"Chromium";v="131"'], true],
