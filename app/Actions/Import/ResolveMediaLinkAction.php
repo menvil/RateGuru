@@ -139,6 +139,28 @@ final class ResolveMediaLinkAction
     }
 
     /**
+     * A link its preview already read, taken on submit as it came to: held
+     * to the rules as they are now — a site blocked since, the link's or its
+     * video's, is blocked for it too — but neither read nor counted against
+     * the author's link imports again.
+     *
+     * @throws UnsafeImportUrlException
+     */
+    public function previewed(string $url, ResolvedMediaLink $resolved): ResolvedMediaLink
+    {
+        $blocked = app(BlockedImportDomains::class);
+
+        // On the full link, as handle() checks it: a youtu.be link is YouTube's.
+        $blocked->assertAllowed(self::fullLink(trim($url)));
+
+        if ($resolved->videoUrl !== null) {
+            $blocked->assertAllowed($resolved->videoUrl);
+        }
+
+        return $resolved;
+    }
+
+    /**
      * The video yt-dlp finds on a page of one of its sites, or null for a
      * page with no video. yt-dlp unable to answer is a refusal to try later.
      * URL imports must be on, and the link a public address, before yt-dlp is

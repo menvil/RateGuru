@@ -4,6 +4,7 @@ use App\Actions\Import\StoreImportedImageAction;
 use App\Exceptions\Import\ImportDomainBlockedException;
 use App\Filament\Pages\ProjectSettingsPage;
 use App\Livewire\Feed\UploadPostForm;
+use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Models\User;
 use App\Support\Import\BlockedImportDomains;
@@ -13,6 +14,7 @@ use App\Support\Import\ImportTransportResponse;
 use App\Support\Import\UrlImportValidator;
 use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 
 /*
@@ -117,6 +119,29 @@ it('takes a link to any other site as before', function () {
         ->call('previewLink', 'https://example.com/photo.jpg')
         ->assertHasNoErrors('importedImageUrl')
         ->assertSet('linkPreview.image', 'https://example.com/photo.jpg');
+});
+
+it('refuses a previewed page\'s picture once the page\'s site is blocked, though the picture is on another host', function () {
+    bindFakeHostResolver(['news.example.org' => ['93.184.216.40'], 'cdn.example.org' => ['93.184.216.41']]);
+    Http::fake([
+        'news.example.org/*' => Http::response('<head><meta property="og:image" content="https://cdn.example.org/story.jpg"></head>', 200, ['Content-Type' => 'text/html']),
+    ]);
+    $this->mock(StoreImportedImageAction::class, fn ($mock) => $mock->shouldNotReceive('download'));
+
+    $form = Livewire::actingAs(User::factory()->create())
+        ->test(UploadPostForm::class)
+        ->call('previewLink', 'https://news.example.org/story')
+        ->assertSet('linkPreview.image', 'https://cdn.example.org/story.jpg');
+
+    // Blocked after the preview read it: its picture's host is not, and
+    // the page is not read again on submit.
+    blockImportsFrom('news.example.org');
+
+    $form->set('title', 'A story')
+        ->call('submit')
+        ->assertSet('submitError', __('import.errors.domain_blocked'));
+
+    expect(Post::query()->count())->toBe(0);
 });
 
 describe('in Project settings', function () {

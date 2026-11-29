@@ -28,7 +28,6 @@ use App\Services\Media\Exceptions\VideoIngestException;
 use App\Services\Media\Exceptions\VideoTooLargeException;
 use App\Services\Media\Exceptions\VideoTooLongException;
 use App\Support\Games\Play\GameVisitorResolver;
-use App\Support\Import\BlockedImportDomains;
 use App\Support\Posts\PostContentRules;
 use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Settings\ProjectSettingsManager;
@@ -224,25 +223,21 @@ final class UploadPostForm extends Component
                     throw new UrlImportDisabledException;
                 }
 
-                // A site blocked since the preview is blocked for it too.
-                app(BlockedImportDomains::class)->assertAllowed(trim((string) $this->importedImageUrl));
-
                 // The link its preview read is taken as it came to, once:
                 // neither read twice nor counted twice against the import
-                // limit. A submit that fails after it — a missing title —
-                // reads it again, counted, on the next try.
+                // limit, though a site blocked since is blocked for it too.
+                // A submit that fails after it — a missing title — reads it
+                // again, counted, on the next try.
                 $cached = trim((string) $this->importedImageUrl) === $this->previewedLink && $this->previewedResolution !== null
                     ? ResolvedMediaLink::fromArray($this->previewedResolution)
                     : null;
                 $this->previewedLink = '';
                 $this->previewedResolution = null;
 
-                // And the video it read, by its full link: a youtu.be link's is YouTube's.
-                if ($cached?->videoUrl !== null) {
-                    app(BlockedImportDomains::class)->assertAllowed($cached->videoUrl);
-                }
-
-                $resolved = $cached ?? app(ResolveMediaLinkAction::class)->handle(auth()->user(), $this->importedImageUrl);
+                $resolveLink = app(ResolveMediaLinkAction::class);
+                $resolved = $cached !== null
+                    ? $resolveLink->previewed((string) $this->importedImageUrl, $cached)
+                    : $resolveLink->handle(auth()->user(), $this->importedImageUrl);
                 $videoUrl = $resolved->videoUrl;
                 $imageUrl = $resolved->imageUrl;
 
