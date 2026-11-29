@@ -237,8 +237,8 @@ final class OverviewTab implements AnalyticsTab
      * of them all, each once. The row of the source the page is narrowed to
      * is lit (`selected`), and the table says whether one is (`lit`).
      *
-     * @param  array{rows: list<array{keys: array<string, int|string|null>, figures: VisitorFigures, visits: int, tagged: int}>, rest: array{figures: VisitorFigures, visits: int, tagged: int}|null}  $table
-     * @param  array{visitors: int, direct: int, paidClicks: int, crawlers: int, neverRan: int, spend: string, spendEstimated: string}  $quality
+     * @param  array{rows: list<array{keys: array<string, int|string|null>, figures: VisitorFigures, visits: int, tagged: int, humanLike: int}>, rest: array{figures: VisitorFigures, visits: int, tagged: int, humanLike: int}|null}  $table
+     * @param  array{visitors: int, direct: int, paidClicks: int, crawlers: int, neverRan: int, spend: string, spendEstimated: string, opened: int, seen: int, datacenter: int, automated: int, humanLike: int}  $quality
      * @param  array<int, string>  $names
      * @return array<string, mixed>
      */
@@ -247,7 +247,11 @@ final class OverviewTab implements AnalyticsTab
         $minimum = (int) config('analytics.row_min_denominator');
         $tableRate = $all->accountRate();
 
-        $row = function (?string $key, string $name, string $medium, string $group, string $basis, VisitorFigures $figures) use ($minimum, $tableRate, $chosen): array {
+        // What landing pages measure means something only where they measure, or ever did in the period.
+        $measured = TrafficSetting::captureFlags()['presence'] || $quality['seen'] > 0;
+        $human = fn (int $humanLike, int $visits): array => [$measured ? self::count($humanLike) : '—', $measured ? self::percent(VisitorFigures::rate($humanLike, $visits, $minimum)) : '—'];
+
+        $row = function (?string $key, string $name, string $medium, string $group, string $basis, VisitorFigures $figures, int $visits, int $humanLike) use ($minimum, $tableRate, $chosen, $human): array {
             $registration = $figures->accountRate($minimum);
 
             return [
@@ -263,6 +267,7 @@ final class OverviewTab implements AnalyticsTab
                     [self::count($figures->completers), self::percent($figures->completion($minimum))],
                     [self::count($figures->accounts), self::percent($registration)],
                     [self::count($figures->activated), self::percent($figures->activationRate($minimum))],
+                    $human($humanLike, $visits),
                 ],
                 'due' => $registration !== null && $tableRate !== null && $registration < $tableRate * self::DUE_SHARE,
                 'selected' => $key !== null && $key === $chosen,
@@ -274,8 +279,8 @@ final class OverviewTab implements AnalyticsTab
             $key = $source['keys']['source_key'];
 
             return is_string($key)
-                ? $row($key, AnalyticsSource::label($key, $names), AnalyticsSource::medium($key), AnalyticsSource::group($key), AnalyticsSource::basis($key, $source['visits'], $source['tagged']), $source['figures'])
-                : $row(null, 'Not recorded', '(none)', 'Unattributed', 'Visits before sources were recorded', $source['figures']);
+                ? $row($key, AnalyticsSource::label($key, $names), AnalyticsSource::medium($key), AnalyticsSource::group($key), AnalyticsSource::basis($key, $source['visits'], $source['tagged']), $source['figures'], $source['visits'], $source['humanLike'])
+                : $row(null, 'Not recorded', '(none)', 'Unattributed', 'Visits before sources were recorded', $source['figures'], $source['visits'], $source['humanLike']);
         }, $table['rows']);
 
         usort($rows, fn (array $a, array $b): int => [$b['sort'][$sort] === null ? 0 : 1, $b['sort'][$sort], $b['sort']['visitors']] <=> [$a['sort'][$sort] === null ? 0 : 1, $a['sort'][$sort], $a['sort']['visitors']]);
@@ -283,7 +288,7 @@ final class OverviewTab implements AnalyticsTab
         $rest = $table['rest'];
 
         if ($rest !== null) {
-            $rows[] = $row(null, AnalyticsSource::otherLabel($rest['tagged']), 'referral', 'Organic', $rest['tagged'] > 0 ? AnalyticsSource::share($rest['visits'], $rest['tagged']) : 'Referrer', $rest['figures']);
+            $rows[] = $row(null, AnalyticsSource::otherLabel($rest['tagged']), 'referral', 'Organic', $rest['tagged'] > 0 ? AnalyticsSource::share($rest['visits'], $rest['tagged']) : 'Referrer', $rest['figures'], $rest['visits'], $rest['humanLike']);
         }
 
         return [
@@ -297,6 +302,7 @@ final class OverviewTab implements AnalyticsTab
                     self::count($all->completers).' · '.self::percent($all->completion()),
                     self::count($all->accounts).' · '.self::percent($all->accountRate()),
                     self::count($all->activated).' · '.self::percent($all->activationRate()),
+                    $measured ? self::count($quality['humanLike']).' · '.self::percent(VisitorFigures::rate($quality['humanLike'], $quality['opened'])) : '—',
                 ],
                 'unattributed' => self::percent(VisitorFigures::rate($quality['direct'], $quality['visitors'])).' unattributed',
             ],
@@ -308,7 +314,7 @@ final class OverviewTab implements AnalyticsTab
      * clicks on a result's share buttons and the results shared, the people
      * who came through a shared result, and how far they went.
      *
-     * @param  array{rows: list<array{keys: array<string, int|string|null>, figures: VisitorFigures, visits: int, tagged: int}>, rest: mixed}  $table
+     * @param  array{rows: list<array{keys: array<string, int|string|null>, figures: VisitorFigures, visits: int, tagged: int, humanLike: int}>, rest: mixed}  $table
      * @return list<array{label: string, value: string, rate: string}>
      */
     private function referral(AnalyticsFilter $base, array $table): array
@@ -337,7 +343,7 @@ final class OverviewTab implements AnalyticsTab
      * names, the paid clicks of crawlers and of pages that never ran, and
      * what the paid sources cost.
      *
-     * @param  array{visitors: int, direct: int, paidClicks: int, crawlers: int, neverRan: int, spend: string, spendEstimated: string}  $quality
+     * @param  array{visitors: int, direct: int, paidClicks: int, crawlers: int, neverRan: int, spend: string, spendEstimated: string, opened: int, seen: int, datacenter: int, automated: int, humanLike: int}  $quality
      * @return list<array{icon: string, title: string, text: string}>
      */
     private static function notes(array $quality): array
@@ -354,10 +360,44 @@ final class OverviewTab implements AnalyticsTab
             ['icon' => 'eye-off', 'title' => 'Pages that never ran', 'text' => $quality['neverRan'] === 0
                 ? 'Every paid click’s page ran in the browser.'
                 : $clicks($quality['neverRan']).' never ran the page in a browser, so nobody is counted for them.'],
+            ...self::presenceNotes($quality),
             ['icon' => 'circle-dollar-sign', 'title' => 'Spend', 'text' => $spent->isZero()
                 ? 'No paid source spent anything in this period. Unpaid visitors cost nothing.'
                 : TrafficMoney::format($quality['spend']).' went to paid sources in this period'.($estimated->isZero() ? '' : ', '.TrafficMoney::format($quality['spendEstimated']).' of it estimated').'. Unpaid visitors cost nothing.'],
         ];
+    }
+
+    /**
+     * What the landing pages measured of the visits whose page ran: those
+     * opened behind the window and never seen, from a hosting, cloud or VPN
+     * network, and in a browser something drives — none while no page
+     * measures and none ever did in the period, as nothing measured is not
+     * nobody seeing.
+     *
+     * @param  array{opened: int, seen: int, datacenter: int, automated: int}  $quality
+     * @return list<array{icon: string, title: string, text: string}>
+     */
+    private static function presenceNotes(array $quality): array
+    {
+        $visits = fn (int $count): string => self::count($count).($count === 1 ? ' visit' : ' visits');
+        $share = fn (int $count): string => self::percent(VisitorFigures::rate($count, $quality['opened']));
+        $unseen = max(0, $quality['opened'] - $quality['seen']);
+        $notes = [];
+
+        if (TrafficSetting::captureFlags()['presence'] || $quality['seen'] > 0) {
+            $notes[] = ['icon' => 'eye-off', 'title' => 'Opened in the background, never seen', 'text' => $unseen === 0
+                ? 'Every visit’s page was on screen at some point.'
+                : $visits($unseen).' ('.$share($unseen).') opened behind the window and were never on screen: a popunder many close unseen.'];
+            $notes[] = ['icon' => 'bot', 'title' => 'Automated browsers', 'text' => $quality['automated'] === 0
+                ? 'No visit came in a browser something drives.'
+                : $visits($quality['automated']).' ('.$share($quality['automated']).') came in a browser something drives: WebDriver, an automation tool, BotD or a headless browser.'];
+        }
+
+        $notes[] = ['icon' => 'server', 'title' => 'From datacenters', 'text' => $quality['datacenter'] === 0
+            ? 'No visit came from a hosting, cloud or VPN network.'
+            : $visits($quality['datacenter']).' ('.$share($quality['datacenter']).') came from a hosting, cloud or VPN network. iCloud Private Relay isn’t counted.'];
+
+        return $notes;
     }
 
     /**

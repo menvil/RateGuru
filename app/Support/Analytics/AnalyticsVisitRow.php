@@ -4,6 +4,7 @@ namespace App\Support\Analytics;
 
 use App\Enums\TrafficKnownReason;
 use App\Support\Traffic\Capture\BotSignals;
+use App\Support\Traffic\Capture\VisitQuality;
 use App\Support\Traffic\Money\TrafficMoney;
 
 /**
@@ -28,7 +29,7 @@ final class AnalyticsVisitRow
         'spend', 'spend_estimated', 'value_real', 'value_expected', 'bot_flags', 'source_key', 'campaign_key', 'creative_key',
         'landing_key', 'device', 'country', 'city', 'game_id', 'version_id', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content',
         'utm_term', 'auth_opened_at', 'auth_trigger', 'register_form_at', 'social_started_at', 'signup_submitted_at', 'signup_refused_at',
-        'signup_refusals', 'landing_post_id',
+        'signup_refusals', 'landing_post_id', 'seen_at', 'engaged_at', 'quality_flags',
     ];
 
     /** @var list<string> the columns of a row, in order */
@@ -41,6 +42,7 @@ final class AnalyticsVisitRow
         'post_rows', 'post_views', 'post_viewed', 'post_voted', 'post_shares',
         'attempts', 'share_clicks', 'shared_results', 'session_post_id',
         'auth_opened', 'auth_trigger', 'register_form', 'social_started', 'signup_submitted', 'signup_refused', 'signup_refusals', 'landing_post_id',
+        'seen', 'engaged', 'datacenter', 'automated', 'human_like',
     ];
 
     /** @var list<string> what a visit did with posts, worked out from its rows of traffic_visit_posts (postFigures()) */
@@ -52,6 +54,7 @@ final class AnalyticsVisitRow
     private const array FLAGS = [
         'opened', 'known', 'signed_in', 'started', 'completed', 'goal', 'signup_form', 'signed_up', 'account', 'activated', 'post_published', 'returned', 'spend_estimated', 'tagged', 'crawler', 'post_viewed', 'post_voted',
         'auth_opened', 'register_form', 'social_started', 'signup_submitted', 'signup_refused',
+        'seen', 'engaged', 'datacenter', 'automated', 'human_like',
     ];
 
     private const array NUMBERS = [
@@ -152,6 +155,8 @@ final class AnalyticsVisitRow
     public static function fromVisit(array $visit): array
     {
         $set = fn (string $column): bool => ($visit[$column] ?? null) !== null;
+        $bot = (int) ($visit['bot_flags'] ?? 0);
+        $quality = (int) ($visit['quality_flags'] ?? 0);
 
         return self::normalized([
             'id' => $visit['id'],
@@ -221,6 +226,12 @@ final class AnalyticsVisitRow
             'signup_refused' => $set('signup_refused_at'),
             'signup_refusals' => $visit['signup_refusals'] ?? 0,
             'landing_post_id' => $visit['landing_post_id'] ?? null,
+            // What its landing page measured and what its signs say (VisitQuality).
+            'seen' => $set('seen_at'),
+            'engaged' => $set('engaged_at'),
+            'datacenter' => ($bot & BotSignals::DATACENTER) !== 0,
+            'automated' => ($quality & VisitQuality::AUTOMATION_QUALITY_FLAGS) !== 0 || ($bot & VisitQuality::AUTOMATION_BOT_FLAGS) !== 0,
+            'human_like' => VisitQuality::isHumanLike($bot, $quality, $set('seen_at'), $set('engaged_at')),
         ]);
     }
 

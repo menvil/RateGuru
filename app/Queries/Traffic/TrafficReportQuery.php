@@ -670,20 +670,46 @@ final class TrafficReportQuery implements RawSqlPersistenceBoundary
      */
     private static function presenceMetrics(): array
     {
-        $soft = [...array_map(fn (int $flag): array => ['quality_flags', $flag], VisitQuality::SOFT_QUALITY_FLAGS), ...array_map(fn (int $flag): array => ['bot_flags', $flag], VisitQuality::SOFT_BOT_FLAGS)];
-        $softCount = implode(' + ', array_map(fn (array $sign): string => 'CASE WHEN ('.$sign[0].' & ?) <> 0 THEN 1 ELSE 0 END', $soft));
+        [$automated, $automatedBindings] = self::automatedTest();
+        [$human, $humanBindings] = self::humanLikeTest();
 
         return [implode(', ', [
             'SUM(CASE WHEN seen_at IS NOT NULL THEN 1 ELSE 0 END) AS seen',
             'SUM(CASE WHEN engaged_at IS NOT NULL THEN 1 ELSE 0 END) AS engaged',
-            'SUM(CASE WHEN (quality_flags & ?) <> 0 OR (bot_flags & ?) <> 0 THEN 1 ELSE 0 END) AS automated',
+            'SUM(CASE WHEN '.$automated.' THEN 1 ELSE 0 END) AS automated',
             'SUM(CASE WHEN (quality_flags & ?) <> 0 OR (bot_flags & ?) <> 0 THEN 1 ELSE 0 END) AS mismatched',
-            'SUM(CASE WHEN seen_at IS NOT NULL AND engaged_at IS NOT NULL AND (bot_flags & ?) = 0 AND (quality_flags & ?) = 0 AND ('.$softCount.') <= ? THEN 1 ELSE 0 END) AS human_like',
-        ]), [
-            VisitQuality::AUTOMATION_QUALITY_FLAGS, VisitQuality::AUTOMATION_BOT_FLAGS,
-            VisitQuality::softQualityMask(), VisitQuality::softBotMask(),
-            VisitQuality::HARD_BOT_FLAGS, VisitQuality::HARD_QUALITY_FLAGS, ...array_column($soft, 1), VisitQuality::MOST_SOFT,
-        ]];
+            'SUM(CASE WHEN '.$human.' THEN 1 ELSE 0 END) AS human_like',
+        ]), [...$automatedBindings, VisitQuality::softQualityMask(), VisitQuality::softBotMask(), ...$humanBindings]];
+    }
+
+    /**
+     * Whether a visit of traffic_visits was in a browser something drives
+     * (VisitQuality), as SQL: what Analytics' own rows keep as `automated`.
+     *
+     * @return array{0: string, 1: list<int>}
+     */
+    public static function automatedTest(): array
+    {
+        return ['((quality_flags & ?) <> 0 OR (bot_flags & ?) <> 0)', [VisitQuality::AUTOMATION_QUALITY_FLAGS, VisitQuality::AUTOMATION_BOT_FLAGS]];
+    }
+
+    /**
+     * Whether a visit of traffic_visits looks like a person's
+     * (VisitQuality::isHumanLike()), as SQL — the signs that count only
+     * together counted one CASE each, so no engine needs a bit count of its
+     * own: what Analytics' own rows keep as `human_like`.
+     *
+     * @return array{0: string, 1: list<int>}
+     */
+    public static function humanLikeTest(): array
+    {
+        $soft = [...array_map(fn (int $flag): array => ['quality_flags', $flag], VisitQuality::SOFT_QUALITY_FLAGS), ...array_map(fn (int $flag): array => ['bot_flags', $flag], VisitQuality::SOFT_BOT_FLAGS)];
+        $softCount = implode(' + ', array_map(fn (array $sign): string => 'CASE WHEN ('.$sign[0].' & ?) <> 0 THEN 1 ELSE 0 END', $soft));
+
+        return [
+            '(seen_at IS NOT NULL AND engaged_at IS NOT NULL AND (bot_flags & ?) = 0 AND (quality_flags & ?) = 0 AND ('.$softCount.') <= ?)',
+            [VisitQuality::HARD_BOT_FLAGS, VisitQuality::HARD_QUALITY_FLAGS, ...array_column($soft, 1), VisitQuality::MOST_SOFT],
+        ];
     }
 
     /**

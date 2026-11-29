@@ -17,6 +17,7 @@ use App\Models\TrafficVisit;
 use App\Models\User;
 use App\Support\Analytics\AnalyticsSource;
 use App\Support\Traffic\Capture\BotSignals;
+use App\Support\Traffic\Capture\PresenceChecks;
 use App\Support\Traffic\Reports\ReportPeriod;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -448,6 +449,25 @@ it('marks Activated users too early while the period’s last accounts can still
         ->and($flag(['from' => '2026-11-01', 'to' => '2026-11-10']))->toBeNull();
 });
 
+it('shows each source’s share of visits that looked like a person’s, and what the landing pages measured, once pages measure', function () {
+    $used = ['seen_at' => '2026-11-15 10:00:03', 'engaged_at' => '2026-11-15 10:00:05'];
+    analyticsVisit('person', [...$used, 'source_key' => 'reddit:organic']);
+    analyticsVisit('unseen', ['source_key' => 'reddit:organic']);
+    analyticsVisit('vpn', [...$used, 'bot_flags' => BotSignals::DATACENTER, 'source_key' => 'reddit:organic']);
+    analyticsVisit('driven', [...$used, 'quality_flags' => PresenceChecks::WEBDRIVER, 'source_key' => 'reddit:organic']);
+
+    $overview = analyticsOverview();
+    $reddit = collect($overview['sources']['rows'])->firstWhere('name', 'Reddit');
+    $notes = collect($overview['notes'])->pluck('text', 'title');
+
+    // Too few to divide by: the count, and no rate below thirty.
+    expect($reddit['cells'][4])->toBe(['1', '—'])
+        ->and($overview['sources']['total']['cells'][4])->toBe('1 · 25.0%')
+        ->and($notes['Opened in the background, never seen'])->toBe('1 visit (25.0%) opened behind the window and were never on screen: a popunder many close unseen.')
+        ->and($notes['Automated browsers'])->toBe('1 visit (25.0%) came in a browser something drives: WebDriver, an automation tool, BotD or a headless browser.')
+        ->and($notes['From datacenters'])->toBe('1 visit (25.0%) came from a hosting, cloud or VPN network. iCloud Private Relay isn’t counted.');
+});
+
 it('draws the sources table, Referral performance and Data notes for the period and the device alone, whatever source and campaign are chosen', function () {
     $exo = TrafficSource::factory()->create(['name' => 'ExoClick tests']);
 
@@ -475,7 +495,8 @@ it('draws the sources table, Referral performance and Data notes for the period 
 
     expect($rows->keys()->all())->toBe(['Reddit', 'Google', 'Direct / Unknown', 'ExoClick tests', 'Shared results'])
         ->and($rows['Reddit']['visitors'])->toBe('31')
-        ->and($rows['Reddit']['cells'])->toBe([['12', '38.7%'], ['0', '—'], ['3', '9.7%'], ['0', '0.0%']])
+        // Human-like shows “—” while no page measures and none ever did in the period.
+        ->and($rows['Reddit']['cells'])->toBe([['12', '38.7%'], ['0', '—'], ['3', '9.7%'], ['0', '0.0%'], ['—', '—']])
         ->and($rows['Reddit']['basis'])->toBe('65% tagged · 35% referrer')
         ->and($rows['Reddit']['medium'])->toBe('organic_social')
         // Below thirty to divide by, a rate is no rate.
@@ -491,6 +512,7 @@ it('draws the sources table, Referral performance and Data notes for the period 
             'Unattributed' => '2.6% of visitors arrived without tags or a referrer. They stay Direct / Unknown; no source is guessed.',
             'Crawlers and previews' => '1 paid click came from crawlers and link previews. They aren’t counted as visitors.',
             'Pages that never ran' => '1 paid click never ran the page in a browser, so nobody is counted for them.',
+            'From datacenters' => 'No visit came from a hosting, cloud or VPN network.',
             'Spend' => '$2.50 went to paid sources in this period. Unpaid visitors cost nothing.',
         ]);
 

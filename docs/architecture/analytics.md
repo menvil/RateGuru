@@ -342,6 +342,23 @@ Geo 27 to 1–2; what is left is mostly the games' own reads. Writing 181 days
 of cells at every level takes about a minute; they take 300 MB (12 MB of
 accounts), the numbers of 3.3 million browsers 300 MB.
 
+What a visit's landing page measured and what its signs say
+(`VisitQuality`, docs/architecture/traffic.md "Presence") are on its row too:
+`seen`, `engaged`, `datacenter`, `automated` and `human_like`, worked out by
+`AnalyticsVisitRow` from `seen_at`, `engaged_at`, `bot_flags` and
+`quality_flags`; the cells sum them over the visits whose page ran
+(`seen_visits`, `datacenter_visits`, `automated_visits`,
+`human_like_visits`). Read straight from the visits, the same tests come from
+`TrafficReportQuery::automatedTest()` and `humanLikeTest()`. `quality()` adds
+them to what the figures leave out, and every split carries each group's
+human-like visits (`humanLike`): the Overview's sources table shows
+**Human-like** as a share of each source's visits, unpaid sources too, and
+Data notes add **Opened in the background, never seen**, **Automated
+browsers** — both only while pages measure or where some did in the period —
+and **From datacenters**. Visits recorded before pages measured, or before the
+networks' database came, have none of them, as the columns' defaults say: no
+recount is needed.
+
 What was played on a visit is on its row too — the attempts started on it,
 the clicks on their results' share buttons and the attempts with such a click
 (`attempts`, `share_clicks`, `shared_results`; an attempt is started on one

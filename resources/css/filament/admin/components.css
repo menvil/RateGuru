@@ -18787,8 +18787,8 @@
      * the page is narrowed to is lit, with a bar at its start, and the rest set back until pointed at.
      */
     .rg-admin-analytics__sources {
-        --rg-admin-table-columns: minmax(200px, 1.4fr) repeat(5, minmax(96px, 1fr)) minmax(150px, 1fr);
-        --rg-admin-table-min-width: 960px;
+        --rg-admin-table-columns: minmax(200px, 1.4fr) repeat(6, minmax(96px, 1fr)) minmax(150px, 1fr);
+        --rg-admin-table-min-width: 1060px;
         --rg-admin-table-row-height: 52px;
     }
 

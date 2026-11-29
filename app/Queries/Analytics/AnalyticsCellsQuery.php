@@ -56,6 +56,11 @@ final class AnalyticsCellsQuery implements RawSqlPersistenceBoundary
         'attempts' => 'COALESCE(SUM(v.attempts) FILTER (WHERE v.opened), 0)',
         'share_clicks' => 'COALESCE(SUM(v.share_clicks) FILTER (WHERE v.opened), 0)',
         'shared_results' => 'COALESCE(SUM(v.shared_results) FILTER (WHERE v.opened), 0)',
+        // What the landing pages of those visits measured and what their signs say (VisitQuality).
+        'seen_visits' => 'COUNT(*) FILTER (WHERE v.opened AND v.seen)',
+        'datacenter_visits' => 'COUNT(*) FILTER (WHERE v.opened AND v.datacenter)',
+        'automated_visits' => 'COUNT(*) FILTER (WHERE v.opened AND v.automated)',
+        'human_like_visits' => 'COUNT(*) FILTER (WHERE v.opened AND v.human_like)',
         // Every paid click, its page run or not.
         'paid_clicks' => 'COUNT(*) FILTER (WHERE v.source_id IS NOT NULL)',
         'crawlers' => 'COUNT(*) FILTER (WHERE v.source_id IS NOT NULL AND v.crawler)',
