@@ -341,4 +341,22 @@ return [
         'reporting' => 'Bạn đang báo cáo quá nhanh. Vui lòng thử lại sau.',
         'uploading' => 'Bạn đang tải lên quá nhanh. Vui lòng thử lại sau.',
     ],
+    'cookie_notice' => [
+        'text' => 'Chúng tôi dùng cookie để đếm lượt truy cập.',
+        'short' => 'Cookie giúp chúng tôi đếm lượt truy cập.',
+        'settings' => 'Cài đặt',
+        'ok' => 'OK',
+    ],
+    'cookie_settings' => [
+        'back' => 'Quay lại',
+        'failed' => 'Lựa chọn của bạn chưa được lưu. Hãy thử lại.',
+        'title' => 'Cài đặt cookie',
+        'necessary' => 'Cần thiết',
+        'necessary_hint' => 'Đăng nhập, bảo mật, ngôn ngữ và giao diện của bạn, và phân biệt người với bot.',
+        'always_on' => 'Luôn bật',
+        'measurement' => 'Đo lường',
+        'measurement_hint' => 'Đếm lượt truy cập và liên kết hoặc quảng cáo nào đã đưa bạn đến đây, bằng một cookie có hạn một năm. Không chia sẻ gì với công ty phân tích.',
+        'on' => 'Đo lường đang bật.',
+        'off' => 'Đo lường đang tắt trên trình duyệt này: không có cookie một năm, và lượt truy cập của bạn vào các trang của trang web không được ghi lại. Việc phân biệt người với bot vẫn bật.',
+    ],
 ];

@@ -341,4 +341,22 @@ return [
         'reporting' => 'Çok hızlı şikâyet gönderiyorsunuz. Lütfen daha sonra tekrar deneyin.',
         'uploading' => 'Çok hızlı yükleme yapıyorsunuz. Lütfen daha sonra tekrar deneyin.',
     ],
+    'cookie_notice' => [
+        'text' => 'Ziyaretleri saymak için çerez kullanıyoruz.',
+        'short' => 'Çerezler ziyaretleri saymamıza yardımcı olur.',
+        'settings' => 'Ayarlar',
+        'ok' => 'Tamam',
+    ],
+    'cookie_settings' => [
+        'back' => 'Geri',
+        'failed' => 'Seçiminiz kaydedilmedi. Tekrar deneyin.',
+        'title' => 'Çerez ayarları',
+        'necessary' => 'Gerekli',
+        'necessary_hint' => 'Oturum açma, güvenlik, diliniz ve temanız ve insanları botlardan ayırt etme.',
+        'always_on' => 'Her zaman açık',
+        'measurement' => 'Ölçüm',
+        'measurement_hint' => 'Bir yıllık bir çerezle ziyaretleri ve sizi buraya hangi bağlantıların ya da reklamların getirdiğini saymak. Analiz şirketleriyle hiçbir şey paylaşılmaz.',
+        'on' => 'Ölçüm açık.',
+        'off' => 'Bu tarayıcı için ölçüm kapalı: bir yıllık çerez yok ve sitenin sayfalarına yaptığınız ziyaretler kaydedilmiyor. İnsanları botlardan ayırt etme açık kalır.',
+    ],
 ];

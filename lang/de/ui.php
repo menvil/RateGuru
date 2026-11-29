@@ -341,4 +341,22 @@ return [
         'reporting' => 'Du meldest zu schnell. Bitte versuche es später erneut.',
         'uploading' => 'Du lädst zu schnell hoch. Bitte versuche es später erneut.',
     ],
+    'cookie_notice' => [
+        'text' => 'Wir verwenden Cookies, um Besuche zu zählen.',
+        'short' => 'Cookies helfen uns, Besuche zu zählen.',
+        'settings' => 'Einstellungen',
+        'ok' => 'OK',
+    ],
+    'cookie_settings' => [
+        'back' => 'Zurück',
+        'failed' => 'Deine Auswahl wurde nicht gespeichert. Versuche es erneut.',
+        'title' => 'Cookie-Einstellungen',
+        'necessary' => 'Notwendig',
+        'necessary_hint' => 'Anmeldung, Sicherheit, deine Sprache und dein Design sowie die Unterscheidung von Menschen und Bots.',
+        'always_on' => 'Immer aktiv',
+        'measurement' => 'Messung',
+        'measurement_hint' => 'Zählen der Besuche und welche Links oder Anzeigen dich hierher gebracht haben, mit einem Cookie für ein Jahr. Nichts wird mit Analysefirmen geteilt.',
+        'on' => 'Die Messung ist aktiv.',
+        'off' => 'Die Messung ist für diesen Browser aus: kein Cookie für ein Jahr, und deine Besuche auf den Seiten der Website werden nicht erfasst. Die Unterscheidung von Menschen und Bots bleibt aktiv.',
+    ],
 ];

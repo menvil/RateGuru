@@ -341,4 +341,22 @@ return [
         'reporting' => 'Raportezi prea repede. Încearcă din nou mai târziu.',
         'uploading' => 'Încarci prea repede. Încearcă din nou mai târziu.',
     ],
+    'cookie_notice' => [
+        'text' => 'Folosim cookie-uri pentru a număra vizitele.',
+        'short' => 'Cookie-urile ne ajută să numărăm vizitele.',
+        'settings' => 'Setări',
+        'ok' => 'OK',
+    ],
+    'cookie_settings' => [
+        'back' => 'Înapoi',
+        'failed' => 'Alegerea ta nu a fost salvată. Încearcă din nou.',
+        'title' => 'Setări cookie-uri',
+        'necessary' => 'Necesare',
+        'necessary_hint' => 'Autentificare, securitate, limba și tema ta, și deosebirea oamenilor de roboți.',
+        'always_on' => 'Mereu active',
+        'measurement' => 'Măsurare',
+        'measurement_hint' => 'Numărarea vizitelor și a linkurilor sau reclamelor care te-au adus aici, cu un cookie valabil un an. Nu partajăm nimic cu firme de analiză.',
+        'on' => 'Măsurarea este activată.',
+        'off' => 'Măsurarea este dezactivată pentru acest browser: niciun cookie de un an, iar vizitele tale pe paginile site-ului nu sunt înregistrate. Deosebirea oamenilor de roboți rămâne activă.',
+    ],
 ];

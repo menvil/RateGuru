@@ -341,4 +341,22 @@ return [
         'reporting' => 'Du rapporterer for raskt. Prøv igjen senere.',
         'uploading' => 'Du laster opp for raskt. Prøv igjen senere.',
     ],
+    'cookie_notice' => [
+        'text' => 'Vi bruker informasjonskapsler til å telle besøk.',
+        'short' => 'Informasjonskapsler hjelper oss å telle besøk.',
+        'settings' => 'Innstillinger',
+        'ok' => 'OK',
+    ],
+    'cookie_settings' => [
+        'back' => 'Tilbake',
+        'failed' => 'Valget ditt ble ikke lagret. Prøv igjen.',
+        'title' => 'Innstillinger for informasjonskapsler',
+        'necessary' => 'Nødvendige',
+        'necessary_hint' => 'Innlogging, sikkerhet, språk og tema, og å skille mennesker fra roboter.',
+        'always_on' => 'Alltid på',
+        'measurement' => 'Måling',
+        'measurement_hint' => 'Telling av besøk og hvilke lenker eller annonser som førte deg hit, med en informasjonskapsel som varer i ett år. Ingenting deles med analyseselskaper.',
+        'on' => 'Måling er på.',
+        'off' => 'Måling er av i denne nettleseren: ingen informasjonskapsel for ett år, og besøkene dine på nettstedets sider registreres ikke. Å skille mennesker fra roboter er fortsatt på.',
+    ],
 ];

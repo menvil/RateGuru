@@ -341,4 +341,22 @@ return [
         'reporting' => 'Estás enviando denuncias demasiado rápido. Inténtalo de nuevo más tarde.',
         'uploading' => 'Estás subiendo publicaciones demasiado rápido. Inténtalo de nuevo más tarde.',
     ],
+    'cookie_notice' => [
+        'text' => 'Usamos cookies para contar las visitas.',
+        'short' => 'Las cookies nos ayudan a contar visitas.',
+        'settings' => 'Ajustes',
+        'ok' => 'OK',
+    ],
+    'cookie_settings' => [
+        'back' => 'Volver',
+        'failed' => 'Tu elección no se guardó. Inténtalo de nuevo.',
+        'title' => 'Ajustes de cookies',
+        'necessary' => 'Necesarias',
+        'necessary_hint' => 'Inicio de sesión, seguridad, tu idioma y tema, y distinguir a las personas de los bots.',
+        'always_on' => 'Siempre activas',
+        'measurement' => 'Medición',
+        'measurement_hint' => 'Contar las visitas y qué enlaces o anuncios te trajeron aquí, con una cookie de un año. No compartimos nada con empresas de analítica.',
+        'on' => 'La medición está activada.',
+        'off' => 'La medición está desactivada en este navegador: no hay cookie de un año y tus visitas a las páginas del sitio no se registran. La distinción entre personas y bots sigue activa.',
+    ],
 ];

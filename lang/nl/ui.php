@@ -341,4 +341,22 @@ return [
         'reporting' => 'Je meldt te snel. Probeer het later opnieuw.',
         'uploading' => 'Je uploadt te snel. Probeer het later opnieuw.',
     ],
+    'cookie_notice' => [
+        'text' => 'We gebruiken cookies om bezoeken te tellen.',
+        'short' => 'Cookies helpen ons bezoeken te tellen.',
+        'settings' => 'Instellingen',
+        'ok' => 'OK',
+    ],
+    'cookie_settings' => [
+        'back' => 'Terug',
+        'failed' => 'Je keuze is niet opgeslagen. Probeer het opnieuw.',
+        'title' => 'Cookie-instellingen',
+        'necessary' => 'Noodzakelijk',
+        'necessary_hint' => 'Inloggen, beveiliging, je taal en thema, en mensen van bots onderscheiden.',
+        'always_on' => 'Altijd aan',
+        'measurement' => 'Meting',
+        'measurement_hint' => 'Bezoeken tellen en zien welke links of advertenties je hierheen brachten, met een cookie van een jaar. Er wordt niets gedeeld met analysebedrijven.',
+        'on' => 'Meting staat aan.',
+        'off' => 'Meting staat uit voor deze browser: geen cookie van een jaar, en je bezoeken aan de pagina’s van de site worden niet vastgelegd. Mensen van bots onderscheiden blijft aan.',
+    ],
 ];

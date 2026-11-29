@@ -341,4 +341,22 @@ return [
         'reporting' => 'Teatad liiga kiiresti. Proovi hiljem uuesti.',
         'uploading' => 'Laadid üles liiga kiiresti. Proovi hiljem uuesti.',
     ],
+    'cookie_notice' => [
+        'text' => 'Kasutame külastuste loendamiseks küpsiseid.',
+        'short' => 'Küpsised aitavad meil külastusi loendada.',
+        'settings' => 'Seaded',
+        'ok' => 'OK',
+    ],
+    'cookie_settings' => [
+        'back' => 'Tagasi',
+        'failed' => 'Sinu valikut ei salvestatud. Proovi uuesti.',
+        'title' => 'Küpsiste seaded',
+        'necessary' => 'Vajalikud',
+        'necessary_hint' => 'Sisselogimine, turvalisus, sinu keel ja teema ning inimeste eristamine robotitest.',
+        'always_on' => 'Alati sees',
+        'measurement' => 'Mõõtmine',
+        'measurement_hint' => 'Külastuste loendamine ja see, millised lingid või reklaamid sind siia tõid, üheaastase küpsisega. Analüüsifirmadega ei jagata midagi.',
+        'on' => 'Mõõtmine on sees.',
+        'off' => 'Mõõtmine on selles brauseris väljas: üheaastast küpsist pole ja sinu külastusi saidi lehtedel ei salvestata. Inimeste eristamine robotitest jääb sisse.',
+    ],
 ];

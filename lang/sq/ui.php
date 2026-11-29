@@ -341,4 +341,22 @@ return [
         'reporting' => 'Po raporton shumë shpejt. Provo sërish më vonë.',
         'uploading' => 'Po ngarkon shumë shpejt. Provo sërish më vonë.',
     ],
+    'cookie_notice' => [
+        'text' => 'Përdorim cookies për të numëruar vizitat.',
+        'short' => 'Cookies na ndihmojnë të numërojmë vizitat.',
+        'settings' => 'Cilësimet',
+        'ok' => 'OK',
+    ],
+    'cookie_settings' => [
+        'back' => 'Kthehu',
+        'failed' => 'Zgjedhja jote nuk u ruajt. Provo përsëri.',
+        'title' => 'Cilësimet e cookies',
+        'necessary' => 'Të domosdoshme',
+        'necessary_hint' => 'Hyrja, siguria, gjuha dhe tema jote, dhe dallimi i njerëzve nga robotët.',
+        'always_on' => 'Gjithmonë aktive',
+        'measurement' => 'Matja',
+        'measurement_hint' => 'Numërimi i vizitave dhe i lidhjeve ose reklamave që të sollën këtu, me një cookie njëvjeçare. Asgjë nuk ndahet me kompani analitike.',
+        'on' => 'Matja është aktive.',
+        'off' => 'Matja është e çaktivizuar për këtë shfletues: asnjë cookie njëvjeçare dhe vizitat e tua në faqet e sajtit nuk regjistrohen. Dallimi i njerëzve nga robotët mbetet aktiv.',
+    ],
 ];

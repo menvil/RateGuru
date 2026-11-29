@@ -36,7 +36,7 @@
     x-bind:style="room !== null ? { insetInlineStart: '12px', insetInlineEnd: 'auto', width: (room - 24) + 'px', maxWidth: 'none', padding: '10px' } : {}"
     class="fixed inset-x-2 bottom-2 z-[60] flex items-center gap-2 rounded-[9px] border border-rg-border2 bg-rg-card/95 py-1.5 ps-3 pe-1.5 shadow-rgPopover sm:inset-x-auto sm:bottom-4 sm:start-4 sm:max-w-[330px] sm:rounded-[10px] sm:py-2 sm:ps-3 sm:pe-2 lg:start-[max(1rem,calc((100%-1440px)/2+1rem))] lg:bottom-5 lg:w-[208px] lg:max-w-none lg:flex-col lg:items-stretch lg:p-2.5"
     role="region"
-    aria-label="{{ __('ui.cookie_notice.label') }}"
+    aria-label="{{ __('ui.nav.cookies') }}"
     data-testid="cookie-notice"
 >
     <p class="min-w-0 flex-1 text-xs leading-snug text-rg-text2">

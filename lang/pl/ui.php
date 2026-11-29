@@ -341,4 +341,22 @@ return [
         'reporting' => 'Zgłaszasz zbyt szybko. Spróbuj ponownie później.',
         'uploading' => 'Przesyłasz zbyt szybko. Spróbuj ponownie później.',
     ],
+    'cookie_notice' => [
+        'text' => 'Używamy plików cookie do liczenia odwiedzin.',
+        'short' => 'Pliki cookie pomagają nam liczyć odwiedziny.',
+        'settings' => 'Ustawienia',
+        'ok' => 'OK',
+    ],
+    'cookie_settings' => [
+        'back' => 'Wstecz',
+        'failed' => 'Twój wybór nie został zapisany. Spróbuj ponownie.',
+        'title' => 'Ustawienia plików cookie',
+        'necessary' => 'Niezbędne',
+        'necessary_hint' => 'Logowanie, bezpieczeństwo, Twój język i motyw oraz odróżnianie ludzi od botów.',
+        'always_on' => 'Zawsze włączone',
+        'measurement' => 'Pomiar',
+        'measurement_hint' => 'Liczenie odwiedzin i tego, które linki lub reklamy Cię tu sprowadziły, za pomocą pliku cookie ważnego rok. Niczego nie udostępniamy firmom analitycznym.',
+        'on' => 'Pomiar jest włączony.',
+        'off' => 'Pomiar jest wyłączony w tej przeglądarce: brak pliku cookie na rok, a Twoje odwiedziny stron serwisu nie są zapisywane. Odróżnianie ludzi od botów pozostaje włączone.',
+    ],
 ];

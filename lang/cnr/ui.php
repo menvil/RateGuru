@@ -341,4 +341,22 @@ return [
         'reporting' => 'Prijavljuješ prebrzo. Pokušaj ponovo kasnije.',
         'uploading' => 'Otpremaš prebrzo. Pokušaj ponovo kasnije.',
     ],
+    'cookie_notice' => [
+        'text' => 'Koristimo kolačiće za brojanje posjeta.',
+        'short' => 'Kolačići nam pomažu da brojimo posjete.',
+        'settings' => 'Podešavanja',
+        'ok' => 'OK',
+    ],
+    'cookie_settings' => [
+        'back' => 'Nazad',
+        'failed' => 'Vaš izbor nije sačuvan. Pokušajte ponovo.',
+        'title' => 'Podešavanja kolačića',
+        'necessary' => 'Neophodni',
+        'necessary_hint' => 'Prijava, bezbjednost, vaš jezik i tema, i razlikovanje ljudi od botova.',
+        'always_on' => 'Uvijek uključeni',
+        'measurement' => 'Mjerenje',
+        'measurement_hint' => 'Brojanje posjeta i toga koji su vas linkovi ili oglasi doveli ovdje, uz kolačić na godinu dana. Ništa se ne dijeli sa kompanijama za analitiku.',
+        'on' => 'Mjerenje je uključeno.',
+        'off' => 'Mjerenje je isključeno za ovaj pregledač: nema kolačića na godinu dana, a vaše posjete stranicama sajta se ne bilježe. Razlikovanje ljudi od botova ostaje uključeno.',
+    ],
 ];

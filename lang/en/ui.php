@@ -342,7 +342,6 @@ return [
         'uploading' => 'You are uploading too quickly. Please try again later.',
     ],
     'cookie_notice' => [
-        'label' => 'Cookies',
         'text' => 'We use cookies to measure visits.',
         'short' => 'Cookies help us measure visits.',
         'settings' => 'Settings',

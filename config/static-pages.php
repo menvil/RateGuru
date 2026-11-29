@@ -58,7 +58,7 @@ The site is run by its operator, who decides what is collected and why. For anyt
 
 - **To run your account and the site** — sign-in, posting, showing your profile and content, notifications: because you asked for the service (performance of a contract).
 - **To keep the site safe** — fighting spam, bots, fake accounts and abuse, enforcing our rules, keeping logs: our legitimate interest in a site that works and is safe.
-- **To measure and improve the site** — counting visits, learning what brings people and what they do next, testing versions of games, telling people from bots, paying for advertising only for real visits: our legitimate interest in running and growing the site. Where the law asks for your consent for a cookie or for reading information from your device, we ask for it.
+- **To measure and improve the site** — counting visits, learning what brings people and what they do next, testing versions of games, telling people from bots, paying for advertising only for real visits: our legitimate interest in running and growing the site. You can turn measurement off at any time on the [Cookies](/cookies) page.
 - **To answer you** — replying to messages and requests: our legitimate interest, or a legal obligation where one applies.
 - **To meet legal obligations** — answering lawful requests and keeping records the law requires.
 
@@ -124,7 +124,9 @@ Cookies are small files a site stores in your browser. This page lists every coo
 | XSRF-TOKEN | Protects forms against requests made by other sites | As the session |
 | remember_web_… | Keeps you signed in when you tick "Remember me" | About 400 days |
 | locale | The language you chose | 1 year |
-| rg_game_visitor | A random identifier for this browser: counts visits and plays, keeps a game's version the same for you, and tells which link or ad brought you | 1 year |
+| rg_game_visitor | A random identifier for this browser: counts visits and plays, keeps a game's version the same for you, and tells which link or ad brought you | 1 year; until you close the browser once you turn measurement off |
+| rg_cookie_notice | Remembers that you closed the note about cookies on the home page | 1 year |
+| rg_measurement | Remembers that you turned measurement off | 1 year |
 
 All of them are set by this site only, and none is used to follow you on other sites.
 
@@ -138,7 +140,9 @@ On the email sign-up form, Cloudflare's bot check (Turnstile) may set or read it
 
 ## Your choices
 
-You can block or delete cookies in your browser's settings. Without the session cookie you cannot sign in; without the others the site works, but it will not remember your language and will count your visits as new.
+Measurement is on until you turn it off with the switch at the top of this page. Once it is off, this browser keeps its identifier only until you close it, and your visits to the site's pages are not recorded; games still count their plays, and telling people from bots stays on. You can turn it back on the same way.
+
+You can also block or delete cookies in your browser's settings. Without the session cookie you cannot sign in; without the others the site works, but it will not remember your language and will count your visits as new.
 MD,
             ],
         ],

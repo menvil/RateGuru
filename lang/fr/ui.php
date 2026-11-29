@@ -341,4 +341,22 @@ return [
         'reporting' => 'Vous signalez trop rapidement. Veuillez réessayer plus tard.',
         'uploading' => 'Vous publiez trop rapidement. Veuillez réessayer plus tard.',
     ],
+    'cookie_notice' => [
+        'text' => 'Nous utilisons des cookies pour compter les visites.',
+        'short' => 'Les cookies nous aident à compter les visites.',
+        'settings' => 'Réglages',
+        'ok' => 'OK',
+    ],
+    'cookie_settings' => [
+        'back' => 'Retour',
+        'failed' => 'Votre choix n’a pas été enregistré. Réessayez.',
+        'title' => 'Réglages des cookies',
+        'necessary' => 'Nécessaires',
+        'necessary_hint' => 'Connexion, sécurité, votre langue et votre thème, et distinction entre les personnes et les robots.',
+        'always_on' => 'Toujours actifs',
+        'measurement' => 'Mesure',
+        'measurement_hint' => 'Compter les visites et savoir quels liens ou publicités vous ont amené ici, avec un cookie d’un an. Rien n’est partagé avec une société d’analyse.',
+        'on' => 'La mesure est activée.',
+        'off' => 'La mesure est désactivée pour ce navigateur : pas de cookie d’un an, et vos visites des pages du site ne sont pas enregistrées. La distinction entre les personnes et les robots reste active.',
+    ],
 ];

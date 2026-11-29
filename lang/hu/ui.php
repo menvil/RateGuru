@@ -341,4 +341,22 @@ return [
         'reporting' => 'Túl gyorsan küldesz jelentéseket. Próbáld újra később.',
         'uploading' => 'Túl gyorsan töltesz fel. Próbáld újra később.',
     ],
+    'cookie_notice' => [
+        'text' => 'Sütiket használunk a látogatások számlálásához.',
+        'short' => 'A sütik segítenek a látogatások számlálásában.',
+        'settings' => 'Beállítások',
+        'ok' => 'OK',
+    ],
+    'cookie_settings' => [
+        'back' => 'Vissza',
+        'failed' => 'A választásod nem lett elmentve. Próbáld újra.',
+        'title' => 'Sütibeállítások',
+        'necessary' => 'Szükséges',
+        'necessary_hint' => 'Bejelentkezés, biztonság, a nyelved és témád, valamint az emberek és a botok megkülönböztetése.',
+        'always_on' => 'Mindig bekapcsolva',
+        'measurement' => 'Mérés',
+        'measurement_hint' => 'A látogatások számlálása, és hogy mely linkek vagy hirdetések hoztak ide, egy évig érvényes sütivel. Semmit nem osztunk meg elemzőcégekkel.',
+        'on' => 'A mérés be van kapcsolva.',
+        'off' => 'A mérés ki van kapcsolva ebben a böngészőben: nincs egyéves süti, és az oldal lapjain tett látogatásaidat nem rögzítjük. Az emberek és a botok megkülönböztetése bekapcsolva marad.',
+    ],
 ];
