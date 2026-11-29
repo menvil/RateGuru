@@ -92,3 +92,16 @@ it('sorts by the impressions paid and the share that reached RateGuru, the rows 
         ->and([$total->impressions, $total->reached])->toBe([1800, 1140])
         ->and(SiteZoneList::of([siteRow('5', 'early', 1, '0')], 'all', '', 0, 'spend', 'desc', 1)['reach'])->toBeNull();
 });
+
+it('sorts and keeps rows by the shares of their visits their landing pages measured, a row without visits last', function () {
+    $row = fn (string $ref, int $visits, int $human, int $seen) => [...siteRow($ref, 'early', $visits, '0.1'), 'figures' => new ReportFigures(visits: $visits, opened: $visits, seen: $seen, engaged: $seen, humanLike: $human)];
+    $rows = [$row('1', 100, 2, 60), $row('2', 100, 40, 80), $row('3', 0, 0, 0), $row('4', 100, 15, 30)];
+    $keys = fn (string $sort, string $direction, ?array $share = null): array => SiteZoneList::of($rows, 'all', '', 0, $sort, $direction, 1, $share)['matching'];
+
+    expect($keys('human', 'desc'))->toBe(['1:site:2', '1:site:4', '1:site:1', '1:site:3'])
+        ->and($keys('human', 'asc'))->toBe(['1:site:3', '1:site:1', '1:site:4', '1:site:2'])
+        ->and($keys('seen', 'desc'))->toBe(['1:site:2', '1:site:1', '1:site:4', '1:site:3'])
+        // Where people are few: those below 20 % human-like; a row with no visits has no share to be below.
+        ->and($keys('human', 'asc', ['column' => 'human', 'side' => 'below', 'percent' => 20.0]))->toBe(['1:site:1', '1:site:4'])
+        ->and(SiteZoneList::share($rows[1], 'engaged'))->toBe(0.8);
+});

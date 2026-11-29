@@ -46,9 +46,18 @@ final class SiteZoneList
         'accounts' => 'Accounts (of finished)',  // shown under Accounts unless a post was published, which shows instead
         'flagged' => 'Flagged (of visits)',
         'repeat' => 'Repeat address (of those on record)',
+        'seen' => 'Seen (of visits)',
+        'engaged' => 'Used (of visits)',
+        'datacenter' => 'Datacenter (of visits)',
+        'automated' => 'Automated (of visits)',
+        'mismatched' => 'Mismatch (of visits)',
+        'human' => 'Human-like (of visits)',
     ];
 
-    public const array SORTS = ['impressions', 'reach', 'visits', 'opened', 'started', 'finished', 'accounts', 'spend', 'value', 'profit', 'roi', 'cpv', 'vpv', 'cpa', 'flagged', 'repeat'];
+    public const array SORTS = ['impressions', 'reach', 'visits', 'opened', 'started', 'finished', 'accounts', 'spend', 'value', 'profit', 'roi', 'cpv', 'vpv', 'cpa', 'flagged', 'repeat', ...self::PRESENCE_SHARES];
+
+    /** @var list<'seen'|'engaged'|'automated'|'mismatched'|'datacenter'|'human'> the shares of the visits their landing pages measured, the Quality columns show (ReportFigures::presenceRate()) */
+    public const array PRESENCE_SHARES = ['seen', 'engaged', 'datacenter', 'automated', 'mismatched', 'human'];
 
     /**
      * @template TRow of array{key: string, ref: string, source: string, campaign: string|null, state: string, blocked: bool, figures: ReportFigures, reach?: ReachFigures|null}
@@ -173,6 +182,7 @@ final class SiteZoneList
             'accounts' => $figures->completed === 0 ? null : $figures->accounts / $figures->completed,
             'flagged' => $figures->flaggedRate(),
             'repeat' => $figures->repeatAddressRate(),
+            'seen', 'engaged', 'datacenter', 'automated', 'mismatched', 'human' => $figures->presenceRate($column),
             default => null,
         };
     }
@@ -206,6 +216,7 @@ final class SiteZoneList
             'cpa' => $figures->costPerAccount() === null ? -1e8 : (float) $figures->costPerAccount(),
             'flagged' => $figures->flaggedRate() ?? -1.0,
             'repeat' => $figures->repeatAddressRate() ?? -1.0,
+            'seen', 'engaged', 'datacenter', 'automated', 'mismatched', 'human' => $figures->presenceRate($sort) ?? -1.0,
             default => $spend,
         };
     }

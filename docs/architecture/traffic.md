@@ -748,6 +748,19 @@ of the visits that still have one. Sites & zones shows both as **Flagged** and
 **Repeat address**, sortable (`SiteZoneList::SORTS`), and `BotSignals::words()`
 names the flags in Logs → Clicks and in a journey's visit step.
 
+`presenceMetrics()` adds, from the visits alone, how many were seen and used
+(`seen_at`, `engaged_at`), driven (`VisitQuality::AUTOMATION_*`), with any
+sign that counts only together (`VisitQuality::SOFT_*`) and looking like a
+person's (`VisitQuality::isHumanLike()`: seen and used, no hard sign, at most
+one soft one — the soft signs counted one `CASE` each, so no engine needs a
+bit count). `zones()` and `summary()` read them; `ReportFigures::presenceRate()`
+gives each as a share of the visits. Sites & zones shows them under
+**Columns → Quality** (`?cols=quality`; `SiteZoneList::PRESENCE_SHARES`
+sort and filter), with “—” where no page measured on the filters and the
+switch is off. `TrafficReachQuery` counts seen and used visits per slice too,
+and On the way here shows them between Opened and Started while pages measure
+or where some did.
+
 `BotSignals::DATACENTER` (32) is set from the address's network, not the
 request: `RequestSignals` asks `NetworkLookup` (docs/architecture/geo.md,
 "Network lists") and flags a hosting, cloud or VPN network; a relay — iCloud

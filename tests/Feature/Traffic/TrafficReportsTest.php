@@ -25,6 +25,8 @@ use App\Queries\Traffic\TrafficReportQuery;
 use App\Queries\Traffic\TrafficSpendQuery;
 use App\Queries\Users\UnconfirmedAccountsQuery;
 use App\Support\Traffic\Capture\BotSignals;
+use App\Support\Traffic\Capture\PresenceChecks;
+use App\Support\Traffic\Reports\ReportFigures;
 use App\Support\Traffic\Reports\SignupFigures;
 use App\Support\Traffic\Reports\TrafficReportFilter;
 use App\Support\Traffic\Reports\VisitFilter;
@@ -119,6 +121,29 @@ it('counts each place’s visits with a sign of a bot, and each sign, from the v
         ->and([$site->notPages, $site->hintMismatches])->toBe([1, 1])
         ->and($site->flags())->toBe(['No browser headers' => 2, 'Crawler or link preview' => 1, 'Prefetch' => 1, 'Headless browser' => 1, 'Burst from one address' => 1, 'Not opened as a page' => 1, 'Client hints not of its User-Agent' => 1])
         ->and([$zone->visits, $zone->flagged, $zone->noBrowserHeaders])->toBe([2, 2, 2]);
+});
+
+it('counts each place’s visits seen, used, driven, with a sign that counts only together, and looking like a person’s, from the visits alone', function () {
+    $seen = ['seen_at' => '2026-11-15 10:00:03'];
+    $used = [...$seen, 'engaged_at' => '2026-11-15 10:00:05'];
+    // A person: seen and used, one sign that counts only together.
+    reportVisit($this->source, ['site_ref' => 's1', ...$used, 'quality_flags' => PresenceChecks::TIME_ZONE]);
+    // Seen and used, but two such signs.
+    reportVisit($this->source, ['site_ref' => 's1', ...$used, 'quality_flags' => PresenceChecks::SCREEN, 'bot_flags' => BotSignals::HINTS_MISMATCH]);
+    // Seen and used in a driven browser.
+    reportVisit($this->source, ['site_ref' => 's1', ...$used, 'quality_flags' => PresenceChecks::WEBDRIVER]);
+    // Seen and used, from a datacenter.
+    reportVisit($this->source, ['site_ref' => 's1', ...$used, 'bot_flags' => BotSignals::DATACENTER]);
+    // Seen, never used; and a headless browser nobody saw.
+    reportVisit($this->source, ['site_ref' => 's1', ...$seen]);
+    reportVisit($this->source, ['site_ref' => 's1', 'bot_flags' => BotSignals::HEADLESS]);
+
+    $site = app(TrafficReportQuery::class)->zones($this->filter, false)[0]['figures'];
+    $summary = collect(app(TrafficReportQuery::class)->summary($this->filter))->reduce(fn (ReportFigures $sum, array $row): ReportFigures => $sum->plus($row['figures']), new ReportFigures);
+
+    expect([$site->visits, $site->seen, $site->engaged, $site->automated, $site->mismatched, $site->humanLike, $site->datacenters])->toBe([6, 5, 4, 2, 2, 1, 1])
+        ->and($site->presenceRate('human'))->toBe(1 / 6)
+        ->and([$summary->seen, $summary->engaged, $summary->humanLike])->toBe([5, 4, 1]);
 });
 
 it('counts each place’s visits from an address it sent another visit from, of those with an address on record', function () {

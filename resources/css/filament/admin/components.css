@@ -16461,6 +16461,15 @@
         grid-template-columns: minmax(280px, 2.4fr) repeat(6, minmax(74px, 1fr)) repeat(3, minmax(112px, 1.5fr)) repeat(7, minmax(74px, 1fr));
     }
 
+    /* Sites & zones, Quality: the steps a landing page measures and the signs against a person, the money left out. */
+    .rg-admin-traffic__perf-grid--quality {
+        min-width: 1320px;
+    }
+
+    .rg-admin-traffic__perf-grid--quality > .rg-admin-traffic__perf-row {
+        grid-template-columns: minmax(280px, 2.4fr) repeat(11, minmax(84px, 1fr));
+    }
+
     /* On the way here: each step a bar, side by side where they fit, then what never arrived. */
     .rg-admin-traffic__reach {
         display: grid;

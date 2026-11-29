@@ -138,6 +138,10 @@ final class TrafficSourcesPage extends Page
     #[Url(as: 'list', except: 'zone')]
     public mixed $listBy = 'zone';
 
+    /** Sites & zones: each place's money and steps, or the Quality columns — who its visitors were. */
+    #[Url(as: 'cols', except: 'money')]
+    public mixed $listColumns = 'money';
+
     #[Url(except: '')]
     public mixed $q = '';
 
@@ -1282,6 +1286,7 @@ final class TrafficSourcesPage extends Page
         $this->reportView = is_string($this->reportView) && array_key_exists($this->reportView, TrafficSourcesView::VIEWS) ? $this->reportView : 'sources';
         $this->signupsBy = is_string($this->signupsBy) && array_key_exists($this->signupsBy, TrafficSourcesView::SIGNUP_DIMENSIONS) ? $this->signupsBy : 'source';
         $this->listBy = $this->listBy === 'site' ? 'site' : 'zone';
+        $this->listColumns = $this->listColumns === 'quality' ? 'quality' : 'money';
         $this->stage = in_array($this->stage, ['test', 'optimise', 'scale', 'paused', 'new', 'archived'], true) ? $this->stage : 'all';
         $this->spendSource = is_numeric($this->spendSource) ? (string) (int) $this->spendSource : '';
         $this->spendOpen = array_values(array_map('intval', array_filter($this->spendOpen, 'is_numeric')));

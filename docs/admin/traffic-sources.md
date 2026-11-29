@@ -432,9 +432,31 @@ about the browser contradicts what it says it is:
 
 None of them alone proves a bot — a VPN moves an address, a privacy browser
 hides its zone — so they are counted, not acted on. Logs → Clicks and
-Journeys show **seen**, **engaged** and each finding on a visit; the report
-columns and a block rule built on them come once a week or two of data shows
-where the line falls.
+Journeys show **seen**, **engaged** and each finding on a visit.
+
+**On the way here** adds two steps between opening the page and starting the
+game: **Seen on screen** and **Touched, clicked, typed or scrolled**. They
+show while pages measure, or where some did on the filters.
+
+In **Sites & zones**, **Columns → Quality: who the visitors were** swaps the
+money for what each place's visitors were:
+
+- **Seen**, **Used** — the share of its visits whose page was on screen, and
+  whose visitor touched, clicked, typed or scrolled it;
+- **Human-like** — the share that looks like a person's: the page seen and
+  used, no sign that is enough by itself (a crawler, a headless or automated
+  browser, a datacenter or VPN network, a page not opened as one or inside a
+  frame), and at most one sign that counts only together with another;
+- **Flagged**, as in the money columns; **Datacenter**; **Automated** —
+  WebDriver, an automation tool, BotD or a headless browser; **Mismatch** —
+  any sign that counts only together (time zone, touch, screen, graphics,
+  system, hints, input while hidden, scripted input); **Repeat address**.
+
+Each sorts, and **Where** keeps the places whose share is above or below a
+percent — Human-like below 5 %, say. Where no page ever measured on the
+filters these columns show “—”: nothing measured is not nobody seeing. A
+block rule built on them comes once a week or two of data shows where the
+line falls.
 
 ## Logs
 

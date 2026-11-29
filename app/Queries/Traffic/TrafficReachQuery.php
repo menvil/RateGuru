@@ -173,7 +173,7 @@ final class TrafficReachQuery implements RawSqlPersistenceBoundary
                 continue;
             }
 
-            $groups[] = [(int) $group->visits, (int) $group->opened, (int) $group->started];
+            $groups[] = [(int) $group->visits, (int) $group->opened, (int) $group->started, (int) $group->seen, (int) $group->engaged];
             // A visit with no campaign is reached only by a figure for any campaign; one with no site or zone, likewise.
             $campaign = $group->campaign_id === null ? '-' : (string) (int) $group->campaign_id;
 
@@ -197,7 +197,7 @@ final class TrafficReachQuery implements RawSqlPersistenceBoundary
         $slices = [];
 
         foreach ($facts as $fact) {
-            [$reached, $opened, $started] = [0, 0, 0];
+            [$reached, $opened, $started, $seen, $engaged] = [0, 0, 0, 0, 0];
 
             foreach ($index[$fact['slice']] ?? [] as $group) {
                 if (isset($taken[$group])) {
@@ -208,6 +208,8 @@ final class TrafficReachQuery implements RawSqlPersistenceBoundary
                 $reached += $groups[$group][0];
                 $opened += $groups[$group][1];
                 $started += $groups[$group][2];
+                $seen += $groups[$group][3];
+                $engaged += $groups[$group][4];
             }
 
             // Every figure takes its visits first: a campaign asked for keeps those the others left it.
@@ -224,7 +226,7 @@ final class TrafficReachQuery implements RawSqlPersistenceBoundary
                 'origin' => $origin,
                 'closed' => $closed($day[0], $day[1], $origin),
                 'counted' => $fact['counted'],
-                'figures' => new ReachFigures($fact['impressions'], TrafficMoney::stored($fact['amount']), $reached, $opened, $started),
+                'figures' => new ReachFigures($fact['impressions'], TrafficMoney::stored($fact['amount']), $reached, $opened, $started, $seen, $engaged),
             ];
         }
 
@@ -316,7 +318,8 @@ final class TrafficReachQuery implements RawSqlPersistenceBoundary
 
     /**
      * The visits of the sources' days by campaign, site and zone, with how
-     * many opened the page and started the game, in order of source and day:
+     * many opened the page, were seen on screen and used, and started the
+     * game, in order of source and day:
      * those located in one country when given.
      *
      * @param  list<int>  $sourceIds
@@ -335,7 +338,7 @@ final class TrafficReachQuery implements RawSqlPersistenceBoundary
             ->where('arrived_at', '<', $window->arrivedBefore())
             ->groupBy('source_id', 'network_day', 'campaign_id', 'site_ref', 'zone_ref')
             ->select('source_id', 'network_day', 'campaign_id', 'site_ref', 'zone_ref')
-            ->selectRaw('COUNT(*) AS visits, SUM(CASE WHEN opened_at IS NOT NULL THEN 1 ELSE 0 END) AS opened, SUM(CASE WHEN started_at IS NOT NULL THEN 1 ELSE 0 END) AS started', [])
+            ->selectRaw('COUNT(*) AS visits, SUM(CASE WHEN opened_at IS NOT NULL THEN 1 ELSE 0 END) AS opened, SUM(CASE WHEN started_at IS NOT NULL THEN 1 ELSE 0 END) AS started, SUM(CASE WHEN seen_at IS NOT NULL THEN 1 ELSE 0 END) AS seen, SUM(CASE WHEN engaged_at IS NOT NULL THEN 1 ELSE 0 END) AS engaged', [])
             ->orderBy('source_id')
             ->orderBy('network_day')
             ->toBase()

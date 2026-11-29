@@ -14,8 +14,10 @@ use Brick\Math\RoundingMode;
  * returned, added up, and turned into the rates the screens show. New
  * visitors are the visits less the known ones: an account can only come from
  * them. Then how many carried each sign of not being a person (BotSignals),
- * and — where Sites & zones adds them (withAddresses()) — how many came from
- * an address the same place sent another visit from.
+ * what their landing pages measured — seen, used, driven, a sign that counts
+ * only together, looking like a person (VisitQuality) — and — where Sites &
+ * zones adds them (withAddresses()) — how many came from an address the same
+ * place sent another visit from.
  */
 final readonly class ReportFigures
 {
@@ -44,6 +46,11 @@ final readonly class ReportFigures
         public int $datacenters = 0,
         public int $notPages = 0,
         public int $hintMismatches = 0,
+        public int $seen = 0,
+        public int $engaged = 0,
+        public int $automated = 0,
+        public int $mismatched = 0,
+        public int $humanLike = 0,
         public int $addressed = 0,
         public int $repeatAddresses = 0,
     ) {}
@@ -78,6 +85,11 @@ final readonly class ReportFigures
             datacenters: (int) ($row['datacenters'] ?? 0),
             notPages: (int) ($row['not_pages'] ?? 0),
             hintMismatches: (int) ($row['hint_mismatches'] ?? 0),
+            seen: (int) ($row['seen'] ?? 0),
+            engaged: (int) ($row['engaged'] ?? 0),
+            automated: (int) ($row['automated'] ?? 0),
+            mismatched: (int) ($row['mismatched'] ?? 0),
+            humanLike: (int) ($row['human_like'] ?? 0),
         );
     }
 
@@ -110,6 +122,11 @@ final readonly class ReportFigures
             datacenters: $this->datacenters + $other->datacenters,
             notPages: $this->notPages + $other->notPages,
             hintMismatches: $this->hintMismatches + $other->hintMismatches,
+            seen: $this->seen + $other->seen,
+            engaged: $this->engaged + $other->engaged,
+            automated: $this->automated + $other->automated,
+            mismatched: $this->mismatched + $other->mismatched,
+            humanLike: $this->humanLike + $other->humanLike,
             addressed: $this->addressed + $other->addressed,
             repeatAddresses: $this->repeatAddresses + $other->repeatAddresses,
         );
@@ -135,6 +152,28 @@ final readonly class ReportFigures
     public function flaggedRate(): ?float
     {
         return $this->visits === 0 ? null : $this->flagged / $this->visits;
+    }
+
+    /**
+     * A share of the visits, 0–1, of what their landing pages measured
+     * (VisitQuality): seen on screen, used, in a browser something drives,
+     * with a sign that counts only together, from a hosting, cloud or VPN
+     * network, or looking like a person's; null without visits.
+     *
+     * @param  'seen'|'engaged'|'automated'|'mismatched'|'datacenter'|'human'  $what
+     */
+    public function presenceRate(string $what): ?float
+    {
+        $count = match ($what) {
+            'seen' => $this->seen,
+            'engaged' => $this->engaged,
+            'automated' => $this->automated,
+            'mismatched' => $this->mismatched,
+            'datacenter' => $this->datacenters,
+            'human' => $this->humanLike,
+        };
+
+        return $this->visits === 0 ? null : $count / $this->visits;
     }
 
     /** Visits from an address the same place sent another from, of those with an address on record, 0–1. */

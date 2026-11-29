@@ -14,6 +14,7 @@ use App\Queries\Analytics\AnalyticsRollupGate;
 use App\Queries\Users\UnconfirmedAccountsQuery;
 use App\Support\Analytics\ArrivalWindow;
 use App\Support\Traffic\Capture\BotSignals;
+use App\Support\Traffic\Capture\VisitQuality;
 use App\Support\Traffic\Reports\ReportFigures;
 use App\Support\Traffic\Reports\SignupFigures;
 use App\Support\Traffic\Reports\TrafficReportFilter;
@@ -87,6 +88,7 @@ final class TrafficReportQuery implements RawSqlPersistenceBoundary
     public function summary(TrafficReportFilter $filter, ?CarbonInterface $unconfirmedBefore = null): array
     {
         [$metrics, $bindings] = self::metrics();
+        [$presence, $presenceBindings] = self::presenceMetrics();
         [$signups, $signupBindings] = self::signupMetrics($unconfirmedBefore ?? UnconfirmedAccountsQuery::cutoff());
         $path = [
             'SUM(CASE WHEN signup_form_at IS NOT NULL THEN 1 ELSE 0 END) AS signup_form',
@@ -104,7 +106,7 @@ final class TrafficReportQuery implements RawSqlPersistenceBoundary
         return $this->visits($filter)
             ->groupBy('device', 'channel')
             ->select('device', 'channel')
-            ->selectRaw(implode(', ', [$metrics, $signups, ...$path]), [...$bindings, ...$signupBindings, 'game', 'post', 'feed', 'other', 600, 3600, 86400])
+            ->selectRaw(implode(', ', [$metrics, $presence, $signups, ...$path]), [...$bindings, ...$presenceBindings, ...$signupBindings, 'game', 'post', 'feed', 'other', 600, 3600, 86400])
             // In one order whatever plan the database picks: the same visits give the same list.
             ->orderBy('device')
             ->orderBy('channel')
@@ -187,6 +189,7 @@ final class TrafficReportQuery implements RawSqlPersistenceBoundary
     {
         [$metrics, $bindings] = self::metrics();
         [$flags, $flagBindings] = self::flagMetrics();
+        [$presence, $presenceBindings] = self::presenceMetrics();
         $columns = $byZone ? ['source_id', 'site_ref', 'zone_ref'] : ['source_id', 'site_ref'];
 
         return $this->visits($filter)
@@ -194,7 +197,7 @@ final class TrafficReportQuery implements RawSqlPersistenceBoundary
             ->when($campaignIds !== null, fn (Builder $query) => $query->whereIn('campaign_id', $campaignIds))
             ->groupBy(...$columns)
             ->select(...$columns)
-            ->selectRaw('MIN(campaign_id) AS campaign_id, COUNT(DISTINCT campaign_id) AS campaigns, MIN(arrived_at) AS first_at, '.$metrics.', '.$flags, [...$bindings, ...$flagBindings])
+            ->selectRaw('MIN(campaign_id) AS campaign_id, COUNT(DISTINCT campaign_id) AS campaigns, MIN(arrived_at) AS first_at, '.$metrics.', '.$flags.', '.$presence, [...$bindings, ...$flagBindings, ...$presenceBindings])
             ->havingRaw('COUNT(*) >= ?', [$minVisits])
             ->tap(fn (Builder $query) => self::byEveryColumn($query, $columns))
             ->toBase()
@@ -653,6 +656,34 @@ final class TrafficReportQuery implements RawSqlPersistenceBoundary
             'SUM(CASE WHEN bot_flags <> 0 THEN 1 ELSE 0 END) AS flagged',
             ...array_map(fn (string $alias): string => 'SUM(CASE WHEN (bot_flags & ?) <> 0 THEN 1 ELSE 0 END) AS '.$alias, array_keys($flags)),
         ]), array_values($flags)];
+    }
+
+    /**
+     * What a row's landing pages measured of their visitors (VisitQuality),
+     * as SQL — read from the visits only, as the flags are: how many were
+     * on screen and used, how many in a browser something drives, how many
+     * with any sign that counts only together with another, and how many look
+     * like a person's. The signs counted one CASE each, so no engine needs a
+     * bit count of its own.
+     *
+     * @return array{0: string, 1: list<int>}
+     */
+    private static function presenceMetrics(): array
+    {
+        $soft = [...array_map(fn (int $flag): array => ['quality_flags', $flag], VisitQuality::SOFT_QUALITY_FLAGS), ...array_map(fn (int $flag): array => ['bot_flags', $flag], VisitQuality::SOFT_BOT_FLAGS)];
+        $softCount = implode(' + ', array_map(fn (array $sign): string => 'CASE WHEN ('.$sign[0].' & ?) <> 0 THEN 1 ELSE 0 END', $soft));
+
+        return [implode(', ', [
+            'SUM(CASE WHEN seen_at IS NOT NULL THEN 1 ELSE 0 END) AS seen',
+            'SUM(CASE WHEN engaged_at IS NOT NULL THEN 1 ELSE 0 END) AS engaged',
+            'SUM(CASE WHEN (quality_flags & ?) <> 0 OR (bot_flags & ?) <> 0 THEN 1 ELSE 0 END) AS automated',
+            'SUM(CASE WHEN (quality_flags & ?) <> 0 OR (bot_flags & ?) <> 0 THEN 1 ELSE 0 END) AS mismatched',
+            'SUM(CASE WHEN seen_at IS NOT NULL AND engaged_at IS NOT NULL AND (bot_flags & ?) = 0 AND (quality_flags & ?) = 0 AND ('.$softCount.') <= ? THEN 1 ELSE 0 END) AS human_like',
+        ]), [
+            VisitQuality::AUTOMATION_QUALITY_FLAGS, VisitQuality::AUTOMATION_BOT_FLAGS,
+            VisitQuality::softQualityMask(), VisitQuality::softBotMask(),
+            VisitQuality::HARD_BOT_FLAGS, VisitQuality::HARD_QUALITY_FLAGS, ...array_column($soft, 1), VisitQuality::MOST_SOFT,
+        ]];
     }
 
     /**

@@ -33,6 +33,7 @@ use App\Models\TrafficVisitDetail;
 use App\Models\User;
 use App\Support\Analytics\JourneyTimeline;
 use App\Support\Traffic\Capture\BotSignals;
+use App\Support\Traffic\Capture\PresenceChecks;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -164,6 +165,42 @@ it('shows in Sites & zones how many of each place’s visits carried a sign of a
         ->assertSee('of 4')
         ->call('sortBy', 'flagged')->assertSeeInOrder(['site 70001', 'site 70002'])
         ->call('sortBy', 'repeat')->assertSeeInOrder(['site 70002', 'site 70001']);
+});
+
+it('shows with the Quality columns how many of each site’s visits were seen and used, and looked like a person’s, sorted by any', function () {
+    siteClicks($this->source, '71001', 4, 4, ['seen_at' => now(), 'engaged_at' => now()]);
+    siteClicks($this->source, '71002', 4, 4, ['seen_at' => now(), 'quality_flags' => PresenceChecks::WEBDRIVER]);
+    $page = fn (array $query = []) => Livewire::withQueryParams(['view' => 'sites', 'list' => 'site', ...$query])->test(TrafficSourcesPage::class)->call('load');
+
+    // Money and steps, as ever, unless asked.
+    $page()->assertSeeHtml('rg-admin-traffic__perf-grid--list')->assertDontSeeHtml('data-testid="traffic-site-human"');
+
+    $quality = $page(['cols' => 'quality'])
+        ->assertSet('listColumns', 'quality')
+        ->assertSeeInOrder(['Visits', 'Opened', 'Seen', 'Used', 'Started', 'Human-like', 'Flagged', 'Datacenter', 'Automated', 'Mismatch', 'Repeat address'])
+        ->assertSeeHtml('rg-admin-traffic__perf-grid--quality')
+        ->assertDontSeeHtml('rg-admin-traffic__perf-grid--list');
+
+    expect($quality->viewData('list')['measured'])->toBeTrue();
+
+    $quality->call('sortBy', 'human')->assertSeeInOrder(['site 71001', '100.00%', 'site 71002'])
+        ->call('sortBy', 'automated')->assertSeeInOrder(['site 71002', 'site 71001']);
+});
+
+it('shows “—” for what landing pages measure where none ever measured on the filters', function () {
+    siteClicks($this->source, '71003', 4, 4);
+
+    $page = Livewire::withQueryParams(['view' => 'sites', 'list' => 'site', 'cols' => 'quality'])->test(TrafficSourcesPage::class)->call('load');
+
+    expect($page->viewData('list')['measured'])->toBeFalse();
+    $page->assertSeeHtml('data-testid="traffic-site-human"><strong>—</strong>');
+
+    recordTraffic()->forceFill(['presence_enabled' => true])->save();
+    TrafficSetting::refreshCaptureFlags();
+
+    // Once pages measure, none seen is none.
+    Livewire::withQueryParams(['view' => 'sites', 'list' => 'site', 'cols' => 'quality'])->test(TrafficSourcesPage::class)->call('load')
+        ->assertSeeHtml('data-testid="traffic-site-human"><strong>0.00%</strong>');
 });
 
 it('keeps only the sites whose share in a column is above or below a percent, past the clicks threshold', function () {
@@ -745,6 +782,24 @@ it('shows on the way here the impressions a network billed against those that re
     Livewire::test(TrafficSourcesPage::class)->call('load')
         ->assertSee('Paid, never reached: 156 (21%) · ≈ $0.29 of the network’s $1.38')
         ->assertDontSee('not closed yet');
+});
+
+it('shows on the way here how many of those that opened the page were seen on screen and used, once pages measure', function () {
+    paidImpressions($this->source, '2026-11-17', 746, '1.38', ['site_ref' => '40123']);
+    reachedVisits($this->source, '2026-11-17', 590, 293, 7, ['site_ref' => '40123'], seen: 200, engaged: 50);
+    $card = fn () => Livewire::test(TrafficSourcesPage::class)->call('load');
+
+    $card()->assertSeeInOrder(['Opened the page', '293', 'Seen on screen', '200', '68%', 'Touched, clicked, typed or scrolled', '50', '25%', 'Started the game', '7']);
+
+    // Nothing measured and nothing measuring: nothing to show is not nobody seeing.
+    TrafficVisit::query()->update(['seen_at' => null, 'engaged_at' => null]);
+
+    $card()->assertSee('Started the game')->assertDontSee('Seen on screen');
+
+    recordTraffic()->forceFill(['presence_enabled' => true])->save();
+    TrafficSetting::refreshCaptureFlags();
+
+    $card()->assertSeeInOrder(['Opened the page', '293', 'Seen on screen', '0', 'Started the game']);
 });
 
 it('keeps on the way here to the source, the campaign, the type of traffic and the period on the filters, and leaves the impressions out on a device or a game', function () {
