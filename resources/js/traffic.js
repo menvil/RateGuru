@@ -109,7 +109,8 @@ document.addEventListener('livewire:navigated', rgTrafficPageIn);
 // What an arriving page's visitor sees and does, while Traffic sources records
 // it (the server prints <meta name="rg-presence"> on such a page): whether the
 // page was on screen when it began and how long until it was — a popunder
-// loads behind the window — how long it stayed on screen, the first touch,
+// loads behind the window — how long the window's first page took to load,
+// how long it stayed on screen, the first touch,
 // click, key or wheel the browser itself made (isTrusted) and how long after
 // the page was first on screen, inputs a script made instead, and input while
 // hidden; and, once, a few facts of the browser a server compares with what it
@@ -122,7 +123,8 @@ document.addEventListener('livewire:navigated', rgTrafficPageIn);
 // page is first on screen, half a second after the first input, after 15
 // seconds whatever happened, and when the page is hidden or left — only when
 // something changed, and past four reports only for something seen first
-// (the page on screen, the first input, BotD's verdict), eight at most. A
+// (the page on screen, its load, the first input, BotD's verdict), eight at
+// most but for the one that first carries the load time. A
 // timer reports only while the page is on screen, but for the one at 15
 // seconds. A page a wire:navigate move brings in is measured on its own, with
 // a count and a clock of its own, once the page it replaced has reported what
@@ -216,6 +218,7 @@ function rgPresenceFields(state) {
     var fields = Object.assign({}, state.browser, {
         vis0: state.vis0 ? 1 : 0,
         tvis: state.firstVisible === null ? '' : Math.max(0, Math.round(state.firstVisible - state.start)),
+        tload: rgPresenceLoadMs(state),
         visms: Math.round(visible),
         tin: state.firstInput === null || state.firstVisible === null ? '' : Math.max(0, Math.round(state.firstInput - state.firstVisible)),
         inkind: state.inputKind || '',
@@ -239,15 +242,19 @@ function rgPresenceReport(state, leaving) {
     var fields = rgPresenceFields(state);
     // Visible time alone moves on by itself: a report only for something new, rounded so a page left on screen isn't one.
     var key = JSON.stringify(Object.assign({}, fields, { visms: Math.floor((fields.visms || 0) / 10000) }));
-    // What a report must carry whatever went before: the page first on screen, the first input, BotD's verdict.
-    var firsts = [fields.tvis !== undefined, fields.tin !== undefined || fields.ins > 0, fields.botd !== undefined].join();
+    // What a report must carry whatever went before: the page first on screen, its load, the first input, BotD's verdict.
+    var firsts = [fields.tvis !== undefined, fields.tload !== undefined, fields.tin !== undefined || fields.ins > 0, fields.botd !== undefined].join();
 
-    if (key === state.lastKey || (state.reports >= 4 && firsts === state.lastFirsts) || state.reports >= 8) {
+    // The first page's load time goes out once whatever the cap: a slow page can use its eight reports before it loads.
+    var loadFirst = fields.tload !== undefined && !state.loadSent;
+
+    if (key === state.lastKey || (state.reports >= 4 && firsts === state.lastFirsts) || (state.reports >= 8 && !loadFirst)) {
         return;
     }
 
     state.lastKey = key;
     state.lastFirsts = firsts;
+    state.loadSent = state.loadSent || fields.tload !== undefined;
     state.reports++;
 
     if (leaving && navigator.sendBeacon) {
@@ -362,11 +369,22 @@ function rgPresenceListen() {
     });
 }
 
+function rgPresenceNavigation() {
+    return performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] || null : null;
+}
+
 // When the window's first page was shown: its navigation began the clock, or — prerendered — its activation did.
 function rgPresenceActivation() {
-    var entry = performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
+    var entry = rgPresenceNavigation();
 
     return entry && entry.activationStart ? entry.activationStart : 0;
+}
+
+// How long the window's first page took to load, from its start, once it has; a page a move brought in loads no document.
+function rgPresenceLoadMs(state) {
+    var entry = state.first ? rgPresenceNavigation() : null;
+
+    return entry && entry.loadEventEnd > 0 ? Math.max(0, Math.round(entry.loadEventEnd - state.start)) : '';
 }
 
 function rgPresenceStart() {
@@ -375,7 +393,8 @@ function rgPresenceStart() {
     }
 
     // Times on the page count from its own start: a page a move brought in starts now, on the window's clock.
-    var start = rgPresenceLoaded ? performance.now() : rgPresenceActivation();
+    var first = !rgPresenceLoaded;
+    var start = first ? rgPresenceActivation() : performance.now();
     rgPresenceLoaded = true;
 
     var measured = !!document.querySelector('meta[name="rg-presence"]');
@@ -402,6 +421,7 @@ function rgPresenceStart() {
     var visible = document.visibilityState === 'visible';
     var state = rgPresence = {
         page: page,
+        first: first,
         start: start,
         arrival: arrival ? arrival.content : null,
         vis0: visible,
@@ -416,6 +436,7 @@ function rgPresenceStart() {
         botd: rgPresenceBotd,
         browser: null,
         reports: 0,
+        loadSent: false,
         lastKey: '',
         lastFirsts: '',
     };
