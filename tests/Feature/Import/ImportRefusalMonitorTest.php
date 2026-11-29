@@ -96,7 +96,7 @@ it('waits for as many different links of one site as configured, should single r
     Exceptions::assertReportedCount(1);
 });
 
-it('tells the author a page the site refused is to be uploaded instead, and one the site says is not there that it cannot be imported, as no error of its own', function (int $status, string $message) {
+it('tells the author a page the site refused is to be uploaded instead, and one the site says is not there that it cannot be imported, as no error of its own', function (int $status, string $message, array $reported) {
     bindFakeHostResolver(['news.example.org' => ['93.184.216.40']]);
     Http::fake(['news.example.org/*' => Http::response('', $status)]);
 
@@ -107,11 +107,12 @@ it('tells the author a page the site refused is to be uploaded instead, and one 
         ->call('submit')
         ->assertSet('submitError', __($message));
 
-    // The form reports nothing of its own: a refusal is the monitor's to report.
-    Exceptions::assertNotReported(fn (Throwable $exception): bool => ! $exception instanceof ImportSiteRefusingException);
+    // A refusal is reported once, by the monitor; the form reports nothing
+    // of its own, and a page that is not there nothing at all.
+    expect(array_map(get_class(...), Exceptions::reported()))->toBe($reported);
 })->with([
-    'too many requests' => [429, 'import.errors.site_refusing'],
-    'forbidden' => [403, 'import.errors.site_refusing'],
-    'not found' => [404, 'import.errors.unsupported'],
-    'gone' => [410, 'import.errors.unsupported'],
+    'too many requests' => [429, 'import.errors.site_refusing', [ImportSiteRefusingException::class]],
+    'forbidden' => [403, 'import.errors.site_refusing', [ImportSiteRefusingException::class]],
+    'not found' => [404, 'import.errors.unsupported', []],
+    'gone' => [410, 'import.errors.unsupported', []],
 ]);
