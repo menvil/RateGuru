@@ -1,0 +1,38 @@
+app/Livewire/Feed/UploadPostForm.php
+  s_1f43f39fbe0537::t_b4b09a2ca5897e 224-226
+  s_1f43f39fbe0537::t_2cca3ae51215e9 30
+tests/Pest.php
+  s_1f43f39fbe0537::t_f68b4818596a25 320-323
+  s_1f43f39fbe0537::t_7a4873f0f6009d 317-319,324-326
+app/Support/Import/YtDlp.php
+  s_1f43f39fbe0537::t_28fbb15a6310ca 119
+  s_1f43f39fbe0537::t_6d16350ac27657 139-142
+app/Actions/Import/ResolveMediaLinkAction.php
+  s_1f43f39fbe0537::t_0699551b9c1cce 163-172
+tests/Feature/Import/YtDlpImportTest.php
+  s_1f43f39fbe0537::t_188f3dee4131a1 741-789
+app/Support/Import/YtDlpProbeResult.php
+  s_1f43f39fbe0537::t_242496de63409e 15-17
+app/Support/Import/BlockedImportDomains.php
+  s_1f43f39fbe0537::t_b0f13a784a87da 60
+  s_1f43f39fbe0537::t_5a5c7b11f1dd5b 75-87,90,93,97-103
+  s_1f43f39fbe0537::t_8e7ec35abbb5ab 88-89,91-92,94-96
+tests/Feature/Import/BlockedImportDomainsTest.php
+  s_1f43f39fbe0537::t_3f9e6ff8233205 18,22,33-39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "0e1dbcf84aa97d0ecdfc5874c7079eebf97804a9",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
