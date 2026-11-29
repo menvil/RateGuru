@@ -43,7 +43,9 @@ save of the row stores afresh once it is committed
 (`refreshCaptureFlags()`), so with recording off such a page asks the
 database nothing. A page that finds nothing cached reads the row and keeps
 what it read only where nothing is yet (the store's own atomic `add`), so a
-save committed meanwhile is never overwritten by that older read. Only a game's result page reached from outside the site is a shared
+save committed meanwhile is never overwritten by that older read; refreshes
+take one cache lock across their read and write, so neither is a later
+save's by an earlier refresh. Only a game's result page reached from outside the site is a shared
 result; the feed reached with no referrer is `direct`, from a search engine
 `search`, from another site `referral` and from the site's own pages
 `internal`. One network click ID is one visit (`traffic_visits` unique on
@@ -775,12 +777,14 @@ beacon), only when something changed, and past four reports only for
 something first seen (on screen, first input, BotD's verdict), eight at most;
 no timer reports while the tab is hidden but the 15 s one. A page a
 `wire:navigate` move brings in is measured on its own — its own token, count
-and timers — once the page it replaced has reported what it had; input on it
-never marks the page before. BotD runs once a window, its verdict going with
+and timers, its times counted from its own start — once the page it replaced
+has reported what it had; input on it never marks the page before. A finger's
+`pointerdown` counts as a touch. BotD runs once a window, its verdict going with
 each page measured after it. Untrusted keys aren't counted (password
-managers type that way). `captureFlags()` reads the switches whole again
-when the value cached before a switch was added lacks one, since it is
-cached forever.
+managers type that way). Scripted input is dropped from a visit again once
+a report of its page carries the visitor's own input. The switches are
+cached under a key named by the switches it holds, so a release that adds
+one reads a key of its own and nothing cached is ever thrown away.
 
 `VisitSignalRequest` takes the fields as short strings (`PRESENCE_FIELDS`);
 `PresenceFacts` caps and words them again; `RecordVisitPresenceAction` puts

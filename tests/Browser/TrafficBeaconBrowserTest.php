@@ -155,13 +155,14 @@ it('measures a page a wire:navigate move brings in on its own, and never puts wh
     TrafficSetting::refreshCaptureFlags();
     TrafficSource::factory()->create(['link_key' => 'exo']);
     User::factory()->create(['username' => 'presence_author']);
-    // The arrival token each presence report carries, in the order they come.
+    // Each presence report's arrival token and what it says, in the order they come.
     $reports = new ArrayObject;
     $this->app['events']->listen(RequestHandled::class, function (RequestHandled $event) use ($reports): void {
         if ($event->request->is('visit/signal') && $event->request->input('signal') === 'presence') {
-            $reports[] = (string) $event->request->input('arrival');
+            $reports[] = $event->request->only(['arrival', 'tvis', 'ins', 'inkind']);
         }
     });
+    $reportsOf = fn (string $arrival): array => array_values(array_filter($reports->getArrayCopy(), fn (array $report): bool => $report['arrival'] === $arrival));
 
     $page = visit('/?rg_src=exo&cid=tag-moved')->withUserAgent(DESKTOP_CHROME_USER_AGENT);
     waitForScript($page, "document.querySelector('meta[name=\"rg-presence\"]') !== null");
@@ -175,9 +176,11 @@ it('measures a page a wire:navigate move brings in on its own, and never puts wh
     $page->keys('html > body', 'Shift');
 
     // The key is the profile page's: its own report says so, under its own token.
-    eventually(fn () => expect(in_array($moved, $reports->getArrayCopy(), true))->toBeTrue());
+    eventually(fn () => expect(collect($reportsOf($moved))->contains(fn (array $report): bool => (int) ($report['ins'] ?? 0) > 0 && ($report['inkind'] ?? null) === 'key'))->toBeTrue());
 
     expect($moved)->not->toBe($landing)
+        // On screen as it came in, seconds after the window opened: its time counts from its own start.
+        ->and((int) $reportsOf($moved)[0]['tvis'])->toBeLessThan(1000)
         // The paid click the landing page arrived on was on screen, and was never used: the key came on the next page.
         ->and(TrafficVisit::query()->where('source_id', '!=', null)->sole()->engaged_at)->toBeNull();
 });

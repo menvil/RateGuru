@@ -88,7 +88,7 @@ it('puts a report without a token on the browser’s visit seen last, never on a
 it('stops recording once switched off, though a page read the switches just before the save and kept them after it', function () {
     expect(TrafficSetting::captureFlags()['presence'])->toBeTrue();
     // Nothing cached, so the next page reads the row.
-    Cache::forget('traffic-capture-flags');
+    Cache::flush();
 
     // The save commits, and stores its switches, between a page's read of the row and its keeping what it read.
     $saved = false;
@@ -103,6 +103,25 @@ it('stops recording once switched off, though a page read the switches just befo
     expect(TrafficSetting::captureFlags()['presence'])->toBeTrue()
         ->and($saved)->toBeTrue()
         ->and(TrafficSetting::captureFlags()['presence'])->toBeFalse();
+});
+
+it('stores the switches one save at a time, so a save read before a later one never writes after that one’s', function () {
+    $locked = null;
+    DB::listen(function ($query) use (&$locked): void {
+        if ($locked === null && str_contains($query->sql, 'traffic_settings') && str_starts_with(strtolower(ltrim($query->sql)), 'select')) {
+            // Another process's save, storing its switches while this one holds the row it read.
+            $lock = Cache::lock('traffic-capture-switches-refresh', 10);
+            $locked = ! $lock->get();
+
+            if (! $locked) {
+                $lock->release();
+            }
+        }
+    });
+
+    TrafficSetting::refreshCaptureFlags();
+
+    expect($locked)->toBeTrue();
 });
 
 it('reads the switches whole again when the value cached before measuring came lacks it', function () {
@@ -127,6 +146,40 @@ it('drops a report that comes before its page’s opening rather than put it on 
     reportPresence($arrival, ['vis0' => '1', 'tvis' => '0', 'visms' => '200', 'tin' => '100', 'ins' => '1']);
 
     expect($earlier->fresh())->seen_at->not->toBeNull()->engaged_at->not->toBeNull();
+});
+
+it('puts nothing on a paid click another browser took before the report could hold it', function () {
+    [$arrival] = landing('tag-taken');
+    $visit = TrafficVisit::query()->sole();
+
+    // The click's page not yet opened, the same click ID from another browser takes it between the report's look and its lock.
+    $taken = false;
+    DB::listen(function ($query) use (&$taken, $visit): void {
+        if (! $taken && str_contains($query->sql, 'traffic_visits') && str_contains($query->sql, 'visitor_hash') && ! str_contains(strtolower($query->sql), 'for update')) {
+            $taken = true;
+            TrafficVisit::query()->whereKey($visit->id)->update(['visitor_hash' => browserHashOf('anotherBrowseranotherBrowseranotherBrow')]);
+        }
+    });
+
+    reportPresence($arrival, ['vis0' => '1', 'tvis' => '300', 'tin' => '900', 'ins' => '1', 'plat' => 'Linux x86_64']);
+
+    expect($taken)->toBeTrue()
+        ->and($visit->fresh())->seen_at->toBeNull()->engaged_at->toBeNull()->quality_flags->toBe(0)
+        ->and($visit->detail()->first()?->presence)->toBeNull();
+});
+
+it('drops the scripted input it found once the visitor’s own input comes, keeping every other finding', function () {
+    [$arrival] = landing('tag-scripted');
+
+    // A script's clicks before anyone's, on a Linux machine calling itself Windows.
+    reportPresence($arrival, ['vis0' => '1', 'tvis' => '300', 'unt' => '2', 'plat' => 'Linux x86_64']);
+
+    expect(TrafficVisit::query()->sole()->quality_flags)->toBe(PresenceChecks::SCRIPTED_INPUT | PresenceChecks::PLATFORM);
+
+    CarbonImmutable::setTestNow('2026-11-17 12:00:05');
+    reportPresence($arrival, ['vis0' => '1', 'tvis' => '300', 'tin' => '4000', 'ins' => '1', 'unt' => '2']);
+
+    expect(TrafficVisit::query()->sole()->quality_flags)->toBe(PresenceChecks::PLATFORM);
 });
 
 it('puts a report without a token on the visit the browser is on now', function () {

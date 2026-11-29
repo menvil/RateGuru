@@ -125,13 +125,14 @@ document.addEventListener('livewire:navigated', rgTrafficPageIn);
 // (the page on screen, the first input, BotD's verdict), eight at most. A
 // timer reports only while the page is on screen, but for the one at 15
 // seconds. A page a wire:navigate move brings in is measured on its own, with
-// a count of its own, once the page it replaced has reported what it had;
-// what happens on it is never put on the page before.
+// a count and a clock of its own, once the page it replaced has reported what
+// it had; what happens on it is never put on the page before.
 var rgPresence = null;
 // BotD judges the browser, not the page: loaded once a window, its verdict goes with each page measured after it.
 var rgPresenceBotd = null;
 var rgPresenceBotdLoading = false;
 var rgPresenceListening = false;
+var rgPresenceLoaded = false;
 
 function rgPresenceGraphics() {
     try {
@@ -214,7 +215,7 @@ function rgPresenceFields(state) {
     var visible = state.visibleMs + (state.visibleSince === null ? 0 : now - state.visibleSince);
     var fields = Object.assign({}, state.browser, {
         vis0: state.vis0 ? 1 : 0,
-        tvis: state.firstVisible === null ? '' : Math.round(state.firstVisible),
+        tvis: state.firstVisible === null ? '' : Math.max(0, Math.round(state.firstVisible - state.start)),
         visms: Math.round(visible),
         tin: state.firstInput === null || state.firstVisible === null ? '' : Math.max(0, Math.round(state.firstInput - state.firstVisible)),
         inkind: state.inputKind || '',
@@ -347,7 +348,8 @@ function rgPresenceListen() {
 
             if (state.firstInput === null) {
                 state.firstInput = performance.now();
-                state.inputKind = kinds[type];
+                // A finger makes a pointerdown before its touchstart.
+                state.inputKind = type === 'pointerdown' && event.pointerType === 'touch' ? 'touch' : kinds[type];
                 rgPresenceLater(state, 500);
             }
         }, { capture: true, passive: true });
@@ -360,10 +362,21 @@ function rgPresenceListen() {
     });
 }
 
+// When the window's first page was shown: its navigation began the clock, or — prerendered — its activation did.
+function rgPresenceActivation() {
+    var entry = performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
+
+    return entry && entry.activationStart ? entry.activationStart : 0;
+}
+
 function rgPresenceStart() {
     if (document.prerendering) {
         return;
     }
+
+    // Times on the page count from its own start: a page a move brought in starts now, on the window's clock.
+    var start = rgPresenceLoaded ? performance.now() : rgPresenceActivation();
+    rgPresenceLoaded = true;
 
     var measured = !!document.querySelector('meta[name="rg-presence"]');
     var page = rgPresencePage();
@@ -389,6 +402,7 @@ function rgPresenceStart() {
     var visible = document.visibilityState === 'visible';
     var state = rgPresence = {
         page: page,
+        start: start,
         arrival: arrival ? arrival.content : null,
         vis0: visible,
         firstVisible: visible ? performance.now() : null,

@@ -41,7 +41,18 @@ use Illuminate\Support\Facades\DB;
  */
 class TrafficSetting extends Model
 {
-    private const string CAPTURE_FLAGS_KEY = 'traffic-capture-flags';
+    /**
+     * Named by the switches it holds: a release that adds one reads a key of
+     * its own, never a value cached before it — so nothing cached is ever
+     * thrown away, which could throw away what a save had just stored.
+     */
+    private const string CAPTURE_FLAGS_KEY = 'traffic-capture-switches:capture,site,presence';
+
+    /** Held across a refresh's read of the row and its write, by every process. */
+    private const string CAPTURE_FLAGS_LOCK = 'traffic-capture-switches-refresh';
+
+    /** How long a refresh may hold its lock, and wait for another's. */
+    private const int CAPTURE_FLAGS_LOCK_SECONDS = 10;
 
     private const string BLOCK_RULE_RAN_KEY = 'traffic-block-rule-ran-at';
 
@@ -130,12 +141,7 @@ class TrafficSetting extends Model
     {
         $cached = Cache::get(self::CAPTURE_FLAGS_KEY);
 
-        // Kept forever, so it outlives a release that adds a switch: a value cached before one is read again whole.
         if (! is_array($cached) || array_diff(['capture', 'site', 'presence'], array_keys($cached)) !== []) {
-            if ($cached !== null) {
-                Cache::forget(self::CAPTURE_FLAGS_KEY);
-            }
-
             $cached = self::flagsOf(self::current());
             // Kept only where nothing is yet: a save that commits after this read stores its own switches (refreshCaptureFlags()),
             // which this read, older, must never overwrite — or recording would go on once it is switched off. A lifetime makes the
@@ -146,10 +152,17 @@ class TrafficSetting extends Model
         return ['capture' => (bool) $cached['capture'], 'site' => (bool) $cached['site'], 'presence' => (bool) $cached['presence']];
     }
 
-    /** Stores the switches as the row has them now, for every page after: what a save does once it is committed. */
+    /**
+     * Stores the switches as the row has them now, for every page after: what
+     * a save does once it is committed. One refresh at a time, in whatever
+     * process: one that read the row before a later save committed would
+     * otherwise write after that save's own refresh, and keep recording on
+     * once it is switched off.
+     */
     public static function refreshCaptureFlags(): void
     {
-        Cache::forever(self::CAPTURE_FLAGS_KEY, self::flagsOf(self::current()));
+        Cache::lock(self::CAPTURE_FLAGS_LOCK, self::CAPTURE_FLAGS_LOCK_SECONDS)
+            ->block(self::CAPTURE_FLAGS_LOCK_SECONDS, fn () => Cache::forever(self::CAPTURE_FLAGS_KEY, self::flagsOf(self::current())));
     }
 
     /** @return array{capture: bool, site: bool, presence: bool} */

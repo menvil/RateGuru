@@ -23,8 +23,9 @@ use Illuminate\Support\Facades\DB;
  * only still holds the browser. When the page
  * was first on screen and first touched, clicked, typed or scrolled are marked
  * once, at the first report that says so; what contradicts what the browser
- * says it is (PresenceChecks) is added to the visit's quality flags; and the
- * facts are kept on its details, a later report of the same page merged over
+ * says it is (PresenceChecks) is added to the visit's quality flags — scripted
+ * input dropped again once the visitor's own comes; and the facts are kept on
+ * its details, a later report of the same page merged over
  * the first (PresenceFacts::over()). Only while landing pages may measure
  * (TrafficSetting::captureFlags()['presence']); a crawler's report is no one's.
  */
@@ -52,23 +53,29 @@ final readonly class RecordVisitPresenceAction
 
         $flags = PresenceChecks::flags($presence, $signals->location->countryCode, $visit->device, $userAgent);
 
-        DB::transaction(function () use ($visit, $presence, $flags, $now): void {
-            $locked = TrafficVisit::query()->whereKey($visit->id)->lockForUpdate()->first();
+        DB::transaction(function () use ($visit, $browserHash, $presence, $flags, $now): void {
+            // Still this browser's: an unopened paid click goes to another browser that comes with its click ID (RecordPaidClickAction).
+            $locked = TrafficVisit::query()->whereKey($visit->id)->where('visitor_hash', $browserHash)->lockForUpdate()->first();
 
             if ($locked === null) {
                 return;
             }
 
+            $detail = TrafficVisitDetail::query()->find($locked->id);
+            $merged = $presence->over($detail->presence ?? []);
+            $flags |= $locked->quality_flags;
+
+            // Scripted input is only a page nobody but a script touched: once the visitor's own input comes, it is none.
+            if ((int) ($merged['inputs'] ?? 0) > 0) {
+                $flags &= ~PresenceChecks::SCRIPTED_INPUT;
+            }
+
             $locked->forceFill(array_filter([
                 'seen_at' => $locked->seen_at ?? ($presence->seen() ? $now : null),
                 'engaged_at' => $locked->engaged_at ?? ($presence->engaged() ? $now : null),
-            ]) + ['quality_flags' => $locked->quality_flags | $flags])->save();
+            ]) + ['quality_flags' => $flags])->save();
 
-            $detail = TrafficVisitDetail::query()->find($locked->id);
-
-            if ($detail !== null) {
-                $detail->forceFill(['presence' => $presence->over($detail->presence ?? [])])->save();
-            }
+            $detail?->forceFill(['presence' => $merged])->save();
         });
     }
 
