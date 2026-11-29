@@ -124,7 +124,7 @@ document.addEventListener('livewire:navigated', rgTrafficPageIn);
 // seconds whatever happened, and when the page is hidden or left — only when
 // something changed, and past four reports only for something seen first
 // (the page on screen, its load, the first input, BotD's verdict), eight at
-// most. A
+// most but for the one that first carries the load time. A
 // timer reports only while the page is on screen, but for the one at 15
 // seconds. A page a wire:navigate move brings in is measured on its own, with
 // a count and a clock of its own, once the page it replaced has reported what
@@ -245,12 +245,16 @@ function rgPresenceReport(state, leaving) {
     // What a report must carry whatever went before: the page first on screen, its load, the first input, BotD's verdict.
     var firsts = [fields.tvis !== undefined, fields.tload !== undefined, fields.tin !== undefined || fields.ins > 0, fields.botd !== undefined].join();
 
-    if (key === state.lastKey || (state.reports >= 4 && firsts === state.lastFirsts) || state.reports >= 8) {
+    // The first page's load time goes out once whatever the cap: a slow page can use its eight reports before it loads.
+    var loadFirst = fields.tload !== undefined && !state.loadSent;
+
+    if (key === state.lastKey || (state.reports >= 4 && firsts === state.lastFirsts) || (state.reports >= 8 && !loadFirst)) {
         return;
     }
 
     state.lastKey = key;
     state.lastFirsts = firsts;
+    state.loadSent = state.loadSent || fields.tload !== undefined;
     state.reports++;
 
     if (leaving && navigator.sendBeacon) {
@@ -432,6 +436,7 @@ function rgPresenceStart() {
         botd: rgPresenceBotd,
         browser: null,
         reports: 0,
+        loadSent: false,
         lastKey: '',
         lastFirsts: '',
     };
