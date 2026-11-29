@@ -20,7 +20,7 @@ final class MeasurementChoiceController extends Controller
 {
     public function __invoke(MeasurementChoiceRequest $request, GameVisitorResolver $visitors): Response
     {
-        $measuring = $request->boolean('measuring');
+        $measuring = $request->safe()->boolean('measuring');
 
         Cookie::queue($measuring
             ? Cookie::forget(MeasurementChoice::MEASUREMENT_COOKIE)
