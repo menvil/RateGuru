@@ -1,0 +1,31 @@
+tests/Feature/Traffic/VisitPresenceTest.php
+  s_4b9dc6ab6b25d3::t_a5923b88131ca5 91,108-126,151-182
+app/Actions/Traffic/RecordVisitPresenceAction.php
+  s_4b9dc6ab6b25d3::t_1a11fbbbef6089 26-28,56-58,64,66-72,76,78
+  s_4b9dc6ab6b25d3::t_56e54e16a4edb7 65
+docs/architecture/traffic.md
+  s_4b9dc6ab6b25d3::t_105d9cb3d3bf32 46-48,780-782,784-787
+tests/Browser/TrafficBeaconBrowserTest.php
+  s_4b9dc6ab6b25d3::t_279b35d5abd7ca 158,162,165,179,182-183
+resources/js/traffic.js
+  ai_agent 128-129
+  s_4b9dc6ab6b25d3::t_1a5f630360d9d7 135,218,351-352,365-371,377-380,405
+app/Models/TrafficSetting.php
+  s_4b9dc6ab6b25d3::t_ab061dcb793449 44-55,155-161,164-165
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "26333cb4da915f81cd7256a68b7f027298fe8adf",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
