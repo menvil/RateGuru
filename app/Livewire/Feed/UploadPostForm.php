@@ -236,6 +236,12 @@ final class UploadPostForm extends Component
                     : null;
                 $this->previewedLink = '';
                 $this->previewedResolution = null;
+
+                // And the video it read, by its full link: a youtu.be link's is YouTube's.
+                if ($cached?->videoUrl !== null) {
+                    app(BlockedImportDomains::class)->assertAllowed($cached->videoUrl);
+                }
+
                 $resolved = $cached ?? app(ResolveMediaLinkAction::class)->handle(auth()->user(), $this->importedImageUrl);
                 $videoUrl = $resolved->videoUrl;
                 $imageUrl = $resolved->imageUrl;

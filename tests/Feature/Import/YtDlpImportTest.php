@@ -871,22 +871,38 @@ it('refuses a page\'s video when yt-dlp takes it from a blocked site, before any
     Exceptions::assertNothingReported();
 });
 
-it('refuses a previewed page\'s video when its site was blocked before it was posted', function () {
+it('refuses a previewed page\'s video when its site was blocked before it was posted', function (string $link, string $site) {
+    bindFakeHostResolver(['www.redgifs.com' => ['104.18.0.1'], 'www.youtube.com' => ['142.250.0.1']]);
     ytDlpStandIn(ytDlpVideoJson());
 
     $form = Livewire::actingAs(User::factory()->create())
         ->test(UploadPostForm::class)
-        ->call('previewLink', 'https://www.redgifs.com/watch/aloop')
+        ->call('previewLink', $link)
         ->assertHasNoErrors();
 
-    blockImportsFrom('redgifs.com');
+    blockImportsFrom($site);
 
     $form->set('title', 'Previewed')
-        ->set('importedImageUrl', 'https://www.redgifs.com/watch/aloop')
+        ->set('importedImageUrl', $link)
         ->call('submit')
         ->assertSet('submitError', __('import.errors.domain_blocked'));
 
     expect(Post::query()->count())->toBe(0);
+})->with([
+    'its own site' => ['https://www.redgifs.com/watch/aloop', 'redgifs.com'],
+    'a youtu.be link, once YouTube is blocked' => ['https://youtu.be/jNQXAC9IVRw', 'youtube.com'],
+]);
+
+it('refuses a youtu.be link once YouTube is blocked, as YouTube\'s own', function () {
+    blockImportsFrom('youtube.com');
+    $runner = ytDlpStandIn(ytDlpVideoJson());
+
+    Livewire::actingAs(User::factory()->create())
+        ->test(UploadPostForm::class)
+        ->call('previewLink', 'https://youtu.be/jNQXAC9IVRw')
+        ->assertSee(__('import.errors.domain_blocked'));
+
+    expect($runner->calls)->toBe([]);
 });
 
 it('downloads nothing from a site blocked after the link was posted, and fails the post\'s media for good', function () {
