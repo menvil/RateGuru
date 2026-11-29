@@ -3462,7 +3462,7 @@ it('installs Deno on a host prepared before it, through a digest-checked downloa
         // member alone, and no apt activity.
         $curlLines = array_values(array_filter(explode("\n", (string) file_get_contents($scratch.'/log/curl.log'))));
         expect($curlLines)->toHaveCount(1)
-            ->and($curlLines[0])->toContain("--proto =https")
+            ->and($curlLines[0])->toContain('--proto =https')
             ->and($curlLines[0])->toEndWith("-- https://github.com/denoland/deno/releases/download/v{$version}/deno-x86_64-unknown-linux-gnu.zip")
             ->and((string) file_get_contents($scratch.'/log/unzip.log'))->toMatch('#^unzip -q \S+/deno-x86_64-unknown-linux-gnu\.zip deno -d \S+/extract$#m')
             ->and(is_file($scratch.'/log/apt.log'))->toBeFalse('installing Deno must never touch apt');
