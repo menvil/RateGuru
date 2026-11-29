@@ -31,6 +31,13 @@ return [
 
     'ytdlp' => [
         'binary' => 'yt-dlp',
+        // The JavaScript runtime yt-dlp solves YouTube's player challenge in:
+        // the pinned Deno install-bootstrap-runtime puts in /usr/local/bin. A
+        // bare name is looked up as ffmpeg's is (media.video.search_directories),
+        // since a worker's PATH need not lead to it. Where none is found,
+        // yt-dlp runs as before; YouTube then lists fewer formats, and that is
+        // reported.
+        'deno_binary' => 'deno',
         // The probe runs while the author waits, in a web worker: short, one
         // per author, four on the host at once — every page link is asked
         // (ResolveMediaLinkAction).
