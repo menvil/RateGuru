@@ -12,13 +12,13 @@
             <bdi>{{ $siteName }}</bdi>
         </p>
 
-        <h1 {{ \App\Support\Locale\WrittenText::dir($title) }} class="mt-3 text-3xl font-semibold text-rg-text sm:text-4xl">
+        <h1 {{ \App\Support\Locale\WrittenText::dir($title) }} class="mt-3 text-xl font-bold text-rg-text">
             {{ $title }}
         </h1>
 
         <x-ui.card variant="panel" class="mt-6">
             {{-- Markdown, its HTML stripped (PageMarkdown), as every page of the site's own. --}}
-            <div {{ \App\Support\Locale\WrittenText::dir($content) }} class="rg-page-prose text-sm leading-7 text-rg-text2 sm:text-base" data-testid="static-page-content">
+            <div {{ \App\Support\Locale\WrittenText::dir($content) }} class="rg-page-prose text-sm leading-6 text-rg-text2" data-testid="static-page-content">
                 {{ \App\Support\Pages\PageMarkdown::toHtml($content) }}
             </div>
 

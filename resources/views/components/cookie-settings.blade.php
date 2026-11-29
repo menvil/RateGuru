@@ -1,41 +1,71 @@
 {{--
     The Cookies page's switch: necessary cookies always on; measurement on
-    until the visitor turns it off, which the page's own script remembers in
-    a cookie (MeasurementChoice::MEASUREMENT_COOKIE) — from then on their
-    visitor cookie lasts the session alone and the site's pages record no
-    visit of theirs. Telling people from bots stays on either way.
+    until the visitor turns it off. The switch tells the server
+    (MeasurementChoiceController), which remembers the choice in a cookie and
+    applies it at once: from then on the visitor cookie lasts the session
+    alone and the site's pages record no visit. Telling people from bots stays
+    on either way. Back returns to the page the visitor came from on this
+    site, or to the home page.
 --}}
-@use('App\Support\Privacy\MeasurementChoice')
-
 @props(['off' => false])
 
 <section
     id="cookie-settings"
-    x-data="{ measuring: @js(! $off) }"
-    x-effect="document.cookie = measuring ? '{{ MeasurementChoice::MEASUREMENT_COOKIE }}=; Max-Age=0; Path=/; SameSite=Lax' : '{{ MeasurementChoice::MEASUREMENT_COOKIE }}=off; Max-Age=31536000; Path=/; SameSite=Lax'"
-    class="mt-6 grid gap-3 rounded-rgCard border border-rg-border bg-rg-card p-4 sm:p-5"
+    x-data="{
+        measuring: @js(! $off),
+        failed: false,
+        save() {
+            this.failed = false;
+            fetch(@js(route('pages.cookies.measurement')), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content },
+                body: JSON.stringify({ measuring: this.measuring }),
+            }).then((response) => {
+                if (! response.ok) { throw new Error(response.status); }
+            }).catch(() => {
+                this.measuring = ! this.measuring;
+                this.failed = true;
+            });
+        },
+        back(event) {
+            if (window.history.length > 1 && document.referrer.startsWith(window.location.origin + '/')) {
+                event.preventDefault();
+                window.history.back();
+            }
+        },
+    }"
+    class="mt-6 grid scroll-mt-24 gap-3 rounded-rgCard border border-rg-border bg-rg-card p-4 sm:p-5"
     data-testid="cookie-settings"
 >
-    <h2 class="text-base font-semibold text-rg-text">{{ __('ui.cookie_settings.title') }}</h2>
+    <div class="flex items-center justify-between gap-3">
+        <h2 class="text-base font-semibold text-rg-text">{{ __('ui.cookie_settings.title') }}</h2>
+        <a
+            href="{{ route('feed') }}"
+            x-on:click="back($event)"
+            class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[8px] border border-rg-border2 px-3 text-sm font-medium text-rg-text2 transition-colors hover:border-rg-muted hover:text-rg-text"
+            data-testid="cookie-settings-back"
+        ><span aria-hidden="true">←</span> {{ __('ui.cookie_settings.back') }}</a>
+    </div>
 
     <div class="flex items-start justify-between gap-4 rounded-[10px] border border-rg-border bg-rg-surface p-3">
         <div class="min-w-0">
             <p class="text-sm font-semibold text-rg-text">{{ __('ui.cookie_settings.necessary') }}</p>
-            <p class="text-[13px] text-rg-muted">{{ __('ui.cookie_settings.necessary_hint') }}</p>
+            <p class="text-sm leading-6 text-rg-muted">{{ __('ui.cookie_settings.necessary_hint') }}</p>
         </div>
-        <span class="shrink-0 text-xs font-semibold text-rg-muted">{{ __('ui.cookie_settings.always_on') }}</span>
+        <span class="shrink-0 text-sm font-medium text-rg-muted">{{ __('ui.cookie_settings.always_on') }}</span>
     </div>
 
     <label for="cookie-measurement" class="flex cursor-pointer items-start justify-between gap-4 rounded-[10px] border border-rg-border bg-rg-surface p-3">
         <span class="min-w-0">
             <span class="block text-sm font-semibold text-rg-text">{{ __('ui.cookie_settings.measurement') }}</span>
-            <span class="block text-[13px] text-rg-muted">{{ __('ui.cookie_settings.measurement_hint') }}</span>
+            <span class="block text-sm leading-6 text-rg-muted">{{ __('ui.cookie_settings.measurement_hint') }}</span>
         </span>
-        <x-ui.checkbox id="cookie-measurement" x-model="measuring" class="mt-1 size-5 shrink-0" data-testid="cookie-measurement" />
+        <x-ui.checkbox id="cookie-measurement" x-model="measuring" x-on:change="save()" class="mt-1 size-5 shrink-0" data-testid="cookie-measurement" />
     </label>
 
-    <p class="text-[13px] text-rg-text2" aria-live="polite">
-        <span x-show="measuring">{{ __('ui.cookie_settings.on') }}</span>
-        <span x-show="! measuring" x-cloak>{{ __('ui.cookie_settings.off') }}</span>
+    <p class="text-sm leading-6 text-rg-text2" aria-live="polite" data-testid="cookie-settings-state">
+        <span x-show="failed" x-cloak class="text-rg-danger">{{ __('ui.cookie_settings.failed') }}</span>
+        <span x-show="! failed && measuring">{{ __('ui.cookie_settings.on') }}</span>
+        <span x-show="! failed && ! measuring" x-cloak>{{ __('ui.cookie_settings.off') }}</span>
     </p>
 </section>

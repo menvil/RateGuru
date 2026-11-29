@@ -349,6 +349,8 @@ return [
         'ok' => 'OK',
     ],
     'cookie_settings' => [
+        'back' => 'Back',
+        'failed' => 'Your choice was not saved. Try again.',
         'title' => 'Cookie settings',
         'necessary' => 'Necessary',
         'necessary_hint' => 'Signing in, security, your language and theme, and telling people from bots.',

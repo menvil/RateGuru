@@ -60,6 +60,22 @@ final class GameVisitorResolver
         return hash('sha256', $token);
     }
 
+    /**
+     * Gives the browser its token back for the usual year while it is
+     * measured, or for the session alone once it turned measurement off — the
+     * same token, so its games carry on; nothing for a browser without one.
+     */
+    public function keepFor(bool $measuring): void
+    {
+        $token = $this->existingToken();
+
+        if ($token === null) {
+            return;
+        }
+
+        Cookie::queue(Cookie::make((string) config('games.visitor_cookie.name'), $token, $measuring ? (int) config('games.visitor_cookie.lifetime_minutes') : 0, httpOnly: true, sameSite: 'lax'));
+    }
+
     /** Whether this request gave the browser its token: a browser seen for the first time. */
     public function issuedNow(): bool
     {

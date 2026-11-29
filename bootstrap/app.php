@@ -28,8 +28,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // The visitor's measurement choice, written by the page's own script, which cannot encrypt it.
-        $middleware->encryptCookies(except: [MeasurementChoice::NOTICE_COOKIE, MeasurementChoice::MEASUREMENT_COOKIE]);
+        // That the visitor dismissed the cookie notice, written by the page's own script, which cannot encrypt it.
+        $middleware->encryptCookies(except: [MeasurementChoice::NOTICE_COOKIE]);
         $middleware->web(prepend: [
             AttachRequestId::class,
             AttachStructuredLogContext::class,
