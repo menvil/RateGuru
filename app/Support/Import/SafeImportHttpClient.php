@@ -87,34 +87,45 @@ class SafeImportHttpClient
         $target = $this->validator->validate($url);
         $hop = 0;
 
-        while (true) {
-            $response = $fetch($target);
+        try {
+            while (true) {
+                $response = $fetch($target);
 
-            if (! in_array($response->status, self::REDIRECT_STATUSES, true)) {
-                break;
+                if (! in_array($response->status, self::REDIRECT_STATUSES, true)) {
+                    break;
+                }
+
+                if ($hop >= $maxRedirects) {
+                    throw ImportFetchException::tooManyRedirects($url);
+                }
+
+                $location = $response->header('Location');
+
+                if ($location === null || $location === '') {
+                    throw ImportFetchException::missingRedirectLocation($target->url);
+                }
+
+                $nextUrl = $this->resolveRedirectUrl($target->url, $location);
+                $hop++;
+
+                // Independently resolved, validated, and pinned for this exact
+                // hop — a redirect to a private address is rejected here before
+                // any connection to it is attempted, exactly like the initial
+                // URL is.
+                $target = $this->validator->validate($nextUrl, $hop);
             }
 
-            if ($hop >= $maxRedirects) {
-                throw ImportFetchException::tooManyRedirects($url);
+            $this->assertAcceptableStatus($response, $target->url);
+        } catch (ImportFetchException $exception) {
+            // A refusal counts however it surfaced: as the status a response
+            // ended with, or as a transfer that broke off after the site had
+            // already said no (the transport's own requestFailed()).
+            if ($exception->refusedByTheSite()) {
+                app(ImportRefusalMonitor::class)->record($target->url, "HTTP {$exception->status}");
             }
 
-            $location = $response->header('Location');
-
-            if ($location === null || $location === '') {
-                throw ImportFetchException::missingRedirectLocation($target->url);
-            }
-
-            $nextUrl = $this->resolveRedirectUrl($target->url, $location);
-            $hop++;
-
-            // Independently resolved, validated, and pinned for this exact
-            // hop — a redirect to a private address is rejected here before
-            // any connection to it is attempted, exactly like the initial
-            // URL is.
-            $target = $this->validator->validate($nextUrl, $hop);
+            throw $exception;
         }
-
-        $this->assertAcceptableStatus($response, $target->url);
 
         return new SafeImportResponse(
             status: $response->status,
@@ -144,13 +155,7 @@ class SafeImportHttpClient
         // support for reassembling partial content. Both are rejected
         // rather than silently treated as a normal 2xx.
         if ($response->status < 200 || $response->status >= 300 || $response->status === 204 || $response->status === 206) {
-            $exception = ImportFetchException::requestFailed($url, $response->status);
-
-            if ($exception->refusedByTheSite()) {
-                app(ImportRefusalMonitor::class)->record($url, "HTTP {$response->status}");
-            }
-
-            throw $exception;
+            throw ImportFetchException::requestFailed($url, $response->status);
         }
     }
 

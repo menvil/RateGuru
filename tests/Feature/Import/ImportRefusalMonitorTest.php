@@ -1,11 +1,18 @@
 <?php
 
+use App\Exceptions\Import\ImportFetchException;
 use App\Exceptions\Import\ImportSiteRefusingException;
 use App\Livewire\Feed\UploadPostForm;
 use App\Models\User;
+use App\Support\Import\ImportFetchPolicy;
+use App\Support\Import\ImportHttpTransport;
 use App\Support\Import\ImportRefusalMonitor;
+use App\Support\Import\ImportTransportResponse;
+use App\Support\Import\ResolvedImportTarget;
+use App\Support\Import\SafeImportHttpClient;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 
@@ -34,6 +41,36 @@ it('reports the link without its query, fragment or credentials', function () {
     app(ImportRefusalMonitor::class)->record('https://user:secret@cdn.example.com:8443/v/clip.mp4?token=abc#t=3', 'HTTP 403');
 
     Exceptions::assertReported(fn (ImportSiteRefusingException $exception): bool => $exception->getMessage() === 'cdn.example.com refused https://cdn.example.com:8443/v/clip.mp4 (HTTP 403); it may be blocking this server.');
+});
+
+it('reports a link quoted in the reason without its query, fragment or credentials too', function () {
+    Log::spy();
+
+    app(ImportRefusalMonitor::class)->record('https://x.com/a/status/1', 'ERROR: [twitter] 1: Unable to download https://user:secret@api.x.com/graphql/q?token=abc#f (HTTP Error 429: Too Many Requests)');
+
+    Exceptions::assertReported(fn (ImportSiteRefusingException $exception): bool => $exception->getMessage() === 'x.com refused https://x.com/a/status/1 (ERROR: [twitter] 1: Unable to download https://api.x.com/graphql/q (HTTP Error 429: Too Many Requests)); it may be blocking this server.');
+    Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context): bool => ! str_contains($context['reason'], 'token') && ! str_contains($context['reason'], 'secret'));
+});
+
+it('counts a refusal the transport raises itself, from a transfer that broke off after the site said no', function () {
+    bindFakeHostResolver(['news.example.org' => ['93.184.216.40']]);
+    app()->instance(ImportHttpTransport::class, new class implements ImportHttpTransport
+    {
+        public function get(ResolvedImportTarget $target, ImportFetchPolicy $policy): ImportTransportResponse
+        {
+            throw ImportFetchException::requestFailed($target->url, 429);
+        }
+
+        public function download(ResolvedImportTarget $target, ImportFetchPolicy $policy, string $path): ImportTransportResponse
+        {
+            throw ImportFetchException::requestFailed($target->url, 429);
+        }
+    });
+
+    expect(fn () => app(SafeImportHttpClient::class)->get('https://news.example.org/story'))->toThrow(ImportFetchException::class);
+
+    Exceptions::assertReported(fn (ImportSiteRefusingException $exception): bool => $exception->getMessage() === 'news.example.org refused https://news.example.org/story (HTTP 429); it may be blocking this server.');
+    Exceptions::assertReportedCount(1);
 });
 
 it('sends nothing to anyone\'s notifications: the error tracker is where a refusal is read', function () {

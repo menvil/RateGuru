@@ -29,6 +29,7 @@ final class ImportRefusalMonitor
         }
 
         $link = self::shown($url);
+        $reason = self::said($reason);
         $window = max(60, (int) config('import.refusal_alert.window_seconds'));
         $prefix = 'import-refusal:'.$site.':'.intdiv(time(), $window);
 
@@ -69,5 +70,16 @@ final class ImportRefusalMonitor
         $port = isset($parts['port']) ? ':'.$parts['port'] : '';
 
         return mb_strimwidth("{$scheme}://{$host}{$port}".($parts['path'] ?? ''), 0, 500, '…');
+    }
+
+    /**
+     * The reason as it is logged and reported: yt-dlp's own words may quote
+     * the page it asked for, so any link in them is shown as the link is.
+     */
+    private static function said(string $reason): string
+    {
+        $said = preg_replace_callback('#https?://[^\s<>"\'()]+#i', fn (array $match): string => self::shown($match[0]), $reason);
+
+        return mb_strimwidth($said ?? '', 0, 500, '…');
     }
 }
