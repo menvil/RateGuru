@@ -1,0 +1,26 @@
+app/Support/Import/SafeImportHttpClient.php
+  s_1f43f39fbe0537::t_23dda8d42f23ba 158
+  s_1f43f39fbe0537::t_a850953fec769a 90-92,94-96,98-102,104-106,108-115,118-125,127
+app/Support/Import/ImportRefusalMonitor.php
+  s_1f43f39fbe0537::t_56ab0d2014f296 32
+  s_1f43f39fbe0537::t_398d4270ceec45 74-84
+tests/Feature/Import/ImportRefusalMonitorTest.php
+  s_1f43f39fbe0537::t_6d48c4b463992e 3,7-8,10-12,15
+  s_1f43f39fbe0537::t_89d4ca2cb1ee66 46-75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "e698d93373f4fd99b55a5bb9fc57c7c81cfd163f",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
