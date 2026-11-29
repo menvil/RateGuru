@@ -29,3 +29,7 @@ it('strips any HTML and makes no link of a script or data address', function () 
 it('keeps a line break a line break, as the pages showed plain text before', function () {
     expect(PageMarkdown::toHtml("First line\nSecond line")->toHtml())->toBe("<p>First line<br>\nSecond line</p>\n");
 });
+
+it('shows an image as its words, never fetched from another site', function () {
+    expect(PageMarkdown::toHtml('See ![a tracking pixel](https://elsewhere.example/p.gif) here.')->toHtml())->toBe("<p>See a tracking pixel here.</p>\n");
+});

@@ -7,10 +7,12 @@ return new class extends Migration
 {
     /**
      * The placeholders a project was seeded with before the site had its
-     * pages written: a page whose English is still exactly one gets the text
-     * the repository ships now (config/static-pages.php), and loses the
-     * translations of the placeholder, which Translation Center then shows
-     * as missing. A page the project wrote itself is left as it is.
+     * pages written: a page whose English content is still exactly one gets
+     * the content the repository ships now (config/static-pages.php), and
+     * loses the translations of that content, which Translation Center then
+     * shows as missing. Its title and the title's translations stay — the
+     * titles did not change — and a page the project wrote itself is left as
+     * it is.
      *
      * @var array<string, string> each page's placeholder content, as it was seeded
      */
@@ -44,7 +46,13 @@ return new class extends Migration
                 continue;
             }
 
-            $pages[$page] = ['en' => ['title' => $written['title'], 'content' => $written['content']]];
+            foreach ($pages[$page] as $locale => $fields) {
+                if (is_array($fields)) {
+                    unset($pages[$page][$locale]['content']);
+                }
+            }
+
+            $pages[$page]['en']['content'] = $written['content'];
             $changed = true;
         }
 
