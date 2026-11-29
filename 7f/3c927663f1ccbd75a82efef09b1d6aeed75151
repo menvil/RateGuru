@@ -1,0 +1,25 @@
+database/migrations/2026_11_29_110000_replace_placeholder_legal_pages_in_project_settings.php
+  s_4b9dc6ab6b25d3::t_d84f6f2a6b81bf 10-15,49-55
+app/Support/Pages/PageMarkdown.php
+  s_4b9dc6ab6b25d3::t_d84f6f2a6b81bf 6-14,19-23,29,35-43,45
+tests/Feature/Database/PlaceholderLegalPagesMigrationTest.php
+  s_4b9dc6ab6b25d3::t_d84f6f2a6b81bf 16,19,30
+tests/Unit/Support/Pages/PageMarkdownTest.php
+  s_4b9dc6ab6b25d3::t_d84f6f2a6b81bf 32-35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "7f3c927663f1ccbd75a82efef09b1d6aeed75151",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
