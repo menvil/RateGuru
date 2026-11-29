@@ -93,15 +93,18 @@ function siteCheckRaceCompetitor(string $directory, string $label): array
 
         if ($label === 'a') {
             $shortened = false;
+            $owner = null;
 
-            $db->listen(function (Illuminate\Database\Events\QueryExecuted $query) use (&$shortened, $db, $directory, $await, $peerPid, $pid): void {
+            $db->listen(function (Illuminate\Database\Events\QueryExecuted $query) use (&$shortened, &$owner, $db, $directory, $await, $peerPid, $pid): void {
                 $sql = strtolower($query->sql);
 
                 // Its lock taken: it lapses a few seconds from now, while this run saves.
                 if (! $shortened && str_starts_with($sql, 'insert into "cache_locks"')) {
                     $shortened = true;
                     $expires = time() + 3;
-                    $db->table('cache_locks')->where('key', 'like', '%'.App\Support\Import\YtDlpSiteCheck::LOCK_NAME)->update(['expiration' => $expires]);
+                    $lock = $db->table('cache_locks')->where('key', 'like', '%'.App\Support\Import\YtDlpSiteCheck::LOCK_NAME);
+                    $owner = $lock->clone()->value('owner');
+                    $lock->update(['expiration' => $expires]);
                     file_put_contents("{$directory}/expires", (string) $expires);
 
                     return;
@@ -123,17 +126,18 @@ function siteCheckRaceCompetitor(string $directory, string $label): array
             // taken the lapsed lock over. A release getting in first leaves b
             // no lock to take, so b skips the run, which is harmless (a's run
             // is saved) but leaves nothing here to show b reading a's results.
+            // The lock is then no longer a's: b holds it, or b has run and let
+            // it go already — nothing else removes the row while a is here.
             $committed = false;
 
-            Illuminate\Support\Facades\Event::listen(Illuminate\Database\Events\TransactionCommitted::class, function () use (&$committed, $db, $directory, $await): void {
+            Illuminate\Support\Facades\Event::listen(Illuminate\Database\Events\TransactionCommitted::class, function () use (&$committed, &$owner, $db, $await): void {
                 if ($committed) {
                     return;
                 }
 
                 $committed = true;
-                $expires = (int) file_get_contents("{$directory}/expires");
                 $await(
-                    fn (): bool => (int) $db->table('cache_locks')->where('key', 'like', '%'.App\Support\Import\YtDlpSiteCheck::LOCK_NAME)->value('expiration') > $expires,
+                    fn (): bool => $db->table('cache_locks')->where('key', 'like', '%'.App\Support\Import\YtDlpSiteCheck::LOCK_NAME)->value('owner') !== $owner,
                     'b did not take the lapsed lock over',
                 );
             });
