@@ -4,6 +4,7 @@ namespace App\Support\Import;
 
 use App\Enums\MediaTool;
 use App\Exceptions\Import\ImportFetchException;
+use App\Exceptions\Import\YtDlpChallengeUnsolvedException;
 use App\Services\Media\MediaToolRunner;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\Process\ExecutableFinder;
@@ -22,6 +23,7 @@ final class YtDlp
         private readonly MediaToolRunner $runner,
         private readonly YtDlpSites $sites,
         private readonly YtDlpIsolation $isolation,
+        private readonly ImportRefusalMonitor $refusals,
     ) {}
 
     /**
@@ -49,6 +51,8 @@ final class YtDlp
             $url,
         ], max(1, $timeoutSeconds ?? (int) config('import.ytdlp.probe_timeout_seconds')));
 
+        self::reportUnsolvedChallenge($extractor, $result->errorOutput);
+
         if (! $result->succeeded()) {
             // yt-dlp's own answer for a post with no video in it — an
             // Instagram photo post — is the one failure that says something.
@@ -62,6 +66,12 @@ final class YtDlp
             // "Unsupported URL" is what one that matched says of the page.
             if ($extractor === YtDlpSites::ANY && preg_match('/^ERROR: (?:Unsupported URL|No suitable extractor(?: \([^)]*\))? found for URL)/m', $result->errorOutput) === 1) {
                 return null;
+            }
+
+            if (self::saysRefused($result->errorOutput)) {
+                $this->refusals->record($url, self::lastLine($result->errorOutput));
+
+                throw YtDlpProbeException::refused($extractor);
             }
 
             throw self::unread($extractor, self::lastLine($result->errorOutput));
@@ -168,6 +178,8 @@ final class YtDlp
             throw $exception;
         }
 
+        self::reportUnsolvedChallenge($extractor, $result->errorOutput);
+
         if (! $result->succeeded()) {
             $this->isolation->take($directory, null);
 
@@ -175,6 +187,10 @@ final class YtDlp
             // — the site slow or refusing for a while — may pass.
             if (self::saysNoVideo($result->errorOutput)) {
                 return null;
+            }
+
+            if (self::saysRefused($result->errorOutput)) {
+                $this->refusals->record($url, self::lastLine($result->errorOutput));
             }
 
             throw ImportFetchException::connectionError($url, 'yt-dlp could not take the video from that page.');
@@ -201,7 +217,38 @@ final class YtDlp
             '--use-extractors', $extractor,
             '--no-playlist',
             '--socket-timeout', '15',
+            ...self::jsRuntime(),
         ];
+    }
+
+    /**
+     * The pinned Deno, for YouTube's player challenge: named, as ffmpeg is,
+     * since a worker's PATH need not lead to it. Where none is found yt-dlp
+     * is asked as before, and says it found no runtime.
+     *
+     * @return list<string>
+     */
+    private static function jsRuntime(): array
+    {
+        $configured = (string) config('import.ytdlp.deno_binary', 'deno');
+        $found = str_contains($configured, '/')
+            ? (is_file($configured) && is_executable($configured) ? $configured : null)
+            : (new ExecutableFinder)->find($configured, null, (array) config('media.video.search_directories', []));
+
+        return $found === null ? [] : ['--js-runtimes', 'deno:'.$found];
+    }
+
+    /**
+     * A site's JavaScript challenge yt-dlp could not solve — no runtime found,
+     * or Deno failing at it — is reported, whatever came of the run: YouTube
+     * then lists fewer formats, and in time none. yt-dlp says so on stderr
+     * even when it goes on with what it has.
+     */
+    private static function reportUnsolvedChallenge(string $extractor, string $errorOutput): void
+    {
+        if (preg_match('/^.*(?:No supported JavaScript runtime could be found|challenge solving failed|Error running deno process).*$/mi', $errorOutput, $line) === 1) {
+            report(YtDlpChallengeUnsolvedException::of($extractor, mb_substr(trim($line[0]), 0, 300)));
+        }
     }
 
     /**
@@ -238,6 +285,16 @@ final class YtDlp
         $lines = array_values(array_filter(array_map('trim', preg_split('/\R/', $errorOutput) ?: []), fn (string $line): bool => $line !== ''));
 
         return mb_substr($lines === [] ? 'no error output' : $lines[array_key_last($lines)], 0, 300);
+    }
+
+    /**
+     * Whether yt-dlp's error says the site refused this server — too many
+     * requests, forbidden, a check that it is no robot, a rate limit —
+     * rather than that the page is private, gone or not a video's.
+     */
+    private static function saysRefused(string $errorOutput): bool
+    {
+        return preg_match('/HTTP Error (?:403|429)|Too Many Requests|confirm (?:you|that you)(?:\x{2019}|\')?re not a bot|rate[- ]limit/iu', $errorOutput) === 1;
     }
 
     /** Whether yt-dlp's error says the page holds no video at all, rather than that it failed. */

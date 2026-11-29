@@ -8,6 +8,8 @@ use App\Enums\MediaStatus;
 use App\Enums\MediaTool;
 use App\Enums\PostStatus;
 use App\Exceptions\Import\ImportFetchException;
+use App\Exceptions\Import\ImportSiteRefusingException;
+use App\Exceptions\Import\YtDlpChallengeUnsolvedException;
 use App\Jobs\ImportVideoAssetJob;
 use App\Jobs\ProcessVideoAssetJob;
 use App\Livewire\Feed\UploadPostForm;
@@ -66,14 +68,14 @@ function ytDlpVideoJson(array $changes = []): string
  * A runner standing in for yt-dlp and ffprobe: yt-dlp "downloads" a file to
  * the place its -o names; ffprobe answers as for an acceptable clip.
  */
-function ytDlpStandIn(?string $probeJson = null, bool $downloads = true, string $probeError = 'ERROR: [Instagram] ABC123: There is no video in this post', int $downloadExit = 0, string $downloadError = ''): object
+function ytDlpStandIn(?string $probeJson = null, bool $downloads = true, string $probeError = 'ERROR: [Instagram] ABC123: There is no video in this post', int $downloadExit = 0, string $downloadError = '', string $probeWarning = ''): object
 {
-    $runner = new class($probeJson, $downloads, $probeError, $downloadExit, $downloadError) implements MediaToolRunner
+    $runner = new class($probeJson, $downloads, $probeError, $downloadExit, $downloadError, $probeWarning) implements MediaToolRunner
     {
         /** @var list<array{tool: MediaTool, arguments: list<string>}> */
         public array $calls = [];
 
-        public function __construct(private ?string $probeJson, private bool $downloads, private string $probeError, private int $downloadExit, private string $downloadError) {}
+        public function __construct(private ?string $probeJson, private bool $downloads, private string $probeError, private int $downloadExit, private string $downloadError, private string $probeWarning) {}
 
         public function run(MediaTool $tool, array $arguments, int $timeoutSeconds): MediaToolResult
         {
@@ -82,7 +84,8 @@ function ytDlpStandIn(?string $probeJson = null, bool $downloads = true, string 
             if ($tool === MediaTool::YtDlp && in_array('--dump-single-json', $arguments, true)) {
                 // No JSON: yt-dlp failing, by default as it does for a post
                 // with no video in it.
-                return new MediaToolResult($this->probeJson === null ? 1 : 0, (string) $this->probeJson, $this->probeJson === null ? $this->probeError : '');
+                // A run that answered may still have warned on stderr.
+                return new MediaToolResult($this->probeJson === null ? 1 : 0, (string) $this->probeJson, $this->probeJson === null ? $this->probeError : $this->probeWarning);
             }
 
             if ($tool === MediaTool::YtDlp) {
@@ -121,8 +124,16 @@ it('gives yt-dlp only links to its sites, over https, and only their own extract
         ->and($sites->extractorFor('https://evilredgifs.com/watch/aloop'))->toBeNull()
         ->and($sites->extractorFor('https://example.com/video'))->toBeNull();
 
-    $runner = ytDlpStandIn(ytDlpVideoJson());
-    $probe = app(YtDlp::class)->probe('https://www.redgifs.com/watch/aloop');
+    // The pinned Deno, named by its path, for YouTube's player challenge.
+    $scratch = makeScratchDir('ytdlp-deno');
+    config(['import.ytdlp.deno_binary' => writeExecutable($scratch.'/deno', "#!/bin/sh\n")]);
+
+    try {
+        $runner = ytDlpStandIn(ytDlpVideoJson());
+        $probe = app(YtDlp::class)->probe('https://www.redgifs.com/watch/aloop');
+    } finally {
+        removeScratchDir($scratch);
+    }
 
     expect($probe->durationSeconds)->toBe(13)
         ->and($probe->approximateBytes)->toBe(4_000_000)
@@ -130,6 +141,7 @@ it('gives yt-dlp only links to its sites, over https, and only their own extract
             '--ignore-config', '--no-plugin-dirs', '--no-cache-dir',
             '--use-extractors', 'RedGifs',
             '--no-playlist', '--socket-timeout', '15',
+            '--js-runtimes', 'deno:'.$scratch.'/deno',
             '--dump-single-json', '--skip-download',
             '--', 'https://www.redgifs.com/watch/aloop',
         ]);
@@ -137,6 +149,62 @@ it('gives yt-dlp only links to its sites, over https, and only their own extract
     // Another site's link never reaches yt-dlp at all.
     expect(app(YtDlp::class)->probe('https://example.com/video'))->toBeNull()
         ->and($runner->calls)->toHaveCount(1);
+});
+
+it('asks yt-dlp without a JavaScript runtime where the pinned Deno is not there', function () {
+    config(['import.ytdlp.deno_binary' => sys_get_temp_dir().'/no-such-directory-'.bin2hex(random_bytes(4)).'/deno']);
+    $runner = ytDlpStandIn(ytDlpVideoJson(['extractor_key' => 'Youtube']));
+
+    expect(app(YtDlp::class)->probe('https://www.youtube.com/shorts/ym9CvWAe3cw'))->not->toBeNull()
+        ->and($runner->calls[0]['arguments'])->not->toContain('--js-runtimes');
+});
+
+it('reports a JavaScript challenge yt-dlp could not solve, and goes on with what it found', function (string $warning, string $said) {
+    Exceptions::fake();
+    ytDlpStandIn(ytDlpVideoJson(['extractor_key' => 'Youtube']), probeWarning: "WARNING: ffmpeg not found. The downloaded format may not be the best available.\n{$warning}\n");
+
+    expect(app(YtDlp::class)->probe('https://www.youtube.com/shorts/ym9CvWAe3cw'))->not->toBeNull();
+
+    Exceptions::assertReported(fn (YtDlpChallengeUnsolvedException $exception): bool => $exception->getMessage() === "yt-dlp could not solve Youtube's JavaScript challenge: {$said}");
+    Exceptions::assertReportedCount(1);
+})->with([
+    'no runtime found' => [
+        'WARNING: [youtube] No supported JavaScript runtime could be found. Only deno is enabled by default.',
+        'WARNING: [youtube] No supported JavaScript runtime could be found. Only deno is enabled by default.',
+    ],
+    'Deno failing at it' => [
+        'WARNING: [youtube] [jsc:deno] Error running deno process (returncode: 1)',
+        'WARNING: [youtube] [jsc:deno] Error running deno process (returncode: 1)',
+    ],
+    'a challenge left unsolved' => [
+        'WARNING: [youtube] ym9CvWAe3cw: n challenge solving failed: Some formats may be missing.',
+        'WARNING: [youtube] ym9CvWAe3cw: n challenge solving failed: Some formats may be missing.',
+    ],
+]);
+
+it('reports nothing for a run that solved its challenge, or warned of something else', function () {
+    Exceptions::fake();
+    ytDlpStandIn(ytDlpVideoJson(['extractor_key' => 'Youtube']), probeWarning: "WARNING: ffmpeg not found. The downloaded format may not be the best available.\n");
+
+    expect(app(YtDlp::class)->probe('https://www.youtube.com/shorts/ym9CvWAe3cw'))->not->toBeNull();
+
+    Exceptions::assertNothingReported();
+});
+
+it('reports a challenge left unsolved by a download too, and keeps the file it took', function () {
+    Exceptions::fake();
+    ytDlpStandIn(null, downloadError: "WARNING: [youtube] ym9CvWAe3cw: n challenge solving failed: Some formats may be missing.\n");
+    $directory = makeScratchDir('ytdlp-download');
+
+    try {
+        $file = app(YtDlp::class)->download('https://www.youtube.com/shorts/ym9CvWAe3cw', $directory);
+
+        expect($file)->not->toBeNull();
+    } finally {
+        removeScratchDir($directory);
+    }
+
+    Exceptions::assertReported(YtDlpChallengeUnsolvedException::class);
 });
 
 it('finds no video on a page with none — a photo post — or when yt-dlp fails', function () {
@@ -266,7 +334,7 @@ it('takes a page\'s video whose codec yt-dlp was not told — null, or none at a
 });
 
 it('refuses a page of a site yt-dlp knows but could not read, rather than posting its poster, and takes a photo post\'s photo', function () {
-    ytDlpStandIn(null, probeError: 'ERROR: [RedGifs] aloop: Unable to download JSON metadata: HTTP Error 403');
+    ytDlpStandIn(null, probeError: 'ERROR: [RedGifs] aloop: Unable to extract video data; please report this issue');
 
     Livewire::actingAs(User::factory()->create())
         ->test(UploadPostForm::class)
@@ -530,11 +598,11 @@ it('takes an answer that names no media for no answer at all, never for a page w
 
 it('logs why a page could not be read: yt-dlp\'s last error line, or what was wrong with its answer', function () {
     Log::spy();
-    ytDlpStandIn(null, probeError: "WARNING: something\nERROR: [Instagram] ABC123: Requested content is not available, rate-limit reached or login required\n");
+    ytDlpStandIn(null, probeError: "WARNING: something\nERROR: [Instagram] ABC123: Unable to extract shared data; please report this issue\n");
 
     expect(fn () => app(YtDlp::class)->probe('https://www.instagram.com/reel/ABC123/'))->toThrow(YtDlpProbeException::class);
 
-    Log::shouldHaveReceived('warning')->with('YtDlp: a page could not be read.', ['extractor' => 'Instagram', 'why' => 'ERROR: [Instagram] ABC123: Requested content is not available, rate-limit reached or login required']);
+    Log::shouldHaveReceived('warning')->with('YtDlp: a page could not be read.', ['extractor' => 'Instagram', 'why' => 'ERROR: [Instagram] ABC123: Unable to extract shared data; please report this issue']);
 });
 
 it('shows a pasted page\'s video before posting — its still and length — and posts it without reading the link again', function () {
@@ -759,3 +827,26 @@ it('says a page that did not show its own picture cannot be imported, rather tha
 
     expect(Post::query()->count())->toBe(0);
 });
+
+it('tells the author a site refusing this server is to be uploaded from instead, and reports it as the site refusing, nothing else', function (string $diagnostic) {
+    Exceptions::fake();
+    Log::spy();
+    ytDlpStandIn(null, probeError: $diagnostic);
+
+    Livewire::actingAs(User::factory()->create())
+        ->test(UploadPostForm::class)
+        ->set('title', 'Refused')
+        ->set('importedImageUrl', 'https://www.redgifs.com/watch/aloop')
+        ->call('submit')
+        ->assertSet('submitError', __('import.errors.site_refusing'));
+
+    expect(Post::query()->count())->toBe(0);
+    Log::shouldHaveReceived('warning')->with('Import: a site refused a link.', Mockery::on(fn (array $context): bool => $context['site'] === 'redgifs.com'));
+    Exceptions::assertReported(fn (ImportSiteRefusingException $exception): bool => str_starts_with($exception->getMessage(), 'redgifs.com refused https://www.redgifs.com/watch/aloop ('));
+    Exceptions::assertReportedCount(1);
+})->with([
+    'too many requests' => 'ERROR: [RedGifs] aloop: Unable to download JSON metadata: HTTP Error 429: Too Many Requests',
+    'forbidden' => 'ERROR: [RedGifs] aloop: Unable to download JSON metadata: HTTP Error 403: Forbidden',
+    'a check that it is no robot' => 'ERROR: [youtube] abc: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication.',
+    'a rate limit' => 'ERROR: [Instagram] ABC: Requested content is not available, rate-limit reached or login required.',
+]);
