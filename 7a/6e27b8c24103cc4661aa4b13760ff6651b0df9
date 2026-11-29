@@ -1,0 +1,47 @@
+app/Actions/Traffic/SaveTrafficSettingsAction.php
+  s_4b9dc6ab6b25d3::t_f32c1eff8cd615 73
+tests/Feature/Traffic/VisitPresenceTest.php
+  s_4b9dc6ab6b25d3::t_f32c1eff8cd615 25,99,142,151
+  s_4b9dc6ab6b25d3::t_595a9c8c3335b7 90-91,93
+  s_4b9dc6ab6b25d3::t_80438130e19890 6,10,88-89,92,94-98,100-107,115-129
+tests/Feature/Analytics/AnalyticsReadCacheTest.php
+  s_4b9dc6ab6b25d3::t_f32c1eff8cd615 38
+app/Actions/Traffic/RecordVisitPresenceAction.php
+  s_4b9dc6ab6b25d3::t_e559a8b2ce1d05 20-23,47,74-87
+app/Support/Analytics/JourneyTimeline.php
+  s_4b9dc6ab6b25d3::t_e559a8b2ce1d05 246-248,251-253
+tests/Feature/Analytics/GrowthAnalyticsPageTest.php
+  s_4b9dc6ab6b25d3::t_f32c1eff8cd615 47
+docs/architecture/traffic.md
+  s_4b9dc6ab6b25d3::t_15a6d4d2faaec5 41-46,773-774,776-783,788-789,791-793
+tests/Feature/Analytics/AnalyticsWarmFiguresTest.php
+  s_4b9dc6ab6b25d3::t_f32c1eff8cd615 39,251
+tests/Browser/TrafficBeaconBrowserTest.php
+  s_4b9dc6ab6b25d3::t_80438130e19890 152-154,156-183
+  s_4b9dc6ab6b25d3::t_f32c1eff8cd615 136,155
+app/Models/TrafficSetting.php
+  s_4b9dc6ab6b25d3::t_f32c1eff8cd615 124-125,135-143,149-150,152-162,186-187
+app/Support/Traffic/Capture/ArrivalToken.php
+  s_4b9dc6ab6b25d3::t_e559a8b2ce1d05 54-67,71-76,78-79
+  s_4b9dc6ab6b25d3::t_9ba272f02b14ae 68-70,77
+tests/Unit/Support/Analytics/JourneyTimelineTest.php
+  s_4b9dc6ab6b25d3::t_80438130e19890 239-249
+resources/js/traffic.js
+  s_4b9dc6ab6b25d3::t_8fdd6cd5b67796 125-129,131-134,257-260,274-276,278-280,284-293,297,300,303-306,328-333,357-359,361-407,413-417,419-421,429-433,446-448
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "7a6e27b8c24103cc4661aa4b13760ff6651b0df9",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
