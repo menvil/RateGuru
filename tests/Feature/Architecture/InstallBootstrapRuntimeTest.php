@@ -247,6 +247,29 @@ function bootstrapRuntimeFfmpegArchiveContent(array $options): string
 }
 
 /**
+ * The Deno release a fixture simulates — the committed pin unless a test
+ * deliberately moves it.
+ *
+ * @param  array<string, mixed>  $options
+ */
+function bootstrapRuntimeFixtureDenoVersion(array $options): string
+{
+    return $options['denoContractVersion'] ?? bootstrapRuntimeCommittedRcloneContract()['DENO_VERSION'];
+}
+
+/**
+ * The bytes the curl stub serves as the pinned zip. As for ffmpeg, what is
+ * inside never matters — the unzip stub "extracts" the staged binary — but
+ * its genuine SHA-256 is what the fixture contract pins.
+ *
+ * @param  array<string, mixed>  $options
+ */
+function bootstrapRuntimeDenoArchiveContent(array $options): string
+{
+    return 'DENO-ARCHIVE:'.bootstrapRuntimeFixtureDenoVersion($options);
+}
+
+/**
  * The fingerprint of every primary key in a committed public key file, as
  * the real gpg reads it — the installer's own acceptance test for committed
  * key material. Null when gpg is not on this machine (it always is on the
@@ -455,6 +478,7 @@ function bootstrapRuntimeWriteHostFiles(string $scratch, array $options): void
 
     bootstrapRuntimeWriteRcloneFixture($scratch, $options);
     bootstrapRuntimeWriteYtDlpFixture($scratch, $options);
+    bootstrapRuntimeWriteDenoFixture($scratch, $options);
     bootstrapRuntimeWriteFfmpegFixture($scratch, $options);
 
     // The running nginx master: its PID file and its executable as the kernel
@@ -611,6 +635,54 @@ function bootstrapRuntimeWriteYtDlpFixture(string $scratch, array $options): voi
 }
 
 /**
+ * The managed Deno landscape: its rows in the shared contract (the digest of
+ * the zip the curl stub serves, unless a test pins another), and the binary
+ * at the managed path in whatever state the scenario needs: 'compliant',
+ * 'absent', 'broken' (no version) or a version string. Every invocation is
+ * logged with whether Deno's update check was off, so a test can prove the
+ * binary is only ever asked for its version, and never reaches the network
+ * for it.
+ *
+ * @param  array<string, mixed>  $options
+ */
+function bootstrapRuntimeWriteDenoFixture(string $scratch, array $options): void
+{
+    $version = bootstrapRuntimeFixtureDenoVersion($options);
+
+    file_put_contents($scratch.'/fs/external-runtimes.env', implode("\n", [
+        'DENO_VERSION='.$version,
+        'DENO_ARTIFACT=deno-x86_64-unknown-linux-gnu.zip',
+        'DENO_SHA256='.($options['denoSha256'] ?? hash('sha256', bootstrapRuntimeDenoArchiveContent($options))),
+        'DENO_BINARY='.$scratch.'/fs/usr-local-bin/deno',
+        'DENO_OWNER='.($options['denoOwner'] ?? bootstrapRuntimeCurrentUser()),
+        'DENO_GROUP='.($options['denoGroup'] ?? bootstrapRuntimeCurrentGroup()),
+        'DENO_MODE=0755',
+    ])."\n", FILE_APPEND);
+
+    $installedState = $options['denoInstalled'] ?? 'compliant';
+
+    if ($installedState === 'absent') {
+        return;
+    }
+
+    $reported = $installedState === 'compliant' ? $version : $installedState;
+    $versionLine = $installedState === 'broken'
+        ? "    printf 'garbage without a version\\n'"
+        : "    printf 'deno %s (stable, release, x86_64-unknown-linux-gnu)\\nv8 15.0.245.2-rusty\\ntypescript 6.0.3\\n' '{$reported}'";
+
+    file_put_contents($scratch.'/fs/usr-local-bin/deno', implode("\n", [
+        '#!/bin/bash',
+        'printf \'deno %s (update check off: %s)\n\' "$*" "${DENO_NO_UPDATE_CHECK:-no}" >> "${STUB_LOG}/deno.log"',
+        'if [[ "$1" == "--version" ]]; then',
+        $versionLine,
+        '    exit 0',
+        'fi',
+        'exit 1',
+    ])."\n");
+    chmod($scratch.'/fs/usr-local-bin/deno', intval($options['denoFileMode'] ?? '0755', 8));
+}
+
+/**
  * The managed ffmpeg landscape: its rows in the shared contract (the digest
  * of the archive the curl stub serves, unless a test pins another), and the
  * pair at the managed directory in whatever state the scenario needs:
@@ -726,22 +798,35 @@ function bootstrapRuntimeWriteToolStubs(string $scratch, array $options): void
 
     // unzip: always present as a behavioral stub (like the php/pg binaries).
     // "Extracting" the fake archive materializes the staged extracted-rclone
-    // stub under the exact directory layout the real release archive uses.
+    // stub under the exact directory layout the real release archive uses —
+    // or, for Deno's zip, the staged extracted deno at its root, the one
+    // member the installer names. The first operand is the zip; any after it
+    // are the members asked for.
     bootstrapRuntimeWriteStub($scratch.'/tools/unzip', <<<'STUB'
         #!/bin/bash
+        printf 'unzip %s\n' "$*" >> "${STUB_LOG}/unzip.log"
         zip=""
         dest=""
         prev=""
         for arg in "$@"; do
             if [[ "${prev}" == "-d" ]]; then
                 dest="${arg}"
-            elif [[ "${arg}" != -* ]]; then
+            elif [[ "${arg}" != -* && -z "${zip}" ]]; then
                 zip="${arg}"
             fi
             prev="${arg}"
         done
         if [[ ! -f "${zip}" || -z "${dest}" ]]; then
             exit 9
+        fi
+        if [[ "${zip##*/}" == deno-* ]]; then
+            PATH="${STUB_REAL_PATH}" mkdir -p "${dest}"
+            if [[ "${STUB_UNZIP_OMIT_DENO:-}" == "true" ]]; then
+                printf 'caution: filename not matched:  deno\n' >&2
+                exit 11
+            fi
+            PATH="${STUB_REAL_PATH}" cp "${STUB_STAGED_DIR}/deno-extracted" "${dest}/deno"
+            exit 0
         fi
         PATH="${STUB_REAL_PATH}" mkdir -p "${dest}/${STUB_UNZIP_DIR_NAME}"
         if [[ "${STUB_UNZIP_OMIT_BINARY:-}" == "true" ]]; then
@@ -759,6 +844,19 @@ function bootstrapRuntimeWriteToolStubs(string $scratch, array $options): void
         printf 'rclone %s\n' "$*" >> "${STUB_LOG}/rclone.log"
         if [[ "$1" == "--version" ]]; then
             printf 'rclone %s\n' "${STUB_EXTRACTED_RCLONE_VERSION}"
+            exit 0
+        fi
+        exit 1
+        STUB);
+
+    // The deno "inside" Deno's zip: reports whatever version the test
+    // configured, and logs every invocation with whether the update check
+    // was off.
+    bootstrapRuntimeWriteStub($scratch.'/staged/deno-extracted', <<<'STUB'
+        #!/bin/bash
+        printf 'deno %s (update check off: %s)\n' "$*" "${DENO_NO_UPDATE_CHECK:-no}" >> "${STUB_LOG}/deno.log"
+        if [[ "$1" == "--version" ]]; then
+            printf 'deno %s (stable, release, x86_64-unknown-linux-gnu)\nv8 15.0.245.2-rusty\ntypescript 6.0.3\n' "${STUB_EXTRACTED_DENO_VERSION}"
             exit 0
         fi
         exit 1
@@ -972,6 +1070,10 @@ function bootstrapRuntimeWriteMutationStubs(string $scratch, array $options): vo
             printf '%s' "${STUB_FFMPEG_ARCHIVE_CONTENT}" > "${out}"
             exit 0
         fi
+        if [[ "${url}" == *"github.com/denoland/deno/releases/download/"* ]]; then
+            printf '%s' "${STUB_DENO_ARCHIVE_CONTENT}" > "${out}"
+            exit 0
+        fi
         if [[ "${url}" == *"github.com/yt-dlp/yt-dlp/releases/download/"* ]]; then
             if [[ "${url}" == *SHA2-256SUMS.sig ]]; then
                 printf 'DETACHED-SIGNATURE-BY:%s:%s\n' "${STUB_YTDLP_SIGNER}" "$(<"${STUB_YTDLP_SIGNED_DIGEST_FILE}")" > "${out}"
@@ -1177,6 +1279,13 @@ function bootstrapRuntimeWriteMutationStubs(string $scratch, array $options): vo
  *   ytdlpTamperedRelease: bool — another executable is served with a
  *                    SHA2-256SUMS rewritten to match it, under the published
  *                    signature
+ *   denoInstalled:   'compliant' | 'absent' | 'broken' | '<X.Y.Z>' — the
+ *                    managed Deno's state (default compliant)
+ *   denoContractVersion/denoSha256: what the fixture contract pins
+ *                    (default: the committed version; the served zip's digest)
+ *   denoOwner/denoGroup/denoFileMode: as for rclone
+ *   denoExtractedVersion: version the extracted binary reports
+ *   denoOmitBinary:  bool — the zip has no deno in it
  *
  * @param  array<string, mixed>  $options
  * @return array<string, string>
@@ -1242,6 +1351,8 @@ function bootstrapRuntimeFixture(string $scratch, array $options = []): array
         'STUB_YTDLP_SIGNED_DIGEST_FILE' => $scratch.'/fs/ytdlp-signed-digest.txt',
         'STUB_FFMPEG_ARCHIVE_CONTENT' => bootstrapRuntimeFfmpegArchiveContent($options),
         'STUB_EXTRACTED_FFMPEG_VERSION' => $options['ffmpegExtractedVersion'] ?? bootstrapRuntimeFixtureFfmpegVersion($options),
+        'STUB_DENO_ARCHIVE_CONTENT' => bootstrapRuntimeDenoArchiveContent($options),
+        'STUB_EXTRACTED_DENO_VERSION' => $options['denoExtractedVersion'] ?? bootstrapRuntimeFixtureDenoVersion($options),
         'STUB_YTDLP_SIGNER' => ($options['ytdlpBadSignature'] ?? false) ? 'UNKNOWN-KEY' : 'YTDLP-RELEASE',
     ];
 
@@ -1251,6 +1362,10 @@ function bootstrapRuntimeFixture(string $scratch, array $options = []): array
 
     if ($options['ffmpegOmitFfprobe'] ?? false) {
         $env['STUB_TAR_OMIT_FFPROBE'] = 'true';
+    }
+
+    if ($options['denoOmitBinary'] ?? false) {
+        $env['STUB_UNZIP_OMIT_DENO'] = 'true';
     }
 
     if (isset($options['curlFailPattern'])) {
@@ -1307,6 +1422,7 @@ function bootstrapRuntimeCleanHostFixture(string $scratch, array $extra = []): a
         'pgdgRepo' => 'absent',
         'rcloneInstalled' => 'absent',
         'ytdlpInstalled' => 'absent',
+        'denoInstalled' => 'absent',
         'ffmpegInstalled' => 'absent',
     ], $extra));
 }
@@ -2413,11 +2529,11 @@ it('bootstraps a host that genuinely lacks curl and gpg: tooling first, external
         );
 
         // Both keys were fetched only after the tooling existed, and the
-        // rclone release material only after both repositories converged, and
-        // yt-dlp's after rclone's.
+        // rclone release material only after both repositories converged;
+        // then yt-dlp's, Deno's and ffmpeg's, in that order.
         $curlLog = (string) file_get_contents($scratch.'/log/curl.log');
         $curlLines = array_values(array_filter(explode("\n", $curlLog)));
-        expect(count($curlLines))->toBe(8, "unexpected curl activity:\n{$curlLog}");
+        expect(count($curlLines))->toBe(9, "unexpected curl activity:\n{$curlLog}");
         expect($curlLines[0])->toContain('keyserver.ubuntu.com');
         expect($curlLines[1])->toContain('postgresql.org');
         expect($curlLines[2])->toContain('downloads.rclone.org');
@@ -2427,7 +2543,8 @@ it('bootstraps a host that genuinely lacks curl and gpg: tooling first, external
             expect($curlLines[$line])->toContain('https://github.com/yt-dlp/yt-dlp/releases/download/');
         }
 
-        expect($curlLines[7])->toContain('https://github.com/BtbN/FFmpeg-Builds/releases/download/');
+        expect($curlLines[7])->toContain('https://github.com/denoland/deno/releases/download/');
+        expect($curlLines[8])->toContain('https://github.com/BtbN/FFmpeg-Builds/releases/download/');
     } finally {
         bootstrapRuntimeCleanup($scratch);
     }
@@ -3259,10 +3376,11 @@ it('leaves the working yt-dlp untouched, naming the step, when the download, sig
     }
 });
 
-it('refuses to install rclone or yt-dlp over a directory standing where the binary belongs', function () {
+it('refuses to install a managed runtime over a directory standing where its binary belongs', function () {
     foreach ([
         'rclone' => [['rcloneInstalled' => 'absent'], '/fs/usr-bin/rclone'],
         'yt-dlp' => [['ytdlpInstalled' => 'absent'], '/fs/usr-local-bin/yt-dlp'],
+        'deno' => [['denoInstalled' => 'absent'], '/fs/usr-local-bin/deno'],
         'ffmpeg' => [['ffmpegInstalled' => 'absent'], '/fs/usr-local-bin/ffmpeg'],
     ] as $tool => [$options, $relative]) {
         $scratch = bootstrapRuntimeScratchDir();
@@ -3289,6 +3407,179 @@ it('refuses to install rclone or yt-dlp over a directory standing where the bina
         } finally {
             bootstrapRuntimeCleanup($scratch);
         }
+    }
+});
+
+// =============================================================================
+// Managed external runtime: Deno
+// =============================================================================
+
+it('passes the managed Deno check when the pinned release is in place', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch);
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        expect($exit)->toBe(0, "a compliant Deno must satisfy the contract:\n{$output}");
+        expect($output)->toContain('PASS     deno — '.bootstrapRuntimeFixtureDenoVersion([]).', '.$scratch.'/fs/usr-local-bin/deno')
+            ->not->toContain('package:deno');
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('installs Deno on a host prepared before it, through a digest-checked download, and asks it nothing but its version', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['denoInstalled' => 'absent']);
+        $version = bootstrapRuntimeFixtureDenoVersion([]);
+        $binary = $scratch.'/fs/usr-local-bin/deno';
+
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain("MISSING  deno — {$binary} absent")
+            ->toContain("-> apply: install verified deno {$version}");
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, "the install must converge and verify:\n{$output}");
+        expect($output)->toContain('deno requires reconciliation (state: absent)')
+            ->toContain('deno: checksum matches the pinned digest — extracting deno')
+            ->toContain("deno {$version} installed at {$binary} (")
+            ->toContain("PASS     deno — {$version}")
+            ->toContain('HOST RUNTIME CONTRACT: SATISFIED');
+
+        // The binary is exactly what was extracted, with the contract mode and
+        // no staged copy beside it.
+        expect((string) file_get_contents($binary))->toContain('STUB_EXTRACTED_DENO_VERSION')
+            ->and(fileperms($binary) & 0o777)->toBe(0o755)
+            ->and(glob($binary.'.*') ?: [])->toBe([]);
+
+        // One HTTPS download of the exact pinned zip, unzip asked for the deno
+        // member alone, and no apt activity.
+        $curlLines = array_values(array_filter(explode("\n", (string) file_get_contents($scratch.'/log/curl.log'))));
+        expect($curlLines)->toHaveCount(1)
+            ->and($curlLines[0])->toContain('--proto =https')
+            ->and($curlLines[0])->toEndWith("-- https://github.com/denoland/deno/releases/download/v{$version}/deno-x86_64-unknown-linux-gnu.zip")
+            ->and((string) file_get_contents($scratch.'/log/unzip.log'))->toMatch('#^unzip -q \S+/deno-x86_64-unknown-linux-gnu\.zip deno -d \S+/extract$#m')
+            ->and(is_file($scratch.'/log/apt.log'))->toBeFalse('installing Deno must never touch apt');
+
+        // Deno was only ever asked for its version, with its update check off.
+        $denoLines = array_values(array_filter(explode("\n", (string) file_get_contents($scratch.'/log/deno.log'))));
+        expect($denoLines)->not->toBeEmpty();
+        foreach ($denoLines as $line) {
+            expect($line)->toBe('deno --version (update check off: 1)');
+        }
+
+        // A second apply downloads nothing.
+        file_put_contents($scratch.'/log/curl.log', '');
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain("deno {$version} already installed at {$binary} — nothing to do");
+        expect((string) file_get_contents($scratch.'/log/curl.log'))->toBe('');
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('reports a missing, misplaced, outdated, wrongly owned, wrongly permissioned or version-less Deno', function () {
+    $binary = fn (string $scratch): string => $scratch.'/fs/usr-local-bin/deno';
+    $version = bootstrapRuntimeFixtureDenoVersion([]);
+    $otherOwner = bootstrapRuntimeCurrentUser() === 'root' ? 'nobody' : 'root';
+
+    foreach ([
+        'absent' => [['denoInstalled' => 'absent'], fn (string $scratch): string => 'MISSING  deno — '.$binary($scratch).' absent'],
+        'outdated' => [['denoInstalled' => '2.3.0'], fn (string $scratch): string => "CONFLICT deno — 2.3.0 installed, required {$version}"],
+        'owner' => [['denoOwner' => $otherOwner, 'denoGroup' => $otherOwner], fn (string $scratch): string => sprintf('CONFLICT deno — owned by %s:%s, required %s:%s', bootstrapRuntimeCurrentUser(), bootstrapRuntimeCurrentGroup(), $otherOwner, $otherOwner)],
+        'mode' => [['denoFileMode' => '0700'], fn (string $scratch): string => 'CONFLICT deno — mode 700, required 0755'],
+        'version-less' => [['denoInstalled' => 'broken'], fn (string $scratch): string => 'CONFLICT deno — '.$binary($scratch).' cannot report a version'],
+    ] as $case => [$options, $expected]) {
+        $scratch = bootstrapRuntimeScratchDir();
+
+        try {
+            $env = bootstrapRuntimeFixture($scratch, $options);
+            [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+            expect($exit)->toBe(1, $case);
+            expect($output)->toContain($expected($scratch));
+        } finally {
+            bootstrapRuntimeCleanup($scratch);
+        }
+    }
+
+    // A Deno somewhere else on PATH is reported, and never touched.
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['denoInstalled' => 'absent']);
+        bootstrapRuntimeWriteStub($scratch.'/tools/deno', "#!/bin/bash\nprintf 'deno 1.46.3\\n'\n");
+        $other = (string) file_get_contents($scratch.'/tools/deno');
+
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain("CONFLICT deno — found at {$scratch}/tools/deno, but the managed binary path is ".$binary($scratch))
+            ->toContain("-> apply: install verified deno {$version} at ".$binary($scratch).' (the unexpected copy is never touched)');
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect((string) file_get_contents($scratch.'/tools/deno'))->toBe($other);
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('leaves the installed Deno untouched, naming the step, when the download, digest, zip or extracted version fails', function () {
+    $version = bootstrapRuntimeFixtureDenoVersion([]);
+
+    foreach ([
+        'download failure' => [['curlFailPattern' => 'denoland/deno'], 'cannot download'],
+        'zip is not the pinned one' => [['denoSha256' => hash('sha256', 'another zip')], 'checksum mismatch for deno-x86_64-unknown-linux-gnu.zip'],
+        'zip without deno' => [['denoOmitBinary' => true], 'deno-x86_64-unknown-linux-gnu.zip does not contain deno'],
+        'extracted binary reports another version' => [['denoExtractedVersion' => '2.9.7'], "extracted binary reports 2.9.7, expected {$version}"],
+    ] as $case => [$breakage, $message]) {
+        $scratch = bootstrapRuntimeScratchDir();
+
+        try {
+            $env = bootstrapRuntimeFixture($scratch, array_merge(['denoInstalled' => '2.3.0'], $breakage));
+            $binary = $scratch.'/fs/usr-local-bin/deno';
+            $before = (string) file_get_contents($binary);
+
+            [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+            expect($exit)->toBe(1, "{$case} must abort the apply:\n{$output}");
+            expect($output)->toContain('ERROR: deno:')->toContain($message);
+            expect((string) file_get_contents($binary))->toBe($before, "{$case}: the installed binary was modified");
+            expect(glob($binary.'.*') ?: [])->toBe([], "{$case}: a staged candidate was left behind");
+        } finally {
+            bootstrapRuntimeCleanup($scratch);
+        }
+    }
+});
+
+it('fails closed when the Deno rows of the contract are missing or mangled', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch);
+        $contract = $scratch.'/fs/external-runtimes.env';
+        file_put_contents($contract, (string) preg_replace('/^DENO_VERSION=.*$/m', 'DENO_VERSION=latest', (string) file_get_contents($contract)));
+
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+        expect($exit)->toBe(1);
+        expect($output)->toContain('CONFLICT deno — external-runtimes contract unreadable or incomplete');
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+        expect($exit)->toBe(1);
+        expect($output)->toContain('ERROR: deno: external-runtimes contract unreadable or incomplete');
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
     }
 });
 
@@ -3836,6 +4127,32 @@ it('commits the ffmpeg pin as one month-end build, its archive and the digest th
     preg_match('/^ffmpeg-(n[^-]+-\d+-g[0-9a-f]+)-linux64/', (string) $contract['FFMPEG_ARTIFACT'], $artifact);
     preg_match('/^autobuild-(\d{4})-(\d{2})-(\d{2})/', (string) $contract['FFMPEG_RELEASE'], $release);
     expect($contract['FFMPEG_VERSION'] ?? null)->toBe($artifact[1].'-'.$release[1].$release[2].$release[3]);
+});
+
+it('commits the Deno pin as one release of the Linux x86_64 build, at least the version yt-dlp needs, and the digest that identifies it', function () {
+    $contract = bootstrapRuntimeCommittedRcloneContract();
+
+    expect($contract['DENO_VERSION'] ?? null)->toMatch('/^\d+\.\d+\.\d+$/')
+        ->and(version_compare((string) ($contract['DENO_VERSION'] ?? '0'), '2.3.0', '>='))->toBeTrue('yt-dlp needs Deno 2.3.0 or later')
+        ->and($contract['DENO_ARTIFACT'] ?? null)->toBe('deno-x86_64-unknown-linux-gnu.zip')
+        ->and($contract['DENO_SHA256'] ?? null)->toMatch('/^[0-9a-f]{64}$/')
+        ->and($contract['DENO_BINARY'] ?? null)->toBe('/usr/local/bin/deno')
+        ->and($contract['DENO_OWNER'] ?? null)->toBe('root')
+        ->and($contract['DENO_GROUP'] ?? null)->toBe('root')
+        ->and($contract['DENO_MODE'] ?? null)->toBe('0755');
+});
+
+it('never converges Deno through apt or its own upgrade command', function () {
+    $source = bootstrapRuntimeSource();
+
+    preg_match('/^BASE_PACKAGES=\(\n(.*?)\n\)$/ms', $source, $baseMatch);
+    expect(array_map('trim', explode("\n", $baseMatch[1] ?? '')))->not->toContain('deno')->toContain('unzip');
+
+    preg_match('/^REQUIRED_RUNTIME_TOOLS=\(\n(.*?)\n\)$/ms', $source, $toolsMatch);
+    expect($toolsMatch[1] ?? '')->not->toContain('deno:');
+
+    // Comment lines may name the command to forbid it; no code line may run it.
+    expect(preg_match('/^[^#\n]*\bupgrade\b[^#\n]*\$\{DENO|^[^#\n]*deno\S*\s+upgrade\b/m', $source))->toBe(0, 'a code line runs deno upgrade');
 });
 
 it('never installs Jammy\'s ffmpeg package: ffmpeg converges only through the pinned build', function () {
