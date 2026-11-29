@@ -232,7 +232,7 @@ final class AnalyticsVisitRow
             'engaged' => $set('engaged_at'),
             'datacenter' => ($bot & BotSignals::DATACENTER) !== 0,
             'automated' => ($quality & VisitQuality::AUTOMATION_QUALITY_FLAGS) !== 0 || ($bot & VisitQuality::AUTOMATION_BOT_FLAGS) !== 0,
-            'human_like' => VisitQuality::isHumanLike($bot, $quality, $set('seen_at'), $set('engaged_at')),
+            'human_like' => $set('measured_at') && VisitQuality::isHumanLike($bot, $quality, $set('seen_at'), $set('engaged_at')),
         ]);
     }
 

@@ -457,6 +457,8 @@ it('shows each source’s share of visits that looked like a person’s, and wha
     analyticsVisit('silent', ['source_key' => 'reddit:organic']);
     analyticsVisit('vpn', [...$used, 'bot_flags' => BotSignals::DATACENTER, 'source_key' => 'reddit:organic']);
     analyticsVisit('driven', [...$used, 'quality_flags' => PresenceChecks::WEBDRIVER, 'source_key' => 'reddit:organic']);
+    // Seen and used before pages measured: no share of the measured visits counts it.
+    analyticsVisit('earlier', ['seen_at' => '2026-11-15 10:00:03', 'engaged_at' => '2026-11-15 10:00:05', 'source_key' => 'reddit:organic']);
 
     $overview = analyticsOverview();
     $reddit = collect($overview['sources']['rows'])->firstWhere('name', 'Reddit');
@@ -464,11 +466,11 @@ it('shows each source’s share of visits that looked like a person’s, and wha
 
     // Too few to divide by: the count, and no rate below thirty.
     expect($reddit['cells'][4])->toBe(['1', '—'])
-        // Of the four whose page reported; a datacenter of all five whose page ran.
+        // Of the four whose page reported; a datacenter of all six whose page ran.
         ->and($overview['sources']['total']['cells'][4])->toBe('1 · 25.0%')
         ->and($notes['Opened in the background, never seen'])->toBe('1 visit (25.0% of the 4 whose page reported) opened behind the window and were never on screen: a popunder many close unseen.')
         ->and($notes['Automated browsers'])->toBe('1 visit (25.0% of the 4 whose page reported) came in a browser something drives: WebDriver, an automation tool, BotD or a headless browser.')
-        ->and($notes['From datacenters'])->toBe('1 visit (20.0%) came from a hosting, cloud or VPN network. iCloud Private Relay isn’t counted.');
+        ->and($notes['From datacenters'])->toBe('1 visit (16.7%) came from a hosting, cloud or VPN network. iCloud Private Relay isn’t counted.');
 });
 
 it('draws the sources table, Referral performance and Data notes for the period and the device alone, whatever source and campaign are chosen', function () {

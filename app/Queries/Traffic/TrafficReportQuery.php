@@ -675,8 +675,9 @@ final class TrafficReportQuery implements RawSqlPersistenceBoundary
 
         return [implode(', ', [
             'SUM(CASE WHEN measured_at IS NOT NULL THEN 1 ELSE 0 END) AS measured',
-            'SUM(CASE WHEN seen_at IS NOT NULL THEN 1 ELSE 0 END) AS seen',
-            'SUM(CASE WHEN engaged_at IS NOT NULL THEN 1 ELSE 0 END) AS engaged',
+            // Seen and used only where the page measured: a visit from before pages measured keeps no share of them.
+            'SUM(CASE WHEN measured_at IS NOT NULL AND seen_at IS NOT NULL THEN 1 ELSE 0 END) AS seen',
+            'SUM(CASE WHEN measured_at IS NOT NULL AND engaged_at IS NOT NULL THEN 1 ELSE 0 END) AS engaged',
             'SUM(CASE WHEN '.$automated.' THEN 1 ELSE 0 END) AS automated',
             'SUM(CASE WHEN (quality_flags & ?) <> 0 OR (bot_flags & ?) <> 0 THEN 1 ELSE 0 END) AS mismatched',
             'SUM(CASE WHEN '.$human.' THEN 1 ELSE 0 END) AS human_like',
@@ -696,7 +697,7 @@ final class TrafficReportQuery implements RawSqlPersistenceBoundary
 
     /**
      * Whether a visit of traffic_visits looks like a person's
-     * (VisitQuality::isHumanLike()), as SQL — the signs that count only
+     * (VisitQuality::isHumanLike()) on a page that measured it, as SQL — the signs that count only
      * together counted one CASE each, so no engine needs a bit count of its
      * own: what Analytics' own rows keep as `human_like`.
      *
@@ -708,7 +709,7 @@ final class TrafficReportQuery implements RawSqlPersistenceBoundary
         $softCount = implode(' + ', array_map(fn (array $sign): string => 'CASE WHEN ('.$sign[0].' & ?) <> 0 THEN 1 ELSE 0 END', $soft));
 
         return [
-            '(seen_at IS NOT NULL AND engaged_at IS NOT NULL AND (bot_flags & ?) = 0 AND (quality_flags & ?) = 0 AND ('.$softCount.') <= ?)',
+            '(measured_at IS NOT NULL AND seen_at IS NOT NULL AND engaged_at IS NOT NULL AND (bot_flags & ?) = 0 AND (quality_flags & ?) = 0 AND ('.$softCount.') <= ?)',
             [VisitQuality::HARD_BOT_FLAGS, VisitQuality::HARD_QUALITY_FLAGS, ...array_column($soft, 1), VisitQuality::MOST_SOFT],
         ];
     }

@@ -339,7 +339,7 @@ final class TrafficReachQuery implements RawSqlPersistenceBoundary
             ->where('arrived_at', '<', $window->arrivedBefore())
             ->groupBy('source_id', 'network_day', 'campaign_id', 'site_ref', 'zone_ref')
             ->select('source_id', 'network_day', 'campaign_id', 'site_ref', 'zone_ref')
-            ->selectRaw('COUNT(*) AS visits, SUM(CASE WHEN opened_at IS NOT NULL THEN 1 ELSE 0 END) AS opened, SUM(CASE WHEN started_at IS NOT NULL THEN 1 ELSE 0 END) AS started, SUM(CASE WHEN seen_at IS NOT NULL THEN 1 ELSE 0 END) AS seen, SUM(CASE WHEN engaged_at IS NOT NULL THEN 1 ELSE 0 END) AS engaged, SUM(CASE WHEN measured_at IS NOT NULL THEN 1 ELSE 0 END) AS measured', [])
+            ->selectRaw('COUNT(*) AS visits, SUM(CASE WHEN opened_at IS NOT NULL THEN 1 ELSE 0 END) AS opened, SUM(CASE WHEN started_at IS NOT NULL THEN 1 ELSE 0 END) AS started, SUM(CASE WHEN measured_at IS NOT NULL AND seen_at IS NOT NULL THEN 1 ELSE 0 END) AS seen, SUM(CASE WHEN measured_at IS NOT NULL AND engaged_at IS NOT NULL THEN 1 ELSE 0 END) AS engaged, SUM(CASE WHEN measured_at IS NOT NULL THEN 1 ELSE 0 END) AS measured', [])
             ->orderBy('source_id')
             ->orderBy('network_day')
             ->toBase()

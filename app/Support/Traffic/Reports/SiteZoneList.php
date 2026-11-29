@@ -46,12 +46,12 @@ final class SiteZoneList
         'accounts' => 'Accounts (of finished)',  // shown under Accounts unless a post was published, which shows instead
         'flagged' => 'Flagged (of visits)',
         'repeat' => 'Repeat address (of those on record)',
-        'seen' => 'Seen (of visits)',
-        'engaged' => 'Used (of visits)',
+        'seen' => 'Seen (of measured visits)',
+        'engaged' => 'Used (of measured visits)',
         'datacenter' => 'Datacenter (of visits)',
         'automated' => 'Automated (of visits)',
         'mismatched' => 'Mismatch (of visits)',
-        'human' => 'Human-like (of visits)',
+        'human' => 'Human-like (of measured visits)',
     ];
 
     public const array SORTS = ['impressions', 'reach', 'visits', 'opened', 'started', 'finished', 'accounts', 'spend', 'value', 'profit', 'roi', 'cpv', 'vpv', 'cpa', 'flagged', 'repeat', ...self::PRESENCE_SHARES];

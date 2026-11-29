@@ -582,20 +582,24 @@ it('swaps Sites & zones to the Quality columns, every cell under its heading, th
     $page->select('[data-testid="traffic-list-columns"]', 'quality');
     waitForScript($page, "document.querySelector('[data-testid=\"traffic-site-human\"]')?.textContent.trim() ?? null", '100.00%3', 10.0);
 
-    // Each row has a cell for every heading, in a grid as wide as its columns that scrolls inside its panel; the page never does.
+    // Each row has a cell for every heading, in a grid as wide as its columns (1320 pixels at least, wider than the panel at either width) that scrolls inside its panel; the page never does.
     expect($page->script(<<<'JS'
         (() => {
             const grid = document.querySelector('.rg-admin-traffic__perf-grid--quality')
             const head = grid.querySelector('.rg-admin-traffic__perf-row--head')
             const row = grid.querySelector('[data-testid="traffic-site-row"]')
+            const panel = grid.closest('.rg-admin-table__scroll')
+            const wider = panel.scrollWidth > panel.clientWidth
+            panel.scrollLeft = 40
 
             return {
                 overflow: document.documentElement.scrollWidth > window.innerWidth,
-                scrolled: grid.closest('.rg-admin-table__scroll') !== null,
+                wider,
+                scrolls: panel.scrollLeft > 0,
                 cells: row.children.length === head.children.length,
                 address: new URLSearchParams(location.search).get('cols'),
             }
         })()
-    JS))->toBe(['overflow' => false, 'scrolled' => true, 'cells' => true, 'address' => 'quality']);
+    JS))->toBe(['overflow' => false, 'wider' => true, 'scrolls' => true, 'cells' => true, 'address' => 'quality']);
     $page->assertNoJavaScriptErrors();
 })->with([1440, 390]);

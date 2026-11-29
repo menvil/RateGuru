@@ -962,7 +962,8 @@ final class AnalyticsVisitsQuery implements RawSqlPersistenceBoundary
             ['COUNT(*) AS visits', []],
             ['SUM(CASE WHEN '.$this->test('tagged').' THEN 1 ELSE 0 END) AS tagged', []],
             ['SUM(CASE WHEN '.$this->qualityTest('measured')[0].' THEN 1 ELSE 0 END) AS measured_visits', []],
-            ['SUM(CASE WHEN '.$this->qualityTest('human_like')[0].' THEN 1 ELSE 0 END) AS human_like_visits', $this->qualityTest('human_like')[1]],
+            // Human-like of the measured visits, as the cells and qualityOfRows() count it.
+            ['SUM(CASE WHEN '.$this->qualityTest('measured')[0].' AND '.$this->qualityTest('human_like')[0].' THEN 1 ELSE 0 END) AS human_like_visits', $this->qualityTest('human_like')[1]],
         ];
 
         return [implode(', ', array_column($parts, 0)), array_merge(...array_column($parts, 1))];

@@ -357,10 +357,11 @@ sources table shows **Human-like** as a share of each source's visits whose
 page reported, unpaid sources too, “—” where none did; Data notes add
 **Opened in the background, never seen** and **Automated browsers**, of the
 visits whose page reported, where any did, and **From datacenters** where any
-came. Counting only measured visits keeps rows written before these columns
-out of every share — their defaults, nothing measured, are what they were —
-so no recount is needed; the migration drops the figures the tabs kept, read
-before the rows had them.
+came. The shares of measured visits — seen, automated, human-like — leave
+rows written before these columns out — their defaults, nothing measured, are
+what they were — so no recount is needed; the datacenter share stays one of
+every visit whose page ran, those rows included. The migration drops the
+figures the tabs kept, read before the rows had them.
 
 What was played on a visit is on its row too — the attempts started on it,
 the clicks on their results' share buttons and the attempts with such a click
