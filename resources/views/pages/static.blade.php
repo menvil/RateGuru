@@ -16,6 +16,10 @@
             {{ $title }}
         </h1>
 
+        @if ($pageKey === 'cookies')
+            <x-cookie-settings :off="\App\Support\Privacy\MeasurementChoice::isOff(request())" />
+        @endif
+
         <x-ui.card variant="panel" class="mt-6">
             {{-- Markdown, its HTML stripped (PageMarkdown): the page's own text, never markup. --}}
             <div {{ \App\Support\Locale\WrittenText::dir($content) }} class="rg-page-prose text-sm leading-7 text-rg-text2 sm:text-base" data-testid="static-page-content">

@@ -492,6 +492,11 @@
             </div>
         </div>
 
+        {{-- That the site measures visits: on the home page only, until it is dismissed. --}}
+        @if (request()->routeIs('feed') && ! \App\Support\Privacy\MeasurementChoice::noticeSeen(request()))
+            <x-cookie-notice />
+        @endif
+
         {{-- Global toast notifications --}}
         <div
             x-data="{ toasts: [] }"

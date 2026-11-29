@@ -4,6 +4,7 @@ namespace App\Support\Games\Play;
 
 use App\Enums\GameAudience;
 use App\Models\User;
+use App\Support\Privacy\MeasurementChoice;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Str;
@@ -51,7 +52,9 @@ final class GameVisitorResolver
         if ($token === null) {
             $token = Str::random(40);
             $this->issued = true;
-            Cookie::queue(Cookie::make((string) config('games.visitor_cookie.name'), $token, (int) config('games.visitor_cookie.lifetime_minutes'), httpOnly: true, sameSite: 'lax'));
+            // A visitor who turned measurement off keeps it for the session alone: their games still work, nothing links their visits after it.
+            $minutes = MeasurementChoice::isOff($this->request) ? 0 : (int) config('games.visitor_cookie.lifetime_minutes');
+            Cookie::queue(Cookie::make((string) config('games.visitor_cookie.name'), $token, $minutes, httpOnly: true, sameSite: 'lax'));
         }
 
         return hash('sha256', $token);

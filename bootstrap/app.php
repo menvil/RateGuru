@@ -11,6 +11,7 @@ use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\TrackMemberVisit;
 use App\Support\Auth\TurnstileVerifier;
 use App\Support\Observability\ExceptionContextBuilder;
+use App\Support\Privacy\MeasurementChoice;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -27,6 +28,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // The visitor's measurement choice, written by the page's own script, which cannot encrypt it.
+        $middleware->encryptCookies(except: [MeasurementChoice::NOTICE_COOKIE, MeasurementChoice::MEASUREMENT_COOKIE]);
         $middleware->web(prepend: [
             AttachRequestId::class,
             AttachStructuredLogContext::class,
