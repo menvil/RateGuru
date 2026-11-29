@@ -1,0 +1,25 @@
+app/Actions/Import/ResolveMediaLinkAction.php
+  s_1f43f39fbe0537::t_32c54d624a6271 259
+  s_1f43f39fbe0537::t_737aee31c73f41 69-71
+  s_1f43f39fbe0537::t_c85902793a48a3 255-258,260-266
+  s_1f43f39fbe0537::t_a051968caebd0f 152
+tests/Feature/Import/YtDlpImportTest.php
+  s_1f43f39fbe0537::t_6d3adda9c7814d 894
+  s_1f43f39fbe0537::t_08667b01ecb920 900-901,910-913
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "8115789a30650c321d16be655012facf1b123c91",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
