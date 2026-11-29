@@ -54,7 +54,7 @@ function finishGameIn(string $token, string $goal = 'account'): GameAttempt
 function registerIn(string $token, string $email = 'new@example.com', string $page = '/posts/123'): User
 {
     test()->withCookie((string) config('games.visitor_cookie.name'), $token)
-        ->post('/register', ['name' => 'New Member', 'email' => $email, 'password' => 'password', 'password_confirmation' => 'password'] + authModalFields('register', $page))
+        ->post('/register', ['name' => 'New Member', 'email' => $email, 'password' => 'password', 'password_confirmation' => 'password', 'age_terms' => '1'] + authModalFields('register', $page))
         ->assertRedirect();
     auth()->logout();
 
@@ -373,7 +373,7 @@ it('marks the visit that saw a sign-up form in the game', function () {
 });
 
 it('issues no visitor cookie on sign-up while visits are not recorded', function () {
-    $this->post('/register', ['name' => 'New Member', 'email' => 'quiet@example.com', 'password' => 'password', 'password_confirmation' => 'password'])
+    $this->post('/register', ['name' => 'New Member', 'email' => 'quiet@example.com', 'password' => 'password', 'password_confirmation' => 'password', 'age_terms' => '1'])
         ->assertCookieMissing($this->cookie);
 
     expect(AccountAttribution::query()->sole()->visitor_hash)->toBeNull();

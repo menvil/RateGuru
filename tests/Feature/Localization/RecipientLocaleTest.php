@@ -168,6 +168,7 @@ function registerThroughTheSite(TestCase $test, string $email, array $headers = 
         'email' => $email,
         'password' => 'password-that-is-long-enough',
         'password_confirmation' => 'password-that-is-long-enough',
+        'age_terms' => '1',
     ])->assertSessionHasNoErrors();
 
     return User::query()->where('email', $email)->sole();

@@ -33,6 +33,10 @@ return [
         'action' => 'Registrati',
         'refused' => 'Non siamo riusciti a completare la registrazione. Riprova più tardi.',
         'javascript_required' => 'Il controllo di sicurezza non è stato caricato. Attiva JavaScript o ricarica la pagina per completare la registrazione.',
+        'age_terms' => 'Ho almeno 18 anni e accetto i :terms e l’:privacy.',
+        'age_terms_required' => 'Conferma di avere almeno 18 anni e di accettare i Termini di utilizzo e l’Informativa sulla privacy.',
+        'terms_link' => 'Termini di utilizzo',
+        'privacy_link' => 'Informativa sulla privacy',
     ],
 
     'divider' => 'oppure',
@@ -64,6 +68,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Accedi con :provider',
+        'age_terms' => 'Continuando, confermi di avere almeno 18 anni e di accettare i :terms e l’:privacy.',
         'unavailable' => 'L\'accesso con :provider non è al momento disponibile.',
         'unavailable_notice' => 'L\'accesso con :provider è disattivato. Se finora accedevi con :provider, imposta una password per il tuo account: ti invieremo un link via e-mail.',
         'unavailable_set_password' => 'Imposta una password',

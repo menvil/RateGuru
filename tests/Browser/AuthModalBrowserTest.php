@@ -394,7 +394,8 @@ it('reopens in registration mode on the same page after a validation error', fun
         ->type('[data-testid="auth-modal-register-name"]', 'Modal Person')
         ->type('[data-testid="auth-modal-register-email"]', 'taken@rateguru.test')
         ->type('[data-testid="auth-modal-register-password"]', 'password')
-        ->type('[data-testid="auth-modal-register-password-confirmation"]', 'password');
+        ->type('[data-testid="auth-modal-register-password-confirmation"]', 'password')
+        ->check('[data-testid="auth-modal-register-age-terms-box"]');
 
     submitAndWaitForNewPage($page, '[data-testid="auth-modal-register-submit"]')
         ->assertPathIs('/')
@@ -421,7 +422,8 @@ it('registers from the modal and stays on the page', function () {
         ->type('[data-testid="auth-modal-register-name"]', 'Modal Newcomer')
         ->type('[data-testid="auth-modal-register-email"]', 'newcomer@rateguru.test')
         ->type('[data-testid="auth-modal-register-password"]', 'password')
-        ->type('[data-testid="auth-modal-register-password-confirmation"]', 'password');
+        ->type('[data-testid="auth-modal-register-password-confirmation"]', 'password')
+        ->check('[data-testid="auth-modal-register-age-terms-box"]');
 
     submitAndWaitForNewPage($page, '[data-testid="auth-modal-register-submit"]')
         ->assertPresent('[data-testid="header-auth-actions"]')

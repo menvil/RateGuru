@@ -33,6 +33,10 @@ return [
         'action' => 'Đăng ký',
         'refused' => 'Chúng tôi không thể hoàn tất đăng ký của bạn. Vui lòng thử lại sau.',
         'javascript_required' => 'Không tải được bước kiểm tra bảo mật. Hãy bật JavaScript hoặc tải lại trang để hoàn tất đăng ký.',
+        'age_terms' => 'Tôi đủ 18 tuổi trở lên và chấp nhận :terms và :privacy.',
+        'age_terms_required' => 'Hãy xác nhận rằng bạn đủ 18 tuổi trở lên và chấp nhận Điều khoản sử dụng và Chính sách quyền riêng tư.',
+        'terms_link' => 'Điều khoản sử dụng',
+        'privacy_link' => 'Chính sách quyền riêng tư',
     ],
 
     'divider' => 'hoặc',
@@ -64,6 +68,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Đăng nhập bằng :provider',
+        'age_terms' => 'Khi tiếp tục, bạn xác nhận rằng bạn đủ 18 tuổi trở lên và chấp nhận :terms và :privacy.',
         'unavailable' => 'Hiện không thể đăng nhập bằng :provider.',
         'unavailable_notice' => 'Đăng nhập bằng :provider đã bị tắt. Nếu trước đây bạn đăng nhập bằng :provider, hãy đặt mật khẩu cho tài khoản của mình — chúng tôi sẽ gửi liên kết qua email cho bạn.',
         'unavailable_set_password' => 'Đặt mật khẩu',

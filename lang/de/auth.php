@@ -33,6 +33,10 @@ return [
         'action' => 'Registrieren',
         'refused' => 'Wir konnten deine Registrierung nicht abschließen. Versuche es später noch einmal.',
         'javascript_required' => 'Die Sicherheitsprüfung wurde nicht geladen. Aktiviere JavaScript oder lade die Seite neu, um die Registrierung abzuschließen.',
+        'age_terms' => 'Ich bin mindestens 18 Jahre alt und akzeptiere die :terms und die :privacy.',
+        'age_terms_required' => 'Bestätige, dass du mindestens 18 Jahre alt bist und die Nutzungsbedingungen und die Datenschutzerklärung akzeptierst.',
+        'terms_link' => 'Nutzungsbedingungen',
+        'privacy_link' => 'Datenschutzerklärung',
     ],
 
     'divider' => 'oder',
@@ -64,6 +68,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Mit :provider anmelden',
+        'age_terms' => 'Wenn du fortfährst, bestätigst du, dass du mindestens 18 Jahre alt bist und die :terms und die :privacy akzeptierst.',
         'unavailable' => 'Die Anmeldung mit :provider ist derzeit nicht verfügbar.',
         'unavailable_notice' => 'Die Anmeldung mit :provider ist deaktiviert. Wenn du dich bisher mit :provider angemeldet hast, lege ein Passwort für dein Konto fest – wir schicken dir dafür einen Link per E-Mail.',
         'unavailable_set_password' => 'Passwort festlegen',

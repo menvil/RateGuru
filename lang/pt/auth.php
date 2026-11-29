@@ -33,6 +33,10 @@ return [
         'action' => 'Cadastrar-se',
         'refused' => 'Não foi possível concluir seu cadastro. Tente novamente mais tarde.',
         'javascript_required' => 'A verificação de segurança não carregou. Ative o JavaScript ou recarregue a página para concluir o cadastro.',
+        'age_terms' => 'Tenho 18 anos ou mais e aceito os :terms e a :privacy.',
+        'age_terms_required' => 'Confirme que você tem 18 anos ou mais e aceita os Termos de uso e a Política de privacidade.',
+        'terms_link' => 'Termos de uso',
+        'privacy_link' => 'Política de privacidade',
     ],
 
     'divider' => 'ou',
@@ -64,6 +68,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Entrar com :provider',
+        'age_terms' => 'Ao continuar, você confirma que tem 18 anos ou mais e aceita os :terms e a :privacy.',
         'unavailable' => 'O login com :provider está indisponível no momento.',
         'unavailable_notice' => 'O login com :provider está desativado. Se você costumava entrar com :provider, defina uma senha para sua conta — enviaremos um link por e-mail.',
         'unavailable_set_password' => 'Definir uma senha',

@@ -55,6 +55,8 @@ final class RegisterUserAction
                     // falls back to whichever browser happens to be asking.
                     'locale' => $this->locales->enabledOrDefault(app()->getLocale()),
                     'password' => $password,
+                    // The form refuses a sign-up without the box ticked (RegisterUserRequest).
+                    'terms_accepted_at' => now(),
                 ]),
             );
         } catch (CannotGenerateUsernameException $exception) {

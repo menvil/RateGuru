@@ -33,6 +33,10 @@ return [
         'action' => 'Daftar',
         'refused' => 'Kami tidak bisa menyelesaikan pendaftaranmu. Coba lagi nanti.',
         'javascript_required' => 'Pemeriksaan keamanan tidak termuat. Aktifkan JavaScript atau muat ulang halaman untuk menyelesaikan pendaftaran.',
+        'age_terms' => 'Saya berusia 18 tahun atau lebih, dan saya menerima :terms dan :privacy.',
+        'age_terms_required' => 'Konfirmasi bahwa Anda berusia 18 tahun atau lebih dan menerima Ketentuan Penggunaan dan Kebijakan Privasi.',
+        'terms_link' => 'Ketentuan Penggunaan',
+        'privacy_link' => 'Kebijakan Privasi',
     ],
 
     'divider' => 'atau',
@@ -64,6 +68,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Masuk dengan :provider',
+        'age_terms' => 'Dengan melanjutkan, Anda mengonfirmasi bahwa Anda berusia 18 tahun atau lebih dan menerima :terms dan :privacy.',
         'unavailable' => 'Masuk dengan :provider sedang tidak tersedia.',
         'unavailable_notice' => 'Masuk dengan :provider dinonaktifkan. Jika dulu kamu masuk dengan :provider, buat kata sandi untuk akunmu — kami akan mengirimkan tautannya lewat email.',
         'unavailable_set_password' => 'Buat kata sandi',

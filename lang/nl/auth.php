@@ -33,6 +33,10 @@ return [
         'action' => 'Registreren',
         'refused' => 'We konden je registratie niet afronden. Probeer het later opnieuw.',
         'javascript_required' => 'De beveiligingscontrole is niet geladen. Zet JavaScript aan of laad de pagina opnieuw om je registratie af te ronden.',
+        'age_terms' => 'Ik ben 18 jaar of ouder en ik ga akkoord met de :terms en het :privacy.',
+        'age_terms_required' => 'Bevestig dat je 18 jaar of ouder bent en akkoord gaat met de Gebruiksvoorwaarden en het Privacybeleid.',
+        'terms_link' => 'Gebruiksvoorwaarden',
+        'privacy_link' => 'Privacybeleid',
     ],
 
     'divider' => 'of',
@@ -64,6 +68,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Inloggen met :provider',
+        'age_terms' => 'Door verder te gaan bevestig je dat je 18 jaar of ouder bent en akkoord gaat met de :terms en het :privacy.',
         'unavailable' => 'Inloggen met :provider is momenteel niet beschikbaar.',
         'unavailable_notice' => 'Inloggen met :provider is uitgeschakeld. Logde je eerder in met :provider? Stel dan een wachtwoord in voor je account — we sturen je een link per e-mail.',
         'unavailable_set_password' => 'Wachtwoord instellen',

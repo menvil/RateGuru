@@ -32,11 +32,12 @@ it('validates new password requests through a dedicated form request', function 
         'email' => 'user@example.com',
         'password' => 'password',
         'password_confirmation' => 'password',
+        'age_terms' => '1',
     ];
 
     expect(Validator::make($valid, $request->rules())->passes())->toBeTrue()
         ->and(Validator::make([...$valid, 'token' => ['reset-token']], $request->rules())->fails())->toBeTrue()
-        ->and(Validator::make([...$valid, 'password_confirmation' => 'different'], $request->rules())->fails())->toBeTrue();
+        ->and(Validator::make([...$valid, 'password_confirmation' => 'different', 'age_terms' => '1'], $request->rules())->fails())->toBeTrue();
 });
 
 it('validates registration through a dedicated form request', function () {
@@ -46,6 +47,7 @@ it('validates registration through a dedicated form request', function () {
         'email' => 'user@example.com',
         'password' => 'password',
         'password_confirmation' => 'password',
+        'age_terms' => '1',
     ];
 
     expect(Validator::make($valid, $request->rules())->passes())->toBeTrue()
@@ -67,10 +69,11 @@ it('validates password updates through a dedicated form request', function () {
         'current_password' => 'current-password',
         'password' => 'new-password',
         'password_confirmation' => 'new-password',
+        'age_terms' => '1',
     ];
 
     expect(Validator::make([...$valid, 'password' => ['new-password']], $request->rules())->errors()->has('password'))->toBeTrue()
-        ->and(Validator::make([...$valid, 'password_confirmation' => 'different'], $request->rules())->errors()->has('password'))->toBeTrue();
+        ->and(Validator::make([...$valid, 'password_confirmation' => 'different', 'age_terms' => '1'], $request->rules())->errors()->has('password'))->toBeTrue();
 });
 
 it('validates account deletion through a dedicated form request', function () {
