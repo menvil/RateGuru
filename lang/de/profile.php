@@ -35,6 +35,7 @@ return [
         'title' => 'Profilinformationen',
         'description' => 'Aktualisiere die Profilinformationen und die E-Mail-Adresse deines Kontos.',
         'email_unverified' => 'Deine E-Mail-Adresse ist noch nicht bestätigt.',
+        'email_changed_meanwhile' => 'Deine E-Mail-Adresse wurde in einem anderen Tab oder einer anderen Sitzung geändert. Lade die Seite neu, um sie vor dem Speichern zu sehen.',
         'resend_verification' => 'Klicke hier, um die Bestätigungs-E-Mail erneut zu senden.',
         'verification_sent' => 'Ein neuer Bestätigungslink wurde an deine E-Mail-Adresse gesendet.',
     ],

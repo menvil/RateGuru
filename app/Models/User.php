@@ -184,6 +184,21 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference,
     }
 
     /**
+     * Whether the account may gain a Google or Facebook sign-in that does not
+     * prove its own address (LinkSocialAccountAction): one whose address is
+     * confirmed, staff, or one a provider made — no password, signed in
+     * through that provider. Not one registered with a password whose address
+     * nobody proved, whatever sign-ins it carries already: one of them may be
+     * its registrant's.
+     */
+    public function mayConnectSignIns(): bool
+    {
+        return $this->isStaff()
+            || $this->hasVerifiedEmail()
+            || (! $this->hasPassword() && $this->hasSignInIdentity());
+    }
+
+    /**
      * Whether a confirmed address is all the account lacks to take part:
      * it is living and unsanctioned, and has not confirmed one yet.
      */

@@ -35,6 +35,7 @@ return [
         'title' => 'Profielgegevens',
         'description' => 'Werk de profielgegevens en het e-mailadres van je account bij.',
         'email_unverified' => 'Je e-mailadres is nog niet geverifieerd.',
+        'email_changed_meanwhile' => 'Je e-mailadres is gewijzigd in een ander tabblad of een andere sessie. Laad de pagina opnieuw om het te zien voordat je opslaat.',
         'resend_verification' => 'Klik hier om de verificatie-e-mail opnieuw te versturen.',
         'verification_sent' => 'Er is een nieuwe verificatielink naar je e-mailadres verzonden.',
     ],

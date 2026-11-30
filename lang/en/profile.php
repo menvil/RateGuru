@@ -35,6 +35,7 @@ return [
         'title' => 'Profile Information',
         'description' => "Update your account's profile information and email address.",
         'email_unverified' => 'Your email address is unverified.',
+        'email_changed_meanwhile' => 'Your email address was changed in another tab or session. Reload the page to see it before you save.',
         'resend_verification' => 'Click here to re-send the verification email.',
         'verification_sent' => 'A new verification link has been sent to your email address.',
     ],

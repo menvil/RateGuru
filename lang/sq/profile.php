@@ -35,6 +35,7 @@ return [
         'title' => 'Të dhënat e profilit',
         'description' => 'Përditëso të dhënat e profilit dhe adresën e email-it të llogarisë sate.',
         'email_unverified' => 'Adresa jote e email-it nuk është verifikuar.',
+        'email_changed_meanwhile' => 'Adresa jote e email-it u ndryshua në një skedë ose seancë tjetër. Ringarko faqen për ta parë përpara se të ruash.',
         'resend_verification' => 'Kliko këtu për të ridërguar email-in e verifikimit.',
         'verification_sent' => 'Një lidhje e re verifikimi u dërgua në adresën tënde të email-it.',
     ],

@@ -35,6 +35,7 @@ return [
         'title' => 'Profiilin tiedot',
         'description' => 'Päivitä tilisi profiilitiedot ja sähköpostiosoite.',
         'email_unverified' => 'Sähköpostiosoitettasi ei ole vahvistettu.',
+        'email_changed_meanwhile' => 'Sähköpostiosoitteesi vaihdettiin toisessa välilehdessä tai istunnossa. Lataa sivu uudelleen nähdäksesi sen ennen tallentamista.',
         'resend_verification' => 'Lähetä vahvistusviesti uudelleen napsauttamalla tästä.',
         'verification_sent' => 'Uusi vahvistuslinkki on lähetetty sähköpostiosoitteeseesi.',
     ],

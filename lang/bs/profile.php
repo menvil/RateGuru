@@ -35,6 +35,7 @@ return [
         'title' => 'Informacije profila',
         'description' => 'Ažuriraj informacije profila i e-mail adresu svog računa.',
         'email_unverified' => 'Tvoja e-mail adresa nije potvrđena.',
+        'email_changed_meanwhile' => 'Tvoja e-mail adresa je promijenjena u drugoj kartici ili sesiji. Ponovo učitaj stranicu da je vidiš prije spremanja.',
         'resend_verification' => 'Klikni ovdje da ponovo pošalješ e-mail za potvrdu.',
         'verification_sent' => 'Novi link za potvrdu poslan je na tvoju e-mail adresu.',
     ],

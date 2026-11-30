@@ -35,6 +35,7 @@ return [
         'title' => 'Maklumat profil',
         'description' => 'Kemas kini maklumat profil dan alamat e-mel akaun anda.',
         'email_unverified' => 'Alamat e-mel anda belum disahkan.',
+        'email_changed_meanwhile' => 'Alamat e-mel anda telah ditukar dalam tab atau sesi lain. Muat semula halaman untuk melihatnya sebelum menyimpan.',
         'resend_verification' => 'Klik di sini untuk menghantar semula e-mel pengesahan.',
         'verification_sent' => 'Pautan pengesahan baharu telah dihantar ke alamat e-mel anda.',
     ],

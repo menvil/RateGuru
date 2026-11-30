@@ -35,6 +35,7 @@ return [
         'title' => 'Profiili teave',
         'description' => 'Uuenda oma konto profiiliteavet ja e-posti aadressi.',
         'email_unverified' => 'Sinu e-posti aadress on kinnitamata.',
+        'email_changed_meanwhile' => 'Sinu e-posti aadressi muudeti teisel vahekaardil või seansis. Laadi leht uuesti, et seda enne salvestamist näha.',
         'resend_verification' => 'Klõpsa siin, et kinnituskiri uuesti saata.',
         'verification_sent' => 'Sinu e-posti aadressile saadeti uus kinnituslink.',
     ],

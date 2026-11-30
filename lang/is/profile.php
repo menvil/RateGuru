@@ -35,6 +35,7 @@ return [
         'title' => 'Prófílupplýsingar',
         'description' => 'Uppfærðu prófílupplýsingar og netfang aðgangsins þíns.',
         'email_unverified' => 'Netfangið þitt er óstaðfest.',
+        'email_changed_meanwhile' => 'Netfanginu þínu var breytt í öðrum flipa eða annarri lotu. Endurhlaðaðu síðunni til að sjá það áður en þú vistar.',
         'resend_verification' => 'Smelltu hér til að senda staðfestingarpóstinn aftur.',
         'verification_sent' => 'Nýr staðfestingarhlekkur hefur verið sendur á netfangið þitt.',
     ],

@@ -35,6 +35,7 @@ return [
         'title' => 'Informações do perfil',
         'description' => 'Atualize as informações de perfil e o endereço de e-mail da sua conta.',
         'email_unverified' => 'Seu endereço de e-mail não foi verificado.',
+        'email_changed_meanwhile' => 'Seu endereço de e-mail foi alterado em outra aba ou sessão. Recarregue a página para vê-lo antes de salvar.',
         'resend_verification' => 'Clique aqui para reenviar o e-mail de verificação.',
         'verification_sent' => 'Um novo link de verificação foi enviado para o seu endereço de e-mail.',
     ],

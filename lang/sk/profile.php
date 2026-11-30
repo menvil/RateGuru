@@ -35,6 +35,7 @@ return [
         'title' => 'Informácie o profile',
         'description' => 'Aktualizuj profilové informácie svojho účtu a e-mailovú adresu.',
         'email_unverified' => 'Tvoja e-mailová adresa nie je overená.',
+        'email_changed_meanwhile' => 'Tvoja e-mailová adresa bola zmenená na inej karte alebo v inej relácii. Pred uložením znova načítaj stránku, nech sa zobrazí.',
         'resend_verification' => 'Klikni sem a znova ti pošleme overovací e-mail.',
         'verification_sent' => 'Na tvoju e-mailovú adresu sme poslali nový overovací odkaz.',
     ],

@@ -6,6 +6,7 @@ use App\Actions\Auth\ScreenEmailChangeAction;
 use App\Actions\Profile\DeleteUserAccountAction;
 use App\Actions\Profile\UpdateUserIdentityAction;
 use App\Exceptions\Profile\CannotUpdateProfileException;
+use App\Exceptions\Profile\ProfileEmailChangedMeanwhileException;
 use App\Http\Requests\DeleteUserRequest;
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Models\User;
@@ -62,7 +63,11 @@ class ProfileController extends Controller
         $screenEmailChange->execute($user, $validated['email']);
 
         try {
-            $updateIdentity->execute($user, $validated);
+            $updateIdentity->execute($user, $validated, drawnFromEmail: (string) $user->email);
+        } catch (ProfileEmailChangedMeanwhileException) {
+            return Redirect::route('profile.edit')->withErrors([
+                'email' => __('profile.information.email_changed_meanwhile'),
+            ]);
         } catch (CannotUpdateProfileException) {
             // A sanctioned account still sees the form; it is told why the
             // change was refused instead of getting an error page.

@@ -49,28 +49,35 @@ final class ResetPasswordAction
     {
         $terminalRejected = false;
         $confirmed = false;
+        // The address the link was mailed to, alone: the closures below never hold the password beside it.
+        $resetEmail = Str::lower(trim((string) $validated['email']));
 
         // On the broker, not the facade: the facade's call would hold the
         // password in its arguments for the whole reset.
         $status = Password::broker()->reset(
             $validated,
-            function (User $user, #[SensitiveParameter] string $password) use ($signedIn, &$terminalRejected, &$confirmed): void {
+            function (User $user, #[SensitiveParameter] string $password) use ($signedIn, $resetEmail, &$terminalRejected, &$confirmed): void {
                 // The broker-provided instance may be stale: anonymization
                 // can commit between token validation and this write. Lock
                 // the row by immutable primary key and require an account
                 // that may sign in — a tombstone or a Persona gets no
                 // password, no fresh remember_token and no PasswordReset
                 // event, whatever token was presented.
-                $written = DB::transaction(function () use ($user, $password, $signedIn, &$confirmed): ?User {
+                $written = DB::transaction(function () use ($user, $password, $signedIn, $resetEmail, &$confirmed): ?User {
                     $locked = $this->lockActor($user);
 
                     if ($locked === null || ! $locked->canSignIn()) {
                         return null;
                     }
 
-                    // On the locked row: the address the link was mailed to is
-                    // the one the broker found the account by, and nothing
-                    // moves it while the row is held.
+                    // The broker found the account by the address the link was
+                    // mailed to, before this lock: one whose address moved since
+                    // is no longer the account that link proves anything about,
+                    // and is refused like any account the link no longer fits.
+                    if (Str::lower(trim((string) $locked->email)) !== $resetEmail) {
+                        return null;
+                    }
+
                     $confirmed = ! $locked->hasVerifiedEmail();
                     $neverProved = $locked->email_first_verified_at === null && $locked->hasPassword();
                     $resetByHolder = $signedIn !== null && (int) $signedIn->getKey() === (int) $locked->getKey();

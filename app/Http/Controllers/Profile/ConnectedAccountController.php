@@ -34,7 +34,7 @@ class ConnectedAccountController extends Controller
 
         // Refused before the round trip rather than after it: the callback
         // would refuse it anyway (LinkSocialAccountAction).
-        if (! $user->hasConfirmedIdentity()) {
+        if (! $user->mayConnectSignIns()) {
             return ConnectedAccountsResponse::failure(SocialAuthenticationException::addressUnconfirmed($provider)->userMessage());
         }
 

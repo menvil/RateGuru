@@ -35,6 +35,7 @@ return [
         'title' => 'Profilinformation',
         'description' => 'Uppdatera profilinformationen och e-postadressen för ditt konto.',
         'email_unverified' => 'Din e-postadress är inte bekräftad.',
+        'email_changed_meanwhile' => 'Din e-postadress ändrades i en annan flik eller session. Läs in sidan igen för att se den innan du sparar.',
         'resend_verification' => 'Klicka här för att skicka bekräftelsemejlet igen.',
         'verification_sent' => 'En ny bekräftelselänk har skickats till din e-postadress.',
     ],

@@ -4,6 +4,7 @@ namespace App\Actions\Profile;
 
 use App\Actions\Auth\SendEmailVerificationNotificationAction;
 use App\Exceptions\Profile\CannotUpdateProfileException;
+use App\Exceptions\Profile\ProfileEmailChangedMeanwhileException;
 use App\Models\User;
 use App\Notifications\EmailAddressChangedNotification;
 use App\Support\Database\UniqueColumnViolation;
@@ -29,14 +30,16 @@ final class UpdateUserIdentityAction
 
     /**
      * @param  array{name: string, username: string, email: string}  $validated
+     * @param  string|null  $drawnFromEmail  the address the form was drawn with, when the caller checked its change against it
      *
      * @throws ValidationException when another account claimed the username or address after the form checked it
      * @throws CannotUpdateProfileException when the account may not change its profile
+     * @throws ProfileEmailChangedMeanwhileException when the address moved after the form was drawn
      */
-    public function execute(User $user, array $validated): void
+    public function execute(User $user, array $validated, ?string $drawnFromEmail = null): void
     {
         try {
-            $replaced = $this->write($user, $validated);
+            $replaced = $this->write($user, $validated, $drawnFromEmail);
         } catch (QueryException $exception) {
             $taken = UniqueColumnViolation::among($exception, 'users', ['username', 'email']);
 
@@ -79,16 +82,24 @@ final class UpdateUserIdentityAction
      * @param  array{name: string, username: string, email: string}  $validated
      * @return array{email: string, confirmed: bool}|null the address the change replaced, and whether it was confirmed; null when the address did not change
      */
-    private function write(User $user, array $validated): ?array
+    private function write(User $user, array $validated, ?string $drawnFromEmail): ?array
     {
         // Re-read under lock and check the *current* lifecycle state: a
         // stale session's in-flight update racing account anonymization
         // must never write identity back into a committed tombstone.
-        return DB::transaction(function () use ($user, $validated): ?array {
+        return DB::transaction(function () use ($user, $validated, $drawnFromEmail): ?array {
             $locked = User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
 
             if (! $locked->canUpdateProfile()) {
                 throw CannotUpdateProfileException::becauseAccountIsNotEditable();
+            }
+
+            // What the caller asked of a change of address — the password, a
+            // recent confirmation — it asked against the address the form was
+            // drawn with. One moved since, in another tab or session, would be
+            // put back by a form still showing the old one, unasked.
+            if ($drawnFromEmail !== null && (string) $locked->email !== $drawnFromEmail) {
+                throw ProfileEmailChangedMeanwhileException::sinceTheFormWasDrawn();
             }
 
             $replaced = ['email' => (string) $locked->email, 'confirmed' => $locked->hasVerifiedEmail()];

@@ -35,6 +35,7 @@ return [
         'title' => '个人资料信息',
         'description' => '更新您账号的个人资料信息和电子邮箱地址。',
         'email_unverified' => '您的电子邮箱地址尚未验证。',
+        'email_changed_meanwhile' => '您的电子邮箱地址已在另一个标签页或会话中更改。请先重新加载页面查看，再保存。',
         'resend_verification' => '点击此处重新发送验证邮件。',
         'verification_sent' => '新的验证链接已发送到您的电子邮箱地址。',
     ],

@@ -25,10 +25,12 @@ use Throwable;
  *    identity — never a tombstone, never a Persona;
  *  - an account whose address nobody has proved — registered with a
  *    password, its email never confirmed — gains none but an identity that
- *    proves that address. Whoever registered it may not be the mailbox's
- *    owner, and a link of theirs would count the account as confirmed,
- *    keep it from the purge of unconfirmed accounts, and outlive the owner
- *    taking it back;
+ *    proves that address, whatever identities it carries already
+ *    (User::mayConnectSignIns()). Whoever registered it may not be the
+ *    mailbox's owner, and a link of theirs would count the account as
+ *    confirmed, keep it from the purge of unconfirmed accounts, and outlive
+ *    the owner taking it back. An account a provider made connects the
+ *    other provider as any confirmed one does;
  *  - one identity per provider per account — an existing Google identity is
  *    never silently replaced by another;
  *  - an identity already owned by someone else is never reassigned;
@@ -63,7 +65,7 @@ final class LinkSocialAccountAction
                 throw SocialAuthenticationException::accountUnavailable($identity->provider);
             }
 
-            if (! $locked->hasConfirmedIdentity() && ! self::provesAddressOf($identity, $locked)) {
+            if (! $locked->mayConnectSignIns() && ! self::provesAddressOf($identity, $locked)) {
                 throw SocialAuthenticationException::addressUnconfirmed($identity->provider);
             }
 

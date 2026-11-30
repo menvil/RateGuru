@@ -35,6 +35,7 @@ return [
         'title' => 'Profila informācija',
         'description' => 'Atjauniniet sava konta profila informāciju un e-pasta adresi.',
         'email_unverified' => 'Jūsu e-pasta adrese nav apstiprināta.',
+        'email_changed_meanwhile' => 'Jūsu e-pasta adrese tika mainīta citā cilnē vai sesijā. Pirms saglabāšanas pārlādējiet lapu, lai to redzētu.',
         'resend_verification' => 'Noklikšķiniet šeit, lai vēlreiz nosūtītu apstiprinājuma e-pastu.',
         'verification_sent' => 'Uz jūsu e-pasta adresi ir nosūtīta jauna apstiprinājuma saite.',
     ],

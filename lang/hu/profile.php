@@ -35,6 +35,7 @@ return [
         'title' => 'Profiladatok',
         'description' => 'Frissítsd a fiókod profiladatait és e-mail-címét.',
         'email_unverified' => 'Az e-mail-címed még nincs megerősítve.',
+        'email_changed_meanwhile' => 'Az e-mail-címed egy másik lapon vagy munkamenetben megváltozott. Mentés előtt töltsd újra az oldalt, hogy lásd.',
         'resend_verification' => 'Kattints ide a megerősítő e-mail újraküldéséhez.',
         'verification_sent' => 'Új megerősítő linket küldtünk az e-mail-címedre.',
     ],

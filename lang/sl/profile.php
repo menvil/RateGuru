@@ -35,6 +35,7 @@ return [
         'title' => 'Podatki profila',
         'description' => 'Posodobi podatke profila in e-poštni naslov svojega računa.',
         'email_unverified' => 'Tvoj e-poštni naslov ni potrjen.',
+        'email_changed_meanwhile' => 'Tvoj e-poštni naslov je bil spremenjen v drugem zavihku ali seji. Pred shranjevanjem znova naloži stran, da ga vidiš.',
         'resend_verification' => 'Klikni tukaj za ponovno pošiljanje potrditvene e-pošte.',
         'verification_sent' => 'Nova povezava za potrditev je bila poslana na tvoj e-poštni naslov.',
     ],

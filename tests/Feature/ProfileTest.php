@@ -1,6 +1,8 @@
 <?php
 
+use App\Actions\Profile\UpdateUserIdentityAction;
 use App\Enums\UserStatus;
+use App\Exceptions\Profile\ProfileEmailChangedMeanwhileException;
 use App\Models\User;
 
 test('profile page is displayed', function () {
@@ -233,4 +235,16 @@ test('limits how often one account can update its profile in a minute', function
     $this->actingAs($user)
         ->patch('/profile', ['name' => 'Name 7', 'username' => 'kept_user', 'email' => $user->email])
         ->assertTooManyRequests();
+});
+
+test('a form drawn before the address moved in another session puts nothing back, and says so', function () {
+    $user = User::factory()->create(['email' => 'first@example.com', 'username' => 'kept_user', 'password' => null]);
+    $stale = $user->fresh();
+    // Another session moves the address after this form was drawn.
+    $user->forceFill(['email' => 'moved@example.com'])->save();
+
+    expect(fn () => app(UpdateUserIdentityAction::class)->execute($stale, ['name' => 'Renamed', 'username' => 'kept_user', 'email' => 'first@example.com'], drawnFromEmail: 'first@example.com'))
+        ->toThrow(ProfileEmailChangedMeanwhileException::class);
+
+    expect($user->fresh())->email->toBe('moved@example.com')->name->not->toBe('Renamed');
 });

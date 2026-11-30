@@ -1,12 +1,18 @@
 <?php
 
+use App\Actions\Auth\LinkSocialAccountAction;
 use App\Actions\Auth\ResetPasswordAction;
 use App\Data\Auth\PendingSocialLink;
+use App\Data\Auth\SocialIdentity;
+use App\Enums\SocialProvider;
+use App\Exceptions\Auth\SocialAuthenticationException;
 use App\Models\SocialAccount;
 use App\Models\User;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Validation\ValidationException;
 use Laravel\Socialite\Facades\Socialite;
 
 /*
@@ -135,7 +141,8 @@ it('revokes a sign-in its provider never vouched for, even on the same address',
 });
 
 it('keeps the sign-in of an account whose holder finishes the reset signed in to it — how a provider account sets its first password', function () {
-    $user = User::factory()->unverified()->withoutPassword()->create(['email' => 'me@outlook.example']);
+    // Registered with a password and never confirmed: only the signed-in finish keeps its link.
+    $user = User::factory()->unverified()->create(['email' => 'me@outlook.example']);
     SocialAccount::factory()->for($user)->google()->create(['provider_email' => 'me@outlook.example', 'provider_email_verified' => false]);
 
     resetThroughMailedLink($user, signedIn: $user);
@@ -155,7 +162,8 @@ it('keeps the sign-in of an account made through a provider, reset signed out', 
 });
 
 it('keeps the sign-in of an account that confirmed an address before and moved to another', function () {
-    $user = User::factory()->withoutPassword()->create(['email' => 'ivan@gmail.com']);
+    // A password, so only the earlier confirmation keeps its link.
+    $user = User::factory()->create(['email' => 'ivan@gmail.com']);
     SocialAccount::factory()->for($user)->google()->create(['provider_email' => 'ivan@gmail.com', 'provider_email_verified' => true]);
     $user->forceFill(['email' => 'ivan@work.example', 'email_verified_at' => null])->save();
 
@@ -163,6 +171,34 @@ it('keeps the sign-in of an account that confirmed an address before and moved t
 
     expect($user->fresh()->email_verified_at)->not->toBeNull()
         ->and($user->socialAccounts()->count())->toBe(1);
+});
+
+it('refuses a reset whose account moved to another address after the link found it, confirming nothing', function () {
+    $user = User::factory()->unverified()->create(['email' => 'ivan@example.com']);
+    $token = Password::broker()->createToken($user);
+    // The address moves between the broker finding the account and the reset locking it.
+    $user->forceFill(['email' => 'someone.else@example.com'])->save();
+
+    expect(fn () => app(ResetPasswordAction::class)->execute([
+        'token' => $token, 'email' => 'ivan@example.com', 'password' => 'a-brand-new-password', 'password_confirmation' => 'a-brand-new-password',
+    ]))->toThrow(ValidationException::class);
+
+    expect($user->fresh()->email_verified_at)->toBeNull()
+        ->and(Hash::check('a-brand-new-password', (string) $user->fresh()->password))->toBeFalse();
+});
+
+it('connects nothing more to a password account whose address nobody proved, whatever sign-in it carries already', function () {
+    $user = User::factory()->unverified()->create(['email' => 'ivan@example.com']);
+    SocialAccount::factory()->for($user)->google()->create(['provider_email' => 'stranger@gmail.com', 'provider_email_verified' => true]);
+
+    expect(fn () => app(LinkSocialAccountAction::class)->execute($user, new SocialIdentity(SocialProvider::Facebook, 'f-1', 'stranger@example.com', 'Stranger', null, true)))
+        ->toThrow(SocialAuthenticationException::class);
+
+    $this->actingAs($user)
+        ->post(route('profile.connected-accounts.store', ['provider' => 'facebook']))
+        ->assertSessionHasErrors(['social' => __('auth.social.address_unconfirmed', ['provider' => 'Facebook'])], null, 'connectedAccounts');
+
+    expect($user->socialAccounts()->count())->toBe(1);
 });
 
 it('leaves the sign-ins and the confirmation of an already confirmed account alone', function () {

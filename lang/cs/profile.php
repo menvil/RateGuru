@@ -35,6 +35,7 @@ return [
         'title' => 'Informace o profilu',
         'description' => 'Uprav profilové informace svého účtu a e-mailovou adresu.',
         'email_unverified' => 'Tvoje e-mailová adresa není ověřená.',
+        'email_changed_meanwhile' => 'Tvoje e-mailová adresa byla změněna v jiné kartě nebo relaci. Než uložíš, načti stránku znovu, ať ji vidíš.',
         'resend_verification' => 'Klikni sem pro opětovné odeslání ověřovacího e-mailu.',
         'verification_sent' => 'Na tvou e-mailovou adresu byl odeslán nový ověřovací odkaz.',
     ],

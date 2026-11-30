@@ -35,6 +35,7 @@ return [
         'title' => 'Informasi profil',
         'description' => 'Perbarui informasi profil dan alamat email akunmu.',
         'email_unverified' => 'Alamat emailmu belum diverifikasi.',
+        'email_changed_meanwhile' => 'Alamat emailmu diubah di tab atau sesi lain. Muat ulang halaman untuk melihatnya sebelum menyimpan.',
         'resend_verification' => 'Klik di sini untuk mengirim ulang email verifikasi.',
         'verification_sent' => 'Tautan verifikasi baru telah dikirim ke alamat emailmu.',
     ],
