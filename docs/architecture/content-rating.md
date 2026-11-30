@@ -210,7 +210,38 @@ has to say so before it is set on production.
 On the project's labelled set (1,375 photos, 2026-11-30) its score caught 95%
 of NSFW from 0.90 up. It also flagged 7% of lingerie and 62% of implied
 nudity, so on its own it draws the line too wide for this site. A model run
-on the host, NudeNet, is to decide with it.
+on the host, NudeNet (below), is to decide with it.
+
+## NudeNet
+
+`NudeNetClassifier` runs NudeNet's 640m model on the host, through the
+launcher `install-bootstrap-runtime` installs
+(`/usr/local/bin/rateguru-nudenet`; see the bootstrap runbook). It is on in
+shadow mode wherever that launcher is installed, and only there. The
+configuration is cached when a release is deployed, so a host given NudeNet
+after that uses it from its next deploy. Nothing leaves the host.
+
+- **How it runs:** once per asset, with every frame's file, as a media tool
+  (`MediaTool::NudeNet`), within `media.classification.nudenet.timeout`
+  (180 s). It answers, per frame, the highest score of each body-part class
+  it found.
+- **What is kept:**
+  - `breast_exposed`, `genitals_exposed` (the anus with the genitals) and
+    `buttocks_exposed`: the exposed parts it names. Buttocks are SFW by the
+    line, kept for tuning;
+  - nothing for sexual activity or sex toys, which it does not see;
+  - for a video, each frame's scores, and as the asset's score in each
+    category the second-highest frame's;
+  - in `raw`, every class it found in every frame.
+- **When it fails:** it could not be started, did not answer in time, was
+  stopped, could not read a frame, or answered something other than one
+  score set per frame. Each is a failed answer whose reason names no file;
+  what NudeNet printed is never quoted.
+
+On the project's labelled set it caught 95% of NSFW from a breast or genitals
+score of 0.2, flagging 4% of SFW: lingerie, swimwear and implied nudity, which
+OpenAI's score flags, it mostly left alone. Together, NudeNet at 0.45 or
+OpenAI at 0.95 caught 95% while flagging 3%.
 
 ## Where it shows
 
