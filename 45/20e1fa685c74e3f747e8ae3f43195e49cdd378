@@ -1,0 +1,231 @@
+tests/Feature/Traffic/OpenTrafficVisitTest.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 25,74-80
+lang/sq/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+lang/ru/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+tests/Feature/Traffic/VisitNetworkTest.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 30
+lang/lt/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+app/Support/Traffic/Capture/BotSignals.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 9-13,30-34,43-44,72-74,78-81,85-106,122-170
+tests/Feature/Architecture/InstallBootstrapRuntimeTest.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 250-271,481,637-684,801-804,807,814,822-830,852-864,1073-1076,1282-1288,1354-1355,1367-1370,1425,2532-2533,2536,2546-2547,3379,3383,3413-3585,4132-4155
+lang/da/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+lang/vi/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+lang/he/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+tests/Unit/Support/Pages/PageMarkdownTest.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 36-39
+lang/bg/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+tests/Unit/Support/Traffic/CaptureClassifiersTest.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 11-14,60,69-71,73,78-109
+lang/ka/ui.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 43
+lang/es/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+tests/Feature/Livewire/UploadPostFormLinkTest.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 69-87
+lang/fr/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+lang/pt/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+tests/Feature/Traffic/VisitPresenceTest.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 57,63,66,73
+app/Filament/Pages/ProjectSettingsPage.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 15,203-205,317-326,352-355,359-365
+app/Support/Import/UrlImportValidator.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 5,28-42
+tests/Feature/Import/BlockedImportDomainsTest.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 1-183
+infrastructure/scripts/install-bootstrap-runtime
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 115-128,331-336,350,576-596,997-1069,1297,1407-1457,2330-2441,2782-2784
+lang/sr/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+app/Http/Requests/Traffic/VisitSignalRequest.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 20
+tests/Feature/Import/YtDlpImportTest.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 11-12,71,73,78,87-88,127-136,144,154-209,337,601,605,830-923
+lang/hu/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+lang/it/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+lang/fi/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+app/Support/Traffic/Reports/ReportFigures.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 45-46,79-80,111-112,161-162
+app/Actions/Import/ImportFromUrlAction.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 105
+lang/nb/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+app/Support/Import/ImportRefusalMonitor.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 1-87
+docs/admin/traffic-sources.md
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 359-363,458-459
+lang/ar/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+lang/de/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+lang/uk/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+lang/ur/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+app/Exceptions/Import/ImportFetchException.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17-19,22-40
+lang/ka/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+app/Exceptions/Import/ImportSiteRefusingException.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 1-18
+resources/translations/confirmed-english.json
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 130,135
+app/Livewire/Feed/UploadPostForm.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 15-16,228-230,236-240,365-366,368-372
+lang/fil/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+app/Services/Traffic/RequestSignals.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 28-29,31-46,54,68-77
+app/Exceptions/Import/ImportDomainBlockedException.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 1-17
+docs/architecture/traffic.md
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 759-778,785-786
+lang/ms/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+lang/ro/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+app/Support/Import/ImportPreview.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 20-22
+lang/cs/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+lang/bs/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+app/Support/Import/SafeImportHttpClient.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 90-92,94-96,98-102,104-106,108-115,118-125,127
+app/Support/Import/YtDlpProbeException.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 15,25-28
+lang/sl/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+resources/css/app.css
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 301-310
+app/Filament/Resources/StudioPlans/Concerns/EditsStudioPlan.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 15,111-113,391-394,761-763
+app/Support/Import/YtDlpProbeResult.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 15-17
+lang/bn/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+lang/hi/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+app/Livewire/Import/ImportUrlForm.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 6,54-55
+app/Support/Import/BlockedImportDomains.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 1-131
+lang/th/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+docs/architecture/media.md
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 669-686
+lang/zh/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+app/Exceptions/Import/MediaLinkRefusedException.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 24-29
+lang/sk/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+tests/Feature/Traffic/CaptureTrafficArrivalTest.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 24,154-162,298-305
+tests/Feature/Traffic/TrafficReportsTest.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 111,119-120
+lang/el/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+app/Support/Settings/ProjectSettingsManager.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 73-74,102
+lang/cnr/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+resources/views/filament/pages/project-settings/features.blade.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 4-5,24-39
+lang/hr/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+tests/Feature/Routes/StaticPageRouteTest.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 188-196
+tests/Pest.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 319-328,15631
+app/Queries/Traffic/TrafficReportQuery.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 648-649
+lang/pl/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+lang/tr/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+app/Actions/Import/ResolveMediaLinkAction.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 15,67-70,103,111-115,140-166,197-206,211-215,254-264
+tests/Browser/TrafficBeaconBrowserTest.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 15,148,151-153
+app/Support/Traffic/Capture/PresenceFacts.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 11-12,48,108
+app/Support/Pages/PageMarkdown.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 8,42-50
+lang/en/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+app/Actions/Traffic/OpenTrafficVisitAction.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 115,202,256-257
+lang/et/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+database/migrations/2026_11_28_110000_add_blocked_import_domains_to_project_settings_table.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 1-25
+app/Http/Middleware/CaptureTrafficArrival.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 159-160,219
+infrastructure/runbooks/bootstrap-host.md
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 724-822
+lang/is/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+lang/lv/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+lang/mk/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+lang/nl/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+app/Exceptions/Import/YtDlpChallengeUnsolvedException.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 1-20
+infrastructure/config/external-runtimes/versions.env
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 4-7,9-10,36-51
+lang/sv/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+lang/id/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+app/Actions/Import/ResolvedMediaLink.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 19-22,30,39,54
+app/Models/ProjectSettings.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 36,43
+resources/js/traffic.js
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 112-113,126-127,221,245-246,248-251,257,372-375,378,383-389,396-397,424,439
+lang/ja/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 17,24
+app/Support/Settings/ResolvedProjectSettings.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 149-159
+resources/views/filament/pages/project-settings.blade.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 25
+config/import.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 22-31,34-40
+tests/Feature/Filament/StudioPlanImageUiTest.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 400-420
+tests/Feature/Import/ImportRefusalMonitorTest.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 1-127
+app/Support/Import/YtDlp.php
+  s_4b9dc6ab6b25d3::t_b9c034e78c6ad7 7,26,54-55,71-76,129,149-152,186-187,197-200,225,229-258,295-302
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "4520e1fa685c74e3f747e8ae3f43195e49cdd378",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
