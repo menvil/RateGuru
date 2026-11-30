@@ -1,0 +1,9 @@
+tests/Pest.php
+  ai_agent 1885-1891
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "97e97cdcc76352b226f8e3c69ffcb5f61e08e38d",
+  "prompts": {}
+}
