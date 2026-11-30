@@ -358,10 +358,13 @@ page reported, unpaid sources too, “—” where none did; Data notes add
 **Opened in the background, never seen** and **Automated browsers**, of the
 visits whose page reported, where any did, and **From datacenters** where any
 came. The shares of measured visits — seen, automated, human-like — leave
-rows written before these columns out — their defaults, nothing measured, are
-what they were — so no recount is needed; the datacenter share stays one of
-every visit whose page ran, those rows included. The migration drops the
-figures the tabs kept, read before the rows had them.
+visits recorded before pages measured out: nothing was measured on them. The
+rows written before these columns came had `datacenter` and `automated` false
+whatever the visits' bot flags said, so a second migration marks every day
+already read as changed and the refresh reads those days again, a few dozen a
+minute, Analytics reading the rows meanwhile; the datacenter share stays one
+of every visit whose page ran, those visits included. The first migration
+drops the figures the tabs kept, read before the rows had them.
 
 What was played on a visit is on its row too — the attempts started on it,
 the clicks on their results' share buttons and the attempts with such a click
