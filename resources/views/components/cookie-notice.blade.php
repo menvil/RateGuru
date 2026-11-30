@@ -47,7 +47,7 @@
     <button
         type="button"
         x-bind:class="room !== null && 'self-end'"
-        class="h-7 shrink-0 rounded-[7px] bg-rg-accent px-3 text-xs font-semibold text-white transition-colors hover:bg-rg-accentHover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent focus-visible:ring-offset-2 focus-visible:ring-offset-rg-card lg:self-end"
+        class="h-7 shrink-0 rounded-[7px] bg-rg-accent px-3 text-xs font-semibold text-rg-onAccent transition-colors hover:bg-rg-accentHover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent focus-visible:ring-offset-2 focus-visible:ring-offset-rg-card lg:self-end"
         x-on:click="remember(); shown = false"
         data-testid="cookie-notice-ok"
     >{{ __('ui.cookie_notice.ok') }}</button>
