@@ -1,0 +1,379 @@
+app/Actions/Auth/LinkSocialAccountAction.php
+  s_4b9dc6ab6b25d3::t_f08fe978e18263 15,26-31,66-69,131-136
+lang/lt/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/de/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+app/Actions/Auth/RevokeUnprovenSignInIdentitiesAction.php
+  s_4b9dc6ab6b25d3::t_fe314934388cca 1-60
+lang/bg/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/bs/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/nl/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/ro/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/tr/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+docs/architecture/user-lifecycle.md
+  s_4b9dc6ab6b25d3::t_e1ed437080adc5 118-129
+lang/th/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/hi/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/nb/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/el/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+app/Enums/SocialCallbackIntent.php
+  s_4b9dc6ab6b25d3::t_590b245c4a809e 24-29
+lang/ka/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/lv/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/bs/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/is/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/bg/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/cnr/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/cs/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/mk/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/sv/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/sk/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/hu/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/sl/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/ru/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+app/Queries/UserConnectedAccountsQuery.php
+  s_4b9dc6ab6b25d3::t_bbf30c021e8d1e 21
+lang/nb/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/vi/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/it/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/fil/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/tr/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/tr/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/sl/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/fi/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/it/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+app/Http/Controllers/Profile/ConnectedAccountController.php
+  s_4b9dc6ab6b25d3::t_f08fe978e18263 33-38
+  s_4b9dc6ab6b25d3::t_9fa0d4a50e01cb 11
+  s_4b9dc6ab6b25d3::t_f09cf807959aef 51-53,61-63
+lang/et/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/da/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/pl/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+app/Support/Auth/SocialLinkContext.php
+  s_4b9dc6ab6b25d3::t_572343ba7fc12e 117
+  s_4b9dc6ab6b25d3::t_590b245c4a809e 12-14,17-23,35-38,43,48-53,63,86-96,118,120,124
+lang/pl/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/he/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+app/Actions/Auth/ConfirmIdentityWithProviderAction.php
+  s_4b9dc6ab6b25d3::t_572343ba7fc12e 1-42
+lang/uk/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/ka/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/ar/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 82
+lang/pl/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/ro/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+app/Data/Auth/ConnectedAccounts.php
+  s_4b9dc6ab6b25d3::t_bbf30c021e8d1e 21,24-32
+routes/web.php
+  s_4b9dc6ab6b25d3::t_594238aa4f758e 131-132
+lang/cs/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/ja/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/sq/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/hu/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+app/Http/Controllers/Auth/SocialAuthController.php
+  s_4b9dc6ab6b25d3::t_0d6b8724342690 18
+  s_4b9dc6ab6b25d3::t_105ceab09482fb 6,80,98-111,169-193
+lang/ur/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/el/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/et/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/da/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/de/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/bn/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/fi/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/id/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+tests/Feature/Profile/ConnectedAccountsTest.php
+  s_4b9dc6ab6b25d3::t_858587e779d64b 323
+  s_4b9dc6ab6b25d3::t_3a7928ad72b2ef 168,355,375,386,398,409
+lang/es/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/en/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/pt/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+tests/Feature/Auth/SocialAccountSecurityEmailTest.php
+  s_4b9dc6ab6b25d3::t_3a7928ad72b2ef 108
+lang/th/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/vi/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/lt/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/ur/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+tests/Feature/Actions/UpdateUserAccountActionTest.php
+  s_4b9dc6ab6b25d3::t_5ed58a1924a129 44-58
+tests/Feature/ProfileTest.php
+  s_4b9dc6ab6b25d3::t_594238aa4f758e 186-200
+  s_4b9dc6ab6b25d3::t_3a7928ad72b2ef 60,64,71-103
+lang/et/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/it/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/he/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+app/Notifications/EmailAddressChangedNotification.php
+  s_4b9dc6ab6b25d3::t_bcbf8afd5e139c 1-50
+lang/is/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+app/Http/Controllers/ProfileController.php
+  s_4b9dc6ab6b25d3::t_f09cf807959aef 13,55-60
+lang/mk/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/sl/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/ur/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/ru/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+tests/Browser/ConnectedAccountsBrowserTest.php
+  s_4b9dc6ab6b25d3::t_d65d213de713bb 52,63-71
+app/Actions/Auth/ResetPasswordAction.php
+  s_4b9dc6ab6b25d3::t_d01e863514d472 9,17-33,38-41,49,55,62,69-77,84-90,110-113
+resources/views/profile/partials/connected-accounts.blade.php
+  s_4b9dc6ab6b25d3::t_bbf30c021e8d1e 35-45,88-92
+lang/cnr/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/da/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+app/Http/Controllers/Auth/ConfirmablePasswordController.php
+  s_4b9dc6ab6b25d3::t_3810522c5f1e71 74-80,85
+  s_4b9dc6ab6b25d3::t_7a44bda7adb2bf 6-7,11-15,17,19,21-26,30-31,33,35-47,63-73,81-84,86-97,99
+lang/pt/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+app/Support/Auth/SocialIdentityNormalizer.php
+  s_4b9dc6ab6b25d3::t_1b883753ec907f 57-65,75
+lang/hr/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/de/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/id/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/cnr/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/ar/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 61-68,96
+lang/ka/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/zh/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+tests/Feature/Auth/SignInProviderSwitchesTest.php
+  s_4b9dc6ab6b25d3::t_3a7928ad72b2ef 304,324
+lang/bg/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/fr/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/hr/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/nl/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+routes/auth.php
+  s_4b9dc6ab6b25d3::t_96178c69843e3b 89-95
+lang/uk/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+app/Actions/Users/UpdateUserAccountAction.php
+  s_4b9dc6ab6b25d3::t_7be901c7b9ec71 116-118,120-124
+  s_4b9dc6ab6b25d3::t_830471a0fe6c23 12,17
+  s_4b9dc6ab6b25d3::t_5ed58a1924a129 22-23
+tests/Feature/Auth/UnconfirmedAccountSignInIdentityTest.php
+  s_4b9dc6ab6b25d3::t_201415cce4eb8d 1-3,5-159
+  s_4b9dc6ab6b25d3::t_342573cf6afe34 4
+lang/zh/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+resources/views/auth/confirm-password.blade.php
+  s_4b9dc6ab6b25d3::t_411e0183a586ae 63,66-76
+  s_4b9dc6ab6b25d3::t_ed305384e0fe61 1-6,8-11,13-14,16-18,20-23,25-26,28-36,38-62,64-65,77-79
+tests/Feature/Auth/SocialLoginTest.php
+  s_4b9dc6ab6b25d3::t_9dc81fcf426bab 240,242,249,251,265-270
+app/Actions/Profile/UpdateUserIdentityAction.php
+  s_4b9dc6ab6b25d3::t_ea0e937e5cb042 8,12,16-23,39,53,56-57,71-72,75,80,82,87,94-95,108
+  s_4b9dc6ab6b25d3::t_f6302aa41e5f81 14,58-70,73-74
+lang/fr/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/mk/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/ms/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/hi/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/pt/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/sq/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+tests/Feature/Auth/ConfirmItIsYouTest.php
+  s_4b9dc6ab6b25d3::t_b11a0d245c6eee 1-2,4-9,11-12,14-230,242
+  s_4b9dc6ab6b25d3::t_f6302aa41e5f81 3,10,13,231-241
+lang/sk/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/sr/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/ja/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/cs/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/es/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/hr/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/en/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/ja/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/ms/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/ar/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/ro/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+app/Exceptions/Auth/SocialAuthenticationException.php
+  s_4b9dc6ab6b25d3::t_f08fe978e18263 103-112
+  s_4b9dc6ab6b25d3::t_572343ba7fc12e 113-121
+lang/bn/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/he/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 82
+docs/dev/social-login.md
+  s_4b9dc6ab6b25d3::t_490942acc9833b 99-113
+  s_4b9dc6ab6b25d3::t_e1ed437080adc5 122,150-158,218-222,228-257,274-282,295-296
+lang/ru/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/uk/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/is/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+tests/Feature/Auth/SocialAccountClaimTest.php
+  s_4b9dc6ab6b25d3::t_9dc81fcf426bab 31,34,390
+lang/fil/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/lt/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/lv/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/nl/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/sq/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+tests/Pest.php
+  s_4b9dc6ab6b25d3::t_874e953e614f08 8416-8428
+  s_4b9dc6ab6b25d3::t_3a7928ad72b2ef 131,8415,8429-8437
+lang/bn/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/bs/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/fr/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/ms/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/el/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/sk/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/th/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/vi/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/sr/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+app/Support/Auth/RecentConfirmation.php
+  s_4b9dc6ab6b25d3::t_1af0f4b20d7783 1-53
+lang/en/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/fil/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/hu/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/id/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/nb/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/sr/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/zh/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/fi/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+lang/sv/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+app/Actions/Auth/ClaimAccountWithVerifiedEmailAction.php
+  s_4b9dc6ab6b25d3::t_07612c8d9deb83 41,102
+lang/es/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+lang/sv/profile.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 80
+tests/Feature/Traffic/AccountAttributionTest.php
+  s_4b9dc6ab6b25d3::t_8db6842b48f750 17
+  s_4b9dc6ab6b25d3::t_dd23d3408217cb 188,192,198-207
+  s_4b9dc6ab6b25d3::t_3a7928ad72b2ef 214-215
+lang/lv/mail.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 36-42
+lang/hi/auth.php
+  s_4b9dc6ab6b25d3::t_0e203ca8c28146 59-66,94
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "b2d22266332dc008950d9df16ee606c37f97f595",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
