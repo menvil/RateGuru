@@ -1,0 +1,153 @@
+<?php
+
+use App\Actions\Profile\AnonymizeUserAccountAction;
+use App\Enums\GameAudience;
+use App\Enums\GameEventType;
+use App\Models\AccountAttribution;
+use App\Models\AccountBrowser;
+use App\Models\AnalyticsGamePid;
+use App\Models\AnalyticsPerson;
+use App\Models\AnalyticsPid;
+use App\Models\AnalyticsVisit;
+use App\Models\GameAssignment;
+use App\Models\GameAttempt;
+use App\Models\GameEvent;
+use App\Models\GameTrafficPeriod;
+use App\Models\TrafficVisit;
+use App\Models\User;
+use App\Queries\Games\GameMetricsQuery;
+use App\Support\Analytics\AnalyticsVisitRow;
+use App\Support\Games\Analytics\GameMetricsScope;
+use Carbon\CarbonImmutable;
+
+/*
+ * A deleted account's browsers keep their visitor cookie, and games, the
+ * traffic tracker and Analytics keep its hash. Deleting the account gives
+ * each of those browsers a new hash everywhere it is stored: nothing ties the
+ * cookie to the history any more, and every count reads as it did.
+ */
+
+beforeEach(function () {
+    $this->travelTo(CarbonImmutable::parse('2026-11-15 12:00:00'));
+});
+
+/**
+ * A browser's game: an assignment it holds, an attempt with an event, and a
+ * share it clicked outside any attempt — each carrying the browser's hash.
+ *
+ * @return array{assignment: GameAssignment, attempt: GameAttempt}
+ */
+function browserPlayed(string $hash, ?User $claimedBy = null): array
+{
+    $attempt = GameAttempt::factory()->completed()->create(['visitor_hash' => $hash, 'user_id' => $claimedBy?->id, 'started_at' => '2026-11-15 10:00:00']);
+    $assignment = GameAssignment::query()->forceCreate([
+        'game_id' => $attempt->game_id, 'audience' => GameAudience::Anonymous, 'visitor_hash' => $hash, 'active_key' => 'v:'.$hash,
+        'version_id' => $attempt->version_id, 'period_id' => GameTrafficPeriod::factory()->create(['game_id' => $attempt->game_id])->id,
+        'assigned_at' => '2026-11-15 10:00:00', 'last_seen_at' => '2026-11-15 10:00:00',
+    ]);
+    $attempt->forceFill(['assignment_id' => $assignment->id])->save();
+
+    foreach ([[GameEventType::View, null], [GameEventType::Started, $attempt->id], [GameEventType::ShareClicked, null]] as [$type, $attemptId]) {
+        (new GameEvent)->forceFill([
+            'game_id' => $attempt->game_id, 'version_id' => $attempt->version_id, 'attempt_id' => $attemptId,
+            'assignment_id' => $type === GameEventType::ShareClicked ? null : $assignment->id,
+            'audience' => GameAudience::Anonymous, 'user_id' => $attemptId !== null ? $claimedBy?->id : null,
+            'visitor_hash' => $hash, 'type' => $type, 'occurred_at' => '2026-11-15 10:00:00',
+        ])->save();
+    }
+
+    return ['assignment' => $assignment, 'attempt' => $attempt];
+}
+
+/** Every row anywhere that still names this browser hash, by table. */
+function rowsNamingBrowser(string $hash): array
+{
+    $key = AnalyticsVisitRow::key($hash);
+
+    return array_filter([
+        'game_attempts' => GameAttempt::query()->where('visitor_hash', $hash)->count(),
+        'game_events' => GameEvent::query()->where('visitor_hash', $hash)->count(),
+        'game_assignments' => GameAssignment::query()->where('visitor_hash', $hash)->orWhere('active_key', 'v:'.$hash)->count(),
+        'traffic_visits' => TrafficVisit::query()->where('visitor_hash', $hash)->count(),
+        'analytics_visits' => AnalyticsVisit::query()->where('visitor_hash', $hash)->orWhere('visitor_key', $key)->count(),
+        'analytics_pids' => AnalyticsPid::query()->whereKey($key)->count(),
+        'analytics_people' => AnalyticsPerson::query()->whereKey($key)->count(),
+        'analytics_game_pids' => AnalyticsGamePid::query()->whereKey($hash)->count(),
+        'account_browsers' => AccountBrowser::query()->where('visitor_hash', $hash)->count(),
+        'account_attributions' => AccountAttribution::query()->where('visitor_hash', $hash)->count(),
+    ]);
+}
+
+it('gives a deleted account\'s browser a new hash everywhere, the same one in every table, and leaves other browsers alone', function () {
+    $member = User::factory()->create();
+    $hash = hash('sha256', 'members-browser');
+    $other = hash('sha256', 'someone-elses-browser');
+
+    $played = browserPlayed($hash, claimedBy: $member);
+    browserPlayed($other);
+    analyticsVisit('members-browser', ['game_id' => $played['attempt']->game_id]);
+    analyticsVisit('someone-elses-browser', ['game_id' => $played['attempt']->game_id]);
+    AccountBrowser::factory()->create(['user_id' => $member->id, 'visitor_hash' => $hash]);
+    AccountAttribution::factory()->confirmed()->create(['user_id' => $member->id, 'visitor_hash' => $hash]);
+    AnalyticsGamePid::query()->insert([['visitor_hash' => $hash, 'pid' => 7], ['visitor_hash' => $other, 'pid' => 8]]);
+    fillAnalyticsRollup();
+
+    $otherRows = rowsNamingBrowser($other);
+    $pid = AnalyticsPid::query()->whereKey(AnalyticsVisitRow::key($hash))->value('pid');
+    $firstDay = AnalyticsPerson::query()->whereKey(AnalyticsVisitRow::key($hash))->value('first_day');
+
+    app(AnonymizeUserAccountAction::class)->execute($member);
+
+    expect(rowsNamingBrowser($hash))->toBe([])
+        ->and(rowsNamingBrowser($other))->toBe($otherRows);
+
+    // One new hash, carried by every row the old one was.
+    $new = (string) TrafficVisit::query()->where('visitor_hash', '!=', $other)->value('visitor_hash');
+    $newKey = AnalyticsVisitRow::key($new);
+
+    expect($new)->toMatch('/^[0-9a-f]{64}$/')
+        ->and(GameAttempt::query()->whereKey($played['attempt']->id)->value('visitor_hash'))->toBe($new)
+        ->and(GameEvent::query()->where('visitor_hash', $new)->count())->toBe(3)
+        ->and($played['assignment']->fresh()->only(['visitor_hash', 'active_key']))->toBe(['visitor_hash' => $new, 'active_key' => 'v:'.$new])
+        ->and(AnalyticsVisit::query()->where('visitor_key', $newKey)->value('visitor_hash'))->toBe($new)
+        ->and(AnalyticsPid::query()->whereKey($newKey)->value('pid'))->toBe($pid, 'the person keeps their number in the precomputed cells')
+        ->and(AnalyticsPerson::query()->whereKey($newKey)->value('first_day'))->toBe($firstDay)
+        ->and(AnalyticsGamePid::query()->whereKey($new)->value('pid'))->toBe(7);
+});
+
+it('changes no count a game\'s Analytics shows', function () {
+    $member = User::factory()->create();
+    $played = browserPlayed(hash('sha256', 'members-browser'), claimedBy: $member);
+    $gameId = (int) $played['attempt']->game_id;
+    foreach (['a', 'b'] as $guest) {
+        $attempt = GameAttempt::factory()->completed()->create(['version_id' => $played['attempt']->version_id, 'visitor_hash' => hash('sha256', $guest), 'started_at' => '2026-11-15 10:00:00']);
+        (new GameEvent)->forceFill([
+            'game_id' => $gameId, 'version_id' => $attempt->version_id, 'attempt_id' => null, 'assignment_id' => null,
+            'audience' => GameAudience::Anonymous, 'visitor_hash' => hash('sha256', $guest), 'type' => GameEventType::View, 'occurred_at' => '2026-11-15 10:00:00',
+        ])->save();
+    }
+    AccountBrowser::factory()->create(['user_id' => $member->id, 'visitor_hash' => hash('sha256', 'members-browser')]);
+
+    $scope = new GameMetricsScope($gameId, GameAudience::Anonymous, CarbonImmutable::parse('2026-11-01'), CarbonImmutable::parse('2026-11-30'));
+    $before = [app(GameMetricsQuery::class)->visitors($scope), app(GameMetricsQuery::class)->funnels($scope)];
+
+    app(AnonymizeUserAccountAction::class)->execute($member);
+    app()->forgetScopedInstances();
+
+    expect([app(GameMetricsQuery::class)->visitors($scope), app(GameMetricsQuery::class)->funnels($scope)])->toEqual($before)
+        ->and($before[0])->toBe(3);
+});
+
+it('forgets every browser an account is known by, each with a hash of its own', function () {
+    $member = User::factory()->create();
+    $browsers = [hash('sha256', 'phone'), hash('sha256', 'laptop')];
+    browserPlayed($browsers[0], claimedBy: $member);
+    AccountBrowser::factory()->create(['user_id' => $member->id, 'visitor_hash' => $browsers[1]]);
+    analyticsVisit('laptop');
+
+    app(AnonymizeUserAccountAction::class)->execute($member);
+
+    expect(rowsNamingBrowser($browsers[0]))->toBe([])
+        ->and(rowsNamingBrowser($browsers[1]))->toBe([])
+        ->and(GameAttempt::query()->value('visitor_hash'))->not->toBe(TrafficVisit::query()->value('visitor_hash'));
+});

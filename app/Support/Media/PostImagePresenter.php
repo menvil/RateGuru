@@ -13,6 +13,7 @@ use App\Models\Post;
 use App\Services\Media\MediaLocation;
 use App\Services\Media\MediaStorage;
 use App\Services\Media\MediaUrlResolver;
+use App\Services\Media\ModerationMediaUrlResolver;
 use Illuminate\Support\Collection;
 
 /**
@@ -62,6 +63,16 @@ final class PostImagePresenter
         private readonly MediaUrlResolver $resolver,
         private readonly MediaStorage $storage,
     ) {}
+
+    /**
+     * The same presenter for a moderation page: a picture withdrawn from the
+     * public disk is shown at the address that serves it to moderators alone
+     * (ModerationMediaUrlResolver), so a hidden post still shows what it is.
+     */
+    public function forModeration(): self
+    {
+        return new self(new ModerationMediaUrlResolver($this->resolver), $this->storage);
+    }
 
     public function url(Post $post): ?string
     {

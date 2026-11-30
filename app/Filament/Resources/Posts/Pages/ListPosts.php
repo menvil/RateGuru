@@ -443,7 +443,7 @@ final class ListPosts extends Page
             // The language the post was read as, and how surely — or none yet (docs/architecture/language-ranking.md).
             'meta' => '#'.$post->id.($post->category !== null ? ' · '.$post->category->name : '')
                 .' · '.($post->language !== null ? $post->language.' '.round(100 * (float) $post->language_share).'%' : 'no language'),
-            'thumbnail' => app(PostImagePresenter::class)->thumbnailUrl($post),
+            'thumbnail' => app(PostImagePresenter::class)->forModeration()->thumbnailUrl($post),
             'hasImage' => $post->imageAsset !== null,
             // A video or animation: its thumbnail is its poster.
             'isVideo' => $post->imageAsset !== null && $post->imageAsset->media_type !== MediaType::Image,
@@ -542,10 +542,11 @@ final class ListPosts extends Page
         // Its variants too: a video's picture is its poster, a variant.
         $post = $this->viewing !== null ? $this->find($this->viewing)?->loadMissing('imageAsset.variants') : null;
         $asset = $post?->imageAsset;
-        $url = $post !== null ? app(PostImagePresenter::class)->url($post) : null;
+        $presenter = app(PostImagePresenter::class)->forModeration();
+        $url = $post !== null ? $presenter->url($post) : null;
         // A video plays its master here, its poster shown until it starts —
         // also when the poster's file is missing: the video still opens.
-        $video = $post !== null ? app(PostImagePresenter::class)->video($post, PostImageContext::Fullscreen) : null;
+        $video = $post !== null ? $presenter->video($post, PostImageContext::Fullscreen) : null;
 
         if ($post === null || $asset === null || ($url === null && $video === null)) {
             return null;

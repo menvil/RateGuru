@@ -54,8 +54,11 @@ one, the line says so.
   replaced; follows, saves, social accounts, browsers, notifications, sessions
   and reset tokens deleted; the avatar's files purged after 7 days. Kept and
   shown as "Deleted user": posts, comments, votes, reports, post media, game
-  plays (with their user and browser hash), attribution (browser hash
-  emptied), activity days (400 days), moderation logs.
+  plays (with their user), attribution (browser hash emptied), activity days
+  (400 days), moderation logs. The hash of each browser the account was
+  known by is replaced everywhere it is kept — games, visits, Analytics —
+  with a new random one, so the visitor cookie left in the browser no longer
+  leads to the account's history; counts are unchanged.
 - **No self-service data export** exists.
 - **Sign-up and last visit place** (`app/Actions/Users/RecordMemberPlaceAction.php`,
   `app/Support/Privacy/IpAddressHash.php`): country and city from the local IP
@@ -86,9 +89,9 @@ one, the line says so.
 - **Notifications**: kept until the account is deleted — no purge.
 - **Reports** (reason and free-text message) and **moderation logs**: kept
   indefinitely, staff only. No dedicated DMCA flow: copyright is a report
-  reason. Once a moderator finalises a post's removal, its picture leaves the
-  public disk at once (`MediaLifecycleService::withdraw()`), kept privately
-  until the post is purged.
+  reason. Once a moderator hides or rejects a post, its picture leaves the
+  public disk at once (`MediaLifecycleService::withdraw()`), kept privately —
+  moderators still see it — until the post is restored or purged.
 - **Contact form** (`app/Actions/Contact/SendContactMessageAction.php`): name,
   email, subject and message mailed to the admins; not stored in a table, but
   held in the queue and, should delivery fail, in `failed_jobs` — pruned after

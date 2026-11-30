@@ -275,9 +275,10 @@ final class MediaLifecycleService
 
     /**
      * Takes a picture off the public disk once nothing may show it any more —
-     * a moderator finalised the removal of the post it belongs to (Finalize-
-     * PostRemovalAction) — so its address stops answering at once, rather
-     * than whenever the post is purged. The files move to the private disk
+     * a moderator hid or rejected the post it belongs to, or finalised its
+     * removal (HidePostAction, RejectPostAction, FinalizePostRemovalAction) —
+     * so its address stops answering at once, rather than whenever the post
+     * is purged. A hidden post restored brings it back (reinstate()). The files move to the private disk
      * under WITHDRAWN_DIRECTORY and the rows follow them, the asset made
      * private: nothing is deleted here, so the media's own records stay whole
      * (media:audit finds every file where its row says), a removal kept as
@@ -368,6 +369,95 @@ final class MediaLifecycleService
     }
 
     /**
+     * Puts a withdrawn picture back on the public disk, at the address it had,
+     * once something may show it again — a moderator restored the hidden post
+     * it belongs to (RestorePostAction). The reverse of withdraw(), in the same
+     * order: copies first, then moves the rows in one transaction, the asset
+     * made public, then deletes the private copies; a failure before the rows
+     * move takes the public copies back and leaves everything as it was. Left
+     * as it is when nothing may show it, when it was never withdrawn, or when
+     * the purge holds its lock.
+     *
+     * @return bool whether it is on the public disk now
+     */
+    public function reinstate(MediaAsset $asset): bool
+    {
+        $public = (string) config('media.disks.public');
+        $private = (string) config('media.disks.private');
+        $prefix = self::WITHDRAWN_DIRECTORY.'/';
+        $lock = $this->purgeLock($asset->id);
+
+        if (! $lock->get()) {
+            return false;
+        }
+
+        try {
+            $fresh = MediaAsset::withTrashed()->with('variants')->find($asset->id);
+
+            if ($fresh === null) {
+                return false;
+            }
+
+            if ($fresh->disk !== $private || ! str_starts_with((string) $fresh->path, $prefix)) {
+                return $fresh->visibility === MediaVisibility::Public;
+            }
+
+            if (! $this->referenceChecker->isServedBeyondRemovedPosts($fresh)) {
+                return false;
+            }
+
+            // Each file: where it is, where it goes back to, and the row that names it.
+            $moves = [];
+
+            foreach ([$fresh, ...$fresh->variants] as $row) {
+                if ($row->disk === $private && str_starts_with((string) $row->path, $prefix)) {
+                    $moves[] = [new MediaLocation($row->disk, $row->path), new MediaLocation($public, substr((string) $row->path, strlen($prefix))), $row];
+                }
+            }
+
+            $copied = [];
+
+            try {
+                foreach ($moves as [$from, $to]) {
+                    if ($this->storage->exists($from)) {
+                        $this->copy($from, $to, MediaVisibility::Public);
+                        $copied[] = $to;
+                    }
+                }
+
+                DB::transaction(function () use ($moves): void {
+                    foreach ($moves as [, $to, $row]) {
+                        $row->forceFill(['disk' => $to->disk, 'path' => $to->path, ...($row instanceof MediaAsset ? ['visibility' => MediaVisibility::Public] : [])])->save();
+                    }
+                });
+            } catch (Throwable $exception) {
+                foreach ($copied as $location) {
+                    try {
+                        $this->storage->deleteIfExists($location);
+                    } catch (Throwable) {
+                        // The copy stays behind, unnamed: media:audit finds it as an orphan.
+                    }
+                }
+
+                throw $exception;
+            }
+
+            foreach ($moves as [$from]) {
+                try {
+                    $this->storage->deleteIfExists($from);
+                } catch (Throwable $exception) {
+                    // The rows already name the public copy: the private one left behind is an orphan media:audit finds.
+                    report($exception);
+                }
+            }
+
+            return true;
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
      * Deletes the public copies a withdrawal could not, of a picture whose
      * rows already name the private copies: each withdrawn file's public
      * place is its path under the withdrawn directory, on the public disk.
@@ -396,7 +486,7 @@ final class MediaLifecycleService
     }
 
     /** A file copied from one disk to another, through a local file: the storage writes from a path. */
-    private function copy(MediaLocation $from, MediaLocation $to): void
+    private function copy(MediaLocation $from, MediaLocation $to, MediaVisibility $visibility = MediaVisibility::Private): void
     {
         $local = tempnam(sys_get_temp_dir(), 'rg-withdraw-');
 
@@ -406,7 +496,7 @@ final class MediaLifecycleService
 
         try {
             $this->storage->copyToFile($from, $local);
-            $this->storage->putFile($to, $local, MediaVisibility::Private);
+            $this->storage->putFile($to, $local, $visibility);
         } finally {
             @unlink($local);
         }

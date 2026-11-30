@@ -3,6 +3,7 @@
 namespace App\Actions\Moderation;
 
 use App\Actions\Moderation\Concerns\LocksAndAuthorizesPostModeration;
+use App\Actions\Moderation\Concerns\MovesPostPictures;
 use App\Enums\ModerationActionType;
 use App\Enums\PostStatus;
 use App\Exceptions\Moderation\CannotModeratePostException;
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 final class RejectPostAction
 {
     use LocksAndAuthorizesPostModeration;
+    use MovesPostPictures;
 
     public function __construct(
         private readonly CreateModerationLogAction $createModerationLog,
@@ -54,5 +56,7 @@ final class RejectPostAction
 
             $post->setRawAttributes($locked->getAttributes(), true);
         });
+
+        $this->withdrawPictureAfterCommit($post);
     }
 }

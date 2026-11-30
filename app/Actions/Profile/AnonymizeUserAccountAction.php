@@ -46,6 +46,7 @@ final class AnonymizeUserAccountAction
         private readonly MediaLifecycleService $lifecycleService,
         private readonly DomainLogger $logger,
         private readonly MarkAnalyticsPeriodHourAction $periodHours,
+        private readonly ForgetAccountBrowsersAction $forgetBrowsers,
     ) {}
 
     public function execute(User $user): void
@@ -137,9 +138,12 @@ final class AnonymizeUserAccountAction
             SocialAccount::query()->where('user_id', $locked->id)->delete();
 
             // The browsers the tracker knew the account by: nothing may tie
-            // a visitor's cookie to the person once the account is gone. What
-            // the account was credited to stays, as the anonymous count it
-            // already is, without the browser.
+            // a visitor's cookie to the person once the account is gone. Each
+            // is given a new hash wherever games, the tracker and Analytics
+            // keep it, so the counts stay and the way back from the browser
+            // goes. What the account was credited to stays, as the anonymous
+            // count it already is, without the browser.
+            $this->forgetBrowsers->execute((int) $locked->id);
             AccountBrowser::query()->where('user_id', $locked->id)->delete();
             AccountAttribution::query()->where('user_id', $locked->id)->update(['visitor_hash' => null]);
 

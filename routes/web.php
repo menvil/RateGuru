@@ -5,6 +5,7 @@ use App\Http\Controllers\Games\GameResultController;
 use App\Http\Controllers\Games\PlayGamePageController;
 use App\Http\Controllers\Games\ShareGameResultController;
 use App\Http\Controllers\Locale\ChangeLocaleController;
+use App\Http\Controllers\Moderation\WithdrawnMediaController;
 use App\Http\Controllers\Privacy\MeasurementChoiceController;
 use App\Http\Controllers\Profile\ConnectedAccountController;
 use App\Http\Controllers\ProfileController;
@@ -78,6 +79,13 @@ Route::get('/games/{game}/preview', PreviewGame::class)
     ->whereNumber('game')
     ->middleware(['auth', 'can:manage-games'])
     ->name('games.preview');
+
+// The picture of a post a moderator took out of view, for moderators alone:
+// off the public disk, so its public address no longer answers.
+Route::get('/moderation/withdrawn-media/{path}', WithdrawnMediaController::class)
+    ->where('path', '.+')
+    ->middleware(['auth', 'can:moderate-content'])
+    ->name('moderation.withdrawn-media');
 
 Route::get('/about', [StaticPageController::class, 'about'])->name('pages.about');
 Route::get('/privacy', [StaticPageController::class, 'privacy'])->name('pages.privacy');

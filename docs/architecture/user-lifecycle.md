@@ -282,9 +282,10 @@ row. `AnonymizeUserAccountAction` turns it into an irreversible tombstone:
 | Reports | retain (moderation evidence) |
 | Post media | retain |
 | Post saves | delete |
-| Game attempts (Growth → Games) | retain, as the game's anonymous history |
+| Game attempts (Growth → Games) | retain, as the game's anonymous history — under a new browser hash (below) |
 | Emails left on a game's Email Capture step by attempts that became the account's | delete |
 | The browsers the tracker knew the account by (`account_browsers`) | delete |
+| The hash of each browser the account is known by — through the tracker, its credited sign-up or the games it played — wherever games, the tracker and Analytics keep it (`game_attempts`, `game_events`, `game_assignments`, `traffic_visits`, `analytics_visits`, `analytics_pids`, `analytics_people`, `analytics_game_pids`) | replace with a new random hash, one per browser and the same in every table (`ForgetAccountBrowsersAction`): every count stays as it was and Analytics' people keep their numbers in its cells, but the cookie still in the browser no longer leads to the history, and the browser's later visits start a history of their own |
 | What the tracker credited the account to (`account_attributions`) | retain, without the browser's hash: it is already an anonymous count |
 | The days the account did something on the site (`user_activity_days`) | retain, as the anonymous history the account's cohort is counted from; gone after 400 days (`traffic:purge-expired`) |
 | The segments of a paid source an administrator made or last changed (`traffic_segments`) | retain, naming the tombstone |
