@@ -217,6 +217,14 @@ return [
         ],
     ],
     'theme' => 'Тема',
+    'content_mode' => [
+        'label' => 'Prikaži',
+        'title' => 'Šta prikazuje fid',
+        'description' => 'Sve objave, samo one prikladne za posao ili one koje to nisu. Čuva se u ovom pregledaču i na vašem nalogu.',
+        'all' => 'Sve',
+        'sfw' => 'SFW',
+        'nsfw' => 'NSFW',
+    ],
     'settings' => [
         'language' => 'Језик',
         'language_description' => 'Изабери жељени језик интерфејса.',

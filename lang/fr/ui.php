@@ -217,6 +217,14 @@ return [
         ],
     ],
     'theme' => 'Thème',
+    'content_mode' => [
+        'label' => 'Afficher',
+        'title' => 'Ce que montre le fil',
+        'description' => 'Toutes les publications, seulement celles adaptées au travail ou celles qui ne le sont pas. Enregistré dans ce navigateur et sur votre compte.',
+        'all' => 'Tout',
+        'sfw' => 'SFW',
+        'nsfw' => 'NSFW',
+    ],
     'settings' => [
         'language' => 'Langue',
         'language_description' => 'Choisissez la langue de l\'interface.',

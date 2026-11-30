@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Queries\Categories\ActiveCategorySlugsQuery;
 use App\Queries\Feed\MatchedUsersQuery;
 use App\Services\Feed\FeedPostDeletionService;
+use App\Support\Feed\ContentModePreference;
 use App\Support\Feed\FeedAddress;
 use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Settings\ProjectSettingsManager;
@@ -54,6 +55,9 @@ class FeedPage extends Component
     #[Url(as: 'mode', except: '')]
     public string $mode = '';
 
+    /** What a switcher on this page chose since it was opened; empty until one does. */
+    public string $chosenMode = '';
+
     public ?int $selectedPostId = null;
 
     public ?string $deleteError = null;
@@ -69,7 +73,13 @@ class FeedPage extends Component
     public function mount(): void
     {
         // One of the modes, or nothing: anything else reads as the default.
+        // One asked for by the address is kept in this browser too: someone
+        // who came by a link to the SFW feed stays in it as they browse.
         $this->mode = FeedContentMode::tryFromInput($this->mode)->value ?? '';
+
+        if ($this->mode !== '') {
+            app(ContentModePreference::class)->rememberInBrowser(FeedContentMode::from($this->mode));
+        }
         $this->normalizeSort();
         $this->normalizeFilters();
         $this->normalizeFeed();
@@ -288,6 +298,34 @@ class FeedPage extends Component
      * leads. The sort stays only when it is not the default one, as the
      * address carries it.
      */
+    /** The mode this feed shows: the address's, a switcher's, the visitor's own, or the site's. */
+    public function effectiveMode(): string
+    {
+        if ($this->mode !== '') {
+            return $this->mode;
+        }
+
+        if ($this->chosenMode !== '') {
+            return $this->chosenMode;
+        }
+
+        $user = auth()->user();
+
+        return app(ContentModePreference::class)->current(request(), $user instanceof User ? $user : null)->value;
+    }
+
+    /** A switcher on the page chose: the feed follows it, and its address no longer names another. */
+    #[On('content-mode-changed')]
+    public function followContentMode(mixed $mode = null): void
+    {
+        $chosen = is_string($mode) ? FeedContentMode::tryFrom($mode) : null;
+
+        if ($chosen !== null) {
+            $this->mode = '';
+            $this->chosenMode = $chosen->value;
+        }
+    }
+
     public function urlWithoutTag(): string
     {
         return (new FeedAddress([

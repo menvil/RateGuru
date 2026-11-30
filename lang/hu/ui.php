@@ -217,6 +217,14 @@ return [
         ],
     ],
     'theme' => 'Téma',
+    'content_mode' => [
+        'label' => 'Megjelenítés',
+        'title' => 'Mit mutat a hírfolyam',
+        'description' => 'Az összes bejegyzés, csak a munkahelyen is vállalhatók, vagy azok, amelyek nem. Ebben a böngészőben és a fiókodban tároljuk.',
+        'all' => 'Mind',
+        'sfw' => 'SFW',
+        'nsfw' => 'NSFW',
+    ],
     'settings' => [
         'language' => 'Nyelv',
         'language_description' => 'Válaszd ki, milyen nyelven szeretnéd használni a felületet.',

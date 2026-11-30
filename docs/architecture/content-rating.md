@@ -311,16 +311,36 @@ content mode (`App\Enums\FeedContentMode`):
 | `sfw` | posts rated SFW only |
 | `all` | every post |
 
-- **The default** is `feed.content_mode` (`nsfw`).
-- **Another mode:** a page asks for it with `?mode=all`, `?mode=sfw` or
-  `?mode=nsfw`. Anything else is the default.
-- **The feed keeps the mode** on its own links: the sidebar's sorts,
+Which mode a feed shows, the first that applies:
+
+1. **The address's:** `?mode=all`, `?mode=sfw` or `?mode=nsfw`. Anything else
+   is ignored. A mode asked for this way is also kept as the visitor's
+   choice, below: someone who came by a link to the SFW feed stays in it.
+2. **The visitor's choice** (`App\Support\Feed\ContentModePreference`): the
+   `rg_content_mode` cookie (a year, listed on the cookies page), then, for a
+   member, `users.content_mode`.
+3. **The default:** `feed.content_mode` (`nsfw`).
+
+- **Choosing:** the content mode switcher (`App\Livewire\Feed\ContentModeSwitcher`)
+  is in the header, as a button naming the mode that opens the three — a
+  menu under it, and on a phone a sheet from the bottom of the screen. The
+  header shows it where the row has room beside the brand (`header-fit.js`,
+  see `docs/mobile/mobile-ux-guidelines.md`), and always from `lg`; the
+  drawer holds it below `lg`, and the account's settings hold it too. A
+  choice writes the cookie and, for a member, the account
+  (`UpdateContentModePreferenceAction`, never a tombstone); every switcher on
+  the page and the feed follow it at once (`content-mode-changed`), and the
+  feed's address drops a `?mode=` it no longer shows.
+- **Signing in** (`SyncContentModeOnSignIn`): the browser takes the mode the
+  account chose; an account that chose none takes the browser's. The cookie
+  comes before the account afterwards, so a browser that is still signed in
+  keeps its own choice until it chooses again or signs in again.
+- **The feed keeps a `?mode=`** on its own links: the sidebar's sorts,
   categories, tags and Following (`FeedAddress`), the chip that removes a tag,
   and the tag and category links inside posts (`feed-links.js`). It applies
   the mode to its pages, its strong posts from other languages and their
-  candidates, and the hot floor. Links that leave the feed, to a post or a
-  profile, do not carry it yet; a member's or visitor's own setting is to
-  come.
+  candidates, and the hot floor.
+- **A post opened directly**, by its own address, is shown whatever the mode.
 - **A member's own posts** are never hidden from them in the feed.
 - **A profile** shows every post of its author, whatever the mode.
 - **Indexes:** on PostgreSQL each narrowing mode has a partial index of its

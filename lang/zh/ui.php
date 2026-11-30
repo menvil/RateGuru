@@ -217,6 +217,14 @@ return [
         ],
     ],
     'theme' => '主题',
+    'content_mode' => [
+        'label' => '显示',
+        'title' => '动态显示的内容',
+        'description' => '所有帖子、仅适合工作场合的帖子，或不适合的帖子。保存在此浏览器和你的账户中。',
+        'all' => '全部',
+        'sfw' => 'SFW',
+        'nsfw' => 'NSFW',
+    ],
     'settings' => [
         'language' => '语言',
         'language_description' => '选择您偏好的界面语言。',

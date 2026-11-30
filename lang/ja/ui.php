@@ -217,6 +217,14 @@ return [
         ],
     ],
     'theme' => 'テーマ',
+    'content_mode' => [
+        'label' => '表示',
+        'title' => 'フィードに表示する内容',
+        'description' => 'すべての投稿、職場で見ても安全な投稿のみ、または安全でない投稿。このブラウザとアカウントに保存されます。',
+        'all' => 'すべて',
+        'sfw' => 'SFW',
+        'nsfw' => 'NSFW',
+    ],
     'settings' => [
         'language' => '言語',
         'language_description' => '表示言語を選択してください。',

@@ -138,8 +138,8 @@
                 :sort="$sort"
                 :following-only="$this->isFollowingFeed()"
                 :selected-post-id="$selectedPostId"
-                :mode="$mode"
-                :key="'feed-'.md5(json_encode([$search, $tag, $category, $ratings, $sort, $feed, $mode]))"
+                :mode="$this->effectiveMode()"
+                :key="'feed-'.md5(json_encode([$search, $tag, $category, $ratings, $sort, $feed, $this->effectiveMode()]))"
             />
         </section>
 

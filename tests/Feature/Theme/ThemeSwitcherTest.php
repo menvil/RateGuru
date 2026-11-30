@@ -4,21 +4,40 @@ use App\Livewire\Theme\ThemeSwitcher;
 use App\Models\ProjectSettings;
 use App\Models\User;
 
-it('renders the theme switcher on the feed with a test id for every option', function () {
+it('renders the theme switcher on the feed: the header\'s one button, and a test id for every option in the menu', function () {
     $this->get(route('feed'))
         ->assertSee('data-testid="theme-switcher"', false)
+        ->assertSee('data-testid="theme-cycle"', false)
         ->assertSee('data-testid="theme-option-system"', false)
         ->assertSee('data-testid="theme-option-light"', false)
-        ->assertSee('data-testid="theme-option-dark"', false)
-        ->assertSee('rg-surface', false);
+        ->assertSee('data-testid="theme-option-dark"', false);
 });
 
 it('mounts for a guest with the system preference and a label on every option', function () {
-    Livewire\Livewire::test(ThemeSwitcher::class)
+    Livewire\Livewire::test(ThemeSwitcher::class, ['layout' => 'dropdown'])
         ->assertSet('preference', 'system')
         ->assertSee('aria-label="System"', false)
         ->assertSee('aria-label="Light"', false)
         ->assertSee('aria-label="Dark"', false);
+});
+
+it('gives the header one button, naming the theme in use and moving to the next, round again after the last', function (string $preference, string $next) {
+    Livewire\Livewire::actingAs(User::factory()->create(['theme_preference' => $preference]))
+        ->test(ThemeSwitcher::class)
+        ->assertSee('aria-label="Theme: '.ucfirst($preference).'"', false)
+        ->assertSee('data-theme-next="'.$next.'"', false)
+        ->assertDontSee('data-testid="theme-option-', false);
+})->with([
+    'system' => ['system', 'light'],
+    'light' => ['light', 'dark'],
+    'dark' => ['dark', 'system'],
+]);
+
+it('moves the header\'s button on to the next theme once it is chosen', function () {
+    Livewire\Livewire::test(ThemeSwitcher::class)
+        ->assertSee('data-theme-next="light"', false)
+        ->call('setThemePreference', 'light')
+        ->assertSee('data-theme-next="dark"', false);
 });
 
 it('shows a theme chosen in another switcher on the page', function () {

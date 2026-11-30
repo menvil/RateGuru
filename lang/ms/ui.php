@@ -217,6 +217,14 @@ return [
         ],
     ],
     'theme' => 'Tema',
+    'content_mode' => [
+        'label' => 'Tunjukkan',
+        'title' => 'Apa yang dipaparkan suapan',
+        'description' => 'Semua siaran, hanya yang selamat untuk kerja, atau yang tidak. Disimpan dalam pelayar ini dan pada akaun anda.',
+        'all' => 'Semua',
+        'sfw' => 'SFW',
+        'nsfw' => 'NSFW',
+    ],
     'settings' => [
         'language' => 'Bahasa',
         'language_description' => 'Pilih bahasa antara muka pilihan anda.',

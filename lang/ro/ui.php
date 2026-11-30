@@ -217,6 +217,14 @@ return [
         ],
     ],
     'theme' => 'Temă',
+    'content_mode' => [
+        'label' => 'Afișează',
+        'title' => 'Ce arată fluxul',
+        'description' => 'Toate postările, doar cele potrivite la serviciu sau cele care nu sunt. Se păstrează în acest browser și în contul tău.',
+        'all' => 'Toate',
+        'sfw' => 'SFW',
+        'nsfw' => 'NSFW',
+    ],
     'settings' => [
         'language' => 'Limbă',
         'language_description' => 'Alege limba preferată pentru interfață.',

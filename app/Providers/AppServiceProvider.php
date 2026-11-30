@@ -39,6 +39,7 @@ use App\Support\Auth\RememberSessionGenerationOnLogin;
 use App\Support\Auth\SendConfirmationMailOnSignUp;
 use App\Support\Auth\SocialProviderAvailability;
 use App\Support\Feed\FeedAddress;
+use App\Support\Feed\SyncContentModeOnSignIn;
 use App\Support\Games\Play\ClaimGameAttemptsOnSignIn;
 use App\Support\Games\Play\GameVisitorResolver;
 use App\Support\Geo\GeoDatabaseLocator;
@@ -178,6 +179,7 @@ class AppServiceProvider extends ServiceProvider
         Event::listen([Registered::class, Login::class], AttributeAccountOnSignIn::class);
         Event::listen(Verified::class, ConfirmAttributionOnVerified::class);
         Event::listen([Registered::class, Login::class], RecordMemberPlaceOnSignIn::class);
+        Event::listen([Registered::class, Login::class], SyncContentModeOnSignIn::class);
         // A moment of a play becomes its visit's mark, conversion and
         // postbacks, inside the game action's own transaction.
         Event::listen(GameMilestoneReached::class, RecordGameMilestoneOnVisit::class);

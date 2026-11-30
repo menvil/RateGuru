@@ -128,6 +128,12 @@
                             </x-ui.button>
                             @endif
 
+                            {{-- Which posts the feed shows: on a phone its icon alone, opening a sheet.
+                                 Below the desktop width the drawer also holds it; from there on only here. --}}
+                            <div class="hidden sm:block" data-testid="header-content-mode" data-header-fit="5" data-header-fit-display="block" data-header-fit-always="(min-width: 1024px)">
+                                <livewire:feed.content-mode-switcher />
+                            </div>
+
                             <livewire:notifications.notification-bell />
 
                             {{-- Below the desktop width the drawer also holds it; from there on only here. The theme is in the account menu. --}}
@@ -245,7 +251,7 @@
                                     class="rg-header-icon-button"
                                     data-testid="guest-upload-button"
                                     data-auth-trigger="upload"
-                                    data-header-fit="6"
+                                    data-header-fit="7"
                                     data-header-fit-display="inline-flex"
                                     x-on:click="rgOpenAuthModal($event, 'register', {{ \Illuminate\Support\Js::from(route('register')) }})"
                                     elevated
@@ -269,7 +275,7 @@
                                     href="{{ route('register') }}"
                                     data-testid="header-register-link"
                                     data-auth-trigger="header_signup"
-                                    data-header-fit="5"
+                                    data-header-fit="6"
                                     data-header-fit-display="inline-flex"
                                     x-on:click="rgOpenAuthModal($event, 'register')"
                                     class="hidden sm:inline-flex h-[38px] cursor-pointer items-center justify-center gap-2 rounded-rgControl bg-rg-accent px-4 text-[13px] font-semibold text-rg-onAccent transition-colors hover:bg-rg-accentHover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent focus-visible:ring-offset-2 focus-visible:ring-offset-rg-bg"
@@ -294,6 +300,12 @@
                                     <x-locale-switcher />
                                 </div>
                             @endif
+
+                            {{-- Which posts the feed shows: on a phone its icon alone, opening a sheet.
+                                 Below the desktop width the drawer also holds it; from there on only here. --}}
+                            <div class="hidden sm:block" data-testid="header-content-mode" data-header-fit="5" data-header-fit-display="block" data-header-fit-always="(min-width: 1024px)">
+                                <livewire:feed.content-mode-switcher />
+                            </div>
 
                             <div class="hidden lg:block" data-testid="desktop-header-theme" data-header-fit="2" data-header-fit-display="block" data-header-fit-always="(min-width: 1024px)">
                                 <livewire:theme.theme-switcher />
@@ -405,6 +417,11 @@
                         class="mb-4 flex items-center gap-2"
                         data-testid="mobile-nav-search"
                     />
+
+                    <div class="mb-3" data-testid="mobile-nav-content-mode">
+                        <p class="mb-2 text-xs font-medium text-rg-muted">{{ __('ui.content_mode.title') }}</p>
+                        <livewire:feed.content-mode-switcher layout="menu" />
+                    </div>
 
                     <div class="mb-5" data-testid="mobile-nav-theme">
                         <livewire:theme.theme-switcher layout="dropdown" />

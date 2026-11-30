@@ -217,6 +217,14 @@ return [
         ],
     ],
     'theme' => 'Tema',
+    'content_mode' => [
+        'label' => 'Vis',
+        'title' => 'Hvad feedet viser',
+        'description' => 'Alle opslag, kun dem der er egnede til arbejdet, eller dem der ikke er. Gemmes i denne browser og på din konto.',
+        'all' => 'Alle',
+        'sfw' => 'SFW',
+        'nsfw' => 'NSFW',
+    ],
     'settings' => [
         'language' => 'Sprog',
         'language_description' => 'Vælg dit foretrukne sprog til brugerfladen.',

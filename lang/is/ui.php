@@ -217,6 +217,14 @@ return [
         ],
     ],
     'theme' => 'Þema',
+    'content_mode' => [
+        'label' => 'Sýna',
+        'title' => 'Hvað straumurinn sýnir',
+        'description' => 'Allar færslur, aðeins þær sem henta í vinnunni, eða þær sem gera það ekki. Vistað í þessum vafra og á aðganginum þínum.',
+        'all' => 'Allt',
+        'sfw' => 'SFW',
+        'nsfw' => 'NSFW',
+    ],
     'settings' => [
         'language' => 'Tungumál',
         'language_description' => 'Veldu tungumálið sem þú vilt nota í viðmótinu.',

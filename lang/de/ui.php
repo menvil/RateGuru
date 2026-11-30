@@ -217,6 +217,14 @@ return [
         ],
     ],
     'theme' => 'Design',
+    'content_mode' => [
+        'label' => 'Anzeigen',
+        'title' => 'Was der Feed zeigt',
+        'description' => 'Alle Beiträge, nur arbeitstaugliche oder nicht arbeitstaugliche. Wird in diesem Browser und in deinem Konto gespeichert.',
+        'all' => 'Alle',
+        'sfw' => 'SFW',
+        'nsfw' => 'NSFW',
+    ],
     'settings' => [
         'language' => 'Sprache',
         'language_description' => 'Wähle die Sprache, in der du die Oberfläche nutzen möchtest.',

@@ -7,8 +7,10 @@ use App\Actions\Locale\ChangeLocaleAction;
 use App\Actions\Posts\SavePostAction;
 use App\Actions\Posts\TogglePostSaveAction;
 use App\Actions\Profile\AnonymizeUserAccountAction;
+use App\Actions\Users\UpdateContentModePreferenceAction;
 use App\Actions\Users\UpdateNotificationPreferencesAction;
 use App\Actions\Users\UpdateThemePreferenceAction;
+use App\Enums\FeedContentMode;
 use App\Enums\ThemePreference;
 use App\Enums\UserStatus;
 use App\Exceptions\SavedPosts\CannotSavePostException;
@@ -160,17 +162,20 @@ it('keeps session locale but never persists preferences to a tombstone', functio
         ->and($stale->fresh()->locale)->toBe($localeBefore);
 });
 
-it('never persists theme or notification preferences to a tombstone', function () {
+it('never persists theme, content mode or notification preferences to a tombstone', function () {
     $stale = staleThenAnonymized();
     $fresh = $stale->fresh();
     $themeBefore = $fresh->theme_preference;
+    $modeBefore = $fresh->content_mode;
     $notifyBefore = (bool) $fresh->notify_followed_author_posts;
 
     app(UpdateThemePreferenceAction::class)->handle($stale, ThemePreference::Dark);
+    app(UpdateContentModePreferenceAction::class)->handle($stale, FeedContentMode::Sfw);
     app(UpdateNotificationPreferencesAction::class)->handle($stale, ! $notifyBefore);
 
     $after = $stale->fresh();
     expect($after->theme_preference)->toBe($themeBefore)
+        ->and($after->content_mode)->toBe($modeBefore)
         ->and((bool) $after->notify_followed_author_posts)->toBe($notifyBefore);
 });
 
@@ -178,8 +183,10 @@ it('still persists preferences for living sanctioned accounts', function (string
     $user = User::factory()->{$state}()->create(['locale' => 'en']);
 
     app(UpdateThemePreferenceAction::class)->handle($user, ThemePreference::Dark);
+    app(UpdateContentModePreferenceAction::class)->handle($user, FeedContentMode::Sfw);
 
-    expect($user->fresh()->theme_preference)->toBe(ThemePreference::Dark->value);
+    expect($user->fresh()->theme_preference)->toBe(ThemePreference::Dark->value)
+        ->and($user->fresh()->content_mode)->toBe('sfw');
 })->with(['limited', 'banned', 'shadowbanned']);
 
 // ------------------------------------------------------- saved-post races

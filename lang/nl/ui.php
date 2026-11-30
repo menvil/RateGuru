@@ -217,6 +217,14 @@ return [
         ],
     ],
     'theme' => 'Thema',
+    'content_mode' => [
+        'label' => 'Toon',
+        'title' => 'Wat de feed toont',
+        'description' => 'Alle berichten, alleen die geschikt zijn voor op het werk, of die dat niet zijn. Bewaard in deze browser en in je account.',
+        'all' => 'Alles',
+        'sfw' => 'SFW',
+        'nsfw' => 'NSFW',
+    ],
     'settings' => [
         'language' => 'Taal',
         'language_description' => 'Kies de taal waarin je de interface wilt gebruiken.',

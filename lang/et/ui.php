@@ -217,6 +217,14 @@ return [
         ],
     ],
     'theme' => 'Teema',
+    'content_mode' => [
+        'label' => 'Näita',
+        'title' => 'Mida voog näitab',
+        'description' => 'Kõik postitused, ainult tööle sobivad või need, mis ei sobi. Salvestatakse selles brauseris ja sinu kontol.',
+        'all' => 'Kõik',
+        'sfw' => 'SFW',
+        'nsfw' => 'NSFW',
+    ],
     'settings' => [
         'language' => 'Keel',
         'language_description' => 'Vali eelistatud liidese keel.',
