@@ -7,7 +7,9 @@
     list says at a glance; the impressions its network billed for it and the
     share that reached RateGuru, where the network reports it; how many of its
     visits looked automated and how many came from an address it sent
-    another from; sorted by any column and paged; ticked across pages to block, unblock or copy the IDs
+    another from — or, with the Quality columns, how many were seen and used,
+    looked like a person's, and carried each kind of sign against it;
+    sorted by any column and paged; ticked across pages to block, unblock or copy the IDs
     of.
 --}}
 @php
@@ -20,15 +22,25 @@
         'early' => ['Too early', 'var(--rg-admin-border-strong)', 'Not enough spend or clicks to judge the money; bots and a weak start still show'],
         'blocked' => ['Blocked', 'var(--rg-admin-text-secondary)', 'Blocked already; tick them to unblock'],
     ];
-    $sorts = [
+    $quality = $listColumns === 'quality';
+    $sorts = $quality ? [
+        'visits' => 'Visits', 'opened' => 'Opened', 'seen' => 'Seen', 'engaged' => 'Used', 'started' => 'Started', 'human' => 'Human-like',
+        'flagged' => 'Flagged', 'datacenter' => 'Datacenter', 'automated' => 'Automated', 'mismatched' => 'Mismatch', 'repeat' => 'Repeat address',
+    ] : [
         'impressions' => 'Paid impr.', 'reach' => 'Reached',
         'visits' => 'Visits', 'opened' => 'Opened', 'started' => 'Started', 'finished' => 'Finished', 'accounts' => 'Accounts', 'spend' => 'Spend',
         'value' => 'Value', 'profit' => 'Profit', 'roi' => 'ROI', 'cpv' => 'Cost / visit', 'vpv' => 'Value / visit', 'cpa' => 'Cost / account',
         'flagged' => 'Flagged', 'repeat' => 'Repeat address',
     ];
     $sortTips = [
-        'flagged' => 'Visits with any sign of not being a person: a crawler or link preview, a prefetch, a headless browser, no browser headers, a burst from one address, or an address on a hosting, cloud or VPN network. Point at a row\'s share for which.',
+        'flagged' => 'Visits with any sign of not being a person: a crawler or link preview, a prefetch, a headless browser, no browser headers, a burst from one address, an address on a hosting, cloud or VPN network, a page not opened as one, or client hints not of its User-Agent. Point at a row\'s share for which.',
         'repeat' => 'Visits from an address this place sent another visit from too, of those whose address is still on record (90 days). Mobile networks share addresses, so compare places of one source and device.',
+        'seen' => 'Of the visits whose page reported, those on screen at some point. A popunder opens behind the window, and many are closed unseen.',
+        'engaged' => 'Of the visits whose page reported, those whose visitor touched, clicked, typed or scrolled the page, as the browser itself reported (a script\'s events don\'t count).',
+        'human' => 'Of the visits whose page reported, those that look like a person\'s: the page seen and used, no sign that is enough by itself (crawler, headless or automated browser, datacenter or VPN network, a page not opened as one or inside a frame), and at most one sign that counts only together with another.',
+        'datacenter' => 'Visits from a hosting, cloud or VPN provider\'s network. iCloud Private Relay is not counted.',
+        'automated' => 'Visits in a browser something drives: WebDriver, an automation tool\'s marks, BotD calling it a bot, or a headless browser.',
+        'mismatched' => 'Visits with any sign that counts only together: a time zone, touch, screen, graphics or system not of what the browser says it is, input while hidden, scripted input, or client hints not of its User-Agent.',
     ];
     $pageTicked = $list['selectable'] !== [] && array_diff($list['selectable'], $selected) === [];
     // Looked up by key on every row: Select all may have ticked tens of thousands.
@@ -37,6 +49,13 @@
 @endphp
 
 <div class="rg-admin-traffic__list-tools">
+    <label class="rg-admin-traffic__list-control">
+        <span class="rg-admin-traffic__note">Columns</span>
+        <select class="rg-admin-traffic__select" wire:model.live="listColumns" aria-label="Columns" data-testid="traffic-list-columns">
+            <option value="money">Money and steps</option>
+            <option value="quality">Quality: who the visitors were</option>
+        </select>
+    </label>
     <label class="rg-admin-traffic__list-control">
         <span class="rg-admin-traffic__note">One row per</span>
         <select class="rg-admin-traffic__select" wire:model.live="listBy" aria-label="One row per">
@@ -123,7 +142,7 @@
     </x-admin.ui.empty-state>
 @else
     <div class="rg-admin-traffic__perf rg-admin-table__scroll">
-        <div class="rg-admin-traffic__perf-grid rg-admin-traffic__perf-grid--list" role="grid" aria-label="Sites and zones">
+        <div @class(['rg-admin-traffic__perf-grid', 'rg-admin-traffic__perf-grid--list' => ! $quality, 'rg-admin-traffic__perf-grid--quality' => $quality]) role="grid" aria-label="Sites and zones">
             <div class="rg-admin-traffic__perf-row rg-admin-traffic__perf-row--head" role="row">
                 <span class="rg-admin-traffic__perf-name" role="columnheader">
                     <input type="checkbox" class="rg-admin-traffic__tick" aria-label="Tick every row of this page" @checked($pageTicked) @disabled($list['selectable'] === []) wire:click="togglePage" />
@@ -148,16 +167,24 @@
                             <x-admin.ui.badge :tone="$row['flag']['tone']" :title="$row['flag']['tip']">{{ $row['flag']['label'] }}</x-admin.ui.badge>
                         @endif
                     </span>
-                    @include('filament.pages.traffic-sources.reach-cells', ['r' => $row['reach']])
-                    @include('filament.pages.traffic-sources.figure-cells', ['f' => $row['figures']])
-                    @include('filament.pages.traffic-sources.quality-cells', ['f' => $row['figures']])
+                    @if ($quality)
+                        @include('filament.pages.traffic-sources.presence-cells', ['f' => $row['figures']])
+                    @else
+                        @include('filament.pages.traffic-sources.reach-cells', ['r' => $row['reach']])
+                        @include('filament.pages.traffic-sources.figure-cells', ['f' => $row['figures']])
+                        @include('filament.pages.traffic-sources.quality-cells', ['f' => $row['figures']])
+                    @endif
                 </div>
             @endforeach
             <div class="rg-admin-traffic__perf-row rg-admin-traffic__perf-row--total" role="row">
                 <span class="rg-admin-traffic__perf-name" role="gridcell"><span class="rg-admin-traffic__perf-label"><span class="rg-admin-traffic__perf-title">Total · {{ number_format(count($list['matching'])) }} {{ $noun }}</span><span class="rg-admin-traffic__note">{{ $segment === 'all' ? 'Every page' : 'Every page of '.strtolower($segments[$segment][0]) }}</span></span></span>
-                @include('filament.pages.traffic-sources.reach-cells', ['r' => $list['reach']])
-                @include('filament.pages.traffic-sources.figure-cells', ['f' => $list['total']])
-                @include('filament.pages.traffic-sources.quality-cells', ['f' => $list['total']])
+                @if ($quality)
+                    @include('filament.pages.traffic-sources.presence-cells', ['f' => $list['total']])
+                @else
+                    @include('filament.pages.traffic-sources.reach-cells', ['r' => $list['reach']])
+                    @include('filament.pages.traffic-sources.figure-cells', ['f' => $list['total']])
+                    @include('filament.pages.traffic-sources.quality-cells', ['f' => $list['total']])
+                @endif
             </div>
         </div>
     </div>

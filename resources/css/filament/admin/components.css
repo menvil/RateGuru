@@ -15281,6 +15281,44 @@
         color: var(--rg-admin-text-secondary);
     }
 
+    /* What a visit's landing page measured, folded under its signs in Logs and in a journey. */
+    .rg-admin-traffic__facts {
+        margin-top: 4px;
+    }
+
+    .rg-admin-traffic__facts-toggle {
+        cursor: pointer;
+        width: fit-content;
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        font-weight: var(--rg-admin-weight-medium);
+        color: var(--rg-admin-text-primary);
+    }
+
+    .rg-admin-traffic__facts-list {
+        display: grid;
+        gap: 2px;
+        margin: 6px 0 0;
+    }
+
+    .rg-admin-traffic__facts-line {
+        display: grid;
+        grid-template-columns: minmax(120px, max-content) minmax(0, 1fr);
+        gap: 8px;
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+    }
+
+    .rg-admin-traffic__facts-line > dt {
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-traffic__facts-line > dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+        color: var(--rg-admin-text-secondary);
+    }
+
     /* Under a field a note is its hint, the size of the kit's hint beside it. */
     .rg-admin-field > .rg-admin-traffic__note {
         font-size: var(--rg-admin-text-micro);
@@ -16459,6 +16497,15 @@
 
     .rg-admin-traffic__perf-grid--list > .rg-admin-traffic__perf-row {
         grid-template-columns: minmax(280px, 2.4fr) repeat(6, minmax(74px, 1fr)) repeat(3, minmax(112px, 1.5fr)) repeat(7, minmax(74px, 1fr));
+    }
+
+    /* Sites & zones, Quality: the steps a landing page measures and the signs against a person, the money left out. */
+    .rg-admin-traffic__perf-grid--quality {
+        min-width: 1320px;
+    }
+
+    .rg-admin-traffic__perf-grid--quality > .rg-admin-traffic__perf-row {
+        grid-template-columns: minmax(280px, 2.4fr) repeat(11, minmax(84px, 1fr));
     }
 
     /* On the way here: each step a bar, side by side where they fit, then what never arrived. */
@@ -18740,8 +18787,8 @@
      * the page is narrowed to is lit, with a bar at its start, and the rest set back until pointed at.
      */
     .rg-admin-analytics__sources {
-        --rg-admin-table-columns: minmax(200px, 1.4fr) repeat(5, minmax(96px, 1fr)) minmax(150px, 1fr);
-        --rg-admin-table-min-width: 960px;
+        --rg-admin-table-columns: minmax(200px, 1.4fr) repeat(6, minmax(96px, 1fr)) minmax(150px, 1fr);
+        --rg-admin-table-min-width: 1060px;
         --rg-admin-table-row-height: 52px;
     }
 

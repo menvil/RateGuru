@@ -16080,11 +16080,14 @@ function paidImpressionsIn(string $country, TrafficSource $source, string $day, 
  * many of them opening the page, and the first so many starting the game —
  * of the campaign, site or zone the attributes give.
  */
-function reachedVisits(TrafficSource $source, string $day, int $visits, int $opened = 0, int $started = 0, array $attributes = []): void
+function reachedVisits(TrafficSource $source, string $day, int $visits, int $opened = 0, int $started = 0, array $attributes = [], int $seen = 0, int $engaged = 0, int $measured = 0): void
 {
     TrafficVisit::factory()->count($visits)->sequence(fn ($sequence): array => [
         'opened_at' => $sequence->index < $opened ? $day.' 10:01:00' : null,
         'started_at' => $sequence->index < $started ? $day.' 10:02:00' : null,
+        'measured_at' => $sequence->index < max($measured, $seen, $engaged) ? $day.' 10:01:03' : null,
+        'seen_at' => $sequence->index < $seen ? $day.' 10:01:03' : null,
+        'engaged_at' => $sequence->index < $engaged ? $day.' 10:01:05' : null,
     ])->create(['source_id' => $source->id, 'network_day' => $day, 'arrived_at' => $day.' 10:00:00', ...$attributes]);
 }
 

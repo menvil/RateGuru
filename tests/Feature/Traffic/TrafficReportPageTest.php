@@ -33,6 +33,7 @@ use App\Models\TrafficVisitDetail;
 use App\Models\User;
 use App\Support\Analytics\JourneyTimeline;
 use App\Support\Traffic\Capture\BotSignals;
+use App\Support\Traffic\Capture\PresenceChecks;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -164,6 +165,39 @@ it('shows in Sites & zones how many of each place’s visits carried a sign of a
         ->assertSee('of 4')
         ->call('sortBy', 'flagged')->assertSeeInOrder(['site 70001', 'site 70002'])
         ->call('sortBy', 'repeat')->assertSeeInOrder(['site 70002', 'site 70001']);
+});
+
+it('shows with the Quality columns how many of each site’s visits were seen and used, and looked like a person’s, sorted by any', function () {
+    siteClicks($this->source, '71001', 4, 4, ['measured_at' => now(), 'seen_at' => now(), 'engaged_at' => now()]);
+    siteClicks($this->source, '71002', 4, 4, ['measured_at' => now(), 'seen_at' => now(), 'quality_flags' => PresenceChecks::WEBDRIVER]);
+    $page = fn (array $query = []) => Livewire::withQueryParams(['view' => 'sites', 'list' => 'site', ...$query])->test(TrafficSourcesPage::class)->call('load');
+
+    // Money and steps, as ever, unless asked.
+    $page()->assertSeeHtml('rg-admin-traffic__perf-grid--list')->assertDontSeeHtml('data-testid="traffic-site-human"');
+
+    $quality = $page(['cols' => 'quality'])
+        ->assertSet('listColumns', 'quality')
+        ->assertSeeInOrder(['Visits', 'Opened', 'Seen', 'Used', 'Started', 'Human-like', 'Flagged', 'Datacenter', 'Automated', 'Mismatch', 'Repeat address'])
+        ->assertSeeHtml('rg-admin-traffic__perf-grid--quality')
+        ->assertDontSeeHtml('rg-admin-traffic__perf-grid--list');
+
+    $quality->call('sortBy', 'human')->assertSeeInOrder(['site 71001', '100.00%', 'site 71002'])
+        ->call('sortBy', 'automated')->assertSeeInOrder(['site 71002', 'site 71001']);
+});
+
+it('shows “—” for a site’s seen, used and human-like visits where none of its pages reported, and its signs whatever', function () {
+    siteClicks($this->source, '71003', 4, 4, ['bot_flags' => BotSignals::DATACENTER]);
+    siteClicks($this->source, '71004', 4, 4, ['measured_at' => now()]);
+    $page = Livewire::withQueryParams(['view' => 'sites', 'list' => 'site', 'cols' => 'quality'])->test(TrafficSourcesPage::class)->call('load');
+    $html = $page->html();
+    $rows = collect($page->viewData('list')['rows'])->keyBy('ref');
+
+    expect($rows['71003']['figures']->presenceRate('human'))->toBeNull()
+        ->and($rows['71003']['figures']->presenceRate('datacenter'))->toBe(1.0)
+        // Its pages reported, and none was seen: none seen is none.
+        ->and($rows['71004']['figures']->presenceRate('seen'))->toBe(0.0)
+        ->and(substr_count($html, 'data-testid="traffic-site-human"><strong>—</strong>'))->toBe(1)
+        ->and(substr_count($html, 'data-testid="traffic-site-human"><strong>0.00%</strong>'))->toBe(2);
 });
 
 it('keeps only the sites whose share in a column is above or below a percent, past the clicks threshold', function () {
@@ -747,6 +781,19 @@ it('shows on the way here the impressions a network billed against those that re
         ->assertDontSee('not closed yet');
 });
 
+it('shows on the way here how many of the visits whose page reported were seen on screen and used, and nothing where none reported', function () {
+    paidImpressions($this->source, '2026-11-17', 746, '1.38', ['site_ref' => '40123']);
+    reachedVisits($this->source, '2026-11-17', 590, 293, 7, ['site_ref' => '40123'], seen: 200, engaged: 50, measured: 250);
+    $card = fn () => Livewire::test(TrafficSourcesPage::class)->call('load');
+
+    $card()->assertSeeInOrder(['Opened the page', '293', 'Seen on screen', '200', '80%', 'Of the 250 whose page reported', 'Touched, clicked, typed or scrolled', '50', '20%', 'Started the game', '7']);
+
+    // No page reported: nothing measured is not nobody seeing.
+    TrafficVisit::query()->update(['measured_at' => null, 'seen_at' => null, 'engaged_at' => null]);
+
+    $card()->assertSee('Started the game')->assertDontSee('Seen on screen');
+});
+
 it('keeps on the way here to the source, the campaign, the type of traffic and the period on the filters, and leaves the impressions out on a device or a game', function () {
     $campaign = TrafficCampaign::factory()->create(['source_id' => $this->source->id]);
     $other = TrafficCampaign::factory()->create(['source_id' => $this->source->id]);
@@ -1254,6 +1301,19 @@ it('names in Logs → Clicks each sign of a bot a click carried', function () {
 
     Livewire::withQueryParams(['tab' => 'logs', 'log' => 'clicks'])->test(TrafficSourcesPage::class)->call('load')
         ->assertSee('Not opened · headless browser · burst from one address');
+});
+
+it('folds what a click’s landing page measured under its signs in Logs → Clicks, and nothing for a click whose page never reported', function () {
+    $measured = TrafficVisit::factory()->create(['source_id' => $this->source->id, 'arrived_at' => now()->subHour(), 'seen_at' => now(), 'engaged_at' => now()]);
+    TrafficVisitDetail::query()->forceCreate(['visit_id' => $measured->id, 'landing_path' => '/games/x', 'presence' => ['visible_at_start' => true, 'input_kind' => 'touch', 'to_input_ms' => 900, 'inputs' => 1, 'time_zone' => 'Europe/Berlin'], 'created_at' => now()]);
+    $silent = TrafficVisit::factory()->create(['source_id' => $this->source->id, 'arrived_at' => now()->subHours(2)]);
+    TrafficVisitDetail::query()->forceCreate(['visit_id' => $silent->id, 'landing_path' => '/games/y', 'created_at' => now()]);
+
+    $html = Livewire::withQueryParams(['tab' => 'logs', 'log' => 'clicks'])->test(TrafficSourcesPage::class)->call('load')
+        ->assertSeeInOrder(['Facts the page measured', 'Looks like a person', 'Yes', 'First input', 'A touch, 0.9 s after it was on screen', 'Time zone', 'Berlin'])
+        ->html();
+
+    expect(substr_count($html, 'data-testid="traffic-log-click-facts"'))->toBe(1);
 });
 
 it('shows a click’s spend under a cent in full, and says on hovering where it comes from', function () {

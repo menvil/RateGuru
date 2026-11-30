@@ -1,8 +1,9 @@
 {{--
     On the way here, under the report's tiles: the impressions the ad
     networks billed on the filters, how many of them reached RateGuru,
-    opened the page and started the game — each step's share of the one
-    before, on a bar — then the impressions paid for that never arrived with
+    opened the page, were seen on screen and used — where landing pages
+    measure — and started the game — each step's share of the one before,
+    on a bar — then the impressions paid for that never arrived with
     what they cost by estimate, and the days whose figures can still change.
     Narrowed to a country, the network's figures for it. Narrowed to a device,
     a city or a game, or to a country it reported nothing for, only the

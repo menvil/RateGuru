@@ -58,6 +58,7 @@ it('asks an arriving page to measure its visitor, and marks its click on screen,
     $visit->refresh();
 
     expect($visit->seen_at?->toDateTimeString())->toBe('2026-11-17 12:00:00')
+        ->and($visit->measured_at?->toDateTimeString())->toBe('2026-11-17 12:00:00')
         ->and($visit->engaged_at)->toBeNull()
         ->and($visit->quality_flags)->toBe(PresenceChecks::PLATFORM)
         ->and($visit->detail->presence)->toMatchArray(['to_visible_ms' => 41000, 'to_load_ms' => 1800, 'platform' => 'Linux x86_64']);
@@ -71,6 +72,15 @@ it('asks an arriving page to measure its visitor, and marks its click on screen,
         // Scripted events beside the visitor's own say nothing.
         ->and($visit->quality_flags)->toBe(PresenceChecks::PLATFORM)
         ->and($visit->detail->presence)->toMatchArray(['to_input_ms' => 2200, 'to_load_ms' => 1800, 'inputs' => 2, 'visible_ms' => 8000, 'platform' => 'Linux x86_64']);
+});
+
+it('marks a visit measured at its page’s first report, though the page was never on screen', function () {
+    [$arrival] = landing('tag-hidden');
+
+    // A popunder behind the window, left there: its 15-second report says it was never on screen.
+    reportPresence($arrival, ['vis0' => '0', 'visms' => '0']);
+
+    expect(TrafficVisit::query()->sole())->measured_at->not->toBeNull()->seen_at->toBeNull();
 });
 
 it('puts a report without a token on the browser’s visit seen last, never on an older paid click that only still holds it', function () {
