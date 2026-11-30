@@ -1,0 +1,21 @@
+resources/views/components/cookie-notice.blade.php
+  s_4b9dc6ab6b25d3::t_ff0a8691c59b2b 80
+  s_4b9dc6ab6b25d3::t_5833b447716873 50
+  s_4b9dc6ab6b25d3::t_07606347847ade 66-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "0bca288d421c65e1e56aed16b85f0df7a17754a4",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
