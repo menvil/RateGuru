@@ -132,10 +132,16 @@ return [
     // deliberately by App\Providers\ObservabilityServiceProvider.
     'send_default_pii' => env('SENTRY_SEND_DEFAULT_PII', false),
 
-    // RateGuru: an outgoing request is recorded without its query string or
-    // fragment, where a pasted link's credentials live, and an exception
+    // RateGuru: the request being served and an outgoing one are recorded
+    // without their query string or fragment — a click's ID, a reset token,
+    // a pasted link's credentials live there — and an exception
     // without the value a unique violation names (SentryPrivacy).
     'before_send' => [SentryPrivacy::class, 'beforeSend'],
+
+    // RateGuru: the request being served is never read for its body — a
+    // comment, a contact message or an address typed into a form would go
+    // with an error — and SentryPrivacy drops its query string and fragment.
+    'max_request_body_size' => 'never',
     'before_breadcrumb' => [SentryPrivacy::class, 'beforeBreadcrumb'],
     'before_send_transaction' => [SentryPrivacy::class, 'beforeSendTransaction'],
 

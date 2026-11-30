@@ -3,6 +3,7 @@
 namespace App\Services\Media;
 
 use App\Enums\MediaPurgeOutcome;
+use App\Enums\MediaVisibility;
 use App\Models\MediaAsset;
 use App\Support\ContentLifecycle\RetentionDays;
 use Illuminate\Contracts\Cache\Lock;
@@ -36,6 +37,9 @@ use Throwable;
  */
 final class MediaLifecycleService
 {
+    /** Where on the private disk a picture taken off the public one goes (withdraw()). */
+    public const string WITHDRAWN_DIRECTORY = 'media/withdrawn';
+
     public function __construct(
         private readonly MediaReferenceChecker $referenceChecker,
         private readonly MediaStorage $storage,
@@ -266,6 +270,145 @@ final class MediaLifecycleService
                 'deleted_at' => now(),
                 'updated_at' => now(),
             ]);
+        }
+    }
+
+    /**
+     * Takes a picture off the public disk once nothing may show it any more —
+     * a moderator finalised the removal of the post it belongs to (Finalize-
+     * PostRemovalAction) — so its address stops answering at once, rather
+     * than whenever the post is purged. The files move to the private disk
+     * under WITHDRAWN_DIRECTORY and the rows follow them, the asset made
+     * private: nothing is deleted here, so the media's own records stay whole
+     * (media:audit finds every file where its row says), a removal kept as
+     * evidence stays, and purge() deletes the files from where they now are.
+     * Left as it is when anything still shows it (MediaReferenceChecker::
+     * isServedBeyondRemovedPosts()), when it is already private, or when the
+     * purge holds its lock. Copies first, then moves the rows in one
+     * transaction, then deletes the public copies: a failure before the rows
+     * move takes the private copies back and leaves everything as it was.
+     *
+     * @return bool whether nothing of it is on the public disk any more
+     */
+    public function withdraw(MediaAsset $asset): bool
+    {
+        $private = (string) config('media.disks.private');
+        $lock = $this->purgeLock($asset->id);
+
+        if (! $lock->get()) {
+            return false;
+        }
+
+        try {
+            $fresh = MediaAsset::withTrashed()->with('variants')->find($asset->id);
+
+            if ($fresh === null) {
+                return true;
+            }
+
+            // Already moved: what is left is a public copy whose deletion failed, which this tries again.
+            if ($fresh->disk === $private) {
+                return $this->deletePublicLeftovers($fresh);
+            }
+
+            if ($this->referenceChecker->isServedBeyondRemovedPosts($fresh)) {
+                return false;
+            }
+
+            // Each file: where it is, where it goes, and the row that names it.
+            $moves = [[new MediaLocation($fresh->disk, $fresh->path), new MediaLocation($private, self::WITHDRAWN_DIRECTORY.'/'.$fresh->path), $fresh]];
+
+            foreach ($fresh->variants as $variant) {
+                $moves[] = [new MediaLocation($variant->disk, $variant->path), new MediaLocation($private, self::WITHDRAWN_DIRECTORY.'/'.$variant->path), $variant];
+            }
+
+            $copied = [];
+
+            try {
+                foreach ($moves as [$from, $to]) {
+                    if ($this->storage->exists($from)) {
+                        $this->copy($from, $to);
+                        $copied[] = $to;
+                    }
+                }
+
+                DB::transaction(function () use ($moves): void {
+                    foreach ($moves as [, $to, $row]) {
+                        $row->forceFill(['disk' => $to->disk, 'path' => $to->path, ...($row instanceof MediaAsset ? ['visibility' => MediaVisibility::Private] : [])])->save();
+                    }
+                });
+            } catch (Throwable $exception) {
+                foreach ($copied as $location) {
+                    try {
+                        $this->storage->deleteIfExists($location);
+                    } catch (Throwable) {
+                        // The copy stays behind, unnamed: media:audit finds it as an orphan (MediaOrphanScanner scans the withdrawn directory).
+                    }
+                }
+
+                throw $exception;
+            }
+
+            $deleted = true;
+
+            foreach ($moves as [$from]) {
+                try {
+                    $this->storage->deleteIfExists($from);
+                } catch (Throwable $exception) {
+                    // The rows already name the private copy: the public one left behind is deleted on a later try (deletePublicLeftovers()).
+                    report($exception);
+                    $deleted = false;
+                }
+            }
+
+            return $deleted;
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * Deletes the public copies a withdrawal could not, of a picture whose
+     * rows already name the private copies: each withdrawn file's public
+     * place is its path under the withdrawn directory, on the public disk.
+     * Whether every one is gone.
+     */
+    private function deletePublicLeftovers(MediaAsset $asset): bool
+    {
+        $public = (string) config('media.disks.public');
+        $prefix = self::WITHDRAWN_DIRECTORY.'/';
+        $deleted = true;
+
+        foreach ([$asset, ...$asset->variants] as $row) {
+            if (! str_starts_with((string) $row->path, $prefix)) {
+                continue;
+            }
+
+            try {
+                $this->storage->deleteIfExists(new MediaLocation($public, substr((string) $row->path, strlen($prefix))));
+            } catch (Throwable $exception) {
+                report($exception);
+                $deleted = false;
+            }
+        }
+
+        return $deleted;
+    }
+
+    /** A file copied from one disk to another, through a local file: the storage writes from a path. */
+    private function copy(MediaLocation $from, MediaLocation $to): void
+    {
+        $local = tempnam(sys_get_temp_dir(), 'rg-withdraw-');
+
+        if ($local === false) {
+            throw new RuntimeException('Could not make a temporary file to move a media file through.');
+        }
+
+        try {
+            $this->storage->copyToFile($from, $local);
+            $this->storage->putFile($to, $local, MediaVisibility::Private);
+        } finally {
+            @unlink($local);
         }
     }
 

@@ -1026,6 +1026,33 @@ grace period (`MEDIA_PURGE_GRACE_DAYS`, default 7 days,
 is a recovery window against mistakes and races, not a user-facing undo
 feature.
 
+**Withdrawn pictures**: once a moderator finalises a post's removal
+(`FinalizePostRemovalAction`), `MediaLifecycleService::withdraw()` takes its
+picture off the public disk, so its address stops answering rather than
+whenever the post is purged. The master and every variant are copied to the
+private disk under `media/withdrawn/` (`WITHDRAWN_DIRECTORY`, the public path
+kept beneath it), the asset and variant rows are moved to those copies in one
+transaction — the asset made `Private`, which no URL resolver serves — and
+only then are the public files deleted: a failure before the rows move takes
+the copies back. Nothing is soft-deleted or purged: the post still
+references its picture, and `media:audit` finds every file where its row says.
+The post's purge only releases the asset (`releaseUnreferenced()`, in the
+database alone); `media:purge` deletes its files from the private disk once
+the media grace period has passed, as for any released asset. A picture
+anything but finalised posts and Content Studio plans done with — completed
+or cancelled — still shows (`MediaReferenceChecker::isServedBeyondRemovedPosts()`)
+stays where it is; so does one whose purge lock is held. A public copy whose
+deletion failed after the rows moved is deleted on a later call — its place is
+the withdrawn path less `media/withdrawn/`, on the public disk — and the call
+says false until it is gone. `media:withdraw-removed` (daily) takes off
+whatever is still public of finalised posts: those finalised before pictures
+moved at once, and any whose move failed or found the lock held; for a month
+after a move it also tries again a public copy left behind. `MediaOrphanScanner` scans `media/withdrawn/` too, so a
+copy a failed move left behind shows as an orphan. Browsers that already
+fetched a picture may keep showing it for the week nginx lets them cache
+`/storage/media/`; the address itself no longer answers, and the admin's
+view of the post shows no picture either.
+
 **`MediaReferenceChecker`** (`app/Services/Media/MediaReferenceChecker.php`)
 is the single source of truth for "is this asset still owned by anything" —
 checked against the only three real FK usages that exist anywhere in this app:

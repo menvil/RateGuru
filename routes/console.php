@@ -20,6 +20,11 @@ Schedule::command('media:purge')->daily()->withoutOverlapping();
 // files of failed uploads, and uploads whose job was lost.
 Schedule::command('media:sweep-videos')->hourly()->withoutOverlapping();
 
+// The pictures of posts whose removal was finalised that are still on the
+// public disk — finalised before pictures were taken off at once, or whose
+// move failed (docs/architecture/media.md, "Withdrawn pictures").
+Schedule::command('media:withdraw-removed')->dailyAt('04:40')->withoutOverlapping();
+
 // Whether yt-dlp still takes videos from each site it may import from; a site
 // broken two days running is reported.
 Schedule::command('import:check-ytdlp-sites')->dailyAt('04:20')->withoutOverlapping(30)->runInBackground();
@@ -160,6 +165,12 @@ Schedule::command('disposable:update')->weekly()->withoutOverlapping();
 // accounts"): removed with everything they did, each asked again under lock.
 // Staff, Personas and Google or Facebook sign-ins are never among them.
 Schedule::command('users:purge-unconfirmed')->daily()->withoutOverlapping();
+
+// What has no use once its moment passed (docs/legal/data-inventory.md):
+// password reset tokens past their hour, and failed queue jobs — a contact
+// message among them — after 30 days.
+Schedule::command('auth:clear-resets')->daily()->withoutOverlapping();
+Schedule::command('queue:prune-failed --hours=720')->daily()->withoutOverlapping();
 
 // Content Studio's dispatcher (docs/architecture/studio-plans.md, "Running a
 // plan"): sends the approved plans' actions that are due and sends again

@@ -19,6 +19,7 @@ use App\Models\RatingVote;
 use App\Models\Report;
 use App\Models\Tag;
 use App\Models\User;
+use App\Services\Media\MediaLifecycleService;
 use App\Services\Media\MediaReferenceChecker;
 use App\Services\Moderation\ModerationContentPurgeService;
 use Illuminate\Support\Facades\Storage;
@@ -160,12 +161,14 @@ it('purges a finalized post with its entire graph, keeping tags, users and logs'
 
 // ------------------------------------------------------------ shared media
 
-it('keeps a shared media asset active and soft-deletes a final reference without touching files', function () {
+it('keeps a shared media asset active and on the public disk, and soft-deletes a final reference its finalisation took off it', function () {
     config(['content_lifecycle.moderation.content_retention_days' => 30]);
     Storage::fake('public');
+    Storage::fake((string) config('media.disks.private'));
     Storage::disk('public')->put('posts/mod-final.jpg', 'bytes');
 
-    $shared = MediaAsset::factory()->postImage()->create();
+    $shared = MediaAsset::factory()->postImage()->create(['disk' => 'public', 'path' => 'posts/mod-shared.jpg']);
+    Storage::disk('public')->put('posts/mod-shared.jpg', 'shared bytes');
     $sharedPost = Post::factory()->hidden()->create(['image_asset_id' => $shared->id]);
     Post::factory()->published()->create(['image_asset_id' => $shared->id]);
 
@@ -182,9 +185,13 @@ it('keeps a shared media asset active and soft-deletes a final reference without
     expect($service->purgePost($sharedPost->id))->toBe(ModerationPurgeOutcome::Purged)
         ->and($service->purgePost($soloPost->id))->toBe(ModerationPurgeOutcome::Purged);
 
+    // The purge removes rows only: the solo picture left the public disk when its removal was finalised, its copy kept on the private disk.
     expect(MediaAsset::withTrashed()->findOrFail($shared->id)->trashed())->toBeFalse()
         ->and(MediaAsset::withTrashed()->findOrFail($solo->id)->trashed())->toBeTrue()
-        ->and(Storage::disk('public')->exists('posts/mod-final.jpg'))->toBeTrue();
+        ->and(Storage::disk('public')->exists('posts/mod-final.jpg'))->toBeFalse()
+        ->and(Storage::disk((string) config('media.disks.private'))->get(MediaLifecycleService::WITHDRAWN_DIRECTORY.'/posts/mod-final.jpg'))->toBe('bytes')
+        ->and(Storage::disk('public')->get('posts/mod-shared.jpg'))->toBe('shared bytes')
+        ->and(MediaAsset::query()->findOrFail($shared->id)->disk)->toBe('public');
 });
 
 // ----------------------------------------------------------------- holds

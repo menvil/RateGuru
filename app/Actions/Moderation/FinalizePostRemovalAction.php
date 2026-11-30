@@ -6,21 +6,28 @@ use App\Enums\ModerationActionType;
 use App\Enums\PostStatus;
 use App\Exceptions\Moderation\CannotFinalizeRemovalException;
 use App\Models\Concerns\LocksActorForWrite;
+use App\Models\MediaAsset;
 use App\Models\Post;
 use App\Models\User;
+use App\Services\Media\MediaLifecycleService;
 use App\Support\Moderation\ModerationReason;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Throwable;
 
 /**
  * Declares that a moderation-hidden post will never return publicly
  * (docs/architecture/moderation-content-lifecycle.md). Sets only
  * moderation_removed_at (plus needs_review normalization — finalization is
  * a completed moderation decision) and writes exactly one ModerationLog.
- * Nothing is physically deleted: the graph, reports, votes, saves and
- * media all remain until the separate, disabled-by-default moderation
- * retention purge. Irreversible in the normal lifecycle: restore rejects
- * a finalized row and no action clears the timestamp.
+ * Once that is committed its picture leaves the public disk, so its address
+ * stops answering (MediaLifecycleService::withdraw(); a picture something
+ * else still shows stays) — best effort: a failure is reported and never
+ * undoes the decision. Nothing is physically deleted: the graph, reports,
+ * votes, saves and media files all remain until the separate,
+ * disabled-by-default moderation retention purge. Irreversible in the
+ * normal lifecycle: restore rejects a finalized row and no action clears
+ * the timestamp.
  */
 final class FinalizePostRemovalAction
 {
@@ -28,6 +35,7 @@ final class FinalizePostRemovalAction
 
     public function __construct(
         private readonly CreateModerationLogAction $createModerationLog,
+        private readonly MediaLifecycleService $media,
     ) {}
 
     public function handle(User $admin, Post $post, string $reason): void
@@ -92,5 +100,16 @@ final class FinalizePostRemovalAction
 
             $post->setRawAttributes($locked->getAttributes(), true);
         });
+
+        // Best effort, after the decision is committed: finding the picture or moving it may fail, the removal stands either way.
+        try {
+            $asset = $post->image_asset_id === null ? null : MediaAsset::withTrashed()->find($post->image_asset_id);
+
+            if ($asset !== null) {
+                $this->media->withdraw($asset);
+            }
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 }

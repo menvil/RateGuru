@@ -37,10 +37,13 @@ final class MediaOrphanScanner
         $known = $this->knownLocations();
         $cutoff = now()->subHours((int) config('media.lifecycle.orphan_grace_hours'))->getTimestamp();
 
-        // Every media directory on the public disk, and the private disk's
-        // originals — where a video upload waits, and is kept a while after.
+        // Every media directory on the public disk, the private disk's
+        // originals — where a video upload waits, and is kept a while after —
+        // and its withdrawn pictures, taken off the public disk once their
+        // post's removal was finalised (MediaLifecycleService::withdraw()).
         $places = array_map(fn (string $directory): array => [(string) config('media.disks.public'), $directory], array_values(config('media.directories')));
         $places[] = [(string) config('media.disks.private'), (string) config('media.directories.originals')];
+        $places[] = [(string) config('media.disks.private'), MediaLifecycleService::WITHDRAWN_DIRECTORY];
         // One disk serving both is scanned once.
         $places = array_values(array_unique($places, SORT_REGULAR));
 
