@@ -306,5 +306,15 @@ rated between.
   a badge, and each classifier's latest answer on one line. A shadow
   classifier is marked as such; the line gives its three strongest categories
   from 0.05 up, or that it failed.
+  - Beside the badge, *Mark SFW* and *Mark NSFW*, for whoever may moderate
+    posts (`PostPolicy::rateContent`). The one a moderator already gave is
+    not offered again.
+  - A moderator's rating is set on the post's media and every post showing
+    it (`SetMediaContentRatingAction`, source `moderator`), and the
+    classifiers never change it.
 - **Content Studio's photo details:** the rating beside the photo's size and
   type, with no query of its own.
+  - *Mark SFW* and *Mark NSFW* there set the administrator's rating on the
+    draft's photo, as a moderator's. The post made from it takes it.
+
+Authors never see a rating or these controls: for them nothing changes.

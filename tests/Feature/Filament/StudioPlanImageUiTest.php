@@ -3,6 +3,8 @@
 use App\Actions\Import\StoreImportedImageAction;
 use App\Actions\Studio\UpdateStudioPlanAction;
 use App\Data\Studio\StudioPlanData;
+use App\Enums\ContentRating;
+use App\Enums\ContentRatingSource;
 use App\Enums\MediaKind;
 use App\Enums\MediaVariantName;
 use App\Enums\StudioImageAnalysisStatus;
@@ -277,6 +279,21 @@ it('keeps another administrator\'s saved texts when a photo comes from an editor
     $page->upload('photo', [UploadedFile::fake()->image('mine.jpg', 64, 64)])->assertSet('stale', true);
 
     expect($plan->fresh())->title->toBe('Theirs')->image_asset_id->toBeNull()->lock_version->toBe(2);
+});
+
+it('lets the administrator mark the draft\'s photo SFW or NSFW, over the classifiers', function () {
+    $plan = StudioPlan::factory()->create();
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->upload('photo', [UploadedFile::fake()->image('photo.jpg', 64, 64)]);
+
+    $page->assertSeeHtml('data-testid="studio-photo-rate-nsfw"')
+        ->call('setPhotoContentRating', 'nsfw')
+        ->assertSee('NSFW by a moderator')
+        ->assertDontSeeHtml('data-testid="studio-photo-rate-nsfw"')
+        ->assertSeeHtml('data-testid="studio-photo-rate-sfw"');
+
+    expect($plan->fresh()->imageAsset)
+        ->content_rating->toBe(ContentRating::Nsfw)
+        ->content_rating_source->toBe(ContentRatingSource::Moderator);
 });
 
 it('takes the photo off at once, releasing it to the media lifecycle', function () {

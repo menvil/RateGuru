@@ -282,6 +282,41 @@ it('shows in the viewer the post\'s content rating and what each classifier last
     Livewire::withQueryParams(['status' => 'all'])->test(ListPosts::class)->call('view', $post->id)->assertSee('NSFW · by a moderator');
 });
 
+it('lets a moderator mark a post\'s picture SFW or NSFW from the viewer, over the classifiers, on every post showing it', function () {
+    Storage::fake('public');
+    $this->actingAs(User::factory()->moderator()->create());
+    $post = videoPostWithPosterVariants([], MediaVariantName::PostDetail1920);
+    $post->imageAsset->forceFill(['content_rating' => ContentRating::Sfw, 'content_rating_source' => ContentRatingSource::Auto])->save();
+
+    $page = Livewire::withQueryParams(['status' => 'all'])->test(ListPosts::class)->call('view', $post->id)
+        ->assertSeeHtml('data-testid="post-viewer-rate-sfw"')
+        ->assertSeeHtml('data-testid="post-viewer-rate-nsfw"')
+        ->call('setContentRating', $post->id, 'nsfw')
+        ->assertDispatched('rg-admin-toast');
+
+    $asset = $post->imageAsset->refresh();
+    expect($asset->content_rating)->toBe(ContentRating::Nsfw)
+        ->and($asset->content_rating_source)->toBe(ContentRatingSource::Moderator)
+        ->and($post->refresh()->content_rating)->toBe(ContentRating::Nsfw);
+
+    // The rating given is not offered again; the other is.
+    $page->assertSee('NSFW · by a moderator')
+        ->assertDontSeeHtml('data-testid="post-viewer-rate-nsfw"')
+        ->assertSeeHtml('data-testid="post-viewer-rate-sfw"');
+
+    // Anything but SFW or NSFW is not a rating a moderator gives.
+    $page->call('setContentRating', $post->id, 'unknown');
+    expect($asset->refresh()->content_rating)->toBe(ContentRating::Nsfw);
+});
+
+it('lets only those who moderate rate a post\'s picture', function () {
+    $post = Post::factory()->create();
+
+    expect(User::factory()->moderator()->create()->can('rateContent', $post))->toBeTrue()
+        ->and(User::factory()->admin()->create()->can('rateContent', $post))->toBeTrue()
+        ->and(User::factory()->create()->can('rateContent', $post))->toBeFalse();
+});
+
 it('shows each classifier\'s latest answer, however often another answered since', function () {
     Storage::fake('public');
     $this->actingAs(User::factory()->admin()->create());

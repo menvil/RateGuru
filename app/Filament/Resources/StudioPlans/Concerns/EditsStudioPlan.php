@@ -4,10 +4,12 @@ namespace App\Filament\Resources\StudioPlans\Concerns;
 
 use App\Actions\Import\ImportFromUrlAction;
 use App\Actions\Import\StoreImportedImageAction;
+use App\Actions\Media\SetMediaContentRatingAction;
 use App\Actions\Studio\RemoveStudioPlanImageAction;
 use App\Actions\Studio\RequestStudioImageAnalysisAction;
 use App\Actions\Studio\SetStudioPlanImageAction;
 use App\Data\Studio\StudioPlanData;
+use App\Enums\ContentRating;
 use App\Enums\ContentRatingSource;
 use App\Enums\ImageInputSource;
 use App\Enums\StudioPlanApprovalProblem;
@@ -461,6 +463,24 @@ trait EditsStudioPlan
         $this->replacedPhoto = null;
         $this->dispatch('rg-studio-photo-kept', saved: false);
         $this->toast('Photo removed from this draft', 'info');
+    }
+
+    /**
+     * The administrator's word on whether the draft's photo is SFW or NSFW:
+     * set on the photo, and on the post made from it, and never changed by
+     * the classifiers after.
+     */
+    public function setPhotoContentRating(string $rating): void
+    {
+        $rating = ContentRating::tryFrom($rating);
+        $photo = $this->planId !== 0 ? StudioPlan::query()->find($this->planId)?->imageAsset : null;
+
+        if ($photo === null || ! in_array($rating, [ContentRating::Sfw, ContentRating::Nsfw], true)) {
+            return;
+        }
+
+        app(SetMediaContentRatingAction::class)->handle($photo, $rating, ContentRatingSource::Moderator);
+        $this->toast('Photo marked '.$rating->label());
     }
 
     /**
@@ -1139,7 +1159,7 @@ trait EditsStudioPlan
      * The plan's photo as the editor shows it, with what it is — its size,
      * type and content rating; none while the plan has none.
      *
-     * @return array{url: ?string, name: ?string, details: list<string>}|null
+     * @return array{url: ?string, name: ?string, details: list<string>, rating: string, ratedByModerator: bool}|null
      */
     private function photoDetails(?MediaAsset $saved): ?array
     {
@@ -1156,6 +1176,8 @@ trait EditsStudioPlan
                 $saved->mime_type,
                 $saved->content_rating->label().($saved->content_rating_source === ContentRatingSource::Moderator ? ' by a moderator' : ''),
             ])),
+            'rating' => $saved->content_rating->value,
+            'ratedByModerator' => $saved->content_rating_source === ContentRatingSource::Moderator,
         ];
     }
 
