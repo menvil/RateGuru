@@ -1,0 +1,20 @@
+database/migrations/2026_11_30_130000_add_content_mode_indexes_to_posts_table.php
+  s_1f43f39fbe0537::t_e2cf0ad42b95c5 1-9,29-30,34,41-42,55-58,63-66,70-71,12,28,46,53,19,21-22
+  s_1f43f39fbe0537::t_fe01bbf4e7a580 43-44,10-11,23-27,31-33,35-40,45,47-49,52,54,59-62,67,69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "a53055420d297287a9653a37de59142a44192916",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
