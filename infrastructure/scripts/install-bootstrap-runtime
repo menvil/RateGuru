@@ -2793,6 +2793,9 @@ reconcile_nudenet() {
     nudenet_contract_valid \
         || fail "nudenet: external-runtimes contract or ${NUDENET_SOURCE_DIR} unreadable or incomplete"
 
+    restore_nudenet_backup
+    remove_nudenet_leftovers
+
     local state
     state="$(nudenet_state)"
 
@@ -2826,6 +2829,44 @@ reconcile_nudenet() {
     action "nudenet installed at ${NUDENET_DIR}, run by ${NUDENET_BINARY_PATH}"
 }
 
+# restore_nudenet_backup — a run killed between setting the installed runtime
+# aside (NUDENET_DIR.old.*/runtime) and renaming its replacement in leaves
+# NUDENET_DIR absent and the installed runtime there alone. It is put back
+# before anything is decided: kept if it still matches the contract, replaced
+# whole by the build if it does not, and never removed with the other
+# leftovers while it is the only runtime there is.
+restore_nudenet_backup() {
+    [[ -e "${NUDENET_DIR}" || -L "${NUDENET_DIR}" ]] && return 0
+
+    local backup newest=""
+
+    for backup in "${NUDENET_DIR}".old.*; do
+        [[ -d "${backup}/runtime" && ! -L "${backup}/runtime" ]] || continue
+        [[ -z "${newest}" || "${backup}" -nt "${newest}" ]] && newest="${backup}"
+    done
+
+    [[ -n "${newest}" ]] || return 0
+
+    action "nudenet: putting back ${newest}/runtime, the installed runtime an earlier run set aside"
+    mv -- "${newest}/runtime" "${NUDENET_DIR}" || fail "nudenet: cannot put back ${newest}/runtime"
+    rmdir -- "${newest}" 2>/dev/null || true
+}
+
+# remove_nudenet_leftovers — what a run that was killed part way left beside
+# NUDENET_DIR: a half-built runtime, or one set aside that is no longer the
+# only one (restore_nudenet_backup runs first). Only this installer makes
+# these names. Removed on every apply, a kept runtime's too, since a build
+# left behind is the size of a whole runtime.
+remove_nudenet_leftovers() {
+    local leftover
+
+    for leftover in "${NUDENET_DIR}".new.* "${NUDENET_DIR}".old.*; do
+        [[ -e "${leftover}" || -L "${leftover}" ]] || continue
+        action "nudenet: removing ${leftover}, left by an earlier run"
+        rm -rf -- "${leftover}" || fail "nudenet: cannot remove ${leftover}"
+    done
+}
+
 # build_nudenet_runtime — the new runtime, built and checked beside
 # NUDENET_DIR, then renamed over it (see reconcile_nudenet).
 build_nudenet_runtime() {
@@ -2838,15 +2879,6 @@ build_nudenet_runtime() {
 
     mkdir -p -- "$(dirname -- "${NUDENET_DIR}")" \
         || fail "nudenet: cannot create the directory ${NUDENET_DIR} goes in"
-
-    # What a run that was killed part way left beside NUDENET_DIR. Only this
-    # installer makes these names.
-    local leftover
-    for leftover in "${NUDENET_DIR}".new.* "${NUDENET_DIR}".old.*; do
-        [[ -e "${leftover}" ]] || continue
-        action "nudenet: removing ${leftover}, left by an earlier run"
-        rm -rf -- "${leftover}" || fail "nudenet: cannot remove ${leftover}"
-    done
 
     # Beside the destination, so the final rename never crosses a file system.
     NUDENET_WORKDIR="$(mktemp -d "${NUDENET_DIR}.new.XXXXXX")" || fail "nudenet: cannot create a work directory"

@@ -4801,7 +4801,7 @@ it('removes what a NudeNet build that was killed part way left beside the runtim
     $scratch = bootstrapRuntimeScratchDir();
 
     try {
-        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'absent']);
+        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'stale']);
         $dir = bootstrapRuntimeNudeNetDir($scratch);
         expect(@mkdir($dir.'.new.Ab12Cd/venv', 0o755, true))->toBeTrue();
         expect(@mkdir($dir.'.old.Ef34Gh/runtime', 0o755, true))->toBeTrue();
@@ -4812,6 +4812,33 @@ it('removes what a NudeNet build that was killed part way left beside the runtim
         expect($output)->toContain("nudenet: removing {$dir}.new.Ab12Cd, left by an earlier run")
             ->toContain("nudenet: removing {$dir}.old.Ef34Gh, left by an earlier run");
         expect(glob($dir.'.*') ?: [])->toBe([]);
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('puts back the runtime a killed build set aside, keeping it when it still matches, fetching nothing and removing the half-built one', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'compliant']);
+        $dir = bootstrapRuntimeNudeNetDir($scratch);
+
+        // Killed after the installed runtime was set aside, before its replacement was renamed in.
+        expect(@mkdir($dir.'.old.Ef34Gh', 0o755))->toBeTrue()
+            ->and(rename($dir, $dir.'.old.Ef34Gh/runtime'))->toBeTrue()
+            ->and(@mkdir($dir.'.new.Ab12Cd/venv', 0o755, true))->toBeTrue();
+        @unlink($scratch.'/log/curl.log');
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain("nudenet: putting back {$dir}.old.Ef34Gh/runtime, the installed runtime an earlier run set aside")
+            ->toContain("nudenet: removing {$dir}.new.Ab12Cd, left by an earlier run")
+            ->toContain("nudenet already installed at {$dir} — nothing to do");
+        expect(bootstrapRuntimeLogLines($scratch, 'curl.log'))->toBe([])
+            ->and(is_dir($dir.'/venv'))->toBeTrue()
+            ->and(glob($dir.'.*') ?: [])->toBe([]);
     } finally {
         bootstrapRuntimeCleanup($scratch);
     }
