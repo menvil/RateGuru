@@ -44,7 +44,7 @@ it('draws the screen in Admin v2 at every width, the tabs scrolling inside their
         'headings' => ['Project settings'],
         'tabs' => ['Site identity', 'Object labels', 'Defaults', 'Feature flags', 'Sign-in providers', 'Language ranking', 'Static pages'],
         'selected' => 'Static pages',
-        'pages' => ['About', 'Privacy', 'Terms', 'Contact'],
+        'pages' => ['About', 'Privacy', 'Cookies', 'Terms', 'Community guidelines', 'Copyright', 'Contact'],
         'overflow' => false,
     ]);
 })->with([1440, 1024, 768, 390]);
