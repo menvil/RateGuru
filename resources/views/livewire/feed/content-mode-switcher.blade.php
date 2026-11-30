@@ -26,7 +26,8 @@
          switcher's style (x-locale-switcher), opening from its start: in the
          header beside the brand ('header'), the mode's name in words and no
          box, so it reads with the brand and is never larger than it, still
-         40px to the finger; in the drawer beside the language ('compact'),
+         40px to the finger — one size at every width: where it does not fit,
+         the header's fit puts it away whole, never smaller; in the drawer beside the language ('compact'),
          boxed like the language and the height of the close button. --}}
     @php($compact = $layout === 'compact')
     <div class="relative shrink-0" x-data="{ open: false }" x-on:click.outside="open = false" x-on:keydown.escape.window="open = false" data-testid="content-mode-switcher">
@@ -39,13 +40,13 @@
             title="{{ __('ui.content_mode.label') }}: {{ $label($current) }}"
             aria-label="{{ __('ui.content_mode.label') }}: {{ $label($current) }}"
             @class([
-                'h-10 rounded-rgControl text-xs sm:px-0.5 sm:text-[13px]' => ! $compact,
+                'h-10 rounded-rgControl px-0.5 text-[13px]' => ! $compact,
                 'h-8 rounded-rgSm border border-rg-border2 bg-rg-card2 px-1.5 text-xs before:absolute before:-inset-1' => $compact,
                 'relative inline-flex cursor-pointer items-center gap-0.5 whitespace-nowrap font-semibold text-rg-text2 transition-colors hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent focus-visible:ring-offset-2 focus-visible:ring-offset-rg-bg',
             ])
         >
             <span data-testid="content-mode-current">{{ $label($current) }}</span>
-            <svg @class(['shrink-0 fill-current opacity-60', 'size-2.5 sm:size-3' => ! $compact, 'size-2.5' => $compact]) viewBox="0 0 20 20" aria-hidden="true"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+            <svg @class(['shrink-0 fill-current opacity-60', 'size-3' => ! $compact, 'size-2.5' => $compact]) viewBox="0 0 20 20" aria-hidden="true"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
         </button>
 
         <div
