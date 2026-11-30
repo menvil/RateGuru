@@ -4,44 +4,47 @@ use App\Livewire\Theme\ThemeSwitcher;
 use App\Models\ProjectSettings;
 use App\Models\User;
 
-it('renders the theme switcher on the feed: the header\'s one button, and a test id for every option in the menu', function () {
-    $this->get(route('feed'))
-        ->assertSee('data-testid="theme-switcher"', false)
-        ->assertSee('data-testid="theme-cycle"', false)
-        ->assertSee('data-testid="theme-option-system"', false)
-        ->assertSee('data-testid="theme-option-light"', false)
-        ->assertSee('data-testid="theme-option-dark"', false);
+it('renders the theme switcher on the feed as one button: in the header and the drawer, and in a member\'s account menu', function () {
+    $guest = $this->get(route('feed'))->assertSee('data-testid="theme-switcher"', false)->getContent();
+
+    expect(substr_count($guest, 'data-testid="theme-toggle"'))->toBe(2)
+        ->and($guest)->not->toContain('data-testid="theme-option-');
+
+    $member = $this->actingAs(User::factory()->create())->get(route('feed'))->getContent();
+
+    expect(substr_count($member, 'data-testid="theme-toggle"'))->toBe(2);
 });
 
-it('mounts for a guest with the system preference and a label on every option', function () {
-    Livewire\Livewire::test(ThemeSwitcher::class, ['layout' => 'dropdown'])
-        ->assertSet('preference', 'system')
-        ->assertSee('aria-label="System"', false)
-        ->assertSee('aria-label="Light"', false)
-        ->assertSee('aria-label="Dark"', false);
-});
-
-it('gives the header one button, naming the theme in use and moving to the next, round again after the last', function (string $preference, string $next) {
+it('turns the theme the page shows the other way, light or dark, worked out on the page when pressed', function (string $preference) {
     Livewire\Livewire::actingAs(User::factory()->create(['theme_preference' => $preference]))
         ->test(ThemeSwitcher::class)
-        ->assertSee('aria-label="Theme: '.ucfirst($preference).'"', false)
-        ->assertSee('data-theme-next="'.$next.'"', false)
-        ->assertDontSee('data-testid="theme-option-', false);
-})->with([
-    'system' => ['system', 'light'],
-    'light' => ['light', 'dark'],
-    'dark' => ['dark', 'system'],
-]);
+        ->assertSet('preference', $preference)
+        ->assertSee('data-theme-current="'.$preference.'"', false)
+        ->assertSee('wire:key="theme-toggle"', false)
+        ->assertSee("document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'", false)
+        // The theme in use, by the page's data-theme: a sun, or a moon in the dark.
+        ->assertSee('[[data-theme=dark]_&]:hidden', false)
+        ->assertSee('[[data-theme=dark]_&]:block', false)
+        ->assertSee('aria-label="Theme"', false);
+})->with(['system', 'light', 'dark']);
 
-it('moves the header\'s button on to the next theme once it is chosen', function () {
+it('keeps the theme just chosen', function () {
     Livewire\Livewire::test(ThemeSwitcher::class)
-        ->assertSee('data-theme-next="light"', false)
-        ->call('setThemePreference', 'light')
-        ->assertSee('data-theme-next="dark"', false);
+        ->assertSet('preference', 'system')
+        ->call('setThemePreference', 'dark')
+        ->assertSet('preference', 'dark')
+        ->assertSee('data-theme-current="dark"', false);
 });
 
+it('draws the button 40px in the header and the drawer\'s size there', function (string $layout, string $size) {
+    Livewire\Livewire::test(ThemeSwitcher::class, ['layout' => $layout])->assertSee($size, false);
+})->with([
+    'the header' => ['header', 'size-10 rounded-rgControl'],
+    'the drawer' => ['compact', 'size-8 rounded-rgSm'],
+]);
+
 it('shows a theme chosen in another switcher on the page', function () {
-    $other = Livewire\Livewire::test(ThemeSwitcher::class, ['layout' => 'dropdown'])->assertSet('preference', 'system');
+    $other = Livewire\Livewire::test(ThemeSwitcher::class, ['layout' => 'compact'])->assertSet('preference', 'system');
 
     Livewire\Livewire::test(ThemeSwitcher::class)
         ->call('setThemePreference', 'dark')

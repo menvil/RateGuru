@@ -10,8 +10,9 @@ use Illuminate\Http\Request;
 use Throwable;
 
 /**
- * When somebody signs in, this browser follows the mode their account
- * chose; an account that has chosen none takes the one this browser has.
+ * When somebody signs in — by hand, or by the remember-me cookie once their
+ * session has ended — this browser follows the mode their account chose; an
+ * account that has chosen none takes the one this browser has.
  * Runs inside the sign-in response: whatever goes wrong is reported, never
  * allowed to stop anybody signing in.
  */
@@ -29,8 +30,8 @@ final class SyncContentModeOnSignIn
         }
 
         try {
-            $account = FeedContentMode::tryFrom((string) $event->user->content_mode);
-            $browser = FeedContentMode::tryFrom((string) $this->request->cookie(ContentModePreference::COOKIE));
+            $account = FeedContentMode::tryFromInput($event->user->content_mode);
+            $browser = FeedContentMode::tryFromInput($this->request->cookie(ContentModePreference::COOKIE));
 
             if ($account !== null) {
                 $this->preference->rememberInBrowser($account);

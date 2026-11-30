@@ -13,13 +13,16 @@ it('lays out the guest mobile header, navigation, search and feed gutters', func
         ->getContent();
     $layout = file_get_contents(resource_path('views/layouts/app.blade.php'));
 
-    // The theme switcher sits in the mobile navigation menu as well as in the desktop header.
+    // The content mode and theme switchers sit in the mobile navigation menu, in one row
+    // with its brand, its language and its close button, as well as in the desktop header.
     expect($html)
         ->toContain('data-testid="mobile-nav-theme"')
-        ->toContain('data-testid="desktop-header-theme"');
+        ->toContain('data-testid="mobile-nav-content-mode"')
+        ->toContain('data-testid="desktop-header-theme"')
+        ->toContain('data-testid="header-content-mode"');
 
     expect($layout)
-        ->toMatch('/<div class="mb-5" data-testid="mobile-nav-theme">\s*<livewire:theme\.theme-switcher layout="dropdown" \/>/s');
+        ->toMatch('/data-testid="mobile-nav-brand".*?<\/a>\s*<div class="shrink-0" data-testid="mobile-nav-content-mode">\s*<livewire:feed\.content-mode-switcher layout="compact" \/>\s*<\/div>\s*<x-locale-switcher compact align="start" \/>\s*<div class="shrink-0" data-testid="mobile-nav-theme">\s*<livewire:theme\.theme-switcher layout="compact" \/>\s*<\/div>\s*<button[^>]*data-testid="mobile-nav-close"/s');
 
     expect($html)
         // An eighty five percent mobile drawer, without a fixed narrow width.

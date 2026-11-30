@@ -8,57 +8,50 @@ use function Pest\Laravel\actingAs;
 it('theme switcher is visible on the feed page', function () {
     visit(route('feed'))
         ->assertVisible('[data-testid="desktop-header-theme"] [data-testid="theme-switcher"]')
-        ->assertVisible('[data-testid="desktop-header-theme"] [data-testid="theme-cycle"]');
+        ->assertVisible('[data-testid="desktop-header-theme"] [data-testid="theme-toggle"]');
 });
 
-it('moves the theme round with the header\'s one button: light, dark, system', function () {
-    $cycle = '[data-testid="desktop-header-theme"] [data-testid="theme-cycle"]';
+it('turns the theme the other way with each press, from the device\'s own at first', function () {
+    $toggle = '[data-testid="desktop-header-theme"] [data-testid="theme-toggle"]';
 
-    // From the system theme, which the headless browser shows light.
-    $page = visit(route('feed'))->click($cycle);
-    waitForScript($page, 'document.documentElement.dataset.themePreference', 'light');
-    $page->assertAttributeContains('html[lang]', 'data-theme', 'light');
-
-    $page->click($cycle);
+    // The headless browser's device prefers light, so the page starts light.
+    $page = visit(route('feed'))->assertAttributeContains('html[lang]', 'data-theme', 'light')->click($toggle);
     waitForScript($page, 'document.documentElement.dataset.themePreference', 'dark');
     $page->assertAttributeContains('html[lang]', 'data-theme', 'dark');
 
-    $page->click($cycle);
-    waitForScript($page, 'document.documentElement.dataset.themePreference', 'system');
+    $page->click($toggle);
+    waitForScript($page, 'document.documentElement.dataset.themePreference', 'light');
+    $page->assertAttributeContains('html[lang]', 'data-theme', 'light');
+    waitForScript($page, "document.querySelector('{$toggle}').dataset.themeCurrent", 'light');
 });
 
 it('shows a guest the theme they chose, after a reload too, in every switcher on the page', function () {
     $page = visit(route('feed'));
-    $pressed = fn (string $option): string => "[...document.querySelectorAll('[data-testid=\"theme-option-{$option}\"]')].map((button) => button.getAttribute('aria-pressed')).join(',')";
+    $shown = "[...document.querySelectorAll('[data-testid=\"theme-toggle\"]')].map((button) => button.dataset.themeCurrent).join(',')";
 
-    $page->click('[data-testid="desktop-header-theme"] [data-testid="theme-cycle"]');
-    waitForScript($page, 'document.documentElement.dataset.themePreference', 'light');
-    $page->click('[data-testid="desktop-header-theme"] [data-testid="theme-cycle"]');
+    $page->click('[data-testid="desktop-header-theme"] [data-testid="theme-toggle"]');
     waitForScript($page, 'document.documentElement.dataset.themePreference', 'dark');
 
     $page->navigate(route('feed'));
 
-    waitForScript($page, $pressed('dark'), 'true');
-    waitForScript($page, "document.querySelector('[data-testid=\"theme-cycle\"]').dataset.themeNext", 'system');
-
-    expect($page->script($pressed('system')))->toBe('false');
+    // The header's button and the drawer's.
+    waitForScript($page, $shown, 'dark,dark');
 });
 
 it('marks a guest\'s theme in every switcher after a page reached through a navigate link too', function () {
     $post = Post::factory()->published()->create();
     $page = visit(route('feed'));
-    $pressed = fn (string $option): string => "[...document.querySelectorAll('[data-testid=\"theme-option-{$option}\"]')].map((button) => button.getAttribute('aria-pressed')).join(',')";
+    $shown = "[...document.querySelectorAll('[data-testid=\"theme-toggle\"]')].map((button) => button.dataset.themeCurrent).join(',')";
 
-    // Pressed twice at once, before the server answers the first: two steps on.
-    $page->script("const cycle = document.querySelector('[data-testid=\"desktop-header-theme\"] [data-testid=\"theme-cycle\"]'); cycle.click(); cycle.click()");
-    waitForScript($page, 'document.documentElement.dataset.themePreference', 'dark');
+    // Pressed twice at once, before the server answers the first: there and back.
+    $page->script("const toggle = document.querySelector('[data-testid=\"desktop-header-theme\"] [data-testid=\"theme-toggle\"]'); toggle.click(); toggle.click()");
+    waitForScript($page, 'document.documentElement.dataset.themePreference', 'light');
 
     // The author's profile, reached as a reader reaches it: no full page load.
     $page->script("document.querySelector('a[wire\\\\:navigate][href=\"".route('profile.show', $post->user->public_username)."\"]').click()");
     waitForScript($page, 'location.pathname', parse_url(route('profile.show', $post->user->public_username), PHP_URL_PATH));
 
-    waitForScript($page, $pressed('dark'), 'true');
-    waitForScript($page, "document.querySelector('[data-testid=\"theme-cycle\"]').dataset.themeNext", 'system');
+    waitForScript($page, $shown, 'light,light');
 });
 
 it('lets the theme saved to the account outrank the one the browser kept, on a load and after a navigate link', function () {

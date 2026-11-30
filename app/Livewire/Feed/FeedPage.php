@@ -17,6 +17,7 @@ use App\Support\View\AppLayoutData;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -55,8 +56,13 @@ class FeedPage extends Component
     #[Url(as: 'mode', except: '')]
     public string $mode = '';
 
-    /** What a switcher on this page chose since it was opened; empty until one does. */
-    public string $chosenMode = '';
+    /**
+     * The mode shown while the address names none: the visitor's, as it was
+     * when the page opened, then whatever a switcher on it chose. Fixed so a
+     * choice made in another tab does not change this one's feed under it.
+     */
+    #[Locked]
+    public string $preferredMode = '';
 
     public ?int $selectedPostId = null;
 
@@ -76,10 +82,14 @@ class FeedPage extends Component
         // One asked for by the address is kept in this browser too: someone
         // who came by a link to the SFW feed stays in it as they browse.
         $this->mode = FeedContentMode::tryFromInput($this->mode)->value ?? '';
+        $user = auth()->user();
+        $preference = app(ContentModePreference::class);
+        $this->preferredMode = $preference->current(request(), $user instanceof User ? $user : null)->value;
 
         if ($this->mode !== '') {
-            app(ContentModePreference::class)->rememberInBrowser(FeedContentMode::from($this->mode));
+            $preference->rememberInBrowser(FeedContentMode::from($this->mode));
         }
+
         $this->normalizeSort();
         $this->normalizeFilters();
         $this->normalizeFeed();
@@ -293,39 +303,30 @@ class FeedPage extends Component
         return $this->normalizeFilterValues($values, $allowed);
     }
 
-    /**
-     * The feed as it is now, without its tag: where removing the tag filter
-     * leads. The sort stays only when it is not the default one, as the
-     * address carries it.
-     */
-    /** The mode this feed shows: the address's, a switcher's, the visitor's own, or the site's. */
+    /** The mode this feed shows: the address's, else the visitor's (preferredMode). */
     public function effectiveMode(): string
     {
-        if ($this->mode !== '') {
-            return $this->mode;
-        }
-
-        if ($this->chosenMode !== '') {
-            return $this->chosenMode;
-        }
-
-        $user = auth()->user();
-
-        return app(ContentModePreference::class)->current(request(), $user instanceof User ? $user : null)->value;
+        return $this->mode !== '' ? $this->mode : $this->preferredMode;
     }
 
     /** A switcher on the page chose: the feed follows it, and its address no longer names another. */
     #[On('content-mode-changed')]
     public function followContentMode(mixed $mode = null): void
     {
-        $chosen = is_string($mode) ? FeedContentMode::tryFrom($mode) : null;
+        $chosen = FeedContentMode::tryFromInput($mode);
 
         if ($chosen !== null) {
             $this->mode = '';
-            $this->chosenMode = $chosen->value;
+            $this->preferredMode = $chosen->value;
         }
     }
 
+    /**
+     * The feed as it is now, without its tag: where removing the tag filter
+     * leads. The sort stays only when it is not the default one, as the
+     * address carries it. The mode is not carried: the visitor's choice,
+     * which a ?mode= became when the page opened, applies there.
+     */
     public function urlWithoutTag(): string
     {
         return (new FeedAddress([
@@ -334,7 +335,6 @@ class FeedPage extends Component
             'ratings' => $this->ratings,
             'sort' => $this->sort === 'newest' ? null : $this->sort,
             'feed' => $this->feed,
-            'mode' => $this->mode,
         ]))->with(['tag' => null]);
     }
 

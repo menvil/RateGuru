@@ -136,9 +136,8 @@ it('keeps mobile search beside authenticated actions and opens an eighty five pe
         ->resize(390, 844)
         ->click('[data-testid="mobile-nav-trigger"]')
         ->assertVisible('[data-testid="mobile-nav-panel"]')
-        ->assertVisible('[data-testid="mobile-nav-theme"] [data-testid="theme-option-system"]')
-        ->assertVisible('[data-testid="mobile-nav-theme"] [data-testid="theme-option-light"]')
-        ->assertVisible('[data-testid="mobile-nav-theme"] [data-testid="theme-option-dark"]');
+        ->assertVisible('[data-testid="mobile-nav-theme"] [data-testid="theme-toggle"]')
+        ->assertVisible('[data-testid="mobile-nav-content-mode"] [data-testid="content-mode-toggle"]');
 
     $drawerGeometry = $page->script(<<<'JS'
         (() => {

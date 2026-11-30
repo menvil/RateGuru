@@ -14,6 +14,7 @@ class ThemeSwitcher extends Component
 {
     public string $preference = 'system';
 
+    /** 'header' (40px, beside the language) or 'compact' (the size of the drawer's controls). */
     public string $layout = 'header';
 
     public function mount(): void

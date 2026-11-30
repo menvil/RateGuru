@@ -102,24 +102,17 @@ it('never hides from a member, in the feed, a post of their own', function () {
     $this->actingAs($member)->get('/?mode=sfw')->assertSee('My own NSFW post')->assertSee('My own SFW post');
 });
 
-it('keeps the mode on the feed\'s own links: its sort, filters and tags', function () {
-    $feedAddress = function (array $query): FeedAddress {
-        $request = Request::create('/', 'GET', $query);
-        $request->setRouteResolver(fn () => app('router')->getRoutes()->match(Request::create(route('feed'))));
+it('carries no ?mode= on the feed\'s own links, since the visitor\'s choice it became applies there', function () {
+    $request = Request::create('/', 'GET', ['mode' => 'sfw', 'tag' => 'pasta']);
+    $request->setRouteResolver(fn () => app('router')->getRoutes()->match(Request::create(route('feed'))));
+    $address = FeedAddress::fromRequest($request, []);
 
-        return FeedAddress::fromRequest($request, []);
-    };
-
-    expect($feedAddress(['mode' => 'sfw', 'tag' => 'pasta'])->with(['sort' => 'top']))->toContain('mode=sfw')
-        // Read as the feed reads it: in any case and spacing.
-        ->and($feedAddress(['mode' => ' SFW '])->with(['sort' => 'top']))->toContain('mode=sfw')
-        ->and($feedAddress(['mode' => 'All'])->part('mode'))->toBe('all')
-        ->and($feedAddress(['mode' => 'nonsense'])->part('mode'))->toBeNull()
-        ->and($feedAddress(['mode' => ['sfw']])->part('mode'))->toBeNull();
+    expect($address->with(['sort' => 'top']))->toContain('sort=top')->toContain('tag=pasta')->not->toContain('mode=')
+        ->and($address->part('mode'))->toBeNull();
 
     Livewire::withQueryParams(['mode' => 'SFW', 'tag' => 'pasta'])->test(FeedPage::class)
         ->assertSet('mode', 'sfw')
-        ->tap(fn ($page) => expect($page->instance()->urlWithoutTag())->toContain('mode=sfw')->not->toContain('tag='));
+        ->tap(fn ($page) => expect($page->instance()->urlWithoutTag())->not->toContain('mode=')->not->toContain('tag='));
     Livewire::withQueryParams(['mode' => 'whatever'])->test(FeedPage::class)->assertSet('mode', '');
 });
 

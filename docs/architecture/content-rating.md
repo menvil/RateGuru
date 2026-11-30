@@ -322,24 +322,27 @@ Which mode a feed shows, the first that applies:
 3. **The default:** `feed.content_mode` (`nsfw`).
 
 - **Choosing:** the content mode switcher (`App\Livewire\Feed\ContentModeSwitcher`)
-  is in the header, as a button naming the mode that opens the three — a
-  menu under it, and on a phone a sheet from the bottom of the screen. The
-  header shows it where the row has room beside the brand (`header-fit.js`,
-  see `docs/mobile/mobile-ux-guidelines.md`), and always from `lg`; the
-  drawer holds it below `lg`, and the account's settings hold it too. A
-  choice writes the cookie and, for a member, the account
+  is beside the brand in the header: the mode's name and an arrow, opening
+  the three in a list styled like the language switcher's. The header shows
+  it where the row has room beside the brand (`header-fit.js`, see
+  `docs/mobile/mobile-ux-guidelines.md`), and always from `lg`; the drawer
+  holds it beside the language below `lg`, and the account's settings hold
+  it too, as three buttons side by side. A choice writes the cookie and, for
+  a member, the account
   (`UpdateContentModePreferenceAction`, never a tombstone); every switcher on
   the page and the feed follow it at once (`content-mode-changed`), and the
   feed's address drops a `?mode=` it no longer shows.
-- **Signing in** (`SyncContentModeOnSignIn`): the browser takes the mode the
-  account chose; an account that chose none takes the browser's. The cookie
-  comes before the account afterwards, so a browser that is still signed in
-  keeps its own choice until it chooses again or signs in again.
-- **The feed keeps a `?mode=`** on its own links: the sidebar's sorts,
-  categories, tags and Following (`FeedAddress`), the chip that removes a tag,
-  and the tag and category links inside posts (`feed-links.js`). It applies
-  the mode to its pages, its strong posts from other languages and their
-  candidates, and the hot floor.
+- **Signing in** (`SyncContentModeOnSignIn`), by hand or by the remember-me
+  cookie once a session has ended: the browser takes the mode the account
+  chose; an account that chose none takes the browser's. The cookie comes
+  before the account afterwards, so a browser that is still signed in keeps
+  its own choice until it chooses again or signs in again.
+- **A page's mode is fixed when it opens:** a choice made in another tab
+  applies to the next page, not to the feed already open.
+- **The feed's links do not carry a `?mode=`** (`FeedAddress`,
+  `feed-links.js`): the choice it became applies on the page they lead to.
+  The feed applies the mode to its pages, its strong posts from other
+  languages and their candidates, and the hot floor.
 - **A post opened directly**, by its own address, is shown whatever the mode.
 - **A member's own posts** are never hidden from them in the feed.
 - **A profile** shows every post of its author, whatever the mode.

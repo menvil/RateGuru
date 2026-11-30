@@ -19,13 +19,17 @@ class ContentModeSwitcher extends Component
 {
     public string $mode = '';
 
-    /** 'header' (a compact button opening the three choices) or 'menu' (the three side by side). */
+    /**
+     * 'header' (a dropdown beside the brand), 'compact' (a smaller one, beside
+     * the language in the drawer) or 'menu' (the three side by side, in the
+     * account's settings).
+     */
     public string $layout = 'header';
 
     public function mount(): void
     {
         // A page opened by a link with ?mode= shows that mode, and keeps it.
-        $asked = FeedContentMode::tryFrom(strtolower(trim((string) request()->query('mode'))));
+        $asked = FeedContentMode::tryFromInput(request()->query('mode'));
         $user = auth()->user();
 
         $this->mode = ($asked ?? app(ContentModePreference::class)->current(request(), $user instanceof User ? $user : null))->value;
@@ -33,7 +37,7 @@ class ContentModeSwitcher extends Component
 
     public function setContentMode(mixed $mode): void
     {
-        $chosen = is_string($mode) ? FeedContentMode::tryFrom($mode) : null;
+        $chosen = FeedContentMode::tryFromInput($mode);
 
         if ($chosen === null) {
             return;
@@ -50,7 +54,7 @@ class ContentModeSwitcher extends Component
     #[On('content-mode-changed')]
     public function followContentMode(mixed $mode = null): void
     {
-        $chosen = is_string($mode) ? FeedContentMode::tryFrom($mode) : null;
+        $chosen = FeedContentMode::tryFromInput($mode);
 
         if ($chosen !== null) {
             $this->mode = $chosen->value;

@@ -1,12 +1,14 @@
 <?php
 
 use App\Enums\ContentRating;
+use App\Enums\FeedContentMode;
 use App\Livewire\Feed\ContentModeSwitcher;
 use App\Livewire\Feed\FeedPage;
 use App\Models\Post;
 use App\Models\User;
 use App\Support\Feed\ContentModePreference;
 use Illuminate\Support\Facades\Cookie;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 
 /**
@@ -104,6 +106,7 @@ it('marks the mode shown, in the header\'s menu and side by side', function (str
         ->assertSee('data-testid="content-mode-'.($layout === 'menu' ? 'option' : 'choice').'-sfw"', false);
 })->with([
     'the header\'s' => ['header', 'aria-checked'],
+    'the drawer\'s' => ['compact', 'aria-checked'],
     'side by side' => ['menu', 'aria-pressed'],
 ]);
 
@@ -140,6 +143,29 @@ it('marks in the header the mode a link asked for, over the one this browser kep
         ->assertSee('aria-label="Show: SFW"', false);
 });
 
+it('reads a mode in any case and spacing, and nothing else, a list included', function () {
+    expect(FeedContentMode::tryFromInput(' SFW '))->toBe(FeedContentMode::Sfw)
+        ->and(FeedContentMode::tryFromInput('all'))->toBe(FeedContentMode::All)
+        ->and(FeedContentMode::tryFromInput('neon'))->toBeNull()
+        ->and(FeedContentMode::tryFromInput(['sfw']))->toBeNull()
+        ->and(FeedContentMode::tryFromInput(null))->toBeNull();
+});
+
+it('answers a page whose ?mode= is a list as one without it', function (string $path) {
+    $this->get($path)->assertOk()->assertCookieMissing(ContentModePreference::COOKIE);
+})->with(['the feed' => ['/?mode[]=sfw'], 'another page' => ['/about?mode[]=sfw']]);
+
+it('fixes the mode a feed shows when it opens, so a choice made in another tab waits for the next page', function () {
+    contentModeFeedPosts();
+
+    $page = Livewire::withCookie(ContentModePreference::COOKIE, 'sfw')->test(FeedPage::class)
+        ->assertSet('preferredMode', 'sfw')
+        ->assertSee('Rated SFW')
+        ->assertDontSee('Rated NSFW');
+
+    expect(fn () => $page->set('preferredMode', 'all'))->toThrow(CannotUpdateLockedPropertyException::class);
+});
+
 it('follows a switcher on the page, dropping a ?mode= from its address', function () {
     contentModeFeedPosts();
 
@@ -147,15 +173,15 @@ it('follows a switcher on the page, dropping a ?mode= from its address', functio
         ->assertSet('mode', 'sfw')
         ->dispatch('content-mode-changed', mode: 'all')
         ->assertSet('mode', '')
-        ->assertSet('chosenMode', 'all')
+        ->assertSet('preferredMode', 'all')
         ->assertSee('Rated NSFW')
         ->assertSee('Rated SFW')
         ->dispatch('content-mode-changed', mode: 'neon')
-        ->assertSet('chosenMode', 'all');
+        ->assertSet('preferredMode', 'all');
 });
 
-it('offers the switcher in the header, to guests and members, and in the account\'s settings', function () {
-    $this->get('/')->assertSee('data-testid="header-content-mode"', false);
+it('offers the switcher in the header and the drawer, to guests and members, and in the account\'s settings', function () {
+    $this->get('/')->assertSee('data-testid="header-content-mode"', false)->assertSee('data-testid="mobile-nav-content-mode"', false);
 
     $user = User::factory()->create(['content_mode' => 'all']);
 
