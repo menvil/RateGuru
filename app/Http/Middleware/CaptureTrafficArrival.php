@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
 /**
@@ -69,6 +70,27 @@ final class CaptureTrafficArrival
         private readonly DomainLogger $logger,
     ) {}
 
+    /**
+     * Whether a paid click on this path of the site would be recorded: it
+     * opens a game or one of the site's own pages. What Check a link tells
+     * an administrator (LinkInspector).
+     */
+    public static function takesPaidClickAt(string $path): bool
+    {
+        try {
+            $route = Route::getRoutes()->match(Request::create($path, 'GET'));
+        } catch (HttpExceptionInterface) {
+            return false;
+        }
+
+        return self::landsPaidClicks($route->getName());
+    }
+
+    private static function landsPaidClicks(?string $route): bool
+    {
+        return in_array($route, self::GAME_ROUTES, true) || in_array($route, self::SITE_ROUTES, true);
+    }
+
     public function handle(Request $request, Closure $next): Response
     {
         $onSitePage = false;
@@ -102,7 +124,7 @@ final class CaptureTrafficArrival
         // the site's own pages — never on one whose address carries what is
         // nobody's to keep: a password-reset token, a confirmation link, a
         // provider's answer. The visit would keep its path and query.
-        $paid = is_string($key) && preg_match('/^[a-z0-9_-]{1,40}$/', $key) === 1 && ($onGame || $onSite);
+        $paid = is_string($key) && preg_match('/^[a-z0-9_-]{1,40}$/', $key) === 1 && self::landsPaidClicks($route);
 
         if (! $paid && ! $onGame && ! $onSite) {
             return false;

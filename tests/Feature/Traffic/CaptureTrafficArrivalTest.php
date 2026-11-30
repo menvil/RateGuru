@@ -511,6 +511,15 @@ it('records no paid click on a page that is no landing — a password reset, a c
     'the reset-link request' => [fn (User $user): string => route('password.request', ['rg_src' => 'exo', 'cid' => 'tag-9'], false)],
 ]);
 
+it('tells Check a link the pages a paid click lands on, as it records them', function () {
+    expect(CaptureTrafficArrival::takesPaidClickAt('/games/'.$this->slug))->toBeTrue()
+        ->and(CaptureTrafficArrival::takesPaidClickAt('/'))->toBeTrue()
+        ->and(CaptureTrafficArrival::takesPaidClickAt(route('posts.show', Post::factory()->published()->create(), false)))->toBeTrue()
+        ->and(CaptureTrafficArrival::takesPaidClickAt(route('password.reset', ['token' => 'a-reset-token'], false)))->toBeFalse()
+        ->and(CaptureTrafficArrival::takesPaidClickAt(route('password.request', [], false)))->toBeFalse()
+        ->and(CaptureTrafficArrival::takesPaidClickAt('/no-such-page'))->toBeFalse();
+});
+
 it('records nothing for a HEAD request', function () {
     $this->withCookie((string) config('games.visitor_cookie.name'), 'browserAbrowserAbrowserAbrowserAbrowserA')
         ->withHeaders(['User-Agent' => DESKTOP_CHROME_USER_AGENT, 'Accept-Language' => 'en-GB', 'Sec-CH-UA' => '"Chromium";v="131"'])

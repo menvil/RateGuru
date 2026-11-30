@@ -1835,13 +1835,15 @@ it('never writes an ExoClick session back over a connection disconnected or reco
 })->with(['disconnected', 'reconnected']);
 
 it('keeps the session ExoClick renewed while sending blocks, when the connection is still the one the turn began with', function () {
+    $this->freezeTime();
     [$exo] = exoClickBlocking([]);
     TrafficBlock::factory()->create(['source_id' => $exo->id, 'level' => TrafficBlockLevel::Zone, 'ref' => '30', 'method' => 'api', 'network_state' => TrafficBlockNetworkState::Pending]);
 
     app(ApplyTrafficBlocksAction::class)->handle(TrafficApiConnection::query()->where('source_id', $exo->id)->sole());
 
-    expect(TrafficApiConnection::query()->where('source_id', $exo->id)->sole()->credentials)->toHaveKey('api_token', 't')
-        ->and(TrafficApiConnection::query()->where('source_id', $exo->id)->sole()->credentials)->not->toBe(['api_token' => 't']);
+    // The session the sign-in answered with, for as long as it said.
+    expect(TrafficApiConnection::query()->where('source_id', $exo->id)->sole()->credentials)
+        ->toEqual(['api_token' => 't', 'session_token' => 's1', 'session_expires_at' => now()->addHour()->toIso8601String()]);
 });
 
 it('keeps sending every batch after ExoClick renewed its session in the first', function () {

@@ -46,7 +46,11 @@ it('runs in CI as a job of its own, holding no secret, and its result decides CI
     expect($job)->not->toHaveKey('environment');
     // It runs a script as root: no write permission, and no token in the checkout.
     expect($job['permissions'])->toBe(['contents' => 'read']);
-    expect($job['steps'][0])->toBe(['name' => 'Checkout', 'uses' => 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1', 'with' => ['persist-credentials' => false]]);
+    // Pinned to a commit, whichever one Dependabot last moved it to.
+    expect(array_keys($job['steps'][0]))->toBe(['name', 'uses', 'with'])
+        ->and($job['steps'][0]['name'])->toBe('Checkout')
+        ->and($job['steps'][0]['uses'])->toMatch('/^actions\/checkout@[0-9a-f]{40}$/')
+        ->and($job['steps'][0]['with'])->toBe(['persist-credentials' => false]);
     expect(json_encode($job))->not->toContain('secrets.');
 
     // Ubuntu's own package, its service stopped: the scenario starts its own Nginx in its namespace.

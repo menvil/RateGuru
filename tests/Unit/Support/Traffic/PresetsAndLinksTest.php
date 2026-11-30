@@ -125,11 +125,13 @@ describe('checking a link', function () {
     };
     $game = fn (string $slug): ?string => $slug === 'trust-your-taste' ? 'Trust Your Taste' : null;
     $campaign = fn (int $sourceId, string $id): ?array => $id === '881204' ? ['name' => 'US popunder', 'archived' => true] : null;
+    // As the capture reads it: a game or one of the site's own pages, never a password page.
+    $lands = fn (string $path): bool => ! in_array(strtok($path, '/'), ['reset-password', 'forgot-password'], true);
 
-    it('tells a link to paste from a real click and from one with tokens left', function () use ($source, $game, $campaign) {
-        $template = LinkInspector::inspect('https://rateguru.test/games/trust-your-taste?rg_src=pop&cid=[IMPRESSIONID]&campaign=[CAMPAIGNID]&site=[WEBSITEID]&cost=[BID]', 'rateguru.test', $source, $game, $campaign);
-        $click = LinkInspector::inspect('/games/trust-your-taste?rg_src=pop&cid=9000123&campaign=881204&site=77&cost=0.0004', 'rateguru.test', $source, $game, $campaign);
-        $mixed = LinkInspector::inspect('https://rateguru.test/games/trust-your-taste?rg_src=pop&cid=9000123&campaign=[CAMPAIGNID]', 'rateguru.test', $source, $game, $campaign);
+    it('tells a link to paste from a real click and from one with tokens left', function () use ($source, $game, $campaign, $lands) {
+        $template = LinkInspector::inspect('https://rateguru.test/games/trust-your-taste?rg_src=pop&cid=[IMPRESSIONID]&campaign=[CAMPAIGNID]&site=[WEBSITEID]&cost=[BID]', 'rateguru.test', $source, $game, $campaign, $lands);
+        $click = LinkInspector::inspect('/games/trust-your-taste?rg_src=pop&cid=9000123&campaign=881204&site=77&cost=0.0004', 'rateguru.test', $source, $game, $campaign, $lands);
+        $mixed = LinkInspector::inspect('https://rateguru.test/games/trust-your-taste?rg_src=pop&cid=9000123&campaign=[CAMPAIGNID]', 'rateguru.test', $source, $game, $campaign, $lands);
 
         expect($template->mode)->toBe('template')
             ->and(Arr::last($template->warnings)['text'])->toBe('Paste it as the target URL of every PopAds campaign of Trust Your Taste. PopAds fills in each token on every click.')
@@ -140,9 +142,9 @@ describe('checking a link', function () {
             ->and(array_column($mixed->fields, 'state'))->toBe(['ok', 'token', 'missing', 'missing']);
     });
 
-    it('reads a network’s ##NAME## tokens as tokens, not as the start of a fragment', function () use ($source, $game, $campaign) {
-        $built = LinkInspector::inspect(TrackingLinkBuilder::forNetwork('https://rateguru.test/games/trust-your-taste', 'adst', presetsFile()['presets']['adsterra']['link_params']), 'rateguru.test', $source, $game, $campaign);
-        $typed = LinkInspector::inspect('https://rateguru.test/games/trust-your-taste?rg_src=adst&cid=##SUB_ID_SHORT(action)##&campaign=##CAMPAIGN_ID##&cost=##COST_CPM##', 'rateguru.test', $source, $game, $campaign);
+    it('reads a network’s ##NAME## tokens as tokens, not as the start of a fragment', function () use ($source, $game, $campaign, $lands) {
+        $built = LinkInspector::inspect(TrackingLinkBuilder::forNetwork('https://rateguru.test/games/trust-your-taste', 'adst', presetsFile()['presets']['adsterra']['link_params']), 'rateguru.test', $source, $game, $campaign, $lands);
+        $typed = LinkInspector::inspect('https://rateguru.test/games/trust-your-taste?rg_src=adst&cid=##SUB_ID_SHORT(action)##&campaign=##CAMPAIGN_ID##&cost=##COST_CPM##', 'rateguru.test', $source, $game, $campaign, $lands);
 
         expect($built->mode)->toBe('template')
             ->and(array_column($built->fields, 'state'))->toBe(['token', 'token', 'token', 'token', 'token', 'token'])
@@ -153,12 +155,23 @@ describe('checking a link', function () {
             ->and($typed->campaignId)->toBeNull();
     });
 
-    it('says what is missing from a broken one', function () use ($source, $game, $campaign) {
-        $none = LinkInspector::inspect('https://elsewhere.test/feed', 'rateguru.test', $source, $game, $campaign);
-        $unknown = LinkInspector::inspect('https://rateguru.test/games/nope?rg_src=exo', 'rateguru.test', $source, $game, $campaign);
-        $noClick = LinkInspector::inspect('https://rateguru.test/games/trust-your-taste?rg_src=pop&campaign=5', 'rateguru.test', $source, $game, $campaign);
+    it('counts nothing for a link to a page a paid click can’t land on', function () use ($source, $game, $campaign, $lands) {
+        $click = LinkInspector::inspect('https://rateguru.test/reset-password/token?rg_src=pop&cid=9000123&campaign=881204', 'rateguru.test', $source, $game, $campaign, $lands);
+        $template = LinkInspector::inspect('https://rateguru.test/forgot-password?rg_src=pop&cid=[IMPRESSIONID]&campaign=[CAMPAIGNID]&site=[WEBSITEID]&cost=[BID]', 'rateguru.test', $source, $game, $campaign, $lands);
+        $feed = LinkInspector::inspect('https://rateguru.test/?rg_src=pop&cid=9000123&campaign=881204', 'rateguru.test', $source, $game, $campaign, $lands);
+        $refused = 'The link opens a page a paid click can’t land on: the site records no click there. Point it at a game, the feed, a post or a profile.';
+
+        expect(array_column($click->warnings, 'text'))->toBe([$refused, 'No click cost: spend comes from the API instead.'])
+            ->and(array_column($template->warnings, 'text'))->toBe([$refused])
+            ->and(Arr::last($feed->warnings)['text'])->toBe('Counts for US popunder, which is archived: this click brings it back.');
+    });
+
+    it('says what is missing from a broken one', function () use ($source, $game, $campaign, $lands) {
+        $none = LinkInspector::inspect('https://elsewhere.test/feed', 'rateguru.test', $source, $game, $campaign, $lands);
+        $unknown = LinkInspector::inspect('https://rateguru.test/games/nope?rg_src=exo', 'rateguru.test', $source, $game, $campaign, $lands);
+        $noClick = LinkInspector::inspect('https://rateguru.test/games/trust-your-taste?rg_src=pop&campaign=5', 'rateguru.test', $source, $game, $campaign, $lands);
         // An empty click ID is no click ID: the capture drops it, so the check warns of it the same way.
-        $emptyClick = LinkInspector::inspect('/games/trust-your-taste?rg_src=pop&cid=&campaign=5', 'rateguru.test', $source, $game, $campaign);
+        $emptyClick = LinkInspector::inspect('/games/trust-your-taste?rg_src=pop&cid=&campaign=5', 'rateguru.test', $source, $game, $campaign, $lands);
 
         expect($none->mode)->toBe('none')
             ->and(array_column($none->warnings, 'text'))->toBe([
