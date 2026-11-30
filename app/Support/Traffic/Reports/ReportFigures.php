@@ -42,6 +42,8 @@ final readonly class ReportFigures
         public int $noBrowserHeaders = 0,
         public int $bursts = 0,
         public int $datacenters = 0,
+        public int $notPages = 0,
+        public int $hintMismatches = 0,
         public int $addressed = 0,
         public int $repeatAddresses = 0,
     ) {}
@@ -74,6 +76,8 @@ final readonly class ReportFigures
             (int) ($row['no_browser_headers'] ?? 0),
             (int) ($row['bursts'] ?? 0),
             datacenters: (int) ($row['datacenters'] ?? 0),
+            notPages: (int) ($row['not_pages'] ?? 0),
+            hintMismatches: (int) ($row['hint_mismatches'] ?? 0),
         );
     }
 
@@ -104,6 +108,8 @@ final readonly class ReportFigures
             noBrowserHeaders: $this->noBrowserHeaders + $other->noBrowserHeaders,
             bursts: $this->bursts + $other->bursts,
             datacenters: $this->datacenters + $other->datacenters,
+            notPages: $this->notPages + $other->notPages,
+            hintMismatches: $this->hintMismatches + $other->hintMismatches,
             addressed: $this->addressed + $other->addressed,
             repeatAddresses: $this->repeatAddresses + $other->repeatAddresses,
         );
@@ -152,6 +158,8 @@ final readonly class ReportFigures
             BotSignals::WORDS[BotSignals::NO_BROWSER_HEADERS] => $this->noBrowserHeaders,
             BotSignals::WORDS[BotSignals::BURST] => $this->bursts,
             BotSignals::WORDS[BotSignals::DATACENTER] => $this->datacenters,
+            BotSignals::WORDS[BotSignals::NOT_A_PAGE] => $this->notPages,
+            BotSignals::WORDS[BotSignals::HINTS_MISMATCH] => $this->hintMismatches,
         ]);
         arsort($counts);
 

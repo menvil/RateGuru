@@ -66,6 +66,25 @@ it('takes the video a post on X leads with: a draft that downloads it, its link 
     Queue::assertPushed(ImportVideoAssetJob::class);
 });
 
+it('refuses a previewed post\'s video once the site its video is on is blocked, though the post\'s site is not', function () {
+    Http::fake(['cdn.syndication.twimg.com/*' => Http::response(xPostCarrying('video'), 200)]);
+
+    $form = Livewire::actingAs(User::factory()->create())
+        ->test(UploadPostForm::class)
+        ->call('previewLink', 'https://x.com/someone/status/7')
+        ->assertSet('linkPreview.video', true);
+
+    // Blocked after the preview read it: the post is not read again on submit.
+    blockImportsFrom('video.twimg.com');
+
+    $form->set('title', 'From X')
+        ->call('submit')
+        ->assertSet('submitError', __('import.errors.domain_blocked'));
+
+    expect(Post::query()->count())->toBe(0);
+    Queue::assertNotPushed(ImportVideoAssetJob::class);
+});
+
 it('takes the photo of a post that leads with one, as a picture fetched now', function () {
     Http::fake(['cdn.syndication.twimg.com/*' => Http::response(xPostCarrying('photo'), 200)]);
     $this->mock(StoreImportedImageAction::class, function ($mock): void {

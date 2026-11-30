@@ -8,6 +8,10 @@ use App\Support\Traffic\Capture\ClickParameters;
 use App\Support\Traffic\Capture\DeviceClassifier;
 use App\Support\Traffic\Links\LinkTokenDetector;
 
+const CLASSIFIER_CHROME_WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+const CLASSIFIER_CHROME_PHONE = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+
 const CAPTURE_LINK_PARAMS = [
     ['kind' => 'click', 'param' => 'cid'],
     ['kind' => 'campaign', 'param' => 'campaign'],
@@ -53,7 +57,7 @@ it('tells mobile from desktop, a tablet counting as mobile', function (?string $
 ]);
 
 it('marks the cheap signs that a hit is no person', function () {
-    $browser = ['accept-language' => 'en-GB', 'sec-ch-ua' => '"Chromium";v="131"'];
+    $browser = ['accept-language' => 'en-GB', 'sec-ch-ua' => '"Chromium";v="131"', 'sec-fetch-mode' => 'navigate'];
     $chrome = 'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/131.0 Safari/537.36';
 
     expect(BotSignals::of($chrome, $browser))->toBe(0)
@@ -62,11 +66,47 @@ it('marks the cheap signs that a hit is no person', function () {
         ->and(BotSignals::of('Mozilla/5.0 HeadlessChrome/131.0', $browser) & BotSignals::HEADLESS)->toBe(BotSignals::HEADLESS)
         ->and(BotSignals::of($chrome, ['accept-language' => 'en']) & BotSignals::NO_BROWSER_HEADERS)->toBe(BotSignals::NO_BROWSER_HEADERS)
         ->and(BotSignals::of(null, []) & BotSignals::NO_BROWSER_HEADERS)->toBe(BotSignals::NO_BROWSER_HEADERS)
+        // Chromium says what each request is for; a browser that never did says nothing by leaving it out.
+        ->and(BotSignals::of($chrome, ['accept-language' => 'en', 'sec-ch-ua' => '"Chromium";v="131"']) & BotSignals::NO_BROWSER_HEADERS)->toBe(BotSignals::NO_BROWSER_HEADERS)
+        ->and(BotSignals::of('Mozilla/5.0 (Windows NT 10.0; rv:133.0) Gecko/20100101 Firefox/133.0', ['accept-language' => 'en']))->toBe(0)
         // A phone whose brand ends in "bot" is a person; a crawler's name ending in "bot" is not.
-        ->and(BotSignals::of('Mozilla/5.0 (Linux; Android 11; CUBOT P50) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36', $browser))->toBe(0)
+        ->and(BotSignals::of('Mozilla/5.0 (Linux; Android 11; CUBOT P50) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36', $browser))->toBe(0)
         ->and(BotSignals::of('Mozilla/5.0 (compatible; Googlebot/2.1)', $browser) & BotSignals::CRAWLER)->toBe(BotSignals::CRAWLER)
         ->and(BotSignals::of('Mozilla/5.0 (compatible; AhrefsBot/7.0)', $browser) & BotSignals::CRAWLER)->toBe(BotSignals::CRAWLER);
 });
+
+it('tells Client Hints that say another browser than the User-Agent does', function (string $agent, array $hints, bool $contradict) {
+    $flags = BotSignals::of($agent, ['accept-language' => 'en', 'sec-fetch-mode' => 'navigate', ...$hints]);
+
+    expect(($flags & BotSignals::HINTS_MISMATCH) !== 0)->toBe($contradict);
+})->with([
+    'Chrome on Windows, as it is' => [CLASSIFIER_CHROME_WINDOWS, ['sec-ch-ua' => '"Chromium";v="131", "Google Chrome";v="131"', 'sec-ch-ua-mobile' => '?0', 'sec-ch-ua-platform' => '"Windows"'], false],
+    'Edge on Windows, as it is' => ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0', ['sec-ch-ua' => '"Microsoft Edge";v="131", "Chromium";v="131"', 'sec-ch-ua-platform' => '"Windows"'], false],
+    'a phone, as it is' => [CLASSIFIER_CHROME_PHONE, ['sec-ch-ua' => '"Chromium";v="131"', 'sec-ch-ua-mobile' => '?1', 'sec-ch-ua-platform' => '"Android"'], false],
+    'a phone asking for the desktop site' => ['Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36', ['sec-ch-ua' => '"Chromium";v="131"', 'sec-ch-ua-mobile' => '?0', 'sec-ch-ua-platform' => '"Android"'], false],
+    'a Googlebook, an Android laptop that names itself ChromeOS' => ['Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36', ['sec-ch-ua' => '"Chromium";v="131"', 'sec-ch-ua-mobile' => '?0', 'sec-ch-ua-platform' => '"Android"'], false],
+    'a system it keeps to itself' => [CLASSIFIER_CHROME_WINDOWS, ['sec-ch-ua' => '"Chromium";v="131"', 'sec-ch-ua-platform' => '"Unknown"'], false],
+    'Firefox, which sends none' => ['Mozilla/5.0 (Windows NT 10.0; rv:133.0) Gecko/20100101 Firefox/133.0', [], false],
+    'Windows on a Linux machine' => [CLASSIFIER_CHROME_WINDOWS, ['sec-ch-ua' => '"Chromium";v="131"', 'sec-ch-ua-platform' => '"Linux"'], true],
+    'another Chromium than it names' => [CLASSIFIER_CHROME_WINDOWS, ['sec-ch-ua' => '"Chromium";v="125"', 'sec-ch-ua-platform' => '"Windows"'], true],
+    'a phone that is no phone' => [CLASSIFIER_CHROME_PHONE, ['sec-ch-ua' => '"Chromium";v="131"', 'sec-ch-ua-mobile' => '?0', 'sec-ch-ua-platform' => '"Android"'], true],
+    'a Linux machine whose hints say it is a phone' => ['Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36', ['sec-ch-ua' => '"Chromium";v="131"', 'sec-ch-ua-mobile' => '?1', 'sec-ch-ua-platform' => '"Linux"'], true],
+    'a desktop that is a phone' => [CLASSIFIER_CHROME_WINDOWS, ['sec-ch-ua' => '"Chromium";v="131"', 'sec-ch-ua-mobile' => '?1', 'sec-ch-ua-platform' => '"Windows"'], true],
+    'an iPhone sending Chromium’s hints' => ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', ['sec-ch-ua' => '"Chromium";v="131"', 'sec-ch-ua-mobile' => '?1'], true],
+    'Firefox sending Chromium’s hints' => ['Mozilla/5.0 (Windows NT 10.0; rv:133.0) Gecko/20100101 Firefox/133.0', ['sec-ch-ua' => '"Chromium";v="131"'], true],
+]);
+
+it('tells a request for a page opened as one from a script’s fetch, an image or a frame', function (array $headers, int $flags) {
+    expect(BotSignals::ofPage($headers))->toBe($flags);
+})->with([
+    'a page opened' => [['sec-fetch-mode' => 'navigate', 'sec-fetch-dest' => 'document'], 0],
+    'a browser that sends neither' => [[], 0],
+    'a script’s fetch' => [['sec-fetch-mode' => 'cors', 'sec-fetch-dest' => 'empty'], BotSignals::NOT_A_PAGE],
+    'an image' => [['sec-fetch-mode' => 'no-cors', 'sec-fetch-dest' => 'image'], BotSignals::NOT_A_PAGE],
+    'inside a frame' => [['sec-fetch-mode' => 'navigate', 'sec-fetch-dest' => 'iframe'], BotSignals::NOT_A_PAGE],
+    'a wire:navigate move, which fetches the page' => [['sec-fetch-mode' => 'cors', 'sec-fetch-dest' => 'empty', 'sec-fetch-site' => 'same-origin', 'x-livewire-navigate' => '1'], 0],
+    'another site’s fetch calling itself one' => [['sec-fetch-mode' => 'cors', 'sec-fetch-dest' => 'empty', 'sec-fetch-site' => 'cross-site', 'x-livewire-navigate' => '1'], BotSignals::NOT_A_PAGE],
+]);
 
 it('finds the unpaid channel a visit came through', function (?string $referrer, bool $result, ?string $route, ?string $agent, TrafficChannel $channel, ?string $origin) {
     expect(ChannelClassifier::classify($referrer, 'rateguru.test', $result, $route, $agent))->toBe(['channel' => $channel, 'origin' => $origin]);

@@ -60,7 +60,7 @@ final class CaptureTrafficArrival
     private const array RESULT_ROUTES = ['games.result', 'games.player-result'];
 
     /** @var list<string> */
-    private const array SITE_ROUTES = ['feed', 'posts.show', 'profile.show', 'pages.about', 'pages.privacy', 'pages.terms', 'pages.contact', 'login', 'register', 'saved-posts.index'];
+    private const array SITE_ROUTES = ['feed', 'posts.show', 'profile.show', 'pages.about', 'pages.privacy', 'pages.terms', 'pages.cookies', 'pages.guidelines', 'pages.copyright', 'pages.contact', 'login', 'register', 'saved-posts.index'];
 
     public function __construct(
         private readonly GameVisitorResolver $visitors,
@@ -150,6 +150,8 @@ final class CaptureTrafficArrival
             'host' => $host,
             ...self::postOf($request, $route),
             ...($tags === [] ? [] : ['tags' => $tags]),
+            // What only this request shows — a page drawn inside a frame — for the visit its script's call records.
+            ...(($page = app(RequestSignals::class)->pageFlags()) === 0 ? [] : ['page_flags' => $page]),
         ], $this->visitors->ensureBrowserHash(), CarbonImmutable::now('UTC')->getTimestamp()));
 
         return ! $onGame;
@@ -208,7 +210,7 @@ final class CaptureTrafficArrival
             $request->user()?->getAuthIdentifier() === null ? null : (int) $request->user()->getAuthIdentifier(),
             $route,
             in_array($route, self::GAME_ROUTES, true) && is_string($request->route('slug')) ? $request->route('slug') : null,
-            app(RequestSignals::class)->read(),
+            app(RequestSignals::class)->readPage(),
             $now,
             self::postOf($request, $route)['post'] ?? null,
         );

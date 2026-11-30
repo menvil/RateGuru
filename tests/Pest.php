@@ -316,6 +316,16 @@ function bindFakeHostResolver(array $extraHostToIps = []): void
     app()->instance(HostResolver::class, new FakeHostResolver($extraHostToIps + $defaults));
 }
 
+/** Makes these the sites the administrators blocked links from, as Project settings keeps them. */
+function blockImportsFrom(string ...$domains): void
+{
+    $settings = ProjectSettings::query()->first();
+    $settings !== null
+        ? $settings->update(['blocked_import_domains' => $domains])
+        : ProjectSettings::factory()->create(['blocked_import_domains' => $domains]);
+    app(ProjectSettingsManager::class)->flush();
+}
+
 /**
  * A loopback HTTP server (PHP's built-in one on 127.0.0.1, a free port) whose
  * router answers by `?mode=`: echo the Host header, stream without end, send
@@ -15619,7 +15629,7 @@ const DESKTOP_CHROME_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) App
 function clickOn(string $path, string $token = 'browserAbrowserAbrowserAbrowserAbrowserA', array $headers = []): TestResponse
 {
     return test()->withCookie((string) config('games.visitor_cookie.name'), $token)
-        ->withHeaders(['User-Agent' => DESKTOP_CHROME_USER_AGENT, 'Accept-Language' => 'en-GB', 'Sec-CH-UA' => '"Chromium";v="131"', ...$headers])
+        ->withHeaders(['User-Agent' => DESKTOP_CHROME_USER_AGENT, 'Accept-Language' => 'en-GB', 'Sec-CH-UA' => '"Chromium";v="131"', 'Sec-Fetch-Mode' => 'navigate', 'Sec-Fetch-Dest' => 'document', ...$headers])
         ->get($path);
 }
 

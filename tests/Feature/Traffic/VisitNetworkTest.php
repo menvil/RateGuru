@@ -27,7 +27,7 @@ afterEach(function () {
 function clickFrom(string $address, string $clickId): TrafficVisit
 {
     test()->withServerVariables(['REMOTE_ADDR' => $address])
-        ->withHeaders(['User-Agent' => DESKTOP_CHROME_USER_AGENT, 'Accept-Language' => 'en-US,en;q=0.9', 'Sec-CH-UA' => '"Chromium";v="131"'])
+        ->withHeaders(['User-Agent' => DESKTOP_CHROME_USER_AGENT, 'Accept-Language' => 'en-US,en;q=0.9', 'Sec-CH-UA' => '"Chromium";v="131"', 'Sec-Fetch-Mode' => 'navigate', 'Sec-Fetch-Dest' => 'document'])
         ->get('/?rg_src=exo&cid='.$clickId)
         ->assertOk();
     app()->forgetScopedInstances();

@@ -108,7 +108,7 @@ it('lists the networks’ sites with enough clicks, and the campaign they came t
 it('counts each place’s visits with a sign of a bot, and each sign, from the visits alone', function () {
     reportVisit($this->source, ['site_ref' => 's1', 'zone_ref' => 'z1', 'bot_flags' => BotSignals::HEADLESS | BotSignals::NO_BROWSER_HEADERS]);
     reportVisit($this->source, ['site_ref' => 's1', 'zone_ref' => 'z1', 'bot_flags' => BotSignals::NO_BROWSER_HEADERS]);
-    reportVisit($this->source, ['site_ref' => 's1', 'zone_ref' => 'z2', 'bot_flags' => BotSignals::BURST | BotSignals::CRAWLER | BotSignals::PREFETCH]);
+    reportVisit($this->source, ['site_ref' => 's1', 'zone_ref' => 'z2', 'bot_flags' => BotSignals::BURST | BotSignals::CRAWLER | BotSignals::PREFETCH | BotSignals::NOT_A_PAGE | BotSignals::HINTS_MISMATCH]);
     reportVisit($this->source, ['site_ref' => 's1', 'zone_ref' => 'z2']);
 
     $site = app(TrafficReportQuery::class)->zones($this->filter, false)[0]['figures'];
@@ -116,7 +116,8 @@ it('counts each place’s visits with a sign of a bot, and each sign, from the v
 
     expect([$site->visits, $site->flagged, $site->crawlers, $site->prefetches, $site->headless, $site->noBrowserHeaders, $site->bursts])->toBe([4, 3, 1, 1, 1, 2, 1])
         ->and($site->flaggedRate())->toBe(0.75)
-        ->and($site->flags())->toBe(['No browser headers' => 2, 'Crawler or link preview' => 1, 'Prefetch' => 1, 'Headless browser' => 1, 'Burst from one address' => 1])
+        ->and([$site->notPages, $site->hintMismatches])->toBe([1, 1])
+        ->and($site->flags())->toBe(['No browser headers' => 2, 'Crawler or link preview' => 1, 'Prefetch' => 1, 'Headless browser' => 1, 'Burst from one address' => 1, 'Not opened as a page' => 1, 'Client hints not of its User-Agent' => 1])
         ->and([$zone->visits, $zone->flagged, $zone->noBrowserHeaders])->toBe([2, 2, 2]);
 });
 

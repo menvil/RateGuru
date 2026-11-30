@@ -22,6 +22,7 @@ use App\Services\Traffic\TrafficVisitWorth;
 use App\Support\Games\Flow\GameFlowRunner;
 use App\Support\Games\Play\GameSessionAttempts;
 use App\Support\Traffic\Capture\ArrivalToken;
+use App\Support\Traffic\Capture\BotSignals;
 use App\Support\Traffic\Capture\TrafficArrival;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
@@ -69,6 +70,14 @@ function sharedResultOf(Game $game): string
 {
     return route('games.result', ['slug' => $game->slug, 'version' => 1, 'profile' => GameResultProfile::query()->value('key')], false);
 }
+
+it('marks an unpaid visit whose page was drawn inside a frame, as the request for the page showed', function () {
+    $framed = pageRuns('/games/'.$this->game->slug, ['Sec-Fetch-Dest' => 'iframe']);
+    $top = pageRuns('/games/'.$this->game->slug, [], 'topTokentopTokentopTokentopTokentopToken');
+
+    expect(TrafficVisit::query()->findOrFail($framed)->bot_flags & BotSignals::NOT_A_PAGE)->toBe(BotSignals::NOT_A_PAGE)
+        ->and(TrafficVisit::query()->findOrFail($top)->bot_flags & BotSignals::NOT_A_PAGE)->toBe(0);
+});
 
 it('marks a paid click opened and gives it the version the visitor plays', function () {
     $visit = TrafficVisit::factory()->create(['visitor_hash' => browserHashOf(OPEN_TOKEN), 'game_id' => $this->game->id]);
