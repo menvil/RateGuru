@@ -33,6 +33,10 @@ return [
         'action' => 'הרשמה',
         'refused' => 'לא הצלחנו להשלים את ההרשמה. אפשר לנסות שוב מאוחר יותר.',
         'javascript_required' => 'בדיקת האבטחה לא נטענה. יש להפעיל JavaScript או לטעון מחדש את הדף כדי להשלים את ההרשמה.',
+        'age_terms' => 'אני בן/בת 18 ומעלה, ואני מקבל/ת את :terms ואת :privacy.',
+        'age_terms_required' => 'אשרו שאתם בני 18 ומעלה ושאתם מקבלים את תנאי השימוש ואת מדיניות הפרטיות.',
+        'terms_link' => 'תנאי השימוש',
+        'privacy_link' => 'מדיניות הפרטיות',
     ],
 
     'divider' => 'או',
@@ -64,6 +68,7 @@ return [
 
     'social' => [
         'log_in_with' => 'התחברות עם :provider',
+        'age_terms' => 'בהמשך, אתם מאשרים שאתם בני 18 ומעלה ומקבלים את :terms ואת :privacy.',
         'unavailable' => 'ההתחברות עם :provider לא זמינה כרגע.',
         'unavailable_notice' => 'ההתחברות עם :provider מושבתת. אם התחברת בעבר עם :provider, אפשר להגדיר סיסמה לחשבון — נשלח קישור באימייל.',
         'unavailable_set_password' => 'הגדרת סיסמה',

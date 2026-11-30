@@ -57,6 +57,8 @@ final class RegisterSocialUserAction
                     // credential, and password reset exists for the day the
                     // person wants one.
                     'password' => null,
+                    // Continued beside the notice that doing so confirms 18 or older and accepts the terms and privacy policy.
+                    'terms_accepted_at' => now(),
                 ]);
 
                 if ($identity->emailVerifiedByProvider) {

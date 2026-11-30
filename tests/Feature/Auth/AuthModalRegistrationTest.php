@@ -17,6 +17,7 @@ function modalRegistration(array $overrides = [], string $page = '/posts/123'): 
         'email' => 'test@example.com',
         'password' => 'password',
         'password_confirmation' => 'password',
+        'age_terms' => '1',
     ], $overrides) + authModalFields('register', $page);
 }
 
@@ -61,7 +62,7 @@ it('sends a failed modal registration back to its page and reopens the modal in 
 it('keeps the errors of a failed modal registration in the bag of the modal', function () {
     User::factory()->create(['email' => 'taken@example.com']);
 
-    $response = $this->post('/register', modalRegistration(['email' => 'taken@example.com', 'password_confirmation' => 'different']));
+    $response = $this->post('/register', modalRegistration(['email' => 'taken@example.com', 'password_confirmation' => 'different', 'age_terms' => '1']));
 
     $response->assertRedirect('/posts/123');
     $response->assertSessionHasErrorsIn('authModal', ['email', 'password']);
@@ -89,6 +90,7 @@ it('never follows a hostile return path after registering', function (mixed $ret
         'email' => 'test@example.com',
         'password' => 'password',
         'password_confirmation' => 'password',
+        'age_terms' => '1',
         '_auth_surface' => 'modal',
         '_auth_mode' => 'register',
         '_auth_return_to' => $returnTo,
@@ -113,6 +115,7 @@ it('keeps the standalone registration exactly as it was', function () {
             'email' => 'taken@example.com',
             'password' => 'password',
             'password_confirmation' => 'password',
+            'age_terms' => '1',
         ])
         ->assertRedirect('/register')
         ->assertSessionHasErrors(['email']);
@@ -124,6 +127,7 @@ it('keeps the standalone registration exactly as it was', function () {
             'email' => 'test@example.com',
             'password' => 'password',
             'password_confirmation' => 'password',
+            'age_terms' => '1',
         ])
         ->assertRedirect(route('dashboard', absolute: false));
 

@@ -33,6 +33,10 @@ return [
         'action' => 'Kaydol',
         'refused' => 'Kaydınızı tamamlayamadık. Daha sonra yeniden deneyin.',
         'javascript_required' => 'Güvenlik kontrolü yüklenemedi. Kaydı tamamlamak için JavaScript\'i açın veya sayfayı yeniden yükleyin.',
+        'age_terms' => '18 yaşında veya daha büyüğüm; :terms ve :privacy kabul ediyorum.',
+        'age_terms_required' => '18 yaşında veya daha büyük olduğunuzu ve Kullanım Koşulları ile Gizlilik Politikası’nı kabul ettiğinizi onaylayın.',
+        'terms_link' => 'Kullanım Koşulları’nı',
+        'privacy_link' => 'Gizlilik Politikası’nı',
     ],
 
     'divider' => 'veya',
@@ -64,6 +68,7 @@ return [
 
     'social' => [
         'log_in_with' => ':provider ile giriş yap',
+        'age_terms' => 'Devam ederek 18 yaşında veya daha büyük olduğunuzu ve :terms ve :privacy kabul ettiğinizi onaylarsınız.',
         'unavailable' => ':provider ile giriş şu anda kullanılamıyor.',
         'unavailable_notice' => ':provider ile giriş kapatıldı. Daha önce :provider ile giriş yapıyorduysanız hesabınız için bir şifre belirleyin — size e-postayla bir bağlantı göndereceğiz.',
         'unavailable_set_password' => 'Şifre belirle',

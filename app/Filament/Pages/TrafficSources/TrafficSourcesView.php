@@ -358,7 +358,8 @@ final class TrafficSourcesView
     /**
      * On the way here: what the ad networks billed by the impression on the
      * filters' period, source and campaign against what reached RateGuru of
-     * the same slices, opened the page and started the game — and the
+     * the same slices, opened the page, was seen on screen and used — where
+     * landing pages measure (presenceSteps()) — and started the game — and the
      * impressions paid for that never arrived, with an estimate of what
      * they cost; the days not closed yet named. Narrowed to a country, the
      * network's own figures for it. Narrowed to a device, a city or a game,
@@ -404,6 +405,7 @@ final class TrafficSourcesView
                 'steps' => [
                     ['name' => 'Visits from ad networks', 'count' => $network->visits, 'of' => null, 'note' => 'On these filters'],
                     ['name' => 'Opened the page', 'count' => $network->opened, 'of' => $network->visits, 'note' => 'Of those visits'],
+                    ...self::presenceSteps($network->measured, $network->seen, $network->engaged),
                     ['name' => 'Started the game', 'count' => $network->started, 'of' => $network->opened, 'note' => 'Of those that opened the page'],
                 ],
                 'lost' => null,
@@ -420,10 +422,35 @@ final class TrafficSourcesView
                 ['name' => 'Paid impressions (network)', 'count' => $total->impressions, 'of' => null, 'note' => $one ? 'What the network billed for, by its own count' : 'What the networks billed for, by their own count'],
                 ['name' => 'Reached '.site_name(), 'count' => $total->reached, 'of' => $total->impressions, 'note' => $country === null ? 'Visits of the same days, campaigns and sites' : 'Visits of the same days, campaigns, sites and country'],
                 ['name' => 'Opened the page', 'count' => $total->opened, 'of' => $total->reached, 'note' => 'Of those that reached '.site_name()],
+                ...self::presenceSteps($total->measured, $total->seen, $total->engaged),
                 ['name' => 'Started the game', 'count' => $total->started, 'of' => $total->opened, 'note' => 'Of those that opened the page'],
             ],
             'lost' => 'Paid, never reached: '.number_format($total->neverReached()).' ('.self::share($total->neverReachedRate() ?? 0.0).') · ≈ '.TrafficMoney::format($total->lostAmount()).' of the '.($one ? 'network’s ' : 'networks’ ').TrafficMoney::format($total->amount),
             'open' => $this->openDaysNote($tally->openDays($sourceId, $campaignId), $sources),
+        ];
+    }
+
+    /**
+     * The steps between opening the page and starting the game that a
+     * landing page measures: seen on screen — a popunder opens behind the
+     * window — and used, each of the visits whose page reported what it
+     * measured, so a visit no page measured counts on neither side. None
+     * where no page reported on these filters: nothing measured is not
+     * nobody seeing.
+     *
+     * @return list<array{name: string, count: int, of: int, note: string}>
+     */
+    private static function presenceSteps(int $measured, int $seen, int $engaged): array
+    {
+        if ($measured === 0) {
+            return [];
+        }
+
+        $note = 'Of the '.number_format($measured).' whose page reported';
+
+        return [
+            ['name' => 'Seen on screen', 'count' => $seen, 'of' => $measured, 'note' => $note],
+            ['name' => 'Touched, clicked, typed or scrolled', 'count' => $engaged, 'of' => $measured, 'note' => $note],
         ];
     }
 

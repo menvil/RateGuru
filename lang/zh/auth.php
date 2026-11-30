@@ -33,6 +33,10 @@ return [
         'action' => '注册',
         'refused' => '无法完成注册，请稍后重试。',
         'javascript_required' => '安全检查未能加载。请启用 JavaScript 或刷新页面以完成注册。',
+        'age_terms' => '我已年满 18 岁，并接受:terms和:privacy。',
+        'age_terms_required' => '请确认你已年满 18 岁，并接受使用条款和隐私政策。',
+        'terms_link' => '使用条款',
+        'privacy_link' => '隐私政策',
     ],
 
     'divider' => '或',
@@ -64,6 +68,7 @@ return [
 
     'social' => [
         'log_in_with' => '使用 :provider 登录',
+        'age_terms' => '继续即表示你确认已年满 18 岁，并接受:terms和:privacy。',
         'unavailable' => '目前无法使用 :provider 登录。',
         'unavailable_notice' => ':provider 登录已关闭。如果您之前使用 :provider 登录，请为账号设置密码——我们会通过邮件向您发送链接。',
         'unavailable_set_password' => '设置密码',

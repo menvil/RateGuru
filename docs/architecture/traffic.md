@@ -748,6 +748,29 @@ of the visits that still have one. Sites & zones shows both as **Flagged** and
 **Repeat address**, sortable (`SiteZoneList::SORTS`), and `BotSignals::words()`
 names the flags in Logs → Clicks and in a journey's visit step.
 
+`presenceMetrics()` adds, from the visits alone, how many pages reported
+what they measured (`measured_at`, set by `RecordVisitPresenceAction` at the
+first report, seen or not), how many were seen and used (`seen_at`,
+`engaged_at`), driven (`VisitQuality::AUTOMATION_*`), with any
+sign that counts only together (`VisitQuality::SOFT_*`) and looking like a
+person's (`VisitQuality::isHumanLike()`: seen and used, no hard sign, at most
+one soft one — the soft signs counted one `CASE` each, so no engine needs a
+bit count). `zones()` and `summary()` read them; `ReportFigures::presenceRate()`
+gives seen, used and human-like as shares of the visits whose page reported —
+none where none did, so a visit recorded before pages measured, or whose
+report never came, counts on neither side — and the signs (driven, mismatch,
+datacenter), read off the request as much as off a report, as shares of every
+visit. Sites & zones shows them under **Columns → Quality** (`?cols=quality`;
+`SiteZoneList::PRESENCE_SHARES` sort and filter; a row with no share there is
+on neither side of a filter), “—” where a row has nothing to take a share of.
+`TrafficReachQuery` counts measured, seen and used visits per slice too, and
+On the way here shows seen and used, of those whose page reported, between
+Opened and Started wherever a page reported. `PresenceFactsView::lines()` reads a visit's
+`traffic_visit_details.presence` as label–value lines, whether it looks like
+a person's (`VisitQuality::isHumanLike()`) first; Logs → Clicks and a
+journey's visit step (`JourneyQuery` reads the details' `presence`) fold them
+under the visit's signs (`traffic-sources/visit-facts.blade.php`).
+
 `BotSignals::DATACENTER` (32) is set from the address's network, not the
 request: `RequestSignals` asks `NetworkLookup` (docs/architecture/geo.md,
 "Network lists") and flags a hosting, cloud or VPN network; a relay — iCloud

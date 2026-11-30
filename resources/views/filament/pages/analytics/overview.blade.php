@@ -152,7 +152,7 @@
             <div class="rg-admin-table__grid rg-admin-analytics__sources" role="table" aria-label="Traffic sources">
                 <div class="rg-admin-table__row rg-admin-table__row--head" role="row">
                     <div class="rg-admin-table__cell rg-admin-analytics__source-cell" role="columnheader">Source · medium</div>
-                    @foreach (['Visitors', 'Started', 'Completed', 'Registered', 'Activated'] as $column)
+                    @foreach (['Visitors', 'Started', 'Completed', 'Registered', 'Activated', 'Human-like'] as $column)
                         <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="columnheader">{{ $column }}</div>
                     @endforeach
                     <div class="rg-admin-table__cell" role="columnheader">Attribution basis</div>

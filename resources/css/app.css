@@ -1347,6 +1347,28 @@ select:disabled {
         text-align: center;
     }
 
+    /* The sign-up step's 18-or-older box, and what continuing with Google or Facebook confirms. */
+    .rg-game__consent {
+        align-items: flex-start;
+        text-align: start;
+    }
+
+    .rg-game__consent-text {
+        margin: 0;
+        font-size: 12.5px;
+        line-height: 1.5;
+        color: var(--rg-text-2);
+    }
+
+    .rg-game__consent-text .rg-game__link {
+        display: inline;
+        min-height: 0;
+        padding: 0;
+        color: var(--rg-accent-2);
+        font-size: inherit;
+        text-decoration: underline;
+    }
+
     .rg-game__signup-as > .rg-game__link,
     .rg-game__signup-password-head > .rg-game__link,
     .rg-game__signup-login > .rg-game__link {

@@ -33,6 +33,10 @@ return [
         'action' => 'Înregistrează-te',
         'refused' => 'Nu am putut finaliza înregistrarea ta. Încearcă din nou mai târziu.',
         'javascript_required' => 'Verificarea de securitate nu s-a încărcat. Activează JavaScript sau reîncarcă pagina pentru a finaliza înregistrarea.',
+        'age_terms' => 'Am 18 ani sau mai mult și accept :terms și :privacy.',
+        'age_terms_required' => 'Confirmă că ai 18 ani sau mai mult și accepți Termenii de utilizare și Politica de confidențialitate.',
+        'terms_link' => 'Termenii de utilizare',
+        'privacy_link' => 'Politica de confidențialitate',
     ],
 
     'divider' => 'sau',
@@ -64,6 +68,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Autentifică-te cu :provider',
+        'age_terms' => 'Continuând, confirmi că ai 18 ani sau mai mult și accepți :terms și :privacy.',
         'unavailable' => 'Autentificarea cu :provider nu este disponibilă momentan.',
         'unavailable_notice' => 'Autentificarea cu :provider este dezactivată. Dacă te autentificai cu :provider, setează o parolă pentru contul tău – îți vom trimite un link pe e-mail.',
         'unavailable_set_password' => 'Setează o parolă',

@@ -24,6 +24,7 @@ test('new users can register', function () {
         'email' => 'test@example.com',
         'password' => 'password',
         'password_confirmation' => 'password',
+        'age_terms' => '1',
     ]);
 
     $this->assertAuthenticated();
@@ -41,6 +42,7 @@ test('registration never takes a role, a status, a trust level or a confirmed ad
         'email' => 'test@example.com',
         'password' => 'password',
         'password_confirmation' => 'password',
+        'age_terms' => '1',
         'role' => UserRole::Persona->value,
         'status' => UserStatus::Banned->value,
         'trust_level' => 99,
@@ -70,6 +72,7 @@ test('registration retries username unique constraint violations', function () {
         'email' => 'retry@example.com',
         'password' => 'password',
         'password_confirmation' => 'password',
+        'age_terms' => '1',
     ])->assertRedirect(route('dashboard', absolute: false));
 
     $this->assertDatabaseHas('users', [
@@ -92,6 +95,7 @@ test('registration stops retrying username collisions after the maximum attempts
         'email' => 'exhausted@example.com',
         'password' => 'password',
         'password_confirmation' => 'password',
+        'age_terms' => '1',
     ])->assertSessionHasErrors([
         'name' => 'Unable to create a unique username. Please try a different name.',
     ]);
@@ -116,6 +120,7 @@ test('registration does not retry an address taken meanwhile, and says the addre
         'email' => 'racing@example.com',
         'password' => 'password',
         'password_confirmation' => 'password',
+        'age_terms' => '1',
     ])->assertSessionHasErrors('email');
 
     expect(User::query()->where('email', 'racing@example.com')->count())->toBe(1);
@@ -136,6 +141,7 @@ test('registration lets a database failure inside the username generator propaga
         'email' => 'db-failure@example.com',
         'password' => 'password',
         'password_confirmation' => 'password',
+        'age_terms' => '1',
     ]))->toThrow(QueryException::class, 'connection lost');
 
     $this->assertGuest();
@@ -153,6 +159,7 @@ test('registration converts username generation exhaustion into a validation err
         'email' => 'generator-exhausted@example.com',
         'password' => 'password',
         'password_confirmation' => 'password',
+        'age_terms' => '1',
     ])->assertSessionHasErrors([
         // The generator's own message is for logs; the reader gets ours.
         'name' => __('auth.username_unavailable'),
@@ -161,11 +168,11 @@ test('registration converts username generation exhaustion into a validation err
 
 test('limits how many accounts one client can register in a minute', function () {
     foreach (range(1, 6) as $n) {
-        $this->post('/register', ['name' => "Person {$n}", 'username' => "person_{$n}", 'email' => "person{$n}@example.test", 'password' => 'a-long-password', 'password_confirmation' => 'a-long-password']);
+        $this->post('/register', ['name' => "Person {$n}", 'username' => "person_{$n}", 'email' => "person{$n}@example.test", 'password' => 'a-long-password', 'password_confirmation' => 'a-long-password', 'age_terms' => '1']);
         auth()->logout();
     }
 
-    $this->post('/register', ['name' => 'Person 7', 'username' => 'person_7', 'email' => 'person7@example.test', 'password' => 'a-long-password', 'password_confirmation' => 'a-long-password'])
+    $this->post('/register', ['name' => 'Person 7', 'username' => 'person_7', 'email' => 'person7@example.test', 'password' => 'a-long-password', 'password_confirmation' => 'a-long-password', 'age_terms' => '1'])
         ->assertTooManyRequests();
 });
 
@@ -176,7 +183,7 @@ test('counts registrations on their own, so reset links asked for from the same 
         $this->post('/forgot-password', ['email' => "someone{$request}@example.test"]);
     }
 
-    $this->post('/register', ['name' => 'Ada', 'username' => 'ada', 'email' => 'ada@example.test', 'password' => 'a-long-password', 'password_confirmation' => 'a-long-password'])
+    $this->post('/register', ['name' => 'Ada', 'username' => 'ada', 'email' => 'ada@example.test', 'password' => 'a-long-password', 'password_confirmation' => 'a-long-password', 'age_terms' => '1'])
         ->assertRedirect();
 
     $this->assertAuthenticated();
@@ -192,6 +199,7 @@ test('keeps the password out of the call arguments a failed sign-up reports', fu
         'email' => 'ada@example.test',
         'password' => 'a-long-password',
         'password_confirmation' => 'a-long-password',
+        'age_terms' => '1',
     ]));
 
     // The address is there, so the frames did carry their arguments.

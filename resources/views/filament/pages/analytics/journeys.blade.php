@@ -77,6 +77,9 @@
                         @if ($entry['meta'] !== null && $entry['meta'] !== '')
                             <span class="rg-admin-analytics__journey-meta">{{ $entry['meta'] }}</span>
                         @endif
+                        @if (($entry['facts'] ?? []) !== [])
+                            @include('filament.pages.traffic-sources.visit-facts', ['facts' => $entry['facts'], 'testid' => 'analytics-journey-facts'])
+                        @endif
                     </x-admin.ui.timeline-item>
                 @empty
                     <p class="rg-admin-analytics__journey-missing">Nothing was recorded of this account yet.</p>

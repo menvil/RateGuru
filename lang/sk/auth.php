@@ -33,6 +33,10 @@ return [
         'action' => 'Zaregistrovať sa',
         'refused' => 'Registráciu sa nepodarilo dokončiť. Skús to znova neskôr.',
         'javascript_required' => 'Bezpečnostná kontrola sa nenačítala. Zapni JavaScript alebo znova načítaj stránku a dokonči registráciu.',
+        'age_terms' => 'Mám 18 alebo viac rokov a prijímam :terms a :privacy.',
+        'age_terms_required' => 'Potvrďte, že máte 18 alebo viac rokov a prijímate Podmienky používania a Zásady ochrany súkromia.',
+        'terms_link' => 'Podmienky používania',
+        'privacy_link' => 'Zásady ochrany súkromia',
     ],
 
     'divider' => 'alebo',
@@ -64,6 +68,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Prihlásiť sa cez :provider',
+        'age_terms' => 'Pokračovaním potvrdzujete, že máte 18 alebo viac rokov a prijímate :terms a :privacy.',
         'unavailable' => 'Prihlásenie cez :provider je momentálne nedostupné.',
         'unavailable_notice' => 'Prihlásenie cez :provider je vypnuté. Ak sa prihlasuješ cez :provider, nastav si pre svoj účet heslo — pošleme ti odkaz e-mailom.',
         'unavailable_set_password' => 'Nastaviť heslo',

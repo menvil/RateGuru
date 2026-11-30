@@ -33,6 +33,10 @@ return [
         'action' => 'Mag-sign up',
         'refused' => 'Hindi namin natapos ang iyong pagpaparehistro. Subukang muli mamaya.',
         'javascript_required' => 'Hindi na-load ang security check. I-on ang JavaScript o i-reload ang page para matapos ang pagpaparehistro.',
+        'age_terms' => 'Ako ay 18 taong gulang o higit pa, at tinatanggap ko ang :terms at ang :privacy.',
+        'age_terms_required' => 'Kumpirmahin na ikaw ay 18 taong gulang o higit pa at tinatanggap mo ang Mga Tuntunin ng Paggamit at ang Patakaran sa Privacy.',
+        'terms_link' => 'Mga Tuntunin ng Paggamit',
+        'privacy_link' => 'Patakaran sa Privacy',
     ],
 
     'divider' => 'o',
@@ -64,6 +68,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Mag-log in gamit ang :provider',
+        'age_terms' => 'Sa pagpapatuloy, kinukumpirma mong ikaw ay 18 taong gulang o higit pa at tinatanggap mo ang :terms at ang :privacy.',
         'unavailable' => 'Kasalukuyang hindi available ang pag-sign in gamit ang :provider.',
         'unavailable_notice' => 'Naka-off ang pag-sign in gamit ang :provider. Kung dati kang nagsa-sign in gamit ang :provider, magtakda ng password para sa iyong account — padadalhan ka namin ng link sa email.',
         'unavailable_set_password' => 'Magtakda ng password',

@@ -35,6 +35,7 @@ use SensitiveParameter;
  * @property ProfileActivityVisibility|null $rating_activity_visibility
  * @property Carbon|null $anonymized_at
  * @property Carbon|null $email_verified_at
+ * @property Carbon|null $terms_accepted_at
  * @property Carbon|null $email_first_verified_at
  * @property string|null $email_canonical
  * @property string|null $session_generation
@@ -50,7 +51,7 @@ use SensitiveParameter;
  * @property string|null $visit_country
  * @property string|null $visit_city
  */
-#[Fillable(['name', 'display_name', 'username', 'email', 'locale', 'theme_preference', 'notify_followed_author_posts', 'avatar_asset_id', 'bio', 'profile_website_url', 'rating_activity_visibility', 'role', 'status', 'trust_level', 'password'])]
+#[Fillable(['name', 'display_name', 'username', 'email', 'locale', 'theme_preference', 'notify_followed_author_posts', 'avatar_asset_id', 'bio', 'profile_website_url', 'rating_activity_visibility', 'role', 'status', 'trust_level', 'password', 'terms_accepted_at'])]
 #[Hidden(['password', 'remember_token', 'session_generation', 'email_canonical', 'signup_ip', 'signup_ip_hash', 'visit_ip', 'visit_ip_hash'])]
 class User extends Authenticatable implements FilamentUser, HasLocalePreference, MustVerifyEmail
 {
@@ -102,6 +103,7 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference,
     {
         return [
             'email_verified_at' => 'datetime',
+            'terms_accepted_at' => 'datetime',
             'email_first_verified_at' => 'datetime',
             'anonymized_at' => 'datetime',
             'last_seen_at' => 'datetime',

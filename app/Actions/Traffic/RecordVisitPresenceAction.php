@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * What a landing page's script measured of its visitor (PresenceFacts), put on
- * the visit the page arrived on: the paid click its token names, else the
+ * the visit the page arrived on — marked measured at its first report, seen
+ * or not — the paid click its token names, else the
  * browser's visit seen last within half an hour, and not before the page's
  * token was made (VisitorVisitQuery::lastSeen()) — a game page's, whose
  * player took the token, or a site page's — never an older paid click that
@@ -71,6 +72,7 @@ final readonly class RecordVisitPresenceAction
             }
 
             $locked->forceFill(array_filter([
+                'measured_at' => $locked->measured_at ?? $now,
                 'seen_at' => $locked->seen_at ?? ($presence->seen() ? $now : null),
                 'engaged_at' => $locked->engaged_at ?? ($presence->engaged() ? $now : null),
             ]) + ['quality_flags' => $flags])->save();
