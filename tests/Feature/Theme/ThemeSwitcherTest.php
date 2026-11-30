@@ -15,7 +15,7 @@ it('renders the theme switcher on the feed as one button: in the header and the 
     expect(substr_count($member, 'data-testid="theme-toggle"'))->toBe(2);
 });
 
-it('turns the theme the page shows the other way, light or dark, worked out on the page when pressed', function (string $preference) {
+it('turns the theme the page shows the other way, light or dark, worked out on the page when pressed, and names the theme in use', function (string $preference, string $label) {
     Livewire\Livewire::actingAs(User::factory()->create(['theme_preference' => $preference]))
         ->test(ThemeSwitcher::class)
         ->assertSet('preference', $preference)
@@ -25,8 +25,15 @@ it('turns the theme the page shows the other way, light or dark, worked out on t
         // The theme in use, by the page's data-theme: a sun, or a moon in the dark.
         ->assertSee('[[data-theme=dark]_&]:hidden', false)
         ->assertSee('[[data-theme=dark]_&]:block', false)
-        ->assertSee('aria-label="Theme"', false);
-})->with(['system', 'light', 'dark']);
+        ->assertSee('aria-label="'.$label.'"', false)
+        ->assertSee('data-label-light="Theme: Light"', false)
+        ->assertSee('data-label-dark="Theme: Dark"', false);
+})->with([
+    // Following the device, the page names the theme it shows.
+    'system' => ['system', 'Theme'],
+    'light' => ['light', 'Theme: Light'],
+    'dark' => ['dark', 'Theme: Dark'],
+]);
 
 it('keeps the theme just chosen', function () {
     Livewire\Livewire::test(ThemeSwitcher::class)

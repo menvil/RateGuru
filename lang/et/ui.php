@@ -338,7 +338,6 @@ return [
         'deleted' => 'Kustutatud kasutaja',
     ],
     'theme_options' => [
-        'system' => 'Süsteemi',
         'light' => 'Hele',
         'dark' => 'Tume',
     ],

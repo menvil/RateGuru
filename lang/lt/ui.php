@@ -340,7 +340,6 @@ return [
         'deleted' => 'Ištrintas naudotojas',
     ],
     'theme_options' => [
-        'system' => 'Sistemos',
         'light' => 'Šviesi',
         'dark' => 'Tamsi',
     ],

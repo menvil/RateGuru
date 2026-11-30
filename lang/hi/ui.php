@@ -338,7 +338,6 @@ return [
         'deleted' => 'डिलीट किया गया यूज़र',
     ],
     'theme_options' => [
-        'system' => 'सिस्टम',
         'light' => 'लाइट',
         'dark' => 'डार्क',
     ],

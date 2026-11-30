@@ -338,7 +338,6 @@ return [
         'deleted' => 'Người dùng đã bị xóa',
     ],
     'theme_options' => [
-        'system' => 'Hệ thống',
         'light' => 'Sáng',
         'dark' => 'Tối',
     ],

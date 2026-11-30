@@ -338,7 +338,6 @@ return [
         'deleted' => '已注销用户',
     ],
     'theme_options' => [
-        'system' => '跟随系统',
         'light' => '浅色',
         'dark' => '深色',
     ],

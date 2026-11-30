@@ -338,7 +338,6 @@ return [
         'deleted' => 'Utilizator șters',
     ],
     'theme_options' => [
-        'system' => 'Sistem',
         'light' => 'Luminoasă',
         'dark' => 'Întunecată',
     ],

@@ -338,7 +338,6 @@ return [
         'deleted' => 'Slettet bruker',
     ],
     'theme_options' => [
-        'system' => 'Systemstandard',
         'light' => 'Lyst',
         'dark' => 'Mørkt',
     ],

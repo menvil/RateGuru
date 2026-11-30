@@ -338,7 +338,6 @@ return [
         'deleted' => 'Poistettu käyttäjä',
     ],
     'theme_options' => [
-        'system' => 'Järjestelmä',
         'light' => 'Vaalea',
         'dark' => 'Tumma',
     ],

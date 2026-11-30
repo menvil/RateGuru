@@ -338,7 +338,6 @@ return [
         'deleted' => 'Izbrisan uporabnik',
     ],
     'theme_options' => [
-        'system' => 'Sistemska',
         'light' => 'Svetla',
         'dark' => 'Temna',
     ],

@@ -338,7 +338,6 @@ return [
         'deleted' => 'Përdorues i fshirë',
     ],
     'theme_options' => [
-        'system' => 'Sistemi',
         'light' => 'E çelët',
         'dark' => 'E errët',
     ],

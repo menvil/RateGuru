@@ -338,7 +338,6 @@ return [
         'deleted' => 'Verwijderde gebruiker',
     ],
     'theme_options' => [
-        'system' => 'Systeem',
         'light' => 'Licht',
         'dark' => 'Donker',
     ],

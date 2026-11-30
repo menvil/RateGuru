@@ -86,8 +86,10 @@ class FeedPage extends Component
         $preference = app(ContentModePreference::class);
         $this->preferredMode = $preference->current(request(), $user instanceof User ? $user : null)->value;
 
+        // The address's mode is the visitor's from here on, on this page too.
         if ($this->mode !== '') {
             $preference->rememberInBrowser(FeedContentMode::from($this->mode));
+            $this->preferredMode = $this->mode;
         }
 
         $this->normalizeSort();

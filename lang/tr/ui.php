@@ -338,7 +338,6 @@ return [
         'deleted' => 'Silinmiş kullanıcı',
     ],
     'theme_options' => [
-        'system' => 'Sistem',
         'light' => 'Açık',
         'dark' => 'Koyu',
     ],

@@ -3,6 +3,11 @@
      up on livewire:navigated, which Livewire fires once a page is in — on the
      first load as after a navigate link, where the choice is applied again
      only then — so once a page, and after the theme scripts have run. --}}
+{{-- What the button says: the theme in use. The server knows it once the
+     person chose; while the page follows the device, the page names it. --}}
+@php($labels = ['light' => __('ui.theme').': '.__('ui.theme_options.light'), 'dark' => __('ui.theme').': '.__('ui.theme_options.dark')])
+@php($label = $labels[$preference] ?? __('ui.theme'))
+
 @php($follow = "if (document.documentElement.dataset.themePreference && document.documentElement.dataset.themePreference !== ".\Illuminate\Support\Js::from($preference).") \$wire.followPreference(document.documentElement.dataset.themePreference)")
 
 {{-- One button: the page follows the device's theme until it is pressed, and
@@ -17,11 +22,15 @@
     <button
         type="button"
         wire:key="theme-toggle"
-        x-on:click="const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; rgSetTheme(next); $wire.setThemePreference(next)"
+        x-init="if (! $el.dataset.chosen) $el.title = $el.ariaLabel = $el.dataset[document.documentElement.dataset.theme === 'dark' ? 'labelDark' : 'labelLight']"
+        x-on:click="const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; rgSetTheme(next); $el.title = $el.ariaLabel = $el.dataset[next === 'dark' ? 'labelDark' : 'labelLight']; $wire.setThemePreference(next)"
         data-testid="theme-toggle"
         data-theme-current="{{ $preference }}"
-        title="{{ __('ui.theme') }}"
-        aria-label="{{ __('ui.theme') }}"
+        title="{{ $label }}"
+        aria-label="{{ $label }}"
+        data-label-light="{{ $labels['light'] }}"
+        data-label-dark="{{ $labels['dark'] }}"
+        @if (isset($labels[$preference])) data-chosen="1" @endif
         @class([
             'size-10 rounded-rgControl bg-rg-card' => $layout !== 'compact',
             'size-8 rounded-rgSm bg-rg-card2 before:absolute before:-inset-1' => $layout === 'compact',

@@ -345,7 +345,6 @@ return [
         'deleted' => 'משתמש שנמחק',
     ],
     'theme_options' => [
-        'system' => 'לפי המערכת',
         'light' => 'בהיר',
         'dark' => 'כהה',
     ],

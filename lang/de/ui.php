@@ -338,7 +338,6 @@ return [
         'deleted' => 'Gelöschter Nutzer',
     ],
     'theme_options' => [
-        'system' => 'System',
         'light' => 'Hell',
         'dark' => 'Dunkel',
     ],

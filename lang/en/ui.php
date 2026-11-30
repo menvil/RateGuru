@@ -338,7 +338,6 @@ return [
         'deleted' => 'Deleted user',
     ],
     'theme_options' => [
-        'system' => 'System',
         'light' => 'Light',
         'dark' => 'Dark',
     ],

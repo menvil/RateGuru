@@ -169,8 +169,10 @@ it('fixes the mode a feed shows when it opens, so a choice made in another tab w
 it('follows a switcher on the page, dropping a ?mode= from its address', function () {
     contentModeFeedPosts();
 
-    Livewire::withQueryParams(['mode' => 'sfw'])->test(FeedPage::class)
+    Livewire::withCookie(ContentModePreference::COOKIE, 'nsfw')->withQueryParams(['mode' => 'sfw'])->test(FeedPage::class)
         ->assertSet('mode', 'sfw')
+        // The address's mode is the visitor's from here on, on this page too.
+        ->assertSet('preferredMode', 'sfw')
         ->dispatch('content-mode-changed', mode: 'all')
         ->assertSet('mode', '')
         ->assertSet('preferredMode', 'all')

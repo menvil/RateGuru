@@ -338,7 +338,6 @@ return [
         'deleted' => 'წაშლილი მომხმარებელი',
     ],
     'theme_options' => [
-        'system' => 'სისტემური',
         'light' => 'ღია',
         'dark' => 'მუქი',
     ],

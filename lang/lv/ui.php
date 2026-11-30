@@ -341,7 +341,6 @@ return [
         'deleted' => 'Dzēsts lietotājs',
     ],
     'theme_options' => [
-        'system' => 'Sistēmas',
         'light' => 'Gaišs',
         'dark' => 'Tumšs',
     ],

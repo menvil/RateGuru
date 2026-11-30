@@ -338,7 +338,6 @@ return [
         'deleted' => 'মুছে ফেলা ব্যবহারকারী',
     ],
     'theme_options' => [
-        'system' => 'সিস্টেম',
         'light' => 'লাইট',
         'dark' => 'ডার্ক',
     ],

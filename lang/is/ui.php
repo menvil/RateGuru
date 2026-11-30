@@ -338,7 +338,6 @@ return [
         'deleted' => 'Eyddur notandi',
     ],
     'theme_options' => [
-        'system' => 'Kerfi',
         'light' => 'Ljóst',
         'dark' => 'Dökkt',
     ],

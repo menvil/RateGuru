@@ -338,7 +338,6 @@ return [
         'deleted' => '削除されたユーザー',
     ],
     'theme_options' => [
-        'system' => 'システム',
         'light' => 'ライト',
         'dark' => 'ダーク',
     ],

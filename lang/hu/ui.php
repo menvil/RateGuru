@@ -338,7 +338,6 @@ return [
         'deleted' => 'Törölt felhasználó',
     ],
     'theme_options' => [
-        'system' => 'Rendszer',
         'light' => 'Világos',
         'dark' => 'Sötét',
     ],

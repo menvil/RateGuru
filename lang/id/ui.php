@@ -338,7 +338,6 @@ return [
         'deleted' => 'Pengguna terhapus',
     ],
     'theme_options' => [
-        'system' => 'Sistem',
         'light' => 'Terang',
         'dark' => 'Gelap',
     ],

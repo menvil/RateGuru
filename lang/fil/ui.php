@@ -338,7 +338,6 @@ return [
         'deleted' => 'Na-delete na user',
     ],
     'theme_options' => [
-        'system' => 'Sistema',
         'light' => 'Maliwanag',
         'dark' => 'Madilim',
     ],

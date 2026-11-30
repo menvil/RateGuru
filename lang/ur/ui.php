@@ -346,7 +346,6 @@ return [
         'deleted' => 'حذف شدہ صارف',
     ],
     'theme_options' => [
-        'system' => 'سسٹم',
         'light' => 'روشن',
         'dark' => 'تاریک',
     ],

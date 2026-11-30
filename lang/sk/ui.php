@@ -338,7 +338,6 @@ return [
         'deleted' => 'Odstránený používateľ',
     ],
     'theme_options' => [
-        'system' => 'Systémový',
         'light' => 'Svetlý',
         'dark' => 'Tmavý',
     ],

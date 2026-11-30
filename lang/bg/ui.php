@@ -338,7 +338,6 @@ return [
         'deleted' => 'Изтрит потребител',
     ],
     'theme_options' => [
-        'system' => 'Системна',
         'light' => 'Светла',
         'dark' => 'Тъмна',
     ],

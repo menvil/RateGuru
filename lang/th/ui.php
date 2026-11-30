@@ -338,7 +338,6 @@ return [
         'deleted' => 'ผู้ใช้ที่ถูกลบ',
     ],
     'theme_options' => [
-        'system' => 'ตามระบบ',
         'light' => 'สว่าง',
         'dark' => 'มืด',
     ],

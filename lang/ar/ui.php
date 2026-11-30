@@ -348,7 +348,6 @@ return [
         'deleted' => 'مستخدم محذوف',
     ],
     'theme_options' => [
-        'system' => 'النظام',
         'light' => 'فاتح',
         'dark' => 'داكن',
     ],

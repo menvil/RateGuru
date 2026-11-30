@@ -338,7 +338,6 @@ return [
         'deleted' => 'Raderad användare',
     ],
     'theme_options' => [
-        'system' => 'System',
         'light' => 'Ljust',
         'dark' => 'Mörkt',
     ],
