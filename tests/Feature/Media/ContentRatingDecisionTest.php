@@ -14,6 +14,7 @@ use App\Models\Post;
 use App\Models\User;
 use App\Services\Media\Classification\ClassificationInput;
 use App\Services\Media\Classification\ClassificationResult;
+use App\Services\Media\Classification\ContentRatingDecider;
 use App\Services\Media\Classification\MediaClassificationFailedException;
 use App\Services\Media\Classification\MediaContentClassifier;
 use Illuminate\Support\Facades\Queue;
@@ -239,6 +240,51 @@ it('does not queue again, for a cascading classifier never asked, an asset the o
     classifyAsset(ratedPhoto());
 
     $this->artisan('media:classify')->expectsOutput('Queued 0 asset(s) for classification.')->assertSuccessful();
+});
+
+it('queues nothing more with --unrated while no classifier is active, and still what the shadow ones have not answered', function () {
+    configureClassifiers(['test.local' => [standInClassifier(name: 'local'), 'shadow']]);
+    $answered = ratedPhoto();
+    MediaClassification::factory()->create([
+        'media_asset_id' => $answered->id, 'classifier' => 'local', 'model_version' => 'v1',
+        'mode' => ClassificationMode::Shadow, 'status' => ClassificationStatus::Succeeded, 'scores' => [],
+    ]);
+    $unanswered = MediaAsset::factory()->create();
+
+    $this->artisan('media:classify', ['--unrated' => true])
+        ->expectsOutput('No classifier is active, so none can rate: --unrated queues nothing more.')
+        ->expectsOutput('Queued 1 asset(s) for classification.')
+        ->assertSuccessful();
+
+    Queue::assertPushed(ClassifyMediaAssetJob::class, fn (ClassifyMediaAssetJob $job): bool => $job->mediaAssetId === $unanswered->id);
+    Queue::assertNotPushed(ClassifyMediaAssetJob::class, fn (ClassifyMediaAssetJob $job): bool => $job->mediaAssetId === $answered->id);
+});
+
+it('decides by each classifier\'s latest answer at its model version: a newer failure outweighs an older success, and another version counts for nothing', function () {
+    $local = standInClassifier(name: 'local');
+    $asset = ratedPhoto();
+    $answer = fn (string $version, ClassificationStatus $status, array $scores): MediaClassification => MediaClassification::factory()->create([
+        'media_asset_id' => $asset->id, 'classifier' => 'local', 'model_version' => $version,
+        'mode' => ClassificationMode::Active, 'status' => $status, 'scores' => $scores,
+    ]);
+    $active = [['classifier' => $local, 'mode' => ClassificationMode::Active, 'cascade' => false]];
+    $decider = app(ContentRatingDecider::class);
+
+    $answer('v1', ClassificationStatus::Succeeded, ['breast_exposed' => 0.9]);
+    expect($decider->decide($asset, $active)[0])->toBe(ContentRating::Nsfw);
+
+    // Failed since: no decision from the older success.
+    $answer('v1', ClassificationStatus::Failed, []);
+    expect($decider->decide($asset, $active)[0])->toBeNull()
+        ->and($decider->nsfwBy($asset, $active))->toBeFalse();
+
+    // Another model version's answer, however recent, is not this one's.
+    $answer('v0', ClassificationStatus::Succeeded, ['breast_exposed' => 0.1]);
+    expect($decider->decide($asset, $active)[0])->toBeNull();
+
+    // Answered again at its version: the newest answer decides.
+    $answer('v1', ClassificationStatus::Succeeded, ['breast_exposed' => 0.1]);
+    expect($decider->decide($asset, $active)[0])->toBe(ContentRating::Sfw);
 });
 
 it('does not queue, with --unrated, an asset a classifier failed on: --retry-failed asks it again', function () {

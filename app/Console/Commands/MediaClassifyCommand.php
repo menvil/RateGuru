@@ -52,6 +52,14 @@ final class MediaClassifyCommand extends Command
         $limit = max(1, (int) $this->option('limit'));
         $retryFailed = (bool) $this->option('retry-failed');
         $unrated = (bool) $this->option('unrated');
+
+        // Only an active classifier rates: with none, --unrated would queue
+        // assets whose jobs can set no rating. The ones not yet answered for
+        // are queued as usual, for the shadow classifiers to answer.
+        if ($unrated && $registry->active() === []) {
+            $this->warn('No classifier is active, so none can rate: --unrated queues nothing more.');
+            $unrated = false;
+        }
         $queued = 0;
 
         MediaAsset::query()
