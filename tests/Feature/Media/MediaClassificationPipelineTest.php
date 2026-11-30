@@ -111,7 +111,8 @@ it('takes the poster\'s moment and the middle of every two-second stretch, at mo
 
     $minute = ClassificationFrameSampler::times(60_000);
     expect($minute)->toHaveCount(30)
-        ->and(array_column($minute, 0))->not->toContain(3000, 'once more than the poster')
+        // The poster's moment, once: no stretch's middle beside it.
+        ->and(array_keys(array_column($minute, 0), 3000, true))->toHaveCount(1)
         ->and($minute[0])->toBe([3000, 'poster']);
 
     $long = ClassificationFrameSampler::times(90_000);
