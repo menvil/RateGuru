@@ -29,8 +29,10 @@ use Throwable;
  *
  * Its own key (media.classification.openai), apart from Translation AI's and
  * Content Studio's. No redirects: one would carry the key somewhere nobody
- * configured. A 429 or a 5xx is asked again, twice at most — the endpoint is
- * free, so a retry doubles no bill — and any other failure ends the answer.
+ * configured. A 429 or any 5xx is asked again, twice at most — the endpoint
+ * is free, so a retry doubles no bill — and any other failure ends the
+ * answer. Every frame of one asset together has total_timeout: no request,
+ * retry or answer past it is waited for.
  * A failure names no file and holds no key: the response body and the HTTP
  * client's exception, whose trace holds the request, are dropped.
  */
@@ -38,8 +40,6 @@ final class OpenAiModerationClassifier implements MediaContentClassifier
 {
     /** Milliseconds before each retry of a 429 or a 5xx. */
     private const array RETRY_BACKOFF_MS = [1000, 3000];
-
-    private const array RETRIED_STATUSES = [429, 500, 502, 503, 504];
 
     public function name(): string
     {
@@ -72,18 +72,16 @@ final class OpenAiModerationClassifier implements MediaContentClassifier
         }
 
         $started = hrtime(true);
+        // A video's thirty frames, each up to its own timeout and retries,
+        // would outlast the job: every frame together gets this long, and a
+        // request, a retry or an answer past it is not waited for.
+        $deadline = $started + (int) self::seconds('total_timeout') * 1_000_000_000;
         $model = null;
         $frameScores = [];
         $answers = [];
 
         foreach ($input->frames as $frame) {
-            // A video's thirty frames, each up to its own timeout, would
-            // outlast the job: past the whole answer's time no frame is asked.
-            if (hrtime(true) - $started > (int) self::seconds('total_timeout') * 1_000_000_000) {
-                throw new MediaClassificationFailedException('OpenAI moderation took too long to answer every frame.');
-            }
-
-            [$scores, $answeredBy, $flagged] = $this->ask($frame);
+            [$scores, $answeredBy, $flagged] = $this->ask($frame, $deadline);
             $model ??= $answeredBy;
             $frameScores[] = ['at_ms' => $frame->atMs, 'scores' => [ContentCategory::Sexual->value => $scores['sexual']]];
             $answers[] = ['at_ms' => $frame->atMs, 'flagged' => $flagged] + array_map(fn (float $score): float => round($score, 4), $scores);
@@ -107,7 +105,7 @@ final class OpenAiModerationClassifier implements MediaContentClassifier
      *
      * @return array{0: array{sexual: float, "sexual/minors": float}, 1: string|null, 2: bool}
      */
-    private function ask(ClassificationFrame $frame): array
+    private function ask(ClassificationFrame $frame, int $deadline): array
     {
         $bytes = is_file($frame->path) ? @file_get_contents($frame->path) : false;
 
@@ -115,15 +113,21 @@ final class OpenAiModerationClassifier implements MediaContentClassifier
             throw new MediaClassificationFailedException('OpenAI moderation could not read a frame it was to be shown.');
         }
 
+        // Each attempt waits no longer than the time left; a retry is made
+        // only while its wait and a whole attempt still fit in it.
+        $left = self::secondsUntil($deadline);
+        $timeout = min((int) self::seconds('timeout'), $left);
+
         try {
             $response = Http::withToken((string) self::text(config('media.classification.openai.api_key')))
                 ->acceptJson()
                 ->asJson()
                 ->withoutRedirecting()
-                ->connectTimeout((int) self::seconds('connect_timeout'))
-                ->timeout((int) self::seconds('timeout'))
+                ->connectTimeout(min((int) self::seconds('connect_timeout'), $timeout))
+                ->timeout($timeout)
                 ->retry(self::RETRY_BACKOFF_MS, when: fn (Throwable $exception): bool => $exception instanceof RequestException
-                    && in_array($exception->response->status(), self::RETRIED_STATUSES, true), throw: false)
+                    && self::isRetried($exception->response->status())
+                    && hrtime(true) + (max(self::RETRY_BACKOFF_MS) + $timeout * 1000) * 1_000_000 <= $deadline, throw: false)
                 ->post((string) $this->endpoint(), [
                     'model' => $this->modelVersion(),
                     'input' => [['type' => 'image_url', 'image_url' => ['url' => 'data:image/jpeg;base64,'.base64_encode($bytes)]]],
@@ -132,11 +136,38 @@ final class OpenAiModerationClassifier implements MediaContentClassifier
             throw new MediaClassificationFailedException('OpenAI moderation could not be reached.');
         }
 
+        if (hrtime(true) > $deadline) {
+            throw new MediaClassificationFailedException('OpenAI moderation took too long to answer every frame.');
+        }
+
         if (! $response->successful()) {
             throw new MediaClassificationFailedException("OpenAI moderation answered HTTP {$response->status()}.");
         }
 
         return self::answer($response);
+    }
+
+    /** A 429, or any 5xx: what asking again may change. */
+    private static function isRetried(int $status): bool
+    {
+        return $status === 429 || ($status >= 500 && $status <= 599);
+    }
+
+    /**
+     * Whole seconds left before $deadline, never less than one: the
+     * frame being asked when time runs out ends the run.
+     *
+     * @throws MediaClassificationFailedException once it has passed
+     */
+    private static function secondsUntil(int $deadline): int
+    {
+        $left = $deadline - hrtime(true);
+
+        if ($left <= 0) {
+            throw new MediaClassificationFailedException('OpenAI moderation took too long to answer every frame.');
+        }
+
+        return max(1, intdiv($left, 1_000_000_000));
     }
 
     /** @return array{0: array{sexual: float, "sexual/minors": float}, 1: string|null, 2: bool} */

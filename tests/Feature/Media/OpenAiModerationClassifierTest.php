@@ -136,7 +136,7 @@ it('asks again after a 429 or a 5xx, twice at most, waiting between', function (
     expect(app(OpenAiModerationClassifier::class)->classify(moderationFrames($this->scratch))->scores)->toBe(['sexual' => 0.3]);
     Http::assertSentCount(2);
     Sleep::assertSleptTimes(1);
-})->with([429, 500, 503]);
+})->with([429, 500, 503, 507]);
 
 it('gives up after the second retry and says what OpenAI answered', function () {
     Http::fake(['api.openai.com/*' => Http::response(['error' => ['message' => 'Rate limit reached for key '.MODERATION_TEST_API_KEY]], 429)]);
@@ -203,7 +203,7 @@ it('says so, sending nothing, when it is shown no frame or a frame that is gone'
     Http::assertNothingSent();
 });
 
-it('asks no further frame once every frame together has had its time', function () {
+it('takes no answer that comes once every frame together has had its time, and asks no further frame', function (array $moments) {
     config(['media.classification.openai.total_timeout' => 1]);
     Http::fake(function () {
         usleep(1_100_000);
@@ -211,7 +211,22 @@ it('asks no further frame once every frame together has had its time', function 
         return Http::response(moderationAnswer(0.2));
     });
 
-    expect(moderationFailure(moderationFrames($this->scratch, [500, 1250, 3750]))->getMessage())->toBe('OpenAI moderation took too long to answer every frame.');
+    expect(moderationFailure(moderationFrames($this->scratch, $moments))->getMessage())->toBe('OpenAI moderation took too long to answer every frame.');
+    Http::assertSentCount(1);
+})->with([
+    'a photo' => [[null]],
+    'a video' => [[500, 1250, 3750]],
+]);
+
+it('makes no retry that would not fit in the time left', function () {
+    config(['media.classification.openai.total_timeout' => 2]);
+    Http::fake(function () {
+        usleep(1_200_000);
+
+        return Http::response(['error' => ['message' => 'busy']], 503);
+    });
+
+    expect(moderationFailure(moderationFrames($this->scratch))->getMessage())->toBe('OpenAI moderation answered HTTP 503.');
     Http::assertSentCount(1);
 });
 

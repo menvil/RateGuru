@@ -193,13 +193,14 @@ has to say so before it is set on production.
     `sexual/minors` scores and whether it flagged the frame. `sexual/minors`
     is kept for the later decision on prohibited content.
 - **When it fails:**
-  - A 429 or a 5xx is asked again, twice at most. The endpoint is free, so a
+  - A 429 or any 5xx is asked again, twice at most. The endpoint is free, so a
     retry doubles no bill.
   - Any other answer, a connection that fails, or a body without a `sexual`
     score ends the run as a failed answer. Its reason names no file and holds
     no key.
   - Every frame of one asset together gets five minutes, well inside the
-    job's fifteen.
+    job's fifteen. Each request waits no longer than the time left, a retry
+    is made only while it fits, and an answer that comes later is not taken.
 - **No redirects:** one would carry the key somewhere nobody configured.
 
 On the project's labelled set (1,375 photos, 2026-11-30) its score caught 95%
