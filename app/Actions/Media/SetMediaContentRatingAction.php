@@ -38,7 +38,9 @@ final class SetMediaContentRatingAction
                 ...($source === ContentRatingSource::Auto ? ['content_scores' => $scores] : []),
             ])->save();
 
-            Post::withTrashed()->where('image_asset_id', $locked->id)->update(['content_rating' => $rating]);
+            // A post keeps the time it was last edited: a rating is not an edit,
+            // and Content Studio's posts keep the dates they were given.
+            Post::withoutTimestamps(fn () => Post::withTrashed()->where('image_asset_id', $locked->id)->update(['content_rating' => $rating]));
 
             $asset->setRawAttributes($locked->getAttributes(), true);
 

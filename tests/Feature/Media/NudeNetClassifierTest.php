@@ -194,12 +194,17 @@ it('is recorded as its categories on the asset\'s classification', function () {
         ->and(array_map('floatval', $record->scores))->toBe(['breast_exposed' => 0.88, 'genitals_exposed' => 0.0, 'buttocks_exposed' => 0.2]);
 });
 
-it('decides first, where its launcher is installed, and nowhere else', function () {
-    $config = configFileWithEnvironment('media', ['MEDIA_CLASSIFICATION_OPENAI_API_KEY'], ['MEDIA_CLASSIFICATION_OPENAI_API_KEY' => 'sk-a-key']);
+it('decides first, where its launcher is installed, and never under the test suite', function () {
     $nudenet = ['classifier' => NudeNetClassifier::class, 'mode' => 'active'];
+    $cloud = ['classifier' => OpenAiModerationClassifier::class, 'mode' => 'active', 'cascade' => true];
+    $key = ['MEDIA_CLASSIFICATION_OPENAI_API_KEY' => 'sk-a-key'];
 
-    expect(in_array($nudenet, $config['classification']['classifiers'], true))->toBe(is_executable('/usr/local/bin/rateguru-nudenet'))
-        ->and($config['classification']['classifiers'][0])->toBe(is_executable('/usr/local/bin/rateguru-nudenet') ? $nudenet : ['classifier' => OpenAiModerationClassifier::class, 'mode' => 'active', 'cascade' => true])
-        ->and($config['classification']['nudenet']['binary'])->toBe('/usr/local/bin/rateguru-nudenet')
+    $testing = configFileWithEnvironment('media', ['MEDIA_CLASSIFICATION_OPENAI_API_KEY', 'APP_ENV'], [...$key, 'APP_ENV' => 'testing']);
+    $production = configFileWithEnvironment('media', ['MEDIA_CLASSIFICATION_OPENAI_API_KEY', 'APP_ENV'], [...$key, 'APP_ENV' => 'production']);
+    $installed = is_executable('/usr/local/bin/rateguru-nudenet');
+
+    expect($testing['classification']['classifiers'])->toBe([$cloud])
+        ->and($production['classification']['classifiers'])->toBe($installed ? [$nudenet, $cloud] : [$cloud])
+        ->and($production['classification']['nudenet']['binary'])->toBe('/usr/local/bin/rateguru-nudenet')
         ->and(MediaTool::NudeNet->binary())->toBe(config('media.classification.nudenet.binary'));
 });

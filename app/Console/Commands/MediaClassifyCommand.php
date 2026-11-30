@@ -32,7 +32,7 @@ final class MediaClassifyCommand extends Command
     protected $signature = 'media:classify
         {--limit=100 : How many assets to queue at most}
         {--retry-failed : Queue again the assets a classifier failed on}
-        {--unrated : Queue too the assets every classifier answered for but no rating was set on}';
+        {--unrated : Queue too the assets no rating was set on although no classifier failed on them}';
 
     protected $description = 'Queue existing post media for the configured content classifiers';
 
@@ -64,14 +64,31 @@ final class MediaClassifyCommand extends Command
             // made active rate it too).
             ->where(function (Builder $query) use ($classifiers, $retryFailed, $unrated): void {
                 foreach ($classifiers as $entry) {
-                    $query->orWhereDoesntHave('classifications', fn (Builder $answered): Builder => $answered
-                        ->where('classifier', $entry['classifier']->name())
-                        ->where('model_version', $entry['classifier']->modelVersion())
-                        ->when($retryFailed, fn (Builder $succeeded): Builder => $succeeded->where('status', ClassificationStatus::Succeeded)));
+                    $query->orWhere(fn (Builder $one): Builder => $one
+                        ->whereDoesntHave('classifications', fn (Builder $answered): Builder => $answered
+                            ->where('classifier', $entry['classifier']->name())
+                            ->where('model_version', $entry['classifier']->modelVersion())
+                            ->when($retryFailed, fn (Builder $succeeded): Builder => $succeeded->where('status', ClassificationStatus::Succeeded)))
+                        // A cascading one is never asked about what the ones
+                        // before it rated: it has nothing to add there, and the
+                        // asset would be queued again on every run.
+                        ->when($entry['cascade'], fn (Builder $unratedYet): Builder => $unratedYet->where('content_rating', ContentRating::Unknown)));
                 }
 
+                // An asset no classifier failed on: one one failed on stays
+                // unrated until --retry-failed asks it again.
                 if ($unrated) {
-                    $query->orWhere('content_rating', ContentRating::Unknown);
+                    $query->orWhere(fn (Builder $one): Builder => $one
+                        ->where('content_rating', ContentRating::Unknown)
+                        ->whereDoesntHave('classifications', fn (Builder $failed): Builder => $failed
+                            ->where('status', ClassificationStatus::Failed)
+                            ->where(function (Builder $configured) use ($classifiers): void {
+                                foreach ($classifiers as $entry) {
+                                    $configured->orWhere(fn (Builder $its): Builder => $its
+                                        ->where('classifier', $entry['classifier']->name())
+                                        ->where('model_version', $entry['classifier']->modelVersion()));
+                                }
+                            })));
                 }
             })
             ->orderByDesc('id')

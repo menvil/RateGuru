@@ -12,7 +12,10 @@ use App\Models\MediaAsset;
 use App\Models\MediaClassification;
 use App\Models\Post;
 use App\Models\User;
+use App\Services\Media\Classification\ClassificationInput;
+use App\Services\Media\Classification\ClassificationResult;
 use App\Services\Media\Classification\MediaClassificationFailedException;
+use App\Services\Media\Classification\MediaContentClassifier;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
@@ -168,4 +171,84 @@ it('gives a post made from a stored photo the rating the photo already has', fun
     $post = app(CreatePostAction::class)->handle(User::factory()->persona()->create(), new CreatePostData(title: 'A stored photo', imageAssetId: $asset->id));
 
     expect($post->refresh()->content_rating)->toBe(ContentRating::Nsfw);
+});
+
+/**
+ * A classifier made anew each time the configuration is read, as the real
+ * ones are: what it was shown is kept in $shown, outside it.
+ */
+function freshEachTimeClassifier(string $binding, string $name, array $scores, ArrayObject $shown): void
+{
+    app()->bind($binding, fn () => new class($name, $scores, $shown) implements MediaContentClassifier
+    {
+        public function __construct(private string $name, private array $scores, private ArrayObject $shown) {}
+
+        public function name(): string
+        {
+            return $this->name;
+        }
+
+        public function modelVersion(): ?string
+        {
+            return 'v1';
+        }
+
+        public function classify(ClassificationInput $input): ClassificationResult
+        {
+            $this->shown[] = count($input->frames);
+
+            return new ClassificationResult($this->scores);
+        }
+    });
+}
+
+it('asks the cascading classifier nothing once the first found NSFW, though both are made anew on every read, as the real ones are', function () {
+    $localShown = new ArrayObject;
+    $cloudShown = new ArrayObject;
+    freshEachTimeClassifier('test.local', 'local', ['breast_exposed' => 0.9], $localShown);
+    freshEachTimeClassifier('test.cloud', 'cloud', ['sexual' => 0.99], $cloudShown);
+    config(['media.classification.classifiers' => [
+        ['classifier' => 'test.local', 'mode' => 'active'],
+        ['classifier' => 'test.cloud', 'mode' => 'active', 'cascade' => true],
+    ]]);
+
+    $asset = classifyAsset(ratedPhoto());
+
+    expect($localShown->getArrayCopy())->toBe([1])
+        ->and($cloudShown->getArrayCopy())->toBe([])
+        ->and($asset->content_rating)->toBe(ContentRating::Nsfw);
+    Queue::assertNotPushed(ClassifyMediaAssetJob::class);
+});
+
+it('leaves a post\'s last-edited time as it was when its picture is rated', function () {
+    $asset = MediaAsset::factory()->create();
+    $post = Post::factory()->create(['image_asset_id' => $asset->id, 'updated_at' => now()->subYear()]);
+    $before = $post->refresh()->updated_at;
+
+    app(SetMediaContentRatingAction::class)->handle($asset, ContentRating::Nsfw, ContentRatingSource::Auto, []);
+
+    expect($post->refresh()->updated_at->equalTo($before))->toBeTrue()
+        ->and($post->content_rating)->toBe(ContentRating::Nsfw);
+});
+
+it('does not queue again, for a cascading classifier never asked, an asset the ones before it rated', function () {
+    configureClassifiers([
+        'test.local' => [standInClassifier(['breast_exposed' => 0.9], name: 'local'), 'active'],
+        'test.cloud' => [standInClassifier(['sexual' => 0.99], name: 'cloud'), 'active', true],
+    ]);
+    classifyAsset(ratedPhoto());
+
+    $this->artisan('media:classify')->expectsOutput('Queued 0 asset(s) for classification.')->assertSuccessful();
+});
+
+it('does not queue, with --unrated, an asset a classifier failed on: --retry-failed asks it again', function () {
+    configureClassifiers(['test.local' => [standInClassifier(name: 'local'), 'active']]);
+    $asset = ratedPhoto();
+    MediaClassification::factory()->create([
+        'media_asset_id' => $asset->id, 'classifier' => 'local', 'model_version' => 'v1',
+        'mode' => ClassificationMode::Active, 'status' => ClassificationStatus::Failed, 'scores' => null,
+    ]);
+
+    $this->artisan('media:classify', ['--unrated' => true])->expectsOutput('Queued 0 asset(s) for classification.')->assertSuccessful();
+    $this->artisan('media:classify', ['--retry-failed' => true])->expectsOutput('Queued 1 asset(s) for classification.')->assertSuccessful();
 });

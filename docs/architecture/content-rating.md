@@ -210,8 +210,9 @@ set on production.
   - Any other answer, a connection that fails, or a body without a `sexual`
     score ends the run as a failed answer. Its reason names no file and holds
     no key.
-  - Every frame of one asset together gets five minutes, well inside the
-    job's fifteen. Each request waits no longer than the time left, a retry
+  - Every frame of one asset together gets four minutes. With the wait for
+    another run (two minutes), the frames' five and NudeNet's two, that is
+    inside the job's fifteen. Each request waits no longer than the time left, a retry
     is made only while it fits, and an answer that comes later is not taken.
 - **No redirects:** one would carry the key somewhere nobody configured.
 
@@ -225,13 +226,14 @@ on the host, NudeNet (below), is to decide with it.
 `NudeNetClassifier` runs NudeNet's 640m model on the host, through the
 launcher `install-bootstrap-runtime` installs
 (`/usr/local/bin/rateguru-nudenet`; see the bootstrap runbook). It is on
-wherever that launcher is installed, and only there, active and first. The
+wherever that launcher is installed, and only there, active and first; never
+under the test suite, which stands in for it. The
 configuration is cached when a release is deployed, so a host given NudeNet
 after that uses it from its next deploy. Nothing leaves the host.
 
 - **How it runs:** once per asset, with every frame's file, as a media tool
   (`MediaTool::NudeNet`), within `media.classification.nudenet.timeout`
-  (180 s). It answers, per frame, the highest score of each body-part class
+  (120 s). It answers, per frame, the highest score of each body-part class
   it found.
 - **What is kept:**
   - `breast_exposed`, `genitals_exposed` (the anus with the genitals) and

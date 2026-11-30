@@ -134,7 +134,7 @@ final class ClassifyMediaAssetJob implements RunsOnMediaQueue, ShouldBeUniqueUnt
         // asset free for the job --retry-failed queued with it.
         $asset = $this->classifiable();
 
-        if ($asset !== null && self::unanswered($registry, $decider, $asset) !== []) {
+        if ($asset !== null && self::unanswered($registry->configured(), $decider, $asset) !== []) {
             self::dispatch($this->mediaAssetId);
         }
     }
@@ -178,7 +178,11 @@ final class ClassifyMediaAssetJob implements RunsOnMediaQueue, ShouldBeUniqueUnt
             return;
         }
 
-        $pending = self::unanswered($registry, $decider, $asset);
+        // Read once for the run: each entry's place in it is what a cascading
+        // classifier is judged by — the classifiers are made anew on every
+        // read of the configuration.
+        $configured = $registry->configured();
+        $pending = self::unanswered($configured, $decider, $asset);
 
         if ($pending === []) {
             return;
@@ -198,9 +202,9 @@ final class ClassifyMediaAssetJob implements RunsOnMediaQueue, ShouldBeUniqueUnt
             // it ends, from the same frames, so a retry that found the asset
             // held — and left it to this run — is never lost.
             for ($pass = 0; $pending !== [] && $pass < self::PASSES; $pass++) {
-                foreach ($pending as $entry) {
+                foreach ($pending as $position => $entry) {
                     // Those before it may have made the asset NSFW since.
-                    if (self::cascadedPast($registry, $decider, $asset, $entry)) {
+                    if (self::cascadedPast($configured, $decider, $asset, $position)) {
                         continue;
                     }
 
@@ -211,7 +215,7 @@ final class ClassifyMediaAssetJob implements RunsOnMediaQueue, ShouldBeUniqueUnt
                         : $recorder->record($asset, $entry['classifier'], $input, $entry['mode']);
                 }
 
-                $pending = self::unanswered($registry, $decider, $asset);
+                $pending = self::unanswered($configured, $decider, $asset);
             }
         } finally {
             File::deleteDirectory($directory);
@@ -225,35 +229,38 @@ final class ClassifyMediaAssetJob implements RunsOnMediaQueue, ShouldBeUniqueUnt
      * too, until --retry-failed clears it; a cascading classifier the ones
      * before it made needless is not to be asked.
      *
-     * @return list<array{classifier: MediaContentClassifier, mode: ClassificationMode, cascade: bool}>
+     * @param  list<array{classifier: MediaContentClassifier, mode: ClassificationMode, cascade: bool}>  $configured
+     * @return array<int, array{classifier: MediaContentClassifier, mode: ClassificationMode, cascade: bool}> keyed by their place in $configured
      */
-    private static function unanswered(MediaClassifierRegistry $registry, ContentRatingDecider $decider, MediaAsset $asset): array
+    private static function unanswered(array $configured, ContentRatingDecider $decider, MediaAsset $asset): array
     {
-        return array_values(array_filter($registry->configured(), fn (array $entry): bool => ! $asset->classifications()
+        return array_filter($configured, fn (array $entry, int $position): bool => ! $asset->classifications()
             ->where('classifier', $entry['classifier']->name())
             ->where('model_version', $entry['classifier']->modelVersion())
             ->whereIn('status', [ClassificationStatus::Succeeded, ClassificationStatus::Failed])
-            ->exists() && ! self::cascadedPast($registry, $decider, $asset, $entry)));
+            ->exists() && ! self::cascadedPast($configured, $decider, $asset, $position), ARRAY_FILTER_USE_BOTH);
     }
 
     /**
-     * Whether $entry cascades and the active classifiers before it already
-     * made the asset NSFW: it then has nothing to add, and is not asked — a
-     * cloud classifier after a local one sees only what the local one did not
-     * find NSFW.
+     * Whether the entry at $position cascades and the active classifiers
+     * before it already made the asset NSFW: it then has nothing to add, and
+     * is not asked — a cloud classifier after a local one sees only what the
+     * local one did not find NSFW.
      *
-     * @param  array{classifier: MediaContentClassifier, mode: ClassificationMode, cascade: bool}  $entry
+     * @param  list<array{classifier: MediaContentClassifier, mode: ClassificationMode, cascade: bool}>  $configured
      */
-    private static function cascadedPast(MediaClassifierRegistry $registry, ContentRatingDecider $decider, MediaAsset $asset, array $entry): bool
+    private static function cascadedPast(array $configured, ContentRatingDecider $decider, MediaAsset $asset, int $position): bool
     {
+        $entry = $configured[$position];
+
         if (! $entry['cascade'] || $entry['mode'] !== ClassificationMode::Active) {
             return false;
         }
 
-        $active = $registry->active();
-        $index = array_search($entry['classifier'], array_column($active, 'classifier'), true);
-
-        return $index !== false && $decider->nsfwBefore($asset, $active, $index);
+        return $decider->nsfwBy($asset, array_filter(
+            array_slice($configured, 0, $position),
+            fn (array $before): bool => $before['mode'] === ClassificationMode::Active,
+        ));
     }
 
     /**

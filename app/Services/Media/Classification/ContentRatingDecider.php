@@ -54,14 +54,14 @@ final class ContentRatingDecider
     }
 
     /**
-     * Whether the classifiers before $index in $active already make the asset
-     * NSFW: a cascading classifier after them is then not asked.
+     * Whether these classifiers' answers already make the asset NSFW: a
+     * cascading classifier after them is then not asked.
      *
-     * @param  list<array{classifier: MediaContentClassifier, mode: ClassificationMode, cascade: bool}>  $active
+     * @param  array<array{classifier: MediaContentClassifier, mode: ClassificationMode, cascade: bool}>  $entries
      */
-    public function nsfwBefore(MediaAsset $asset, array $active, int $index): bool
+    public function nsfwBy(MediaAsset $asset, array $entries): bool
     {
-        foreach (array_slice($active, 0, $index) as $entry) {
+        foreach ($entries as $entry) {
             $answer = self::answer($asset, $entry['classifier']);
 
             if ($answer?->status === ClassificationStatus::Succeeded && self::meetsThreshold($entry['classifier'], (array) $answer->scores)) {

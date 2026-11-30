@@ -16186,11 +16186,6 @@ function draftVideoPost(User $author, MediaStatus $status, MediaType $type = Med
 }
 
 /**
- * A content classifier answering $scores for every asset, or failing with
- * $failure, and counting the frames it was shown — for the tests of
- * recording and queueing classifications.
- */
-/**
  * Classifiers bound and configured, in order, under $binding => [classifier,
  * mode] — or [classifier, mode, true] for one that cascades (asked only while
  * the active ones before it have not made the asset NSFW).
@@ -16209,6 +16204,11 @@ function configureClassifiers(array $classifiers): void
     config(['media.classification.classifiers' => $entries]);
 }
 
+/**
+ * A content classifier answering $scores for every asset, or failing with
+ * $failure, and counting the frames it was shown — for the tests of
+ * recording and queueing classifications.
+ */
 function standInClassifier(array $scores = [], ?Throwable $failure = null, string $name = 'stand-in'): MediaContentClassifier
 {
     return new class($scores, $failure, $name) implements MediaContentClassifier

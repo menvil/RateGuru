@@ -4,6 +4,9 @@ use App\Services\Media\Classification\NudeNetClassifier;
 use App\Services\Media\Classification\OpenAiModerationClassifier;
 use App\Support\Configuration\EnvironmentValue;
 
+// NudeNet's launcher, where install-bootstrap-runtime puts it.
+$nudenetLauncher = '/usr/local/bin/rateguru-nudenet';
+
 return [
     /*
     |--------------------------------------------------------------------------
@@ -195,13 +198,13 @@ return [
         // Both active, deciding the rating by the thresholds below, in this
         // order:
         //   - NudeNet, wherever install-bootstrap-runtime installed its
-        //     launcher. The configuration is cached when a release is
-        //     deployed, so a host given NudeNet after that uses it from its
-        //     next deploy;
+        //     launcher, but never under the test suite, which stands in for
+        //     it. The configuration is cached when a release is deployed, so
+        //     a host given NudeNet after that uses it from its next deploy;
         //   - OpenAI's moderation, wherever its key is set, cascading: asked
         //     only about what NudeNet did not find NSFW, so less is sent out.
         'classifiers' => array_values(array_filter([
-            is_executable('/usr/local/bin/rateguru-nudenet')
+            is_executable($nudenetLauncher) && env('APP_ENV') !== 'testing'
                 ? ['classifier' => NudeNetClassifier::class, 'mode' => 'active']
                 : null,
             filled(env('MEDIA_CLASSIFICATION_OPENAI_API_KEY'))
@@ -235,21 +238,22 @@ return [
             // Seconds, per request: an answer usually takes under a second.
             'connect_timeout' => 5,
             'timeout' => 30,
-            // Seconds for every frame of one asset together: with the frames'
-            // own 300 and NudeNet's 180, inside ClassifyMediaAssetJob's 900.
-            'total_timeout' => 300,
+            // Seconds for every frame of one asset together. With the wait
+            // for another run (120), the frames' own 300 and NudeNet's 120,
+            // inside ClassifyMediaAssetJob's 900.
+            'total_timeout' => 240,
         ],
 
         // NudeNet's 640m model on the host (NudeNetClassifier), through the
         // launcher install-bootstrap-runtime installs: one run per asset,
         // every frame in it, on two CPU threads.
         'nudenet' => [
-            'binary' => '/usr/local/bin/rateguru-nudenet',
+            'binary' => $nudenetLauncher,
             'model' => '640m',
             // Seconds for one run: a video's 31 frames take under a minute on
-            // a host's CPU. With the frames' 300 and OpenAI's 300, inside
-            // ClassifyMediaAssetJob's 900.
-            'timeout' => 180,
+            // a host's CPU. With the wait for another run (120), the frames'
+            // 300 and OpenAI's 240, inside ClassifyMediaAssetJob's 900.
+            'timeout' => 120,
         ],
 
         // How long a job waits for another run for the same asset to finish
