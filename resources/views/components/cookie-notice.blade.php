@@ -47,7 +47,7 @@
             const feed = document.querySelector('[data-feed-column]');
             if (feed && window.ResizeObserver) { new ResizeObserver(() => measure()).observe(feed); }
         "
-        x-bind:style="room !== null ? { insetInlineStart: '8px', insetInlineEnd: 'auto', width: (room - 16) + 'px', maxWidth: 'none', paddingInlineStart: '8px', paddingInlineEnd: '4px' } : {}"
+        x-bind:style="room !== null ? { insetInlineStart: '6px', insetInlineEnd: 'auto', width: (room - 12) + 'px', maxWidth: 'none', paddingInlineStart: '6px', paddingInlineEnd: '3px' } : {}"
     @endunless
     x-show="shown"
     x-on:rg-cookie-notice-closed.window="shown = false"
@@ -63,8 +63,10 @@
     {{-- OK closes the text's last line rather than standing beside it: the
          text keeps the whole width, which is what holds it to one line or
          two, and the box is only as wide as that. Settings and OK wrap
-         together, so OK never stands alone on a line. --}}
-    <p class="text-xs leading-5 text-rg-muted">
+         together, so OK never stands alone on a line. In the narrow room
+         beside a sideways phone's feed the type is a size smaller, for the
+         same two lines. --}}
+    <p class="text-xs leading-5 text-rg-muted" x-bind:class="room !== null && 'text-[11px]!'">
         @if ($inSidebar)
             <span>{{ __('ui.cookie_notice.short') }}</span>
         @else
@@ -75,6 +77,7 @@
         <button
             type="button"
             class="ms-0.5 inline-flex h-6 items-center rounded-[7px] border border-rg-border2 px-2 align-middle text-xs font-medium text-rg-text2 transition-colors hover:bg-rg-cardHover hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent focus-visible:ring-offset-2 focus-visible:ring-offset-rg-card"
+            x-bind:class="room !== null && 'text-[11px]!'"
             x-on:click="close()"
             data-testid="{{ $inSidebar ? 'cookie-notice-sidebar-ok' : 'cookie-notice-ok' }}"
         >{{ __('ui.cookie_notice.ok') }}</button></span>
