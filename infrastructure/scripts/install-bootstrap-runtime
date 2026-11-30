@@ -145,6 +145,25 @@
 # /usr/local/bin precedes /usr/bin on PATH, and the application looks there
 # first even where PATH is cleared (PHP-FPM).
 #
+# Managed external runtime — NudeNet: the content classifier draws the
+# SFW/NSFW line with NudeNet's 640m model on the host. It is a Python
+# program the application runs with the frames of one photo or video and
+# that exits when it has answered: no service, no port, nothing running
+# between classifications. Its packages are not in Ubuntu, so --apply builds
+# a virtual environment from the host's python3 (python3-venv is in the base
+# package contract) with pip, from PyPI, refusing any package whose digest is
+# not one committed in nudenet/requirements.txt, nothing built from source
+# and no dependency not listed there. The model comes from NudeNet's GitHub
+# release, through GitHub's API, and is refused unless its SHA-256 is
+# NUDENET_MODEL_SHA256. The
+# whole runtime is built beside NUDENET_DIR, checked (the packages import and
+# the model opens), and renamed into place only then, so a failed build
+# leaves the installed runtime as it was. What it was built from — the
+# requirements, classify.py, the model's digest and the Python — is recorded
+# as a fingerprint; a change to any of them is a rebuild, and on a compliant
+# host there is no network activity for NudeNet either. NUDENET_BINARY is a
+# two-line launcher that runs classify.py with the environment's Python.
+#
 # Deliberate package decisions:
 #   - Node.js, npm and Composer are intentionally absent: GitHub Actions
 #     builds the immutable application artifact (composer install --no-dev,
@@ -340,6 +359,10 @@ DENO_DOWNLOAD_BASE_URL="https://github.com/denoland/deno/releases/download"
 # month-end autobuild, never "latest", never discovered.
 FFMPEG_DOWNLOAD_BASE_URL="https://github.com/BtbN/FFmpeg-Builds/releases/download"
 
+# What NudeNet's runtime is built from besides the contract: the pinned
+# requirements and the program the launcher runs.
+NUDENET_SOURCE_DIR_DEFAULT="${REPO_ROOT}/infrastructure/config/external-runtimes/nudenet"
+
 # --- Required package contract ----------------------------------------------
 
 # The smallest Ubuntu 22.04 package set supplying the clean-host bootstrap's canonical
@@ -352,7 +375,8 @@ FFMPEG_DOWNLOAD_BASE_URL="https://github.com/BtbN/FFmpeg-Builds/releases/downloa
 # production mail identity reads public DNS and judges DKIM keys with them, on
 # every run of infrastructure verification, so they are host runtime rather
 # than something a read-only verification may install. xz-utils unpacks the
-# pinned ffmpeg build (see the header).
+# pinned ffmpeg build, python3 and python3-venv carry NudeNet's virtual
+# environment (see the header).
 BASE_PACKAGES=(
     acl
     bash
@@ -378,6 +402,8 @@ BASE_PACKAGES=(
     openssl
     passwd
     procps
+    python3
+    python3-venv
     redis-server
     rsync
     sed
@@ -442,6 +468,7 @@ REQUIRED_RUNTIME_TOOLS=(
     nginx:nginx
     sshd:openssh-server
     useradd:passwd
+    python3:python3
     redis-server:redis-server
     rsync:rsync
     sed:sed
@@ -516,6 +543,7 @@ STAT_BIN="$(gated_default RATEGURU_BOOTSTRAP_STAT_BIN stat)"
 RCLONE_CONTRACT_FILE="$(gated_default RATEGURU_BOOTSTRAP_RCLONE_CONTRACT_FILE "${RCLONE_CONTRACT_FILE_DEFAULT}")"
 RCLONE_SIGNING_KEY_FILE="$(gated_default RATEGURU_BOOTSTRAP_RCLONE_KEY_FILE "${RCLONE_SIGNING_KEY_FILE_DEFAULT}")"
 YTDLP_SIGNING_KEY_FILE="$(gated_default RATEGURU_BOOTSTRAP_YTDLP_KEY_FILE "${YTDLP_SIGNING_KEY_FILE_DEFAULT}")"
+NUDENET_SOURCE_DIR="$(gated_default RATEGURU_BOOTSTRAP_NUDENET_SOURCE_DIR "${NUDENET_SOURCE_DIR_DEFAULT}")"
 
 # rclone_contract_value KEY — the value of the first KEY=VALUE line in the
 # committed external-runtimes contract, which every managed external runtime
@@ -614,6 +642,27 @@ ffmpeg_contract_valid() {
         && [[ -n "${FFMPEG_OWNER}" ]] \
         && [[ -n "${FFMPEG_GROUP}" ]] \
         && [[ "${FFMPEG_MODE}" =~ ^0[0-7]{3}$ ]]
+}
+
+NUDENET_MODEL_URL="$(rclone_contract_value NUDENET_MODEL_URL || true)"
+NUDENET_MODEL_SHA256="$(rclone_contract_value NUDENET_MODEL_SHA256 || true)"
+NUDENET_DIR="$(rclone_contract_value NUDENET_DIR || true)"
+NUDENET_BINARY_PATH="$(rclone_contract_value NUDENET_BINARY || true)"
+NUDENET_OWNER="$(rclone_contract_value NUDENET_OWNER || true)"
+NUDENET_GROUP="$(rclone_contract_value NUDENET_GROUP || true)"
+
+# The model's digest is the trust anchor, so it must be a whole SHA-256; its
+# URL is a release asset's address in GitHub's API, over HTTPS. The requirements and classify.py beside the contract are part
+# of it: without them there is nothing to build from.
+nudenet_contract_valid() {
+    [[ "${NUDENET_MODEL_URL}" =~ ^https://api\.github\.com/repos/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/releases/assets/[0-9]+$ ]] \
+        && [[ "${NUDENET_MODEL_SHA256}" =~ ^[0-9a-f]{64}$ ]] \
+        && [[ "${NUDENET_DIR}" =~ ^/[A-Za-z0-9._/-]*[A-Za-z0-9]$ ]] \
+        && [[ "${NUDENET_BINARY_PATH}" == /* ]] \
+        && [[ -n "${NUDENET_OWNER}" ]] \
+        && [[ -n "${NUDENET_GROUP}" ]] \
+        && [[ -r "${NUDENET_SOURCE_DIR}/requirements.txt" ]] \
+        && [[ -r "${NUDENET_SOURCE_DIR}/classify.py" ]]
 }
 
 PHP_REPO_SOURCES_FILE="${APT_SOURCES_DIR}/rateguru-php.sources"
@@ -1067,6 +1116,80 @@ deno_state() {
     printf 'compliant\n'
 }
 
+# nudenet_launcher — what NUDENET_BINARY holds, byte for byte.
+nudenet_launcher() {
+    printf '#!/bin/sh\n'
+    printf '# NudeNet for the content classifier, installed by install-bootstrap-runtime.\n'
+    printf 'exec %s/venv/bin/python -I %s/classify.py "$@"\n' "${NUDENET_DIR}" "${NUDENET_DIR}"
+}
+
+# nudenet_fingerprint — what the runtime is to be built from: the pinned
+# requirements and classify.py, the model's digest and the host's Python, as
+# one SHA-256. A runtime that recorded another one is rebuilt.
+nudenet_fingerprint() {
+    local python_version
+    python_version="$(probe_exec python3 --version 2>&1 | head -n 1 || true)"
+
+    {
+        cat -- "${NUDENET_SOURCE_DIR}/requirements.txt" "${NUDENET_SOURCE_DIR}/classify.py"
+        printf '%s\n%s\n' "${NUDENET_MODEL_SHA256}" "${python_version}"
+    } | sha256sum | awk '{ print $1 }'
+}
+
+# nudenet_state — classifies NudeNet's installed runtime against the contract.
+# Prints exactly one of:
+#   compliant | absent | not-dir | launcher-not-file | stale | launcher
+# NUDENET_DIR must be a directory holding the fingerprint of what it was
+# built from; NUDENET_BINARY the launcher, with its ownership and mode.
+nudenet_state() {
+    if [[ -e "${NUDENET_DIR}" || -L "${NUDENET_DIR}" ]] && [[ ! -d "${NUDENET_DIR}" ]]; then
+        printf 'not-dir\n'
+
+        return 0
+    fi
+
+    # A directory (or a link to one) where the launcher belongs is never
+    # replaced: mv would drop the new launcher inside it.
+    if [[ -d "${NUDENET_BINARY_PATH}" ]]; then
+        printf 'launcher-not-file\n'
+
+        return 0
+    fi
+
+    if [[ ! -d "${NUDENET_DIR}" ]]; then
+        printf 'absent\n'
+
+        return 0
+    fi
+
+    local recorded=""
+    [[ ! -r "${NUDENET_DIR}/fingerprint" ]] || recorded="$(cat -- "${NUDENET_DIR}/fingerprint")"
+
+    if [[ "${recorded}" != "$(nudenet_fingerprint)" ]]; then
+        printf 'stale\n'
+
+        return 0
+    fi
+
+    local probe owner group mode
+    if [[ ! -f "${NUDENET_BINARY_PATH}" ]] \
+        || [[ "$(cat -- "${NUDENET_BINARY_PATH}")" != "$(nudenet_launcher)" ]] \
+        || ! probe="$(rclone_stat_probe "${NUDENET_BINARY_PATH}")"; then
+        printf 'launcher\n'
+
+        return 0
+    fi
+    IFS='|' read -r owner group mode <<<"${probe}"
+
+    if [[ "${owner}" != "${NUDENET_OWNER}" ]] || [[ "${group}" != "${NUDENET_GROUP}" ]] || (( 8#${mode} != 8#0755 )); then
+        printf 'launcher\n'
+
+        return 0
+    fi
+
+    printf 'compliant\n'
+}
+
 # ffmpeg_reported_version BIN TOOL — the version token of `BIN -version`'s
 # first line ("ffmpeg version n8.1.3-27-g8dca1586f4-20261031 Copyright ...");
 # empty when the binary cannot report one.
@@ -1296,6 +1419,7 @@ report_external_runtime() {
     report_ytdlp_runtime
     report_deno_runtime
     report_ffmpeg_runtime
+    report_nudenet_runtime
 }
 
 report_rclone_runtime() {
@@ -1509,6 +1633,47 @@ report_ffmpeg_runtime() {
             ;;
         *)
             fail "internal: unknown ffmpeg state: ${state} (${kind})"
+            ;;
+    esac
+}
+
+report_nudenet_runtime() {
+    if ! nudenet_contract_valid; then
+        item CONFLICT "nudenet" "external-runtimes contract or ${NUDENET_SOURCE_DIR} unreadable or incomplete" \
+            "restore infrastructure/config/external-runtimes from the repository"
+
+        return 0
+    fi
+
+    local state
+    state="$(nudenet_state)"
+
+    local build="build NudeNet from the contract: a virtual environment with the pinned packages, the verified model, classify.py and ${NUDENET_BINARY_PATH}"
+
+    case "${state}" in
+        compliant)
+            item PASS "nudenet" "640m model, ${NUDENET_DIR}, run by ${NUDENET_BINARY_PATH} (managed external runtime)"
+            ;;
+        absent)
+            item MISSING "nudenet" "${NUDENET_DIR} absent" "${build}"
+            ;;
+        not-dir)
+            item CONFLICT "nudenet" "${NUDENET_DIR} is not a directory" \
+                "none — move it aside by hand; --apply refuses to replace it"
+            ;;
+        launcher-not-file)
+            item CONFLICT "nudenet" "${NUDENET_BINARY_PATH} is a directory, not the launcher" \
+                "none — move it aside by hand; --apply refuses to install over it"
+            ;;
+        stale)
+            item CONFLICT "nudenet" "${NUDENET_DIR} was not built from the contract's requirements, classify.py, model and Python" "${build}"
+            ;;
+        launcher)
+            item CONFLICT "nudenet" "${NUDENET_BINARY_PATH} is not the managed launcher, ${NUDENET_OWNER}:${NUDENET_GROUP} 0755" \
+                "write ${NUDENET_BINARY_PATH} again"
+            ;;
+        *)
+            fail "internal: unknown nudenet state: ${state}"
             ;;
     esac
 }
@@ -2567,6 +2732,158 @@ reconcile_ffmpeg() {
     action "ffmpeg ${FFMPEG_VERSION} installed in ${FFMPEG_BIN_DIR} (ffmpeg, ffprobe; ${FFMPEG_OWNER}:${FFMPEG_GROUP} ${FFMPEG_MODE})"
 }
 
+NUDENET_WORKDIR=""
+
+cleanup_nudenet_workdir() {
+    [[ "${BASHPID:-$$}" == "$$" ]] || return 0
+    [[ -n "${NUDENET_WORKDIR}" ]] || return 0
+
+    rm -rf -- "${NUDENET_WORKDIR}"
+    NUDENET_WORKDIR=""
+}
+
+# install_nudenet_launcher — writes NUDENET_BINARY as nudenet_launcher prints
+# it, staged beside it with final ownership and mode, then renamed into place.
+install_nudenet_launcher() {
+    local staged
+    staged="$(mktemp "${NUDENET_BINARY_PATH}.XXXXXX")" || fail "nudenet: cannot stage the launcher"
+
+    if ! nudenet_launcher > "${staged}" \
+        || ! chmod 0755 "${staged}" \
+        || ! chown "${NUDENET_OWNER}:${NUDENET_GROUP}" "${staged}"; then
+        rm -f -- "${staged}"
+        fail "nudenet: cannot stage the launcher with final ownership and mode"
+    fi
+
+    if ! mv -f -- "${staged}" "${NUDENET_BINARY_PATH}"; then
+        rm -f -- "${staged}"
+        fail "nudenet: cannot install ${NUDENET_BINARY_PATH}"
+    fi
+}
+
+# reconcile_nudenet — idempotent, fail-closed convergence of NudeNet's
+# runtime onto the contract:
+#   - compliant -> no network request, nothing rebuilt or rewritten;
+#   - NUDENET_DIR or the launcher's path taken by the wrong kind of file ->
+#     refused before anything is fetched;
+#   - only the launcher wrong -> the launcher alone is written again;
+#   - anything else -> a new runtime is built beside NUDENET_DIR: a virtual
+#     environment from the host's python3, the pinned packages installed by
+#     pip with --require-hashes --no-deps --only-binary :all:, the model
+#     refused unless its SHA-256 is the committed one, classify.py, and the
+#     fingerprint of all of it. It replaces the installed runtime by rename
+#     only once its packages import and its model opens; the old one is
+#     removed after. The launcher is written last.
+reconcile_nudenet() {
+    nudenet_contract_valid \
+        || fail "nudenet: external-runtimes contract or ${NUDENET_SOURCE_DIR} unreadable or incomplete"
+
+    local state
+    state="$(nudenet_state)"
+
+    case "${state}" in
+        compliant)
+            action "nudenet already installed at ${NUDENET_DIR} — nothing to do"
+
+            return 0
+            ;;
+        not-dir)
+            fail "nudenet: ${NUDENET_DIR} is not a directory — refusing to replace it; move it aside by hand"
+            ;;
+        launcher-not-file)
+            fail "nudenet: ${NUDENET_BINARY_PATH} is a directory — refusing to install over it; move it aside by hand"
+            ;;
+        launcher)
+            action "nudenet: ${NUDENET_BINARY_PATH} is not the managed launcher — writing it again"
+            install_nudenet_launcher
+            ;;
+        *)
+            action "nudenet requires reconciliation (state: ${state}) — building it from the contract"
+            build_nudenet_runtime
+            install_nudenet_launcher
+            ;;
+    esac
+
+    state="$(nudenet_state)"
+    [[ "${state}" == compliant ]] \
+        || fail "nudenet: post-install verification failed (state: ${state})"
+
+    action "nudenet installed at ${NUDENET_DIR}, run by ${NUDENET_BINARY_PATH}"
+}
+
+# build_nudenet_runtime — the new runtime, built and checked beside
+# NUDENET_DIR, then renamed over it (see reconcile_nudenet).
+build_nudenet_runtime() {
+    tool_available "${CURL_BIN}" \
+        || fail "nudenet: curl unavailable — the bootstrap tooling must be installed first"
+    tool_available python3 \
+        || fail "nudenet: python3 unavailable — the base package contract installs it"
+
+    mkdir -p -- "$(dirname -- "${NUDENET_DIR}")" \
+        || fail "nudenet: cannot create the directory ${NUDENET_DIR} goes in"
+
+    # Beside the destination, so the final rename never crosses a file system.
+    NUDENET_WORKDIR="$(mktemp -d "${NUDENET_DIR}.new.XXXXXX")" || fail "nudenet: cannot create a work directory"
+    trap cleanup_nudenet_workdir EXIT
+
+    local stage="${NUDENET_WORKDIR}"
+
+    action "nudenet: creating a virtual environment with $(probe_exec python3 --version 2>&1 | head -n 1)"
+    probe_exec python3 -m venv "${stage}/venv" >/dev/null 2>&1 \
+        || fail "nudenet: python3 -m venv failed — python3-venv is in the base package contract"
+
+    action "nudenet: installing the pinned packages, each checked against its committed digest"
+    probe_exec "${stage}/venv/bin/python" -I -m pip install --disable-pip-version-check --no-cache-dir --no-input \
+        --require-hashes --no-deps --only-binary=:all: -r "${NUDENET_SOURCE_DIR}/requirements.txt" >/dev/null \
+        || fail "nudenet: pip could not install the pinned packages"
+
+    action "nudenet: downloading the model from ${NUDENET_MODEL_URL}"
+    # GitHub's API serves a release asset's bytes only when asked for them;
+    # otherwise it answers with the asset's description in JSON.
+    probe_exec "${CURL_BIN}" --fail --silent --show-error --location \
+        --proto '=https' --tlsv1.2 --max-time 900 \
+        --header 'Accept: application/octet-stream' \
+        --output "${stage}/640m.onnx" -- "${NUDENET_MODEL_URL}" \
+        || fail "nudenet: cannot download ${NUDENET_MODEL_URL}"
+
+    local actual_sha
+    actual_sha="$(sha256sum "${stage}/640m.onnx" | awk '{ print $1 }')"
+
+    [[ "${actual_sha}" == "${NUDENET_MODEL_SHA256}" ]] \
+        || fail "nudenet: checksum mismatch for the model: expected ${NUDENET_MODEL_SHA256}, got ${actual_sha}"
+
+    install -m 0644 -- "${NUDENET_SOURCE_DIR}/classify.py" "${stage}/classify.py" \
+        || fail "nudenet: cannot install classify.py"
+
+    action "nudenet: checking that the packages import and the model opens"
+    probe_exec "${stage}/venv/bin/python" -I -c \
+        'import sys, cv2, numpy, onnxruntime; from nudenet import nudenet; onnxruntime.InferenceSession(sys.argv[1], providers=["CPUExecutionProvider"])' \
+        "${stage}/640m.onnx" >/dev/null 2>&1 \
+        || fail "nudenet: the installed packages do not import, or the model does not open"
+
+    nudenet_fingerprint > "${stage}/fingerprint" || fail "nudenet: cannot record what the runtime was built from"
+
+    # No `--` separator: BSD chmod and chown (local test hosts) reject it.
+    chmod -R u+rwX,go+rX,go-w "${stage}" \
+        && chown -R "${NUDENET_OWNER}:${NUDENET_GROUP}" "${stage}" \
+        || fail "nudenet: cannot give the runtime its final ownership and mode"
+
+    local old=""
+
+    if [[ -d "${NUDENET_DIR}" ]]; then
+        old="$(mktemp -d "${NUDENET_DIR}.old.XXXXXX")" || fail "nudenet: cannot set the installed runtime aside"
+        mv -- "${NUDENET_DIR}" "${old}/runtime" || fail "nudenet: cannot set the installed runtime aside"
+    fi
+
+    if ! mv -- "${stage}" "${NUDENET_DIR}"; then
+        [[ -z "${old}" ]] || mv -- "${old}/runtime" "${NUDENET_DIR}"
+        fail "nudenet: cannot move the new runtime into ${NUDENET_DIR}"
+    fi
+
+    NUDENET_WORKDIR=""
+    [[ -z "${old}" ]] || rm -rf -- "${old}"
+}
+
 # reconcile_php_security_floor — PHP below PHP_MIN_VERSION is upgraded to what
 # its repository offers: the installed packages of PHP_PACKAGES and nothing
 # else (--only-upgrade installs nothing new; apt brings along what they
@@ -2786,6 +3103,10 @@ perform_apply() {
     # And for the media pipeline's ffmpeg/ffprobe, after the package phase
     # put xz-utils in place to unpack it.
     reconcile_ffmpeg
+
+    # And the content classifier's NudeNet, after the package phase put
+    # python3 and python3-venv in place to build its environment.
+    reconcile_nudenet
 
     action "apply finished — running the full contract verification"
 

@@ -891,6 +891,102 @@ date). After the merge, `install-bootstrap-runtime --check` on each host shows
 `CONFLICT ffmpeg — /usr/local/bin/ffmpeg reports <old>, required <new>`, and
 `--apply` replaces the pair; CI picks the new build up by itself.
 
+### Managed external runtime: NudeNet
+
+The content classifier draws the SFW/NSFW line on the host with
+[NudeNet](https://github.com/notAI-tech/NudeNet)'s 640m model. On the project's
+labelled set it found exposed breasts and genitals while leaving lingerie,
+swimwear and implied nudity alone, which general NSFW models do not.
+
+NudeNet is not a service:
+
+- The application runs `rateguru-nudenet FRAME...` with the frames of one
+  photo or video, as it runs ffmpeg.
+- It prints one JSON line (per frame, the highest score of each body-part
+  class) and exits.
+- There is no port, no supervisor program, no deploy step, and nothing
+  running between classifications.
+- It uses two CPU threads. On an M1, one photo takes about 0.6 s and about
+  320 MB of memory while it runs; a host's CPU may take two to three times as
+  long.
+
+It is a managed external runtime, under the same contract file and rules as
+the others:
+
+- `versions.env` carries:
+  - `NUDENET_MODEL_URL`, the `640m.onnx` asset of NudeNet's `v3.4-weights`
+    release by its address in GitHub's API. The download link on the release
+    page answers an anonymous request with GitHub's sign-in page, while the
+    API serves the file when asked for `application/octet-stream`;
+  - `NUDENET_MODEL_SHA256`;
+  - `NUDENET_DIR=/opt/rateguru-nudenet`;
+  - `NUDENET_BINARY=/usr/local/bin/rateguru-nudenet`, `root:root`.
+- `infrastructure/config/external-runtimes/nudenet/` holds:
+  - `requirements.in`: the four packages the classifier runs on (nudenet,
+    onnxruntime, numpy, opencv-python-headless) at exact versions;
+  - `requirements.txt`, generated from it, pinning those and every dependency
+    by digest for Ubuntu 22.04's Python 3.10;
+  - `classify.py`, the program the launcher runs.
+- The model's release is not signed. The trust anchor is its SHA-256, and
+  each package's digest in `requirements.txt`.
+- `--check`/`--verify` report it in `EXTERNAL RUNTIME`:
+  - `PASS nudenet — 640m model, /opt/rateguru-nudenet, run by /usr/local/bin/rateguru-nudenet`;
+  - `MISSING` when absent;
+  - `CONFLICT` for a runtime built from other requirements, `classify.py`,
+    model or Python than the contract's, a launcher that is not the managed
+    one, a file where the directory belongs, or a directory where the
+    launcher belongs.
+- `--apply` builds a new runtime beside `NUDENET_DIR`:
+  1. a virtual environment from the host's `python3` (`python3` and
+     `python3-venv` are in the base package contract);
+  2. the pinned packages, by `pip install --require-hashes --no-deps
+     --only-binary=:all:`, so nothing unpinned and nothing built from source
+     gets in;
+  3. the model over HTTPS, refused unless its digest is exactly the pinned
+     one;
+  4. `classify.py`;
+  5. a check that the packages import and the model opens;
+  6. the fingerprint of what it was built from.
+
+  Only then does it rename the new runtime over the installed one and write
+  the launcher. Any failure before the rename leaves the installed runtime
+  untouched. A file at the directory's path, or a directory at the launcher's,
+  is refused before anything is fetched. On a compliant host there is no
+  network activity, and a launcher that alone is wrong is written again
+  without a rebuild.
+
+Rehearsed in disposable Ubuntu 22.04 amd64 containers, with the installer
+sourced and real `python3`, `pip` and `curl`:
+
+| Starting state | `--check` | `--apply` |
+|---|---|---|
+| absent | `MISSING nudenet` | built (485 MB in all), then `PASS` |
+| already installed | `PASS` | nothing fetched or built |
+| the launcher's contents replaced | `CONFLICT` | the launcher alone written again |
+| the fingerprint changed | `CONFLICT` | — |
+
+- The runtime, renamed from where it was built, ran on ten photos of the
+  benchmark. Its scores were within 0.005 of those the benchmark measured
+  with NudeNet on macOS.
+- A frame that is missing or not an image ends the run with status 2 and
+  `frame N could not be read` on stderr, naming no path.
+- No frame at all ends it with status 64.
+
+**Moving a pin:**
+
+- **A package:** change its version in `requirements.in`, generate
+  `requirements.txt` again (its header has the command), and review both.
+- **The model:** change `NUDENET_MODEL_URL` and `NUDENET_MODEL_SHA256`
+  together.
+
+Either way, on each host `--check` then shows `CONFLICT nudenet`, and
+`--apply` rebuilds it.
+
+**Existing host migration:** on a host prepared before NudeNet joined the
+contract, `--apply` installs `python3-venv` in the package phase, then builds
+NudeNet as above. Until then `--check` reports `MISSING python3-venv` and
+`MISSING nudenet`.
+
 ### apt policy and idempotency
 
 `--check`/`--verify` never run apt-get at all (package state is read via
