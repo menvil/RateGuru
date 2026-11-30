@@ -192,20 +192,33 @@ return [
     */
 
     'classification' => [
-        // Each in shadow mode while it is tried on real uploads:
-        //   - OpenAI's moderation, wherever its key is set;
+        // Both active, deciding the rating by the thresholds below, in this
+        // order:
         //   - NudeNet, wherever install-bootstrap-runtime installed its
         //     launcher. The configuration is cached when a release is
         //     deployed, so a host given NudeNet after that uses it from its
-        //     next deploy.
+        //     next deploy;
+        //   - OpenAI's moderation, wherever its key is set, cascading: asked
+        //     only about what NudeNet did not find NSFW, so less is sent out.
         'classifiers' => array_values(array_filter([
-            filled(env('MEDIA_CLASSIFICATION_OPENAI_API_KEY'))
-                ? ['classifier' => OpenAiModerationClassifier::class, 'mode' => 'shadow']
-                : null,
             is_executable('/usr/local/bin/rateguru-nudenet')
-                ? ['classifier' => NudeNetClassifier::class, 'mode' => 'shadow']
+                ? ['classifier' => NudeNetClassifier::class, 'mode' => 'active']
+                : null,
+            filled(env('MEDIA_CLASSIFICATION_OPENAI_API_KEY'))
+                ? ['classifier' => OpenAiModerationClassifier::class, 'mode' => 'active', 'cascade' => true]
                 : null,
         ])),
+
+        // From which score an active classifier's answer makes a picture
+        // NSFW, per classifier and category (ContentRatingDecider). Set on
+        // the project's labelled set (1,375 photos, 2026-11-30): together
+        // they caught 95% of NSFW and flagged 3% of SFW. NudeNet at 0.45
+        // sees exposed breasts and genitals; OpenAI's one sexual score,
+        // which also leans to lingerie, only when it is near certain.
+        'nsfw_thresholds' => [
+            'nudenet' => ['breast_exposed' => 0.45, 'genitals_exposed' => 0.45],
+            'openai-moderation' => ['sexual' => 0.95],
+        ],
 
         // OpenAI's moderation endpoint (OpenAiModerationClassifier): free,
         // one request per photo or video frame. Its own key, apart from

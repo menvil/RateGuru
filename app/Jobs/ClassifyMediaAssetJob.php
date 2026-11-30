@@ -2,12 +2,15 @@
 
 namespace App\Jobs;
 
+use App\Actions\Media\SetMediaContentRatingAction;
 use App\Enums\ClassificationMode;
 use App\Enums\ClassificationStatus;
+use App\Enums\ContentRatingSource;
 use App\Enums\MediaKind;
 use App\Enums\MediaStatus;
 use App\Models\MediaAsset;
 use App\Services\Media\Classification\ClassificationFrameSampler;
+use App\Services\Media\Classification\ContentRatingDecider;
 use App\Services\Media\Classification\MediaClassificationFailedException;
 use App\Services\Media\Classification\MediaClassificationRecorder;
 use App\Services\Media\Classification\MediaClassifierRegistry;
@@ -98,8 +101,13 @@ final class ClassifyMediaAssetJob implements RunsOnMediaQueue, ShouldBeUniqueUnt
         return 'media-classification-run:'.$mediaAssetId;
     }
 
-    public function handle(MediaClassifierRegistry $registry, ClassificationFrameSampler $sampler, MediaClassificationRecorder $recorder): void
-    {
+    public function handle(
+        MediaClassifierRegistry $registry,
+        ClassificationFrameSampler $sampler,
+        MediaClassificationRecorder $recorder,
+        ContentRatingDecider $decider,
+        SetMediaContentRatingAction $setRating,
+    ): void {
         $lock = Cache::lock(self::runLockKey($this->mediaAssetId), $this->timeout + 60);
 
         // Another run for this asset: this one waits for it, then asks only
@@ -114,7 +122,8 @@ final class ClassifyMediaAssetJob implements RunsOnMediaQueue, ShouldBeUniqueUnt
         }
 
         try {
-            $this->classify($registry, $sampler, $recorder);
+            $this->classify($registry, $sampler, $recorder, $decider);
+            $this->rate($registry, $decider, $setRating);
         } finally {
             $lock->release();
         }
@@ -125,8 +134,30 @@ final class ClassifyMediaAssetJob implements RunsOnMediaQueue, ShouldBeUniqueUnt
         // asset free for the job --retry-failed queued with it.
         $asset = $this->classifiable();
 
-        if ($asset !== null && self::unanswered($registry, $asset) !== []) {
+        if ($asset !== null && self::unanswered($registry, $decider, $asset) !== []) {
             self::dispatch($this->mediaAssetId);
+        }
+    }
+
+    /**
+     * The rating the active classifiers' answers decide, set on the asset and
+     * its posts — on every run, so an asset whose answers were all in before
+     * (media:classify --unrated) is rated too. Nothing is set while they
+     * decide nothing, and a moderator's rating is never changed.
+     */
+    private function rate(MediaClassifierRegistry $registry, ContentRatingDecider $decider, SetMediaContentRatingAction $setRating): void
+    {
+        $active = $registry->active();
+        $asset = $this->classifiable();
+
+        if ($active === [] || $asset === null || $asset->content_rating_source === ContentRatingSource::Moderator) {
+            return;
+        }
+
+        [$rating, $scores] = $decider->decide($asset, $active);
+
+        if ($rating !== null && ($rating !== $asset->content_rating || $scores != $asset->content_scores)) {
+            $setRating->handle($asset, $rating, ContentRatingSource::Auto, $scores);
         }
     }
 
@@ -138,7 +169,7 @@ final class ClassifyMediaAssetJob implements RunsOnMediaQueue, ShouldBeUniqueUnt
         return $asset !== null && $asset->status === MediaStatus::Ready && $asset->kind === MediaKind::PostImage ? $asset : null;
     }
 
-    private function classify(MediaClassifierRegistry $registry, ClassificationFrameSampler $sampler, MediaClassificationRecorder $recorder): void
+    private function classify(MediaClassifierRegistry $registry, ClassificationFrameSampler $sampler, MediaClassificationRecorder $recorder, ContentRatingDecider $decider): void
     {
         // Gone, not ready yet, or not a post's: nothing to classify.
         $asset = $this->classifiable();
@@ -147,7 +178,7 @@ final class ClassifyMediaAssetJob implements RunsOnMediaQueue, ShouldBeUniqueUnt
             return;
         }
 
-        $pending = self::unanswered($registry, $asset);
+        $pending = self::unanswered($registry, $decider, $asset);
 
         if ($pending === []) {
             return;
@@ -168,6 +199,11 @@ final class ClassifyMediaAssetJob implements RunsOnMediaQueue, ShouldBeUniqueUnt
             // held — and left it to this run — is never lost.
             for ($pass = 0; $pending !== [] && $pass < self::PASSES; $pass++) {
                 foreach ($pending as $entry) {
+                    // Those before it may have made the asset NSFW since.
+                    if (self::cascadedPast($registry, $decider, $asset, $entry)) {
+                        continue;
+                    }
+
                     // The same file would give nothing again: said once, for
                     // each classifier that was to see it.
                     $input instanceof MediaClassificationFailedException
@@ -175,7 +211,7 @@ final class ClassifyMediaAssetJob implements RunsOnMediaQueue, ShouldBeUniqueUnt
                         : $recorder->record($asset, $entry['classifier'], $input, $entry['mode']);
                 }
 
-                $pending = self::unanswered($registry, $asset);
+                $pending = self::unanswered($registry, $decider, $asset);
             }
         } finally {
             File::deleteDirectory($directory);
@@ -185,18 +221,39 @@ final class ClassifyMediaAssetJob implements RunsOnMediaQueue, ShouldBeUniqueUnt
 
     /**
      * The configured classifiers that have not answered for the asset at
-     * their model version. A failure is an answer too, until --retry-failed
-     * clears it.
+     * their model version, and are still to be asked. A failure is an answer
+     * too, until --retry-failed clears it; a cascading classifier the ones
+     * before it made needless is not to be asked.
      *
-     * @return list<array{classifier: MediaContentClassifier, mode: ClassificationMode}>
+     * @return list<array{classifier: MediaContentClassifier, mode: ClassificationMode, cascade: bool}>
      */
-    private static function unanswered(MediaClassifierRegistry $registry, MediaAsset $asset): array
+    private static function unanswered(MediaClassifierRegistry $registry, ContentRatingDecider $decider, MediaAsset $asset): array
     {
         return array_values(array_filter($registry->configured(), fn (array $entry): bool => ! $asset->classifications()
             ->where('classifier', $entry['classifier']->name())
             ->where('model_version', $entry['classifier']->modelVersion())
             ->whereIn('status', [ClassificationStatus::Succeeded, ClassificationStatus::Failed])
-            ->exists()));
+            ->exists() && ! self::cascadedPast($registry, $decider, $asset, $entry)));
+    }
+
+    /**
+     * Whether $entry cascades and the active classifiers before it already
+     * made the asset NSFW: it then has nothing to add, and is not asked — a
+     * cloud classifier after a local one sees only what the local one did not
+     * find NSFW.
+     *
+     * @param  array{classifier: MediaContentClassifier, mode: ClassificationMode, cascade: bool}  $entry
+     */
+    private static function cascadedPast(MediaClassifierRegistry $registry, ContentRatingDecider $decider, MediaAsset $asset, array $entry): bool
+    {
+        if (! $entry['cascade'] || $entry['mode'] !== ClassificationMode::Active) {
+            return false;
+        }
+
+        $active = $registry->active();
+        $index = array_search($entry['classifier'], array_column($active, 'classifier'), true);
+
+        return $index !== false && $decider->nsfwBefore($asset, $active, $index);
     }
 
     /**

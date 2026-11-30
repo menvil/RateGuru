@@ -1,0 +1,171 @@
+<?php
+
+use App\Actions\Media\SetMediaContentRatingAction;
+use App\Actions\Posts\CreatePostAction;
+use App\Data\Posts\CreatePostData;
+use App\Enums\ClassificationMode;
+use App\Enums\ClassificationStatus;
+use App\Enums\ContentRating;
+use App\Enums\ContentRatingSource;
+use App\Jobs\ClassifyMediaAssetJob;
+use App\Models\MediaAsset;
+use App\Models\MediaClassification;
+use App\Models\Post;
+use App\Models\User;
+use App\Services\Media\Classification\MediaClassificationFailedException;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
+
+/**
+ * How the active classifiers' answers become an asset's rating: NSFW from the
+ * first answer meeting its threshold, SFW once every active one answered
+ * below them, nothing while one has not answered; a cascading classifier
+ * asked only about what those before it did not find NSFW; the rating set
+ * on the asset and its posts, never over a moderator's.
+ */
+beforeEach(function () {
+    Storage::fake('public');
+    Queue::fake();
+    config(['media.classification.nsfw_thresholds' => [
+        'local' => ['breast_exposed' => 0.45, 'genitals_exposed' => 0.45],
+        'cloud' => ['sexual' => 0.95],
+    ]]);
+});
+
+/** A ready post photo on the public disk, shown on a post. */
+function ratedPhoto(array $attributes = []): MediaAsset
+{
+    $asset = MediaAsset::factory()->create(['path' => 'posts/rated.jpg', ...$attributes]);
+    Storage::disk('public')->put('posts/rated.jpg', jpegMarkerBytes(64, 48));
+    Post::factory()->create(['image_asset_id' => $asset->id]);
+
+    return $asset;
+}
+
+function classifyAsset(MediaAsset $asset): MediaAsset
+{
+    app()->call([new ClassifyMediaAssetJob($asset->id), 'handle']);
+
+    return $asset->refresh();
+}
+
+it('rates a photo NSFW from the first classifier\'s answer, on its posts too, and asks the cascading one nothing', function () {
+    $local = standInClassifier(['breast_exposed' => 0.87, 'buttocks_exposed' => 0.3], name: 'local');
+    $cloud = standInClassifier(['sexual' => 0.99], name: 'cloud');
+    configureClassifiers(['test.local' => [$local, 'active'], 'test.cloud' => [$cloud, 'active', true]]);
+
+    $asset = classifyAsset(ratedPhoto());
+
+    expect($asset->content_rating)->toBe(ContentRating::Nsfw)
+        ->and($asset->content_rating_source)->toBe(ContentRatingSource::Auto)
+        ->and($asset->content_rated_at)->not->toBeNull()
+        ->and(array_map('floatval', $asset->content_scores))->toBe(['breast_exposed' => 0.87, 'buttocks_exposed' => 0.3])
+        ->and(Post::query()->where('image_asset_id', $asset->id)->value('content_rating'))->toBe(ContentRating::Nsfw)
+        ->and($cloud->shown)->toBe([]);
+    // Nothing is left for it to answer, so no job is queued for it.
+    Queue::assertNotPushed(ClassifyMediaAssetJob::class);
+});
+
+it('asks the cascading classifier about what the first did not find NSFW, and rates by both', function (float $sexual, ContentRating $rating) {
+    $local = standInClassifier(['breast_exposed' => 0.1], name: 'local');
+    $cloud = standInClassifier(['sexual' => $sexual], name: 'cloud');
+    configureClassifiers(['test.local' => [$local, 'active'], 'test.cloud' => [$cloud, 'active', true]]);
+
+    $asset = classifyAsset(ratedPhoto());
+
+    expect($cloud->shown)->toBe([1])
+        ->and($asset->content_rating)->toBe($rating)
+        ->and(Post::query()->where('image_asset_id', $asset->id)->value('content_rating'))->toBe($rating);
+})->with([
+    'NSFW by the second' => [0.97, ContentRating::Nsfw],
+    'SFW by both' => [0.6, ContentRating::Sfw],
+]);
+
+it('rates nothing while an active classifier has no answer and none found it NSFW', function () {
+    $local = standInClassifier(failure: new MediaClassificationFailedException('down'), name: 'local');
+    $cloud = standInClassifier(['sexual' => 0.2], name: 'cloud');
+    configureClassifiers(['test.local' => [$local, 'active'], 'test.cloud' => [$cloud, 'active', true]]);
+
+    $asset = classifyAsset(ratedPhoto());
+
+    expect($cloud->shown)->toBe([1])
+        ->and($asset->content_rating)->toBe(ContentRating::Unknown)
+        ->and($asset->content_rating_source)->toBeNull();
+});
+
+it('rates by the active classifiers alone: one in shadow mode never decides', function () {
+    configureClassifiers([
+        'test.trial' => [standInClassifier(['sexual' => 0.99], name: 'cloud'), 'shadow'],
+        'test.local' => [standInClassifier(['breast_exposed' => 0.1], name: 'local'), 'active'],
+    ]);
+
+    expect(classifyAsset(ratedPhoto())->content_rating)->toBe(ContentRating::Sfw);
+});
+
+it('never changes a rating a moderator set', function () {
+    configureClassifiers(['test.local' => [standInClassifier(['breast_exposed' => 0.99], name: 'local'), 'active']]);
+    $asset = ratedPhoto(['content_rating' => ContentRating::Sfw, 'content_rating_source' => ContentRatingSource::Moderator]);
+
+    $asset = classifyAsset($asset);
+
+    expect($asset->content_rating)->toBe(ContentRating::Sfw)
+        ->and($asset->content_rating_source)->toBe(ContentRatingSource::Moderator);
+});
+
+it('rates an asset from answers it already had, asking no one again', function () {
+    $local = standInClassifier(['breast_exposed' => 0.1], name: 'local');
+    configureClassifiers(['test.local' => [$local, 'active']]);
+    $asset = ratedPhoto();
+    MediaClassification::factory()->create([
+        'media_asset_id' => $asset->id, 'classifier' => 'local', 'model_version' => 'v1',
+        'mode' => ClassificationMode::Shadow, 'status' => ClassificationStatus::Succeeded, 'scores' => ['genitals_exposed' => 0.8],
+    ]);
+
+    $asset = classifyAsset($asset);
+
+    expect($local->shown)->toBe([])
+        ->and($asset->content_rating)->toBe(ContentRating::Nsfw);
+});
+
+it('queues, with --unrated, an asset every classifier answered for but no rating was set on', function () {
+    configureClassifiers(['test.local' => [standInClassifier(name: 'local'), 'active']]);
+    $asset = ratedPhoto();
+    MediaClassification::factory()->create([
+        'media_asset_id' => $asset->id, 'classifier' => 'local', 'model_version' => 'v1',
+        'mode' => ClassificationMode::Shadow, 'status' => ClassificationStatus::Succeeded, 'scores' => [],
+    ]);
+
+    $this->artisan('media:classify')->expectsOutput('Queued 0 asset(s) for classification.')->assertSuccessful();
+    $this->artisan('media:classify', ['--unrated' => true])->expectsOutput('Queued 1 asset(s) for classification.')->assertSuccessful();
+
+    Queue::assertPushed(ClassifyMediaAssetJob::class, fn (ClassifyMediaAssetJob $job): bool => $job->mediaAssetId === $asset->id);
+});
+
+it('sets a rating on the asset and every post showing it, a moderator\'s over anyone\'s and the classifiers\' never over a moderator\'s', function () {
+    $asset = MediaAsset::factory()->create();
+    $post = Post::factory()->create(['image_asset_id' => $asset->id]);
+    $post->delete();
+    $set = app(SetMediaContentRatingAction::class);
+
+    expect($set->handle($asset, ContentRating::Nsfw, ContentRatingSource::Auto, ['sexual' => 0.99]))->toBeTrue()
+        ->and(Post::withTrashed()->find($post->id)->content_rating)->toBe(ContentRating::Nsfw)
+        ->and($set->handle($asset, ContentRating::Sfw, ContentRatingSource::Moderator))->toBeTrue()
+        ->and($set->handle($asset, ContentRating::Nsfw, ContentRatingSource::Auto, ['sexual' => 0.99]))->toBeFalse();
+
+    expect($asset->refresh()->content_rating)->toBe(ContentRating::Sfw)
+        ->and($asset->content_rating_source)->toBe(ContentRatingSource::Moderator)
+        ->and(array_map('floatval', $asset->content_scores))->toBe(['sexual' => 0.99])
+        ->and(Post::withTrashed()->find($post->id)->content_rating)->toBe(ContentRating::Sfw);
+});
+
+it('gives a post made from a stored photo the rating the photo already has', function () {
+    $asset = MediaAsset::factory()->postImage()->create([
+        'owner_user_id' => User::factory()->admin()->create()->id,
+        'content_rating' => ContentRating::Nsfw, 'content_rating_source' => ContentRatingSource::Auto,
+    ]);
+    Storage::disk($asset->disk)->put($asset->path, 'master-bytes');
+
+    $post = app(CreatePostAction::class)->handle(User::factory()->persona()->create(), new CreatePostData(title: 'A stored photo', imageAssetId: $asset->id));
+
+    expect($post->refresh()->content_rating)->toBe(ContentRating::Nsfw);
+});

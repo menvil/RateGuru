@@ -16190,6 +16190,25 @@ function draftVideoPost(User $author, MediaStatus $status, MediaType $type = Med
  * $failure, and counting the frames it was shown — for the tests of
  * recording and queueing classifications.
  */
+/**
+ * Classifiers bound and configured, in order, under $binding => [classifier,
+ * mode] — or [classifier, mode, true] for one that cascades (asked only while
+ * the active ones before it have not made the asset NSFW).
+ *
+ * @param  array<string, array{0: MediaContentClassifier, 1: string, 2?: bool}>  $classifiers
+ */
+function configureClassifiers(array $classifiers): void
+{
+    $entries = [];
+
+    foreach ($classifiers as $binding => $entry) {
+        app()->instance($binding, $entry[0]);
+        $entries[] = ['classifier' => $binding, 'mode' => $entry[1], ...(($entry[2] ?? false) ? ['cascade' => true] : [])];
+    }
+
+    config(['media.classification.classifiers' => $entries]);
+}
+
 function standInClassifier(array $scores = [], ?Throwable $failure = null, string $name = 'stand-in'): MediaContentClassifier
 {
     return new class($scores, $failure, $name) implements MediaContentClassifier

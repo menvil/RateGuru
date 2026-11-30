@@ -17,7 +17,13 @@ final class MediaClassifierRegistry
     /** The most a classifier's name, or its model version, may be: what their columns hold. */
     public const int IDENTITY_LENGTH = 64;
 
-    /** @return list<array{classifier: MediaContentClassifier, mode: ClassificationMode}> */
+    /**
+     * In the configured order. A cascading classifier ('cascade' => true) is
+     * asked only while the active classifiers before it have not made the
+     * asset NSFW (ContentRatingDecider::nsfwBefore).
+     *
+     * @return list<array{classifier: MediaContentClassifier, mode: ClassificationMode, cascade: bool}>
+     */
     public function configured(): array
     {
         $configured = [];
@@ -42,10 +48,20 @@ final class MediaClassifierRegistry
                 throw new InvalidArgumentException("{$binding} names itself, or its model version, in more than ".self::IDENTITY_LENGTH.' characters.');
             }
 
-            $configured[] = ['classifier' => $classifier, 'mode' => $mode];
+            $configured[] = ['classifier' => $classifier, 'mode' => $mode, 'cascade' => ($entry['cascade'] ?? false) === true];
         }
 
         return $configured;
+    }
+
+    /**
+     * The active ones, which decide an asset's rating, in the configured order.
+     *
+     * @return list<array{classifier: MediaContentClassifier, mode: ClassificationMode, cascade: bool}>
+     */
+    public function active(): array
+    {
+        return array_values(array_filter($this->configured(), fn (array $entry): bool => $entry['mode'] === ClassificationMode::Active));
     }
 
     public function any(): bool

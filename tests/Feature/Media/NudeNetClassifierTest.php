@@ -9,6 +9,7 @@ use App\Services\Media\Classification\ClassificationInput;
 use App\Services\Media\Classification\MediaClassificationFailedException;
 use App\Services\Media\Classification\MediaClassificationRecorder;
 use App\Services\Media\Classification\NudeNetClassifier;
+use App\Services\Media\Classification\OpenAiModerationClassifier;
 use App\Services\Media\Exceptions\MediaToolInterruptedException;
 use App\Services\Media\Exceptions\MediaToolTimedOutException;
 use App\Services\Media\Exceptions\MediaToolUnavailableException;
@@ -193,11 +194,12 @@ it('is recorded as its categories on the asset\'s classification', function () {
         ->and(array_map('floatval', $record->scores))->toBe(['breast_exposed' => 0.88, 'genitals_exposed' => 0.0, 'buttocks_exposed' => 0.2]);
 });
 
-it('runs in shadow mode where its launcher is installed, and nowhere else', function () {
-    $config = configFileWithEnvironment('media', ['MEDIA_CLASSIFICATION_OPENAI_API_KEY']);
-    $nudenet = ['classifier' => NudeNetClassifier::class, 'mode' => 'shadow'];
+it('decides first, where its launcher is installed, and nowhere else', function () {
+    $config = configFileWithEnvironment('media', ['MEDIA_CLASSIFICATION_OPENAI_API_KEY'], ['MEDIA_CLASSIFICATION_OPENAI_API_KEY' => 'sk-a-key']);
+    $nudenet = ['classifier' => NudeNetClassifier::class, 'mode' => 'active'];
 
     expect(in_array($nudenet, $config['classification']['classifiers'], true))->toBe(is_executable('/usr/local/bin/rateguru-nudenet'))
+        ->and($config['classification']['classifiers'][0])->toBe(is_executable('/usr/local/bin/rateguru-nudenet') ? $nudenet : ['classifier' => OpenAiModerationClassifier::class, 'mode' => 'active', 'cascade' => true])
         ->and($config['classification']['nudenet']['binary'])->toBe('/usr/local/bin/rateguru-nudenet')
         ->and(MediaTool::NudeNet->binary())->toBe(config('media.classification.nudenet.binary'));
 });
