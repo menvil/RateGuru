@@ -69,8 +69,10 @@
         <env name="TURNSTILE_SECRET_KEY" value="" force="true"/>
         <!-- Blank so a key in a developer's .env or shell never turns OpenAI's
              moderation on for the suite: a test that makes a photo ready would
-             send it to OpenAI. -->
+             send it to OpenAI. In $_SERVER too, which Laravel reads first and
+             where PHP puts a variable the shell exported. -->
         <env name="MEDIA_CLASSIFICATION_OPENAI_API_KEY" value="" force="true"/>
+        <server name="MEDIA_CLASSIFICATION_OPENAI_API_KEY" value="" force="true"/>
         <!-- Placeholder OAuth keys, never real ones: a provider without keys is
              unavailable and its buttons are hidden, so tests that exercise the
              social sign-in flows need a value. No test contacts a provider. -->
