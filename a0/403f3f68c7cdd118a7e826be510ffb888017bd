@@ -1,0 +1,49 @@
+app/Actions/Moderation/RejectPostAction.php
+  s_4b9dc6ab6b25d3::t_62079a1ddc1dc1 60
+app/Actions/Profile/ForgetAccountBrowsersAction.php
+  s_4b9dc6ab6b25d3::t_cf6932a81b70b3 36-39,53,56,62-73
+  s_4b9dc6ab6b25d3::t_ca7410d4135cf2 84-87
+docs/architecture/user-lifecycle.md
+  s_4b9dc6ab6b25d3::t_977436243ea3c0 149
+  s_4b9dc6ab6b25d3::t_56bae6530a9fd0 289
+app/Services/Media/ModerationMediaUrlResolver.php
+  s_4b9dc6ab6b25d3::t_e3eb0e8ccc2f6a 23,28-43
+app/Services/Media/VideoAssetProcessor.php
+  s_4b9dc6ab6b25d3::t_cade9fcb9e7130 257-273
+app/Actions/Moderation/Concerns/MovesPostPictures.php
+  s_4b9dc6ab6b25d3::t_cade9fcb9e7130 5,11-12,14-18,22,24-25
+docs/architecture/media.md
+  s_4b9dc6ab6b25d3::t_56bae6530a9fd0 1033-1040,1063-1064,1080-1081
+app/Http/Controllers/Moderation/WithdrawnMediaController.php
+  s_4b9dc6ab6b25d3::t_ca7410d4135cf2 8-9,17-19,23-30,39-41,44,50
+app/Services/Media/MediaLifecycleService.php
+  s_4b9dc6ab6b25d3::t_a249884276616e 6,9,312-325,329,334,336
+tests/Feature/Actions/WithdrawnPostMediaTest.php
+  s_4b9dc6ab6b25d3::t_3ecc1db8347a04 7,12-13,27,29,325-330,351-422
+app/Actions/Moderation/RestorePostAction.php
+  s_4b9dc6ab6b25d3::t_62079a1ddc1dc1 66
+app/Jobs/ReconcilePostPictureJob.php
+  s_4b9dc6ab6b25d3::t_cade9fcb9e7130 1-80
+docs/architecture/moderation-content-lifecycle.md
+  s_4b9dc6ab6b25d3::t_56bae6530a9fd0 44
+app/Actions/Moderation/HidePostAction.php
+  s_4b9dc6ab6b25d3::t_62079a1ddc1dc1 60
+app/Actions/Moderation/FinalizePostRemovalAction.php
+  s_4b9dc6ab6b25d3::t_62079a1ddc1dc1 103
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "a0403f3f68c7cdd118a7e826be510ffb888017bd",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
