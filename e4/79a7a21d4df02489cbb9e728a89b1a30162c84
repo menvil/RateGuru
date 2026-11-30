@@ -1,0 +1,134 @@
+lang/da/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+tests/Feature/Database/GoogleProofsRecheckedMigrationTest.php
+  s_4b9dc6ab6b25d3::t_8f69da6ebd9ef6 1-31
+lang/bs/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/bg/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/fr/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+app/Queries/UserConnectedAccountsQuery.php
+  s_4b9dc6ab6b25d3::t_57c9603ef908b8 21
+lang/pl/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+app/Actions/Auth/LinkSocialAccountAction.php
+  s_4b9dc6ab6b25d3::t_57c9603ef908b8 28-33,68
+lang/pt/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/ur/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+tests/Feature/ProfileTest.php
+  s_4b9dc6ab6b25d3::t_8f69da6ebd9ef6 3,5,239-249
+database/migrations/2026_11_30_130000_clear_google_proofs_the_rule_no_longer_accepts.php
+  s_4b9dc6ab6b25d3::t_8f69da6ebd9ef6 1-34
+lang/vi/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/sr/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/lt/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/zh/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/sk/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/lv/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/et/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/nb/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/cs/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+app/Http/Controllers/ProfileController.php
+  s_4b9dc6ab6b25d3::t_57c9603ef908b8 9,66-70
+lang/sq/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/fi/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/ka/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/de/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/hu/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/sl/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+app/Exceptions/Profile/ProfileEmailChangedMeanwhileException.php
+  s_4b9dc6ab6b25d3::t_57c9603ef908b8 1-19
+lang/id/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/ar/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 40
+lang/es/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/th/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+tests/Feature/Auth/UnconfirmedAccountSignInIdentityTest.php
+  s_4b9dc6ab6b25d3::t_8f69da6ebd9ef6 3,6-8,13,15,144-145,165-166,176-201
+lang/cnr/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+app/Models/User.php
+  s_4b9dc6ab6b25d3::t_57c9603ef908b8 187-200
+lang/nl/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/mk/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/hi/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/he/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 40
+lang/ja/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/ms/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+app/Http/Controllers/Profile/ConnectedAccountController.php
+  s_4b9dc6ab6b25d3::t_57c9603ef908b8 37
+lang/uk/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/sv/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+app/Actions/Profile/UpdateUserIdentityAction.php
+  s_4b9dc6ab6b25d3::t_57c9603ef908b8 7,33,37,39,42,85,90,97-102
+lang/en/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/is/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/ro/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/el/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/fil/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/it/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/bn/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/hr/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/ru/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+lang/tr/profile.php
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 38
+resources/translations/confirmed-english.json
+  s_4b9dc6ab6b25d3::t_1f00594244a0ba 232
+app/Actions/Auth/ResetPasswordAction.php
+  s_4b9dc6ab6b25d3::t_57c9603ef908b8 73-76,78-80
+  s_4b9dc6ab6b25d3::t_90471611825e5e 52-53,59,66,77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "e479a7a21d4df02489cbb9e728a89b1a30162c84",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
