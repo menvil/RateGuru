@@ -9,6 +9,7 @@ use App\Services\Media\Exceptions\MediaToolTimedOutException;
 use App\Services\Media\Exceptions\MediaToolUnavailableException;
 use App\Services\Media\MediaToolRunner;
 use JsonException;
+use stdClass;
 
 /**
  * NudeNet's 640m model on the host, through its launcher (rateguru-nudenet,
@@ -121,35 +122,49 @@ final class NudeNetClassifier implements MediaContentClassifier
 
     /**
      * Each frame's classes and scores, as NudeNet printed them, for exactly
-     * the frames it was shown.
+     * the frames it was shown: `frames` a JSON list, in their order, each a
+     * JSON object of class names and finite scores. Anything else — an object
+     * where the list goes, even one keyed 0, 1, 2…; a class that is not a
+     * name; a score that is not a number — is a broken answer, refused whole
+     * rather than read as a frame that found nothing. A frame that found
+     * nothing may come as `{}` or `[]`.
      *
      * @return list<array<string, float>>
      */
     private static function answers(string $output, int $frames): array
     {
+        $broken = new MediaClassificationFailedException('NudeNet answered something other than one score set per frame.');
+
         try {
-            $document = json_decode($output, true, 8, JSON_THROW_ON_ERROR);
+            // Objects kept as objects, so a JSON object is never taken for the list of frames.
+            $document = json_decode($output, false, 8, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
-            $document = null;
+            throw $broken;
         }
 
-        $answers = is_array($document) && is_array($document['frames'] ?? null) ? array_values($document['frames']) : null;
+        $answers = $document instanceof stdClass ? ($document->frames ?? null) : null;
 
-        if ($answers === null || count($answers) !== $frames) {
-            throw new MediaClassificationFailedException('NudeNet answered something other than one score set per frame.');
+        if (! is_array($answers) || ! array_is_list($answers) || count($answers) !== $frames) {
+            throw $broken;
         }
 
-        return array_map(function (mixed $classes): array {
-            if (! is_array($classes)) {
-                throw new MediaClassificationFailedException('NudeNet answered something other than one score set per frame.');
+        return array_map(function (mixed $classes) use ($broken): array {
+            if ($classes === []) {
+                return [];
+            }
+
+            if (! $classes instanceof stdClass) {
+                throw $broken;
             }
 
             $kept = [];
 
-            foreach ($classes as $class => $score) {
-                if (is_string($class) && (is_int($score) || is_float($score)) && is_finite((float) $score)) {
-                    $kept[$class] = max(0.0, min(1.0, (float) $score));
+            foreach (get_object_vars($classes) as $class => $score) {
+                if (! is_string($class) || ! (is_int($score) || is_float($score)) || ! is_finite((float) $score)) {
+                    throw $broken;
                 }
+
+                $kept[$class] = max(0.0, min(1.0, (float) $score));
             }
 
             return $kept;

@@ -232,7 +232,13 @@ after that uses it from its next deploy. Nothing leaves the host.
   - nothing for sexual activity or sex toys, which it does not see;
   - for a video, each frame's scores, and as the asset's score in each
     category the second-highest frame's;
-  - in `raw`, every class it found in every frame.
+  - in `raw`, every class it found in every frame, while that answer is at
+    most 16,384 bytes; past that the recorder keeps only that it was cut and
+    its size, and the categories and each frame's scores stay as above.
+- **What it refuses:** an answer that is not one JSON object of classes and
+  numbers per frame, in a list — an object where the list goes, a class that
+  is not a name, a score that is not a number — is a failed answer, never a
+  frame that found nothing.
 - **When it fails:** it could not be started, did not answer in time, was
   stopped, could not read a frame, or answered something other than one
   score set per frame. Each is a failed answer whose reason names no file;

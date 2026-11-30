@@ -140,7 +140,20 @@ it('says why it has no answer when NudeNet failed, never quoting what it printed
     'an answer that is not JSON' => [new MediaToolResult(0, 'not json /frames/frame-0.jpg', ''), 'NudeNet answered something other than one score set per frame.'],
     'too few frames' => [nudenetAnswer([]), 'NudeNet answered something other than one score set per frame.'],
     'a frame that is not a score set' => [new MediaToolResult(0, '{"model":"640m","frames":[{}, "high"]}', ''), 'NudeNet answered something other than one score set per frame.'],
+    'frames as an object keyed by number' => [new MediaToolResult(0, '{"model":"640m","frames":{"0":{},"1":{}}}', ''), 'NudeNet answered something other than one score set per frame.'],
+    'a score that is not a number' => [new MediaToolResult(0, '{"model":"640m","frames":[{"FEMALE_BREAST_EXPOSED":"0.9"},{}]}', ''), 'NudeNet answered something other than one score set per frame.'],
+    'a score that is nothing' => [new MediaToolResult(0, '{"model":"640m","frames":[{"FEMALE_BREAST_EXPOSED":null},{}]}', ''), 'NudeNet answered something other than one score set per frame.'],
+    'a class that is not a name' => [new MediaToolResult(0, '{"model":"640m","frames":[{"0":0.9},{}]}', ''), 'NudeNet answered something other than one score set per frame.'],
+    'a frame that is a list of scores' => [new MediaToolResult(0, '{"model":"640m","frames":[[0.9],{}]}', ''), 'NudeNet answered something other than one score set per frame.'],
 ]);
+
+it('takes a frame that found nothing, as {} or [], for a frame with no class', function () {
+    bindRecordingMediaToolRunner([new MediaToolResult(0, '{"model":"640m","frames":[{},[]]}', '')]);
+
+    $result = app(NudeNetClassifier::class)->classify(nudenetFrames([500, 1250]));
+
+    expect($result->scores)->toBe(['breast_exposed' => 0.0, 'genitals_exposed' => 0.0, 'buttocks_exposed' => 0.0]);
+});
 
 it('runs nothing, and says so, when it is shown no frame or is not configured', function (array $settings, ClassificationInput $input, string $reason) {
     config($settings);
