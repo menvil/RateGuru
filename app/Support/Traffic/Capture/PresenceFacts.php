@@ -8,7 +8,8 @@ namespace App\Support\Traffic\Capture;
  * forged report can't store more than a real one:
  *
  * - visibility: whether the page was on screen when the script started, the
- *   milliseconds until it first was, and how long it was on screen in all;
+ *   milliseconds until it first was and — the window's first page only —
+ *   until it had loaded, and how long it was on screen in all;
  * - input: the milliseconds from first being on screen to the first touch,
  *   click, key or wheel the browser itself made (isTrusted), its kind, how
  *   many such inputs, how many made by a script instead, and whether one came
@@ -44,6 +45,7 @@ final readonly class PresenceFacts
         return new self(array_filter([
             'visible_at_start' => $flag('vis0'),
             'to_visible_ms' => $int('tvis', self::MOST_MS),
+            'to_load_ms' => $int('tload', self::MOST_MS),
             'visible_ms' => $int('visms', self::MOST_MS),
             'to_input_ms' => $int('tin', self::MOST_MS),
             'input_kind' => $word('inkind', self::INPUT_KINDS),
@@ -103,7 +105,7 @@ final readonly class PresenceFacts
             }
         }
 
-        foreach (['to_visible_ms', 'to_input_ms', 'input_kind'] as $first) {
+        foreach (['to_visible_ms', 'to_load_ms', 'to_input_ms', 'input_kind'] as $first) {
             $merged[$first] = $earlier[$first] ?? $this->facts[$first] ?? null;
         }
 

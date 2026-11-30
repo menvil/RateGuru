@@ -21,6 +21,7 @@ use App\Models\TrafficVisitDetail;
 use App\Models\User;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Traffic\Capture\ArrivalToken;
+use App\Support\Traffic\Capture\BotSignals;
 use App\Support\Traffic\Capture\TrafficArrival;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\Events\RetrievingKey;
@@ -148,6 +149,15 @@ it('counts one network click once, however often its page is asked for', functio
     clickOn('/games/'.$this->slug.'?rg_src=exo&cid=tag-5');
 
     expect(TrafficVisit::query()->count())->toBe(1);
+});
+
+it('marks a paid click whose page was not opened as one — inside a frame, by a script — and one whose hints are another browser’s', function () {
+    clickOn('/?rg_src=exo&cid=tag-top', 'browserAbrowserAbrowserAbrowserAbrowserA');
+    clickOn('/?rg_src=exo&cid=tag-framed', 'browserBbrowserBbrowserBbrowserBbrowserB', ['Sec-Fetch-Dest' => 'iframe']);
+    clickOn('/?rg_src=exo&cid=tag-fetched', 'browserCbrowserCbrowserCbrowserCbrowserC', ['Sec-Fetch-Mode' => 'cors', 'Sec-Fetch-Dest' => 'empty']);
+    clickOn('/?rg_src=exo&cid=tag-hinted', 'browserDbrowserDbrowserDbrowserDbrowserD', ['Sec-CH-UA-Platform' => '"Linux"']);
+
+    expect(TrafficVisit::query()->orderBy('id')->pluck('bot_flags')->all())->toBe([0, BotSignals::NOT_A_PAGE, BotSignals::NOT_A_PAGE, BotSignals::HINTS_MISMATCH]);
 });
 
 it('passes a click no browser has run yet to the browser that asks for it, and keeps an opened one with its own', function () {
@@ -283,6 +293,16 @@ it('hands the site’s own pages their unpaid arrival while Record site visits i
 
     expect(printedArrival(clickOn('/saved')->assertOk())['route'])->toBe('saved-posts.index')
         ->and(TrafficVisit::query()->count())->toBe(0);
+});
+
+it('carries in an unpaid page’s token that it was drawn inside a frame, never for a page a wire:navigate move fetched', function () {
+    recordTraffic(site: true);
+    $moved = ['Sec-Fetch-Mode' => 'cors', 'Sec-Fetch-Dest' => 'empty', 'Sec-Fetch-Site' => 'same-origin', 'X-Livewire-Navigate' => '1', 'Accept' => '*/*'];
+
+    expect(printedArrival(clickOn('/', headers: ['Sec-Fetch-Dest' => 'iframe']))['page_flags'] ?? null)->toBe(BotSignals::NOT_A_PAGE)
+        ->and(printedArrival(clickOn('/', headers: $moved)))->not->toHaveKey('page_flags')
+        // Another site's script can claim to be a move, and still be one.
+        ->and(printedArrival(clickOn('/', headers: [...$moved, 'Sec-Fetch-Site' => 'cross-site']))['page_flags'] ?? null)->toBe(BotSignals::NOT_A_PAGE);
 });
 
 it('draws the post asked for, and hands its arrival that post, when the page came from another post', function () {

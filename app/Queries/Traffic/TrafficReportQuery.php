@@ -645,6 +645,8 @@ final class TrafficReportQuery implements RawSqlPersistenceBoundary
             'no_browser_headers' => BotSignals::NO_BROWSER_HEADERS,
             'bursts' => BotSignals::BURST,
             'datacenters' => BotSignals::DATACENTER,
+            'not_pages' => BotSignals::NOT_A_PAGE,
+            'hint_mismatches' => BotSignals::HINTS_MISMATCH,
         ];
 
         return [implode(', ', [

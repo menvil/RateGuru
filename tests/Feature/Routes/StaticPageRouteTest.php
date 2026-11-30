@@ -185,6 +185,15 @@ it('links the sidebar footer to every static page', function () {
         ->assertSee('href="'.route('pages.contact').'"', false);
 });
 
+it('gives each static page its own footer label in every language', function () {
+    foreach (glob(lang_path('*/ui.php')) as $file) {
+        $nav = require $file;
+        $labels = array_map(fn (string $key): string => mb_strtolower($nav['nav'][$key]), ['about', 'privacy', 'terms', 'cookies', 'guidelines', 'copyright', 'contact']);
+
+        expect(array_unique($labels))->toHaveCount(count($labels), basename(dirname($file)).' shows two static pages under one footer label');
+    }
+});
+
 it('links the legal pages to one another and to the contact page, every link one of the site’s own pages', function () {
     $pages = storedPages();
     $routes = collect(['pages.about', 'pages.privacy', 'pages.terms', 'pages.cookies', 'pages.guidelines', 'pages.copyright', 'pages.contact'])->map(fn (string $name): string => parse_url(route($name), PHP_URL_PATH))->all();
