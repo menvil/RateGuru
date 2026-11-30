@@ -1,0 +1,19 @@
+database/migrations/2026_11_30_100000_mark_analytics_days_read_before_visit_quality.php
+  s_4b9dc6ab6b25d3::t_49d0b910adc8e4 1-39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "e78d7fe9445aa980e8c84538d4bc149f871d4ae5",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
