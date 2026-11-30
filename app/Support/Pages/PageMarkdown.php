@@ -5,6 +5,7 @@ namespace App\Support\Pages;
 use Illuminate\Support\HtmlString;
 use League\CommonMark\Environment\Environment;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
+use League\CommonMark\Extension\CommonMark\Node\Inline\Code;
 use League\CommonMark\Extension\CommonMark\Node\Inline\Image;
 use League\CommonMark\Extension\GithubFlavoredMarkdownExtension;
 use League\CommonMark\MarkdownConverter;
@@ -38,7 +39,15 @@ final class PageMarkdown
         {
             public function render(Node $node, ChildNodeRendererInterface $childRenderer): string
             {
-                return e(implode('', array_map(fn (Node $child): string => $child instanceof Text ? $child->getLiteral() : '', iterator_to_array($node->children(), false))));
+                $words = '';
+
+                foreach ($node->iterator() as $descendant) {
+                    if ($descendant instanceof Text || $descendant instanceof Code) {
+                        $words .= $descendant->getLiteral();
+                    }
+                }
+
+                return e($words);
             }
         }, 10);
 

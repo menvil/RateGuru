@@ -58,7 +58,7 @@ The site is run by its operator, who decides what is collected and why. For anyt
 
 - **To run your account and the site** — sign-in, posting, showing your profile and content, notifications: because you asked for the service (performance of a contract).
 - **To keep the site safe** — fighting spam, bots, fake accounts and abuse, enforcing our rules, keeping logs: our legitimate interest in a site that works and is safe.
-- **To measure and improve the site** — counting visits, learning what brings people and what they do next, testing versions of games, telling people from bots, paying for advertising only for real visits: our legitimate interest in running and growing the site. Where the law asks for your consent for a cookie or for reading information from your device, we ask for it.
+- **To measure and improve the site** — counting visits, learning what brings people and what they do next, testing versions of games, telling people from bots, paying for advertising only for real visits: our legitimate interest in running and growing the site.
 - **To answer you** — replying to messages and requests: our legitimate interest, or a legal obligation where one applies.
 - **To meet legal obligations** — answering lawful requests and keeping records the law requires.
 

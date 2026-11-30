@@ -298,6 +298,16 @@ select:disabled {
         overflow-wrap: anywhere;
     }
 
+    /* A code block keeps its lines and scrolls inside the card, never the page. */
+    .rg-page-prose pre {
+        max-width: 100%;
+        overflow-x: auto;
+    }
+
+    .rg-page-prose pre code {
+        overflow-wrap: normal;
+    }
+
     .rg-comment-input,
     .rg-comment-input:focus,
     .rg-comment-input:focus-visible {

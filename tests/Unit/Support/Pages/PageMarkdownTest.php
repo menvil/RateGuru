@@ -33,3 +33,7 @@ it('keeps a line break a line break, as the pages showed plain text before', fun
 it('shows an image as its words, never fetched from another site', function () {
     expect(PageMarkdown::toHtml('See ![a tracking pixel](https://elsewhere.example/p.gif) here.')->toHtml())->toBe("<p>See a tracking pixel here.</p>\n");
 });
+
+it('keeps every word of an image description, emphasised or code', function () {
+    expect(PageMarkdown::toHtml('![**Important** `notice` <b>here</b>](https://elsewhere.example/p.gif)')->toHtml())->toBe("<p>Important notice here</p>\n");
+});
