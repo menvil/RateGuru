@@ -16,6 +16,10 @@ final readonly class ResolvedMediaLink
         public ?string $source,
         public ?string $previewImageUrl = null,
         public ?int $durationSeconds = null,
+        // The page yt-dlp says the video is on, when that is another site's
+        // (a YouTube video embedded in the page linked): held to the blocked
+        // sites again on submit.
+        public ?string $pageUrl = null,
     ) {}
 
     public function isVideo(): bool
@@ -23,7 +27,7 @@ final readonly class ResolvedMediaLink
         return $this->videoUrl !== null;
     }
 
-    /** @return array{imageUrl: ?string, videoUrl: ?string, source: ?string, previewImageUrl: ?string, durationSeconds: ?int} */
+    /** @return array{imageUrl: ?string, videoUrl: ?string, source: ?string, previewImageUrl: ?string, durationSeconds: ?int, pageUrl: ?string} */
     public function toArray(): array
     {
         return [
@@ -32,6 +36,7 @@ final readonly class ResolvedMediaLink
             'source' => $this->source,
             'previewImageUrl' => $this->previewImageUrl,
             'durationSeconds' => $this->durationSeconds,
+            'pageUrl' => $this->pageUrl,
         ];
     }
 
@@ -46,6 +51,7 @@ final readonly class ResolvedMediaLink
             $string('source'),
             $string('previewImageUrl'),
             is_int($values['durationSeconds'] ?? null) ? $values['durationSeconds'] : null,
+            $string('pageUrl'),
         );
     }
 }

@@ -17,9 +17,10 @@
         </h1>
 
         <x-ui.card variant="panel" class="mt-6">
-            <p {{ \App\Support\Locale\WrittenText::dir($content) }} class="whitespace-pre-line text-sm leading-7 text-rg-text2 sm:text-base">
-                {{ $content }}
-            </p>
+            {{-- Markdown, its HTML stripped (PageMarkdown), as every page of the site's own. --}}
+            <div {{ \App\Support\Locale\WrittenText::dir($content) }} class="rg-page-prose text-sm leading-7 text-rg-text2 sm:text-base" data-testid="static-page-content">
+                {{ \App\Support\Pages\PageMarkdown::toHtml($content) }}
+            </div>
 
             @if(session('contact_status'))
                 <div

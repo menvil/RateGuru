@@ -285,15 +285,15 @@ it('reports a project that exercises every rule exactly as it always has', funct
     $privacy = config('static-pages.defaults.privacy.en');
     $contact = config('static-pages.defaults.contact.en');
 
-    // Seven settings but the blank description, four pages of two fields but
+    // Seven settings but the blank description, seven pages of two fields but
     // the blank terms content, two active categories, two active groups'
     // labels and one description, two live options' labels and one
     // description, two tags.
-    expect($reports['en']->required)->toBe(23)
-        ->and($reports['en']->translated)->toBe(23)
+    expect($reports['en']->required)->toBe(29)
+        ->and($reports['en']->translated)->toBe(29)
         ->and($reports['en']->missing)->toBe([])
-        ->and($reports[$target]->required)->toBe(23)
-        ->and($reports[$target]->translated)->toBe(10)
+        ->and($reports[$target]->required)->toBe(29)
+        ->and($reports[$target]->translated)->toBe(16)
         ->and(describedMissing($reports[$target]))->toBe([
             'project_settings:site_tagline.site_tagline (Site Tagline) “Rate anything”',
             'project_settings:object_singular_name.object_singular_name (Object Singular Name) “post”',
@@ -309,8 +309,8 @@ it('reports a project that exercises every rule exactly as it always has', funct
             'rating_options:size.small.label (Size → Small) “Small”',
             'tags:blonde.name (Blonde) “Blonde”',
         ])
-        ->and($reports[$other]->required)->toBe(23)
-        ->and($reports[$other]->translated)->toBe(11)
+        ->and($reports[$other]->required)->toBe(29)
+        ->and($reports[$other]->translated)->toBe(17)
         ->and(describedMissing($reports[$other]))->toBe([
             'project_settings:site_name.site_name (Site Name) “RateGuru”',
             'project_settings:site_tagline.site_tagline (Site Tagline) “Rate anything”',

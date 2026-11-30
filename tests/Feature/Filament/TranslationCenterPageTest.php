@@ -287,10 +287,10 @@ it('draws a row as the reference does: item, English and the target field with i
         ->toContain('lang="en">Rabbits &amp; rodents</div>')
         ->toContain('17 characters')
         ->toContain('href="'.e(ManageCategories::getUrl(['edit' => $category->id])).'"')
-        ->toContain("<label for=\"rg-admin-tr-14-field\" class=\"rg-admin-sr-only\">{$label} translation of Rabbits &amp; rodents · Name</label>")
+        ->toContain("<label for=\"rg-admin-tr-20-field\" class=\"rg-admin-sr-only\">{$label} translation of Rabbits &amp; rodents · Name</label>")
         ->toContain('type="text"')
         ->toContain('placeholder="Missing · type a translation or use AI translate"')
-        ->toContain('aria-describedby="rg-admin-tr-14-note rg-admin-tr-14-counter rg-admin-tr-14-bulk"')
+        ->toContain('aria-describedby="rg-admin-tr-20-note rg-admin-tr-20-counter rg-admin-tr-20-bulk"')
         ->toContain('Visitors see the English text')
         ->toContain('0 / 80')
         ->toContain('Save &amp; next');

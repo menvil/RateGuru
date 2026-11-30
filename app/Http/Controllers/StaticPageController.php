@@ -26,6 +26,21 @@ final class StaticPageController extends Controller
         return $this->show('terms');
     }
 
+    public function cookies(): View
+    {
+        return $this->show('cookies');
+    }
+
+    public function guidelines(): View
+    {
+        return $this->show('guidelines');
+    }
+
+    public function copyright(): View
+    {
+        return $this->show('copyright');
+    }
+
     public function contact(): View
     {
         return view('pages.contact', $this->pageData('contact'));

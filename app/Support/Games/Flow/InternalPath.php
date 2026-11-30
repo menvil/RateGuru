@@ -11,7 +11,7 @@ namespace App\Support\Games\Flow;
 final class InternalPath
 {
     /** @var list<string> */
-    private const array ROUTES = ['feed', 'posts.show', 'profile.show', 'games.play', 'pages.about', 'pages.privacy', 'pages.terms', 'pages.contact'];
+    private const array ROUTES = ['feed', 'posts.show', 'profile.show', 'games.play', 'pages.about', 'pages.privacy', 'pages.terms', 'pages.cookies', 'pages.guidelines', 'pages.copyright', 'pages.contact'];
 
     public static function isLocal(string $path): bool
     {

@@ -316,6 +316,16 @@ function bindFakeHostResolver(array $extraHostToIps = []): void
     app()->instance(HostResolver::class, new FakeHostResolver($extraHostToIps + $defaults));
 }
 
+/** Makes these the sites the administrators blocked links from, as Project settings keeps them. */
+function blockImportsFrom(string ...$domains): void
+{
+    $settings = ProjectSettings::query()->first();
+    $settings !== null
+        ? $settings->update(['blocked_import_domains' => $domains])
+        : ProjectSettings::factory()->create(['blocked_import_domains' => $domains]);
+    app(ProjectSettingsManager::class)->flush();
+}
+
 /**
  * A loopback HTTP server (PHP's built-in one on 127.0.0.1, a free port) whose
  * router answers by `?mode=`: echo the Host header, stream without end, send
