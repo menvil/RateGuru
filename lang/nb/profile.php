@@ -77,5 +77,6 @@ return [
         'unavailable' => 'Innlogging med :provider er slått av for øyeblikket.',
         'not_connected_error' => ':provider er ikke koblet til kontoen din.',
         'last_method_error' => ':provider er den eneste måten å logge inn på kontoen din. Angi et passord eller koble til en annen konto først.',
+        'confirm_email_first' => 'Bekreft e-postadressen din for å koble til Google eller Facebook.',
     ],
 ];

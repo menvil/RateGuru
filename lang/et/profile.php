@@ -77,5 +77,6 @@ return [
         'unavailable' => 'Sisselogimine teenusega :provider on praegu välja lülitatud.',
         'not_connected_error' => ':provider pole sinu kontoga ühendatud.',
         'last_method_error' => ':provider on ainus viis oma kontole sisse logida. Esmalt määra parool või ühenda mõni teine konto.',
+        'confirm_email_first' => 'Google’i või Facebooki ühendamiseks kinnita oma e-posti aadress.',
     ],
 ];

@@ -100,6 +100,25 @@ class SocialAuthenticationException extends RuntimeException
         return new self("The account already has a different {$provider->label()} identity linked.", 'auth.social.provider_already_linked', $provider);
     }
 
+    /**
+     * The account's address was never confirmed, and the identity does not
+     * confirm it either: nobody has proved whose account this is, so it
+     * gains no other way in until its address is confirmed.
+     */
+    public static function addressUnconfirmed(SocialProvider $provider): self
+    {
+        return new self("The account's email address must be confirmed before {$provider->label()} is connected.", 'auth.social.address_unconfirmed', $provider);
+    }
+
+    /**
+     * Asked to confirm a signed-in account, the provider signed in a
+     * different account of its own than the one connected here.
+     */
+    public static function notTheConnectedAccount(SocialProvider $provider): self
+    {
+        return new self("The {$provider->label()} account is not the one connected to this account.", 'auth.confirm_identity.mismatch', $provider);
+    }
+
     /** The translated, generic message that is safe to show on the login page. */
     public function userMessage(): string
     {

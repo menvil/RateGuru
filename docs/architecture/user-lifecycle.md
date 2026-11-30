@@ -115,6 +115,18 @@ contain a link (`ContainsNoLink`), though an account keeps one it already has
 until it changes it. A name a provider supplies is not held to this: it is
 only ever mailed to an address that is confirmed.
 
+Because a Google or Facebook identity counts as confirmation, an account
+whose address is unconfirmed gains none that does not prove that very
+address (`LinkSocialAccountAction`): whoever registered someone else's
+address could otherwise connect their own Google account, have the account
+count as confirmed and escape the purge below, and keep signing in after the
+owner of the mailbox took it back. The Connected accounts card says to
+confirm the address first. The owner takes it back by signing in with a
+provider that confirms the address (`ClaimAccountWithVerifiedEmailAction`) or
+by following a password-reset link (`ResetPasswordAction`): either confirms
+the address and revokes every identity that cannot prove it
+(`RevokeUnprovenSignInIdentitiesAction`).
+
 A week after signing up (`UnconfirmedAccountsQuery::GRACE_DAYS`) an account
 still unconfirmed is removed by the daily `users:purge-unconfirmed`
 (`--dry-run` lists who would go). It is an account of the User role, living,

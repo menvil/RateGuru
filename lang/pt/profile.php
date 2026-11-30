@@ -77,5 +77,6 @@ return [
         'unavailable' => 'O login com :provider está desativado no momento.',
         'not_connected_error' => 'O :provider não está conectado à sua conta.',
         'last_method_error' => 'O :provider é a única forma de entrar na sua conta. Defina uma senha ou conecte outra conta primeiro.',
+        'confirm_email_first' => 'Verifique seu endereço de e-mail para conectar o Google ou o Facebook.',
     ],
 ];

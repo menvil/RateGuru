@@ -33,6 +33,13 @@ return [
         'body' => 'Message',
     ],
 
+    'email_changed' => [
+        'subject' => 'Your :site email address was changed',
+        'line' => 'The email address of your :site account was changed to :email.',
+        'not_you' => 'If this was not you, sign in and change it back right away. If you cannot sign in, write to us: :contact',
+        'action' => 'Open your profile',
+    ],
+
     'social' => [
         'account' => ':provider account: :email',
         'action' => 'Review connected accounts',

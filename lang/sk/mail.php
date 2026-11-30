@@ -33,6 +33,13 @@ return [
         'body' => 'Správa',
     ],
 
+    'email_changed' => [
+        'subject' => 'Tvoja e-mailová adresa na :site bola zmenená',
+        'line' => 'E-mailová adresa tvojho účtu na :site bola zmenená na :email.',
+        'not_you' => 'Ak o tom nevieš, prihlás sa a hneď ju zmeň späť. Ak sa nemôžeš prihlásiť, napíš nám: :contact',
+        'action' => 'Otvoriť profil',
+    ],
+
     'social' => [
         'account' => 'Účet :provider: :email',
         'action' => 'Skontrolovať prepojené účty',

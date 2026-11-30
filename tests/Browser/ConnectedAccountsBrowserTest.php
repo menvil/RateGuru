@@ -49,12 +49,26 @@ it('asks before disconnecting, and cancelling keeps the provider', function (arr
     'phone' => [MobileViewports::SMALL_MOBILE],
 ]);
 
-it('disconnects the provider once confirmed', function () {
+it('disconnects the provider once confirmed, after the password has confirmed it is them', function () {
     $user = User::factory()->create();
     SocialAccount::factory()->for($user)->google()->create(['provider_email' => 'ivan.personal@gmail.com']);
     actingAs($user);
 
     $page = visit(route('profile.edit'))->resize(1440, 790);
+
+    $page->click('[data-testid="disconnect-google"]');
+    waitForScript($page, DISCONNECT_GOOGLE_DIALOG_ON_TOP);
+    $page->click('[data-testid="disconnect-google-confirm"]');
+
+    // A way to sign in is not removed on the strength of a session alone:
+    // the password first, then back to the card to disconnect again.
+    $page->assertPathIs('/confirm-password')
+        ->assertSee(__('auth.confirm_password.intro'));
+    $page->type('#password', 'password');
+    $page->click('form[action$="/confirm-password"] button[type="submit"]');
+
+    $page->assertPathIs('/profile');
+    expect($user->socialAccounts()->count())->toBe(1);
 
     $page->click('[data-testid="disconnect-google"]');
     waitForScript($page, DISCONNECT_GOOGLE_DIALOG_ON_TOP);

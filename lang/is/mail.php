@@ -33,6 +33,13 @@ return [
         'body' => 'Skilaboð',
     ],
 
+    'email_changed' => [
+        'subject' => 'Netfanginu þínu á :site var breytt',
+        'line' => 'Netfangi :site-aðgangsins þíns var breytt í :email.',
+        'not_you' => 'Ef þetta varst ekki þú skaltu skrá þig inn og breyta því strax til baka. Ef þú kemst ekki inn, skrifaðu okkur: :contact',
+        'action' => 'Opna prófílinn þinn',
+    ],
+
     'social' => [
         'account' => 'Aðgangur hjá :provider: :email',
         'action' => 'Skoða tengda aðganga',

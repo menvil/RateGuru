@@ -77,5 +77,6 @@ return [
         'unavailable' => 'Вхід через :provider зараз вимкнено.',
         'not_connected_error' => ':provider не підключено до вашого акаунта.',
         'last_method_error' => ':provider — єдиний спосіб входу у ваш акаунт. Спочатку встановіть пароль або підключіть інший акаунт.',
+        'confirm_email_first' => 'Підтвердьте адресу електронної пошти, щоб підключити Google або Facebook.',
     ],
 ];

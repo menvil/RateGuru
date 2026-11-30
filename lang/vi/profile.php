@@ -77,5 +77,6 @@ return [
         'unavailable' => 'Đăng nhập bằng :provider hiện đang bị tắt.',
         'not_connected_error' => ':provider chưa được liên kết với tài khoản của bạn.',
         'last_method_error' => ':provider là cách duy nhất để đăng nhập vào tài khoản của bạn. Hãy đặt mật khẩu hoặc liên kết một tài khoản khác trước.',
+        'confirm_email_first' => 'Hãy xác nhận địa chỉ email của bạn để liên kết Google hoặc Facebook.',
     ],
 ];

@@ -33,6 +33,13 @@ return [
         'body' => 'Wiadomość',
     ],
 
+    'email_changed' => [
+        'subject' => 'Twój adres e-mail w :site został zmieniony',
+        'line' => 'Adres e-mail Twojego konta w :site został zmieniony na :email.',
+        'not_you' => 'Jeśli to nie Ty, zaloguj się i od razu go przywróć. Jeśli nie możesz się zalogować, napisz do nas: :contact',
+        'action' => 'Otwórz swój profil',
+    ],
+
     'social' => [
         'account' => 'Konto :provider: :email',
         'action' => 'Sprawdź połączone konta',

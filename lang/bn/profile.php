@@ -77,5 +77,6 @@ return [
         'unavailable' => ':provider দিয়ে সাইন ইন এখন বন্ধ আছে।',
         'not_connected_error' => ':provider আপনার অ্যাকাউন্টের সাথে যুক্ত নয়।',
         'last_method_error' => ':provider আপনার অ্যাকাউন্টে সাইন ইন করার একমাত্র উপায়। আগে একটি পাসওয়ার্ড সেট করুন বা অন্য একটি অ্যাকাউন্ট যুক্ত করুন।',
+        'confirm_email_first' => 'Google বা Facebook যুক্ত করতে আপনার ইমেল ঠিকানা নিশ্চিত করুন।',
     ],
 ];

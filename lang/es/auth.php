@@ -56,6 +56,14 @@ return [
         'action' => 'Confirmar',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Por tu seguridad, confirma que eres tú: vuelve a iniciar sesión con una cuenta conectada a tu perfil.',
+        'continue_with' => 'Continuar con :provider',
+        'mismatch' => 'Esa cuenta de :provider no es la que está conectada a tu perfil.',
+        'no_method' => 'Tu cuenta no tiene contraseña ni un inicio de sesión que funcione ahora mismo. Primero establece una contraseña: te enviaremos un enlace por correo electrónico.',
+        'confirmed' => 'Confirmado. Ya puedes continuar.',
+    ],
+
     'verify_email' => [
         'intro' => '¡Gracias por registrarte! Antes de empezar, ¿podrías verificar tu dirección de correo electrónico haciendo clic en el enlace que te acabamos de enviar? Si no has recibido el correo, con gusto te enviaremos otro.',
         'link_sent' => 'Se ha enviado un nuevo enlace de confirmación a tu dirección de correo electrónico actual.',
@@ -83,5 +91,6 @@ return [
         'provider_already_linked' => 'Tu cuenta ya está conectada a otra cuenta de :provider.',
         'pending_link' => 'Ya existe una cuenta con esta dirección de correo electrónico. Inicia sesión como lo hacías antes —con tu contraseña o con otra cuenta social— y tu cuenta de :provider se conectará automáticamente.',
         'password_removed' => 'Tu correo electrónico está confirmado a través de :provider. Se eliminó la contraseña que se había establecido para esta dirección de correo electrónico — puedes establecer una nueva en tu perfil.',
+        'address_unconfirmed' => 'Primero verifica tu dirección de correo electrónico y luego conecta :provider.',
     ],
 ];

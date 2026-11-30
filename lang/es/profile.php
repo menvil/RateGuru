@@ -77,5 +77,6 @@ return [
         'unavailable' => 'El inicio de sesión con :provider está desactivado en este momento.',
         'not_connected_error' => ':provider no está conectado a tu cuenta.',
         'last_method_error' => ':provider es la única forma de iniciar sesión en tu cuenta. Primero establece una contraseña o conecta otra cuenta.',
+        'confirm_email_first' => 'Verifica tu dirección de correo electrónico para conectar Google o Facebook.',
     ],
 ];

@@ -77,5 +77,6 @@ return [
         'unavailable' => 'Inloggen met :provider is momenteel uitgeschakeld.',
         'not_connected_error' => ':provider is niet gekoppeld aan je account.',
         'last_method_error' => ':provider is de enige manier om in te loggen op je account. Stel eerst een wachtwoord in of koppel een ander account.',
+        'confirm_email_first' => 'Bevestig je e-mailadres om Google of Facebook te koppelen.',
     ],
 ];

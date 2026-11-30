@@ -77,5 +77,6 @@ return [
         'unavailable' => 'Log masuk dengan :provider dimatikan buat masa ini.',
         'not_connected_error' => ':provider tidak disambungkan ke akaun anda.',
         'last_method_error' => ':provider ialah satu-satunya cara untuk log masuk ke akaun anda. Tetapkan kata laluan atau sambungkan akaun lain terlebih dahulu.',
+        'confirm_email_first' => 'Sahkan alamat e-mel anda untuk menyambungkan Google atau Facebook.',
     ],
 ];

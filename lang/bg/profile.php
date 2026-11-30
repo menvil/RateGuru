@@ -77,5 +77,6 @@ return [
         'unavailable' => 'Входът чрез :provider в момента е изключен.',
         'not_connected_error' => ':provider не е свързан с профила ви.',
         'last_method_error' => ':provider е единственият начин за вход в профила ви. Първо задайте парола или свържете друг акаунт.',
+        'confirm_email_first' => 'Потвърдете имейл адреса си, за да свържете Google или Facebook.',
     ],
 ];

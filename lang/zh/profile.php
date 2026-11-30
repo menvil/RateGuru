@@ -77,5 +77,6 @@ return [
         'unavailable' => ':provider 登录目前已关闭。',
         'not_connected_error' => ':provider 未关联到您的账号。',
         'last_method_error' => ':provider 是您登录账号的唯一方式。请先设置密码或关联其他账号。',
+        'confirm_email_first' => '请确认您的电子邮箱地址，以便关联 Google 或 Facebook。',
     ],
 ];

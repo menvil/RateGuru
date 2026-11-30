@@ -77,5 +77,6 @@ return [
         'unavailable' => 'L\'accesso con :provider è al momento disattivato.',
         'not_connected_error' => ':provider non è collegato al tuo account.',
         'last_method_error' => ':provider è l\'unico modo per accedere al tuo account. Prima imposta una password o collega un altro account.',
+        'confirm_email_first' => 'Verifica il tuo indirizzo e-mail per collegare Google o Facebook.',
     ],
 ];

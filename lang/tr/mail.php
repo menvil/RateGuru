@@ -33,6 +33,13 @@ return [
         'body' => 'Mesaj',
     ],
 
+    'email_changed' => [
+        'subject' => ':site e-posta adresiniz değiştirildi',
+        'line' => ':site hesabınızın e-posta adresi :email olarak değiştirildi.',
+        'not_you' => 'Bunu siz yapmadıysanız giriş yapın ve hemen geri değiştirin. Giriş yapamıyorsanız bize yazın: :contact',
+        'action' => 'Profilinizi açın',
+    ],
+
     'social' => [
         'account' => ':provider hesabı: :email',
         'action' => 'Bağlı hesapları gözden geçir',

@@ -57,14 +57,50 @@ test('changing the email takes the account\'s password, and only the email does'
     expect($user->fresh()->name)->toBe('Renamed');
 });
 
-test('an account with no password yet changes its email without one', function () {
+test('an account with no password yet changes its email without one, once it has confirmed it holds the account', function () {
     $user = User::factory()->create(['email' => 'social@example.com', 'username' => 'social_user', 'password' => null]);
 
     $this->actingAs($user)
+        ->withSession(recentlyConfirmedSession())
         ->patch('/profile', ['name' => 'Social', 'username' => 'social_user', 'email' => 'moved@example.com'])
         ->assertSessionHasNoErrors();
 
     expect($user->fresh()->email)->toBe('moved@example.com');
+});
+
+test('an account with no password is sent to confirm it holds the account before its email changes, and back after', function () {
+    $user = User::factory()->create(['email' => 'social@example.com', 'username' => 'social_user', 'password' => null]);
+
+    $this->actingAs($user)
+        ->patch('/profile', ['name' => 'Social', 'username' => 'social_user', 'email' => 'moved@example.com'])
+        ->assertRedirect(route('password.confirm'));
+
+    expect($user->fresh()->email)->toBe('social@example.com')
+        ->and(session('url.intended'))->toBe(route('profile.edit', absolute: false));
+});
+
+test('an account with no password changes its name without confirming anything', function () {
+    $user = User::factory()->create(['email' => 'social@example.com', 'username' => 'social_user', 'password' => null]);
+
+    $this->actingAs($user)
+        ->patch('/profile', ['name' => 'Renamed', 'username' => 'social_user', 'email' => 'social@example.com'])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect('/profile');
+
+    expect($user->fresh()->name)->toBe('Renamed');
+});
+
+test('a confirmation older than fifteen minutes no longer moves the email', function () {
+    $user = User::factory()->create(['email' => 'social@example.com', 'username' => 'social_user', 'password' => null]);
+
+    $this->actingAs($user)
+        ->withSession(recentlyConfirmedSession())
+        ->travel(15)->minutes();
+
+    $this->patch('/profile', ['name' => 'Social', 'username' => 'social_user', 'email' => 'moved@example.com'])
+        ->assertRedirect(route('password.confirm'));
+
+    expect($user->fresh()->email)->toBe('social@example.com');
 });
 
 test('email verification status is unchanged when the email address is unchanged', function () {
@@ -145,6 +181,21 @@ test('correct password must be provided to delete account', function () {
     expect($fresh)->not->toBeNull();
     expect($fresh->status)->toBe(UserStatus::Active);
     expect($fresh->anonymized_at)->toBeNull();
+});
+
+test('limits how often one account can try to delete itself in a minute', function () {
+    $user = User::factory()->create();
+
+    foreach (range(1, 6) as $n) {
+        $this->actingAs($user)->from('/profile')->delete('/profile', ['password' => "wrong-password-{$n}"]);
+    }
+
+    $this->actingAs($user)
+        ->from('/profile')
+        ->delete('/profile', ['password' => 'password'])
+        ->assertTooManyRequests();
+
+    expect($user->fresh()->status)->toBe(UserStatus::Active);
 });
 
 test('a sanctioned account that may not edit its profile is told why, not shown an error page', function () {

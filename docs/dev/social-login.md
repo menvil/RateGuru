@@ -96,10 +96,21 @@ per user — both enforced by unique indexes). The provider email decides
 where a brand-new identity belongs; it never finds an account for an identity
 that is already linked.
 
-A provider **vouches** for an email when it has confirmed it: Google for any
-`@gmail.com` address and for any address it reports with
-`email_verified: true`; Facebook for every address it reports, because it
-only completes a registration after the address is confirmed.
+A provider **vouches** for an email when it is the authority for that
+mailbox: Google for any `@gmail.com` or `@googlemail.com` address, and for an
+address it reports with `email_verified: true` **and** a Workspace domain
+(`hd`); Facebook for every address it reports, because it only completes a
+registration after the address is confirmed.
+
+Google's `email_verified` alone is not enough for any other address. A Google
+account can be made on any mailbox, which Google confirms with a code once,
+when the account is made — and a company or other third-party mailbox can
+pass to someone else after that. Without the Workspace domain, the former
+owner of the address would still sign in with its confirmation, straight into
+the account of whoever holds the address now. Such an address takes the
+pending-link path below instead: the person signs in to the existing account
+once and Google is linked from then on. A new account made with it starts
+unconfirmed and receives the usual verification email.
 
 | callback | result |
 |---|---|
@@ -108,7 +119,7 @@ only completes a registration after the address is confirmed.
 | unknown identity, provider vouches, the account's email is **confirmed** | signs straight in and links the provider; the password and everything else stay |
 | unknown identity, provider vouches, the account's email is **unconfirmed** | signs straight in and links the provider, and the account is taken over from whoever created it: email confirmed, password removed, every other session and "remember me" ended, reset links voided, the name replaced by the provider's and the display name, bio and website cleared, and the owner is told to set a new password |
 | unknown identity, provider does **not** vouch, email belongs to an account | a **pending link** in the session; the person signs in to that account once (password or another provider) and the identity is linked |
-| a connection started from the Connected accounts card, finished by the same signed-in account | the identity is attached to that account, whatever its email — unless that email is **another account's** address, which is refused |
+| a connection started from the Connected accounts card, finished by the same signed-in account | the identity is attached to that account, whatever its email — unless that email is **another account's** address, or the account's own address is **unconfirmed** and the identity does not prove it, which are refused |
 | a sign-in round trip whose callback finds the session signed in | refused: nothing is connected and the session never switches accounts |
 | provider shares no email | refused; nothing is created |
 
@@ -135,6 +146,15 @@ the ordinary password-reset link to the account's own address, and the reset
 page works while signed in, so only whoever reads that mailbox can set the
 password. Deleting such an account is confirmed with its email address
 instead of a password.
+
+Following a reset link proves control of the mailbox, so a reset of an
+account whose address was never confirmed confirms it, and — like the
+takeover above — revokes every Google or Facebook link that cannot prove
+that address: the account may have been registered, and linked, by someone
+waiting for the owner. Not when the reset is finished in a session signed in
+to the same account, which is how a provider account sets its first
+password: that session's holder reads the mailbox, and the identity they
+signed in with is theirs.
 
 ## Connected accounts
 
@@ -195,10 +215,45 @@ is before it leaves for the provider:
   disconnected. Both are queued and dispatched only after the change commits,
   in the recipient's language. A brand-new account and a repeat of a
   connection already made send nothing.
+- An account whose address is **unconfirmed** connects nothing: the card
+  shows its Connect buttons switched off, says to confirm the address and
+  offers a new confirmation link, and the server refuses before leaving for
+  the provider and again at the callback. An account made through a provider
+  already has an identity and connects the other one as usual.
 
 Account deletion (`AnonymizeUserAccountAction`) deletes every social
 identity along with the rest of the private account state — see
 [user lifecycle](../architecture/user-lifecycle.md).
+
+### Confirming it is you
+
+A signed-in session is not proof that whoever holds it holds the account: a
+session left open or stolen carries the account without its holder. The
+changes that would let such a session keep the account from its holder ask
+for proof made in the last fifteen minutes (`RecentConfirmation`):
+
+- **Disconnecting** a provider, for every account.
+- **Changing the email** of an account without a password. An account with
+  one gives its current password in the profile form, as before.
+
+Setting a first password needs no proof: the link goes to the account's own
+address, which cannot move without one.
+
+The proof is the password, on Laravel's confirm-password page, or — for an
+account without one — a sign-in again with a provider connected to it: the
+same page offers those providers, the round trip is recorded in
+`SocialLinkContext` with the purpose *confirm*, and the callback accepts only
+the very identity connected to the account
+(`ConfirmIdentityWithProviderAction`); any other account of that provider is
+refused and confirms nothing. Both write the same session timestamp
+(`auth.password_confirmed_at`). An account with neither a password nor a
+provider that can be used right now is offered **Set a password** instead.
+The person comes back to the change they were making and makes it again.
+
+When an account's email changes, the address it replaces is told
+(`EmailAddressChangedNotification`) — only a confirmed one, so the notice
+reaches the person who proved they read it — with the new address, the way
+back to the profile and the contact page.
 
 ## Where the code lives
 
@@ -216,7 +271,15 @@ identity along with the rest of the private account state — see
   be used right now (admin switch and keys); `App\Queries\SocialProvidersInUseQuery`
   — which switched-off providers still have accounts, for the login notice.
 - `App\Support\Auth\SocialLinkContext` — the server-side connection
-  intent the callback checks before it attaches anything.
+  or confirmation intent the callback checks before it acts for a signed-in
+  account.
+- `App\Support\Auth\RecentConfirmation`,
+  `App\Http\Controllers\Auth\ConfirmablePasswordController` and
+  `App\Actions\Auth\ConfirmIdentityWithProviderAction` — confirming it is
+  you; `App\Actions\Auth\RevokeUnprovenSignInIdentitiesAction` — the
+  identities that go when the owner of an unconfirmed address takes the
+  account back; `EmailAddressChangedNotification` — the notice to a replaced
+  address.
 - `App\Http\Controllers\Profile\ConnectedAccountController`,
   `App\Actions\Auth\UnlinkSocialAccountAction`,
   `App\Queries\UserConnectedAccountsQuery` and
@@ -229,4 +292,6 @@ identity along with the rest of the private account state — see
 
 Tests: `tests/Feature/Auth/Social*Test.php`,
 `tests/Feature/Auth/SignInProviderSwitchesTest.php`,
+`tests/Feature/Auth/UnconfirmedAccountSignInIdentityTest.php`,
+`tests/Feature/Auth/ConfirmItIsYouTest.php`,
 `tests/Feature/Profile/ConnectedAccountsTest.php`.

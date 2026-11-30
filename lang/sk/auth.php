@@ -56,6 +56,14 @@ return [
         'action' => 'Potvrdiť',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Kvôli tvojej bezpečnosti potvrď, že si to ty: prihlás sa znova účtom prepojeným s tvojím profilom.',
+        'continue_with' => 'Pokračovať cez :provider',
+        'mismatch' => 'Tento účet :provider nie je ten, ktorý je prepojený s tvojím profilom.',
+        'no_method' => 'Tvoj účet nemá heslo ani prihlásenie, ktoré by teraz fungovalo. Najprv si nastav heslo — pošleme ti odkaz e-mailom.',
+        'confirmed' => 'Potvrdené. Teraz môžeš pokračovať.',
+    ],
+
     'verify_email' => [
         'intro' => 'Vďaka za registráciu! Skôr než začneš, over svoju e-mailovú adresu kliknutím na odkaz, ktorý sme ti práve poslali. Ak ti e-mail neprišiel, radi ti pošleme ďalší.',
         'link_sent' => 'Na tvoju aktuálnu e-mailovú adresu sme poslali nový potvrdzovací odkaz.',
@@ -83,5 +91,6 @@ return [
         'provider_already_linked' => 'Tvoj účet je už prepojený s iným účtom :provider.',
         'pending_link' => 'K tejto e-mailovej adrese už existuje účet. Prihlás sa tak ako predtým — heslom alebo iným sociálnym účtom — a tvoj účet :provider sa prepojí automaticky.',
         'password_removed' => 'Tvoj e-mail je potvrdený cez :provider. Heslo, ktoré bolo nastavené pre túto e-mailovú adresu, bolo odstránené — nové si môžeš nastaviť vo svojom profile.',
+        'address_unconfirmed' => 'Najprv over svoju e-mailovú adresu a potom prepoj :provider.',
     ],
 ];

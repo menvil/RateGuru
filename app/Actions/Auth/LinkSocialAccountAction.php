@@ -12,6 +12,7 @@ use App\Notifications\SocialAccountConnectedNotification;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -22,6 +23,12 @@ use Throwable;
  *
  *  - only an account that may sign in for itself (canSignIn) may gain an
  *    identity — never a tombstone, never a Persona;
+ *  - an account whose address nobody has proved — registered with a
+ *    password, its email never confirmed — gains none but an identity that
+ *    proves that address. Whoever registered it may not be the mailbox's
+ *    owner, and a link of theirs would count the account as confirmed,
+ *    keep it from the purge of unconfirmed accounts, and outlive the owner
+ *    taking it back;
  *  - one identity per provider per account — an existing Google identity is
  *    never silently replaced by another;
  *  - an identity already owned by someone else is never reassigned;
@@ -54,6 +61,10 @@ final class LinkSocialAccountAction
 
             if ($locked === null || ! $locked->canSignIn()) {
                 throw SocialAuthenticationException::accountUnavailable($identity->provider);
+            }
+
+            if (! $locked->hasConfirmedIdentity() && ! self::provesAddressOf($identity, $locked)) {
+                throw SocialAuthenticationException::addressUnconfirmed($identity->provider);
             }
 
             $current = SocialAccount::query()
@@ -115,6 +126,14 @@ final class LinkSocialAccountAction
         }
 
         return $account;
+    }
+
+    /** Whether the identity's provider confirms the account's own address — the proof a claim of the account rests on. */
+    private static function provesAddressOf(SocialIdentity $identity, User $account): bool
+    {
+        return $identity->emailVerifiedByProvider
+            && $identity->email !== null
+            && $identity->email === Str::lower(trim((string) $account->email));
     }
 
     /** A provider linked confirms a new account, as signing up through it does. Reported, never thrown. */

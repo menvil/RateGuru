@@ -77,5 +77,6 @@ return [
         'unavailable' => 'Pieteikšanās ar :provider pašlaik ir izslēgta.',
         'not_connected_error' => ':provider nav savienots ar jūsu kontu.',
         'last_method_error' => ':provider ir vienīgais veids, kā pieteikties jūsu kontā. Vispirms iestatiet paroli vai savienojiet citu kontu.',
+        'confirm_email_first' => 'Apstipriniet savu e-pasta adresi, lai savienotu Google vai Facebook.',
     ],
 ];

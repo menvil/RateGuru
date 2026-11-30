@@ -77,5 +77,6 @@ return [
         'unavailable' => 'Пријава преко :provider је тренутно искључена.',
         'not_connected_error' => ':provider није повезан са твојим налогом.',
         'last_method_error' => ':provider је једини начин пријаве на твој налог. Прво постави лозинку или повежи други налог.',
+        'confirm_email_first' => 'За повезивање Google или Facebook налога потврди своју имејл адресу.',
     ],
 ];

@@ -77,5 +77,6 @@ return [
         'unavailable' => 'Kasalukuyang naka-off ang pag-sign in gamit ang :provider.',
         'not_connected_error' => 'Hindi nakakonekta ang :provider sa iyong account.',
         'last_method_error' => 'Ang :provider lang ang paraan para mag-sign in sa iyong account. Magtakda muna ng password o magkonekta ng ibang account.',
+        'confirm_email_first' => 'Kumpirmahin ang iyong email address para makakonekta ng Google o Facebook.',
     ],
 ];

@@ -128,6 +128,7 @@ use App\Support\Analytics\AnalyticsFilter;
 use App\Support\Analytics\AnalyticsPeriod;
 use App\Support\Analytics\AnalyticsSource;
 use App\Support\Analytics\CampaignKey;
+use App\Support\Auth\RecentConfirmation;
 use App\Support\Auth\RegistrationFormStamp;
 use App\Support\Games\Flow\FlowStepDraft;
 use App\Support\Games\Flow\GameFlowValidator;
@@ -8409,6 +8410,31 @@ function startConnectingProvider(User $user, string $provider): TestCase
     $test->post(route('profile.connected-accounts.store', ['provider' => $provider]))->assertRedirect();
 
     return $test;
+}
+
+/**
+ * Switches Google and Facebook sign-in on or off in Project settings, as an
+ * administrator does.
+ *
+ * @param  array<string, bool>  $providers
+ */
+function switchSignInProviders(array $providers): void
+{
+    (ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create())
+        ->update(['sign_in_providers' => $providers]);
+    app(ProjectSettingsManager::class)->flush();
+}
+
+/**
+ * The session of someone who confirmed a moment ago that they hold the
+ * account (RecentConfirmation): the changes that ask for that proof go
+ * through with it.
+ *
+ * @return array<string, int>
+ */
+function recentlyConfirmedSession(): array
+{
+    return [RecentConfirmation::SESSION_KEY => now()->getTimestamp()];
 }
 
 /**

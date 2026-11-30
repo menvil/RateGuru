@@ -77,5 +77,6 @@ return [
         'unavailable' => 'La connexion avec :provider est actuellement désactivée.',
         'not_connected_error' => ':provider n\'est pas associé à votre compte.',
         'last_method_error' => ':provider est le seul moyen de vous connecter à votre compte. Définissez d\'abord un mot de passe ou associez un autre compte.',
+        'confirm_email_first' => 'Vérifiez votre adresse e-mail pour associer Google ou Facebook.',
     ],
 ];

@@ -56,6 +56,14 @@ return [
         'action' => 'Confirm',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'For your security, confirm it’s you: sign in again with an account connected to your profile.',
+        'continue_with' => 'Continue with :provider',
+        'mismatch' => 'That :provider account is not the one connected to your profile.',
+        'no_method' => 'Your account has no password and no sign-in that works right now. Set a password first — we will email you a link.',
+        'confirmed' => 'Confirmed. You can continue now.',
+    ],
+
     'verify_email' => [
         'intro' => "Thanks for signing up! Before getting started, could you verify your email address by clicking on the link we just emailed to you? If you didn't receive the email, we will gladly send you another.",
         'link_sent' => 'A new confirmation link has been sent to your current email address.',
@@ -83,5 +91,6 @@ return [
         'provider_already_linked' => 'Your account is already connected to a different :provider account.',
         'pending_link' => 'This email address already has an account. Sign in the way you did before — with your password or with another social account — and your :provider account will be connected automatically.',
         'password_removed' => 'Your email is confirmed through :provider. A password that had been set for this email address was removed — you can set a new one in your profile.',
+        'address_unconfirmed' => 'Confirm your email address first, then connect :provider.',
     ],
 ];

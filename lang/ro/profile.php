@@ -77,5 +77,6 @@ return [
         'unavailable' => 'Autentificarea cu :provider este dezactivată momentan.',
         'not_connected_error' => ':provider nu este conectat la contul tău.',
         'last_method_error' => ':provider este singura modalitate de autentificare în contul tău. Setează mai întâi o parolă sau conectează alt cont.',
+        'confirm_email_first' => 'Confirmă-ți adresa de e-mail ca să poți conecta Google sau Facebook.',
     ],
 ];

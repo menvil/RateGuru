@@ -77,5 +77,6 @@ return [
         'unavailable' => ':provider کے ذریعے سائن ان فی الحال بند ہے۔',
         'not_connected_error' => ':provider آپ کے اکاؤنٹ سے منسلک نہیں ہے۔',
         'last_method_error' => ':provider آپ کے اکاؤنٹ میں سائن ان کرنے کا واحد طریقہ ہے۔ پہلے پاس ورڈ سیٹ کریں یا کوئی دوسرا اکاؤنٹ منسلک کریں۔',
+        'confirm_email_first' => 'Google یا Facebook منسلک کرنے کے لیے اپنے ای میل پتے کی تصدیق کریں۔',
     ],
 ];

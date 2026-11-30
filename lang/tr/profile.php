@@ -77,5 +77,6 @@ return [
         'unavailable' => ':provider ile giriş şu anda kapalı.',
         'not_connected_error' => ':provider hesabınıza bağlı değil.',
         'last_method_error' => ':provider, hesabınıza giriş yapmanın tek yolu. Önce bir şifre belirleyin veya başka bir hesap bağlayın.',
+        'confirm_email_first' => 'Google veya Facebook bağlamak için e-posta adresinizi doğrulayın.',
     ],
 ];

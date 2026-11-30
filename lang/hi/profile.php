@@ -77,5 +77,6 @@ return [
         'unavailable' => ':provider से लॉग इन करना अभी बंद है।',
         'not_connected_error' => ':provider आपके खाते से कनेक्ट नहीं है।',
         'last_method_error' => ':provider ही आपके खाते में लॉग इन करने का एकमात्र तरीका है। पहले पासवर्ड सेट करें या कोई दूसरा खाता कनेक्ट करें।',
+        'confirm_email_first' => 'Google या Facebook जोड़ने के लिए अपने ईमेल पते की पुष्टि करें।',
     ],
 ];

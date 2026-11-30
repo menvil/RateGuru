@@ -77,5 +77,6 @@ return [
         'unavailable' => 'Přihlášení přes :provider je momentálně vypnuté.',
         'not_connected_error' => 'Účet :provider není propojený s tvým účtem.',
         'last_method_error' => ':provider je jediný způsob přihlášení k tvému účtu. Nejdřív si nastav heslo nebo propoj jiný účet.',
+        'confirm_email_first' => 'Pro propojení Googlu nebo Facebooku ověř svou e-mailovou adresu.',
     ],
 ];

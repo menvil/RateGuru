@@ -77,5 +77,6 @@ return [
         'unavailable' => 'Hyrja me :provider është çaktivizuar për momentin.',
         'not_connected_error' => ':provider nuk është i lidhur me llogarinë tënde.',
         'last_method_error' => ':provider është mënyra e vetme për të hyrë në llogarinë tënde. Fillimisht vendos një fjalëkalim ose lidh një llogari tjetër.',
+        'confirm_email_first' => 'Konfirmo adresën tënde të email-it për të lidhur Google ose Facebook.',
     ],
 ];

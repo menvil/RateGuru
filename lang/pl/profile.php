@@ -77,5 +77,6 @@ return [
         'unavailable' => 'Logowanie przez :provider jest obecnie wyłączone.',
         'not_connected_error' => 'Konto :provider nie jest połączone z Twoim kontem.',
         'last_method_error' => ':provider to jedyny sposób logowania do Twojego konta. Najpierw ustaw hasło lub połącz inne konto.',
+        'confirm_email_first' => 'Potwierdź swój adres e-mail, aby połączyć Google lub Facebook.',
     ],
 ];

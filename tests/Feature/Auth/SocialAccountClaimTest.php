@@ -28,10 +28,10 @@ use Laravel\Socialite\Facades\Socialite;
  * it over and everything its creator could still use is revoked.
  */
 
-/** A provider response that confirms its address, for either provider. */
+/** A provider response that confirms its address, for either provider: Google's, as a Workspace account of the address's domain. */
 function confirmedIdentity(string $provider, string $email, string $subject = 'subject-42'): Laravel\Socialite\Two\User
 {
-    return fakeSocialiteUser(['id' => $subject, 'email' => $email] + ($provider === 'google' ? ['email_verified' => true] : []));
+    return fakeSocialiteUser(['id' => $subject, 'email' => $email] + ($provider === 'google' ? ['email_verified' => true, 'hd' => Str::after($email, '@')] : []));
 }
 
 it('signs a confirmed account straight in and links the provider, keeping its password', function (string $provider) {
@@ -387,7 +387,7 @@ it('does not revoke the identity that is doing the claiming', function () {
         $user,
         app(SocialIdentityNormalizer::class)->normalize(
             SocialProvider::Google,
-            fakeSocialiteUser(['id' => 'g-1', 'email' => 'ivan@example.com', 'email_verified' => true]),
+            fakeSocialiteUser(['id' => 'g-1', 'email' => 'ivan@example.com', 'email_verified' => true, 'hd' => 'example.com']),
         ),
     );
 

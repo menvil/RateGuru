@@ -86,6 +86,13 @@ Route::middleware('auth')->group(function () {
     Route::post('confirm-password', [ConfirmablePasswordController::class, 'store'])
         ->middleware('throttle:6,1,password-confirm');
 
+    // The same confirmation for an account without a password: a sign-in
+    // with a provider connected to it, finished by the provider callback.
+    Route::post('confirm-password/{provider}', [ConfirmablePasswordController::class, 'provider'])
+        ->whereIn('provider', SocialProvider::values())
+        ->middleware('throttle:6,1,password-confirm-provider')
+        ->name('password.confirm.provider');
+
     Route::put('password', [PasswordController::class, 'update'])
         ->middleware('throttle:6,1,password-update')
         ->name('password.update');

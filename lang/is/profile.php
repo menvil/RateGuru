@@ -77,5 +77,6 @@ return [
         'unavailable' => 'Slökkt er á innskráningu með :provider eins og er.',
         'not_connected_error' => ':provider er ekki tengt við aðganginn þinn.',
         'last_method_error' => ':provider er eina leiðin til að skrá þig inn á aðganginn þinn. Settu fyrst lykilorð eða tengdu annan aðgang.',
+        'confirm_email_first' => 'Staðfestu netfangið þitt til að tengja Google eða Facebook.',
     ],
 ];

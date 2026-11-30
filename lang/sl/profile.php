@@ -77,5 +77,6 @@ return [
         'unavailable' => 'Prijava s storitvijo :provider je trenutno izklopljena.',
         'not_connected_error' => 'Storitev :provider ni povezana s tvojim računom.',
         'last_method_error' => 'Storitev :provider je edini način prijave v tvoj račun. Najprej nastavi geslo ali poveži drug račun.',
+        'confirm_email_first' => 'Za povezavo Googla ali Facebooka potrdi svoj e-poštni naslov.',
     ],
 ];

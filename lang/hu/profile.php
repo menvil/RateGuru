@@ -77,5 +77,6 @@ return [
         'unavailable' => 'A bejelentkezés :provider-fiókkal jelenleg ki van kapcsolva.',
         'not_connected_error' => 'Nincs :provider-fiók összekapcsolva a fiókoddal.',
         'last_method_error' => 'A :provider-fiók az egyetlen módja, hogy bejelentkezz a fiókodba. Előbb állíts be jelszót, vagy kapcsolj össze egy másik fiókot.',
+        'confirm_email_first' => 'A Google vagy a Facebook összekapcsolásához erősítsd meg az e-mail-címedet.',
     ],
 ];

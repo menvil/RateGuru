@@ -77,5 +77,6 @@ return [
         'unavailable' => 'Најавата со :provider моментално е исклучена.',
         'not_connected_error' => ':provider не е поврзан со вашата сметка.',
         'last_method_error' => ':provider е единствениот начин за најава на вашата сметка. Прво поставете лозинка или поврзете друга сметка.',
+        'confirm_email_first' => 'Потврдете ја вашата е-адреса за да поврзете Google или Facebook.',
     ],
 ];

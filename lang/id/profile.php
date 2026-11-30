@@ -77,5 +77,6 @@ return [
         'unavailable' => 'Masuk dengan :provider sedang dinonaktifkan.',
         'not_connected_error' => ':provider tidak terhubung ke akunmu.',
         'last_method_error' => ':provider adalah satu-satunya cara untuk masuk ke akunmu. Buat kata sandi atau hubungkan akun lain terlebih dahulu.',
+        'confirm_email_first' => 'Konfirmasi alamat emailmu untuk menghubungkan Google atau Facebook.',
     ],
 ];

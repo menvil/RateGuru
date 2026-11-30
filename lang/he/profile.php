@@ -79,5 +79,6 @@ return [
         'unavailable' => 'ההתחברות עם :provider מושבתת כרגע.',
         'not_connected_error' => 'חשבון :provider לא מחובר לחשבון שלך.',
         'last_method_error' => 'ההתחברות עם :provider היא הדרך היחידה להתחבר לחשבון שלך. קודם יש להגדיר סיסמה או לחבר חשבון אחר.',
+        'confirm_email_first' => 'כדי לחבר את Google או Facebook, יש לאמת את כתובת האימייל.',
     ],
 ];

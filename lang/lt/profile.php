@@ -77,5 +77,6 @@ return [
         'unavailable' => 'Prisijungimas per :provider šiuo metu išjungtas.',
         'not_connected_error' => ':provider nesusietas su jūsų paskyra.',
         'last_method_error' => ':provider yra vienintelis būdas prisijungti prie jūsų paskyros. Pirmiausia nustatykite slaptažodį arba susiekite kitą paskyrą.',
+        'confirm_email_first' => 'Patvirtinkite savo el. pašto adresą, kad galėtumėte susieti Google arba Facebook.',
     ],
 ];

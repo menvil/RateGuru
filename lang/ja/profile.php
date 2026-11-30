@@ -77,5 +77,6 @@ return [
         'unavailable' => ':provider でのログインは現在無効になっています。',
         'not_connected_error' => ':provider はお使いのアカウントに連携されていません。',
         'last_method_error' => ':provider はお使いのアカウントにログインできる唯一の方法です。先にパスワードを設定するか、別のアカウントを連携してください。',
+        'confirm_email_first' => 'Google または Facebook を連携するには、メールアドレスを確認してください。',
     ],
 ];

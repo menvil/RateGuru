@@ -8,6 +8,7 @@ use App\Exceptions\Auth\CannotDisconnectSocialAccountException;
 use App\Exceptions\Auth\SocialAuthenticationException;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Auth\RecentConfirmation;
 use App\Support\Auth\SocialLinkContext;
 use App\Support\Auth\SocialProviderGateway;
 use App\Support\Profile\ConnectedAccountsResponse;
@@ -29,6 +30,12 @@ class ConnectedAccountController extends Controller
 
         assert($user instanceof User);
 
+        // Refused before the round trip rather than after it: the callback
+        // would refuse it anyway (LinkSocialAccountAction).
+        if (! $user->hasConfirmedIdentity()) {
+            return ConnectedAccountsResponse::failure(SocialAuthenticationException::addressUnconfirmed($provider)->userMessage());
+        }
+
         try {
             $response = $gateway->redirect($provider);
         } catch (SocialAuthenticationException $exception) {
@@ -41,13 +48,19 @@ class ConnectedAccountController extends Controller
     }
 
     /**
-     * Disconnect a provider from the signed-in account.
+     * Disconnect a provider from the signed-in account — once whoever holds
+     * the session has confirmed they hold the account too: a way to sign in
+     * is not removed on the strength of a session alone.
      */
     public function destroy(Request $request, SocialProvider $provider, UnlinkSocialAccountAction $unlink): RedirectResponse
     {
         $user = $request->user();
 
         assert($user instanceof User);
+
+        if (! RecentConfirmation::isFresh($request->session(), now()->getTimestamp())) {
+            return RecentConfirmation::requireFirst($request->session(), route('profile.edit', absolute: false).'#'.ConnectedAccountsResponse::FRAGMENT);
+        }
 
         try {
             $unlink->execute($user, $provider);

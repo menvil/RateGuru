@@ -79,5 +79,6 @@ return [
         'unavailable' => 'تسجيل الدخول باستخدام :provider معطّل حاليًا.',
         'not_connected_error' => 'حساب :provider غير مرتبط بحسابك.',
         'last_method_error' => 'حساب :provider هو الطريقة الوحيدة لتسجيل الدخول إلى حسابك. عيّن كلمة مرور أو اربط حسابًا آخر أولًا.',
+        'confirm_email_first' => 'أكّد عنوان بريدك الإلكتروني لتتمكّن من ربط Google أو Facebook.',
     ],
 ];

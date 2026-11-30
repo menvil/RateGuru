@@ -77,5 +77,6 @@ return [
         'unavailable' => 'Die Anmeldung mit :provider ist derzeit deaktiviert.',
         'not_connected_error' => ':provider ist nicht mit deinem Konto verbunden.',
         'last_method_error' => ':provider ist die einzige Möglichkeit, dich bei deinem Konto anzumelden. Lege zuerst ein Passwort fest oder verbinde ein anderes Konto.',
+        'confirm_email_first' => 'Bestätige deine E-Mail-Adresse, um Google oder Facebook zu verbinden.',
     ],
 ];

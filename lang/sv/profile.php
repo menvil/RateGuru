@@ -77,5 +77,6 @@ return [
         'unavailable' => 'Inloggning med :provider är avstängd just nu.',
         'not_connected_error' => ':provider är inte kopplat till ditt konto.',
         'last_method_error' => ':provider är det enda sättet att logga in på ditt konto. Ange ett lösenord eller koppla ett annat konto först.',
+        'confirm_email_first' => 'Bekräfta din e-postadress för att koppla Google eller Facebook.',
     ],
 ];

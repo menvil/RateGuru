@@ -10,6 +10,7 @@ use App\Http\Requests\DeleteUserRequest;
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Models\User;
 use App\Queries\UserConnectedAccountsQuery;
+use App\Support\Auth\RecentConfirmation;
 use App\Support\Auth\SocialProviderAvailability;
 use App\View\Components\AccountRestrictionNotice;
 use Illuminate\Http\RedirectResponse;
@@ -50,6 +51,13 @@ class ProfileController extends Controller
         $user = $request->user();
 
         assert($user instanceof User);
+
+        // A new address moves the account and every reset link with it. An
+        // account with a password gives it in the form (ProfileUpdateRequest);
+        // one without first signs in again with a provider connected to it.
+        if (! $user->hasPassword() && $validated['email'] !== $user->email && ! RecentConfirmation::isFresh($request->session(), now()->getTimestamp())) {
+            return RecentConfirmation::requireFirst($request->session(), route('profile.edit', absolute: false));
+        }
 
         $screenEmailChange->execute($user, $validated['email']);
 

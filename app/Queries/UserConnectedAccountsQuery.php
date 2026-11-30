@@ -18,6 +18,6 @@ final class UserConnectedAccountsQuery
             ->get()
             ->keyBy(fn (SocialAccount $account): string => $account->provider->value);
 
-        return new ConnectedAccounts($accounts, $user->hasPassword(), $available);
+        return new ConnectedAccounts($accounts, $user->hasPassword(), $available, $user->hasConfirmedIdentity());
     }
 }

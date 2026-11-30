@@ -56,6 +56,14 @@ return [
         'action' => 'Kumpirmahin',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Para sa iyong seguridad, kumpirmahin na ikaw ito: mag-sign in muli gamit ang account na nakakonekta sa iyong profile.',
+        'continue_with' => 'Magpatuloy gamit ang :provider',
+        'mismatch' => 'Hindi ang :provider account na iyan ang nakakonekta sa iyong profile.',
+        'no_method' => 'Walang password ang iyong account at walang paraan ng pag-sign in na gumagana ngayon. Magtakda muna ng password — padadalhan ka namin ng link sa email.',
+        'confirmed' => 'Nakumpirma na. Puwede ka nang magpatuloy.',
+    ],
+
     'verify_email' => [
         'intro' => 'Salamat sa pag-sign up! Bago magsimula, maaari mo bang i-verify ang iyong email address sa pamamagitan ng pag-click sa link na kaka-email lang namin sa iyo? Kung hindi mo natanggap ang email, malugod ka naming padadalhan ng isa pa.',
         'link_sent' => 'Isang bagong confirmation link ang naipadala sa kasalukuyan mong email address.',
@@ -83,5 +91,6 @@ return [
         'provider_already_linked' => 'Nakakonekta na ang iyong account sa ibang :provider account.',
         'pending_link' => 'May account na ang email address na ito. Mag-sign in gaya ng dati — gamit ang iyong password o ibang social account — at awtomatikong makokonekta ang iyong :provider account.',
         'password_removed' => 'Nakumpirma ang iyong email sa pamamagitan ng :provider. Inalis ang password na naitakda para sa email address na ito — maaari kang magtakda ng bago sa iyong profile.',
+        'address_unconfirmed' => 'Kumpirmahin muna ang iyong email address, saka ikonekta ang :provider.',
     ],
 ];

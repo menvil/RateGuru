@@ -77,5 +77,6 @@ return [
         'unavailable' => 'Prihlásenie cez :provider je momentálne vypnuté.',
         'not_connected_error' => 'Účet :provider nie je prepojený s tvojím účtom.',
         'last_method_error' => ':provider je jediný spôsob prihlásenia do tvojho účtu. Najprv si nastav heslo alebo prepoj iný účet.',
+        'confirm_email_first' => 'Na prepojenie Googlu alebo Facebooku over svoju e-mailovú adresu.',
     ],
 ];

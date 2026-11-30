@@ -9,15 +9,18 @@ use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Carbon;
 
 /**
- * The server's record that the signed-in account asked to connect a provider.
+ * The server's record that the signed-in account started a provider round
+ * trip of its own: to connect the provider, or to confirm that whoever holds
+ * the session holds the account too (RecentConfirmation).
  *
  * OAuth state proves that a callback belongs to the round trip this session
- * started; it says nothing about whether that round trip was a sign-in or a
- * connection, or which account the connection was for. This is that second
- * half, and the only thing that lets a callback attach an identity to a
- * signed-in account: written by the Connected accounts card right before the
- * provider redirect, bound to one account and one provider, valid for ten
- * minutes, and consumed by the first callback whatever its outcome.
+ * started; it says nothing about whether that round trip was a sign-in, a
+ * connection or a confirmation, or which account it was for. This is that
+ * second half, and the only thing that lets a callback act for a signed-in
+ * account: written by the Connected accounts card, or by the confirmation
+ * page, right before the provider redirect, bound to one account, one
+ * provider and one purpose, valid for ten minutes, and consumed by the first
+ * callback whatever its outcome.
  *
  * Server-side session only, and deliberately minimal: no token, no email.
  * Separate from AuthSurfaceContext, which only decides where a sign-in
@@ -29,15 +32,25 @@ final readonly class SocialLinkContext
 
     public const int LIFETIME_MINUTES = 10;
 
+    private const string CONNECT = 'connect';
+
+    private const string CONFIRM = 'confirm';
+
     private function __construct(
         private int $userId,
         private SocialProvider $provider,
         private Carbon $createdAt,
+        private string $purpose,
     ) {}
 
     public static function start(User $user, SocialProvider $provider, Carbon $now): self
     {
-        return new self((int) $user->getKey(), $provider, $now);
+        return new self((int) $user->getKey(), $provider, $now, self::CONNECT);
+    }
+
+    public static function startConfirming(User $user, SocialProvider $provider, Carbon $now): self
+    {
+        return new self((int) $user->getKey(), $provider, $now, self::CONFIRM);
     }
 
     /** One slot: a newer connection replaces an abandoned one, like the OAuth state it travels with. */
@@ -47,6 +60,7 @@ final readonly class SocialLinkContext
             'user_id' => $this->userId,
             'provider' => $this->provider->value,
             'created_at' => $this->createdAt->getTimestamp(),
+            'purpose' => $this->purpose,
         ]);
     }
 
@@ -69,9 +83,17 @@ final readonly class SocialLinkContext
 
         $context = self::fromSession($session->pull(self::SESSION_KEY));
 
-        return $context !== null && $context->authorizes($provider, $user, $now)
-            ? SocialCallbackIntent::Connect
-            : SocialCallbackIntent::StaleConnect;
+        if ($context === null) {
+            return SocialCallbackIntent::StaleConnect;
+        }
+
+        $confirming = $context->purpose === self::CONFIRM;
+
+        if (! $context->authorizes($provider, $user, $now)) {
+            return $confirming ? SocialCallbackIntent::StaleConfirm : SocialCallbackIntent::StaleConnect;
+        }
+
+        return $confirming ? SocialCallbackIntent::Confirm : SocialCallbackIntent::Connect;
     }
 
     private function authorizes(SocialProvider $provider, ?User $user, Carbon $now): bool
@@ -92,11 +114,13 @@ final readonly class SocialLinkContext
         $userId = $payload['user_id'] ?? null;
         $provider = is_string($payload['provider'] ?? null) ? SocialProvider::tryFrom($payload['provider']) : null;
         $createdAt = $payload['created_at'] ?? null;
+        // A context that names no purpose is a connection.
+        $purpose = $payload['purpose'] ?? self::CONNECT;
 
-        if (! is_int($userId) || $userId < 1 || $provider === null || ! is_int($createdAt)) {
+        if (! is_int($userId) || $userId < 1 || $provider === null || ! is_int($createdAt) || ! in_array($purpose, [self::CONNECT, self::CONFIRM], true)) {
             return null;
         }
 
-        return new self($userId, $provider, Carbon::createFromTimestamp($createdAt));
+        return new self($userId, $provider, Carbon::createFromTimestamp($createdAt), $purpose);
     }
 }
