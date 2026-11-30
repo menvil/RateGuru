@@ -10,6 +10,16 @@ return new class extends Migration
     /** CREATE INDEX CONCURRENTLY cannot run inside a transaction. */
     public $withinTransaction = false;
 
+    /**
+     * CONCURRENTLY, unless something has a transaction open around this
+     * migration (the test suite's own): there it would fail, and there is no
+     * one writing to wait for.
+     */
+    private static function concurrently(): string
+    {
+        return DB::transactionLevel() === 0 ? 'CONCURRENTLY ' : '';
+    }
+
     /** @var array<string, string> each index, and the posts it holds */
     private const array INDEXES = [
         'posts_rated_sfw_published_index' => "content_rating = 'sfw'",
@@ -37,8 +47,8 @@ return new class extends Migration
         foreach (self::INDEXES as $name => $holds) {
             // One a build cut short left behind is invalid, and would stop
             // IF NOT EXISTS from building it again.
-            DB::statement("DROP INDEX CONCURRENTLY IF EXISTS {$name}");
-            DB::statement("CREATE INDEX CONCURRENTLY {$name} ON posts (published_at DESC, created_at DESC, id DESC) WHERE status = 'published' AND {$holds}");
+            DB::statement('DROP INDEX '.self::concurrently()."IF EXISTS {$name}");
+            DB::statement('CREATE INDEX '.self::concurrently()."{$name} ON posts (published_at DESC, created_at DESC, id DESC) WHERE status = 'published' AND {$holds}");
         }
 
         DB::statement('reset lock_timeout');
@@ -55,7 +65,7 @@ return new class extends Migration
         }
 
         foreach (array_keys(self::INDEXES) as $name) {
-            DB::statement("DROP INDEX CONCURRENTLY IF EXISTS {$name}");
+            DB::statement('DROP INDEX '.self::concurrently()."IF EXISTS {$name}");
         }
     }
 };
