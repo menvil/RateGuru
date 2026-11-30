@@ -1,0 +1,49 @@
+app/Filament/Pages/LanguagesPage.php
+  s_1f43f39fbe0537::t_647516657205da 522
+resources/views/filament/pages/rating-group/translations.blade.php
+  s_1f43f39fbe0537::t_965fb76591d1b7 20
+tests/Feature/Filament/CategoryResourceTest.php
+  s_1f43f39fbe0537::t_84dd47500f9503 333-345
+resources/views/filament/pages/languages/row.blade.php
+  s_1f43f39fbe0537::t_965fb76591d1b7 43,49
+app/Filament/Resources/RatingGroups/Pages/EditRatingGroup.php
+  s_1f43f39fbe0537::t_647516657205da 709
+app/Filament/Pages/TranslationCenterPage.php
+  s_1f43f39fbe0537::t_647516657205da 76,360,408,451-452
+resources/views/filament/pages/translation-center.blade.php
+  s_1f43f39fbe0537::t_835ec2208503bb 212
+resources/views/filament/pages/translation-center/context.blade.php
+  s_1f43f39fbe0537::t_965fb76591d1b7 6-7,97,152
+resources/views/filament/pages/translation-center/row.blade.php
+  s_1f43f39fbe0537::t_647516657205da 21-23,122,130,150
+app/Filament/Support/ContentTranslationStatus.php
+  s_1f43f39fbe0537::t_647516657205da 26
+  s_1f43f39fbe0537::t_bda61050684f4d 30,39-40,42,46-56,76
+resources/views/filament/pages/taxonomy/languages.blade.php
+  s_1f43f39fbe0537::t_965fb76591d1b7 28,30
+docs/i18n/multilingual-ui.md
+  s_1f43f39fbe0537::t_cebc18511e5528 153-157
+tests/Feature/Filament/TranslationCenterPageTest.php
+  s_1f43f39fbe0537::t_84dd47500f9503 299-313,316-319,632-649
+  s_1f43f39fbe0537::t_2326be19331257 199,314-315
+tests/Feature/Filament/RatingGroupEditorTest.php
+  s_1f43f39fbe0537::t_84dd47500f9503 221-230
+tests/Feature/Filament/LanguagesPageTest.php
+  s_1f43f39fbe0537::t_84dd47500f9503 454-465
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "ad1b3c9302e957a5e20583e65d2c5eb4f7b8be6a",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
