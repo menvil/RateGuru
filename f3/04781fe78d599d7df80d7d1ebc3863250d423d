@@ -1,0 +1,37 @@
+tests/Feature/Actions/ForgetAccountBrowsersTest.php
+  s_4b9dc6ab6b25d3::t_02a31cd6a544e1 194
+  s_4b9dc6ab6b25d3::t_df77094257addb 170-193,195-203
+app/Services/Media/MediaLifecycleService.php
+  s_4b9dc6ab6b25d3::t_e99a6b15b8d6b9 379-383
+app/Actions/Profile/ForgetAccountBrowsersAction.php
+  s_4b9dc6ab6b25d3::t_10f79b4cdd5e5f 15,39-41,70-72,76-77
+tests/Feature/Actions/WithdrawnPostMediaTest.php
+  s_4b9dc6ab6b25d3::t_9cdab45f0cb4ff 427-455,457-459
+  s_4b9dc6ab6b25d3::t_175995a79222c7 26,28-29,456
+app/Actions/Moderation/Concerns/MovesPostPictures.php
+  s_4b9dc6ab6b25d3::t_2a9ed507eb6725 7-8,21-24,30-31,33-43
+routes/web.php
+  s_4b9dc6ab6b25d3::t_16aa928cd503d1 30,87
+docs/architecture/media.md
+  s_4b9dc6ab6b25d3::t_2b7795e4ff2f4f 1064
+docs/legal/data-inventory.md
+  s_4b9dc6ab6b25d3::t_c3b6f9c62b71b6 58-64,95-102
+docs/architecture/user-lifecycle.md
+  s_4b9dc6ab6b25d3::t_d443c6620a8477 289
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "f304781fe78d599d7df80d7d1ebc3863250d423d",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
