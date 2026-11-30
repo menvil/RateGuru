@@ -1670,7 +1670,22 @@ report_nudenet_runtime() {
             item PASS "nudenet" "640m model, ${NUDENET_DIR}, run by ${NUDENET_BINARY_PATH} (managed external runtime)"
             ;;
         absent)
-            item MISSING "nudenet" "${NUDENET_DIR} absent" "${build}"
+            local -a set_aside=()
+            local backup
+
+            while IFS= read -r backup; do
+                set_aside+=("${backup}")
+            done < <(nudenet_set_aside_runtimes)
+
+            if (( ${#set_aside[@]} == 1 )); then
+                item MISSING "nudenet" "${NUDENET_DIR} absent; an earlier run set ${set_aside[0]}/runtime aside" \
+                    "put ${set_aside[0]}/runtime back, and ${build} only if it does not match"
+            elif (( ${#set_aside[@]} > 1 )); then
+                item CONFLICT "nudenet" "${NUDENET_DIR} absent; earlier runs set more than one runtime aside (${set_aside[*]})" \
+                    "none — move the runtime/ of the one to keep to ${NUDENET_DIR} by hand"
+            else
+                item MISSING "nudenet" "${NUDENET_DIR} absent" "${build}"
+            fi
             ;;
         not-dir)
             item CONFLICT "nudenet" "${NUDENET_DIR} is not a directory" \
@@ -2793,6 +2808,7 @@ reconcile_nudenet() {
     nudenet_contract_valid \
         || fail "nudenet: external-runtimes contract or ${NUDENET_SOURCE_DIR} unreadable or incomplete"
 
+    NUDENET_TOUCHED=false
     restore_nudenet_backup
     remove_nudenet_leftovers
 
@@ -2801,7 +2817,11 @@ reconcile_nudenet() {
 
     case "${state}" in
         compliant)
-            action "nudenet already installed at ${NUDENET_DIR} — nothing to do"
+            if [[ "${NUDENET_TOUCHED}" == true ]]; then
+                action "nudenet at ${NUDENET_DIR} matches the contract — nothing to build"
+            else
+                action "nudenet already installed at ${NUDENET_DIR} — nothing to do"
+            fi
 
             return 0
             ;;
@@ -2829,41 +2849,60 @@ reconcile_nudenet() {
     action "nudenet installed at ${NUDENET_DIR}, run by ${NUDENET_BINARY_PATH}"
 }
 
+# nudenet_set_aside_runtimes — the runtimes earlier runs set aside, one
+# NUDENET_DIR.old.* per line: a real directory holding a real runtime/, never
+# one reached through a symlink.
+nudenet_set_aside_runtimes() {
+    local backup
+
+    for backup in "${NUDENET_DIR}".old.*; do
+        [[ -d "${backup}" && ! -L "${backup}" && -d "${backup}/runtime" && ! -L "${backup}/runtime" ]] || continue
+        printf '%s\n' "${backup}"
+    done
+}
+
 # restore_nudenet_backup — a run killed between setting the installed runtime
 # aside (NUDENET_DIR.old.*/runtime) and renaming its replacement in leaves
 # NUDENET_DIR absent and the installed runtime there alone. It is put back
 # before anything is decided: kept if it still matches the contract, replaced
 # whole by the build if it does not, and never removed with the other
-# leftovers while it is the only runtime there is.
+# leftovers while it is the only runtime there is. More than one, and which to
+# keep is the operator's call: the run stops, and keeps them all.
 restore_nudenet_backup() {
     [[ -e "${NUDENET_DIR}" || -L "${NUDENET_DIR}" ]] && return 0
 
-    local backup newest=""
+    local -a backups=()
+    local backup
 
-    for backup in "${NUDENET_DIR}".old.*; do
-        [[ -d "${backup}/runtime" && ! -L "${backup}/runtime" ]] || continue
-        [[ -z "${newest}" || "${backup}" -nt "${newest}" ]] && newest="${backup}"
-    done
+    while IFS= read -r backup; do
+        backups+=("${backup}")
+    done < <(nudenet_set_aside_runtimes)
 
-    [[ -n "${newest}" ]] || return 0
+    (( ${#backups[@]} > 0 )) || return 0
+    (( ${#backups[@]} == 1 )) \
+        || fail "nudenet: ${NUDENET_DIR} is absent and earlier runs set more than one runtime aside (${backups[*]}) — move the runtime/ of the one to keep to ${NUDENET_DIR} by hand"
 
-    action "nudenet: putting back ${newest}/runtime, the installed runtime an earlier run set aside"
-    mv -- "${newest}/runtime" "${NUDENET_DIR}" || fail "nudenet: cannot put back ${newest}/runtime"
-    rmdir -- "${newest}" 2>/dev/null || true
+    backup="${backups[0]}"
+    action "nudenet: putting back ${backup}/runtime, the installed runtime an earlier run set aside"
+    mv -- "${backup}/runtime" "${NUDENET_DIR}" || fail "nudenet: cannot put back ${backup}/runtime"
+    rmdir -- "${backup}" 2>/dev/null || true
+    NUDENET_TOUCHED=true
 }
 
 # remove_nudenet_leftovers — what a run that was killed part way left beside
-# NUDENET_DIR: a half-built runtime, or one set aside that is no longer the
-# only one (restore_nudenet_backup runs first). Only this installer makes
-# these names. Removed on every apply, a kept runtime's too, since a build
-# left behind is the size of a whole runtime.
+# NUDENET_DIR: a half-built runtime, always, and a runtime set aside once
+# NUDENET_DIR holds one (restore_nudenet_backup runs first), never while it
+# does not. Only this installer makes these names. Removed on every apply, a
+# kept runtime's too, since a build left behind is a whole runtime's size.
 remove_nudenet_leftovers() {
     local leftover
 
     for leftover in "${NUDENET_DIR}".new.* "${NUDENET_DIR}".old.*; do
         [[ -e "${leftover}" || -L "${leftover}" ]] || continue
+        [[ "${leftover}" != "${NUDENET_DIR}".old.* || ( -d "${NUDENET_DIR}" && ! -L "${NUDENET_DIR}" ) ]] || continue
         action "nudenet: removing ${leftover}, left by an earlier run"
         rm -rf -- "${leftover}" || fail "nudenet: cannot remove ${leftover}"
+        NUDENET_TOUCHED=true
     done
 }
 

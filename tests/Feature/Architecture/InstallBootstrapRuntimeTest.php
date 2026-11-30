@@ -4828,17 +4828,122 @@ it('puts back the runtime a killed build set aside, keeping it when it still mat
         expect(@mkdir($dir.'.old.Ef34Gh', 0o755))->toBeTrue()
             ->and(rename($dir, $dir.'.old.Ef34Gh/runtime'))->toBeTrue()
             ->and(@mkdir($dir.'.new.Ab12Cd/venv', 0o755, true))->toBeTrue();
-        @unlink($scratch.'/log/curl.log');
 
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain("MISSING  nudenet — {$dir} absent; an earlier run set {$dir}.old.Ef34Gh/runtime aside")
+            ->toContain("put {$dir}.old.Ef34Gh/runtime back, and build NudeNet from the contract");
+
+        @unlink($scratch.'/log/curl.log');
         [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
 
         expect($exit)->toBe(0, $output);
         expect($output)->toContain("nudenet: putting back {$dir}.old.Ef34Gh/runtime, the installed runtime an earlier run set aside")
             ->toContain("nudenet: removing {$dir}.new.Ab12Cd, left by an earlier run")
-            ->toContain("nudenet already installed at {$dir} — nothing to do");
+            ->toContain("nudenet at {$dir} matches the contract — nothing to build")
+            ->not->toContain("nudenet already installed at {$dir} — nothing to do");
         expect(bootstrapRuntimeLogLines($scratch, 'curl.log'))->toBe([])
             ->and(is_dir($dir.'/venv'))->toBeTrue()
             ->and(glob($dir.'.*') ?: [])->toBe([]);
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('puts back a set-aside runtime that no longer matches, then replaces it whole with a build', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'stale']);
+        $dir = bootstrapRuntimeNudeNetDir($scratch);
+        expect(@mkdir($dir.'.old.Ef34Gh', 0o755))->toBeTrue()
+            ->and(rename($dir, $dir.'.old.Ef34Gh/runtime'))->toBeTrue();
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain("nudenet: putting back {$dir}.old.Ef34Gh/runtime")
+            ->toContain('nudenet requires reconciliation (state: stale)')
+            ->toContain("nudenet installed at {$dir}");
+        expect(bootstrapRuntimeLogLines($scratch, 'curl.log'))->not->toBe([])
+            ->and(glob($dir.'.*') ?: [])->toBe([]);
+
+        [$exit] = bootstrapRuntimeRun(['--check'], $env);
+        expect($exit)->toBe(0);
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('builds a missing NudeNet runtime, removing a half-built one an earlier run left', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'absent']);
+        $dir = bootstrapRuntimeNudeNetDir($scratch);
+        expect(@mkdir($dir.'.new.Ab12Cd/venv', 0o755, true))->toBeTrue();
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain("nudenet: removing {$dir}.new.Ab12Cd, left by an earlier run")
+            ->not->toContain('putting back');
+        expect(glob($dir.'.*') ?: [])->toBe([])
+            ->and(is_dir($dir.'/venv'))->toBeTrue();
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('keeps every set-aside runtime, and stops, when there is more than one or something else stands where the runtime goes', function (string $case) {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'compliant']);
+        $dir = bootstrapRuntimeNudeNetDir($scratch);
+        expect(@mkdir($dir.'.old.Ef34Gh', 0o755))->toBeTrue()
+            ->and(rename($dir, $dir.'.old.Ef34Gh/runtime'))->toBeTrue();
+
+        if ($case === 'two set aside') {
+            expect(@mkdir($dir.'.old.Ij56Kl/runtime', 0o755, true))->toBeTrue();
+        } else {
+            expect(file_put_contents($dir, "not a runtime\n"))->not->toBeFalse();
+        }
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain($case === 'two set aside'
+            ? "nudenet: {$dir} is absent and earlier runs set more than one runtime aside"
+            : "nudenet: {$dir} is not a directory — refusing to replace it");
+        expect(is_dir($dir.'.old.Ef34Gh/runtime/venv'))->toBeTrue();
+
+        if ($case === 'two set aside') {
+            [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+            expect($exit)->toBe(1)
+                ->and($output)->toContain("CONFLICT nudenet — {$dir} absent; earlier runs set more than one runtime aside");
+        }
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+})->with(['two set aside', 'a file where the runtime goes']);
+
+it('never follows a set-aside entry that is a symlink', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'absent']);
+        $dir = bootstrapRuntimeNudeNetDir($scratch);
+        expect(@mkdir($scratch.'/elsewhere/runtime/venv', 0o755, true))->toBeTrue();
+        @mkdir(dirname($dir), 0o755, true);
+        expect(symlink($scratch.'/elsewhere', $dir.'.old.Ef34Gh'))->toBeTrue();
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->not->toContain('putting back');
+        expect(is_dir($scratch.'/elsewhere/runtime/venv'))->toBeTrue();
     } finally {
         bootstrapRuntimeCleanup($scratch);
     }
