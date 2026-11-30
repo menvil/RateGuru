@@ -342,6 +342,30 @@ Geo 27 to 1–2; what is left is mostly the games' own reads. Writing 181 days
 of cells at every level takes about a minute; they take 300 MB (12 MB of
 accounts), the numbers of 3.3 million browsers 300 MB.
 
+What a visit's landing page measured and what its signs say
+(`VisitQuality`, docs/architecture/traffic.md "Presence") are on its row too:
+`measured` (its page reported), `seen`, `engaged`, `datacenter`, `automated`
+and `human_like`, worked out by `AnalyticsVisitRow` from `measured_at`,
+`seen_at`, `engaged_at`, `bot_flags` and `quality_flags`. The cells sum them
+over the visits whose page ran: `measured_visits`; of those, `seen_visits`,
+`automated_visits` and `human_like_visits`; and `datacenter_visits` of every
+one. Read straight from the visits, the same tests come from
+`TrafficReportQuery::automatedTest()` and `humanLikeTest()`. `quality()` adds
+them to what the figures leave out, and every split carries each group's
+measured and human-like visits (`measured`, `humanLike`): the Overview's
+sources table shows **Human-like** as a share of each source's visits whose
+page reported, unpaid sources too, “—” where none did; Data notes add
+**Opened in the background, never seen** and **Automated browsers**, of the
+visits whose page reported, where any did, and **From datacenters** where any
+came. The shares of measured visits — seen, automated, human-like — leave
+visits recorded before pages measured out: nothing was measured on them. The
+rows written before these columns came had `datacenter` and `automated` false
+whatever the visits' bot flags said, so a second migration marks every day
+already read as changed and the refresh reads those days again, a few dozen a
+minute, Analytics reading the rows meanwhile; the datacenter share stays one
+of every visit whose page ran, those visits included. The first migration
+drops the figures the tabs kept, read before the rows had them.
+
 What was played on a visit is on its row too — the attempts started on it,
 the clicks on their results' share buttons and the attempts with such a click
 (`attempts`, `share_clicks`, `shared_results`; an attempt is started on one

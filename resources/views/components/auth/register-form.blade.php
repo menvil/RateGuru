@@ -89,6 +89,9 @@
         <x-input-error :messages="$active ? $bag->get('password_confirmation') : []" class="mt-2" />
     </div>
 
+    <x-auth.age-terms :id="$idPrefix.'-age-terms'" :checked="$active && old('age_terms')" :error="$active && $bag->has('age_terms') ? $idPrefix.'-age-terms-error' : null" class="mt-4" :testid="$testId.'-age-terms'" />
+    <x-input-error :messages="$active ? $bag->get('age_terms') : []" :id="$idPrefix.'-age-terms-error'" class="mt-2" />
+
     <x-auth.registration-guard />
     <x-input-error :messages="$active ? $bag->get('registration') : []" class="mt-4" data-testid="{{ $testId }}-refused" />
 

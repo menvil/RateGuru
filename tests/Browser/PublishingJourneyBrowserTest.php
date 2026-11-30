@@ -44,7 +44,8 @@ it('asks a newcomer to confirm their email before they post, then publishes thei
         ->type('@auth-modal-register-name', 'Nadia Newcomer')
         ->type('@auth-modal-register-email', 'nadia@rateguru.test')
         ->type('@auth-modal-register-password', 'password')
-        ->type('@auth-modal-register-password-confirmation', 'password');
+        ->type('@auth-modal-register-password-confirmation', 'password')
+        ->check('@auth-modal-register-age-terms-box');
 
     // Until the address is confirmed, the newcomer may not post: every page
     // says so, and the upload dialog asks for it instead of a form.

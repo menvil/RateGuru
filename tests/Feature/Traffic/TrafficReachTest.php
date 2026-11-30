@@ -61,6 +61,17 @@ it('counts the visits of each campaign and site the network reported, and leaves
         ->and($slices[0]['figures']->amount)->toBe('0.20000000');
 });
 
+it('counts a slice’s visits seen and used only where their page measured them', function () {
+    paidImpressions($this->source, '2026-11-15', 100, '0.20', ['campaign_id' => $this->campaign->id, 'site_ref' => '501']);
+    reachedVisits($this->source, '2026-11-15', 2, 2, 0, ['campaign_id' => $this->campaign->id, 'site_ref' => '501', 'measured_at' => '2026-11-15 10:00:03', 'seen_at' => '2026-11-15 10:00:03', 'engaged_at' => '2026-11-15 10:00:05']);
+    // Seen and used before pages measured anything.
+    reachedVisits($this->source, '2026-11-15', 1, 1, 0, ['campaign_id' => $this->campaign->id, 'site_ref' => '501', 'seen_at' => '2026-11-15 10:00:03', 'engaged_at' => '2026-11-15 10:00:05']);
+
+    $figures = iterator_to_array(app(TrafficReachQuery::class)->slices('2026-11-10', '2026-11-17'), false)[0]['figures'];
+
+    expect([$figures->reached, $figures->measured, $figures->seen, $figures->engaged])->toBe([3, 2, 2, 2]);
+});
+
 it('counts every visit of the campaign that day for a figure with no site, after each site the network reported took its own', function () {
     $other = TrafficCampaign::factory()->create(['source_id' => $this->source->id]);
     paidImpressions($this->source, '2026-11-15', 50, '0.10', ['campaign_id' => $this->campaign->id]);

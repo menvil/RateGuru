@@ -33,6 +33,10 @@ return [
         'action' => 'Skapa konto',
         'refused' => 'Vi kunde inte slutföra din registrering. Försök igen senare.',
         'javascript_required' => 'Säkerhetskontrollen kunde inte läsas in. Aktivera JavaScript eller ladda om sidan för att slutföra registreringen.',
+        'age_terms' => 'Jag är 18 år eller äldre och godkänner :terms och :privacy.',
+        'age_terms_required' => 'Bekräfta att du är 18 år eller äldre och godkänner användarvillkoren och integritetspolicyn.',
+        'terms_link' => 'användarvillkoren',
+        'privacy_link' => 'integritetspolicyn',
     ],
 
     'divider' => 'eller',
@@ -64,6 +68,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Logga in med :provider',
+        'age_terms' => 'Genom att fortsätta bekräftar du att du är 18 år eller äldre och godkänner :terms och :privacy.',
         'unavailable' => 'Inloggning med :provider är inte tillgänglig just nu.',
         'unavailable_notice' => 'Inloggning med :provider är avstängd. Om du brukade logga in med :provider kan du ange ett lösenord för ditt konto – vi skickar en länk till din e-post.',
         'unavailable_set_password' => 'Ange ett lösenord',

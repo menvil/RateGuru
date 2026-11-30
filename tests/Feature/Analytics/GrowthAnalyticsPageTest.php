@@ -17,6 +17,7 @@ use App\Models\TrafficVisit;
 use App\Models\User;
 use App\Support\Analytics\AnalyticsSource;
 use App\Support\Traffic\Capture\BotSignals;
+use App\Support\Traffic\Capture\PresenceChecks;
 use App\Support\Traffic\Reports\ReportPeriod;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -448,6 +449,30 @@ it('marks Activated users too early while the period’s last accounts can still
         ->and($flag(['from' => '2026-11-01', 'to' => '2026-11-10']))->toBeNull();
 });
 
+it('shows each source’s share of visits that looked like a person’s, and what the landing pages measured, once pages measure', function () {
+    $reported = ['measured_at' => '2026-11-15 10:00:03'];
+    $used = [...$reported, 'seen_at' => '2026-11-15 10:00:03', 'engaged_at' => '2026-11-15 10:00:05'];
+    analyticsVisit('person', [...$used, 'source_key' => 'reddit:organic']);
+    analyticsVisit('unseen', [...$reported, 'source_key' => 'reddit:organic']);
+    analyticsVisit('silent', ['source_key' => 'reddit:organic']);
+    analyticsVisit('vpn', [...$used, 'bot_flags' => BotSignals::DATACENTER, 'source_key' => 'reddit:organic']);
+    analyticsVisit('driven', [...$used, 'quality_flags' => PresenceChecks::WEBDRIVER, 'source_key' => 'reddit:organic']);
+    // Seen and used before pages measured: no share of the measured visits counts it.
+    analyticsVisit('earlier', ['seen_at' => '2026-11-15 10:00:03', 'engaged_at' => '2026-11-15 10:00:05', 'source_key' => 'reddit:organic']);
+
+    $overview = analyticsOverview();
+    $reddit = collect($overview['sources']['rows'])->firstWhere('name', 'Reddit');
+    $notes = collect($overview['notes'])->pluck('text', 'title');
+
+    // Too few to divide by: the count, and no rate below thirty.
+    expect($reddit['cells'][4])->toBe(['1', '—'])
+        // Of the four whose page reported; a datacenter of all six whose page ran.
+        ->and($overview['sources']['total']['cells'][4])->toBe('1 · 25.0%')
+        ->and($notes['Opened in the background, never seen'])->toBe('1 visit (25.0% of the 4 whose page reported) opened behind the window and were never on screen: a popunder many close unseen.')
+        ->and($notes['Automated browsers'])->toBe('1 visit (25.0% of the 4 whose page reported) came in a browser something drives: WebDriver, an automation tool, BotD or a headless browser.')
+        ->and($notes['From datacenters'])->toBe('1 visit (16.7%) came from a hosting, cloud or VPN network. iCloud Private Relay isn’t counted.');
+});
+
 it('draws the sources table, Referral performance and Data notes for the period and the device alone, whatever source and campaign are chosen', function () {
     $exo = TrafficSource::factory()->create(['name' => 'ExoClick tests']);
 
@@ -475,7 +500,8 @@ it('draws the sources table, Referral performance and Data notes for the period 
 
     expect($rows->keys()->all())->toBe(['Reddit', 'Google', 'Direct / Unknown', 'ExoClick tests', 'Shared results'])
         ->and($rows['Reddit']['visitors'])->toBe('31')
-        ->and($rows['Reddit']['cells'])->toBe([['12', '38.7%'], ['0', '—'], ['3', '9.7%'], ['0', '0.0%']])
+        // Human-like shows “—” where none of a source's pages reported.
+        ->and($rows['Reddit']['cells'])->toBe([['12', '38.7%'], ['0', '—'], ['3', '9.7%'], ['0', '0.0%'], ['—', '—']])
         ->and($rows['Reddit']['basis'])->toBe('65% tagged · 35% referrer')
         ->and($rows['Reddit']['medium'])->toBe('organic_social')
         // Below thirty to divide by, a rate is no rate.

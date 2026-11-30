@@ -30,6 +30,8 @@ final class RegisterUserRequest extends FormRequest
             'name' => ['required', 'string', 'max:255', new ContainsNoLink],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
             'password' => ['required', 'string', 'max:255', 'confirmed', Rules\Password::defaults()],
+            // 18 or older, and the terms and the privacy policy accepted: the box on every email sign-up form.
+            'age_terms' => ['accepted'],
             // Carried for ScreenRegistrationAction, which decides what they
             // mean: a rule here would refuse even while it only reports.
             ScreenRegistrationAction::HONEYPOT_FIELD => ['sometimes', 'nullable'],
@@ -37,6 +39,12 @@ final class RegisterUserRequest extends FormRequest
             TurnstileVerifier::FIELD => ['sometimes', 'nullable'],
             ...$this->authSurfaceRules(),
         ];
+    }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return ['age_terms.accepted' => __('auth.register.age_terms_required')];
     }
 
     protected function authMode(): AuthModalMode

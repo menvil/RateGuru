@@ -21,6 +21,7 @@ it('refuses it at sign-up', function () {
         'email' => 'ada@example.test',
         'password' => $this->password,
         'password_confirmation' => $this->password,
+        'age_terms' => '1',
     ])->assertSessionHasErrors('password');
 
     $this->assertGuest();
@@ -35,6 +36,7 @@ it('refuses it on a password reset', function () {
         'email' => $user->email,
         'password' => $this->password,
         'password_confirmation' => $this->password,
+        'age_terms' => '1',
     ])->assertSessionHasErrors('password');
 
     expect(Hash::check('password', $user->fresh()->password))->toBeTrue();
@@ -47,6 +49,7 @@ it('refuses it on the profile', function () {
         'current_password' => 'password',
         'password' => $this->password,
         'password_confirmation' => $this->password,
+        'age_terms' => '1',
     ])->assertSessionHasErrorsIn('updatePassword', 'password');
 
     expect(Hash::check('password', $user->fresh()->password))->toBeTrue();
@@ -90,6 +93,7 @@ it('does not take it as the current password for a new one', function () {
         'current_password' => "password\0suffix",
         'password' => 'new-password',
         'password_confirmation' => 'new-password',
+        'age_terms' => '1',
     ])->assertSessionHasErrorsIn('updatePassword', 'current_password');
 
     expect(Hash::check('password', $user->fresh()->password))->toBeTrue();

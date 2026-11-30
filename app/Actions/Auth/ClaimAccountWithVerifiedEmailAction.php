@@ -121,6 +121,8 @@ final class ClaimAccountWithVerifiedEmailAction
                     'password' => null,
                     'remember_token' => Str::random(60),
                     'session_generation' => SessionGeneration::next(),
+                    // The owner accepted, continuing with Google or Facebook beside the notice; the creator's acceptance was not theirs.
+                    'terms_accepted_at' => now(),
                 ])->save();
 
                 Session::query()->where('user_id', $locked->id)->delete();

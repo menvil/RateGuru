@@ -96,7 +96,7 @@ it('names the failing field in the visitor language', function (string $locale) 
 
     $this->withSession(['locale' => $locale])
         ->from(route('register'))
-        ->post(route('register'), ['name' => 'Reader', 'email' => '', 'password' => 'long-enough-password', 'password_confirmation' => 'long-enough-password'])
+        ->post(route('register'), ['name' => 'Reader', 'email' => '', 'password' => 'long-enough-password', 'password_confirmation' => 'long-enough-password', 'age_terms' => '1'])
         ->assertSessionHasErrors([
             'email' => __('validation.required', ['attribute' => __('validation.attributes.email', [], $locale)], $locale),
         ]);

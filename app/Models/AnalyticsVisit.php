@@ -124,6 +124,12 @@ class AnalyticsVisit extends Model
             'signup_refused' => 'boolean',
             'signup_refusals' => 'integer',
             'landing_post_id' => 'integer',
+            'measured' => 'boolean',
+            'seen' => 'boolean',
+            'engaged' => 'boolean',
+            'datacenter' => 'boolean',
+            'automated' => 'boolean',
+            'human_like' => 'boolean',
         ];
     }
 

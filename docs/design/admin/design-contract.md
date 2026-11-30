@@ -1497,7 +1497,7 @@ start. The architecture is `docs/architecture/analytics.md`; the operator guide 
   first six with “+18% vs the previous 30 days”; the acquisition funnel of eight steps with Of previous and Of
   visitors and See an example journey; Visitors per hour, day or week as bars with their markers, on a scale of round
   values, with a readout line of the busiest bar or the one pointed at, tapped or arrowed to; Traffic sources
-  (Source · medium, group badge, Attribution basis, Visitors, Started, Completed, Registered, Activated; Sort; a row
+  (Source · medium, group badge, Attribution basis, Visitors, Started, Completed, Registered, Activated, Human-like; Sort; a row
   filters the page; while a source or a campaign is chosen, titled All traffic sources, the source the page is narrowed
   to lit — info background, a bar at its start — and the other rows set back to 45 % until pointed at; Other referrals;
   All sources); Referral performance; Data notes; Tracking with Tracking settings.
@@ -1578,7 +1578,7 @@ Deviations from the fifth delivery for Experiments and Analytics, each for the r
 | Funnel: Result viewers, Registration CTA clicks, Registration starts | Reached the goal, Saw the sign-up form, Signed up; Site engagement's Registration funnel adds what opened the sign-in dialog, the registration form seen and the sign-up started (the email form sent, or Google or Facebook) | the milestones a visit records — a few named steps of registration, never a record of every click |
 | Source rows add up to the total | a person in every source they came from; the total counts each person once | people, not visits |
 | Referral: share links generated, valid codes | Share clicks, Results shared, Visits from shared results and how far they went | shared links carry no code |
-| Data notes: consent, blocked events, duplicates, “Ad spend isn't connected” | Unattributed, Crawlers and previews, Pages that never ran, Spend — the spend no visit took included, as Traffic sources counts it | what the application records |
+| Data notes: consent, blocked events, duplicates, “Ad spend isn't connected” | Unattributed, Crawlers and previews, Pages that never ran, Opened in the background, never seen, Automated browsers, From datacenters, Spend — the spend no visit took included, as Traffic sources counts it | what the application records |
 | Demo chart markers | a version published, a paid campaign's first click, a comparison started (a split named by its scope); at most six | what is recorded |
 | The chart as the screen draws it | the screen's own bars (`rg-admin-analytics__bars`), as Translation AI's | the kit reference names no chart, and the frozen kit takes one only through a reviewed design change |
 | Advertising cost data with four modes; the ExoClick settings drawer | “Where spend comes from”, read only; Settings opens the source's editor | demo modes; a source's settings live in Traffic sources |
