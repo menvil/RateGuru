@@ -1,0 +1,44 @@
+tests/Feature/Architecture/MailInboundRealPostfixTest.php
+  s_4b9dc6ab6b25d3::t_cd56d748f664be 47
+app/Http/Controllers/Auth/NewPasswordController.php
+  s_4b9dc6ab6b25d3::t_c5f6a7e7b847da 12,20,22-28
+tests/Feature/Livewire/UploadPostFormImportIntegrationTest.php
+  s_4b9dc6ab6b25d3::t_bc4be15f3a56b6 56,82,88-92,96-97,100-101,108-111,113-114,117-119
+app/Http/Middleware/CaptureTrafficArrival.php
+  s_4b9dc6ab6b25d3::t_0defdcf2e631d2 30-31,101-105
+app/Actions/Traffic/ApplyTrafficBlocksAction.php
+  s_4b9dc6ab6b25d3::t_885bb39c4ffc7e 72-77,90-93,96-97,102-133
+.github/workflows/ci.yml
+  s_4b9dc6ab6b25d3::t_6ad98e5c20758c 12-16
+  s_4b9dc6ab6b25d3::t_67432b37db0c6b 28,31,38,66,71,78,123,137,143,150,159,237,242,249,341,350,403,408,415,424,442,516,525,535,595,600,607,636,732,743,766,771,823,826,833,866,906,909,916,935,980,983,990,1075,1115
+tests/Feature/Games/VersionTestLinkTest.php
+  s_4b9dc6ab6b25d3::t_1f95a74daafb6d 79-92,94-97
+app/Livewire/Feed/UploadPostForm.php
+  s_4b9dc6ab6b25d3::t_e0652b4114a943 38,219-222
+.github/workflows/coverage.yml
+  s_4b9dc6ab6b25d3::t_67432b37db0c6b 73,76,83,179
+.github/workflows/label-review-bot-prs.yml
+  s_4b9dc6ab6b25d3::t_67432b37db0c6b 17
+tests/Feature/Architecture/PublicHttpRealNginxTest.php
+  s_4b9dc6ab6b25d3::t_cd56d748f664be 49
+tests/Feature/Routes/PostShowRouteTest.php
+  s_4b9dc6ab6b25d3::t_2f74e4007506a3 196
+app/Livewire/Games/PreviewGame.php
+  s_4b9dc6ab6b25d3::t_b739793b962e8c 13,102-105,157,261-267
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "fd67614ef9d7eb0542a64746637a8f972f1c4432",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
