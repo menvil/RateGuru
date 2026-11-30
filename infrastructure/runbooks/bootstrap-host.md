@@ -932,10 +932,16 @@ the others:
 - `--check`/`--verify` report it in `EXTERNAL RUNTIME`:
   - `PASS nudenet — 640m model, /opt/rateguru-nudenet, run by /usr/local/bin/rateguru-nudenet`;
   - `MISSING` when absent;
-  - `CONFLICT` for a runtime built from other requirements, `classify.py`,
-    model or Python than the contract's, a launcher that is not the managed
-    one, a file where the directory belongs, or a directory where the
-    launcher belongs.
+  - `CONFLICT` for:
+    - a runtime that is not the one the contract builds: built from other
+      requirements, `classify.py`, model or Python series; or its model,
+      `classify.py` or environment's `python` since changed or gone;
+    - a launcher that is not the managed one;
+    - a file where the directory belongs, or a directory where the launcher
+      belongs.
+
+    A patch release of the host's Python (a routine Ubuntu update) keeps the
+    runtime: only the series the wheels are built for, `3.10`, counts.
 - `--apply` builds a new runtime beside `NUDENET_DIR`:
   1. a virtual environment from the host's `python3` (`python3` and
      `python3-venv` are in the base package contract);
@@ -945,25 +951,35 @@ the others:
   3. the model over HTTPS, refused unless its digest is exactly the pinned
      one;
   4. `classify.py`;
-  5. a check that the packages import and the model opens;
+  5. a check that the runtime classifies a blank frame as the application
+     runs it, answering one score set. A pin that breaks NudeNet's reading
+     of an image or of the model's output fails here. A failing step prints
+     the tail of its output;
   6. the fingerprint of what it was built from.
 
   Only then does it rename the new runtime over the installed one and write
   the launcher. Any failure before the rename leaves the installed runtime
-  untouched. A file at the directory's path, or a directory at the launcher's,
-  is refused before anything is fetched. On a compliant host there is no
-  network activity, and a launcher that alone is wrong is written again
-  without a rebuild.
+  untouched. Directories an earlier, killed run left beside it
+  (`/opt/rateguru-nudenet.new.*`, `.old.*`) are removed first. A file at the
+  directory's path, or a directory at the launcher's, is refused before
+  anything is fetched. On a compliant host there is no network activity, and
+  a launcher that alone is wrong is written again without a rebuild.
+
+  The environment is built beside its final place and renamed into it, so
+  its `pip` and `activate` scripts name the place it was built in. To look
+  at it, run its Python directly:
+  `/opt/rateguru-nudenet/venv/bin/python -m pip list`.
 
 Rehearsed in disposable Ubuntu 22.04 amd64 containers, with the installer
 sourced and real `python3`, `pip` and `curl`:
 
 | Starting state | `--check` | `--apply` |
 |---|---|---|
-| absent | `MISSING nudenet` | built (485 MB in all), then `PASS` |
+| absent | `MISSING nudenet` | built (485 MB in all), its blank-frame check passed, then `PASS` |
 | already installed | `PASS` | nothing fetched or built |
 | the launcher's contents replaced | `CONFLICT` | the launcher alone written again |
-| the fingerprint changed | `CONFLICT` | — |
+| the model cut to its first 1,000 bytes | `CONFLICT` | — |
+| a `.new.*` directory a killed run left | — | removed, the runtime built again, then `PASS`; nothing else left in `/opt` |
 
 - The runtime, renamed from where it was built, ran on ten photos of the
   benchmark. Its scores were within 0.005 of those the benchmark measured

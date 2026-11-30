@@ -16,8 +16,9 @@ more (its own floor):
 
 NudeNet's own reading of an image and of the model's output are used as they
 are, so the scores are those the project's benchmark measured. Runs on the
-CPU, two threads at most, so a classification never takes every core from the
-web and queue workers beside it.
+CPU, two threads at most in ONNX Runtime, OpenCV and numpy alike, so a
+classification never takes every core from the web and queue workers beside
+it.
 
 Exit status: 0 with the JSON; 64 when no frame is named; 2 when a frame
 cannot be read, with a line on stderr saying which by its position, never by
@@ -41,9 +42,16 @@ def main(frames):
     # OpenCV warns on stderr about a file it cannot read, naming its path;
     # a frame that cannot be read is said here, by its position.
     os.environ["OPENCV_LOG_LEVEL"] = "SILENT"
+    # The thread pools numpy's BLAS and OpenCV start on import take every
+    # core unless told otherwise; ONNX Runtime's is capped below.
+    for variable in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
+        os.environ[variable] = str(THREADS)
 
+    import cv2
     import onnxruntime
     from nudenet import nudenet
+
+    cv2.setNumThreads(THREADS)
 
     options = onnxruntime.SessionOptions()
     options.intra_op_num_threads = THREADS
