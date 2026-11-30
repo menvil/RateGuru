@@ -54,14 +54,16 @@
     @class([
         'border border-rg-border bg-rg-card',
         'mb-3 hidden rounded-[9px] py-1.5 ps-2.5 pe-1.5 lg:block min-[120rem]:hidden' => $inSidebar,
-        'fixed inset-x-2 bottom-2 z-[60] rounded-[9px] bg-rg-card/95 py-1.5 ps-3 pe-1.5 sm:inset-x-auto sm:bottom-4 sm:start-4 sm:max-w-[330px] sm:rounded-[10px] sm:ps-3 sm:pe-2 lg:hidden min-[120rem]:block min-[120rem]:max-w-[min(440px,calc(50vw-752px))]' => ! $inSidebar,
+        'fixed start-1.5 bottom-1.5 z-[60] max-w-[calc(100%-0.75rem)] rounded-[9px] bg-rg-card/95 py-1.5 ps-2 pe-1 sm:bottom-4 sm:start-4 sm:max-w-[440px] sm:rounded-[10px] sm:ps-3 sm:pe-2 lg:hidden min-[120rem]:block min-[120rem]:max-w-[min(440px,calc(50vw-752px))]' => ! $inSidebar,
     ])
     role="region"
     aria-label="{{ __('ui.nav.cookies') }}"
     data-testid="{{ $inSidebar ? 'cookie-notice-sidebar' : 'cookie-notice' }}"
 >
     {{-- OK closes the text's last line rather than standing beside it: the
-         text keeps the whole width, which is what holds it to two lines. --}}
+         text keeps the whole width, which is what holds it to one line or
+         two, and the box is only as wide as that. Settings and OK wrap
+         together, so OK never stands alone on a line. --}}
     <p class="text-xs leading-5 text-rg-muted">
         @if ($inSidebar)
             <span>{{ __('ui.cookie_notice.short') }}</span>
@@ -69,12 +71,12 @@
             <span class="sm:hidden min-[120rem]:inline" x-bind:class="room !== null && 'inline!'">{{ __('ui.cookie_notice.short') }}</span>
             <span class="hidden sm:inline min-[120rem]:hidden" x-bind:class="room !== null && 'hidden!'">{{ __('ui.cookie_notice.text') }}</span>
         @endif
-        <a href="{{ route('pages.cookies') }}#cookie-settings" x-on:click="remember()" class="text-rg-text2 underline underline-offset-2 hover:text-rg-text" data-testid="{{ $inSidebar ? 'cookie-notice-sidebar-settings' : 'cookie-notice-settings' }}">{{ __('ui.cookie_notice.settings') }}</a>
+        <span class="whitespace-nowrap"><a href="{{ route('pages.cookies') }}#cookie-settings" x-on:click="remember()" class="text-rg-text2 underline underline-offset-2 hover:text-rg-text" data-testid="{{ $inSidebar ? 'cookie-notice-sidebar-settings' : 'cookie-notice-settings' }}">{{ __('ui.cookie_notice.settings') }}</a>
         <button
             type="button"
-            class="ms-1 inline-flex h-6 items-center rounded-[7px] border border-rg-border2 px-2.5 align-middle text-xs font-medium text-rg-text2 transition-colors hover:bg-rg-cardHover hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent focus-visible:ring-offset-2 focus-visible:ring-offset-rg-card"
+            class="ms-0.5 inline-flex h-6 items-center rounded-[7px] border border-rg-border2 px-2 align-middle text-xs font-medium text-rg-text2 transition-colors hover:bg-rg-cardHover hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent focus-visible:ring-offset-2 focus-visible:ring-offset-rg-card"
             x-on:click="close()"
             data-testid="{{ $inSidebar ? 'cookie-notice-sidebar-ok' : 'cookie-notice-ok' }}"
-        >{{ __('ui.cookie_notice.ok') }}</button>
+        >{{ __('ui.cookie_notice.ok') }}</button></span>
     </p>
 </div>
