@@ -1,0 +1,45 @@
+infrastructure/templates/environment/staging.env.example
+  s_1f43f39fbe0537::t_2d96c75cef8ba3 260-272
+infrastructure/templates/environment/production.env.example
+  s_1f43f39fbe0537::t_8ac64ad8f8db0c 29
+docs/architecture/content-rating.md
+  s_1f43f39fbe0537::t_dc9a9aec7c5524 69-71,176-208
+infrastructure/templates/environment/tits-guru.env.example
+  s_1f43f39fbe0537::t_2d96c75cef8ba3 260-272
+app/Enums/ContentCategory.php
+  s_1f43f39fbe0537::t_c718f7b982c612 7-10,34,45
+  s_1f43f39fbe0537::t_c2ee87da7afc72 18-20
+tests/Feature/Media/OpenAiModerationClassifierTest.php
+  s_1f43f39fbe0537::t_e9796d0b32b186 1-260
+.env.example
+  s_1f43f39fbe0537::t_8ac64ad8f8db0c 209-215
+infrastructure/config/environment-contract.json
+  s_1f43f39fbe0537::t_2d96c75cef8ba3 75-78,784-789
+app/Services/Media/Classification/OpenAiModerationClassifier.php
+  s_1f43f39fbe0537::t_c129738a0b81dd 60-61,80-85,155
+  s_1f43f39fbe0537::t_5c6cb57844a57f 1-59,62-79,86-154,156-189
+config/media.php
+  s_1f43f39fbe0537::t_8066098c48dc1d 187,199-215
+  s_1f43f39fbe0537::t_444edc237537f9 194-198
+  s_1f43f39fbe0537::t_9a0f46bd253dd1 3
+docs/deployment/production-environment-checklist.md
+  s_1f43f39fbe0537::t_8ac64ad8f8db0c 52-56
+tests/Feature/Media/ContentRatingStorageTest.php
+  s_1f43f39fbe0537::t_c718f7b982c612 150,152
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "7941a79fa254af091b58cf2810ade6993eb33764",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
