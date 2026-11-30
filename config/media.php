@@ -203,7 +203,11 @@ return [
         // .env alone.
         'openai' => [
             'api_key' => env('MEDIA_CLASSIFICATION_OPENAI_API_KEY'),
-            'model' => 'omni-moderation-latest',
+            // A dated model, not the -latest alias: answers are kept and
+            // looked up by model version, so a new model is a deliberate
+            // change here, and assets are asked again under it. The alias
+            // answered the same on the project's checks (2026-11-30).
+            'model' => 'omni-moderation-2024-09-26',
             'base_url' => 'https://api.openai.com/v1',
             // Seconds, per request: an answer usually takes under a second.
             'connect_timeout' => 5,

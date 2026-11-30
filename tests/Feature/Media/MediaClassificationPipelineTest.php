@@ -104,6 +104,16 @@ it('takes the poster\'s moment and the middle of every two-second stretch, at mo
         ->and(ClassificationFrameSampler::times(900))->toBe([[90, 'poster'], [450, 'frame']])
         ->and(ClassificationFrameSampler::times(null))->toBe([[0, 'poster']]);
 
+    // A clip whose poster falls on, or next to, a stretch's middle does not
+    // have that moment twice.
+    expect(ClassificationFrameSampler::times(10_000))->toBe([[1000, 'poster'], [3000, 'frame'], [5000, 'frame'], [7000, 'frame'], [9000, 'frame']])
+        ->and(ClassificationFrameSampler::times(12_000))->toBe([[1200, 'poster'], [3000, 'frame'], [5000, 'frame'], [7000, 'frame'], [9000, 'frame'], [11000, 'frame']]);
+
+    $minute = ClassificationFrameSampler::times(60_000);
+    expect($minute)->toHaveCount(30)
+        ->and(array_column($minute, 0))->not->toContain(3000, 'once more than the poster')
+        ->and($minute[0])->toBe([3000, 'poster']);
+
     $long = ClassificationFrameSampler::times(90_000);
     expect($long)->toHaveCount(31)
         ->and($long[0])->toBe([3000, 'poster'])

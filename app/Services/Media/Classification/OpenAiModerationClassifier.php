@@ -92,7 +92,8 @@ final class OpenAiModerationClassifier implements MediaContentClassifier
 
         return new ClassificationResult(
             scores: [ContentCategory::Sexual->value => count($sexual) > 1 ? $sexual[1] : $sexual[0]],
-            frameScores: count($frameScores) > 1 ? $frameScores : [],
+            // Per frame for a video or GIF, even one frame; a photo's one still has none.
+            frameScores: $input->frames[0]->label === 'still' && count($frameScores) === 1 ? [] : $frameScores,
             raw: ['model' => $model ?? $this->modelVersion(), 'frames' => $answers],
             latencyMs: (int) intdiv((int) (hrtime(true) - $started), 1_000_000),
             costMicroUsd: 0,

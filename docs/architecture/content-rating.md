@@ -111,7 +111,9 @@ configuration is read by the job, never by the upload.
 - **A video or GIF:**
   - its poster frame, taken a tenth of the way in (at most 3 s), as the poster
     is: what a feed shows before it plays;
-  - plus a frame from the middle of every two-second stretch, at most 30.
+  - plus a frame from the middle of every two-second stretch, at most 30,
+    except one within a quarter of a second of the poster: that moment is
+    taken once, so it never counts as two frames.
   - Each frame is a short ffmpeg run of its own
     (`media.video.frame_timeout_seconds`, 30 s). A frame ffmpeg cannot take
     is left out.
@@ -176,8 +178,10 @@ classifier in shadow mode on real uploads.
 ## OpenAI moderation
 
 `OpenAiModerationClassifier` asks OpenAI's moderation endpoint
-(`omni-moderation-latest`, free) about every photo and every video or GIF
-frame. It is on wherever `MEDIA_CLASSIFICATION_OPENAI_API_KEY` is set, and
+(`omni-moderation-2024-09-26`, free) about every photo and every video or GIF
+frame. The model is a dated one, not the `-latest` alias, because answers are
+looked up by model version: a new model is a deliberate change in
+`config/media.php`, and assets are asked again under it. It is on wherever `MEDIA_CLASSIFICATION_OPENAI_API_KEY` is set, and
 only there, in shadow mode: it records its scores and decides no rating.
 With the key set, every new upload is shown to OpenAI, so the privacy policy
 has to say so before it is set on production.

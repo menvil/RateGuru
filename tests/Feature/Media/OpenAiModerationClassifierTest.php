@@ -30,7 +30,7 @@ beforeEach(function () {
     Sleep::fake();
     config([
         'media.classification.openai.api_key' => MODERATION_TEST_API_KEY,
-        'media.classification.openai.model' => 'omni-moderation-latest',
+        'media.classification.openai.model' => 'omni-moderation-2024-09-26',
         'media.classification.openai.base_url' => 'https://api.openai.com/v1',
     ]);
     $this->scratch = makeScratchDir('moderation-frames');
@@ -92,7 +92,7 @@ it('sends each frame inline in a moderation request of its own, with its own key
             && $request->method() === 'POST'
             && $request->header('Authorization') === ['Bearer '.MODERATION_TEST_API_KEY]
             && $request->data() === [
-                'model' => 'omni-moderation-latest',
+                'model' => 'omni-moderation-2024-09-26',
                 'input' => [['type' => 'image_url', 'image_url' => ['url' => 'data:image/jpeg;base64,'.base64_encode((string) file_get_contents($frame->path))]]],
             ]);
     }
@@ -126,6 +126,14 @@ it('scores a video by its second-highest frame, so one noisy frame does not deci
             ['at_ms' => 3750, 'scores' => ['sexual' => 0.40]],
         ])
         ->and(array_column($result->raw['frames'], 'at_ms'))->toBe([500, 1250, 3750]);
+});
+
+it('keeps the frame of a video it was shown one frame of, which a photo\'s still has none of', function () {
+    Http::fake(['api.openai.com/*' => Http::response(moderationAnswer(0.2))]);
+
+    $result = app(OpenAiModerationClassifier::class)->classify(moderationFrames($this->scratch, [0]));
+
+    expect($result->frameScores)->toBe([['at_ms' => 0, 'scores' => ['sexual' => 0.2]]]);
 });
 
 it('asks again after a 429 or a 5xx, twice at most, waiting between', function (int $status) {
@@ -238,30 +246,13 @@ it('is recorded as its sexual score on the asset\'s classification', function ()
 
     expect($record->status)->toBe(ClassificationStatus::Succeeded)
         ->and($record->classifier)->toBe('openai-moderation')
-        ->and($record->model_version)->toBe('omni-moderation-latest')
+        ->and($record->model_version)->toBe('omni-moderation-2024-09-26')
         ->and((float) $record->scores['sexual'])->toBe(0.97)
         ->and($record->raw['model'])->toBe('omni-moderation-2024-09-26');
 });
 
 it('runs in shadow mode wherever its key is set, and nowhere else', function (?string $key, array $expected) {
-    $saved = [$_SERVER['MEDIA_CLASSIFICATION_OPENAI_API_KEY'] ?? null, $_ENV['MEDIA_CLASSIFICATION_OPENAI_API_KEY'] ?? null];
-    unset($_SERVER['MEDIA_CLASSIFICATION_OPENAI_API_KEY'], $_ENV['MEDIA_CLASSIFICATION_OPENAI_API_KEY']);
-    if ($key !== null) {
-        $_SERVER['MEDIA_CLASSIFICATION_OPENAI_API_KEY'] = $_ENV['MEDIA_CLASSIFICATION_OPENAI_API_KEY'] = $key;
-    }
-
-    try {
-        $config = require base_path('config/media.php');
-    } finally {
-        unset($_SERVER['MEDIA_CLASSIFICATION_OPENAI_API_KEY'], $_ENV['MEDIA_CLASSIFICATION_OPENAI_API_KEY']);
-        [$server, $env] = $saved;
-        if ($server !== null) {
-            $_SERVER['MEDIA_CLASSIFICATION_OPENAI_API_KEY'] = $server;
-        }
-        if ($env !== null) {
-            $_ENV['MEDIA_CLASSIFICATION_OPENAI_API_KEY'] = $env;
-        }
-    }
+    $config = configFileWithEnvironment('media', ['MEDIA_CLASSIFICATION_OPENAI_API_KEY'], $key === null ? [] : ['MEDIA_CLASSIFICATION_OPENAI_API_KEY' => $key]);
 
     expect($config['classification']['classifiers'])->toBe($expected);
 
