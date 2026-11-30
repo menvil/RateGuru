@@ -72,6 +72,10 @@
         {
             "name": "Content Studio AI",
             "description": "Photo analysis in Content Studio's publication editor: OpenAI describes a\ndraft's saved photo when an administrator asks. Its own key and settings,\nindependent of Translation AI's. Off unless enabled and given a key; while it\nis off the application, its queues and the admin run as before, and the editor\nsays photo analysis is not configured.\n\nThe key is supplied here, in this host's .env, and nowhere else: never in the\nrepository, a workflow, or a GitHub environment secret."
+        },
+        {
+            "name": "Content classification AI",
+            "description": "OpenAI's moderation, shown every new post's photo, video frames and GIF\nframes to score how sexual they are. It records its scores in shadow mode and\ndecides no rating. Its own key, independent of Translation AI's and Content\nStudio's. With the key blank nothing is sent and nothing is queued for it;\nwith it set every new upload is shown to OpenAI, which belongs in the\nprivacy policy.\n\nThe key is supplied here, in this host's .env, and nowhere else: never in the\nrepository, a workflow, or a GitHub environment secret."
         }
     ],
     "keys": [
@@ -776,6 +780,13 @@
             "section": "Content Studio AI",
             "classification": "target",
             "value": "https://api.openai.com/v1"
+        },
+        {
+            "key": "MEDIA_CLASSIFICATION_OPENAI_API_KEY",
+            "section": "Content classification AI",
+            "classification": "target",
+            "value": "",
+            "sensitive": true
         },
         {
             "key": "APP_FAKER_LOCALE",

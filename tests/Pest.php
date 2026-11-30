@@ -1846,6 +1846,49 @@ function restoreScratchDir(): string
 }
 
 /**
+ * A config file evaluated as a host without these environment variables
+ * would evaluate it — gone from $_SERVER, $_ENV and the process environment
+ * (getenv), every place Laravel's Env repository reads — and with $set given
+ * on top. Everything is put back afterwards, whatever the file did.
+ *
+ * @param  list<string>  $keys
+ * @param  array<string, string>  $set
+ * @return array<string, mixed>
+ */
+function configFileWithEnvironment(string $file, array $keys, array $set = []): array
+{
+    $saved = [];
+
+    foreach (array_unique([...$keys, ...array_keys($set)]) as $key) {
+        $saved[$key] = [$_SERVER[$key] ?? null, $_ENV[$key] ?? null, getenv($key)];
+        unset($_SERVER[$key], $_ENV[$key]);
+        putenv($key);
+    }
+
+    foreach ($set as $key => $value) {
+        $_SERVER[$key] = $_ENV[$key] = $value;
+    }
+
+    try {
+        return require base_path("config/{$file}.php");
+    } finally {
+        foreach ($saved as $key => [$server, $env, $put]) {
+            unset($_SERVER[$key], $_ENV[$key]);
+
+            if ($server !== null) {
+                $_SERVER[$key] = $server;
+            }
+            if ($env !== null) {
+                $_ENV[$key] = $env;
+            }
+            if ($put !== false) {
+                putenv("{$key}={$put}");
+            }
+        }
+    }
+}
+
+/**
  * A fresh, uniquely named directory under the system temp directory, holding
  * the given subdirectories ('' is the directory itself). The test owns it and
  * removes it with removeScratchDir().
