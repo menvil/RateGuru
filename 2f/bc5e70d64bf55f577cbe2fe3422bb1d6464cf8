@@ -1,0 +1,27 @@
+infrastructure/config/external-runtimes/nudenet/classify.py
+  s_1f43f39fbe0537::t_ded0ca8ef78cc5 19-21,45-48,50,54
+infrastructure/runbooks/bootstrap-host.md
+  s_1f43f39fbe0537::t_7aa33c6b6e5754 935-944,954-957,962-971
+  ai_agent 978,981-982
+tests/Feature/Architecture/InstallBootstrapRuntimeTest.php
+  s_1f43f39fbe0537::t_f53411dbfcd07e 272,306,308,791-793,932,945-947,956,959-966,1469-1470,1563-1566,4541,4562-4564,4597,4635,4658,4756-4831
+infrastructure/scripts/install-bootstrap-runtime
+  s_1f43f39fbe0537::t_3bae79e281941b 1126-1137,1139-1140,1143-1144,1152-1154,1179-1183,1684,2842-2850,2856,2859-2860,2885-2896,2898-2901,2918-2920
+  s_1f43f39fbe0537::t_5f1cdf032a4dc1 2836-2837,2897
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "2fbc5e70d64bf55f577cbe2fe3422bb1d6464cf8",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
