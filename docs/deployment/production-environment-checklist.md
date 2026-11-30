@@ -49,6 +49,11 @@
   valid state; to turn it on, set `CONTENT_STUDIO_OPENAI_ENABLED=true` and a key
   of its own, never the translation engine's — see
   [Content Studio publication plans](../architecture/studio-plans.md#configuration).
+- Content classification needs `MEDIA_CLASSIFICATION_OPENAI_API_KEY` declared
+  in `shared/.env`, blank or set. Blank, nothing is sent. Set to a key of its
+  own, every new upload is shown to OpenAI's moderation, in shadow mode, and
+  the privacy policy has to say so first — see
+  [content rating](../architecture/content-rating.md#openai-moderation).
 
 ## Queues
 

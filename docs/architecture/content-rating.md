@@ -66,6 +66,9 @@ provider calls things:
 
 - the four NSFW categories (`breast_exposed`, `genitals_exposed`,
   `sexual_activity`, `sex_toy`);
+- `sexual`, one score for all four, from a provider that gives no finer one
+  (OpenAI's moderation). It counts as NSFW too: the line is drawn on it by
+  a threshold;
 - the near-misses general models confuse with them (`buttocks_exposed`,
   `underwear`, `swimwear`, `see_through`). These are kept for tuning the line
   on this site's own pictures, where almost everything is close to it.
@@ -108,7 +111,9 @@ configuration is read by the job, never by the upload.
 - **A video or GIF:**
   - its poster frame, taken a tenth of the way in (at most 3 s), as the poster
     is: what a feed shows before it plays;
-  - plus a frame from the middle of every two-second stretch, at most 30.
+  - plus a frame from the middle of every two-second stretch, at most 30,
+    except one within a quarter of a second of the poster: that moment is
+    taken once, so it never counts as two frames.
   - Each frame is a short ffmpeg run of its own
     (`media.video.frame_timeout_seconds`, 30 s). A frame ffmpeg cannot take
     is left out.
@@ -169,6 +174,43 @@ classifier in shadow mode on real uploads.
   one already waiting, or the run holding the asset, before it ends.
 - The jobs become available ten seconds apart, so the videos waiting on the
   same media queue are never stuck behind a whole batch.
+
+## OpenAI moderation
+
+`OpenAiModerationClassifier` asks OpenAI's moderation endpoint
+(`omni-moderation-2024-09-26`, free) about every photo and every video or GIF
+frame. The model is a dated one, not the `-latest` alias, because answers are
+looked up by model version: a new model is a deliberate change in
+`config/media.php`, and assets are asked again under it. It is on wherever `MEDIA_CLASSIFICATION_OPENAI_API_KEY` is set, and
+only there, in shadow mode: it records its scores and decides no rating.
+With the key set, every new upload is shown to OpenAI, so the privacy policy
+has to say so before it is set on production.
+
+- **What is sent:** each frame in a request of its own, as a base64 JPEG and
+  never a link, with the classifier's own key (`media.classification.openai`).
+  The translation engine's and Content Studio's keys are never used.
+- **What is kept:**
+  - `sexual`, OpenAI's one score for nudity and sexual activity alike;
+  - for a video, each frame's score, and as the asset's score the
+    second-highest frame's, so one noisy frame never makes it NSFW;
+  - in `raw`, the model that answered and, per frame, its `sexual` and
+    `sexual/minors` scores and whether it flagged the frame. `sexual/minors`
+    is kept for the later decision on prohibited content.
+- **When it fails:**
+  - A 429 or any 5xx is asked again, twice at most. The endpoint is free, so a
+    retry doubles no bill.
+  - Any other answer, a connection that fails, or a body without a `sexual`
+    score ends the run as a failed answer. Its reason names no file and holds
+    no key.
+  - Every frame of one asset together gets five minutes, well inside the
+    job's fifteen. Each request waits no longer than the time left, a retry
+    is made only while it fits, and an answer that comes later is not taken.
+- **No redirects:** one would carry the key somewhere nobody configured.
+
+On the project's labelled set (1,375 photos, 2026-11-30) its score caught 95%
+of NSFW from 0.90 up. It also flagged 7% of lingerie and 62% of implied
+nudity, so on its own it draws the line too wide for this site. A model run
+on the host, NudeNet, is to decide with it.
 
 ## Where it shows
 

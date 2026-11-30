@@ -42,6 +42,13 @@ final class ClassificationFrameSampler
     public const int SECONDS_PER_FRAME = 2;
 
     /**
+     * A stretch's middle this close to the poster's moment is not taken: the
+     * poster already shows it. A ten, thirty or sixty second clip would
+     * otherwise have its poster's moment twice.
+     */
+    public const int POSTER_NEIGHBOURHOOD_MS = 250;
+
+    /**
      * How long a video's frames may take in all. Past it no further frame is
      * asked for, and the ones taken are shown: with the last frame's own
      * timeout, well inside the job's, so the classifiers still have their
@@ -145,7 +152,7 @@ final class ClassificationFrameSampler
     /**
      * When the frames are taken: the poster's moment first — a tenth of the
      * way in, at most three seconds, as VideoTranscoder::poster takes it —
-     * then the middle of every stretch.
+     * then the middle of every stretch, but one at the poster's moment.
      *
      * @return list<array{int, string}> milliseconds, and what the frame is
      */
@@ -160,7 +167,13 @@ final class ClassificationFrameSampler
         $stretch = $durationMs / $count;
 
         for ($n = 0; $n < $count; $n++) {
-            $times[] = [(int) round($stretch * ($n + 0.5)), 'frame'];
+            $at = (int) round($stretch * ($n + 0.5));
+
+            // Taken twice, one moment would count as two frames wherever
+            // classifiers need more than one frame to agree.
+            if (abs($at - $times[0][0]) >= self::POSTER_NEIGHBOURHOOD_MS) {
+                $times[] = [$at, 'frame'];
+            }
         }
 
         return $times;
