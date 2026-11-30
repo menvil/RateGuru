@@ -27,8 +27,8 @@ use Throwable;
 
 /**
  * Notices how a visitor arrived (docs/architecture/traffic.md). A request
- * for a page with a known rg_src records the paid click before the page is
- * drawn — before the guest-viewing check can send the visitor to sign in,
+ * for a landing page — a game page or one of the site's own pages below —
+ * with a known rg_src records the paid click before the page is drawn — before the guest-viewing check can send the visitor to sign in,
  * before a switched-off section answers 404 — and gives the browser its
  * cookie. A game page or a game's result page reached otherwise carries the
  * unpaid channel it was reached through, the referrer's host, the page's
@@ -96,9 +96,13 @@ final class CaptureTrafficArrival
         $key = $request->query('rg_src');
         $route = $request->route()?->getName();
         $route = is_string($route) ? $route : null;
-        $paid = is_string($key) && preg_match('/^[a-z0-9_-]{1,40}$/', $key) === 1;
         $onGame = in_array($route, self::GAME_ROUTES, true);
         $onSite = in_array($route, self::SITE_ROUTES, true);
+        // A paid click lands on a page an ad can point at — a game, or one of
+        // the site's own pages — never on one whose address carries what is
+        // nobody's to keep: a password-reset token, a confirmation link, a
+        // provider's answer. The visit would keep its path and query.
+        $paid = is_string($key) && preg_match('/^[a-z0-9_-]{1,40}$/', $key) === 1 && ($onGame || $onSite);
 
         if (! $paid && ! $onGame && ! $onSite) {
             return false;

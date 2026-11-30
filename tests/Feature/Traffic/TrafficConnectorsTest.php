@@ -1795,6 +1795,55 @@ it('blocks ExoClick zones by rewriting the campaign’s list with the zones it r
         ->and(TrafficBlock::query()->sole()->network_state)->toBe(TrafficBlockNetworkState::Applied);
 });
 
+it('never writes an ExoClick session back over a connection disconnected or reconnected while blocks were sent', function (string $meanwhile) {
+    $exo = TrafficSource::factory()->create(['connector' => TrafficConnector::ExoClick, 'block_level' => TrafficBlockLevel::Zone]);
+    $connection = TrafficApiConnection::factory()->create(['source_id' => $exo->id, 'connector' => TrafficConnector::ExoClick, 'credentials' => ['api_token' => 't'], 'next_sync_at' => now()->addHour()]);
+    TrafficCampaign::factory()->create(['source_id' => $exo->id, 'external_id' => '555']);
+    TrafficCampaign::factory()->create(['source_id' => $exo->id, 'external_id' => '556']);
+    $first = TrafficCampaign::query()->where('external_id', '555')->sole();
+    // Two batches: one for a campaign, one for every campaign — a call to the network after the first.
+    TrafficBlock::factory()->create(['source_id' => $exo->id, 'level' => TrafficBlockLevel::Zone, 'ref' => '30', 'method' => 'api', 'network_state' => TrafficBlockNetworkState::Pending, 'campaign_id' => $first->id]);
+    TrafficBlock::factory()->create(['source_id' => $exo->id, 'level' => TrafficBlockLevel::Zone, 'ref' => '40', 'method' => 'api', 'network_state' => TrafficBlockNetworkState::Pending]);
+    $puts = 0;
+    Http::fake(function (Request $request) use ($connection, $meanwhile, &$puts) {
+        if (str_contains($request->url(), '/login')) {
+            // The administrator acts while the session is being renewed.
+            match ($meanwhile) {
+                'disconnected' => app(ConnectTrafficApiAction::class)->disconnect($this->admin, $connection->source),
+                'reconnected' => TrafficApiConnection::query()->findOrFail($connection->id)->forceFill(['credentials' => ['api_token' => 'another-account']])->save(),
+            };
+
+            return Http::response(['token' => 's1', 'type' => 'Bearer', 'expires_in' => 3600]);
+        }
+
+        if ($request->method() === 'PUT') {
+            $puts++;
+
+            return Http::response(['result' => true]);
+        }
+
+        return Http::response(['result' => ['id' => 555, 'zone_targeting' => ['type' => 0], 'zones' => []]]);
+    });
+
+    app(ApplyTrafficBlocksAction::class)->handle($connection);
+
+    $fresh = TrafficApiConnection::query()->findOrFail($connection->id);
+
+    expect($meanwhile === 'disconnected' ? [$fresh->status, $fresh->credentials] : [$fresh->status, $fresh->credentials])
+        ->toBe($meanwhile === 'disconnected' ? [TrafficConnectionStatus::Disconnected, null] : [TrafficConnectionStatus::Connected, ['api_token' => 'another-account']])
+        ->and($puts)->toBe(1, 'the turn stops before its next call to the network');
+})->with(['disconnected', 'reconnected']);
+
+it('keeps the session ExoClick renewed while sending blocks, when the connection is still the one the turn began with', function () {
+    [$exo] = exoClickBlocking([]);
+    TrafficBlock::factory()->create(['source_id' => $exo->id, 'level' => TrafficBlockLevel::Zone, 'ref' => '30', 'method' => 'api', 'network_state' => TrafficBlockNetworkState::Pending]);
+
+    app(ApplyTrafficBlocksAction::class)->handle(TrafficApiConnection::query()->where('source_id', $exo->id)->sole());
+
+    expect(TrafficApiConnection::query()->where('source_id', $exo->id)->sole()->credentials)->toHaveKey('api_token', 't')
+        ->and(TrafficApiConnection::query()->where('source_id', $exo->id)->sole()->credentials)->not->toBe(['api_token' => 't']);
+});
+
 it('sends no ExoClick list rewritten from campaign details without one', function () {
     [$exo, $sent] = exoClickBlocking([]);
 

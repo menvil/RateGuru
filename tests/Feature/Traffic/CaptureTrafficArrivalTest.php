@@ -499,6 +499,17 @@ it('draws the page whatever goes wrong while recording the click', function () {
     expect(TrafficVisit::query()->count())->toBe(0);
 });
 
+it('records no paid click on a page that is no landing — a password reset, a confirmation link — whatever its address carries', function (Closure $url) {
+    $user = User::factory()->unverified()->create();
+
+    clickOn($url($user));
+
+    expect(TrafficVisit::query()->count())->toBe(0);
+})->with([
+    'a password-reset link' => [fn (User $user): string => route('password.reset', ['token' => 'a-reset-token', 'email' => $user->email, 'rg_src' => 'exo', 'cid' => 'tag-9'], false)],
+    'the reset-link request' => [fn (User $user): string => route('password.request', ['rg_src' => 'exo', 'cid' => 'tag-9'], false)],
+]);
+
 it('records nothing for a HEAD request', function () {
     $this->withCookie((string) config('games.visitor_cookie.name'), 'browserAbrowserAbrowserAbrowserAbrowserA')
         ->withHeaders(['User-Agent' => DESKTOP_CHROME_USER_AGENT, 'Accept-Language' => 'en-GB', 'Sec-CH-UA' => '"Chromium";v="131"'])

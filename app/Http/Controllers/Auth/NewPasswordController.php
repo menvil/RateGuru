@@ -9,17 +9,23 @@ use App\Models\User;
 use App\Support\Auth\SessionGeneration;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Str;
-use Illuminate\View\View;
 
 class NewPasswordController extends Controller
 {
     /**
      * Display the password reset view.
      */
-    public function create(Request $request): View
+    public function create(Request $request): Response
     {
-        return view('auth.reset-password', ['request' => $request]);
+        // The page's address carries the reset token and the address it was
+        // mailed to: every request the page makes — its stylesheet, its
+        // script, its form — would otherwise carry them along as the
+        // Referer, into this server's access log and beyond.
+        return response()
+            ->view('auth.reset-password', ['request' => $request])
+            ->header('Referrer-Policy', 'no-referrer');
     }
 
     /**

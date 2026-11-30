@@ -44,7 +44,7 @@ it('runs in CI as a job of its own, holding no secret, and its result decides CI
     expect($job)->not->toHaveKey('environment');
     // It runs a script as root: no write permission, and no token in the checkout.
     expect($job['permissions'])->toBe(['contents' => 'read']);
-    expect($job['steps'][0])->toBe(['name' => 'Checkout', 'uses' => 'actions/checkout@v7', 'with' => ['persist-credentials' => false]]);
+    expect($job['steps'][0])->toBe(['name' => 'Checkout', 'uses' => 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1', 'with' => ['persist-credentials' => false]]);
     expect(json_encode($job))->not->toContain('secrets.');
 
     // Ubuntu's own package, with no configuration of its own and its service stopped.

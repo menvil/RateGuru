@@ -1170,15 +1170,23 @@ function seedFeedFilterGroups(): void
  * Distinct marker colors in each corner: TL=red, TR=green, BL=blue,
  * BR=white — lets orientation tests assert on physical pixel positions, not
  * just reported dimensions.
+ *
+ * Each color fills its whole quarter of the picture, not one pixel: a JPEG
+ * encoder smears a lone pixel into its neighbours, and how far depends on the
+ * build of the codec, so a single red pixel read back as red on one machine
+ * and as something else on another. A quarter of one color reads back as that
+ * color at its corner whatever the codec.
  */
 function makeMarkerImage(int $width, int $height): GdImage
 {
     $im = imagecreatetruecolor($width, $height);
-    imagefill($im, 0, 0, imagecolorallocate($im, 0, 0, 0));
-    imagesetpixel($im, 0, 0, imagecolorallocate($im, 255, 0, 0));
-    imagesetpixel($im, $width - 1, 0, imagecolorallocate($im, 0, 255, 0));
-    imagesetpixel($im, 0, $height - 1, imagecolorallocate($im, 0, 0, 255));
-    imagesetpixel($im, $width - 1, $height - 1, imagecolorallocate($im, 255, 255, 255));
+    $halfW = intdiv($width, 2);
+    $halfH = intdiv($height, 2);
+
+    imagefilledrectangle($im, 0, 0, $halfW - 1, $halfH - 1, imagecolorallocate($im, 255, 0, 0));
+    imagefilledrectangle($im, $halfW, 0, $width - 1, $halfH - 1, imagecolorallocate($im, 0, 255, 0));
+    imagefilledrectangle($im, 0, $halfH, $halfW - 1, $height - 1, imagecolorallocate($im, 0, 0, 255));
+    imagefilledrectangle($im, $halfW, $halfH, $width - 1, $height - 1, imagecolorallocate($im, 255, 255, 255));
 
     return $im;
 }
