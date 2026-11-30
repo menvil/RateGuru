@@ -1,0 +1,41 @@
+resources/views/components/cookie-notice.blade.php
+  s_1f43f39fbe0537::t_343225ea4d71d2 79
+app/Livewire/Feed/FeedPage.php
+  s_1f43f39fbe0537::t_6d94c376180d7d 48-55
+app/Queries/Feed/FeedQuery.php
+  s_1f43f39fbe0537::t_06b6992886bab0 7,38,44-45,144,154,171,177,190,195,228,230,261,263
+docs/architecture/content-rating.md
+  s_1f43f39fbe0537::t_3cfe28ff081081 41-42,296-318
+app/Livewire/Profile/ProfilePage.php
+  s_1f43f39fbe0537::t_6d94c376180d7d 5,45-48,87-91
+app/Enums/FeedContentMode.php
+  s_1f43f39fbe0537::t_e79394ede63ec5 1-48
+app/Livewire/Feed/PostFeed.php
+  s_1f43f39fbe0537::t_6d94c376180d7d 5,42-44,88,96,126-127,129,138
+app/Queries/UserPublicPostsQuery.php
+  s_1f43f39fbe0537::t_6d94c376180d7d 6,13,15
+config/feed.php
+  s_1f43f39fbe0537::t_e79394ede63ec5 6-11
+resources/views/livewire/feed/feed-page.blade.php
+  s_1f43f39fbe0537::t_6d94c376180d7d 141-142
+tests/Feature/Livewire/FeedContentModeTest.php
+  s_1f43f39fbe0537::t_af19ef33b44b3f 1-103
+database/migrations/2026_11_30_130000_add_content_mode_indexes_to_posts_table.php
+  s_1f43f39fbe0537::t_e2cf0ad42b95c5 1-43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "e813568c0ecced1b5aa3cb8b6b631baf32163871",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
