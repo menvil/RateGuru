@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\Media\Classification\OpenAiModerationClassifier;
 use App\Support\Configuration\EnvironmentValue;
 
 return [
@@ -183,14 +184,35 @@ return [
     | The classifiers every new post's photo, video or GIF is shown to
     | (docs/architecture/content-rating.md): each a container binding of a
     | MediaContentClassifier, and its mode — 'shadow' (recorded, deciding
-    | nothing) or 'active'. None by default, and with none nothing is queued.
+    | nothing) or 'active'. With none nothing is queued.
     |
     |   ['classifier' => SomeClassifier::class, 'mode' => 'shadow']
     |
     */
 
     'classification' => [
-        'classifiers' => [],
+        // OpenAI's moderation, in shadow mode while it is tried on real
+        // uploads: on wherever its key is set, and only there.
+        'classifiers' => filled(env('MEDIA_CLASSIFICATION_OPENAI_API_KEY'))
+            ? [['classifier' => OpenAiModerationClassifier::class, 'mode' => 'shadow']]
+            : [],
+
+        // OpenAI's moderation endpoint (OpenAiModerationClassifier): free,
+        // one request per photo or video frame. Its own key, apart from
+        // Translation AI's and Content Studio's, supplied in the target's
+        // .env alone.
+        'openai' => [
+            'api_key' => env('MEDIA_CLASSIFICATION_OPENAI_API_KEY'),
+            'model' => 'omni-moderation-latest',
+            'base_url' => 'https://api.openai.com/v1',
+            // Seconds, per request: an answer usually takes under a second.
+            'connect_timeout' => 5,
+            'timeout' => 30,
+            // Seconds for every frame of one asset together, well inside
+            // ClassifyMediaAssetJob's 900: past it no further frame is asked.
+            'total_timeout' => 300,
+        ],
+
         // How long a job waits for another run for the same asset to finish
         // before leaving the asset to it (ClassifyMediaAssetJob).
         'run_wait_seconds' => 120,

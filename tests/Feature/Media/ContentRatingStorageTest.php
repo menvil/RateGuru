@@ -147,9 +147,9 @@ it('keeps the provider\'s own answer only while it is small', function () {
     expect($record->raw['truncated'])->toBeTrue();
 });
 
-it('names the four categories that make a picture NSFW, and only those', function () {
+it('names the categories that make a picture NSFW, and only those: the four, and one score for all of them', function () {
     expect(collect(ContentCategory::cases())->filter->isNsfw()->map->value->values()->all())
-        ->toBe(['breast_exposed', 'genitals_exposed', 'sexual_activity', 'sex_toy']);
+        ->toBe(['breast_exposed', 'genitals_exposed', 'sexual_activity', 'sex_toy', 'sexual']);
 });
 
 it('drops a classification with its asset', function () {
