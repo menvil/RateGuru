@@ -1,0 +1,21 @@
+tests/Feature/Architecture/StagingPasswordTest.php
+  s_4b9dc6ab6b25d3::t_bda2ac8629e481 4-8,11-12,15,20-25
+infrastructure/config/nginx/rateguru-staging
+  s_4b9dc6ab6b25d3::t_bda2ac8629e481 55-60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "3c3e074432132e6e5ef5e412dca130cfc69b5184",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
