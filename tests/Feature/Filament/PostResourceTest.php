@@ -5,14 +5,17 @@ use App\Enums\ClassificationStatus;
 use App\Enums\ContentRating;
 use App\Enums\ContentRatingSource;
 use App\Enums\MediaVariantName;
+use App\Enums\ModerationActionType;
 use App\Enums\UserRole;
 use App\Filament\Resources\Posts\Pages\ListPosts;
 use App\Filament\Resources\Posts\PostResource;
 use App\Filament\Resources\Users\UserResource;
 use App\Filament\Support\AdminNavigationGroup;
 use App\Models\Category;
+use App\Models\MediaAsset;
 use App\Models\MediaClassification;
 use App\Models\MediaVariant;
+use App\Models\ModerationLog;
 use App\Models\Post;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -298,6 +301,12 @@ it('lets a moderator mark a post\'s picture SFW or NSFW from the viewer, over th
     expect($asset->content_rating)->toBe(ContentRating::Nsfw)
         ->and($asset->content_rating_source)->toBe(ContentRatingSource::Moderator)
         ->and($post->refresh()->content_rating)->toBe(ContentRating::Nsfw);
+
+    // Who said so, and what it was before, is in the moderation log.
+    $log = ModerationLog::query()->where('action', ModerationActionType::RateContent)->sole();
+    expect($log->target_type)->toBe(MediaAsset::class)
+        ->and($log->target_id)->toBe($asset->id)
+        ->and($log->metadata)->toBe(['from_rating' => 'sfw', 'from_source' => 'auto', 'to_rating' => 'nsfw']);
 
     // The rating given is not offered again; the other is.
     $page->assertSee('NSFW · by a moderator')

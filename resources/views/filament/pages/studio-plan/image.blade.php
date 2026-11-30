@@ -194,16 +194,16 @@
                         @if ($shownPhoto['details'] !== [])
                             <p class="rg-admin-studio__photo-details">{{ implode(' · ', $shownPhoto['details']) }}</p>
                         @endif
-                        @if (isset($shownPhoto['rating']))
-                            <p class="rg-admin-studio__photo-details">
-                                {{-- Over the classifiers': the rating already given by an administrator is not offered again. --}}
-                                @foreach (['sfw' => 'Mark SFW', 'nsfw' => 'Mark NSFW'] as $rating => $label)
-                                    @unless ($shownPhoto['ratedByModerator'] && $shownPhoto['rating'] === $rating)
-                                        <x-admin.ui.button size="sm" variant="ghost" x-bind:disabled="busy" wire:click="setPhotoContentRating('{{ $rating }}')" wire:loading.attr="disabled" wire:target="setPhotoContentRating" data-testid="studio-photo-rate-{{ $rating }}">{{ $label }}</x-admin.ui.button>
-                                    @endunless
-                                @endforeach
-                            </p>
-                        @endif
+                        <p class="rg-admin-studio__photo-details">
+                            <x-admin.content-rating-choices
+                                :rating="$shownPhoto['rating']"
+                                :by-moderator="$shownPhoto['ratedByModerator']"
+                                :call="fn (string $rating): string => 'setPhotoContentRating(\''.$rating.'\', '.$analysisImageId.')'"
+                                testid="studio-photo-rate"
+                                x-bind:disabled="busy"
+                                wire:target="setPhotoContentRating"
+                            />
+                        </p>
                     </div>
                     <x-admin.ui.button size="sm" icon="replace" x-bind:disabled="busy || replacing" x-on:click="replacing = true">Replace</x-admin.ui.button>
                     <x-admin.ui.icon-button size="sm" icon="trash-2" label="Remove from draft" x-bind:disabled="busy" wire:click="removePhoto" wire:loading.attr="disabled" wire:target="removePhoto" />

@@ -2,11 +2,11 @@
 
 namespace App\Filament\Resources\Posts\Pages;
 
-use App\Actions\Media\SetMediaContentRatingAction;
 use App\Actions\Moderation\ApprovePostAction;
 use App\Actions\Moderation\FinalizePostRemovalAction;
 use App\Actions\Moderation\HidePostAction;
 use App\Actions\Moderation\MarkUserTrustedAction;
+use App\Actions\Moderation\RateMediaContentAction;
 use App\Actions\Moderation\RejectPostAction;
 use App\Actions\Moderation\RestorePostAction;
 use App\Enums\ClassificationMode;
@@ -372,12 +372,12 @@ final class ListPosts extends Page
      * its media and every post showing it, and never changed by the
      * classifiers after.
      */
-    public function setContentRating(int $id, string $rating): void
+    public function setContentRating(mixed $id, mixed $rating): void
     {
-        $post = $this->find($id);
-        $rating = ContentRating::tryFrom($rating);
+        $post = is_int($id) || (is_string($id) && ctype_digit($id)) ? $this->find((int) $id) : null;
+        $rating = is_string($rating) ? ContentRating::tryFrom($rating) : null;
 
-        if ($post?->imageAsset === null || ! in_array($rating, [ContentRating::Sfw, ContentRating::Nsfw], true)) {
+        if ($post?->imageAsset === null || ! in_array($rating, ContentRating::moderatorChoices(), true)) {
             return;
         }
 
@@ -387,7 +387,14 @@ final class ListPosts extends Page
             return;
         }
 
-        app(SetMediaContentRatingAction::class)->handle($post->imageAsset, $rating, ContentRatingSource::Moderator);
+        try {
+            app(RateMediaContentAction::class)->handle($this->moderator(), $post->imageAsset, $rating);
+        } catch (CannotModeratePostException) {
+            $this->toast('You may not rate this post\'s picture.', tone: 'error');
+
+            return;
+        }
+
         $this->toast('“'.self::shortTitle($post).'” marked '.$rating->label());
     }
 

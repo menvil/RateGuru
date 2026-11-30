@@ -4,7 +4,7 @@ namespace App\Filament\Resources\StudioPlans\Concerns;
 
 use App\Actions\Import\ImportFromUrlAction;
 use App\Actions\Import\StoreImportedImageAction;
-use App\Actions\Media\SetMediaContentRatingAction;
+use App\Actions\Moderation\RateMediaContentAction;
 use App\Actions\Studio\RemoveStudioPlanImageAction;
 use App\Actions\Studio\RequestStudioImageAnalysisAction;
 use App\Actions\Studio\SetStudioPlanImageAction;
@@ -14,9 +14,11 @@ use App\Enums\ContentRatingSource;
 use App\Enums\ImageInputSource;
 use App\Enums\StudioPlanApprovalProblem;
 use App\Enums\StudioPlanPublicationMode;
+use App\Enums\StudioPlanStatus;
 use App\Exceptions\Import\ImportDomainBlockedException;
 use App\Exceptions\Import\UnsafeImportUrlException;
 use App\Exceptions\Import\UrlImportDisabledException;
+use App\Exceptions\Moderation\CannotModeratePostException;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
 use App\Exceptions\Studio\CannotRequestStudioImageAnalysisException;
 use App\Filament\Resources\StudioPlans\StudioActionPlan;
@@ -470,16 +472,39 @@ trait EditsStudioPlan
      * set on the photo, and on the post made from it, and never changed by
      * the classifiers after.
      */
-    public function setPhotoContentRating(string $rating): void
+    public function setPhotoContentRating(mixed $rating, mixed $photoId): void
     {
-        $rating = ContentRating::tryFrom($rating);
-        $photo = $this->planId !== 0 ? StudioPlan::query()->find($this->planId)?->imageAsset : null;
+        $rating = is_string($rating) ? ContentRating::tryFrom($rating) : null;
+        $plan = $this->planId !== 0 ? StudioPlan::query()->find($this->planId) : null;
 
-        if ($photo === null || ! in_array($rating, [ContentRating::Sfw, ContentRating::Nsfw], true)) {
+        if ($plan === null || ! in_array($rating, ContentRating::moderatorChoices(), true)) {
             return;
         }
 
-        app(SetMediaContentRatingAction::class)->handle($photo, $rating, ContentRatingSource::Moderator);
+        // The photo the editor showed, on a plan still being drafted: one
+        // replaced meanwhile, or a plan already approved or run, is not rated
+        // unseen — a post made from it would take the rating with no one
+        // having looked.
+        if ($plan->status !== StudioPlanStatus::Draft || $plan->image_asset_id === null || ! is_numeric($photoId) || (int) $photoId !== $plan->image_asset_id) {
+            $this->toast('The photo changed meanwhile, so nothing was rated.', 'error');
+
+            return;
+        }
+
+        if (! $this->admin()->can('manage-studio-plans')) {
+            $this->toast('You may not rate this photo.', 'error');
+
+            return;
+        }
+
+        try {
+            app(RateMediaContentAction::class)->handle($this->admin(), $plan->imageAsset, $rating);
+        } catch (CannotModeratePostException) {
+            $this->toast('You may not rate this photo.', 'error');
+
+            return;
+        }
+
         $this->toast('Photo marked '.$rating->label());
     }
 

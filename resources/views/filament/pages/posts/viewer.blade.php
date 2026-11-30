@@ -32,12 +32,13 @@
                 <p class="rg-admin-viewer__meta">
                     <x-admin.ui.badge :tone="$viewer['rating']['tone']">{{ $viewer['rating']['label'] }}</x-admin.ui.badge>
                     @if ($viewer['canRate'])
-                        {{-- A moderator's word, over the classifiers': the one already given is not offered again. --}}
-                        @foreach (['sfw' => 'Mark SFW', 'nsfw' => 'Mark NSFW'] as $rating => $label)
-                            @unless ($viewer['rating']['byModerator'] && $viewer['rating']['value'] === $rating)
-                                <x-admin.ui.button size="sm" variant="ghost" wire:click="setContentRating({{ $viewer['id'] }}, '{{ $rating }}')" wire:loading.attr="disabled" wire:target="setContentRating" data-testid="post-viewer-rate-{{ $rating }}">{{ $label }}</x-admin.ui.button>
-                            @endunless
-                        @endforeach
+                        <x-admin.content-rating-choices
+                            :rating="$viewer['rating']['value']"
+                            :by-moderator="$viewer['rating']['byModerator']"
+                            :call="fn (string $rating): string => 'setContentRating('.$viewer['id'].', \''.$rating.'\')'"
+                            testid="post-viewer-rate"
+                            wire:target="setContentRating"
+                        />
                     @endif
                     @foreach ($viewer['classifiers'] as $line)
                         <span>{{ $line }}</span>@if (! $loop->last)<span aria-hidden="true"> · </span>@endif

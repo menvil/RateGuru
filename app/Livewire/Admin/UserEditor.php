@@ -351,6 +351,7 @@ final class UserEditor extends Component
             ModerationActionType::HidePost, ModerationActionType::HideComment => ['eye-off', 'danger', $subject.' hidden'],
             ModerationActionType::RestorePost, ModerationActionType::RestoreComment => ['eye', 'default', $subject.' restored'],
             ModerationActionType::FinalizePostRemoval, ModerationActionType::FinalizeCommentRemoval => ['lock', 'danger', 'Removal of '.Str::lower((string) $subject).' finalized'],
+            ModerationActionType::RateContent => ['image', 'default', 'Picture rated'],
         };
 
         $isAboutThePerson = $subject === null;
