@@ -36,37 +36,7 @@ function nightwatchConfigWithoutEnvironment(array $set = []): array
         'NIGHTWATCH_INGEST_CONNECTION_TIMEOUT', 'NIGHTWATCH_INGEST_EVENT_BUFFER',
     ];
 
-    $saved = [];
-
-    foreach ($keys as $key) {
-        $saved[$key] = [$_SERVER[$key] ?? null, $_ENV[$key] ?? null, getenv($key)];
-        unset($_SERVER[$key], $_ENV[$key]);
-        putenv($key);
-    }
-
-    foreach ($set as $key => $value) {
-        $_SERVER[$key] = $_ENV[$key] = $value;
-    }
-
-    try {
-        return require base_path('config/nightwatch.php');
-    } finally {
-        foreach (array_keys($set) as $key) {
-            unset($_SERVER[$key], $_ENV[$key]);
-        }
-
-        foreach ($saved as $key => [$server, $env, $put]) {
-            if ($server !== null) {
-                $_SERVER[$key] = $server;
-            }
-            if ($env !== null) {
-                $_ENV[$key] = $env;
-            }
-            if ($put !== false) {
-                putenv("{$key}={$put}");
-            }
-        }
-    }
+    return configFileWithEnvironment('nightwatch', $keys, $set);
 }
 
 it('keeps Nightwatch disabled for the whole test suite', function () {
