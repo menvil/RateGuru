@@ -2,24 +2,36 @@
     The notice that the site measures visits, on the home page only and only
     until it is dismissed (MeasurementChoice::NOTICE_COOKIE). It is there to
     be found, not to be noticed: muted text, a quiet OK, nothing dimmed
-    behind it, and it takes room the photos do not use whenever there is
-    some. On a screen wide enough to leave a margin beside the page it sits
-    in the margin's bottom corner, clear of the page; on a narrower desktop
-    it covers the foot of the sidebar, its page links; on a narrower screen
-    with room beside the feed — a phone turned sideways, its photos no wider
-    than the screen is tall — it stands in that room. Without any, it is one
-    slim line at the bottom of a phone, or a small card in the bottom corner
-    of a tablet. OK, or Settings — which opens the switch on the Cookies
-    page — remembers it for a year. Never on a game: nothing comes between a
-    visitor and the game.
+    behind it, one line where it fits and two where it does not, never a
+    tall box, and it covers neither the photos nor any link.
+
+    Two places, one shown at a time:
+    - "floating", fixed to the screen. On a screen wide enough to leave a
+      margin beside the page (120rem, 1920px, and up) it sits in that
+      margin's bottom corner, as wide as the margin allows up to one line.
+      On a phone turned sideways — its photos no wider than the screen is
+      tall — it stands in the room beside the feed. Otherwise it is one slim
+      line at the bottom of a phone, or a small card in the bottom corner of
+      a tablet. Hidden on a narrower desktop, where the sidebar holds it.
+    - "sidebar", in the sidebar's flow right above its page links, on a
+      desktop narrower than that: it takes the sidebar's empty room and,
+      being in the flow, never lies over a link.
+
+    OK in either closes both; OK, or Settings — which opens the switch on the
+    Cookies page — remembers it for a year. Never on a game: nothing comes
+    between a visitor and the game.
 --}}
+@props(['place' => 'floating'])
 @use('App\Support\Privacy\MeasurementChoice')
+
+@php($inSidebar = $place === 'sidebar')
 
 <div
     x-data="{
         shown: true,
         room: null,
         remember() { document.cookie = '{{ MeasurementChoice::NOTICE_COOKIE }}=1; Max-Age={{ MeasurementChoice::LIFETIME_MINUTES * 60 }}; Path=/; SameSite=Lax'; },
+        close() { this.remember(); this.shown = false; this.$dispatch('rg-cookie-notice-closed'); },
         measure() {
             const feed = document.querySelector('[data-feed-column]');
             if (! feed || window.matchMedia('(min-width: 1024px)').matches) { this.room = null; return; }
@@ -28,30 +40,41 @@
             this.room = room >= 180 ? Math.floor(room) : null;
         },
     }"
-    x-init="
-        measure();
-        window.addEventListener('resize', () => measure());
-        const feed = document.querySelector('[data-feed-column]');
-        if (feed && window.ResizeObserver) { new ResizeObserver(() => measure()).observe(feed); }
-    "
+    @unless ($inSidebar)
+        x-init="
+            measure();
+            window.addEventListener('resize', () => measure());
+            const feed = document.querySelector('[data-feed-column]');
+            if (feed && window.ResizeObserver) { new ResizeObserver(() => measure()).observe(feed); }
+        "
+        x-bind:style="room !== null ? { insetInlineStart: '8px', insetInlineEnd: 'auto', width: (room - 16) + 'px', maxWidth: 'none', paddingInlineStart: '8px', paddingInlineEnd: '4px' } : {}"
+    @endunless
     x-show="shown"
-    x-bind:class="room !== null && 'flex-col items-stretch'"
-    x-bind:style="room !== null ? { insetInlineStart: '12px', insetInlineEnd: 'auto', width: (room - 24) + 'px', maxWidth: 'none', padding: '10px' } : {}"
-    class="fixed inset-x-2 bottom-2 z-[60] flex items-center gap-2 rounded-[9px] border border-rg-border bg-rg-card/95 py-1.5 ps-3 pe-1.5 sm:inset-x-auto sm:bottom-4 sm:start-4 sm:max-w-[330px] sm:rounded-[10px] sm:py-2 sm:ps-3 sm:pe-2 lg:start-[max(1rem,calc((100%-1440px)/2+1rem))] lg:bottom-5 lg:w-[208px] lg:max-w-none lg:flex-col lg:items-stretch lg:p-2.5 min-[120rem]:start-4 min-[120rem]:bottom-4"
+    x-on:rg-cookie-notice-closed.window="shown = false"
+    @class([
+        'border border-rg-border bg-rg-card',
+        'mb-3 hidden rounded-[9px] py-1.5 ps-2.5 pe-1.5 lg:block min-[120rem]:hidden' => $inSidebar,
+        'fixed inset-x-2 bottom-2 z-[60] rounded-[9px] bg-rg-card/95 py-1.5 ps-3 pe-1.5 sm:inset-x-auto sm:bottom-4 sm:start-4 sm:max-w-[330px] sm:rounded-[10px] sm:ps-3 sm:pe-2 lg:hidden min-[120rem]:block min-[120rem]:max-w-[min(440px,calc(50vw-752px))]' => ! $inSidebar,
+    ])
     role="region"
     aria-label="{{ __('ui.nav.cookies') }}"
-    data-testid="cookie-notice"
+    data-testid="{{ $inSidebar ? 'cookie-notice-sidebar' : 'cookie-notice' }}"
 >
-    <p class="min-w-0 flex-1 text-xs leading-snug text-rg-muted">
-        <span class="sm:hidden">{{ __('ui.cookie_notice.short') }}</span>
-        <span class="hidden sm:inline">{{ __('ui.cookie_notice.text') }}</span>
-        <a href="{{ route('pages.cookies') }}#cookie-settings" x-on:click="remember()" class="text-rg-text2 underline underline-offset-2 hover:text-rg-text" data-testid="cookie-notice-settings">{{ __('ui.cookie_notice.settings') }}</a>
+    {{-- OK closes the text's last line rather than standing beside it: the
+         text keeps the whole width, which is what holds it to two lines. --}}
+    <p class="text-xs leading-5 text-rg-muted">
+        @if ($inSidebar)
+            <span>{{ __('ui.cookie_notice.short') }}</span>
+        @else
+            <span class="sm:hidden min-[120rem]:inline" x-bind:class="room !== null && 'inline!'">{{ __('ui.cookie_notice.short') }}</span>
+            <span class="hidden sm:inline min-[120rem]:hidden" x-bind:class="room !== null && 'hidden!'">{{ __('ui.cookie_notice.text') }}</span>
+        @endif
+        <a href="{{ route('pages.cookies') }}#cookie-settings" x-on:click="remember()" class="text-rg-text2 underline underline-offset-2 hover:text-rg-text" data-testid="{{ $inSidebar ? 'cookie-notice-sidebar-settings' : 'cookie-notice-settings' }}">{{ __('ui.cookie_notice.settings') }}</a>
+        <button
+            type="button"
+            class="ms-1 inline-flex h-6 items-center rounded-[7px] border border-rg-border2 px-2.5 align-middle text-xs font-medium text-rg-text2 transition-colors hover:bg-rg-cardHover hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent focus-visible:ring-offset-2 focus-visible:ring-offset-rg-card"
+            x-on:click="close()"
+            data-testid="{{ $inSidebar ? 'cookie-notice-sidebar-ok' : 'cookie-notice-ok' }}"
+        >{{ __('ui.cookie_notice.ok') }}</button>
     </p>
-    <button
-        type="button"
-        x-bind:class="room !== null && 'self-end'"
-        class="h-7 shrink-0 rounded-[7px] border border-rg-border2 px-3 text-xs font-medium text-rg-text2 transition-colors hover:bg-rg-cardHover hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent focus-visible:ring-offset-2 focus-visible:ring-offset-rg-card lg:self-end"
-        x-on:click="remember(); shown = false"
-        data-testid="cookie-notice-ok"
-    >{{ __('ui.cookie_notice.ok') }}</button>
 </div>

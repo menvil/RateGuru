@@ -88,6 +88,20 @@ it('shows the cookie notice on the home page until it is dismissed, and on no ot
         ->get('/')->assertOk()->assertDontSee('data-testid="cookie-notice"', false);
 });
 
+it('gives the desktop sidebar its own cookie notice, right above its page links, and the phone menu none', function () {
+    $post = Post::factory()->published()->create();
+
+    $dom = livewireDom($this->get('/')->assertOk()->getContent());
+
+    expect($dom->query('//*[@data-testid="cookie-notice-sidebar"]')->length)->toBe(1)
+        ->and($dom->query('//aside[@data-testid="app-sidebar"]//*[@data-testid="cookie-notice-sidebar"]')->length)->toBe(1)
+        ->and($dom->query('//aside[@data-testid="app-sidebar"]//*[@data-testid="cookie-notice-sidebar"]/parent::div/following-sibling::div[1]//a[contains(@href, "/contact")]')->length)->toBe(1);
+
+    $this->get(route('posts.show', $post))->assertOk()->assertDontSee('data-testid="cookie-notice-sidebar"', false);
+    $this->withUnencryptedCookie(MeasurementChoice::NOTICE_COOKIE, '1')
+        ->get('/')->assertOk()->assertDontSee('data-testid="cookie-notice-sidebar"', false);
+});
+
 it('opens the Cookies page’s switch the way the browser left it', function () {
     $this->get(route('pages.cookies'))->assertSee('measuring: true', false);
     $this->withCookie(MeasurementChoice::MEASUREMENT_COOKIE, 'off')

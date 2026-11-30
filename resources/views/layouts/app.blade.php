@@ -30,6 +30,9 @@
             // header, the navigation, the search and the post panel, and keeps
             // the sign-in dialog and the toasts.
             $focused = (bool) ($focused ?? false);
+            // That the site measures visits: on the home page only, until it is
+            // dismissed. The sidebar holds it on a narrower desktop.
+            $cookieNoticeDue = request()->routeIs('feed') && ! \App\Support\Privacy\MeasurementChoice::noticeSeen(request());
         @endphp
         <div
             class="min-h-screen"
@@ -492,8 +495,7 @@
             </div>
         </div>
 
-        {{-- That the site measures visits: on the home page only, until it is dismissed. --}}
-        @if (request()->routeIs('feed') && ! \App\Support\Privacy\MeasurementChoice::noticeSeen(request()))
+        @if ($cookieNoticeDue)
             <x-cookie-notice />
         @endif
 

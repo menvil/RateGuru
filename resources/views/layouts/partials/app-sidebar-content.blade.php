@@ -57,7 +57,20 @@
     </div>
 @endif
 
-<div class="mt-auto border-t border-rg-border pt-4 flex flex-wrap gap-x-3 gap-y-2 px-3 text-xs text-rg-muted">
+@if ($cookieNotice ?? false)
+    {{-- The cookie notice, on a narrower desktop, stands right above the page
+         links, in the flow: it takes the sidebar's empty room and never lies
+         over a link. Its holder keeps the auto margin that pushes the links
+         down, so they stay at the foot once the notice is closed. Sticky: on
+         a screen too short for the whole sidebar it waits at the foot of the
+         visible part, until scrolling brings it to its place. Only the
+         desktop sidebar passes it; the phone menu does not. --}}
+    <div class="sticky bottom-0 z-10 mt-auto">
+        <x-cookie-notice place="sidebar" />
+    </div>
+@endif
+
+<div @class(['border-t border-rg-border pt-4 flex flex-wrap gap-x-3 gap-y-2 px-3 text-xs text-rg-muted', 'mt-auto' => ! ($cookieNotice ?? false)])>
     <a href="{{ route('pages.about') }}" class="transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">{{ __('ui.nav.about') }}</a>
     <a href="{{ route('pages.terms') }}" class="transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">{{ __('ui.nav.terms') }}</a>
     <a href="{{ route('pages.privacy') }}" class="transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">{{ __('ui.nav.privacy') }}</a>
