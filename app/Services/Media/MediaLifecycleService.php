@@ -376,6 +376,11 @@ final class MediaLifecycleService
                 }
             }
 
+            // Moved before, a stray variant moved now: a public copy an earlier try could not delete is still to go.
+            if ($withdrawn) {
+                $deleted = $this->deletePublicLeftovers($fresh) && $deleted;
+            }
+
             return $deleted;
         } finally {
             $lock->release();

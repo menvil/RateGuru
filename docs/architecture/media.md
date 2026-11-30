@@ -1061,7 +1061,7 @@ so does one whose purge lock is held. A public copy whose deletion failed
 after the rows moved is deleted on a later call — its place is the withdrawn
 path less `media/withdrawn/`, on the public disk — and the call says false
 until it is gone. A variant a run wrote to the public disk after its picture
-moved, having read the asset before, is moved by the next call too. `media:withdraw-removed` (daily) reconciles both ways: it
+moved, having read the asset before, is moved by the next call too, which also deletes a public copy an earlier call left behind. `media:withdraw-removed` (daily) reconciles both ways: it
 takes off whatever is still public of posts out of view — those decided
 before pictures moved at once, and any whose move failed or found the lock
 held — and puts back the withdrawn picture of a published post whose move

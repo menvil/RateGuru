@@ -167,6 +167,40 @@ it('leaves a browser another account is known by too as it is, so that account k
     expect(rowsNamingBrowser($shared))->toBe([...$before, 'account_browsers' => 1]);
 });
 
+it('forgets a shared browser once the last living account it was shared with is deleted too', function () {
+    $member = User::factory()->create();
+    $housemate = User::factory()->create();
+    $shared = hash('sha256', 'family-computer');
+    browserPlayed($shared, claimedBy: $member);
+    browserPlayed($shared, claimedBy: $housemate);
+
+    app(AnonymizeUserAccountAction::class)->execute($member);
+    $keptForTheHousemate = rowsNamingBrowser($shared);
+
+    app(AnonymizeUserAccountAction::class)->execute($housemate);
+
+    expect($keptForTheHousemate)->not->toBe([])
+        ->and(rowsNamingBrowser($shared))->toBe([]);
+});
+
+it('leaves a browser as it is while another account\'s game events carry it', function () {
+    $member = User::factory()->create();
+    $housemate = User::factory()->create();
+    $shared = hash('sha256', 'family-computer');
+    ['attempt' => $attempt] = browserPlayed($shared, claimedBy: $member);
+    // The housemate went on, signed in, with a game the browser had begun: only the events name them.
+    (new GameEvent)->forceFill([
+        'game_id' => $attempt->game_id, 'version_id' => $attempt->version_id, 'attempt_id' => null, 'assignment_id' => null,
+        'audience' => GameAudience::Authenticated, 'user_id' => $housemate->id,
+        'visitor_hash' => $shared, 'type' => GameEventType::ShareClicked, 'occurred_at' => '2026-11-15 11:00:00',
+    ])->save();
+    $before = rowsNamingBrowser($shared);
+
+    app(AnonymizeUserAccountAction::class)->execute($member);
+
+    expect(rowsNamingBrowser($shared))->toBe($before);
+});
+
 it('writes the new hash only where Analytics keeps one', function () {
     $member = User::factory()->create();
     $hash = hash('sha256', 'members-browser');

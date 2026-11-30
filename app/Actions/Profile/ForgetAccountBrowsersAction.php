@@ -12,6 +12,7 @@ use App\Models\GameAssignment;
 use App\Models\GameAttempt;
 use App\Models\GameEvent;
 use App\Models\TrafficVisit;
+use App\Models\User;
 use App\Support\Analytics\AnalyticsVisitRow;
 
 /**
@@ -35,7 +36,9 @@ use App\Support\Analytics\AnalyticsVisitRow;
  *
  * Not a browser another account is known by too — a computer two people
  * share: its history is that account's as much, and the hash stays, so the
- * account still finds its own visits and plays.
+ * account still finds its own visits and plays. Only a living account keeps
+ * it so: once the last of them is deleted too, the browser is forgotten,
+ * the rows of the accounts deleted before with it.
  *
  * Runs inside the caller's transaction (AnonymizeUserAccountAction), on the
  * account it has locked, before the tracker's own links to the account are
@@ -64,10 +67,14 @@ final class ForgetAccountBrowsersAction
             return [];
         }
 
+        // A deleted account's tracker links are gone already; its attempts and events keep its id, and must not hold the browser.
+        $living = User::query()->select('id')->whereKeyNot($userId)->whereNull('anonymized_at');
+
         $shared = array_merge(
             AccountBrowser::query()->whereIn('visitor_hash', $hashes)->where('user_id', '!=', $userId)->pluck('visitor_hash')->all(),
             AccountAttribution::query()->whereIn('visitor_hash', $hashes)->where('user_id', '!=', $userId)->pluck('visitor_hash')->all(),
-            GameAttempt::query()->whereIn('visitor_hash', $hashes)->whereNotNull('user_id')->where('user_id', '!=', $userId)->pluck('visitor_hash')->all(),
+            GameAttempt::query()->whereIn('visitor_hash', $hashes)->whereIn('user_id', $living)->pluck('visitor_hash')->all(),
+            GameEvent::query()->whereIn('visitor_hash', $hashes)->whereIn('user_id', $living)->pluck('visitor_hash')->all(),
         );
 
         return array_values(array_diff($hashes, $shared));

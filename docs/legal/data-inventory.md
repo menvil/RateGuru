@@ -55,10 +55,13 @@ one, the line says so.
   and reset tokens deleted; the avatar's files purged after 7 days. Kept and
   shown as "Deleted user": posts, comments, votes, reports, post media, game
   plays (with their user), attribution (browser hash emptied), activity days
-  (400 days), moderation logs. The hash of each browser the account was
-  known by is replaced everywhere it is kept — games, visits, Analytics —
-  with a new random one, so the visitor cookie left in the browser no longer
-  leads to the account's history; counts are unchanged.
+  (400 days), moderation logs. The hash of each browser only this account
+  was known by is replaced everywhere it is kept — games, visits, Analytics —
+  with a new random one, so the visitor cookie left in that browser no longer
+  leads to the account's history; counts are unchanged. A browser another
+  living account is known by too (a shared computer) keeps its hash, so that
+  account keeps its own history; it is replaced once the last such account is
+  deleted.
 - **No self-service data export** exists.
 - **Sign-up and last visit place** (`app/Actions/Users/RecordMemberPlaceAction.php`,
   `app/Support/Privacy/IpAddressHash.php`): country and city from the local IP
@@ -89,9 +92,14 @@ one, the line says so.
 - **Notifications**: kept until the account is deleted — no purge.
 - **Reports** (reason and free-text message) and **moderation logs**: kept
   indefinitely, staff only. No dedicated DMCA flow: copyright is a report
-  reason. Once a moderator hides or rejects a post, its picture leaves the
-  public disk at once (`MediaLifecycleService::withdraw()`), kept privately —
-  moderators still see it — until the post is restored or purged.
+  reason. Once a moderator hides or rejects a post, its picture is queued to
+  leave the public disk as the decision commits
+  (`MediaLifecycleService::withdraw()`), kept privately — moderators still see
+  it — until the post is restored or purged. Its public address answers until
+  that job runs, while a video is still being processed, while another post
+  still shows the picture, or, should the move fail, until the daily
+  `media:withdraw-removed` moves it. Apart from that, a browser that already
+  saved the picture may show it from its own cache for up to a week.
 - **Contact form** (`app/Actions/Contact/SendContactMessageAction.php`): name,
   email, subject and message mailed to the admins; not stored in a table, but
   held in the queue and, should delivery fail, in `failed_jobs` — pruned after

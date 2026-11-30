@@ -27,6 +27,7 @@ use App\Models\Post;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
 use App\Models\User;
+use App\Services\Media\MediaLifecycleService;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/locale', ChangeLocaleController::class)->name('locale.change')->middleware('throttle:10,1');
@@ -83,7 +84,7 @@ Route::get('/games/{game}/preview', PreviewGame::class)
 // The picture of a post a moderator took out of view, for moderators alone:
 // off the public disk, so its public address no longer answers.
 Route::get('/moderation/withdrawn-media/{path}', WithdrawnMediaController::class)
-    ->where('path', '.+')
+    ->where('path', preg_quote(MediaLifecycleService::WITHDRAWN_DIRECTORY, '#').'/.+')
     ->middleware(['auth', 'can:moderate-content'])
     ->name('moderation.withdrawn-media');
 

@@ -23,7 +23,10 @@ use App\Services\Media\MediaStoreRequest;
 use App\Services\Media\NormalizedImage;
 use App\Services\Media\StoredMedia;
 use App\Support\Media\PostImagePresenter;
+use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -420,4 +423,37 @@ it('moves a variant written to the public disk after its picture was withdrawn, 
 
     expect($late->fresh()->disk)->toBe((string) config('media.disks.private'))
         ->and(Storage::disk('public')->exists('media/post-images/2026/11/pic-late.jpg'))->toBeFalse();
+});
+
+it('deletes a public copy an earlier withdrawal left behind when it moves a stray variant', function () {
+    $post = postWithPublicFiles('published');
+    app(HidePostAction::class)->handle($this->admin, $post, 'Reported.');
+    $asset = MediaAsset::query()->findOrFail($post->image_asset_id);
+    // The master's public copy an earlier try could not delete, and a variant written since.
+    Storage::disk('public')->put('media/post-images/2026/11/pic.jpg', 'master');
+    Storage::disk('public')->put('media/post-images/2026/11/pic-late.jpg', 'late');
+    MediaVariant::factory()->create(['media_asset_id' => $asset->id, 'name' => MediaVariantName::cases()[1], 'disk' => 'public', 'path' => 'media/post-images/2026/11/pic-late.jpg']);
+
+    expect(app(MediaLifecycleService::class)->withdraw($asset))->toBeTrue()
+        ->and(Storage::disk('public')->exists('media/post-images/2026/11/pic.jpg'))->toBeFalse()
+        ->and(Storage::disk('public')->exists('media/post-images/2026/11/pic-late.jpg'))->toBeFalse();
+});
+
+it('goes on moderating when the queue refuses the picture\'s move, and reports it', function () {
+    Exceptions::fake();
+    Event::listen(JobProcessing::class, function (JobProcessing $event): void {
+        if ($event->job->resolveName() === ReconcilePostPictureJob::class) {
+            throw new RuntimeException('The queue is down.');
+        }
+    });
+    $hidden = postWithPublicFiles('published');
+    $finalised = Post::factory()->hidden()->withImage('media/post-images/2026/11/other.jpg')->create();
+
+    app(HidePostAction::class)->handle($this->admin, $hidden, 'Reported.');
+    app(FinalizePostRemovalAction::class)->handle($this->admin, $finalised, 'Spam.');
+
+    expect($hidden->fresh()->status)->toBe(PostStatus::Hidden)
+        ->and($finalised->fresh()->moderation_removed_at)->not->toBeNull()
+        ->and(MediaAsset::query()->findOrFail($hidden->image_asset_id)->disk)->toBe('public');
+    Exceptions::assertReported(fn (RuntimeException $exception): bool => $exception->getMessage() === 'The queue is down.');
 });
