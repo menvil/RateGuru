@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Profile;
 
+use App\Enums\FeedContentMode;
 use App\Enums\ProfileActivityVisibility;
 use App\Livewire\Concerns\ShowsAPageThatExists;
 use App\Models\Post;
@@ -41,6 +42,10 @@ final class ProfilePage extends Component
     #[Url]
     public string $tab = 'posts';
 
+    /** Which posts it shows by their picture's rating (FeedContentMode), as the feed does. */
+    #[Url(as: 'mode', except: '')]
+    public string $mode = '';
+
     public function mount(string $username): void
     {
         // Tombstoned accounts have no public profile: the route 404s both
@@ -79,7 +84,11 @@ final class ProfilePage extends Component
     /** @return LengthAwarePaginator<int, Post> */
     public function getPostsProperty(): LengthAwarePaginator
     {
-        return $this->pageThatExists(fn () => app(UserPublicPostsQuery::class)->forProfile($this->profileUser));
+        // The owner sees every post of theirs, whatever the mode: their own
+        // profile never hides what they posted.
+        $mode = auth()->id() === $this->profileUser->id ? FeedContentMode::All : FeedContentMode::fromQuery($this->mode);
+
+        return $this->pageThatExists(fn () => app(UserPublicPostsQuery::class)->forProfile($this->profileUser, contentMode: $mode));
     }
 
     /**

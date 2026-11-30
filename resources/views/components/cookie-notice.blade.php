@@ -76,7 +76,7 @@
         <span class="whitespace-nowrap"><a href="{{ route('pages.cookies') }}#cookie-settings" x-on:click="remember()" class="text-rg-text2 underline underline-offset-2 hover:text-rg-text" data-testid="{{ $inSidebar ? 'cookie-notice-sidebar-settings' : 'cookie-notice-settings' }}">{{ __('ui.cookie_notice.settings') }}</a>
         <button
             type="button"
-            class="ms-0.5 inline-flex h-6 items-center rounded-[7px] border border-rg-border2 px-2 align-middle text-xs font-medium text-rg-text2 transition-colors hover:bg-rg-cardHover hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent focus-visible:ring-offset-2 focus-visible:ring-offset-rg-card"
+            class="ms-0.5 inline-flex h-6 items-center rounded-[7px] border border-transparent bg-rg-accent px-2 align-middle text-xs font-semibold text-rg-onAccent transition-colors hover:bg-rg-accentHover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent focus-visible:ring-offset-2 focus-visible:ring-offset-rg-card"
             x-bind:class="room !== null && 'text-[11px]!'"
             x-on:click="close()"
             data-testid="{{ $inSidebar ? 'cookie-notice-sidebar-ok' : 'cookie-notice-ok' }}"

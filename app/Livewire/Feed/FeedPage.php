@@ -45,6 +45,14 @@ class FeedPage extends Component
     #[Url(as: 'feed', except: null)]
     public ?string $feed = null;
 
+    /**
+     * Which posts it shows by their picture's rating: all, sfw or nsfw
+     * (FeedContentMode); none given, or anything else, is the configured
+     * default.
+     */
+    #[Url(as: 'mode', except: '')]
+    public string $mode = '';
+
     public ?int $selectedPostId = null;
 
     public ?string $deleteError = null;

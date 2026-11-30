@@ -38,8 +38,8 @@ The post's rating is its media's, kept in step:
 - a post made later takes its asset's rating when it is made;
 - a post whose asset is gone keeps the rating it had.
 
-The index the SFW mode's filter needs comes with that filter: built
-concurrently, and shaped by its query.
+Feeds and profiles show posts by their rating (see "Viewing by rating"),
+through partial indexes shaped by those queries.
 
 ## Every classifier's answer
 
@@ -299,6 +299,30 @@ classifiers. A moderator's rating replaces anyone's.
 **A post made from a stored photo** (Content Studio's) takes the photo's
 rating when it is made, under the same lock that keeps the photo from being
 rated between.
+
+## Viewing by rating
+
+A feed (home, a tag, a category, a search, Following) and a profile show the
+posts of one content mode (`App\Enums\FeedContentMode`):
+
+| Mode | Shows |
+|---|---|
+| `nsfw` | posts rated NSFW, and those not rated yet: a doubtful case is NSFW |
+| `sfw` | posts rated SFW only |
+| `all` | every post |
+
+- **The default** is `feed.content_mode` (`nsfw`).
+- **Another mode:** a page asks for it with `?mode=all`, `?mode=sfw` or
+  `?mode=nsfw`. Anything else is the default. The feed keeps the mode in its
+  address while it is looked through, its strong posts in other languages
+  included.
+- **A profile** is shown in the visitor's mode, but its owner always sees
+  every post of their own.
+- **A setting per member** is to come; for now the mode is the page's.
+- **Indexes:** on PostgreSQL each narrowing mode has a partial index of its
+  published posts, newest first (`content_rating = 'sfw'` and `<> 'sfw'`),
+  which its query is written to match. Elsewhere there is one index by status,
+  rating and date.
 
 ## Where it shows
 
