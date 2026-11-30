@@ -341,4 +341,22 @@ return [
         'reporting' => 'Nahlašuješ příliš rychle. Zkus to prosím později.',
         'uploading' => 'Nahráváš příliš rychle. Zkus to prosím později.',
     ],
+    'cookie_notice' => [
+        'text' => 'Používáme cookies k počítání návštěv.',
+        'short' => 'Cookies nám pomáhají počítat návštěvy.',
+        'settings' => 'Nastavení',
+        'ok' => 'OK',
+    ],
+    'cookie_settings' => [
+        'back' => 'Zpět',
+        'failed' => 'Vaše volba se neuložila. Zkuste to znovu.',
+        'title' => 'Nastavení cookies',
+        'necessary' => 'Nezbytné',
+        'necessary_hint' => 'Přihlášení, zabezpečení, váš jazyk a motiv a rozlišení lidí od botů.',
+        'always_on' => 'Vždy zapnuté',
+        'measurement' => 'Měření',
+        'measurement_hint' => 'Počítání návštěv a toho, které odkazy nebo reklamy vás sem přivedly, pomocí cookie na jeden rok. Nic nesdílíme s analytickými společnostmi.',
+        'on' => 'Měření je zapnuté.',
+        'off' => 'Měření je pro tento prohlížeč vypnuté: cookie návštěvníka vydrží jen do zavření prohlížeče a vaše návštěvy stránek webu se nezaznamenávají. Rozlišení lidí od botů zůstává zapnuté.',
+    ],
 ];

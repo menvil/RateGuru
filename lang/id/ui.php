@@ -341,4 +341,22 @@ return [
         'reporting' => 'Kamu melapor terlalu cepat. Silakan coba lagi nanti.',
         'uploading' => 'Kamu mengunggah terlalu cepat. Silakan coba lagi nanti.',
     ],
+    'cookie_notice' => [
+        'text' => 'Kami menggunakan cookie untuk menghitung kunjungan.',
+        'short' => 'Cookie membantu kami menghitung kunjungan.',
+        'settings' => 'Pengaturan',
+        'ok' => 'OK',
+    ],
+    'cookie_settings' => [
+        'back' => 'Kembali',
+        'failed' => 'Pilihan Anda tidak tersimpan. Coba lagi.',
+        'title' => 'Pengaturan cookie',
+        'necessary' => 'Wajib',
+        'necessary_hint' => 'Masuk, keamanan, bahasa dan tema Anda, serta membedakan manusia dari bot.',
+        'always_on' => 'Selalu aktif',
+        'measurement' => 'Pengukuran',
+        'measurement_hint' => 'Menghitung kunjungan dan tautan atau iklan mana yang membawa Anda ke sini, dengan cookie selama satu tahun. Tidak ada yang dibagikan dengan perusahaan analitik.',
+        'on' => 'Pengukuran aktif.',
+        'off' => 'Pengukuran nonaktif untuk browser ini: cookie pengunjung hanya bertahan sampai Anda menutup browser, dan kunjungan Anda ke halaman situs tidak dicatat. Pembedaan manusia dari bot tetap aktif.',
+    ],
 ];

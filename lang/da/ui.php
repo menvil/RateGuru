@@ -341,4 +341,22 @@ return [
         'reporting' => 'Du anmelder for hurtigt. Prøv igen senere.',
         'uploading' => 'Du uploader for hurtigt. Prøv igen senere.',
     ],
+    'cookie_notice' => [
+        'text' => 'Vi bruger cookies til at tælle besøg.',
+        'short' => 'Cookies hjælper os med at tælle besøg.',
+        'settings' => 'Indstillinger',
+        'ok' => 'OK',
+    ],
+    'cookie_settings' => [
+        'back' => 'Tilbage',
+        'failed' => 'Dit valg blev ikke gemt. Prøv igen.',
+        'title' => 'Cookieindstillinger',
+        'necessary' => 'Nødvendige',
+        'necessary_hint' => 'Login, sikkerhed, dit sprog og tema og at skelne mennesker fra bots.',
+        'always_on' => 'Altid slået til',
+        'measurement' => 'Måling',
+        'measurement_hint' => 'Optælling af besøg og hvilke links eller annoncer der bragte dig hertil, med en cookie i et år. Intet deles med analysefirmaer.',
+        'on' => 'Måling er slået til.',
+        'off' => 'Måling er slået fra i denne browser: besøgscookien gælder kun, til du lukker browseren, og dine besøg på sidens sider registreres ikke. At skelne mennesker fra bots er stadig slået til.',
+    ],
 ];

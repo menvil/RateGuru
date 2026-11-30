@@ -343,4 +343,22 @@ return [
         'reporting' => 'Pranešate per greitai. Bandykite dar kartą vėliau.',
         'uploading' => 'Įkeliate per greitai. Bandykite dar kartą vėliau.',
     ],
+    'cookie_notice' => [
+        'text' => 'Naudojame slapukus apsilankymams skaičiuoti.',
+        'short' => 'Slapukai padeda mums skaičiuoti apsilankymus.',
+        'settings' => 'Nustatymai',
+        'ok' => 'Gerai',
+    ],
+    'cookie_settings' => [
+        'back' => 'Atgal',
+        'failed' => 'Jūsų pasirinkimas neišsaugotas. Bandykite dar kartą.',
+        'title' => 'Slapukų nustatymai',
+        'necessary' => 'Būtinieji',
+        'necessary_hint' => 'Prisijungimas, saugumas, jūsų kalba ir tema bei žmonių atskyrimas nuo robotų.',
+        'always_on' => 'Visada įjungti',
+        'measurement' => 'Matavimas',
+        'measurement_hint' => 'Apsilankymų skaičiavimas ir kokios nuorodos ar reklamos jus čia atvedė, naudojant vienerių metų slapuką. Su analitikos įmonėmis niekuo nesidalijame.',
+        'on' => 'Matavimas įjungtas.',
+        'off' => 'Matavimas šioje naršyklėje išjungtas: lankytojo slapukas galioja tik iki naršyklės uždarymo, o jūsų apsilankymai svetainės puslapiuose neįrašomi. Žmonių atskyrimas nuo robotų lieka įjungtas.',
+    ],
 ];

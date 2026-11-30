@@ -341,4 +341,22 @@ return [
         'reporting' => '您举报的速度太快了，请稍后再试。',
         'uploading' => '您上传的速度太快了，请稍后再试。',
     ],
+    'cookie_notice' => [
+        'text' => '我们使用 Cookie 统计访问量。',
+        'short' => 'Cookie 帮助我们统计访问量。',
+        'settings' => '设置',
+        'ok' => '好的',
+    ],
+    'cookie_settings' => [
+        'back' => '返回',
+        'failed' => '你的选择未能保存，请重试。',
+        'title' => 'Cookie 设置',
+        'necessary' => '必要',
+        'necessary_hint' => '登录、安全、你的语言和主题，以及区分真人与机器人。',
+        'always_on' => '始终开启',
+        'measurement' => '统计',
+        'measurement_hint' => '使用有效期一年的 Cookie 统计访问量，以及是哪些链接或广告把你带到这里。不会与任何分析公司共享。',
+        'on' => '统计已开启。',
+        'off' => '此浏览器的统计已关闭：访客 Cookie 只保留到你关闭浏览器为止，你访问本站页面的记录不会被保存。区分真人与机器人仍然开启。',
+    ],
 ];

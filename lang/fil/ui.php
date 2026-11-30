@@ -341,4 +341,22 @@ return [
         'reporting' => 'Masyadong mabilis ang iyong pag-report. Pakisubukang muli mamaya.',
         'uploading' => 'Masyadong mabilis ang iyong pag-upload. Pakisubukang muli mamaya.',
     ],
+    'cookie_notice' => [
+        'text' => 'Gumagamit kami ng cookies para bilangin ang mga pagbisita.',
+        'short' => 'Tumutulong ang cookies sa pagbilang ng pagbisita.',
+        'settings' => 'Mga setting',
+        'ok' => 'OK',
+    ],
+    'cookie_settings' => [
+        'back' => 'Bumalik',
+        'failed' => 'Hindi na-save ang pinili mo. Subukan muli.',
+        'title' => 'Mga setting ng cookie',
+        'necessary' => 'Kailangan',
+        'necessary_hint' => 'Pag-sign in, seguridad, ang iyong wika at tema, at pagkilala sa tao mula sa bot.',
+        'always_on' => 'Laging naka-on',
+        'measurement' => 'Pagsukat',
+        'measurement_hint' => 'Pagbilang ng mga pagbisita at kung aling link o ad ang nagdala sa iyo rito, gamit ang cookie na tatagal nang isang taon. Walang ibinabahagi sa mga kumpanya ng analytics.',
+        'on' => 'Naka-on ang pagsukat.',
+        'off' => 'Naka-off ang pagsukat sa browser na ito: tatagal lang ang cookie ng bisita hanggang isara mo ang browser, at hindi itinatala ang iyong mga pagbisita sa mga pahina ng site. Nananatiling naka-on ang pagkilala sa tao mula sa bot.',
+    ],
 ];

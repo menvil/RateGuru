@@ -102,7 +102,11 @@ one, the line says so.
   whatever the traffic switches say — and, while Record visits is on, on a
   paid click, a game arrival, signing up or in, and, with Record site visits,
   on the site's own pages. It links visits, game plays and, once the browser
-  signs in, the account (`account_browsers`).
+  signs in, the account (`account_browsers`). A visitor who turns
+  measurement off on the Cookies page keeps it for the session alone — the
+  one they hold is given back with no expiry at once — and the site's own
+  pages record no visit of theirs; a paid click and a game's plays still
+  count (`App\Support\Privacy\MeasurementChoice`).
 - **Visits** (`traffic_visits`, 400 days; `config/traffic.php`): channel,
   source, campaign, site, zone, creative, referring host, a hash of the
   network's click ID, the browser hash, device, country, region, city,
@@ -171,13 +175,17 @@ one, the line says so.
 | `XSRF-TOKEN` | the forms' CSRF token | as the session | first, readable by scripts |
 | `remember_web_…` | "Remember me" on a password sign-in | about 400 days | first, HttpOnly |
 | `locale` | a language the visitor chose | 1 year | first, HttpOnly, encrypted |
-| `rg_game_visitor` | game versions, visits and attribution (above) | 1 year | first, HttpOnly, encrypted |
+| `rg_game_visitor` | game versions, visits and attribution (above) | 1 year; the session once measurement is off | first, HttpOnly, encrypted |
+| `rg_cookie_notice` | the home page's note about cookies was closed | 1 year | first, written by the page's script |
+| `rg_measurement` | measurement turned off on the Cookies page | 1 year | first, HttpOnly, encrypted |
 | localStorage `rateguru.theme.preference` | light, dark or system theme | persistent | first |
 | localStorage `filament:*` | the admin panel's own layout (staff) | persistent | first |
 | Cloudflare Turnstile | on the sign-up forms, when configured | Cloudflare's | third |
 
 No analytics or advertising scripts, social SDKs or embeds; fonts are bundled.
-There is no consent mechanism.
+Measurement is on by default with a way out, not asked for first: a small
+note on the home page only — never on a game — says the site measures
+visits, and the Cookies page has the switch.
 
 ## Third parties
 

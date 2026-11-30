@@ -5,6 +5,7 @@ use App\Http\Controllers\Games\GameResultController;
 use App\Http\Controllers\Games\PlayGamePageController;
 use App\Http\Controllers\Games\ShareGameResultController;
 use App\Http\Controllers\Locale\ChangeLocaleController;
+use App\Http\Controllers\Privacy\MeasurementChoiceController;
 use App\Http\Controllers\Profile\ConnectedAccountController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Sharing\SharePostController;
@@ -82,6 +83,7 @@ Route::get('/about', [StaticPageController::class, 'about'])->name('pages.about'
 Route::get('/privacy', [StaticPageController::class, 'privacy'])->name('pages.privacy');
 Route::get('/terms', [StaticPageController::class, 'terms'])->name('pages.terms');
 Route::get('/cookies', [StaticPageController::class, 'cookies'])->name('pages.cookies');
+Route::post('/cookies/measurement', MeasurementChoiceController::class)->name('pages.cookies.measurement')->middleware('throttle:30,1');
 Route::get('/guidelines', [StaticPageController::class, 'guidelines'])->name('pages.guidelines');
 Route::get('/copyright', [StaticPageController::class, 'copyright'])->name('pages.copyright');
 Route::get('/contact', [StaticPageController::class, 'contact'])->name('pages.contact');

@@ -341,4 +341,22 @@ return [
         'reporting' => 'Þú ert að tilkynna of hratt. Reyndu aftur síðar.',
         'uploading' => 'Þú ert að hlaða upp of hratt. Reyndu aftur síðar.',
     ],
+    'cookie_notice' => [
+        'text' => 'Við notum vafrakökur til að telja heimsóknir.',
+        'short' => 'Vafrakökur hjálpa okkur að telja heimsóknir.',
+        'settings' => 'Stillingar',
+        'ok' => 'Í lagi',
+    ],
+    'cookie_settings' => [
+        'back' => 'Til baka',
+        'failed' => 'Valið þitt var ekki vistað. Reyndu aftur.',
+        'title' => 'Stillingar vafrakaka',
+        'necessary' => 'Nauðsynlegar',
+        'necessary_hint' => 'Innskráning, öryggi, tungumál og þema og að greina fólk frá vélmennum.',
+        'always_on' => 'Alltaf virkar',
+        'measurement' => 'Mæling',
+        'measurement_hint' => 'Talning heimsókna og hvaða tenglar eða auglýsingar færðu þig hingað, með vafraköku sem gildir í eitt ár. Engu er deilt með greiningarfyrirtækjum.',
+        'on' => 'Mæling er virk.',
+        'off' => 'Mæling er óvirk í þessum vafra: gestakakan gildir aðeins þar til þú lokar vafranum og heimsóknir þínar á síður vefsins eru ekki skráðar. Greining fólks frá vélmennum er áfram virk.',
+    ],
 ];

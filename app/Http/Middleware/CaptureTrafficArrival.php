@@ -11,6 +11,7 @@ use App\Services\Traffic\RequestSignals;
 use App\Support\Analytics\UtmTags;
 use App\Support\Games\Play\GameVisitorResolver;
 use App\Support\Observability\DomainLogger;
+use App\Support\Privacy\MeasurementChoice;
 use App\Support\Traffic\Capture\ArrivalToken;
 use App\Support\Traffic\Capture\ChannelClassifier;
 use App\Support\Traffic\Capture\TrafficArrival;
@@ -121,6 +122,11 @@ final class CaptureTrafficArrival
         }
 
         if (! $onGame && ! ($onSite && $flags['site'] && $request->acceptsHtml())) {
+            return false;
+        }
+
+        // A visitor who turned measurement off: the site's own pages record no visit of theirs (a game still counts its play).
+        if (! $onGame && MeasurementChoice::isOff($request)) {
             return false;
         }
 

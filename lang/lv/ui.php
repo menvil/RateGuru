@@ -344,4 +344,22 @@ return [
         'reporting' => 'Jūs ziņojat pārāk ātri. Lūdzu, mēģiniet vēlreiz vēlāk.',
         'uploading' => 'Jūs augšupielādējat pārāk ātri. Lūdzu, mēģiniet vēlreiz vēlāk.',
     ],
+    'cookie_notice' => [
+        'text' => 'Mēs izmantojam sīkdatnes apmeklējumu skaitīšanai.',
+        'short' => 'Sīkdatnes palīdz mums skaitīt apmeklējumus.',
+        'settings' => 'Iestatījumi',
+        'ok' => 'Labi',
+    ],
+    'cookie_settings' => [
+        'back' => 'Atpakaļ',
+        'failed' => 'Jūsu izvēle netika saglabāta. Mēģiniet vēlreiz.',
+        'title' => 'Sīkdatņu iestatījumi',
+        'necessary' => 'Nepieciešamās',
+        'necessary_hint' => 'Pieteikšanās, drošība, jūsu valoda un motīvs, kā arī cilvēku atšķiršana no robotiem.',
+        'always_on' => 'Vienmēr ieslēgtas',
+        'measurement' => 'Mērīšana',
+        'measurement_hint' => 'Apmeklējumu skaitīšana un tas, kuras saites vai reklāmas jūs šeit atveda, ar viena gada sīkdatni. Ar analītikas uzņēmumiem nekas netiek kopīgots.',
+        'on' => 'Mērīšana ir ieslēgta.',
+        'off' => 'Šajā pārlūkā mērīšana ir izslēgta: apmeklētāja sīkdatne saglabājas tikai līdz pārlūka aizvēršanai, un jūsu apmeklējumi vietnes lapās netiek reģistrēti. Cilvēku atšķiršana no robotiem paliek ieslēgta.',
+    ],
 ];

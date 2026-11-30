@@ -341,4 +341,22 @@ return [
         'reporting' => 'You are reporting too quickly. Please try again later.',
         'uploading' => 'You are uploading too quickly. Please try again later.',
     ],
+    'cookie_notice' => [
+        'text' => 'We use cookies to measure visits.',
+        'short' => 'Cookies help us measure visits.',
+        'settings' => 'Settings',
+        'ok' => 'OK',
+    ],
+    'cookie_settings' => [
+        'back' => 'Back',
+        'failed' => 'Your choice was not saved. Try again.',
+        'title' => 'Cookie settings',
+        'necessary' => 'Necessary',
+        'necessary_hint' => 'Signing in, security, your language and theme, and telling people from bots.',
+        'always_on' => 'Always on',
+        'measurement' => 'Measurement',
+        'measurement_hint' => 'Counting visits and which links or ads brought you here, with a one-year cookie. Nothing is shared with an analytics company.',
+        'on' => 'Measurement is on.',
+        'off' => 'Measurement is off for this browser: the visitor cookie lasts only until you close the browser, and your visits to the site’s pages are not recorded. Telling people from bots stays on.',
+    ],
 ];

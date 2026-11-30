@@ -341,4 +341,22 @@ return [
         'reporting' => 'Anda membuat laporan terlalu cepat. Sila cuba lagi kemudian.',
         'uploading' => 'Anda memuat naik terlalu cepat. Sila cuba lagi kemudian.',
     ],
+    'cookie_notice' => [
+        'text' => 'Kami menggunakan kuki untuk mengira lawatan.',
+        'short' => 'Kuki membantu kami mengira lawatan.',
+        'settings' => 'Tetapan',
+        'ok' => 'OK',
+    ],
+    'cookie_settings' => [
+        'back' => 'Kembali',
+        'failed' => 'Pilihan anda tidak disimpan. Cuba lagi.',
+        'title' => 'Tetapan kuki',
+        'necessary' => 'Perlu',
+        'necessary_hint' => 'Log masuk, keselamatan, bahasa dan tema anda, dan membezakan manusia daripada bot.',
+        'always_on' => 'Sentiasa aktif',
+        'measurement' => 'Pengukuran',
+        'measurement_hint' => 'Mengira lawatan dan pautan atau iklan yang membawa anda ke sini, dengan kuki selama setahun. Tiada apa-apa dikongsi dengan syarikat analitik.',
+        'on' => 'Pengukuran aktif.',
+        'off' => 'Pengukuran dimatikan untuk pelayar ini: kuki pelawat hanya kekal sehingga anda menutup pelayar, dan lawatan anda ke halaman tapak tidak direkodkan. Pembezaan manusia daripada bot kekal aktif.',
+    ],
 ];

@@ -341,4 +341,22 @@ return [
         'reporting' => 'Du rapporterar för snabbt. Försök igen senare.',
         'uploading' => 'Du laddar upp för snabbt. Försök igen senare.',
     ],
+    'cookie_notice' => [
+        'text' => 'Vi använder cookies för att räkna besök.',
+        'short' => 'Cookies hjälper oss att räkna besök.',
+        'settings' => 'Inställningar',
+        'ok' => 'OK',
+    ],
+    'cookie_settings' => [
+        'back' => 'Tillbaka',
+        'failed' => 'Ditt val sparades inte. Försök igen.',
+        'title' => 'Cookieinställningar',
+        'necessary' => 'Nödvändiga',
+        'necessary_hint' => 'Inloggning, säkerhet, ditt språk och tema samt att skilja människor från robotar.',
+        'always_on' => 'Alltid på',
+        'measurement' => 'Mätning',
+        'measurement_hint' => 'Räkna besök och vilka länkar eller annonser som tog dig hit, med en cookie som gäller i ett år. Inget delas med analysföretag.',
+        'on' => 'Mätning är på.',
+        'off' => 'Mätning är av i den här webbläsaren: besökscookien gäller bara tills du stänger webbläsaren, och dina besök på webbplatsens sidor registreras inte. Att skilja människor från robotar är fortfarande på.',
+    ],
 ];

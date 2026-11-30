@@ -341,4 +341,22 @@ return [
         'reporting' => 'Lähetät ilmoituksia liian nopeasti. Yritä myöhemmin uudelleen.',
         'uploading' => 'Lataat liian nopeasti. Yritä myöhemmin uudelleen.',
     ],
+    'cookie_notice' => [
+        'text' => 'Käytämme evästeitä käyntien laskemiseen.',
+        'short' => 'Evästeet auttavat meitä laskemaan käyntejä.',
+        'settings' => 'Asetukset',
+        'ok' => 'OK',
+    ],
+    'cookie_settings' => [
+        'back' => 'Takaisin',
+        'failed' => 'Valintaasi ei tallennettu. Yritä uudelleen.',
+        'title' => 'Evästeasetukset',
+        'necessary' => 'Välttämättömät',
+        'necessary_hint' => 'Kirjautuminen, turvallisuus, kielesi ja teemasi sekä ihmisten erottaminen boteista.',
+        'always_on' => 'Aina käytössä',
+        'measurement' => 'Mittaus',
+        'measurement_hint' => 'Käyntien laskeminen ja se, mitkä linkit tai mainokset toivat sinut tänne, vuoden evästeellä. Mitään ei jaeta analytiikkayritysten kanssa.',
+        'on' => 'Mittaus on käytössä.',
+        'off' => 'Mittaus on pois päältä tässä selaimessa: kävijäeväste säilyy vain selaimen sulkemiseen asti, eikä käyntejäsi sivuston sivuilla tallenneta. Ihmisten erottaminen boteista pysyy käytössä.',
+    ],
 ];
