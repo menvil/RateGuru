@@ -1840,13 +1840,6 @@ function restoreScratchDir(): string
 }
 
 /**
- * A fresh, uniquely named directory under the system temp directory, holding
- * the given subdirectories ('' is the directory itself). The test owns it and
- * removes it with removeScratchDir().
- *
- * @param  list<string>  $subdirectories
- */
-/**
  * A config file evaluated as a host without these environment variables
  * would evaluate it — gone from $_SERVER, $_ENV and the process environment
  * (getenv), every place Laravel's Env repository reads — and with $set given
@@ -1889,6 +1882,13 @@ function configFileWithEnvironment(string $file, array $keys, array $set = []): 
     }
 }
 
+/**
+ * A fresh, uniquely named directory under the system temp directory, holding
+ * the given subdirectories ('' is the directory itself). The test owns it and
+ * removes it with removeScratchDir().
+ *
+ * @param  list<string>  $subdirectories
+ */
 function makeScratchDir(string $prefix, array $subdirectories = [''], int $mode = 0o755): string
 {
     $dir = sys_get_temp_dir().'/'.$prefix.'-'.bin2hex(random_bytes(6));
