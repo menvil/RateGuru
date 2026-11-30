@@ -123,7 +123,7 @@ it('gives every field of the modal its own id and a label that points at it', fu
 
     expect($ids)->toContain(
         'modal-login-email', 'modal-login-password', 'modal-login-remember',
-        'modal-register-name', 'modal-register-email', 'modal-register-password', 'modal-register-password-confirmation',
+        'modal-register-name', 'modal-register-email', 'modal-register-password', 'modal-register-password-confirmation', 'modal-register-age-terms',
         'modal-forgot-password-email',
     )->and(array_unique($ids))->toHaveCount(count($ids));
 
@@ -133,7 +133,7 @@ it('gives every field of the modal its own id and a label that points at it', fu
         expect($target->length)->toBe(1, 'label for="'.$label->getAttribute('for').'" points at nothing');
     }
 
-    expect($xpath->query('.//label[@for]', $modal)->length)->toBe(8);
+    expect($xpath->query('.//label[@for]', $modal)->length)->toBe(9);
 });
 
 it('does not reuse the ids of the modal on the standalone pages', function (string $path, array $ids) {
@@ -214,9 +214,10 @@ it('has no tabs: the states are switched by the links inside the dialog', functi
         ->toBe("\$dispatch('open-auth-modal', { mode: 'register' })")
         ->and($xpath->evaluate('string(.//button[@data-testid="auth-switch-to-login"]/@*[name()="x-on:click"])', $modal))
         ->toBe("\$dispatch('open-auth-modal', { mode: 'login' })")
-        ->and(trim($xpath->evaluate('string(.//*[@data-testid="auth-modal-login-panel"]//p[last()])', $modal)))
+        // What continuing with Google or Facebook confirms is a paragraph of its own above it: the switch is the panel's last one.
+        ->and(trim($xpath->evaluate('string((.//*[@data-testid="auth-modal-login-panel"]//p)[last()])', $modal)))
         ->toContain(trans('auth.prompts.no_account'))
-        ->and(trim($xpath->evaluate('string(.//*[@data-testid="auth-modal-register-panel"]//p[last()])', $modal)))
+        ->and(trim($xpath->evaluate('string((.//*[@data-testid="auth-modal-register-panel"]//p)[last()])', $modal)))
         ->toContain(trans('auth.prompts.have_account'))
         // The reset-link form has a paragraph of its own: the switch is the panel's last one.
         ->and(trim($xpath->evaluate('string((.//*[@data-testid="auth-modal-forgot-password-panel"]//p)[last()])', $modal)))

@@ -33,6 +33,10 @@ return [
         'action' => 'Registreeru',
         'refused' => 'Registreerimist ei õnnestunud lõpetada. Proovi hiljem uuesti.',
         'javascript_required' => 'Turvakontroll ei laadinud. Registreerimise lõpetamiseks lülita JavaScript sisse või laadi leht uuesti.',
+        'age_terms' => 'Olen vähemalt 18-aastane ja nõustun :terms ja :privacy.',
+        'age_terms_required' => 'Kinnita, et oled vähemalt 18-aastane ja nõustud kasutustingimuste ja privaatsuspoliitikaga.',
+        'terms_link' => 'kasutustingimustega',
+        'privacy_link' => 'privaatsuspoliitikaga',
     ],
 
     'divider' => 'või',
@@ -64,6 +68,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Logi sisse teenusega :provider',
+        'age_terms' => 'Jätkates kinnitad, et oled vähemalt 18-aastane ja nõustud :terms ja :privacy.',
         'unavailable' => 'Sisselogimine teenusega :provider pole praegu saadaval.',
         'unavailable_notice' => 'Sisselogimine teenusega :provider on välja lülitatud. Kui logisid varem sisse teenusega :provider, määra oma kontole parool — saadame sulle e-postiga lingi.',
         'unavailable_set_password' => 'Määra parool',

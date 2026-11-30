@@ -33,6 +33,10 @@ return [
         'action' => 'Nýskrá',
         'refused' => 'Ekki tókst að ljúka skráningunni. Reyndu aftur síðar.',
         'javascript_required' => 'Öryggisathugunin hlóðst ekki. Kveiktu á JavaScript eða endurhlaðaðu síðuna til að ljúka skráningunni.',
+        'age_terms' => 'Ég er 18 ára eða eldri og samþykki :terms og :privacy.',
+        'age_terms_required' => 'Staðfestu að þú sért 18 ára eða eldri og samþykkir notkunarskilmálana og persónuverndarstefnuna.',
+        'terms_link' => 'notkunarskilmálana',
+        'privacy_link' => 'persónuverndarstefnuna',
     ],
 
     'divider' => 'eða',
@@ -64,6 +68,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Skrá inn með :provider',
+        'age_terms' => 'Með því að halda áfram staðfestir þú að þú sért 18 ára eða eldri og samþykkir :terms og :privacy.',
         'unavailable' => 'Innskráning með :provider er ekki í boði eins og er.',
         'unavailable_notice' => 'Slökkt er á innskráningu með :provider. Ef þú skráðir þig áður inn með :provider skaltu setja lykilorð fyrir aðganginn þinn — við sendum þér hlekk í tölvupósti.',
         'unavailable_set_password' => 'Setja lykilorð',

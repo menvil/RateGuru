@@ -71,6 +71,9 @@
                 {{ __('games.play.continue_with', ['provider' => $provider->label()]) }}
             </a>
         @endforeach
+        @if ($signup['providers'] !== [])
+            <x-auth.social-age-terms class="rg-game__consent-text" link-class="rg-game__link" testid="game-signup-social-age-terms" />
+        @endif
         @if ($loginLabel === null)
             <p class="rg-game__signup-login">
                 {{ __('auth.prompts.have_account') }}
@@ -105,7 +108,14 @@
             {{-- One password, seen when the visitor wants to check it: it is its own confirmation. --}}
             <input type="hidden" name="password_confirmation" x-bind:value="password">
         </div>
-        @foreach ([...$bag->get('password'), ...$bag->get('password_confirmation'), ...$bag->get('registration')] as $message)
+        @foreach ([...$bag->get('password'), ...$bag->get('password_confirmation')] as $message)
+            <p class="rg-game__error" role="alert">{{ $message }}</p>
+        @endforeach
+        <x-auth.age-terms id="game-signup-age-terms" :checked="$failed && old('age_terms')" :error="$bag->has('age_terms') ? 'game-signup-age-terms-error' : null" class="rg-game__consent" label-class="rg-game__consent-text" link-class="rg-game__link" testid="game-signup-age-terms" required-when="step === 'details'" />
+        @if ($bag->has('age_terms'))
+            <p id="game-signup-age-terms-error" class="rg-game__error" role="alert">{{ $bag->first('age_terms') }}</p>
+        @endif
+        @foreach ($bag->get('registration') as $message)
             <p class="rg-game__error" role="alert">{{ $message }}</p>
         @endforeach
         {{-- A preview signs nobody up, so it has nothing to screen. --}}

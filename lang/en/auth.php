@@ -33,6 +33,10 @@ return [
         'action' => 'Sign up',
         'refused' => 'We could not finish signing you up. Please try again later.',
         'javascript_required' => 'The security check did not load. Turn on JavaScript or reload the page to finish signing up.',
+        'age_terms' => 'I am 18 or older, and I accept the :terms and the :privacy.',
+        'age_terms_required' => 'Confirm that you are 18 or older and accept the Terms of Use and the Privacy Policy.',
+        'terms_link' => 'Terms of Use',
+        'privacy_link' => 'Privacy Policy',
     ],
 
     'divider' => 'or',
@@ -64,6 +68,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Log in with :provider',
+        'age_terms' => 'By continuing, you confirm that you are 18 or older and accept the :terms and the :privacy.',
         'unavailable' => 'Sign-in with :provider is currently unavailable.',
         'unavailable_notice' => 'Sign-in with :provider is turned off. If you used to sign in with :provider, set a password for your account — we will email you a link.',
         'unavailable_set_password' => 'Set a password',

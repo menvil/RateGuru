@@ -189,6 +189,7 @@ it('counts the mail sent on signing up towards the limit', function () {
         'email' => 'new@example.com',
         'password' => 'password',
         'password_confirmation' => 'password',
+        'age_terms' => '1',
     ]);
     $user = User::query()->where('email', 'new@example.com')->sole();
 
@@ -206,6 +207,7 @@ it('finishes a sign-up while the mail server is down', function () {
         'email' => 'new@example.com',
         'password' => 'password',
         'password_confirmation' => 'password',
+        'age_terms' => '1',
     ])->assertRedirect(route('dashboard', absolute: false));
 
     $this->assertAuthenticated();

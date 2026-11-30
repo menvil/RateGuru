@@ -16,6 +16,7 @@ function embeddedRegistration(array $overrides = [], string $page = '/games/trus
         'email' => 'test@example.com',
         'password' => 'password',
         'password_confirmation' => 'password',
+        'age_terms' => '1',
         '_auth_surface' => 'embedded',
         '_auth_mode' => 'register',
         '_auth_return_to' => $page,

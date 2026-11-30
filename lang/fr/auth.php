@@ -33,6 +33,10 @@ return [
         'action' => 'S\'inscrire',
         'refused' => 'Nous n\'avons pas pu finaliser votre inscription. Réessayez plus tard.',
         'javascript_required' => 'La vérification de sécurité ne s\'est pas chargée. Activez JavaScript ou rechargez la page pour finaliser votre inscription.',
+        'age_terms' => 'J’ai 18 ans ou plus et j’accepte les :terms et la :privacy.',
+        'age_terms_required' => 'Confirmez que vous avez 18 ans ou plus et que vous acceptez les Conditions d’utilisation et la Politique de confidentialité.',
+        'terms_link' => 'Conditions d’utilisation',
+        'privacy_link' => 'Politique de confidentialité',
     ],
 
     'divider' => 'ou',
@@ -64,6 +68,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Se connecter avec :provider',
+        'age_terms' => 'En continuant, vous confirmez avoir 18 ans ou plus et accepter les :terms et la :privacy.',
         'unavailable' => 'La connexion avec :provider est actuellement indisponible.',
         'unavailable_notice' => 'La connexion avec :provider est désactivée. Si vous vous connectiez avec :provider, définissez un mot de passe pour votre compte — nous vous enverrons un lien par e-mail.',
         'unavailable_set_password' => 'Définir un mot de passe',

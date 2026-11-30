@@ -33,6 +33,10 @@ return [
         'action' => 'Registruj se',
         'refused' => 'Nismo uspjeli završiti tvoju registraciju. Pokušaj ponovo kasnije.',
         'javascript_required' => 'Sigurnosna provjera se nije učitala. Uključi JavaScript ili ponovo učitaj stranicu da završiš registraciju.',
+        'age_terms' => 'Imam 18 ili više godina i prihvatam :terms i :privacy.',
+        'age_terms_required' => 'Potvrdite da imate 18 ili više godina i da prihvatate Uslove korištenja i Politiku privatnosti.',
+        'terms_link' => 'Uslove korištenja',
+        'privacy_link' => 'Politiku privatnosti',
     ],
 
     'divider' => 'ili',
@@ -64,6 +68,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Prijavi se putem :provider',
+        'age_terms' => 'Nastavkom potvrđujete da imate 18 ili više godina i da prihvatate :terms i :privacy.',
         'unavailable' => 'Prijava putem :provider trenutno nije dostupna.',
         'unavailable_notice' => 'Prijava putem :provider je isključena. Ako ti je :provider ranije služio za prijavu, postavi lozinku za svoj račun — poslat ćemo ti link e-mailom.',
         'unavailable_set_password' => 'Postavi lozinku',
