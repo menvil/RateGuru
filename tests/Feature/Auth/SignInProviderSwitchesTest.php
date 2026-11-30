@@ -261,6 +261,7 @@ it('lets an account that only ever signed in with a switched-off provider set a 
         'email' => 'ivan@example.com',
         'password' => 'a-new-password-123',
         'password_confirmation' => 'a-new-password-123',
+        'age_terms' => '1',
     ])->assertSessionHasNoErrors();
 
     $this->post('/login', ['email' => 'ivan@example.com', 'password' => 'a-new-password-123']);

@@ -33,6 +33,10 @@ return [
         'action' => 'Opret konto',
         'refused' => 'Vi kunne ikke gennemføre din tilmelding. Prøv igen senere.',
         'javascript_required' => 'Sikkerhedstjekket blev ikke indlæst. Slå JavaScript til, eller genindlæs siden for at gennemføre tilmeldingen.',
+        'age_terms' => 'Jeg er 18 år eller ældre og accepterer :terms og :privacy.',
+        'age_terms_required' => 'Bekræft, at du er 18 år eller ældre og accepterer Brugsvilkårene og Privatlivspolitikken.',
+        'terms_link' => 'Brugsvilkårene',
+        'privacy_link' => 'Privatlivspolitikken',
     ],
 
     'divider' => 'eller',
@@ -64,6 +68,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Log ind med :provider',
+        'age_terms' => 'Ved at fortsætte bekræfter du, at du er 18 år eller ældre og accepterer :terms og :privacy.',
         'unavailable' => 'Login med :provider er ikke tilgængeligt i øjeblikket.',
         'unavailable_notice' => 'Login med :provider er slået fra. Hvis du tidligere loggede ind med :provider, så opret en adgangskode til din konto — vi sender dig et link på e-mail.',
         'unavailable_set_password' => 'Opret en adgangskode',

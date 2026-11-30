@@ -33,6 +33,10 @@ return [
         'action' => 'Rekisteröidy',
         'refused' => 'Rekisteröitymistäsi ei voitu viimeistellä. Yritä myöhemmin uudelleen.',
         'javascript_required' => 'Turvatarkistus ei latautunut. Ota JavaScript käyttöön tai lataa sivu uudelleen, niin voit viimeistellä rekisteröitymisen.',
+        'age_terms' => 'Olen vähintään 18-vuotias ja hyväksyn :terms ja :privacy.',
+        'age_terms_required' => 'Vahvista, että olet vähintään 18-vuotias ja hyväksyt käyttöehdot ja tietosuojakäytännön.',
+        'terms_link' => 'käyttöehdot',
+        'privacy_link' => 'tietosuojakäytännön',
     ],
 
     'divider' => 'tai',
@@ -64,6 +68,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Kirjaudu :provider-tilillä',
+        'age_terms' => 'Jatkamalla vahvistat, että olet vähintään 18-vuotias ja hyväksyt :terms ja :privacy.',
         'unavailable' => 'Kirjautuminen :provider-tilillä ei ole tällä hetkellä käytettävissä.',
         'unavailable_notice' => 'Kirjautuminen :provider-tilillä on poistettu käytöstä. Jos olet aiemmin kirjautunut :provider-tilillä, aseta tilillesi salasana – lähetämme sinulle linkin sähköpostitse.',
         'unavailable_set_password' => 'Aseta salasana',

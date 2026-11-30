@@ -15157,6 +15157,7 @@ function screenedSignUp(array $overrides = [], string $page = '/register'): arra
         'email' => 'new@example.com',
         'password' => 'password',
         'password_confirmation' => 'password',
+        'age_terms' => '1',
         RegistrationFormStamp::FIELD => $stamp[1] ?? null,
         ScreenRegistrationAction::HONEYPOT_FIELD => '',
     ], $overrides);

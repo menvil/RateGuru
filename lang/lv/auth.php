@@ -33,6 +33,10 @@ return [
         'action' => 'Reģistrēties',
         'refused' => 'Neizdevās pabeigt reģistrāciju. Mēģiniet vēlreiz vēlāk.',
         'javascript_required' => 'Drošības pārbaude netika ielādēta. Ieslēdziet JavaScript vai pārlādējiet lapu, lai pabeigtu reģistrāciju.',
+        'age_terms' => 'Man ir 18 vai vairāk gadu, un es piekrītu :terms un :privacy.',
+        'age_terms_required' => 'Apstipriniet, ka jums ir 18 vai vairāk gadu un jūs piekrītat lietošanas noteikumiem un privātuma politikai.',
+        'terms_link' => 'lietošanas noteikumiem',
+        'privacy_link' => 'privātuma politikai',
     ],
 
     'divider' => 'vai',
@@ -64,6 +68,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Pieteikties ar :provider',
+        'age_terms' => 'Turpinot jūs apstiprināt, ka jums ir 18 vai vairāk gadu un jūs piekrītat :terms un :privacy.',
         'unavailable' => 'Pieteikšanās ar :provider pašlaik nav pieejama.',
         'unavailable_notice' => 'Pieteikšanās ar :provider ir izslēgta. Ja iepriekš pieteicāties ar :provider, iestatiet sava konta paroli — mēs nosūtīsim jums saiti pa e-pastu.',
         'unavailable_set_password' => 'Iestatīt paroli',

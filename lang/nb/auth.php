@@ -33,6 +33,10 @@ return [
         'action' => 'Registrer deg',
         'refused' => 'Vi kunne ikke fullføre registreringen din. Prøv igjen senere.',
         'javascript_required' => 'Sikkerhetskontrollen ble ikke lastet inn. Slå på JavaScript eller last inn siden på nytt for å fullføre registreringen.',
+        'age_terms' => 'Jeg er 18 år eller eldre og godtar :terms og :privacy.',
+        'age_terms_required' => 'Bekreft at du er 18 år eller eldre og godtar bruksvilkårene og personvernerklæringen.',
+        'terms_link' => 'bruksvilkårene',
+        'privacy_link' => 'personvernerklæringen',
     ],
 
     'divider' => 'eller',
@@ -64,6 +68,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Logg inn med :provider',
+        'age_terms' => 'Ved å fortsette bekrefter du at du er 18 år eller eldre og godtar :terms og :privacy.',
         'unavailable' => 'Innlogging med :provider er ikke tilgjengelig for øyeblikket.',
         'unavailable_notice' => 'Innlogging med :provider er slått av. Hvis du tidligere logget inn med :provider, kan du angi et passord for kontoen din – vi sender deg en lenke på e-post.',
         'unavailable_set_password' => 'Angi et passord',

@@ -119,6 +119,7 @@ it('signs a guest up on the result in two steps, back on it signed in, the resul
 
     $page->type('[data-testid="game-signup-name"]', 'New Player');
     $page->type('[data-testid="game-signup-password"]', 'a-long-enough-password');
+    $page->check('[data-testid="game-signup-age-terms-box"]');
     $page->click('[data-testid="game-signup-submit"]');
     waitForScript($page, "!! document.querySelector('[data-testid=\"game-step-full_result\"]') && ! document.querySelector('[data-testid=\"game-signup\"]')", true, 15.0);
 

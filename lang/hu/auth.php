@@ -33,6 +33,10 @@ return [
         'action' => 'Regisztráció',
         'refused' => 'Nem sikerült befejezni a regisztrációdat. Próbáld újra később.',
         'javascript_required' => 'A biztonsági ellenőrzés nem töltődött be. Kapcsold be a JavaScriptet, vagy töltsd újra az oldalt a regisztráció befejezéséhez.',
+        'age_terms' => 'Elmúltam 18 éves, és elfogadom a :terms és az :privacy.',
+        'age_terms_required' => 'Erősítsd meg, hogy elmúltál 18 éves, és elfogadod a Felhasználási feltételeket és az Adatvédelmi irányelveket.',
+        'terms_link' => 'Felhasználási feltételeket',
+        'privacy_link' => 'Adatvédelmi irányelveket',
     ],
 
     'divider' => 'vagy',
@@ -64,6 +68,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Bejelentkezés :provider-fiókkal',
+        'age_terms' => 'A folytatással megerősíted, hogy elmúltál 18 éves, és elfogadod a :terms és az :privacy.',
         'unavailable' => 'A bejelentkezés :provider-fiókkal jelenleg nem érhető el.',
         'unavailable_notice' => 'A bejelentkezés :provider-fiókkal ki van kapcsolva. Ha eddig :provider-fiókkal jelentkeztél be, állíts be jelszót a fiókodhoz – e-mailben küldünk hozzá egy linket.',
         'unavailable_set_password' => 'Jelszó beállítása',
