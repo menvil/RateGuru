@@ -1035,8 +1035,10 @@ kept beneath it), the asset and variant rows are moved to those copies in one
 transaction — the asset made `Private`, which no URL resolver serves — and
 only then are the public files deleted: a failure before the rows move takes
 the copies back. Nothing is soft-deleted or purged: the post still
-references its picture, `media:audit` finds every file where its row says,
-and the post's purge deletes the files from the private disk. A picture
+references its picture, and `media:audit` finds every file where its row says.
+The post's purge only releases the asset (`releaseUnreferenced()`, in the
+database alone); `media:purge` deletes its files from the private disk once
+the media grace period has passed, as for any released asset. A picture
 anything but finalised posts and Content Studio plans done with — completed
 or cancelled — still shows (`MediaReferenceChecker::isServedBeyondRemovedPosts()`)
 stays where it is; so does one whose purge lock is held. A public copy whose

@@ -40,7 +40,8 @@ VISIBLE/PUBLISHED --hide--> HIDDEN (reversible, forever)
   it is committed a post's picture leaves the public disk, so its address
   stops answering (`MediaLifecycleService::withdraw()`, docs/architecture/media.md
   "Withdrawn pictures"): the files and their rows move to the private disk
-  and wait there for the post's purge. A picture something else still shows
+  and wait there — the post's purge releases the asset, and `media:purge`
+  deletes the files after the media grace period. A picture something else still shows
   stays; a failure is reported and never undoes the decision. A picture a
   purge holds locked at that moment, or one whose move failed, stays on the
   public disk — its address still answers — until the daily

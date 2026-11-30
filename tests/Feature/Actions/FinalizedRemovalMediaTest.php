@@ -56,7 +56,7 @@ it('takes a finalised post’s picture and its variants off the public disk, mov
         ->and(Storage::disk($private)->get($asset->path))->toBe('master')
         ->and([$asset->variants[0]->disk, $asset->variants[0]->path])->toBe([$private, MediaLifecycleService::WITHDRAWN_DIRECTORY.'/media/post-images/2026/11/pic-feed.jpg'])
         ->and(Storage::disk($private)->get($asset->variants[0]->path))->toBe('variant')
-        // Kept, not deleted: the post's purge deletes it.
+        // Kept, not deleted: the post's purge releases it, and media:purge deletes it after the grace period.
         ->and($asset->trashed())->toBeFalse();
 });
 
