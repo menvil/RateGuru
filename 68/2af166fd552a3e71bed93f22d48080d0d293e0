@@ -1,0 +1,113 @@
+lang/en/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/nb/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/nl/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/ro/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/fi/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/sq/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/et/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/is/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/th/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/tr/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/sv/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/ru/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 364
+tests/Feature/Privacy/MeasurementChoiceTest.php
+  s_4b9dc6ab6b25d3::t_7c7df904e9a928 96-105,108,112-116,118
+  s_4b9dc6ab6b25d3::t_4042d70121dc62 106-107,109-111,117
+  s_4b9dc6ab6b25d3::t_7f89a53b06f735 7-8
+lang/pl/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/pt/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/mk/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/fr/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/id/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/ka/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/sr/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/lv/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 363
+lang/sl/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/sk/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/ms/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/lt/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 362
+lang/he/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 367
+lang/bs/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/fil/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/uk/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/ur/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 368
+resources/views/components/cookie-settings.blade.php
+  s_4b9dc6ab6b25d3::t_0d7f030a327297 17,19-20,22,26,30,32-33,69
+lang/es/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/ja/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/vi/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/bg/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/zh/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/de/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/da/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/bn/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/it/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/hi/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/ar/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 370
+lang/cnr/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/hr/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/cs/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/el/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+lang/hu/ui.php
+  s_4b9dc6ab6b25d3::t_45d2f3a8b7c06b 360
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "682af166fd552a3e71bed93f22d48080d0d293e0",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
