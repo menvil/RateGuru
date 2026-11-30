@@ -356,8 +356,11 @@ person at all:
 - **Flagged** — the share of its visits with any sign of a bot that RateGuru
   records on every click: a crawler or link preview, a prefetch, a headless
   browser, a request without the headers every browser sends, a burst of
-  clicks from one address, or an address on a hosting, cloud or VPN
-  provider's network (see Networks below). Hovering a share lists which, with how many. Most
+  clicks from one address, an address on a hosting, cloud or VPN provider's
+  network (see Networks below), a page not opened as one (fetched by a
+  script, loaded as an image or inside another site's frame), or Client
+  Hints that name another browser, system or device than its User-Agent
+  does. Hovering a share lists which, with how many. Most
   bots on pop traffic look like ordinary browsers, so a low share clears
   nothing; a high one is worth a look.
 - **Repeat address** — the share of its visits, of those whose address is
@@ -452,7 +455,8 @@ on a fixed price is not counted until that price is first shared out).
 
 **What happened** in Logs → Clicks also names each sign of a bot the click
 carried — crawler or link preview, prefetch, headless browser, no browser
-headers, burst from one address — and a visit's step in Journeys says the same
+headers, burst from one address, datacenter or VPN network, not opened as a
+page, client hints not of its User-Agent — and a visit's step in Journeys says the same
 ("Signs of a bot: …").
 
 ## Privacy page

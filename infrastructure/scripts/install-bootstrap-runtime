@@ -112,6 +112,20 @@
 # over the installed binary atomically. Moving the pin is the upgrade path,
 # and on a compliant host there is no network activity for yt-dlp either.
 #
+# Managed external runtime — Deno: yt-dlp solves YouTube's player challenge
+# in an external JavaScript runtime, without which its YouTube extraction is
+# deprecated and formats go missing; Deno is the one it enables by default.
+# yt-dlp starts it for a YouTube link only, as a child of its own process —
+# under the same account, so the media-fetch sudo rule needs nothing more —
+# with no file system or network permission, and it exits once the
+# challenge is solved: no service, no port, nothing running between imports.
+# Deno publishes checksums but no signature, so, as for ffmpeg, the trust
+# anchor is the SHA-256 committed in the contract (DENO_* in versions.env):
+# --apply downloads the official zip from Deno's GitHub release, refuses it
+# unless its digest is exactly the pinned one, extracts the single deno
+# binary, confirms it reports exactly the pinned version, and renames it over
+# the installed binary atomically. `deno upgrade` is never run.
+#
 # Managed external runtime — ffmpeg: the media pipeline probes and transcodes
 # video, and turns animated GIFs into video, with ffmpeg and ffprobe — on
 # files users upload, so the tools parse untrusted input. Jammy's package is
@@ -314,6 +328,12 @@ YTDLP_DOWNLOAD_BASE_URL="https://github.com/yt-dlp/yt-dlp/releases/download"
 # fingerprint.
 YTDLP_SIGNING_KEY_FILE_DEFAULT="${REPO_ROOT}/infrastructure/config/external-runtimes/yt-dlp-release-signing-key.asc"
 
+# --- Managed external runtime: Deno -------------------------------------------
+
+# Deno's official release origin. A constant: the release is the pinned one,
+# never "latest", never discovered.
+DENO_DOWNLOAD_BASE_URL="https://github.com/denoland/deno/releases/download"
+
 # --- Managed external runtime: ffmpeg -----------------------------------------
 
 # BtbN/FFmpeg-Builds' release origin. A constant: the build is the pinned
@@ -327,7 +347,7 @@ FFMPEG_DOWNLOAD_BASE_URL="https://github.com/BtbN/FFmpeg-Builds/releases/downloa
 # bootstrap-host-preflight) plus the runtime services and certbot tooling.
 # rclone is deliberately NOT here: it is a managed external runtime binary
 # (see the header and reconcile_rclone), never an apt package requirement.
-# unzip is required because the pinned rclone release ships as a .zip.
+# unzip is required because the pinned rclone and Deno releases ship as .zip.
 # bind9-dnsutils supplies dig and openssl the openssl CLI: verifying the
 # production mail identity reads public DNS and judges DKIM keys with them, on
 # every run of infrastructure verification, so they are host runtime rather
@@ -551,6 +571,27 @@ ytdlp_contract_valid() {
         && [[ -n "${YTDLP_GROUP}" ]] \
         && [[ "${YTDLP_MODE}" =~ ^0[0-7]{3}$ ]] \
         && [[ "${YTDLP_KEY_FINGERPRINT}" =~ ^[0-9A-F]{40}$ ]]
+}
+
+DENO_VERSION="$(rclone_contract_value DENO_VERSION || true)"
+DENO_ARTIFACT="$(rclone_contract_value DENO_ARTIFACT || true)"
+DENO_SHA256="$(rclone_contract_value DENO_SHA256 || true)"
+DENO_BINARY_PATH="$(rclone_contract_value DENO_BINARY || true)"
+DENO_OWNER="$(rclone_contract_value DENO_OWNER || true)"
+DENO_GROUP="$(rclone_contract_value DENO_GROUP || true)"
+DENO_MODE="$(rclone_contract_value DENO_MODE || true)"
+
+# The version is what `deno --version` prints after "deno"; the digest is the
+# trust anchor, so it must be a whole SHA-256. A missing or mangled field
+# fails closed, as for the others.
+deno_contract_valid() {
+    [[ "${DENO_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+        && [[ "${DENO_ARTIFACT}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*\.zip$ ]] \
+        && [[ "${DENO_SHA256}" =~ ^[0-9a-f]{64}$ ]] \
+        && [[ "${DENO_BINARY_PATH}" == /* ]] \
+        && [[ -n "${DENO_OWNER}" ]] \
+        && [[ -n "${DENO_GROUP}" ]] \
+        && [[ "${DENO_MODE}" =~ ^0[0-7]{3}$ ]]
 }
 
 FFMPEG_VERSION="$(rclone_contract_value FFMPEG_VERSION || true)"
@@ -953,6 +994,79 @@ ytdlp_state() {
     printf 'compliant\n'
 }
 
+# deno_reported_version BIN — "2.9.8", the second word of the first line of
+# `BIN --version` ("deno 2.9.8 (stable, release, x86_64-unknown-linux-gnu)");
+# empty when the binary cannot report one. Asked with Deno's update check
+# off, so asking for a version never reaches the network.
+deno_reported_version() {
+    DENO_NO_UPDATE_CHECK=1 probe_exec "$1" --version 2>/dev/null | head -n 1 \
+        | awk '$1 == "deno" { print $2 }'
+}
+
+# deno_state — classifies the installed Deno against the pinned contract, in
+# the same terms and the same order as ytdlp_state. Prints exactly one of:
+#   compliant | absent | foreign:<path> | not-file | no-stat |
+#   owner:<o>:<g> | mode:<m> | no-version | version:<v>
+deno_state() {
+    if [[ ! -e "${DENO_BINARY_PATH}" ]]; then
+        local found
+        found="$(tool_path deno || true)"
+
+        if [[ -n "${found}" ]]; then
+            printf 'foreign:%s\n' "${found}"
+        else
+            printf 'absent\n'
+        fi
+
+        return 0
+    fi
+
+    # A directory (or a link to one) where the binary belongs is never
+    # replaced: mv would drop the new binary inside it.
+    if [[ -d "${DENO_BINARY_PATH}" ]]; then
+        printf 'not-file\n'
+
+        return 0
+    fi
+
+    local probe owner group mode
+    if ! probe="$(rclone_stat_probe "${DENO_BINARY_PATH}")"; then
+        printf 'no-stat\n'
+
+        return 0
+    fi
+    IFS='|' read -r owner group mode <<<"${probe}"
+
+    if [[ "${owner}" != "${DENO_OWNER}" ]] || [[ "${group}" != "${DENO_GROUP}" ]]; then
+        printf 'owner:%s:%s\n' "${owner}" "${group}"
+
+        return 0
+    fi
+
+    if (( 8#${mode} != 8#${DENO_MODE} )); then
+        printf 'mode:%s\n' "${mode}"
+
+        return 0
+    fi
+
+    local version
+    version="$(deno_reported_version "${DENO_BINARY_PATH}" || true)"
+
+    if [[ ! "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        printf 'no-version\n'
+
+        return 0
+    fi
+
+    if [[ "${version}" != "${DENO_VERSION}" ]]; then
+        printf 'version:%s\n' "${version}"
+
+        return 0
+    fi
+
+    printf 'compliant\n'
+}
+
 # ffmpeg_reported_version BIN TOOL — the version token of `BIN -version`'s
 # first line ("ffmpeg version n8.1.3-27-g8dca1586f4-20261031 Copyright ...");
 # empty when the binary cannot report one.
@@ -1180,6 +1294,7 @@ report_external_runtime() {
 
     report_rclone_runtime
     report_ytdlp_runtime
+    report_deno_runtime
     report_ffmpeg_runtime
 }
 
@@ -1285,6 +1400,57 @@ report_ytdlp_runtime() {
             ;;
         *)
             fail "internal: unknown yt-dlp state: ${state}"
+            ;;
+    esac
+}
+
+report_deno_runtime() {
+    if ! deno_contract_valid; then
+        item CONFLICT "deno" "external-runtimes contract unreadable or incomplete: ${RCLONE_CONTRACT_FILE}" \
+            "restore the committed contract from the repository — never editable on the host"
+
+        return 0
+    fi
+
+    local state
+    state="$(deno_state)"
+
+    local install="install verified deno ${DENO_VERSION}"
+    local replace="replace with verified deno ${DENO_VERSION}"
+
+    case "${state}" in
+        compliant)
+            item PASS "deno" "${DENO_VERSION}, ${DENO_BINARY_PATH}, ${DENO_OWNER}:${DENO_GROUP} ${DENO_MODE} (managed external runtime)"
+            ;;
+        absent)
+            item MISSING "deno" "${DENO_BINARY_PATH} absent" "${install}"
+            ;;
+        foreign:*)
+            item CONFLICT "deno" "found at ${state#foreign:}, but the managed binary path is ${DENO_BINARY_PATH}" \
+                "${install} at ${DENO_BINARY_PATH} (the unexpected copy is never touched)"
+            ;;
+        not-file)
+            item CONFLICT "deno" "${DENO_BINARY_PATH} is a directory, not the binary" \
+                "move it aside by hand, then re-run --apply"
+            ;;
+        no-stat)
+            item CONFLICT "deno" "cannot stat ${DENO_BINARY_PATH}" \
+                "investigate the binary manually, then re-run --apply"
+            ;;
+        owner:*)
+            item CONFLICT "deno" "owned by ${state#owner:}, required ${DENO_OWNER}:${DENO_GROUP}" "${replace}"
+            ;;
+        mode:*)
+            item CONFLICT "deno" "mode ${state#mode:}, required ${DENO_MODE}" "${replace}"
+            ;;
+        no-version)
+            item CONFLICT "deno" "${DENO_BINARY_PATH} cannot report a version" "${replace}"
+            ;;
+        version:*)
+            item CONFLICT "deno" "${state#version:} installed, required ${DENO_VERSION}" "${replace}"
+            ;;
+        *)
+            fail "internal: unknown deno state: ${state}"
             ;;
     esac
 }
@@ -2161,6 +2327,118 @@ reconcile_ytdlp() {
     action "yt-dlp ${YTDLP_VERSION} installed at ${YTDLP_BINARY_PATH} (${YTDLP_OWNER}:${YTDLP_GROUP} ${YTDLP_MODE})"
 }
 
+DENO_WORKDIR=""
+
+cleanup_deno_workdir() {
+    [[ "${BASHPID:-$$}" == "$$" ]] || return 0
+    [[ -n "${DENO_WORKDIR}" ]] || return 0
+
+    rm -rf -- "${DENO_WORKDIR}"
+    DENO_WORKDIR=""
+}
+
+# fetch_deno_file URL DST — HTTPS-only download of the pinned release; GitHub
+# redirects a release asset to its object storage, which --proto keeps on
+# HTTPS.
+fetch_deno_file() {
+    local url="$1" dst="$2"
+
+    probe_exec "${CURL_BIN}" --fail --silent --show-error --location \
+        --proto '=https' --tlsv1.2 --max-time 600 \
+        --output "${dst}" -- "${url}" \
+        || fail "deno: cannot download ${url}"
+}
+
+# reconcile_deno — idempotent, fail-closed convergence of the managed Deno
+# onto the pinned release, the way reconcile_ffmpeg converges ffmpeg:
+#   - compliant -> no network request, no download, no file replacement;
+#   - a directory where the binary belongs -> refused before any download;
+#   - anything else -> download the pinned zip, refuse it unless its SHA-256
+#     is exactly the committed one, extract the deno binary alone, confirm it
+#     reports exactly the pinned version, stage it with final ownership and
+#     mode beside the destination, and only then rename it into place. The
+#     installed binary is untouched until that rename.
+# `deno upgrade` is never invoked: the pin is the only way a version changes.
+reconcile_deno() {
+    deno_contract_valid \
+        || fail "deno: external-runtimes contract unreadable or incomplete: ${RCLONE_CONTRACT_FILE}"
+
+    local state
+    state="$(deno_state)"
+
+    if [[ "${state}" == compliant ]]; then
+        action "deno ${DENO_VERSION} already installed at ${DENO_BINARY_PATH} — nothing to do"
+
+        return 0
+    fi
+
+    [[ "${state}" != not-file ]] \
+        || fail "deno: ${DENO_BINARY_PATH} is a directory — refusing to install over it; move it aside by hand"
+
+    action "deno requires reconciliation (state: ${state}) — installing verified ${DENO_VERSION}"
+
+    tool_available "${CURL_BIN}" \
+        || fail "deno: curl unavailable — the bootstrap tooling must be installed first"
+    tool_available unzip \
+        || fail "deno: unzip unavailable — the base package contract installs it"
+
+    DENO_WORKDIR="$(mktemp -d)" || fail "deno: cannot create work directory"
+    trap cleanup_deno_workdir EXIT
+
+    local workdir="${DENO_WORKDIR}"
+    local url="${DENO_DOWNLOAD_BASE_URL}/v${DENO_VERSION}/${DENO_ARTIFACT}"
+
+    action "deno: downloading ${DENO_ARTIFACT} from ${DENO_DOWNLOAD_BASE_URL}/v${DENO_VERSION}"
+
+    fetch_deno_file "${url}" "${workdir}/${DENO_ARTIFACT}"
+
+    local actual_sha
+    actual_sha="$(sha256sum "${workdir}/${DENO_ARTIFACT}" | awk '{ print $1 }')"
+
+    [[ "${actual_sha}" == "${DENO_SHA256}" ]] \
+        || fail "deno: checksum mismatch for ${DENO_ARTIFACT}: expected ${DENO_SHA256}, got ${actual_sha}"
+
+    action "deno: checksum matches the pinned digest — extracting deno"
+
+    # The release zip holds the one binary at its root; it alone is taken.
+    probe_exec unzip -q "${workdir}/${DENO_ARTIFACT}" deno -d "${workdir}/extract" 2>/dev/null \
+        || fail "deno: ${DENO_ARTIFACT} does not contain deno"
+
+    local candidate="${workdir}/extract/deno"
+
+    [[ -f "${candidate}" ]] || fail "deno: ${DENO_ARTIFACT} does not contain deno"
+
+    # No `--` separator: BSD chmod (local test hosts) rejects it.
+    chmod 0755 "${candidate}" || fail "deno: cannot mark the extracted binary executable"
+
+    local candidate_version
+    candidate_version="$(deno_reported_version "${candidate}" || true)"
+
+    [[ "${candidate_version}" == "${DENO_VERSION}" ]] \
+        || fail "deno: extracted binary reports ${candidate_version:-no version}, expected ${DENO_VERSION}"
+
+    local staged
+    staged="$(mktemp "${DENO_BINARY_PATH}.XXXXXX")" || fail "deno: cannot stage the candidate"
+
+    if ! install -m "${DENO_MODE}" -o "${DENO_OWNER}" -g "${DENO_GROUP}" -- "${candidate}" "${staged}"; then
+        rm -f -- "${staged}"
+        fail "deno: cannot stage the verified binary with final ownership"
+    fi
+
+    if ! mv -f -- "${staged}" "${DENO_BINARY_PATH}"; then
+        rm -f -- "${staged}"
+        fail "deno: cannot install ${DENO_BINARY_PATH}"
+    fi
+
+    cleanup_deno_workdir
+
+    state="$(deno_state)"
+    [[ "${state}" == compliant ]] \
+        || fail "deno: post-install verification failed (state: ${state})"
+
+    action "deno ${DENO_VERSION} installed at ${DENO_BINARY_PATH} (${DENO_OWNER}:${DENO_GROUP} ${DENO_MODE})"
+}
+
 FFMPEG_WORKDIR=""
 
 cleanup_ffmpeg_workdir() {
@@ -2500,6 +2778,10 @@ perform_apply() {
 
     # The same verified-download path, for the media import's downloader.
     reconcile_ytdlp
+
+    # And the JavaScript runtime it solves YouTube's challenge in, after the
+    # package phase put unzip in place to unpack it.
+    reconcile_deno
 
     # And for the media pipeline's ffmpeg/ffprobe, after the package phase
     # put xz-utils in place to unpack it.

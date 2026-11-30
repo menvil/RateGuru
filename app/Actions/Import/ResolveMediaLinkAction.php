@@ -12,6 +12,7 @@ use App\Services\Media\Exceptions\MediaToolTimedOutException;
 use App\Services\Media\Exceptions\MediaToolUnavailableException;
 use App\Support\AbuseGuards\ActionRateLimiter;
 use App\Support\AbuseGuards\RateLimitKey;
+use App\Support\Import\BlockedImportDomains;
 use App\Support\Import\ImportProviderDetector;
 use App\Support\Import\UrlImportValidator;
 use App\Support\Import\YtDlp;
@@ -63,6 +64,10 @@ final class ResolveMediaLinkAction
      */
     public function handle(User $author, string $url): ResolvedMediaLink
     {
+        // A site the administrators blocked is said so as the link is pasted,
+        // a picture's link too — which is otherwise fetched only on submit.
+        self::assertLinkAllowed(app(BlockedImportDomains::class), $url);
+
         $url = self::fullLink($url);
 
         app(ActionRateLimiter::class)->hitOrFail(
@@ -95,13 +100,18 @@ final class ResolveMediaLinkAction
                 throw MediaLinkRefusedException::tooLong($maxSeconds);
             }
 
-            return new ResolvedMediaLink(null, $url, self::withoutQuery($url), previewImageUrl: $pageVideo->thumbnail, durationSeconds: $pageVideo->durationSeconds);
+            return new ResolvedMediaLink(null, $url, self::withoutQuery($url), previewImageUrl: $pageVideo->thumbnail, durationSeconds: $pageVideo->durationSeconds, pageUrl: $pageVideo->pageUrl);
         }
 
         // No video on the page, or a site yt-dlp does not know: the link
         // goes on as any link.
         $preview = app(ImportFromUrlAction::class)->handle($url);
         $videoUrl = $preview->videoUrl;
+
+        // The site refused this server the page: its file is to be uploaded instead.
+        if ($preview->refusedByTheSite) {
+            throw MediaLinkRefusedException::siteRefusing();
+        }
 
         // A page that did not show its own picture — an error page, the
         // site's home page in its place — is said so, not tried as one.
@@ -125,6 +135,33 @@ final class ResolveMediaLinkAction
             // A picture shows as itself; a video by its post's still, where it has one.
             previewImageUrl: $imageUrl ?? $preview->imageUrl,
         );
+    }
+
+    /**
+     * A link its preview already read, taken on submit as it came to: held
+     * to the rules as they are now — a site blocked since, the link's or its
+     * video's, is blocked for it too — but neither read nor counted against
+     * the author's link imports again.
+     *
+     * @throws UnsafeImportUrlException
+     */
+    public function previewed(string $url, ResolvedMediaLink $resolved): ResolvedMediaLink
+    {
+        $blocked = app(BlockedImportDomains::class);
+
+        self::assertLinkAllowed($blocked, $url);
+
+        if ($resolved->videoUrl !== null) {
+            $blocked->assertAllowed($resolved->videoUrl);
+        }
+
+        // And the page yt-dlp said the video is on: an embedded YouTube
+        // video's is YouTube's.
+        if ($resolved->pageUrl !== null) {
+            $blocked->assertAllowed($resolved->pageUrl);
+        }
+
+        return $resolved;
     }
 
     /**
@@ -157,12 +194,25 @@ final class ResolveMediaLinkAction
         }
 
         try {
-            return app(YtDlp::class)->probe($url);
+            $video = app(YtDlp::class)->probe($url);
+
+            // The page the video is on may be another site's — a YouTube
+            // video embedded in an allowed page: a blocked one is refused
+            // here, before anything of it is downloaded.
+            if ($video?->pageUrl !== null) {
+                app(BlockedImportDomains::class)->assertAllowed($video->pageUrl);
+            }
+
+            return $video;
         } catch (YtDlpProbeException $exception) {
             // Not "no video": a carousel with one among its photos, or a
             // page of a site yt-dlp knows that it could not read — never
             // posted as its picture.
-            throw $exception->carouselWithVideo ? MediaLinkRefusedException::carouselWithVideo() : MediaLinkRefusedException::couldNotRead();
+            throw match (true) {
+                $exception->carouselWithVideo => MediaLinkRefusedException::carouselWithVideo(),
+                $exception->refused => MediaLinkRefusedException::siteRefusing(),
+                default => MediaLinkRefusedException::couldNotRead(),
+            };
         } catch (MediaToolTimedOutException|MediaToolUnavailableException|MediaToolInterruptedException $exception) {
             // yt-dlp could not answer — never the same as "this page has no
             // video": an Instagram reel would otherwise go on as its poster.
@@ -199,6 +249,19 @@ final class ResolveMediaLinkAction
         }
 
         return $store->lock($key, 30);
+    }
+
+    /**
+     * A link held to the blocked sites as it was pasted and as it is read: a
+     * youtu.be link is YouTube's, and youtu.be's too, should that alone be
+     * blocked.
+     *
+     * @throws UnsafeImportUrlException
+     */
+    private static function assertLinkAllowed(BlockedImportDomains $blocked, string $url): void
+    {
+        $blocked->assertAllowed(trim($url));
+        $blocked->assertAllowed(self::fullLink(trim($url)));
     }
 
     /**

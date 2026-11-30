@@ -12,6 +12,8 @@ use App\Enums\ImageInputSource;
 use App\Enums\PostStatus;
 use App\Enums\UserActivity;
 use App\Exceptions\Abuse\RateLimitExceededException;
+use App\Exceptions\Import\ImportDomainBlockedException;
+use App\Exceptions\Import\ImportFetchException;
 use App\Exceptions\Import\MediaLinkRefusedException;
 use App\Exceptions\Import\UnsafeImportUrlException;
 use App\Exceptions\Import\UrlImportDisabledException;
@@ -223,14 +225,19 @@ final class UploadPostForm extends Component
 
                 // The link its preview read is taken as it came to, once:
                 // neither read twice nor counted twice against the import
-                // limit. A submit that fails after it — a missing title —
-                // reads it again, counted, on the next try.
+                // limit, though a site blocked since is blocked for it too.
+                // A submit that fails after it — a missing title — reads it
+                // again, counted, on the next try.
                 $cached = trim((string) $this->importedImageUrl) === $this->previewedLink && $this->previewedResolution !== null
                     ? ResolvedMediaLink::fromArray($this->previewedResolution)
                     : null;
                 $this->previewedLink = '';
                 $this->previewedResolution = null;
-                $resolved = $cached ?? app(ResolveMediaLinkAction::class)->handle(auth()->user(), $this->importedImageUrl);
+
+                $resolveLink = app(ResolveMediaLinkAction::class);
+                $resolved = $cached !== null
+                    ? $resolveLink->previewed((string) $this->importedImageUrl, $cached)
+                    : $resolveLink->handle(auth()->user(), $this->importedImageUrl);
                 $videoUrl = $resolved->videoUrl;
                 $imageUrl = $resolved->imageUrl;
 
@@ -355,7 +362,14 @@ final class UploadPostForm extends Component
         return match (true) {
             $exception instanceof MediaLinkRefusedException, $exception instanceof RateLimitExceededException => $exception->getMessage(),
             $exception instanceof UrlImportDisabledException => __('import.errors.feature_disabled'),
+            // A site the administrators blocked in Project settings: not supported here, as any other site we cannot take.
+            $exception instanceof ImportDomainBlockedException => __('import.errors.domain_blocked'),
             $exception instanceof UnsafeImportUrlException => __('import.errors.unsafe_url'),
+            // The site refused this server (ImportRefusalMonitor counts it,
+            // and reports a site that keeps refusing), or answered that the
+            // link leads nowhere: the author's to act on, not an error of ours.
+            $exception instanceof ImportFetchException && $exception->refusedByTheSite() => __('import.errors.site_refusing'),
+            $exception instanceof ImportFetchException && $exception->answeredNoSuchPage() => __('import.errors.fetch_failed'),
             default => (function () use ($exception): string {
                 report($exception);
 

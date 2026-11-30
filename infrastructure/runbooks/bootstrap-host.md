@@ -721,6 +721,105 @@ contract, `--check` reports exactly `MISSING yt-dlp`, and `--apply` installs
 it as above. Staging and production share one machine, so a single run
 serves both.
 
+### Managed external runtime: Deno
+
+YouTube hides a video's real address behind a JavaScript challenge in its
+player, and yt-dlp solves it in an external JavaScript runtime. Without one,
+yt-dlp's YouTube extraction is deprecated: it warns `No supported JavaScript
+runtime could be found` and falls back to a client that lists fewer formats,
+until that stops working too. Deno is the runtime yt-dlp enables by default
+and recommends, and it needs 2.3.0 or later. The challenge-solver scripts ship
+inside `yt-dlp_linux`, so nothing else is fetched for them.
+
+Deno is not a service:
+
+- yt-dlp starts `deno run` for a YouTube link only, as a child of its own
+  process and so under the same media-fetch account. It runs with no
+  `--allow-*` permission (no file system or network access), `--no-remote`
+  and `--cached-only`, and exits once the challenge is solved.
+- There is no port, no supervisor program, no deploy step, and nothing
+  running between imports.
+- The media-fetch sudo rule needs nothing more.
+- The account's home is `/nonexistent`. Deno writes nothing there and prints
+  nothing on stderr, which matters because yt-dlp treats any stderr output
+  from Deno as a failed solve.
+
+It is a managed external runtime too, under the same contract file and
+rules as the others:
+
+- `versions.env` carries:
+  - `DENO_VERSION`, what `deno --version` prints after "deno", e.g. `2.9.8`;
+  - `DENO_ARTIFACT=deno-x86_64-unknown-linux-gnu.zip`, from Deno's GitHub
+    release;
+  - `DENO_SHA256`;
+  - `DENO_BINARY=/usr/local/bin/deno`, `root:root`, mode `0755`.
+- The release is not signed. The trust anchor is the zip's SHA-256, copied
+  from that release's `.sha256sum` into the reviewed contract. `--apply`
+  refuses any zip whose digest is not exactly the pinned one.
+- `--check`/`--verify` report it in `EXTERNAL RUNTIME`:
+  - `PASS deno — <pin>, /usr/local/bin/deno, root:root 0755`;
+  - `MISSING` when absent;
+  - `CONFLICT` for another version, owner or mode, a binary that cannot
+    report a version, a copy elsewhere on `PATH`, or a directory where the
+    binary belongs.
+- `--apply` does the following, in order:
+  1. downloads the zip over HTTPS and checks its digest;
+  2. extracts the single `deno` binary;
+  3. confirms it reports exactly the pinned version, asking it with
+     `DENO_NO_UPDATE_CHECK=1` so the check never reaches the network;
+  4. stages it with final ownership and mode beside the destination, then
+     renames it into place.
+
+  Any failure before the rename leaves the installed binary untouched. A
+  directory at the path is refused before any download. On a compliant host
+  there is no network activity. `deno upgrade` is never run.
+
+Rehearsed in two disposable Ubuntu 22.04 amd64 containers.
+
+**The installer**, sourced, with real `curl` and `unzip` against the committed
+contract:
+
+| Starting state | `--check` | `--apply` |
+|---|---|---|
+| absent | `MISSING deno` | installed through the real digest check, then `PASS` |
+| already installed | `PASS` | downloaded nothing |
+| a `deno 2.3.0` stand-in | `CONFLICT` | repaired |
+| mode `0700` | `CONFLICT` | repaired |
+| a directory at the path | `CONFLICT` | refused, nothing written inside |
+
+Nothing was left beside the binary or in `/tmp`.
+
+**yt-dlp with Deno**, run the way the application runs it on a host:
+
+- The setup:
+  - the fetch account (home `/nonexistent`) and the sudo rule laid out as
+    `install-media-fetch-isolation` lays them out;
+  - yt-dlp `2026.11.23` with the application's own arguments;
+  - a YouTube Short as the link.
+- Without Deno: the warning above, and 46 formats.
+- With Deno `2.9.8`:
+  - the log said `Solving JS challenges using deno`;
+  - no warning, and 47 formats;
+  - the download into a directory opened to the account by ACL, as the
+    application does, gave the 1080p video and its audio;
+  - the account left no file anywhere outside the download.
+- What it costs, measured under amd64 emulation on an arm64 machine, so an
+  upper bound: about 4 s of CPU and 380 MB peak resident memory per YouTube
+  link, against 3 s and 100 MB without Deno.
+
+**Moving the pin:**
+
+1. Change `DENO_VERSION` and `DENO_SHA256` together in
+   `infrastructure/config/external-runtimes/versions.env`, in a reviewed PR.
+   The digest comes from the `.sha256sum` next to the zip in that release.
+2. After the merge, on each host: `install-bootstrap-runtime --check` shows
+   `CONFLICT deno — <old> installed, required <new>`. `--apply` replaces it
+   and ends with a passing `--verify`.
+
+**Existing host migration:** on a host prepared before Deno joined the
+contract, `--check` reports exactly `MISSING deno`, and `--apply` installs it
+as above.
+
 ### Managed external runtime: ffmpeg
 
 The media pipeline probes and transcodes uploaded video, and turns animated

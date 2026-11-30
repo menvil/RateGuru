@@ -666,6 +666,24 @@ never reaches another's downloads.
 The accounts, the rule and the firewall table are installed with the host
 (`install-media-fetch-isolation`).
 
+YouTube hides a video's real address behind a JavaScript challenge in its
+player, which yt-dlp solves in Deno:
+
+- **Where it comes from:** the pinned Deno that `install-bootstrap-runtime`
+  puts at `/usr/local/bin/deno`.
+- **How yt-dlp gets it:** by path (`--js-runtimes deno:…`,
+  `import.ytdlp.deno_binary`, looked up as ffmpeg's is), since a worker's
+  `PATH` need not lead to it.
+- **How it runs:** yt-dlp starts it for a YouTube link only, as a child under
+  the same account. It has no file system or network permission, and exits
+  once the challenge is solved.
+- **Without it:** yt-dlp still answers, from a client that lists fewer
+  formats, and says so.
+- **Reported** (`YtDlpChallengeUnsolvedException`), whatever came of the run:
+  a probe or download whose stderr says yt-dlp found no runtime, Deno failed,
+  or a challenge went unsolved. The cause is usually a host without Deno, or a
+  solver YouTube broke, which a newer yt-dlp fixes.
+
 Sites change, and yt-dlp's extractors break with them until a newer yt-dlp
 catches up. `import:check-ytdlp-sites` (`YtDlpSiteCheck`, daily at 04:20)
 asks each site about the pages its videos were last imported from — real
