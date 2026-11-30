@@ -706,6 +706,7 @@ final class EditRatingGroup extends Page
                 'flag' => $chip['flag'],
                 'native' => $chip['native'],
                 'code' => $chip['code'],
+                'direction' => $chip['direction'],
                 'complete' => $complete,
                 'state' => match (true) {
                     $complete => isset($fields['description']) ? 'Label and description' : 'Label',

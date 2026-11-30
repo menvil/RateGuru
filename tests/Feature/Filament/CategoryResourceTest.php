@@ -330,6 +330,19 @@ it('lists the other languages read-only in the drawer, with the English fallback
         ->assertSeeHtml('Create the category first.');
 });
 
+it('draws each other language\'s name and translation in the drawer the way it is read', function () {
+    $rtl = rightToLeftLocales()[0];
+    [$ltr] = twoTranslatedLocales();
+    offerLocales([$rtl, $ltr]);
+    $category = Category::factory()->create(['name' => 'Dogs', 'name_translations' => [$rtl => 'כלבים', $ltr => 'Hunde']]);
+
+    Livewire::test(ManageCategories::class)
+        ->call('edit', $category->id)
+        ->assertSeeHtml('lang="'.$rtl.'" dir="rtl">'.config("locales.supported.{$rtl}.native").'</span>')
+        ->assertSeeHtml('lang="'.$rtl.'" dir="rtl" title="כלבים">כלבים</span>')
+        ->assertSeeHtml('lang="'.$ltr.'" dir="ltr" title="Hunde">Hunde</span>');
+});
+
 it('refuses what names no category', function (string $method) {
     Livewire::test(ManageCategories::class)
         ->call($method, 999999)

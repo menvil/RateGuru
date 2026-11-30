@@ -451,6 +451,18 @@ it('says when no language is incomplete, and when none is disabled', function ()
 // the behaviour; these pin the contract the browser works from, and guard
 // against a live server-side search coming back.
 
+it('draws each language\'s native name the way it is read', function () {
+    $html = languagesPage()->html();
+
+    foreach (localesConfig()['supported'] as $code => $info) {
+        $dir = ($info['direction'] ?? 'ltr') === 'rtl' ? 'rtl' : 'ltr';
+
+        expect($html)->toContain('lang="'.$code.'" dir="'.$dir.'">'.e($info['native']));
+    }
+
+    expect(rightToLeftLocales())->not->toBe([]);
+});
+
 it('gives every row what the browser searches: English name, native name and code, lower-cased', function () {
     $page = languagesPage();
 

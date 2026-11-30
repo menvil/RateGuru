@@ -519,6 +519,7 @@ final class LanguagesPage extends Page
                 'flag' => $info['flag'],
                 'label' => $info['label'],
                 'native' => $info['native'],
+                'direction' => $locales->direction($code),
                 'enabled' => in_array($code, $enabled, true),
                 'default' => $locales->isDefault($code),
                 // What every other language is translated from.

@@ -209,7 +209,7 @@
                             <div class="rg-admin-translation-row rg-admin-translation-row--head" role="row">
                                 <div class="rg-admin-translation-row__cell" role="columnheader">Item</div>
                                 <div class="rg-admin-translation-row__cell" role="columnheader">English · reference</div>
-                                <div class="rg-admin-translation-row__cell" role="columnheader" lang="{{ $target['code'] }}">{{ $target['native'] }} · {{ $target['code'] }}</div>
+                                <div class="rg-admin-translation-row__cell" role="columnheader"><span><span lang="{{ $target['code'] }}" dir="{{ $target['direction'] }}">{{ $target['native'] }}</span> · {{ $target['code'] }}</span></div>
                             </div>
 
                             @foreach ($rows as $row)

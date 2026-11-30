@@ -17,7 +17,7 @@
             @foreach ($translations['rows'] as $language)
                 <li class="rg-admin-rating-group__language">
                     <span class="rg-admin-taxonomy__translation-flag" aria-hidden="true">{{ $language['flag'] }}</span>
-                    <span class="rg-admin-rating-group__language-name" lang="{{ $language['code'] }}">{{ $language['native'] }}</span>
+                    <span class="rg-admin-rating-group__language-name" lang="{{ $language['code'] }}" dir="{{ $language['direction'] }}">{{ $language['native'] }}</span>
                     <span @class(['rg-admin-rating-group__language-state', 'rg-admin-rating-group__language-state--missing' => ! $language['complete']])>{{ $language['state'] }}</span>
                 </li>
             @endforeach
