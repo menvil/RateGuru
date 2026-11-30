@@ -1,0 +1,44 @@
+app/Actions/Media/SetMediaContentRatingAction.php
+  s_1f43f39fbe0537::t_d4091436db493b 1-48
+app/Jobs/ClassifyMediaAssetJob.php
+  s_1f43f39fbe0537::t_f51da4ad0840db 5,8,13,104-110,125-126,137,142-163,172,181,202-206,214,224-226,228,230,236-256
+app/Actions/Posts/CreatePostAction.php
+  s_1f43f39fbe0537::t_288d7ccddb961d 173-177
+  s_1f43f39fbe0537::t_42764866c340fd 8
+config/media.php
+  s_1f43f39fbe0537::t_288d7ccddb961d 195-196,200-202,205-208,212-221
+app/Console/Commands/MediaClassifyCommand.php
+  s_1f43f39fbe0537::t_42764866c340fd 6,34-35,54,61-65,72-74
+tests/Feature/Media/NudeNetClassifierTest.php
+  s_1f43f39fbe0537::t_61d5d6502224a5 12,170-172,175
+tests/Pest.php
+  s_1f43f39fbe0537::t_1ab3bfdb202f2a 16175-16193
+docs/architecture/content-rating.md
+  s_1f43f39fbe0537::t_57e37463197cab 77-78,169-174,189-195,227-228,254-292
+tests/Feature/Media/OpenAiModerationClassifierTest.php
+  s_1f43f39fbe0537::t_61d5d6502224a5 254,265
+app/Services/Media/Classification/MediaClassifierRegistry.php
+  s_1f43f39fbe0537::t_d4091436db493b 20-26,57-64
+  s_1f43f39fbe0537::t_c46d61c5df1078 51
+app/Services/Media/Classification/ContentRatingDecider.php
+  s_1f43f39fbe0537::t_d4091436db493b 1-4,6-26,28-59,61-96
+  s_1f43f39fbe0537::t_42764866c340fd 5,27,60
+tests/Feature/Media/ContentRatingDecisionTest.php
+  s_1f43f39fbe0537::t_1ab3bfdb202f2a 1-171
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "9ea0b50999217f5200fa67db3415ec1ed3e6cbb5",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
