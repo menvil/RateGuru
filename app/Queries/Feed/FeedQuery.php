@@ -36,12 +36,13 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
         ?int $followedByUserId = null,
         ?FeedLanguageOrder $languages = null,
         FeedContentMode $contentMode = FeedContentMode::All,
+        ?int $ownPostsOf = null,
     ): Builder {
         $query = $this->base()
             ->published()
             ->with(['user.avatarAsset.variants', 'imageAsset.variants', 'tags', 'category']);
 
-        $contentMode->constrain($query);
+        $contentMode->constrain($query, $ownPostsOf);
 
         if ($followedByUserId !== null) {
             $query->whereIn(
@@ -142,6 +143,7 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
         ?int $followedByUserId = null,
         ?FeedLanguageOrder $languages = null,
         FeedContentMode $contentMode = FeedContentMode::All,
+        ?int $ownPostsOf = null,
     ): LengthAwarePaginator {
         return $this->query(
             search: $search,
@@ -152,6 +154,7 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
             followedByUserId: $followedByUserId,
             languages: $languages,
             contentMode: $contentMode,
+            ownPostsOf: $ownPostsOf,
         )
             ->paginate($this->normalizePerPage($perPage));
     }
@@ -168,13 +171,13 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
      *
      * @param  list<int>  $hitIds  best first (hitCandidates), fixed for as long as the feed is looked through
      */
-    public function paginateWithHits(string $sort, FeedLanguageOrder $languages, array $hitIds, int $every, ?int $perPage = null, FeedContentMode $contentMode = FeedContentMode::All): LengthAwarePaginator
+    public function paginateWithHits(string $sort, FeedLanguageOrder $languages, array $hitIds, int $every, ?int $perPage = null, FeedContentMode $contentMode = FeedContentMode::All, ?int $ownPostsOf = null): LengthAwarePaginator
     {
         $perPage = $this->normalizePerPage($perPage);
         $page = max(1, Paginator::resolveCurrentPage('page'));
         $every = max(2, $every);
 
-        $withoutHits = $this->query(sort: $sort, languages: $languages, contentMode: $contentMode)->whereNotIn('posts.id', $hitIds)->reorder()->count();
+        $withoutHits = $this->query(sort: $sort, languages: $languages, contentMode: $contentMode, ownPostsOf: $ownPostsOf)->whereNotIn('posts.id', $hitIds)->reorder()->count();
         // Hit k sits at place k × every, after k × every − k posts of the feed: only as many as the feed can carry.
         $placed = array_slice($hitIds, 0, min(count($hitIds), intdiv($withoutHits, $every - 1)));
         $total = $withoutHits + count($hitIds);
@@ -187,7 +190,7 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
             $slots[$k * $every - 1] = $placed[$k - 1];
         }
 
-        $feed = $this->query(sort: $sort, languages: $languages, contentMode: $contentMode)
+        $feed = $this->query(sort: $sort, languages: $languages, contentMode: $contentMode, ownPostsOf: $ownPostsOf)
             ->whereNotIn('posts.id', $placed)
             ->offset($start - $before)
             ->limit($perPage - count($slots))

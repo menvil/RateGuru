@@ -302,8 +302,8 @@ rated between.
 
 ## Viewing by rating
 
-A feed (home, a tag, a category, a search, Following) and a profile show the
-posts of one content mode (`App\Enums\FeedContentMode`):
+A feed (home, a tag, a category, a search, Following) shows the posts of one
+content mode (`App\Enums\FeedContentMode`):
 
 | Mode | Shows |
 |---|---|
@@ -313,16 +313,20 @@ posts of one content mode (`App\Enums\FeedContentMode`):
 
 - **The default** is `feed.content_mode` (`nsfw`).
 - **Another mode:** a page asks for it with `?mode=all`, `?mode=sfw` or
-  `?mode=nsfw`. Anything else is the default. The feed keeps the mode in its
-  address while it is looked through, its strong posts in other languages
-  included.
-- **A profile** is shown in the visitor's mode, but its owner always sees
-  every post of their own.
-- **A setting per member** is to come; for now the mode is the page's.
+  `?mode=nsfw`. Anything else is the default.
+- **The feed keeps the mode** on its own links: the sidebar's sorts,
+  categories, tags and Following (`FeedAddress`), the chip that removes a tag,
+  and the tag and category links inside posts (`feed-links.js`). It applies
+  the mode to its pages, its strong posts from other languages and their
+  candidates, and the hot floor. Links that leave the feed, to a post or a
+  profile, do not carry it yet; a member's or visitor's own setting is to
+  come.
+- **A member's own posts** are never hidden from them in the feed.
+- **A profile** shows every post of its author, whatever the mode.
 - **Indexes:** on PostgreSQL each narrowing mode has a partial index of its
-  published posts, newest first (`content_rating = 'sfw'` and `<> 'sfw'`),
-  which its query is written to match. Elsewhere there is one index by status,
-  rating and date.
+  published posts (`content_rating = 'sfw'` and `<> 'sfw'`), in the newest
+  feed's order, built concurrently so posts are written to meanwhile.
+  Elsewhere there is one index by status, rating and date.
 
 ## Where it shows
 

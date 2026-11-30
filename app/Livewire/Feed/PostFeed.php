@@ -39,7 +39,8 @@ class PostFeed extends Component
 
     public ?int $selectedPostId = null;
 
-    /** The page's ?mode=, read as a FeedContentMode. */
+    /** The page's ?mode=, read as a FeedContentMode; fixed, like the hits chosen for it. */
+    #[Locked]
     public string $mode = '';
 
     /**
@@ -126,7 +127,7 @@ class PostFeed extends Component
         $contentMode = FeedContentMode::fromQuery($this->mode);
 
         $paginator = $this->pageThatExists(fn () => $languages !== null && $this->hitIds !== []
-            ? $feedQuery->paginateWithHits($this->sort, $languages, $this->hitIds, $this->hitEvery, contentMode: $contentMode)
+            ? $feedQuery->paginateWithHits($this->sort, $languages, $this->hitIds, $this->hitEvery, contentMode: $contentMode, ownPostsOf: auth()->id())
             : $feedQuery->paginate(
                 search: $this->search !== '' ? $this->search : null,
                 tag: $this->tag !== '' ? $this->tag : null,
@@ -136,6 +137,7 @@ class PostFeed extends Component
                 followedByUserId: $this->followingOnly ? auth()->id() : null,
                 languages: $languages,
                 contentMode: $contentMode,
+                ownPostsOf: auth()->id(),
             ))->onEachSide(1);
         $posts = $paginator->getCollection();
         $user = auth()->user();

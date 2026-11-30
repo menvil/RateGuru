@@ -2,6 +2,7 @@
 
 namespace App\Support\Feed;
 
+use App\Enums\FeedContentMode;
 use Illuminate\Http\Request;
 
 /**
@@ -51,6 +52,8 @@ final class FeedAddress
             'ratings' => is_array($ratings) ? $ratings : null,
             'sort' => in_array($sort, self::SORTS, true) ? $sort : null,
             'feed' => $text('feed') === 'following' && $request->user() !== null ? 'following' : null,
+            // The content mode the visitor asked for, kept on every feed link.
+            'mode' => FeedContentMode::tryFrom((string) $text('mode'))?->value,
         ]);
     }
 

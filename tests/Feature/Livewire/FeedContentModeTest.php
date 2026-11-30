@@ -2,11 +2,14 @@
 
 use App\Enums\ContentRating;
 use App\Enums\FeedContentMode;
+use App\Livewire\Feed\FeedPage;
 use App\Livewire\Profile\ProfilePage;
 use App\Models\Post;
 use App\Models\User;
 use App\Queries\Feed\FeedQuery;
+use App\Support\Feed\FeedAddress;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
@@ -79,16 +82,38 @@ it('picks the strong posts placed through the feed from the mode\'s posts alone'
         ->and($feed->hitCandidates('en', null, 100, $now))->toEqualCanonicalizing([$sfw, $nsfw]);
 });
 
-it('shows a profile in the visitor\'s mode, but its owner every post of their own', function () {
-    $author = User::factory()->create(['username' => 'mode_author']);
-    ratedFeedPosts($author);
+it('shows every post of an author on their profile, whatever the mode', function () {
+    User::factory()->create(['username' => 'mode_author']);
+    ratedFeedPosts(User::query()->where('username', 'mode_author')->sole());
 
-    Livewire::test(ProfilePage::class, ['username' => 'mode_author'])
-        ->assertSee('Rated NSFW')->assertSee('Not rated yet')->assertDontSee('Rated SFW');
-    Livewire::withQueryParams(['mode' => 'sfw'])->test(ProfilePage::class, ['username' => 'mode_author'])
-        ->assertSee('Rated SFW')->assertDontSee('Rated NSFW');
-    Livewire::actingAs($author)->test(ProfilePage::class, ['username' => 'mode_author'])
-        ->assertSee('Rated SFW')->assertSee('Rated NSFW')->assertSee('Not rated yet');
+    foreach ([[], ['mode' => 'sfw'], ['mode' => 'nsfw']] as $query) {
+        Livewire::withQueryParams($query)->test(ProfilePage::class, ['username' => 'mode_author'])
+            ->assertSee('Rated SFW')->assertSee('Rated NSFW')->assertSee('Not rated yet');
+    }
+});
+
+it('never hides from a member, in the feed, a post of their own', function () {
+    $member = User::factory()->create();
+    Post::factory()->published()->create(['title' => 'My own SFW post', 'user_id' => $member->id, 'content_rating' => ContentRating::Sfw]);
+    Post::factory()->published()->create(['title' => 'Someone else\'s SFW post', 'content_rating' => ContentRating::Sfw]);
+    Post::factory()->published()->create(['title' => 'My own NSFW post', 'user_id' => $member->id, 'content_rating' => ContentRating::Nsfw]);
+
+    $this->actingAs($member)->get('/')->assertSee('My own SFW post')->assertDontSee('Someone else\'s SFW post');
+    $this->actingAs($member)->get('/?mode=sfw')->assertSee('My own NSFW post')->assertSee('My own SFW post');
+});
+
+it('keeps the mode on the feed\'s own links: its sort, filters and tags', function () {
+    $request = Request::create('/', 'GET', ['mode' => 'sfw', 'tag' => 'pasta']);
+    $request->setRouteResolver(fn () => app('router')->getRoutes()->match(Request::create(route('feed'))));
+    $address = FeedAddress::fromRequest($request, []);
+
+    expect($address->with(['sort' => 'top']))->toContain('mode=sfw')
+        ->and(FeedAddress::fromRequest(Request::create('/', 'GET', ['mode' => 'nonsense']), [])->part('mode'))->toBeNull();
+
+    Livewire::withQueryParams(['mode' => 'SFW', 'tag' => 'pasta'])->test(FeedPage::class)
+        ->assertSet('mode', 'sfw')
+        ->tap(fn ($page) => expect($page->instance()->urlWithoutTag())->toContain('mode=sfw')->not->toContain('tag='));
+    Livewire::withQueryParams(['mode' => 'whatever'])->test(FeedPage::class)->assertSet('mode', '');
 });
 
 it('gives each narrowing mode on PostgreSQL an index of its own posts, newest first', function () {
@@ -98,6 +123,6 @@ it('gives each narrowing mode on PostgreSQL an index of its own posts, newest fi
 
     $indexes = collect(DB::select("SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'posts'"))->pluck('indexdef', 'indexname');
 
-    expect($indexes['posts_rated_sfw_published_index'] ?? '')->toContain('(published_at DESC, id DESC)')->toContain("content_rating)::text = 'sfw'")
-        ->and($indexes['posts_not_sfw_published_index'] ?? '')->toContain('(published_at DESC, id DESC)')->toContain("content_rating)::text <> 'sfw'");
+    expect($indexes['posts_rated_sfw_published_index'] ?? '')->toContain('(published_at DESC, created_at DESC, id DESC)')->toContain("content_rating)::text = 'sfw'")
+        ->and($indexes['posts_not_sfw_published_index'] ?? '')->toContain('(published_at DESC, created_at DESC, id DESC)')->toContain("content_rating)::text <> 'sfw'");
 });

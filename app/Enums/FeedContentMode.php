@@ -32,17 +32,28 @@ enum FeedContentMode: string
      * posts are (content_rating = 'sfw', and <> 'sfw'), so each mode's feed
      * reads one of them.
      *
+     * A member's own posts may be kept whatever their rating: the feed never
+     * hides from a member what they posted.
+     *
      * @template T of Builder
      *
      * @param  T  $query
      * @return T
      */
-    public function constrain(Builder $query): Builder
+    public function constrain(Builder $query, ?int $ownPostsOf = null): Builder
     {
-        return match ($this) {
-            self::All => $query,
-            self::Sfw => $query->where('posts.content_rating', ContentRating::Sfw->value),
-            self::Nsfw => $query->where('posts.content_rating', '<>', ContentRating::Sfw->value),
-        };
+        if ($this === self::All) {
+            return $query;
+        }
+
+        return $query->where(function (Builder $rated) use ($ownPostsOf): void {
+            $this === self::Sfw
+                ? $rated->where('posts.content_rating', ContentRating::Sfw->value)
+                : $rated->where('posts.content_rating', '<>', ContentRating::Sfw->value);
+
+            if ($ownPostsOf !== null) {
+                $rated->orWhere('posts.user_id', $ownPostsOf);
+            }
+        });
     }
 }

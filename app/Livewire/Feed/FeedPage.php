@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Feed;
 
+use App\Enums\FeedContentMode;
 use App\Livewire\Concerns\CountsPostViews;
 use App\Models\RatingGroup;
 use App\Models\User;
@@ -67,6 +68,8 @@ class FeedPage extends Component
 
     public function mount(): void
     {
+        // One of the modes, or nothing: anything else reads as the default.
+        $this->mode = FeedContentMode::tryFrom(strtolower(trim($this->mode)))->value ?? '';
         $this->normalizeSort();
         $this->normalizeFilters();
         $this->normalizeFeed();
@@ -293,6 +296,7 @@ class FeedPage extends Component
             'ratings' => $this->ratings,
             'sort' => $this->sort === 'newest' ? null : $this->sort,
             'feed' => $this->feed,
+            'mode' => $this->mode,
         ]))->with(['tag' => null]);
     }
 

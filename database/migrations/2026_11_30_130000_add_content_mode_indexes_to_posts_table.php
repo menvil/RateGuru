@@ -7,37 +7,55 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    /** CREATE INDEX CONCURRENTLY cannot run inside a transaction. */
+    public $withinTransaction = false;
+
+    /** @var array<string, string> each index, and the posts it holds */
+    private const array INDEXES = [
+        'posts_rated_sfw_published_index' => "content_rating = 'sfw'",
+        'posts_not_sfw_published_index' => "content_rating <> 'sfw'",
+    ];
+
     public function up(): void
     {
-        // A feed in one content mode (FeedContentMode) reads the published
-        // posts of its ratings newest first. On PostgreSQL each mode that
-        // narrows has an index of its own posts in that order, so a page deep
+        // A feed in a content mode that narrows it (FeedContentMode) reads
+        // the published posts of its ratings. On PostgreSQL each such mode has
+        // an index of its own posts in the newest feed's order, so a page deep
         // into a feed where one kind is rare is not found by reading past the
-        // other. Elsewhere, one index by status, rating and date.
-        if (DB::getDriverName() === 'pgsql') {
-            DB::statement("set local lock_timeout = '5s'");
-            DB::statement("CREATE INDEX posts_rated_sfw_published_index ON posts (published_at DESC, id DESC) WHERE status = 'published' AND content_rating = 'sfw'");
-            DB::statement("CREATE INDEX posts_not_sfw_published_index ON posts (published_at DESC, id DESC) WHERE status = 'published' AND content_rating <> 'sfw'");
+        // other. Built concurrently, so posts are written to while it is
+        // built. Elsewhere, one index by status, rating and date.
+        if (DB::getDriverName() !== 'pgsql') {
+            Schema::table('posts', function (Blueprint $table) {
+                $table->index(['status', 'content_rating', 'published_at'], 'posts_content_mode_published_index');
+            });
 
             return;
         }
 
-        Schema::table('posts', function (Blueprint $table) {
-            $table->index(['status', 'content_rating', 'published_at'], 'posts_content_mode_published_index');
-        });
+        DB::statement("set lock_timeout = '5s'");
+
+        foreach (self::INDEXES as $name => $holds) {
+            // One a build cut short left behind is invalid, and would stop
+            // IF NOT EXISTS from building it again.
+            DB::statement("DROP INDEX CONCURRENTLY IF EXISTS {$name}");
+            DB::statement("CREATE INDEX CONCURRENTLY {$name} ON posts (published_at DESC, created_at DESC, id DESC) WHERE status = 'published' AND {$holds}");
+        }
+
+        DB::statement('reset lock_timeout');
     }
 
     public function down(): void
     {
-        if (DB::getDriverName() === 'pgsql') {
-            DB::statement('DROP INDEX IF EXISTS posts_rated_sfw_published_index');
-            DB::statement('DROP INDEX IF EXISTS posts_not_sfw_published_index');
+        if (DB::getDriverName() !== 'pgsql') {
+            Schema::table('posts', function (Blueprint $table) {
+                $table->dropIndex('posts_content_mode_published_index');
+            });
 
             return;
         }
 
-        Schema::table('posts', function (Blueprint $table) {
-            $table->dropIndex('posts_content_mode_published_index');
-        });
+        foreach (array_keys(self::INDEXES) as $name) {
+            DB::statement("DROP INDEX CONCURRENTLY IF EXISTS {$name}");
+        }
     }
 };
