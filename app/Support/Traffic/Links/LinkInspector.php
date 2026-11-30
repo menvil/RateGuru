@@ -44,7 +44,7 @@ final class LinkInspector
         $gameTitle = $slug === null ? null : $game($slug);
 
         if ($slug === null) {
-            $warnings[] = ['tone' => 'warning', 'text' => 'The link doesn’t open a game. Visits still count for the source, but no game gets them.'];
+            $warnings[] = ['tone' => 'warning', 'text' => 'The link doesn’t open a game. A click counts for the source only on a page an ad may open — the feed, a post, a profile — and no game gets it.'];
         } elseif ($gameTitle === null) {
             $warnings[] = ['tone' => 'warning', 'text' => "No game has the address “{$slug}”."];
         }

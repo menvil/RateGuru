@@ -163,7 +163,7 @@ describe('checking a link', function () {
         expect($none->mode)->toBe('none')
             ->and(array_column($none->warnings, 'text'))->toBe([
                 'The link opens elsewhere.test, not this site: no click on it reaches the site.',
-                'The link doesn’t open a game. Visits still count for the source, but no game gets them.',
+                'The link doesn’t open a game. A click counts for the source only on a page an ad may open — the feed, a post, a profile — and no game gets it.',
                 'No rg_src in the link. The site can’t tell it’s paid: visits will count as unpaid (another site or direct).',
             ])
             ->and(array_column($unknown->warnings, 'text'))->toBe(['No game has the address “nope”.', 'No source has the key “exo”. Check the key under Sources, or add the source first.'])

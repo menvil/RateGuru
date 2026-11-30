@@ -9,8 +9,9 @@ on:
     branches:
       - develop
 
-# Every job only reads the repository: the token it is handed can write
-# nothing, whatever the repository's default for it.
+# A job reads the repository and no more, whatever the repository's default
+# for the token, unless it asks for more itself — the summary that comments on
+# the pull request does.
 permissions:
   contents: read
 

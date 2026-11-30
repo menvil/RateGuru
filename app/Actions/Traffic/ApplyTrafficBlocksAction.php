@@ -125,9 +125,16 @@ final class ApplyTrafficBlocksAction
                 return false;
             }
 
-            $current->forceFill(['credentials' => $session->credentials()])->save();
-            $connection->setRawAttributes($current->getAttributes(), true);
-            $fence = $current->getRawOriginal('credentials');
+            $current->forceFill(['credentials' => $session->credentials()]);
+
+            // The same credentials stored again would be ciphered anew and
+            // written nowhere — saving them still takes the new cipher for the
+            // stored one, and the fence would then stop every batch after.
+            if ($current->isDirty('credentials')) {
+                $current->save();
+                $connection->setRawAttributes($current->getAttributes(), true);
+                $fence = $current->getRawOriginal('credentials');
+            }
 
             return true;
         });

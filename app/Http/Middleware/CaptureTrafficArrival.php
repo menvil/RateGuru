@@ -28,9 +28,9 @@ use Throwable;
 /**
  * Notices how a visitor arrived (docs/architecture/traffic.md). A request
  * for a landing page — a game page or one of the site's own pages below —
- * with a known rg_src records the paid click before the page is drawn — before the guest-viewing check can send the visitor to sign in,
- * before a switched-off section answers 404 — and gives the browser its
- * cookie. A game page or a game's result page reached otherwise carries the
+ * with a known rg_src records the paid click before the page is drawn —
+ * before the guest-viewing check can send the visitor to sign in, before a
+ * switched-off section answers 404 — and gives the browser its cookie. A game page or a game's result page reached otherwise carries the
  * unpaid channel it was reached through, the referrer's host, the page's
  * own route and path and the campaign tags its address carries; that visit
  * is recorded only when the page's script runs. While Record site visits is

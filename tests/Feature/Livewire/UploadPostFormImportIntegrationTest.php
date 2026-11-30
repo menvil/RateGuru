@@ -87,9 +87,6 @@ it('reads nothing from the link while the rest of the form is refused, and clean
     // Livewire's own request/response cycle once it fails -- an unrelated,
     // pre-existing WithFileUploads limitation. Calling submit() directly
     // exercises the same finally-block cleanup a real failed submission runs.
-    bindFakeHostResolver();
-    $transport = new ScriptedImportHttpTransport([]);
-    app()->instance(ImportHttpTransport::class, $transport);
     $user = User::factory()->create();
     $this->actingAs($user);
 
@@ -107,7 +104,6 @@ it('reads nothing from the link while the rest of the form is refused, and clean
 
     // A blank title: refused before the link is read at all.
     expect(fn () => $form->submit())->toThrow(ValidationException::class);
-    expect($transport->calls)->toBe([]);
     $mock->shouldNotHaveReceived('download');
 
     // A title, and a picture its own rules refuse: downloaded, refused, and

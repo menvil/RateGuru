@@ -1251,12 +1251,10 @@ function markerBytesWithAlpha(string $format, int $width = 20, int $height = 10)
 }
 
 /**
- * Solid corner BLOCKS (not single pixels, unlike makeMarkerImage() above) —
- * a single marker pixel gets diluted below markerCornerColor()'s detection
- * threshold once imagecopyresampled()'s interpolation and JPEG's lossy
- * compression both apply, which never happens to makeMarkerImage()'s own
- * pixel-preserving flip/rotate use in GdImageIngestorTest. Block size scales
- * with the image so it survives even an aggressive downscale (e.g.
+ * Solid corner BLOCKS on a black ground, sized to the image rather than
+ * filling quarters as makeMarkerImage() above does — a resize's
+ * interpolation and JPEG's lossy compression both blur an edge, and a block
+ * that scales with the image survives even an aggressive downscale (e.g.
  * 4000x500 -> 640x80, ~0.16x, exercised in GdImageVariantProcessorTest).
  */
 function containResizeMarkerBytes(int $width, int $height): string

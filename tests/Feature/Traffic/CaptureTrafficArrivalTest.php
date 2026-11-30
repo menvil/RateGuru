@@ -31,8 +31,9 @@ use Illuminate\Testing\TestResponse;
 
 /**
  * A paid click is recorded when its page is asked for, before anything is
- * drawn: on any page of the site, before the guest-viewing check sends the
- * visitor to sign in, once per network click id; and a page without rg_src
+ * drawn: on any landing page of the site — never a reset or confirmation
+ * link — before the guest-viewing check sends the visitor to sign in, once
+ * per network click id; and a page without rg_src
  * that is no game costs nothing. While Record site visits is on too, the
  * site's own pages carry their unpaid arrival as a game page does, by the
  * channel they were reached through; the administration, a game's preview,
