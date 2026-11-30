@@ -357,6 +357,6 @@ return [
         'measurement' => 'Mittaus',
         'measurement_hint' => 'Käyntien laskeminen ja se, mitkä linkit tai mainokset toivat sinut tänne, vuoden evästeellä. Mitään ei jaeta analytiikkayritysten kanssa.',
         'on' => 'Mittaus on käytössä.',
-        'off' => 'Mittaus on pois päältä tässä selaimessa: ei vuoden evästettä, eikä käyntejäsi sivuston sivuilla tallenneta. Ihmisten erottaminen boteista pysyy käytössä.',
+        'off' => 'Mittaus on pois päältä tässä selaimessa: kävijäeväste säilyy vain selaimen sulkemiseen asti, eikä käyntejäsi sivuston sivuilla tallenneta. Ihmisten erottaminen boteista pysyy käytössä.',
     ],
 ];

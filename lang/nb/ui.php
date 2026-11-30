@@ -357,6 +357,6 @@ return [
         'measurement' => 'Måling',
         'measurement_hint' => 'Telling av besøk og hvilke lenker eller annonser som førte deg hit, med en informasjonskapsel som varer i ett år. Ingenting deles med analyseselskaper.',
         'on' => 'Måling er på.',
-        'off' => 'Måling er av i denne nettleseren: ingen informasjonskapsel for ett år, og besøkene dine på nettstedets sider registreres ikke. Å skille mennesker fra roboter er fortsatt på.',
+        'off' => 'Måling er av i denne nettleseren: informasjonskapselen for besøkende varer bare til du lukker nettleseren, og besøkene dine på nettstedets sider registreres ikke. Å skille mennesker fra roboter er fortsatt på.',
     ],
 ];

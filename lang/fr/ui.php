@@ -357,6 +357,6 @@ return [
         'measurement' => 'Mesure',
         'measurement_hint' => 'Compter les visites et savoir quels liens ou publicités vous ont amené ici, avec un cookie d’un an. Rien n’est partagé avec une société d’analyse.',
         'on' => 'La mesure est activée.',
-        'off' => 'La mesure est désactivée pour ce navigateur : pas de cookie d’un an, et vos visites des pages du site ne sont pas enregistrées. La distinction entre les personnes et les robots reste active.',
+        'off' => 'La mesure est désactivée pour ce navigateur : le cookie de visiteur ne dure que jusqu’à la fermeture du navigateur, et vos visites des pages du site ne sont pas enregistrées. La distinction entre les personnes et les robots reste active.',
     ],
 ];

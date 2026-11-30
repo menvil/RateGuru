@@ -360,6 +360,6 @@ return [
         'measurement' => 'Mērīšana',
         'measurement_hint' => 'Apmeklējumu skaitīšana un tas, kuras saites vai reklāmas jūs šeit atveda, ar viena gada sīkdatni. Ar analītikas uzņēmumiem nekas netiek kopīgots.',
         'on' => 'Mērīšana ir ieslēgta.',
-        'off' => 'Šajā pārlūkā mērīšana ir izslēgta: nav viena gada sīkdatnes, un jūsu apmeklējumi vietnes lapās netiek reģistrēti. Cilvēku atšķiršana no robotiem paliek ieslēgta.',
+        'off' => 'Šajā pārlūkā mērīšana ir izslēgta: apmeklētāja sīkdatne saglabājas tikai līdz pārlūka aizvēršanai, un jūsu apmeklējumi vietnes lapās netiek reģistrēti. Cilvēku atšķiršana no robotiem paliek ieslēgta.',
     ],
 ];

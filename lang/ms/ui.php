@@ -357,6 +357,6 @@ return [
         'measurement' => 'Pengukuran',
         'measurement_hint' => 'Mengira lawatan dan pautan atau iklan yang membawa anda ke sini, dengan kuki selama setahun. Tiada apa-apa dikongsi dengan syarikat analitik.',
         'on' => 'Pengukuran aktif.',
-        'off' => 'Pengukuran dimatikan untuk pelayar ini: tiada kuki setahun, dan lawatan anda ke halaman tapak tidak direkodkan. Pembezaan manusia daripada bot kekal aktif.',
+        'off' => 'Pengukuran dimatikan untuk pelayar ini: kuki pelawat hanya kekal sehingga anda menutup pelayar, dan lawatan anda ke halaman tapak tidak direkodkan. Pembezaan manusia daripada bot kekal aktif.',
     ],
 ];

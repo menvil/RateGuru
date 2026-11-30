@@ -357,6 +357,6 @@ return [
         'measurement' => 'Mérés',
         'measurement_hint' => 'A látogatások számlálása, és hogy mely linkek vagy hirdetések hoztak ide, egy évig érvényes sütivel. Semmit nem osztunk meg elemzőcégekkel.',
         'on' => 'A mérés be van kapcsolva.',
-        'off' => 'A mérés ki van kapcsolva ebben a böngészőben: nincs egyéves süti, és az oldal lapjain tett látogatásaidat nem rögzítjük. Az emberek és a botok megkülönböztetése bekapcsolva marad.',
+        'off' => 'A mérés ki van kapcsolva ebben a böngészőben: a látogatói süti csak a böngésző bezárásáig marad meg, és az oldal lapjain tett látogatásaidat nem rögzítjük. Az emberek és a botok megkülönböztetése bekapcsolva marad.',
     ],
 ];

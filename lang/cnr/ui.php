@@ -357,6 +357,6 @@ return [
         'measurement' => 'Mjerenje',
         'measurement_hint' => 'Brojanje posjeta i toga koji su vas linkovi ili oglasi doveli ovdje, uz kolačić na godinu dana. Ništa se ne dijeli sa kompanijama za analitiku.',
         'on' => 'Mjerenje je uključeno.',
-        'off' => 'Mjerenje je isključeno za ovaj pregledač: nema kolačića na godinu dana, a vaše posjete stranicama sajta se ne bilježe. Razlikovanje ljudi od botova ostaje uključeno.',
+        'off' => 'Mjerenje je isključeno za ovaj pregledač: kolačić posjetioca traje samo dok ne zatvorite pregledač, a vaše posjete stranicama sajta se ne bilježe. Razlikovanje ljudi od botova ostaje uključeno.',
     ],
 ];

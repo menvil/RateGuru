@@ -14,17 +14,23 @@
     x-data="{
         measuring: @js(! $off),
         failed: false,
+        saving: false,
         save() {
+            {{-- One choice on its way at a time: the switch holds still until the server has answered, so what it shows is what was saved. --}}
+            const wanted = this.measuring;
             this.failed = false;
+            this.saving = true;
             fetch(@js(route('pages.cookies.measurement')), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content },
-                body: JSON.stringify({ measuring: this.measuring }),
+                body: JSON.stringify({ measuring: wanted }),
             }).then((response) => {
                 if (! response.ok) { throw new Error(response.status); }
             }).catch(() => {
-                this.measuring = ! this.measuring;
+                this.measuring = ! wanted;
                 this.failed = true;
+            }).finally(() => {
+                this.saving = false;
             });
         },
         back(event) {
@@ -60,7 +66,7 @@
             <span class="block text-sm font-semibold text-rg-text">{{ __('ui.cookie_settings.measurement') }}</span>
             <span class="block text-sm leading-6 text-rg-muted">{{ __('ui.cookie_settings.measurement_hint') }}</span>
         </span>
-        <x-ui.checkbox id="cookie-measurement" x-model="measuring" x-on:change="save()" class="mt-1 size-5 shrink-0" data-testid="cookie-measurement" />
+        <x-ui.checkbox id="cookie-measurement" x-model="measuring" x-on:change="save()" x-bind:disabled="saving" class="mt-1 size-5 shrink-0" data-testid="cookie-measurement" />
     </label>
 
     <p class="text-sm leading-6 text-rg-text2" aria-live="polite" data-testid="cookie-settings-state">

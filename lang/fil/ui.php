@@ -357,6 +357,6 @@ return [
         'measurement' => 'Pagsukat',
         'measurement_hint' => 'Pagbilang ng mga pagbisita at kung aling link o ad ang nagdala sa iyo rito, gamit ang cookie na tatagal nang isang taon. Walang ibinabahagi sa mga kumpanya ng analytics.',
         'on' => 'Naka-on ang pagsukat.',
-        'off' => 'Naka-off ang pagsukat sa browser na ito: walang cookie na tatagal nang isang taon, at hindi itinatala ang iyong mga pagbisita sa mga pahina ng site. Nananatiling naka-on ang pagkilala sa tao mula sa bot.',
+        'off' => 'Naka-off ang pagsukat sa browser na ito: tatagal lang ang cookie ng bisita hanggang isara mo ang browser, at hindi itinatala ang iyong mga pagbisita sa mga pahina ng site. Nananatiling naka-on ang pagkilala sa tao mula sa bot.',
     ],
 ];

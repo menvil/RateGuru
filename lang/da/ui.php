@@ -357,6 +357,6 @@ return [
         'measurement' => 'Måling',
         'measurement_hint' => 'Optælling af besøg og hvilke links eller annoncer der bragte dig hertil, med en cookie i et år. Intet deles med analysefirmaer.',
         'on' => 'Måling er slået til.',
-        'off' => 'Måling er slået fra i denne browser: ingen cookie i et år, og dine besøg på sidens sider registreres ikke. At skelne mennesker fra bots er stadig slået til.',
+        'off' => 'Måling er slået fra i denne browser: besøgscookien gælder kun, til du lukker browseren, og dine besøg på sidens sider registreres ikke. At skelne mennesker fra bots er stadig slået til.',
     ],
 ];

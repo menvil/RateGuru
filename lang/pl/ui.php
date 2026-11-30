@@ -357,6 +357,6 @@ return [
         'measurement' => 'Pomiar',
         'measurement_hint' => 'Liczenie odwiedzin i tego, które linki lub reklamy Cię tu sprowadziły, za pomocą pliku cookie ważnego rok. Niczego nie udostępniamy firmom analitycznym.',
         'on' => 'Pomiar jest włączony.',
-        'off' => 'Pomiar jest wyłączony w tej przeglądarce: brak pliku cookie na rok, a Twoje odwiedziny stron serwisu nie są zapisywane. Odróżnianie ludzi od botów pozostaje włączone.',
+        'off' => 'Pomiar jest wyłączony w tej przeglądarce: plik cookie odwiedzającego działa tylko do zamknięcia przeglądarki, a Twoje odwiedziny stron serwisu nie są zapisywane. Odróżnianie ludzi od botów pozostaje włączone.',
     ],
 ];

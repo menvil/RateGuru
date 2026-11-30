@@ -4,6 +4,8 @@ use App\Models\Post;
 use App\Models\TrafficSource;
 use App\Models\TrafficVisit;
 use App\Support\Privacy\MeasurementChoice;
+use App\Support\Traffic\Capture\ArrivalToken;
+use App\Support\Traffic\Capture\TrafficArrival;
 use Carbon\CarbonImmutable;
 
 beforeEach(function () {
@@ -90,4 +92,27 @@ it('opens the Cookies page’s switch the way the browser left it', function () 
     $this->get(route('pages.cookies'))->assertSee('measuring: true', false);
     $this->withCookie(MeasurementChoice::MEASUREMENT_COOKIE, 'off')
         ->get(route('pages.cookies'))->assertSee('measuring: false', false);
+});
+
+it('still opens a game for a browser that turned measurement off, its visitor cookie for the session alone', function () {
+    recordTraffic();
+    $draft = publishableGameDraft();
+    liveGame($draft);
+    allowGames();
+
+    $response = $this->withCookie(MeasurementChoice::MEASUREMENT_COOKIE, 'off')
+        ->withHeaders(['User-Agent' => DESKTOP_CHROME_USER_AGENT, 'Accept-Language' => 'en'])
+        ->get(route('games.play', $draft['game']->slug))
+        ->assertOk();
+    $visitor = $response->getCookie((string) config('games.visitor_cookie.name'));
+
+    // The game's player took the arrival for its first call, as on any game page.
+    expect(ArrivalToken::read(app(TrafficArrival::class)->take(), browserHashOf($visitor->getValue()), now()->getTimestamp())['route'] ?? null)->toBe('games.play')
+        ->and($visitor->getExpiresTime())->toBe(0);
+});
+
+it('holds the Cookies page’s switch still while its choice is being saved', function () {
+    $html = $this->get(route('pages.cookies'))->assertOk()->getContent();
+
+    expect(livewireDom($html)->query('//input[@id="cookie-measurement"][@*[name()="x-bind:disabled"]="saving"]')->length)->toBe(1);
 });

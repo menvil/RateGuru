@@ -357,6 +357,6 @@ return [
         'measurement' => 'Meting',
         'measurement_hint' => 'Bezoeken tellen en zien welke links of advertenties je hierheen brachten, met een cookie van een jaar. Er wordt niets gedeeld met analysebedrijven.',
         'on' => 'Meting staat aan.',
-        'off' => 'Meting staat uit voor deze browser: geen cookie van een jaar, en je bezoeken aan de pagina’s van de site worden niet vastgelegd. Mensen van bots onderscheiden blijft aan.',
+        'off' => 'Meting staat uit voor deze browser: de bezoekerscookie blijft alleen tot je de browser sluit, en je bezoeken aan de pagina’s van de site worden niet vastgelegd. Mensen van bots onderscheiden blijft aan.',
     ],
 ];

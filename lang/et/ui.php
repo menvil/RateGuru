@@ -357,6 +357,6 @@ return [
         'measurement' => 'Mõõtmine',
         'measurement_hint' => 'Külastuste loendamine ja see, millised lingid või reklaamid sind siia tõid, üheaastase küpsisega. Analüüsifirmadega ei jagata midagi.',
         'on' => 'Mõõtmine on sees.',
-        'off' => 'Mõõtmine on selles brauseris väljas: üheaastast küpsist pole ja sinu külastusi saidi lehtedel ei salvestata. Inimeste eristamine robotitest jääb sisse.',
+        'off' => 'Mõõtmine on selles brauseris väljas: külastaja küpsis kehtib ainult brauseri sulgemiseni ja sinu külastusi saidi lehtedel ei salvestata. Inimeste eristamine robotitest jääb sisse.',
     ],
 ];

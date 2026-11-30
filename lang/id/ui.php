@@ -357,6 +357,6 @@ return [
         'measurement' => 'Pengukuran',
         'measurement_hint' => 'Menghitung kunjungan dan tautan atau iklan mana yang membawa Anda ke sini, dengan cookie selama satu tahun. Tidak ada yang dibagikan dengan perusahaan analitik.',
         'on' => 'Pengukuran aktif.',
-        'off' => 'Pengukuran nonaktif untuk browser ini: tidak ada cookie satu tahun, dan kunjungan Anda ke halaman situs tidak dicatat. Pembedaan manusia dari bot tetap aktif.',
+        'off' => 'Pengukuran nonaktif untuk browser ini: cookie pengunjung hanya bertahan sampai Anda menutup browser, dan kunjungan Anda ke halaman situs tidak dicatat. Pembedaan manusia dari bot tetap aktif.',
     ],
 ];

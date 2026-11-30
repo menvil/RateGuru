@@ -357,6 +357,6 @@ return [
         'measurement' => 'Matja',
         'measurement_hint' => 'Numërimi i vizitave dhe i lidhjeve ose reklamave që të sollën këtu, me një cookie njëvjeçare. Asgjë nuk ndahet me kompani analitike.',
         'on' => 'Matja është aktive.',
-        'off' => 'Matja është e çaktivizuar për këtë shfletues: asnjë cookie njëvjeçare dhe vizitat e tua në faqet e sajtit nuk regjistrohen. Dallimi i njerëzve nga robotët mbetet aktiv.',
+        'off' => 'Matja është e çaktivizuar për këtë shfletues: cookie e vizitorit zgjat vetëm derisa të mbyllësh shfletuesin dhe vizitat e tua në faqet e sajtit nuk regjistrohen. Dallimi i njerëzve nga robotët mbetet aktiv.',
     ],
 ];

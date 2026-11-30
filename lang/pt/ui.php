@@ -357,6 +357,6 @@ return [
         'measurement' => 'Medição',
         'measurement_hint' => 'Contar as visitas e quais links ou anúncios trouxeram você até aqui, com um cookie de um ano. Nada é compartilhado com empresas de análise.',
         'on' => 'A medição está ativada.',
-        'off' => 'A medição está desativada neste navegador: nenhum cookie de um ano, e suas visitas às páginas do site não são registradas. A distinção entre pessoas e bots continua ativa.',
+        'off' => 'A medição está desativada neste navegador: o cookie de visitante dura só até você fechar o navegador, e suas visitas às páginas do site não são registradas. A distinção entre pessoas e bots continua ativa.',
     ],
 ];

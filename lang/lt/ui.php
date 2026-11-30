@@ -359,6 +359,6 @@ return [
         'measurement' => 'Matavimas',
         'measurement_hint' => 'Apsilankymų skaičiavimas ir kokios nuorodos ar reklamos jus čia atvedė, naudojant vienerių metų slapuką. Su analitikos įmonėmis niekuo nesidalijame.',
         'on' => 'Matavimas įjungtas.',
-        'off' => 'Matavimas šioje naršyklėje išjungtas: nėra vienerių metų slapuko, o jūsų apsilankymai svetainės puslapiuose neįrašomi. Žmonių atskyrimas nuo robotų lieka įjungtas.',
+        'off' => 'Matavimas šioje naršyklėje išjungtas: lankytojo slapukas galioja tik iki naršyklės uždarymo, o jūsų apsilankymai svetainės puslapiuose neįrašomi. Žmonių atskyrimas nuo robotų lieka įjungtas.',
     ],
 ];

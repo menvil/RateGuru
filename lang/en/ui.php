@@ -357,6 +357,6 @@ return [
         'measurement' => 'Measurement',
         'measurement_hint' => 'Counting visits and which links or ads brought you here, with a one-year cookie. Nothing is shared with an analytics company.',
         'on' => 'Measurement is on.',
-        'off' => 'Measurement is off for this browser: no one-year cookie, and your visits to the site’s pages are not recorded. Telling people from bots stays on.',
+        'off' => 'Measurement is off for this browser: the visitor cookie lasts only until you close the browser, and your visits to the site’s pages are not recorded. Telling people from bots stays on.',
     ],
 ];

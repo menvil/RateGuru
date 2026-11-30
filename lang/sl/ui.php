@@ -357,6 +357,6 @@ return [
         'measurement' => 'Merjenje',
         'measurement_hint' => 'Štetje obiskov in katere povezave ali oglasi so vas pripeljali sem, s piškotkom za eno leto. Ničesar ne delimo z analitičnimi podjetji.',
         'on' => 'Merjenje je vklopljeno.',
-        'off' => 'Merjenje je za ta brskalnik izklopljeno: ni piškotka za eno leto, vaši obiski strani spletnega mesta pa se ne beležijo. Razlikovanje ljudi od botov ostaja vklopljeno.',
+        'off' => 'Merjenje je za ta brskalnik izklopljeno: piškotek obiskovalca velja le do zaprtja brskalnika, vaši obiski strani spletnega mesta pa se ne beležijo. Razlikovanje ljudi od botov ostaja vklopljeno.',
     ],
 ];

@@ -357,6 +357,6 @@ return [
         'measurement' => 'Mæling',
         'measurement_hint' => 'Talning heimsókna og hvaða tenglar eða auglýsingar færðu þig hingað, með vafraköku sem gildir í eitt ár. Engu er deilt með greiningarfyrirtækjum.',
         'on' => 'Mæling er virk.',
-        'off' => 'Mæling er óvirk í þessum vafra: engin vafrakaka til eins árs og heimsóknir þínar á síður vefsins eru ekki skráðar. Greining fólks frá vélmennum er áfram virk.',
+        'off' => 'Mæling er óvirk í þessum vafra: gestakakan gildir aðeins þar til þú lokar vafranum og heimsóknir þínar á síður vefsins eru ekki skráðar. Greining fólks frá vélmennum er áfram virk.',
     ],
 ];

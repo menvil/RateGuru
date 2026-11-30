@@ -357,6 +357,6 @@ return [
         'measurement' => 'Măsurare',
         'measurement_hint' => 'Numărarea vizitelor și a linkurilor sau reclamelor care te-au adus aici, cu un cookie valabil un an. Nu partajăm nimic cu firme de analiză.',
         'on' => 'Măsurarea este activată.',
-        'off' => 'Măsurarea este dezactivată pentru acest browser: niciun cookie de un an, iar vizitele tale pe paginile site-ului nu sunt înregistrate. Deosebirea oamenilor de roboți rămâne activă.',
+        'off' => 'Măsurarea este dezactivată pentru acest browser: cookie-ul de vizitator durează doar până închizi browserul, iar vizitele tale pe paginile site-ului nu sunt înregistrate. Deosebirea oamenilor de roboți rămâne activă.',
     ],
 ];

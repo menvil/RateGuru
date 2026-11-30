@@ -357,6 +357,6 @@ return [
         'measurement' => 'Ölçüm',
         'measurement_hint' => 'Bir yıllık bir çerezle ziyaretleri ve sizi buraya hangi bağlantıların ya da reklamların getirdiğini saymak. Analiz şirketleriyle hiçbir şey paylaşılmaz.',
         'on' => 'Ölçüm açık.',
-        'off' => 'Bu tarayıcı için ölçüm kapalı: bir yıllık çerez yok ve sitenin sayfalarına yaptığınız ziyaretler kaydedilmiyor. İnsanları botlardan ayırt etme açık kalır.',
+        'off' => 'Bu tarayıcı için ölçüm kapalı: ziyaretçi çerezi yalnızca tarayıcıyı kapatana kadar kalır ve sitenin sayfalarına yaptığınız ziyaretler kaydedilmiyor. İnsanları botlardan ayırt etme açık kalır.',
     ],
 ];

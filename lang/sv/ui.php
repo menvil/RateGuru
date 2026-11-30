@@ -357,6 +357,6 @@ return [
         'measurement' => 'Mätning',
         'measurement_hint' => 'Räkna besök och vilka länkar eller annonser som tog dig hit, med en cookie som gäller i ett år. Inget delas med analysföretag.',
         'on' => 'Mätning är på.',
-        'off' => 'Mätning är av i den här webbläsaren: ingen cookie för ett år, och dina besök på webbplatsens sidor registreras inte. Att skilja människor från robotar är fortfarande på.',
+        'off' => 'Mätning är av i den här webbläsaren: besökscookien gäller bara tills du stänger webbläsaren, och dina besök på webbplatsens sidor registreras inte. Att skilja människor från robotar är fortfarande på.',
     ],
 ];

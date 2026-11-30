@@ -357,6 +357,6 @@ return [
         'measurement' => 'Đo lường',
         'measurement_hint' => 'Đếm lượt truy cập và liên kết hoặc quảng cáo nào đã đưa bạn đến đây, bằng một cookie có hạn một năm. Không chia sẻ gì với công ty phân tích.',
         'on' => 'Đo lường đang bật.',
-        'off' => 'Đo lường đang tắt trên trình duyệt này: không có cookie một năm, và lượt truy cập của bạn vào các trang của trang web không được ghi lại. Việc phân biệt người với bot vẫn bật.',
+        'off' => 'Đo lường đang tắt trên trình duyệt này: cookie khách truy cập chỉ tồn tại đến khi bạn đóng trình duyệt, và lượt truy cập của bạn vào các trang của trang web không được ghi lại. Việc phân biệt người với bot vẫn bật.',
     ],
 ];

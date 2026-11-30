@@ -357,6 +357,6 @@ return [
         'measurement' => 'Messung',
         'measurement_hint' => 'Zählen der Besuche und welche Links oder Anzeigen dich hierher gebracht haben, mit einem Cookie für ein Jahr. Nichts wird mit Analysefirmen geteilt.',
         'on' => 'Die Messung ist aktiv.',
-        'off' => 'Die Messung ist für diesen Browser aus: kein Cookie für ein Jahr, und deine Besuche auf den Seiten der Website werden nicht erfasst. Die Unterscheidung von Menschen und Bots bleibt aktiv.',
+        'off' => 'Die Messung ist für diesen Browser aus: Das Besucher-Cookie gilt nur, bis du den Browser schließt, und deine Besuche auf den Seiten der Website werden nicht erfasst. Die Unterscheidung von Menschen und Bots bleibt aktiv.',
     ],
 ];

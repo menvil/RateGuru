@@ -357,6 +357,6 @@ return [
         'measurement' => 'Meranie',
         'measurement_hint' => 'Počítanie návštev a toho, ktoré odkazy alebo reklamy vás sem priviedli, pomocou cookie na jeden rok. Nič nezdieľame s analytickými spoločnosťami.',
         'on' => 'Meranie je zapnuté.',
-        'off' => 'Meranie je pre tento prehliadač vypnuté: žiadne cookie na rok a vaše návštevy stránok webu sa nezaznamenávajú. Rozlíšenie ľudí od botov zostáva zapnuté.',
+        'off' => 'Meranie je pre tento prehliadač vypnuté: cookie návštevníka vydrží len do zatvorenia prehliadača a vaše návštevy stránok webu sa nezaznamenávajú. Rozlíšenie ľudí od botov zostáva zapnuté.',
     ],
 ];
