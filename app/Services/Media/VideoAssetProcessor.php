@@ -254,6 +254,23 @@ final class VideoAssetProcessor
      * crashed always finds it free. VideoMediaSweeper asks for it too, to
      * leave alone an asset a run is working on.
      */
+    /**
+     * Whether a run is working on the asset right now: its lock is held. A
+     * free lock is given back at once — this only asks.
+     */
+    public static function isRunningFor(int $assetId): bool
+    {
+        $lock = self::lockFor($assetId);
+
+        if (! $lock->get()) {
+            return true;
+        }
+
+        $lock->release();
+
+        return false;
+    }
+
     public static function lockFor(int $assetId): Lock
     {
         $store = Cache::store('database')->getStore();

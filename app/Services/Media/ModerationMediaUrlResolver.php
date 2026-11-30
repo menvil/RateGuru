@@ -20,12 +20,27 @@ final readonly class ModerationMediaUrlResolver implements MediaUrlResolver
 
     public function publicUrl(MediaLocation $location, MediaVisibility $visibility): string
     {
-        return $this->withdrawnUrl($location) ?? $this->public->publicUrl($location, $visibility);
+        return $this->withdrawnUrl($location) ?? $this->public->publicUrl($location, $this->visibilityOf($location, $visibility));
     }
 
     public function publicUrlOrNull(?MediaLocation $location, ?MediaVisibility $visibility): ?string
     {
-        return ($location !== null ? $this->withdrawnUrl($location) : null) ?? $this->public->publicUrlOrNull($location, $visibility);
+        if ($location === null) {
+            return $this->public->publicUrlOrNull(null, $visibility);
+        }
+
+        return $this->withdrawnUrl($location) ?? $this->public->publicUrlOrNull($location, $this->visibilityOf($location, $visibility));
+    }
+
+    /**
+     * A file on the public disk answers at its public address whatever its
+     * asset says — a variant a run wrote there after the picture was
+     * withdrawn, until the sweep moves it too — so a moderator sees it there
+     * rather than nothing, or an error.
+     */
+    private function visibilityOf(MediaLocation $location, ?MediaVisibility $visibility): ?MediaVisibility
+    {
+        return $location->disk === (string) config('media.disks.public') ? MediaVisibility::Public : $visibility;
     }
 
     private function withdrawnUrl(MediaLocation $location): ?string

@@ -33,6 +33,10 @@ use App\Support\Analytics\AnalyticsVisitRow;
  * (only the key that finds a person's number changes). What is lost is only
  * the way back from the browser to the history.
  *
+ * Not a browser another account is known by too — a computer two people
+ * share: its history is that account's as much, and the hash stays, so the
+ * account still finds its own visits and plays.
+ *
  * Runs inside the caller's transaction (AnonymizeUserAccountAction), on the
  * account it has locked, before the tracker's own links to the account are
  * deleted. Every update reads by an indexed column of the browser hash.
@@ -46,15 +50,27 @@ final class ForgetAccountBrowsersAction
         }
     }
 
-    /** @return list<string> every browser hash the account is known by */
+    /** @return list<string> every browser hash the account is known by, and no other account is */
     private function browsersOf(int $userId): array
     {
-        return array_values(array_unique(array_filter(array_merge(
+        $hashes = array_values(array_unique(array_filter(array_merge(
             AccountBrowser::query()->where('user_id', $userId)->pluck('visitor_hash')->all(),
             AccountAttribution::query()->where('user_id', $userId)->whereNotNull('visitor_hash')->pluck('visitor_hash')->all(),
             GameAttempt::query()->where('user_id', $userId)->whereNotNull('visitor_hash')->distinct()->pluck('visitor_hash')->all(),
             GameEvent::query()->where('user_id', $userId)->whereNotNull('visitor_hash')->distinct()->pluck('visitor_hash')->all(),
         ), fn (mixed $hash): bool => is_string($hash) && $hash !== '')));
+
+        if ($hashes === []) {
+            return [];
+        }
+
+        $shared = array_merge(
+            AccountBrowser::query()->whereIn('visitor_hash', $hashes)->where('user_id', '!=', $userId)->pluck('visitor_hash')->all(),
+            AccountAttribution::query()->whereIn('visitor_hash', $hashes)->where('user_id', '!=', $userId)->pluck('visitor_hash')->all(),
+            GameAttempt::query()->whereIn('visitor_hash', $hashes)->whereNotNull('user_id')->where('user_id', '!=', $userId)->pluck('visitor_hash')->all(),
+        );
+
+        return array_values(array_diff($hashes, $shared));
     }
 
     private function rekey(string $old, string $new): void
@@ -65,7 +81,10 @@ final class ForgetAccountBrowsersAction
         // Analytics' copy of a visit shares the visit's id and keeps no index
         // by browser on purpose, so it is found through the visits.
         TrafficVisit::query()->where('visitor_hash', $old)->select('id')->chunkById(500, function ($visits) use ($newKey, $new): void {
-            AnalyticsVisit::query()->whereKey($visits->pluck('id')->all())->update(['visitor_key' => $newKey, 'visitor_hash' => $new]);
+            $ids = $visits->pluck('id')->all();
+            AnalyticsVisit::query()->whereKey($ids)->update(['visitor_key' => $newKey]);
+            // Only where the refresh keeps the hash at all: a game's or a paid click's visit (AnalyticsVisitRow).
+            AnalyticsVisit::query()->whereKey($ids)->whereNotNull('visitor_hash')->update(['visitor_hash' => $new]);
         });
 
         TrafficVisit::query()->where('visitor_hash', $old)->update(['visitor_hash' => $new]);

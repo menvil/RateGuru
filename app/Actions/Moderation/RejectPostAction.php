@@ -57,6 +57,6 @@ final class RejectPostAction
             $post->setRawAttributes($locked->getAttributes(), true);
         });
 
-        $this->withdrawPictureAfterCommit($post);
+        $this->reconcilePictureAfterCommit($post);
     }
 }

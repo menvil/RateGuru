@@ -41,7 +41,7 @@ VISIBLE/PUBLISHED --hide--> HIDDEN (reversible, forever)
   post's purge later releases it.
 - **Pictures of posts out of view.** Hiding a post, rejecting one and
   finalising a removal each take its picture off the public disk once the
-  decision commits, so its address stops answering
+  decision commits (queued: `ReconcilePostPictureJob`), so its address stops answering
   (`MediaLifecycleService::withdraw()`, docs/architecture/media.md
   "Withdrawn pictures"): the files and their rows move to the private disk
   and wait there; restoring a hidden post puts the picture back where it was

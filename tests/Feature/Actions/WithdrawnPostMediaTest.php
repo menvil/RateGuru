@@ -4,10 +4,13 @@ use App\Actions\Moderation\FinalizePostRemovalAction;
 use App\Actions\Moderation\HidePostAction;
 use App\Actions\Moderation\RejectPostAction;
 use App\Actions\Moderation\RestorePostAction;
+use App\Enums\MediaStatus;
 use App\Enums\MediaVariantName;
 use App\Enums\MediaVisibility;
 use App\Enums\PostStatus;
 use App\Enums\StudioPlanStatus;
+use App\Filament\Resources\Posts\Pages\ListPosts;
+use App\Jobs\ReconcilePostPictureJob;
 use App\Models\MediaAsset;
 use App\Models\MediaVariant;
 use App\Models\Post;
@@ -21,7 +24,9 @@ use App\Services\Media\NormalizedImage;
 use App\Services\Media\StoredMedia;
 use App\Support\Media\PostImagePresenter;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
 
 /*
  * Once a moderator takes a post out of view — hides it, rejects it, or
@@ -317,8 +322,12 @@ it('shows moderators a withdrawn picture at an address only they reach, and nobo
 });
 
 it('serves moderators nothing but a withdrawn file a media row names', function (string $path) {
-    Storage::disk((string) config('media.disks.private'))->put('media/withdrawn/stray.jpg', 'stray');
-    Storage::disk((string) config('media.disks.private'))->put('media/originals/video.mp4', 'original');
+    $private = (string) config('media.disks.private');
+    Storage::disk($private)->put('media/withdrawn/stray.jpg', 'stray');
+    Storage::disk($private)->put('media/originals/video.mp4', 'original');
+    // Rows that do name these private files: only the withdrawn directory guard, and the climbing one, keep them out.
+    MediaAsset::factory()->create(['disk' => $private, 'path' => 'media/originals/video.mp4', 'visibility' => MediaVisibility::Private]);
+    MediaAsset::factory()->create(['disk' => $private, 'path' => 'media/withdrawn/../originals/video.mp4', 'visibility' => MediaVisibility::Private]);
 
     $this->actingAs($this->admin)->get('/moderation/withdrawn-media/'.$path)->assertNotFound();
 })->with([
@@ -338,4 +347,77 @@ it('gives moderation pages the moderators\' address for a withdrawn picture, and
         ->and($presenter->forModeration()->url($hidden))->toBe(route('moderation.withdrawn-media', ['path' => $hidden->imageAsset->path]))
         ->and($presenter->forModeration()->url($published))->toBe($presenter->url($published))
         ->and($presenter->forModeration()->url($published))->toContain('/storage/media/post-images/2026/11/live.jpg');
+});
+
+it('serves a moderator the byte range a video player asks for', function () {
+    $post = postWithPublicFiles('published');
+    app(HidePostAction::class)->handle($this->admin, $post, 'Reported.');
+    $path = MediaAsset::query()->findOrFail($post->image_asset_id)->path;
+
+    $this->actingAs($this->admin)
+        ->withHeaders(['Range' => 'bytes=0-1'])
+        ->get(route('moderation.withdrawn-media', ['path' => $path]))
+        ->assertStatus(206)
+        ->assertHeader('Content-Range', 'bytes 0-1/6');
+});
+
+it('shows a hidden post on the admin Posts page through the moderators\' address', function () {
+    $post = postWithPublicFiles('published');
+    app(HidePostAction::class)->handle($this->admin, $post, 'Reported.');
+    $variantPath = MediaAsset::query()->with('variants')->findOrFail($post->image_asset_id)->variants[0]->path;
+    $this->actingAs($this->admin);
+
+    $html = Livewire::withQueryParams(['status' => 'all'])->test(ListPosts::class)->html();
+
+    expect($html)->toContain(route('moderation.withdrawn-media', ['path' => $variantPath], false))
+        ->not->toContain('/storage/media/post-images/2026/11/pic');
+});
+
+it('lands a quick hide and restore on the post as it stands, whichever move runs last', function (bool $restoreRunsFirst) {
+    Queue::fake();
+    $post = postWithPublicFiles('published');
+
+    app(HidePostAction::class)->handle($this->admin, $post, 'Reported.');
+    app(RestorePostAction::class)->handle($this->admin, $post->fresh(), 'Reviewed.');
+
+    $jobs = Queue::pushed(ReconcilePostPictureJob::class)->values()->all();
+    expect($jobs)->toHaveCount(2);
+
+    foreach ($restoreRunsFirst ? array_reverse($jobs) : $jobs as $job) {
+        app()->call([$job, 'handle']);
+    }
+
+    expect(MediaAsset::query()->findOrFail($post->image_asset_id)->disk)->toBe('public')
+        ->and(Storage::disk('public')->get('media/post-images/2026/11/pic.jpg'))->toBe('master');
+})->with(['in order' => [false], 'the restore first' => [true]]);
+
+it('leaves a video still being made where it is, and moves it once it is ready', function () {
+    $post = postWithPublicFiles('published');
+    MediaAsset::query()->whereKey($post->image_asset_id)->update(['status' => MediaStatus::Processing]);
+
+    app(HidePostAction::class)->handle($this->admin, $post, 'Reported.');
+
+    expect(MediaAsset::query()->findOrFail($post->image_asset_id)->disk)->toBe('public');
+
+    MediaAsset::query()->whereKey($post->image_asset_id)->update(['status' => MediaStatus::Ready]);
+    $this->artisan('media:withdraw-removed')->assertSuccessful();
+
+    expect(MediaAsset::query()->findOrFail($post->image_asset_id)->disk)->toBe((string) config('media.disks.private'));
+});
+
+it('moves a variant written to the public disk after its picture was withdrawn, and shows it to moderators meanwhile', function () {
+    $post = postWithPublicFiles('published');
+    app(HidePostAction::class)->handle($this->admin, $post, 'Reported.');
+    $asset = MediaAsset::query()->findOrFail($post->image_asset_id);
+    // A variant run that read the asset before it moved writes its file where the asset was.
+    Storage::disk('public')->put('media/post-images/2026/11/pic-late.jpg', 'late');
+    $late = MediaVariant::factory()->create(['media_asset_id' => $asset->id, 'name' => MediaVariantName::cases()[1], 'disk' => 'public', 'path' => 'media/post-images/2026/11/pic-late.jpg']);
+
+    $presenter = app(PostImagePresenter::class)->forModeration();
+    expect(fn () => $presenter->thumbnailUrl($post->fresh()->load('imageAsset.variants')))->not->toThrow(Throwable::class);
+
+    $this->artisan('media:withdraw-removed')->assertSuccessful();
+
+    expect($late->fresh()->disk)->toBe((string) config('media.disks.private'))
+        ->and(Storage::disk('public')->exists('media/post-images/2026/11/pic-late.jpg'))->toBeFalse();
 });

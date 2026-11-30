@@ -63,6 +63,6 @@ final class RestorePostAction
             $post->setRawAttributes($locked->getAttributes(), true);
         });
 
-        $this->reinstatePictureAfterCommit($post);
+        $this->reconcilePictureAfterCommit($post);
     }
 }

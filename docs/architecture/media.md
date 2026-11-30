@@ -1030,9 +1030,14 @@ feature.
 (`HidePostAction`), rejects it (`RejectPostAction`) or finalises its removal
 (`FinalizePostRemovalAction`) — `MediaLifecycleService::withdraw()` takes its
 picture off the public disk, so its address stops answering rather than
-whenever the post is purged. It runs after the decision commits (the
-outermost transaction, should the action run inside one) and best effort: a
-failure is reported and never undoes the decision. The master and every
+whenever the post is purged. It is queued once the decision commits (the
+outermost transaction, should the action run inside one) as
+`ReconcilePostPictureJob`, which brings the picture to where the post as it
+then stands says it belongs — so a quick hide and restore land right in
+whichever order their moves run — and tries again a few times while it
+cannot yet: a video still being made (status `processing`, or its processing
+lock held), or another move or a purge holding the picture. A failure is
+reported and never undoes the decision. The master and every
 variant are copied to the private disk under `media/withdrawn/`
 (`WITHDRAWN_DIRECTORY`, the public path kept beneath it), the asset and
 variant rows are moved to those copies in one transaction — the asset made
@@ -1055,7 +1060,8 @@ Content Studio plans done with — completed or cancelled — still shows
 so does one whose purge lock is held. A public copy whose deletion failed
 after the rows moved is deleted on a later call — its place is the withdrawn
 path less `media/withdrawn/`, on the public disk — and the call says false
-until it is gone. `media:withdraw-removed` (daily) reconciles both ways: it
+until it is gone. A variant a run wrote to the public disk after its picture
+moved, having read the asset before, is moved by the next call too. `media:withdraw-removed` (daily) reconciles both ways: it
 takes off whatever is still public of posts out of view — those decided
 before pictures moved at once, and any whose move failed or found the lock
 held — and puts back the withdrawn picture of a published post whose move
@@ -1071,7 +1077,8 @@ through `PostImagePresenter::forModeration()`, whose
 `/moderation/withdrawn-media/{path}` (`WithdrawnMediaController`, behind the
 `moderate-content` gate). It serves only a path under `media/withdrawn/`
 that a media row names, never cached, `nosniff`, under a sandboxing
-Content-Security-Policy.
+Content-Security-Policy, and a byte range as asked, which a video needs to
+play in every browser.
 
 **`MediaReferenceChecker`** (`app/Services/Media/MediaReferenceChecker.php`)
 is the single source of truth for "is this asset still owned by anything" —

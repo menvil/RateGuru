@@ -3,8 +3,10 @@
 namespace App\Services\Media;
 
 use App\Enums\MediaPurgeOutcome;
+use App\Enums\MediaStatus;
 use App\Enums\MediaVisibility;
 use App\Models\MediaAsset;
+use App\Models\MediaVariant;
 use App\Support\ContentLifecycle\RetentionDays;
 use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Contracts\Cache\LockProvider;
@@ -307,19 +309,31 @@ final class MediaLifecycleService
                 return true;
             }
 
-            // Already moved: what is left is a public copy whose deletion failed, which this tries again.
-            if ($fresh->disk === $private) {
+            // A video still being made: its master and renditions are about to
+            // be written where the processor read the asset to be. Asked again
+            // once it is ready (ReconcilePostPictureJob, the daily sweep).
+            if ($fresh->status === MediaStatus::Processing || VideoAssetProcessor::isRunningFor((int) $fresh->id)) {
+                return false;
+            }
+
+            $withdrawn = $fresh->disk === $private;
+            // A variant written to the public disk after the picture moved — by
+            // a variant run that read the asset before — goes the same way.
+            $strays = $fresh->variants->filter(fn (MediaVariant $variant): bool => $variant->disk !== $private);
+
+            // Already moved, nothing written since: what is left is a public copy whose deletion failed, which this tries again.
+            if ($withdrawn && $strays->isEmpty()) {
                 return $this->deletePublicLeftovers($fresh);
             }
 
-            if ($this->referenceChecker->isServedBeyondRemovedPosts($fresh)) {
+            if (! $withdrawn && $this->referenceChecker->isServedBeyondRemovedPosts($fresh)) {
                 return false;
             }
 
             // Each file: where it is, where it goes, and the row that names it.
-            $moves = [[new MediaLocation($fresh->disk, $fresh->path), new MediaLocation($private, self::WITHDRAWN_DIRECTORY.'/'.$fresh->path), $fresh]];
+            $moves = $withdrawn ? [] : [[new MediaLocation($fresh->disk, $fresh->path), new MediaLocation($private, self::WITHDRAWN_DIRECTORY.'/'.$fresh->path), $fresh]];
 
-            foreach ($fresh->variants as $variant) {
+            foreach ($strays as $variant) {
                 $moves[] = [new MediaLocation($variant->disk, $variant->path), new MediaLocation($private, self::WITHDRAWN_DIRECTORY.'/'.$variant->path), $variant];
             }
 

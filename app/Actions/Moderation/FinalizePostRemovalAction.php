@@ -100,6 +100,6 @@ final class FinalizePostRemovalAction
         });
 
         // Usually off the public disk already, since the post was hidden; this moves one that was not.
-        $this->withdrawPictureAfterCommit($post);
+        $this->reconcilePictureAfterCommit($post);
     }
 }

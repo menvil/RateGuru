@@ -151,3 +151,33 @@ it('forgets every browser an account is known by, each with a hash of its own', 
         ->and(rowsNamingBrowser($browsers[1]))->toBe([])
         ->and(GameAttempt::query()->value('visitor_hash'))->not->toBe(TrafficVisit::query()->value('visitor_hash'));
 });
+
+it('leaves a browser another account is known by too as it is, so that account keeps its history', function () {
+    $member = User::factory()->create();
+    $housemate = User::factory()->create();
+    $shared = hash('sha256', 'family-computer');
+    browserPlayed($shared, claimedBy: $member);
+    analyticsVisit('family-computer');
+    AccountBrowser::factory()->create(['user_id' => $member->id, 'visitor_hash' => $shared]);
+    AccountBrowser::factory()->create(['user_id' => $housemate->id, 'visitor_hash' => $shared]);
+    $before = rowsNamingBrowser($shared);
+
+    app(AnonymizeUserAccountAction::class)->execute($member);
+
+    expect(rowsNamingBrowser($shared))->toBe([...$before, 'account_browsers' => 1]);
+});
+
+it('writes the new hash only where Analytics keeps one', function () {
+    $member = User::factory()->create();
+    $hash = hash('sha256', 'members-browser');
+    AccountBrowser::factory()->create(['user_id' => $member->id, 'visitor_hash' => $hash]);
+    analyticsVisit('members-browser');
+    fillAnalyticsRollup();
+    // The refresh keeps the hash only of a game's or a paid click's visit.
+    AnalyticsVisit::query()->update(['visitor_hash' => null]);
+
+    app(AnonymizeUserAccountAction::class)->execute($member);
+
+    expect(AnalyticsVisit::query()->whereNotNull('visitor_hash')->count())->toBe(0)
+        ->and(AnalyticsVisit::query()->where('visitor_key', AnalyticsVisitRow::key($hash))->count())->toBe(0);
+});
