@@ -135,8 +135,11 @@ it.
 
 ## Static pages
 
-Which pages exist is the application's: `about`, `privacy`, `terms` and
-`contact` are routes, and the keys of `config/static-pages.php` name them.
+Which pages exist is the application's: `about`, `privacy`, `terms`,
+`cookies`, `guidelines`, `copyright` and `contact` are routes, and the keys of
+`config/static-pages.php` name them. Their text is Markdown — headings,
+lists, links, tables — shown with any HTML stripped (`PageMarkdown`), so a
+translation keeps the Markdown as it is.
 What they say is the project's:
 
 ```text

@@ -12,5 +12,8 @@ final readonly class YtDlpProbeResult
         public ?int $approximateBytes,
         // The site's still of it, for the upload form's preview.
         public ?string $thumbnail = null,
+        // The page yt-dlp took the video from: another site's, when the
+        // link's page only carries it (a YouTube video embedded elsewhere).
+        public ?string $pageUrl = null,
     ) {}
 }

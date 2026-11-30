@@ -81,6 +81,9 @@ Route::get('/games/{game}/preview', PreviewGame::class)
 Route::get('/about', [StaticPageController::class, 'about'])->name('pages.about');
 Route::get('/privacy', [StaticPageController::class, 'privacy'])->name('pages.privacy');
 Route::get('/terms', [StaticPageController::class, 'terms'])->name('pages.terms');
+Route::get('/cookies', [StaticPageController::class, 'cookies'])->name('pages.cookies');
+Route::get('/guidelines', [StaticPageController::class, 'guidelines'])->name('pages.guidelines');
+Route::get('/copyright', [StaticPageController::class, 'copyright'])->name('pages.copyright');
 Route::get('/contact', [StaticPageController::class, 'contact'])->name('pages.contact');
 Route::post('/contact', SubmitContactMessageController::class)
     ->middleware('throttle:5,1')

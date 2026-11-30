@@ -126,6 +126,7 @@ final class YtDlp
             durationSeconds: is_numeric($info['duration'] ?? null) ? (int) ceil((float) $info['duration']) : null,
             approximateBytes: is_numeric($info['filesize'] ?? $info['filesize_approx'] ?? null) ? (int) ($info['filesize'] ?? $info['filesize_approx']) : null,
             thumbnail: is_string($info['thumbnail'] ?? null) && str_starts_with($info['thumbnail'], 'https://') ? $info['thumbnail'] : null,
+            pageUrl: is_string($info['webpage_url'] ?? null) ? $info['webpage_url'] : null,
         );
     }
 
@@ -144,6 +145,10 @@ final class YtDlp
         if ($extractor === null) {
             return null;
         }
+
+        // A site blocked since the link was posted is not downloaded from:
+        // the link's fault, final.
+        app(BlockedImportDomains::class)->assertAllowed($url);
 
         $maxMegabytes = intdiv((int) config('uploads.videos.max_kilobytes'), 1024);
         $maxSeconds = (int) config('uploads.videos.max_duration_seconds');

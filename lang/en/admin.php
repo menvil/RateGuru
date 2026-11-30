@@ -58,6 +58,9 @@ return [
         'about' => 'About',
         'privacy' => 'Privacy',
         'terms' => 'Terms',
+        'cookies' => 'Cookies',
+        'guidelines' => 'Community guidelines',
+        'copyright' => 'Copyright',
         'contact' => 'Contact',
     ],
     'options' => [
