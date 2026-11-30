@@ -57,6 +57,16 @@ it('sends a transaction’s own address as its route’s template', function () 
     expect(SentryPrivacy::beforeSendTransaction($event)->getContexts()['trace']['data'])->toBe(['url' => '/reset-password/{token}', 'http.request.method' => 'GET']);
 });
 
+it('sends an error without the address its trace carries, as an unsampled request’s transaction leaves it on the scope', function () {
+    $request = Request::create('https://tits.example/reset-password/SECRET-TOKEN?email=ada%40example.invalid');
+    $request->setRouteResolver(fn () => app('router')->getRoutes()->match($request));
+    app()->instance('request', $request);
+    $event = Event::createEvent();
+    $event->setContext('trace', ['trace_id' => str_repeat('a', 32), 'span_id' => str_repeat('b', 16), 'op' => 'http.server', 'data' => ['url' => '/reset-password/SECRET-TOKEN?email=ada%40example.invalid', 'http.request.method' => 'GET']]);
+
+    expect(SentryPrivacy::beforeSend($event)->getContexts()['trace']['data'])->toBe(['url' => '/reset-password/{token}', 'http.request.method' => 'GET']);
+});
+
 it('sends a Livewire breadcrumb without what its component held', function () {
     $breadcrumb = new Breadcrumb(Breadcrumb::LEVEL_INFO, Breadcrumb::TYPE_DEFAULT, 'livewire', 'Component hydrated: comment-form', ['body' => 'A comment typed in', 'search' => 'a search']);
 

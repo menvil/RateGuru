@@ -56,18 +56,13 @@ final class SentryPrivacy
             $exception->setValue(UniqueViolationValue::redact($exception->getValue(), self::FILTERED));
         }
 
-        return self::withServedPathOnly($event);
+        // An error carries the trace of the transaction on the scope too — an unsampled request's among them — with its address.
+        return self::withServedTraceOnly(self::withServedPathOnly($event));
     }
 
     public static function beforeSendTransaction(Event $event): Event
     {
-        self::withServedPathOnly($event);
-        $trace = $event->getContexts()['trace'] ?? null;
-
-        if (is_array($trace) && is_array($trace['data'] ?? null) && is_string($trace['data']['url'] ?? null)) {
-            $trace['data']['url'] = self::servedPath($trace['data']['url']);
-            $event->setContext('trace', $trace);
-        }
+        self::withServedTraceOnly(self::withServedPathOnly($event));
 
         foreach ($event->getSpans() as $span) {
             $data = $span->getData();
@@ -76,6 +71,19 @@ final class SentryPrivacy
             if ($filtered !== []) {
                 $span->setData(array_replace($data, array_fill_keys(array_keys($filtered), self::FILTERED)));
             }
+        }
+
+        return $event;
+    }
+
+    /** The trace's own address of the request being served, as far as its route. */
+    private static function withServedTraceOnly(Event $event): Event
+    {
+        $trace = $event->getContexts()['trace'] ?? null;
+
+        if (is_array($trace) && is_array($trace['data'] ?? null) && is_string($trace['data']['url'] ?? null)) {
+            $trace['data']['url'] = self::servedPath($trace['data']['url']);
+            $event->setContext('trace', $trace);
         }
 
         return $event;

@@ -101,14 +101,15 @@ final class FinalizePostRemovalAction
             $post->setRawAttributes($locked->getAttributes(), true);
         });
 
-        $asset = $post->image_asset_id === null ? null : MediaAsset::withTrashed()->find($post->image_asset_id);
+        // Best effort, after the decision is committed: finding the picture or moving it may fail, the removal stands either way.
+        try {
+            $asset = $post->image_asset_id === null ? null : MediaAsset::withTrashed()->find($post->image_asset_id);
 
-        if ($asset !== null) {
-            try {
+            if ($asset !== null) {
                 $this->media->withdraw($asset);
-            } catch (Throwable $exception) {
-                report($exception);
             }
+        } catch (Throwable $exception) {
+            report($exception);
         }
     }
 }

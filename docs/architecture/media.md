@@ -1039,10 +1039,13 @@ references its picture, `media:audit` finds every file where its row says,
 and the post's purge deletes the files from the private disk. A picture
 anything but finalised posts and Content Studio plans done with — completed
 or cancelled — still shows (`MediaReferenceChecker::isServedBeyondRemovedPosts()`)
-stays where it is; so does one already private, and one whose purge lock is
-held. `media:withdraw-removed` (daily) takes off whatever is still public of
-finalised posts: those finalised before pictures moved at once, and any
-whose move failed. `MediaOrphanScanner` scans `media/withdrawn/` too, so a
+stays where it is; so does one whose purge lock is held. A public copy whose
+deletion failed after the rows moved is deleted on a later call — its place is
+the withdrawn path less `media/withdrawn/`, on the public disk — and the call
+says false until it is gone. `media:withdraw-removed` (daily) takes off
+whatever is still public of finalised posts: those finalised before pictures
+moved at once, and any whose move failed or found the lock held; for a month
+after a move it also tries again a public copy left behind. `MediaOrphanScanner` scans `media/withdrawn/` too, so a
 copy a failed move left behind shows as an orphan. Browsers that already
 fetched a picture may keep showing it for the week nginx lets them cache
 `/storage/media/`; the address itself no longer answers, and the admin's

@@ -10,6 +10,11 @@ use App\Models\Post;
 use App\Models\StudioPlan;
 use App\Models\User;
 use App\Services\Media\MediaLifecycleService;
+use App\Services\Media\MediaLocation;
+use App\Services\Media\MediaStorage;
+use App\Services\Media\MediaStoreRequest;
+use App\Services\Media\NormalizedImage;
+use App\Services\Media\StoredMedia;
 use Illuminate\Support\Facades\Storage;
 
 /*
@@ -101,6 +106,90 @@ it('takes a Content Studio post’s picture off the public disk once its plan is
     'cancelled' => [StudioPlanStatus::Cancelled, 'private'],
     'a draft still showing it' => [StudioPlanStatus::Draft, 'public'],
 ]);
+
+it('leaves a public copy it could not delete to the daily sweep, which deletes it', function () {
+    $post = hiddenPostWithFiles();
+    $real = app(MediaStorage::class);
+    // The public disk refuses the first deletion of the master, as a storage outage would.
+    app()->instance(MediaStorage::class, new class($real) implements MediaStorage
+    {
+        public bool $refused = false;
+
+        public function __construct(private readonly MediaStorage $real) {}
+
+        public function storeNormalized(NormalizedImage $image, MediaStoreRequest $request, ?string $originalFilename): StoredMedia
+        {
+            return $this->real->storeNormalized($image, $request, $originalFilename);
+        }
+
+        public function putContents(MediaLocation $location, string $contents, MediaVisibility $visibility): void
+        {
+            $this->real->putContents($location, $contents, $visibility);
+        }
+
+        public function putFile(MediaLocation $location, string $localPath, MediaVisibility $visibility): void
+        {
+            $this->real->putFile($location, $localPath, $visibility);
+        }
+
+        public function copyToFile(MediaLocation $location, string $localPath): void
+        {
+            $this->real->copyToFile($location, $localPath);
+        }
+
+        public function exists(MediaLocation $location): bool
+        {
+            return $this->real->exists($location);
+        }
+
+        public function size(MediaLocation $location): int
+        {
+            return $this->real->size($location);
+        }
+
+        public function readStream(MediaLocation $location)
+        {
+            return $this->real->readStream($location);
+        }
+
+        public function delete(MediaLocation $location): void
+        {
+            $this->real->delete($location);
+        }
+
+        public function deleteIfExists(MediaLocation $location): void
+        {
+            if (! $this->refused && $location->disk === 'public' && $location->path === 'media/post-images/2026/11/pic.jpg') {
+                $this->refused = true;
+
+                throw new RuntimeException('The public disk is unreachable.');
+            }
+
+            $this->real->deleteIfExists($location);
+        }
+
+        public function allFiles(string $disk, string $directory): array
+        {
+            return $this->real->allFiles($disk, $directory);
+        }
+
+        public function lastModified(MediaLocation $location): int
+        {
+            return $this->real->lastModified($location);
+        }
+    });
+
+    app(FinalizePostRemovalAction::class)->handle($this->admin, $post, 'Copyright claim.');
+
+    // The rows already name the private copies; the master's public copy is still there.
+    expect(MediaAsset::query()->findOrFail($post->image_asset_id)->disk)->toBe((string) config('media.disks.private'))
+        ->and(Storage::disk('public')->exists('media/post-images/2026/11/pic.jpg'))->toBeTrue()
+        ->and(Storage::disk('public')->exists('media/post-images/2026/11/pic-feed.jpg'))->toBeFalse();
+
+    $this->artisan('media:withdraw-removed')->expectsOutputToContain('Moved 0 picture(s)')->assertSuccessful();
+
+    expect(Storage::disk('public')->exists('media/post-images/2026/11/pic.jpg'))->toBeFalse();
+});
 
 it('takes off every day the pictures of finalised posts still on the public disk, and leaves the rest', function () {
     $finalised = hiddenPostWithFiles();

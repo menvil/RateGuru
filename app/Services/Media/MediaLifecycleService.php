@@ -302,8 +302,13 @@ final class MediaLifecycleService
         try {
             $fresh = MediaAsset::withTrashed()->with('variants')->find($asset->id);
 
-            if ($fresh === null || $fresh->disk === $private) {
+            if ($fresh === null) {
                 return true;
+            }
+
+            // Already moved: what is left is a public copy whose deletion failed, which this tries again.
+            if ($fresh->disk === $private) {
+                return $this->deletePublicLeftovers($fresh);
             }
 
             if ($this->referenceChecker->isServedBeyondRemovedPosts($fresh)) {
@@ -344,19 +349,50 @@ final class MediaLifecycleService
                 throw $exception;
             }
 
+            $deleted = true;
+
             foreach ($moves as [$from]) {
                 try {
                     $this->storage->deleteIfExists($from);
                 } catch (Throwable $exception) {
-                    // The rows already name the private copy: a public one left behind is an orphan for media:audit.
+                    // The rows already name the private copy: the public one left behind is deleted on a later try (deletePublicLeftovers()).
                     report($exception);
+                    $deleted = false;
                 }
             }
 
-            return true;
+            return $deleted;
         } finally {
             $lock->release();
         }
+    }
+
+    /**
+     * Deletes the public copies a withdrawal could not, of a picture whose
+     * rows already name the private copies: each withdrawn file's public
+     * place is its path under the withdrawn directory, on the public disk.
+     * Whether every one is gone.
+     */
+    private function deletePublicLeftovers(MediaAsset $asset): bool
+    {
+        $public = (string) config('media.disks.public');
+        $prefix = self::WITHDRAWN_DIRECTORY.'/';
+        $deleted = true;
+
+        foreach ([$asset, ...$asset->variants] as $row) {
+            if (! str_starts_with((string) $row->path, $prefix)) {
+                continue;
+            }
+
+            try {
+                $this->storage->deleteIfExists(new MediaLocation($public, substr((string) $row->path, strlen($prefix))));
+            } catch (Throwable $exception) {
+                report($exception);
+                $deleted = false;
+            }
+        }
+
+        return $deleted;
     }
 
     /** A file copied from one disk to another, through a local file: the storage writes from a path. */

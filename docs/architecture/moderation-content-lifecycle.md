@@ -41,7 +41,11 @@ VISIBLE/PUBLISHED --hide--> HIDDEN (reversible, forever)
   stops answering (`MediaLifecycleService::withdraw()`, docs/architecture/media.md
   "Withdrawn pictures"): the files and their rows move to the private disk
   and wait there for the post's purge. A picture something else still shows
-  stays; a failure is reported and never undoes the decision.
+  stays; a failure is reported and never undoes the decision. A picture a
+  purge holds locked at that moment, or one whose move failed, stays on the
+  public disk — its address still answers — until the daily
+  `media:withdraw-removed` moves it; that run also deletes, for a month, a
+  public copy a move could not.
   Irreversible in the normal lifecycle: both Restore actions reject a
   finalized row, `DeleteCommentAction` refuses to pull a finalized comment
   into ordinary author cleanup, and there is no "unfinalize".
