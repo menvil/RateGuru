@@ -1,0 +1,46 @@
+docs/architecture/content-rating.md
+  s_1f43f39fbe0537::t_3cfe28ff081081 41-42,296-318
+  s_1f43f39fbe0537::t_57e37463197cab 77-78,169-174,189-195,227-228,254-294
+  s_1f43f39fbe0537::t_f5b1b7a23c9a45 114-116,181-184
+  s_1f43f39fbe0537::t_0c88eaedb2def4 213-215,229-230,236
+  s_1f43f39fbe0537::t_af410a1f3afdb2 216-226,231-235,237-252
+  ai_agent 326-331,334-337
+app/Livewire/Feed/PostFeed.php
+  s_1f43f39fbe0537::t_6d94c376180d7d 5,42-44,88,96,126-127,129,138
+resources/views/livewire/feed/feed-page.blade.php
+  s_1f43f39fbe0537::t_6d94c376180d7d 141-142
+app/Livewire/Profile/ProfilePage.php
+  s_1f43f39fbe0537::t_6d94c376180d7d 5,45-48,87-91
+tests/Feature/Livewire/FeedContentModeTest.php
+  s_1f43f39fbe0537::t_af19ef33b44b3f 1-103
+app/Queries/Feed/FeedQuery.php
+  s_1f43f39fbe0537::t_06b6992886bab0 7,38,44-45,144,154,171,177,190,195,228,230,261,263
+resources/views/components/cookie-notice.blade.php
+  s_1f43f39fbe0537::t_343225ea4d71d2 79
+config/feed.php
+  s_1f43f39fbe0537::t_e79394ede63ec5 6-11
+app/Livewire/Feed/FeedPage.php
+  s_1f43f39fbe0537::t_6d94c376180d7d 48-55
+app/Enums/FeedContentMode.php
+  s_1f43f39fbe0537::t_e79394ede63ec5 1-48
+app/Queries/UserPublicPostsQuery.php
+  s_1f43f39fbe0537::t_6d94c376180d7d 6,13,15
+database/migrations/2026_11_30_130000_add_content_mode_indexes_to_posts_table.php
+  s_1f43f39fbe0537::t_e2cf0ad42b95c5 1-43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "08d872815629173e624b95ab5c42a9e7cd5fba84",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
