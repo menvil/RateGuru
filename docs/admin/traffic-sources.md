@@ -24,7 +24,9 @@ Growth → Traffic sources (`/admin/traffic-sources`), for active administrators
    (its note at the top of the editor) and save.
 4. Campaigns → Get the link: choose the source and a game, paste the link as
    the target URL of the network's campaigns. Check a link reads a pasted link
-   the way the server reads a click.
+   the way the server reads a click, and says so when its page takes no paid
+   click — anything but a game or one of the site's own pages, such as a
+   password page.
 5. Run a small campaign; its clicks appear, and its campaign shows up by itself,
    as New. With the source's API connected, its name, targeting, bid and budget
    are read from the network within a few hours; choose its stage (Testing,

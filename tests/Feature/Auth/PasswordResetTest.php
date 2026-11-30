@@ -52,6 +52,14 @@ test('reset password screen can be rendered', function () {
     });
 });
 
+test('the reset password page lends its address, token and all, to nothing it loads', function () {
+    $user = User::factory()->create();
+
+    $this->get('/reset-password/a-reset-token?email='.urlencode($user->email))
+        ->assertOk()
+        ->assertHeader('Referrer-Policy', 'no-referrer');
+});
+
 test('password can be reset with valid token', function () {
     Notification::fake();
 

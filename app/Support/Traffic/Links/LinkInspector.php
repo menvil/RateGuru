@@ -9,8 +9,10 @@ use Closure;
  * Reads a pasted link the way the server reads a click: its source by rg_src,
  * the game it opens, each of the source's parameters — missing, a token
  * still waiting to be filled in, or a value — and the campaign it would
- * count for. The source, game and campaign lookups are handed in, so it
- * reads nothing itself.
+ * count for — and whether its page takes a paid click at all: a click is
+ * recorded only on a game or one of the site's own pages
+ * (CaptureTrafficArrival). The source, game, campaign and page lookups are
+ * handed in, so it reads nothing itself.
  *
  * @phpstan-type Source array{id: int, name: string, link_params: list<array{kind: string, label: string, param: string, token: string, note: string}>, api_spend: bool}
  */
@@ -20,8 +22,9 @@ final class LinkInspector
      * @param  Closure(string): (Source|null)  $source  by link key
      * @param  Closure(string): (string|null)  $game  a live game's title by its address
      * @param  Closure(int, string): (array{name: string|null, archived: bool}|null)  $campaign  by source and the network's campaign ID
+     * @param  Closure(string): bool  $lands  whether a paid click on this path of the site is recorded
      */
-    public static function inspect(string $text, string $ownHost, Closure $source, Closure $game, Closure $campaign): LinkInspection
+    public static function inspect(string $text, string $ownHost, Closure $source, Closure $game, Closure $campaign, Closure $lands): LinkInspection
     {
         $text = trim($text);
         $url = preg_match('#^https?://#i', $text) === 1 ? $text : (str_starts_with($text, '/') ? 'https://'.$ownHost.$text : 'https://'.$text);
@@ -36,15 +39,22 @@ final class LinkInspector
         $query = self::query((string) ($parts['query'] ?? ''));
         $warnings = [];
 
-        if (strcasecmp((string) $parts['host'], $ownHost) !== 0) {
+        $ownSite = strcasecmp((string) $parts['host'], $ownHost) === 0;
+
+        if (! $ownSite) {
             $warnings[] = ['tone' => 'danger', 'text' => 'The link opens '.$parts['host'].', not this site: no click on it reaches the site.'];
         }
 
-        $slug = preg_match('#^/games/([^/?\#]+)#', (string) ($parts['path'] ?? ''), $match) === 1 ? rawurldecode($match[1]) : null;
+        $path = (string) ($parts['path'] ?? '');
+        $slug = preg_match('#^/games/([^/?\#]+)#', $path, $match) === 1 ? rawurldecode($match[1]) : null;
         $gameTitle = $slug === null ? null : $game($slug);
+        // Only a click the site records counts for anything.
+        $counts = $ownSite && $lands($path === '' ? '/' : $path);
 
-        if ($slug === null) {
-            $warnings[] = ['tone' => 'warning', 'text' => 'The link doesn’t open a game. Visits still count for the source, but no game gets them.'];
+        if ($ownSite && ! $counts) {
+            $warnings[] = ['tone' => 'danger', 'text' => 'The link opens a page a paid click can’t land on: the site records no click there. Point it at a game, the feed, a post or a profile.'];
+        } elseif ($slug === null) {
+            $warnings[] = ['tone' => 'warning', 'text' => 'The link doesn’t open a game. A click counts for the source only on a page an ad may open — the feed, a post, a profile — and no game gets it.'];
         } elseif ($gameTitle === null) {
             $warnings[] = ['tone' => 'warning', 'text' => "No game has the address “{$slug}”."];
         }
@@ -121,7 +131,7 @@ final class LinkInspector
             $warnings[] = ['tone' => 'warning', 'text' => "Some tokens weren’t filled in. In a real click {$found['name']} replaces every one; if they arrive as they are, the token is wrong for this network."];
         }
 
-        if ($mode === 'click') {
+        if ($mode === 'click' && $counts) {
             $leads = $gameTitle !== null ? " Leads to {$gameTitle}." : '';
             $warnings[] = match (true) {
                 $known !== null => ['tone' => 'success', 'text' => 'Counts for '.($known['name'] ?? 'campaign '.$campaignId).($known['archived'] ? ', which is archived: this click brings it back.' : '.').$leads],
@@ -130,7 +140,7 @@ final class LinkInspector
             };
         }
 
-        if ($mode === 'template') {
+        if ($mode === 'template' && $counts) {
             $warnings[] = ['tone' => 'success', 'text' => "Paste it as the target URL of every {$found['name']} campaign".($gameTitle !== null ? " of {$gameTitle}" : '').". {$found['name']} fills in each token on every click."];
         }
 

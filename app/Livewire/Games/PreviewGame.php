@@ -10,6 +10,7 @@ use App\Models\Game;
 use App\Models\GameVersion;
 use App\Queries\Games\GameDraftQuery;
 use App\Queries\Games\GameFlowVisitorQuery;
+use App\Queries\Games\GameTrafficQuery;
 use App\Queries\Games\TestLinkVersionQuery;
 use App\Services\Games\GamePreviewDrafts;
 use App\Support\Games\Drafts\ContentSetReport;
@@ -98,6 +99,10 @@ final class PreviewGame extends Component
 
     public string $email = '';
 
+    /** Opened through a version's test link on the game's public page, not the admin preview. */
+    #[Locked]
+    public bool $testLink = false;
+
     public bool $consent = false;
 
     private ?GameVersionSnapshot $snapshotRead = null;
@@ -149,6 +154,7 @@ final class PreviewGame extends Component
 
         $this->gameId = (int) $version->game_id;
         $this->versionId = (int) $version->id;
+        $this->testLink = true;
         $this->visitorMode = auth()->check() ? 'authenticated' : 'anonymous';
         $this->locale = app()->getLocale();
         $this->start('landing');
@@ -252,7 +258,13 @@ final class PreviewGame extends Component
         $snapshot = $this->snapshot();
         $attempt = PreviewAttempt::of((int) $game->id, $this->visitor()->audience, $snapshot, $this->answers);
         $hasNext = $this->stepKey !== '' && GameFlowRunner::after($snapshot->flowSteps(), $this->flowVisitor(), $this->stepKey) !== null;
-        $view = GamePlayView::of($game, $this->versionId, $snapshot, $this->stepKey, $attempt, $this->reveal, $this->visitor(), $this->locale, null, $hasNext, preview: true, shape: ImageOrientation::tryFrom($this->shape), pictures: $this->chosenPictures());
+        // A test link is a public page whoever holds it opens: like the game
+        // itself, it shows nothing of a version one of whose posts has since
+        // left the site — checked on every render. The admin preview, for the
+        // editor deciding what to do about it, still shows it.
+        $view = $this->testLink && app(GameTrafficQuery::class)->unplayableVersionIds([$this->versionId]) !== []
+            ? GamePlayView::unavailable($game, 'unavailable')
+            : GamePlayView::of($game, $this->versionId, $snapshot, $this->stepKey, $attempt, $this->reveal, $this->visitor(), $this->locale, null, $hasNext, preview: true, shape: ImageOrientation::tryFrom($this->shape), pictures: $this->chosenPictures());
         $source = $this->versionId > 0 ? 'V'.GameVersion::query()->whereKey($this->versionId)->value('number') : __('games.play.preview_draft');
 
         return view('livewire.games.play-game', ['play' => $view, 'preview' => $source, 'banner' => ! $this->framed])

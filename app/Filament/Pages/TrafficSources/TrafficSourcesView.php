@@ -22,6 +22,7 @@ use App\Enums\TrafficSpendMode;
 use App\Enums\TrafficSpendOrigin;
 use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Filament\Pages\TrafficSourcesPage;
+use App\Http\Middleware\CaptureTrafficArrival;
 use App\Models\Game;
 use App\Models\GameVersion;
 use App\Models\TrafficApiConnection;
@@ -1365,6 +1366,7 @@ final class TrafficSourcesView
                 fn (string $key): ?array => ($found = $sources->firstWhere('link_key', $key)) === null ? null : ['id' => $found->id, 'name' => $found->name, 'link_params' => $found->link_params, 'api_spend' => $found->spend_mode->value === 'api'],
                 fn (string $slug): ?string => $games->firstWhere('slug', $slug)?->title,
                 fn (int $sourceId, string $id): ?array => ($found = TrafficCampaign::query()->where('source_id', $sourceId)->where('external_id', $id)->first()) === null ? null : ['name' => $found->name, 'archived' => $found->status === TrafficCampaignStatus::Archived],
+                CaptureTrafficArrival::takesPaidClickAt(...),
             ),
             'latestClicks' => $this->latestClicks($sources),
             'stageCounts' => $counts,
