@@ -685,7 +685,7 @@ final class EditRatingGroup extends Page
      * into Translation Center on what it is missing. An inactive group is not
      * in Translation Center until it is active again.
      *
-     * @return array{rows: list<array{flag: string, native: string, code: string, state: string, complete: bool}>, url: ?string, reason: ?string}
+     * @return array{rows: list<array{flag: string, native: string, code: string, direction: 'ltr'|'rtl', state: string, complete: bool}>, url: ?string, reason: ?string}
      */
     private function translations(RatingGroup $group): array
     {

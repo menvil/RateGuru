@@ -119,7 +119,7 @@
         x-bind:aria-busy="waiting(unit) ? 'true' : 'false'"
         x-bind:class="{ 'rg-admin-translation-row__target--generated': state(unit) === 'ai' }"
     >
-        <span class="rg-admin-translation-row__cell-label"><span lang="{{ $target['code'] }}" dir="{{ $target['direction'] }}">{{ $target['native'] }}</span> · {{ $target['code'] }}</span>
+        <span class="rg-admin-translation-row__cell-label"><x-admin.lang :code="$target['code']">{{ $target['native'] }}</x-admin.lang> · {{ $target['code'] }}</span>
         <label for="{{ $dom }}-field" class="rg-admin-sr-only">{{ $fieldLabel }}</label>
         {{-- The field first, level with the English text beside it; its state and count sit under it. --}}
         @if ($row['multiline'])

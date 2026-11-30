@@ -220,7 +220,7 @@ it('lists the group\'s own translations read-only, with Translation Center on wh
 
 it('names each language of the group\'s translations the way it is read', function () {
     $rtl = rightToLeftLocales()[0];
-    [$ltr] = twoTranslatedLocales();
+    [$ltr] = leftToRightTranslatedLocales();
     offerLocales([$rtl, $ltr]);
 
     groupEditor(3, ['label' => 'Cuteness', 'is_active' => true])

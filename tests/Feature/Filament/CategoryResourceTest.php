@@ -332,7 +332,7 @@ it('lists the other languages read-only in the drawer, with the English fallback
 
 it('draws each other language\'s name and translation in the drawer the way it is read', function () {
     $rtl = rightToLeftLocales()[0];
-    [$ltr] = twoTranslatedLocales();
+    [$ltr] = leftToRightTranslatedLocales();
     offerLocales([$rtl, $ltr]);
     $category = Category::factory()->create(['name' => 'Dogs', 'name_translations' => [$rtl => 'כלבים', $ltr => 'Hunde']]);
 
