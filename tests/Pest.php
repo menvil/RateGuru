@@ -184,6 +184,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -204,6 +205,9 @@ use Sentry\State\HubInterface as SentryHubInterface;
 use Sentry\Transport\Result as SentryTransportResult;
 use Sentry\Transport\ResultStatus as SentryResultStatus;
 use Sentry\Transport\TransportInterface as SentryTransportInterface;
+use Symfony\Component\Mailer\Exception\TransportException;
+use Symfony\Component\Mailer\SentMessage;
+use Symfony\Component\Mailer\Transport\AbstractTransport;
 use Symfony\Component\Process\Process;
 use Symfony\Component\Yaml\Yaml;
 use Tests\TestCase;
@@ -8400,16 +8404,35 @@ function connectedAccountsUrl(): string
 }
 
 /**
- * Signs in as $user and presses Connect for $provider on the Connected
- * accounts card — the only start that lets a later callback attach an
- * identity to a signed-in account. Returns the test case for the callback.
+ * Signs in as $user, confirms it is them (RecentConfirmation) and presses
+ * Connect for $provider on the Connected accounts card — the only start that
+ * lets a later callback attach an identity to a signed-in account. Returns
+ * the test case for the callback.
  */
 function startConnectingProvider(User $user, string $provider): TestCase
 {
-    $test = test()->actingAs($user);
+    $test = test()->actingAs($user)->withSession(recentlyConfirmedSession());
     $test->post(route('profile.connected-accounts.store', ['provider' => $provider]))->assertRedirect();
 
     return $test;
+}
+
+/** Makes every mail fail to send, as a mail server that is down does. */
+function useFailingMailServer(): void
+{
+    Mail::extend('failing', fn () => new class extends AbstractTransport
+    {
+        protected function doSend(SentMessage $message): void
+        {
+            throw new TransportException('The mail server is down.');
+        }
+
+        public function __toString(): string
+        {
+            return 'failing';
+        }
+    });
+    config(['mail.mailers.failing' => ['transport' => 'failing'], 'mail.default' => 'failing']);
 }
 
 /**

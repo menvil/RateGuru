@@ -147,14 +147,15 @@ page works while signed in, so only whoever reads that mailbox can set the
 password. Deleting such an account is confirmed with its email address
 instead of a password.
 
-Following a reset link proves control of the mailbox, so a reset of an
-account whose address was never confirmed confirms it, and — like the
-takeover above — revokes every Google or Facebook link that cannot prove
-that address: the account may have been registered, and linked, by someone
-waiting for the owner. Not when the reset is finished in a session signed in
-to the same account, which is how a provider account sets its first
-password: that session's holder reads the mailbox, and the identity they
-signed in with is theirs.
+Following a reset link proves control of the mailbox, so a reset confirms
+an address not yet confirmed. For an account registered with a password that
+never confirmed any address it also — like the takeover above — revokes
+every Google or Facebook link that cannot prove that address: the account
+may have been registered, and linked, by someone waiting for the owner. Not
+for an account made through a provider (that identity created it), not for
+one that confirmed an address before and moved to another, and not when the
+reset is finished in a session signed in to the same account: their links
+are their holder's own.
 
 ## Connected accounts
 
@@ -232,7 +233,9 @@ session left open or stolen carries the account without its holder. The
 changes that would let such a session keep the account from its holder ask
 for proof made in the last fifteen minutes (`RecentConfirmation`):
 
-- **Disconnecting** a provider, for every account.
+- **Connecting** or **disconnecting** a provider, for every account: a
+  session that could connect a provider of its own could then confirm with
+  it.
 - **Changing the email** of an account without a password. An account with
   one gives its current password in the profile form, as before.
 
@@ -245,15 +248,21 @@ same page offers those providers, the round trip is recorded in
 `SocialLinkContext` with the purpose *confirm*, and the callback accepts only
 the very identity connected to the account
 (`ConfirmIdentityWithProviderAction`); any other account of that provider is
-refused and confirms nothing. Both write the same session timestamp
+refused and confirms nothing. The provider is asked to make its own holder
+prove themselves again: Facebook asks for the password
+(`auth_type=reauthenticate`); Google, which offers applications no forced
+sign-in, shows its account chooser (`prompt=select_account`). A browser
+still signed in to the holder's Google account is as far as this proof
+reaches. An account with a password always confirms with it. Both write the same session timestamp
 (`auth.password_confirmed_at`). An account with neither a password nor a
 provider that can be used right now is offered **Set a password** instead.
 The person comes back to the change they were making and makes it again.
 
 When an account's email changes, the address it replaces is told
 (`EmailAddressChangedNotification`) — only a confirmed one, so the notice
-reaches the person who proved they read it — with the new address, the way
-back to the profile and the contact page.
+reaches the person who proved they read it — with the new address masked
+(`iv•••@example.com`: a mailbox can change hands), the way back to the
+profile and the contact page.
 
 ## Where the code lives
 

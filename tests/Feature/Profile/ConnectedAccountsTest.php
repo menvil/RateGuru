@@ -84,7 +84,7 @@ it('offers to disconnect either provider of an account without a password that h
 it('starts the provider round trip from the profile', function (string $provider, string $host) {
     $user = User::factory()->create();
 
-    $response = $this->actingAs($user)->post(route('profile.connected-accounts.store', ['provider' => $provider]));
+    $response = $this->actingAs($user)->withSession(recentlyConfirmedSession())->post(route('profile.connected-accounts.store', ['provider' => $provider]));
 
     $response->assertRedirect();
     expect((string) $response->headers->get('Location'))->toStartWith($host);

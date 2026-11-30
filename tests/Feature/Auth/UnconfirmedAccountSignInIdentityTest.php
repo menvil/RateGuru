@@ -144,6 +144,27 @@ it('keeps the sign-in of an account whose holder finishes the reset signed in to
         ->and($user->socialAccounts()->count())->toBe(1);
 });
 
+it('keeps the sign-in of an account made through a provider, reset signed out', function () {
+    $user = User::factory()->unverified()->withoutPassword()->create(['email' => 'me@outlook.example']);
+    SocialAccount::factory()->for($user)->google()->create(['provider_email' => 'me@outlook.example', 'provider_email_verified' => false]);
+
+    resetThroughMailedLink($user);
+
+    expect($user->fresh()->email_verified_at)->not->toBeNull()
+        ->and($user->socialAccounts()->count())->toBe(1);
+});
+
+it('keeps the sign-in of an account that confirmed an address before and moved to another', function () {
+    $user = User::factory()->withoutPassword()->create(['email' => 'ivan@gmail.com']);
+    SocialAccount::factory()->for($user)->google()->create(['provider_email' => 'ivan@gmail.com', 'provider_email_verified' => true]);
+    $user->forceFill(['email' => 'ivan@work.example', 'email_verified_at' => null])->save();
+
+    resetThroughMailedLink($user->fresh());
+
+    expect($user->fresh()->email_verified_at)->not->toBeNull()
+        ->and($user->socialAccounts()->count())->toBe(1);
+});
+
 it('leaves the sign-ins and the confirmation of an already confirmed account alone', function () {
     Event::fake([Verified::class]);
     $user = User::factory()->create(['email' => 'ivan@example.com']);

@@ -19,17 +19,19 @@ use SensitiveParameter;
  *
  * Following that link proves control of the mailbox, so it also does what
  * any proof of the mailbox does: every existing session ends, and an
- * account whose address was never confirmed has it confirmed now. Such an
- * account may have been registered by someone other than the mailbox's
- * owner, waiting for the owner to arrive — so, as when the owner arrives
- * through a provider that confirms the address, the sign-in identities its
- * creator could still use go with the old password: every Google or Facebook
- * link that cannot prove it owns this address.
+ * address not yet confirmed is confirmed now.
  *
- * Except when the reset is finished in a session signed in to this very
- * account — how an account made through a provider sets its first password.
- * Whoever holds that session and reads the mailbox is one person, and the
- * identity they signed in with is theirs.
+ * An account registered with a password that never confirmed any address
+ * may have been registered by someone other than the mailbox's owner,
+ * waiting for the owner to arrive — so, as when the owner arrives through a
+ * provider that confirms the address, the sign-in identities its registrant
+ * could still use go with the old password: every Google or Facebook link
+ * that cannot prove it owns this address. Not an account made through a
+ * provider, which that provider's identity created, nor one that confirmed
+ * an address before and has since moved to another: its links are its
+ * holder's own. Nor when the reset is finished in a session signed in to
+ * this very account: whoever holds that session and reads the mailbox is
+ * one person.
  */
 final class ResetPasswordAction
 {
@@ -70,8 +72,10 @@ final class ResetPasswordAction
                     // the one the broker found the account by, and nothing
                     // moves it while the row is held.
                     $confirmed = ! $locked->hasVerifiedEmail();
+                    $neverProved = $locked->email_first_verified_at === null && $locked->hasPassword();
+                    $resetByHolder = $signedIn !== null && (int) $signedIn->getKey() === (int) $locked->getKey();
 
-                    if ($confirmed && ! ($signedIn !== null && (int) $signedIn->getKey() === (int) $locked->getKey())) {
+                    if ($confirmed && $neverProved && ! $resetByHolder) {
                         $this->revokeUnprovenIdentities->execute($locked, Str::lower(trim((string) $locked->email)));
                     }
 

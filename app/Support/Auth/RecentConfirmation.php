@@ -13,8 +13,11 @@ use Illuminate\Http\RedirectResponse;
  * A session alone is not that proof: one left open on a shared computer, or
  * stolen, carries the account without its holder. The changes that would
  * let such a session keep the account from its holder — moving it to
- * another mailbox, removing a way to sign in — ask for the proof first, and
- * only accept one made in the last fifteen minutes.
+ * another mailbox, adding or removing a way to sign in — ask for the proof
+ * first, and only accept one made in the last fifteen minutes. A provider
+ * is asked to make its own holder prove themselves again where it can
+ * (SocialProviderGateway::redirectToConfirm()); a browser still signed in
+ * to the holder's Google account is as far as any site's proof can reach.
  *
  * The session key is the one Laravel's password confirmation writes, so a
  * password confirmed on the usual page counts the same as a provider

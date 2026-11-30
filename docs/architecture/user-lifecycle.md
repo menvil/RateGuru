@@ -124,7 +124,8 @@ owner of the mailbox took it back. The Connected accounts card says to
 confirm the address first. The owner takes it back by signing in with a
 provider that confirms the address (`ClaimAccountWithVerifiedEmailAction`) or
 by following a password-reset link (`ResetPasswordAction`): either confirms
-the address and revokes every identity that cannot prove it
+the address, and — for an account registered with a password that never
+confirmed one — revokes every identity that cannot prove it
 (`RevokeUnprovenSignInIdentitiesAction`).
 
 A week after signing up (`UnconfirmedAccountsQuery::GRACE_DAYS`) an account

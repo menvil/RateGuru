@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Auth\RecentConfirmation;
 use App\Support\Auth\SocialLinkContext;
+use App\Support\Auth\SocialProviderAvailability;
 use App\Support\Auth\SocialProviderGateway;
 use App\Support\Profile\ConnectedAccountsResponse;
 use Illuminate\Http\RedirectResponse;
@@ -19,12 +20,13 @@ use Symfony\Component\HttpFoundation\RedirectResponse as ProviderRedirect;
 class ConnectedAccountController extends Controller
 {
     /**
-     * Start connecting a provider to the signed-in account. The server
+     * Start connecting a provider to the signed-in account — once whoever
+     * holds the session has confirmed they hold the account too. The server
      * records the intent — this account, this provider — before the
      * provider round trip, and only a callback that matches it attaches
      * the identity.
      */
-    public function store(Request $request, SocialProvider $provider, SocialProviderGateway $gateway): ProviderRedirect
+    public function store(Request $request, SocialProvider $provider, SocialProviderGateway $gateway, SocialProviderAvailability $availability): ProviderRedirect
     {
         $user = $request->user();
 
@@ -34,6 +36,17 @@ class ConnectedAccountController extends Controller
         // would refuse it anyway (LinkSocialAccountAction).
         if (! $user->hasConfirmedIdentity()) {
             return ConnectedAccountsResponse::failure(SocialAuthenticationException::addressUnconfirmed($provider)->userMessage());
+        }
+
+        if (! $availability->isAvailable($provider)) {
+            return ConnectedAccountsResponse::failure(SocialAuthenticationException::providerUnavailable($provider)->userMessage());
+        }
+
+        // A new way to sign in is as much the holder's to give as one is to
+        // take away: a session alone could otherwise connect its own provider
+        // and then confirm with it whatever asks for confirmation.
+        if (! RecentConfirmation::isFresh($request->session(), now()->getTimestamp())) {
+            return RecentConfirmation::requireFirst($request->session(), route('profile.edit', absolute: false).'#'.ConnectedAccountsResponse::FRAGMENT);
         }
 
         try {

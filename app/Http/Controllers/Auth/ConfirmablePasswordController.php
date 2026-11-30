@@ -82,6 +82,11 @@ class ConfirmablePasswordController extends Controller
 
         assert($user instanceof User);
 
+        // An account with a password confirms with it, as the page offers.
+        if ($user->hasPassword()) {
+            return redirect()->route('password.confirm');
+        }
+
         if ($connectedAccounts->forUser($user, $socialProviders->available())->accountFor($provider) === null) {
             return redirect()->route('password.confirm')->withErrors([
                 'provider' => __('profile.connected.not_connected_error', ['provider' => $provider->label()]),
@@ -89,7 +94,7 @@ class ConfirmablePasswordController extends Controller
         }
 
         try {
-            $response = $gateway->redirect($provider);
+            $response = $gateway->redirectToConfirm($provider);
         } catch (SocialAuthenticationException $exception) {
             return redirect()->route('password.confirm')->withErrors(['provider' => $exception->userMessage()]);
         }
