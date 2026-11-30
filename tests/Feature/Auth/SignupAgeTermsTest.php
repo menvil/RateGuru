@@ -51,3 +51,13 @@ it('says beside Google and Facebook what continuing with them accepts', function
 
     expect(livewireDom($html)->query('//*[@data-testid="social-age-terms"]//a[@href="'.route('pages.terms').'"]')->length)->toBe(1);
 });
+
+it('names the refusal as the unticked box’s description on the sign-up page', function () {
+    $this->from('/register')->post(route('register'), screenedSignUp(['age_terms' => null]))->assertRedirect('/register');
+
+    $dom = livewireDom($this->get('/register')->assertOk()->getContent());
+    $box = $dom->query('//*[@data-testid="register-age-terms"]//input[@name="age_terms"][@aria-invalid="true"]')->item(0);
+
+    expect($box)->not->toBeNull()
+        ->and($dom->query('//*[@id="'.$box->getAttribute('aria-describedby').'"][contains(., "'.__('auth.register.age_terms_required').'")]')->length)->toBe(1);
+});

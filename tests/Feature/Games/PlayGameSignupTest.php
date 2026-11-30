@@ -158,6 +158,26 @@ it('brings a failed sign-up back on the step its error belongs to, what was type
     'a short password, on the name and password' => [['password' => 'short', 'password_confirmation' => 'short', 'age_terms' => '1'], 'details', ['validation.min.string', ['attribute' => 'password', 'min' => 8]]],
 ]);
 
+it('names the refusal as the unticked box’s description in a game', function () {
+    $page = route('games.preview', ['game' => $this->draft['game']->id, 'start' => 'result:1', 'visitor' => 'anonymous'], absolute: false);
+
+    $this->post('/register', [
+        'name' => 'Ivan',
+        'email' => 'ivan@example.test',
+        'password' => 'a-long-enough-password',
+        'password_confirmation' => 'a-long-enough-password',
+        '_auth_surface' => 'embedded',
+        '_auth_mode' => 'register',
+        '_auth_return_to' => $page,
+    ])->assertRedirect($page);
+
+    $dom = livewireDom($this->actingAs($this->draft['admin'])->get($page)->assertOk()->getContent());
+    $box = $dom->query('//input[@name="age_terms"][@aria-invalid="true"]')->item(0);
+
+    expect($box)->not->toBeNull()
+        ->and($dom->query('//*[@id="'.$box->getAttribute('aria-describedby').'"][contains(., "'.__('auth.register.age_terms_required').'")]')->length)->toBe(1);
+});
+
 it('signs nobody up in a preview', function () {
     $this->actingAs($this->draft['admin']);
 

@@ -111,8 +111,11 @@
         @foreach ([...$bag->get('password'), ...$bag->get('password_confirmation')] as $message)
             <p class="rg-game__error" role="alert">{{ $message }}</p>
         @endforeach
-        <x-auth.age-terms id="game-signup-age-terms" :checked="$failed && old('age_terms')" class="rg-game__consent" label-class="rg-game__consent-text" link-class="rg-game__link" testid="game-signup-age-terms" required-when="step === 'details'" />
-        @foreach ([...$bag->get('age_terms'), ...$bag->get('registration')] as $message)
+        <x-auth.age-terms id="game-signup-age-terms" :checked="$failed && old('age_terms')" :error="$bag->has('age_terms') ? 'game-signup-age-terms-error' : null" class="rg-game__consent" label-class="rg-game__consent-text" link-class="rg-game__link" testid="game-signup-age-terms" required-when="step === 'details'" />
+        @if ($bag->has('age_terms'))
+            <p id="game-signup-age-terms-error" class="rg-game__error" role="alert">{{ $bag->first('age_terms') }}</p>
+        @endif
+        @foreach ($bag->get('registration') as $message)
             <p class="rg-game__error" role="alert">{{ $message }}</p>
         @endforeach
         {{-- A preview signs nobody up, so it has nothing to screen. --}}
