@@ -1,0 +1,21 @@
+database/migrations/2026_12_01_150000_replace_every_placeholder_the_static_pages_were_seeded_with.php
+  s_1f43f39fbe0537::t_1c4a6b46814a02 9-116
+tests/Feature/Database/EveryStaticPagePlaceholderMigrationTest.php
+  s_1f43f39fbe0537::t_856f1f718565cf 4-109
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "d343dbf35164868ecd7a90cbbf3071244605d8cd",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": null
+    }
+  }
+}
