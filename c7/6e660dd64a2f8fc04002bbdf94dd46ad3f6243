@@ -1,0 +1,112 @@
+lang/hr/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+resources/views/livewire/feed/upload-post-form.blade.php
+  s_4b9dc6ab6b25d3::t_67a1adfac283be 349,359,362-367,378,380,382-385,387
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 368-377,379,381,386
+lang/fil/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/ro/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/id/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/is/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/sv/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/uk/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/cnr/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/vi/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/ur/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 320
+lang/lv/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 315
+lang/nb/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/da/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/hi/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/ru/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 316
+tests/Feature/Livewire/UploadPostFormLinkTest.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 178-186
+lang/fr/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/mk/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/sl/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/fi/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/pt/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/he/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 319
+lang/lt/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 314
+lang/bn/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/sk/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/tr/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/bg/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/sq/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/et/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/ms/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/ka/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/en/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/zh/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/de/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/it/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/ja/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/th/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/ar/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 322
+lang/bs/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/hu/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/cs/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/el/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/nl/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/es/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/sr/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+lang/pl/ui.php
+  s_4b9dc6ab6b25d3::t_d5eb06572f6836 312
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "c76e660dd64a2f8fc04002bbdf94dd46ad3f6243",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
