@@ -3,6 +3,7 @@
 namespace App\Actions\Moderation;
 
 use App\Actions\Moderation\Concerns\LocksAndAuthorizesPostModeration;
+use App\Actions\Moderation\Concerns\MovesPostPictures;
 use App\Enums\ModerationActionType;
 use App\Enums\PostStatus;
 use App\Exceptions\Moderation\CannotModeratePostException;
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\Gate;
 final class HidePostAction
 {
     use LocksAndAuthorizesPostModeration;
+    use MovesPostPictures;
 
     public function __construct(
         private readonly CreateModerationLogAction $createModerationLog,
@@ -54,5 +56,7 @@ final class HidePostAction
 
             $post->setRawAttributes($locked->getAttributes(), true);
         });
+
+        $this->reconcilePictureAfterCommit($post);
     }
 }

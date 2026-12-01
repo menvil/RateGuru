@@ -36,17 +36,21 @@ VISIBLE/PUBLISHED --hide--> HIDDEN (reversible, forever)
   exposed publicly. Sets only `moderation_removed_at` (posts also
   normalize `needs_review` — finalization is a completed moderation
   decision) and writes exactly one log with the honest derived transition
-  `hidden -> removal_finalized`. Nothing is physically deleted, but once
-  it is committed a post's picture leaves the public disk, so its address
-  stops answering (`MediaLifecycleService::withdraw()`, docs/architecture/media.md
+  `hidden -> removal_finalized`. Nothing is physically deleted; the post's
+  picture already left the public disk when it was hidden (below), and the
+  post's purge later releases it.
+- **Pictures of posts out of view.** Hiding a post, rejecting one and
+  finalising a removal each take its picture off the public disk once the
+  decision commits (queued: `ReconcilePostPictureJob`), so its address stops answering
+  (`MediaLifecycleService::withdraw()`, docs/architecture/media.md
   "Withdrawn pictures"): the files and their rows move to the private disk
-  and wait there — the post's purge releases the asset, and `media:purge`
-  deletes the files after the media grace period. A picture something else still shows
-  stays; a failure is reported and never undoes the decision. A picture a
-  purge holds locked at that moment, or one whose move failed, stays on the
-  public disk — its address still answers — until the daily
-  `media:withdraw-removed` moves it; that run also deletes, for a month, a
-  public copy a move could not.
+  and wait there; restoring a hidden post puts the picture back where it was
+  (`reinstate()`). Moderators still see it, at an address only they reach. A
+  picture something else still shows stays; a failure is reported and never
+  undoes the decision. A picture a purge holds locked at that moment, or one
+  whose move failed, stays where it was until the daily
+  `media:withdraw-removed`, which reconciles both ways; that run also
+  deletes, for a month, a public copy a move could not.
   Irreversible in the normal lifecycle: both Restore actions reject a
   finalized row, `DeleteCommentAction` refuses to pull a finalized comment
   into ordinary author cleanup, and there is no "unfinalize".

@@ -2,18 +2,16 @@
 
 namespace App\Actions\Moderation;
 
+use App\Actions\Moderation\Concerns\MovesPostPictures;
 use App\Enums\ModerationActionType;
 use App\Enums\PostStatus;
 use App\Exceptions\Moderation\CannotFinalizeRemovalException;
 use App\Models\Concerns\LocksActorForWrite;
-use App\Models\MediaAsset;
 use App\Models\Post;
 use App\Models\User;
-use App\Services\Media\MediaLifecycleService;
 use App\Support\Moderation\ModerationReason;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Throwable;
 
 /**
  * Declares that a moderation-hidden post will never return publicly
@@ -32,10 +30,10 @@ use Throwable;
 final class FinalizePostRemovalAction
 {
     use LocksActorForWrite;
+    use MovesPostPictures;
 
     public function __construct(
         private readonly CreateModerationLogAction $createModerationLog,
-        private readonly MediaLifecycleService $media,
     ) {}
 
     public function handle(User $admin, Post $post, string $reason): void
@@ -101,15 +99,7 @@ final class FinalizePostRemovalAction
             $post->setRawAttributes($locked->getAttributes(), true);
         });
 
-        // Best effort, after the decision is committed: finding the picture or moving it may fail, the removal stands either way.
-        try {
-            $asset = $post->image_asset_id === null ? null : MediaAsset::withTrashed()->find($post->image_asset_id);
-
-            if ($asset !== null) {
-                $this->media->withdraw($asset);
-            }
-        } catch (Throwable $exception) {
-            report($exception);
-        }
+        // Usually off the public disk already, since the post was hidden; this moves one that was not.
+        $this->reconcilePictureAfterCommit($post);
     }
 }
