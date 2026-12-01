@@ -1,0 +1,113 @@
+app/Enums/FeedContentMode.php
+  s_1f43f39fbe0537::t_e79394ede63ec5 1-9,13-22,34,36-45,49-53,55,69-70,48,24,26,30,32
+  s_1f43f39fbe0537::t_4e13ec3e6315c2 35,46-47,54,56-68,25
+  s_1f43f39fbe0537::t_dbb5bd948b2b9d 23,27-29,31,33
+app/Livewire/Theme/ThemeSwitcher.php
+  s_1f43f39fbe0537::t_97a8aec755ac9a 17
+tests/Feature/Theme/ThemeSwitcherTest.php
+  s_1f43f39fbe0537::t_fa79957fa1eb40 9,38,10-15,21,23-27,30-31,33,35-36,39-45,47
+  s_1f43f39fbe0537::t_486f7e5f5a22b6 19-20,32
+  s_1f43f39fbe0537::t_059407123f61ab 8
+  s_1f43f39fbe0537::t_0079a8f894a932 22,34
+app/Support/Feed/ContentModePreference.php
+  s_1f43f39fbe0537::t_f5adc2db1d5f54 1-18,22-33,36-48,50-52,54
+  s_1f43f39fbe0537::t_dbb5bd948b2b9d 19-21,34-35
+docs/architecture/content-rating.md
+  s_1f43f39fbe0537::t_dc9a9aec7c5524 69-71,176-180,185,197-201,205-208
+  s_1f43f39fbe0537::t_57e37463197cab 77-78,169-174,189-195,227-228,261-301
+  s_1f43f39fbe0537::t_f5b1b7a23c9a45 114-117,181-184,186-188
+  s_1f43f39fbe0537::t_c5bb7b2e771c12 196,202-204,210-211
+  s_1f43f39fbe0537::t_af410a1f3afdb2 216-226,231-235,237-243,253-260
+  ai_agent 356-358,360-362,370,374-375,366,371,304,307,313,353,315,323
+  s_1f43f39fbe0537::t_0c88eaedb2def4 213-215,229-230,236
+  s_1f43f39fbe0537::t_5934ecae86895c 363-365,367,372-373
+  s_1f43f39fbe0537::t_3cfe28ff081081 41-42,303,308-312,349
+  s_1f43f39fbe0537::t_8d392f8b7e24eb 305-306,347-348,350-352
+  s_1f43f39fbe0537::t_de50ad3af1cc45 314,316-322,324,332-334,346
+  s_1f43f39fbe0537::t_ca14da9b891f41 325-331
+  s_1f43f39fbe0537::t_dbb5bd948b2b9d 335-345
+resources/views/livewire/theme/theme-switcher.blade.php
+  s_1f43f39fbe0537::t_97a8aec755ac9a 8-15,17-19,21-22,25-34
+  s_1f43f39fbe0537::t_d199e1691a713e 16
+tests/Browser/ThemeSwitcherBrowserTest.php
+  s_1f43f39fbe0537::t_486f7e5f5a22b6 19-21
+  s_1f43f39fbe0537::t_fa79957fa1eb40 11,14-15,17-18,22,25,30,32,44,46-47
+  s_1f43f39fbe0537::t_0079a8f894a932 23-24,48
+  s_1f43f39fbe0537::t_059407123f61ab 37-38,54
+tests/Feature/Livewire/ContentModeSwitcherTest.php
+  s_1f43f39fbe0537::t_1d3638826c1062 1-3,5-10,12-35,37-88,95-107,110-145,169-171,173-175,177-179,181-182,185-221,152-153,157,159-160,163,165,167-168
+  s_1f43f39fbe0537::t_dfe0a38a3ead07 36
+  s_1f43f39fbe0537::t_936e9c526aa72a 89-94
+  s_1f43f39fbe0537::t_35afb972afca85 4,146-151,154-156,158,161,164,176,180
+  s_1f43f39fbe0537::t_1baccabae5a0c8 11,166
+  s_1f43f39fbe0537::t_ecc7f0c754754a 162
+  s_1f43f39fbe0537::t_059407123f61ab 183-184
+tests/Feature/Livewire/FeedContentModeTest.php
+  s_1f43f39fbe0537::t_af19ef33b44b3f 1-4,6-9,11,13-84,117-125,128,92-94,100,103-104,112,109
+  s_1f43f39fbe0537::t_8e727f4cca688d 5,10,12,85-87,89-91,95-99,101-102,113-114,116,106-108
+  s_1f43f39fbe0537::t_ceb946ac06f1d0 126-127
+  s_1f43f39fbe0537::t_35afb972afca85 105,110-111,115
+tests/Feature/Mobile/MobileNavigationPolishTest.php
+  s_1f43f39fbe0537::t_fa79957fa1eb40 16-17,25
+  s_1f43f39fbe0537::t_059407123f61ab 20-22
+tests/Browser/SearchControlsBrowserTest.php
+  s_1f43f39fbe0537::t_fa79957fa1eb40 139
+  s_1f43f39fbe0537::t_059407123f61ab 140
+app/Support/Feed/SyncContentModeOnSignIn.php
+  s_1f43f39fbe0537::t_f5adc2db1d5f54 1-12,16-32,35-45
+  s_1f43f39fbe0537::t_dbb5bd948b2b9d 13-15,33-34
+resources/js/feed-links.js
+  s_1f43f39fbe0537::t_dbb5bd948b2b9d 10-13
+resources/views/livewire/feed/content-mode-switcher.blade.php
+  s_1f43f39fbe0537::t_146bc62538a1a2 1-24,33-35,38-40,46,49,51,65,88-89
+  s_1f43f39fbe0537::t_aa5914e8bfc367 50,61-62
+  s_1f43f39fbe0537::t_de882dcee57403 25-28,30
+  s_1f43f39fbe0537::t_9969c430a6d74e 31,36,41,45,53-59,64,76-78,81,83
+  s_1f43f39fbe0537::t_d69a416109c61f 43-44
+  s_1f43f39fbe0537::t_62bb6c8c7187fc 47
+  s_1f43f39fbe0537::t_310ae93d9365e1 63
+  s_1f43f39fbe0537::t_53dc8d47eb68fc 66-68,71-75,79,82,84-86
+resources/views/layouts/app.blade.php
+  s_1f43f39fbe0537::t_72ec3557ca75e9 281
+  s_1f43f39fbe0537::t_de882dcee57403 436,90,384-385,429,434-435,437-440
+  s_1f43f39fbe0537::t_d69a416109c61f 60-62,387-390,392-393,395,402,414,417,421-425,428
+  s_1f43f39fbe0537::t_62bb6c8c7187fc 73,75,77-80,82-86,89,91
+  s_1f43f39fbe0537::t_fa79957fa1eb40 87,396,400,403,407,410-413,415,418-420
+  s_1f43f39fbe0537::t_8e47580e208a22 88,257
+  s_1f43f39fbe0537::t_97a8aec755ac9a 187-189
+  s_1f43f39fbe0537::t_8eba75e0b3721d 398,401
+  s_1f43f39fbe0537::t_dbddd0b18cbf01 441-449
+app/Livewire/Feed/FeedPage.php
+  s_1f43f39fbe0537::t_6d94c376180d7d 50-58
+  s_1f43f39fbe0537::t_40ff2f21a0e0fd 304-305,12,66,82-83,88-89,91,307-308,310-315,317-319,321-323,92
+  s_1f43f39fbe0537::t_68c53c1ba3ad48 5
+  s_1f43f39fbe0537::t_4e13ec3e6315c2 81
+  s_1f43f39fbe0537::t_dbb5bd948b2b9d 84,20,59-65,85-87,90,306,309,316,320,324-329
+tests/Browser/AppHeaderRowBrowserTest.php
+  s_1f43f39fbe0537::t_fa79957fa1eb40 21-22,199,223-224,226
+  s_1f43f39fbe0537::t_1baccabae5a0c8 225
+app/Livewire/Feed/ContentModeSwitcher.php
+  s_1f43f39fbe0537::t_146bc62538a1a2 1-21,27-30,33,36-39,41-56,58-70
+  s_1f43f39fbe0537::t_aa5914e8bfc367 31,34-35
+  s_1f43f39fbe0537::t_9969c430a6d74e 22-26
+  s_1f43f39fbe0537::t_dbb5bd948b2b9d 32,40,57
+tests/Feature/Mobile/MobileSwitchersTest.php
+  s_1f43f39fbe0537::t_059407123f61ab 18-19,22-31
+  s_1f43f39fbe0537::t_fa79957fa1eb40 21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "6161736b3e14758ef72b2869fa7633626d257a66",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
