@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin;
 
 use App\Actions\Users\UpdateUserAccountAction;
+use App\Enums\ContentRating;
 use App\Enums\ModerationActionType;
 use App\Enums\SocialProvider;
 use App\Enums\UserRole;
@@ -14,6 +15,7 @@ use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Filament\Resources\Users\UserResource;
 use App\Filament\Support\ModerationListFormat;
 use App\Models\Comment;
+use App\Models\MediaAsset;
 use App\Models\ModerationLog;
 use App\Models\Post;
 use App\Models\User;
@@ -336,8 +338,11 @@ final class UserEditor extends Component
         $subject = match ($log->target_type) {
             Post::class => 'Post #'.$log->target_id,
             Comment::class => 'Comment #'.$log->target_id,
+            MediaAsset::class => 'Picture #'.$log->target_id,
             default => null,
         };
+        $metadata = $log->getAttribute('metadata');
+        $rated = is_array($metadata) && is_string($metadata['to_rating'] ?? null) ? ContentRating::tryFrom($metadata['to_rating']) : null;
 
         [$icon, $tone, $title] = match ($log->action) {
             ModerationActionType::BanUser => ['ban', 'danger', 'Banned'],
@@ -351,7 +356,7 @@ final class UserEditor extends Component
             ModerationActionType::HidePost, ModerationActionType::HideComment => ['eye-off', 'danger', $subject.' hidden'],
             ModerationActionType::RestorePost, ModerationActionType::RestoreComment => ['eye', 'default', $subject.' restored'],
             ModerationActionType::FinalizePostRemoval, ModerationActionType::FinalizeCommentRemoval => ['lock', 'danger', 'Removal of '.Str::lower((string) $subject).' finalized'],
-            ModerationActionType::RateContent => ['image', 'default', 'Picture rated'],
+            ModerationActionType::RateContent => ['image', 'default', $subject.($rated !== null ? ' marked '.$rated->label() : ' rated')],
         };
 
         $isAboutThePerson = $subject === null;
