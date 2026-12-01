@@ -13,7 +13,9 @@ use App\Services\Media\Exceptions\MediaToolUnavailableException;
 use App\Support\AbuseGuards\ActionRateLimiter;
 use App\Support\AbuseGuards\RateLimitKey;
 use App\Support\Import\BlockedImportDomains;
+use App\Support\Import\FacebookShareLink;
 use App\Support\Import\ImportProviderDetector;
+use App\Support\Import\SafeImportHttpClient;
 use App\Support\Import\UrlImportValidator;
 use App\Support\Import\YtDlp;
 use App\Support\Import\YtDlpProbeException;
@@ -23,7 +25,9 @@ use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
+use Throwable;
 
 /**
  * Decides what a link given to the upload form brings
@@ -76,6 +80,13 @@ final class ResolveMediaLinkAction
             decaySeconds: (int) config('rate_limits.link_import.decay_seconds'),
             message: __('ui.rate_limit.uploading'),
         );
+
+        // A Facebook share link is read as the page it leads to a server can
+        // read: its post's reel (FacebookShareLink). Counted above, so asking
+        // where it leads costs no read the author was not counted for.
+        if (FacebookShareLink::is($url)) {
+            $url = $this->facebookShareTarget($url) ?? $url;
+        }
 
         $provider = $this->detector->detect($url);
 
@@ -270,6 +281,37 @@ final class ResolveMediaLinkAction
      * own extractor reads; its query (a share token, a start time) goes. Any
      * other link as it is.
      */
+    /**
+     * Where a Facebook share link leads, as the page yt-dlp is to read, or
+     * null — the link then read as it is. Asked with imports switched on
+     * alone, through the client every import goes through; a target this
+     * does not know is logged, so a change of Facebook's shows.
+     */
+    private function facebookShareTarget(string $url): ?string
+    {
+        if (! app(ProjectSettingsManager::class)->featureEnabled('allow_url_imports')) {
+            throw new UrlImportDisabledException;
+        }
+
+        try {
+            $target = app(SafeImportHttpClient::class)->redirectTarget($url);
+        } catch (UnsafeImportUrlException $exception) {
+            throw $exception;
+        } catch (Throwable) {
+            return null;
+        }
+
+        $readable = FacebookShareLink::readable($target);
+
+        if ($readable === null) {
+            Log::warning('ResolveMediaLinkAction: a Facebook share link led nowhere it knows.', [
+                'path' => $target === null ? null : parse_url($target, PHP_URL_PATH),
+            ]);
+        }
+
+        return $readable;
+    }
+
     private static function fullLink(string $url): string
     {
         $host = strtolower((string) parse_url($url, PHP_URL_HOST));

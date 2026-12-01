@@ -78,6 +78,33 @@ class SafeImportHttpClient
     }
 
     /**
+     * Where an address sends its visitor, without going there: one request
+     * to it, validated and pinned as every hop is, and the address its
+     * redirect names — resolved against it, its fragment dropped — or null
+     * when it answers with no redirect. The address named is not validated
+     * here: whatever fetches it next validates it, as get() does every hop.
+     */
+    public function redirectTarget(string $url): ?string
+    {
+        $policy = new ImportFetchPolicy(
+            maxBytes: (int) config('import.max_html_bytes'),
+            timeoutSeconds: (int) config('import.timeout_seconds'),
+            connectTimeoutSeconds: (int) config('import.connect_timeout_seconds'),
+        );
+
+        $target = $this->validator->validate($url);
+        $response = $this->transport->get($target, $policy);
+
+        if (! in_array($response->status, self::REDIRECT_STATUSES, true)) {
+            return null;
+        }
+
+        $location = $response->header('Location');
+
+        return $location === null || $location === '' ? null : $this->resolveRedirectUrl($target->url, $location);
+    }
+
+    /**
      * @param  callable(ResolvedImportTarget): ImportTransportResponse  $fetch
      */
     private function follow(string $url, ImportFetchPolicy $policy, callable $fetch): SafeImportResponse

@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Import\ResolveMediaLinkAction;
 use App\Actions\Import\StoreImportedImageAction;
 use App\Actions\Posts\CreatePostAction;
 use App\Actions\Posts\FinalizePostMediaAction;
@@ -9,6 +10,7 @@ use App\Enums\MediaTool;
 use App\Enums\PostStatus;
 use App\Exceptions\Import\ImportFetchException;
 use App\Exceptions\Import\ImportSiteRefusingException;
+use App\Exceptions\Import\MediaLinkRefusedException;
 use App\Exceptions\Import\YtDlpChallengeUnsolvedException;
 use App\Jobs\ImportVideoAssetJob;
 use App\Jobs\ProcessVideoAssetJob;
@@ -549,6 +551,36 @@ it('logs why a page could not be read: yt-dlp\'s last error line, or what was wr
 
     Log::shouldHaveReceived('warning')->with('YtDlp: a page could not be read.', ['extractor' => 'Instagram', 'why' => 'ERROR: [Instagram] ABC123: Unable to extract shared data; please report this issue']);
 });
+
+it('reads a Facebook share link that leads to a post as the reel of the post\'s id, which a server needs no account for', function () {
+    config(['import.ytdlp.sites' => ['facebook.com' => 'Facebook']]);
+    bindFakeHostResolver(['www.facebook.com' => ['157.240.2.35']]);
+    // Where the share link leads, asked once and not followed: the post, which sends a server to log in.
+    $transport = new ScriptedImportHttpTransport([new ImportTransportResponse(302, ['location' => 'https://www.facebook.com/story.php?story_fbid=1085683734522640&id=100043959461337&rdid=Vv'], '')]);
+    app()->instance(ImportHttpTransport::class, $transport);
+    $runner = ytDlpStandIn(ytDlpVideoJson(['extractor_key' => 'FacebookReel', 'duration' => 300]));
+
+    // The reel's own answer: too long, said as for any video.
+    expect(fn () => app(ResolveMediaLinkAction::class)->handle(User::factory()->create(), 'https://www.facebook.com/share/r/1cNu51Ui5A/?mibextid=wwXIfr'))
+        ->toThrow(MediaLinkRefusedException::class, __('ui.upload.error_video_too_long', ['seconds' => 90]));
+
+    expect(collect($transport->calls)->map(fn ($target) => $target->url)->all())->toBe(['https://www.facebook.com/share/r/1cNu51Ui5A/?mibextid=wwXIfr'])
+        ->and(end($runner->calls[0]['arguments']))->toBe('https://www.facebook.com/reel/1085683734522640');
+});
+
+it('reads a Facebook share link as it is when where it leads cannot be asked, or is somewhere it does not know', function (Closure $answer) {
+    config(['import.ytdlp.sites' => ['facebook.com' => 'Facebook']]);
+    bindFakeHostResolver(['www.facebook.com' => ['157.240.2.35']]);
+    app()->instance(ImportHttpTransport::class, new ScriptedImportHttpTransport([$answer]));
+    $runner = ytDlpStandIn(ytDlpVideoJson(['extractor_key' => 'Facebook']));
+
+    app(ResolveMediaLinkAction::class)->handle(User::factory()->create(), 'https://www.facebook.com/share/v/1L1NvkkCyQ/');
+
+    expect(end($runner->calls[0]['arguments']))->toBe('https://www.facebook.com/share/v/1L1NvkkCyQ/');
+})->with([
+    'an error' => [fn () => fn () => new ImportTransportResponse(400, [], '')],
+    'a photo' => [fn () => fn () => new ImportTransportResponse(302, ['location' => 'https://www.facebook.com/photo/?fbid=1'], '')],
+]);
 
 it('shows a pasted page\'s video before posting — its still and length — and posts it without reading the link again', function () {
     $runner = ytDlpStandIn(ytDlpVideoJson(['thumbnail' => 'https://media.redgifs.com/a-poster.jpg']));
