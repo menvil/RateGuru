@@ -36,13 +36,19 @@ it('starts every asset and post unrated, in memory as in the database', function
 
 it('drops what it added on the way down, and adds it again on the way up', function () {
     $migration = require database_path('migrations/2026_11_26_100000_add_content_rating_to_media_assets_and_posts.php');
+    // Rolled back as migrate:rollback would: the content mode's indexes on
+    // posts.content_rating first, since SQLite keeps a column an index still
+    // names.
+    $contentModeIndexes = require database_path('migrations/2026_11_30_130000_add_content_mode_indexes_to_posts_table.php');
 
+    $contentModeIndexes->down();
     $migration->down();
     expect(Schema::hasTable('media_classifications'))->toBeFalse()
         ->and(Schema::hasColumn('media_assets', 'content_rating'))->toBeFalse()
         ->and(Schema::hasColumn('posts', 'content_rating'))->toBeFalse();
 
     $migration->up();
+    $contentModeIndexes->up();
     expect(Schema::hasTable('media_classifications'))->toBeTrue()
         ->and(Schema::hasColumns('media_assets', ['content_rating', 'content_scores', 'content_rating_source', 'content_rated_at']))->toBeTrue()
         ->and(Schema::hasColumn('posts', 'content_rating'))->toBeTrue();
