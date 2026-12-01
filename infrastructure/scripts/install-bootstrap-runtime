@@ -2954,16 +2954,19 @@ build_nudenet_runtime() {
         || fail "nudenet: cannot install classify.py"
 
     # The runtime as the application will run it: classify.py on one blank
-    # frame, which must answer one score set. A pin that breaks NudeNet's
-    # reading of an image or of the model's output fails here, before it
-    # replaces anything.
+    # frame, which must answer one JSON document naming the model, with a
+    # list of one score set (empty for a blank frame). A pin that breaks
+    # NudeNet's reading of an image or of the model's output fails here,
+    # before it replaces anything.
     action "nudenet: checking that the runtime classifies a blank frame"
     local answer=""
     if ! probe_exec "${stage}/venv/bin/python" -I -c \
             'import sys, numpy, cv2; sys.exit(0 if cv2.imwrite(sys.argv[1], numpy.zeros((64, 64, 3), numpy.uint8)) else 1)' \
             "${stage}/blank.jpg" >"${log}" 2>&1 \
         || ! answer="$(probe_exec "${stage}/venv/bin/python" -I "${stage}/classify.py" "${stage}/blank.jpg" 2>"${log}")" \
-        || ! jq -e '.model == "640m" and (.frames | length) == 1' <<<"${answer}" >/dev/null 2>&1; then
+        || ! jq -e -s 'length == 1 and (.[0] | type == "object" and .model == "640m"
+                and (.frames | type == "array" and length == 1 and (.[0] | type == "object")))' \
+                <<<"${answer}" >/dev/null 2>&1; then
         tail -n 20 -- "${log}" >&2
         [[ -z "${answer}" ]] || printf 'classify.py answered: %s\n' "${answer:0:500}" >&2
         fail "nudenet: the installed runtime cannot classify a blank frame"

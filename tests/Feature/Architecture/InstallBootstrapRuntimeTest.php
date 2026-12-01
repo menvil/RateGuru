@@ -961,7 +961,11 @@ function bootstrapRuntimeWriteToolStubs(string $scratch, array $options): void
                 printf 'Traceback (most recent call last):\nAttributeError: module nudenet has no attribute _read_image\n' >&2
                 exit 1
             fi
-            printf '{"frames": [{}], "model": "640m"}\n'
+            if [[ -n "${STUB_NUDENET_ANSWER:-}" ]]; then
+                printf '%s\n' "${STUB_NUDENET_ANSWER}"
+            else
+                printf '{"frames": [{}], "model": "640m"}\n'
+            fi
             exit 0
         fi
         exit 1
@@ -1467,6 +1471,8 @@ function bootstrapRuntimeWriteMutationStubs(string $scratch, array $options): vo
  *                    bytes served for it (default: the served bytes' digest)
  *   nudenetMissingSources: list of source files left out beside the contract
  *   nudenetPipFail/nudenetImportFail: bool — pip, or the staged classify.py, fails
+ *   nudenetAnswer:   what the staged classify.py prints for the blank frame
+ *                    (default: one empty score set)
  *   pythonVersion:   what the python3 stub prints for --version
  *
  * @param  array<string, mixed>  $options
@@ -1558,6 +1564,10 @@ function bootstrapRuntimeFixture(string $scratch, array $options = []): array
 
     if ($options['nudenetImportFail'] ?? false) {
         $env['STUB_NUDENET_IMPORT_FAIL'] = 'true';
+    }
+
+    if (isset($options['nudenetAnswer'])) {
+        $env['STUB_NUDENET_ANSWER'] = $options['nudenetAnswer'];
     }
 
     if (isset($options['pythonVersion'])) {
@@ -4656,6 +4666,10 @@ it('leaves the installed NudeNet untouched, naming the step, when pip, the model
     'pip' => [['nudenetPipFail' => true], 'pip could not install the pinned packages'],
     'the model\'s digest' => [['nudenetSha256' => str_repeat('0', 64)], 'checksum mismatch for the model: expected '.str_repeat('0', 64)],
     'the blank frame' => [['nudenetImportFail' => true], 'the installed runtime cannot classify a blank frame'],
+    'a blank frame answered with no score list' => [['nudenetAnswer' => '{"frames": "x", "model": "640m"}'], 'the installed runtime cannot classify a blank frame'],
+    'a blank frame answered with a score set that is not one' => [['nudenetAnswer' => '{"frames": ["x"], "model": "640m"}'], 'the installed runtime cannot classify a blank frame'],
+    'a blank frame answered twice' => [['nudenetAnswer' => "{\"frames\": [{}], \"model\": \"640m\"}\n{\"frames\": [{}], \"model\": \"640m\"}"], 'the installed runtime cannot classify a blank frame'],
+    'a blank frame answered by another model' => [['nudenetAnswer' => '{"frames": [{}], "model": "320n"}'], 'the installed runtime cannot classify a blank frame'],
 ]);
 
 it('refuses, before fetching anything, to replace a file where NudeNet\'s directory belongs or a directory where its launcher belongs', function (string $state, string $report, string $refusal) {
@@ -4740,6 +4754,7 @@ it('commits NudeNet\'s pin: the 640m model from its release by digest, and every
         ->and(array_keys($versions))->toContain('nudenet', 'onnxruntime', 'numpy', 'opencv-python-headless');
 
     preg_match_all('/^([a-z0-9._-]+)==(\S+)$/m', (string) file_get_contents($dir.'/requirements.in'), $direct, PREG_SET_ORDER);
+    expect(array_column($direct, 1))->toContain('nudenet', 'onnxruntime', 'numpy', 'opencv-python-headless');
     foreach ($direct as [, $name, $version]) {
         expect($versions[$name] ?? null)->toBe($version, "{$name} is pinned at another version than requirements.in names");
     }
