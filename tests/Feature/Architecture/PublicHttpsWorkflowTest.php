@@ -109,7 +109,7 @@ it('requires the typed confirmation before the Environment, its approval or any 
     foreach (['', strtolower($spec['confirmation']), $spec['confirmation'].' ', 'PREPARE tits-guru public HTTP', 'ROLLBACK tits-guru public HTTP', str_replace('tits', 'demo', $spec['confirmation'])] as $wrong) {
         expect($run($wrong))->not->toBe(0, "accepted \"{$wrong}\"");
     }
-})->with(['prepare', 'rollback', 'go-live', 'close']);
+})->with(['prepare', 'rollback', 'go-live', 'close', 'refresh']);
 
 it('refuses GO LIVE before the Environment while main\'s registry has tits-guru anything but active', function () {
     $workflow = Yaml::parse(File::get(base_path('.github/workflows/go-live-tits-guru.yml')));

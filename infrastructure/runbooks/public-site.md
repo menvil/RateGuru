@@ -471,6 +471,7 @@ Every changing mode shares one transaction:
    | `--rollback` | `tls-ready` | `planned` |
    | `--activate` | `tls-ready` | `active` |
    | `--deactivate` | `public-active` | any, and the two may differ; the host's registry must name the target |
+   | `--refresh` | `public-active`, holding an earlier render (a no-op with the current one) | `active` |
 
    Anything else is refused before a change. `--rollback` and `--deactivate`
    never wait on the certificate, and `--deactivate` never waits on the
@@ -572,6 +573,14 @@ current render, proves it as every change does (`nginx -t`, the routing of
 every other site before the reload, the application over HTTPS and every other
 site after it), and any failure puts the earlier render back. With the current
 render already in place it is a no-op.
+
+Every other answer of a live site is the same in every render, so a change to
+`public-active` — GO LIVE's too — is also proved by the one answer only the
+current render gives: a post media file, found under the deployed release's
+`public/storage/media`, must come back `200` with `Cache-Control: public,
+max-age=604800`. A reload the Nginx master did not take therefore fails, and
+the earlier render is put back. With no media file deployed — a site just
+opened — the run says so and does not judge it.
 
 When the render changes again, the render it replaces gets a name in
 `EARLIER_PUBLIC_ACTIVE_RENDERS`, a branch in `render_https_site`, and a

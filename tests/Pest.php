@@ -13614,6 +13614,8 @@ function publicHttpStubs(): array
                     [[ "$2" == nginx ]] || exit 1
                     [[ -e "${STUB_TOGGLES}/reload-fail" ]] && exit 1
                     if [[ -e "${STUB_TOGGLES}/reload-fail-once" ]]; then rm -f "${STUB_TOGGLES}/reload-fail-once"; exit 1; fi
+                    # A reload the master did not take: the old configuration keeps answering.
+                    [[ -e "${STUB_TOGGLES}/reload-ignored" ]] && exit 0
                     # For the toggle's milliseconds the configuration before
                     # this reload keeps answering too, as old workers do.
                     if [[ -e "${STUB_TOGGLES}/reload-overlap" ]]; then
@@ -13727,6 +13729,12 @@ function publicHttpStubs(): array
                     fi
                 fi
                 if grep -q 'fastcgi_pass' "${live}"; then
+                    # Post media: files from Nginx itself, with the week's cache
+                    # only where the loaded render gives it one.
+                    if [[ "${path}" == /storage/media/* ]]; then
+                        if grep -q 'location ^~ /storage/media/' "${live}"; then respond 200 "" "media" "" "public, max-age=604800"; else respond 200 "" "media"; fi
+                        exit 0
+                    fi
                     [[ -e "${STUB_TOGGLES}/app-down" ]] && { respond 502 "" "Bad Gateway"; exit 0; }
                     respond 200 "" "RateGuru"
                 else
@@ -14068,10 +14076,16 @@ function publicHttpsLiveWithEarlierRender(array $host, string $render = 'no-medi
     publicHttpsTlsReady($host);
     $env = publicHttpsActiveTarget($host);
     publicHttpsDeployed($host);
+    // A post's picture, for the answer that tells one render from another.
+    $media = $host['fs'].'/home/www/rateguru/production/tits-guru/current/public/storage/media/posts/1';
+    @mkdir($media, 0o755, true);
+    file_put_contents($media.'/feed.webp', 'webp');
     [$exit, $output] = publicHttpsRun($host, 'activate', $env, 'tits-guru', ['--confirm-public']);
     expect($exit)->toBe(0, $output);
 
+    // On disk and loaded: Nginx serves it, as it would have since GO LIVE.
     file_put_contents($host['fs'].PUBLIC_HTTP_FILE, publicHttpsRender('public-active', $render));
+    copy($host['fs'].PUBLIC_HTTP_FILE, $host['state'].'/live-public');
     publicHttpResetLogs($host);
 
     return $env;

@@ -804,12 +804,22 @@ it('still refuses to close what it cannot prove is this target\'s live site', fu
 ]);
 
 it('keeps every earlier public-active render byte for byte, as a live site may still hold it', function () {
-    // The render GO LIVE first wrote for tits.guru: the file a live site opened
-    // with it still holds, and what --refresh must recognise to replace.
-    expect(publicHttpsRender('public-active', 'no-media-locations'))
-        ->toBe(File::get(base_path('tests/Fixtures/public-https/public-active-no-media-locations.conf')));
+    // Each earlier render the script names is pinned by a fixture of its exact
+    // bytes — what a live site opened with it still holds, and what --refresh
+    // must recognise to replace — and is not the current render.
+    preg_match('/^EARLIER_PUBLIC_ACTIVE_RENDERS=\(([^)]*)\)$/m', File::get(infraScript('prepare-public-https')), $list);
+    $names = preg_split('/\s+/', trim($list[1]));
+    expect($names)->toContain('no-media-locations');
+    foreach ($names as $name) {
+        expect(publicHttpsRender('public-active', $name))
+            ->toBe(File::get(base_path("tests/Fixtures/public-https/public-active-{$name}.conf")), "the earlier render {$name}")
+            ->not->toBe(publicHttpsRender('public-active'));
+    }
 
-    // It differs from the current render by the media and upload locations alone.
+    // A name with no branch of its own is refused, never rendered as the current site.
+    expect(fn () => publicHttpsRender('public-active', 'no-such-render'))->toThrow(Exception::class);
+
+    // The render GO LIVE first wrote differs from the current one by the media and upload locations alone.
     $current = publicHttpsRender('public-active');
     expect($current)->toContain('    location ^~ /storage/media/ {')->toContain('        client_max_body_size 128m;');
     expect(publicHttpsRender('public-active', 'no-media-locations'))
@@ -837,6 +847,7 @@ it('refreshes a live site from an earlier render to the current one with one val
         ->toContain('WARN     file:/etc/nginx/sites-available/rateguru-tits-guru-public the earlier public-active render no-media-locations')
         ->toContain('PASS     application:health')
         ->toContain('PASS     https:tits.guru@127.0.0.1                    a verified certificate, and / is HTTP 200 from the application')
+        ->toContain('PASS     https:tits.guru@127.0.0.1:media              /storage/media/posts/1/feed.webp is HTTP 200 with Cache-Control: public, max-age=604800 — the current render is served')
         ->toContain('REFRESH: PASS');
     expect(publicHttpLog($this->host, 'mutations.log'))->toBe("systemctl reload nginx\n");
 
@@ -865,6 +876,7 @@ it('puts a live site\'s earlier render back when its refresh fails', function (s
 })->with([
     'nginx -t refuses the current render' => ['nginx-t-fail-with-media', 'nginx -t fails with public-active in place', ''],
     'the reload fails' => ['reload-fail-once', 'systemctl reload nginx failed', "systemctl reload nginx\nsystemctl reload nginx\n"],
+    'the reload never takes effect' => ['reload-ignored', 'Nginx does not serve the current render', "systemctl reload nginx\nsystemctl reload nginx\n"],
 ]);
 
 it('closes a live site that holds an earlier render, and keeps GO LIVE from opening it again', function () {

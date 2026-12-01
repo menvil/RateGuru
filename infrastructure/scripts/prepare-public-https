@@ -144,6 +144,10 @@ HTTPS_SOCKETS=("*:443" "[::]:443")
 # live site holds its render.
 EARLIER_PUBLIC_ACTIVE_RENDERS=(no-media-locations)
 
+# What the current public-active render gives a post media file, and no earlier
+# one does: the answer that proves Nginx serves the current render.
+MEDIA_CACHE_CONTROL="public, max-age=604800"
+
 CERT_NAME=""
 LINEAGE=""
 ARCHIVE=""
@@ -214,7 +218,8 @@ Usage:
                 HTTPS and ACME kept.
   --refresh     Root. A live site from an earlier public-active render to the
                 current one, for a target active in both registries, deployed
-                and healthy. A no-op when it holds the current render.
+                and healthy. A no-op when it holds the current render and
+                answers as public-active.
 USAGE
 }
 
@@ -384,6 +389,13 @@ report_certificate() {
 render_https_site() {
     local state="$1" render="${2:-current}"
 
+    # A name without a branch of its own would render the current site under
+    # another name, and a live site holding it would never read as current.
+    case "${render}" in
+        current|no-media-locations) ;;
+        *) die "no public-active render is named '${render}' — every earlier render needs its own branch here" ;;
+    esac
+
     printf '%s\n' \
         "${OWNER_MARKER}" \
         "#" \
@@ -472,7 +484,7 @@ render_https_site() {
             "    # cached for a week rather than marked immutable. ^~ keeps the regex" \
             "    # locations away: nothing under it is ever handed to PHP." \
             "    location ^~ /storage/media/ {" \
-            "        add_header Cache-Control \"public, max-age=604800\";" \
+            "        add_header Cache-Control \"${MEDIA_CACHE_CONTROL}\";" \
             "" \
             "        # ^~ also keeps the server's dotfile rule away; it is restated here." \
             "        location ~ /\\. {" \
@@ -957,6 +969,47 @@ judge_answers() {
     done
 }
 
+# media_probe_path — the public path of one post media file of the deployed
+# release, or nothing: the one request whose answer tells the current
+# public-active render from every earlier one.
+media_probe_path() {
+    local media file
+    media="$(physical "${APP_ROOT}/current/public/storage/media")"
+    [[ -d "${media}" ]] || return 0
+    while IFS= read -r file; do
+        file="${file#"${media}"/}"
+        if [[ "${file}" =~ ^[A-Za-z0-9][A-Za-z0-9/._-]*$ && "${file}" != *..* ]]; then
+            printf '/storage/media/%s\n' "${file}"
+            return 0
+        fi
+    done < <(find -L "${media}" -mindepth 1 -maxdepth 8 -type f ! -name '.*' 2>/dev/null | head -n 50)
+}
+
+# judge_current_render — after a change to public-active, that Nginx serves the
+# current render and not an earlier one: a post media file comes with the
+# week's Cache-Control, which no earlier render gives. Every other answer of a
+# live site is the same in every render, so without it a reload that never
+# took effect would pass as one that did. With no media file to ask for, said
+# so and not judged.
+judge_current_render() {
+    local path address answer code cache
+    path="$(media_probe_path)"
+    if [[ -z "${path}" ]]; then
+        item WARN "https:${PUBLIC_HOSTNAMES[0]}:media" "no post media file is deployed to ask for — that Nginx serves the current render is not proved by its media cache"
+        return 0
+    fi
+
+    for address in "${PROBE_ADDRESSES[@]}"; do
+        answer="$(https_probe "${address}" "${PUBLIC_HOSTNAMES[0]}" "${path}" "${PUBLIC_TRUST}")"
+        IFS='|' read -r code _ cache _ <<<"${answer}"
+        if [[ "${code}" == 200 && "${cache}" == "${MEDIA_CACHE_CONTROL}" ]]; then
+            item PASS "https:${PUBLIC_HOSTNAMES[0]}@${address}:media" "${path} is HTTP 200 with Cache-Control: ${MEDIA_CACHE_CONTROL} — the current render is served"
+        else
+            item FAIL "https:${PUBLIC_HOSTNAMES[0]}@${address}:media" "${path} answered HTTP ${code} with Cache-Control '${cache}', not ${MEDIA_CACHE_CONTROL} — Nginx does not serve the current render"
+        fi
+    done
+}
+
 # wait_for_state STATE — after a reload, until the first public hostname
 # answers as STATE says on the first probe address, and still does once the
 # reload's overlap is over: the first answer from a new worker says nothing
@@ -1300,6 +1353,7 @@ transition() {
     action "every MX host, every other HTTPS site and every unlisted name answers exactly as before"
 
     judge_answers "${to}"
+    [[ "${to}" != public-active ]] || judge_current_render
     (( COUNT_FAIL == count_before )) || die "the public site does not answer as ${to} says"
 
     [[ "$(nginx_snapshot)" == "${BEFORE_SNAPSHOT}" ]] \
@@ -1625,7 +1679,11 @@ run_https_refresh() {
     refuse_if_failed
     no_op_if public-active || true
 
-    log "the live site holds the earlier render $(site_render); the current one replaces it"
+    if [[ "$(site_render)" == current ]]; then
+        log "the live site holds the current render but does not answer as public-active: it is reloaded and proved again"
+    else
+        log "the live site holds the earlier render $(site_render); the current one replaces it"
+    fi
     transition public-active public-active
     section "RESULT"
     log "REFRESH: PASS — public-active with the current render: ${PUBLIC_HOSTNAMES[*]} serve the application over HTTPS as before"
