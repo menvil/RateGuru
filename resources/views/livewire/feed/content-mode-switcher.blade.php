@@ -31,8 +31,10 @@
          boxed like the language and the height of the close button. --}}
     @php($compact = $layout === 'compact')
     {{-- A disclosure: the button shows or hides the three, each a button of
-         its own that Tab reaches; Escape hides them and goes back to it. --}}
-    <div class="relative shrink-0" x-data="{ open: false }" x-on:click.outside="open = false" x-on:keydown.escape.window="if (open) { open = false; $refs.toggle.focus() }" data-testid="content-mode-switcher">
+         its own that Tab reaches; Escape hides them and goes back to it.
+         Taken before the drawer's own Escape, which then never sees it: the
+         drawer, and the button focus goes back to, stay open. --}}
+    <div class="relative shrink-0" x-data="{ open: false }" x-on:click.outside="open = false" x-on:keydown.escape.window.capture="if (open) { open = false; $event.stopPropagation(); $refs.toggle.focus() }" data-testid="content-mode-switcher">
         <button
             type="button"
             x-ref="toggle"

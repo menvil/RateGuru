@@ -25,6 +25,21 @@ it('turns the theme the other way with each press, from the device\'s own at fir
     waitForScript($page, "document.querySelector('{$toggle}').dataset.themeCurrent", 'light');
 });
 
+it('names the theme just chosen on every button on the page, the pressed one and the drawer\'s', function () {
+    $labels = "[...document.querySelectorAll('[data-testid=\"theme-toggle\"]')].map((button) => button.getAttribute('aria-label')).join(',')";
+    $page = visit(route('feed'));
+
+    waitForScript($page, $labels, 'Theme: Light,Theme: Light');
+
+    // Turned off from the server too: the labels change on the page itself, at the press.
+    gateLivewireRequests($page);
+    $page->script('window.livewireGate.hold = true');
+    $page->click('[data-testid="desktop-header-theme"] [data-testid="theme-toggle"]');
+
+    waitForScript($page, $labels, 'Theme: Dark,Theme: Dark');
+    $page->script('window.releaseLivewire()');
+});
+
 it('shows a guest the theme they chose, after a reload too, in every switcher on the page', function () {
     $page = visit(route('feed'));
     $shown = "[...document.querySelectorAll('[data-testid=\"theme-toggle\"]')].map((button) => button.dataset.themeCurrent).join(',')";

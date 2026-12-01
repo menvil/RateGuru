@@ -138,6 +138,19 @@ it('keeps the mode a link asked for in this browser, so the visitor stays in it,
     $this->get('/?mode=whatever')->assertOk()->assertCookieMissing(ContentModePreference::COOKIE);
 });
 
+it('keeps the mode a link to any page asked for, not only the feed\'s, so the feed opened next shows it', function () {
+    $this->withCookie(ContentModePreference::COOKIE, 'nsfw')->get('/about?mode=SFW')
+        ->assertOk()
+        ->assertSee('aria-label="Show: SFW"', false)
+        ->assertCookie(ContentModePreference::COOKIE, 'sfw');
+
+    Cookie::flushQueuedCookies();
+
+    $this->withCookie(ContentModePreference::COOKIE, 'nsfw')->get('/about?mode=whatever')
+        ->assertOk()
+        ->assertCookieMissing(ContentModePreference::COOKIE);
+});
+
 it('marks in the header the mode a link asked for, over the one this browser kept', function () {
     $this->withCookie(ContentModePreference::COOKIE, 'nsfw')->get('/?mode=sfw')
         ->assertSee('data-testid="header-content-mode"', false)
@@ -225,7 +238,8 @@ it('keeps the three a group of buttons the switcher shows and hides, and goes ba
         ->toContain('role="group"')
         ->not->toContain('role="menu"')
         ->not->toContain('menuitemradio')
-        ->toContain('$refs.toggle.focus()');
+        // Taken before the drawer's own Escape, which would close the drawer around it.
+        ->toContain('x-on:keydown.escape.window.capture="if (open) { open = false; $event.stopPropagation(); $refs.toggle.focus() }"');
 });
 
 it('gives an account that chose none, at sign-in, the mode this browser has', function () {

@@ -28,9 +28,15 @@ class ContentModeSwitcher extends Component
 
     public function mount(): void
     {
-        // A page opened by a link with ?mode= shows that mode, and keeps it.
+        // A page opened by a link with ?mode= shows that mode, and keeps it
+        // as the visitor's choice, as the feed does: on any page, so the feed
+        // opened next shows it too.
         $asked = FeedContentMode::tryFromInput(request()->query('mode'));
         $user = auth()->user();
+
+        if ($asked !== null) {
+            app(ContentModePreference::class)->rememberInBrowser($asked);
+        }
 
         $this->mode = ($asked ?? app(ContentModePreference::class)->current(request(), $user instanceof User ? $user : null))->value;
     }

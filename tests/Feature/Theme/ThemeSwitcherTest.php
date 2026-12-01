@@ -27,7 +27,9 @@ it('turns the theme the page shows the other way, light or dark, worked out on t
         ->assertSee('[[data-theme=dark]_&]:block', false)
         ->assertSee('aria-label="'.$label.'"', false)
         ->assertSee('data-label-light="Theme: Light"', false)
-        ->assertSee('data-label-dark="Theme: Dark"', false);
+        ->assertSee('data-label-dark="Theme: Dark"', false)
+        // Every button on the page, the pressed one and the others, names the theme the page shows once it changes.
+        ->assertSee('x-on:rg-theme-applied.window="$el.title = $el.ariaLabel = $el.dataset[document.documentElement.dataset.theme === \'dark\' ? \'labelDark\' : \'labelLight\']"', false);
 })->with([
     // Following the device, the page names the theme it shows.
     'system' => ['system', 'Theme'],
