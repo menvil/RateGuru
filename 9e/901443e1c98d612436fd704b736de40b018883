@@ -1,0 +1,33 @@
+tests/Feature/Theme/ThemeSwitcherTest.php
+  s_1f43f39fbe0537::t_8a37abe9aa003d 30-32
+tests/Feature/Livewire/ContentModeSwitcherTest.php
+  s_1f43f39fbe0537::t_15705e0082bef3 241-242
+  s_1f43f39fbe0537::t_5b1185f6fc2a88 141-153
+app/Livewire/Feed/ContentModeSwitcher.php
+  s_1f43f39fbe0537::t_ef87833fd13fbc 31-33,37-39
+tests/Browser/ThemeSwitcherBrowserTest.php
+  s_1f43f39fbe0537::t_bf397d5796e968 28-42
+resources/js/app.js
+  s_1f43f39fbe0537::t_1dc2935571ec33 24-25
+resources/views/livewire/feed/content-mode-switcher.blade.php
+  s_1f43f39fbe0537::t_77d2f52fa88780 34-37
+resources/views/livewire/theme/theme-switcher.blade.php
+  s_1f43f39fbe0537::t_95dbe75ddcf300 27
+  s_1f43f39fbe0537::t_e230e2b2b48da7 26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "9e901443e1c98d612436fd704b736de40b018883",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
