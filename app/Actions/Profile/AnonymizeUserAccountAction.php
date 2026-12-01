@@ -52,6 +52,12 @@ final class AnonymizeUserAccountAction
     public function execute(User $user): void
     {
         $anonymized = DB::transaction(function () use ($user): bool {
+            // Locked first with every account it shares a browser with, in
+            // one order: a deletion of one of them running meanwhile commits
+            // before this one decides which browsers to forget, and the two
+            // never wait on each other (ForgetAccountBrowsersAction).
+            $this->forgetBrowsers->lockWithAccountsSharingItsBrowsers((int) $user->getKey());
+
             // Re-queried and locked rather than trusting the caller's
             // possibly-stale instance: the lock serializes this against
             // concurrent profile updates and a concurrent second delete

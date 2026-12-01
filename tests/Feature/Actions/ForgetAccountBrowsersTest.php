@@ -19,6 +19,8 @@ use App\Queries\Games\GameMetricsQuery;
 use App\Support\Analytics\AnalyticsVisitRow;
 use App\Support\Games\Analytics\GameMetricsScope;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
 
 /*
  * A deleted account's browsers keep their visitor cookie, and games, the
@@ -181,6 +183,38 @@ it('forgets a shared browser once the last living account it was shared with is 
 
     expect($keptForTheHousemate)->not->toBe([])
         ->and(rowsNamingBrowser($shared))->toBe([]);
+});
+
+it('locks every account it shares a browser with, in the order of their ids, before deleting it, and reads whether they live with a lock', function () {
+    $housemate = User::factory()->create();
+    $member = User::factory()->create();
+    $shared = hash('sha256', 'family-computer');
+    browserPlayed($shared, claimedBy: $member);
+    AccountBrowser::factory()->create(['user_id' => $housemate->id, 'visitor_hash' => $shared]);
+    $onUsers = [];
+    DB::listen(function (QueryExecuted $query) use (&$onUsers): void {
+        $sql = str_replace(['"', '`'], '', strtolower($query->sql));
+
+        if (str_starts_with($sql, 'select id from users ') || str_contains($sql, ' from users where users.id = ?') || str_starts_with($sql, 'update users ')) {
+            $onUsers[] = $sql;
+        }
+    });
+    $lock = DB::connection()->getDriverName() === 'sqlite' ? '' : ' for update';
+
+    app(AnonymizeUserAccountAction::class)->execute($member);
+
+    // Before anything else on the account, both are locked in one order: two
+    // deletions of accounts sharing the browser take turns, never each
+    // reading the other as living before it commits, and never deadlock.
+    expect($onUsers[0])->toBeIn([
+        "select id from users where users.id in ({$member->id}, {$housemate->id}) order by id asc{$lock}",
+        "select id from users where users.id in ({$housemate->id}, {$member->id}) order by id asc{$lock}",
+    ]);
+
+    // And whether the housemate lives is read with a lock, so a deletion that
+    // committed meanwhile is read as its tombstone under any isolation level.
+    expect(array_values(array_filter($onUsers, fn (string $sql): bool => str_contains($sql, 'anonymized_at is null'))))
+        ->toBe(["select id from users where users.id in ({$housemate->id}) and anonymized_at is null{$lock}"]);
 });
 
 it('leaves a browser as it is while another account\'s game events carry it', function () {
