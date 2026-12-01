@@ -1,0 +1,20 @@
+tests/Feature/Media/ContentRatingStorageTest.php
+  s_1f43f39fbe0537::t_4e43678595cd84 51
+  s_1f43f39fbe0537::t_e857ba6f7d4b2a 39-42,44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "1baa1b0afc9240d7bd0a601a3edcc372651f7161",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
