@@ -239,9 +239,11 @@ pest()->beforeEach(function (): void {
 // A Browser test fails on any JavaScript error any page it opened raised,
 // whether or not it asserts on that page: see watchBrowserJavaScriptErrors().
 // The server the browser talks to is kept from corrupting a reused connection:
-// see keepBodilessResponsesOffKeepAliveConnections().
+// see keepBodilessResponsesOffKeepAliveConnections(); and from handing one
+// request what another left behind: see forgetRequestStateAfterEachRequest().
 pest()->beforeEach(function (): void {
     keepBodilessResponsesOffKeepAliveConnections($this->app);
+    forgetRequestStateAfterEachRequest($this->app);
     $this->browserJavaScriptErrors = watchBrowserJavaScriptErrors($this->app);
 })->afterEach(function (): void {
     assertNoBrowserJavaScriptErrors($this->browserJavaScriptErrors);
@@ -8740,6 +8742,37 @@ function keepBodilessResponsesOffKeepAliveConnections(Application $app): void
         if (in_array($event->response->getStatusCode(), [204, 304], true)) {
             $event->response->headers->set('Connection', 'close');
         }
+    });
+}
+
+/**
+ * Forgets what each request kept, once it is done, for the rest of the test:
+ * - the container's scoped instances (TrafficArrival, SignupOrigin, the
+ *   project settings, the log context);
+ * - Livewire's state, and what the packages that hook into it kept: Filament's
+ *   panel origin check, Livewire's persistent middleware.
+ *
+ * The browser plugin serves every request in this one process and container.
+ * It flushes Livewire's state as it starts on a request, then lets its event
+ * loop run before handling it. Another request waiting meanwhile, such as a
+ * live preview frame's own Livewire update, is handled whole inside that turn.
+ *
+ * What that request kept was still there for the first one. Filament's
+ * ValidatePanelOrigin then compared an admin page's update with the public
+ * frame's context and answered 404, which Livewire draws over the page as its
+ * error modal. A server that gives each request a process of its own never
+ * keeps any of this.
+ *
+ * Forgotten as the request terminates, after its terminable middleware and
+ * deferred callbacks, as Octane does. What each request sets again for itself
+ * stays as the last one left it: the current panel and tenant, the auth
+ * guard's user, the URL generator.
+ */
+function forgetRequestStateAfterEachRequest(Application $app): void
+{
+    $app->terminating(function () use ($app): void {
+        Livewire::flushState();
+        $app->forgetScopedInstances();
     });
 }
 
