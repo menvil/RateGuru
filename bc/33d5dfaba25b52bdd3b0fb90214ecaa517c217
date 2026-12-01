@@ -1,0 +1,34 @@
+resources/views/filament/pages/traffic-sources/flagged-cell.blade.php
+  s_1f43f39fbe0537::t_ba7baf42100baf 12
+  s_1f43f39fbe0537::t_2d964d869639b9 1-11,13-65
+resources/views/filament/pages/traffic-sources/presence-cells.blade.php
+  s_1f43f39fbe0537::t_3d2f2922b29260 35
+  s_1f43f39fbe0537::t_ba7baf42100baf 5-6
+resources/views/filament/pages/traffic-sources/quality-cells.blade.php
+  s_1f43f39fbe0537::t_c18fcd397cd121 3-5,10
+resources/css/filament/admin/components.css
+  s_1f43f39fbe0537::t_29a7b209d122fd 16641,16644-16727
+resources/views/filament/pages/traffic-sources/sites.blade.php
+  s_1f43f39fbe0537::t_de2fa45e979965 90
+tests/Feature/Traffic/TrafficReportPageTest.php
+  s_1f43f39fbe0537::t_a9a8ebce5b478d 166-169
+tests/Browser/AdminTrafficSourcesBrowserTest.php
+  s_1f43f39fbe0537::t_8aaecfc186b29c 609-646
+  s_1f43f39fbe0537::t_ff3b6f14edd315 15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "bc33d5dfaba25b52bdd3b0fb90214ecaa517c217",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
