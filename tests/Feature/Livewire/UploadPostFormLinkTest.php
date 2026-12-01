@@ -147,6 +147,28 @@ it('keeps a video link\'s still in its place when the site will not let another 
         ->assertSeeHtml('data-testid="upload-link-video-still"');
 });
 
+it('says a post on X whose video is past the limit is too long as the link is read, and shows a shorter one\'s length', function () {
+    $post = fn (int $millis): string => xSyndicatedPost(['id_str' => '7', 'mediaDetails' => [[
+        'type' => 'video',
+        'media_url_https' => 'https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/still.jpg',
+        'video_info' => ['duration_millis' => $millis, 'variants' => [['content_type' => 'video/mp4', 'bitrate' => 2176000, 'url' => 'https://video.twimg.com/ext_tw_video/1/pu/vid/avc1/720x1280/b.mp4']]],
+    ]]]);
+    Http::fake(['cdn.syndication.twimg.com/*' => Http::sequence()->push($post(108530))->push($post(45000)), 'pbs.twimg.com/*' => Http::response('', 404)]);
+
+    // A fraction of a second past the limit is past it: 1:48, refused before anything is fetched or posted.
+    Livewire::actingAs($author = User::factory()->create())
+        ->test(UploadPostForm::class)
+        ->call('previewLink', 'https://x.com/someone/status/7')
+        ->assertHasErrors(['importedImageUrl' => __('ui.upload.error_video_too_long', ['seconds' => 90])])
+        ->assertSet('linkPreview', null)
+        ->call('previewLink', 'https://x.com/someone/status/8')
+        ->assertHasNoErrors()
+        ->assertSet('linkPreview.duration', '0:45');
+
+    expect(Post::query()->where('user_id', $author->id)->exists())->toBeFalse();
+    Queue::assertNotPushed(ImportVideoAssetJob::class);
+});
+
 it('shows a video link\'s still as the copy it fetched, which no site can refuse another page', function () {
     Storage::fake('tmp-for-tests');
     bindFakeHostResolver([
