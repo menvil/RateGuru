@@ -1,0 +1,73 @@
+resources/views/filament/pages/studio-plan/image.blade.php
+  s_4b9dc6ab6b25d3::t_81264b734a27a4 2-7,11-20,44-45,65,72-77,98-99,101-108,111,119-143,183,194-196,233,235-245,247,252,257,276,309-311,318,322,335,343-344
+  s_4b9dc6ab6b25d3::t_e5f2037d3f2de7 234,246
+app/Support/Media/VideoProcessingQueue.php
+  s_4b9dc6ab6b25d3::t_59b69e773baf0c 1-43
+app/Jobs/ProcessVideoAssetJob.php
+  s_4b9dc6ab6b25d3::t_7864239c6ef562 6,90-92
+  s_4b9dc6ab6b25d3::t_2af0a0fdd97d5f 27-29
+app/Filament/Resources/StudioPlans/Concerns/EditsStudioPlan.php
+  s_4b9dc6ab6b25d3::t_ffb5af3b784d4c 5,206-213,332-334,357-363,367-372,387-393,414,416,420,422-429,508,806,837-839,841,844,851-853,857,859-908,911-916,918,921-945,1111-1112,1281-1297,1301-1303,1311-1312,1314-1321,1326-1329,1331,1339-1352,1354-1355,1359-1361,1366-1369
+  s_4b9dc6ab6b25d3::t_063661c7bba67d 421
+  s_4b9dc6ab6b25d3::t_ed3ecc811e987b 6,12,17-19,25,47-49
+  s_4b9dc6ab6b25d3::t_46d6a9489b00e9 23
+tests/Feature/Filament/EditStudioPlanPageTest.php
+  s_4b9dc6ab6b25d3::t_3b305c103b373e 63
+tests/Feature/Filament/StudioPlanImageUiTest.php
+  s_4b9dc6ab6b25d3::t_7a418aa65243ff 645
+  s_4b9dc6ab6b25d3::t_3b305c103b373e 105,325,426,526
+docs/architecture/media.md
+  s_4b9dc6ab6b25d3::t_b359c3f23b3a6c 137-153
+tests/Feature/Filament/StudioPlanVideoUiTest.php
+  s_4b9dc6ab6b25d3::t_a54cef9fd223b2 1-126
+docs/architecture/studio-plans.md
+  s_4b9dc6ab6b25d3::t_b359c3f23b3a6c 19,78,1874-1876
+app/Enums/StudioPlanApprovalProblem.php
+  s_4b9dc6ab6b25d3::t_13550f3fc12cba 114,117
+app/Livewire/Admin/StudioPlanImageAnalysisCard.php
+  s_4b9dc6ab6b25d3::t_774046d8a2c2ae 6,21,130-135,148-149,195-197
+app/Actions/Posts/CreatePostAction.php
+  s_4b9dc6ab6b25d3::t_41b2f99edaa082 30,66,234-237
+tests/Feature/StudioAi/StudioPlanVideoAnalysisTest.php
+  s_4b9dc6ab6b25d3::t_cd376a2298d5d3 1-13,17-79,87-90,92
+  s_4b9dc6ab6b25d3::t_a22674c41c1bf1 14-16,80-86,91
+tests/Pest.php
+  s_4b9dc6ab6b25d3::t_2237879f9618c9 1485-1541
+  s_4b9dc6ab6b25d3::t_970ee23ec989a1 9409-9411,9413,9437-9447
+app/Actions/Studio/AnalyseReadyStudioMediaAction.php
+  s_4b9dc6ab6b25d3::t_7d83d33cc212e0 1-57
+resources/views/livewire/admin/studio-plan-image-analysis-card.blade.php
+  s_4b9dc6ab6b25d3::t_774046d8a2c2ae 62-66
+tests/Feature/Actions/CreatePostActionStoredImageTest.php
+  s_4b9dc6ab6b25d3::t_6fe35f8026324e 7-8,11-12,64-78,91
+app/Actions/Studio/SetStudioPlanVideoAction.php
+  s_4b9dc6ab6b25d3::t_59849b403489a4 1-166
+tests/Feature/Actions/SetStudioPlanVideoActionTest.php
+  s_4b9dc6ab6b25d3::t_a4bb71051b7121 1-143
+app/Livewire/Feed/UploadPostForm.php
+  s_4b9dc6ab6b25d3::t_063661c7bba67d 388-394,400-401
+app/Support/Media/PostImagePresenter.php
+  s_4b9dc6ab6b25d3::t_9248e9875da801 172-173,175-180
+tests/Feature/Filament/StudioPlanPublicationStepTest.php
+  s_4b9dc6ab6b25d3::t_7a0c97ea48bd2a 119
+tests/Feature/Livewire/UploadPostFormLinkTest.php
+  s_4b9dc6ab6b25d3::t_3b107f88523985 108-124
+app/Actions/Import/ResolvedMediaLink.php
+  s_4b9dc6ab6b25d3::t_063661c7bba67d 30-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "1948060c0c5b1913c3047caead94c9500c9b4cf0",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
