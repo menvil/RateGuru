@@ -20,7 +20,7 @@ enum MediaTool: string
     {
         return match ($this) {
             self::YtDlp => (string) config('import.ytdlp.binary', 'yt-dlp'),
-            self::NudeNet => (string) config('media.classification.nudenet.binary', '/usr/local/bin/rateguru-nudenet'),
+            self::NudeNet => (string) config('media.classification.nudenet.binary'),
             default => (string) config("media.video.{$this->value}_binary", $this->value),
         };
     }

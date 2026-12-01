@@ -4,6 +4,9 @@ use App\Services\Media\Classification\NudeNetClassifier;
 use App\Services\Media\Classification\OpenAiModerationClassifier;
 use App\Support\Configuration\EnvironmentValue;
 
+// NudeNet's launcher, where install-bootstrap-runtime puts it.
+$nudenetLauncher = '/usr/local/bin/rateguru-nudenet';
+
 return [
     /*
     |--------------------------------------------------------------------------
@@ -192,20 +195,33 @@ return [
     */
 
     'classification' => [
-        // Each in shadow mode while it is tried on real uploads:
-        //   - OpenAI's moderation, wherever its key is set;
+        // Both active, deciding the rating by the thresholds below, in this
+        // order:
         //   - NudeNet, wherever install-bootstrap-runtime installed its
-        //     launcher. The configuration is cached when a release is
-        //     deployed, so a host given NudeNet after that uses it from its
-        //     next deploy.
+        //     launcher, but never under the test suite, which stands in for
+        //     it. The configuration is cached when a release is deployed, so
+        //     a host given NudeNet after that uses it from its next deploy;
+        //   - OpenAI's moderation, wherever its key is set, cascading: asked
+        //     only about what NudeNet did not find NSFW, so less is sent out.
         'classifiers' => array_values(array_filter([
-            filled(env('MEDIA_CLASSIFICATION_OPENAI_API_KEY'))
-                ? ['classifier' => OpenAiModerationClassifier::class, 'mode' => 'shadow']
+            is_executable($nudenetLauncher) && env('APP_ENV') !== 'testing'
+                ? ['classifier' => NudeNetClassifier::class, 'mode' => 'active']
                 : null,
-            is_executable('/usr/local/bin/rateguru-nudenet')
-                ? ['classifier' => NudeNetClassifier::class, 'mode' => 'shadow']
+            filled(env('MEDIA_CLASSIFICATION_OPENAI_API_KEY'))
+                ? ['classifier' => OpenAiModerationClassifier::class, 'mode' => 'active', 'cascade' => true]
                 : null,
         ])),
+
+        // From which score an active classifier's answer makes a picture
+        // NSFW, per classifier and category (ContentRatingDecider). Set on
+        // the project's labelled set (1,375 photos, 2026-11-30): together
+        // they caught 95% of NSFW and flagged 3% of SFW. NudeNet at 0.45
+        // sees exposed breasts and genitals; OpenAI's one sexual score,
+        // which also leans to lingerie, only when it is near certain.
+        'nsfw_thresholds' => [
+            'nudenet' => ['breast_exposed' => 0.45, 'genitals_exposed' => 0.45],
+            'openai-moderation' => ['sexual' => 0.95],
+        ],
 
         // OpenAI's moderation endpoint (OpenAiModerationClassifier): free,
         // one request per photo or video frame. Its own key, apart from
@@ -222,21 +238,22 @@ return [
             // Seconds, per request: an answer usually takes under a second.
             'connect_timeout' => 5,
             'timeout' => 30,
-            // Seconds for every frame of one asset together: with the frames'
-            // own 300 and NudeNet's 180, inside ClassifyMediaAssetJob's 900.
-            'total_timeout' => 300,
+            // Seconds for every frame of one asset together. With the wait
+            // for another run (120), the frames' own 300 and NudeNet's 120,
+            // inside ClassifyMediaAssetJob's 900.
+            'total_timeout' => 240,
         ],
 
         // NudeNet's 640m model on the host (NudeNetClassifier), through the
         // launcher install-bootstrap-runtime installs: one run per asset,
         // every frame in it, on two CPU threads.
         'nudenet' => [
-            'binary' => '/usr/local/bin/rateguru-nudenet',
+            'binary' => $nudenetLauncher,
             'model' => '640m',
             // Seconds for one run: a video's 31 frames take under a minute on
-            // a host's CPU. With the frames' 300 and OpenAI's 300, inside
-            // ClassifyMediaAssetJob's 900.
-            'timeout' => 180,
+            // a host's CPU. With the wait for another run (120), the frames'
+            // 300 and OpenAI's 240, inside ClassifyMediaAssetJob's 900.
+            'timeout' => 120,
         ],
 
         // How long a job waits for another run for the same asset to finish

@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Enums\ClassificationStatus;
+use App\Enums\ContentRating;
 use App\Enums\MediaKind;
 use App\Enums\MediaStatus;
 use App\Jobs\ClassifyMediaAssetJob;
@@ -30,7 +31,8 @@ final class MediaClassifyCommand extends Command
 {
     protected $signature = 'media:classify
         {--limit=100 : How many assets to queue at most}
-        {--retry-failed : Queue again the assets a classifier failed on}';
+        {--retry-failed : Queue again the assets a classifier failed on}
+        {--unrated : Queue too the assets no rating was set on although no classifier failed on them}';
 
     protected $description = 'Queue existing post media for the configured content classifiers';
 
@@ -49,19 +51,52 @@ final class MediaClassifyCommand extends Command
 
         $limit = max(1, (int) $this->option('limit'));
         $retryFailed = (bool) $this->option('retry-failed');
+        $unrated = (bool) $this->option('unrated');
+
+        // Only an active classifier rates: with none, --unrated would queue
+        // assets whose jobs can set no rating. The ones not yet answered for
+        // are queued as usual, for the shadow classifiers to answer.
+        if ($unrated && $registry->active() === []) {
+            $this->warn('No classifier is active, so none can rate: --unrated queues nothing more.');
+            $unrated = false;
+        }
         $queued = 0;
 
         MediaAsset::query()
             ->select('id')
             ->where('kind', MediaKind::PostImage)
             ->where('status', MediaStatus::Ready)
-            // Not yet answered for by at least one of them, at its version.
-            ->where(function (Builder $query) use ($classifiers, $retryFailed): void {
+            // Not yet answered for by at least one of them, at its version —
+            // or, with --unrated, not rated: its job rates it from the
+            // answers it has (answers recorded before the classifiers were
+            // made active rate it too).
+            ->where(function (Builder $query) use ($classifiers, $retryFailed, $unrated): void {
                 foreach ($classifiers as $entry) {
-                    $query->orWhereDoesntHave('classifications', fn (Builder $answered): Builder => $answered
-                        ->where('classifier', $entry['classifier']->name())
-                        ->where('model_version', $entry['classifier']->modelVersion())
-                        ->when($retryFailed, fn (Builder $succeeded): Builder => $succeeded->where('status', ClassificationStatus::Succeeded)));
+                    $query->orWhere(fn (Builder $one): Builder => $one
+                        ->whereDoesntHave('classifications', fn (Builder $answered): Builder => $answered
+                            ->where('classifier', $entry['classifier']->name())
+                            ->where('model_version', $entry['classifier']->modelVersion())
+                            ->when($retryFailed, fn (Builder $succeeded): Builder => $succeeded->where('status', ClassificationStatus::Succeeded)))
+                        // A cascading one is never asked about what the ones
+                        // before it rated: it has nothing to add there, and the
+                        // asset would be queued again on every run.
+                        ->when($entry['cascade'], fn (Builder $unratedYet): Builder => $unratedYet->where('content_rating', ContentRating::Unknown)));
+                }
+
+                // An asset no classifier failed on: one one failed on stays
+                // unrated until --retry-failed asks it again.
+                if ($unrated) {
+                    $query->orWhere(fn (Builder $one): Builder => $one
+                        ->where('content_rating', ContentRating::Unknown)
+                        ->whereDoesntHave('classifications', fn (Builder $failed): Builder => $failed
+                            ->where('status', ClassificationStatus::Failed)
+                            ->where(function (Builder $configured) use ($classifiers): void {
+                                foreach ($classifiers as $entry) {
+                                    $configured->orWhere(fn (Builder $its): Builder => $its
+                                        ->where('classifier', $entry['classifier']->name())
+                                        ->where('model_version', $entry['classifier']->modelVersion()));
+                                }
+                            })));
                 }
             })
             ->orderByDesc('id')
