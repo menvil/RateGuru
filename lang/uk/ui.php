@@ -309,6 +309,7 @@ return [
         'url_image_alt' => 'Попередній перегляд зображення',
         'link_reading' => 'Читаємо посилання…',
         'link_preview_video' => 'Відео',
+        'link_preview_video_taken' => 'Відео буде взято за посиланням, коли ви опублікуєте допис.',
         'remove_media' => 'Видалити',
     ],
     'a11y' => [

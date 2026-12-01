@@ -309,6 +309,7 @@ return [
         'url_image_alt' => 'Forskoðun myndar',
         'link_reading' => 'Les tengilinn…',
         'link_preview_video' => 'Myndband',
+        'link_preview_video_taken' => 'Myndbandið verður sótt af tenglinum þegar þú birtir.',
         'remove_media' => 'Fjarlægja',
     ],
     'a11y' => [

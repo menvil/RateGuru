@@ -309,6 +309,7 @@ return [
         'url_image_alt' => '画像のプレビュー',
         'link_reading' => 'リンクを読み込んでいます…',
         'link_preview_video' => '動画',
+        'link_preview_video_taken' => '投稿時にリンクから動画を取得します。',
         'remove_media' => '削除',
     ],
     'a11y' => [

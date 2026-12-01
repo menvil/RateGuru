@@ -309,6 +309,7 @@ return [
         'url_image_alt' => 'Преглед на изображението',
         'link_reading' => 'Четем връзката…',
         'link_preview_video' => 'Видео',
+        'link_preview_video_taken' => 'Видеото ще бъде взето от връзката при публикуване.',
         'remove_media' => 'Премахни',
     ],
     'a11y' => [

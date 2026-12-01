@@ -309,6 +309,7 @@ return [
         'url_image_alt' => 'Preview ng larawan',
         'link_reading' => 'Binabasa ang link…',
         'link_preview_video' => 'Video',
+        'link_preview_video_taken' => 'Kukunin ang video mula sa link kapag nag-post ka.',
         'remove_media' => 'Alisin',
     ],
     'a11y' => [

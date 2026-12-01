@@ -346,7 +346,7 @@
                      video's still and length. A still the site does not let another page show is simply
                      left out, and the video is still said to be one. --}}
                 @if($linkPreview)
-                    <div x-show="imageTab === 'url' && !linkReading" x-data="{ length: null, playable: true }" data-testid="upload-link-preview" class="relative overflow-hidden rounded-rgMedia border border-rg-border bg-rg-card">
+                    <div x-show="imageTab === 'url' && !linkReading" x-data="{ length: null, playable: true, stillFailed: false }" data-testid="upload-link-preview" class="relative overflow-hidden rounded-rgMedia border border-rg-border bg-rg-card">
                         @if($linkPreview['play'] ?? null)
                             {{-- A video file's own address plays as it is, as a video chosen from the computer does,
                                  its length read from it. A site that will not let another page play it — X's video
@@ -356,10 +356,35 @@
                                 x-on:loadedmetadata="if (Number.isFinite($el.duration)) { const s = Math.round($el.duration); length = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }"
                                 x-on:error="playable = false"></video>
                             @if($linkPreview['image'])
-                                <img x-show="!playable" x-cloak src="{{ $linkPreview['image'] }}" alt="{{ __('ui.upload.url_image_alt') }}" decoding="async" referrerpolicy="no-referrer" x-on:error="$el.remove()" data-testid="upload-link-video-still" class="max-h-56 w-full object-contain" />
+                                <img x-show="!playable && !stillFailed" x-cloak src="{{ $linkPreview['image'] }}" alt="{{ __('ui.upload.url_image_alt') }}" decoding="async" referrerpolicy="no-referrer" x-on:error="stillFailed = true" data-testid="upload-link-video-still" class="max-h-56 w-full object-contain" />
                             @endif
                         @elseif($linkPreview['image'])
-                            <img src="{{ $linkPreview['image'] }}" alt="{{ __('ui.upload.url_image_alt') }}" decoding="async" referrerpolicy="no-referrer" x-on:error="$el.remove()" class="max-h-56 w-full object-contain" />
+                            <img x-show="!stillFailed" src="{{ $linkPreview['image'] }}" alt="{{ __('ui.upload.url_image_alt') }}" decoding="async" referrerpolicy="no-referrer" x-on:error="stillFailed = true" class="max-h-56 w-full object-contain" />
+                        @endif
+                        @if($linkPreview['video'])
+                            {{-- A video with nothing of it to show — no still, or one that would not load, and
+                                 nothing to play — still looks like one: a frame with its play mark, its length
+                                 under it, so the author sees the link was read and the video will be taken. --}}
+                            @php
+                                // When nothing else shows: no still and nothing to play; a still that would not load;
+                                // a video the site would not play, and its still, if any, not loading either.
+                                $placeholderShows = match (true) {
+                                    ! ($linkPreview['play'] ?? null) && ! $linkPreview['image'] => null,
+                                    ! ($linkPreview['play'] ?? null) => 'stillFailed',
+                                    ! $linkPreview['image'] => '!playable',
+                                    default => '!playable && stillFailed',
+                                };
+                            @endphp
+                            <div
+                                @if($placeholderShows !== null) x-show="{{ $placeholderShows }}" x-cloak @endif
+                                data-testid="upload-link-video-placeholder"
+                                class="flex aspect-video w-full flex-col items-center justify-center gap-3 bg-rg-card2 px-4 text-center"
+                            >
+                                <span class="grid size-12 place-items-center rounded-rgPill border border-rg-border2 bg-rg-card text-rg-text">
+                                    <x-ui.icon name="play" class="size-5" />
+                                </span>
+                                <p class="text-sm text-rg-muted">{{ __('ui.upload.link_preview_video_taken') }}</p>
+                            </div>
                         @endif
                         @if($linkPreview['video'])
                             <p class="flex items-center gap-2 px-3 py-2 text-sm text-rg-text" data-testid="upload-link-preview-video">

@@ -550,6 +550,23 @@ it('logs why a page could not be read: yt-dlp\'s last error line, or what was wr
     Log::shouldHaveReceived('warning')->with('YtDlp: a page could not be read.', ['extractor' => 'Instagram', 'why' => 'ERROR: [Instagram] ABC123: Unable to extract shared data; please report this issue']);
 });
 
+it('takes a page\'s still from its list of stills when the extractor names no single one, as RedGifs\' does', function () {
+    ytDlpStandIn(ytDlpVideoJson(['thumbnails' => [
+        ['id' => 'poster', 'url' => 'https://media.redgifs.com/ALoop-poster.jpg'],
+        ['id' => 'insecure', 'url' => 'http://media.redgifs.com/ALoop-plain.jpg'],
+        ['id' => 'thumbnail', 'url' => 'https://media.redgifs.com/ALoop-mobile.jpg'],
+    ]]));
+
+    expect(app(YtDlp::class)->probe('https://www.redgifs.com/watch/aloop')->thumbnail)->toBe('https://media.redgifs.com/ALoop-mobile.jpg');
+
+    // Its own still, where it names one, comes first; none over plain http.
+    ytDlpStandIn(ytDlpVideoJson(['thumbnail' => 'https://media.redgifs.com/ALoop-own.jpg', 'thumbnails' => [['url' => 'https://media.redgifs.com/ALoop-mobile.jpg']]]));
+    expect(app(YtDlp::class)->probe('https://www.redgifs.com/watch/aloop')->thumbnail)->toBe('https://media.redgifs.com/ALoop-own.jpg');
+
+    ytDlpStandIn(ytDlpVideoJson(['thumbnails' => [['url' => 'http://media.redgifs.com/ALoop-plain.jpg']]]));
+    expect(app(YtDlp::class)->probe('https://www.redgifs.com/watch/aloop')->thumbnail)->toBeNull();
+});
+
 it('shows a pasted page\'s video before posting — its still and length — and posts it without reading the link again', function () {
     $runner = ytDlpStandIn(ytDlpVideoJson(['thumbnail' => 'https://media.redgifs.com/a-poster.jpg']));
     $probes = fn (): int => collect($runner->calls)->filter(fn (array $call): bool => in_array('--dump-single-json', $call['arguments'], true))->count();

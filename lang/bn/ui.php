@@ -309,6 +309,7 @@ return [
         'url_image_alt' => 'ছবির প্রিভিউ',
         'link_reading' => 'লিঙ্কটি পড়া হচ্ছে…',
         'link_preview_video' => 'ভিডিও',
+        'link_preview_video_taken' => 'পোস্ট করার সময় লিঙ্ক থেকে ভিডিওটি নেওয়া হবে।',
         'remove_media' => 'সরান',
     ],
     'a11y' => [

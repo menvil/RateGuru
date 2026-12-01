@@ -309,6 +309,7 @@ return [
         'url_image_alt' => 'Afbeeldingsvoorbeeld',
         'link_reading' => 'Link wordt gelezen…',
         'link_preview_video' => 'Video',
+        'link_preview_video_taken' => 'De video wordt bij het plaatsen via de link opgehaald.',
         'remove_media' => 'Verwijderen',
     ],
     'a11y' => [

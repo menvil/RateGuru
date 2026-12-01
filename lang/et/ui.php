@@ -309,6 +309,7 @@ return [
         'url_image_alt' => 'Pildi eelvaade',
         'link_reading' => 'Loeme linki…',
         'link_preview_video' => 'Video',
+        'link_preview_video_taken' => 'Video võetakse lingilt postitamisel.',
         'remove_media' => 'Eemalda',
     ],
     'a11y' => [

@@ -311,6 +311,7 @@ return [
         'url_image_alt' => 'Paveikslėlio peržiūra',
         'link_reading' => 'Skaitome nuorodą…',
         'link_preview_video' => 'Vaizdo įrašas',
+        'link_preview_video_taken' => 'Vaizdo įrašas bus paimtas iš nuorodos, kai paskelbsite.',
         'remove_media' => 'Pašalinti',
     ],
     'a11y' => [
