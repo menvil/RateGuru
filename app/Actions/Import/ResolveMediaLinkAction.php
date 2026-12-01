@@ -128,12 +128,22 @@ final class ResolveMediaLinkAction
             throw MediaLinkRefusedException::nothingToTake();
         }
 
+        // Refused here when the site says the video is too long — a post on X
+        // does — as for a page yt-dlp reads, rather than once it is fetched.
+        $videoSeconds = $videoUrl === null ? null : $preview->videoSeconds;
+        $maxSeconds = (int) config('uploads.videos.max_duration_seconds');
+
+        if ($videoSeconds !== null && $videoSeconds > $maxSeconds) {
+            throw MediaLinkRefusedException::tooLong($maxSeconds);
+        }
+
         return new ResolvedMediaLink(
             $imageUrl,
             $videoUrl,
             in_array($provider, self::SOURCE_PROVIDERS, true) ? self::withoutQuery($url) : null,
             // A picture shows as itself; a video by its post's still, where it has one.
             previewImageUrl: $imageUrl ?? $preview->imageUrl,
+            durationSeconds: $videoSeconds,
         );
     }
 

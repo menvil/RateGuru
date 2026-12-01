@@ -59,7 +59,8 @@ class XPostImportAdapter
             title: $this->title($post['user']),
             description: $this->text($post),
             imageUrl: $this->imageUrl($post),
-            videoUrl: $this->videoUrl($post),
+            videoUrl: $videoUrl = $this->videoUrl($post),
+            videoSeconds: $videoUrl === null ? null : $this->videoSeconds($post),
         );
     }
 
@@ -186,6 +187,21 @@ class XPostImportAdapter
         }
 
         return $url;
+    }
+
+    /**
+     * The length X gives the video or GIF a post leads with, in whole
+     * seconds rounded up — a video a fraction past the limit is past it — or
+     * null where it gives none.
+     *
+     * @param  array<string, mixed>  $post
+     */
+    private function videoSeconds(array $post): ?int
+    {
+        $first = collect($post['mediaDetails'] ?? [])->first(fn ($item): bool => is_array($item));
+        $millis = is_array($first) ? ($first['video_info']['duration_millis'] ?? null) : null;
+
+        return is_int($millis) && $millis > 0 ? intdiv($millis + 999, 1000) : null;
     }
 
     /**
