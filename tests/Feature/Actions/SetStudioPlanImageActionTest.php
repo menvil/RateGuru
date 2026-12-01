@@ -104,9 +104,9 @@ it('stores the normalized photo once, as a post image the administrator owns', f
         ->owner_user_id->not->toBe($persona->id)
         ->width->toBe(300)
         ->height->toBe(200)
-        // Where any post image lives: nothing in the path names an account.
-        ->and($asset->path)->toStartWith(config('media.directories.post_images').'/')
-        ->and($asset->path)->not->toContain((string) $persona->id.'/')
+        // Where any post image lives — the year, the month and a fresh name — so
+        // nothing in the path names an account, whatever the ids and the date.
+        ->and($asset->path)->toMatch('#^'.preg_quote(config('media.directories.post_images'), '#').'/\d{4}/\d{2}/[0-9a-f-]{36}\.(jpg|png|webp)$#')
         ->and($plan->fresh()->lock_version)->toBe(2)
         // The copy the caller holds is the plan as it is now.
         ->and($plan->image_asset_id)->toBe($asset->id)
