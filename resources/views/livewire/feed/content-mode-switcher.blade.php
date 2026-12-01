@@ -30,12 +30,15 @@
          the header's fit puts it away whole, never smaller; in the drawer beside the language ('compact'),
          boxed like the language and the height of the close button. --}}
     @php($compact = $layout === 'compact')
-    <div class="relative shrink-0" x-data="{ open: false }" x-on:click.outside="open = false" x-on:keydown.escape.window="open = false" data-testid="content-mode-switcher">
+    {{-- A disclosure: the button shows or hides the three, each a button of
+         its own that Tab reaches; Escape hides them and goes back to it. --}}
+    <div class="relative shrink-0" x-data="{ open: false }" x-on:click.outside="open = false" x-on:keydown.escape.window="if (open) { open = false; $refs.toggle.focus() }" data-testid="content-mode-switcher">
         <button
             type="button"
+            x-ref="toggle"
             x-on:click="open = ! open"
             x-bind:aria-expanded="open.toString()"
-            aria-haspopup="menu"
+            aria-controls="{{ $this->getId() }}-modes"
             data-testid="content-mode-toggle"
             title="{{ __('ui.content_mode.label') }}: {{ $label($current) }}"
             aria-label="{{ __('ui.content_mode.label') }}: {{ $label($current) }}"
@@ -58,7 +61,8 @@
             x-transition:leave="transition ease-in duration-75"
             x-transition:leave-start="opacity-100 scale-100"
             x-transition:leave-end="opacity-0 scale-95"
-            role="menu"
+            id="{{ $this->getId() }}-modes"
+            role="group"
             aria-label="{{ __('ui.content_mode.label') }}"
             data-testid="content-mode-menu"
             class="absolute inset-s-0 z-50 mt-1 w-max min-w-32 rounded-rgCard border border-rg-border bg-rg-card p-1 shadow-rgPopover ltr:origin-top-left rtl:origin-top-right"
@@ -67,8 +71,7 @@
             @foreach ($modes as $option)
                 <button
                     type="button"
-                    role="menuitemradio"
-                    aria-checked="{{ $current === $option ? 'true' : 'false' }}"
+                    aria-pressed="{{ $current === $option ? 'true' : 'false' }}"
                     wire:key="content-mode-choice-{{ $option->value }}"
                     wire:click="setContentMode('{{ $option->value }}')"
                     x-on:click="open = false"

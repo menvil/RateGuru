@@ -7,6 +7,7 @@ use App\Livewire\Feed\FeedPage;
 use App\Models\Post;
 use App\Models\User;
 use App\Support\Feed\ContentModePreference;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Cookie;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
@@ -105,8 +106,8 @@ it('marks the mode shown, in the header\'s menu and side by side', function (str
         ->assertSeeHtmlInOrder([$pressed.'="true"'])
         ->assertSee('data-testid="content-mode-'.($layout === 'menu' ? 'option' : 'choice').'-sfw"', false);
 })->with([
-    'the header\'s' => ['header', 'aria-checked'],
-    'the drawer\'s' => ['compact', 'aria-checked'],
+    'the header\'s' => ['header', 'aria-pressed'],
+    'the drawer\'s' => ['compact', 'aria-pressed'],
     'side by side' => ['menu', 'aria-pressed'],
 ]);
 
@@ -202,6 +203,29 @@ it('brings to the browser, at sign-in, the mode the account chose', function () 
         ->assertCookie(ContentModePreference::COOKIE, 'sfw');
 
     expect($user->refresh()->content_mode)->toBe('sfw');
+});
+
+it('shows the account\'s mode on the very page a remember-me sign-in happens on, over the mode this browser had', function () {
+    contentModeFeedPosts();
+    $user = User::factory()->create(['content_mode' => 'sfw']);
+    request()->cookies->set(ContentModePreference::COOKIE, 'all');
+
+    // The sign-in the remember-me cookie makes as the page opens.
+    event(new Login('web', $user, true));
+
+    expect(app(ContentModePreference::class)->current(request(), $user))->toBe(FeedContentMode::Sfw)
+        ->and(queuedContentMode())->toBe('sfw');
+});
+
+it('keeps the three a group of buttons the switcher shows and hides, and goes back to it on Escape', function () {
+    $html = Livewire::test(ContentModeSwitcher::class)->html();
+
+    expect($html)->toContain('x-bind:aria-expanded')
+        ->toContain('aria-controls=')
+        ->toContain('role="group"')
+        ->not->toContain('role="menu"')
+        ->not->toContain('menuitemradio')
+        ->toContain('$refs.toggle.focus()');
 });
 
 it('gives an account that chose none, at sign-in, the mode this browser has', function () {

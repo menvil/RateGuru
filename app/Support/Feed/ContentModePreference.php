@@ -46,9 +46,15 @@ final class ContentModePreference
         }
     }
 
-    /** Keeps $mode in this browser alone: what a link's ?mode= asked for. */
+    /**
+     * Keeps $mode in this browser alone: what a link's ?mode= asked for, or
+     * what the account chose, at sign-in. The request being answered reads it
+     * too, so a page drawn after a sign-in on it — by the remember-me cookie,
+     * as the page opens — already shows the account's mode.
+     */
     public function rememberInBrowser(FeedContentMode $mode): void
     {
         Cookie::queue(Cookie::make(self::COOKIE, $mode->value, self::LIFETIME_MINUTES, httpOnly: true, sameSite: 'lax'));
+        request()->cookies->set(self::COOKIE, $mode->value);
     }
 }

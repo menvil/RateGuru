@@ -23,6 +23,7 @@
         type="button"
         wire:key="theme-toggle"
         x-init="if (! $el.dataset.chosen) $el.title = $el.ariaLabel = $el.dataset[document.documentElement.dataset.theme === 'dark' ? 'labelDark' : 'labelLight']"
+        x-on:rg-theme-applied.window="if (! $el.dataset.chosen) $el.title = $el.ariaLabel = $el.dataset[document.documentElement.dataset.theme === 'dark' ? 'labelDark' : 'labelLight']"
         x-on:click="const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; rgSetTheme(next); $el.title = $el.ariaLabel = $el.dataset[next === 'dark' ? 'labelDark' : 'labelLight']; $wire.setThemePreference(next)"
         data-testid="theme-toggle"
         data-theme-current="{{ $preference }}"
