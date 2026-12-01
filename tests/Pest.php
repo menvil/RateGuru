@@ -13616,6 +13616,10 @@ function publicHttpStubs(): array
                     if [[ -e "${STUB_TOGGLES}/reload-fail-once" ]]; then rm -f "${STUB_TOGGLES}/reload-fail-once"; exit 1; fi
                     # A reload the master did not take: the old configuration keeps answering.
                     [[ -e "${STUB_TOGGLES}/reload-ignored" ]] && exit 0
+                    if [[ -e "${STUB_TOGGLES}/reload-ignored-after-one" ]]; then
+                        [[ -e "${STUB_STATE}/reloaded-once" ]] && exit 0
+                        touch "${STUB_STATE}/reloaded-once"
+                    fi
                     # For the toggle's milliseconds the configuration before
                     # this reload keeps answering too, as old workers do.
                     if [[ -e "${STUB_TOGGLES}/reload-overlap" ]]; then
@@ -13732,7 +13736,9 @@ function publicHttpStubs(): array
                     # Post media: files from Nginx itself, with the week's cache
                     # only where the loaded render gives it one.
                     if [[ "${path}" == /storage/media/* ]]; then
-                        if grep -q 'location ^~ /storage/media/' "${live}"; then respond 200 "" "media" "" "public, max-age=604800"; else respond 200 "" "media"; fi
+                        if ! grep -q 'location ^~ /storage/media/' "${live}"; then respond 200 "" "media"
+                        elif [[ -e "${STUB_TOGGLES}/media-refused" ]]; then respond 403 "" "Forbidden"
+                        else respond 200 "" "media" "" "public, max-age=604800"; fi
                         exit 0
                     fi
                     [[ -e "${STUB_TOGGLES}/app-down" ]] && { respond 502 "" "Bad Gateway"; exit 0; }

@@ -152,5 +152,5 @@ jobs:
           {
             echo "## tits-guru public site refreshed"
             echo
-            echo "The refresh did not complete, so there is no result; the reason is in the job log. A change that could not be completed is put back to the state before the run."
+            echo "The refresh did not complete, so there is no result, and what the host holds now is not known here. The job log says whether the earlier render was put back and proved; a return it could not prove says CRITICAL. If the log ends before saying either, inspect the host: nginx -t, the public site's file, and what https://tits.guru answers."
           } >> "${GITHUB_STEP_SUMMARY}"

@@ -877,7 +877,25 @@ it('puts a live site\'s earlier render back when its refresh fails', function (s
     'nginx -t refuses the current render' => ['nginx-t-fail-with-media', 'nginx -t fails with public-active in place', ''],
     'the reload fails' => ['reload-fail-once', 'systemctl reload nginx failed', "systemctl reload nginx\nsystemctl reload nginx\n"],
     'the reload never takes effect' => ['reload-ignored', 'Nginx does not serve the current render', "systemctl reload nginx\nsystemctl reload nginx\n"],
+    'post media is refused under the current render' => ['media-refused', 'Nginx does not serve the current render', "systemctl reload nginx\nsystemctl reload nginx\n"],
 ]);
+
+it('says CRITICAL, and exits 2, when a failed refresh cannot prove the earlier render is served again', function () {
+    // The current render goes live but fails its proof; the reload that would
+    // put the earlier one back is not taken. Both answer as public-active:
+    // only post media tells them apart.
+    $env = publicHttpsLiveWithEarlierRender($this->host);
+    publicHttpToggle($this->host, 'media-refused');
+    publicHttpToggle($this->host, 'reload-ignored-after-one');
+
+    [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
+    expect($exit)->toBe(2, $output);
+    expect(publicHttpsResult($output))->toMatchArray(['mode' => 'refresh', 'status' => 'critical', 'state' => 'unknown']);
+    expect($output)
+        ->toContain('restore: post media does not answer as before this run — Nginx may still serve the render this run wrote')
+        ->toContain('CRITICAL: the refresh of the public site failed AND the return to public-active could not be proved')
+        ->not->toContain('RESTORED');
+});
 
 it('closes a live site that holds an earlier render, and keeps GO LIVE from opening it again', function () {
     $env = publicHttpsLiveWithEarlierRender($this->host);

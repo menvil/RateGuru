@@ -187,6 +187,7 @@ SAVED_SITE_PRESENT=false
 SAVED_HOOK_PRESENT=false
 PREVIOUS_STATE=""
 BEFORE_HTTPS=""
+BEFORE_MEDIA=""
 BEFORE_HTTPS_FACTS=""
 BEFORE_LETSENCRYPT=""
 
@@ -985,6 +986,20 @@ media_probe_path() {
     done < <(find -L "${media}" -mindepth 1 -maxdepth 8 -type f ! -name '.*' 2>/dev/null | head -n 50)
 }
 
+# media_answers — what post media answers, on every probe address: the one
+# answer that tells a live site's renders apart, recorded before a change so
+# that a return to an earlier render is proved by it. Nothing without a media
+# file to ask for.
+media_answers() {
+    local path address code cache
+    path="$(media_probe_path)"
+    [[ -n "${path}" ]] || return 0
+    for address in "${PROBE_ADDRESSES[@]}"; do
+        IFS='|' read -r code _ cache _ <<<"$(https_probe "${address}" "${PUBLIC_HOSTNAMES[0]}" "${path}" insecure)"
+        printf '%s %s %s %s\n' "${address}" "${path}" "${code}" "${cache}"
+    done
+}
+
 # judge_current_render — after a change to public-active, that Nginx serves the
 # current render and not an earlier one: a post media file comes with the
 # week's Cache-Control, which no earlier render gives. Every other answer of a
@@ -1270,6 +1285,11 @@ restore_https_state() {
         if ! wait_for_state "${PREVIOUS_STATE}"; then
             printf 'restore: %s does not answer as %s again\n' "${PUBLIC_HOSTNAMES[0]}" "${PREVIOUS_STATE}" >&2
             ok=false
+        elif [[ "$(media_answers)" != "${BEFORE_MEDIA}" ]]; then
+            # Both renders of a live site are public-active: only post media
+            # tells which one Nginx serves.
+            printf 'restore: post media does not answer as before this run — Nginx may still serve the render this run wrote\n' >&2
+            ok=false
         fi
     fi
 
@@ -1299,6 +1319,7 @@ transition() {
     local from="$1" to="$2" count_before after
 
     PREVIOUS_STATE="${from}"
+    BEFORE_MEDIA="$(media_answers)"
     BEFORE_ROUTES="$(https_routes)"
     BEFORE_PROBES="$(probe_unchanged_names)"
     BEFORE_HTTPS="$(probe_https_others)"
