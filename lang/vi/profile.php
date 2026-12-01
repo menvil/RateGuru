@@ -35,6 +35,7 @@ return [
         'title' => 'Thông tin hồ sơ',
         'description' => 'Cập nhật thông tin hồ sơ và địa chỉ email của tài khoản.',
         'email_unverified' => 'Địa chỉ email của bạn chưa được xác minh.',
+        'email_changed_meanwhile' => 'Địa chỉ email của bạn đã được thay đổi trong một tab hoặc phiên khác. Hãy tải lại trang để xem trước khi lưu.',
         'resend_verification' => 'Nhấp vào đây để gửi lại email xác minh.',
         'verification_sent' => 'Một liên kết xác minh mới đã được gửi đến địa chỉ email của bạn.',
     ],
@@ -77,5 +78,6 @@ return [
         'unavailable' => 'Đăng nhập bằng :provider hiện đang bị tắt.',
         'not_connected_error' => ':provider chưa được liên kết với tài khoản của bạn.',
         'last_method_error' => ':provider là cách duy nhất để đăng nhập vào tài khoản của bạn. Hãy đặt mật khẩu hoặc liên kết một tài khoản khác trước.',
+        'confirm_email_first' => 'Hãy xác nhận địa chỉ email của bạn để liên kết Google hoặc Facebook.',
     ],
 ];

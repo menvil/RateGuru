@@ -56,6 +56,14 @@ return [
         'action' => 'Bekreft',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Av hensyn til sikkerheten din må du bekrefte at det er deg: logg inn på nytt med en konto som er koblet til profilen din.',
+        'continue_with' => 'Fortsett med :provider',
+        'mismatch' => 'Den :provider-kontoen er ikke den som er koblet til profilen din.',
+        'no_method' => 'Kontoen din har verken passord eller en innlogging som virker akkurat nå. Opprett et passord først – vi sender deg en lenke på e-post.',
+        'confirmed' => 'Bekreftet. Du kan fortsette nå.',
+    ],
+
     'verify_email' => [
         'intro' => 'Takk for at du registrerte deg! Før du begynner, kan du bekrefte e-postadressen din ved å klikke på lenken vi nettopp sendte deg? Hvis du ikke har mottatt e-posten, sender vi deg gjerne en ny.',
         'link_sent' => 'En ny bekreftelseslenke er sendt til den nåværende e-postadressen din.',
@@ -83,5 +91,6 @@ return [
         'provider_already_linked' => 'Kontoen din er allerede koblet til en annen :provider-konto.',
         'pending_link' => 'Det finnes allerede en konto med denne e-postadressen. Logg inn slik du gjorde før – med passordet ditt eller med en annen sosial konto – så kobles :provider-kontoen din til automatisk.',
         'password_removed' => 'E-postadressen din er bekreftet via :provider. Et passord som var angitt for denne e-postadressen, er fjernet – du kan angi et nytt i profilen din.',
+        'address_unconfirmed' => 'Bekreft e-postadressen din først, og koble deretter til :provider.',
     ],
 ];

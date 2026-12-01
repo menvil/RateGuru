@@ -56,6 +56,14 @@ return [
         'action' => 'Bestätigen',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Zu deiner Sicherheit bestätige bitte, dass du es bist: Melde dich erneut mit einem Konto an, das mit deinem Profil verbunden ist.',
+        'continue_with' => 'Weiter mit :provider',
+        'mismatch' => 'Dieses :provider-Konto ist nicht das, das mit deinem Profil verbunden ist.',
+        'no_method' => 'Dein Konto hat kein Passwort und gerade keine Anmeldung, die funktioniert. Lege zuerst ein Passwort fest – wir schicken dir einen Link per E-Mail.',
+        'confirmed' => 'Bestätigt. Du kannst jetzt fortfahren.',
+    ],
+
     'verify_email' => [
         'intro' => 'Danke für deine Registrierung! Bevor es losgeht: Bitte bestätige deine E-Mail-Adresse über den Link, den wir dir gerade geschickt haben. Falls keine E-Mail angekommen ist, senden wir dir gern eine neue.',
         'link_sent' => 'Ein neuer Bestätigungslink wurde an deine aktuelle E-Mail-Adresse gesendet.',
@@ -83,5 +91,6 @@ return [
         'provider_already_linked' => 'Dein Konto ist bereits mit einem anderen :provider-Konto verbunden.',
         'pending_link' => 'Für diese E-Mail-Adresse gibt es bereits ein Konto. Melde dich so an wie bisher – mit deinem Passwort oder einem anderen Social-Login –, dann wird dein :provider-Konto automatisch verbunden.',
         'password_removed' => 'Deine E-Mail-Adresse ist über :provider bestätigt. Ein zuvor für diese E-Mail-Adresse festgelegtes Passwort wurde entfernt – du kannst in deinem Profil ein neues festlegen.',
+        'address_unconfirmed' => 'Bestätige zuerst deine E-Mail-Adresse und verbinde dann :provider.',
     ],
 ];

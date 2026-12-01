@@ -56,6 +56,14 @@ return [
         'action' => 'Staðfesta',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Til að gæta öryggis þíns skaltu staðfesta að þetta sért þú: skráðu þig aftur inn með aðgangi sem er tengdur prófílnum þínum.',
+        'continue_with' => 'Halda áfram með :provider',
+        'mismatch' => 'Þessi :provider-aðgangur er ekki sá sem er tengdur prófílnum þínum.',
+        'no_method' => 'Aðgangurinn þinn er hvorki með lykilorð né innskráningu sem virkar núna. Settu fyrst lykilorð — við sendum þér hlekk í tölvupósti.',
+        'confirmed' => 'Staðfest. Þú getur haldið áfram núna.',
+    ],
+
     'verify_email' => [
         'intro' => 'Takk fyrir að skrá þig! Áður en þú byrjar, gætirðu staðfest netfangið þitt með því að smella á hlekkinn sem við vorum að senda þér í tölvupósti? Ef þú fékkst ekki tölvupóstinn sendum við þér gjarnan annan.',
         'link_sent' => 'Nýr staðfestingartengill hefur verið sendur á núverandi netfangið þitt.',
@@ -83,5 +91,6 @@ return [
         'provider_already_linked' => 'Aðgangurinn þinn er nú þegar tengdur öðrum aðgangi hjá :provider.',
         'pending_link' => 'Það er nú þegar til aðgangur með þessu netfangi. Skráðu þig inn eins og áður — með lykilorðinu þínu eða öðrum samfélagsmiðlaaðgangi — og aðgangurinn þinn hjá :provider verður tengdur sjálfkrafa.',
         'password_removed' => 'Netfangið þitt er staðfest í gegnum :provider. Lykilorð sem hafði verið sett fyrir þetta netfang var fjarlægt — þú getur sett nýtt á prófílnum þínum.',
+        'address_unconfirmed' => 'Staðfestu fyrst netfangið þitt og tengdu svo :provider.',
     ],
 ];

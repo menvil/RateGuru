@@ -33,6 +33,13 @@ return [
         'body' => 'Pesan',
     ],
 
+    'email_changed' => [
+        'subject' => 'Alamat emailmu di :site telah diubah',
+        'line' => 'Alamat email akun :site-mu telah diubah menjadi :email.',
+        'not_you' => 'Jika ini bukan kamu, masuk dan segera ubah kembali. Jika kamu tidak bisa masuk, tulis kepada kami: :contact',
+        'action' => 'Buka profilmu',
+    ],
+
     'social' => [
         'account' => 'Akun :provider: :email',
         'action' => 'Tinjau akun terhubung',

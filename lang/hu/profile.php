@@ -35,6 +35,7 @@ return [
         'title' => 'Profiladatok',
         'description' => 'Frissítsd a fiókod profiladatait és e-mail-címét.',
         'email_unverified' => 'Az e-mail-címed még nincs megerősítve.',
+        'email_changed_meanwhile' => 'Az e-mail-címed egy másik lapon vagy munkamenetben megváltozott. Mentés előtt töltsd újra az oldalt, hogy lásd.',
         'resend_verification' => 'Kattints ide a megerősítő e-mail újraküldéséhez.',
         'verification_sent' => 'Új megerősítő linket küldtünk az e-mail-címedre.',
     ],
@@ -77,5 +78,6 @@ return [
         'unavailable' => 'A bejelentkezés :provider-fiókkal jelenleg ki van kapcsolva.',
         'not_connected_error' => 'Nincs :provider-fiók összekapcsolva a fiókoddal.',
         'last_method_error' => 'A :provider-fiók az egyetlen módja, hogy bejelentkezz a fiókodba. Előbb állíts be jelszót, vagy kapcsolj össze egy másik fiókot.',
+        'confirm_email_first' => 'A Google vagy a Facebook összekapcsolásához erősítsd meg az e-mail-címedet.',
     ],
 ];

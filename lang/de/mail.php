@@ -33,6 +33,13 @@ return [
         'body' => 'Nachricht',
     ],
 
+    'email_changed' => [
+        'subject' => 'Deine E-Mail-Adresse bei :site wurde geändert',
+        'line' => 'Die E-Mail-Adresse deines :site-Kontos wurde in :email geändert.',
+        'not_you' => 'Falls du das nicht warst, melde dich an und ändere sie sofort zurück. Falls du dich nicht anmelden kannst, schreib uns: :contact',
+        'action' => 'Profil öffnen',
+    ],
+
     'social' => [
         'account' => ':provider-Konto: :email',
         'action' => 'Verbundene Konten prüfen',

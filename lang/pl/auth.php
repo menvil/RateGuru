@@ -56,6 +56,14 @@ return [
         'action' => 'Potwierdź',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Dla Twojego bezpieczeństwa potwierdź, że to Ty: zaloguj się ponownie kontem połączonym z Twoim profilem.',
+        'continue_with' => 'Kontynuuj przez :provider',
+        'mismatch' => 'To konto :provider nie jest kontem połączonym z Twoim profilem.',
+        'no_method' => 'Twoje konto nie ma hasła ani działającego teraz sposobu logowania. Najpierw ustaw hasło — wyślemy Ci link e-mailem.',
+        'confirmed' => 'Potwierdzono. Możesz teraz kontynuować.',
+    ],
+
     'verify_email' => [
         'intro' => 'Dziękujemy za rejestrację! Zanim zaczniesz, potwierdź swój adres e-mail, klikając link, który właśnie Ci wysłaliśmy. Jeśli wiadomość do Ciebie nie dotarła, chętnie wyślemy kolejną.',
         'link_sent' => 'Nowy link potwierdzający został wysłany na Twój aktualny adres e-mail.',
@@ -83,5 +91,6 @@ return [
         'provider_already_linked' => 'Twoje konto jest już połączone z innym kontem :provider.',
         'pending_link' => 'Do tego adresu e-mail jest już przypisane konto. Zaloguj się tak jak wcześniej — hasłem lub innym kontem społecznościowym — a Twoje konto :provider zostanie połączone automatycznie.',
         'password_removed' => 'Twój adres e-mail został potwierdzony przez :provider. Hasło ustawione wcześniej dla tego adresu e-mail zostało usunięte — możesz ustawić nowe w swoim profilu.',
+        'address_unconfirmed' => 'Najpierw potwierdź swój adres e-mail, a potem połącz :provider.',
     ],
 ];

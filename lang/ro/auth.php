@@ -56,6 +56,14 @@ return [
         'action' => 'Confirmă',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Pentru siguranța ta, confirmă că ești tu: autentifică-te din nou cu un cont conectat la profilul tău.',
+        'continue_with' => 'Continuă cu :provider',
+        'mismatch' => 'Acel cont :provider nu este cel conectat la profilul tău.',
+        'no_method' => 'Contul tău nu are parolă și nici o metodă de autentificare care să funcționeze acum. Setează mai întâi o parolă — îți trimitem un link pe e-mail.',
+        'confirmed' => 'Confirmat. Acum poți continua.',
+    ],
+
     'verify_email' => [
         'intro' => 'Mulțumim că te-ai înregistrat! Înainte de a începe, te rugăm să îți confirmi adresa de e-mail accesând linkul pe care tocmai ți l-am trimis. Dacă nu ai primit e-mailul, îți vom trimite cu plăcere altul.',
         'link_sent' => 'Un nou link de confirmare a fost trimis la adresa ta de e-mail actuală.',
@@ -83,5 +91,6 @@ return [
         'provider_already_linked' => 'Contul tău este deja conectat la un alt cont :provider.',
         'pending_link' => 'Există deja un cont pentru această adresă de e-mail. Autentifică-te ca înainte – cu parola sau cu un alt cont social – și contul tău :provider va fi conectat automat.',
         'password_removed' => 'Adresa ta de e-mail este confirmată prin :provider. O parolă care fusese setată pentru această adresă de e-mail a fost eliminată – poți seta una nouă în profilul tău.',
+        'address_unconfirmed' => 'Confirmă mai întâi adresa de e-mail, apoi conectează :provider.',
     ],
 ];

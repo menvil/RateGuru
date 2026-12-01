@@ -33,6 +33,13 @@ return [
         'body' => 'Ziņa',
     ],
 
+    'email_changed' => [
+        'subject' => 'Jūsu e-pasta adrese vietnē :site tika mainīta',
+        'line' => 'Jūsu :site konta e-pasta adrese tika mainīta uz :email.',
+        'not_you' => 'Ja tas nebijāt jūs, piesakieties un nekavējoties nomainiet to atpakaļ. Ja nevarat pieteikties, rakstiet mums: :contact',
+        'action' => 'Atvērt profilu',
+    ],
+
     'social' => [
         'account' => ':provider konts: :email',
         'action' => 'Pārskatīt savienotos kontus',

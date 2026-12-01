@@ -18,7 +18,18 @@ final readonly class ConnectedAccounts
         private Collection $accounts,
         private bool $hasPassword,
         private array $available,
+        private bool $addressConfirmed = true,
     ) {}
+
+    /**
+     * Whether connecting waits for the account's address to be confirmed:
+     * an account whose address nobody has proved gains no other way in
+     * (LinkSocialAccountAction).
+     */
+    public function connectingAwaitsConfirmation(): bool
+    {
+        return ! $this->addressConfirmed;
+    }
 
     /**
      * The providers the card lists: every available one, plus any connected

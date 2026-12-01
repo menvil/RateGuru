@@ -56,6 +56,14 @@ return [
         'action' => 'Potvrdit',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Kvůli tvé bezpečnosti potvrď, že jsi to ty: přihlas se znovu účtem propojeným s tvým profilem.',
+        'continue_with' => 'Pokračovat přes :provider',
+        'mismatch' => 'Tento účet :provider není ten, který je propojený s tvým profilem.',
+        'no_method' => 'Tvůj účet nemá heslo ani přihlášení, které by teď fungovalo. Nejdřív si nastav heslo — pošleme ti odkaz e-mailem.',
+        'confirmed' => 'Potvrzeno. Teď můžeš pokračovat.',
+    ],
+
     'verify_email' => [
         'intro' => 'Díky za registraci! Než začneš, ověř prosím svou e-mailovou adresu kliknutím na odkaz, který jsme ti právě poslali. Pokud ti e-mail nepřišel, rádi ti pošleme další.',
         'link_sent' => 'Na tvou aktuální e-mailovou adresu byl odeslán nový potvrzovací odkaz.',
@@ -83,5 +91,6 @@ return [
         'provider_already_linked' => 'Tvůj účet je už propojený s jiným účtem :provider.',
         'pending_link' => 'K této e-mailové adrese už existuje účet. Přihlas se stejně jako dříve — heslem nebo jiným účtem sociální sítě — a tvůj účet :provider se propojí automaticky.',
         'password_removed' => 'Tvůj e-mail je potvrzený přes :provider. Heslo, které bylo pro tuto e-mailovou adresu nastavené, bylo odstraněno — nové si můžeš nastavit ve svém profilu.',
+        'address_unconfirmed' => 'Nejdřív ověř svou e-mailovou adresu a pak propoj :provider.',
     ],
 ];

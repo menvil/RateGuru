@@ -33,6 +33,13 @@ return [
         'body' => 'Mensahe',
     ],
 
+    'email_changed' => [
+        'subject' => 'Binago ang iyong email address sa :site',
+        'line' => 'Binago ang email address ng iyong :site account at ginawang :email.',
+        'not_you' => 'Kung hindi ikaw ito, mag-sign in at ibalik ito agad. Kung hindi ka makapag-sign in, sumulat sa amin: :contact',
+        'action' => 'Buksan ang iyong profile',
+    ],
+
     'social' => [
         'account' => 'Account sa :provider: :email',
         'action' => 'Suriin ang mga nakakonektang account',

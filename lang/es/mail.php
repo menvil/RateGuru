@@ -33,6 +33,13 @@ return [
         'body' => 'Mensaje',
     ],
 
+    'email_changed' => [
+        'subject' => 'Se cambió tu dirección de correo electrónico en :site',
+        'line' => 'La dirección de correo electrónico de tu cuenta de :site se cambió a :email.',
+        'not_you' => 'Si no fuiste tú, inicia sesión y vuelve a cambiarla de inmediato. Si no puedes iniciar sesión, escríbenos: :contact',
+        'action' => 'Abrir tu perfil',
+    ],
+
     'social' => [
         'account' => 'Cuenta de :provider: :email',
         'action' => 'Revisar las cuentas conectadas',

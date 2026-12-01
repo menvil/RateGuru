@@ -33,6 +33,13 @@ return [
         'body' => 'Nội dung',
     ],
 
+    'email_changed' => [
+        'subject' => 'Địa chỉ email của bạn trên :site đã được thay đổi',
+        'line' => 'Địa chỉ email của tài khoản :site của bạn đã được đổi thành :email.',
+        'not_you' => 'Nếu đây không phải là bạn, hãy đăng nhập và đổi lại ngay. Nếu bạn không thể đăng nhập, hãy viết cho chúng tôi: :contact',
+        'action' => 'Mở hồ sơ của bạn',
+    ],
+
     'social' => [
         'account' => 'Tài khoản :provider: :email',
         'action' => 'Xem lại tài khoản đã liên kết',

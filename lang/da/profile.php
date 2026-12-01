@@ -35,6 +35,7 @@ return [
         'title' => 'Profiloplysninger',
         'description' => 'Opdater din kontos profiloplysninger og e-mailadresse.',
         'email_unverified' => 'Din e-mailadresse er ikke bekræftet.',
+        'email_changed_meanwhile' => 'Din e-mailadresse blev ændret i en anden fane eller session. Genindlæs siden for at se den, før du gemmer.',
         'resend_verification' => 'Klik her for at sende bekræftelsesmailen igen.',
         'verification_sent' => 'Et nyt bekræftelseslink er blevet sendt til din e-mailadresse.',
     ],
@@ -77,5 +78,6 @@ return [
         'unavailable' => 'Login med :provider er slået fra i øjeblikket.',
         'not_connected_error' => ':provider er ikke forbundet med din konto.',
         'last_method_error' => ':provider er den eneste måde at logge ind på din konto. Opret først en adgangskode, eller forbind en anden konto.',
+        'confirm_email_first' => 'Bekræft din e-mailadresse for at forbinde Google eller Facebook.',
     ],
 ];

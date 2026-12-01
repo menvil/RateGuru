@@ -56,6 +56,14 @@ return [
         'action' => 'Apstiprināt',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Jūsu drošībai apstipriniet, ka tas esat jūs: piesakieties vēlreiz ar kontu, kas savienots ar jūsu profilu.',
+        'continue_with' => 'Turpināt ar :provider',
+        'mismatch' => 'Šis :provider konts nav tas, kas savienots ar jūsu profilu.',
+        'no_method' => 'Jūsu kontam nav paroles un pašlaik nav arī strādājoša pieteikšanās veida. Vispirms iestatiet paroli — mēs jums nosūtīsim saiti pa e-pastu.',
+        'confirmed' => 'Apstiprināts. Tagad varat turpināt.',
+    ],
+
     'verify_email' => [
         'intro' => 'Paldies, ka reģistrējāties! Pirms sākat, lūdzu, apstipriniet savu e-pasta adresi, noklikšķinot uz saites, ko tikko nosūtījām jums pa e-pastu. Ja e-pastu nesaņēmāt, mēs labprāt nosūtīsim vēl vienu.',
         'link_sent' => 'Uz jūsu pašreizējo e-pasta adresi ir nosūtīta jauna apstiprinājuma saite.',
@@ -83,5 +91,6 @@ return [
         'provider_already_linked' => 'Jūsu konts jau ir savienots ar citu :provider kontu.',
         'pending_link' => 'Ar šo e-pasta adresi jau ir reģistrēts konts. Piesakieties tāpat kā iepriekš — ar paroli vai ar citu sociālā tīkla kontu —, un jūsu :provider konts tiks savienots automātiski.',
         'password_removed' => 'Jūsu e-pasts ir apstiprināts ar :provider starpniecību. Šai e-pasta adresei iepriekš iestatītā parole tika noņemta — jaunu varat iestatīt savā profilā.',
+        'address_unconfirmed' => 'Vispirms apstipriniet savu e-pasta adresi un pēc tam savienojiet :provider.',
     ],
 ];

@@ -56,6 +56,14 @@ return [
         'action' => 'Confirmer',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Pour votre sécurité, confirmez qu’il s’agit bien de vous : reconnectez-vous avec un compte associé à votre profil.',
+        'continue_with' => 'Continuer avec :provider',
+        'mismatch' => 'Ce compte :provider n’est pas celui qui est associé à votre profil.',
+        'no_method' => 'Votre compte n’a ni mot de passe ni moyen de connexion utilisable pour le moment. Définissez d’abord un mot de passe — nous vous enverrons un lien par e-mail.',
+        'confirmed' => 'C’est confirmé. Vous pouvez continuer.',
+    ],
+
     'verify_email' => [
         'intro' => 'Merci pour votre inscription ! Avant de commencer, pourriez-vous confirmer votre adresse e-mail en cliquant sur le lien que nous venons de vous envoyer ? Si vous n\'avez pas reçu l\'e-mail, nous vous en enverrons volontiers un autre.',
         'link_sent' => 'Un nouveau lien de confirmation a été envoyé à votre adresse e-mail actuelle.',
@@ -83,5 +91,6 @@ return [
         'provider_already_linked' => 'Votre compte est déjà associé à un autre compte :provider.',
         'pending_link' => 'Un compte existe déjà pour cette adresse e-mail. Connectez-vous comme d\'habitude — avec votre mot de passe ou un autre compte de réseau social — et votre compte :provider sera associé automatiquement.',
         'password_removed' => 'Votre adresse e-mail est confirmée via :provider. Le mot de passe qui avait été défini pour cette adresse e-mail a été supprimé — vous pouvez en définir un nouveau dans votre profil.',
+        'address_unconfirmed' => 'Vérifiez d’abord votre adresse e-mail, puis associez :provider.',
     ],
 ];

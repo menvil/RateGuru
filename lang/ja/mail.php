@@ -33,6 +33,13 @@ return [
         'body' => 'メッセージ',
     ],
 
+    'email_changed' => [
+        'subject' => ':site のメールアドレスが変更されました',
+        'line' => ':site アカウントのメールアドレスが :email に変更されました。',
+        'not_you' => 'お心当たりがない場合は、ログインしてすぐに元に戻してください。ログインできない場合は、こちらからご連絡ください: :contact',
+        'action' => 'プロフィールを開く',
+    ],
+
     'social' => [
         'account' => ':provider アカウント：:email',
         'action' => '連携済みアカウントを確認',

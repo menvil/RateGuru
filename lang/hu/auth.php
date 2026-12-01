@@ -56,6 +56,14 @@ return [
         'action' => 'Megerősítés',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'A biztonságod érdekében erősítsd meg, hogy te vagy az: jelentkezz be újra egy, a profilodhoz kapcsolt fiókkal.',
+        'continue_with' => 'Folytatás ezzel: :provider',
+        'mismatch' => 'Ez a(z) :provider fiók nem az, amelyik a profilodhoz van kapcsolva.',
+        'no_method' => 'A fiókodnak nincs jelszava, és most nincs működő bejelentkezési módja sem. Először állíts be jelszót – küldünk egy linket e-mailben.',
+        'confirmed' => 'Megerősítve. Most már folytathatod.',
+    ],
+
     'verify_email' => [
         'intro' => 'Köszönjük, hogy regisztráltál! Mielőtt belekezdenél, megerősítenéd az e-mail-címed az imént elküldött levélben található linkre kattintva? Ha nem kaptad meg a levelet, szívesen küldünk egy újat.',
         'link_sent' => 'Új megerősítő linket küldtünk a jelenlegi e-mail-címedre.',
@@ -83,5 +91,6 @@ return [
         'provider_already_linked' => 'A fiókod már egy másik :provider-fiókhoz van kapcsolva.',
         'pending_link' => 'Ehhez az e-mail-címhez már tartozik fiók. Jelentkezz be úgy, mint korábban – a jelszavaddal vagy egy másik közösségi fiókkal –, és a :provider-fiókod automatikusan összekapcsolódik vele.',
         'password_removed' => 'Az e-mail-címed a :provider-fiókodon keresztül meg van erősítve. Az ehhez az e-mail-címhez korábban beállított jelszót eltávolítottuk – a profilodban újat állíthatsz be.',
+        'address_unconfirmed' => 'Először erősítsd meg az e-mail-címedet, utána kapcsolhatod össze a(z) :provider fiókot.',
     ],
 ];
