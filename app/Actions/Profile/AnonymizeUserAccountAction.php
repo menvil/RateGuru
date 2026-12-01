@@ -92,6 +92,7 @@ final class AnonymizeUserAccountAction
                 'profile_website_url' => null,
                 'locale' => null,
                 'theme_preference' => null,
+                'content_mode' => null,
                 'notify_followed_author_posts' => false,
                 'rating_activity_visibility' => ProfileActivityVisibility::Private,
                 // A deleted former admin/moderator must not remain a
