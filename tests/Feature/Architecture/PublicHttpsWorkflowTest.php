@@ -24,6 +24,7 @@ function publicHttpsWorkflows(): array
         'rollback' => ['file' => 'rollback-tits-guru-https.yml', 'name' => 'Rollback tits.guru HTTPS', 'job' => 'rollback', 'operation' => 'rollback', 'confirmation' => 'ROLLBACK tits-guru HTTPS', 'what' => 'take HTTPS off the public site of tits.guru on the production host'],
         'go-live' => ['file' => 'go-live-tits-guru.yml', 'name' => 'GO LIVE tits.guru', 'job' => 'activate', 'operation' => 'activate', 'confirmation' => 'OPEN tits.guru TO THE PUBLIC', 'what' => 'open the production application of tits.guru to the public'],
         'close' => ['file' => 'close-tits-guru-public-site.yml', 'name' => 'Close tits.guru public site', 'job' => 'deactivate', 'operation' => 'deactivate', 'confirmation' => 'CLOSE tits.guru TO THE PUBLIC', 'what' => 'close the production application of tits.guru to the public'],
+        'refresh' => ['file' => 'refresh-tits-guru-public-site.yml', 'name' => 'Refresh tits.guru public site', 'job' => 'refresh', 'operation' => 'refresh', 'confirmation' => 'REFRESH tits.guru PUBLIC SITE', 'what' => 'bring the live public site of tits.guru to the current render'],
     ];
 }
 
@@ -166,7 +167,7 @@ it('runs no HTTPS operation on a merge, a push or a schedule', function () {
     }
 
     sort($found);
-    expect($found)->toBe(['close-tits-guru-public-site.yml', 'go-live-tits-guru.yml', 'prepare-tits-guru-https.yml', 'rollback-tits-guru-https.yml', 'verify-tits-guru-https.yml']);
+    expect($found)->toBe(['close-tits-guru-public-site.yml', 'go-live-tits-guru.yml', 'prepare-tits-guru-https.yml', 'refresh-tits-guru-public-site.yml', 'rollback-tits-guru-https.yml', 'verify-tits-guru-https.yml']);
 });
 
 it('runs exactly prepare-public-https in the mode its workflow fixed, from infrastructure/ alone, and removes what it uploaded on every path', function () {
@@ -177,7 +178,7 @@ it('runs exactly prepare-public-https in the mode its workflow fixed, from infra
     expect(array_keys($action['inputs']))->toBe(['operation', 'deployment-target', 'bootstrap-host', 'bootstrap-port', 'bootstrap-user', 'bootstrap-ssh-key', 'bootstrap-known-hosts']);
     expect(array_keys($action['outputs']))->toBe(['status', 'state']);
 
-    expect($code)->toContain("case \"\${OPERATION}\" in\n          apply|verify|rollback|activate|deactivate) ;;");
+    expect($code)->toContain("case \"\${OPERATION}\" in\n          apply|verify|rollback|activate|deactivate|refresh) ;;");
     expect($code)->toMatch('#remote_command=\(\s+\$\{RATEGURU_PRIVILEGED_PREFIX:-\}\s+"\$\{RATEGURU_REMOTE_ROOT\}/infrastructure/scripts/prepare-public-https"\s+"--\$\{OPERATION\}"\s+--target "\$\{DEPLOYMENT_TARGET\}"\s+\)#');
     // --confirm-public reaches the host for GO LIVE, and for nothing else.
     expect($code)->toContain("if [[ \"\${OPERATION}\" == activate ]]; then\n          remote_command+=(--confirm-public)\n        fi");
@@ -277,6 +278,9 @@ it('judges the one result before it shows any of it, and fails the job unless th
     'a pass of rollback' => ['rollback', publicHttpsActionResult('rollback', ['state' => 'http-acme-ready', 'hook' => 'absent']), 0, 0, 'http-acme-ready: HTTPS is withdrawn from the public site'],
     'a pass of activate' => ['activate', publicHttpsActionResult('activate', ['state' => 'public-active', 'lifecycle' => 'active']), 0, 0, 'public-active: the application is open to the public over HTTPS'],
     'a pass of deactivate' => ['deactivate', publicHttpsActionResult('deactivate', ['lifecycle' => 'active']), 0, 0, 'tls-ready: the application is closed to the public again'],
+    'a pass of refresh' => ['refresh', publicHttpsActionResult('refresh', ['state' => 'public-active', 'lifecycle' => 'active']), 0, 0, 'public-active: the live site now holds the current render'],
+    'a refresh with nothing to change' => ['refresh', publicHttpsActionResult('refresh', ['state' => 'public-active', 'lifecycle' => 'active', 'changed' => false, 'reloaded' => false]), 0, 0, 'public-active: the live site already held the current render'],
+    'a restored refresh' => ['refresh', publicHttpsActionResult('refresh', ['status' => 'fail', 'state' => 'public-active', 'lifecycle' => 'active', 'changed' => false, 'reloaded' => false, 'rolled_back' => true]), 1, 1, 'The refresh failed and the public site was put back as it was'],
     'a refused apply' => ['apply', publicHttpsActionResult('apply', ['status' => 'fail', 'state' => 'http-acme-ready', 'certificate' => 'invalid', 'hook' => 'absent', 'changed' => false, 'reloaded' => false]), 1, 1, 'The apply was refused before anything changed'],
     'a restored apply' => ['apply', publicHttpsActionResult('apply', ['status' => 'fail', 'state' => 'http-acme-ready', 'hook' => 'absent', 'changed' => false, 'reloaded' => false, 'rolled_back' => true]), 1, 1, 'The apply failed and the public site was put back as it was'],
     'a critical apply' => ['apply', publicHttpsActionResult('apply', ['status' => 'critical', 'state' => 'unknown']), 2, 1, '**CRITICAL:**'],
@@ -289,6 +293,8 @@ it('judges the one result before it shows any of it, and fails the job unless th
     'an activation passing without opening' => ['activate', publicHttpsActionResult('activate', ['lifecycle' => 'active']), 0, 1, null],
     'a rollback passing with the hook left' => ['rollback', publicHttpsActionResult('rollback', ['state' => 'http-acme-ready']), 0, 1, null],
     'a deactivation passing while open' => ['deactivate', publicHttpsActionResult('deactivate', ['state' => 'public-active']), 0, 1, null],
+    'a refresh passing on a closed site' => ['refresh', publicHttpsActionResult('refresh', ['lifecycle' => 'active']), 0, 1, null],
+    'a refresh passing on a planned target' => ['refresh', publicHttpsActionResult('refresh', ['state' => 'public-active']), 0, 1, null],
     'a verify that changed something' => ['verify', publicHttpsActionResult('verify', ['changed' => true]), 0, 1, null],
     'a pass exiting non-zero' => ['apply', publicHttpsActionResult('apply'), 1, 1, 'tls-ready'],
     'another target' => ['apply', publicHttpsActionResult('apply', ['target' => 'staging-main']), 0, 1, null],

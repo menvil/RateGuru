@@ -9874,12 +9874,13 @@ function trustedToolingRefs(): array
         'verify-tits-guru-public-http.yml' => 'main',
         'rollback-tits-guru-public-http.yml' => 'main',
         // and over HTTPS: tls-ready, its verification and rollback, GO LIVE,
-        // and closing it to the public again.
+        // closing it to the public again, and a live site's render refreshed.
         'prepare-tits-guru-https.yml' => 'main',
         'verify-tits-guru-https.yml' => 'main',
         'rollback-tits-guru-https.yml' => 'main',
         'go-live-tits-guru.yml' => 'main',
         'close-tits-guru-public-site.yml' => 'main',
+        'refresh-tits-guru-public-site.yml' => 'main',
         'prepare-production-host.yml' => 'main',
         'repair-production.yml' => 'main',
         'restore-production.yml' => 'main',
@@ -13581,6 +13582,11 @@ function publicHttpStubs(): array
                         echo "nginx: [emerg] the configuration without the public site is refused" >&2
                         exit 1
                     fi
+                    # The current public-active render alone: a live site's refresh refused.
+                    if [[ -e "${STUB_TOGGLES}/nginx-t-fail-with-media" ]] && grep -q 'location ^~ /storage/media/' "${fs}/etc/nginx/sites-available/rateguru-tits-guru-public" 2>/dev/null; then
+                        echo "nginx: [emerg] the media locations are refused" >&2
+                        exit 1
+                    fi
                     dump >/dev/null || exit 1
                     echo "nginx: configuration file /etc/nginx/nginx.conf test is successful" >&2
                     ;;
@@ -14030,20 +14036,45 @@ function publicHttpsResult(string $output): ?array
     return json_decode($matches[1][0], true);
 }
 
-/** The public site's STATE render for tits-guru, as prepare-public-https renders it. */
-function publicHttpsRender(string $state): string
+/**
+ * The public site's STATE render for tits-guru, as prepare-public-https renders
+ * it; with RENDER, the earlier public-active render of that name a live site may
+ * still hold.
+ */
+function publicHttpsRender(string $state, string $render = ''): string
 {
     static $renders = [];
 
-    return $renders[$state] ??= publicHttpBash(<<<BASH
+    return $renders["{$state} {$render}"] ??= publicHttpBash(<<<BASH
         set -Eeuo pipefail
         source infrastructure/scripts/prepare-public-https
         TARGET_ID=tits-guru
         MODE=check
         load_target
         load_https_target
-        render_https_site {$state}
+        render_https_site {$state} {$render}
         BASH);
+}
+
+/**
+ * HOST live, as GO LIVE left it, but holding the earlier public-active RENDER:
+ * a site opened before the render it would get today. The environment of an
+ * active tits-guru.
+ *
+ * @return array<string, string>
+ */
+function publicHttpsLiveWithEarlierRender(array $host, string $render = 'no-media-locations'): array
+{
+    publicHttpsTlsReady($host);
+    $env = publicHttpsActiveTarget($host);
+    publicHttpsDeployed($host);
+    [$exit, $output] = publicHttpsRun($host, 'activate', $env, 'tits-guru', ['--confirm-public']);
+    expect($exit)->toBe(0, $output);
+
+    file_put_contents($host['fs'].PUBLIC_HTTP_FILE, publicHttpsRender('public-active', $render));
+    publicHttpResetLogs($host);
+
+    return $env;
 }
 
 /** HOST in http-acme-ready, as Prepare tits.guru public HTTP leaves it, with the lineage in place. */

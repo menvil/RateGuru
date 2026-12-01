@@ -7,6 +7,9 @@
 #   http-acme-ready ──--apply──────▶ tls-ready ──--activate──▶ public-active
 #                   ◀──--rollback───           ◀──--deactivate──
 #
+#   and, while it is live, public-active ──--refresh──▶ public-active: an
+#   earlier render of it taken to the current one.
+#
 #   prepare-public-https --check      --target TARGET   read-only (root): may --apply proceed, and what it would change
 #   prepare-public-https --apply      --target TARGET   http-acme-ready → tls-ready (root)
 #   prepare-public-https --verify     --target TARGET   read-only (root): which state the host is in, as Nginx answers it
@@ -14,6 +17,8 @@
 #   prepare-public-https --activate   --target TARGET --confirm-public
 #                                                       tls-ready → public-active: GO LIVE (root)
 #   prepare-public-https --deactivate --target TARGET   public-active → tls-ready: closed to the public again (root)
+#   prepare-public-https --refresh    --target TARGET   public-active → public-active: a live site's earlier render
+#                                                       to the current one (root)
 #
 # THE SITE. The same public site prepare-public-http installs —
 # <site_name>-public, its one file in /etc/nginx/sites-available and its one
@@ -58,10 +63,11 @@
 # never a restart, and nothing of the mail gateway.
 #
 # THE TRANSITIONS. --apply and --rollback need the target planned in both
-# registries, --activate needs it active in both, --deactivate any lifecycle
-# in either as long as the host's own registry names the target, and each
-# starts only from its own exact known state: a file that is not one of the
-# three renders is foreign, and refused. Under the host's infrastructure lock
+# registries, --activate and --refresh need it active in both, --deactivate
+# any lifecycle in either as long as the host's own registry names the target,
+# and each starts only from its own exact known state: a file that is not one
+# of the three renders, or an earlier public-active render, is foreign, and
+# refused. Under the host's infrastructure lock
 # each one keeps the previous file and hook, validates with nginx -t before
 # its one reload, and proves the result on the host's own Nginx — the public
 # hostnames over HTTPS with Host and SNI and a verified certificate, both
@@ -79,6 +85,16 @@
 # both registries, a release is deployed, the target's PHP-FPM socket exists
 # and its internal health check answers through it, the certificate holds,
 # and --confirm-public says the operator means it.
+#
+# A LIVE SITE'S RENDER. The public-active render changes with the application
+# it serves; a live site keeps the render it was opened with. Every earlier
+# public-active render a live site may still hold is kept here, byte for byte,
+# by name (EARLIER_PUBLIC_ACTIVE_RENDERS): a file that is one of them is
+# public-active, so --deactivate closes it and a failure puts it back, while
+# --verify reports it as drift and --activate, already live, refuses it.
+# --refresh takes it to the current render — the same preconditions as GO
+# LIVE but the confirmation, the same transaction and proof — and only from
+# public-active: a closed site gets the current render when it is opened.
 #
 # NEVER: issue, renew or remove a certificate, run Certbot, touch the mail
 # gateway or its certificates, DNS, the firewall, the internal site, another
@@ -121,6 +137,12 @@ HOOK_PATH="$(gated_default RATEGURU_PUBLICHTTPS_HOOK_PATH /usr/sbin:/usr/bin:/sb
 
 TLS_MIN_DAYS=14
 HTTPS_SOCKETS=("*:443" "[::]:443")
+
+# The public-active renders a live site may still hold, by name: each one
+# exactly as render_https_site public-active NAME writes it, so that --refresh
+# can recognise it and take it to the current render. A name stays until no
+# live site holds its render.
+EARLIER_PUBLIC_ACTIVE_RENDERS=(no-media-locations)
 
 CERT_NAME=""
 LINEAGE=""
@@ -173,6 +195,7 @@ Usage:
   prepare-public-https --rollback   --target TARGET
   prepare-public-https --activate   --target TARGET --confirm-public
   prepare-public-https --deactivate --target TARGET
+  prepare-public-https --refresh    --target TARGET
   prepare-public-https --help
 
   --check       Read-only (root): whether --apply may take the public site
@@ -189,6 +212,9 @@ Usage:
                 --confirm-public.
   --deactivate  Root. public-active → tls-ready: closed to the public again,
                 HTTPS and ACME kept.
+  --refresh     Root. A live site from an earlier public-active render to the
+                current one, for a target active in both registries, deployed
+                and healthy. A no-op when it holds the current render.
 USAGE
 }
 
@@ -352,9 +378,11 @@ report_certificate() {
 
 # --- The renders ---------------------------------------------------------------------------
 
-# render_https_site tls-ready|public-active
+# render_https_site tls-ready|public-active [RENDER] — RENDER, for
+# public-active alone, names one of EARLIER_PUBLIC_ACTIVE_RENDERS instead of
+# the current render.
 render_https_site() {
-    local state="$1"
+    local state="$1" render="${2:-current}"
 
     printf '%s\n' \
         "${OWNER_MARKER}" \
@@ -434,7 +462,11 @@ render_https_site() {
             "    location / {" \
             "        try_files \$uri \$uri/ /index.php?\$query_string;" \
             "    }" \
-            "" \
+            ""
+
+        # no-media-locations: the render GO LIVE first wrote, before post
+        # media had a cache of its own and video uploads a limit of their own.
+        [[ "${render}" == no-media-locations ]] || printf '%s\n' \
             "    # Post media: pictures, video and posters. Their paths are deterministic" \
             "    # and a forced variant regeneration rewrites them in place, so they are" \
             "    # cached for a week rather than marked immutable. ^~ keeps the regex" \
@@ -466,7 +498,9 @@ render_https_site() {
             "        fastcgi_param DOCUMENT_ROOT \$realpath_root;" \
             "        fastcgi_param HTTPS on;" \
             "    }" \
-            "" \
+            ""
+
+        printf '%s\n' \
             "    location ~ \\.php\$ {" \
             "        include snippets/fastcgi-php.conf;" \
             "" \
@@ -576,6 +610,8 @@ site_file_state() {
             break
         fi
     done
+    # A live site opened with an earlier render is still public-active.
+    [[ -n "${state}" || -z "$(earlier_render_of "${phys}")" ]] || state=public-active
     if [[ -z "${state}" ]]; then
         printf 'foreign:it is none of the known renders — http-acme-ready, tls-ready or public-active — changed by hand or by another installer; resolve the difference by a reviewed change\n'
         return 0
@@ -587,6 +623,26 @@ site_file_state() {
         return 0
     fi
     printf '%s\n' "${state}"
+}
+
+# earlier_render_of FILE — the name of the earlier public-active render FILE
+# is byte for byte, or nothing.
+earlier_render_of() {
+    local name
+    for name in "${EARLIER_PUBLIC_ACTIVE_RENDERS[@]}"; do
+        if cmp -s -- "$1" "${WORK}/render-public-active-${name}"; then
+            printf '%s\n' "${name}"
+            return 0
+        fi
+    done
+}
+
+# site_render — for a public-active site, which render its file holds:
+# current, or the name of an earlier one.
+site_render() {
+    local earlier
+    earlier="$(earlier_render_of "$(physical "${PUBLIC_FILE}")")"
+    printf '%s\n' "${earlier:-current}"
 }
 
 # hook_file_state — absent | ours | foreign:<why>
@@ -635,6 +691,13 @@ report_site() {
     case "${file}" in
         absent)  item PASS "file:${PUBLIC_FILE}" "absent — prepare-public-http has not prepared it" ;;
         foreign:*) item CONFLICT "file:${PUBLIC_FILE}" "${file#foreign:} — never overwritten or removed by this script" ;;
+        public-active)
+            if [[ "$(site_render)" == current ]]; then
+                item PASS "file:${PUBLIC_FILE}" "exactly the public-active render, ${FILE_OWNER}:${FILE_GROUP} 644"
+            else
+                item WARN "file:${PUBLIC_FILE}" "the earlier public-active render $(site_render), ${FILE_OWNER}:${FILE_GROUP} 644 — --refresh takes it to the current one"
+            fi
+            ;;
         *)       item PASS "file:${PUBLIC_FILE}" "exactly the ${file} render, ${FILE_OWNER}:${FILE_GROUP} 644" ;;
     esac
 
@@ -1259,6 +1322,10 @@ begin_https_run() {
     render_public_site >"${WORK}/render-http-acme-ready"
     render_https_site tls-ready >"${WORK}/render-tls-ready"
     render_https_site public-active >"${WORK}/render-public-active"
+    local earlier
+    for earlier in "${EARLIER_PUBLIC_ACTIVE_RENDERS[@]}"; do
+        render_https_site public-active "${earlier}" >"${WORK}/render-public-active-${earlier}"
+    done
     render_hook >"${WORK}/render-hook"
     # prepare-public-http's own judges of its HTTP render read it here.
     cp -- "${WORK}/render-http-acme-ready" "${WORK}/candidate"
@@ -1337,6 +1404,8 @@ record_answers_before() {
 no_op_if() {
     local state="$1" count_before="${COUNT_FAIL}"
     [[ "${HOST_STATE}" == "${state}" ]] || return 1
+    # A live site holding an earlier render has its render to change.
+    [[ "${state}" != public-active || "$(site_render)" == current ]] || return 1
     if [[ "${state}" == http-acme-ready ]]; then
         [[ "$(hook_file_state)" == absent ]] || return 1
     else
@@ -1415,6 +1484,8 @@ run_https_verify() {
             report_certificate
             [[ "${HOOK_STATE}" == installed ]] \
                 || item FAIL "hook:${HOOK_FILE}" "${HOST_STATE} needs the renewal hook as rendered — --apply installs it"
+            [[ "${HOST_STATE}" != public-active || "$(site_render)" == current ]] \
+                || item DRIFT "file:${PUBLIC_FILE}" "the live site holds the earlier render $(site_render), not the current one — --refresh takes it there"
             ;;
         http-acme-ready)
             [[ "${HOOK_STATE}" == absent ]] \
@@ -1493,6 +1564,8 @@ run_https_activate() {
     report_application
     [[ "${HOOK_STATE}" == installed ]] \
         || item FAIL "hook:${HOOK_FILE}" "the renewal hook is not in place — --apply installs it before GO LIVE"
+    [[ "${HOST_STATE}" != public-active || "$(site_render)" == current ]] \
+        || item FAIL "state" "public-active with the earlier render $(site_render) — the site is already open; --refresh takes it to the current render"
     refuse_if_failed
 
     record_answers_before
@@ -1531,10 +1604,38 @@ run_https_deactivate() {
     https_result_line pass
 }
 
+run_https_refresh() {
+    acquire_host_lock
+    begin_https_run
+    # What GO LIVE needs, since the refreshed site serves the application the
+    # same way and is proved by it — but no confirmation: the site is open
+    # already, and stays open.
+    https_preflight active required
+    if [[ "${HOST_STATE}" == tls-ready ]]; then
+        item FAIL "state" "tls-ready — the site is closed: it holds no live render to refresh, and GO LIVE writes the current one"
+    else
+        require_state public-active
+    fi
+    report_application
+    [[ "${HOOK_STATE}" == installed ]] \
+        || item FAIL "hook:${HOOK_FILE}" "the renewal hook is not in place — a live site serves the certificate it renews"
+    refuse_if_failed
+
+    record_answers_before
+    refuse_if_failed
+    no_op_if public-active || true
+
+    log "the live site holds the earlier render $(site_render); the current one replaces it"
+    transition public-active public-active
+    section "RESULT"
+    log "REFRESH: PASS — public-active with the current render: ${PUBLIC_HOSTNAMES[*]} serve the application over HTTPS as before"
+    https_result_line pass
+}
+
 https_main() {
     while [[ $# -gt 0 ]]; do
         case "$1" in
-            --check|--apply|--verify|--rollback|--activate|--deactivate)
+            --check|--apply|--verify|--rollback|--activate|--deactivate|--refresh)
                 [[ -z "${MODE}" ]] || die "mode given more than once"
                 MODE="${1#--}"
                 shift
@@ -1560,7 +1661,7 @@ https_main() {
         esac
     done
 
-    [[ -n "${MODE}" ]] || { https_usage >&2; die "a mode is required: --check, --apply, --verify, --rollback, --activate or --deactivate"; }
+    [[ -n "${MODE}" ]] || { https_usage >&2; die "a mode is required: --check, --apply, --verify, --rollback, --activate, --deactivate or --refresh"; }
     [[ -n "${TARGET_ID}" ]] || die "--${MODE} requires --target"
     [[ "${TARGET_ID}" =~ ^[a-z0-9][a-z0-9-]{1,31}$ ]] || die "invalid target ID: ${TARGET_ID}"
     [[ "${CONFIRM_PUBLIC}" == false || "${MODE}" == activate ]] || die "--confirm-public belongs to --activate alone"
@@ -1583,6 +1684,7 @@ https_main() {
         rollback)   run_https_rollback ;;
         activate)   run_https_activate ;;
         deactivate) run_https_deactivate ;;
+        refresh)    run_https_refresh ;;
     esac
 }
 

@@ -803,6 +803,119 @@ it('still refuses to close what it cannot prove is this target\'s live site', fu
     }, 'it is none of the known renders'],
 ]);
 
+it('keeps every earlier public-active render byte for byte, as a live site may still hold it', function () {
+    // The render GO LIVE first wrote for tits.guru: the file a live site opened
+    // with it still holds, and what --refresh must recognise to replace.
+    expect(publicHttpsRender('public-active', 'no-media-locations'))
+        ->toBe(File::get(base_path('tests/Fixtures/public-https/public-active-no-media-locations.conf')));
+
+    // It differs from the current render by the media and upload locations alone.
+    $current = publicHttpsRender('public-active');
+    expect($current)->toContain('    location ^~ /storage/media/ {')->toContain('        client_max_body_size 128m;');
+    expect(publicHttpsRender('public-active', 'no-media-locations'))
+        ->not->toContain('/storage/media/')
+        ->not->toContain('upload-file')
+        ->toContain("    client_max_body_size 64m;\n");
+});
+
+it('refreshes a live site from an earlier render to the current one with one validated reload, then changes nothing', function () {
+    $env = publicHttpsLiveWithEarlierRender($this->host);
+
+    // Verify says so, as a difference to fix.
+    [$exit, $output] = publicHttpsRun($this->host, 'verify', $env);
+    expect($exit)->toBe(1, $output);
+    expect(publicHttpsResult($output))->toMatchArray(['mode' => 'verify', 'status' => 'fail', 'state' => 'public-active']);
+    expect($output)->toContain('DRIFT    file:/etc/nginx/sites-available/rateguru-tits-guru-public the live site holds the earlier render no-media-locations, not the current one — --refresh takes it there');
+
+    [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
+    expect($exit)->toBe(0, $output);
+    expect(publicHttpsResult($output))->toMatchArray(['mode' => 'refresh', 'status' => 'pass', 'state' => 'public-active', 'lifecycle' => 'active', 'certificate' => 'valid', 'hook' => 'installed', 'changed' => true, 'reloaded' => true, 'rolled_back' => false]);
+    expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe(publicHttpsRender('public-active'));
+    clearstatcache();
+    expect(substr(sprintf('%o', fileperms($this->host['fs'].PUBLIC_HTTP_FILE)), -4))->toBe('0644');
+    expect($output)
+        ->toContain('WARN     file:/etc/nginx/sites-available/rateguru-tits-guru-public the earlier public-active render no-media-locations')
+        ->toContain('PASS     application:health')
+        ->toContain('PASS     https:tits.guru@127.0.0.1                    a verified certificate, and / is HTTP 200 from the application')
+        ->toContain('REFRESH: PASS');
+    expect(publicHttpLog($this->host, 'mutations.log'))->toBe("systemctl reload nginx\n");
+
+    // Run again: nothing written, nothing reloaded, and Verify passes.
+    publicHttpResetLogs($this->host);
+    [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
+    expect($exit)->toBe(0, $output);
+    expect(publicHttpsResult($output))->toMatchArray(['mode' => 'refresh', 'status' => 'pass', 'state' => 'public-active', 'changed' => false, 'reloaded' => false]);
+    expect($output)->toContain('no-op');
+    expect(publicHttpLog($this->host, 'mutations.log'))->toBe('');
+
+    [$exit, $output] = publicHttpsRun($this->host, 'verify', $env);
+    expect($exit)->toBe(0, $output);
+});
+
+it('puts a live site\'s earlier render back when its refresh fails', function (string $toggle, string $reported, string $mutations) {
+    $env = publicHttpsLiveWithEarlierRender($this->host);
+    publicHttpToggle($this->host, $toggle);
+
+    [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
+    expect($exit)->toBe(1, $output);
+    expect(publicHttpsResult($output))->toMatchArray(['mode' => 'refresh', 'status' => 'fail', 'state' => 'public-active', 'rolled_back' => true, 'changed' => false]);
+    expect($output)->toContain($reported)->toContain('RESTORED: the public site is public-active again');
+    expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe(publicHttpsRender('public-active', 'no-media-locations'));
+    expect(publicHttpLog($this->host, 'mutations.log'))->toBe($mutations);
+})->with([
+    'nginx -t refuses the current render' => ['nginx-t-fail-with-media', 'nginx -t fails with public-active in place', ''],
+    'the reload fails' => ['reload-fail-once', 'systemctl reload nginx failed', "systemctl reload nginx\nsystemctl reload nginx\n"],
+]);
+
+it('closes a live site that holds an earlier render, and keeps GO LIVE from opening it again', function () {
+    $env = publicHttpsLiveWithEarlierRender($this->host);
+
+    // Already open: GO LIVE is not the way to change its render.
+    [$exit, $output] = publicHttpsRun($this->host, 'activate', $env, 'tits-guru', ['--confirm-public']);
+    expect($exit)->toBe(1, $output);
+    expect($output)->toContain('public-active with the earlier render no-media-locations — the site is already open; --refresh takes it to the current render');
+    expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe(publicHttpsRender('public-active', 'no-media-locations'));
+    expect(publicHttpLog($this->host, 'mutations.log'))->toBe('');
+
+    // Closing it never waits on its render.
+    [$exit, $output] = publicHttpsRun($this->host, 'deactivate', $env);
+    expect($exit)->toBe(0, $output);
+    expect(publicHttpsResult($output))->toMatchArray(['mode' => 'deactivate', 'status' => 'pass', 'state' => 'tls-ready', 'changed' => true, 'rolled_back' => false]);
+    expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe(publicHttpsRender('tls-ready'));
+});
+
+it('refreshes only a live site it knows, of an active, deployed and healthy target', function (callable $arrange, string $reported) {
+    $env = publicHttpsLiveWithEarlierRender($this->host);
+    $env = $arrange($this->host, $env);
+    $tree = publicHttpTree($this->host);
+    $site = file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE);
+    publicHttpResetLogs($this->host);
+
+    [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
+    expect($exit)->toBe(1, $output);
+    expect($output)->toContain($reported)->toContain('REFRESH: REFUSED');
+    expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe($site);
+    expect(publicHttpTree($this->host))->toBe($tree);
+    expect(publicHttpLog($this->host, 'mutations.log'))->toBe('');
+})->with([
+    'a closed site' => [function (array $host, array $env): array {
+        file_put_contents($host['fs'].PUBLIC_HTTP_FILE, publicHttpsRender('tls-ready'));
+
+        return $env;
+    }, 'tls-ready — the site is closed: it holds no live render to refresh, and GO LIVE writes the current one'],
+    'a hand-edited live site' => [function (array $host, array $env): array {
+        file_put_contents($host['fs'].PUBLIC_HTTP_FILE, publicHttpsRender('public-active', 'no-media-locations')."# edited\n");
+
+        return $env;
+    }, 'it is none of the known renders'],
+    'a planned target' => [fn (array $host, array $env): array => [], 'lifecycle=planned in the trusted bundle\'s registry — --refresh needs active'],
+    'an application that is down' => [function (array $host, array $env): array {
+        publicHttpToggle($host, 'app-down');
+
+        return $env;
+    }, 'the application is not healthy'],
+]);
+
 it('keeps --confirm-public for --activate alone, and runs as root only', function () {
     publicHttpsReady($this->host);
 
