@@ -25,6 +25,8 @@ use App\Models\User;
 use App\Models\UserActivityDay;
 use App\Queries\Users\UnconfirmedAccountsQuery;
 use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
 
 /*
  * An account that signed up with an email address and did not confirm one
@@ -143,6 +145,36 @@ it('keeps every account the cleanup is not for', function (Closure $make) {
     'a moderator' => [fn (): User => User::factory()->moderator()->unverified()->create(['created_at' => now()->subDays(30)])],
     'an account signed up six days ago' => [fn (): User => unconfirmedMember(6)],
 ]);
+
+it('locks the accounts it shares a browser with before it, in id order, as an account deletion does, and none on a dry run', function () {
+    $housemate = User::factory()->create();
+    $member = unconfirmedMember();
+    $shared = hash('sha256', 'family-computer');
+    AccountBrowser::factory()->create(['user_id' => $member->id, 'visitor_hash' => $shared]);
+    AccountBrowser::factory()->create(['user_id' => $housemate->id, 'visitor_hash' => $shared]);
+    $onUsers = [];
+    DB::listen(function (QueryExecuted $query) use (&$onUsers): void {
+        $sql = str_replace(['"', '`'], '', strtolower($query->sql));
+
+        if (str_contains($sql, ' from users where users.id ') || str_starts_with($sql, 'update users ')) {
+            $onUsers[] = $sql;
+        }
+    });
+    $lock = DB::connection()->getDriverName() === 'sqlite' ? '' : ' for update';
+    $bothInOrder = [
+        "select id from users where users.id in ({$member->id}, {$housemate->id}) order by id asc{$lock}",
+        "select id from users where users.id in ({$housemate->id}, {$member->id}) order by id asc{$lock}",
+    ];
+
+    expect(purgeUnconfirmed($member, dryRun: true))->toBe(UnconfirmedAccountPurgeOutcome::WouldPurge)
+        ->and(array_values(array_filter($onUsers, fn (string $sql): bool => in_array($sql, $bothInOrder, true))))->toBe([]);
+    $onUsers = [];
+
+    // Locked after the account, a deletion of the housemate running meanwhile —
+    // which takes both in id order — would wait on it while this waited on the housemate.
+    expect(purgeUnconfirmed($member))->toBe(UnconfirmedAccountPurgeOutcome::Purged)
+        ->and($onUsers[0])->toBeIn($bothInOrder);
+});
 
 it('only tells on a dry run who would go', function () {
     $bot = unconfirmedMember();
