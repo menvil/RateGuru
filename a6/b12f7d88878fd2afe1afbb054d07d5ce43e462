@@ -1,0 +1,25 @@
+infrastructure/scripts/prepare-public-https
+  s_4b9dc6ab6b25d3::t_4f1a59e9f3fcca 190,989-1002,1288-1292,1322
+.github/workflows/refresh-tits-guru-public-site.yml
+  s_4b9dc6ab6b25d3::t_4f1a59e9f3fcca 155
+tests/Feature/Architecture/PublicHttpsTest.php
+  s_4b9dc6ab6b25d3::t_97a75153343cb6 880,883-898
+tests/Pest.php
+  s_4b9dc6ab6b25d3::t_97a75153343cb6 13619-13622,13739-13741
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "a6b12f7d88878fd2afe1afbb054d07d5ce43e462",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,49 @@
+tests/Fixtures/public-https/public-active-no-media-locations.conf
+  s_4b9dc6ab6b25d3::t_620a967c5ee551 1-79
+.github/workflows/refresh-tits-guru-public-site.yml
+  s_4b9dc6ab6b25d3::t_53155f1f05ab04 1-156
+infrastructure/scripts/prepare-public-https
+  s_4b9dc6ab6b25d3::t_86db2288324c2f 10-12,66-70
+  s_4b9dc6ab6b25d3::t_5ea8e2cc4beec0 20-21,89-98,141-146,198,215-217,613-614,628-647,694-700,1325-1328,1407-1408,1487-1488,1567-1568,1607-1634,1638,1664,1687
+  s_4b9dc6ab6b25d3::t_257fea5343d6b2 381-383,385,465-469,501-503
+infrastructure/runbooks/public-site.md
+  s_4b9dc6ab6b25d3::t_434e128abb3038 436-437,449,550-580
+tests/Pest.php
+  s_4b9dc6ab6b25d3::t_26c36e144a87cb 14039-14043,14059-14077
+  s_4b9dc6ab6b25d3::t_b68dfe5cf5992b 13585-13589
+  s_4b9dc6ab6b25d3::t_620a967c5ee551 14044,14048,14055
+  s_4b9dc6ab6b25d3::t_25dede4e211978 9877,9883
+tests/Feature/Architecture/RestoreOperatorSurfaceScopeTest.php
+  s_4b9dc6ab6b25d3::t_fccf04689f9ea6 57-59
+tests/Feature/Architecture/RecoverHostScopeTest.php
+  s_4b9dc6ab6b25d3::t_2a97f4228392b8 571-573
+tests/Feature/Architecture/PublicHttpsWorkflowTest.php
+  s_4b9dc6ab6b25d3::t_25dede4e211978 27,170,181,281-283,296-297
+tests/Feature/Architecture/SharedOperationActionsScopeTest.php
+  s_4b9dc6ab6b25d3::t_fccf04689f9ea6 147-148
+  s_4b9dc6ab6b25d3::t_2a97f4228392b8 154,612
+.github/actions/prepare-rateguru-public-https/action.yml
+  s_4b9dc6ab6b25d3::t_3db081a78c5a50 20,39-42,102,104,374,415-418
+tests/Feature/Architecture/PublicHttpsTest.php
+  s_4b9dc6ab6b25d3::t_31d86ccc319f49 834-835
+  s_4b9dc6ab6b25d3::t_3e140436e7572b 806-833,836-854,856-863,865,868-918
+  s_4b9dc6ab6b25d3::t_b68dfe5cf5992b 855,864,866-867
+tests/Feature/Architecture/ProductionControlPlaneTest.php
+  s_4b9dc6ab6b25d3::t_25dede4e211978 253,566
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "fce35804fe48184b317f70ed80dc552dae7baf72",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
