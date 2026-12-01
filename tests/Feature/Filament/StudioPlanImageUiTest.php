@@ -336,7 +336,8 @@ it('shows the saved photo at a variant\'s size when one is on disk', function ()
 
     Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
         ->assertViewHas('shownPhoto', fn (array $photo): bool => str_ends_with((string) $photo['url'], 'post-images/feed-1280.webp'))
-        ->assertSee('Replace')
+        ->assertDontSee('Replace')
+        ->assertSeeHtml('data-testid="studio-plan-media-remove"')
         ->assertSeeHtml('aria-label="Remove from draft"');
 });
 
@@ -628,19 +629,22 @@ it('imports a link it kept once more after the photo was removed or replaced by 
 
 it('forgets in the browser what it sent once a photo is kept or removed, and learns whether there is one', function () {
     expect(Livewire::test(EditStudioPlan::class, ['record' => StudioPlan::factory()->create()->id])->html())
-        ->toContain('x-on:rg-studio-photo-kept.window="replacing = false; imported = { link: \'\', post: \'\' }; saved = $event.detail.saved"')
+        ->toContain('x-on:rg-studio-photo-kept.window="imported = { link: \'\', post: \'\' }; saved = $event.detail.saved"')
         ->toMatch('/x-init="\\s*saved = false\\n/');
 
     expect(Livewire::test(EditStudioPlan::class, ['record' => StudioPlan::factory()->withImage()->create()->id])->html())
         ->toMatch('/x-init="\\s*saved = true\\n/');
 });
 
-it('keeps the choice of a new photo out of the way while a chosen file is on its way, showing it in place of the photo', function () {
+it('keeps the choice of a new photo out of the way while a chosen file is on its way, and offers none beside a saved one', function () {
     $empty = Livewire::test(EditStudioPlan::class, ['record' => StudioPlan::factory()->create()->id])->html();
     $saved = Livewire::test(EditStudioPlan::class, ['record' => StudioPlan::factory()->withImage()->create()->id])->html();
 
     expect($empty)->toContain('x-show="! previewing"')
-        ->and($saved)->toContain('x-show="replacing &amp;&amp; ! previewing"')
+        ->and($empty)->toContain('rg-admin-studio__chooser')
+        // A saved photo has its cross instead: taken off, the choice is back.
+        ->and($saved)->not->toContain('rg-admin-studio__chooser')
+        ->and($saved)->toContain('data-testid="studio-plan-media-remove"')
         // The chosen file's image is the browser's alone, so a redraw never takes its address away.
         ->and($saved)->toMatch('/<img alt="The chosen file"[^>]*wire:ignore[^>]*x-show="previewing && preview"/')
         ->and($saved)->toMatch('/<img src="[^"]+" alt="Photo for the publication"[^>]*x-ref="kept" x-show="! previewing"/');

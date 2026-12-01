@@ -1,12 +1,13 @@
 {{--
-    Step 1 · Image. The plan's photo or video — previewed, with what it is,
-    Replace and Remove from draft — or, while there is none, where one comes
-    from: the computer, through Upload file or dropped on the drop zone, or a
+    Step 1 · Image. The plan's photo or video — previewed, with what it is and
+    a cross over its corner that takes it off the draft and brings the choice
+    back, as the site's own upload form has one — or, while there is none,
+    where one comes from: the computer, through Upload file or dropped on the drop zone, or a
     link — to an image, a video file, or a public post — read the way the
     site's own upload form reads it. Nothing waits for Save: a file is
     uploaded, stored on the plan (a new publication's Draft made for it
     first) and analysed the moment it is chosen, and a link is imported once
-    it is complete. A file dropped on the photo replaces it the same way.
+    it is complete. To change it, take it off with the cross and give another.
 
     A video or animated GIF goes through the media queue a member's video
     takes: processed into its renditions and poster, rated SFW or NSFW, and
@@ -44,10 +45,13 @@
         // What was chosen: a photo, or a video or GIF the media queue takes.
         kind: 'photo',
         previewing: false,
+        // A video refused before a byte is sent — too long or too large — as the upload form refuses one.
+        refusal: '',
+        maxVideoSeconds: @js($maxVideoSeconds),
+        maxVideoBytes: @js((int) config('uploads.videos.max_kilobytes') * 1024),
         // Whether the plan has a saved photo, as the server last said.
         saved: false,
         dragging: false,
-        replacing: false,
         imported: { link: '' },
         incomplete: { link: false },
         // Undoes the watch x-init puts on the start of an upload.
@@ -69,8 +73,10 @@
             // The photo the server kept may still be loading: the chosen file stays in its place until it has.
             const kept = this.$refs.kept
 
-            // A video on its way has nothing to play yet: its chosen frame stays until it has.
-            if (ok && this.previewing && this.kind === 'video' && ! kept) {
+            // A video the server kept and is processing has nothing to play yet: its chosen frame stays
+            // until it has. One the server refused — too long, not a video — is gone: the choice comes back
+            // with what was wrong, and nothing is left showing that cannot be removed.
+            if (ok && this.previewing && this.kind === 'video' && ! kept && this.$root.querySelector('[data-testid=studio-plan-video-processing]')) {
                 return
             }
 
@@ -94,9 +100,47 @@
                 URL.revokeObjectURL(this.preview)
             }
 
+            this.refusal = ''
             this.name = file.name
             // A video or GIF by what the browser says it is, as the upload form tells one.
             this.kind = file.type.startsWith('video/') || file.type === 'image/gif' || file.type === 'application/mp4' ? 'video' : 'photo'
+
+            if (this.kind === 'video' && file.size > this.maxVideoBytes) {
+                this.refusal = @js('Choose a video of '.$maxVideoSize.' or less.')
+
+                return
+            }
+
+            // A clip's length is known from its metadata before a byte is sent: one too long is refused
+            // here, as the upload form refuses it, rather than after a long upload.
+            if (this.kind === 'video' && file.type !== 'image/gif') {
+                const probe = document.createElement('video')
+                const source = URL.createObjectURL(file)
+                probe.preload = 'metadata'
+                probe.onloadedmetadata = () => {
+                    URL.revokeObjectURL(source)
+
+                    if (Number.isFinite(probe.duration) && probe.duration > this.maxVideoSeconds + 0.5) {
+                        this.refusal = @js('This video is longer than '.$maxVideoSeconds.' seconds.')
+
+                        return
+                    }
+
+                    this.upload(file)
+                }
+                probe.onerror = () => { URL.revokeObjectURL(source); this.upload(file) }
+                probe.src = source
+
+                return
+            }
+
+            this.upload(file)
+        },
+        upload(file) {
+            if (this.busy) {
+                return
+            }
+
             this.preview = URL.createObjectURL(file)
 
             // A video shows its own frame from where its poster will be taken; a GIF shows as itself.
@@ -108,7 +152,7 @@
 
             this.previewing = true
             this.begin('uploading')
-            this.$wire.upload('photo', file, () => this.finish(true), () => this.finish(false), (event) => {
+            this.$wire.upload('photo', file, () => this.$nextTick(() => this.finish(true)), () => this.finish(false), (event) => {
                 this.progress = event.detail.progress
 
                 if (this.progress >= 100 && this.phase === 'uploading') {
@@ -176,7 +220,7 @@
             onError(() => { $wire.cancelUpload('photo'); finish() })
         })
     "
-    x-on:rg-studio-photo-kept.window="replacing = false; imported = { link: '', post: '' }; saved = $event.detail.saved"
+    x-on:rg-studio-photo-kept.window="imported = { link: '', post: '' }; saved = $event.detail.saved"
     {{-- A try that failed may be made again with the same address. --}}
     x-on:rg-studio-import-failed.window="imported[$event.detail.source] = ''"
 >
@@ -223,12 +267,7 @@
             x-show="saved || previewing"
             @unless ($hasPhoto) x-cloak @endunless
         >
-            <figure
-                class="rg-admin-studio__preview"
-                x-on:dragover.prevent="dragging = ! busy"
-                x-on:dragleave.prevent="dragging = false"
-                x-on:drop.prevent="send($event.dataTransfer?.files?.[0])"
-            >
+            <figure class="rg-admin-studio__preview">
                 {{-- The browser's own: the server never draws it again, so its address is never taken away mid-upload. --}}
                 <img alt="The chosen file" class="rg-admin-studio__preview-image" wire:key="studio-plan-photo-chosen" wire:ignore x-show="previewing && preview" x-bind:src="preview" x-cloak />
                 <span class="rg-admin-studio__preview-empty" wire:key="studio-plan-photo-chosen-video" wire:ignore x-show="previewing && ! preview" x-cloak><x-admin.ui.icon name="play" :size="32" /><span x-text="name"></span></span>
@@ -249,7 +288,12 @@
                 @elseif ($hasPhoto)
                     <span class="rg-admin-studio__preview-empty" x-show="! previewing"><x-admin.ui.icon name="image" :size="32" />Preview unavailable</span>
                 @endif
-                <span class="rg-admin-studio__preview-drop" x-show="dragging" x-cloak>Drop to replace it</span>
+                @if ($hasPhoto)
+                    {{-- One way to change it, as the upload form has: take it off, and the choice is back. --}}
+                    <span class="rg-admin-studio__preview-clear">
+                        <x-admin.ui.icon-button size="sm" icon="x" label="Remove from draft" x-bind:disabled="busy" wire:click="removePhoto" wire:loading.attr="disabled" wire:target="removePhoto" data-testid="studio-plan-media-remove" />
+                    </span>
+                @endif
             </figure>
             @if ($hasPhoto)
                 <div class="rg-admin-studio__photo-meta">
@@ -269,8 +313,6 @@
                             />
                         </p>
                     </div>
-                    <x-admin.ui.button size="sm" icon="replace" x-bind:disabled="busy || replacing" x-on:click="replacing = true">Replace</x-admin.ui.button>
-                    <x-admin.ui.icon-button size="sm" icon="trash-2" label="Remove from draft" x-bind:disabled="busy" wire:click="removePhoto" wire:loading.attr="disabled" wire:target="removePhoto" />
                 </div>
                 @if ($replacedPhoto !== null)
                     <p class="rg-admin-hint">Replaced {{ $replacedPhoto }}.{{ $analysisConfigured ? ($shownPhoto['kind'] === 'photo' ? ' The analysis runs again for the new photo.' : ' The analysis runs again once the new video is processed.') : '' }}</p>
@@ -279,23 +321,17 @@
         </div>
 
         {{--
-            Where a new photo comes from: open while there is none, and on
-            Replace — and out of the way while a chosen file is on its way, so
-            only its preview and progress show. Keyed apart, so each case is
-            drawn afresh.
+            Where a photo or video comes from: open while there is none, and
+            out of the way while a chosen file is on its way, so only its
+            preview and progress show.
         --}}
+        @unless ($hasPhoto)
         <div
             class="rg-admin-card__body rg-admin-studio__stack rg-admin-studio__chooser"
-            wire:key="studio-plan-photo-chooser-{{ $hasPhoto ? 'replace' : 'first' }}"
-            x-show="{{ $hasPhoto ? 'replacing && ! previewing' : '! previewing' }}"
-            @if ($hasPhoto) x-cloak @endif
+            wire:key="studio-plan-photo-chooser"
+            x-show="! previewing"
         >
-            {{-- One block for a new photo, as the site's own upload form has: a file, picked or dropped, or a link — no source to switch to first. --}}
-            @if ($hasPhoto)
-                <div class="rg-admin-studio__chooser-bar">
-                    <x-admin.ui.button size="sm" x-bind:disabled="busy" x-on:click="replacing = false">Cancel</x-admin.ui.button>
-                </div>
-            @endif
+            {{-- One block, as the site's own upload form has: a file, picked or dropped, or a link — no source to switch to first. --}}
 
                 <div
                     class="rg-admin-studio__dropzone"
@@ -321,8 +357,16 @@
                     />
                     <p id="rg-admin-studio-photo-note" class="rg-admin-hint">Saved to this draft as soon as it is uploaded. A photo is analysed at once; a video once it is processed.</p>
                 </div>
-                @error('photo')
+                <div x-show="refusal" x-cloak data-testid="studio-plan-media-refusal">
                     <x-admin.ui.inline-notice tone="warning" role="alert">
+                        <strong>Upload failed.</strong> <span x-text="refusal"></span>
+                        <x-slot:actions>
+                            <x-admin.ui.button size="sm" x-bind:disabled="busy" x-on:click="$refs.photo.click()">Choose another file</x-admin.ui.button>
+                        </x-slot:actions>
+                    </x-admin.ui.inline-notice>
+                </div>
+                @error('photo')
+                    <x-admin.ui.inline-notice tone="warning" role="alert" data-testid="studio-plan-photo-error">
                         <strong>Upload failed.</strong> {{ $message }}
                         <x-slot:actions>
                             <x-admin.ui.button size="sm" x-bind:disabled="busy" x-on:click="$refs.photo.click()">Try again</x-admin.ui.button>
@@ -359,6 +403,7 @@
                     @enderror
                 </div>
         </div>
+        @endunless
     </x-admin.ui.card>
 
     <livewire:admin.studio-plan-image-analysis-card

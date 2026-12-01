@@ -14,7 +14,7 @@ use function Pest\Laravel\actingAs;
 /**
  * The publication editor's Image step in a real browser: a link pasted is
  * imported on its own once typing pauses — no Save — the photo is shown
- * with Replace and Remove from draft in place of the sources, its analysis
+ * with a cross that takes it off in place of the sources, its analysis
  * is asked for at once, and the card alone reads itself again until the
  * worker's result is there and then stops; nothing typed is saved for it, and
  * the Discussion step's Generate tree comes on once it is complete. On a new
@@ -69,10 +69,11 @@ it('imports a pasted link without Save, analyses the photo, and polls until the 
 
     expect($plan->image_asset_id)->not->toBeNull()
         ->and($page->script("document.querySelector('.rg-admin-studio__photo-name')?.textContent.trim()"))->toBe('harbour.jpg')
-        // A moderator rates the photo beside its name, then replaces or removes it.
-        ->and($page->script("[...document.querySelectorAll('.rg-admin-studio__photo-meta button')].map((button) => button.getAttribute('aria-label') ?? button.textContent.trim())"))->toBe(['Mark SFW', 'Mark NSFW', 'Replace', 'Remove from draft'])
-        // The sources give way to the photo, until Replace.
-        ->and($page->script("document.querySelector('.rg-admin-studio__chooser').offsetParent === null"))->toBeTrue()
+        // A moderator rates the photo beside its name; a cross over its corner takes it off.
+        ->and($page->script("[...document.querySelectorAll('.rg-admin-studio__photo-meta button')].map((button) => button.getAttribute('aria-label') ?? button.textContent.trim())"))->toBe(['Mark SFW', 'Mark NSFW'])
+        ->and($page->script("document.querySelector('[data-testid=\"studio-plan-media-remove\"]')?.getAttribute('aria-label')"))->toBe('Remove from draft')
+        // The sources give way to the photo.
+        ->and($page->script("document.querySelector('.rg-admin-studio__chooser') === null"))->toBeTrue()
         ->and($page->script("document.querySelector('[data-analysis]').hasAttribute('wire:poll.3s.visible')"))->toBeTrue()
         // The photo is not Save: nothing is unsaved, and the texts are as they were.
         ->and(adminEditorTopBar($page))->toBe(['unsaved' => false, 'discard' => false, 'save' => false])
@@ -89,11 +90,11 @@ it('imports a pasted link without Save, analyses the photo, and polls until the 
         ->and($page->script("[...document.querySelectorAll('.rg-admin-studio__analysis .rg-admin-button')].map((button) => button.textContent.trim())"))->toBe(['Re-run analysis'])
         ->and($page->script("document.querySelector('.rg-admin-studio__analysis .rg-admin-badge')?.textContent.trim()"))->toBe('Done');
 
-    // Replace opens the sources again, and Cancel puts them away.
-    $page->script("[...document.querySelectorAll('.rg-admin-studio__photo-meta button')].find((button) => button.textContent.trim() === 'Replace').click()");
-    waitForScript($page, "document.querySelector('.rg-admin-studio__chooser').offsetParent !== null");
-    $page->script("[...document.querySelectorAll('.rg-admin-studio__chooser-bar button')].find((button) => button.textContent.trim() === 'Cancel').click()");
-    waitForScript($page, "document.querySelector('.rg-admin-studio__chooser').offsetParent === null");
+    // The cross takes the photo off the draft, and the sources are back for another.
+    $page->click('[data-testid="studio-plan-media-remove"]');
+    waitForScript($page, "document.querySelector('.rg-admin-studio__chooser')?.offsetParent !== null && document.querySelector('.rg-admin-studio__chooser') !== null", true, 10.0);
+
+    expect($plan->fresh()->image_asset_id)->toBeNull();
 });
 
 it('lets the Discussion step generate once the photo\'s analysis is complete, with nothing saved for it', function () {
