@@ -16,6 +16,7 @@ use App\Support\Auth\SocialProviderAvailability;
 use App\View\Components\AccountRestrictionNotice;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\View\View;
 
@@ -48,10 +49,17 @@ class ProfileController extends Controller
         ScreenEmailChangeAction $screenEmailChange,
     ): RedirectResponse {
         /** @var array{name: string, username: string, email: string} $validated */
-        $validated = $request->validated();
+        $validated = Arr::only($request->validated(), ['name', 'username', 'email']);
         $user = $request->user();
 
         assert($user instanceof User);
+
+        $drawnFromEmail = $request->drawnFromEmail();
+
+        // Drawn before the address moved: whatever it shows, it would put the old one back.
+        if ($drawnFromEmail !== $user->email) {
+            return $this->emailChangedMeanwhile();
+        }
 
         // A new address moves the account and every reset link with it. An
         // account with a password gives it in the form (ProfileUpdateRequest);
@@ -63,11 +71,9 @@ class ProfileController extends Controller
         $screenEmailChange->execute($user, $validated['email']);
 
         try {
-            $updateIdentity->execute($user, $validated, drawnFromEmail: (string) $user->email);
+            $updateIdentity->execute($user, $validated, drawnFromEmail: $drawnFromEmail);
         } catch (ProfileEmailChangedMeanwhileException) {
-            return Redirect::route('profile.edit')->withErrors([
-                'email' => __('profile.information.email_changed_meanwhile'),
-            ]);
+            return $this->emailChangedMeanwhile();
         } catch (CannotUpdateProfileException) {
             // A sanctioned account still sees the form; it is told why the
             // change was refused instead of getting an error page.
@@ -77,6 +83,13 @@ class ProfileController extends Controller
         }
 
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
+    }
+
+    private function emailChangedMeanwhile(): RedirectResponse
+    {
+        return Redirect::route('profile.edit')->withErrors([
+            'email' => __('profile.information.email_changed_meanwhile'),
+        ]);
     }
 
     /**

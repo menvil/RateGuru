@@ -52,13 +52,15 @@ final class UpdateUserIdentityAction
             ]);
         }
 
-        // After the commit: the link is for the address now on the account.
-        if ($replaced !== null) {
-            $this->sendConfirmation->attempt($user);
-        }
-
+        // After the commit. The replaced address hears of it first, so a
+        // confirmation link that fails to go never keeps the notice from it.
         if ($replaced !== null && $replaced['confirmed']) {
             $this->tellReplacedAddress($replaced['email'], $user);
+        }
+
+        // The link is for the address now on the account.
+        if ($replaced !== null) {
+            $this->sendConfirmation->attempt($user);
         }
     }
 

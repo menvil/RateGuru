@@ -174,17 +174,28 @@ it('keeps the sign-in of an account that confirmed an address before and moved t
 });
 
 it('refuses a reset whose account moved to another address after the link found it, confirming nothing', function () {
-    $user = User::factory()->unverified()->create(['email' => 'ivan@example.com']);
+    $user = User::factory()->unverified()->create(['email' => 'ivan@example.com', 'password' => 'the-old-password']);
+    SocialAccount::factory()->for($user)->google()->create(['provider_email' => 'ivan@outlook.example', 'provider_email_verified' => false]);
     $token = Password::broker()->createToken($user);
-    // The address moves between the broker finding the account and the reset locking it.
-    $user->forceFill(['email' => 'someone.else@example.com'])->save();
+    $foundAs = null;
+    // The address moves between the broker finding the account by the mailed address and the reset locking it.
+    User::retrieved(function (User $retrieved) use (&$foundAs): void {
+        if ($foundAs === null) {
+            $foundAs = $retrieved->email;
+            User::query()->whereKey($retrieved->id)->update(['email' => 'someone.else@example.com']);
+        }
+    });
 
     expect(fn () => app(ResetPasswordAction::class)->execute([
         'token' => $token, 'email' => 'ivan@example.com', 'password' => 'a-brand-new-password', 'password_confirmation' => 'a-brand-new-password',
     ]))->toThrow(ValidationException::class);
 
-    expect($user->fresh()->email_verified_at)->toBeNull()
-        ->and(Hash::check('a-brand-new-password', (string) $user->fresh()->password))->toBeFalse();
+    $fresh = $user->fresh();
+    expect($foundAs)->toBe('ivan@example.com')
+        ->and($fresh->email)->toBe('someone.else@example.com')
+        ->and($fresh->email_verified_at)->toBeNull()
+        ->and(Hash::check('the-old-password', (string) $fresh->password))->toBeTrue()
+        ->and($fresh->socialAccounts()->pluck('provider_email_verified')->all())->toBe([false]);
 });
 
 it('connects nothing more to a password account whose address nobody proved, whatever sign-in it carries already', function () {

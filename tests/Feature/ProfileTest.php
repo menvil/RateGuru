@@ -4,6 +4,11 @@ use App\Actions\Profile\UpdateUserIdentityAction;
 use App\Enums\UserStatus;
 use App\Exceptions\Profile\ProfileEmailChangedMeanwhileException;
 use App\Models\User;
+use App\Notifications\EmailAddressChangedNotification;
+use App\Support\Auth\RecentConfirmation;
+use Illuminate\Notifications\Events\NotificationSending;
+use Illuminate\Notifications\Events\NotificationSent;
+use Illuminate\Support\Facades\Event;
 
 test('profile page is displayed', function () {
     $user = User::factory()->create();
@@ -235,6 +240,44 @@ test('limits how often one account can update its profile in a minute', function
     $this->actingAs($user)
         ->patch('/profile', ['name' => 'Name 7', 'username' => 'kept_user', 'email' => $user->email])
         ->assertTooManyRequests();
+});
+
+test('a profile form drawn before the address moved in another tab is refused as such, and puts nothing back', function (bool $hasPassword) {
+    $user = User::factory()->create(['email' => 'first@example.com', 'username' => 'kept_user', 'name' => 'Kept', ...($hasPassword ? [] : ['password' => null])]);
+    // The form is drawn now, with the address it shows.
+    $this->actingAs($user)->get('/profile')->assertOk()->assertSee('name="drawn_email" value="first@example.com"', false);
+    // Another tab moves the address, confirming it is them.
+    $user->forceFill(['email' => 'moved@example.com'])->save();
+
+    // The old tab renames the account, its address field still showing the old address.
+    $this->actingAs($user->fresh())
+        ->withSession([RecentConfirmation::SESSION_KEY => now()->getTimestamp()])
+        ->from('/profile')
+        ->patch('/profile', ['name' => 'Renamed', 'username' => 'kept_user', 'email' => 'first@example.com', 'drawn_email' => 'first@example.com'])
+        ->assertRedirect('/profile')
+        ->assertSessionHasErrors(['email' => __('profile.information.email_changed_meanwhile')])
+        ->assertSessionDoesntHaveErrors('current_password');
+
+    expect($user->fresh())->email->toBe('moved@example.com')->name->toBe('Kept');
+})->with(['an account with a password' => true, 'an account without one' => false]);
+
+test('tells the replaced address of the change even when the new address\'s confirmation link fails to go', function () {
+    $user = User::factory()->create(['email' => 'first@example.com', 'username' => 'kept_user', 'password' => null]);
+    $told = [];
+    Event::listen(NotificationSending::class, function (NotificationSending $event): void {
+        if (! $event->notification instanceof EmailAddressChangedNotification) {
+            throw new RuntimeException('The queue is down.');
+        }
+    });
+    Event::listen(NotificationSent::class, function (NotificationSent $event) use (&$told): void {
+        $told[] = $event->notification::class;
+    });
+
+    expect(fn () => app(UpdateUserIdentityAction::class)->execute($user, ['name' => 'Kept', 'username' => 'kept_user', 'email' => 'second@example.com']))
+        ->toThrow(RuntimeException::class, 'The queue is down.');
+
+    expect($told)->toBe([EmailAddressChangedNotification::class])
+        ->and($user->fresh()->email)->toBe('second@example.com');
 });
 
 test('a form drawn before the address moved in another session puts nothing back, and says so', function () {
