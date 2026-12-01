@@ -98,6 +98,17 @@ it('lets go of what was said of the file before when a new one is chosen, keepin
         ->assertHasNoErrors('video');
 });
 
+it('holds Create post back while the file is still uploading or the link still being read', function () {
+    $html = Livewire::actingAs(User::factory()->create())->test(UploadPostForm::class)->html();
+
+    expect($html)
+        // Busy from the pick — its length still being read — until its one upload is over, and while a link is read.
+        ->toContain('return this.sending || this.uploadProgress !== null || this.linkReading;')
+        ->toContain('x-bind:disabled="formBusy"')
+        ->toContain('x-on:submit.capture="if (formBusy) { $event.preventDefault(); $event.stopImmediatePropagation(); }"')
+        ->toContain('if (!current() || sent) return;');
+});
+
 it('blocks guest users', function () {
     Livewire::test(UploadPostForm::class)
         ->assertForbidden();

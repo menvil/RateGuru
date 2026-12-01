@@ -98,10 +98,11 @@ final class UploadPostForm extends Component
     public ?array $previewedResolution = null;
 
     /**
-     * Our own copy of the picture $previewedLink brings, fetched as it was
-     * read, among Livewire's temporary uploads: shown as its preview — never
-     * the site's own address, which it may refuse another page — and posted
-     * as it is, never fetched twice. Its file name there; empty for none.
+     * Our own copy of the picture $previewedLink brings — or of its video's
+     * still — fetched as it was read, among Livewire's temporary uploads:
+     * shown as its preview, never the site's own address, which it may refuse
+     * another page. A picture's is posted as it is, never fetched twice. Its
+     * file name there; empty for none.
      */
     #[Locked]
     public string $linkedPicture = '';
@@ -210,6 +211,18 @@ final class UploadPostForm extends Component
             $picture->delete();
 
             return;
+        }
+
+        // A video's still, fetched the same way as best it can be: shown as our
+        // own copy, which no site's guard against other pages can refuse — X's
+        // and RedGifs' refuse a page of another site. One that will not come
+        // leaves the site's own address, as before.
+        if ($picture === null && $resolved->isVideo() && ! $resolved->isGifFile() && $resolved->previewImageUrl !== null) {
+            try {
+                $picture = $this->copyOfLinkedPicture($resolved->previewImageUrl);
+            } catch (\Throwable) {
+                $picture = null;
+            }
         }
 
         $this->linkedPicture = $picture?->getFilename() ?? '';
