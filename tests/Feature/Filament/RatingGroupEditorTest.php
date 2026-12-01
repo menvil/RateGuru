@@ -218,6 +218,16 @@ it('lists the group\'s own translations read-only, with Translation Center on wh
     groupEditor(3, ['is_active' => false])->assertSeeHtml('Inactive groups are translated once they are active again.');
 });
 
+it('names each language of the group\'s translations the way it is read', function () {
+    $rtl = rightToLeftLocales()[0];
+    [$ltr] = leftToRightTranslatedLocales();
+    offerLocales([$rtl, $ltr]);
+
+    groupEditor(3, ['label' => 'Cuteness', 'is_active' => true])
+        ->assertSeeHtml('lang="'.$rtl.'" dir="rtl">'.config("locales.supported.{$rtl}.native").'</span>')
+        ->assertSeeHtml('lang="'.$ltr.'" dir="ltr">'.config("locales.supported.{$ltr}.native").'</span>');
+});
+
 it('opens nothing for a group that does not exist', function () {
     $this->get(EditRatingGroup::getUrl(['record' => 999999]))->assertNotFound();
 });

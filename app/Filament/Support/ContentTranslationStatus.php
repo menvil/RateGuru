@@ -23,11 +23,11 @@ use App\Support\Translations\TranslatableField;
  * translation is one when TranslatableField says it is present; an English
  * entry is never read.
  *
- * @phpstan-type Chip array{code: string, label: string, native: string, flag: string, value: ?string}
+ * @phpstan-type Chip array{code: string, label: string, native: string, flag: string, direction: 'ltr'|'rtl', value: ?string}
  */
 final class ContentTranslationStatus
 {
-    /** @var array<string, array{label: string, native: string, flag: string}>|null */
+    /** @var array<string, array{label: string, native: string, flag: string, direction: 'ltr'|'rtl'}>|null */
     private ?array $languages = null;
 
     public function __construct(
@@ -36,16 +36,24 @@ final class ContentTranslationStatus
     ) {}
 
     /**
-     * The offered languages besides English, in config order.
+     * The offered languages besides English, in config order, each with the
+     * way it is read, so its name and its text are drawn that way.
      *
-     * @return array<string, array{label: string, native: string, flag: string}>
+     * @return array<string, array{label: string, native: string, flag: string, direction: 'ltr'|'rtl'}>
      */
     public function languages(): array
     {
-        return $this->languages ??= array_map(
-            fn (array $info): array => ['label' => $info['label'], 'native' => $info['native'], 'flag' => $info['flag']],
-            array_diff_key($this->locales->enabled(), [TranslatableField::REFERENCE_LOCALE => true]),
-        );
+        if ($this->languages !== null) {
+            return $this->languages;
+        }
+
+        $languages = [];
+
+        foreach (array_diff_key($this->locales->enabled(), [TranslatableField::REFERENCE_LOCALE => true]) as $code => $info) {
+            $languages[$code] = ['label' => $info['label'], 'native' => $info['native'], 'flag' => $info['flag'], 'direction' => $this->locales->direction($code)];
+        }
+
+        return $this->languages = $languages;
     }
 
     /**
@@ -65,6 +73,7 @@ final class ContentTranslationStatus
                 'label' => $language['label'],
                 'native' => $language['native'],
                 'flag' => $language['flag'],
+                'direction' => $language['direction'],
                 'value' => TranslatableField::isPresent($value) ? $value : null,
             ];
         }

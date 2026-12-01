@@ -209,7 +209,7 @@
                             <div class="rg-admin-translation-row rg-admin-translation-row--head" role="row">
                                 <div class="rg-admin-translation-row__cell" role="columnheader">Item</div>
                                 <div class="rg-admin-translation-row__cell" role="columnheader">English · reference</div>
-                                <div class="rg-admin-translation-row__cell" role="columnheader" lang="{{ $target['code'] }}">{{ $target['native'] }} · {{ $target['code'] }}</div>
+                                <div class="rg-admin-translation-row__cell" role="columnheader"><span><x-admin.lang :code="$target['code']">{{ $target['native'] }}</x-admin.lang> · {{ $target['code'] }}</span></div>
                             </div>
 
                             @foreach ($rows as $row)
@@ -254,7 +254,7 @@
                     :title="$generateTitle"
                     x-on:dismiss="pendingGenerate = false"
                 >
-                    <p><span x-text="generateScope"></span> into {{ $target['native'] }}, whatever the filters show, using each item’s context, limits and existing translations. It runs in the background: you can leave this page meanwhile.</p>
+                    <p><span x-text="generateScope"></span> into <x-admin.lang :code="$target['code']">{{ $target['native'] }}</x-admin.lang>, whatever the filters show, using each item’s context, limits and existing translations. It runs in the background: you can leave this page meanwhile.</p>
                     <x-slot:details>
                         <x-admin.ui.inline-notice tone="info">
                             Suggestions are not saved. They become project data only when you save them, one by one or with Save all generated.

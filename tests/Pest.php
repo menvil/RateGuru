@@ -9087,6 +9087,18 @@ function rightToLeftLocales(): array
 }
 
 /**
+ * The installed languages besides English read left to right, in config
+ * order: an ordinary language beside a right-to-left one, in a test about
+ * direction.
+ *
+ * @return list<string>
+ */
+function leftToRightTranslatedLocales(): array
+{
+    return array_values(array_diff(translatedLocales(), rightToLeftLocales()));
+}
+
+/**
  * The languages a behaviour test runs for when only data differs from one
  * language to the next: the default, which every other language is checked
  * against; the first translated language, an ordinary one; and every language
