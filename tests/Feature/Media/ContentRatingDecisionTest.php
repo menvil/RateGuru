@@ -85,6 +85,20 @@ it('asks the cascading classifier about what the first did not find NSFW, and ra
     'SFW by both' => [0.6, ContentRating::Sfw],
 ]);
 
+it('takes a score at its threshold as meeting it, and one just below as not', function (array $local, float $sexual, ContentRating $rating) {
+    configureClassifiers([
+        'test.local' => [standInClassifier($local, name: 'local'), 'active'],
+        'test.cloud' => [standInClassifier(['sexual' => $sexual], name: 'cloud'), 'active', true],
+    ]);
+
+    expect(classifyAsset(ratedPhoto())->content_rating)->toBe($rating);
+})->with([
+    'breasts at the threshold' => [['breast_exposed' => 0.45, 'genitals_exposed' => 0.0], 0.0, ContentRating::Nsfw],
+    'genitals at the threshold' => [['breast_exposed' => 0.0, 'genitals_exposed' => 0.45], 0.0, ContentRating::Nsfw],
+    'sexual at the threshold' => [['breast_exposed' => 0.44, 'genitals_exposed' => 0.44], 0.95, ContentRating::Nsfw],
+    'every score just below' => [['breast_exposed' => 0.44, 'genitals_exposed' => 0.44], 0.94, ContentRating::Sfw],
+]);
+
 it('rates nothing while an active classifier has no answer and none found it NSFW', function () {
     $local = standInClassifier(failure: new MediaClassificationFailedException('down'), name: 'local');
     $cloud = standInClassifier(['sexual' => 0.2], name: 'cloud');
