@@ -12,6 +12,7 @@ use App\Models\TrafficSource;
 use App\Models\TrafficVisit;
 use App\Models\User;
 use App\Support\Analytics\JourneyTimeline;
+use App\Support\Traffic\Capture\BotSignals;
 use App\Support\Traffic\Presets\SourceDefaults;
 use Carbon\CarbonImmutable;
 
@@ -603,5 +604,70 @@ it('swaps Sites & zones to the Quality columns, every cell under its heading, th
             }
         })()
     JS))->toBe(['overflow' => false, 'wider' => true, 'scrolls' => true, 'cells' => true, 'address' => 'quality']);
+    $page->assertNoJavaScriptErrors();
+})->with([1440, 390]);
+
+it('names a place’s bot signs in a card on pointing at, focusing or tapping its Flagged share, inside the window, and puts it away again', function (int $width) {
+    $today = CarbonImmutable::now('UTC')->startOfDay();
+    $source = TrafficSource::factory()->create(['name' => 'PopAds main', 'block_level' => TrafficBlockLevel::Site]);
+    $visit = ['source_id' => $source->id, 'site_ref' => '40124', 'arrived_at' => $today->subDay()->setTime(10, 0), 'network_day' => $today->subDay()->toDateString()];
+    TrafficVisit::factory()->count(3)->create([...$visit, 'bot_flags' => BotSignals::DATACENTER]);
+    TrafficVisit::factory()->create([...$visit, 'bot_flags' => BotSignals::DATACENTER | BotSignals::HEADLESS]);
+    TrafficVisit::factory()->count(4)->create($visit);
+    $page = visitAdminEditor('/admin/traffic-sources?view=sites', $width);
+    $cell = '[data-testid="traffic-site-row"] [data-testid="traffic-site-flagged"]';
+    $card = "document.getElementById(document.querySelector('{$cell}').getAttribute('aria-describedby'))";
+    $shown = "(() => { const card = {$card}; return !! card && getComputedStyle(card).display !== 'none' })()";
+
+    waitForScript($page, "(() => { const cell = document.querySelector('{$cell}'); return !! cell?.getAttribute('aria-describedby') && !! {$card} })()", true, 10.0);
+    expect($page->script($shown))->toBeFalse();
+
+    // Pointed at: open, on the body rather than in the row, so a blocked row's fading never reaches it, and inside the window.
+    $page->hover($cell);
+    waitForScript($page, $shown, true, 5.0);
+
+    expect($page->script(<<<JS
+        (() => {
+            const card = {$card}
+            const box = card.getBoundingClientRect()
+
+            return {
+                inside: box.left >= 0 && box.top >= 0 && box.right <= window.innerWidth && box.bottom <= window.innerHeight,
+                onBody: card.parentElement === document.body && getComputedStyle(card).opacity === '1',
+                role: card.getAttribute('role'),
+                text: card.textContent.replace(/\s+/g, ' ').trim(),
+            }
+        })()
+    JS))->toBe([
+        'inside' => true,
+        'onBody' => true,
+        'role' => 'tooltip',
+        'text' => '4 of 8 visits with a sign of a bot Datacenter or VPN network 4 Headless browser 1 A visit with more than one sign counts under each.',
+    ]);
+
+    $page->hover('.rg-admin-traffic__segments');
+    waitForScript($page, $shown, false, 5.0);
+
+    // Focused, as a tab or a tap does: open, and kept open when a mouse passes off it; Escape puts it away.
+    $page->script("document.querySelector('{$cell}').focus()");
+    waitForScript($page, $shown, true, 5.0);
+    $page->script("document.querySelector('{$cell}').dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }))");
+    expect($page->script($shown))->toBeTrue();
+    $page->keys($cell, 'Escape');
+    waitForScript($page, $shown, false, 5.0);
+
+    // Open while the list scrolls sideways: the figure moves, so the card goes.
+    $page->script("document.querySelector('{$cell}').focus()");
+    waitForScript($page, $shown, true, 5.0);
+    $page->script("(() => { const panel = document.querySelector('{$cell}').closest('.rg-admin-table__scroll'); panel.scrollLeft = panel.scrollLeft > 0 ? 0 : panel.scrollWidth })()");
+    waitForScript($page, $shown, false, 5.0);
+
+    // The list redrawn with the Quality columns: one card for each flagged figure still, none left behind on the body, and it opens there too.
+    $page->select('[data-testid="traffic-list-columns"]', 'quality');
+    waitForScript($page, "document.querySelector('.rg-admin-traffic__perf-grid--quality') !== null", true, 10.0);
+    expect($page->script("document.querySelectorAll('body > .rg-admin-traffic__flag-tip').length === document.querySelectorAll('.rg-admin-traffic__flagged').length"))->toBeTrue();
+    $page->script("document.querySelector('{$cell}').focus()");
+    waitForScript($page, $shown, true, 5.0);
+
     $page->assertNoJavaScriptErrors();
 })->with([1440, 390]);
