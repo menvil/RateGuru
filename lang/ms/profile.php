@@ -14,6 +14,8 @@ return [
     'followers' => 'Pengikut',
     'following' => 'Mengikuti',
     'no_posts' => 'Belum ada siaran yang diterbitkan',
+    'processing_videos' => 'Video sedang diproses',
+    'processing_video' => 'Sedang diproses',
     'no_posts_description' => 'Pengguna ini belum menerbitkan sebarang siaran.',
     'no_activity' => 'Belum ada aktiviti',
     'activity_private' => 'Aktiviti pengguna ini adalah peribadi.',
@@ -33,6 +35,7 @@ return [
         'title' => 'Maklumat profil',
         'description' => 'Kemas kini maklumat profil dan alamat e-mel akaun anda.',
         'email_unverified' => 'Alamat e-mel anda belum disahkan.',
+        'email_changed_meanwhile' => 'Alamat e-mel anda telah ditukar dalam tab atau sesi lain. Muat semula halaman untuk melihatnya sebelum menyimpan.',
         'resend_verification' => 'Klik di sini untuk menghantar semula e-mel pengesahan.',
         'verification_sent' => 'Pautan pengesahan baharu telah dihantar ke alamat e-mel anda.',
     ],
@@ -75,5 +78,6 @@ return [
         'unavailable' => 'Log masuk dengan :provider dimatikan buat masa ini.',
         'not_connected_error' => ':provider tidak disambungkan ke akaun anda.',
         'last_method_error' => ':provider ialah satu-satunya cara untuk log masuk ke akaun anda. Tetapkan kata laluan atau sambungkan akaun lain terlebih dahulu.',
+        'confirm_email_first' => 'Sahkan alamat e-mel anda untuk menyambungkan Google atau Facebook.',
     ],
 ];

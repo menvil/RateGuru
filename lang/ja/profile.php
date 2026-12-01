@@ -14,6 +14,8 @@ return [
     'followers' => 'フォロワー',
     'following' => 'フォロー中',
     'no_posts' => '公開された投稿はまだありません',
+    'processing_videos' => '処理中の動画',
+    'processing_video' => '処理中',
     'no_posts_description' => 'このユーザーはまだ投稿を公開していません。',
     'no_activity' => 'アクティビティはまだありません',
     'activity_private' => 'このユーザーのアクティビティは非公開です。',
@@ -33,6 +35,7 @@ return [
         'title' => 'プロフィール情報',
         'description' => 'アカウントのプロフィール情報とメールアドレスを更新します。',
         'email_unverified' => 'メールアドレスが確認されていません。',
+        'email_changed_meanwhile' => 'メールアドレスが別のタブまたはセッションで変更されました。保存する前に、ページを再読み込みして確認してください。',
         'resend_verification' => '確認メールを再送信するには、こちらをクリックしてください。',
         'verification_sent' => 'メールアドレスに新しい確認用リンクを送信しました。',
     ],
@@ -75,5 +78,6 @@ return [
         'unavailable' => ':provider でのログインは現在無効になっています。',
         'not_connected_error' => ':provider はお使いのアカウントに連携されていません。',
         'last_method_error' => ':provider はお使いのアカウントにログインできる唯一の方法です。先にパスワードを設定するか、別のアカウントを連携してください。',
+        'confirm_email_first' => 'Google または Facebook を連携するには、メールアドレスを確認してください。',
     ],
 ];

@@ -27,6 +27,23 @@ size. As of PR-06, six variant names are actually generated for JPEG/PNG/WebP
 post-image/avatar assets — see "Responsive media variants" and "Open Graph
 media variant" below for what, how, and when.
 
+## Media type, duration and sound
+
+`kind` says what an asset is *for* (a post's media, an avatar); `media_type`
+(`app/Enums/MediaType.php`) says what it *is*: `image`, `video`, or
+`animation` — an animated GIF kept as a silent, looping video. They are
+independent: a post's media may be any of the three, while an avatar stays an
+image. `duration_ms` is how long a video or animation plays (null for an
+image), and `has_audio` whether it carries sound (false for an image and
+for every animation). A video variant records its own `duration_ms`.
+
+Every asset stored before video existed is an image, which is the column's
+default; `MediaAssetCreator`, the one path a stored upload becomes an asset
+through, writes `image`, no duration and no sound explicitly, since every file
+reaching it passed the image ingest. Video and animated-GIF uploads, their
+processing and their variants are not built yet: nothing writes the other two
+types so far.
+
 ## Canonical identity is disk + path, not a URL
 
 Neither `media_assets` nor `media_variants` stores `url`, `public_url`,
@@ -116,6 +133,25 @@ commit (`GenerateMediaVariantsJob`, `afterCommit()`). A photo imported from a
 web address arrives the same way: the caller downloads it with
 `StoreImportedImageAction::download()`, passes the file in with
 `ImageInputSource::UrlImport`, and calls `cleanup()` afterwards.
+
+A plan's video or animated GIF takes the path a member's video post takes,
+through `SetStudioPlanVideoAction`: an uploaded file passes ffprobe and the
+upload policy and is stored on the private disk (`VideoUploadStorer`), a link
+is read the way the upload form reads one (`ResolveMediaLinkAction`) and
+fetched later; the asset is made waiting to be processed
+(`MediaAssetCreator::createProcessing()` or `createAwaitingDownload()`) under
+the same locks and version check as a photo, the previous one released the
+same way, and `VideoProcessingQueue` — the one starter `CreatePostAction`
+uses too — hands it to the media queue after the commit. Processing makes its
+renditions and poster and rates it with the classifiers as for any post; once
+it is Ready, `FinalizePostMediaAction::ready()` — which every video that
+becomes Ready passes through: the job, its last attempt and the sweep — asks
+for the analysis of its poster for every Draft still holding it
+(`AnalyseReadyStudioMediaAction`), and publishes nothing, since no post holds
+it yet. The plan
+can be approved only once it is Ready, and its post is then made from it as
+it is, published by the rule every post follows rather than waiting for its
+video.
 
 - **Owner.** The administrator who uploaded it (`owner_user_id`), never the
   Persona the plan is to be published as. A post image's path names no
@@ -361,6 +397,353 @@ network-layer threat model (DNS rebinding/TOCTOU pinning, redirect
 hardening, streaming byte caps) — that document owns the import-security
 details; this one only covers what happens to the bytes once they're
 already safely in hand.
+
+## Video probe and the ffmpeg tools
+
+Video and animated-GIF uploads are read with **ffprobe** and transcoded with
+**ffmpeg**: a pinned static build (FFmpeg 8.1, `FFMPEG_*` in
+`infrastructure/config/external-runtimes/versions.env`) that
+`install-bootstrap-runtime` installs in `/usr/local/bin` on every host and CI
+installs from the same pin, so tests run on the build production runs (see
+"Managed external runtime: ffmpeg" in `infrastructure/runbooks/bootstrap-host.md`);
+locally, Homebrew's ffmpeg. `config/media.php`'s `video` section names them; a
+bare name is looked up on `PATH` and then in `search_directories`
+(`/usr/local/bin`, then `/usr/bin`), since PHP-FPM workers have no `PATH`.
+
+- **`MediaToolRunner`** (`ProcessMediaToolRunner`) is the only way either
+  tool runs: an argument list started directly by PHP, never a shell line;
+  the binary resolved before it runs, so a missing tool is
+  `MediaToolUnavailableException` rather than a shell's exit code; a timeout
+  per run (`MediaToolTimedOutException`); `LC_ALL=C`. A non-zero exit comes
+  back in the result for the caller to judge, and no message carries a path
+  or the tool's output.
+- **`FfmpegInput`** is the only way a file is handed to either tool:
+  `-protocol_whitelist file -format_whitelist <demuxers> -i file:<path>`.
+  The demuxers are those of the formats an upload may be — MP4/MOV (with
+  their 3GP relatives), Matroska/WebM and GIF. Both tools pick a demuxer by
+  the bytes, not the name, so a playlist saved as `.mp4` is read as a
+  playlist and its entries opened as further inputs. On ffmpeg 4.4 (Jammy's
+  package, which the hosts ran before the pinned build) that is not
+  hypothetical: without the format whitelist, ffprobe reads
+  such a file as HLS and tries its first entry (`file:///etc/hosts` in the
+  container rehearsal), stopped only by the HLS demuxer's extension check;
+  with it, the file is refused as "Format not on whitelist" before any entry
+  is parsed.
+- **`VideoProbe`** runs `ffprobe -show_format -show_streams -of json` and
+  returns a `VideoProbeResult`: format, duration, the picture as shown
+  (width and height after the rotation a phone records — ffmpeg 4.4 reports
+  it as a `rotate` tag and a display matrix, later versions as the matrix),
+  frame rate, codecs and stream counts. A cover picture embedded in an MP4
+  (`attached_pic`) is not the video. A file ffprobe cannot read is
+  `VideoUnreadableException`.
+- **`VideoIngestPolicy`** (`config/uploads.php`'s `videos` section) refuses a
+  file over 100 MB before any tool opens it, then — from the probe — a
+  format off the list, a file with no video stream or no length, more than
+  90 seconds, a picture beyond 3840 on either side, or more than 60 frames a
+  second (a GIF's rate is left alone: converting it sets the rate). Extra
+  streams are allowed; transcoding keeps the first video and audio stream.
+  Every rejection is a `VideoIngestException`.
+
+None of this is wired to an upload yet: the transcoding job and the upload
+form arrive next. The `RATEGURU_REAL_FFMPEG=1` tests run the probe against the
+real tools; CI's PostgreSQL tests job installs the pinned build and sets it.
+
+## Video processing
+
+`VideoAssetProcessor` (run by `ProcessVideoAssetJob`) turns a video or
+animated-GIF upload into what pages play — the counterpart of the image ingest
+and `MediaVariantGenerator` for a photo:
+
+```text
+the original (private disk, media/originals/Y/m/<uuid>.<ext>), asset Processing
+  -> copied to a work directory (MediaStorage::copyToFile)
+  -> VideoProbe + VideoIngestPolicy
+  -> the master: H.264/AAC MP4 at most 1080 on the short side, <= 30 fps,
+     public at media/post-videos/Y/m/<uuid>.mp4 (MediaStorage::putFile)
+  -> renditions below it: video_720, video_480 (only those smaller than the master)
+  -> a PNG poster frame -> the photo variants (post_feed_640/1280,
+     post_detail_1920, open_graph) through GdImageVariantProcessor
+  -> the asset Ready: the master's picture, length (duration_ms) and sound (has_audio)
+```
+
+- **Encoding** (`VideoTranscoder`, `VideoRendition`): libx264 `veryfast`,
+  CRF 23 (24 for 480) under a bitrate cap (5000/2500/1200 kbit/s), AAC
+  128/128/96 kbit/s stereo, a keyframe every two seconds, `+faststart`, two
+  threads (codecs and filters), `-map_metadata -1` (a phone recording's location never reaches the
+  output). The rotation a phone records is applied to the pixels, so width and
+  height are the picture as shown. Sizes are scaled down to the rendition's
+  short side, never up, to even numbers. An animation (a GIF) has no sound.
+- **The poster** is taken a tenth of the way in (at most three seconds), from
+  the master, and goes through the same image variants as a photo — so
+  everything that shows a still (thumbnails, share cards, Open Graph, the game
+  picker) works for a video unchanged. A cover variant too large for the
+  master's picture is skipped, as for a photo.
+- **Retries:** the original's location is recorded in `metadata.original`
+  before anything else, because the asset's disk and path move to the master
+  partway through; a retry reads the same original and rewrites the same
+  master path (named after the original). One run per asset at a time (a
+  `database` cache lock that expires at 930 s, past the job's timeout and
+  before the media connection's retry window); a job that finds another run
+  holding the asset is released to come back two minutes later instead of
+  being acknowledged while the asset still waits.
+- **Failures:** a file the policy or ffmpeg refuses (`VideoIngestException`)
+  leaves the asset `Failed` with a safe reason and is not retried; anything
+  else (storage, a stalled tool) is thrown, retried once a minute later, and
+  after the last attempt the job's `failed()` leaves the asset `Failed` with a
+  generic reason.
+- **The queue:** a transcode runs for minutes, far past the default
+  connection's 90-second `retry_after`, so on Redis `ProcessVideoAssetJob`
+  goes to `redis-media` (`App\Support\Media\MediaQueue`): its own queue,
+  `<target queue>-media`, and a 960-second retry window over the job's
+  900-second timeout; a database queue goes to `database-media`, its
+  counterpart. Sync (development, tests) runs it inline. `RunsOnMediaQueue` marks such jobs, and
+  `QueuedWorkRetryWindowTest` holds them to that connection's window.
+- **Variants from files:** `MediaVariantWriter::writeFile()` stores a file a
+  tool produced (`ProducedMediaFile`) under the same lock, path and failure
+  cleanup as `write()`, which now also takes the source's MIME type when the
+  bytes are not the asset's own file (the poster, a PNG, for a video asset).
+
+### A video post
+
+The upload form takes a video or animated GIF in place of a picture
+(`UploadPostForm::$video`; the dropzone sends each file to its own field by
+type). From there:
+
+```text
+UploadPostForm: mimetypes (uploads.videos.mimetypes), <= 100 MB;
+                the browser checks a clip's length from its metadata first
+  -> CreatePostAction
+       VideoUploadStorer: size limit, ffprobe + VideoIngestPolicy on what the
+         file really is, then the original as it arrived on the private disk
+         (media.disks.private, media/originals/Y/m/<uuid>.<ext>)
+       MediaAssetCreator::createProcessing: asset Processing, private
+       the post: Draft, published_at null
+       ProcessVideoAssetJob dispatched after commit (no variant job, no
+         follower notification yet)
+  -> ProcessVideoAssetJob -> VideoAssetProcessor (above)
+  -> FinalizePostMediaAction
+       Ready:  the draft is published at once or sent to moderation under
+               PostPublicationRule, decided on the author's row as it is now;
+               followers and the first-post bonus as for any published post
+       Failed: the post stays a draft
+       either way the author gets VideoPostProcessedNotification
+```
+
+- **One rule for every new post:** `PostPublicationRule` (trusted, confirmed
+  address or staff, never a Persona) decides both a picture post at creation
+  and a video post once its media is ready. A post deleted meanwhile, or an
+  author who may no longer post, publishes nothing.
+- **Safe to repeat:** only a draft is ever published, so a settled asset
+  always reaches the finalize step — also when an earlier run stopped between
+  the two — and changes nothing a second time.
+- **The author hears of each outcome once per asset**, ready or failed,
+  whichever run settles it. The notice is claimed on the asset
+  (`metadata.ready_notified_at`, `metadata.failure_notified_at`) in the same
+  transaction that writes it. A notice that cannot be written takes the claim
+  back and fails the job, so its next attempt sends it; the post's status is
+  never undone for it.
+- **Fair use of the one media worker:** an author may have at most
+  `uploads.videos.max_processing_per_author` (2) videos processing at once,
+  checked before the file is read and again under the author's lock.
+  Livewire's temporary uploads take up to 100 MB
+  (`livewire.temporary_file_upload.rules`), 15 minutes, and 20 a minute.
+- **What the author is told:** a refused file says why (too long, too large,
+  unreadable); a draft says it is being processed; the notification says
+  published, waiting for moderation, or not processed.
+
+### A video by link
+
+The form's link takes a picture's link, as it always did, and also a video
+file's or a post's on another site — X, Instagram, any page with Open Graph
+tags. A post is read for what it carries (`ImportFromUrlAction`): X's
+syndication data gives the video or GIF a post leads with (the highest MP4
+bitrate no larger than 1080 on its short side); otherwise its picture is
+fetched at once, as a picture link is. A video file's link (`direct_video`:
+`.mp4`, `.m4v`, `.mov`, `.webm`, `.gif`) fetches nothing at all while
+posting. A link that names no file and gives nothing to take is tried as a
+picture's, as it always was. Instagram gives a post's photo; its videos wait
+for the yt-dlp import.
+
+What a link brings is decided by `ResolveMediaLinkAction`: a picture to
+fetch now, a video to download once the post exists, and the post's source.
+It counts the link against the author's link imports first, and refuses
+with `MediaLinkRefusedException` when there is nothing it may take. The form
+keeps the field's validation and what the author is told.
+
+```text
+UploadPostForm -> ResolveMediaLinkAction -> CreatePostData::videoUrl -> CreatePostAction
+  asset Processing, private, under a reserved path, metadata.import.url;
+  the post a Draft; the per-author and import limits count it
+  -> ImportVideoAssetJob (media queue)
+       SafeImportHttpClient::download(): every hop validated and pinned, the
+       body streamed to a file, never past the upload limit
+       (import.video_timeout_seconds for the time it takes)
+       VideoUploadStorer::storeFile(): ffprobe and the policy on what arrived
+       -> the asset as any upload's, metadata.import.downloaded_at
+       -> ProcessVideoAssetJob, and from there as any video
+     a file refused, or a link still failing on the second try: the asset
+     fails and the author is told; a redelivered job that finds the file
+     downloaded hands it on to processing
+```
+
+The link is kept as the post's source when the author named none. Until it
+is downloaded the asset has no file, which the media audit does not count as
+a missing master.
+
+Where the author sees it: on their own profile, on the first page of their
+posts, each video or GIF post still processing is listed with a
+"Processing" mark (`AuthorProcessingVideosQuery`). It is shown to the
+author alone; a draft is nobody else's. One whose processing failed leaves
+the list, and its author hears of it in their notifications.
+
+#### From a site's page, with yt-dlp
+
+Any link to a page — not a file's, and not a post on X, whose own reader
+takes its video best — is asked of yt-dlp first (`App\Support\Import\YtDlp`,
+`YtDlpSites`):
+- **Which extractors:** the sites in `import.ytdlp.sites` (RedGifs,
+  Instagram, YouTube with its Shorts) with their own one. Any other page,
+  with every extractor yt-dlp has but the generic one (`default,-generic`,
+  `import.ytdlp.any_site`), only where yt-dlp runs as its own account behind
+  the firewall. A host in `import.ytdlp.blocked_domains` is never asked.
+- **One rule for every site, by what yt-dlp says:**
+  - a video: taken. Its length and size are read before anything is
+    downloaded, so a clip the site says is too long is refused while
+    posting. A length the site does not say (an Instagram reel read from its
+    page) is held to the limit once the file is there: processing refuses a
+    longer one and tells the author;
+  - no video on the page (a photo post), or a site yt-dlp does not know:
+    the link goes on as any link, its picture;
+  - a site yt-dlp knows but could not read: refused, to be tried again,
+    never its poster posted for its video.
+
+`ImportVideoAssetJob` then downloads the video with yt-dlp instead of the
+plain client: an MP4 of at most 1080 lines, `--max-filesize` and
+`--match-filters duration<=?…` at the upload limits (a length it does not
+know passes, for processing to check), joined with the pinned ffmpeg.
+
+yt-dlp opens addresses itself, outside the pinned client, so it only ever
+runs with the extractors named for it (`--use-extractors`): its generic
+extractor, which would take a file from any address — an internal one
+included — is never among them. Every extractor but that one is used only
+where the firewall below holds yt-dlp's account; elsewhere only the named
+sites are asked. The link must be
+https and a public address first (`UrlImportValidator`). Every run ignores
+user and system configuration, plugins and the cache, takes one video (no
+playlist), and gets the link after `--`.
+
+What is left is a listed site answering with an internal address. On a host
+prepared for it, each target's worker therefore runs yt-dlp as an account of
+that target's own: its runtime user's name and `-fetch`
+(`import.ytdlp.isolation_suffix`, `YtDlpIsolation`), so one target's yt-dlp
+never reaches another's downloads.
+- **How it starts:** `sudo -n -u rateguru-staging-fetch -- /usr/local/bin/yt-dlp …`,
+  through the one sudo rule that lets the target's runtime user run yt-dlp
+  as its account and nothing else.
+- **Its network:** the host's firewall keeps every such account off this
+  host's own addresses and every loopback, private and link-local one, its
+  resolver aside.
+- **Only with the firewall loaded:** the firewall's unit keeps a marker,
+  `/run/rateguru-media-fetch.armed`, while the table is loaded. Where the
+  account exists but the marker does not, yt-dlp is not run at all; it never
+  runs as the account without the table.
+- **Its files:**
+  - a download's directory, inside the worker's own, is opened to the account
+    by ACL for the run. The worker's own directory keeps only a traverse
+    right for it;
+  - after the run, also one a timeout ended, the download directory is closed
+    to the account again, so it can neither add, replace nor remove anything
+    there;
+  - the file it wrote is taken only as a plain file with one name, no link,
+    no larger than an upload may be, and copied, so what the worker stores is
+    its own.
+- **A refused run:** sudo refusing it (the rule missing) is reported as
+  yt-dlp being unavailable, never taken for a page without a video. A
+  warning sudo prints before running the command is not a refusal.
+- **Why a page could not be read** is logged (`YtDlp: a page could not be
+  read.`): yt-dlp's last error line, or what was wrong with its answer.
+- **When yt-dlp cannot answer while posting:** the link is refused, to be
+  tried later, never posted as the page's picture. An Instagram reel would
+  otherwise go out as its poster.
+  - Only yt-dlp's own "there is no video in this post" counts as a page
+    without one. Any other failure, or an answer it cannot read, is a
+    refusal.
+  - An Instagram carousel with a video among its photos is refused ("cannot
+    be imported automatically"). One of photos alone goes on as a photo post.
+- **A download yt-dlp fails at** goes back to the job, to try once more. A
+  page with no video, or a video its filters refuse, is final.
+- **A silent video** downloads too: its video alone is the last format
+  chosen, after every choice with sound.
+- **Where the account does not exist:** in development, tests, or a host not
+  yet prepared (no marker), yt-dlp runs as the worker, as before. A prepared
+  host with no account for this worker runs no yt-dlp at all.
+- **Remaining risk:** what a compromised account leaves in a download
+  directory it was given could be made unremovable for the worker, for
+  example by `chmod 000` on a subdirectory. It stays inside that target's own
+  temporary directory.
+
+The accounts, the rule and the firewall table are installed with the host
+(`install-media-fetch-isolation`).
+
+YouTube hides a video's real address behind a JavaScript challenge in its
+player, which yt-dlp solves in Deno:
+
+- **Where it comes from:** the pinned Deno that `install-bootstrap-runtime`
+  puts at `/usr/local/bin/deno`.
+- **How yt-dlp gets it:** by path (`--js-runtimes deno:…`,
+  `import.ytdlp.deno_binary`, looked up as ffmpeg's is), since a worker's
+  `PATH` need not lead to it.
+- **How it runs:** yt-dlp starts it for a YouTube link only, as a child under
+  the same account. It has no file system or network permission, and exits
+  once the challenge is solved.
+- **Without it:** yt-dlp still answers, from a client that lists fewer
+  formats, and says so.
+- **Reported** (`YtDlpChallengeUnsolvedException`), whatever came of the run:
+  a probe or download whose stderr says yt-dlp found no runtime, Deno failed,
+  or a challenge went unsolved. The cause is usually a host without Deno, or a
+  solver YouTube broke, which a newer yt-dlp fixes.
+
+Sites change, and yt-dlp's extractors break with them until a newer yt-dlp
+catches up. `import:check-ytdlp-sites` (`YtDlpSiteCheck`, daily at 04:20)
+asks each site about the pages its videos were last imported from — real
+links that worked, so no list of reference pages is kept: one still giving a
+video means the site works; the last few all giving none means its extractor
+most likely broke.
+
+- **Which pages:** only those yt-dlp itself took (never a link straight to a
+  file), and only those of posts still on the site, so a source taken down is
+  never asked for again. They are found in one pass over the newest imports
+  (at most `import.ytdlp.check_scan_limit`), so a site imported from rarely
+  is still found. A site is asked about its three newest at most.
+- **A slow page** is passed over for the next.
+- **One run at a time:** a lock holds the check from reading the last counts
+  to saving the new ones, whether the schedule or a person started it. The
+  lock lasts 30 minutes:
+  - a run asks no page after 20, and then counts, saves and says nothing,
+    reporting only that it ran out of time;
+  - a run whose lock lapsed anyway saves and says nothing. The write of its
+    results and the check that it still holds the lock are one transaction,
+    committed only if it does. Another run can take the lock only once that
+    transaction ends: PostgreSQL and MariaDB hold the lock's row, and on
+    SQLite the write holds its one writer's lock. A run paused after its
+    check therefore never writes over a later one
+    (`tests/Feature/Concurrency/YtDlpSiteCheckRaceTest.php`). That needs the
+    cache's locks on its own connection: the check refuses to run with
+    `DB_CACHE_LOCK_CONNECTION` set to another.
+- **Reported** (`YtDlpSiteBrokenException`: Sentry, and Nightwatch where it
+  runs), only once the run's results are saved:
+  - a site taking nothing on two calendar days running, once a day however
+    often the check runs. A day nobody checked, or a run where it worked,
+    starts the count again;
+  - yt-dlp itself failing to start, said as that and counted against no site,
+    not even one asked before it in that run.
+- **Media Diagnostics** shows every site's last result and when it was
+  checked. A site with no recent imports to ask about is named too, marked
+  when it was failing before.
+
+The fix is usually a newer pinned
+yt-dlp (`infrastructure/config/external-runtimes/versions.env`), installed by
+the Prepare host workflows.
 
 ## Responsive media variants
 
@@ -662,6 +1045,60 @@ grace period (`MEDIA_PURGE_GRACE_DAYS`, default 7 days,
 is a recovery window against mistakes and races, not a user-facing undo
 feature.
 
+**Withdrawn pictures**: once a moderator takes a post out of view — hides it
+(`HidePostAction`), rejects it (`RejectPostAction`) or finalises its removal
+(`FinalizePostRemovalAction`) — `MediaLifecycleService::withdraw()` takes its
+picture off the public disk, so its address stops answering rather than
+whenever the post is purged. It is queued once the decision commits (the
+outermost transaction, should the action run inside one) as
+`ReconcilePostPictureJob`, which brings the picture to where the post as it
+then stands says it belongs — so a quick hide and restore land right in
+whichever order their moves run — and tries again a few times while it
+cannot yet: a video still being made (status `processing`, or its processing
+lock held), or another move or a purge holding the picture. A failure is
+reported and never undoes the decision. The master and every
+variant are copied to the private disk under `media/withdrawn/`
+(`WITHDRAWN_DIRECTORY`, the public path kept beneath it), the asset and
+variant rows are moved to those copies in one transaction — the asset made
+`Private`, which no public URL resolver serves — and only then are the
+public files deleted: a failure before the rows move takes the copies back.
+Nothing is soft-deleted or purged: the post still references its picture,
+and `media:audit` finds every file where its row says. The post's purge only
+releases the asset (`releaseUnreferenced()`, in the database alone);
+`media:purge` deletes its files from the private disk once the media grace
+period has passed, as for any released asset.
+
+A hidden post a moderator restores (`RestorePostAction`) gets its picture
+back: `MediaLifecycleService::reinstate()` does the reverse in the same
+order, to the very path it had on the public disk, the asset made `Public`
+again.
+
+A picture anything but posts out of view (hidden, finalised or rejected) and
+Content Studio plans done with — completed or cancelled — still shows
+(`MediaReferenceChecker::isServedBeyondRemovedPosts()`) stays where it is;
+so does one whose purge lock is held. A public copy whose deletion failed
+after the rows moved is deleted on a later call — its place is the withdrawn
+path less `media/withdrawn/`, on the public disk — and the call says false
+until it is gone. A variant a run wrote to the public disk after its picture
+moved, having read the asset before, is moved by the next call too, which also deletes a public copy an earlier call left behind. `media:withdraw-removed` (daily) reconciles both ways: it
+takes off whatever is still public of posts out of view — those decided
+before pictures moved at once, and any whose move failed or found the lock
+held — and puts back the withdrawn picture of a published post whose move
+back failed; for a month after a move it also tries again a public copy left
+behind. `MediaOrphanScanner` scans `media/withdrawn/` too, so a copy a failed
+move left behind shows as an orphan. Browsers that already fetched a picture
+may keep showing it for the week nginx lets them cache `/storage/media/`;
+the address itself no longer answers.
+
+Moderators still see a withdrawn picture: the admin's posts page renders
+through `PostImagePresenter::forModeration()`, whose
+`ModerationMediaUrlResolver` gives a withdrawn file the address
+`/moderation/withdrawn-media/{path}` (`WithdrawnMediaController`, behind the
+`moderate-content` gate). It serves only a path under `media/withdrawn/`
+that a media row names, never cached, `nosniff`, under a sandboxing
+Content-Security-Policy, and a byte range as asked, which a video needs to
+play in every browser.
+
 **`MediaReferenceChecker`** (`app/Services/Media/MediaReferenceChecker.php`)
 is the single source of truth for "is this asset still owned by anything" —
 checked against the only three real FK usages that exist anywhere in this app:
@@ -865,6 +1302,47 @@ lock) are what make it safe, not any absence of destruction. Only that
 default mode is scheduled — never `--orphans`, never `--force`. Physical-
 orphan deletion stays a deliberate, human-triggered `--orphans --force`
 operation, on purpose.
+
+### Video files
+
+A video upload leaves more files behind than a photo: its original on the
+private disk (`media.disks.private`, `media/originals/…`), recorded in
+`metadata.original` once processing moves the asset to its public master;
+the master under `media/post-videos/`; its renditions and poster variants.
+`media:sweep-videos` (`VideoMediaSweeper`, hourly, never overlapping)
+settles them:
+
+| What | When | What happens |
+|---|---|---|
+| A processed video's original | `media.lifecycle.video_original_retention_days` (7) after `metadata.processed_at` | the file is deleted; `metadata.original` gives way to `original_deleted_at` |
+| A failed upload's files — original, any master and variants written before it failed | the same period after it failed | the files and variant rows go; the row stays, `metadata.files_removed_at` set, since the draft post that holds it still points at it — and the audit counts no missing master for it |
+| An upload still Processing a day after it arrived (`media.lifecycle.video_stuck_after_hours`) | each run | its job was lost: it fails, unless the processor's own lock (`VideoAssetProcessor::lockFor`) shows a run working on it now, and its author is told (`FinalizePostMediaAction::failed`, once per asset). A worker down or a queue backed up for a few hours delays uploads; it does not fail them |
+| An outcome its author was not told of — ready or failed, its notice unclaimed because it could not be written on the job's last attempt | within `VideoMediaSweeper::UNTOLD_WITHIN_HOURS` (48) of it, each run | the author is told, once per asset; a ready video's draft still waiting is published on the way. A notice that cannot be written again stays unclaimed for the next run |
+
+A file that will not delete fails the run, as it fails `media:purge`.
+
+An asset's `metadata` has several writers.
+- **While the asset is Processing:** the processor and the import write
+  their keys, before anything below can touch it.
+- **Once it is settled:** these sweeps' markers and the author notices'
+  claims change only their own keys, through `MediaAssetMetadata::change`.
+  It reads the column under a lock on the row and writes it back in the same
+  transaction. Two of them meeting on one asset take turns, and neither
+  writes back a copy older than the other's key.
+
+A marker never moves `updated_at`, which the sweeps read as the time an
+upload failed.
+
+The rest of the lifecycle knows about video files too:
+
+- `MediaLifecycleService::purge()` deletes a video's kept original with its
+  master and variants (`VideoOriginal`).
+- `MediaOrphanScanner` also scans the private disk's originals, and counts a
+  processed video's kept original as known.
+- Media Diagnostics shows the videos still processing past the per-author
+  window (`uploads.videos.processing_window_minutes`). Its failed-jobs list
+  stays the image jobs': its retry regenerates image variants, which is no
+  retry for a video.
 
 ## Media observability and admin diagnostics
 

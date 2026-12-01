@@ -35,14 +35,24 @@ use SensitiveParameter;
  * @property ProfileActivityVisibility|null $rating_activity_visibility
  * @property Carbon|null $anonymized_at
  * @property Carbon|null $email_verified_at
+ * @property Carbon|null $terms_accepted_at
  * @property Carbon|null $email_first_verified_at
  * @property string|null $email_canonical
  * @property string|null $session_generation
  * @property Carbon|null $last_seen_at
  * @property Carbon|null $previous_visit_at
+ * @property string|null $signup_ip
+ * @property string|null $signup_ip_hash
+ * @property string|null $signup_country
+ * @property string|null $signup_city
+ * @property Carbon|null $visit_started_at
+ * @property string|null $visit_ip
+ * @property string|null $visit_ip_hash
+ * @property string|null $visit_country
+ * @property string|null $visit_city
  */
-#[Fillable(['name', 'display_name', 'username', 'email', 'locale', 'theme_preference', 'notify_followed_author_posts', 'avatar_asset_id', 'bio', 'profile_website_url', 'rating_activity_visibility', 'role', 'status', 'trust_level', 'password'])]
-#[Hidden(['password', 'remember_token', 'session_generation', 'email_canonical'])]
+#[Fillable(['name', 'display_name', 'username', 'email', 'locale', 'theme_preference', 'content_mode', 'notify_followed_author_posts', 'avatar_asset_id', 'bio', 'profile_website_url', 'rating_activity_visibility', 'role', 'status', 'trust_level', 'password', 'terms_accepted_at'])]
+#[Hidden(['password', 'remember_token', 'session_generation', 'email_canonical', 'signup_ip', 'signup_ip_hash', 'visit_ip', 'visit_ip_hash'])]
 class User extends Authenticatable implements FilamentUser, HasLocalePreference, MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
@@ -93,10 +103,12 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference,
     {
         return [
             'email_verified_at' => 'datetime',
+            'terms_accepted_at' => 'datetime',
             'email_first_verified_at' => 'datetime',
             'anonymized_at' => 'datetime',
             'last_seen_at' => 'datetime',
             'previous_visit_at' => 'datetime',
+            'visit_started_at' => 'datetime',
             'password' => 'hashed',
             'role' => UserRole::class,
             'status' => UserStatus::class,
@@ -169,6 +181,21 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference,
             || $this->isPersona()
             || $this->hasVerifiedEmail()
             || $this->hasSignInIdentity();
+    }
+
+    /**
+     * Whether the account may gain a Google or Facebook sign-in that does not
+     * prove its own address (LinkSocialAccountAction): one whose address is
+     * confirmed, staff, or one a provider made — no password, signed in
+     * through that provider. Not one registered with a password whose address
+     * nobody proved, whatever sign-ins it carries already: one of them may be
+     * its registrant's.
+     */
+    public function mayConnectSignIns(): bool
+    {
+        return $this->isStaff()
+            || $this->hasVerifiedEmail()
+            || (! $this->hasPassword() && $this->hasSignInIdentity());
     }
 
     /**
@@ -361,6 +388,28 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference,
     public function comments(): HasMany
     {
         return $this->hasMany(Comment::class);
+    }
+
+    /** @return HasMany<PostVote, $this> */
+    public function postVotes(): HasMany
+    {
+        return $this->hasMany(PostVote::class);
+    }
+
+    /** @return HasMany<CommentVote, $this> */
+    public function commentVotes(): HasMany
+    {
+        return $this->hasMany(CommentVote::class);
+    }
+
+    /**
+     * The reports the person filed on others' posts, comments and accounts.
+     *
+     * @return HasMany<Report, $this>
+     */
+    public function filedReports(): HasMany
+    {
+        return $this->hasMany(Report::class, 'reporter_id');
     }
 
     /** @return HasMany<PostSave, $this> */

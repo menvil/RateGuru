@@ -18,8 +18,6 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
 use Livewire\Livewire;
 use Symfony\Component\Mailer\Exception\TransportException;
-use Symfony\Component\Mailer\SentMessage;
-use Symfony\Component\Mailer\Transport\AbstractTransport;
 
 /*
  * Getting from a sign-up to a confirmed address, whatever goes wrong on the
@@ -29,23 +27,6 @@ use Symfony\Component\Mailer\Transport\AbstractTransport;
 function confirmationLinkFor(User $user): string
 {
     return (new VerifyEmail)->toMail($user)->actionUrl;
-}
-
-function useFailingMailServer(): void
-{
-    Mail::extend('failing', fn () => new class extends AbstractTransport
-    {
-        protected function doSend(SentMessage $message): void
-        {
-            throw new TransportException('The mail server is down.');
-        }
-
-        public function __toString(): string
-        {
-            return 'failing';
-        }
-    });
-    config(['mail.mailers.failing' => ['transport' => 'failing'], 'mail.default' => 'failing']);
 }
 
 it('keeps a confirmation link valid for a day', function () {
@@ -189,6 +170,7 @@ it('counts the mail sent on signing up towards the limit', function () {
         'email' => 'new@example.com',
         'password' => 'password',
         'password_confirmation' => 'password',
+        'age_terms' => '1',
     ]);
     $user = User::query()->where('email', 'new@example.com')->sole();
 
@@ -206,6 +188,7 @@ it('finishes a sign-up while the mail server is down', function () {
         'email' => 'new@example.com',
         'password' => 'password',
         'password_confirmation' => 'password',
+        'age_terms' => '1',
     ])->assertRedirect(route('dashboard', absolute: false));
 
     $this->assertAuthenticated();

@@ -144,7 +144,7 @@
         </x-admin.ui.card>
     </div>
 
-    <x-admin.ui.card title="Traffic sources" :description="$data['sourcesNote']" flush class="rg-admin-analytics__sources-card" data-testid="analytics-sources">
+    <x-admin.ui.card :title="$data['sourcesTitle']" :description="$data['sourcesNote']" flush @class(['rg-admin-analytics__sources-card', 'rg-admin-analytics__sources-card--lit' => $data['sources']['lit']]) data-testid="analytics-sources">
         <x-slot:aside>
             <x-admin.ui.segmented label="Sort" compact :options="GrowthAnalyticsPage::SORTS" :value="$this->sort" wire:model.live="sort" class="rg-admin-analytics__sort" />
         </x-slot:aside>
@@ -152,7 +152,7 @@
             <div class="rg-admin-table__grid rg-admin-analytics__sources" role="table" aria-label="Traffic sources">
                 <div class="rg-admin-table__row rg-admin-table__row--head" role="row">
                     <div class="rg-admin-table__cell rg-admin-analytics__source-cell" role="columnheader">Source · medium</div>
-                    @foreach (['Visitors', 'Started', 'Completed', 'Registered', 'Activated'] as $column)
+                    @foreach (['Visitors', 'Started', 'Completed', 'Registered', 'Activated', 'Human-like'] as $column)
                         <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="columnheader">{{ $column }}</div>
                     @endforeach
                     <div class="rg-admin-table__cell" role="columnheader">Attribution basis</div>

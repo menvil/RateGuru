@@ -14,6 +14,8 @@ return [
     'followers' => 'Sledilci',
     'following' => 'Sledi',
     'no_posts' => 'Še ni objav',
+    'processing_videos' => 'Videoposnetki v obdelavi',
+    'processing_video' => 'V obdelavi',
     'no_posts_description' => 'Ta uporabnik še nima objav.',
     'no_activity' => 'Še ni dejavnosti',
     'activity_private' => 'Dejavnost tega uporabnika je zasebna.',
@@ -33,6 +35,7 @@ return [
         'title' => 'Podatki profila',
         'description' => 'Posodobi podatke profila in e-poštni naslov svojega računa.',
         'email_unverified' => 'Tvoj e-poštni naslov ni potrjen.',
+        'email_changed_meanwhile' => 'Tvoj e-poštni naslov je bil spremenjen v drugem zavihku ali seji. Pred shranjevanjem znova naloži stran, da ga vidiš.',
         'resend_verification' => 'Klikni tukaj za ponovno pošiljanje potrditvene e-pošte.',
         'verification_sent' => 'Nova povezava za potrditev je bila poslana na tvoj e-poštni naslov.',
     ],
@@ -75,5 +78,6 @@ return [
         'unavailable' => 'Prijava s storitvijo :provider je trenutno izklopljena.',
         'not_connected_error' => 'Storitev :provider ni povezana s tvojim računom.',
         'last_method_error' => 'Storitev :provider je edini način prijave v tvoj račun. Najprej nastavi geslo ali poveži drug račun.',
+        'confirm_email_first' => 'Za povezavo Googla ali Facebooka potrdi svoj e-poštni naslov.',
     ],
 ];

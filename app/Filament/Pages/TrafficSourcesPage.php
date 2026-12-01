@@ -128,8 +128,8 @@ final class TrafficSourcesPage extends Page
     #[Url(as: 'signups', except: 'source')]
     public mixed $signupsBy = 'source';
 
-    /** @var list<string> the tree's rows opened, by their path; the ad networks to begin with */
-    public array $open = ['type=network'];
+    /** @var list<string> the tree's rows opened, by their path; none until one is clicked */
+    public array $open = [];
 
     /** @var list<string> the tree's levels shown in full rather than their ten biggest rows */
     public array $more = [];
@@ -138,12 +138,27 @@ final class TrafficSourcesPage extends Page
     #[Url(as: 'list', except: 'zone')]
     public mixed $listBy = 'zone';
 
+    /** Sites & zones: each place's money and steps, or the Quality columns — who its visitors were. */
+    #[Url(as: 'cols', except: 'money')]
+    public mixed $listColumns = 'money';
+
     #[Url(except: '')]
     public mixed $q = '';
 
     /** Sites & zones leaves out those under so many clicks. */
     #[Url(as: 'min', except: 0)]
     public mixed $minClicks = 0;
+
+    /** Sites & zones keeps only those whose share in one column is above or below so many percent: the column, '' for none. */
+    #[Url(as: 'share', except: '')]
+    public mixed $shareColumn = '';
+
+    #[Url(as: 'than', except: 'below')]
+    public mixed $shareSide = 'below';
+
+    /** The percent, '' while none is typed. */
+    #[Url(as: 'pct', except: '')]
+    public mixed $sharePercent = '';
 
     #[Url(as: 'seg', except: 'all')]
     public mixed $segment = 'all';
@@ -259,7 +274,6 @@ final class TrafficSourcesPage extends Page
         $this->drawTargets();
         $firstPaid = TrafficSource::query()->whereIn('type', [TrafficSourceType::Network, TrafficSourceType::Placement])->orderBy('name')->value('id');
         $this->spendSource = is_numeric($this->spendSource) ? (string) (int) $this->spendSource : (string) ($firstPaid ?? '');
-        $this->spendOpen = $firstPaid === null ? [] : [(int) $firstPaid];
         $prices = TrafficPriceSet::current();
         $this->drawPriceFields($prices);
         $this->drawGroups($prices);
@@ -281,7 +295,7 @@ final class TrafficSourcesPage extends Page
 
     public function updated(string $property): void
     {
-        if (in_array($property, ['tab', 'period', 'from', 'to', 'source', 'type', 'campaignId', 'game', 'device', 'country', 'log', 'logFilter', 'reportView', 'listBy', 'q', 'minClicks', 'segment'], true)) {
+        if (in_array($property, ['tab', 'period', 'from', 'to', 'source', 'type', 'campaignId', 'game', 'device', 'country', 'log', 'logFilter', 'reportView', 'listBy', 'q', 'minClicks', 'shareColumn', 'shareSide', 'sharePercent', 'segment'], true)) {
             $this->pageNumber = 1;
         }
 
@@ -296,6 +310,7 @@ final class TrafficSourcesPage extends Page
         // Record site visits counts only with Record visits: switching that off switches it off on the card at once.
         if ($property === 'settings.capture_enabled' && ! (bool) ($this->settings['capture_enabled'] ?? false)) {
             $this->settings['site_capture_enabled'] = false;
+            $this->settings['presence_enabled'] = false;
         }
 
         $this->normalize();
@@ -374,9 +389,11 @@ final class TrafficSourcesPage extends Page
         $this->listBy = $level === 'site' ? 'site' : 'zone';
         $this->segment = 'all';
         $this->q = is_string($ref) ? $ref : '';
-        // Looking up one site or zone: the row asked for shows, however few clicks it has.
+        // Looking up one site or zone: the row asked for shows, however few clicks it has and whatever its shares.
         if ($this->q !== '') {
             $this->minClicks = 0;
+            $this->shareColumn = '';
+            $this->sharePercent = '';
         }
         $this->pageNumber = 1;
         $this->selected = [];
@@ -1269,11 +1286,15 @@ final class TrafficSourcesPage extends Page
         $this->reportView = is_string($this->reportView) && array_key_exists($this->reportView, TrafficSourcesView::VIEWS) ? $this->reportView : 'sources';
         $this->signupsBy = is_string($this->signupsBy) && array_key_exists($this->signupsBy, TrafficSourcesView::SIGNUP_DIMENSIONS) ? $this->signupsBy : 'source';
         $this->listBy = $this->listBy === 'site' ? 'site' : 'zone';
+        $this->listColumns = $this->listColumns === 'quality' ? 'quality' : 'money';
         $this->stage = in_array($this->stage, ['test', 'optimise', 'scale', 'paused', 'new', 'archived'], true) ? $this->stage : 'all';
         $this->spendSource = is_numeric($this->spendSource) ? (string) (int) $this->spendSource : '';
         $this->spendOpen = array_values(array_map('intval', array_filter($this->spendOpen, 'is_numeric')));
         $this->q = is_string($this->q) ? mb_substr($this->q, 0, 80) : '';
         $this->minClicks = is_numeric($this->minClicks) ? max(0, min(100000, (int) $this->minClicks)) : 0;
+        $this->shareColumn = is_string($this->shareColumn) && array_key_exists($this->shareColumn, SiteZoneList::SHARES) ? $this->shareColumn : '';
+        $this->shareSide = $this->shareSide === 'above' ? 'above' : 'below';
+        $this->sharePercent = is_numeric($this->sharePercent) ? (string) round(max(0.0, min(100.0, (float) $this->sharePercent)), 2) : '';
         $this->segment = is_string($this->segment) && array_key_exists($this->segment, SiteZoneList::SEGMENTS) ? $this->segment : 'all';
         $this->sort = is_string($this->sort) && in_array($this->sort, SiteZoneList::SORTS, true) ? $this->sort : 'spend';
         $this->dir = $this->dir === 'asc' ? 'asc' : 'desc';
@@ -1312,6 +1333,7 @@ final class TrafficSourcesPage extends Page
         $this->settings = [
             'capture_enabled' => (bool) $settings->capture_enabled,
             'site_capture_enabled' => (bool) $settings->capture_enabled && (bool) $settings->site_capture_enabled,
+            'presence_enabled' => (bool) $settings->capture_enabled && (bool) $settings->presence_enabled,
             'postbacks_enabled' => (bool) $settings->postbacks_enabled,
             'geo_edition' => ($settings->geo_edition ?? GeoEdition::GeoLite2City)->value,
             // The block rule's general thresholds, an amount as its column keeps it ("2.00", "2.0").

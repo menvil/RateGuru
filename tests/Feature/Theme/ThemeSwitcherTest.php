@@ -4,25 +4,59 @@ use App\Livewire\Theme\ThemeSwitcher;
 use App\Models\ProjectSettings;
 use App\Models\User;
 
-it('renders the theme switcher on the feed with a test id for every option', function () {
-    $this->get(route('feed'))
-        ->assertSee('data-testid="theme-switcher"', false)
-        ->assertSee('data-testid="theme-option-system"', false)
-        ->assertSee('data-testid="theme-option-light"', false)
-        ->assertSee('data-testid="theme-option-dark"', false)
-        ->assertSee('rg-surface', false);
+it('renders the theme switcher on the feed as one button: in the header and the drawer, and in a member\'s account menu', function () {
+    $guest = $this->get(route('feed'))->assertSee('data-testid="theme-switcher"', false)->getContent();
+
+    expect(substr_count($guest, 'data-testid="theme-toggle"'))->toBe(2)
+        ->and($guest)->not->toContain('data-testid="theme-option-');
+
+    $member = $this->actingAs(User::factory()->create())->get(route('feed'))->getContent();
+
+    expect(substr_count($member, 'data-testid="theme-toggle"'))->toBe(2);
 });
 
-it('mounts for a guest with the system preference and a label on every option', function () {
+it('turns the theme the page shows the other way, light or dark, worked out on the page when pressed, and names the theme in use', function (string $preference, string $label) {
+    Livewire\Livewire::actingAs(User::factory()->create(['theme_preference' => $preference]))
+        ->test(ThemeSwitcher::class)
+        ->assertSet('preference', $preference)
+        ->assertSee('data-theme-current="'.$preference.'"', false)
+        ->assertSee('wire:key="theme-toggle"', false)
+        ->assertSee("document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'", false)
+        // The theme in use, by the page's data-theme: a sun, or a moon in the dark.
+        ->assertSee('[[data-theme=dark]_&]:hidden', false)
+        ->assertSee('[[data-theme=dark]_&]:block', false)
+        ->assertSee('aria-label="'.$label.'"', false)
+        ->assertSee('data-label-light="Theme: Light"', false)
+        ->assertSee('data-label-dark="Theme: Dark"', false)
+        // Every button on the page names the theme the page shows: as it starts, whatever the server's label
+        // (a guest's choice kept in the browser), and once it changes, the pressed button and the others.
+        ->assertSee('x-init="$el.title = $el.ariaLabel = $el.dataset[document.documentElement.dataset.theme === \'dark\' ? \'labelDark\' : \'labelLight\']"', false)
+        ->assertDontSee('data-chosen', false)
+        ->assertSee('x-on:rg-theme-applied.window="$el.title = $el.ariaLabel = $el.dataset[document.documentElement.dataset.theme === \'dark\' ? \'labelDark\' : \'labelLight\']"', false);
+})->with([
+    // Following the device, the page names the theme it shows.
+    'system' => ['system', 'Theme'],
+    'light' => ['light', 'Theme: Light'],
+    'dark' => ['dark', 'Theme: Dark'],
+]);
+
+it('keeps the theme just chosen', function () {
     Livewire\Livewire::test(ThemeSwitcher::class)
         ->assertSet('preference', 'system')
-        ->assertSee('aria-label="System"', false)
-        ->assertSee('aria-label="Light"', false)
-        ->assertSee('aria-label="Dark"', false);
+        ->call('setThemePreference', 'dark')
+        ->assertSet('preference', 'dark')
+        ->assertSee('data-theme-current="dark"', false);
 });
 
+it('draws the button 40px in the header and the drawer\'s size there', function (string $layout, string $size) {
+    Livewire\Livewire::test(ThemeSwitcher::class, ['layout' => $layout])->assertSee($size, false);
+})->with([
+    'the header' => ['header', 'size-10 rounded-rgControl'],
+    'the drawer' => ['compact', 'size-8 rounded-rgSm'],
+]);
+
 it('shows a theme chosen in another switcher on the page', function () {
-    $other = Livewire\Livewire::test(ThemeSwitcher::class, ['layout' => 'dropdown'])->assertSet('preference', 'system');
+    $other = Livewire\Livewire::test(ThemeSwitcher::class, ['layout' => 'compact'])->assertSet('preference', 'system');
 
     Livewire\Livewire::test(ThemeSwitcher::class)
         ->call('setThemePreference', 'dark')

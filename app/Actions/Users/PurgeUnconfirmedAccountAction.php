@@ -7,6 +7,7 @@ use App\Actions\Analytics\MarkAnalyticsGameCellsAction;
 use App\Actions\Analytics\MarkAnalyticsPeriodHourAction;
 use App\Actions\Counters\RecalculatePostCountersAction;
 use App\Actions\Profile\AnonymizeUserAccountAction;
+use App\Actions\Profile\ForgetAccountBrowsersAction;
 use App\Actions\Ranking\RecalculatePostScoreAction;
 use App\Enums\CommentStatus;
 use App\Enums\GameEventType;
@@ -49,9 +50,11 @@ use Illuminate\Support\Facades\DB;
  * Counts on what others wrote — votes, comments, reports, the hot score — are
  * counted again.
  *
- * The account is asked again on its locked row, and then the posts and
- * comments it touched are locked in ascending id order after it: the lock
- * order every participation takes (docs/architecture/user-lifecycle.md).
+ * The account is asked again on its locked row — locked with the accounts
+ * it shares a browser with, in id order, as every deletion locks them — and
+ * then the posts and comments it touched are locked in ascending id order
+ * after it: the lock order every participation takes
+ * (docs/architecture/user-lifecycle.md).
  * Each row another person owns is written once, so PostgreSQL never checks
  * its foreign keys out of that order.
  */
@@ -64,6 +67,7 @@ final class PurgeUnconfirmedAccountAction
         private readonly RecalculatePostCountersAction $postCounters,
         private readonly RecalculatePostScoreAction $postScore,
         private readonly AnonymizeUserAccountAction $anonymize,
+        private readonly ForgetAccountBrowsersAction $forgetBrowsers,
         private readonly MarkAnalyticsDayAction $analytics,
         private readonly MarkAnalyticsPeriodHourAction $periodHours,
         private readonly MarkAnalyticsGameCellsAction $gameCells,
@@ -72,6 +76,15 @@ final class PurgeUnconfirmedAccountAction
     public function handle(int $userId, CarbonInterface $signedUpBefore, bool $dryRun = false): UnconfirmedAccountPurgeOutcome
     {
         return DB::transaction(function () use ($userId, $signedUpBefore, $dryRun): UnconfirmedAccountPurgeOutcome {
+            // The accounts it shares a browser with are locked with it before
+            // anything else, in the one order every deletion takes them
+            // (AnonymizeUserAccountAction): locked after it, a deletion of
+            // one of them running meanwhile would wait on this account while
+            // this one waited on it.
+            if (! $dryRun) {
+                $this->forgetBrowsers->lockWithAccountsSharingItsBrowsers($userId);
+            }
+
             $query = User::query()->whereKey($userId);
             $user = $dryRun ? $query->first() : $query->lockForUpdate()->first();
 

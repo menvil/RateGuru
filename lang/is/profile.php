@@ -14,6 +14,8 @@ return [
     'followers' => 'Fylgjendur',
     'following' => 'Fylgist með',
     'no_posts' => 'Engar birtar færslur enn',
+    'processing_videos' => 'Myndbönd í vinnslu',
+    'processing_video' => 'Í vinnslu',
     'no_posts_description' => 'Þessi notandi hefur ekki birt neinar færslur enn.',
     'no_activity' => 'Engin virkni enn',
     'activity_private' => 'Virkni þessa notanda er lokuð.',
@@ -33,6 +35,7 @@ return [
         'title' => 'Prófílupplýsingar',
         'description' => 'Uppfærðu prófílupplýsingar og netfang aðgangsins þíns.',
         'email_unverified' => 'Netfangið þitt er óstaðfest.',
+        'email_changed_meanwhile' => 'Netfanginu þínu var breytt í öðrum flipa eða annarri lotu. Endurhlaðaðu síðunni til að sjá það áður en þú vistar.',
         'resend_verification' => 'Smelltu hér til að senda staðfestingarpóstinn aftur.',
         'verification_sent' => 'Nýr staðfestingarhlekkur hefur verið sendur á netfangið þitt.',
     ],
@@ -75,5 +78,6 @@ return [
         'unavailable' => 'Slökkt er á innskráningu með :provider eins og er.',
         'not_connected_error' => ':provider er ekki tengt við aðganginn þinn.',
         'last_method_error' => ':provider er eina leiðin til að skrá þig inn á aðganginn þinn. Settu fyrst lykilorð eða tengdu annan aðgang.',
+        'confirm_email_first' => 'Staðfestu netfangið þitt til að tengja Google eða Facebook.',
     ],
 ];

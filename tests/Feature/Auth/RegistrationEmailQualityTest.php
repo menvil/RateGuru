@@ -142,6 +142,7 @@ it('does not screen a sign-up when it is off', function () {
         'email' => 'someone@mailinator.com',
         'password' => 'password',
         'password_confirmation' => 'password',
+        'age_terms' => '1',
     ])->assertSessionHasNoErrors();
 });
 

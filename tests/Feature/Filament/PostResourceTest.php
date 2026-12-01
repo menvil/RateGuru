@@ -1,13 +1,21 @@
 <?php
 
+use App\Enums\ClassificationMode;
+use App\Enums\ClassificationStatus;
+use App\Enums\ContentRating;
+use App\Enums\ContentRatingSource;
 use App\Enums\MediaVariantName;
+use App\Enums\ModerationActionType;
 use App\Enums\UserRole;
 use App\Filament\Resources\Posts\Pages\ListPosts;
 use App\Filament\Resources\Posts\PostResource;
 use App\Filament\Resources\Users\UserResource;
 use App\Filament\Support\AdminNavigationGroup;
 use App\Models\Category;
+use App\Models\MediaAsset;
+use App\Models\MediaClassification;
 use App\Models\MediaVariant;
+use App\Models\ModerationLog;
 use App\Models\Post;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -226,3 +234,135 @@ it('keeps the confirmation and the open image on the server', function (string $
         'the confirmation' => ['confirming', ['action' => 'hide', 'ids' => [1]]],
         'the open image' => ['viewing', 1],
     ]);
+
+it('marks a video post in the list and plays its master in the viewer, under its poster', function () {
+    Storage::fake('public');
+    $this->actingAs(User::factory()->admin()->create());
+    $post = videoPostWithPosterVariants([], MediaVariantName::PostFeed640, MediaVariantName::PostDetail1920, MediaVariantName::Video720);
+
+    $page = Livewire::withQueryParams(['status' => 'all'])->test(ListPosts::class);
+
+    expect($page->html())->toContain('data-testid="admin-post-video-badge"')
+        ->toContain('aria-label="Open the original video of');
+
+    $page->call('view', $post->id)
+        ->assertSeeHtml('<video src="'.Storage::disk('public')->url($post->imageAsset->path).'"')
+        ->assertSeeHtml('poster="'.Storage::disk('public')->url($post->imageAsset->variants->firstWhere('name', MediaVariantName::PostDetail1920)->path).'"')
+        ->assertSeeHtml('15 s');
+});
+
+it('opens a video in the viewer even when its poster files are missing', function () {
+    Storage::fake('public');
+    $this->actingAs(User::factory()->admin()->create());
+    $post = videoPostWithPosterVariants([], MediaVariantName::Video720);
+
+    Livewire::withQueryParams(['status' => 'all'])->test(ListPosts::class)
+        ->call('view', $post->id)
+        ->assertSeeHtml('<video src="'.Storage::disk('public')->url($post->imageAsset->path).'"')
+        ->assertDontSeeHtml('poster="');
+});
+
+it('shows in the viewer the post\'s content rating and what each classifier last said of it', function () {
+    Storage::fake('public');
+    $this->actingAs(User::factory()->admin()->create());
+    $post = videoPostWithPosterVariants([], MediaVariantName::PostDetail1920);
+    $asset = $post->imageAsset;
+    // Each classifier's later answer is the one shown.
+    MediaClassification::factory()->create(['media_asset_id' => $asset->id, 'classifier' => 'nudenet', 'mode' => ClassificationMode::Shadow, 'scores' => ['genitals_exposed' => 0.7]]);
+    MediaClassification::factory()->create(['media_asset_id' => $asset->id, 'classifier' => 'nudenet', 'mode' => ClassificationMode::Shadow, 'scores' => ['breast_exposed' => 0.91, 'underwear' => 0.4, 'swimwear' => 0.01]]);
+    MediaClassification::factory()->create(['media_asset_id' => $asset->id, 'classifier' => 'cloud', 'mode' => ClassificationMode::Active, 'scores' => ['sex_toy' => 0.5]]);
+    MediaClassification::factory()->create(['media_asset_id' => $asset->id, 'classifier' => 'cloud', 'mode' => ClassificationMode::Active, 'status' => ClassificationStatus::Failed, 'scores' => null]);
+
+    $page = Livewire::withQueryParams(['status' => 'all'])->test(ListPosts::class)->call('view', $post->id);
+    $page->assertSee('Not rated')
+        ->assertSee('nudenet (shadow): Breast 0.91 · Underwear 0.40')
+        ->assertDontSee('Swimwear')
+        ->assertDontSee('Genitals')
+        ->assertSee('cloud: failed')
+        ->assertDontSee('Sex toy');
+
+    $asset->forceFill(['content_rating' => ContentRating::Nsfw, 'content_rating_source' => ContentRatingSource::Moderator])->save();
+    Livewire::withQueryParams(['status' => 'all'])->test(ListPosts::class)->call('view', $post->id)->assertSee('NSFW · by a moderator');
+});
+
+it('lets a moderator mark a post\'s picture SFW or NSFW from the viewer, over the classifiers, on every post showing it', function () {
+    Storage::fake('public');
+    $this->actingAs(User::factory()->moderator()->create());
+    $post = videoPostWithPosterVariants([], MediaVariantName::PostDetail1920);
+    $post->imageAsset->forceFill(['content_rating' => ContentRating::Sfw, 'content_rating_source' => ContentRatingSource::Auto])->save();
+
+    $page = Livewire::withQueryParams(['status' => 'all'])->test(ListPosts::class)->call('view', $post->id)
+        ->assertSeeHtml('data-testid="post-viewer-rate-sfw"')
+        ->assertSeeHtml('data-testid="post-viewer-rate-nsfw"')
+        ->call('setContentRating', $post->id, 'nsfw')
+        ->assertDispatched('rg-admin-toast');
+
+    $asset = $post->imageAsset->refresh();
+    expect($asset->content_rating)->toBe(ContentRating::Nsfw)
+        ->and($asset->content_rating_source)->toBe(ContentRatingSource::Moderator)
+        ->and($post->refresh()->content_rating)->toBe(ContentRating::Nsfw);
+
+    // Who said so, and what it was before, is in the moderation log.
+    $log = ModerationLog::query()->where('action', ModerationActionType::RateContent)->sole();
+    expect($log->target_type)->toBe(MediaAsset::class)
+        ->and($log->target_id)->toBe($asset->id)
+        ->and($log->metadata)->toBe(['from_rating' => 'sfw', 'from_source' => 'auto', 'to_rating' => 'nsfw']);
+
+    // The rating given is not offered again; the other is.
+    $page->assertSee('NSFW · by a moderator')
+        ->assertDontSeeHtml('data-testid="post-viewer-rate-nsfw"')
+        ->assertSeeHtml('data-testid="post-viewer-rate-sfw"');
+
+    // Anything but SFW or NSFW is not a rating a moderator gives.
+    $page->call('setContentRating', $post->id, 'unknown');
+    expect($asset->refresh()->content_rating)->toBe(ContentRating::Nsfw);
+});
+
+it('lets only those who moderate rate a post\'s picture', function () {
+    $post = Post::factory()->create();
+
+    expect(User::factory()->moderator()->create()->can('rateContent', $post))->toBeTrue()
+        ->and(User::factory()->admin()->create()->can('rateContent', $post))->toBeTrue()
+        ->and(User::factory()->create()->can('rateContent', $post))->toBeFalse();
+});
+
+it('shows each classifier\'s latest answer, however often another answered since', function () {
+    Storage::fake('public');
+    $this->actingAs(User::factory()->admin()->create());
+    $post = videoPostWithPosterVariants([], MediaVariantName::PostDetail1920);
+    MediaClassification::factory()->create(['media_asset_id' => $post->image_asset_id, 'classifier' => 'cloud', 'mode' => ClassificationMode::Active, 'scores' => ['sex_toy' => 0.5]]);
+    MediaClassification::factory()->count(60)->create(['media_asset_id' => $post->image_asset_id, 'classifier' => 'nudenet', 'mode' => ClassificationMode::Shadow, 'scores' => ['breast_exposed' => 0.91]]);
+
+    Livewire::withQueryParams(['status' => 'all'])->test(ListPosts::class)->call('view', $post->id)
+        ->assertSee('cloud: Sex toy 0.50')
+        ->assertSee('nudenet (shadow): Breast 0.91');
+});
+
+it('tells a moderator where a post\'s file came from — the link to open, or an upload — and the source its author named', function () {
+    Storage::fake('public');
+    $this->actingAs(User::factory()->moderator()->create());
+    // Only a leading "www." is dropped from the name shown; one further in stays.
+    $linked = Post::factory()->published()->withImage(path: 'posts/linked.jpg')->create(['source_url' => 'https://news.www.example.org/artist']);
+    $linked->imageAsset->forceFill(['metadata' => ['origin' => ['link' => 'https://www.instagram.com/p/abc/']]])->save();
+    $uploaded = Post::factory()->published()->withImage(path: 'posts/uploaded.jpg')->create(['source_url' => 'javascript:alert(1)']);
+    // A video downloaded before the link was recorded still names the address it came from.
+    $downloaded = Post::factory()->published()->withImage(path: 'posts/downloaded.jpg')->create();
+    $downloaded->imageAsset->forceFill(['metadata' => ['import' => ['url' => 'https://cdn.example.com/clip.mp4']]])->save();
+
+    $page = Livewire::withQueryParams(['status' => 'all'])->test(ListPosts::class);
+
+    $page->call('view', $linked->id)
+        ->assertSeeHtml('Taken from a link:')
+        ->assertSeeHtml('href="https://www.instagram.com/p/abc/"')
+        ->assertSeeHtml('>instagram.com</a>')
+        ->assertSeeHtml('Source given:')
+        ->assertSeeHtml('href="https://news.www.example.org/artist"')
+        ->assertSeeHtml('>news.www.example.org</a>');
+
+    $page->call('view', $uploaded->id)
+        ->assertSeeHtml('Uploaded as a file')
+        ->assertDontSeeHtml('Source given:')
+        ->assertDontSeeHtml('javascript:alert(1)');
+
+    $page->call('view', $downloaded->id)->assertSeeHtml('href="https://cdn.example.com/clip.mp4"');
+});

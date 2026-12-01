@@ -26,8 +26,10 @@ worker. Money is US dollars only, as exact decimals (`TrafficMoney`).
 ## Capture
 
 `CaptureTrafficArrival` (web middleware, GET only) records a paid click before
-any route's own middleware can send the visitor elsewhere: an address carrying
-`rg_src` with a source's key. Without `rg_src`, a game page or a game's result
+any route's own middleware can send the visitor elsewhere: a landing page — a
+game page, or one of the site's own pages listed below — whose address carries
+`rg_src` with a source's key. Never any other page: a password-reset link, a
+confirmation link or a provider's answer carries what is nobody's to keep. Without `rg_src`, a game page or a game's result
 page carries its unpaid arrival in an encrypted token: the channel it was
 reached through, the referrer's host, the page's route and path. While Record
 site visits (`site_capture_enabled`) is on too, so do the site's own pages —
@@ -38,9 +40,14 @@ The administration, a game's preview, a game page opened by a valid test link
 to one of its versions (`VersionTestLink`, docs/architecture/games.md "Test
 links"), share redirects and the health check are never among them, and any
 other page reads nothing at all. Both switches come
-from one read of the cache (`TrafficSetting::captureFlags()`), kept until the
-row is saved again, so with recording off such a page asks the database
-nothing. Only a game's result page reached from outside the site is a shared
+from one read of the cache (`TrafficSetting::captureFlags()`), which every
+save of the row stores afresh once it is committed
+(`refreshCaptureFlags()`), so with recording off such a page asks the
+database nothing. A page that finds nothing cached reads the row and keeps
+what it read only where nothing is yet (the store's own atomic `add`), so a
+save committed meanwhile is never overwritten by that older read; refreshes
+take one cache lock across their read and write, so neither is a later
+save's by an earlier refresh. Only a game's result page reached from outside the site is a shared
 result; the feed reached with no referrer is `direct`, from a search engine
 `search`, from another site `referral` and from the site's own pages
 `internal`. One network click ID is one visit (`traffic_visits` unique on
@@ -433,11 +440,16 @@ figures over the same window and the thresholds that apply:
   click from the rule's own 30 days (`TrafficReportQuery::firstClicks()`,
   one grouped read a render), so a short period never shows a long-running
   site as new.
-- **Weak start**: below `block_min_spend` and `block_min_clicks`, at least
-  `block_start_clicks` clicks and the game started below
-  `block_start_percent` % as often as on the source. Bots and a weak start
-  wait for neither the days nor the target; once a target is reached and the
-  worth is known, the money's verdict takes the place of a weak start.
+- **Weak start**: whenever the money doesn't judge the site — below its
+  spend to judge (`block_min_spend` or `block_min_clicks`, or its target
+  multiple) or while the worth isn't measured — at least
+  `block_start_clicks` clicks and, of those who opened the page, the game
+  started below `block_start_percent` % as often as on the source. Bots and
+  a weak start wait for neither the days nor the target; once a target is
+  reached and the worth is known, the money's verdict takes the place of a
+  weak start. Pop traffic brings few accounts, so the worth can stay
+  unmeasured for months while a site costs far more than its gate: it is
+  held to its start all that time rather than left too early to judge.
 
 `BlockRule` holds the thresholds: the general ones on `traffic_settings`, and
 a network source's own — the same column names on `traffic_sources`, null
@@ -726,6 +738,132 @@ is added. A zone is added only to the list by zone, and a site only where no
 visit carried it, as a site or under one of its zones.
 `SiteZoneList::clears()` keeps an unblocked `low_reach` row past the clicks
 threshold, since impressions, not clicks, judge it.
+
+Each row of `zones()` also counts its visits with any bot flag and with each
+(`BotSignals`; `bot_flags <> 0` and `(bot_flags & ?) <> 0`), read from the
+visits only — Analytics' rows of them keep no flags, so the game sums that
+share `metrics()` never ask. `repeatAddresses()` adds, in one more grouped
+read joined to the visits' details, how many of a place's visits have an
+address hash and how many share theirs with another visit of the same place
+(`ReportFigures::withAddresses()`); details are kept 90 days, so the share is
+of the visits that still have one. Sites & zones shows both as **Flagged** and
+**Repeat address**, sortable (`SiteZoneList::SORTS`), and `BotSignals::words()`
+names the flags in Logs → Clicks and in a journey's visit step.
+
+`presenceMetrics()` adds, from the visits alone, how many pages reported
+what they measured (`measured_at`, set by `RecordVisitPresenceAction` at the
+first report, seen or not), how many were seen and used (`seen_at`,
+`engaged_at`), driven (`VisitQuality::AUTOMATION_*`), with any
+sign that counts only together (`VisitQuality::SOFT_*`) and looking like a
+person's (`VisitQuality::isHumanLike()`: seen and used, no hard sign, at most
+one soft one — the soft signs counted one `CASE` each, so no engine needs a
+bit count). `zones()` and `summary()` read them; `ReportFigures::presenceRate()`
+gives seen, used and human-like as shares of the visits whose page reported —
+none where none did, so a visit recorded before pages measured, or whose
+report never came, counts on neither side — and the signs (driven, mismatch,
+datacenter), read off the request as much as off a report, as shares of every
+visit. Sites & zones shows them under **Columns → Quality** (`?cols=quality`;
+`SiteZoneList::PRESENCE_SHARES` sort and filter; a row with no share there is
+on neither side of a filter), “—” where a row has nothing to take a share of.
+`TrafficReachQuery` counts measured, seen and used visits per slice too, and
+On the way here shows seen and used, of those whose page reported, between
+Opened and Started wherever a page reported. `PresenceFactsView::lines()` reads a visit's
+`traffic_visit_details.presence` as label–value lines, whether it looks like
+a person's (`VisitQuality::isHumanLike()`) first; Logs → Clicks and a
+journey's visit step (`JourneyQuery` reads the details' `presence`) fold them
+under the visit's signs (`traffic-sources/visit-facts.blade.php`).
+
+`BotSignals::DATACENTER` (32) is set from the address's network, not the
+request: `RequestSignals` asks `NetworkLookup` (docs/architecture/geo.md,
+"Network lists") and flags a hosting, cloud or VPN network; a relay — iCloud
+Private Relay — is not flagged. The visit keeps the network's ASN
+(`traffic_visits.asn`, null without the networks' database); a click a
+second browser takes over takes its ASN too. `flagMetrics()` counts the flag
+as `datacenters`.
+
+`BotSignals::NOT_A_PAGE` (64) is what only the request for the page itself
+shows (`BotSignals::ofPage()`): a Sec-Fetch-Mode other than `navigate` or a
+Sec-Fetch-Dest other than `document` — a script's fetch, an image, a frame;
+a `wire:navigate` move fetches its page too, so a same-origin request with
+`X-Livewire-Navigate` is one. A paid click reads it from its own request
+(`RequestSignals::readPage()`);
+an unpaid page carries it in its token (`page_flags`), and the visit its
+script's call records takes it. A browser that sends neither header says
+nothing; a Chromium one that leaves out Sec-Fetch-Mode, which it sends with
+every request to a secure site, is marked No browser headers, as one without
+its hints is. `BotSignals::HINTS_MISMATCH` (128) is Client Hints that say
+another browser than the User-Agent: hints from a browser that sends none
+(Safari, Firefox, anything on iOS), another major version of Chromium,
+another system (a phone asking for the desktop site sends a Linux
+User-Agent with its Android hints, and a Googlebook — an Android laptop — a
+ChromeOS one, which are no contradiction), or a phone's
+User-Agent whose hints say it is no phone, or the other way round — as a
+real Chrome whose User-Agent a script set gives away. `flagMetrics()` counts
+them as `not_pages` and `hint_mismatches`.
+
+### Presence
+
+While `traffic_settings.presence_enabled` is on (with `capture_enabled`;
+`TrafficSetting::captureFlags()['presence']`), a page drawn for an arrival —
+the layout's or the game player's token (`TrafficArrival::arrived()`) —
+prints `<meta name="rg-presence" content="1">`, and `resources/js/traffic.js`
+measures its visitor: visible at start, milliseconds to first visible,
+to loaded (the window's first page only: `loadEventEnd` from its start) and
+visible in all, the first trusted (`isTrusted`) pointer, touch, key or wheel
+input and its time after first visible, untrusted and hidden-time inputs, and
+once a few browser facts (time zone and offset, languages, platform, screen
+and window — inner and outer — pixel ratio, touch points, cores, memory, plugins, webdriver,
+automation marks, a frame, the WebGL class `hw`/`software`/`none` — never the
+renderer string — and BotD's verdict; BotD 2.0.0 is bundled as a lazy chunk
+and loaded with `monitoring: false`, so it calls no one). It reports as
+`signal=presence` on `/visit/signal` 3 s after first visible, 0.5 s after the
+first input, at 15 s, and on hide or `pagehide` (by `sendBeacon` with
+`_token`, or the ordinary request when the browser will not queue the
+beacon), only when something changed, and past four reports only for
+something first seen (on screen, first input, BotD's verdict), eight at most;
+no timer reports while the tab is hidden but the 15 s one. A page a
+`wire:navigate` move brings in is measured on its own — its own token, count
+and timers, its times counted from its own start — once the page it replaced
+has reported what it had; input on it never marks the page before. A finger's
+`pointerdown` counts as a touch. BotD runs once a window, its verdict going with
+each page measured after it. Untrusted keys aren't counted (password
+managers type that way). Scripted input is dropped from a visit again once
+a report of its page carries the visitor's own input. The switches are
+cached under a key named by the switches it holds, so a release that adds
+one reads a key of its own and nothing cached is ever thrown away.
+
+`VisitSignalRequest` takes the fields as short strings (`PRESENCE_FIELDS`);
+`PresenceFacts` caps and words them again; `RecordVisitPresenceAction` puts
+them on the visit the token names (a paid click, the same browser's), else
+the browser's visit seen last within 30 minutes, and not before the page's
+token was made (`VisitorVisitQuery::lastSeen()`, `ArrivalToken::issuedAt()`)
+— a game page's, whose player took the token, or a site page's; never an
+older paid click that only still holds the browser, and never an earlier
+visit for a report that comes before its page's opening touched its own, as
+one sent when a page is left at once can: that report is dropped):
+`seen_at` and `engaged_at` once, at the first report saying so; `quality_flags
+|=` `PresenceChecks::flags()` (webdriver, automation, frame, time zone vs the
+address's country — `DateTimeZone::listIdentifiers(PER_COUNTRY)`, an equal
+offset accepted — touch, screen by outer window size so page zoom never
+counts, software graphics, platform vs User-Agent, hidden input, and scripted
+input only where no trusted input came); and the facts on `traffic_visit_details.presence`,
+a later report merged over the first (`PresenceFacts::over()`). A crawler's
+report is no one's. These columns are not events (`TrafficEvent`) and send no
+postback; the report columns and a block reason built on them come later.
+
+The list keeps, past its clicks threshold and search, only the rows whose share
+in one column (`SiteZoneList::SHARES`, the share each column shows under its
+figure) is above or below a percent (`SiteZoneList::sharePasses()`, rounded
+to a hundredth of a percent as the columns show it, strictly); a row with nothing
+to take the share of is on neither side. "Find in Sites & zones" clears the
+share filter with the clicks threshold, so the row it looks up shows, and
+only the list reads `repeatAddresses()` — `places()` skips it for the rule's
+counts (`withAddresses`). The page keeps the column, the side and the percent in its
+address (`share`, `than`, `pct`).
+
+`block_start_clicks` defaults to 1,000 (a migration moved a settings row still
+on the first default of 60): a few hundred pop clicks bring a start or two,
+too few for a share of the source's.
 
 ## Retention
 

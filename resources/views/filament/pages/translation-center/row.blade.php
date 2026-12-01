@@ -18,7 +18,9 @@
      * new English, it is current again.
      *
      * The field is a single-line input or a textarea, as the content's own
-     * editor has it, and is bound to the browser's draft only: typing sends
+     * editor has it, written the target language's way — right to left for
+     * Hebrew, Arabic or Urdu, while the screen around it stays left to right —
+     * and is bound to the browser's draft only: typing sends
      * nothing, and nothing is stored until Save. AI translate (on a missing
      * row), Suggest alternative (on a saved one, whose saved version stays
      * stored until Save) and Regenerate (on an AI suggestion) ask for a
@@ -82,19 +84,30 @@
                 <x-admin.ui.icon name="arrow-up-right" :size="12" />
             </a>
         </div>
-        @if ($row['outdated'])
-            {{-- What the stored translation was made from, until the row is saved and it is current again. --}}
+        @if ($row['outdated'] && $row['change'] !== null)
+            {{-- What changed in the English the stored translation was made from, until the row is saved and it is current again. --}}
             <div class="rg-admin-translation-row__previous" x-show="units[unit].outdated">
-                <span class="rg-admin-translation-row__previous-label">Translated from the old English</span>
-                <div
-                    class="rg-admin-translation-row__previous-text"
-                    lang="en"
-                    @if ($row['multiline'])
-                        tabindex="0"
-                        role="region"
-                        aria-label="English the translation of {{ $row['name'] }} was made from"
+                <span class="rg-admin-translation-row__previous-label">Changed since it was translated</span>
+                <div class="rg-admin-translation-row__changes" lang="en">
+                    @if ($row['change']->changed === 0)
+                        <p class="rg-admin-translation-row__change-more">Only spaces or line breaks changed: check the translation keeps the ones that matter.</p>
                     @endif
-                >{{ $row['translatedFrom'] }}</div>
+                    @foreach ($row['change']->sentences as $sentence)
+                        <p class="rg-admin-translation-row__change">@foreach ($sentence as $part)@if ($part['kind'] === 'removed')<del><span class="rg-admin-sr-only">Removed: </span>{{ $part['text'] }}</del>@elseif ($part['kind'] === 'added')<ins><span class="rg-admin-sr-only">Added: </span>{{ $part['text'] }}</ins>@else{{ $part['text'] }}@endif{{-- --}}@endforeach</p>
+                    @endforeach
+                    @if ($row['change']->unlisted() > 0)
+                        <p class="rg-admin-translation-row__change-more">and {{ $row['change']->unlisted() }} more {{ \Illuminate\Support\Str::plural('sentence', $row['change']->unlisted()) }}</p>
+                    @endif
+                </div>
+                @if ($row['change']->long && $row['change']->changed > 0)
+                    <p class="rg-admin-translation-row__change-note">A long text: read the whole translation again, since a change can alter the sentences around it.</p>
+                @endif
+                @if ($row['change']->long || $row['change']->changed === 0)
+                    <details class="rg-admin-translation-row__previous-full">
+                        <summary>The old English in full</summary>
+                        <div class="rg-admin-translation-row__previous-text" lang="en" tabindex="0" role="region" aria-label="English the translation of {{ $row['name'] }} was made from">{{ $row['translatedFrom'] }}</div>
+                    </details>
+                @endif
             </div>
         @endif
     </div>
@@ -106,7 +119,7 @@
         x-bind:aria-busy="waiting(unit) ? 'true' : 'false'"
         x-bind:class="{ 'rg-admin-translation-row__target--generated': state(unit) === 'ai' }"
     >
-        <span class="rg-admin-translation-row__cell-label">{{ $target['native'] }} · {{ $target['code'] }}</span>
+        <span class="rg-admin-translation-row__cell-label"><x-admin.lang :code="$target['code']">{{ $target['native'] }}</x-admin.lang> · {{ $target['code'] }}</span>
         <label for="{{ $dom }}-field" class="rg-admin-sr-only">{{ $fieldLabel }}</label>
         {{-- The field first, level with the English text beside it; its state and count sit under it. --}}
         @if ($row['multiline'])
@@ -114,6 +127,7 @@
                 id="{{ $dom }}-field"
                 rows="{{ $rowsTall }}"
                 lang="{{ $target['code'] }}"
+                dir="{{ $target['direction'] }}"
                 placeholder="{{ $placeholder }}"
                 class="rg-admin-textarea rg-admin-textarea--compact rg-admin-translation-row__field-control"
                 aria-describedby="{{ $describedBy }}"
@@ -133,6 +147,7 @@
                     id="{{ $dom }}-field"
                     type="text"
                     lang="{{ $target['code'] }}"
+                    dir="{{ $target['direction'] }}"
                     value="{{ $row['stored'] }}"
                     placeholder="{{ $placeholder }}"
                     autocomplete="off"

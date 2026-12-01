@@ -33,6 +33,10 @@ return [
         'action' => 'Registriraj se',
         'refused' => 'Registracije ni bilo mogoče dokončati. Poskusi znova pozneje.',
         'javascript_required' => 'Varnostno preverjanje se ni naložilo. Vklopi JavaScript ali znova naloži stran, da dokončaš registracijo.',
+        'age_terms' => 'Star/-a sem 18 let ali več in sprejemam :terms in :privacy.',
+        'age_terms_required' => 'Potrdite, da ste stari 18 let ali več in da sprejemate Pogoje uporabe in Pravilnik o zasebnosti.',
+        'terms_link' => 'Pogoje uporabe',
+        'privacy_link' => 'Pravilnik o zasebnosti',
     ],
 
     'divider' => 'ali',
@@ -52,6 +56,14 @@ return [
         'action' => 'Potrdi',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Zaradi tvoje varnosti potrdi, da si to ti: znova se prijavi z računom, povezanim s tvojim profilom.',
+        'continue_with' => 'Nadaljuj s storitvijo :provider',
+        'mismatch' => 'Ta račun :provider ni tisti, ki je povezan s tvojim profilom.',
+        'no_method' => 'Tvoj račun nima gesla niti načina prijave, ki bi zdaj deloval. Najprej nastavi geslo — povezavo ti pošljemo po e-pošti.',
+        'confirmed' => 'Potrjeno. Zdaj lahko nadaljuješ.',
+    ],
+
     'verify_email' => [
         'intro' => 'Hvala za registracijo! Preden začneš, potrdi svoj e-poštni naslov s klikom na povezavo, ki smo ti jo pravkar poslali. Če e-pošta ni prispela, ti bomo z veseljem poslali novo.',
         'link_sent' => 'Nova povezava za potrditev je bila poslana na tvoj trenutni e-poštni naslov.',
@@ -64,6 +76,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Prijava s storitvijo :provider',
+        'age_terms' => 'Z nadaljevanjem potrjujete, da ste stari 18 let ali več in da sprejemate :terms in :privacy.',
         'unavailable' => 'Prijava s storitvijo :provider trenutno ni na voljo.',
         'unavailable_notice' => 'Prijava s storitvijo :provider je izklopljena. Če se prijavljaš s storitvijo :provider, nastavi geslo za svoj račun — povezavo ti bomo poslali po e-pošti.',
         'unavailable_set_password' => 'Nastavi geslo',
@@ -78,5 +91,6 @@ return [
         'provider_already_linked' => 'Tvoj račun je že povezan z drugim računom :provider.',
         'pending_link' => 'Za ta e-poštni naslov račun že obstaja. Prijavi se tako kot prej — z geslom ali z drugim družbenim računom — in tvoj račun :provider bo samodejno povezan.',
         'password_removed' => 'Tvoj e-poštni naslov je potrjen prek storitve :provider. Geslo, ki je bilo nastavljeno za ta e-poštni naslov, je bilo odstranjeno — novega lahko nastaviš v svojem profilu.',
+        'address_unconfirmed' => 'Najprej potrdi svoj e-poštni naslov, nato poveži :provider.',
     ],
 ];

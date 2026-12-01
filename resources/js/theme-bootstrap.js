@@ -41,6 +41,8 @@
         window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
             if (root.dataset.themePreference === 'system') {
                 root.dataset.theme = e.matches ? 'dark' : 'light';
+                // The theme buttons name the theme in use: they follow it.
+                window.dispatchEvent(new CustomEvent('rg-theme-applied'));
             }
         });
     }

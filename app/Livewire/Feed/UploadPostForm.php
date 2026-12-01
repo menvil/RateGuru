@@ -3,6 +3,8 @@
 namespace App\Livewire\Feed;
 
 use App\Actions\Analytics\RecordUserActivityAction;
+use App\Actions\Import\ResolvedMediaLink;
+use App\Actions\Import\ResolveMediaLinkAction;
 use App\Actions\Import\StoreImportedImageAction;
 use App\Actions\Posts\CreatePostAction;
 use App\Data\Posts\CreatePostData;
@@ -10,13 +12,21 @@ use App\Enums\ImageInputSource;
 use App\Enums\PostStatus;
 use App\Enums\UserActivity;
 use App\Exceptions\Abuse\RateLimitExceededException;
+use App\Exceptions\Import\ImportDomainBlockedException;
+use App\Exceptions\Import\ImportFetchException;
+use App\Exceptions\Import\MediaLinkRefusedException;
+use App\Exceptions\Import\UnsafeImportUrlException;
 use App\Exceptions\Import\UrlImportDisabledException;
+use App\Exceptions\Posts\CannotCreatePostException;
 use App\Models\Post;
 use App\Models\RatingGroup;
 use App\Models\Tag;
 use App\Models\User;
 use App\Queries\Categories\ActiveCategoriesQuery;
 use App\Services\Media\Exceptions\ImageIngestException;
+use App\Services\Media\Exceptions\VideoIngestException;
+use App\Services\Media\Exceptions\VideoTooLargeException;
+use App\Services\Media\Exceptions\VideoTooLongException;
 use App\Support\Games\Play\GameVisitorResolver;
 use App\Support\Posts\PostContentRules;
 use App\Support\Rating\RatingConfigurationManager;
@@ -24,9 +34,15 @@ use App\Support\Settings\ProjectSettingsManager;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\FileUploadConfiguration;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
 final class UploadPostForm extends Component
@@ -54,7 +70,42 @@ final class UploadPostForm extends Component
 
     public $image = null;
 
+    /**
+     * A video or animated GIF in place of a picture: the dropzone sends a file
+     * here or to $image by its type, never to both.
+     */
+    public $video = null;
+
+    /** Whether the link being posted brought a video, so no picture is asked for. */
+    private bool $linksToVideo = false;
+
     public ?string $importedImageUrl = null;
+
+    /**
+     * What the link field shows before posting, once the link is read: its
+     * still, and whether it is a video and how long. Shown, never trusted.
+     *
+     * @var array{video: bool, image: ?string, duration: ?string}|null
+     */
+    public ?array $linkPreview = null;
+
+    /** The link last read for its preview: posting that same link takes what it came to, never reading it twice. */
+    #[Locked]
+    public string $previewedLink = '';
+
+    /** @var array<string, mixed>|null what $previewedLink came to (ResolvedMediaLink::toArray) */
+    #[Locked]
+    public ?array $previewedResolution = null;
+
+    /**
+     * Our own copy of the picture $previewedLink brings — or of its video's
+     * still — fetched as it was read, among Livewire's temporary uploads:
+     * shown as its preview, never the site's own address, which it may refuse
+     * another page. A picture's is posted as it is, never fetched twice. Its
+     * file name there; empty for none.
+     */
+    #[Locked]
+    public string $linkedPicture = '';
 
     public string $activeTab = 'upload';
 
@@ -75,10 +126,110 @@ final class UploadPostForm extends Component
     #[On('upload-modal-opened')]
     public function resetUploadForm(): void
     {
-        $this->reset(['title', 'description', 'sourceUrl', 'image', 'importedImageUrl', 'tagIds', 'tagSearch', 'submitError', 'categoryId', 'knowsCorrectAnswer', 'authorAnswers']);
+        $this->reset(['title', 'description', 'sourceUrl', 'image', 'video', 'importedImageUrl', 'tagIds', 'tagSearch', 'submitError', 'categoryId', 'knowsCorrectAnswer', 'authorAnswers', 'linkPreview', 'previewedLink', 'previewedResolution', 'linkedPicture']);
         $this->loadTags();
         $this->activeTab = 'upload';
         $this->resetValidation();
+    }
+
+    /**
+     * The cross over a preview: whatever was chosen — a file or a link — goes,
+     * with what was said of it, and the choice of a file or a link is back.
+     */
+    public function forgetMedia(): void
+    {
+        $this->forgetLinkedPicture();
+        $this->reset(['image', 'video', 'importedImageUrl', 'linkPreview', 'previewedLink', 'previewedResolution', 'submitError']);
+        $this->resetErrorBag(['image', 'video', 'importedImageUrl']);
+    }
+
+    /**
+     * A new file chosen: what was said of the one before — a failed upload,
+     * a refused file — goes with it. The new file is said of again once it is
+     * uploaded and checked.
+     */
+    public function forgetMediaErrors(): void
+    {
+        $this->resetErrorBag(['image', 'video']);
+    }
+
+    /**
+     * Reads a link as it is pasted — through the same Action posting uses,
+     * its rate limit and its rules — and shows what it would post: its
+     * picture, or its video's still and length; or why not, at once rather
+     * than after Publish. Nothing is fetched for an account that may not post.
+     */
+    public function previewLink(mixed $url = null): void
+    {
+        abort_unless(auth()->check(), 403);
+
+        $url = is_string($url) ? trim($url) : '';
+        $this->importedImageUrl = $url !== '' ? $url : null;
+        $this->resetErrorBag('importedImageUrl');
+        $this->linkPreview = null;
+
+        if ($url === '') {
+            $this->previewedLink = '';
+            $this->previewedResolution = null;
+            $this->forgetLinkedPicture();
+
+            return;
+        }
+
+        if ($url === $this->previewedLink && $this->previewedResolution !== null) {
+            $this->linkPreview = self::previewOf(ResolvedMediaLink::fromArray($this->previewedResolution), $this->linkedPictureFile());
+
+            return;
+        }
+
+        $this->forgetLinkedPicture();
+
+        $author = auth()->user();
+
+        if (! $author instanceof User || ! $author->can('create', Post::class) || $author->needsAddressConfirmation()
+            || ! app(ProjectSettingsManager::class)->featureEnabled('allow_user_uploads')) {
+            return;
+        }
+
+        $this->validateOnly('importedImageUrl');
+
+        try {
+            $resolved = app(ResolveMediaLinkAction::class)->handle($author, $url);
+            // The picture it brings is fetched now, as posting would fetch it,
+            // and held to the picture's own rules: what will not come — the
+            // site refusing this server, no picture there, one too large — is
+            // said at once, and the preview is the copy that would be posted.
+            $picture = $resolved->imageUrl !== null ? $this->copyOfLinkedPicture($resolved->imageUrl) : null;
+        } catch (\Throwable $exception) {
+            $this->addError('importedImageUrl', self::linkError($exception));
+
+            return;
+        }
+
+        if ($picture !== null && ($refusal = $this->pictureRefusal($picture)) !== null) {
+            $this->addError('importedImageUrl', $refusal);
+            $picture->delete();
+
+            return;
+        }
+
+        // A video's still, fetched the same way as best it can be: shown as our
+        // own copy, which no site's guard against other pages can refuse — X's
+        // and RedGifs' refuse a page of another site. One that will not come
+        // leaves the site's own address, as before.
+        if ($picture === null && $resolved->isVideo() && ! $resolved->isGifFile() && $resolved->previewImageUrl !== null) {
+            try {
+                $picture = $this->copyOfLinkedPicture($resolved->previewImageUrl);
+            } catch (\Throwable) {
+                $picture = null;
+            }
+        }
+
+        $this->linkedPicture = $picture?->getFilename() ?? '';
+
+        $this->previewedLink = $url;
+        $this->previewedResolution = $resolved->toArray();
+        $this->linkPreview = self::previewOf($resolved, $picture);
     }
 
     public function submit(): void
@@ -106,9 +257,18 @@ final class UploadPostForm extends Component
         // still point at the temp file so the finally block can clean it up
         // either way.
         $importedTempFile = null;
+        // The copy the link's preview fetched, when posting takes it: let go of
+        // on a failure like a fresh download is, though kept for the retry.
+        $previewCopy = null;
+        $videoUrl = null;
+        // The post's source when the author named none: never written into the
+        // form, so a failed submission leaves the field as the author left it.
+        $linkSource = null;
+        // The link the picture or video came from, kept on its file for moderators.
+        $takenFrom = null;
 
         // A link field emptied is no link: the picture is then simply missing.
-        if (filled($this->importedImageUrl) && $this->image === null) {
+        if (filled($this->importedImageUrl) && $this->image === null && ! $this->video instanceof UploadedFile) {
             // The link is the client's to set: nothing is fetched for an
             // account that may not post, whatever it sends.
             if (! auth()->user()?->can('create', Post::class)) {
@@ -121,17 +281,57 @@ final class UploadPostForm extends Component
             // answered with "could not fetch".
             $this->validateOnly('importedImageUrl');
 
-            try {
-                $this->image = app(StoreImportedImageAction::class)->download($this->importedImageUrl);
-                $importedTempFile = $this->image;
-                $imageSource = ImageInputSource::UrlImport;
-            } catch (UrlImportDisabledException) {
-                $this->submitError = __('import.errors.feature_disabled');
+            // The rest of the form before anything is fetched: a post refused
+            // for its title or tags costs no download and no read counted
+            // against the import limit. The picture is the link's to bring.
+            $this->validate(Arr::except($this->rules(), ['image', 'video']));
 
-                return;
+            try {
+                // What the link brings — a picture now, or a video once the
+                // post exists — and where it came from, decided by the Action.
+                // Imports switched off since the preview are off for it too.
+                if (! app(ProjectSettingsManager::class)->featureEnabled('allow_url_imports')) {
+                    throw new UrlImportDisabledException;
+                }
+
+                // The link its preview read is taken as it came to, once:
+                // neither read twice nor counted twice against the import
+                // limit, though a site blocked since is blocked for it too.
+                // A submit that fails after it reads it again, counted, on
+                // the next try; one the form refuses — a missing title — is
+                // refused above, before it is taken.
+                $cached = trim((string) $this->importedImageUrl) === $this->previewedLink && $this->previewedResolution !== null
+                    ? ResolvedMediaLink::fromArray($this->previewedResolution)
+                    : null;
+                $this->previewedLink = '';
+                $this->previewedResolution = null;
+
+                $resolveLink = app(ResolveMediaLinkAction::class);
+                $resolved = $cached !== null
+                    ? $resolveLink->previewed((string) $this->importedImageUrl, $cached)
+                    : $resolveLink->handle(auth()->user(), $this->importedImageUrl);
+                $videoUrl = $resolved->videoUrl;
+                $imageUrl = $resolved->imageUrl;
+
+                if (blank($this->sourceUrl)) {
+                    $linkSource = $resolved->source;
+                }
+
+                // The post it came from, or the file's own link when it was one.
+                $takenFrom = $resolved->source ?? trim((string) $this->importedImageUrl);
+
+                $this->linksToVideo = $videoUrl !== null;
+
+                if ($imageUrl !== null) {
+                    // The copy its preview fetched, when the link is the one
+                    // read; otherwise fetched now.
+                    $previewCopy = $cached !== null ? $this->linkedPictureFile() : null;
+                    $this->image = $previewCopy ?? app(StoreImportedImageAction::class)->download($imageUrl);
+                    $importedTempFile = $previewCopy === null ? $this->image : null;
+                    $imageSource = ImageInputSource::UrlImport;
+                }
             } catch (\Throwable $e) {
-                report($e);
-                $this->submitError = __('import.errors.fetch_failed');
+                $this->submitError = self::linkError($e);
 
                 return;
             }
@@ -144,12 +344,15 @@ final class UploadPostForm extends Component
                 $post = $createPostAction->handle(auth()->user(), new CreatePostData(
                     title: $this->title,
                     description: $this->description,
-                    sourceUrl: $this->sourceUrl,
+                    sourceUrl: filled($this->sourceUrl) ? $this->sourceUrl : $linkSource,
                     tagIds: $this->tagIds,
-                    image: $this->image,
+                    image: $this->video instanceof UploadedFile || $videoUrl !== null ? null : $this->image,
                     imageSource: $imageSource,
                     categoryId: $this->categoryId !== '' ? (int) $this->categoryId : null,
                     authorAnswerOptionIds: $this->selectedAuthorAnswerOptionIds(),
+                    video: $this->video instanceof UploadedFile ? $this->video : null,
+                    videoUrl: $videoUrl,
+                    takenFrom: $videoUrl !== null || $imageSource === ImageInputSource::UrlImport ? $takenFrom : null,
                 ));
 
                 $author = auth()->user();
@@ -160,12 +363,24 @@ final class UploadPostForm extends Component
 
                 $this->dispatch('post-uploaded', postId: $post->id);
                 // A trusted author's post is published at once; anyone else's
-                // waits for a moderator, and the message says which.
-                $this->dispatch('toast', message: $post->status === PostStatus::Published
-                    ? __('ui.upload.success_published')
-                    : __('ui.upload.success_pending'));
+                // waits for a moderator, and a video post waits for its video
+                // first. The message says which.
+                $this->dispatch('toast', message: match ($post->status) {
+                    PostStatus::Published => __('ui.upload.success_published'),
+                    PostStatus::Draft => __('ui.upload.success_video_processing'),
+                    default => __('ui.upload.success_pending'),
+                });
 
-                $this->reset(['title', 'description', 'sourceUrl', 'image', 'tagIds', 'categoryId', 'knowsCorrectAnswer', 'authorAnswers']);
+                // Its original is stored now; the temporary upload would only
+                // wait a day for Livewire's clean-up, up to 100 MB at a time.
+                if ($this->video instanceof TemporaryUploadedFile) {
+                    $this->video->delete();
+                }
+
+                // The link's picture is the post's own now: its copy goes too.
+                $this->forgetLinkedPicture();
+
+                $this->reset(['title', 'description', 'sourceUrl', 'image', 'video', 'tagIds', 'categoryId', 'knowsCorrectAnswer', 'authorAnswers', 'linkPreview', 'previewedLink', 'previewedResolution', 'linkedPicture']);
                 $this->importedImageUrl = null;
                 $this->activeTab = 'upload';
                 $this->tagSearch = '';
@@ -174,6 +389,20 @@ final class UploadPostForm extends Component
             } catch (ImageIngestException $e) {
                 report($e);
                 $this->submitError = __('ui.upload.error_invalid_image');
+            } catch (CannotCreatePostException $e) {
+                if ($e->isWaitingForVideos()) {
+                    $this->submitError = __('ui.upload.error_videos_processing', ['count' => (int) config('uploads.videos.max_processing_per_author')]);
+                } else {
+                    report($e);
+                    $this->submitError = __('ui.upload.error_generic');
+                }
+            } catch (VideoIngestException $e) {
+                // The file's fault, not the site's: said, never reported.
+                $this->submitError = match (true) {
+                    $e instanceof VideoTooLongException => __('ui.upload.error_video_too_long', ['seconds' => (int) config('uploads.videos.max_duration_seconds')]),
+                    $e instanceof VideoTooLargeException => __('ui.upload.error_video_too_large', ['megabytes' => intdiv((int) config('uploads.videos.max_kilobytes'), 1024)]),
+                    default => __('ui.upload.error_invalid_video'),
+                };
             } catch (\Throwable $e) {
                 report($e);
                 $this->submitError = __('ui.upload.error_generic');
@@ -197,6 +426,14 @@ final class UploadPostForm extends Component
                     $this->image = null;
                 }
             }
+
+            // The preview's copy stays where it is ($linkedPicture), for the
+            // retry to take again with the link it came from; $this->image
+            // never keeps it, or a retry would post it as a file of its own,
+            // its link and where it came from gone.
+            if ($previewCopy !== null && $this->image === $previewCopy) {
+                $this->image = null;
+            }
         }
     }
 
@@ -205,6 +442,98 @@ final class UploadPostForm extends Component
      * only the button that opens this form. Content Studio publishes through
      * CreatePostAction on its own and is not paused by it.
      */
+    /** What a link that could not be taken says to its author; what is no fault of theirs is reported too. */
+    /**
+     * The picture a link brings, fetched through the importer posting uses —
+     * the safe client, the import switch, the picture types and size limit —
+     * and kept among Livewire's temporary uploads, which the form shows and
+     * posts as an upload of its own, and clears as it clears them.
+     */
+    private function copyOfLinkedPicture(string $imageUrl): TemporaryUploadedFile
+    {
+        $importer = app(StoreImportedImageAction::class);
+        $file = $importer->download($imageUrl);
+
+        try {
+            $stored = FileUploadConfiguration::storeTemporaryFile($file, FileUploadConfiguration::disk());
+        } finally {
+            $importer->cleanup($file);
+        }
+
+        return TemporaryUploadedFile::createFromLivewire(basename((string) $stored));
+    }
+
+    /** What the picture's own rules say of a linked picture — its type, size and dimensions — or null when it passes. */
+    private function pictureRefusal(TemporaryUploadedFile $picture): ?string
+    {
+        $validator = Validator::make(['image' => $picture], ['image' => Arr::except($this->rules()['image'], [0])], [], ['image' => __('ui.upload.image')]);
+
+        return $validator->fails() ? $validator->errors()->first('image') : null;
+    }
+
+    /** Lets go of the copy of the picture the link last read brought, deleting it: no other link takes it. */
+    private function forgetLinkedPicture(): void
+    {
+        $this->linkedPictureFile()?->delete();
+        $this->linkedPicture = '';
+    }
+
+    /** The copy of the picture the link last read brings, while it is still among the temporary uploads. */
+    private function linkedPictureFile(): ?TemporaryUploadedFile
+    {
+        if ($this->linkedPicture === '') {
+            return null;
+        }
+
+        $picture = TemporaryUploadedFile::createFromLivewire($this->linkedPicture);
+
+        return $picture->exists() ? $picture : null;
+    }
+
+    private static function linkError(\Throwable $exception): string
+    {
+        return match (true) {
+            $exception instanceof MediaLinkRefusedException, $exception instanceof RateLimitExceededException => $exception->getMessage(),
+            $exception instanceof UrlImportDisabledException => __('import.errors.feature_disabled'),
+            // A site the administrators blocked in Project settings: not supported here, as any other site we cannot take.
+            $exception instanceof ImportDomainBlockedException => __('import.errors.domain_blocked'),
+            $exception instanceof UnsafeImportUrlException => __('import.errors.unsafe_url'),
+            // The site refused this server (ImportRefusalMonitor counts it,
+            // and reports a site that keeps refusing), or answered that the
+            // link leads nowhere: the author's to act on, not an error of ours.
+            $exception instanceof ImportFetchException && $exception->refusedByTheSite() => __('import.errors.site_refusing'),
+            $exception instanceof ImportFetchException && $exception->answeredNoSuchPage() => __('import.errors.fetch_failed'),
+            default => (function () use ($exception): string {
+                report($exception);
+
+                return __('import.errors.fetch_failed');
+            })(),
+        };
+    }
+
+    /**
+     * What the form shows of a link before posting: its picture, or its
+     * video's still and length — and an animated GIF's file as itself, the
+     * way a GIF chosen from the computer shows, not said to be a video.
+     *
+     * A picture shows as our own copy, fetched as it was read; a video
+     * file's own address plays as it is, as a video chosen from the computer
+     * does.
+     *
+     * @return array{video: bool, image: ?string, play: ?string, duration: ?string}
+     */
+    private static function previewOf(ResolvedMediaLink $resolved, ?TemporaryUploadedFile $picture = null): array
+    {
+        $seconds = $resolved->durationSeconds;
+
+        return [
+            'video' => $resolved->isVideo() && ! $resolved->isGifFile(),
+            'image' => $picture?->isPreviewable() ? $picture->temporaryUrl() : $resolved->previewStill(),
+            'play' => $resolved->isVideoFile() ? $resolved->videoUrl : null,
+            'duration' => $seconds === null ? null : intdiv($seconds, 60).':'.str_pad((string) ($seconds % 60), 2, '0', STR_PAD_LEFT),
+        ];
+    }
+
     private function refuseWhileUploadsArePaused(): void
     {
         abort_unless(app(ProjectSettingsManager::class)->featureEnabled('allow_user_uploads'), 403);
@@ -219,13 +548,23 @@ final class UploadPostForm extends Component
             'title' => ['required', 'string', 'min:'.PostContentRules::TITLE_MIN_LENGTH, 'max:'.PostContentRules::TITLE_LIMIT],
             'description' => ['nullable', 'string', 'max:'.PostContentRules::DESCRIPTION_LIMIT],
             'image' => [
-                'required',
+                // A post needs its picture, unless a video takes its place.
+                Rule::requiredIf(fn (): bool => ! $this->video instanceof UploadedFile && ! $this->linksToVideo),
+                'nullable',
                 'image',
                 'mimes:'.$imageMimes,
                 'max:'.config('uploads.images.max_kilobytes', 5120),
                 Rule::dimensions()
                     ->maxWidth((int) config('uploads.images.max_width', 6000))
                     ->maxHeight((int) config('uploads.images.max_height', 6000)),
+            ],
+            // What the file really is decides, not its name: ffprobe checks it
+            // again before it is stored.
+            'video' => [
+                'nullable',
+                'file',
+                'mimetypes:'.implode(',', config('uploads.videos.mimetypes')),
+                'max:'.config('uploads.videos.max_kilobytes'),
             ],
             'sourceUrl' => ['nullable', 'url', 'max:'.PostContentRules::SOURCE_URL_LIMIT],
             'importedImageUrl' => ['nullable', 'url:http,https', 'max:'.PostContentRules::SOURCE_URL_LIMIT],

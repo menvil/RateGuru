@@ -115,6 +115,19 @@ contain a link (`ContainsNoLink`), though an account keeps one it already has
 until it changes it. A name a provider supplies is not held to this: it is
 only ever mailed to an address that is confirmed.
 
+Because a Google or Facebook identity counts as confirmation, an account
+whose address is unconfirmed gains none that does not prove that very
+address (`LinkSocialAccountAction`): whoever registered someone else's
+address could otherwise connect their own Google account, have the account
+count as confirmed and escape the purge below, and keep signing in after the
+owner of the mailbox took it back. The Connected accounts card says to
+confirm the address first. The owner takes it back by signing in with a
+provider that confirms the address (`ClaimAccountWithVerifiedEmailAction`) or
+by following a password-reset link (`ResetPasswordAction`): either confirms
+the address, and — for an account registered with a password that never
+confirmed one — revokes every identity that cannot prove it
+(`RevokeUnprovenSignInIdentitiesAction`).
+
 A week after signing up (`UnconfirmedAccountsQuery::GRACE_DAYS`) an account
 still unconfirmed is removed by the daily `users:purge-unconfirmed`
 (`--dry-run` lists who would go). It is an account of the User role, living,
@@ -146,6 +159,7 @@ erases what it did before tombstoning it through `AnonymizeUserAccountAction`:
 | Its game attempts, answers, emails, events and assignments | delete |
 | What the tracker credited it to (`account_attributions`) and the browsers it was known by (`account_browsers`) | delete; the visit it signed up on keeps the sign-up, as one never confirmed, and conversions or other accounts' attributions naming its attempts let them go — an attribution with the game it copied from the attempt (`credited_game_id`) |
 | The days it did something on the site (`user_activity_days`) | delete |
+| The hash of a browser it was known by | nothing to replace: what tied the browser to the account — its attempts, events, attribution and `account_browsers` — is deleted above, and the browser's visits stay, naming no one |
 | Everything account deletion removes | as account deletion (table below) |
 | Moderation logs | retain (audit history) |
 
@@ -220,8 +234,10 @@ row. `AnonymizeUserAccountAction` turns it into an irreversible tombstone:
 - PII is replaced: `name = "Deleted user"`, unique non-identifying
   `username` (`deleted_{id}_{random}`) and non-routable `email`
   (`deleted-{id}-{uuid}@deleted.invalid`), everything else personal is
-  nulled; credentials are scrambled (random password, cleared
-  remember token / verification / reset tokens / sessions).
+  nulled — where the account signed up and last visited from included
+  (the places, their IP hashes and any IP address kept, below); credentials
+  are scrambled (random password, cleared remember token / verification /
+  reset tokens / sessions).
 - A deleted former admin/moderator is demoted to an ordinary `User` role —
   no privileged tombstones.
 - Every capability fails closed, including `canUpdateProfile` and
@@ -280,9 +296,10 @@ row. `AnonymizeUserAccountAction` turns it into an irreversible tombstone:
 | Reports | retain (moderation evidence) |
 | Post media | retain |
 | Post saves | delete |
-| Game attempts (Growth → Games) | retain, as the game's anonymous history |
+| Game attempts (Growth → Games) | retain, as the game's anonymous history — under a new browser hash (below) |
 | Emails left on a game's Email Capture step by attempts that became the account's | delete |
 | The browsers the tracker knew the account by (`account_browsers`) | delete |
+| The hash of each browser the account is known by — through the tracker, its credited sign-up or the games it played — wherever games, the tracker and Analytics keep it (`game_attempts`, `game_events`, `game_assignments`, `traffic_visits`, `analytics_visits`, `analytics_pids`, `analytics_people`, `analytics_game_pids`) | replace with a new random hash, one per browser and the same in every table (`ForgetAccountBrowsersAction`): every count stays as it was and Analytics' people keep their numbers in its cells, but the cookie still in the browser no longer leads to the history, and the browser's later visits start a history of their own. A browser another living account is known by too — a shared computer — keeps its hash: that account's history is in it as much. A deleted account's own attempts and events do not hold it, so deleting the last such account replaces it. Deletions of accounts sharing a browser take turns: each — an account deletion or the removal of an unconfirmed account — first locks its account with every account it shares a browser with, in the order of their ids, before anything else, and reads whether they live with a lock, so the later one sees the earlier one's tombstone even when both run at once |
 | What the tracker credited the account to (`account_attributions`) | retain, without the browser's hash: it is already an anonymous count |
 | The days the account did something on the site (`user_activity_days`) | retain, as the anonymous history the account's cohort is counted from; gone after 400 days (`traffic:purge-expired`) |
 | The segments of a paid source an administrator made or last changed (`traffic_segments`) | retain, naming the tombstone |
@@ -510,3 +527,43 @@ Delivered by the completed series, kept here as history only:
 FK cascade hardening (PR-C), comment tombstones (PR-D), post retention /
 hard purge (PR-E), moderation lifecycle (PR-F), moderation content
 retention (PR-G).
+
+## Where a member signs up and visits from
+
+Each account keeps where it was made from and where its latest visit started
+(`RecordMemberPlaceAction`), by the request's address: the country and city the
+local IP database places it in (`docs/architecture/geo.md`) and a one-way hash
+of the address (`IpAddressHash`, HMAC-SHA-256 under the application key — the
+same hash a recorded visit keeps), which finds the accounts that share an
+address without the address itself. The address is kept beside them only while
+the `keep_ip_addresses` feature flag is on — off by default, since the privacy
+page has to say so first (`docs/admin/project-settings.md`). A save of the
+settings that switches it off, the page's or a preset's, forgets the addresses
+kept so far (`ForgetKeptIpAddressesAction`), and while it is off none is shown.
+The hash is of the address in one spelling (an IPv6 address lower-case and
+compressed), so an address pasted into the search in another spelling still
+finds its accounts.
+
+- **Signed up from** — `signup_*`, written once, when `Registered` fires: an
+  email sign-up, or a first sign-in with Google or Facebook.
+- **Last visit** — `visit_started_at` and `visit_*`, written whenever a visit
+  starts: on `Login` (a password, Google or Facebook, or the remember-me cookie
+  bringing the member back once their session ran out) and when
+  `TouchMemberVisitAction` starts a new visit after more than an hour away — so
+  a member who stays signed in for weeks still moves it each day they come back.
+- **Last seen** — `last_seen_at`, any page, at most every few minutes a session.
+
+The editor of a person (Admin → Users) shows all three, each address while it is
+kept, and how many other accounts signed up or last visited from it, with the
+way to them: the list's search takes an IP address, or the hash the link
+carries — always the hash, never the address, which would land in browser
+histories and server logs. The list shows where each person signed
+up from and, under it, their latest visit when it started somewhere else. An
+account made before places were kept reads them from the visits recorded — the
+visit its sign-up was credited to, the latest visit of a browser of theirs —
+marked as such, or Unknown. Anonymisation nulls every one of these columns,
+and a deleted account reads nothing back from its visits; a visit that starts
+while the account is being deleted never writes onto it. The addresses and
+their hashes (`signup_ip`, `signup_ip_hash`, `visit_ip`, `visit_ip_hash`) are
+never serialised — `User` hides them; the countries, cities and when the latest
+visit started are, like the rest of the account.

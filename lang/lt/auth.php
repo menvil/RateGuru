@@ -33,6 +33,10 @@ return [
         'action' => 'Registruotis',
         'refused' => 'Nepavyko užbaigti registracijos. Bandykite dar kartą vėliau.',
         'javascript_required' => 'Saugumo patikra neįsikėlė. Įjunkite „JavaScript“ arba iš naujo įkelkite puslapį, kad užbaigtumėte registraciją.',
+        'age_terms' => 'Man yra 18 metų arba daugiau, ir aš sutinku su :terms ir :privacy.',
+        'age_terms_required' => 'Patvirtinkite, kad jums yra 18 metų arba daugiau ir sutinkate su naudojimo sąlygomis ir privatumo politika.',
+        'terms_link' => 'naudojimo sąlygomis',
+        'privacy_link' => 'privatumo politika',
     ],
 
     'divider' => 'arba',
@@ -52,6 +56,14 @@ return [
         'action' => 'Patvirtinti',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Jūsų saugumui patvirtinkite, kad tai jūs: dar kartą prisijunkite paskyra, susieta su jūsų profiliu.',
+        'continue_with' => 'Tęsti su :provider',
+        'mismatch' => 'Ši :provider paskyra nėra ta, kuri susieta su jūsų profiliu.',
+        'no_method' => 'Jūsų paskyra neturi slaptažodžio ir šiuo metu veikiančio prisijungimo būdo. Pirmiausia nustatykite slaptažodį — atsiųsime jums nuorodą el. paštu.',
+        'confirmed' => 'Patvirtinta. Dabar galite tęsti.',
+    ],
+
     'verify_email' => [
         'intro' => 'Ačiū, kad užsiregistravote! Prieš pradėdami patvirtinkite savo el. pašto adresą paspausdami nuorodą, kurią ką tik išsiuntėme jums el. paštu. Jei laiško negavote, mielai atsiųsime kitą.',
         'link_sent' => 'Nauja patvirtinimo nuoroda išsiųsta jūsų dabartiniu el. pašto adresu.',
@@ -64,6 +76,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Prisijungti per :provider',
+        'age_terms' => 'Tęsdami patvirtinate, kad jums yra 18 metų arba daugiau ir sutinkate su :terms ir :privacy.',
         'unavailable' => 'Prisijungimas per :provider šiuo metu negalimas.',
         'unavailable_notice' => 'Prisijungimas per :provider išjungtas. Jei anksčiau jungdavotės per :provider, nustatykite savo paskyros slaptažodį — atsiųsime jums nuorodą el. paštu.',
         'unavailable_set_password' => 'Nustatyti slaptažodį',
@@ -78,5 +91,6 @@ return [
         'provider_already_linked' => 'Jūsų paskyra jau susieta su kita :provider paskyra.',
         'pending_link' => 'Šiuo el. pašto adresu jau užregistruota paskyra. Prisijunkite taip, kaip anksčiau — slaptažodžiu arba kita socialinio tinklo paskyra, — ir jūsų :provider paskyra bus susieta automatiškai.',
         'password_removed' => 'Jūsų el. paštas patvirtintas per :provider. Šiam el. pašto adresui anksčiau nustatytas slaptažodis pašalintas — naują galite nustatyti savo profilyje.',
+        'address_unconfirmed' => 'Pirmiausia patvirtinkite savo el. pašto adresą, tada susiekite :provider.',
     ],
 ];

@@ -37,7 +37,11 @@ use App\Enums\GameEventType;
 use App\Enums\GameFlowStepType;
 use App\Enums\GameStatus;
 use App\Enums\MediaResizeMode;
+use App\Enums\MediaStatus;
+use App\Enums\MediaTool;
+use App\Enums\MediaType;
 use App\Enums\MediaVariantName;
+use App\Enums\PostStatus;
 use App\Enums\ReportStatus;
 use App\Enums\StudioActionStatus;
 use App\Enums\StudioActionType;
@@ -109,21 +113,30 @@ use App\Models\User;
 use App\Models\UserActivityDay;
 use App\Queries\Analytics\AnalyticsRollupGate;
 use App\Queries\Games\GameTrafficQuery;
+use App\Services\Media\Classification\ClassificationInput;
+use App\Services\Media\Classification\ClassificationResult;
+use App\Services\Media\Classification\MediaContentClassifier;
 use App\Services\Media\GeneratedMediaVariant;
 use App\Services\Media\ImageVariantProcessor;
 use App\Services\Media\MediaReferenceChecker;
+use App\Services\Media\MediaToolResult;
+use App\Services\Media\MediaToolRunner;
 use App\Services\Media\MediaVariantSpecification;
 use App\Services\Media\NormalizedImage;
+use App\Services\Media\VideoProbeResult;
 use App\Support\Analytics\AnalyticsFilter;
 use App\Support\Analytics\AnalyticsPeriod;
 use App\Support\Analytics\AnalyticsSource;
 use App\Support\Analytics\CampaignKey;
+use App\Support\Auth\RecentConfirmation;
 use App\Support\Auth\RegistrationFormStamp;
 use App\Support\Games\Flow\FlowStepDraft;
 use App\Support\Games\Flow\GameFlowValidator;
 use App\Support\Games\Results\ResultProfileCoverage;
 use App\Support\Games\Traffic\TrafficScope;
 use App\Support\Geo\GeoDatabaseLocator;
+use App\Support\Geo\Networks\AddressRanges;
+use App\Support\Geo\Networks\HostingAsnList;
 use App\Support\Import\Dns\HostResolver;
 use App\Support\Import\ImportFetchPolicy;
 use App\Support\Import\ImportHttpTransport;
@@ -161,6 +174,7 @@ use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpClientRequest;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Queue\Events\JobQueued;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
@@ -170,6 +184,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -190,6 +205,10 @@ use Sentry\State\HubInterface as SentryHubInterface;
 use Sentry\Transport\Result as SentryTransportResult;
 use Sentry\Transport\ResultStatus as SentryResultStatus;
 use Sentry\Transport\TransportInterface as SentryTransportInterface;
+use Symfony\Component\Mailer\Exception\TransportException;
+use Symfony\Component\Mailer\SentMessage;
+use Symfony\Component\Mailer\Transport\AbstractTransport;
+use Symfony\Component\Process\Process;
 use Symfony\Component\Yaml\Yaml;
 use Tests\TestCase;
 
@@ -220,9 +239,11 @@ pest()->beforeEach(function (): void {
 // A Browser test fails on any JavaScript error any page it opened raised,
 // whether or not it asserts on that page: see watchBrowserJavaScriptErrors().
 // The server the browser talks to is kept from corrupting a reused connection:
-// see keepBodilessResponsesOffKeepAliveConnections().
+// see keepBodilessResponsesOffKeepAliveConnections(); and from handing one
+// request what another left behind: see forgetRequestStateAfterEachRequest().
 pest()->beforeEach(function (): void {
     keepBodilessResponsesOffKeepAliveConnections($this->app);
+    forgetRequestStateAfterEachRequest($this->app);
     $this->browserJavaScriptErrors = watchBrowserJavaScriptErrors($this->app);
 })->afterEach(function (): void {
     assertNoBrowserJavaScriptErrors($this->browserJavaScriptErrors);
@@ -300,6 +321,16 @@ function bindFakeHostResolver(array $extraHostToIps = []): void
     ];
 
     app()->instance(HostResolver::class, new FakeHostResolver($extraHostToIps + $defaults));
+}
+
+/** Makes these the sites the administrators blocked links from, as Project settings keeps them. */
+function blockImportsFrom(string ...$domains): void
+{
+    $settings = ProjectSettings::query()->first();
+    $settings !== null
+        ? $settings->update(['blocked_import_domains' => $domains])
+        : ProjectSettings::factory()->create(['blocked_import_domains' => $domains]);
+    app(ProjectSettingsManager::class)->flush();
 }
 
 /**
@@ -476,6 +507,19 @@ final class ScriptedImportHttpTransport implements ImportHttpTransport
         }
 
         return $next;
+    }
+
+    /**
+     * The same script, for a download: the response's body is written to
+     * $path (a redirect's too, as a sink would, and the next hop's replaces
+     * it), and the response handed back carries none.
+     */
+    public function download(ResolvedImportTarget $target, ImportFetchPolicy $policy, string $path): ImportTransportResponse
+    {
+        $response = $this->get($target, $policy);
+        file_put_contents($path, $response->body);
+
+        return new ImportTransportResponse($response->status, $response->headers, '');
     }
 }
 
@@ -1133,15 +1177,23 @@ function seedFeedFilterGroups(): void
  * Distinct marker colors in each corner: TL=red, TR=green, BL=blue,
  * BR=white — lets orientation tests assert on physical pixel positions, not
  * just reported dimensions.
+ *
+ * Each color fills its whole quarter of the picture, not one pixel: a JPEG
+ * encoder smears a lone pixel into its neighbours, and how far depends on the
+ * build of the codec, so a single red pixel read back as red on one machine
+ * and as something else on another. A quarter of one color reads back as that
+ * color at its corner whatever the codec.
  */
 function makeMarkerImage(int $width, int $height): GdImage
 {
     $im = imagecreatetruecolor($width, $height);
-    imagefill($im, 0, 0, imagecolorallocate($im, 0, 0, 0));
-    imagesetpixel($im, 0, 0, imagecolorallocate($im, 255, 0, 0));
-    imagesetpixel($im, $width - 1, 0, imagecolorallocate($im, 0, 255, 0));
-    imagesetpixel($im, 0, $height - 1, imagecolorallocate($im, 0, 0, 255));
-    imagesetpixel($im, $width - 1, $height - 1, imagecolorallocate($im, 255, 255, 255));
+    $halfW = intdiv($width, 2);
+    $halfH = intdiv($height, 2);
+
+    imagefilledrectangle($im, 0, 0, $halfW - 1, $halfH - 1, imagecolorallocate($im, 255, 0, 0));
+    imagefilledrectangle($im, $halfW, 0, $width - 1, $halfH - 1, imagecolorallocate($im, 0, 255, 0));
+    imagefilledrectangle($im, 0, $halfH, $halfW - 1, $height - 1, imagecolorallocate($im, 0, 0, 255));
+    imagefilledrectangle($im, $halfW, $halfH, $width - 1, $height - 1, imagecolorallocate($im, 255, 255, 255));
 
     return $im;
 }
@@ -1206,12 +1258,10 @@ function markerBytesWithAlpha(string $format, int $width = 20, int $height = 10)
 }
 
 /**
- * Solid corner BLOCKS (not single pixels, unlike makeMarkerImage() above) —
- * a single marker pixel gets diluted below markerCornerColor()'s detection
- * threshold once imagecopyresampled()'s interpolation and JPEG's lossy
- * compression both apply, which never happens to makeMarkerImage()'s own
- * pixel-preserving flip/rotate use in GdImageIngestorTest. Block size scales
- * with the image so it survives even an aggressive downscale (e.g.
+ * Solid corner BLOCKS on a black ground, sized to the image rather than
+ * filling quarters as makeMarkerImage() above does — a resize's
+ * interpolation and JPEG's lossy compression both blur an edge, and a block
+ * that scales with the image survives even an aggressive downscale (e.g.
  * 4000x500 -> 640x80, ~0.16x, exercised in GdImageVariantProcessorTest).
  */
 function containResizeMarkerBytes(int $width, int $height): string
@@ -1355,6 +1405,226 @@ function bindRecordingImageVariantProcessor(?MediaVariantName $failOnceFor = nul
     app()->instance(ImageVariantProcessor::class, $processor);
 
     return $processor;
+}
+
+/**
+ * A probe of a clip every video upload limit accepts, with the given fields
+ * changed — for the policy, transcoder and processor tests.
+ */
+function acceptableVideoProbe(array $changes = []): VideoProbeResult
+{
+    return new VideoProbeResult(...$changes + [
+        'formatName' => 'mov,mp4,m4a,3gp,3g2,mj2',
+        'durationMs' => 15_000,
+        'width' => 1080,
+        'height' => 1920,
+        'rotation' => 0,
+        'frameRate' => 30.0,
+        'videoCodec' => 'h264',
+        'audioCodec' => 'aac',
+        'videoStreamCount' => 1,
+        'audioStreamCount' => 1,
+        'otherStreamCount' => 0,
+    ]);
+}
+
+/**
+ * What the embed widget's endpoint returns for a post with one photo,
+ * trimmed to the fields the adapter reads.
+ *
+ * @param  array<string, mixed>  $overrides
+ */
+function xSyndicatedPost(array $overrides = []): string
+{
+    return json_encode(array_replace([
+        '__typename' => 'Tweet',
+        'id_str' => '440322224407314432',
+        'text' => "If only Bradley's arm was longer. Best photo ever. #oscars http://t.co/C9U5NOtGap",
+        'user' => ['name' => 'The Ellen Show', 'screen_name' => 'TheEllenShow'],
+        'mediaDetails' => [[
+            'type' => 'photo',
+            'indices' => [59, 81],
+            'media_url_https' => 'https://pbs.twimg.com/media/BhxWutnCEAAtEQ6.jpg',
+        ]],
+    ], $overrides), JSON_THROW_ON_ERROR);
+}
+
+/**
+ * ffprobe's JSON for one file, shaped the way the real tool prints it.
+ *
+ * @param  list<array<string, mixed>>  $streams
+ * @param  array<string, mixed>  $format
+ */
+function ffprobeJson(array $streams, array $format = []): string
+{
+    return (string) json_encode([
+        'streams' => $streams,
+        'format' => $format + ['format_name' => 'mov,mp4,m4a,3gp,3g2,mj2', 'duration' => '14.960000'],
+    ]);
+}
+
+/**
+ * What ffprobe answers for an acceptable upload: a portrait H.264 clip of
+ * 15 s with sound, or — $gif — a short animated GIF. $format overrides
+ * fields of the format (a longer duration, another container).
+ *
+ * @param  array<string, mixed>  $format
+ */
+function acceptableFfprobeResult(array $format = [], bool $gif = false): MediaToolResult
+{
+    $streams = $gif
+        ? [['codec_type' => 'video', 'codec_name' => 'gif', 'width' => 480, 'height' => 270, 'avg_frame_rate' => '10/1']]
+        : [
+            ['codec_type' => 'video', 'codec_name' => 'h264', 'width' => 1080, 'height' => 1920, 'avg_frame_rate' => '30/1'],
+            ['codec_type' => 'audio', 'codec_name' => 'aac'],
+        ];
+
+    return new MediaToolResult(0, ffprobeJson($streams, $format + ($gif ? ['format_name' => 'gif', 'duration' => '2.400000'] : ['duration' => '15.000000'])), '');
+}
+
+/** yt-dlp's JSON for a page with one video. */
+function ytDlpVideoJson(array $changes = []): string
+{
+    return (string) json_encode($changes + [
+        '_type' => 'video',
+        'extractor_key' => 'RedGifs',
+        'title' => 'A loop',
+        'duration' => 12.4,
+        'filesize_approx' => 4_000_000,
+        // As RedGifs gives them: MP4s with no codec named at all.
+        'formats' => [['format_id' => 'sd', 'ext' => 'mp4', 'url' => 'https://media.redgifs.com/a-mobile.mp4'], ['format_id' => 'hd', 'ext' => 'mp4', 'url' => 'https://media.redgifs.com/a.mp4']],
+    ]);
+}
+
+/**
+ * A runner standing in for yt-dlp and ffprobe: yt-dlp "downloads" a file to
+ * the place its -o names; ffprobe answers as for an acceptable clip.
+ */
+function ytDlpStandIn(?string $probeJson = null, bool $downloads = true, string $probeError = 'ERROR: [Instagram] ABC123: There is no video in this post', int $downloadExit = 0, string $downloadError = '', string $probeWarning = ''): object
+{
+    $runner = new class($probeJson, $downloads, $probeError, $downloadExit, $downloadError, $probeWarning) implements MediaToolRunner
+    {
+        /** @var list<array{tool: MediaTool, arguments: list<string>}> */
+        public array $calls = [];
+
+        public function __construct(private ?string $probeJson, private bool $downloads, private string $probeError, private int $downloadExit, private string $downloadError, private string $probeWarning) {}
+
+        public function run(MediaTool $tool, array $arguments, int $timeoutSeconds): MediaToolResult
+        {
+            $this->calls[] = ['tool' => $tool, 'arguments' => $arguments];
+
+            if ($tool === MediaTool::YtDlp && in_array('--dump-single-json', $arguments, true)) {
+                // No JSON: yt-dlp failing, by default as it does for a post
+                // with no video in it.
+                // A run that answered may still have warned on stderr.
+                return new MediaToolResult($this->probeJson === null ? 1 : 0, (string) $this->probeJson, $this->probeJson === null ? $this->probeError : $this->probeWarning);
+            }
+
+            if ($tool === MediaTool::YtDlp) {
+                $template = $arguments[array_search('-o', $arguments, true) + 1];
+
+                if ($this->downloads && $this->downloadExit === 0) {
+                    file_put_contents(str_replace('%(ext)s', 'mp4', $template), 'the video bytes');
+                }
+
+                return new MediaToolResult($this->downloadExit, '', $this->downloadError);
+            }
+
+            return acceptableFfprobeResult();
+        }
+    };
+
+    app()->instance(MediaToolRunner::class, $runner);
+
+    return $runner;
+}
+
+/**
+ * An upload whose contents a type check reads as the video or GIF it says
+ * it is — enough for validation; ffprobe itself is faked by the test.
+ */
+function fakeVideoUpload(string $name = 'clip.mp4'): UploadedFile
+{
+    $contents = str_ends_with($name, '.gif')
+        ? "GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;"
+        : "\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom".str_repeat("\x00", 64);
+
+    return UploadedFile::fake()->createWithContent($name, $contents);
+}
+
+/**
+ * The RATEGURU_REAL_FFMPEG tests' gate: skipped unless that flag is set (CI's
+ * PostgreSQL job sets it, with the pinned ffmpeg build installed), otherwise a
+ * fresh scratch directory for the test's files. Shared by every test file
+ * that runs the real ffmpeg/ffprobe.
+ */
+function requireRealFfmpeg(): string
+{
+    if (getenv('RATEGURU_REAL_FFMPEG') !== '1') {
+        test()->markTestSkipped('RATEGURU_REAL_FFMPEG=1 runs it: it needs ffmpeg and ffprobe on PATH');
+    }
+
+    $dir = sys_get_temp_dir().'/real-ffmpeg-'.bin2hex(random_bytes(6));
+    mkdir($dir, 0o755);
+
+    return $dir;
+}
+
+/** @param  list<string>  $arguments */
+function realFfmpeg(array $arguments): Process
+{
+    $process = new Process(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', ...$arguments], null, null, null, 120);
+    $process->run();
+
+    return $process;
+}
+
+/** @param  list<string>  $arguments */
+function makeWithRealFfmpeg(array $arguments): void
+{
+    $process = realFfmpeg($arguments);
+
+    expect($process->getExitCode())->toBe(0, $process->getErrorOutput());
+}
+
+/**
+ * A MediaToolRunner that runs nothing: it records every call — the tool, its
+ * arguments and its timeout — and answers each with the next queued result,
+ * or a clean exit with no output once the queue is empty. For tests of what
+ * the media pipeline asks ffmpeg/ffprobe and how it reads the answer; what
+ * the real tools do is covered by the RATEGURU_REAL_FFMPEG tests.
+ */
+final class RecordingMediaToolRunner implements MediaToolRunner
+{
+    /** @var list<array{tool: MediaTool, arguments: list<string>, timeout: int}> */
+    public array $calls = [];
+
+    /** @param  list<MediaToolResult|Closure(): MediaToolResult>  $results  a closure answers, after doing what happens meanwhile */
+    public function __construct(private array $results = []) {}
+
+    public function run(MediaTool $tool, array $arguments, int $timeoutSeconds): MediaToolResult
+    {
+        $this->calls[] = ['tool' => $tool, 'arguments' => $arguments, 'timeout' => $timeoutSeconds];
+
+        $next = array_shift($this->results);
+
+        return ($next instanceof Closure ? $next() : $next) ?? new MediaToolResult(0, '', '');
+    }
+}
+
+/**
+ * Binds a RecordingMediaToolRunner answering with $results, in order, and
+ * returns it so the test can read back what was run.
+ *
+ * @param  list<MediaToolResult|Closure(): MediaToolResult>  $results
+ */
+function bindRecordingMediaToolRunner(array $results = []): RecordingMediaToolRunner
+{
+    $runner = new RecordingMediaToolRunner($results);
+
+    app()->instance(MediaToolRunner::class, $runner);
+
+    return $runner;
 }
 
 /**
@@ -1639,6 +1909,49 @@ function restoreScratchDir(): string
     }
 
     return $dir;
+}
+
+/**
+ * A config file evaluated as a host without these environment variables
+ * would evaluate it — gone from $_SERVER, $_ENV and the process environment
+ * (getenv), every place Laravel's Env repository reads — and with $set given
+ * on top. Everything is put back afterwards, whatever the file did.
+ *
+ * @param  list<string>  $keys
+ * @param  array<string, string>  $set
+ * @return array<string, mixed>
+ */
+function configFileWithEnvironment(string $file, array $keys, array $set = []): array
+{
+    $saved = [];
+
+    foreach (array_unique([...$keys, ...array_keys($set)]) as $key) {
+        $saved[$key] = [$_SERVER[$key] ?? null, $_ENV[$key] ?? null, getenv($key)];
+        unset($_SERVER[$key], $_ENV[$key]);
+        putenv($key);
+    }
+
+    foreach ($set as $key => $value) {
+        $_SERVER[$key] = $_ENV[$key] = $value;
+    }
+
+    try {
+        return require base_path("config/{$file}.php");
+    } finally {
+        foreach ($saved as $key => [$server, $env, $put]) {
+            unset($_SERVER[$key], $_ENV[$key]);
+
+            if ($server !== null) {
+                $_SERVER[$key] = $server;
+            }
+            if ($env !== null) {
+                $_ENV[$key] = $env;
+            }
+            if ($put !== false) {
+                putenv("{$key}={$put}");
+            }
+        }
+    }
 }
 
 /**
@@ -8201,16 +8514,60 @@ function connectedAccountsUrl(): string
 }
 
 /**
- * Signs in as $user and presses Connect for $provider on the Connected
- * accounts card — the only start that lets a later callback attach an
- * identity to a signed-in account. Returns the test case for the callback.
+ * Signs in as $user, confirms it is them (RecentConfirmation) and presses
+ * Connect for $provider on the Connected accounts card — the only start that
+ * lets a later callback attach an identity to a signed-in account. Returns
+ * the test case for the callback.
  */
 function startConnectingProvider(User $user, string $provider): TestCase
 {
-    $test = test()->actingAs($user);
+    $test = test()->actingAs($user)->withSession(recentlyConfirmedSession());
     $test->post(route('profile.connected-accounts.store', ['provider' => $provider]))->assertRedirect();
 
     return $test;
+}
+
+/** Makes every mail fail to send, as a mail server that is down does. */
+function useFailingMailServer(): void
+{
+    Mail::extend('failing', fn () => new class extends AbstractTransport
+    {
+        protected function doSend(SentMessage $message): void
+        {
+            throw new TransportException('The mail server is down.');
+        }
+
+        public function __toString(): string
+        {
+            return 'failing';
+        }
+    });
+    config(['mail.mailers.failing' => ['transport' => 'failing'], 'mail.default' => 'failing']);
+}
+
+/**
+ * Switches Google and Facebook sign-in on or off in Project settings, as an
+ * administrator does.
+ *
+ * @param  array<string, bool>  $providers
+ */
+function switchSignInProviders(array $providers): void
+{
+    (ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create())
+        ->update(['sign_in_providers' => $providers]);
+    app(ProjectSettingsManager::class)->flush();
+}
+
+/**
+ * The session of someone who confirmed a moment ago that they hold the
+ * account (RecentConfirmation): the changes that ask for that proof go
+ * through with it.
+ *
+ * @return array<string, int>
+ */
+function recentlyConfirmedSession(): array
+{
+    return [RecentConfirmation::SESSION_KEY => now()->getTimestamp()];
 }
 
 /**
@@ -8340,8 +8697,41 @@ function waitForScript(mixed $page, string $expression, mixed $expected = true, 
 
     $outcome = "[{$expression}] did not become ".var_export($expected, true)." within {$timeoutSeconds}s";
 
+    if ($scriptError !== null || $actual !== $expected) {
+        $outcome .= waitForScriptDiagnosis($page);
+    }
+
     expect($scriptError)->toBeNull("{$outcome}: {$scriptError}");
     expect($actual)->toBe($expected, $outcome);
+}
+
+/**
+ * What a page that never reached its state can still tell about itself, for
+ * waitForScript()'s failure: which of the site's scripts and stylesheets never
+ * loaded (watchBrowserJavaScriptErrors() keeps them on the page), and a
+ * screenshot under tests/Browser/Screenshots, which CI uploads when the job
+ * fails. Nothing it reads can hide the failure it explains.
+ */
+function waitForScriptDiagnosis(mixed $page): string
+{
+    $diagnosis = '';
+
+    try {
+        $failed = $page->script("(window.__rgFailedLoads ?? []).join(', ')");
+        $diagnosis .= is_string($failed) && $failed !== '' ? "; never loaded: {$failed}" : '; every script and stylesheet loaded';
+    } catch (Throwable) {
+        $diagnosis .= '; the page could not be read';
+    }
+
+    try {
+        $name = 'wait-'.Str::slug(Str::limit((string) test()->name(), 80, '')).'-'.substr(md5((string) microtime(true)), 0, 6);
+        $page->screenshot(true, $name);
+        $diagnosis .= "; screenshot tests/Browser/Screenshots/{$name}.png";
+    } catch (Throwable) {
+        // A page that cannot be drawn is already said by the failure itself.
+    }
+
+    return $diagnosis;
 }
 
 /**
@@ -8415,6 +8805,37 @@ function keepBodilessResponsesOffKeepAliveConnections(Application $app): void
 }
 
 /**
+ * Forgets what each request kept, once it is done, for the rest of the test:
+ * - the container's scoped instances (TrafficArrival, SignupOrigin, the
+ *   project settings, the log context);
+ * - Livewire's state, and what the packages that hook into it kept: Filament's
+ *   panel origin check, Livewire's persistent middleware.
+ *
+ * The browser plugin serves every request in this one process and container.
+ * It flushes Livewire's state as it starts on a request, then lets its event
+ * loop run before handling it. Another request waiting meanwhile, such as a
+ * live preview frame's own Livewire update, is handled whole inside that turn.
+ *
+ * What that request kept was still there for the first one. Filament's
+ * ValidatePanelOrigin then compared an admin page's update with the public
+ * frame's context and answered 404, which Livewire draws over the page as its
+ * error modal. A server that gives each request a process of its own never
+ * keeps any of this.
+ *
+ * Forgotten as the request terminates, after its terminable middleware and
+ * deferred callbacks, as Octane does. What each request sets again for itself
+ * stays as the last one left it: the current panel and tenant, the auth
+ * guard's user, the URL generator.
+ */
+function forgetRequestStateAfterEachRequest(Application $app): void
+{
+    $app->terminating(function () use ($app): void {
+        Livewire::flushState();
+        $app->forgetScopedInstances();
+    });
+}
+
+/**
  * Collects every uncaught JavaScript error, unhandled promise rejection and
  * console.error() call of any page served to the browser, for the rest of the
  * test. Alpine and Livewire report what they catch through console.error(),
@@ -8463,6 +8884,21 @@ function watchBrowserJavaScriptErrors(Application $app): ArrayObject
             };
 
             window.addEventListener('error', (event) => report('error', event.message, `${event.filename}:${event.lineno}:${event.colno}`));
+
+            // A script or stylesheet of this site that never loaded — a request
+            // the network dropped — named for what it is: the ReferenceErrors
+            // that follow it would not say which file was missing. A failed
+            // load does not bubble, so it is caught on its way down; it is
+            // also kept on the page for waitForScript() to read when it gives up.
+            window.addEventListener('error', (event) => {
+                const target = event.target;
+                const url = target instanceof HTMLScriptElement ? target.src : (target instanceof HTMLLinkElement && target.rel === 'stylesheet' ? target.href : '');
+
+                if (url !== '' && new URL(url, location.href).origin === location.origin) {
+                    (window.__rgFailedLoads ??= []).push(url);
+                    report('failed load', 'did not load', url);
+                }
+            }, true);
             window.addEventListener('unhandledrejection', (event) => report('unhandledrejection', event.reason?.stack ?? event.reason?.message ?? event.reason, ''));
 
             const consoleError = console.error;
@@ -8792,6 +9228,18 @@ function rightToLeftLocales(): array
 }
 
 /**
+ * The installed languages besides English read left to right, in config
+ * order: an ordinary language beside a right-to-left one, in a test about
+ * direction.
+ *
+ * @return list<string>
+ */
+function leftToRightTranslatedLocales(): array
+{
+    return array_values(array_diff(translatedLocales(), rightToLeftLocales()));
+}
+
+/**
  * The languages a behaviour test runs for when only data differs from one
  * language to the next: the default, which every other language is checked
  * against; the first translated language, an ordinary one; and every language
@@ -8957,6 +9405,48 @@ function postWithVariants(array $variantDimensionsByName): Post
 
     return Post::factory()->published()->create(['image_asset_id' => $asset->id])
         ->load('imageAsset.variants');
+}
+
+/**
+ * A Ready video's asset on the public disk with the named variants — the
+ * poster's pictures and the renditions — and no post: what a Content Studio
+ * draft holds once processed. videoPostWithPosterVariants() puts it in a post.
+ */
+function videoAssetWithPosterVariants(array $attributes = [], MediaVariantName ...$names): MediaAsset
+{
+    $asset = MediaAsset::factory()->postImage()->dimensions(1080, 1920)->create($attributes + [
+        'media_type' => MediaType::Video,
+        'mime_type' => 'video/mp4',
+        'extension' => 'mp4',
+        'has_audio' => true,
+        'duration_ms' => 15_000,
+        'path' => 'media/post-videos/2026/11/'.Str::uuid().'.mp4',
+    ]);
+    Storage::disk('public')->put($asset->path, 'mp4');
+
+    foreach ($names as $name) {
+        $video = in_array($name, [MediaVariantName::Video720, MediaVariantName::Video480], true);
+        // A rendition has no image specification to be made from.
+        $variant = ($video ? MediaVariant::factory() : MediaVariant::factory()->named($name))->create([
+            'media_asset_id' => $asset->id,
+            'width' => $name === MediaVariantName::Video480 ? 480 : ($video ? 720 : 640),
+            'height' => $name === MediaVariantName::Video480 ? 852 : ($video ? 1280 : 1138),
+            ...($video ? ['name' => $name, 'mime_type' => 'video/mp4', 'extension' => 'mp4', 'path' => preg_replace('/\.mp4$/', '', $asset->path).'/'.$name->value.'.mp4'] : []),
+        ]);
+        Storage::disk('public')->put($variant->path, $video ? 'mp4' : 'webp');
+    }
+
+    return $asset->load('variants');
+}
+
+/**
+ * A published video post whose asset is its MP4 master (on disk), with these
+ * variants — poster image variants, video renditions — each on disk too.
+ * $attributes override the asset's (media_type, has_audio, status, ...).
+ */
+function videoPostWithPosterVariants(array $attributes = [], MediaVariantName ...$names): Post
+{
+    return Post::factory()->published()->create(['image_asset_id' => videoAssetWithPosterVariants($attributes, ...$names)->id])->load('imageAsset.variants');
 }
 
 /** The public URL of one of a postWithVariants() post's variants. */
@@ -10102,7 +10592,7 @@ function provisionWriteStubs(string $scratch): void
     // both what was asked and what was never asked.
     foreach ([
         'runtime-installer', 'operations-installer', 'perimeter-installer',
-        'public-storage-installer', 'mail-capture-installer', 'verify-mail-capture',
+        'media-fetch-installer', 'public-storage-installer', 'mail-capture-installer', 'verify-mail-capture',
         'nightwatch-installer', 'mail-signing-installer', 'mail-gateway-installer',
     ] as $child) {
         provisionWriteStub($scratch.'/bin/'.$child, <<<'STUB'
@@ -10350,7 +10840,7 @@ function provisionFixture(string $scratch, array $options = []): array
     // operation did.
     foreach ([
         'runtime-installer', 'operations-installer', 'perimeter-installer',
-        'public-storage-installer', 'mail-capture-installer', 'verify-mail-capture',
+        'media-fetch-installer', 'public-storage-installer', 'mail-capture-installer', 'verify-mail-capture',
         'nightwatch-installer',
     ] as $child) {
         touch($scratch.'/toggles/'.$child.'-compliant');
@@ -10414,6 +10904,7 @@ function provisionFixture(string $scratch, array $options = []): array
         'RATEGURU_BOOTSTRAPSVC_HOSTLAYOUT_INSTALLER_BIN' => $repo.'/infrastructure/scripts/install-bootstrap-host-layout',
         'RATEGURU_BOOTSTRAPSVC_OPERATIONS_INSTALLER_BIN' => $scratch.'/bin/operations-installer',
         'RATEGURU_BOOTSTRAPSVC_PERIMETER_INSTALLER_BIN' => $scratch.'/bin/perimeter-installer',
+        'RATEGURU_BOOTSTRAPSVC_MEDIA_FETCH_INSTALLER_BIN' => $scratch.'/bin/media-fetch-installer',
         'RATEGURU_BOOTSTRAPSVC_PUBLIC_STORAGE_INSTALLER_BIN' => $scratch.'/bin/public-storage-installer',
         'RATEGURU_BOOTSTRAPSVC_NIGHTWATCH_INSTALLER_BIN' => $scratch.'/bin/nightwatch-installer',
         'RATEGURU_BOOTSTRAPSVC_MAIL_CAPTURE_INSTALLER_BIN' => $scratch.'/bin/mail-capture-installer',
@@ -11659,11 +12150,15 @@ function bsvcCleanup(string $dir): void
  * @param  array<string, string>  $env
  * @return array{0: int, 1: string}
  */
-function bsvcRun(array $arguments, array $env): array
+/**
+ * Runs the installer — the shipped one, or the copy at $script, for a test
+ * that needs the committed sources beside it changed.
+ */
+function bsvcRun(array $arguments, array $env, ?string $script = null): array
 {
     $descriptors = [1 => ['pipe', 'w'], 2 => ['redirect', 1]];
     $process = proc_open(
-        array_merge(['bash', bsvcScript()], $arguments),
+        array_merge(['bash', $script ?? bsvcScript()], $arguments),
         $descriptors,
         $pipes,
         null,
@@ -11861,7 +12356,7 @@ function bsvcWriteStubs(string $scratch): void
     // a running apply.
     foreach ([
         'runtime-installer', 'hostlayout-installer', 'operations-installer',
-        'perimeter-installer', 'public-storage-installer', 'mail-capture-installer',
+        'perimeter-installer', 'media-fetch-installer', 'public-storage-installer', 'mail-capture-installer',
         'verify-mail-capture', 'nightwatch-installer', 'mail-signing-installer',
         'mail-gateway-installer',
     ] as $child) {
@@ -12157,7 +12652,7 @@ function bsvcFixture(string $scratch, array $options = []): array
 
         foreach ([
             'runtime-installer', 'hostlayout-installer', 'operations-installer',
-            'perimeter-installer', 'public-storage-installer', 'verify-mail-capture',
+            'perimeter-installer', 'media-fetch-installer', 'public-storage-installer', 'verify-mail-capture',
             'nightwatch-installer', 'mail-signing-installer', 'mail-gateway-installer',
         ] as $child) {
             touch($scratch.'/toggles/'.$child.'-compliant');
@@ -12190,6 +12685,7 @@ function bsvcFixture(string $scratch, array $options = []): array
         'RATEGURU_BOOTSTRAPSVC_HOSTLAYOUT_INSTALLER_BIN' => $scratch.'/bin/hostlayout-installer',
         'RATEGURU_BOOTSTRAPSVC_OPERATIONS_INSTALLER_BIN' => $scratch.'/bin/operations-installer',
         'RATEGURU_BOOTSTRAPSVC_PERIMETER_INSTALLER_BIN' => $scratch.'/bin/perimeter-installer',
+        'RATEGURU_BOOTSTRAPSVC_MEDIA_FETCH_INSTALLER_BIN' => $scratch.'/bin/media-fetch-installer',
         'RATEGURU_BOOTSTRAPSVC_PUBLIC_STORAGE_INSTALLER_BIN' => $scratch.'/bin/public-storage-installer',
         'RATEGURU_BOOTSTRAPSVC_NIGHTWATCH_INSTALLER_BIN' => $scratch.'/bin/nightwatch-installer',
         'RATEGURU_BOOTSTRAPSVC_MAIL_CAPTURE_INSTALLER_BIN' => $scratch.'/bin/mail-capture-installer',
@@ -12736,18 +13232,23 @@ function visitTranslationCenter(string $url, int $width, int $height): mixed
 {
     $page = visit($url)->resize($width, $height);
 
+    // Said by what is not ready yet, so a page that never gets there fails naming it.
     waitForScript($page, <<<'JS'
         (async () => {
             if (! document.querySelector('.rg-admin-translation-center')?._x_dataStack) {
-                return false
+                return 'Alpine has not started the screen'
             }
 
             // A tick asked for now runs after the one init() asked for.
             await Alpine.nextTick()
 
-            return document.querySelector('[x-cloak]') === null && document.fonts.status === 'loaded'
+            if (document.querySelector('[x-cloak]') !== null) {
+                return 'an x-cloak element is still hidden'
+            }
+
+            return document.fonts.status === 'loaded' ? 'ready' : 'the fonts are still loading'
         })()
-    JS);
+    JS, 'ready');
 
     return $page;
 }
@@ -14868,6 +15369,7 @@ function screenedSignUp(array $overrides = [], string $page = '/register'): arra
         'email' => 'new@example.com',
         'password' => 'password',
         'password_confirmation' => 'password',
+        'age_terms' => '1',
         RegistrationFormStamp::FIELD => $stamp[1] ?? null,
         ScreenRegistrationAction::HONEYPOT_FIELD => '',
     ], $overrides);
@@ -15267,6 +15769,26 @@ function installGeoDatabase(string $edition = 'geolite2_city', string $fixture =
 }
 
 /**
+ * Puts the network lists in service beside the networks' database: the
+ * hosting and VPN networks by ASN, and iCloud Private Relay's addresses as
+ * CIDR ranges — written as the update writes them (HostingAsnList,
+ * AddressRanges). MaxMind's ASN test database, installed with
+ * installGeoDatabase('dbip_asn_lite', 'GeoLite2-ASN-Test.mmdb'), names among
+ * others 1.128.0.0/11 AS1221 (Telstra), 12.81.92.0/22 AS7018 (AT&T) and
+ * 2600:6000::/20 AS237.
+ *
+ * @param  list<int>  $hostingAsns
+ * @param  list<string>  $relayRanges
+ */
+function installNetworkLists(array $hostingAsns = [], array $relayRanges = []): void
+{
+    $root = test()->geoDirectory ?? geoDirectory();
+    File::ensureDirectoryExists($root.'/networks');
+    file_put_contents($root.'/networks/hosting.list', HostingAsnList::encode($hostingAsns));
+    file_put_contents($root.'/networks/relay.list', AddressRanges::encode(AddressRanges::parse(implode("\n", $relayRanges))));
+}
+
+/**
  * A tar archive of the given files, as npm packs a package: ustar headers of
  * 512 bytes, each file padded to the block, two empty blocks at the end.
  *
@@ -15319,7 +15841,7 @@ const DESKTOP_CHROME_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) App
 function clickOn(string $path, string $token = 'browserAbrowserAbrowserAbrowserAbrowserA', array $headers = []): TestResponse
 {
     return test()->withCookie((string) config('games.visitor_cookie.name'), $token)
-        ->withHeaders(['User-Agent' => DESKTOP_CHROME_USER_AGENT, 'Accept-Language' => 'en-GB', 'Sec-CH-UA' => '"Chromium";v="131"', ...$headers])
+        ->withHeaders(['User-Agent' => DESKTOP_CHROME_USER_AGENT, 'Accept-Language' => 'en-GB', 'Sec-CH-UA' => '"Chromium";v="131"', 'Sec-Fetch-Mode' => 'navigate', 'Sec-Fetch-Dest' => 'document', ...$headers])
         ->get($path);
 }
 
@@ -15770,11 +16292,14 @@ function paidImpressionsIn(string $country, TrafficSource $source, string $day, 
  * many of them opening the page, and the first so many starting the game —
  * of the campaign, site or zone the attributes give.
  */
-function reachedVisits(TrafficSource $source, string $day, int $visits, int $opened = 0, int $started = 0, array $attributes = []): void
+function reachedVisits(TrafficSource $source, string $day, int $visits, int $opened = 0, int $started = 0, array $attributes = [], int $seen = 0, int $engaged = 0, int $measured = 0): void
 {
     TrafficVisit::factory()->count($visits)->sequence(fn ($sequence): array => [
         'opened_at' => $sequence->index < $opened ? $day.' 10:01:00' : null,
         'started_at' => $sequence->index < $started ? $day.' 10:02:00' : null,
+        'measured_at' => $sequence->index < max($measured, $seen, $engaged) ? $day.' 10:01:03' : null,
+        'seen_at' => $sequence->index < $seen ? $day.' 10:01:03' : null,
+        'engaged_at' => $sequence->index < $engaged ? $day.' 10:01:05' : null,
     ])->create(['source_id' => $source->id, 'network_day' => $day, 'arrived_at' => $day.' 10:00:00', ...$attributes]);
 }
 
@@ -15786,4 +16311,90 @@ function reachedVisits(TrafficSource $source, string $day, int $visits, int $ope
 function accountCreditedKeysMigration(): object
 {
     return require database_path('migrations/2026_11_22_120000_add_credited_keys_to_account_attributions_table.php');
+}
+
+/**
+ * A video post waiting for its media, whose asset is now in $status — a GIF
+ * with MediaType::Animation — with the post's own $attributes on top.
+ *
+ * @return array{0: Post, 1: MediaAsset}
+ */
+function draftVideoPost(User $author, MediaStatus $status, MediaType $type = MediaType::Video, array $attributes = []): array
+{
+    $asset = MediaAsset::factory()->create([
+        'owner_user_id' => $author->id,
+        'media_type' => $type,
+        'status' => $status,
+    ]);
+    $post = Post::factory()->for($author)->create([
+        'status' => PostStatus::Draft,
+        'published_at' => null,
+        'image_asset_id' => $asset->id,
+        ...$attributes,
+    ]);
+
+    return [$post, $asset];
+}
+
+/**
+ * Classifiers bound and configured, in order, under $binding => [classifier,
+ * mode] — or [classifier, mode, true] for one that cascades (asked only while
+ * the active ones before it have not made the asset NSFW).
+ *
+ * @param  array<string, array{0: MediaContentClassifier, 1: string, 2?: bool}>  $classifiers
+ */
+function configureClassifiers(array $classifiers): void
+{
+    $entries = [];
+
+    foreach ($classifiers as $binding => $entry) {
+        app()->instance($binding, $entry[0]);
+        $entries[] = ['classifier' => $binding, 'mode' => $entry[1], ...(($entry[2] ?? false) ? ['cascade' => true] : [])];
+    }
+
+    config(['media.classification.classifiers' => $entries]);
+}
+
+/**
+ * A content classifier answering $scores for every asset, or failing with
+ * $failure, and counting the frames it was shown — for the tests of
+ * recording and queueing classifications.
+ */
+function standInClassifier(array $scores = [], ?Throwable $failure = null, string $name = 'stand-in'): MediaContentClassifier
+{
+    return new class($scores, $failure, $name) implements MediaContentClassifier
+    {
+        /** @var list<int> how many frames each call was shown */
+        public array $shown = [];
+
+        /** @var array<string, bool> each frame's file, and whether it was there when shown */
+        public array $files = [];
+
+        public function __construct(private array $scores, private ?Throwable $failure, private string $name) {}
+
+        public function name(): string
+        {
+            return $this->name;
+        }
+
+        public function modelVersion(): ?string
+        {
+            return 'v1';
+        }
+
+        public function classify(ClassificationInput $input): ClassificationResult
+        {
+            $this->shown[] = count($input->frames);
+
+            foreach ($input->frames as $frame) {
+                $this->files[$frame->path] = is_file($frame->path);
+            }
+
+            if ($this->failure !== null) {
+                throw $this->failure;
+            }
+
+            return new ClassificationResult($this->scores, [['at_ms' => 2000, 'scores' => $this->scores]], ['label' => 'Explicit'], 85, 1000);
+        }
+    };
 }

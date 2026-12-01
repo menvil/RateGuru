@@ -112,8 +112,8 @@ final class OpenTrafficVisitAction
      * The visit the arriving page's steps are credited to, recorded or opened
      * as the arrival asks.
      *
-     * @param  array{visit?: int, channel?: string, origin?: string|null, slug?: string|null, result?: bool, route?: string|null, path?: string, host?: string|null, post?: int, tags?: array<string, string>}  $arrival
-     * @param  array{capture: bool, site: bool}  $flags
+     * @param  array{visit?: int, channel?: string, origin?: string|null, slug?: string|null, result?: bool, route?: string|null, path?: string, host?: string|null, post?: int, tags?: array<string, string>, page_flags?: int}  $arrival
+     * @param  array{capture: bool, site: bool, presence: bool}  $flags
      */
     private function credit(array $arrival, array $flags, string $browserHash, ?int $userId, ?int $gameId, ?int $versionId, VisitorSignals $signals, CarbonImmutable $now): ?int
     {
@@ -199,7 +199,7 @@ final class OpenTrafficVisitAction
      * A new unpaid visit: of the session the given visit is in, carrying where
      * that session came from, or — with none — the first of its own.
      *
-     * @param  array{visit?: int, channel?: string, origin?: string|null, slug?: string|null, result?: bool, route?: string|null, path?: string, host?: string|null, post?: int, tags?: array<string, string>}  $arrival
+     * @param  array{visit?: int, channel?: string, origin?: string|null, slug?: string|null, result?: bool, route?: string|null, path?: string, host?: string|null, post?: int, tags?: array<string, string>, page_flags?: int}  $arrival
      */
     private function record(
         array $arrival,
@@ -253,7 +253,9 @@ final class OpenTrafficVisitAction
                 'price_set_id' => $prices->id,
                 'country_group' => $group['key'],
                 'worth_percent' => $group['percent'],
-                'bot_flags' => $signals->botFlags,
+                // The page's own request may have shown more than this call does: drawn inside a frame (BotSignals::ofPage()).
+                'bot_flags' => $signals->botFlags | ((int) ($arrival['page_flags'] ?? 0) & BotSignals::NOT_A_PAGE),
+                'asn' => $signals->network->asn,
                 'arrived_at' => $now,
                 'network_day' => $now->setTimezone('UTC')->format('Y-m-d'),
                 'last_seen_at' => $now,

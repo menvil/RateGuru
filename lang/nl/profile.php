@@ -14,6 +14,8 @@ return [
     'followers' => 'Volgers',
     'following' => 'Volgend',
     'no_posts' => 'Nog geen gepubliceerde berichten',
+    'processing_videos' => 'Video\'s in verwerking',
+    'processing_video' => 'Wordt verwerkt',
     'no_posts_description' => 'Deze gebruiker heeft nog geen berichten gepubliceerd.',
     'no_activity' => 'Nog geen activiteit',
     'activity_private' => 'De activiteit van deze gebruiker is privé.',
@@ -33,6 +35,7 @@ return [
         'title' => 'Profielgegevens',
         'description' => 'Werk de profielgegevens en het e-mailadres van je account bij.',
         'email_unverified' => 'Je e-mailadres is nog niet geverifieerd.',
+        'email_changed_meanwhile' => 'Je e-mailadres is gewijzigd in een ander tabblad of een andere sessie. Laad de pagina opnieuw om het te zien voordat je opslaat.',
         'resend_verification' => 'Klik hier om de verificatie-e-mail opnieuw te versturen.',
         'verification_sent' => 'Er is een nieuwe verificatielink naar je e-mailadres verzonden.',
     ],
@@ -75,5 +78,6 @@ return [
         'unavailable' => 'Inloggen met :provider is momenteel uitgeschakeld.',
         'not_connected_error' => ':provider is niet gekoppeld aan je account.',
         'last_method_error' => ':provider is de enige manier om in te loggen op je account. Stel eerst een wachtwoord in of koppel een ander account.',
+        'confirm_email_first' => 'Bevestig je e-mailadres om Google of Facebook te koppelen.',
     ],
 ];

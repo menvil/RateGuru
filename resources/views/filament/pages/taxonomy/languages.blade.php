@@ -25,9 +25,9 @@
             @foreach ($chips as $chip)
                 <li class="rg-admin-taxonomy__translation">
                     <span class="rg-admin-taxonomy__translation-flag" aria-hidden="true">{{ $chip['flag'] }}</span>
-                    <span class="rg-admin-taxonomy__translation-language" lang="{{ $chip['code'] }}">{{ $chip['native'] }}</span>
+                    <span class="rg-admin-taxonomy__translation-language" lang="{{ $chip['code'] }}" dir="{{ $chip['direction'] }}">{{ $chip['native'] }}</span>
                     @if ($chip['value'] !== null)
-                        <span class="rg-admin-taxonomy__translation-value" lang="{{ $chip['code'] }}" title="{{ $chip['value'] }}">{{ $chip['value'] }}</span>
+                        <span class="rg-admin-taxonomy__translation-value" lang="{{ $chip['code'] }}" dir="{{ $chip['direction'] }}" title="{{ $chip['value'] }}">{{ $chip['value'] }}</span>
                     @else
                         <span class="rg-admin-taxonomy__translation-value rg-admin-taxonomy__translation-value--fallback">
                             {{ $reference === '' ? 'Not translated yet' : 'English fallback: '.$reference }}

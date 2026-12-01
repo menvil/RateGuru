@@ -14,6 +14,8 @@ return [
     'followers' => 'Følgere',
     'following' => 'Følger',
     'no_posts' => 'Ingen publiserte innlegg ennå',
+    'processing_videos' => 'Videoer som behandles',
+    'processing_video' => 'Behandles',
     'no_posts_description' => 'Denne brukeren har ikke publisert noen innlegg ennå.',
     'no_activity' => 'Ingen aktivitet ennå',
     'activity_private' => 'Aktiviteten til denne brukeren er privat.',
@@ -33,6 +35,7 @@ return [
         'title' => 'Profilinformasjon',
         'description' => 'Oppdater profilinformasjonen og e-postadressen til kontoen din.',
         'email_unverified' => 'E-postadressen din er ikke bekreftet.',
+        'email_changed_meanwhile' => 'E-postadressen din ble endret i en annen fane eller økt. Last inn siden på nytt for å se den før du lagrer.',
         'resend_verification' => 'Klikk her for å sende bekreftelses-e-posten på nytt.',
         'verification_sent' => 'En ny bekreftelseslenke er sendt til e-postadressen din.',
     ],
@@ -75,5 +78,6 @@ return [
         'unavailable' => 'Innlogging med :provider er slått av for øyeblikket.',
         'not_connected_error' => ':provider er ikke koblet til kontoen din.',
         'last_method_error' => ':provider er den eneste måten å logge inn på kontoen din. Angi et passord eller koble til en annen konto først.',
+        'confirm_email_first' => 'Bekreft e-postadressen din for å koble til Google eller Facebook.',
     ],
 ];

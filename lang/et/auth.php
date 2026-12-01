@@ -33,6 +33,10 @@ return [
         'action' => 'Registreeru',
         'refused' => 'Registreerimist ei õnnestunud lõpetada. Proovi hiljem uuesti.',
         'javascript_required' => 'Turvakontroll ei laadinud. Registreerimise lõpetamiseks lülita JavaScript sisse või laadi leht uuesti.',
+        'age_terms' => 'Olen vähemalt 18-aastane ja nõustun :terms ja :privacy.',
+        'age_terms_required' => 'Kinnita, et oled vähemalt 18-aastane ja nõustud kasutustingimuste ja privaatsuspoliitikaga.',
+        'terms_link' => 'kasutustingimustega',
+        'privacy_link' => 'privaatsuspoliitikaga',
     ],
 
     'divider' => 'või',
@@ -52,6 +56,14 @@ return [
         'action' => 'Kinnita',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Sinu turvalisuse huvides kinnita, et see oled sina: logi uuesti sisse kontoga, mis on sinu profiiliga ühendatud.',
+        'continue_with' => 'Jätka teenusega :provider',
+        'mismatch' => 'See :provider konto ei ole see, mis on sinu profiiliga ühendatud.',
+        'no_method' => 'Sinu kontol pole parooli ega sisselogimisviisi, mis praegu töötaks. Määra esmalt parool — saadame sulle lingi e-postiga.',
+        'confirmed' => 'Kinnitatud. Võid nüüd jätkata.',
+    ],
+
     'verify_email' => [
         'intro' => 'Täname registreerumast! Enne alustamist kinnita palun oma e-posti aadress, klõpsates lingil, mille sulle just e-postiga saatsime. Kui sa e-kirja ei saanud, saadame meelsasti uue.',
         'link_sent' => 'Sinu praegusele e-posti aadressile saadeti uus kinnituslink.',
@@ -64,6 +76,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Logi sisse teenusega :provider',
+        'age_terms' => 'Jätkates kinnitad, et oled vähemalt 18-aastane ja nõustud :terms ja :privacy.',
         'unavailable' => 'Sisselogimine teenusega :provider pole praegu saadaval.',
         'unavailable_notice' => 'Sisselogimine teenusega :provider on välja lülitatud. Kui logisid varem sisse teenusega :provider, määra oma kontole parool — saadame sulle e-postiga lingi.',
         'unavailable_set_password' => 'Määra parool',
@@ -78,5 +91,6 @@ return [
         'provider_already_linked' => 'Sinu konto on juba ühendatud teise :provider kontoga.',
         'pending_link' => 'Selle e-posti aadressiga konto on juba olemas. Logi sisse samamoodi nagu varem — parooliga või mõne teise sotsiaalmeedia kontoga — ja sinu :provider konto ühendatakse automaatselt.',
         'password_removed' => 'Sinu e-post on kinnitatud teenuse :provider kaudu. Sellele e-posti aadressile varem määratud parool eemaldati — uue saad määrata oma profiilis.',
+        'address_unconfirmed' => 'Kinnita esmalt oma e-posti aadress ja seejärel ühenda :provider.',
     ],
 ];

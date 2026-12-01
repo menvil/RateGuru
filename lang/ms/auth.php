@@ -33,6 +33,10 @@ return [
         'action' => 'Daftar',
         'refused' => 'Kami tidak dapat melengkapkan pendaftaran anda. Sila cuba lagi kemudian.',
         'javascript_required' => 'Semakan keselamatan tidak dimuatkan. Hidupkan JavaScript atau muat semula halaman untuk melengkapkan pendaftaran.',
+        'age_terms' => 'Saya berumur 18 tahun atau lebih, dan saya menerima :terms dan :privacy.',
+        'age_terms_required' => 'Sahkan bahawa anda berumur 18 tahun atau lebih dan menerima Terma Penggunaan dan Dasar Privasi.',
+        'terms_link' => 'Terma Penggunaan',
+        'privacy_link' => 'Dasar Privasi',
     ],
 
     'divider' => 'atau',
@@ -52,6 +56,14 @@ return [
         'action' => 'Sahkan',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Demi keselamatan anda, sahkan bahawa ini memang anda: log masuk semula dengan akaun yang disambungkan ke profil anda.',
+        'continue_with' => 'Teruskan dengan :provider',
+        'mismatch' => 'Akaun :provider itu bukan akaun yang disambungkan ke profil anda.',
+        'no_method' => 'Akaun anda tiada kata laluan dan tiada cara log masuk yang berfungsi sekarang. Tetapkan kata laluan dahulu — kami akan menghantar pautan melalui e-mel.',
+        'confirmed' => 'Disahkan. Anda boleh teruskan sekarang.',
+    ],
+
     'verify_email' => [
         'intro' => 'Terima kasih kerana mendaftar! Sebelum bermula, bolehkah anda mengesahkan alamat e-mel anda dengan mengklik pautan yang baru kami hantar kepada anda? Jika anda tidak menerima e-mel itu, kami dengan senang hati akan menghantar yang lain.',
         'link_sent' => 'Pautan pengesahan baharu telah dihantar ke alamat e-mel semasa anda.',
@@ -64,6 +76,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Log masuk dengan :provider',
+        'age_terms' => 'Dengan meneruskan, anda mengesahkan bahawa anda berumur 18 tahun atau lebih dan menerima :terms dan :privacy.',
         'unavailable' => 'Log masuk dengan :provider tidak tersedia buat masa ini.',
         'unavailable_notice' => 'Log masuk dengan :provider telah dimatikan. Jika anda pernah log masuk dengan :provider, tetapkan kata laluan untuk akaun anda — kami akan menghantar pautan melalui e-mel.',
         'unavailable_set_password' => 'Tetapkan kata laluan',
@@ -78,5 +91,6 @@ return [
         'provider_already_linked' => 'Akaun anda sudah disambungkan ke akaun :provider yang lain.',
         'pending_link' => 'Alamat e-mel ini sudah mempunyai akaun. Log masuk seperti sebelum ini — dengan kata laluan anda atau akaun sosial lain — dan akaun :provider anda akan disambungkan secara automatik.',
         'password_removed' => 'E-mel anda telah disahkan melalui :provider. Kata laluan yang pernah ditetapkan untuk alamat e-mel ini telah dialih keluar — anda boleh menetapkan yang baharu dalam profil anda.',
+        'address_unconfirmed' => 'Sahkan alamat e-mel anda dahulu, kemudian sambungkan :provider.',
     ],
 ];

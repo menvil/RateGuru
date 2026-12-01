@@ -5,6 +5,8 @@ use App\Http\Controllers\Games\GameResultController;
 use App\Http\Controllers\Games\PlayGamePageController;
 use App\Http\Controllers\Games\ShareGameResultController;
 use App\Http\Controllers\Locale\ChangeLocaleController;
+use App\Http\Controllers\Moderation\WithdrawnMediaController;
+use App\Http\Controllers\Privacy\MeasurementChoiceController;
 use App\Http\Controllers\Profile\ConnectedAccountController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Sharing\SharePostController;
@@ -25,6 +27,7 @@ use App\Models\Post;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
 use App\Models\User;
+use App\Services\Media\MediaLifecycleService;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/locale', ChangeLocaleController::class)->name('locale.change')->middleware('throttle:10,1');
@@ -78,9 +81,20 @@ Route::get('/games/{game}/preview', PreviewGame::class)
     ->middleware(['auth', 'can:manage-games'])
     ->name('games.preview');
 
+// The picture of a post a moderator took out of view, for moderators alone:
+// off the public disk, so its public address no longer answers.
+Route::get('/moderation/withdrawn-media/{path}', WithdrawnMediaController::class)
+    ->where('path', preg_quote(MediaLifecycleService::WITHDRAWN_DIRECTORY, '#').'/.+')
+    ->middleware(['auth', 'can:moderate-content'])
+    ->name('moderation.withdrawn-media');
+
 Route::get('/about', [StaticPageController::class, 'about'])->name('pages.about');
 Route::get('/privacy', [StaticPageController::class, 'privacy'])->name('pages.privacy');
 Route::get('/terms', [StaticPageController::class, 'terms'])->name('pages.terms');
+Route::get('/cookies', [StaticPageController::class, 'cookies'])->name('pages.cookies');
+Route::post('/cookies/measurement', MeasurementChoiceController::class)->name('pages.cookies.measurement')->middleware('throttle:30,1');
+Route::get('/guidelines', [StaticPageController::class, 'guidelines'])->name('pages.guidelines');
+Route::get('/copyright', [StaticPageController::class, 'copyright'])->name('pages.copyright');
 Route::get('/contact', [StaticPageController::class, 'contact'])->name('pages.contact');
 Route::post('/contact', SubmitContactMessageController::class)
     ->middleware('throttle:5,1')
@@ -123,7 +137,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     // Limited, as it checks the current password when the email changes.
     Route::patch('/profile', [ProfileController::class, 'update'])->middleware('throttle:6,1,profile-update')->name('profile.update');
-    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    // Limited, as it checks the password, or the address of an account without one.
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->middleware('throttle:6,1,profile-destroy')->name('profile.destroy');
 
     Route::post('/profile/connected-accounts/{provider}', [ConnectedAccountController::class, 'store'])
         ->whereIn('provider', SocialProvider::values())

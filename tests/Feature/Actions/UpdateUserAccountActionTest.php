@@ -41,6 +41,21 @@ it('saves the identity, the role, the trust and a new password, and leaves the s
         ->and(ModerationLog::query()->count())->toBe(0);
 });
 
+it('signs the account out everywhere with a new password, as a reset does, and nowhere without one', function () {
+    $admin = User::factory()->admin()->create();
+    $user = User::factory()->create(['remember_token' => 'the-old-remember-token']);
+    $generation = $user->session_generation;
+
+    app(UpdateUserAccountAction::class)->handle($admin, $user, accountChanges($user, ['name' => 'Renamed']), drawnFrom($user));
+
+    expect($user->fresh())->remember_token->toBe('the-old-remember-token')->session_generation->toBe($generation);
+
+    $user = $user->fresh();
+    app(UpdateUserAccountAction::class)->handle($admin, $user, accountChanges($user, ['password' => 'a-new-long-password']), drawnFrom($user));
+
+    expect($user->fresh())->remember_token->not->toBe('the-old-remember-token')->session_generation->not->toBe($generation);
+});
+
 it('keeps the password without a new one, and asks for a new email address to be confirmed', function () {
     $admin = User::factory()->admin()->create();
     $user = User::factory()->create(['email' => 'old@example.com']);

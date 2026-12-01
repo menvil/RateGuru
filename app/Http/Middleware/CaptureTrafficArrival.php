@@ -11,6 +11,7 @@ use App\Services\Traffic\RequestSignals;
 use App\Support\Analytics\UtmTags;
 use App\Support\Games\Play\GameVisitorResolver;
 use App\Support\Observability\DomainLogger;
+use App\Support\Privacy\MeasurementChoice;
 use App\Support\Traffic\Capture\ArrivalToken;
 use App\Support\Traffic\Capture\ChannelClassifier;
 use App\Support\Traffic\Capture\TrafficArrival;
@@ -22,14 +23,15 @@ use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
 /**
  * Notices how a visitor arrived (docs/architecture/traffic.md). A request
- * for a page with a known rg_src records the paid click before the page is
- * drawn — before the guest-viewing check can send the visitor to sign in,
- * before a switched-off section answers 404 — and gives the browser its
- * cookie. A game page or a game's result page reached otherwise carries the
+ * for a landing page — a game page or one of the site's own pages below —
+ * with a known rg_src records the paid click before the page is drawn —
+ * before the guest-viewing check can send the visitor to sign in, before a
+ * switched-off section answers 404 — and gives the browser its cookie. A game page or a game's result page reached otherwise carries the
  * unpaid channel it was reached through, the referrer's host, the page's
  * own route and path and the campaign tags its address carries; that visit
  * is recorded only when the page's script runs. While Record site visits is
@@ -60,13 +62,34 @@ final class CaptureTrafficArrival
     private const array RESULT_ROUTES = ['games.result', 'games.player-result'];
 
     /** @var list<string> */
-    private const array SITE_ROUTES = ['feed', 'posts.show', 'profile.show', 'pages.about', 'pages.privacy', 'pages.terms', 'pages.contact', 'login', 'register', 'saved-posts.index'];
+    private const array SITE_ROUTES = ['feed', 'posts.show', 'profile.show', 'pages.about', 'pages.privacy', 'pages.terms', 'pages.cookies', 'pages.guidelines', 'pages.copyright', 'pages.contact', 'login', 'register', 'saved-posts.index'];
 
     public function __construct(
         private readonly GameVisitorResolver $visitors,
         private readonly TrafficArrival $arrival,
         private readonly DomainLogger $logger,
     ) {}
+
+    /**
+     * Whether a paid click on this path of the site would be recorded: it
+     * opens a game or one of the site's own pages. What Check a link tells
+     * an administrator (LinkInspector).
+     */
+    public static function takesPaidClickAt(string $path): bool
+    {
+        try {
+            $route = Route::getRoutes()->match(Request::create($path, 'GET'));
+        } catch (HttpExceptionInterface) {
+            return false;
+        }
+
+        return self::landsPaidClicks($route->getName());
+    }
+
+    private static function landsPaidClicks(?string $route): bool
+    {
+        return in_array($route, self::GAME_ROUTES, true) || in_array($route, self::SITE_ROUTES, true);
+    }
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -95,9 +118,13 @@ final class CaptureTrafficArrival
         $key = $request->query('rg_src');
         $route = $request->route()?->getName();
         $route = is_string($route) ? $route : null;
-        $paid = is_string($key) && preg_match('/^[a-z0-9_-]{1,40}$/', $key) === 1;
         $onGame = in_array($route, self::GAME_ROUTES, true);
         $onSite = in_array($route, self::SITE_ROUTES, true);
+        // A paid click lands on a page an ad can point at — a game, or one of
+        // the site's own pages — never on one whose address carries what is
+        // nobody's to keep: a password-reset token, a confirmation link, a
+        // provider's answer. The visit would keep its path and query.
+        $paid = is_string($key) && preg_match('/^[a-z0-9_-]{1,40}$/', $key) === 1 && self::landsPaidClicks($route);
 
         if (! $paid && ! $onGame && ! $onSite) {
             return false;
@@ -121,6 +148,11 @@ final class CaptureTrafficArrival
         }
 
         if (! $onGame && ! ($onSite && $flags['site'] && $request->acceptsHtml())) {
+            return false;
+        }
+
+        // A visitor who turned measurement off: the site's own pages record no visit of theirs (a game still counts its play).
+        if (! $onGame && MeasurementChoice::isOff($request)) {
             return false;
         }
 
@@ -150,6 +182,8 @@ final class CaptureTrafficArrival
             'host' => $host,
             ...self::postOf($request, $route),
             ...($tags === [] ? [] : ['tags' => $tags]),
+            // What only this request shows — a page drawn inside a frame — for the visit its script's call records.
+            ...(($page = app(RequestSignals::class)->pageFlags()) === 0 ? [] : ['page_flags' => $page]),
         ], $this->visitors->ensureBrowserHash(), CarbonImmutable::now('UTC')->getTimestamp()));
 
         return ! $onGame;
@@ -208,7 +242,7 @@ final class CaptureTrafficArrival
             $request->user()?->getAuthIdentifier() === null ? null : (int) $request->user()->getAuthIdentifier(),
             $route,
             in_array($route, self::GAME_ROUTES, true) && is_string($request->route('slug')) ? $request->route('slug') : null,
-            app(RequestSignals::class)->read(),
+            app(RequestSignals::class)->readPage(),
             $now,
             self::postOf($request, $route)['post'] ?? null,
         );

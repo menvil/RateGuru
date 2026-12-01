@@ -229,6 +229,24 @@ it('credits nothing to a paid click whose window had closed, and says so', funct
         ->and($view['touches'][3])->toBe(['label' => 'Registration credited to', 'value' => 'Nothing', 'note' => 'No game attempt or visit was recorded before signing up']);
 });
 
+it('says on a visit the signs of a bot it carried, after a page that never ran', function () {
+    $view = journeyOf(['visits' => [journeyVisitRecord(1, '2026-10-01 10:00:00', ['source' => 'paid:4', 'opened' => false, 'flags' => ['Headless browser', 'No browser headers']])]], [4 => 'PopAds main']);
+
+    expect($view['entries'][0]['title'])->toBe('Arrived from PopAds main')
+        ->and($view['entries'][0]['body'])->toEndWith(' The page never ran in a browser. Signs of a bot: headless browser, no browser headers.');
+});
+
+it('says whether a visit’s page was on screen and whether it was used, as two facts', function (?string $onScreen, ?string $engaged, string $said) {
+    $at = fn (?string $moment): ?CarbonImmutable => $moment === null ? null : CarbonImmutable::parse($moment, 'UTC');
+    $view = journeyOf(['visits' => [journeyVisitRecord(1, '2026-10-01 10:00:00', ['source' => 'paid:4', 'onScreen' => $at($onScreen), 'engagedAt' => $at($engaged)])]], [4 => 'PopAds main']);
+
+    expect($view['entries'][0]['body'])->toEndWith($said);
+})->with([
+    'on screen and used' => ['2026-10-01 10:00:01', '2026-10-01 10:00:04', ' On screen; the visitor touched, clicked, typed or scrolled.'],
+    'on screen only' => ['2026-10-01 10:00:01', null, ' On screen; no touch, click, key or scroll.'],
+    'used, never on screen' => [null, '2026-10-01 10:00:04', ' A touch, click, key or scroll, though the page was never reported on screen.'],
+]);
+
 it('keeps an account’s steps to its own journey when a browser only signed in to it', function () {
     $view = journeyOf(['user' => 44, 'visits' => [journeyVisitRecord(1, '2026-10-01 10:00:00', ['login' => CarbonImmutable::parse('2026-10-01 10:05:00', 'UTC')])]]);
 

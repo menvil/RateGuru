@@ -33,6 +33,10 @@ return [
         'action' => 'Opret konto',
         'refused' => 'Vi kunne ikke gennemføre din tilmelding. Prøv igen senere.',
         'javascript_required' => 'Sikkerhedstjekket blev ikke indlæst. Slå JavaScript til, eller genindlæs siden for at gennemføre tilmeldingen.',
+        'age_terms' => 'Jeg er 18 år eller ældre og accepterer :terms og :privacy.',
+        'age_terms_required' => 'Bekræft, at du er 18 år eller ældre og accepterer Brugsvilkårene og Privatlivspolitikken.',
+        'terms_link' => 'Brugsvilkårene',
+        'privacy_link' => 'Privatlivspolitikken',
     ],
 
     'divider' => 'eller',
@@ -52,6 +56,14 @@ return [
         'action' => 'Bekræft',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Af hensyn til din sikkerhed skal du bekræfte, at det er dig: log ind igen med en konto, der er forbundet med din profil.',
+        'continue_with' => 'Fortsæt med :provider',
+        'mismatch' => 'Den :provider-konto er ikke den, der er forbundet med din profil.',
+        'no_method' => 'Din konto har ingen adgangskode og intet login, der virker lige nu. Opret først en adgangskode — vi sender dig et link på e-mail.',
+        'confirmed' => 'Bekræftet. Du kan fortsætte nu.',
+    ],
+
     'verify_email' => [
         'intro' => 'Tak, fordi du har oprettet en konto! Før du går i gang, vil du så bekræfte din e-mailadresse ved at klikke på linket, vi lige har sendt til dig? Hvis du ikke har modtaget e-mailen, sender vi gerne en ny.',
         'link_sent' => 'Et nyt bekræftelseslink er blevet sendt til din nuværende e-mailadresse.',
@@ -64,6 +76,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Log ind med :provider',
+        'age_terms' => 'Ved at fortsætte bekræfter du, at du er 18 år eller ældre og accepterer :terms og :privacy.',
         'unavailable' => 'Login med :provider er ikke tilgængeligt i øjeblikket.',
         'unavailable_notice' => 'Login med :provider er slået fra. Hvis du tidligere loggede ind med :provider, så opret en adgangskode til din konto — vi sender dig et link på e-mail.',
         'unavailable_set_password' => 'Opret en adgangskode',
@@ -78,5 +91,6 @@ return [
         'provider_already_linked' => 'Din konto er allerede forbundet med en anden :provider-konto.',
         'pending_link' => 'Der findes allerede en konto med denne e-mailadresse. Log ind, som du plejer — med din adgangskode eller med en anden social konto — så bliver din :provider-konto forbundet automatisk.',
         'password_removed' => 'Din e-mail er bekræftet via :provider. En adgangskode, der var oprettet for denne e-mailadresse, er blevet fjernet — du kan oprette en ny på din profil.',
+        'address_unconfirmed' => 'Bekræft først din e-mailadresse, og forbind derefter :provider.',
     ],
 ];

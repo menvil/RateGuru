@@ -132,7 +132,7 @@ final class JourneyTimeline
      * steps and whether earlier ones were left out, the touches of
      * Attribution, the rows of Identity and what Identity says of them.
      *
-     * @return array{label: string, status: string, entries: list<array{time: string, icon: string, title: string, body: string, meta: string|null}>, cut: bool, touches: list<array{label: string, value: string, note: string}>, identity: list<array{icon: string, label: string, value: string}>, note: string}
+     * @return array{label: string, status: string, entries: list<array{time: string, icon: string, title: string, body: string, meta: string|null, facts: list<array{0: string, 1: string}>}>, cut: bool, touches: list<array{label: string, value: string, note: string}>, identity: list<array{icon: string, label: string, value: string}>, note: string}
      */
     public function view(): array
     {
@@ -151,6 +151,7 @@ final class JourneyTimeline
                 'title' => $step['title'],
                 'body' => $step['body'],
                 'meta' => $step['meta'],
+                'facts' => $step['facts'],
             ], $steps),
             'cut' => $cut,
             'touches' => $this->touches(),
@@ -217,13 +218,13 @@ final class JourneyTimeline
      * Every step, oldest first — of the same moment, the arrival first and
      * the activation last.
      *
-     * @return list<array{at: CarbonImmutable, rank: int, order: int, icon: string, title: string, body: string, meta: string|null}>
+     * @return list<array{at: CarbonImmutable, rank: int, order: int, icon: string, title: string, body: string, meta: string|null, facts: list<array{0: string, 1: string}>}>
      */
     private function steps(): array
     {
         $steps = [];
-        $add = function (CarbonImmutable $at, string $rank, string $icon, string $title, string $body, ?string $meta = null) use (&$steps): void {
-            $steps[] = ['at' => $at, 'rank' => self::RANK[$rank], 'order' => count($steps), 'icon' => $icon, 'title' => $title, 'body' => $body, 'meta' => $meta];
+        $add = function (CarbonImmutable $at, string $rank, string $icon, string $title, string $body, ?string $meta = null, array $facts = []) use (&$steps): void {
+            $steps[] = ['at' => $at, 'rank' => self::RANK[$rank], 'order' => count($steps), 'icon' => $icon, 'title' => $title, 'body' => $body, 'meta' => $meta, 'facts' => $facts];
         };
 
         $this->visitSteps($add);
@@ -242,7 +243,18 @@ final class JourneyTimeline
         foreach ($this->visits as $visit) {
             $starts = $visit['entry'] === $visit['id'];
             [$icon, $title, $body] = $starts ? $this->arrival($visit) : $this->moveOn($visit);
-            $add($visit['at'], 'visit', $icon, $title, $body.($visit['opened'] ? '' : ' The page never ran in a browser.'), $this->visitMeta($visit, $starts));
+            $flags = is_array($visit['flags'] ?? null) ? $visit['flags'] : [];
+            // On screen and used are two facts: a report can say the second without the first.
+            $onScreen = ($visit['onScreen'] ?? null) !== null;
+            $engaged = ($visit['engagedAt'] ?? null) !== null;
+            $add($visit['at'], 'visit', $icon, $title, $body.($visit['opened'] ? '' : ' The page never ran in a browser.')
+                .match (true) {
+                    $onScreen && $engaged => ' On screen; the visitor touched, clicked, typed or scrolled.',
+                    $onScreen => ' On screen; no touch, click, key or scroll.',
+                    $engaged => ' A touch, click, key or scroll, though the page was never reported on screen.',
+                    default => '',
+                }
+                .($flags === [] ? '' : ' Signs of a bot: '.strtolower(implode(', ', $flags)).'.'), $this->visitMeta($visit, $starts), is_array($visit['facts'] ?? null) ? $visit['facts'] : []);
 
             if ($visit['login'] !== null) {
                 $add($visit['login'], 'signin', 'user-check', 'Signed in', 'To an account the browser already had: a sign-in, not a new account.');

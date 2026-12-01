@@ -68,11 +68,22 @@ createdb --owner=rateguru rateguru
 createdb --owner=rateguru rateguru_test
 ```
 
-Then run migrations:
+Then run migrations, and link the public storage — relatively, so a copy of the
+checkout in another folder still serves its own uploads rather than the
+original folder's:
 
 ```bash
 php artisan migrate
+ln -sfn ../storage/app/public public/storage
 ```
+
+If `public/storage` is a file or a folder rather than a link, move it out of
+the way first: `ln` replaces a file without asking, and puts the link inside a
+folder instead. Move what a folder holds into `storage/app/public`, then remove
+it. `composer setup` stops on either rather than go on without a link.
+
+The hosts make their own link at every deploy, to the target's shared storage;
+this one is for a local checkout only.
 
 On a new project, choose and apply its one-time installation preset before
 creating or importing posts:

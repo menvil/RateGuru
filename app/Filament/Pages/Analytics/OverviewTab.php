@@ -33,9 +33,12 @@ use App\Support\Traffic\Money\TrafficMoney;
  * hour, day or week with what happened on them.
  * Then, for the period and the device alone, whatever source and campaign
  * are chosen: the sources the most people came from, a click on one
- * filtering the whole page; what shared results brought; why the figures can
- * differ from an ad network's; and what RateGuru records. Nobody matching
- * the filter is said once, with nothing else drawn.
+ * filtering the whole page — while the page is narrowed, all of them still,
+ * the source it is narrowed to lit among the rest, in the last place when
+ * it is past them; what shared results
+ * brought; why the figures can differ from an ad network's; and what
+ * RateGuru records. Nobody matching the filter is said once, with nothing
+ * else drawn.
  */
 final class OverviewTab implements AnalyticsTab
 {
@@ -66,7 +69,10 @@ final class OverviewTab implements AnalyticsTab
         $previousFilter = $filter->previous();
         $previous = $previousFilter === null ? null : $this->visits->figures($previousFilter);
         $base = $filter->periodAndDevice();
-        $table = $this->visits->by($base, AnalyticsDimension::Source, (int) config('analytics.sources_top'));
+        // The source the page is narrowed to — the one chosen, or the one a paid campaign chosen came through — is listed,
+        // taking the last place when it is past the sources the most people came from, so its row can be lit among the rest.
+        $lit = $filter->sourceKey ?? $this->view->campaignSource($filter->campaignKey);
+        $table = $this->visits->by($base, AnalyticsDimension::Source, (int) config('analytics.sources_top'), keep: $lit === null ? [] : [['source_key' => $lit]]);
         $all = $filter->narrowsSource() ? $this->visits->figures($base) : $figures;
         $quality = $this->visits->quality($base);
 
@@ -81,16 +87,21 @@ final class OverviewTab implements AnalyticsTab
         }
         $names = $this->view->sourceNames([...array_map(fn (array $row): int|string|null => $row['keys']['source_key'], $table['rows']), $filter->sourceKey]);
         $scope = $this->scope($filter, $names, $this->view->campaignNames([$filter->campaignKey], withSource: $filter->sourceKey === null));
+        $sources = $this->sources($table, $all, $quality, $names, $lit, (string) $page->sort);
 
         return [
             'empty' => false,
             'kpis' => $this->kpis($figures, $previous, $period, $this->visits->attempts($filter)),
             'funnel' => ['note' => ($scope === '' ? '' : $scope.' · ').$period->label().'. Each step counts unique visitors, not attempts. Sign-ups, accounts and activations are shares of new visitors.', 'steps' => self::funnel($figures)],
             'chart' => $this->chart($filter, $scope),
-            'sources' => $this->sources($table, $all, $quality, $names, $filter->sourceKey, (string) $page->sort),
-            // The table counts every source, and says so while one is chosen: no filter is ever silently ignored.
-            'sourcesNote' => ($filter->narrowsSource() ? 'Every source, for the period and the device, whatever source or campaign is chosen. ' : '')
-                .'Click a source to filter the whole page. Start rate uses visitors; registration and activation use new visitors.',
+            'sources' => $sources,
+            // The table counts every source, and says so while a source or a campaign is chosen: no filter is ever silently ignored.
+            'sourcesTitle' => $filter->narrowsSource() ? 'All traffic sources' : 'Traffic sources',
+            'sourcesNote' => match (true) {
+                $sources['lit'] => 'Every source for the period and device, the chosen one lit to compare with the rest. ',
+                $filter->narrowsSource() => 'Every source for the period and device, whatever source or campaign is chosen. ',
+                default => '',
+            }.'Click a source to filter the whole page. Start rate uses visitors; registration and activation use new visitors.',
             'referral' => $this->referral($base, $table),
             'notes' => self::notes($quality),
             'tracking' => $this->tracking(),
@@ -223,10 +234,11 @@ final class OverviewTab implements AnalyticsTab
      * The sources table, of the period and the device alone: the sources the
      * most people came from, sorted as asked, each rate "—" below the
      * denominator a row needs; then everyone else's together, and the people
-     * of them all, each once.
+     * of them all, each once. The row of the source the page is narrowed to
+     * is lit (`selected`), and the table says whether one is (`lit`).
      *
-     * @param  array{rows: list<array{keys: array<string, int|string|null>, figures: VisitorFigures, visits: int, tagged: int}>, rest: array{figures: VisitorFigures, visits: int, tagged: int}|null}  $table
-     * @param  array{visitors: int, direct: int, paidClicks: int, crawlers: int, neverRan: int, spend: string, spendEstimated: string}  $quality
+     * @param  array{rows: list<array{keys: array<string, int|string|null>, figures: VisitorFigures, visits: int, tagged: int, humanLike: int, measured: int}>, rest: array{figures: VisitorFigures, visits: int, tagged: int, humanLike: int, measured: int}|null}  $table
+     * @param  array{visitors: int, direct: int, paidClicks: int, crawlers: int, neverRan: int, spend: string, spendEstimated: string, opened: int, measured: int, seen: int, datacenter: int, automated: int, humanLike: int}  $quality
      * @param  array<int, string>  $names
      * @return array<string, mixed>
      */
@@ -235,7 +247,10 @@ final class OverviewTab implements AnalyticsTab
         $minimum = (int) config('analytics.row_min_denominator');
         $tableRate = $all->accountRate();
 
-        $row = function (?string $key, string $name, string $medium, string $group, string $basis, VisitorFigures $figures) use ($minimum, $tableRate, $chosen): array {
+        // Of the visits whose page reported what it measured: a source none of whose pages did shows none.
+        $human = fn (int $humanLike, int $measured): array => [$measured === 0 ? '—' : self::count($humanLike), $measured === 0 ? '—' : self::percent(VisitorFigures::rate($humanLike, $measured, $minimum))];
+
+        $row = function (?string $key, string $name, string $medium, string $group, string $basis, VisitorFigures $figures, int $measured, int $humanLike) use ($minimum, $tableRate, $chosen, $human): array {
             $registration = $figures->accountRate($minimum);
 
             return [
@@ -251,6 +266,7 @@ final class OverviewTab implements AnalyticsTab
                     [self::count($figures->completers), self::percent($figures->completion($minimum))],
                     [self::count($figures->accounts), self::percent($registration)],
                     [self::count($figures->activated), self::percent($figures->activationRate($minimum))],
+                    $human($humanLike, $measured),
                 ],
                 'due' => $registration !== null && $tableRate !== null && $registration < $tableRate * self::DUE_SHARE,
                 'selected' => $key !== null && $key === $chosen,
@@ -262,8 +278,8 @@ final class OverviewTab implements AnalyticsTab
             $key = $source['keys']['source_key'];
 
             return is_string($key)
-                ? $row($key, AnalyticsSource::label($key, $names), AnalyticsSource::medium($key), AnalyticsSource::group($key), AnalyticsSource::basis($key, $source['visits'], $source['tagged']), $source['figures'])
-                : $row(null, 'Not recorded', '(none)', 'Unattributed', 'Visits before sources were recorded', $source['figures']);
+                ? $row($key, AnalyticsSource::label($key, $names), AnalyticsSource::medium($key), AnalyticsSource::group($key), AnalyticsSource::basis($key, $source['visits'], $source['tagged']), $source['figures'], $source['measured'], $source['humanLike'])
+                : $row(null, 'Not recorded', '(none)', 'Unattributed', 'Visits before sources were recorded', $source['figures'], $source['measured'], $source['humanLike']);
         }, $table['rows']);
 
         usort($rows, fn (array $a, array $b): int => [$b['sort'][$sort] === null ? 0 : 1, $b['sort'][$sort], $b['sort']['visitors']] <=> [$a['sort'][$sort] === null ? 0 : 1, $a['sort'][$sort], $a['sort']['visitors']]);
@@ -271,11 +287,12 @@ final class OverviewTab implements AnalyticsTab
         $rest = $table['rest'];
 
         if ($rest !== null) {
-            $rows[] = $row(null, AnalyticsSource::otherLabel($rest['tagged']), 'referral', 'Organic', $rest['tagged'] > 0 ? AnalyticsSource::share($rest['visits'], $rest['tagged']) : 'Referrer', $rest['figures']);
+            $rows[] = $row(null, AnalyticsSource::otherLabel($rest['tagged']), 'referral', 'Organic', $rest['tagged'] > 0 ? AnalyticsSource::share($rest['visits'], $rest['tagged']) : 'Referrer', $rest['figures'], $rest['measured'], $rest['humanLike']);
         }
 
         return [
             'rows' => $rows,
+            'lit' => in_array(true, array_column($rows, 'selected'), true),
             'minimum' => $minimum,
             'total' => [
                 'visitors' => self::count($all->visitors),
@@ -284,6 +301,7 @@ final class OverviewTab implements AnalyticsTab
                     self::count($all->completers).' · '.self::percent($all->completion()),
                     self::count($all->accounts).' · '.self::percent($all->accountRate()),
                     self::count($all->activated).' · '.self::percent($all->activationRate()),
+                    $quality['measured'] === 0 ? '—' : self::count($quality['humanLike']).' · '.self::percent(VisitorFigures::rate($quality['humanLike'], $quality['measured'])),
                 ],
                 'unattributed' => self::percent(VisitorFigures::rate($quality['direct'], $quality['visitors'])).' unattributed',
             ],
@@ -295,7 +313,7 @@ final class OverviewTab implements AnalyticsTab
      * clicks on a result's share buttons and the results shared, the people
      * who came through a shared result, and how far they went.
      *
-     * @param  array{rows: list<array{keys: array<string, int|string|null>, figures: VisitorFigures, visits: int, tagged: int}>, rest: mixed}  $table
+     * @param  array{rows: list<array{keys: array<string, int|string|null>, figures: VisitorFigures, visits: int, tagged: int, humanLike: int, measured: int}>, rest: mixed}  $table
      * @return list<array{label: string, value: string, rate: string}>
      */
     private function referral(AnalyticsFilter $base, array $table): array
@@ -324,7 +342,7 @@ final class OverviewTab implements AnalyticsTab
      * names, the paid clicks of crawlers and of pages that never ran, and
      * what the paid sources cost.
      *
-     * @param  array{visitors: int, direct: int, paidClicks: int, crawlers: int, neverRan: int, spend: string, spendEstimated: string}  $quality
+     * @param  array{visitors: int, direct: int, paidClicks: int, crawlers: int, neverRan: int, spend: string, spendEstimated: string, opened: int, measured: int, seen: int, datacenter: int, automated: int, humanLike: int}  $quality
      * @return list<array{icon: string, title: string, text: string}>
      */
     private static function notes(array $quality): array
@@ -341,10 +359,45 @@ final class OverviewTab implements AnalyticsTab
             ['icon' => 'eye-off', 'title' => 'Pages that never ran', 'text' => $quality['neverRan'] === 0
                 ? 'Every paid click’s page ran in the browser.'
                 : $clicks($quality['neverRan']).' never ran the page in a browser, so nobody is counted for them.'],
+            ...self::presenceNotes($quality),
             ['icon' => 'circle-dollar-sign', 'title' => 'Spend', 'text' => $spent->isZero()
                 ? 'No paid source spent anything in this period. Unpaid visitors cost nothing.'
                 : TrafficMoney::format($quality['spend']).' went to paid sources in this period'.($estimated->isZero() ? '' : ', '.TrafficMoney::format($quality['spendEstimated']).' of it estimated').'. Unpaid visitors cost nothing.'],
         ];
+    }
+
+    /**
+     * What the landing pages measured: of the visits whose page reported,
+     * those opened behind the window and never seen and those in a browser
+     * something drives — none where no page reported in the period, as
+     * nothing measured is not nobody seeing — and of every visit whose page
+     * ran, those from a hosting, cloud or VPN network, where there were any.
+     *
+     * @param  array{opened: int, measured: int, seen: int, datacenter: int, automated: int}  $quality
+     * @return list<array{icon: string, title: string, text: string}>
+     */
+    private static function presenceNotes(array $quality): array
+    {
+        $visits = fn (int $count): string => self::count($count).($count === 1 ? ' visit' : ' visits');
+        $of = fn (int $count, int $whole): string => self::percent(VisitorFigures::rate($count, $whole));
+        $unseen = max(0, $quality['measured'] - $quality['seen']);
+        $reported = ' of the '.self::count($quality['measured']).' whose page reported';
+        $notes = [];
+
+        if ($quality['measured'] > 0) {
+            $notes[] = ['icon' => 'eye-off', 'title' => 'Opened in the background, never seen', 'text' => $unseen === 0
+                ? 'Every visit whose page reported was on screen at some point.'
+                : $visits($unseen).' ('.$of($unseen, $quality['measured']).$reported.') opened behind the window and were never on screen: a popunder many close unseen.'];
+            $notes[] = ['icon' => 'bot', 'title' => 'Automated browsers', 'text' => $quality['automated'] === 0
+                ? 'No visit whose page reported came in a browser something drives.'
+                : $visits($quality['automated']).' ('.$of($quality['automated'], $quality['measured']).$reported.') came in a browser something drives: WebDriver, an automation tool, BotD or a headless browser.'];
+        }
+
+        if ($quality['datacenter'] > 0) {
+            $notes[] = ['icon' => 'server', 'title' => 'From datacenters', 'text' => $visits($quality['datacenter']).' ('.$of($quality['datacenter'], $quality['opened']).') came from a hosting, cloud or VPN network. iCloud Private Relay isn’t counted.'];
+        }
+
+        return $notes;
     }
 
     /**

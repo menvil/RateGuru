@@ -14,6 +14,8 @@ return [
     'followers' => 'Followers',
     'following' => 'Following',
     'no_posts' => 'No published posts yet',
+    'processing_videos' => 'Videos being processed',
+    'processing_video' => 'Processing',
     'no_posts_description' => 'This user has not published any posts yet.',
     'no_activity' => 'No activity yet',
     'activity_private' => 'This user\'s activity is private.',
@@ -33,6 +35,7 @@ return [
         'title' => 'Profile Information',
         'description' => "Update your account's profile information and email address.",
         'email_unverified' => 'Your email address is unverified.',
+        'email_changed_meanwhile' => 'Your email address was changed in another tab or session. Reload the page to see it before you save.',
         'resend_verification' => 'Click here to re-send the verification email.',
         'verification_sent' => 'A new verification link has been sent to your email address.',
     ],
@@ -75,5 +78,6 @@ return [
         'unavailable' => 'Sign-in with :provider is currently turned off.',
         'not_connected_error' => ':provider is not connected to your account.',
         'last_method_error' => ':provider is the only way to sign in to your account. Set a password or connect another account first.',
+        'confirm_email_first' => 'Confirm your email address to connect Google or Facebook.',
     ],
 ];

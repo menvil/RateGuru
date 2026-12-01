@@ -9,8 +9,10 @@ use App\Models\GameAssignment;
 use App\Models\GameAttempt;
 use App\Models\GameVersion;
 use App\Models\TrafficVisit;
+use App\Models\TrafficVisitDetail;
 use App\Models\User;
 use App\Support\Analytics\JourneyTimeline;
+use App\Support\Traffic\Capture\PresenceChecks;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -411,4 +413,23 @@ it('reads a journey in a bounded number of queries, however long it is', functio
     expect(TrafficVisit::query()->where('visitor_hash', $member['hash'])->count())->toBe(32)
         ->and($queries())->toBe($few)
         ->and($few)->toBeLessThanOrEqual(30);
+});
+
+it('folds what each visit’s landing page measured under its step, as Logs → Clicks does', function () {
+    $visit = analyticsVisit('measured', ['seen_at' => '2026-11-15 10:00:03', 'engaged_at' => '2026-11-15 10:00:05', 'quality_flags' => PresenceChecks::TIME_ZONE]);
+    TrafficVisitDetail::query()->forceCreate(['visit_id' => $visit->id, 'landing_path' => '/', 'presence' => ['visible_at_start' => true, 'graphics' => 'hw', 'to_load_ms' => 1200], 'created_at' => now()]);
+
+    $journey = analyticsJourneys(['who' => JourneyTimeline::visitorId(hash('sha256', 'measured'), JourneyTimeline::LONG_DIGITS)])['journey'];
+    $facts = collect($journey['entries'])->firstWhere('facts', '!=', [])['facts'] ?? [];
+
+    expect($facts)->toBe([
+        ['Looks like a person', 'Yes'],
+        ['On screen when it began', 'Yes'],
+        ['Until loaded', '1.2 s'],
+        ['Graphics', 'A graphics card'],
+    ]);
+
+    Livewire::withQueryParams(['tab' => 'journeys', 'who' => JourneyTimeline::visitorId(hash('sha256', 'measured'), JourneyTimeline::LONG_DIGITS)])->test(GrowthAnalyticsPage::class)->call('load')
+        ->assertSeeHtml('data-testid="analytics-journey-facts"')
+        ->assertSee('Facts the page measured');
 });

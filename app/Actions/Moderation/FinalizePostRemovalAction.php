@@ -2,6 +2,7 @@
 
 namespace App\Actions\Moderation;
 
+use App\Actions\Moderation\Concerns\MovesPostPictures;
 use App\Enums\ModerationActionType;
 use App\Enums\PostStatus;
 use App\Exceptions\Moderation\CannotFinalizeRemovalException;
@@ -17,14 +18,19 @@ use Illuminate\Support\Facades\Gate;
  * (docs/architecture/moderation-content-lifecycle.md). Sets only
  * moderation_removed_at (plus needs_review normalization — finalization is
  * a completed moderation decision) and writes exactly one ModerationLog.
- * Nothing is physically deleted: the graph, reports, votes, saves and
- * media all remain until the separate, disabled-by-default moderation
- * retention purge. Irreversible in the normal lifecycle: restore rejects
- * a finalized row and no action clears the timestamp.
+ * Once that is committed its picture leaves the public disk, so its address
+ * stops answering (MediaLifecycleService::withdraw(); a picture something
+ * else still shows stays) — best effort: a failure is reported and never
+ * undoes the decision. Nothing is physically deleted: the graph, reports,
+ * votes, saves and media files all remain until the separate,
+ * disabled-by-default moderation retention purge. Irreversible in the
+ * normal lifecycle: restore rejects a finalized row and no action clears
+ * the timestamp.
  */
 final class FinalizePostRemovalAction
 {
     use LocksActorForWrite;
+    use MovesPostPictures;
 
     public function __construct(
         private readonly CreateModerationLogAction $createModerationLog,
@@ -92,5 +98,8 @@ final class FinalizePostRemovalAction
 
             $post->setRawAttributes($locked->getAttributes(), true);
         });
+
+        // Usually off the public disk already, since the post was hidden; this moves one that was not.
+        $this->reconcilePictureAfterCommit($post);
     }
 }

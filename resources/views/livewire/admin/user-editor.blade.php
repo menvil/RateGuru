@@ -30,17 +30,30 @@
 
     <form id="rg-admin-user-editor-form" class="rg-admin-editor-drawer" wire:submit="save" novalidate>
         <dl class="rg-admin-stats rg-admin-editor-drawer__stats">
+            {{-- What they wrote, each beside the votes they cast on its kind; then the reports they filed and those on their content. --}}
             <div class="rg-admin-stat">
                 <dt class="rg-admin-stat__label">Posts</dt>
                 <dd class="rg-admin-stat__value">{{ $person['posts'] }}</dd>
+            </div>
+            <div class="rg-admin-stat">
+                <dt class="rg-admin-stat__label">Post votes</dt>
+                <dd class="rg-admin-stat__value">{{ $person['postVotes'] }}</dd>
             </div>
             <div class="rg-admin-stat">
                 <dt class="rg-admin-stat__label">Comments</dt>
                 <dd class="rg-admin-stat__value">{{ $person['comments'] }}</dd>
             </div>
             <div class="rg-admin-stat">
-                <dt class="rg-admin-stat__label">Reports</dt>
-                <dd class="rg-admin-stat__value">{{ $person['reports'] }}</dd>
+                <dt class="rg-admin-stat__label">Comment votes</dt>
+                <dd class="rg-admin-stat__value">{{ $person['commentVotes'] }}</dd>
+            </div>
+            <div class="rg-admin-stat">
+                <dt class="rg-admin-stat__label">Reports filed</dt>
+                <dd class="rg-admin-stat__value">{{ $person['reportsFiled'] }}</dd>
+            </div>
+            <div class="rg-admin-stat">
+                <dt class="rg-admin-stat__label">Reports received</dt>
+                <dd class="rg-admin-stat__value">{{ $person['reportsReceived'] }}</dd>
             </div>
         </dl>
 
@@ -184,6 +197,39 @@
                     <x-admin.ui.icon name="calendar" class="rg-admin-detail-row__icon" />
                     <dt class="rg-admin-detail-row__label">Joined</dt>
                     <dd class="rg-admin-detail-row__value">{{ $person['joined'] ?? '—' }}</dd>
+                </div>
+                {{-- Where they signed up and last visited from, by the IP address; the address itself only while it is kept. --}}
+                @foreach ([['map-pin', 'Signed up from', $person['signupPlace'], 'signup'], ['history', 'Last visit', $person['visitPlace'], 'visit']] as [$icon, $label, $place, $key])
+                    @php($twoLines = $place['fromVisits'] || $place['ip'] !== null || $place['others'] !== null)
+                    <div @class(['rg-admin-detail-row', 'rg-admin-user__place-row' => $twoLines]) data-testid="user-editor-place-{{ $key }}">
+                        <x-admin.ui.icon :name="$icon" class="rg-admin-detail-row__icon" />
+                        <dt class="rg-admin-detail-row__label">{{ $label }}</dt>
+                        <dd class="rg-admin-detail-row__value">
+                            <span class="rg-admin-user__place">
+                                <span>{{ $key === 'visit' && $place['when'] !== null ? $place['when'].' · ' : '' }}{{ $place['where'] }}</span>
+                                @if ($twoLines)
+                                    <span class="rg-admin-table__meta rg-admin-table__meta--small">
+                                        @if ($place['fromVisits'])
+                                            From the visits recorded
+                                        @else
+                                            @if ($place['ip'] !== null)
+                                                <span class="rg-admin-user__ip">{{ $place['ip'] }}</span>
+                                            @endif
+                                            @if ($place['others'] !== null)
+                                                {{ $place['ip'] !== null ? '·' : '' }}
+                                                <a href="{{ $place['othersUrl'] }}" class="rg-admin-link">{{ $place['others'] }}</a>
+                                            @endif
+                                        @endif
+                                    </span>
+                                @endif
+                            </span>
+                        </dd>
+                    </div>
+                @endforeach
+                <div class="rg-admin-detail-row">
+                    <x-admin.ui.icon name="eye" class="rg-admin-detail-row__icon" />
+                    <dt class="rg-admin-detail-row__label">Last seen</dt>
+                    <dd class="rg-admin-detail-row__value">{{ $person['lastSeen'] }}</dd>
                 </div>
                 <div class="rg-admin-detail-row">
                     <x-admin.ui.icon name="mail" class="rg-admin-detail-row__icon" />

@@ -80,6 +80,7 @@
                 ? 'min-w-0 lg:border-e lg:border-rg-border lg:pe-5'
                 : 'mx-auto min-w-0 max-w-[820px]' }}"
             data-testid="feed-layout"
+            data-feed-column
         >
             @if(filled($tag))
                 <div class="mb-4 flex flex-wrap items-center gap-2" data-testid="feed-tag-filter">
@@ -137,7 +138,8 @@
                 :sort="$sort"
                 :following-only="$this->isFollowingFeed()"
                 :selected-post-id="$selectedPostId"
-                :key="'feed-'.md5(json_encode([$search, $tag, $category, $ratings, $sort, $feed]))"
+                :mode="$this->effectiveMode()"
+                :key="'feed-'.md5(json_encode([$search, $tag, $category, $ratings, $sort, $feed, $this->effectiveMode()]))"
             />
         </section>
 

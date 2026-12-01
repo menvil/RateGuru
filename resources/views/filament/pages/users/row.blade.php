@@ -2,9 +2,12 @@
     /*
      * One person (TBL-01): their avatar, username — which opens their editor
      * in the drawer for whoever may edit it — name and when they joined; the email
-     * address; the role, staff as an outline badge; the status (STS-01);
-     * whether they are trusted; their posts; the reports on their content
-     * (STS-02). Edit is inline; the moderation actions are in the row menu
+     * address; where they signed up from, and their latest visit when it
+     * started somewhere else; the role, staff as an outline badge; the status (STS-01);
+     * whether they are trusted; their posts, the votes they cast on posts,
+     * their comments, the votes they cast on comments and the reports they
+     * filed; the reports on their content (STS-02). The less needed columns
+     * give way as the card narrows (.rg-admin-users__grid). Edit is inline; the moderation actions are in the row menu
      * (TBL-04), each unavailable one with its reason. The editor links are
      * addresses too: a click with a modifier key is left to the browser, to
      * open them in a new tab.
@@ -37,7 +40,16 @@
         </div>
     </div>
 
-    <div class="rg-admin-table__cell" role="cell">
+    <div class="rg-admin-table__cell rg-admin-users__col--location" role="cell" data-testid="user-row-location">
+        <div class="rg-admin-table__stack">
+            <span class="rg-admin-table__ellipsis" title="{{ $row['location'] }}{{ $row['locationFromVisits'] ? ' · from the visits recorded' : '' }}">{{ $row['location'] }}</span>
+            @if ($row['lastVisit'] !== null)
+                <span class="rg-admin-table__meta rg-admin-table__meta--small rg-admin-table__ellipsis" title="{{ $row['lastVisitTitle'] }}">{{ $row['lastVisit'] }}</span>
+            @endif
+        </div>
+    </div>
+
+    <div class="rg-admin-table__cell rg-admin-users__col--role" role="cell">
         @if ($row['staff'])
             <x-admin.ui.badge tone="outline">{{ $row['role'] }}</x-admin.ui.badge>
         @else
@@ -49,14 +61,17 @@
         <x-admin.ui.badge :tone="$row['status']['tone']" :dot="$row['status']['dot']">{{ $row['status']['label'] }}</x-admin.ui.badge>
     </div>
 
-    <div class="rg-admin-table__cell" role="cell">
+    <div class="rg-admin-table__cell rg-admin-users__col--trust" role="cell">
         <span @class(['rg-admin-users__trust', 'rg-admin-users__trust--trusted' => $row['trust'] === 'Trusted'])>
             <span class="rg-admin-users__trust-bar" aria-hidden="true"><span></span><span></span></span>
             {{ $row['trust'] }}
         </span>
     </div>
 
-    <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="cell">{{ number_format($row['posts']) }}</div>
+    {{-- What they wrote, each beside the votes they cast on its kind, and the reports they filed. --}}
+    @foreach (['posts' => 'posts', 'postVotes' => 'post-votes', 'comments' => 'comments', 'commentVotes' => 'comment-votes', 'reportsFiled' => 'reports-filed'] as $count => $column)
+        <div class="rg-admin-table__cell rg-admin-table__cell--numeric rg-admin-users__col--{{ $column }}" role="cell" data-testid="user-row-{{ $column }}">{{ number_format($row[$count]) }}</div>
+    @endforeach
 
     <div class="rg-admin-table__cell" role="cell">
         @if ($row['reports'] > 0)
@@ -67,13 +82,16 @@
     </div>
 
     <div class="rg-admin-table__cell rg-admin-table__cell--end" role="cell">
-        @if ($row['editUrl'] !== null)
-            <x-admin.ui.button size="sm" :href="$row['editUrl']" x-on:click="if (! ($event.metaKey || $event.ctrlKey || $event.shiftKey || $event.altKey)) { $event.preventDefault(); $wire.editUser({{ $row['id'] }}) }">Edit<span class="rg-admin-sr-only"> {{ $row['username'] }}</span></x-admin.ui.button>
+        {{-- Nothing to do on the row (a deleted account): no Edit, no menu. --}}
+        @if (! $row['actionable'])
+            <span class="rg-admin-sr-only">No actions for {{ $row['username'] }}</span>
         @else
-            <x-admin.ui.button size="sm" disabled :title="$row['deleted'] ? 'The account was deleted' : 'Not yours to edit'">Edit<span class="rg-admin-sr-only"> {{ $row['username'] }}</span></x-admin.ui.button>
-        @endif
+            @if ($row['editUrl'] !== null)
+                <x-admin.ui.button size="sm" :href="$row['editUrl']" x-on:click="if (! ($event.metaKey || $event.ctrlKey || $event.shiftKey || $event.altKey)) { $event.preventDefault(); $wire.editUser({{ $row['id'] }}) }">Edit<span class="rg-admin-sr-only"> {{ $row['username'] }}</span></x-admin.ui.button>
+            @else
+                <x-admin.ui.button size="sm" disabled title="Not yours to edit">Edit<span class="rg-admin-sr-only"> {{ $row['username'] }}</span></x-admin.ui.button>
+            @endif
 
-        @unless ($row['deleted'])
             <x-admin.ui.row-menu :id="$id.'-actions'" :label="'Moderation actions for '.$row['username']">
                 <p class="rg-admin-menu__caption">{{ $row['username'] }} · {{ $row['status']['label'] }} · {{ $row['trust'] }}</p>
                 @if ($row['editUrl'] !== null)
@@ -99,6 +117,6 @@
                     <x-admin.ui.menu-item icon="ban" tone="danger" :hint="$options['ban']['hint']" :disabled="! $options['ban']['available']" wire:click="askToSanction('ban', {{ $row['id'] }})">Ban</x-admin.ui.menu-item>
                 @endif
             </x-admin.ui.row-menu>
-        @endunless
+        @endif
     </div>
 </div>

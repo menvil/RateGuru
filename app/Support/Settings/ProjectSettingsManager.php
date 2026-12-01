@@ -59,10 +59,19 @@ class ProjectSettingsManager
             // administrator switches it on, so a game can be prepared,
             // published and previewed before anyone reaches it.
             'allow_games' => false,
+            // The IP address a member signed up from and the one their latest visit started from, beside the
+            // country, the city and the hash always kept (RecordMemberPlaceAction): off until an administrator, the
+            // privacy page saying so first, switches it on.
+            'keep_ip_addresses' => false,
+            // A feed's videos start by themselves, muted, while most of one is on screen: off until an
+            // administrator switches it on — a video starts only from its play button, and nothing is fetched before.
+            'autoplay_feed_videos' => false,
         ],
         // How the feed and the threads put the viewer's language first: LanguageRankingSettings::DEFAULTS, read
         // under what the row holds as the flags are, so a key added later reaches every installation.
         'language_ranking' => LanguageRankingSettings::DEFAULTS,
+        // The sites a link may not be imported from (BlockedImportDomains): none until an administrator names one.
+        'blocked_import_domains' => [],
     ];
 
     private ?ResolvedProjectSettings $resolved = null;
@@ -90,6 +99,7 @@ class ProjectSettingsManager
                 // The row's pages only: a page or a language the row does not
                 // have is not borrowed from config.
                 'static_pages' => is_array($row->static_pages) ? $row->static_pages : [],
+                'blocked_import_domains' => is_array($row->blocked_import_domains) ? $row->blocked_import_domains : [],
             ])
             : $defaults;
 

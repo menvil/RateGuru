@@ -14,6 +14,8 @@ return [
     'followers' => 'Follower',
     'following' => 'Seguiti',
     'no_posts' => 'Ancora nessun post pubblicato',
+    'processing_videos' => 'Video in elaborazione',
+    'processing_video' => 'In elaborazione',
     'no_posts_description' => 'Questo utente non ha ancora pubblicato nessun post.',
     'no_activity' => 'Ancora nessuna attività',
     'activity_private' => 'L\'attività di questo utente è privata.',
@@ -33,6 +35,7 @@ return [
         'title' => 'Informazioni del profilo',
         'description' => 'Aggiorna le informazioni del profilo e l\'indirizzo e-mail del tuo account.',
         'email_unverified' => 'Il tuo indirizzo e-mail non è verificato.',
+        'email_changed_meanwhile' => 'Il tuo indirizzo e-mail è stato modificato in un’altra scheda o sessione. Ricarica la pagina per vederlo prima di salvare.',
         'resend_verification' => 'Fai clic qui per inviare di nuovo l\'e-mail di verifica.',
         'verification_sent' => 'Un nuovo link di verifica è stato inviato al tuo indirizzo e-mail.',
     ],
@@ -75,5 +78,6 @@ return [
         'unavailable' => 'L\'accesso con :provider è al momento disattivato.',
         'not_connected_error' => ':provider non è collegato al tuo account.',
         'last_method_error' => ':provider è l\'unico modo per accedere al tuo account. Prima imposta una password o collega un altro account.',
+        'confirm_email_first' => 'Verifica il tuo indirizzo e-mail per collegare Google o Facebook.',
     ],
 ];

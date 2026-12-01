@@ -40,13 +40,13 @@
             @if ($row['translate'] !== null)
                 <a href="{{ $row['translate'] }}" class="rg-admin-languages__names rg-admin-languages__names--link" title="Translate {{ $row['label'] }} in Translation Center">
                     <span @class(['rg-admin-table__primary', 'rg-admin-languages__name', 'rg-admin-languages__name--off' => ! $row['enabled']])>{{ $row['label'] }}</span>
-                    <span class="rg-admin-table__meta" lang="{{ $row['code'] }}">{{ $row['native'] }}</span>
+                    <span class="rg-admin-table__meta" lang="{{ $row['code'] }}" dir="{{ $row['direction'] }}">{{ $row['native'] }}</span>
                     <span class="rg-admin-sr-only">, open in Translation Center</span>
                 </a>
             @else
                 <div class="rg-admin-languages__names">
                     <div @class(['rg-admin-table__primary', 'rg-admin-languages__name--off' => ! $row['enabled']])>{{ $row['label'] }}</div>
-                    <div class="rg-admin-table__meta" lang="{{ $row['code'] }}">{{ $row['native'] }}</div>
+                    <div class="rg-admin-table__meta" lang="{{ $row['code'] }}" dir="{{ $row['direction'] }}">{{ $row['native'] }}</div>
                 </div>
             @endif
             {{-- Where the rows stack, the locale column goes and the code follows the names. --}}
@@ -115,6 +115,12 @@
             </button>
         @else
             <span class="rg-admin-table__none"><span aria-hidden="true">—</span><span class="rg-admin-sr-only">Nothing missing</span></span>
+        @endif
+        @if ($row['outdated'] > 0 && $row['translate'] !== null)
+            {{-- Translations made from English since changed: Translation Center's Needs update, in this language. --}}
+            <a href="{{ \App\Filament\Pages\TranslationCenterPage::getUrl(['locale' => $row['code'], 'mode' => 'outdated']) }}" class="rg-admin-link rg-admin-languages__outdated" data-testid="language-outdated">
+                {{ number_format($row['outdated']) }} to update<span class="rg-admin-sr-only"> in {{ $row['label'] }}</span>
+            </a>
         @endif
     </div>
 

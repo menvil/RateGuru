@@ -12,14 +12,15 @@ beforeEach(function () {
     actingAs(User::factory()->create());
 });
 
-it('import url input is present on import tab', function () {
+it('shows the drop zone and the link field together, with no tabs', function () {
     visit(route('feed'))
         ->click('[data-testid="open-upload-button"]')
-        ->click('[data-testid="image-tab-url"]')
-        ->assertVisible('[data-testid="upload-image-url-input"]');
+        ->assertVisible('[data-testid="upload-image-dropzone"]')
+        ->assertVisible('[data-testid="upload-image-url-input"]')
+        ->assertMissing('[data-testid="image-tab-url"]');
 });
 
-it('lets the chosen file go when the link tab is taken, so the file tab shows no picture it would not post', function () {
+it('shows a chosen file\'s preview alone, with Remove, which brings the choice of a file or a link back', function () {
     $page = visit(route('feed'))->click('[data-testid="open-upload-button"]');
 
     // A picture chosen from the device, as the form keeps it in the browser.
@@ -34,25 +35,90 @@ it('lets the chosen file go when the link tab is taken, so the file tab shows no
             form.previewUrl = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
         })()
     JS);
-    waitForScript($page, "!! document.querySelector('[data-testid=\"upload-image-dropzone\"] img')");
+    waitForScript($page, "!! document.querySelector('[data-testid=\"upload-media-preview\"] img')?.checkVisibility()");
 
-    $page->click('[data-testid="image-tab-url"]')->click('[data-testid="image-tab-file"]');
+    // Its preview alone: neither the drop zone nor the link field is offered beside it.
+    expect($page->script("[document.querySelector('[data-testid=\"upload-image-dropzone\"]').checkVisibility(), document.querySelector('[data-testid=\"upload-image-url-input\"]').checkVisibility(), document.querySelector('[data-testid=\"upload-media-remove\"]').checkVisibility()]"))
+        ->toBe([false, false, true]);
 
-    waitForScript($page, "document.querySelector('[data-testid=\"upload-image-dropzone\"] img') === null && document.querySelector('#image').files.length === 0");
+    $page->click('[data-testid="upload-media-remove"]');
+
+    waitForScript($page, "document.querySelector('[data-testid=\"upload-image-dropzone\"]').checkVisibility() && document.querySelector('[data-testid=\"upload-image-url-input\"]').checkVisibility() && ! document.querySelector('[data-testid=\"upload-media-preview\"]').checkVisibility() && document.querySelector('#image').files.length === 0");
 });
 
-it('lets a typed link go when the file tab is taken', function () {
+it('keeps a typed link\'s field below its preview, the drop zone gone, and its Remove brings the choice back', function () {
+    // A video file's link: read without a request, and previewed with no picture for the browser to fetch.
+    bindFakeHostResolver(['videos.rateguru.test' => ['93.184.216.40']]);
     $page = visit(route('feed'))
         ->click('[data-testid="open-upload-button"]')
-        ->click('[data-testid="image-tab-url"]')
-        ->type('[data-testid="upload-image-url-input"]', 'https://images.rateguru.test/dish.jpg')
-        ->click('[data-testid="image-tab-file"]')
-        ->click('[data-testid="image-tab-url"]');
+        ->type('[data-testid="upload-image-url-input"]', 'https://videos.rateguru.test/clip.mp4');
 
-    $page->assertValue('[data-testid="upload-image-url-input"]', '');
+    // Read as it is pasted: its preview, with Remove, above the field that can take another link.
+    waitForScript($page, "!! document.querySelector('[data-testid=\"upload-link-remove\"]')?.checkVisibility()", true, 10.0);
+    expect($page->script("[document.querySelector('[data-testid=\"upload-image-dropzone\"]').checkVisibility(), document.querySelector('[data-testid=\"upload-image-url-input\"]').checkVisibility()]"))
+        ->toBe([false, true]);
+
+    $page->click('[data-testid="upload-link-remove"]');
+
+    waitForScript($page, "document.querySelector('[data-testid=\"upload-image-dropzone\"]').checkVisibility() && document.querySelector('[data-testid=\"upload-image-url-input\"]').value === '' && ! document.querySelector('[data-testid=\"upload-link-preview\"]')?.checkVisibility()");
 });
 
-it('sends a source link the link tab hides, and shows it with what is wrong', function () {
+it('offers a cross in the link field when the link could not be read, which brings the choice back', function () {
+    // A host that is nowhere: the link is refused at once, and there is no preview to remove.
+    bindFakeHostResolver([]);
+    $page = visit(route('feed'))
+        ->click('[data-testid="open-upload-button"]')
+        ->type('[data-testid="upload-image-url-input"]', 'https://nowhere.rateguru.test/clip.mp4');
+
+    waitForScript($page, "document.querySelector('[data-testid=\"field-error-image-url\"]').textContent.trim() !== ''", true, 10.0);
+    expect($page->script("[document.querySelector('[data-testid=\"upload-link-clear\"]').checkVisibility(), document.querySelector('[data-testid=\"upload-image-dropzone\"]').checkVisibility()]"))
+        ->toBe([true, false]);
+
+    $page->click('[data-testid="upload-link-clear"]');
+
+    waitForScript($page, "document.querySelector('[data-testid=\"upload-image-dropzone\"]').checkVisibility() && document.querySelector('[data-testid=\"upload-image-url-input\"]').value === '' && document.querySelector('[data-testid=\"field-error-image-url\"]').textContent.trim() === ''");
+});
+
+it('holds Create post back while the chosen file is still uploading', function () {
+    $page = visit(route('feed'))->click('[data-testid="open-upload-button"]');
+    $disabled = "document.querySelector('[data-testid=\"upload-submit\"]').disabled";
+
+    // Ready once the form has settled: any request of the form's, the one opening it too, holds the button back while it runs.
+    waitForScript($page, $disabled, false);
+
+    // On its way, as the form keeps an upload's progress.
+    $page->script("Alpine.\$data(document.querySelector('[data-testid=\"upload-form\"]')).uploadProgress = 40");
+    waitForScript($page, $disabled, true);
+
+    $page->script("Alpine.\$data(document.querySelector('[data-testid=\"upload-form\"]')).uploadProgress = null");
+    waitForScript($page, $disabled, false);
+
+    // A clip whose length is still being read, before its upload starts, holds it back too.
+    $page->script("Alpine.\$data(document.querySelector('[data-testid=\"upload-form\"]')).sending = true");
+    waitForScript($page, $disabled, true);
+});
+
+it('lets a typed link go when a file is chosen', function () {
+    $page = visit(route('feed'))
+        ->click('[data-testid="open-upload-button"]')
+        ->type('[data-testid="upload-image-url-input"]', 'https://images.rateguru.test/dish.jpg');
+
+    // A file chosen after the link, through the input's own change event: the
+    // link lets go as the file is picked, before anything is uploaded.
+    $page->script(<<<'JS'
+        (() => {
+            const files = new DataTransfer();
+            files.items.add(new File(['dish'], 'dish.png', { type: 'image/png' }));
+            const input = document.querySelector('#image');
+            input.files = files.files;
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+        })()
+    JS);
+
+    waitForScript($page, "document.querySelector('[data-testid=\"upload-image-url-input\"]').value === ''");
+});
+
+it('sends a source link a typed link hides, and shows it with what is wrong', function () {
     bindFakeHostResolver(['images.rateguru.test' => ['93.184.216.34']]);
     app()->instance(ImportHttpTransport::class, new ScriptedImportHttpTransport([
         new ImportTransportResponse(200, ['content-type' => 'image/jpeg'], jpegMarkerBytes(640, 480)),
@@ -62,7 +128,6 @@ it('sends a source link the link tab hides, and shows it with what is wrong', fu
         ->click('[data-testid="open-upload-button"]')
         ->type('#title', 'A dish with a wrong source')
         ->type('#source_url', 'not a link')
-        ->click('[data-testid="image-tab-url"]')
         ->type('[data-testid="upload-image-url-input"]', 'https://images.rateguru.test/dish.jpg')
         ->click('[data-testid="upload-form"] button[type="submit"]');
 

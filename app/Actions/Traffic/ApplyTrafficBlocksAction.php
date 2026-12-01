@@ -69,6 +69,12 @@ final class ApplyTrafficBlocksAction
             return;
         }
 
+        // The credentials as stored when the turn began: a reconnect stores
+        // new ones and a disconnect none, so a turn that outlived either is no
+        // longer the connection's, and stops before its next call to the
+        // network and never writes its session back (as SyncTrafficNetworkAction).
+        $fence = $connection->getRawOriginal('credentials');
+
         try {
             $session = new ConnectorSession($connection->credentials ?? []);
         } catch (DecryptException) {
@@ -81,12 +87,57 @@ final class ApplyTrafficBlocksAction
         $running = $campaigns->where('status', '!=', TrafficCampaignStatus::Archived)->pluck('id')->map(fn (mixed $id): int => (int) $id)->values()->all();
 
         foreach ($blocks->groupBy(fn (TrafficBlock $block): string => $block->level->value.'|'.($block->campaign_id ?? '*')) as $group) {
+            if (! $this->stillTheConnection($connection, $fence)) {
+                return;
+            }
+
             $this->apply($connection, $connector, $session, $group->values(), $external, $running);
 
-            if ($session->changed()) {
-                $connection->forceFill(['credentials' => $session->credentials()])->save();
+            if ($session->changed() && ! $this->keepSession($connection, $fence, $session)) {
+                return;
             }
         }
+    }
+
+    /** Whether the connection is still connected with the credentials the turn began with. */
+    private function stillTheConnection(TrafficApiConnection $connection, mixed $fence): bool
+    {
+        $current = TrafficApiConnection::query()->whereKey($connection->id)->first();
+
+        return $current !== null
+            && $current->status === TrafficConnectionStatus::Connected
+            && $current->getRawOriginal('credentials') === $fence;
+    }
+
+    /**
+     * Stores the session the network renewed, on the connection locked as it
+     * was when the turn began — never over one reconnected or disconnected
+     * meanwhile — and moves the fence to what it stored.
+     *
+     * @return bool whether it was still the connection's to store
+     */
+    private function keepSession(TrafficApiConnection $connection, mixed &$fence, ConnectorSession $session): bool
+    {
+        return DB::transaction(function () use ($connection, &$fence, $session): bool {
+            $current = TrafficApiConnection::query()->whereKey($connection->id)->lockForUpdate()->first();
+
+            if ($current === null || $current->status !== TrafficConnectionStatus::Connected || $current->getRawOriginal('credentials') !== $fence) {
+                return false;
+            }
+
+            $current->forceFill(['credentials' => $session->credentials()]);
+
+            // The same credentials stored again would be ciphered anew and
+            // written nowhere — saving them still takes the new cipher for the
+            // stored one, and the fence would then stop every batch after.
+            if ($current->isDirty('credentials')) {
+                $current->save();
+                $connection->setRawAttributes($current->getAttributes(), true);
+                $fence = $current->getRawOriginal('credentials');
+            }
+
+            return true;
+        });
     }
 
     /**

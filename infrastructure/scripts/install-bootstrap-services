@@ -49,6 +49,12 @@
 #                                — never the agent itself, which stays opt-in
 #   install-target-perimeter     owns the generic sudo wrappers, sudoers and
 #                                the backup cron;
+#   install-media-fetch-isolation owns the account each target's yt-dlp
+#                                runs as, the sudo rule that lets each target
+#                                run yt-dlp as its own, and the nftables table
+#                                that keeps them off this host's own network
+#                                (host run only; a target-scoped run never
+#                                touches it);
 #   install-public-storage-access owns the narrow www-data POSIX ACL on
 #                                shared and shared/storage;
 #   install-mail-capture         owns Mailpit/Mailtrap Local end to end
@@ -278,6 +284,7 @@ RUNTIME_INSTALLER_BIN="$(gated_default RATEGURU_BOOTSTRAPSVC_RUNTIME_INSTALLER_B
 HOSTLAYOUT_INSTALLER_BIN="$(gated_default RATEGURU_BOOTSTRAPSVC_HOSTLAYOUT_INSTALLER_BIN "${SCRIPT_DIR}/install-bootstrap-host-layout")"
 OPERATIONS_INSTALLER_BIN="$(gated_default RATEGURU_BOOTSTRAPSVC_OPERATIONS_INSTALLER_BIN "${SCRIPT_DIR}/install-target-operations")"
 PERIMETER_INSTALLER_BIN="$(gated_default RATEGURU_BOOTSTRAPSVC_PERIMETER_INSTALLER_BIN "${SCRIPT_DIR}/install-target-perimeter")"
+MEDIA_FETCH_INSTALLER_BIN="$(gated_default RATEGURU_BOOTSTRAPSVC_MEDIA_FETCH_INSTALLER_BIN "${SCRIPT_DIR}/install-media-fetch-isolation")"
 PUBLIC_STORAGE_INSTALLER_BIN="$(gated_default RATEGURU_BOOTSTRAPSVC_PUBLIC_STORAGE_INSTALLER_BIN "${SCRIPT_DIR}/install-public-storage-access")"
 # The deployment-marker half of the Nightwatch installer, and only that half:
 # the sudo wrapper the GitHub deploy channel invokes after a deployment, its
@@ -806,22 +813,13 @@ narrow_to_provisioning_scope() {
 #
 # The architectural gap this closes: a production target's service
 # configuration used to have to exist as a committed per-brand file. That does
-# not scale past one brand, and the file that did exist
-# (config/nginx/rateguru-production) describes the OLD shared production-root
-# model — a single /home/www/rateguru/production tree — which the target
-# registry replaced. It is never the service authority for a production target
-# here: sources are resolved by the target's own registry names, and a
-# production target's four service files are rendered rather than read.
-#
-# It is not deleted here because install-target-operations installs it as part
-# of the operational bundle and verifies it byte for byte, so removing the
-# source would fail that installer's own contract. That is the whole reason,
-# and it is worth stating precisely: install-target-prerequisites does NOT
-# read it. That installer resolves a target's vhost by the registry's own
-# nginx.site_name, plus the two committed mail vhosts, and no registered
-# target names rateguru-production — so nothing parses this file for any
-# target that exists. Its final public/TLS role is settled when a real public
-# vhost is defined.
+# not scale past one brand, and the committed vhost and PHP-FPM pool that once
+# stood in for production described the old shared production-root model — a
+# single /home/www/rateguru/production tree — which the target registry
+# replaced. Neither is committed any more: sources are resolved by the
+# target's own registry names, and a production target's four service files
+# are rendered rather than read, so there is no committed production service
+# file for anything to mistake for the real one.
 #
 # What is rendered, from deployment-targets.json and nothing else:
 #   Nginx internal vhost   loopback-only, server_name = nginx.internal_hostname
@@ -1047,9 +1045,13 @@ render_fpm_pool() {
         "php_admin_value[memory_limit] = 256M" \
         "php_admin_value[max_execution_time] = 120" \
         "php_admin_value[max_input_time] = 120" \
-        "php_admin_value[upload_max_filesize] = 64M" \
-        "php_admin_value[post_max_size] = 64M"
+        "php_admin_value[upload_max_filesize] = 128M" \
+        "php_admin_value[post_max_size] = 128M"
 }
+
+# How often a media worker on a release without the redis-media connection
+# looks again for one that has it (see render_supervisor_program).
+MEDIA_QUEUE_WAIT_SECONDS=60
 
 # The exit code a rendered production queue program uses to say "there is no
 # release to work in yet". It is deliberately not 0: 0 is what the worker
@@ -1064,6 +1066,61 @@ QUEUE_PRE_DEPLOY_SETTLE_SECONDS=5
 
 render_supervisor_program() {
     local target_id="$1"
+    local program="${TGT_SUPERVISOR_PROGRAM[${target_id}]}"
+    local queue="${TGT_QUEUE[${target_id}]}"
+    local root="${TGT_ROOT[${target_id}]}"
+
+    printf '%s\n' \
+        "; RateGuru target ${target_id} — queue workers." \
+        ";" \
+        "; Rendered from infrastructure/config/deployment-targets.json by" \
+        "; install-bootstrap-services. Do not edit on the host." \
+        ";" \
+        "; Two workers in one group, which every operation addresses together as" \
+        "; ${program}:* — the default queue's, and the media queue's long jobs" \
+        "; (video transcoding) on the redis-media connection, whose retry window" \
+        "; outlasts them. The media worker runs at a lower CPU priority, so a" \
+        "; transcode never crowds out the site it shares the host with." \
+        ";" \
+        "; Safe to load before the first deployment: with no current/ either" \
+        "; worker exits ${QUEUE_NOTHING_TO_RUN_EXIT} and stays EXITED." \
+        ""
+
+    render_supervisor_worker "${target_id}" "${program}-default" \
+        "queue:work redis --queue=${queue} --sleep=3 --tries=3 --timeout=120 --max-time=3600 --max-jobs=1000" \
+        130 queue-worker.log "" "" true
+
+    printf '\n'
+
+    # A stop signals only the PHP worker (stopasgroup=false): ffmpeg, its
+    # child, is never told to quit halfway — it would exit non-zero and the
+    # file would read as refused. The worker stops after its job, or after
+    # stopwaitsecs both are killed together (killasgroup) and the job runs
+    # again once the connection's retry window passes. Short on purpose: a
+    # restore, a recovery or a PHP upgrade waits a minute, not a transcode.
+    # Deployments signal queue:restart instead, which lets the job finish.
+    #
+    # A release older than the redis-media connection has nothing for it to
+    # run: it waits, RUNNING, until current/ has one, so rolling back below
+    # that release — or installing the group before it — changes nothing for
+    # the checks that want every worker RUNNING.
+    render_supervisor_worker "${target_id}" "${program}-media" \
+        "queue:work redis-media --queue=${queue}-media --sleep=3 --tries=2 --timeout=900 --max-time=3600 --max-jobs=50 --memory=512" \
+        60 media-worker.log "/usr/bin/nice -n 10 " \
+        "while ! grep -qs redis-media ${root}/current/config/queue.php; do sleep ${MEDIA_QUEUE_WAIT_SECONDS}; done; " \
+        false
+
+    printf '%s\n' \
+        "" \
+        "[group:${program}]" \
+        "programs=${program}-default,${program}-media"
+}
+
+# render_supervisor_worker TARGET NAME WORK STOPWAITSECS LOGFILE PREFIX WAIT STOPASGROUP —
+# one [program:NAME] of the target's group, running `artisan WORK` (behind
+# PREFIX, e.g. nice) in current/, once the shell fragment WAIT has returned.
+render_supervisor_worker() {
+    local target_id="$1" name="$2" work="$3" stopwait="$4" logfile="$5" prefix="$6" wait="$7" stopasgroup="$8"
     local logs="${TGT_ROOT[${target_id}]}/${SERVICE_LOG_SUBPATH}"
 
     local root="${TGT_ROOT[${target_id}]}"
@@ -1108,17 +1165,10 @@ render_supervisor_program() {
     # be broken out of. It is data inside a fixed program, never a rendered
     # shell fragment.
     local guarded_command
-    guarded_command="/bin/bash -c 'if [ ! -d ${root}/current ]; then sleep ${QUEUE_PRE_DEPLOY_SETTLE_SECONDS}; exit ${QUEUE_NOTHING_TO_RUN_EXIT}; fi; cd ${root}/current && exec ${PHP_BIN_EXPECTED} artisan queue:work redis --queue=${TGT_QUEUE[${target_id}]} --sleep=3 --tries=3 --timeout=120 --max-time=3600 --max-jobs=1000'"
+    guarded_command="/bin/bash -c 'if [ ! -d ${root}/current ]; then sleep ${QUEUE_PRE_DEPLOY_SETTLE_SECONDS}; exit ${QUEUE_NOTHING_TO_RUN_EXIT}; fi; ${wait}cd ${root}/current && exec ${prefix}${PHP_BIN_EXPECTED} artisan ${work}'"
 
     printf '%s\n' \
-        "; RateGuru target ${target_id} — queue worker." \
-        ";" \
-        "; Rendered from infrastructure/config/deployment-targets.json by" \
-        "; install-bootstrap-services. Do not edit on the host." \
-        ";" \
-        "; Safe to load before the first deployment: with no current/ the" \
-        "; worker is never started, the program exits ${QUEUE_NOTHING_TO_RUN_EXIT} and stays EXITED." \
-        "[program:${TGT_SUPERVISOR_PROGRAM[${target_id}]}]" \
+        "[program:${name}]" \
         "process_name=%(program_name)s_%(process_num)02d" \
         "" \
         "directory=${root}" \
@@ -1134,12 +1184,12 @@ render_supervisor_program() {
         "startsecs=3" \
         "startretries=5" \
         "" \
-        "stopasgroup=true" \
+        "stopasgroup=${stopasgroup}" \
         "killasgroup=true" \
-        "stopwaitsecs=130" \
+        "stopwaitsecs=${stopwait}" \
         "" \
         "redirect_stderr=true" \
-        "stdout_logfile=${logs}/queue-worker.log" \
+        "stdout_logfile=${logs}/${logfile}" \
         "stdout_logfile_maxbytes=10MB" \
         "stdout_logfile_backups=5" \
         "" \
@@ -1335,8 +1385,14 @@ validate_service_sources() {
         grep -Fq "${log_dir}/" "${fpm_src}" \
             || fail "committed PHP-FPM pool ${fpm_src} does not log under ${log_dir} — the service-support directory contract would be pointless"
 
-        grep -Fxq "[program:${TGT_SUPERVISOR_PROGRAM[${target_id}]}]" "${supervisor_src}" \
-            || fail "committed Supervisor config ${supervisor_src} does not declare [program:${TGT_SUPERVISOR_PROGRAM[${target_id}]}] — registry/config drift"
+        local program="${TGT_SUPERVISOR_PROGRAM[${target_id}]}"
+        grep -Fxq "[group:${program}]" "${supervisor_src}" \
+            && grep -Fxq "programs=${program}-default,${program}-media" "${supervisor_src}" \
+            && grep -Fxq "[program:${program}-default]" "${supervisor_src}" \
+            && grep -Fxq "[program:${program}-media]" "${supervisor_src}" \
+            || fail "committed Supervisor config ${supervisor_src} does not declare the group [group:${program}] of ${program}-default and ${program}-media — registry/config drift"
+        grep -Fq "queue:work redis-media --queue=${TGT_QUEUE[${target_id}]}-media " "${supervisor_src}" \
+            || fail "committed Supervisor config ${supervisor_src} has no media worker on the redis-media connection for ${TGT_QUEUE[${target_id}]}-media — registry/config drift"
         assert_supervisor_runs_in_current "${supervisor_src}" "${root}"
         grep -Eq "^user *= *${runtime_user}$" "${supervisor_src}" \
             || fail "committed Supervisor config ${supervisor_src} does not run as ${runtime_user} — registry/config drift"
@@ -2072,8 +2128,10 @@ report_child_contracts() {
 
     # Host-wide children, converged here through their own --apply.
     #
-    # A target-scoped run reports NEITHER of them, and the reason is a
-    # dependency that only becomes visible from inside a repair:
+    # A target-scoped run reports none of them. For yt-dlp's isolation the
+    # reason is plain: it belongs to every target at once. For the operations
+    # bundle and the perimeter, the reason is a dependency that only becomes
+    # visible from inside a repair:
     # install-target-operations --verify runs the application health check on
     # a DEPLOYED target and fails when the site does not answer. A broken
     # Nginx vhost or PHP-FPM pool is exactly the damage a target repair exists
@@ -2092,6 +2150,16 @@ report_child_contracts() {
         report_child_state "perimeter:install-target-perimeter" \
             "generic sudo wrappers, sudoers, backup cron, legacy-wrapper absence" \
             "${PERIMETER_INSTALLER_BIN}" --verify
+
+        # "Not installed yet" and "could never be installed" are different
+        # answers: the plan is asked separately in --check.
+        if [[ "${MODE}" == check ]]; then
+            report_media_fetch_plan
+        fi
+
+        report_child_state "media-fetch:install-media-fetch-isolation" \
+            "yt-dlp's accounts, their sudo rule and the table keeping them off this host's network" \
+            "${MEDIA_FETCH_INSTALLER_BIN}" --verify
     fi
 
     local target_id
@@ -2165,6 +2233,25 @@ report_mail_signing_plan() {
     else
         item CONFLICT "mail-signing:plan" "install-mail-signing --check refuses (an invalid identity, an unusable key, or an OpenDKIM RateGuru does not own)" \
             "run install-mail-signing --check for the reason; --apply never takes over an existing signer or re-permissions an unknown key"
+    fi
+}
+
+# report_media_fetch_plan — whether --apply could converge yt-dlp's isolation
+# at all: the host resolves through the stub its table allows, and no account
+# of those names RateGuru did not create is in the way. A failure is a
+# CONFLICT in every mode: no apply resolves it.
+report_media_fetch_plan() {
+    if [[ ! -x "${MEDIA_FETCH_INSTALLER_BIN}" ]]; then
+        item CONFLICT "media-fetch:plan" "not executable: ${MEDIA_FETCH_INSTALLER_BIN}" \
+            "run from a full repository checkout"
+        return 0
+    fi
+
+    if "${MEDIA_FETCH_INSTALLER_BIN}" --check >/dev/null 2>&1; then
+        item PASS "media-fetch:plan" "install-media-fetch-isolation --check: yt-dlp's isolation can be converged"
+    else
+        item CONFLICT "media-fetch:plan" "install-media-fetch-isolation --check refuses (a resolver other than 127.0.0.53; an account of its names RateGuru did not create, or one with a password; the distribution's nftables.service enabled or running)" \
+            "run install-media-fetch-isolation --check for the reason; where it is nftables.service, disable it as infrastructure/runbooks/bootstrap-host.md says (saving ufw's rules first); --apply never takes over an account it did not create"
     fi
 }
 
@@ -2473,7 +2560,7 @@ contract_satisfied() {
 
 run_contract_report() {
     printf 'RateGuru bootstrap services installer (%s mode)\n' "${MODE}"
-    printf 'Coordinates: target operations, perimeter, public-storage ACL, mail capture, mail signing, mail gateway; directly owns the active-target service files\n'
+    printf 'Coordinates: target operations, perimeter, media fetch isolation, public-storage ACL, mail capture, mail signing, mail gateway; directly owns the active-target service files\n'
 
     if provisioning; then
         printf 'Scope: planned production target %s only — host-wide families are out of scope entirely, base services are inspected and never started, and this run never activates the target\n' "${TARGET_SCOPE}"
@@ -3310,6 +3397,19 @@ converge_target_perimeter() {
         || fail "install-target-perimeter --apply failed — aborting before any later component (its own transaction restored its files)"
 }
 
+# The account yt-dlp runs as, kept off this host's network: one for every
+# target, so the host run alone converges it.
+converge_media_fetch_isolation() {
+    if "${MEDIA_FETCH_INSTALLER_BIN}" --verify >/dev/null 2>&1; then
+        action "child:install-media-fetch-isolation already compliant (its own --verify passes) — skipped"
+        return 0
+    fi
+
+    action "child:install-media-fetch-isolation --apply (owns yt-dlp's account, its sudo rule and its nftables table)"
+    "${MEDIA_FETCH_INSTALLER_BIN}" --apply \
+        || fail "install-media-fetch-isolation --apply failed — aborting before any later component (it restored what it replaced)"
+}
+
 converge_public_storage_access() {
     local target_id="$1"
 
@@ -3446,6 +3546,19 @@ apply_gate_mail_gateway() {
 
     "${MAIL_GATEWAY_INSTALLER_BIN}" --check >/dev/null 2>&1 \
         || fail "install-mail-gateway --check refuses (run it for the reason; a production target crossing between held and outbound is activate-mail-outbound's alone) — nothing was changed"
+}
+
+# apply_gate_media_fetch — host scope, before the first mutation: a host that
+# does not resolve through the stub, or an account of its names RateGuru did
+# not create, would stop the run partway; it stops it here, with nothing changed.
+apply_gate_media_fetch() {
+    target_scoped && return 0
+
+    [[ -x "${MEDIA_FETCH_INSTALLER_BIN}" ]] \
+        || fail "install-media-fetch-isolation is not executable: ${MEDIA_FETCH_INSTALLER_BIN} — run from a full repository checkout"
+
+    "${MEDIA_FETCH_INSTALLER_BIN}" --check >/dev/null 2>&1 \
+        || fail "install-media-fetch-isolation --check refuses (run it for the reason) — nothing was changed"
 }
 
 # --- Apply --------------------------------------------------------------------
@@ -3594,6 +3707,7 @@ perform_apply() {
     # same reason.
     apply_gate_mail_signing
     apply_gate_mail_gateway
+    apply_gate_media_fetch
 
     # Destination safety.
     apply_gate_destinations
@@ -3625,6 +3739,7 @@ perform_apply() {
     if ! target_scoped; then
         converge_target_operations
         converge_target_perimeter
+        converge_media_fetch_isolation
         converge_ssh_restriction
     fi
 

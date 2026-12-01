@@ -14,6 +14,8 @@ return [
     'followers' => 'Follower',
     'following' => 'Folge ich',
     'no_posts' => 'Noch keine veröffentlichten Beiträge',
+    'processing_videos' => 'Videos werden verarbeitet',
+    'processing_video' => 'Wird verarbeitet',
     'no_posts_description' => 'Dieser Nutzer hat noch keine Beiträge veröffentlicht.',
     'no_activity' => 'Noch keine Aktivität',
     'activity_private' => 'Die Aktivität dieses Nutzers ist privat.',
@@ -33,6 +35,7 @@ return [
         'title' => 'Profilinformationen',
         'description' => 'Aktualisiere die Profilinformationen und die E-Mail-Adresse deines Kontos.',
         'email_unverified' => 'Deine E-Mail-Adresse ist noch nicht bestätigt.',
+        'email_changed_meanwhile' => 'Deine E-Mail-Adresse wurde in einem anderen Tab oder einer anderen Sitzung geändert. Lade die Seite neu, um sie vor dem Speichern zu sehen.',
         'resend_verification' => 'Klicke hier, um die Bestätigungs-E-Mail erneut zu senden.',
         'verification_sent' => 'Ein neuer Bestätigungslink wurde an deine E-Mail-Adresse gesendet.',
     ],
@@ -75,5 +78,6 @@ return [
         'unavailable' => 'Die Anmeldung mit :provider ist derzeit deaktiviert.',
         'not_connected_error' => ':provider ist nicht mit deinem Konto verbunden.',
         'last_method_error' => ':provider ist die einzige Möglichkeit, dich bei deinem Konto anzumelden. Lege zuerst ein Passwort fest oder verbinde ein anderes Konto.',
+        'confirm_email_first' => 'Bestätige deine E-Mail-Adresse, um Google oder Facebook zu verbinden.',
     ],
 ];

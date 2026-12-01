@@ -36,7 +36,7 @@ beforeEach(function () {
     $this->admin = User::factory()->admin()->create();
     $this->actingAs($this->admin);
     TrafficSetting::current()->forceFill(['capture_enabled' => true, 'site_capture_enabled' => true])->save();
-    TrafficSetting::forgetCaptureFlags();
+    TrafficSetting::refreshCaptureFlags();
     analyticsVisit('ann', ['country' => 'DE', 'city' => 'Berlin', 'landing_key' => 'feed', 'source_key' => 'reddit:organic', 'campaign_key' => 'tag:spring', 'utm_campaign' => 'spring', 'utm_source' => 'reddit']);
     analyticsVisit('bob', ['network_day' => '2026-11-03', 'country' => 'US', 'landing_key' => 'posts.show', 'account_at' => '2026-11-03 10:05:00', 'signup_at' => '2026-11-03 10:04:00']);
     // An account whose first week is over, so Retention has shares to draw.
@@ -248,7 +248,7 @@ it('reads the Games tab ahead as the administrator who opened the page reads it,
     Game::factory()->status(GameStatus::Live)->create();
     // Not recording: the game's sign-ups lead to the switch, for whoever may manage traffic sources.
     TrafficSetting::current()->forceFill(['capture_enabled' => false])->save();
-    TrafficSetting::forgetCaptureFlags();
+    TrafficSetting::refreshCaptureFlags();
     Livewire::withQueryParams([])->test(GrowthAnalyticsPage::class);
 
     // As the schedule runs it: nobody signed in.

@@ -28,10 +28,10 @@ use Laravel\Socialite\Facades\Socialite;
  * it over and everything its creator could still use is revoked.
  */
 
-/** A provider response that confirms its address, for either provider. */
+/** A provider response that confirms its address, for either provider: Google's, as a Workspace account of the address's domain. */
 function confirmedIdentity(string $provider, string $email, string $subject = 'subject-42'): Laravel\Socialite\Two\User
 {
-    return fakeSocialiteUser(['id' => $subject, 'email' => $email] + ($provider === 'google' ? ['email_verified' => true] : []));
+    return fakeSocialiteUser(['id' => $subject, 'email' => $email] + ($provider === 'google' ? ['email_verified' => true, 'hd' => Str::after($email, '@')] : []));
 }
 
 it('signs a confirmed account straight in and links the provider, keeping its password', function (string $provider) {
@@ -126,12 +126,14 @@ it('takes over an unconfirmed account, revoking everything its creator could sti
 })->with(['google', 'facebook']);
 
 it('replaces what the creator of an unconfirmed account wrote about it', function () {
+    $this->freezeTime();
     $squatter = User::factory()->unverified()->create([
         'email' => 'ivan@example.com',
         'name' => '[Claim your prize](https://spam.example/name)',
         'display_name' => 'Spam display',
         'bio' => 'Spam bio',
         'profile_website_url' => 'https://spam.example/site',
+        'terms_accepted_at' => now()->subWeek(),
     ]);
     $identity = confirmedIdentity('google', 'ivan@example.com');
     $identity->name = 'Ivan Owner';
@@ -144,7 +146,9 @@ it('replaces what the creator of an unconfirmed account wrote about it', functio
         ->name->toBe('Ivan Owner')
         ->display_name->toBeNull()
         ->bio->toBeNull()
-        ->profile_website_url->toBeNull();
+        ->profile_website_url->toBeNull()
+        // The owner accepted, beside the notice by Google's button: not the creator a week ago.
+        ->terms_accepted_at->toDateTimeString()->toBe(now()->toDateTimeString());
 });
 
 it('keeps the profile of an already confirmed account the provider signs in to', function () {
@@ -383,7 +387,7 @@ it('does not revoke the identity that is doing the claiming', function () {
         $user,
         app(SocialIdentityNormalizer::class)->normalize(
             SocialProvider::Google,
-            fakeSocialiteUser(['id' => 'g-1', 'email' => 'ivan@example.com', 'email_verified' => true]),
+            fakeSocialiteUser(['id' => 'g-1', 'email' => 'ivan@example.com', 'email_verified' => true, 'hd' => 'example.com']),
         ),
     );
 

@@ -12,13 +12,18 @@
             <bdi>{{ $siteName }}</bdi>
         </p>
 
-        <h1 {{ \App\Support\Locale\WrittenText::dir($title) }} class="mt-3 text-3xl font-semibold text-rg-text sm:text-4xl">
+        <h1 {{ \App\Support\Locale\WrittenText::dir($title) }} class="mt-3 text-xl font-bold text-rg-text">
             {{ $title }}
         </h1>
 
+        @if ($pageKey === 'cookies')
+            <x-cookie-settings :off="\App\Support\Privacy\MeasurementChoice::isOff(request())" />
+        @endif
+
         <x-ui.card variant="panel" class="mt-6">
-            <div {{ \App\Support\Locale\WrittenText::dir($content) }} class="whitespace-pre-line text-sm leading-7 text-rg-text2 sm:text-base">
-                {{ $content }}
+            {{-- Markdown, its HTML stripped (PageMarkdown): the page's own text, never markup. --}}
+            <div {{ \App\Support\Locale\WrittenText::dir($content) }} class="rg-page-prose text-sm leading-6 text-rg-text2" data-testid="static-page-content">
+                {{ \App\Support\Pages\PageMarkdown::toHtml($content) }}
             </div>
         </x-ui.card>
     </article>

@@ -33,6 +33,10 @@ return [
         'action' => 'Mag-sign up',
         'refused' => 'Hindi namin natapos ang iyong pagpaparehistro. Subukang muli mamaya.',
         'javascript_required' => 'Hindi na-load ang security check. I-on ang JavaScript o i-reload ang page para matapos ang pagpaparehistro.',
+        'age_terms' => 'Ako ay 18 taong gulang o higit pa, at tinatanggap ko ang :terms at ang :privacy.',
+        'age_terms_required' => 'Kumpirmahin na ikaw ay 18 taong gulang o higit pa at tinatanggap mo ang Mga Tuntunin ng Paggamit at ang Patakaran sa Privacy.',
+        'terms_link' => 'Mga Tuntunin ng Paggamit',
+        'privacy_link' => 'Patakaran sa Privacy',
     ],
 
     'divider' => 'o',
@@ -52,6 +56,14 @@ return [
         'action' => 'Kumpirmahin',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Para sa iyong seguridad, kumpirmahin na ikaw ito: mag-sign in muli gamit ang account na nakakonekta sa iyong profile.',
+        'continue_with' => 'Magpatuloy gamit ang :provider',
+        'mismatch' => 'Hindi ang :provider account na iyan ang nakakonekta sa iyong profile.',
+        'no_method' => 'Walang password ang iyong account at walang paraan ng pag-sign in na gumagana ngayon. Magtakda muna ng password — padadalhan ka namin ng link sa email.',
+        'confirmed' => 'Nakumpirma na. Puwede ka nang magpatuloy.',
+    ],
+
     'verify_email' => [
         'intro' => 'Salamat sa pag-sign up! Bago magsimula, maaari mo bang i-verify ang iyong email address sa pamamagitan ng pag-click sa link na kaka-email lang namin sa iyo? Kung hindi mo natanggap ang email, malugod ka naming padadalhan ng isa pa.',
         'link_sent' => 'Isang bagong confirmation link ang naipadala sa kasalukuyan mong email address.',
@@ -64,6 +76,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Mag-log in gamit ang :provider',
+        'age_terms' => 'Sa pagpapatuloy, kinukumpirma mong ikaw ay 18 taong gulang o higit pa at tinatanggap mo ang :terms at ang :privacy.',
         'unavailable' => 'Kasalukuyang hindi available ang pag-sign in gamit ang :provider.',
         'unavailable_notice' => 'Naka-off ang pag-sign in gamit ang :provider. Kung dati kang nagsa-sign in gamit ang :provider, magtakda ng password para sa iyong account — padadalhan ka namin ng link sa email.',
         'unavailable_set_password' => 'Magtakda ng password',
@@ -78,5 +91,6 @@ return [
         'provider_already_linked' => 'Nakakonekta na ang iyong account sa ibang :provider account.',
         'pending_link' => 'May account na ang email address na ito. Mag-sign in gaya ng dati — gamit ang iyong password o ibang social account — at awtomatikong makokonekta ang iyong :provider account.',
         'password_removed' => 'Nakumpirma ang iyong email sa pamamagitan ng :provider. Inalis ang password na naitakda para sa email address na ito — maaari kang magtakda ng bago sa iyong profile.',
+        'address_unconfirmed' => 'Kumpirmahin muna ang iyong email address, saka ikonekta ang :provider.',
     ],
 ];

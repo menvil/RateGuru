@@ -46,6 +46,14 @@
                 </div>
             @endif
 
+            <div class="rounded-rgCard border border-rg-border bg-rg-card p-5 sm:p-6" data-testid="content-mode-settings">
+                <div class="max-w-xl">
+                    <h2 class="text-base font-semibold text-rg-text">{{ __('ui.content_mode.title') }}</h2>
+                    <p class="mt-1 mb-4 text-sm text-rg-muted">{{ __('ui.content_mode.description') }}</p>
+                    <livewire:feed.content-mode-switcher layout="menu" />
+                </div>
+            </div>
+
             <div class="rounded-rgCard border border-rg-border bg-rg-card p-5 sm:p-6">
                 <div class="max-w-xl">
                     <livewire:settings.notification-preferences-form />

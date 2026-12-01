@@ -33,6 +33,10 @@ return [
         'action' => 'Regisztráció',
         'refused' => 'Nem sikerült befejezni a regisztrációdat. Próbáld újra később.',
         'javascript_required' => 'A biztonsági ellenőrzés nem töltődött be. Kapcsold be a JavaScriptet, vagy töltsd újra az oldalt a regisztráció befejezéséhez.',
+        'age_terms' => 'Elmúltam 18 éves, és elfogadom a :terms és az :privacy.',
+        'age_terms_required' => 'Erősítsd meg, hogy elmúltál 18 éves, és elfogadod a Felhasználási feltételeket és az Adatvédelmi irányelveket.',
+        'terms_link' => 'Felhasználási feltételeket',
+        'privacy_link' => 'Adatvédelmi irányelveket',
     ],
 
     'divider' => 'vagy',
@@ -52,6 +56,14 @@ return [
         'action' => 'Megerősítés',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'A biztonságod érdekében erősítsd meg, hogy te vagy az: jelentkezz be újra egy, a profilodhoz kapcsolt fiókkal.',
+        'continue_with' => 'Folytatás ezzel: :provider',
+        'mismatch' => 'Ez a(z) :provider fiók nem az, amelyik a profilodhoz van kapcsolva.',
+        'no_method' => 'A fiókodnak nincs jelszava, és most nincs működő bejelentkezési módja sem. Először állíts be jelszót – küldünk egy linket e-mailben.',
+        'confirmed' => 'Megerősítve. Most már folytathatod.',
+    ],
+
     'verify_email' => [
         'intro' => 'Köszönjük, hogy regisztráltál! Mielőtt belekezdenél, megerősítenéd az e-mail-címed az imént elküldött levélben található linkre kattintva? Ha nem kaptad meg a levelet, szívesen küldünk egy újat.',
         'link_sent' => 'Új megerősítő linket küldtünk a jelenlegi e-mail-címedre.',
@@ -64,6 +76,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Bejelentkezés :provider-fiókkal',
+        'age_terms' => 'A folytatással megerősíted, hogy elmúltál 18 éves, és elfogadod a :terms és az :privacy.',
         'unavailable' => 'A bejelentkezés :provider-fiókkal jelenleg nem érhető el.',
         'unavailable_notice' => 'A bejelentkezés :provider-fiókkal ki van kapcsolva. Ha eddig :provider-fiókkal jelentkeztél be, állíts be jelszót a fiókodhoz – e-mailben küldünk hozzá egy linket.',
         'unavailable_set_password' => 'Jelszó beállítása',
@@ -78,5 +91,6 @@ return [
         'provider_already_linked' => 'A fiókod már egy másik :provider-fiókhoz van kapcsolva.',
         'pending_link' => 'Ehhez az e-mail-címhez már tartozik fiók. Jelentkezz be úgy, mint korábban – a jelszavaddal vagy egy másik közösségi fiókkal –, és a :provider-fiókod automatikusan összekapcsolódik vele.',
         'password_removed' => 'Az e-mail-címed a :provider-fiókodon keresztül meg van erősítve. Az ehhez az e-mail-címhez korábban beállított jelszót eltávolítottuk – a profilodban újat állíthatsz be.',
+        'address_unconfirmed' => 'Először erősítsd meg az e-mail-címedet, utána kapcsolhatod össze a(z) :provider fiókot.',
     ],
 ];

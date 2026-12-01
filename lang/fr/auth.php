@@ -33,6 +33,10 @@ return [
         'action' => 'S\'inscrire',
         'refused' => 'Nous n\'avons pas pu finaliser votre inscription. Réessayez plus tard.',
         'javascript_required' => 'La vérification de sécurité ne s\'est pas chargée. Activez JavaScript ou rechargez la page pour finaliser votre inscription.',
+        'age_terms' => 'J’ai 18 ans ou plus et j’accepte les :terms et la :privacy.',
+        'age_terms_required' => 'Confirmez que vous avez 18 ans ou plus et que vous acceptez les Conditions d’utilisation et la Politique de confidentialité.',
+        'terms_link' => 'Conditions d’utilisation',
+        'privacy_link' => 'Politique de confidentialité',
     ],
 
     'divider' => 'ou',
@@ -52,6 +56,14 @@ return [
         'action' => 'Confirmer',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Pour votre sécurité, confirmez qu’il s’agit bien de vous : reconnectez-vous avec un compte associé à votre profil.',
+        'continue_with' => 'Continuer avec :provider',
+        'mismatch' => 'Ce compte :provider n’est pas celui qui est associé à votre profil.',
+        'no_method' => 'Votre compte n’a ni mot de passe ni moyen de connexion utilisable pour le moment. Définissez d’abord un mot de passe — nous vous enverrons un lien par e-mail.',
+        'confirmed' => 'C’est confirmé. Vous pouvez continuer.',
+    ],
+
     'verify_email' => [
         'intro' => 'Merci pour votre inscription ! Avant de commencer, pourriez-vous confirmer votre adresse e-mail en cliquant sur le lien que nous venons de vous envoyer ? Si vous n\'avez pas reçu l\'e-mail, nous vous en enverrons volontiers un autre.',
         'link_sent' => 'Un nouveau lien de confirmation a été envoyé à votre adresse e-mail actuelle.',
@@ -64,6 +76,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Se connecter avec :provider',
+        'age_terms' => 'En continuant, vous confirmez avoir 18 ans ou plus et accepter les :terms et la :privacy.',
         'unavailable' => 'La connexion avec :provider est actuellement indisponible.',
         'unavailable_notice' => 'La connexion avec :provider est désactivée. Si vous vous connectiez avec :provider, définissez un mot de passe pour votre compte — nous vous enverrons un lien par e-mail.',
         'unavailable_set_password' => 'Définir un mot de passe',
@@ -78,5 +91,6 @@ return [
         'provider_already_linked' => 'Votre compte est déjà associé à un autre compte :provider.',
         'pending_link' => 'Un compte existe déjà pour cette adresse e-mail. Connectez-vous comme d\'habitude — avec votre mot de passe ou un autre compte de réseau social — et votre compte :provider sera associé automatiquement.',
         'password_removed' => 'Votre adresse e-mail est confirmée via :provider. Le mot de passe qui avait été défini pour cette adresse e-mail a été supprimé — vous pouvez en définir un nouveau dans votre profil.',
+        'address_unconfirmed' => 'Vérifiez d’abord votre adresse e-mail, puis associez :provider.',
     ],
 ];

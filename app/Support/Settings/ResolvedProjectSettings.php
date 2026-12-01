@@ -146,6 +146,18 @@ class ResolvedProjectSettings
     }
 
     /**
+     * The sites a link may not be imported from, as BlockedImportDomains keeps them.
+     *
+     * @return list<string>
+     */
+    public function blockedImportDomains(): array
+    {
+        $domains = $this->data['blocked_import_domains'] ?? [];
+
+        return is_array($domains) ? array_values(array_filter($domains, is_string(...))) : [];
+    }
+
+    /**
      * Whether the admin has left sign-in with this provider on. Every
      * provider is on until it is explicitly switched off. Whether it can
      * actually be used also depends on its keys — see
@@ -161,9 +173,10 @@ class ResolvedProjectSettings
     /** @param  array<string, mixed>  $page  the page as the project stores it */
     private function staticPageText(array $page, string $locale, string $field): string
     {
-        return $this->staticPageField($page, $locale, $field)
-            ?? $this->staticPageField($page, TranslatableField::REFERENCE_LOCALE, $field)
-            ?? '';
+        $english = $this->staticPageField($page, TranslatableField::REFERENCE_LOCALE, $field);
+
+        // A field with no English is empty in every language, a translation left behind included.
+        return $english === null ? '' : ($this->staticPageField($page, $locale, $field) ?? $english);
     }
 
     /**

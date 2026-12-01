@@ -33,6 +33,10 @@ return [
         'action' => 'Registruj se',
         'refused' => 'Nijesmo uspjeli da završimo tvoju registraciju. Pokušaj ponovo kasnije.',
         'javascript_required' => 'Bezbjednosna provjera se nije učitala. Uključi JavaScript ili ponovo učitaj stranicu da završiš registraciju.',
+        'age_terms' => 'Imam 18 ili više godina i prihvatam :terms i :privacy.',
+        'age_terms_required' => 'Potvrdite da imate 18 ili više godina i da prihvatate Uslove korišćenja i Politiku privatnosti.',
+        'terms_link' => 'Uslove korišćenja',
+        'privacy_link' => 'Politiku privatnosti',
     ],
 
     'divider' => 'ili',
@@ -52,6 +56,14 @@ return [
         'action' => 'Potvrdi',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Radi tvoje bezbjednosti potvrdi da si to ti: ponovo se prijavi nalogom povezanim s tvojim profilom.',
+        'continue_with' => 'Nastavi preko usluge :provider',
+        'mismatch' => 'Taj :provider nalog nije onaj koji je povezan s tvojim profilom.',
+        'no_method' => 'Tvoj nalog nema lozinku ni prijavu koja trenutno radi. Prvo postavi lozinku — poslaćemo ti link e-poštom.',
+        'confirmed' => 'Potvrđeno. Sada možeš da nastaviš.',
+    ],
+
     'verify_email' => [
         'intro' => 'Hvala na registraciji! Prije nego što počneš, potvrdi svoju e-mail adresu klikom na link koji smo ti upravo poslali. Ako e-mail nije stigao, rado ćemo ti poslati novi.',
         'link_sent' => 'Novi link za potvrdu je poslat na tvoju trenutnu e-mail adresu.',
@@ -64,6 +76,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Prijavi se preko :provider',
+        'age_terms' => 'Nastavkom potvrđujete da imate 18 ili više godina i da prihvatate :terms i :privacy.',
         'unavailable' => 'Prijava preko :provider trenutno nije dostupna.',
         'unavailable_notice' => 'Prijava preko :provider je isključena. Ako ti je :provider ranije služio za prijavu, postavi lozinku za svoj nalog — poslaćemo ti link e-mailom.',
         'unavailable_set_password' => 'Postavi lozinku',
@@ -78,5 +91,6 @@ return [
         'provider_already_linked' => 'Tvoj nalog je već povezan s drugim :provider nalogom.',
         'pending_link' => 'Za ovu e-mail adresu već postoji nalog. Prijavi se kao i ranije — lozinkom ili drugim društvenim nalogom — i tvoj :provider nalog biće automatski povezan.',
         'password_removed' => 'Tvoj e-mail je potvrđen preko :provider. Lozinka koja je bila postavljena za ovu e-mail adresu je uklonjena — novu možeš da postaviš u svom profilu.',
+        'address_unconfirmed' => 'Prvo potvrdi svoju e-mail adresu, a zatim poveži :provider.',
     ],
 ];

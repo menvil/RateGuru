@@ -33,6 +33,13 @@ return [
         'body' => 'Besked',
     ],
 
+    'email_changed' => [
+        'subject' => 'Din e-mailadresse på :site er blevet ændret',
+        'line' => 'E-mailadressen på din :site-konto er blevet ændret til :email.',
+        'not_you' => 'Hvis det ikke var dig, så log ind og skift den tilbage med det samme. Hvis du ikke kan logge ind, så skriv til os: :contact',
+        'action' => 'Åbn din profil',
+    ],
+
     'social' => [
         'account' => ':provider-konto: :email',
         'action' => 'Gennemgå forbundne konti',

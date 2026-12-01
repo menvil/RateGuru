@@ -4946,6 +4946,19 @@
         color: var(--rg-admin-text-secondary);
     }
 
+    /*
+     * A name or a translation in a right-to-left language, in one of the
+     * administration's left-to-right lists: read right to left, cut at its
+     * own end, but kept to the list's left edge like every other row, so a
+     * column of names stays straight.
+     */
+    .rg-admin-languages__names [dir="rtl"],
+    .rg-admin-rating-group__language-name[dir="rtl"],
+    .rg-admin-taxonomy__translation-language[dir="rtl"],
+    .rg-admin-taxonomy__translation-value[dir="rtl"] {
+        text-align: left;
+    }
+
     .rg-admin-taxonomy__translation-value {
         flex: 1;
         min-width: 0;
@@ -5457,9 +5470,24 @@
 
     /* Posts (ListPosts): the thumbnail, the title and author cells, Final, and the image viewer */
     .rg-admin-posts__thumb {
+        position: relative;
         overflow: hidden;
         padding: 0;
         cursor: zoom-in;
+    }
+
+    /* A video's or animation's poster: a play mark over it. */
+    .rg-admin-posts__thumb-badge {
+        position: absolute;
+        inset-inline-end: 2px;
+        bottom: 2px;
+        display: grid;
+        place-items: center;
+        width: 16px;
+        height: 16px;
+        border-radius: 999px;
+        background: rgb(0 0 0 / 0.6);
+        color: #fff;
     }
 
     .rg-admin-posts__thumb:hover {
@@ -5526,15 +5554,22 @@
     }
 
     .rg-admin-viewer__image {
+        --rg-admin-viewer-media-height: min(500px, 70vh);
+
         display: grid;
         place-items: center;
-        height: min(500px, 70vh);
+        overflow: hidden;
+        height: var(--rg-admin-viewer-media-height);
         background: var(--rg-admin-surface-pill);
     }
 
-    .rg-admin-viewer__image img {
+    /* Held to the box's own height rather than a percentage: the grid's row
+     * grows with its content, and 100% let a tall phone video spill over
+     * the footer. */
+    .rg-admin-viewer__image img,
+    .rg-admin-viewer__image video {
         max-width: 100%;
-        max-height: 100%;
+        max-height: var(--rg-admin-viewer-media-height);
         object-fit: contain;
     }
 
@@ -5566,6 +5601,14 @@
         color: var(--rg-admin-text-tertiary);
         font-size: var(--rg-admin-text-caption);
         line-height: var(--rg-admin-leading-caption);
+    }
+
+    /* Where the file came from: a link that opens the original post. */
+    .rg-admin-viewer__link {
+        color: inherit;
+        font-weight: var(--rg-admin-weight-medium);
+        text-decoration: underline;
+        text-underline-offset: 2px;
     }
 
     /* Comments (ListComments): the text in two lines, its id and read-only note, the post */
@@ -5910,6 +5953,108 @@
     }
 
     /* Users (ListUsers) and a person's editor (UserEditor) */
+    /*
+     * The Users list's columns: the person, their email, where they signed up,
+     * role, status, trust, posts, post votes, comments, comment votes, reports
+     * filed, the reports on their content and the actions. As the card
+     * narrows the less needed give way first — reports filed, role, comment
+     * votes, trust, post votes, comments, posts, then the place — until the
+     * person, their email, status, reports and actions are left and the card
+     * scrolls sideways. Measured on the card, so a collapsed sidebar shows more.
+     */
+    .rg-admin-users__table {
+        container-type: inline-size;
+    }
+
+    .rg-admin-users__grid {
+        --rg-admin-table-columns: minmax(160px, 1fr) 170px 220px 96px 124px 120px repeat(6, 84px) 104px;
+        --rg-admin-table-min-width: 642px;
+    }
+
+    .rg-admin-users__grid .rg-admin-table__row--head .rg-admin-table__cell--numeric {
+        white-space: normal;
+    }
+
+    @container (max-width: 1497.98px) {
+        .rg-admin-users__grid {
+            --rg-admin-table-columns: minmax(160px, 1fr) 170px 220px 96px 124px 120px repeat(5, 84px) 104px;
+        }
+
+        .rg-admin-users__col--reports-filed {
+            display: none;
+        }
+    }
+
+    @container (max-width: 1413.98px) {
+        .rg-admin-users__grid {
+            --rg-admin-table-columns: minmax(160px, 1fr) 170px 220px 124px 120px repeat(5, 84px) 104px;
+        }
+
+        .rg-admin-users__col--role {
+            display: none;
+        }
+    }
+
+    @container (max-width: 1317.98px) {
+        .rg-admin-users__grid {
+            --rg-admin-table-columns: minmax(160px, 1fr) 170px 220px 124px 120px repeat(4, 84px) 104px;
+        }
+
+        .rg-admin-users__col--comment-votes {
+            display: none;
+        }
+    }
+
+    @container (max-width: 1233.98px) {
+        .rg-admin-users__grid {
+            --rg-admin-table-columns: minmax(160px, 1fr) 170px 220px 124px repeat(4, 84px) 104px;
+        }
+
+        .rg-admin-users__col--trust {
+            display: none;
+        }
+    }
+
+    @container (max-width: 1113.98px) {
+        .rg-admin-users__grid {
+            --rg-admin-table-columns: minmax(160px, 1fr) 170px 220px 124px repeat(3, 84px) 104px;
+        }
+
+        .rg-admin-users__col--post-votes {
+            display: none;
+        }
+    }
+
+    @container (max-width: 1029.98px) {
+        .rg-admin-users__grid {
+            --rg-admin-table-columns: minmax(160px, 1fr) 170px 220px 124px repeat(2, 84px) 104px;
+        }
+
+        .rg-admin-users__col--comments {
+            display: none;
+        }
+    }
+
+    @container (max-width: 945.98px) {
+        .rg-admin-users__grid {
+            --rg-admin-table-columns: minmax(160px, 1fr) 170px 220px 124px 84px 104px;
+        }
+
+        .rg-admin-users__col--posts {
+            display: none;
+        }
+    }
+
+    @container (max-width: 861.98px) {
+        .rg-admin-users__grid {
+            --rg-admin-table-columns: minmax(160px, 1fr) 170px 124px 84px 104px;
+        }
+
+        .rg-admin-users__col--location {
+            display: none;
+        }
+    }
+
     .rg-admin-users__username {
         font-weight: var(--rg-admin-weight-medium);
     }
@@ -5966,6 +6111,32 @@
         color: var(--rg-admin-text-tertiary);
         font-size: var(--rg-admin-text-micro);
         line-height: var(--rg-admin-leading-micro);
+    }
+
+    /*
+     * Where a person signed up and last visited from: the place, then the address and who shares it under it — a
+     * row of two lines, given room above and below so it reads apart from its neighbours. With nothing under the
+     * place it is a row like any other.
+     */
+    .rg-admin-user__place-row {
+        padding: var(--rg-admin-space-2) 0;
+    }
+
+    .rg-admin-user__place {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: var(--rg-admin-space-1);
+        min-width: 0;
+        line-height: 20px;
+        text-align: right;
+        /* The row's value keeps to one line; a visit's time and place wraps in a narrow drawer instead. */
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .rg-admin-user__ip {
+        font-family: var(--rg-admin-font-mono);
     }
 
     .rg-admin-user__title-row {
@@ -6103,9 +6274,52 @@
         color: var(--rg-admin-status-due-fg);
     }
 
+    /*
+     * A person's six counts share the drawer's width in one row: a label wraps
+     * between words, never inside one, and the figures line up at the bottom.
+     * On a phone they pair up two to a row — posts beside their votes,
+     * comments beside theirs, the reports filed beside those received.
+     */
     .rg-admin-editor-drawer__stats {
+        display: grid;
+        grid-auto-columns: minmax(0, 1fr);
+        grid-auto-flow: column;
         padding: var(--rg-admin-space-4) var(--rg-admin-space-5);
         border-bottom: 1px solid var(--rg-admin-border-default);
+    }
+
+    .rg-admin-editor-drawer__stats .rg-admin-stat {
+        justify-content: space-between;
+        padding: 0 var(--rg-admin-space-4);
+    }
+
+    .rg-admin-editor-drawer__stats .rg-admin-stat:first-child {
+        padding-left: 0;
+    }
+
+    .rg-admin-editor-drawer__stats .rg-admin-stat:last-child {
+        padding-right: 0;
+    }
+
+    .rg-admin-editor-drawer__stats .rg-admin-stat__label {
+        white-space: normal;
+    }
+
+    @media (max-width: 639.98px) {
+        .rg-admin-editor-drawer__stats {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-auto-flow: row;
+            row-gap: var(--rg-admin-space-4);
+        }
+
+        .rg-admin-editor-drawer__stats .rg-admin-stat:nth-child(odd) {
+            padding-left: 0;
+            border-left: 0;
+        }
+
+        .rg-admin-editor-drawer__stats .rg-admin-stat:nth-child(even) {
+            padding-right: 0;
+        }
     }
 
     /* A Persona in its editor (PersonaEditor) */
@@ -8300,15 +8514,45 @@
         object-fit: contain;
     }
 
-    /* A file dragged over the photo replaces it when dropped. */
-    .rg-admin-studio__preview-drop {
+    /* A video fills the preview and keeps its own shape inside it: a tall one stands, letterboxed, never cropped. */
+    .rg-admin-studio__preview-video {
+        width: 100%;
+        height: 100%;
+    }
+
+    /* A video on its way: its link's still filling the preview as a photo would, the status over its corner. */
+    .rg-admin-studio__preview-processing {
         position: absolute;
         inset: 0;
-        display: grid;
-        place-items: center;
-        background: rgb(255 255 255 / 0.86);
-        font-size: var(--rg-admin-text-body);
-        font-weight: var(--rg-admin-weight-medium);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .rg-admin-studio__preview-status {
+        position: absolute;
+        left: var(--rg-admin-space-3);
+        bottom: var(--rg-admin-space-3);
+        display: inline-flex;
+        align-items: center;
+        gap: var(--rg-admin-space-2);
+        padding: var(--rg-admin-space-2) var(--rg-admin-space-3);
+        border-radius: var(--rg-admin-radius-lg);
+        background: var(--rg-admin-surface-card);
+        box-shadow: var(--rg-admin-shadow-xs);
+        color: var(--rg-admin-text-secondary);
+        font-size: var(--rg-admin-text-micro);
+    }
+
+    /* The cross over the preview's corner: takes the photo or video off the draft, and the choice is back. */
+    .rg-admin-studio__preview-clear {
+        position: absolute;
+        top: var(--rg-admin-space-2);
+        right: var(--rg-admin-space-2);
+        z-index: 1;
+        border-radius: var(--rg-admin-radius-lg);
+        background: var(--rg-admin-surface-card);
+        box-shadow: var(--rg-admin-shadow-xs);
     }
 
     .rg-admin-studio__preview-empty {
@@ -8349,49 +8593,23 @@
         line-height: var(--rg-admin-leading-micro);
     }
 
-    /* Three sources wrap onto a second line on a phone rather than run off the card. */
-    .rg-admin-studio__segmented {
-        flex-wrap: wrap;
-        flex-shrink: 1;
-        align-self: flex-start;
-        max-width: 100%;
-    }
-
-    .rg-admin-studio__chooser-bar {
+    /* Between the drop zone and the link field: one block, two ways to give a photo. */
+    .rg-admin-studio__or {
         display: flex;
-        flex-wrap: wrap;
         align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-    }
-
-    /* The social sites whose posts are read directly; the one a link is for stands out. */
-    .rg-admin-studio__platforms {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
+        gap: var(--rg-admin-space-3);
         margin: 0;
-        padding: 0;
-        list-style: none;
+        color: var(--rg-admin-text-tertiary);
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
     }
 
-    .rg-admin-studio__platform {
-        display: inline-flex;
-        align-items: center;
-        height: 24px;
-        padding: 0 9px;
-        border: 1px solid var(--rg-admin-border-default);
-        border-radius: var(--rg-admin-radius-full);
-        background: var(--rg-admin-surface-card);
-        color: var(--rg-admin-text-secondary);
-        font-size: var(--rg-admin-text-micro);
-        font-weight: var(--rg-admin-weight-medium);
-    }
-
-    .rg-admin-studio__platform--detected {
-        border-color: var(--rg-admin-surface-inverse);
-        background: var(--rg-admin-surface-inverse);
-        color: var(--rg-admin-text-inverse);
+    .rg-admin-studio__or::before,
+    .rg-admin-studio__or::after {
+        content: "";
+        flex: 1;
+        height: 1px;
+        background: var(--rg-admin-border-default);
     }
 
     .rg-admin-studio__analysis-idle {
@@ -8933,6 +9151,16 @@
     .rg-admin-languages__figure--invalid {
         color: var(--rg-admin-status-danger-fg);
         font-weight: var(--rg-admin-weight-medium);
+    }
+
+    /* Under what a language is missing: how many of its translations need an update, as the way to them. */
+    .rg-admin-languages__outdated {
+        display: block;
+        width: fit-content;
+        margin-top: 2px;
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        white-space: nowrap;
     }
 
     .rg-admin-languages__missing {
@@ -9551,6 +9779,60 @@
         color: var(--rg-admin-status-due-fg);
     }
 
+    /* What changed: each changed sentence whole, the words taken out struck through and the words put in marked. */
+    .rg-admin-translation-row__changes {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-space-1);
+        padding: 8px var(--rg-admin-space-3);
+        border: 1px dashed var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-control);
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        color: var(--rg-admin-text-secondary);
+        overflow-wrap: anywhere;
+    }
+
+    .rg-admin-translation-row__change,
+    .rg-admin-translation-row__change-more,
+    .rg-admin-translation-row__change-note {
+        margin: 0;
+    }
+
+    .rg-admin-translation-row__change del {
+        padding: 0 2px;
+        border-radius: 3px;
+        background: var(--rg-admin-status-danger-bg);
+        color: var(--rg-admin-status-danger-fg);
+        text-decoration: line-through;
+    }
+
+    .rg-admin-translation-row__change ins {
+        padding: 0 2px;
+        border-radius: 3px;
+        background: var(--rg-admin-status-success-bg);
+        color: var(--rg-admin-status-success-fg);
+        text-decoration: none;
+    }
+
+    .rg-admin-translation-row__change-more,
+    .rg-admin-translation-row__change-note {
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-translation-row__previous-full summary {
+        cursor: pointer;
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-translation-row__previous-full[open] summary {
+        margin-bottom: var(--rg-admin-space-1);
+    }
+
     .rg-admin-translation-row__previous-text {
         max-height: 160px;
         overflow-y: auto;
@@ -9791,6 +10073,12 @@
         font-size: var(--rg-admin-text-micro);
         line-height: var(--rg-admin-leading-micro);
         color: var(--rg-admin-text-tertiary);
+    }
+
+    /* The English hint in an empty right-to-left field reads, and sits, as the English around it does. */
+    .rg-admin-translation-row [dir="rtl"]::placeholder {
+        direction: ltr;
+        text-align: left;
     }
 
     .rg-admin-translation-context__other-translation {
@@ -11456,6 +11744,23 @@
         font-size: var(--rg-admin-text-caption);
         line-height: var(--rg-admin-leading-caption);
         color: var(--rg-admin-text-tertiary);
+    }
+
+    /* Versions: the texts a version would freeze untranslated, a line per language with the way to translate them. */
+    .rg-admin-games__translations-lead {
+        margin: 0 0 var(--rg-admin-space-1);
+    }
+
+    .rg-admin-games__translation-gaps {
+        display: grid;
+        gap: var(--rg-admin-space-1);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .rg-admin-games__translation-language {
+        font-weight: var(--rg-admin-weight-medium);
     }
 
     .rg-admin-games__cover {
@@ -15019,6 +15324,44 @@
         color: var(--rg-admin-text-secondary);
     }
 
+    /* What a visit's landing page measured, folded under its signs in Logs and in a journey. */
+    .rg-admin-traffic__facts {
+        margin-top: 4px;
+    }
+
+    .rg-admin-traffic__facts-toggle {
+        cursor: pointer;
+        width: fit-content;
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        font-weight: var(--rg-admin-weight-medium);
+        color: var(--rg-admin-text-primary);
+    }
+
+    .rg-admin-traffic__facts-list {
+        display: grid;
+        gap: 2px;
+        margin: 6px 0 0;
+    }
+
+    .rg-admin-traffic__facts-line {
+        display: grid;
+        grid-template-columns: minmax(120px, max-content) minmax(0, 1fr);
+        gap: 8px;
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+    }
+
+    .rg-admin-traffic__facts-line > dt {
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-traffic__facts-line > dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+        color: var(--rg-admin-text-secondary);
+    }
+
     /* Under a field a note is its hint, the size of the kit's hint beside it. */
     .rg-admin-field > .rg-admin-traffic__note {
         font-size: var(--rg-admin-text-micro);
@@ -16192,11 +16535,20 @@
 
     /* Sites & zones: the impressions a network billed and the share that reached RateGuru come before the visits. */
     .rg-admin-traffic__perf-grid--list {
-        min-width: 1600px;
+        min-width: 1760px;
     }
 
     .rg-admin-traffic__perf-grid--list > .rg-admin-traffic__perf-row {
-        grid-template-columns: minmax(280px, 2.4fr) repeat(6, minmax(74px, 1fr)) repeat(3, minmax(112px, 1.5fr)) repeat(5, minmax(74px, 1fr));
+        grid-template-columns: minmax(280px, 2.4fr) repeat(6, minmax(74px, 1fr)) repeat(3, minmax(112px, 1.5fr)) repeat(7, minmax(74px, 1fr));
+    }
+
+    /* Sites & zones, Quality: the steps a landing page measures and the signs against a person, the money left out. */
+    .rg-admin-traffic__perf-grid--quality {
+        min-width: 1320px;
+    }
+
+    .rg-admin-traffic__perf-grid--quality > .rg-admin-traffic__perf-row {
+        grid-template-columns: minmax(280px, 2.4fr) repeat(11, minmax(84px, 1fr));
     }
 
     /* On the way here: each step a bar, side by side where they fit, then what never arrived. */
@@ -16284,6 +16636,13 @@
 
     .rg-admin-traffic__list-control > select {
         width: auto;
+    }
+
+    /* The share filter's percent: a few digits, as tall as the selects beside it. */
+    .rg-admin-traffic__share-input {
+        width: 72px;
+        height: 28px;
+        padding: 0 8px;
     }
 
     .rg-admin-traffic__list-search {
@@ -18466,10 +18825,13 @@
         content: '';
     }
 
-    /* The sources table: a row filters the whole page; the one chosen sits sunken. */
+    /*
+     * The sources table: a row filters the whole page. It counts every source whatever is chosen, so the source
+     * the page is narrowed to is lit, with a bar at its start, and the rest set back until pointed at.
+     */
     .rg-admin-analytics__sources {
-        --rg-admin-table-columns: minmax(200px, 1.4fr) repeat(5, minmax(96px, 1fr)) minmax(150px, 1fr);
-        --rg-admin-table-min-width: 960px;
+        --rg-admin-table-columns: minmax(200px, 1.4fr) repeat(6, minmax(96px, 1fr)) minmax(150px, 1fr);
+        --rg-admin-table-min-width: 1060px;
         --rg-admin-table-row-height: 52px;
     }
 
@@ -18479,7 +18841,17 @@
 
     .rg-admin-analytics__source-row--selected,
     .rg-admin-analytics__source-row--selected:not(.rg-admin-table__row--head):hover {
-        background: var(--rg-admin-surface-sunken);
+        background: var(--rg-admin-status-info-bg);
+        box-shadow: inset 3px 0 0 var(--rg-admin-status-info-dot);
+    }
+
+    .rg-admin-analytics__sources-card--lit .rg-admin-analytics__source-row:not(.rg-admin-analytics__source-row--selected) {
+        opacity: 0.45;
+    }
+
+    .rg-admin-analytics__sources-card--lit .rg-admin-analytics__source-row:not(.rg-admin-analytics__source-row--selected):hover,
+    .rg-admin-analytics__sources-card--lit .rg-admin-analytics__source-row:not(.rg-admin-analytics__source-row--selected):focus-within {
+        opacity: 1;
     }
 
     .rg-admin-analytics__source-cell {

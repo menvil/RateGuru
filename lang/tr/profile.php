@@ -14,6 +14,8 @@ return [
     'followers' => 'Takipçiler',
     'following' => 'Takip edilenler',
     'no_posts' => 'Henüz yayınlanmış gönderi yok',
+    'processing_videos' => 'İşlenen videolar',
+    'processing_video' => 'İşleniyor',
     'no_posts_description' => 'Bu kullanıcı henüz hiç gönderi yayınlamadı.',
     'no_activity' => 'Henüz etkinlik yok',
     'activity_private' => 'Bu kullanıcının etkinliği gizli.',
@@ -33,6 +35,7 @@ return [
         'title' => 'Profil bilgileri',
         'description' => 'Hesabınızın profil bilgilerini ve e-posta adresini güncelleyin.',
         'email_unverified' => 'E-posta adresiniz doğrulanmadı.',
+        'email_changed_meanwhile' => 'E-posta adresiniz başka bir sekmede veya oturumda değiştirildi. Kaydetmeden önce görmek için sayfayı yeniden yükleyin.',
         'resend_verification' => 'Doğrulama e-postasını yeniden göndermek için buraya tıklayın.',
         'verification_sent' => 'E-posta adresinize yeni bir doğrulama bağlantısı gönderildi.',
     ],
@@ -75,5 +78,6 @@ return [
         'unavailable' => ':provider ile giriş şu anda kapalı.',
         'not_connected_error' => ':provider hesabınıza bağlı değil.',
         'last_method_error' => ':provider, hesabınıza giriş yapmanın tek yolu. Önce bir şifre belirleyin veya başka bir hesap bağlayın.',
+        'confirm_email_first' => 'Google veya Facebook bağlamak için e-posta adresinizi doğrulayın.',
     ],
 ];

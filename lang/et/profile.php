@@ -14,6 +14,8 @@ return [
     'followers' => 'Jälgijad',
     'following' => 'Jälgitavad',
     'no_posts' => 'Avaldatud postitusi veel pole',
+    'processing_videos' => 'Töötlemisel videod',
+    'processing_video' => 'Töötlemisel',
     'no_posts_description' => 'See kasutaja pole veel ühtegi postitust avaldanud.',
     'no_activity' => 'Tegevust veel pole',
     'activity_private' => 'Selle kasutaja tegevus on privaatne.',
@@ -33,6 +35,7 @@ return [
         'title' => 'Profiili teave',
         'description' => 'Uuenda oma konto profiiliteavet ja e-posti aadressi.',
         'email_unverified' => 'Sinu e-posti aadress on kinnitamata.',
+        'email_changed_meanwhile' => 'Sinu e-posti aadressi muudeti teisel vahekaardil või seansis. Laadi leht uuesti, et seda enne salvestamist näha.',
         'resend_verification' => 'Klõpsa siin, et kinnituskiri uuesti saata.',
         'verification_sent' => 'Sinu e-posti aadressile saadeti uus kinnituslink.',
     ],
@@ -75,5 +78,6 @@ return [
         'unavailable' => 'Sisselogimine teenusega :provider on praegu välja lülitatud.',
         'not_connected_error' => ':provider pole sinu kontoga ühendatud.',
         'last_method_error' => ':provider on ainus viis oma kontole sisse logida. Esmalt määra parool või ühenda mõni teine konto.',
+        'confirm_email_first' => 'Google’i või Facebooki ühendamiseks kinnita oma e-posti aadress.',
     ],
 ];

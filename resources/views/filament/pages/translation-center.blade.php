@@ -7,7 +7,7 @@
      * (filament.pages.translation-center.script). The whole screen is keyed by
      * the target language, so choosing another one draws it afresh.
      */
-    $filtered = $target !== null && ($filters['query'] !== '' || $filters['section'] !== '' || $filters['mode'] !== 'all' || $filters['unit'] !== null);
+    $filtered = $target !== null && ($filters['query'] !== '' || $filters['section'] !== '' || $filters['game'] !== '' || $filters['mode'] !== 'all' || $filters['unit'] !== null);
     // A background generation the page opens with: running, or with suggestions waiting, it replaces Generate missing.
     $generation = $target !== null ? $client['generation'] : null;
     $generationBusy = $generation !== null && ($generation['status'] !== 'completed' || $generation['counts']['ready'] > 0);
@@ -143,6 +143,15 @@
                             :value="$filters['section']"
                             x-model="section"
                         />
+                        @if (count($games) > 1)
+                            <x-admin.ui.filter-dropdown
+                                id="rg-admin-translation-game"
+                                label="Game"
+                                :options="$games"
+                                :value="$filters['game']"
+                                x-model="game"
+                            />
+                        @endif
                         <x-admin.ui.segmented
                             label="Show"
                             :options="['missing' => 'Missing only', 'outdated' => 'Needs update', 'all' => 'All']"
@@ -200,7 +209,7 @@
                             <div class="rg-admin-translation-row rg-admin-translation-row--head" role="row">
                                 <div class="rg-admin-translation-row__cell" role="columnheader">Item</div>
                                 <div class="rg-admin-translation-row__cell" role="columnheader">English · reference</div>
-                                <div class="rg-admin-translation-row__cell" role="columnheader" lang="{{ $target['code'] }}">{{ $target['native'] }} · {{ $target['code'] }}</div>
+                                <div class="rg-admin-translation-row__cell" role="columnheader"><span><x-admin.lang :code="$target['code']">{{ $target['native'] }}</x-admin.lang> · {{ $target['code'] }}</span></div>
                             </div>
 
                             @foreach ($rows as $row)
@@ -245,7 +254,7 @@
                     :title="$generateTitle"
                     x-on:dismiss="pendingGenerate = false"
                 >
-                    <p><span x-text="generateScope"></span> into {{ $target['native'] }}, whatever the filters show, using each item’s context, limits and existing translations. It runs in the background: you can leave this page meanwhile.</p>
+                    <p><span x-text="generateScope"></span> into <x-admin.lang :code="$target['code']">{{ $target['native'] }}</x-admin.lang>, whatever the filters show, using each item’s context, limits and existing translations. It runs in the background: you can leave this page meanwhile.</p>
                     <x-slot:details>
                         <x-admin.ui.inline-notice tone="info">
                             Suggestions are not saved. They become project data only when you save them, one by one or with Save all generated.

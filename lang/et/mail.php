@@ -33,6 +33,13 @@ return [
         'body' => 'Sõnum',
     ],
 
+    'email_changed' => [
+        'subject' => 'Sinu e-posti aadress saidil :site muudeti',
+        'line' => 'Sinu :site konto e-posti aadress muudeti aadressiks :email.',
+        'not_you' => 'Kui see polnud sina, logi sisse ja muuda see kohe tagasi. Kui sa ei saa sisse logida, kirjuta meile: :contact',
+        'action' => 'Ava oma profiil',
+    ],
+
     'social' => [
         'account' => ':provider konto: :email',
         'action' => 'Vaata ühendatud kontosid',

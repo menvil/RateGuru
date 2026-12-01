@@ -633,8 +633,11 @@ owns**, and the Ubuntu 22.04 candidate package is the far older
   is `MISSING` with the action `install verified rclone v<pin>`; version
   drift (like the current staging v1.74.4), a wrong owner/group or mode, an
   unexpected path, or a binary that cannot report a version are `CONFLICT`
-  with the action `replace with verified rclone v<pin>`. An apt action for
-  rclone is never proposed.
+  with the action `replace with verified rclone v<pin>`. A directory (or a
+  link to one) standing at `/usr/bin/rclone` is a `CONFLICT` of its own:
+  `--apply` refuses before downloading anything, since `mv` would drop the
+  new binary inside it, and the operator moves it aside by hand. An apt
+  action for rclone is never proposed.
 - `--apply` converges drift through verification only: download the exact
   versioned release archive and its `SHA256SUMS` from the official
   `downloads.rclone.org` origin (HTTPS only), verify the clearsigned
@@ -661,6 +664,344 @@ current staging host reports exactly one unsatisfied item — the rclone
 version drift (installed v1.74.4, required pinned version) — and proposes
 the verified replacement, never `apt-get install rclone`. `--apply` then
 performs the signature- and checksum-verified atomic upgrade.
+
+### Managed external runtime: yt-dlp
+
+The media import downloads videos from the pages users link through yt-dlp.
+Its site support breaks whenever a site changes, so the Ubuntu 22.04 package
+(years behind) is no use, and the pin has to move every few weeks. yt-dlp is
+therefore a second managed external runtime under the same contract file and
+the same rules as rclone:
+
+- `versions.env` carries `YTDLP_VERSION` (a dated release such as
+  `2026.11.23`), `YTDLP_ARTIFACT=yt-dlp_linux` — the standalone executable,
+  which bundles its own Python, so the host's Python never matters —
+  `/usr/local/bin/yt-dlp`, `root:root`, mode `0755`, and the fingerprint of
+  the key yt-dlp's README names for its release signatures
+  (`AC0CBBE6848D6A873464AF4E57CF65933B5A7581`). The public key is committed
+  next to it as `yt-dlp-release-signing-key.asc`.
+- `--check`/`--verify` report it in the `EXTERNAL RUNTIME` section beside
+  rclone, with the same states: `PASS yt-dlp — <pin>, /usr/local/bin/yt-dlp,
+  root:root 0755`; `MISSING` when absent, with the action `install verified
+  yt-dlp <pin>`; `CONFLICT` for another version, owner, group or mode, a copy
+  elsewhere on the PATH, or a binary that cannot report a version, with the
+  action `replace with verified yt-dlp <pin>`. A directory or a link to one
+  at `/usr/local/bin/yt-dlp` is a `CONFLICT` that `--apply` refuses before
+  any download, exactly as for rclone.
+- `--apply` downloads `yt-dlp_linux`, `SHA2-256SUMS` and the detached
+  `SHA2-256SUMS.sig` from the official GitHub release over HTTPS, verifies the
+  signature with the committed key (accepted only after it matches the pinned
+  fingerprint), verifies the executable's checksum, confirms it reports
+  exactly the pinned version, and renames it over `/usr/local/bin/yt-dlp`
+  atomically. A failure at any step leaves the working binary as it was.
+  `yt-dlp -U` is never run.
+- On a compliant host `--apply` makes no network request for yt-dlp.
+
+Rehearsed in a disposable Ubuntu 22.04 amd64 container on top of the runtime
+`develop` installs: `--check` reported exactly one item, `MISSING yt-dlp`;
+`--apply` installed it through the real signature and checksum and passed
+`--verify`; a second `--apply` downloaded nothing. An older version and a
+`0700` mode were each reported as `CONFLICT` and repaired by `--apply`; a
+fingerprint off the pin made `--apply` refuse the key and leave the working
+binary untouched; a link to a directory at the binary's path was reported and
+refused with nothing written inside it. The installed yt-dlp found ffmpeg 4.4.2 by itself and
+extracted the video from an ordinary HTML5 page.
+
+**Moving the pin (the routine upgrade):**
+
+1. Change `YTDLP_VERSION` in `infrastructure/config/external-runtimes/versions.env`
+   in a reviewed PR. The key and its fingerprint stay unless yt-dlp rotates
+   its signing key, which is then a change of its own.
+2. After the merge, on each host: `install-bootstrap-runtime --check` shows
+   `CONFLICT yt-dlp — <old> installed, required <new>`; `--apply` replaces it
+   and ends with a passing `--verify`.
+
+**Existing host migration:** on a host prepared before yt-dlp joined the
+contract, `--check` reports exactly `MISSING yt-dlp`, and `--apply` installs
+it as above. Staging and production share one machine, so a single run
+serves both.
+
+### Managed external runtime: Deno
+
+YouTube hides a video's real address behind a JavaScript challenge in its
+player, and yt-dlp solves it in an external JavaScript runtime. Without one,
+yt-dlp's YouTube extraction is deprecated: it warns `No supported JavaScript
+runtime could be found` and falls back to a client that lists fewer formats,
+until that stops working too. Deno is the runtime yt-dlp enables by default
+and recommends, and it needs 2.3.0 or later. The challenge-solver scripts ship
+inside `yt-dlp_linux`, so nothing else is fetched for them.
+
+Deno is not a service:
+
+- yt-dlp starts `deno run` for a YouTube link only, as a child of its own
+  process and so under the same media-fetch account. It runs with no
+  `--allow-*` permission (no file system or network access), `--no-remote`
+  and `--cached-only`, and exits once the challenge is solved.
+- There is no port, no supervisor program, no deploy step, and nothing
+  running between imports.
+- The media-fetch sudo rule needs nothing more.
+- The account's home is `/nonexistent`. Deno writes nothing there and prints
+  nothing on stderr, which matters because yt-dlp treats any stderr output
+  from Deno as a failed solve.
+
+It is a managed external runtime too, under the same contract file and
+rules as the others:
+
+- `versions.env` carries:
+  - `DENO_VERSION`, what `deno --version` prints after "deno", e.g. `2.9.8`;
+  - `DENO_ARTIFACT=deno-x86_64-unknown-linux-gnu.zip`, from Deno's GitHub
+    release;
+  - `DENO_SHA256`;
+  - `DENO_BINARY=/usr/local/bin/deno`, `root:root`, mode `0755`.
+- The release is not signed. The trust anchor is the zip's SHA-256, copied
+  from that release's `.sha256sum` into the reviewed contract. `--apply`
+  refuses any zip whose digest is not exactly the pinned one.
+- `--check`/`--verify` report it in `EXTERNAL RUNTIME`:
+  - `PASS deno — <pin>, /usr/local/bin/deno, root:root 0755`;
+  - `MISSING` when absent;
+  - `CONFLICT` for another version, owner or mode, a binary that cannot
+    report a version, a copy elsewhere on `PATH`, or a directory where the
+    binary belongs.
+- `--apply` does the following, in order:
+  1. downloads the zip over HTTPS and checks its digest;
+  2. extracts the single `deno` binary;
+  3. confirms it reports exactly the pinned version, asking it with
+     `DENO_NO_UPDATE_CHECK=1` so the check never reaches the network;
+  4. stages it with final ownership and mode beside the destination, then
+     renames it into place.
+
+  Any failure before the rename leaves the installed binary untouched. A
+  directory at the path is refused before any download. On a compliant host
+  there is no network activity. `deno upgrade` is never run.
+
+Rehearsed in two disposable Ubuntu 22.04 amd64 containers.
+
+**The installer**, sourced, with real `curl` and `unzip` against the committed
+contract:
+
+| Starting state | `--check` | `--apply` |
+|---|---|---|
+| absent | `MISSING deno` | installed through the real digest check, then `PASS` |
+| already installed | `PASS` | downloaded nothing |
+| a `deno 2.3.0` stand-in | `CONFLICT` | repaired |
+| mode `0700` | `CONFLICT` | repaired |
+| a directory at the path | `CONFLICT` | refused, nothing written inside |
+
+Nothing was left beside the binary or in `/tmp`.
+
+**yt-dlp with Deno**, run the way the application runs it on a host:
+
+- The setup:
+  - the fetch account (home `/nonexistent`) and the sudo rule laid out as
+    `install-media-fetch-isolation` lays them out;
+  - yt-dlp `2026.11.23` with the application's own arguments;
+  - a YouTube Short as the link.
+- Without Deno: the warning above, and 46 formats.
+- With Deno `2.9.8`:
+  - the log said `Solving JS challenges using deno`;
+  - no warning, and 47 formats;
+  - the download into a directory opened to the account by ACL, as the
+    application does, gave the 1080p video and its audio;
+  - the account left no file anywhere outside the download.
+- What it costs, measured under amd64 emulation on an arm64 machine, so an
+  upper bound: about 4 s of CPU and 380 MB peak resident memory per YouTube
+  link, against 3 s and 100 MB without Deno.
+
+**Moving the pin:**
+
+1. Change `DENO_VERSION` and `DENO_SHA256` together in
+   `infrastructure/config/external-runtimes/versions.env`, in a reviewed PR.
+   The digest comes from the `.sha256sum` next to the zip in that release.
+2. After the merge, on each host: `install-bootstrap-runtime --check` shows
+   `CONFLICT deno — <old> installed, required <new>`. `--apply` replaces it
+   and ends with a passing `--verify`.
+
+**Existing host migration:** on a host prepared before Deno joined the
+contract, `--check` reports exactly `MISSING deno`, and `--apply` installs it
+as above.
+
+### Managed external runtime: ffmpeg
+
+The media pipeline probes and transcodes uploaded video, and turns animated
+GIFs into video, with ffmpeg and ffprobe — tools that parse files users
+upload. Jammy's package is the 4.4 series, frozen in 2022 and in `universe`
+(best-effort security fixes), and a different version from the one CI and
+developers test with. ffmpeg is therefore the third managed external runtime,
+under the same contract file and rules as rclone and yt-dlp:
+
+- `versions.env` carries `FFMPEG_VERSION` (what the binaries print after
+  "ffmpeg version", e.g. `n8.1.3-27-g8dca1586f4-20261031`), `FFMPEG_RELEASE`
+  (a month-end autobuild of [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds),
+  the Linux builds ffmpeg.org links to — that project keeps the last build of
+  each month for two years), `FFMPEG_ARTIFACT` (the `linux64-gpl` archive of a
+  release branch), `FFMPEG_SHA256`, `FFMPEG_BIN_DIR=/usr/local/bin`,
+  `root:root`, mode `0755`.
+- The builds are not signed. The trust anchor is the archive's SHA-256,
+  copied from that release's `checksums.sha256` into the reviewed contract:
+  `--apply` refuses any archive whose digest is not exactly the pinned one.
+- `--check`/`--verify` report the pair in `EXTERNAL RUNTIME`: `PASS ffmpeg —
+  <pin>, ffmpeg and ffprobe in /usr/local/bin`; `MISSING` when neither or one
+  of them is there; `CONFLICT` for another version, owner or mode, a binary
+  that cannot report a version, a directory where a binary belongs, or — on a
+  host prepared before — an ffmpeg elsewhere on `PATH` (Jammy's
+  `/usr/bin/ffmpeg`) with nothing in `/usr/local/bin`.
+- `--apply` downloads the archive over HTTPS, checks the digest, extracts only
+  `bin/ffmpeg` and `bin/ffprobe`, confirms both report exactly the pinned
+  version, stages both with final ownership and mode beside their
+  destinations, and only then renames each into place; any failure before
+  that leaves the installed pair untouched. A directory at either path is
+  refused before any download. On a compliant host there is no network
+  activity.
+- Jammy's `ffmpeg` package, on a host that has it, is never removed (no
+  package ever is): `/usr/bin/ffmpeg` stays, unused. `/usr/local/bin` comes
+  before `/usr/bin` on `PATH`, and the application looks in `/usr/local/bin`
+  first even where `PATH` is cleared, as in PHP-FPM
+  (`config('media.video.search_directories')`).
+- CI's PostgreSQL tests job installs the same archive from the same contract
+  values, refused unless the digest matches, so the tests run on the build the
+  hosts run.
+
+Rehearsed in a disposable Ubuntu 22.04 amd64 container that had been
+prepared with Jammy's ffmpeg 4.4.2, the way the live host was, and with
+`xz-utils` removed. The rehearsal went as follows:
+
+- `--check` reported exactly three items: `MISSING package:xz-utils`,
+  `MISSING tool:xz`, and `CONFLICT ffmpeg — found at /usr/bin/ffmpeg, but the
+  managed binaries belong in /usr/local/bin`.
+- `--apply` installed `xz-utils` (one `apt-get update`, one install). It then
+  downloaded the pinned archive, matched its digest, installed the pair and
+  passed `--verify`. A second `--apply` downloaded nothing.
+- `ffmpeg` then resolved to `/usr/local/bin` (8.1) ahead of the untouched
+  `/usr/bin/ffmpeg` (4.4.2).
+- An old `ffprobe` in the managed directory was reported as version drift
+  and replaced.
+- A digest off the pin made `--apply` refuse the archive, with both installed
+  binaries byte-identical and nothing staged left behind.
+- The 8.1 build encoded H.264/AAC, turned an animated GIF into an MP4, and
+  refused a playlist with "Format not on whitelist". The same build read
+  that playlist as HLS when the whitelist was left off.
+- CI's install step was run as written, in a fresh Ubuntu 24.04 container,
+  and installed the same build.
+
+**Moving the pin:** pick a later month-end autobuild, take the `linux64-gpl`
+archive of the release branch wanted, and change `FFMPEG_VERSION`,
+`FFMPEG_RELEASE`, `FFMPEG_ARTIFACT` and `FFMPEG_SHA256` together in one
+reviewed PR (the tests hold the version to the archive name and release
+date). After the merge, `install-bootstrap-runtime --check` on each host shows
+`CONFLICT ffmpeg — /usr/local/bin/ffmpeg reports <old>, required <new>`, and
+`--apply` replaces the pair; CI picks the new build up by itself.
+
+### Managed external runtime: NudeNet
+
+The content classifier draws the SFW/NSFW line on the host with
+[NudeNet](https://github.com/notAI-tech/NudeNet)'s 640m model. On the project's
+labelled set it found exposed breasts and genitals while leaving lingerie,
+swimwear and implied nudity alone, which general NSFW models do not.
+
+NudeNet is not a service:
+
+- The application runs `rateguru-nudenet FRAME...` with the frames of one
+  photo or video, as it runs ffmpeg.
+- It prints one JSON line (per frame, the highest score of each body-part
+  class) and exits.
+- There is no port, no supervisor program, no deploy step, and nothing
+  running between classifications.
+- It uses two CPU threads. On an M1, one photo takes about 0.6 s and about
+  320 MB of memory while it runs; a host's CPU may take two to three times as
+  long.
+
+It is a managed external runtime, under the same contract file and rules as
+the others:
+
+- `versions.env` carries:
+  - `NUDENET_MODEL_URL`, the `640m.onnx` asset of NudeNet's `v3.4-weights`
+    release by its address in GitHub's API. The download link on the release
+    page answers an anonymous request with GitHub's sign-in page, while the
+    API serves the file when asked for `application/octet-stream`;
+  - `NUDENET_MODEL_SHA256`;
+  - `NUDENET_DIR=/opt/rateguru-nudenet`;
+  - `NUDENET_BINARY=/usr/local/bin/rateguru-nudenet`, `root:root`.
+- `infrastructure/config/external-runtimes/nudenet/` holds:
+  - `requirements.in`: the four packages the classifier runs on (nudenet,
+    onnxruntime, numpy, opencv-python-headless) at exact versions;
+  - `requirements.txt`, generated from it, pinning those and every dependency
+    by digest for Ubuntu 22.04's Python 3.10;
+  - `classify.py`, the program the launcher runs.
+- The model's release is not signed. The trust anchor is its SHA-256, and
+  each package's digest in `requirements.txt`.
+- `--check`/`--verify` report it in `EXTERNAL RUNTIME`:
+  - `PASS nudenet — 640m model, /opt/rateguru-nudenet, run by /usr/local/bin/rateguru-nudenet`;
+  - `MISSING` when absent;
+  - `CONFLICT` for:
+    - a runtime that is not the one the contract builds: built from other
+      requirements, `classify.py`, model or Python series; or its model,
+      `classify.py` or environment's `python` since changed or gone;
+    - a launcher that is not the managed one;
+    - a file where the directory belongs, or a directory where the launcher
+      belongs.
+
+    A patch release of the host's Python (a routine Ubuntu update) keeps the
+    runtime: only the series the wheels are built for, `3.10`, counts.
+- `--apply` builds a new runtime beside `NUDENET_DIR`:
+  1. a virtual environment from the host's `python3` (`python3` and
+     `python3-venv` are in the base package contract);
+  2. the pinned packages, by `pip install --require-hashes --no-deps
+     --only-binary=:all:`, so nothing unpinned and nothing built from source
+     gets in;
+  3. the model over HTTPS, refused unless its digest is exactly the pinned
+     one;
+  4. `classify.py`;
+  5. a check that the runtime classifies a blank frame as the application
+     runs it, answering one score set. A pin that breaks NudeNet's reading
+     of an image or of the model's output fails here. A failing step prints
+     the tail of its output;
+  6. the fingerprint of what it was built from.
+
+  Only then does it rename the new runtime over the installed one and write
+  the launcher. Any failure before the rename leaves the installed runtime
+  untouched. Directories an earlier, killed run left beside it
+  (`/opt/rateguru-nudenet.new.*`, `.old.*`) are removed first. A file at the
+  directory's path, or a directory at the launcher's, is refused before
+  anything is fetched. On a compliant host there is no network activity, and
+  a launcher that alone is wrong is written again without a rebuild.
+
+  The environment is built beside its final place and renamed into it, so
+  its `pip` and `activate` scripts name the place it was built in. To look
+  at it, run its Python directly:
+  `/opt/rateguru-nudenet/venv/bin/python -m pip list`.
+
+Rehearsed in disposable Ubuntu 22.04 amd64 containers, with the installer
+sourced and real `python3`, `pip` and `curl`:
+
+| Starting state | `--check` | `--apply` |
+|---|---|---|
+| absent | `MISSING nudenet` | built (485 MB in all), its blank-frame check passed, then `PASS` |
+| already installed | `PASS` | nothing fetched or built |
+| the launcher's contents replaced | `CONFLICT` | the launcher alone written again |
+| the model cut to its first 1,000 bytes | `CONFLICT` | — |
+| a `.new.*` directory a killed run left | — | removed, the runtime built again, then `PASS`; nothing else left in `/opt` |
+
+- The runtime, renamed from where it was built, ran on ten photos of the
+  benchmark. Its scores were within 0.005 of those the benchmark measured
+  with NudeNet on macOS.
+- A frame that is missing or not an image ends the run with status 2 and
+  `frame N could not be read` on stderr, naming no path.
+- No frame at all ends it with status 64.
+
+**Moving a pin:**
+
+- **A package:** change its version in `requirements.in`, generate
+  `requirements.txt` again (its header has the command), and review both.
+- **The model:** change `NUDENET_MODEL_URL` and `NUDENET_MODEL_SHA256`
+  together.
+
+Either way, on each host `--check` then shows `CONFLICT nudenet`, and
+`--apply` rebuilds it.
+
+**Existing host migration:** on a host prepared before NudeNet joined the
+contract, `--apply` installs `python3-venv` in the package phase, then builds
+NudeNet as above. Until then `--check` reports `MISSING python3-venv` and
+`MISSING nudenet`.
 
 ### apt policy and idempotency
 
@@ -698,7 +1039,9 @@ modules (composer.json requires `ext-exif`; queue workers use pcntl);
 SQLite is not installed (tests support it, the runtime contract is
 PostgreSQL); `openssh-server` is required because the deploy pipeline
 delivers artifacts over SSH; shellcheck/actionlint/wget are never runtime
-requirements.
+requirements; Jammy's `ffmpeg` package is not required — ffmpeg is a managed
+external runtime (see "Managed external runtime: ffmpeg") — and `xz-utils` is,
+to unpack that build: a minimal Ubuntu 22.04 image carries no `xz`.
 
 ### Verification depth
 
@@ -976,6 +1319,106 @@ for deployment. It has its own runbook: see
 boundaries (coordinator vs. the child installers it invokes), the
 PRE_DEPLOY/DEPLOYED distinction, the external-prerequisite contract and
 the real staging acceptance sequence.
+
+### Media fetch isolation
+
+`install-media-fetch-isolation`, a child of `install-bootstrap-services` in
+the host run, installs the account each target's yt-dlp runs as, and what
+keeps those accounts off the host's own network. A target-scoped repair
+never touches it.
+
+| What | Where | Held to |
+|---|---|---|
+| `<runtime user>-fetch` (`rateguru-staging-fetch`, `rateguru-tits-guru-fetch`) | one system account per active target | no password, home (`/nonexistent`) or shell (`/usr/sbin/nologin`); one per target, so one target's yt-dlp never reaches another's downloads; an account of those names RateGuru did not create is never taken over. A retired target's account stays in the table, since a yt-dlp it started may still run, and loses only its sudo rule |
+| the sudo rule | `/etc/sudoers.d/rateguru-media-fetch`, root:root 0440 | each active target's runtime user may run `/usr/local/bin/yt-dlp` as its own account, nothing else; rendered from the registry, checked by `visudo -cqf` |
+| the table | `/etc/rateguru/media-fetch.nft`, root:root 0644 | `inet rateguru_media_fetch`: the accounts may reach their resolver, `127.0.0.53:53`. Everything else on this host is refused: its own addresses (`fib daddr type local`), and every loopback, private, link-local and reserved address, IPv4 and IPv6. Checked by `nft -c -f` |
+| the unit | `rateguru-media-fetch-firewall.service`, enabled | loads the table at boot, early and without the default dependencies, as ufw's own unit does, so it never closes an ordering cycle with cloud-init. While the unit is active, which means it loaded the table, it keeps the marker `/run/rateguru-media-fetch.armed`. The marker follows the unit, not the table: a flush by hand removes the table and leaves the marker, and `--verify` reports the table as drift |
+| the record | `/var/lib/rateguru-media-fetch/table.listed`, root:root 0644 | the table as `nft list` showed it once `--apply` had loaded and checked it, under the hash of the ruleset it came from. `--verify` compares the live table with it whole: a range dropped, a rule added or the policy changed by hand is drift |
+
+What it never touches:
+- **The rest of the ruleset.** The table replaces only itself, so ufw's
+  tables stay as they are.
+- **The distribution's `nftables.service`.** It is never enabled.
+  `--check`, `--verify` and `--apply` fail while it is enabled or running,
+  so the whole host run stops before its first change: its
+  `/etc/nftables.conf` flushes the whole ruleset. Stopping it flushes the
+  whole ruleset too (`ExecStop=nft flush ruleset`), ufw's rules included,
+  since they live in nftables (`ip filter`, `ip6 filter`). To disable it
+  without losing them:
+  1. `nft list ruleset > /root/nftables-before.nft`, a copy of what is
+     loaded now;
+  2. `systemctl disable --now nftables.service`;
+  3. `systemctl restart ufw`, which loads ufw's rules again;
+  4. compare `nft list ruleset` with the copy, and restore by hand any other
+     service's table that is missing (`nft -f` with that table's part of the
+     copy);
+  5. run Prepare host again, which loads this table.
+
+How `--apply` and `--verify` behave:
+- Every mode needs root.
+- `--apply` refuses a host whose `/etc/resolv.conf` names anything but
+  `127.0.0.53`, since the accounts could not resolve there.
+- `install-bootstrap-services` asks for every refusal before its first
+  change: the resolver, a foreign account or one with a password, an enabled
+  or running `nftables.service`.
+- `--apply` refuses an enabled or running `nftables.service` before its
+  first change too.
+- `--apply` loads the table before it installs the sudo rule, then records
+  it as `nft list` shows it. `--verify` holds the live table to that record,
+  whole.
+- If the table will not load, it puts back what it replaced, loaded and
+  enabled as it was. A unit it enabled is disabled again.
+- It never re-permissions a directory that exists (`/etc/sudoers.d` stays
+  0750).
+
+The application uses a target's account wherever it exists, and only while
+the marker is there (`import.ytdlp.isolation_suffix`,
+`import.ytdlp.isolation_marker`):
+- it starts yt-dlp with `sudo -n -u <runtime user>-fetch -- /usr/local/bin/yt-dlp`;
+- it opens each download's directory to that account by ACL for the run and
+  closes it after;
+- it stores a copy of the plain file the account wrote, never a link.
+
+After the first Prepare host run, check the boot once:
+- `systemd-analyze verify rateguru-media-fetch-firewall.service` should
+  report nothing;
+- after a reboot, `journalctl -b | grep -i "ordering cycle"` should stay
+  empty;
+- after that reboot, `install-media-fetch-isolation --verify` should pass.
+  The marker alone is not enough: it shows the unit loaded the table, not
+  that something later in the boot left it as loaded.
+
+**Container rehearsal of the per-target accounts (2026-11-26, Ubuntu 22.04, nftables 1.0.2, sudo 1.9.9, ufw enabled):**
+- `--apply` then `--verify`: pass=10, exit 0.
+- The live table lists the accounts by uid (`meta skuid { 996, 997 }`), and
+  `--verify` matches them.
+- `systemd-analyze verify` on the unit reported nothing.
+- **As `rateguru-staging-fetch` and as `rateguru-tits-guru-fetch`:**
+  `127.0.0.1` and the container's own address were refused (curl exit 7);
+  `http://1.1.1.1/` answered 301.
+- **As `nobody`:** loopback was still reachable.
+- **The staging runtime user:** could run yt-dlp as `rateguru-staging-fetch`;
+  as `rateguru-tits-guru-fetch` it was refused ("sudo: a password is
+  required").
+- ufw stayed active with its tables, and the marker was in `/run`.
+
+**Container rehearsal (2026-11-26, Ubuntu 22.04, nftables 1.0.2, sudo 1.9.9, ufw enabled), first with a single account:**
+- `--apply` then `--verify`: pass=7, exit 0. `nft list tables` showed ufw's
+  `ip filter` and `ip6 filter`, plus `inet rateguru_media_fetch`.
+- **As the account:**
+  - `127.0.0.1`, the container's own address, `169.254.169.254` and
+    `[::1]` were refused (curl exit 7);
+  - `http://1.1.1.1/` answered 301.
+- **As root:** loopback was still reachable.
+- **The runtime user, through its rule:**
+  - yt-dlp as the account: the public address answered, loopback was refused;
+  - `/bin/true` as the account, and yt-dlp as root, were refused
+    ("sudo: a password is required").
+- **A second `--apply`:** exit 0, the same three tables, ufw still active.
+- **ACL:** a run directory opened by ACL let the account write
+  `download.mp4` (rateguru-media-fetch 660). The worker read it and removed
+  the directory. The account could not write in the parent directory. Before
+  the ACL, it could not write at all.
 
 ## Slice 5.6: the clean-VPS acceptance — passed
 

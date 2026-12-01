@@ -14,6 +14,8 @@ return [
     'followers' => 'Ndjekës',
     'following' => 'Të ndjekur',
     'no_posts' => 'Ende nuk ka postime të publikuara',
+    'processing_videos' => 'Video në përpunim',
+    'processing_video' => 'Në përpunim',
     'no_posts_description' => 'Ky përdorues nuk ka publikuar ende asnjë postim.',
     'no_activity' => 'Ende nuk ka aktivitet',
     'activity_private' => 'Aktiviteti i këtij përdoruesi është privat.',
@@ -33,6 +35,7 @@ return [
         'title' => 'Të dhënat e profilit',
         'description' => 'Përditëso të dhënat e profilit dhe adresën e email-it të llogarisë sate.',
         'email_unverified' => 'Adresa jote e email-it nuk është verifikuar.',
+        'email_changed_meanwhile' => 'Adresa jote e email-it u ndryshua në një skedë ose seancë tjetër. Ringarko faqen për ta parë përpara se të ruash.',
         'resend_verification' => 'Kliko këtu për të ridërguar email-in e verifikimit.',
         'verification_sent' => 'Një lidhje e re verifikimi u dërgua në adresën tënde të email-it.',
     ],
@@ -75,5 +78,6 @@ return [
         'unavailable' => 'Hyrja me :provider është çaktivizuar për momentin.',
         'not_connected_error' => ':provider nuk është i lidhur me llogarinë tënde.',
         'last_method_error' => ':provider është mënyra e vetme për të hyrë në llogarinë tënde. Fillimisht vendos një fjalëkalim ose lidh një llogari tjetër.',
+        'confirm_email_first' => 'Konfirmo adresën tënde të email-it për të lidhur Google ose Facebook.',
     ],
 ];

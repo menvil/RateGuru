@@ -6,8 +6,16 @@ use App\Actions\Moderation\ApprovePostAction;
 use App\Actions\Moderation\FinalizePostRemovalAction;
 use App\Actions\Moderation\HidePostAction;
 use App\Actions\Moderation\MarkUserTrustedAction;
+use App\Actions\Moderation\RateMediaContentAction;
 use App\Actions\Moderation\RejectPostAction;
 use App\Actions\Moderation\RestorePostAction;
+use App\Enums\ClassificationMode;
+use App\Enums\ClassificationStatus;
+use App\Enums\ContentCategory;
+use App\Enums\ContentRating;
+use App\Enums\ContentRatingSource;
+use App\Enums\MediaType;
+use App\Enums\PostImageContext;
 use App\Enums\PostStatus;
 use App\Enums\ReportReason;
 use App\Enums\UserRole;
@@ -18,6 +26,8 @@ use App\Filament\Resources\Users\UserResource;
 use App\Filament\Support\ListPageNumber;
 use App\Filament\Support\ModerationListFormat;
 use App\Models\Category;
+use App\Models\MediaAsset;
+use App\Models\MediaClassification;
 use App\Models\Post;
 use App\Models\User;
 use App\Queries\Posts\ModerationPostsQuery;
@@ -358,6 +368,37 @@ final class ListPosts extends Page
     }
 
     /**
+     * A moderator's word on whether the post's picture is SFW or NSFW: set on
+     * its media and every post showing it, and never changed by the
+     * classifiers after.
+     */
+    public function setContentRating(mixed $id, mixed $rating): void
+    {
+        $post = is_int($id) || (is_string($id) && ctype_digit($id)) ? $this->find((int) $id) : null;
+        $rating = is_string($rating) ? ContentRating::tryFrom($rating) : null;
+
+        if ($post?->imageAsset === null || ! in_array($rating, ContentRating::moderatorChoices(), true)) {
+            return;
+        }
+
+        if (! $this->moderator()->can('rateContent', $post)) {
+            $this->toast('You may not rate this post\'s picture.', tone: 'error');
+
+            return;
+        }
+
+        try {
+            app(RateMediaContentAction::class)->handle($this->moderator(), $post->imageAsset, $rating);
+        } catch (CannotModeratePostException) {
+            $this->toast('You may not rate this post\'s picture.', tone: 'error');
+
+            return;
+        }
+
+        $this->toast('“'.self::shortTitle($post).'” marked '.$rating->label());
+    }
+
+    /**
      * @return array<string, mixed>
      */
     protected function getViewData(): array
@@ -434,8 +475,10 @@ final class ListPosts extends Page
             // The language the post was read as, and how surely — or none yet (docs/architecture/language-ranking.md).
             'meta' => '#'.$post->id.($post->category !== null ? ' · '.$post->category->name : '')
                 .' · '.($post->language !== null ? $post->language.' '.round(100 * (float) $post->language_share).'%' : 'no language'),
-            'thumbnail' => app(PostImagePresenter::class)->thumbnailUrl($post),
+            'thumbnail' => app(PostImagePresenter::class)->forModeration()->thumbnailUrl($post),
             'hasImage' => $post->imageAsset !== null,
+            // A video or animation: its thumbnail is its poster.
+            'isVideo' => $post->imageAsset !== null && $post->imageAsset->media_type !== MediaType::Image,
             'url' => $url,
             'muted' => $post->trashed() || $finalized,
             'author' => $author === null ? null : [
@@ -521,31 +564,124 @@ final class ListPosts extends Page
     }
 
     /**
-     * The original image of the post being viewed, and what it is.
+     * The original image of the post being viewed, what it is, its content
+     * rating, and what each classifier last said about it.
      *
-     * @return array{title: string, url: string, meta: string}|null
+     * @return array{id: int, title: string, url: string, poster: ?string, video: bool, meta: string, rating: array{label: string, tone: string, value: string, byModerator: bool}, canRate: bool, classifiers: list<string>}|null
      */
     private function viewer(): ?array
     {
-        $post = $this->viewing !== null ? $this->find($this->viewing) : null;
+        // Its variants too: a video's picture is its poster, a variant.
+        $post = $this->viewing !== null ? $this->find($this->viewing)?->loadMissing('imageAsset.variants') : null;
         $asset = $post?->imageAsset;
-        $url = $post !== null ? app(PostImagePresenter::class)->url($post) : null;
+        $presenter = app(PostImagePresenter::class)->forModeration();
+        $url = $post !== null ? $presenter->url($post) : null;
+        // A video plays its master here, its poster shown until it starts —
+        // also when the poster's file is missing: the video still opens.
+        $video = $post !== null ? $presenter->video($post, PostImageContext::Fullscreen) : null;
 
-        if ($post === null || $asset === null || $url === null) {
+        if ($post === null || $asset === null || ($url === null && $video === null)) {
             return null;
         }
 
         return [
+            'id' => $post->id,
             'title' => $post->title,
-            'url' => $url,
+            'url' => $video->src ?? $url,
+            'poster' => $url,
+            'video' => $video !== null,
             'meta' => implode(' · ', array_filter([
                 '#'.$post->id,
                 $asset->width !== null && $asset->height !== null ? $asset->width.' × '.$asset->height : null,
+                $asset->duration_ms !== null ? round($asset->duration_ms / 1000, 1).' s' : null,
                 Str::upper(Str::after((string) $asset->mime_type, '/')),
                 Number::fileSize((int) $asset->byte_size, precision: 1),
                 $asset->disk,
             ])),
+            'rating' => self::contentRating($asset),
+            'canRate' => $this->moderator()->can('rateContent', $post),
+            'classifiers' => self::classifiers($asset),
+            // Where it came from, for the moderator to open the original:
+            // the link it was taken from, or none for a file uploaded; and
+            // the source the author named, when it says something else.
+            'takenFrom' => self::link($asset->takenFrom()),
+            'source' => $post->source_url !== null && $post->source_url !== $asset->takenFrom() ? self::link($post->source_url) : null,
         ];
+    }
+
+    /**
+     * A link a moderator may open: an http(s) address only, with its host to
+     * name it by.
+     *
+     * @return array{url: string, host: string}|null
+     */
+    private static function link(?string $url): ?array
+    {
+        $scheme = strtolower((string) parse_url((string) $url, PHP_URL_SCHEME));
+        $host = (string) parse_url((string) $url, PHP_URL_HOST);
+
+        return $url !== null && in_array($scheme, ['http', 'https'], true) && $host !== ''
+            ? ['url' => $url, 'host' => preg_replace('/^www\./', '', strtolower($host))]
+            : null;
+    }
+
+    /** @return array{label: string, tone: string, value: string, byModerator: bool} */
+    private static function contentRating(MediaAsset $asset): array
+    {
+        $byModerator = $asset->content_rating_source === ContentRatingSource::Moderator;
+        $by = $byModerator ? ' · by a moderator' : '';
+
+        return [
+            'value' => $asset->content_rating->value,
+            'byModerator' => $byModerator,
+            'label' => $asset->content_rating->label().($asset->content_rating === ContentRating::Unknown ? '' : $by),
+            'tone' => match ($asset->content_rating) {
+                ContentRating::Sfw => 'success',
+                ContentRating::Nsfw => 'danger',
+                ContentRating::Unknown => 'outline',
+            },
+        ];
+    }
+
+    /**
+     * Each classifier's latest answer, one line apiece: its name and mode,
+     * then its three strongest categories — or that it failed.
+     *
+     * @return list<string>
+     */
+    private static function classifiers(MediaAsset $asset): array
+    {
+        // Each classifier's latest row, chosen by the database, before the
+        // limit: one answering often never pushes another's out.
+        return $asset->classifications()
+            ->select(['id', 'classifier', 'mode', 'status', 'scores'])
+            ->whereNotExists(MediaClassification::query()
+                ->from('media_classifications as newer')
+                ->whereColumn('newer.media_asset_id', 'media_classifications.media_asset_id')
+                ->whereColumn('newer.classifier', 'media_classifications.classifier')
+                ->whereColumn('newer.id', '>', 'media_classifications.id'))
+            ->latest('id')
+            ->limit(5)
+            ->get()
+            ->map(function (MediaClassification $classification): string {
+                $name = $classification->classifier.($classification->mode === ClassificationMode::Shadow ? ' (shadow)' : '');
+
+                if ($classification->status === ClassificationStatus::Failed) {
+                    return $name.': failed';
+                }
+
+                $scores = collect($classification->scores ?? [])
+                    ->map(fn (mixed $score): float => (float) $score)
+                    ->filter(fn (float $score): bool => $score >= 0.05)
+                    ->sortDesc()
+                    ->take(3)
+                    ->map(fn (float $score, string $category): string => (ContentCategory::tryFrom($category)?->label() ?? $category).' '.number_format($score, 2))
+                    ->implode(' · ');
+
+                return $name.': '.($scores !== '' ? $scores : 'nothing found');
+            })
+            ->values()
+            ->all();
     }
 
     /**

@@ -7,6 +7,7 @@ use App\Support\Import\ImportHttpTransport;
 use App\Support\Import\ImportTransportResponse;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Tests\Browser\Support\ImageFixtures;
 
@@ -31,6 +32,8 @@ it('asks a newcomer to confirm their email before they post, then publishes thei
     // network under it is scripted. The address is in the reserved .test
     // zone, so the browser's own preview of it never reaches anyone.
     bindFakeHostResolver(['images.rateguru.test' => ['93.184.216.34']]);
+    // Where Livewire keeps its temporary uploads under test: the link's picture is fetched there as the link is read.
+    Storage::fake('tmp-for-tests');
     app()->instance(ImportHttpTransport::class, new ScriptedImportHttpTransport([
         new ImportTransportResponse(200, ['content-type' => 'image/jpeg'], jpegMarkerBytes(640, 480)),
     ]));
@@ -44,7 +47,8 @@ it('asks a newcomer to confirm their email before they post, then publishes thei
         ->type('@auth-modal-register-name', 'Nadia Newcomer')
         ->type('@auth-modal-register-email', 'nadia@rateguru.test')
         ->type('@auth-modal-register-password', 'password')
-        ->type('@auth-modal-register-password-confirmation', 'password');
+        ->type('@auth-modal-register-password-confirmation', 'password')
+        ->check('@auth-modal-register-age-terms-box');
 
     // Until the address is confirmed, the newcomer may not post: every page
     // says so, and the upload dialog asks for it instead of a form.
@@ -70,13 +74,20 @@ it('asks a newcomer to confirm their email before they post, then publishes thei
     $page->navigate(route('feed'))
         ->assertMissing('@account-confirmation-notice')
         ->click('@open-upload-button')
-        ->click('@image-tab-url')
         ->type('@upload-image-url-input', 'https://images.rateguru.test/second-dish.jpg')
-        ->type('#title', 'My second dish')
-        ->click('[data-testid="upload-form"] button[type="submit"]')
-        ->assertMissing('@upload-modal')
-        ->assertSeeIn('@toast-container', 'Your post has been published.')
-        ->assertSeeIn('@post-card-title', 'My second dish');
+        ->type('#title', 'My second dish');
+
+    // Create post waits for the link to be read: its picture is fetched as it is, and posted as that copy.
+    waitForScript($page, "document.querySelector('[data-testid=\"upload-link-preview\"]')?.checkVisibility() && ! document.querySelector('[data-testid=\"upload-submit\"]').disabled", true, 10.0);
+    $page->click('[data-testid="upload-form"] button[type="submit"]');
+
+    // Publishing imports, normalises and stores the picture before it answers,
+    // and the feed draws the card in a request of its own after: each is
+    // waited for, never read the moment the button is pressed. The toast
+    // first, since it leaves after five seconds.
+    eventually(fn () => $page->assertSeeIn('@toast-container', 'Your post has been published.'), 15.0);
+    eventually(fn () => $page->assertMissing('@upload-modal'));
+    eventually(fn () => $page->assertSeeIn('@post-card-title', 'My second dish'), 10.0);
 
     // The picture went through import, normalisation and storage, and the
     // card shows what came out.

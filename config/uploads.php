@@ -18,4 +18,27 @@ return [
         'webp_quality' => max(1, min(100, EnvironmentValue::integer(env('UPLOAD_IMAGE_WEBP_QUALITY'), 90))),
         'mimes' => ['jpg', 'jpeg', 'png', 'webp'],
     ],
+
+    // Videos and animated GIFs, as VideoIngestPolicy reads them: a clip of
+    // up to a minute and a half, 100 MB, a 4K picture either way up, and 60
+    // frames a second. Architectural limits, not per-environment knobs.
+    'videos' => [
+        'max_kilobytes' => 102_400,
+        'max_duration_seconds' => 90,
+        'max_width' => 3840,
+        'max_height' => 3840,
+        'max_frame_rate' => 60,
+        // What the upload form takes as a video, by the type the file's
+        // contents show; ffprobe has the final word on every one of them.
+        // (application/mp4 is what some MP4 files read as.)
+        'mimetypes' => ['video/mp4', 'application/mp4', 'video/quicktime', 'video/webm', 'video/x-m4v', 'image/gif'],
+        // Videos one author may have waiting for processing at once. A host
+        // has one media worker; this keeps one account from queueing an hour
+        // of transcoding ahead of everyone else.
+        'max_processing_per_author' => 2,
+        // How long an upload counts as processing for that limit: past every
+        // retry ProcessVideoAssetJob could make (5 attempts of at most 15
+        // minutes, with their waits).
+        'processing_window_minutes' => 180,
+    ],
 ];

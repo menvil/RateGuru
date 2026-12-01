@@ -48,7 +48,7 @@ function bootstrapRuntimeScratchDir(): string
 {
     $dir = sys_get_temp_dir().'/bootstrap-runtime-'.uniqid('', true).'-'.getmypid();
 
-    foreach (['', '/bin', '/fs', '/fs/usr-bin', '/tools', '/staged', '/log', '/apt/sources.list.d', '/keyrings'] as $sub) {
+    foreach (['', '/bin', '/fs', '/fs/usr-bin', '/fs/usr-local-bin', '/tools', '/staged', '/log', '/apt/sources.list.d', '/keyrings'] as $sub) {
         expect(@mkdir($dir.$sub, 0o755, true))->toBeTrue("could not create scratch directory: {$dir}{$sub}");
     }
 
@@ -104,9 +104,9 @@ function bootstrapRuntimeRequiredPackages(): array
     $base = [
         'acl', 'bash', 'bind9-dnsutils', 'ca-certificates', 'certbot', 'coreutils', 'cron', 'curl',
         'diffutils', 'findutils', 'gnupg', 'grep', 'gzip', 'hostname',
-        'iproute2', 'jq', 'libc-bin', 'mawk', 'nginx', 'openssh-server', 'openssl',
-        'passwd', 'procps', 'redis-server', 'rsync', 'sed', 'sudo',
-        'supervisor', 'tar', 'unzip', 'util-linux',
+        'iproute2', 'jq', 'libc-bin', 'mawk', 'nftables', 'nginx', 'openssh-server', 'openssl',
+        'passwd', 'procps', 'python3', 'python3-venv', 'redis-server', 'rsync', 'sed', 'sudo',
+        'supervisor', 'tar', 'unzip', 'util-linux', 'xz-utils',
     ];
 
     $php = array_map(
@@ -141,9 +141,9 @@ function bootstrapRuntimeAllTools(): array
         'apt-get', 'dpkg',
         'setfacl', 'getfacl', 'certbot', 'cron', 'curl', 'cmp', 'diff', 'find',
         'gpg', 'grep', 'gzip', 'hostname', 'ss', 'ip', 'jq', 'dig', 'openssl', 'getent',
-        'awk', 'nginx', 'sshd', 'useradd', 'redis-server',
+        'awk', 'nft', 'nginx', 'sshd', 'useradd', 'redis-server',
         'rsync', 'sed', 'sudo', 'visudo', 'supervisord', 'tar', 'flock',
-        'namei', 'runuser', 'createdb', 'dropdb',
+        'namei', 'runuser', 'xz', 'createdb', 'dropdb',
     ];
 }
 
@@ -216,6 +216,203 @@ function bootstrapRuntimeCurrentGroup(): string
 function bootstrapRuntimeRcloneArchiveContent(array $options): string
 {
     return 'RCLONE-ARCHIVE:v'.bootstrapRuntimeFixtureRcloneVersion($options);
+}
+
+function bootstrapRuntimeYtDlpFingerprint(): string
+{
+    return 'AC0CBBE6848D6A873464AF4E57CF65933B5A7581';
+}
+
+/**
+ * The ffmpeg build a fixture simulates — the committed pin unless a test
+ * deliberately moves it.
+ *
+ * @param  array<string, mixed>  $options
+ */
+function bootstrapRuntimeFixtureFfmpegVersion(array $options): string
+{
+    return $options['ffmpegContractVersion'] ?? bootstrapRuntimeCommittedRcloneContract()['FFMPEG_VERSION'];
+}
+
+/**
+ * The bytes the curl stub serves as the pinned archive. What is inside never
+ * matters — the tar stub "extracts" the staged binaries — but its genuine
+ * SHA-256 is what the fixture contract pins, so the digest check is real.
+ *
+ * @param  array<string, mixed>  $options
+ */
+function bootstrapRuntimeFfmpegArchiveContent(array $options): string
+{
+    return 'FFMPEG-ARCHIVE:'.bootstrapRuntimeFixtureFfmpegVersion($options);
+}
+
+/**
+ * The Deno release a fixture simulates — the committed pin unless a test
+ * deliberately moves it.
+ *
+ * @param  array<string, mixed>  $options
+ */
+function bootstrapRuntimeFixtureDenoVersion(array $options): string
+{
+    return $options['denoContractVersion'] ?? bootstrapRuntimeCommittedRcloneContract()['DENO_VERSION'];
+}
+
+/**
+ * The bytes the curl stub serves as the pinned zip. As for ffmpeg, what is
+ * inside never matters — the unzip stub "extracts" the staged binary — but
+ * its genuine SHA-256 is what the fixture contract pins.
+ *
+ * @param  array<string, mixed>  $options
+ */
+function bootstrapRuntimeDenoArchiveContent(array $options): string
+{
+    return 'DENO-ARCHIVE:'.bootstrapRuntimeFixtureDenoVersion($options);
+}
+
+/** What the python3 stub says it is unless a test says otherwise; its series is part of NudeNet's fingerprint. */
+const BOOTSTRAP_RUNTIME_PYTHON_VERSION = 'Python 3.10.12';
+
+/**
+ * The bytes the curl stub serves as NudeNet's model; their SHA-256 is what
+ * the fixture contract pins unless a test pins another.
+ *
+ * @param  array<string, mixed>  $options
+ */
+function bootstrapRuntimeNudeNetModelContent(array $options): string
+{
+    return $options['nudenetModelContent'] ?? "NUDENET-640M-MODEL\n";
+}
+
+/**
+ * What NudeNet's runtime is built from besides the contract, as the fixture
+ * writes it beside it: a stand-in for the pinned requirements, and for the
+ * program the launcher runs.
+ *
+ * @return array{requirements.txt: string, classify.py: string}
+ */
+function bootstrapRuntimeNudeNetSources(): array
+{
+    return [
+        'requirements.txt' => "nudenet==3.4.2 \\\n    --hash=sha256:".str_repeat('a', 64)."\n",
+        'classify.py' => "print('classify')\n",
+    ];
+}
+
+/** The fingerprint a runtime built from the fixture's contract records, as nudenet_fingerprint computes it. */
+function bootstrapRuntimeNudeNetFingerprint(array $options): string
+{
+    $sources = bootstrapRuntimeNudeNetSources();
+
+    return hash('sha256', hash('sha256', $sources['requirements.txt'])."\n".hash('sha256', $sources['classify.py'])."\n"
+        .($options['nudenetSha256'] ?? hash('sha256', bootstrapRuntimeNudeNetModelContent($options)))."\n"
+        ."3.10\n");
+}
+
+function bootstrapRuntimeNudeNetDir(string $scratch): string
+{
+    return $scratch.'/fs/opt/rateguru-nudenet';
+}
+
+function bootstrapRuntimeNudeNetLauncherPath(string $scratch): string
+{
+    return $scratch.'/fs/usr-local-bin/rateguru-nudenet';
+}
+
+/** The launcher, byte for byte, as nudenet_launcher prints it for the fixture's NUDENET_DIR. */
+function bootstrapRuntimeNudeNetLauncher(string $scratch): string
+{
+    $dir = bootstrapRuntimeNudeNetDir($scratch);
+
+    return "#!/bin/sh\n# NudeNet for the content classifier, installed by install-bootstrap-runtime.\nexec {$dir}/venv/bin/python -I {$dir}/classify.py \"\$@\"\n";
+}
+
+/**
+ * The fingerprint of every primary key in a committed public key file, as
+ * the real gpg reads it — the installer's own acceptance test for committed
+ * key material. Null when gpg is not on this machine (it always is on the
+ * Ubuntu CI runners).
+ *
+ * @return list<string>|null
+ */
+function bootstrapRuntimeKeyPrimaryFingerprints(string $keyPath): ?array
+{
+    $gpg = trim((string) shell_exec('command -v gpg'));
+
+    if ($gpg === '') {
+        return null;
+    }
+
+    exec($gpg.' --batch --show-keys --with-colons '.escapeshellarg($keyPath).' 2>/dev/null', $lines, $status);
+    expect($status)->toBe(0, "{$keyPath} is not a valid OpenPGP key");
+
+    $fingerprints = [];
+    $expectFpr = false;
+
+    foreach ($lines as $line) {
+        $fields = explode(':', $line);
+
+        if ($fields[0] === 'pub') {
+            $expectFpr = true;
+
+            continue;
+        }
+
+        if ($fields[0] === 'fpr' && $expectFpr) {
+            $fingerprints[] = $fields[9];
+            $expectFpr = false;
+        }
+    }
+
+    return $fingerprints;
+}
+
+/**
+ * The yt-dlp version a fixture simulates — the committed pin unless a test
+ * deliberately moves it.
+ *
+ * @param  array<string, mixed>  $options
+ */
+function bootstrapRuntimeFixtureYtDlpVersion(array $options): string
+{
+    return $options['ytdlpContractVersion'] ?? bootstrapRuntimeCommittedRcloneContract()['YTDLP_VERSION'];
+}
+
+/**
+ * The bytes the curl stub serves as the pinned standalone executable: a stub
+ * that logs its invocations and reports a version — the pinned one unless a
+ * test makes the download lie. Its genuine SHA256 is what the fixture
+ * SHA2-256SUMS carries, so checksum verification is exercised for real.
+ *
+ * @param  array<string, mixed>  $options
+ */
+function bootstrapRuntimeYtDlpServedArtifact(array $options): string
+{
+    if ($options['ytdlpTamperedRelease'] ?? false) {
+        // Someone else's executable claiming the pinned version: only the
+        // signature over SHA2-256SUMS can tell it from the real one.
+        return "#!/bin/bash\n# TAMPERED\n[[ \"$1\" == \"--version\" ]] && printf '%s\\n' '".bootstrapRuntimeFixtureYtDlpVersion($options)."'\n";
+    }
+
+    return bootstrapRuntimeYtDlpArtifactContent($options);
+}
+
+/**
+ * @param  array<string, mixed>  $options
+ */
+function bootstrapRuntimeYtDlpArtifactContent(array $options): string
+{
+    $reported = $options['ytdlpDownloadedVersion'] ?? bootstrapRuntimeFixtureYtDlpVersion($options);
+
+    return implode("\n", [
+        '#!/bin/bash',
+        '# YTDLP-DOWNLOADED-EXECUTABLE',
+        'printf \'yt-dlp %s\n\' "$*" >> "${STUB_LOG}/yt-dlp.log"',
+        'if [[ "$1" == "--version" ]]; then',
+        "    printf '%s\\n' '{$reported}'",
+        '    exit 0',
+        'fi',
+        'exit 1',
+    ])."\n";
 }
 
 /**
@@ -337,6 +534,10 @@ function bootstrapRuntimeWriteHostFiles(string $scratch, array $options): void
     file_put_contents($scratch.'/fs/dpkg-installed.txt', implode("\n", $installed).($installed === [] ? '' : "\n"));
 
     bootstrapRuntimeWriteRcloneFixture($scratch, $options);
+    bootstrapRuntimeWriteYtDlpFixture($scratch, $options);
+    bootstrapRuntimeWriteDenoFixture($scratch, $options);
+    bootstrapRuntimeWriteFfmpegFixture($scratch, $options);
+    bootstrapRuntimeWriteNudeNetFixture($scratch, $options);
 
     // The running nginx master: its PID file and its executable as the kernel
     // shows it — the installed binary, or one an upgrade has replaced.
@@ -429,6 +630,239 @@ function bootstrapRuntimeWriteRcloneFixture(string $scratch, array $options): vo
 }
 
 /**
+ * The managed yt-dlp landscape, the way the rclone fixture builds rclone's:
+ * its rows in the shared contract, a marker signing key, the SHA2-256SUMS
+ * the curl stub serves, and the canonical binary in whatever state the
+ * scenario needs. Every invocation of the installed binary is logged, so a
+ * test can prove it is only ever asked for --version — never `-U`.
+ *
+ * @param  array<string, mixed>  $options
+ */
+function bootstrapRuntimeWriteYtDlpFixture(string $scratch, array $options): void
+{
+    $version = bootstrapRuntimeFixtureYtDlpVersion($options);
+
+    file_put_contents($scratch.'/fs/external-runtimes.env', implode("\n", [
+        'YTDLP_VERSION='.$version,
+        'YTDLP_ARTIFACT=yt-dlp_linux',
+        'YTDLP_BINARY='.$scratch.'/fs/usr-local-bin/yt-dlp',
+        'YTDLP_OWNER='.($options['ytdlpOwner'] ?? bootstrapRuntimeCurrentUser()),
+        'YTDLP_GROUP='.($options['ytdlpGroup'] ?? bootstrapRuntimeCurrentGroup()),
+        'YTDLP_MODE=0755',
+        'YTDLP_RELEASE_SIGNING_FINGERPRINT='.bootstrapRuntimeYtDlpFingerprint(),
+    ])."\n", FILE_APPEND);
+
+    file_put_contents($scratch.'/fs/yt-dlp-release-signing-key.asc', "YTDLP-SIGNING-KEY\n");
+
+    // A row for another artifact of the same release proves the digest is
+    // picked by exact artifact name.
+    $sums = fn (string $digest): string => implode("\n", [
+        str_repeat('0', 64).'  yt-dlp_linux_aarch64',
+        "{$digest}  yt-dlp_linux",
+    ])."\n";
+    $signed = $sums($options['ytdlpSumsDigest'] ?? hash('sha256', bootstrapRuntimeYtDlpArtifactContent($options)));
+
+    // The signature covers the SHA2-256SUMS the release published. A tampered
+    // release serves another executable with a SHA2-256SUMS rewritten to
+    // match it, under the published signature.
+    file_put_contents($scratch.'/fs/ytdlp-signed-digest.txt', hash('sha256', $signed));
+    file_put_contents(
+        $scratch.'/fs/ytdlp-sums.txt',
+        ($options['ytdlpTamperedRelease'] ?? false) ? $sums(hash('sha256', bootstrapRuntimeYtDlpServedArtifact($options))) : $signed,
+    );
+
+    $installedState = $options['ytdlpInstalled'] ?? 'compliant';
+
+    if ($installedState !== 'absent') {
+        $reported = $installedState === 'compliant' ? $version : $installedState;
+        $versionLine = $installedState === 'broken'
+            ? "    printf 'garbage without a version\\n'"
+            : "    printf '%s\\n' '{$reported}'";
+
+        file_put_contents($scratch.'/fs/usr-local-bin/yt-dlp', implode("\n", [
+            '#!/bin/bash',
+            'printf \'yt-dlp %s\n\' "$*" >> "${STUB_LOG}/yt-dlp.log"',
+            'if [[ "$1" == "--version" ]]; then',
+            $versionLine,
+            '    exit 0',
+            'fi',
+            'exit 1',
+        ])."\n");
+        chmod($scratch.'/fs/usr-local-bin/yt-dlp', intval($options['ytdlpFileMode'] ?? '0755', 8));
+    }
+}
+
+/**
+ * The managed Deno landscape: its rows in the shared contract (the digest of
+ * the zip the curl stub serves, unless a test pins another), and the binary
+ * at the managed path in whatever state the scenario needs: 'compliant',
+ * 'absent', 'broken' (no version) or a version string. Every invocation is
+ * logged with whether Deno's update check was off, so a test can prove the
+ * binary is only ever asked for its version, and never reaches the network
+ * for it.
+ *
+ * @param  array<string, mixed>  $options
+ */
+function bootstrapRuntimeWriteDenoFixture(string $scratch, array $options): void
+{
+    $version = bootstrapRuntimeFixtureDenoVersion($options);
+
+    file_put_contents($scratch.'/fs/external-runtimes.env', implode("\n", [
+        'DENO_VERSION='.$version,
+        'DENO_ARTIFACT=deno-x86_64-unknown-linux-gnu.zip',
+        'DENO_SHA256='.($options['denoSha256'] ?? hash('sha256', bootstrapRuntimeDenoArchiveContent($options))),
+        'DENO_BINARY='.$scratch.'/fs/usr-local-bin/deno',
+        'DENO_OWNER='.($options['denoOwner'] ?? bootstrapRuntimeCurrentUser()),
+        'DENO_GROUP='.($options['denoGroup'] ?? bootstrapRuntimeCurrentGroup()),
+        'DENO_MODE=0755',
+    ])."\n", FILE_APPEND);
+
+    $installedState = $options['denoInstalled'] ?? 'compliant';
+
+    if ($installedState === 'absent') {
+        return;
+    }
+
+    $reported = $installedState === 'compliant' ? $version : $installedState;
+    $versionLine = $installedState === 'broken'
+        ? "    printf 'garbage without a version\\n'"
+        : "    printf 'deno %s (stable, release, x86_64-unknown-linux-gnu)\\nv8 15.0.245.2-rusty\\ntypescript 6.0.3\\n' '{$reported}'";
+
+    file_put_contents($scratch.'/fs/usr-local-bin/deno', implode("\n", [
+        '#!/bin/bash',
+        'printf \'deno %s (update check off: %s)\n\' "$*" "${DENO_NO_UPDATE_CHECK:-no}" >> "${STUB_LOG}/deno.log"',
+        'if [[ "$1" == "--version" ]]; then',
+        $versionLine,
+        '    exit 0',
+        'fi',
+        'exit 1',
+    ])."\n");
+    chmod($scratch.'/fs/usr-local-bin/deno', intval($options['denoFileMode'] ?? '0755', 8));
+}
+
+/**
+ * NudeNet's landscape: its rows in the shared contract, the sources beside
+ * it, and the runtime and its launcher in whatever state the scenario needs:
+ * 'compliant', 'absent', 'stale' (built from something else, with a marker
+ * file of its own), 'launcher' (the launcher's contents not the managed
+ * ones), 'not-dir' (a file where NUDENET_DIR belongs) or 'launcher-dir' (a
+ * directory where the launcher belongs).
+ *
+ * @param  array<string, mixed>  $options
+ */
+function bootstrapRuntimeWriteNudeNetFixture(string $scratch, array $options): void
+{
+    $sourceDir = $scratch.'/fs/nudenet';
+    expect(@mkdir($sourceDir, 0o755, true))->toBeTrue();
+
+    foreach (bootstrapRuntimeNudeNetSources() as $name => $content) {
+        if (! in_array($name, $options['nudenetMissingSources'] ?? [], true)) {
+            file_put_contents("{$sourceDir}/{$name}", $content);
+        }
+    }
+
+    $dir = bootstrapRuntimeNudeNetDir($scratch);
+    $launcher = bootstrapRuntimeNudeNetLauncherPath($scratch);
+
+    file_put_contents($scratch.'/fs/external-runtimes.env', implode("\n", [
+        'NUDENET_MODEL_URL=https://api.github.com/repos/notAI-tech/NudeNet/releases/assets/176832019',
+        'NUDENET_MODEL_SHA256='.($options['nudenetSha256'] ?? hash('sha256', bootstrapRuntimeNudeNetModelContent($options))),
+        'NUDENET_DIR='.$dir,
+        'NUDENET_BINARY='.$launcher,
+        'NUDENET_OWNER='.bootstrapRuntimeCurrentUser(),
+        'NUDENET_GROUP='.bootstrapRuntimeCurrentGroup(),
+    ])."\n", FILE_APPEND);
+
+    $state = $options['nudenetInstalled'] ?? 'compliant';
+
+    if ($state === 'absent') {
+        return;
+    }
+
+    expect(@mkdir(dirname($dir), 0o755, true) || is_dir(dirname($dir)))->toBeTrue();
+
+    if ($state === 'not-dir') {
+        file_put_contents($dir, "not a directory\n");
+
+        return;
+    }
+
+    expect(@mkdir($dir.'/venv/bin', 0o755, true))->toBeTrue();
+    file_put_contents($dir.'/venv/bin/python', "#!/bin/bash\nexit 0\n");
+    chmod($dir.'/venv/bin/python', 0o755);
+    file_put_contents($dir.'/classify.py', bootstrapRuntimeNudeNetSources()['classify.py']);
+    file_put_contents($dir.'/640m.onnx', bootstrapRuntimeNudeNetModelContent($options));
+    file_put_contents($dir.'/fingerprint', $state === 'stale' ? "built-from-something-else\n" : bootstrapRuntimeNudeNetFingerprint($options)."\n");
+
+    if ($state === 'stale') {
+        file_put_contents($dir.'/old-runtime-marker', "the runtime installed before\n");
+    }
+
+    if ($state === 'launcher-dir') {
+        expect(@mkdir($launcher, 0o755, true))->toBeTrue();
+
+        return;
+    }
+
+    file_put_contents($launcher, $state === 'launcher' ? "#!/bin/sh\nexec something-else\n" : bootstrapRuntimeNudeNetLauncher($scratch));
+    chmod($launcher, 0o755);
+}
+
+/**
+ * The managed ffmpeg landscape: its rows in the shared contract (the digest
+ * of the archive the curl stub serves, unless a test pins another), and the
+ * pair at the managed directory in whatever state the scenario needs:
+ * 'compliant', 'absent', 'broken' (no version), a version string (drift for
+ * both), or 'ffprobe-missing'. Every invocation is logged, so a test can
+ * prove the binaries are only ever asked for their version.
+ *
+ * @param  array<string, mixed>  $options
+ */
+function bootstrapRuntimeWriteFfmpegFixture(string $scratch, array $options): void
+{
+    $version = bootstrapRuntimeFixtureFfmpegVersion($options);
+
+    file_put_contents($scratch.'/fs/external-runtimes.env', implode("\n", [
+        'FFMPEG_VERSION='.$version,
+        'FFMPEG_RELEASE=autobuild-2026-10-31-12-59',
+        'FFMPEG_ARTIFACT=ffmpeg-n8.1.3-27-g8dca1586f4-linux64-gpl-8.1.tar.xz',
+        'FFMPEG_SHA256='.($options['ffmpegSha256'] ?? hash('sha256', bootstrapRuntimeFfmpegArchiveContent($options))),
+        'FFMPEG_BIN_DIR='.$scratch.'/fs/usr-local-bin',
+        'FFMPEG_OWNER='.($options['ffmpegOwner'] ?? bootstrapRuntimeCurrentUser()),
+        'FFMPEG_GROUP='.($options['ffmpegGroup'] ?? bootstrapRuntimeCurrentGroup()),
+        'FFMPEG_MODE=0755',
+    ])."\n", FILE_APPEND);
+
+    $installedState = $options['ffmpegInstalled'] ?? 'compliant';
+
+    if ($installedState === 'absent') {
+        return;
+    }
+
+    foreach (['ffmpeg', 'ffprobe'] as $tool) {
+        if ($tool === 'ffprobe' && $installedState === 'ffprobe-missing') {
+            continue;
+        }
+
+        $reported = in_array($installedState, ['compliant', 'ffprobe-missing'], true) ? $version : $installedState;
+        $versionLine = $installedState === 'broken'
+            ? "    printf 'garbage without a version\\n'"
+            : "    printf '%s version %s Copyright (c) the FFmpeg developers\\n' '{$tool}' '{$reported}'";
+
+        file_put_contents($scratch.'/fs/usr-local-bin/'.$tool, implode("\n", [
+            '#!/bin/bash',
+            'printf \'%s %s\\n\' "${0##*/}" "$*" >> "${STUB_LOG}/ffmpeg.log"',
+            'if [[ " $* " == *" -version "* ]]; then',
+            $versionLine,
+            '    exit 0',
+            'fi',
+            'exit 1',
+        ])."\n");
+        chmod($scratch.'/fs/usr-local-bin/'.$tool, intval($options['ffmpegFileMode'] ?? '0755', 8));
+    }
+}
+
+/**
  * @param  array<string, mixed>  $options
  */
 function bootstrapRuntimeWriteToolStubs(string $scratch, array $options): void
@@ -488,24 +922,86 @@ function bootstrapRuntimeWriteToolStubs(string $scratch, array $options): void
         bootstrapRuntimeWriteStub($scratch.'/tools/'.$tool, $pgStub);
     }
 
+    // python3: always present as a behavioral stub. It reports its version
+    // (part of NudeNet's fingerprint) and "creates" a virtual environment
+    // holding the staged venv python. Every call is logged, the venv's too.
+    bootstrapRuntimeWriteStub($scratch.'/tools/python3', <<<'STUB'
+        #!/bin/bash
+        printf 'python3 %s\n' "$*" >> "${STUB_LOG}/python.log"
+        if [[ "$1" == "--version" ]]; then
+            printf '%s\n' "${STUB_PYTHON_VERSION:-Python 3.10.12}"
+            exit 0
+        fi
+        if [[ "$1" == "-m" && "$2" == "venv" ]]; then
+            dir="${!#}"
+            PATH="${STUB_REAL_PATH}" mkdir -p "${dir}/bin" || exit 1
+            PATH="${STUB_REAL_PATH}" cp "${STUB_STAGED_DIR}/venv-python" "${dir}/bin/python" || exit 1
+            printf 'home = /usr/bin\n' > "${dir}/pyvenv.cfg"
+            exit 0
+        fi
+        exit 1
+        STUB);
+
+    // The virtual environment's python: pip "installs" (or fails to); the
+    // blank frame is written; classify.py answers one empty score set for it
+    // when the model it sits beside exists — or crashes, as a broken pin would.
+    bootstrapRuntimeWriteStub($scratch.'/staged/venv-python', <<<'STUB'
+        #!/bin/bash
+        printf 'venv-python %s\n' "$*" >> "${STUB_LOG}/python.log"
+        if [[ "$1" == "-I" && "$2" == "-m" && "$3" == "pip" ]]; then
+            [[ "${STUB_PIP_FAIL:-}" != "true" ]]
+            exit
+        fi
+        if [[ "$1" == "-I" && "$2" == "-c" ]]; then
+            printf 'JPEG' > "${!#}"
+            exit
+        fi
+        if [[ "$1" == "-I" && "$2" == */classify.py ]]; then
+            if [[ "${STUB_NUDENET_IMPORT_FAIL:-}" == "true" || ! -f "${2%/classify.py}/640m.onnx" ]]; then
+                printf 'Traceback (most recent call last):\nAttributeError: module nudenet has no attribute _read_image\n' >&2
+                exit 1
+            fi
+            if [[ -n "${STUB_NUDENET_ANSWER:-}" ]]; then
+                printf '%s\n' "${STUB_NUDENET_ANSWER}"
+            else
+                printf '{"frames": [{}], "model": "640m"}\n'
+            fi
+            exit 0
+        fi
+        exit 1
+        STUB);
+
     // unzip: always present as a behavioral stub (like the php/pg binaries).
     // "Extracting" the fake archive materializes the staged extracted-rclone
-    // stub under the exact directory layout the real release archive uses.
+    // stub under the exact directory layout the real release archive uses —
+    // or, for Deno's zip, the staged extracted deno at its root, the one
+    // member the installer names. The first operand is the zip; any after it
+    // are the members asked for.
     bootstrapRuntimeWriteStub($scratch.'/tools/unzip', <<<'STUB'
         #!/bin/bash
+        printf 'unzip %s\n' "$*" >> "${STUB_LOG}/unzip.log"
         zip=""
         dest=""
         prev=""
         for arg in "$@"; do
             if [[ "${prev}" == "-d" ]]; then
                 dest="${arg}"
-            elif [[ "${arg}" != -* ]]; then
+            elif [[ "${arg}" != -* && -z "${zip}" ]]; then
                 zip="${arg}"
             fi
             prev="${arg}"
         done
         if [[ ! -f "${zip}" || -z "${dest}" ]]; then
             exit 9
+        fi
+        if [[ "${zip##*/}" == deno-* ]]; then
+            PATH="${STUB_REAL_PATH}" mkdir -p "${dest}"
+            if [[ "${STUB_UNZIP_OMIT_DENO:-}" == "true" ]]; then
+                printf 'caution: filename not matched:  deno\n' >&2
+                exit 11
+            fi
+            PATH="${STUB_REAL_PATH}" cp "${STUB_STAGED_DIR}/deno-extracted" "${dest}/deno"
+            exit 0
         fi
         PATH="${STUB_REAL_PATH}" mkdir -p "${dest}/${STUB_UNZIP_DIR_NAME}"
         if [[ "${STUB_UNZIP_OMIT_BINARY:-}" == "true" ]]; then
@@ -527,6 +1023,68 @@ function bootstrapRuntimeWriteToolStubs(string $scratch, array $options): void
         fi
         exit 1
         STUB);
+
+    // The deno "inside" Deno's zip: reports whatever version the test
+    // configured, and logs every invocation with whether the update check
+    // was off.
+    bootstrapRuntimeWriteStub($scratch.'/staged/deno-extracted', <<<'STUB'
+        #!/bin/bash
+        printf 'deno %s (update check off: %s)\n' "$*" "${DENO_NO_UPDATE_CHECK:-no}" >> "${STUB_LOG}/deno.log"
+        if [[ "$1" == "--version" ]]; then
+            printf 'deno %s (stable, release, x86_64-unknown-linux-gnu)\nv8 15.0.245.2-rusty\ntypescript 6.0.3\n' "${STUB_EXTRACTED_DENO_VERSION}"
+            exit 0
+        fi
+        exit 1
+        STUB);
+
+    // tar: a behavioral stub too. "Extracting" members of the fake archive
+    // materializes the staged extracted ffmpeg/ffprobe under the layout the
+    // real archive uses — every member named, nothing else.
+    bootstrapRuntimeWriteStub($scratch.'/tools/tar', <<<'STUB'
+        #!/bin/bash
+        printf 'tar %s\n' "$*" >> "${STUB_LOG}/tar.log"
+        archive=""
+        dest=""
+        prev=""
+        members=()
+        for arg in "$@"; do
+            if [[ "${prev}" == "-xJf" ]]; then
+                archive="${arg}"
+            elif [[ "${prev}" == "-C" ]]; then
+                dest="${arg}"
+            elif [[ "${arg}" != -* ]]; then
+                members+=("${arg}")
+            fi
+            prev="${arg}"
+        done
+        if [[ ! -f "${archive}" || -z "${dest}" ]]; then
+            exit 2
+        fi
+        for member in "${members[@]}"; do
+            tool="${member##*/}"
+            if [[ "${tool}" == ffprobe && "${STUB_TAR_OMIT_FFPROBE:-}" == "true" ]]; then
+                printf 'tar: %s: Not found in archive\n' "${member}" >&2
+                exit 2
+            fi
+            PATH="${STUB_REAL_PATH}" mkdir -p "${dest}/${member%/*}"
+            PATH="${STUB_REAL_PATH}" cp "${STUB_STAGED_DIR}/${tool}-extracted" "${dest}/${member}"
+        done
+        exit 0
+        STUB);
+
+    // The binaries "inside" the archive: report whatever version the test
+    // configured, and log every invocation.
+    foreach (['ffmpeg', 'ffprobe'] as $tool) {
+        bootstrapRuntimeWriteStub($scratch."/staged/{$tool}-extracted", str_replace('TOOL', $tool, <<<'STUB'
+            #!/bin/bash
+            printf '%s %s\n' 'TOOL' "$*" >> "${STUB_LOG}/ffmpeg.log"
+            if [[ " $* " == *" -version "* ]]; then
+                printf '%s version %s Copyright (c) the FFmpeg developers\n' 'TOOL' "${STUB_EXTRACTED_FFMPEG_VERSION}"
+                exit 0
+            fi
+            exit 1
+            STUB));
+    }
 }
 
 function bootstrapRuntimeWriteMutationStubs(string $scratch, array $options): void
@@ -683,6 +1241,32 @@ function bootstrapRuntimeWriteMutationStubs(string $scratch, array $options): vo
             printf '%s' "${STUB_RCLONE_ARCHIVE_CONTENT}" > "${out}"
             exit 0
         fi
+        if [[ "${url}" == *"github.com/BtbN/FFmpeg-Builds/releases/download/"* ]]; then
+            printf '%s' "${STUB_FFMPEG_ARCHIVE_CONTENT}" > "${out}"
+            exit 0
+        fi
+        if [[ "${url}" == *"github.com/denoland/deno/releases/download/"* ]]; then
+            printf '%s' "${STUB_DENO_ARCHIVE_CONTENT}" > "${out}"
+            exit 0
+        fi
+        if [[ "${url}" == *"api.github.com/repos/notAI-tech/NudeNet/releases/assets/"* ]]; then
+            printf '%s' "${STUB_NUDENET_MODEL_CONTENT}" > "${out}"
+            exit 0
+        fi
+        if [[ "${url}" == *"github.com/yt-dlp/yt-dlp/releases/download/"* ]]; then
+            if [[ "${url}" == *SHA2-256SUMS.sig ]]; then
+                printf 'DETACHED-SIGNATURE-BY:%s:%s\n' "${STUB_YTDLP_SIGNER}" "$(<"${STUB_YTDLP_SIGNED_DIGEST_FILE}")" > "${out}"
+                exit 0
+            fi
+            if [[ "${url}" == *SHA2-256SUMS ]]; then
+                while IFS= read -r line; do
+                    printf '%s\n' "${line}"
+                done < "${STUB_YTDLP_SUMS_FILE}" > "${out}"
+                exit 0
+            fi
+            printf '%s' "${STUB_YTDLP_ARTIFACT_CONTENT}" > "${out}"
+            exit 0
+        fi
         printf 'KEY-FROM:%s' "${url}" > "${out}"
         exit 0
         STUB;
@@ -744,6 +1328,27 @@ function bootstrapRuntimeWriteMutationStubs(string $scratch, array $options): vo
             fi
             exit 0
         fi
+        # --verify SIG DATA models a detached signature: it holds only when
+        # the keyring is the yt-dlp signing-key marker, the signature claims
+        # the release signer, and it covers exactly these DATA bytes.
+        if [[ " $* " == *" --verify "* ]]; then
+            keyring=""
+            prev=""
+            for arg in "$@"; do
+                if [[ "${prev}" == "--keyring" ]]; then
+                    keyring="${arg}"
+                fi
+                prev="${arg}"
+            done
+            sig="${@: -2:1}"
+            data="${!#}"
+            if [[ ! -f "${keyring}" || "$(<"${keyring}")" != *YTDLP-SIGNING-KEY* ]]; then
+                exit 2
+            fi
+            covered="$(PATH="${STUB_REAL_PATH}" sha256sum "${data}" | PATH="${STUB_REAL_PATH}" awk '{ print $1 }')"
+            [[ "$(<"${sig}")" == "DETACHED-SIGNATURE-BY:YTDLP-RELEASE:${covered}" ]] || exit 1
+            exit 0
+        fi
         if [[ " $* " == *" --show-keys "* ]]; then
             keyfile="${!#}"
             content="$(<"${keyfile}")"
@@ -751,6 +1356,7 @@ function bootstrapRuntimeWriteMutationStubs(string $scratch, array $options): vo
             [[ "${content}" == *keyserver.ubuntu.com* ]] && fpr="${STUB_FPR_PHP}"
             [[ "${content}" == *postgresql.org* ]] && fpr="${STUB_FPR_PGDG}"
             [[ "${content}" == *RCLONE-SIGNING-KEY* ]] && fpr="${STUB_FPR_RCLONE}"
+            [[ "${content}" == *YTDLP-SIGNING-KEY* ]] && fpr="${STUB_FPR_YTDLP}"
             if [[ -z "${fpr}" ]]; then
                 exit 2
             fi
@@ -832,6 +1438,42 @@ function bootstrapRuntimeWriteMutationStubs(string $scratch, array $options): vo
  *   fprRclone:       fingerprint the gpg stub reports for the signing key
  *   rcloneExtractedVersion: version the extracted binary reports
  *   rcloneOmitBinary: bool — the archive extracts without an rclone binary
+ *   ytdlpInstalled:  'compliant' | 'absent' | 'broken' | '<YYYY.MM.DD>' — the
+ *                    canonical managed yt-dlp's state (default compliant)
+ *   ytdlpContractVersion: pinned version the fixture contract carries
+ *                    (default: the committed pin)
+ *   ytdlpOwner/ytdlpGroup/ytdlpFileMode: as for rclone
+ *   ytdlpSumsDigest: digest SHA2-256SUMS carries for yt-dlp_linux (default:
+ *                    the genuine hash of the served executable)
+ *   ytdlpBadSignature: bool — the detached signature claims an unknown signer
+ *   fprYtDlp:        fingerprint the gpg stub reports for the yt-dlp key
+ *   ytdlpDownloadedVersion: version the downloaded executable reports
+ *   ffmpegInstalled: 'compliant' | 'absent' | 'broken' | 'ffprobe-missing' |
+ *                    '<version>' — the managed pair's state (default compliant)
+ *   ffmpegContractVersion/ffmpegSha256: what the fixture contract pins
+ *                    (default: the committed version; the served archive's digest)
+ *   ffmpegOwner/ffmpegGroup/ffmpegFileMode: as for rclone
+ *   ffmpegExtractedVersion: version the extracted binaries report
+ *   ffmpegOmitFfprobe: bool — the archive has no bin/ffprobe
+ *   ytdlpTamperedRelease: bool — another executable is served with a
+ *                    SHA2-256SUMS rewritten to match it, under the published
+ *                    signature
+ *   denoInstalled:   'compliant' | 'absent' | 'broken' | '<X.Y.Z>' — the
+ *                    managed Deno's state (default compliant)
+ *   denoContractVersion/denoSha256: what the fixture contract pins
+ *                    (default: the committed version; the served zip's digest)
+ *   denoOwner/denoGroup/denoFileMode: as for rclone
+ *   denoExtractedVersion: version the extracted binary reports
+ *   denoOmitBinary:  bool — the zip has no deno in it
+ *   nudenetInstalled: 'compliant' | 'absent' | 'stale' | 'launcher' |
+ *                    'not-dir' | 'launcher-dir' — NudeNet's runtime (default compliant)
+ *   nudenetSha256/nudenetModelContent: the model's pinned digest and the
+ *                    bytes served for it (default: the served bytes' digest)
+ *   nudenetMissingSources: list of source files left out beside the contract
+ *   nudenetPipFail/nudenetImportFail: bool — pip, or the staged classify.py, fails
+ *   nudenetAnswer:   what the staged classify.py prints for the blank frame
+ *                    (default: one empty score set)
+ *   pythonVersion:   what the python3 stub prints for --version
  *
  * @param  array<string, mixed>  $options
  * @return array<string, string>
@@ -869,6 +1511,8 @@ function bootstrapRuntimeFixture(string $scratch, array $options = []): array
         'RATEGURU_BOOTSTRAP_STAT_BIN' => $scratch.'/bin/stat',
         'RATEGURU_BOOTSTRAP_RCLONE_CONTRACT_FILE' => $scratch.'/fs/external-runtimes.env',
         'RATEGURU_BOOTSTRAP_RCLONE_KEY_FILE' => $scratch.'/fs/rclone-release-signing-key.asc',
+        'RATEGURU_BOOTSTRAP_YTDLP_KEY_FILE' => $scratch.'/fs/yt-dlp-release-signing-key.asc',
+        'RATEGURU_BOOTSTRAP_NUDENET_SOURCE_DIR' => $scratch.'/fs/nudenet',
         'STUB_LOG' => $scratch.'/log',
         'STUB_DPKG_STATE' => $scratch.'/fs/dpkg-installed.txt',
         'STUB_REAL_PATH' => getenv('PATH') ?: '/usr/bin:/bin',
@@ -890,10 +1534,44 @@ function bootstrapRuntimeFixture(string $scratch, array $options = []): array
         'STUB_RCLONE_SUMS_SIGNER' => ($options['rcloneBadSignature'] ?? false) ? 'UNKNOWN-KEY' : 'RCLONE-RELEASE',
         'STUB_UNZIP_DIR_NAME' => 'rclone-v'.bootstrapRuntimeFixtureRcloneVersion($options).'-linux-amd64',
         'STUB_EXTRACTED_RCLONE_VERSION' => $options['rcloneExtractedVersion'] ?? 'v'.bootstrapRuntimeFixtureRcloneVersion($options),
+        'STUB_FPR_YTDLP' => $options['fprYtDlp'] ?? bootstrapRuntimeYtDlpFingerprint(),
+        'STUB_YTDLP_ARTIFACT_CONTENT' => bootstrapRuntimeYtDlpServedArtifact($options),
+        'STUB_YTDLP_SUMS_FILE' => $scratch.'/fs/ytdlp-sums.txt',
+        'STUB_YTDLP_SIGNED_DIGEST_FILE' => $scratch.'/fs/ytdlp-signed-digest.txt',
+        'STUB_FFMPEG_ARCHIVE_CONTENT' => bootstrapRuntimeFfmpegArchiveContent($options),
+        'STUB_EXTRACTED_FFMPEG_VERSION' => $options['ffmpegExtractedVersion'] ?? bootstrapRuntimeFixtureFfmpegVersion($options),
+        'STUB_DENO_ARCHIVE_CONTENT' => bootstrapRuntimeDenoArchiveContent($options),
+        'STUB_EXTRACTED_DENO_VERSION' => $options['denoExtractedVersion'] ?? bootstrapRuntimeFixtureDenoVersion($options),
+        'STUB_NUDENET_MODEL_CONTENT' => bootstrapRuntimeNudeNetModelContent($options),
+        'STUB_YTDLP_SIGNER' => ($options['ytdlpBadSignature'] ?? false) ? 'UNKNOWN-KEY' : 'YTDLP-RELEASE',
     ];
 
     if ($options['rcloneOmitBinary'] ?? false) {
         $env['STUB_UNZIP_OMIT_BINARY'] = 'true';
+    }
+
+    if ($options['ffmpegOmitFfprobe'] ?? false) {
+        $env['STUB_TAR_OMIT_FFPROBE'] = 'true';
+    }
+
+    if ($options['denoOmitBinary'] ?? false) {
+        $env['STUB_UNZIP_OMIT_DENO'] = 'true';
+    }
+
+    if ($options['nudenetPipFail'] ?? false) {
+        $env['STUB_PIP_FAIL'] = 'true';
+    }
+
+    if ($options['nudenetImportFail'] ?? false) {
+        $env['STUB_NUDENET_IMPORT_FAIL'] = 'true';
+    }
+
+    if (isset($options['nudenetAnswer'])) {
+        $env['STUB_NUDENET_ANSWER'] = $options['nudenetAnswer'];
+    }
+
+    if (isset($options['pythonVersion'])) {
+        $env['STUB_PYTHON_VERSION'] = $options['pythonVersion'];
     }
 
     if (isset($options['curlFailPattern'])) {
@@ -949,6 +1627,10 @@ function bootstrapRuntimeCleanHostFixture(string $scratch, array $extra = []): a
         'phpRepo' => 'absent',
         'pgdgRepo' => 'absent',
         'rcloneInstalled' => 'absent',
+        'ytdlpInstalled' => 'absent',
+        'denoInstalled' => 'absent',
+        'ffmpegInstalled' => 'absent',
+        'nudenetInstalled' => 'absent',
     ], $extra));
 }
 
@@ -1896,6 +2578,8 @@ it('is idempotent: a second --apply performs no apt call, no key fetch and no fi
 
         expect($output)->toContain("packages: all {$expected} required packages already installed");
         expect($output)->toContain('rclone v'.bootstrapRuntimeFixtureRcloneVersion([]).' already installed');
+        expect($output)->toContain('yt-dlp '.bootstrapRuntimeFixtureYtDlpVersion([]).' already installed');
+        expect($output)->toContain('ffmpeg '.bootstrapRuntimeFixtureFfmpegVersion([]).' already installed');
 
         expect((string) file_get_contents($scratch.'/log/apt.log'))->toBe('', 'second apply ran apt-get');
         expect((string) file_get_contents($scratch.'/log/curl.log'))->toBe('', 'second apply re-fetched key material or release artifacts');
@@ -2052,14 +2736,23 @@ it('bootstraps a host that genuinely lacks curl and gpg: tooling first, external
         );
 
         // Both keys were fetched only after the tooling existed, and the
-        // rclone release material only after both repositories converged.
+        // rclone release material only after both repositories converged;
+        // then yt-dlp's, Deno's, ffmpeg's and NudeNet's model, in that order.
         $curlLog = (string) file_get_contents($scratch.'/log/curl.log');
         $curlLines = array_values(array_filter(explode("\n", $curlLog)));
-        expect(count($curlLines))->toBe(4, "unexpected curl activity:\n{$curlLog}");
+        expect(count($curlLines))->toBe(10, "unexpected curl activity:\n{$curlLog}");
         expect($curlLines[0])->toContain('keyserver.ubuntu.com');
         expect($curlLines[1])->toContain('postgresql.org');
         expect($curlLines[2])->toContain('downloads.rclone.org');
         expect($curlLines[3])->toContain('downloads.rclone.org');
+
+        foreach ([4, 5, 6] as $line) {
+            expect($curlLines[$line])->toContain('https://github.com/yt-dlp/yt-dlp/releases/download/');
+        }
+
+        expect($curlLines[7])->toContain('https://github.com/denoland/deno/releases/download/');
+        expect($curlLines[8])->toContain('https://github.com/BtbN/FFmpeg-Builds/releases/download/');
+        expect($curlLines[9])->toContain('https://api.github.com/repos/notAI-tech/NudeNet/releases/assets/176832019');
     } finally {
         bootstrapRuntimeCleanup($scratch);
     }
@@ -2719,6 +3412,591 @@ it('fails closed when the external-runtimes contract is unreadable or mangled', 
 });
 
 // =============================================================================
+// Managed external runtime: yt-dlp
+// =============================================================================
+
+it('passes the managed yt-dlp check when the pinned standalone executable is present', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch);
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        expect($exit)->toBe(0, "a compliant yt-dlp must satisfy the contract:\n{$output}");
+        expect($output)->toContain('PASS     yt-dlp — '.bootstrapRuntimeFixtureYtDlpVersion([]).', '.$scratch.'/fs/usr-local-bin/yt-dlp');
+        expect($output)->not->toContain('package:yt-dlp');
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('reports a host prepared before yt-dlp as one missing runtime, which --apply installs through signed, checksummed, version-verified material', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        // A live host: everything else compliant, yt-dlp never installed.
+        $env = bootstrapRuntimeFixture($scratch, ['ytdlpInstalled' => 'absent']);
+        $version = bootstrapRuntimeFixtureYtDlpVersion([]);
+        $binary = $scratch.'/fs/usr-local-bin/yt-dlp';
+
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain("MISSING  yt-dlp — {$binary} absent");
+        expect($output)->toContain("-> apply: install verified yt-dlp {$version}");
+        expect($output)->toContain("MISSING: 1\n");
+        expect($output)->toContain("CONFLICT: 0\n");
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, "the install must converge and verify:\n{$output}");
+        expect($output)->toContain('yt-dlp requires reconciliation (state: absent)');
+        expect($output)->toContain('yt-dlp: signature and checksum verified');
+        expect($output)->toContain("yt-dlp {$version} installed at {$binary}");
+        expect($output)->toContain("PASS     yt-dlp — {$version}");
+        expect($output)->toContain('HOST RUNTIME CONTRACT: SATISFIED');
+
+        // The installed file is exactly the verified download, with the
+        // contract mode, and no staged copy was left beside it.
+        expect((string) file_get_contents($binary))->toBe(bootstrapRuntimeYtDlpArtifactContent([]));
+        expect(fileperms($binary) & 0o777)->toBe(0o755);
+        expect(glob($binary.'.*') ?: [])->toBe([]);
+
+        // Exactly three HTTPS downloads from the official release, and no apt
+        // activity at all.
+        $curlLines = array_values(array_filter(explode("\n", (string) file_get_contents($scratch.'/log/curl.log'))));
+        $release = "https://github.com/yt-dlp/yt-dlp/releases/download/{$version}";
+        expect(count($curlLines))->toBe(3, 'unexpected download activity');
+        expect($curlLines[0])->toEndWith("-- {$release}/yt-dlp_linux");
+        expect($curlLines[1])->toEndWith("-- {$release}/SHA2-256SUMS");
+        expect($curlLines[2])->toEndWith("-- {$release}/SHA2-256SUMS.sig");
+        expect(is_file($scratch.'/log/apt.log'))->toBeFalse('installing yt-dlp must never touch apt');
+
+        // The binary was only ever asked for its version — never to update itself.
+        foreach (array_filter(explode("\n", (string) file_get_contents($scratch.'/log/yt-dlp.log'))) as $line) {
+            expect($line)->toBe('yt-dlp --version');
+        }
+
+        // A second apply downloads nothing and replaces nothing.
+        file_put_contents($scratch.'/log/curl.log', '');
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain("yt-dlp {$version} already installed");
+        expect((string) file_get_contents($scratch.'/log/curl.log'))->toBe('');
+        expect((string) file_get_contents($binary))->toBe(bootstrapRuntimeYtDlpArtifactContent([]));
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('replaces an outdated yt-dlp once the pin moves', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['ytdlpInstalled' => '2026.10.01']);
+        $version = bootstrapRuntimeFixtureYtDlpVersion([]);
+
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain("CONFLICT yt-dlp — 2026.10.01 installed, required {$version}");
+        expect($output)->toContain("-> apply: replace with verified yt-dlp {$version}");
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain('yt-dlp requires reconciliation (state: version:2026.10.01)');
+        expect((string) file_get_contents($scratch.'/fs/usr-local-bin/yt-dlp'))->toBe(bootstrapRuntimeYtDlpArtifactContent([]));
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('flags a wrongly owned, wrongly permissioned, misplaced or version-less yt-dlp as CONFLICT', function () {
+    $binary = fn (string $scratch): string => $scratch.'/fs/usr-local-bin/yt-dlp';
+    // Never the account running the tests, so the case holds under root too.
+    $otherOwner = bootstrapRuntimeCurrentUser() === 'root' ? 'nobody' : 'root';
+
+    foreach ([
+        'owner' => [['ytdlpOwner' => $otherOwner, 'ytdlpGroup' => $otherOwner], fn (string $scratch): string => sprintf(
+            'CONFLICT yt-dlp — owned by %s:%s, required %s:%s',
+            bootstrapRuntimeCurrentUser(),
+            bootstrapRuntimeCurrentGroup(),
+            $otherOwner,
+            $otherOwner,
+        )],
+        'mode' => [['ytdlpFileMode' => '0700'], fn (): string => 'CONFLICT yt-dlp — mode 700, required 0755'],
+        'version-less' => [['ytdlpInstalled' => 'broken'], fn (string $scratch): string => 'CONFLICT yt-dlp — '.$binary($scratch).' cannot report a version'],
+        'misplaced' => [['ytdlpInstalled' => 'absent'], fn (string $scratch): string => sprintf(
+            'CONFLICT yt-dlp — found at %s, but the managed binary path is %s',
+            $scratch.'/tools/yt-dlp',
+            $binary($scratch),
+        )],
+    ] as $case => [$options, $expected]) {
+        $scratch = bootstrapRuntimeScratchDir();
+
+        try {
+            $env = bootstrapRuntimeFixture($scratch, $options);
+
+            if ($case === 'misplaced') {
+                bootstrapRuntimeWriteStub($scratch.'/tools/yt-dlp', "#!/bin/bash\nexit 0\n");
+            }
+
+            [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+            expect($exit)->toBe(1, $case);
+            expect($output)->toContain($expected($scratch));
+        } finally {
+            bootstrapRuntimeCleanup($scratch);
+        }
+    }
+});
+
+it('leaves the working yt-dlp untouched, naming the step, when the download, signature, key, checksum or reported version fails', function () {
+    $version = bootstrapRuntimeFixtureYtDlpVersion([]);
+
+    foreach ([
+        'download failure' => [['curlFailPattern' => 'github.com/yt-dlp'], 'cannot download'],
+        'signature by another key' => [['ytdlpBadSignature' => true], 'SHA2-256SUMS signature verification failed'],
+        'executable and sums replaced under the published signature' => [['ytdlpTamperedRelease' => true], 'SHA2-256SUMS signature verification failed'],
+        'signing key off the pin' => [['fprYtDlp' => str_repeat('DEADBEEF', 5)], 'does not match the pinned fingerprint '.bootstrapRuntimeYtDlpFingerprint()],
+        'checksum mismatch' => [['ytdlpSumsDigest' => hash('sha256', 'not-the-executable')], 'checksum mismatch for yt-dlp_linux'],
+        'download reports another version' => [['ytdlpDownloadedVersion' => '2026.01.01'], "downloaded executable reports 2026.01.01, expected {$version}"],
+    ] as $case => [$breakage, $message]) {
+        $scratch = bootstrapRuntimeScratchDir();
+
+        try {
+            $env = bootstrapRuntimeFixture($scratch, array_merge(['ytdlpInstalled' => '2026.10.01'], $breakage));
+            $binary = $scratch.'/fs/usr-local-bin/yt-dlp';
+            $binaryBefore = (string) file_get_contents($binary);
+
+            [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+            expect($exit)->toBe(1, "{$case} must abort the apply:\n{$output}");
+            expect($output)->toContain('ERROR: yt-dlp:')->toContain($message);
+            expect((string) file_get_contents($binary))->toBe($binaryBefore, "{$case}: the working binary was modified");
+            expect(glob($binary.'.*') ?: [])->toBe([], "{$case}: a staged candidate was left behind");
+        } finally {
+            bootstrapRuntimeCleanup($scratch);
+        }
+    }
+});
+
+it('refuses to install a managed runtime over a directory standing where its binary belongs', function () {
+    foreach ([
+        'rclone' => [['rcloneInstalled' => 'absent'], '/fs/usr-bin/rclone'],
+        'yt-dlp' => [['ytdlpInstalled' => 'absent'], '/fs/usr-local-bin/yt-dlp'],
+        'deno' => [['denoInstalled' => 'absent'], '/fs/usr-local-bin/deno'],
+        'ffmpeg' => [['ffmpegInstalled' => 'absent'], '/fs/usr-local-bin/ffmpeg'],
+    ] as $tool => [$options, $relative]) {
+        $scratch = bootstrapRuntimeScratchDir();
+
+        try {
+            $env = bootstrapRuntimeFixture($scratch, $options);
+            // A link to a directory counts the same: mv would follow it.
+            expect(mkdir($scratch.'/fs/elsewhere', 0o755))->toBeTrue();
+            symlink($scratch.'/fs/elsewhere', $scratch.$relative);
+
+            [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+            expect($exit)->toBe(1, $tool);
+            expect($output)->toContain("CONFLICT {$tool} — {$scratch}{$relative} is a directory, not the binary")
+                ->toContain('-> apply: move it aside by hand, then re-run --apply');
+
+            [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+            expect($exit)->toBe(1, $tool);
+            expect($output)->toContain("ERROR: {$tool}: {$scratch}{$relative} is a directory — refusing to install over it");
+            // Refused before any download, and nothing was dropped inside.
+            expect(is_file($scratch.'/log/curl.log'))->toBeFalse("{$tool}: downloaded before refusing");
+            expect(glob($scratch.'/fs/elsewhere/*') ?: [])->toBe([], "{$tool}: a file was dropped inside the directory");
+        } finally {
+            bootstrapRuntimeCleanup($scratch);
+        }
+    }
+});
+
+// =============================================================================
+// Managed external runtime: Deno
+// =============================================================================
+
+it('passes the managed Deno check when the pinned release is in place', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch);
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        expect($exit)->toBe(0, "a compliant Deno must satisfy the contract:\n{$output}");
+        expect($output)->toContain('PASS     deno — '.bootstrapRuntimeFixtureDenoVersion([]).', '.$scratch.'/fs/usr-local-bin/deno')
+            ->not->toContain('package:deno');
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('installs Deno on a host prepared before it, through a digest-checked download, and asks it nothing but its version', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['denoInstalled' => 'absent']);
+        $version = bootstrapRuntimeFixtureDenoVersion([]);
+        $binary = $scratch.'/fs/usr-local-bin/deno';
+
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain("MISSING  deno — {$binary} absent")
+            ->toContain("-> apply: install verified deno {$version}");
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, "the install must converge and verify:\n{$output}");
+        expect($output)->toContain('deno requires reconciliation (state: absent)')
+            ->toContain('deno: checksum matches the pinned digest — extracting deno')
+            ->toContain("deno {$version} installed at {$binary} (")
+            ->toContain("PASS     deno — {$version}")
+            ->toContain('HOST RUNTIME CONTRACT: SATISFIED');
+
+        // The binary is exactly what was extracted, with the contract mode and
+        // no staged copy beside it.
+        expect((string) file_get_contents($binary))->toContain('STUB_EXTRACTED_DENO_VERSION')
+            ->and(fileperms($binary) & 0o777)->toBe(0o755)
+            ->and(glob($binary.'.*') ?: [])->toBe([]);
+
+        // One HTTPS download of the exact pinned zip, unzip asked for the deno
+        // member alone, and no apt activity.
+        $curlLines = array_values(array_filter(explode("\n", (string) file_get_contents($scratch.'/log/curl.log'))));
+        expect($curlLines)->toHaveCount(1)
+            ->and($curlLines[0])->toContain('--proto =https')
+            ->and($curlLines[0])->toEndWith("-- https://github.com/denoland/deno/releases/download/v{$version}/deno-x86_64-unknown-linux-gnu.zip")
+            ->and((string) file_get_contents($scratch.'/log/unzip.log'))->toMatch('#^unzip -q \S+/deno-x86_64-unknown-linux-gnu\.zip deno -d \S+/extract$#m')
+            ->and(is_file($scratch.'/log/apt.log'))->toBeFalse('installing Deno must never touch apt');
+
+        // Deno was only ever asked for its version, with its update check off.
+        $denoLines = array_values(array_filter(explode("\n", (string) file_get_contents($scratch.'/log/deno.log'))));
+        expect($denoLines)->not->toBeEmpty();
+        foreach ($denoLines as $line) {
+            expect($line)->toBe('deno --version (update check off: 1)');
+        }
+
+        // A second apply downloads nothing.
+        file_put_contents($scratch.'/log/curl.log', '');
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain("deno {$version} already installed at {$binary} — nothing to do");
+        expect((string) file_get_contents($scratch.'/log/curl.log'))->toBe('');
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('reports a missing, misplaced, outdated, wrongly owned, wrongly permissioned or version-less Deno', function () {
+    $binary = fn (string $scratch): string => $scratch.'/fs/usr-local-bin/deno';
+    $version = bootstrapRuntimeFixtureDenoVersion([]);
+    $otherOwner = bootstrapRuntimeCurrentUser() === 'root' ? 'nobody' : 'root';
+
+    foreach ([
+        'absent' => [['denoInstalled' => 'absent'], fn (string $scratch): string => 'MISSING  deno — '.$binary($scratch).' absent'],
+        'outdated' => [['denoInstalled' => '2.3.0'], fn (string $scratch): string => "CONFLICT deno — 2.3.0 installed, required {$version}"],
+        'owner' => [['denoOwner' => $otherOwner, 'denoGroup' => $otherOwner], fn (string $scratch): string => sprintf('CONFLICT deno — owned by %s:%s, required %s:%s', bootstrapRuntimeCurrentUser(), bootstrapRuntimeCurrentGroup(), $otherOwner, $otherOwner)],
+        'mode' => [['denoFileMode' => '0700'], fn (string $scratch): string => 'CONFLICT deno — mode 700, required 0755'],
+        'version-less' => [['denoInstalled' => 'broken'], fn (string $scratch): string => 'CONFLICT deno — '.$binary($scratch).' cannot report a version'],
+    ] as $case => [$options, $expected]) {
+        $scratch = bootstrapRuntimeScratchDir();
+
+        try {
+            $env = bootstrapRuntimeFixture($scratch, $options);
+            [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+            expect($exit)->toBe(1, $case);
+            expect($output)->toContain($expected($scratch));
+        } finally {
+            bootstrapRuntimeCleanup($scratch);
+        }
+    }
+
+    // A Deno somewhere else on PATH is reported, and never touched.
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['denoInstalled' => 'absent']);
+        bootstrapRuntimeWriteStub($scratch.'/tools/deno', "#!/bin/bash\nprintf 'deno 1.46.3\\n'\n");
+        $other = (string) file_get_contents($scratch.'/tools/deno');
+
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain("CONFLICT deno — found at {$scratch}/tools/deno, but the managed binary path is ".$binary($scratch))
+            ->toContain("-> apply: install verified deno {$version} at ".$binary($scratch).' (the unexpected copy is never touched)');
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect((string) file_get_contents($scratch.'/tools/deno'))->toBe($other);
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('leaves the installed Deno untouched, naming the step, when the download, digest, zip or extracted version fails', function () {
+    $version = bootstrapRuntimeFixtureDenoVersion([]);
+
+    foreach ([
+        'download failure' => [['curlFailPattern' => 'denoland/deno'], 'cannot download'],
+        'zip is not the pinned one' => [['denoSha256' => hash('sha256', 'another zip')], 'checksum mismatch for deno-x86_64-unknown-linux-gnu.zip'],
+        'zip without deno' => [['denoOmitBinary' => true], 'deno-x86_64-unknown-linux-gnu.zip does not contain deno'],
+        'extracted binary reports another version' => [['denoExtractedVersion' => '2.9.7'], "extracted binary reports 2.9.7, expected {$version}"],
+    ] as $case => [$breakage, $message]) {
+        $scratch = bootstrapRuntimeScratchDir();
+
+        try {
+            $env = bootstrapRuntimeFixture($scratch, array_merge(['denoInstalled' => '2.3.0'], $breakage));
+            $binary = $scratch.'/fs/usr-local-bin/deno';
+            $before = (string) file_get_contents($binary);
+
+            [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+            expect($exit)->toBe(1, "{$case} must abort the apply:\n{$output}");
+            expect($output)->toContain('ERROR: deno:')->toContain($message);
+            expect((string) file_get_contents($binary))->toBe($before, "{$case}: the installed binary was modified");
+            expect(glob($binary.'.*') ?: [])->toBe([], "{$case}: a staged candidate was left behind");
+        } finally {
+            bootstrapRuntimeCleanup($scratch);
+        }
+    }
+});
+
+it('fails closed when the Deno rows of the contract are missing or mangled', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch);
+        $contract = $scratch.'/fs/external-runtimes.env';
+        file_put_contents($contract, (string) preg_replace('/^DENO_VERSION=.*$/m', 'DENO_VERSION=latest', (string) file_get_contents($contract)));
+
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+        expect($exit)->toBe(1);
+        expect($output)->toContain('CONFLICT deno — external-runtimes contract unreadable or incomplete');
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+        expect($exit)->toBe(1);
+        expect($output)->toContain('ERROR: deno: external-runtimes contract unreadable or incomplete');
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+// =============================================================================
+// Managed external runtime: ffmpeg
+// =============================================================================
+
+it('passes the managed ffmpeg check when the pinned build is in place', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch);
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        expect($exit)->toBe(0, "a compliant ffmpeg must satisfy the contract:\n{$output}");
+        expect($output)->toContain('PASS     ffmpeg — '.bootstrapRuntimeFixtureFfmpegVersion([]).', ffmpeg and ffprobe in '.$scratch.'/fs/usr-local-bin')
+            ->not->toContain('package:ffmpeg');
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('replaces Jammy\'s ffmpeg on a live host with the pinned build, through a digest-checked download, leaving the package alone', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        // A host prepared before the managed build: Jammy's ffmpeg on PATH,
+        // nothing in the managed directory.
+        $env = bootstrapRuntimeFixture($scratch, ['ffmpegInstalled' => 'absent']);
+        bootstrapRuntimeWriteStub($scratch.'/tools/ffmpeg', "#!/bin/bash\nprintf 'ffmpeg version 4.4.2-0ubuntu0.22.04.1\\n'\n");
+        $jammy = (string) file_get_contents($scratch.'/tools/ffmpeg');
+        $version = bootstrapRuntimeFixtureFfmpegVersion([]);
+        $dir = $scratch.'/fs/usr-local-bin';
+
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain("CONFLICT ffmpeg — found at {$scratch}/tools/ffmpeg, but the managed binaries belong in {$dir}")
+            ->toContain("-> apply: install verified ffmpeg {$version} in {$dir} (the unexpected copy is never touched)");
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, "the install must converge and verify:\n{$output}");
+        expect($output)->toContain('ffmpeg requires reconciliation (state: foreign:'.$scratch.'/tools/ffmpeg)')
+            ->toContain('ffmpeg: checksum matches the pinned digest — extracting ffmpeg and ffprobe')
+            ->toContain("ffmpeg {$version} installed in {$dir} (ffmpeg, ffprobe;")
+            ->toContain("PASS     ffmpeg — {$version}")
+            ->toContain('HOST RUNTIME CONTRACT: SATISFIED');
+
+        // Both binaries are exactly what was extracted, with the contract mode,
+        // no staged copy beside them, and Jammy's copy untouched.
+        foreach (['ffmpeg', 'ffprobe'] as $tool) {
+            expect((string) file_get_contents("{$dir}/{$tool}"))->toContain('STUB_EXTRACTED_FFMPEG_VERSION')->toContain("'{$tool}'")
+                ->and(fileperms("{$dir}/{$tool}") & 0o777)->toBe(0o755);
+        }
+        expect(glob($dir.'/ff*.*') ?: [])->toBe([])
+            ->and((string) file_get_contents($scratch.'/tools/ffmpeg'))->toBe($jammy);
+
+        // One HTTPS download of the exact pinned archive; tar asked for the two
+        // members only; no apt activity.
+        $curlLines = array_values(array_filter(explode("\n", (string) file_get_contents($scratch.'/log/curl.log'))));
+        expect($curlLines)->toHaveCount(1)
+            ->and($curlLines[0])->toEndWith('-- https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-10-31-12-59/ffmpeg-n8.1.3-27-g8dca1586f4-linux64-gpl-8.1.tar.xz')
+            ->and((string) file_get_contents($scratch.'/log/tar.log'))->toContain('ffmpeg-n8.1.3-27-g8dca1586f4-linux64-gpl-8.1/bin/ffmpeg ffmpeg-n8.1.3-27-g8dca1586f4-linux64-gpl-8.1/bin/ffprobe')
+            ->and(is_file($scratch.'/log/apt.log'))->toBeFalse('installing ffmpeg must never touch apt');
+
+        // The binaries were only ever asked for their version.
+        foreach (array_filter(explode("\n", (string) file_get_contents($scratch.'/log/ffmpeg.log'))) as $line) {
+            expect($line)->toMatch('/^ff(mpeg|probe) -hide_banner -version$/');
+        }
+
+        // A second apply downloads nothing.
+        file_put_contents($scratch.'/log/curl.log', '');
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain("ffmpeg {$version} already installed in {$dir} — nothing to do");
+        expect((string) file_get_contents($scratch.'/log/curl.log'))->toBe('');
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('reports an outdated, half-installed, wrongly owned, wrongly permissioned or version-less ffmpeg', function () {
+    $dir = fn (string $scratch): string => $scratch.'/fs/usr-local-bin';
+    $version = bootstrapRuntimeFixtureFfmpegVersion([]);
+    $otherOwner = bootstrapRuntimeCurrentUser() === 'root' ? 'nobody' : 'root';
+
+    foreach ([
+        'absent' => [['ffmpegInstalled' => 'absent'], fn (string $scratch): string => 'MISSING  ffmpeg — '.$dir($scratch).'/ffmpeg and ffprobe absent'],
+        'outdated' => [['ffmpegInstalled' => '7.1.1'], fn (string $scratch): string => 'CONFLICT ffmpeg — '.$dir($scratch)."/ffmpeg reports 7.1.1, required {$version}"],
+        'half installed' => [['ffmpegInstalled' => 'ffprobe-missing'], fn (string $scratch): string => 'MISSING  ffmpeg — '.$dir($scratch).'/ffprobe absent'],
+        'owner' => [['ffmpegOwner' => $otherOwner, 'ffmpegGroup' => $otherOwner], fn (string $scratch): string => sprintf('CONFLICT ffmpeg — %s/ffmpeg owned by %s:%s, required %s:%s', $dir($scratch), bootstrapRuntimeCurrentUser(), bootstrapRuntimeCurrentGroup(), $otherOwner, $otherOwner)],
+        'mode' => [['ffmpegFileMode' => '0700'], fn (string $scratch): string => 'CONFLICT ffmpeg — '.$dir($scratch).'/ffmpeg mode 700, required 0755'],
+        'version-less' => [['ffmpegInstalled' => 'broken'], fn (string $scratch): string => 'CONFLICT ffmpeg — '.$dir($scratch).'/ffmpeg cannot report a version'],
+    ] as $case => [$options, $expected]) {
+        $scratch = bootstrapRuntimeScratchDir();
+
+        try {
+            $env = bootstrapRuntimeFixture($scratch, $options);
+            [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+            expect($exit)->toBe(1, $case);
+            expect($output)->toContain($expected($scratch));
+        } finally {
+            bootstrapRuntimeCleanup($scratch);
+        }
+    }
+});
+
+it('leaves the installed ffmpeg untouched, naming the step, when the download, digest, archive or extracted version fails', function () {
+    $version = bootstrapRuntimeFixtureFfmpegVersion([]);
+
+    foreach ([
+        'download failure' => [['curlFailPattern' => 'BtbN/FFmpeg-Builds'], 'cannot download'],
+        'archive is not the pinned one' => [['ffmpegSha256' => hash('sha256', 'another archive')], 'checksum mismatch for ffmpeg-n8.1.3-27-g8dca1586f4-linux64-gpl-8.1.tar.xz'],
+        'archive without ffprobe' => [['ffmpegOmitFfprobe' => true], 'does not contain ffmpeg-n8.1.3-27-g8dca1586f4-linux64-gpl-8.1/bin/ffmpeg and'],
+        'extracted binaries report another version' => [['ffmpegExtractedVersion' => 'n8.1.2-5-gdeadbeef-20260930'], "extracted ffmpeg reports n8.1.2-5-gdeadbeef-20260930, expected {$version}"],
+    ] as $case => [$breakage, $message]) {
+        $scratch = bootstrapRuntimeScratchDir();
+
+        try {
+            $env = bootstrapRuntimeFixture($scratch, array_merge(['ffmpegInstalled' => '7.1.1'], $breakage));
+            $dir = $scratch.'/fs/usr-local-bin';
+            $before = [(string) file_get_contents($dir.'/ffmpeg'), (string) file_get_contents($dir.'/ffprobe')];
+
+            [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+            expect($exit)->toBe(1, "{$case} must abort the apply:\n{$output}");
+            expect($output)->toContain('ERROR: ffmpeg:')->toContain($message);
+            expect([(string) file_get_contents($dir.'/ffmpeg'), (string) file_get_contents($dir.'/ffprobe')])->toBe($before, "{$case}: an installed binary was modified");
+            expect(glob($dir.'/ff*.*') ?: [])->toBe([], "{$case}: a staged candidate was left behind");
+        } finally {
+            bootstrapRuntimeCleanup($scratch);
+        }
+    }
+});
+
+it('refuses a directory at ffprobe\'s path even while ffmpeg itself is only outdated', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        // Both binaries outdated, then ffprobe's path taken by a directory: the
+        // directory must decide, not ffmpeg's version drift.
+        $env = bootstrapRuntimeFixture($scratch, ['ffmpegInstalled' => '7.1.1']);
+        $dir = $scratch.'/fs/usr-local-bin';
+        unlink($dir.'/ffprobe');
+        expect(mkdir($dir.'/ffprobe', 0o755))->toBeTrue();
+        $ffmpegBefore = (string) file_get_contents($dir.'/ffmpeg');
+
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain("CONFLICT ffmpeg — {$dir}/ffprobe is a directory, not the binary");
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain("ERROR: ffmpeg: {$dir}/ffprobe is a directory — refusing to install over it");
+        expect(is_file($scratch.'/log/curl.log'))->toBeFalse('downloaded before refusing')
+            ->and(glob($dir.'/ffprobe/*') ?: [])->toBe([], 'a file was dropped inside the directory')
+            ->and((string) file_get_contents($dir.'/ffmpeg'))->toBe($ffmpegBefore);
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('fails closed when the ffmpeg rows of the contract are missing or mangled', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch);
+        $contract = $scratch.'/fs/external-runtimes.env';
+        file_put_contents($contract, (string) preg_replace('/^FFMPEG_SHA256=.*$/m', 'FFMPEG_SHA256=latest', (string) file_get_contents($contract)));
+
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+        expect($exit)->toBe(1);
+        expect($output)->toContain('CONFLICT ffmpeg — external-runtimes contract unreadable or incomplete');
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+        expect($exit)->toBe(1);
+        expect($output)->toContain('ERROR: ffmpeg: external-runtimes contract unreadable or incomplete');
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('fails closed when the yt-dlp rows of the contract are missing or mangled', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch);
+        $contract = $scratch.'/fs/external-runtimes.env';
+        file_put_contents($contract, (string) preg_replace('/^YTDLP_VERSION=.*$/m', 'YTDLP_VERSION=latest', (string) file_get_contents($contract)));
+
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+        expect($exit)->toBe(1);
+        expect($output)->toContain('CONFLICT yt-dlp — external-runtimes contract unreadable or incomplete');
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+        expect($exit)->toBe(1);
+        expect($output)->toContain('ERROR: yt-dlp: external-runtimes contract unreadable or incomplete');
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+// =============================================================================
 // Security posture
 // =============================================================================
 
@@ -3004,37 +4282,108 @@ it('commits the rclone release-signing public key holding exactly the pinned fin
     // With gpg available (always, on the Ubuntu CI runners), apply the
     // installer's own acceptance to the committed material: exactly one
     // primary key whose fingerprint equals the pin.
-    $gpg = trim((string) shell_exec('command -v gpg'));
+    $fingerprints = bootstrapRuntimeKeyPrimaryFingerprints($keyPath);
 
-    if ($gpg === '') {
+    if ($fingerprints === null) {
         return;
     }
 
-    exec($gpg.' --batch --show-keys --with-colons '.escapeshellarg($keyPath).' 2>/dev/null', $lines, $status);
-    expect($status)->toBe(0, 'the committed key is not a valid OpenPGP key');
+    expect($fingerprints)->toBe([bootstrapRuntimeRcloneFingerprint()], 'the committed key must hold exactly one primary key, the pinned one');
+});
 
-    $primaries = 0;
-    $fingerprint = null;
-    $expectFpr = false;
+it('commits the yt-dlp install contract and a release-signing key holding exactly the pinned fingerprint', function () {
+    $contract = bootstrapRuntimeCommittedRcloneContract();
 
-    foreach ($lines as $line) {
-        $fields = explode(':', $line);
+    // The version is the contract's own; shape and the security-critical
+    // pins are what this test freezes.
+    expect($contract['YTDLP_VERSION'] ?? null)->toMatch('/^\d{4}\.\d{2}\.\d{2}(\.\d+)?$/');
+    expect($contract['YTDLP_ARTIFACT'] ?? null)->toBe('yt-dlp_linux');
+    expect($contract['YTDLP_BINARY'] ?? null)->toBe('/usr/local/bin/yt-dlp');
+    expect($contract['YTDLP_OWNER'] ?? null)->toBe('root');
+    expect($contract['YTDLP_GROUP'] ?? null)->toBe('root');
+    expect($contract['YTDLP_MODE'] ?? null)->toBe('0755');
+    expect($contract['YTDLP_RELEASE_SIGNING_FINGERPRINT'] ?? null)->toBe(bootstrapRuntimeYtDlpFingerprint());
 
-        if ($fields[0] === 'pub') {
-            $primaries++;
-            $expectFpr = true;
+    $keyPath = base_path('infrastructure/config/external-runtimes/yt-dlp-release-signing-key.asc');
+    $key = File::get($keyPath);
 
-            continue;
-        }
+    expect($key)->toStartWith('-----BEGIN PGP PUBLIC KEY BLOCK-----');
+    expect(trim($key))->toEndWith('-----END PGP PUBLIC KEY BLOCK-----');
 
-        if ($fields[0] === 'fpr' && $expectFpr) {
-            $fingerprint ??= $fields[9];
-            $expectFpr = false;
-        }
+    $fingerprints = bootstrapRuntimeKeyPrimaryFingerprints($keyPath);
+
+    if ($fingerprints === null) {
+        return;
     }
 
-    expect($primaries)->toBe(1, 'the committed key must hold exactly one primary key');
-    expect($fingerprint)->toBe(bootstrapRuntimeRcloneFingerprint());
+    expect($fingerprints)->toBe([bootstrapRuntimeYtDlpFingerprint()], 'the committed key must hold exactly one primary key, the pinned one');
+});
+
+it('commits the ffmpeg pin as one month-end build, its archive and the digest that identifies it', function () {
+    $contract = bootstrapRuntimeCommittedRcloneContract();
+
+    expect($contract['FFMPEG_RELEASE'] ?? null)->toMatch('/^autobuild-\d{4}(-\d{2}){4}$/')
+        ->and($contract['FFMPEG_ARTIFACT'] ?? null)->toMatch('/^ffmpeg-n\d+\.\d+(\.\d+)?-\d+-g[0-9a-f]+-linux64-gpl-\d+\.\d+\.tar\.xz$/')
+        ->and($contract['FFMPEG_SHA256'] ?? null)->toMatch('/^[0-9a-f]{64}$/')
+        ->and($contract['FFMPEG_BIN_DIR'] ?? null)->toBe('/usr/local/bin')
+        ->and($contract['FFMPEG_OWNER'] ?? null)->toBe('root')
+        ->and($contract['FFMPEG_GROUP'] ?? null)->toBe('root')
+        ->and($contract['FFMPEG_MODE'] ?? null)->toBe('0755');
+
+    // The version the binaries print is the archive's own version plus the
+    // build date, so the two can never be moved apart.
+    preg_match('/^ffmpeg-(n[^-]+-\d+-g[0-9a-f]+)-linux64/', (string) $contract['FFMPEG_ARTIFACT'], $artifact);
+    preg_match('/^autobuild-(\d{4})-(\d{2})-(\d{2})/', (string) $contract['FFMPEG_RELEASE'], $release);
+    expect($contract['FFMPEG_VERSION'] ?? null)->toBe($artifact[1].'-'.$release[1].$release[2].$release[3]);
+});
+
+it('commits the Deno pin as one release of the Linux x86_64 build, at least the version yt-dlp needs, and the digest that identifies it', function () {
+    $contract = bootstrapRuntimeCommittedRcloneContract();
+
+    expect($contract['DENO_VERSION'] ?? null)->toMatch('/^\d+\.\d+\.\d+$/')
+        ->and(version_compare((string) ($contract['DENO_VERSION'] ?? '0'), '2.3.0', '>='))->toBeTrue('yt-dlp needs Deno 2.3.0 or later')
+        ->and($contract['DENO_ARTIFACT'] ?? null)->toBe('deno-x86_64-unknown-linux-gnu.zip')
+        ->and($contract['DENO_SHA256'] ?? null)->toMatch('/^[0-9a-f]{64}$/')
+        ->and($contract['DENO_BINARY'] ?? null)->toBe('/usr/local/bin/deno')
+        ->and($contract['DENO_OWNER'] ?? null)->toBe('root')
+        ->and($contract['DENO_GROUP'] ?? null)->toBe('root')
+        ->and($contract['DENO_MODE'] ?? null)->toBe('0755');
+});
+
+it('never converges Deno through apt or its own upgrade command', function () {
+    $source = bootstrapRuntimeSource();
+
+    preg_match('/^BASE_PACKAGES=\(\n(.*?)\n\)$/ms', $source, $baseMatch);
+    expect(array_map('trim', explode("\n", $baseMatch[1] ?? '')))->not->toContain('deno')->toContain('unzip');
+
+    preg_match('/^REQUIRED_RUNTIME_TOOLS=\(\n(.*?)\n\)$/ms', $source, $toolsMatch);
+    expect($toolsMatch[1] ?? '')->not->toContain('deno:');
+
+    // Comment lines may name the command to forbid it; no code line may run it.
+    expect(preg_match('/^[^#\n]*\bupgrade\b[^#\n]*\$\{DENO|^[^#\n]*deno\S*\s+upgrade\b/m', $source))->toBe(0, 'a code line runs deno upgrade');
+});
+
+it('never installs Jammy\'s ffmpeg package: ffmpeg converges only through the pinned build', function () {
+    $source = bootstrapRuntimeSource();
+
+    preg_match('/^BASE_PACKAGES=\(\n(.*?)\n\)$/ms', $source, $baseMatch);
+    expect(array_map('trim', explode("\n", $baseMatch[1] ?? '')))->not->toContain('ffmpeg')->toContain('xz-utils');
+
+    preg_match('/^REQUIRED_RUNTIME_TOOLS=\(\n(.*?)\n\)$/ms', $source, $toolsMatch);
+    expect($toolsMatch[1] ?? '')->not->toContain('ffmpeg:')->not->toContain('ffprobe:')->toContain('xz:xz-utils');
+});
+
+it('never converges yt-dlp through apt or its own updater', function () {
+    $source = bootstrapRuntimeSource();
+
+    preg_match('/^BASE_PACKAGES=\(\n(.*?)\n\)$/ms', $source, $baseMatch);
+    expect(array_map('trim', explode("\n", $baseMatch[1] ?? '')))->not->toContain('yt-dlp');
+
+    preg_match('/^REQUIRED_RUNTIME_TOOLS=\(\n(.*?)\n\)$/ms', $source, $toolsMatch);
+    expect($toolsMatch[1] ?? '')->not->toContain('yt-dlp:');
+
+    // Comment lines may name the updater to forbid it; no code line may run it.
+    expect(preg_match('/^[^#\n]*(?:\s-U\b|--update\b|--update-to\b)/m', $source))->toBe(0, 'a code line runs an updater');
 });
 
 it('shares the committed external-runtimes contract with bootstrap-host-preflight instead of duplicating the pin', function () {
@@ -3148,5 +4497,483 @@ it('lets apt accept a repository renaming itself, and nothing broader, in every 
         foreach (['--allow-releaseinfo-change ', '--allow-releaseinfo-change-origin', '--allow-releaseinfo-change-suite', '--allow-releaseinfo-change-codename', '--allow-unauthenticated', '--allow-insecure-repositories', 'AllowReleaseInfoChange'] as $broader) {
             expect(str_contains($source, $broader))->toBeFalse("{$script}: {$broader}");
         }
+    }
+});
+
+// =============================================================================
+// Managed external runtime — NudeNet
+// =============================================================================
+
+/** @return list<string> the lines of a stub log, or none when it was never written */
+function bootstrapRuntimeLogLines(string $scratch, string $log): array
+{
+    $path = "{$scratch}/log/{$log}";
+
+    return is_file($path) ? array_values(array_filter(explode("\n", (string) file_get_contents($path)))) : [];
+}
+
+it('passes the NudeNet check when its runtime and launcher are in place, asking python3 nothing but its version', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], bootstrapRuntimeFixture($scratch));
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain('PASS     nudenet — 640m model, '.bootstrapRuntimeNudeNetDir($scratch).', run by '.bootstrapRuntimeNudeNetLauncherPath($scratch).' (managed external runtime)');
+        expect(bootstrapRuntimeLogLines($scratch, 'python.log'))->each->toBe('python3 --version')
+            ->and(bootstrapRuntimeLogLines($scratch, 'curl.log'))->toBe([]);
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('builds NudeNet on a host prepared before it: the pinned packages by digest, the model by digest, checked, then renamed into place', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'absent']);
+        $dir = bootstrapRuntimeNudeNetDir($scratch);
+        $launcher = bootstrapRuntimeNudeNetLauncherPath($scratch);
+        $sources = $scratch.'/fs/nudenet';
+
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain("MISSING  nudenet — {$dir} absent")
+            ->toContain("-> apply: build NudeNet from the contract: a virtual environment with the pinned packages, the verified model, classify.py and {$launcher}");
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, "the build must converge and verify:\n{$output}");
+        expect($output)->toContain('nudenet requires reconciliation (state: absent) — building it from the contract')
+            ->toContain('nudenet: creating a virtual environment with Python 3.10.12')
+            ->toContain('nudenet: installing the pinned packages, each checked against its committed digest')
+            ->toContain('nudenet: checking that the runtime classifies a blank frame')
+            ->toContain("nudenet installed at {$dir}, run by {$launcher}")
+            ->toContain('PASS     nudenet — 640m model')
+            ->toContain('HOST RUNTIME CONTRACT: SATISFIED');
+
+        // The runtime is what was built from the contract, and nothing of the
+        // build is left beside it.
+        expect(is_file($dir.'/venv/bin/python'))->toBeTrue()
+            ->and((string) file_get_contents($dir.'/640m.onnx'))->toBe(bootstrapRuntimeNudeNetModelContent([]))
+            ->and((string) file_get_contents($dir.'/classify.py'))->toBe(bootstrapRuntimeNudeNetSources()['classify.py'])
+            ->and((string) file_get_contents($dir.'/fingerprint'))->toBe(bootstrapRuntimeNudeNetFingerprint([])."\n")
+            ->and((string) file_get_contents($launcher))->toBe(bootstrapRuntimeNudeNetLauncher($scratch))
+            ->and(fileperms($launcher) & 0o777)->toBe(0o755)
+            ->and(glob($dir.'.*') ?: [])->toBe([])
+            ->and(glob($launcher.'.*') ?: [])->toBe([]);
+
+        // A venv beside the destination; pip only by digest, no dependency of
+        // its own, no source build; the import check against the model.
+        $python = bootstrapRuntimeLogLines($scratch, 'python.log');
+        expect(preg_grep('#^python3 -m venv '.preg_quote($dir, '#').'\.new\.\w+/venv$#', $python))->toHaveCount(1)
+            ->and(preg_grep('#^venv-python -I -m pip install --disable-pip-version-check --no-cache-dir --no-input --require-hashes --no-deps --only-binary=:all: -r '.preg_quote($sources, '#').'/requirements\.txt$#', $python))->toHaveCount(1)
+            ->and(preg_grep('#^venv-python -I -c import sys, numpy, cv2; .+ \S+\.new\.\w+/blank\.jpg$#', $python))->toHaveCount(1)
+            ->and(preg_grep('#^venv-python -I \S+\.new\.\w+/classify\.py \S+\.new\.\w+/blank\.jpg$#', $python))->toHaveCount(1)
+            ->and(is_file($dir.'/blank.jpg'))->toBeFalse('the blank frame was left in the runtime');
+
+        $curl = bootstrapRuntimeLogLines($scratch, 'curl.log');
+        expect($curl)->toHaveCount(1)
+            ->and($curl[0])->toContain('--proto =https')
+            ->and($curl[0])->toContain('--header Accept: application/octet-stream')
+            ->and($curl[0])->toEndWith('-- https://api.github.com/repos/notAI-tech/NudeNet/releases/assets/176832019')
+            ->and(is_file($scratch.'/log/apt.log'))->toBeFalse('building NudeNet must never touch apt');
+
+        // A second apply builds and fetches nothing.
+        @unlink($scratch.'/log/curl.log');
+        @unlink($scratch.'/log/python.log');
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain("nudenet already installed at {$dir} — nothing to do");
+        expect(bootstrapRuntimeLogLines($scratch, 'curl.log'))->toBe([])
+            ->and(bootstrapRuntimeLogLines($scratch, 'python.log'))->each->toBe('python3 --version');
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('rebuilds a NudeNet runtime built from anything else, replacing it whole', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'stale']);
+        $dir = bootstrapRuntimeNudeNetDir($scratch);
+
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain("CONFLICT nudenet — {$dir} is not the runtime the contract's requirements, classify.py, model and Python build");
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain('nudenet requires reconciliation (state: stale)');
+        expect(is_file($dir.'/old-runtime-marker'))->toBeFalse('the runtime built before was kept')
+            ->and((string) file_get_contents($dir.'/fingerprint'))->toBe(bootstrapRuntimeNudeNetFingerprint([])."\n")
+            ->and(glob($dir.'.*') ?: [])->toBe([]);
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('writes only NudeNet\'s launcher again when it alone is wrong', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'launcher']);
+        $launcher = bootstrapRuntimeNudeNetLauncherPath($scratch);
+
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain("CONFLICT nudenet — {$launcher} is not the managed launcher")
+            ->toContain("-> apply: write {$launcher} again");
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect((string) file_get_contents($launcher))->toBe(bootstrapRuntimeNudeNetLauncher($scratch))
+            ->and(bootstrapRuntimeLogLines($scratch, 'curl.log'))->toBe([])
+            ->and(bootstrapRuntimeLogLines($scratch, 'python.log'))->each->toBe('python3 --version');
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('leaves the installed NudeNet untouched, naming the step, when pip, the model\'s digest or the blank frame fails', function (array $failure, string $reason) {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'stale'] + $failure);
+        $dir = bootstrapRuntimeNudeNetDir($scratch);
+        $launcher = bootstrapRuntimeNudeNetLauncherPath($scratch);
+        $before = (string) file_get_contents($launcher);
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain("ERROR: nudenet: {$reason}");
+        expect((string) file_get_contents($dir.'/old-runtime-marker'))->toBe("the runtime installed before\n")
+            ->and((string) file_get_contents($dir.'/fingerprint'))->toBe("built-from-something-else\n")
+            ->and((string) file_get_contents($launcher))->toBe($before)
+            ->and(glob($dir.'.*') ?: [])->toBe([]);
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+})->with([
+    'pip' => [['nudenetPipFail' => true], 'pip could not install the pinned packages'],
+    'the model\'s digest' => [['nudenetSha256' => str_repeat('0', 64)], 'checksum mismatch for the model: expected '.str_repeat('0', 64)],
+    'the blank frame' => [['nudenetImportFail' => true], 'the installed runtime cannot classify a blank frame'],
+    'a blank frame answered with no score list' => [['nudenetAnswer' => '{"frames": "x", "model": "640m"}'], 'the installed runtime cannot classify a blank frame'],
+    'a blank frame answered with a score set that is not one' => [['nudenetAnswer' => '{"frames": ["x"], "model": "640m"}'], 'the installed runtime cannot classify a blank frame'],
+    'a blank frame answered twice' => [['nudenetAnswer' => "{\"frames\": [{}], \"model\": \"640m\"}\n{\"frames\": [{}], \"model\": \"640m\"}"], 'the installed runtime cannot classify a blank frame'],
+    'a blank frame answered by another model' => [['nudenetAnswer' => '{"frames": [{}], "model": "320n"}'], 'the installed runtime cannot classify a blank frame'],
+]);
+
+it('refuses, before fetching anything, to replace a file where NudeNet\'s directory belongs or a directory where its launcher belongs', function (string $state, string $report, string $refusal) {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => $state]);
+        $report = str_replace(['{dir}', '{launcher}'], [bootstrapRuntimeNudeNetDir($scratch), bootstrapRuntimeNudeNetLauncherPath($scratch)], $report);
+        $refusal = str_replace(['{dir}', '{launcher}'], [bootstrapRuntimeNudeNetDir($scratch), bootstrapRuntimeNudeNetLauncherPath($scratch)], $refusal);
+        $snapshot = bootstrapRuntimeTreeSnapshot($scratch.'/fs');
+
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain("CONFLICT nudenet — {$report}");
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain("ERROR: nudenet: {$refusal}");
+        expect(bootstrapRuntimeLogLines($scratch, 'curl.log'))->toBe([])
+            ->and(bootstrapRuntimeTreeSnapshot($scratch.'/fs'))->toBe($snapshot);
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+})->with([
+    'a file where the directory belongs' => ['not-dir', '{dir} is not a directory', '{dir} is not a directory — refusing to replace it; move it aside by hand'],
+    'a directory where the launcher belongs' => ['launcher-dir', '{launcher} is a directory, not the launcher', '{launcher} is a directory — refusing to install over it; move it aside by hand'],
+]);
+
+it('fails closed when NudeNet\'s contract rows or the sources beside them are missing', function (array $options, ?string $droppedRow) {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'absent'] + $options);
+
+        if ($droppedRow !== null) {
+            $contract = $scratch.'/fs/external-runtimes.env';
+            file_put_contents($contract, preg_replace('/^'.$droppedRow.'=.*\n/m', '', (string) file_get_contents($contract)));
+        }
+
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain('CONFLICT nudenet — external-runtimes contract or '.$scratch.'/fs/nudenet unreadable or incomplete');
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain('ERROR: nudenet: external-runtimes contract or '.$scratch.'/fs/nudenet unreadable or incomplete');
+        expect(is_dir(bootstrapRuntimeNudeNetDir($scratch)))->toBeFalse()
+            ->and(bootstrapRuntimeLogLines($scratch, 'curl.log'))->toBe([]);
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+})->with([
+    'no model digest' => [[], 'NUDENET_MODEL_SHA256'],
+    'no model URL' => [[], 'NUDENET_MODEL_URL'],
+    'no directory' => [[], 'NUDENET_DIR'],
+    'no requirements' => [['nudenetMissingSources' => ['requirements.txt']], null],
+    'no classify.py' => [['nudenetMissingSources' => ['classify.py']], null],
+]);
+
+it('commits NudeNet\'s pin: the 640m model from its release by digest, and every package pinned by digest', function () {
+    $contract = bootstrapRuntimeCommittedRcloneContract();
+    $dir = base_path('infrastructure/config/external-runtimes/nudenet');
+    $requirements = (string) file_get_contents($dir.'/requirements.txt');
+
+    // The 640m.onnx asset of NudeNet's v3.4-weights release, by its API address.
+    expect($contract['NUDENET_MODEL_URL'])->toBe('https://api.github.com/repos/notAI-tech/NudeNet/releases/assets/176832019')
+        ->and($contract['NUDENET_MODEL_SHA256'])->toMatch('/^[0-9a-f]{64}$/')
+        ->and($contract['NUDENET_DIR'])->toBe('/opt/rateguru-nudenet')
+        ->and($contract['NUDENET_BINARY'])->toBe('/usr/local/bin/rateguru-nudenet');
+
+    // Each requirement is one exact version followed by at least one digest,
+    // and the four the classifier runs on are those requirements.in names.
+    preg_match_all('/^([a-z0-9._-]+)==(\S+) \\\\\n((?:    --hash=sha256:[0-9a-f]{64}(?: \\\\)?\n)+)/m', $requirements, $pinned, PREG_SET_ORDER);
+    $versions = array_column($pinned, 2, 1);
+    $lines = array_filter(explode("\n", $requirements), fn (string $line): bool => $line !== '' && ! str_starts_with($line, '#'));
+
+    expect(count($lines))->toBe(count($pinned) + substr_count($requirements, '--hash=sha256:'))
+        ->and(array_keys($versions))->toContain('nudenet', 'onnxruntime', 'numpy', 'opencv-python-headless');
+
+    preg_match_all('/^([a-z0-9._-]+)==(\S+)$/m', (string) file_get_contents($dir.'/requirements.in'), $direct, PREG_SET_ORDER);
+    expect(array_column($direct, 1))->toContain('nudenet', 'onnxruntime', 'numpy', 'opencv-python-headless');
+    foreach ($direct as [, $name, $version]) {
+        expect($versions[$name] ?? null)->toBe($version, "{$name} is pinned at another version than requirements.in names");
+    }
+
+    expect(is_file($dir.'/classify.py'))->toBeTrue();
+});
+
+it('installs NudeNet\'s packages only by digest, with no dependency pip finds itself and nothing built from source', function () {
+    $source = bootstrapRuntimeSource();
+
+    expect(substr_count($source, 'pip install'))->toBe(1)
+        ->and($source)->toContain('--require-hashes --no-deps --only-binary=:all: -r "${NUDENET_SOURCE_DIR}/requirements.txt"');
+});
+
+it('finds a NudeNet runtime stale when its model, its classify.py or its python is not what the contract builds', function (Closure $damage) {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch);
+        $damage(bootstrapRuntimeNudeNetDir($scratch));
+
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain('CONFLICT nudenet — '.bootstrapRuntimeNudeNetDir($scratch).' is not the runtime');
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain('nudenet requires reconciliation (state: stale)')
+            ->toContain('PASS     nudenet');
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+})->with([
+    'the model gone' => [fn (string $dir) => unlink($dir.'/640m.onnx')],
+    'the model cut short' => [fn (string $dir) => file_put_contents($dir.'/640m.onnx', 'NUDENET')],
+    'classify.py edited' => [fn (string $dir) => file_put_contents($dir.'/classify.py', "print('something else')\n")],
+    'the environment\'s python gone' => [fn (string $dir) => unlink($dir.'/venv/bin/python')],
+]);
+
+it('keeps a NudeNet runtime through a patch release of the host\'s Python, and rebuilds it for another series', function (string $version, bool $stale) {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], bootstrapRuntimeFixture($scratch, ['pythonVersion' => $version]));
+
+        expect($exit)->toBe($stale ? 1 : 0, $output);
+        expect($output)->toContain($stale ? 'CONFLICT nudenet' : 'PASS     nudenet');
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+})->with([
+    'a patch release' => ['Python 3.10.14', false],
+    'another series' => ['Python 3.12.3', true],
+]);
+
+it('removes what a NudeNet build that was killed part way left beside the runtime', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'stale']);
+        $dir = bootstrapRuntimeNudeNetDir($scratch);
+        expect(@mkdir($dir.'.new.Ab12Cd/venv', 0o755, true))->toBeTrue();
+        expect(@mkdir($dir.'.old.Ef34Gh/runtime', 0o755, true))->toBeTrue();
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain("nudenet: removing {$dir}.new.Ab12Cd, left by an earlier run")
+            ->toContain("nudenet: removing {$dir}.old.Ef34Gh, left by an earlier run");
+        expect(glob($dir.'.*') ?: [])->toBe([]);
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('puts back the runtime a killed build set aside, keeping it when it still matches, fetching nothing and removing the half-built one', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'compliant']);
+        $dir = bootstrapRuntimeNudeNetDir($scratch);
+
+        // Killed after the installed runtime was set aside, before its replacement was renamed in.
+        expect(@mkdir($dir.'.old.Ef34Gh', 0o755))->toBeTrue()
+            ->and(rename($dir, $dir.'.old.Ef34Gh/runtime'))->toBeTrue()
+            ->and(@mkdir($dir.'.new.Ab12Cd/venv', 0o755, true))->toBeTrue();
+
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain("MISSING  nudenet — {$dir} absent; an earlier run set {$dir}.old.Ef34Gh/runtime aside")
+            ->toContain("put {$dir}.old.Ef34Gh/runtime back, and build NudeNet from the contract");
+
+        @unlink($scratch.'/log/curl.log');
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain("nudenet: putting back {$dir}.old.Ef34Gh/runtime, the installed runtime an earlier run set aside")
+            ->toContain("nudenet: removing {$dir}.new.Ab12Cd, left by an earlier run")
+            ->toContain("nudenet at {$dir} matches the contract — nothing to build")
+            ->not->toContain("nudenet already installed at {$dir} — nothing to do");
+        expect(bootstrapRuntimeLogLines($scratch, 'curl.log'))->toBe([])
+            ->and(is_dir($dir.'/venv'))->toBeTrue()
+            ->and(glob($dir.'.*') ?: [])->toBe([]);
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('puts back a set-aside runtime that no longer matches, then replaces it whole with a build', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'stale']);
+        $dir = bootstrapRuntimeNudeNetDir($scratch);
+        expect(@mkdir($dir.'.old.Ef34Gh', 0o755))->toBeTrue()
+            ->and(rename($dir, $dir.'.old.Ef34Gh/runtime'))->toBeTrue();
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain("nudenet: putting back {$dir}.old.Ef34Gh/runtime")
+            ->toContain('nudenet requires reconciliation (state: stale)')
+            ->toContain("nudenet installed at {$dir}");
+        expect(bootstrapRuntimeLogLines($scratch, 'curl.log'))->not->toBe([])
+            ->and(glob($dir.'.*') ?: [])->toBe([]);
+
+        [$exit] = bootstrapRuntimeRun(['--check'], $env);
+        expect($exit)->toBe(0);
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('builds a missing NudeNet runtime, removing a half-built one an earlier run left', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'absent']);
+        $dir = bootstrapRuntimeNudeNetDir($scratch);
+        expect(@mkdir($dir.'.new.Ab12Cd/venv', 0o755, true))->toBeTrue();
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain("nudenet: removing {$dir}.new.Ab12Cd, left by an earlier run")
+            ->not->toContain('putting back');
+        expect(glob($dir.'.*') ?: [])->toBe([])
+            ->and(is_dir($dir.'/venv'))->toBeTrue();
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('keeps every set-aside runtime, and stops, when there is more than one or something else stands where the runtime goes', function (string $case) {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'compliant']);
+        $dir = bootstrapRuntimeNudeNetDir($scratch);
+        expect(@mkdir($dir.'.old.Ef34Gh', 0o755))->toBeTrue()
+            ->and(rename($dir, $dir.'.old.Ef34Gh/runtime'))->toBeTrue();
+
+        if ($case === 'two set aside') {
+            expect(@mkdir($dir.'.old.Ij56Kl/runtime', 0o755, true))->toBeTrue();
+        } else {
+            expect(file_put_contents($dir, "not a runtime\n"))->not->toBeFalse();
+        }
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain($case === 'two set aside'
+            ? "nudenet: {$dir} is absent and earlier runs set more than one runtime aside"
+            : "nudenet: {$dir} is not a directory — refusing to replace it");
+        expect(is_dir($dir.'.old.Ef34Gh/runtime/venv'))->toBeTrue();
+
+        if ($case === 'two set aside') {
+            [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+            expect($exit)->toBe(1)
+                ->and($output)->toContain("CONFLICT nudenet — {$dir} absent; earlier runs set more than one runtime aside");
+        }
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+})->with(['two set aside', 'a file where the runtime goes']);
+
+it('never follows a set-aside entry that is a symlink', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'absent']);
+        $dir = bootstrapRuntimeNudeNetDir($scratch);
+        expect(@mkdir($scratch.'/elsewhere/runtime/venv', 0o755, true))->toBeTrue();
+        @mkdir(dirname($dir), 0o755, true);
+        expect(symlink($scratch.'/elsewhere', $dir.'.old.Ef34Gh'))->toBeTrue();
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->not->toContain('putting back');
+        expect(is_dir($scratch.'/elsewhere/runtime/venv'))->toBeTrue();
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('shows what the blank frame\'s run said when it fails', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'absent', 'nudenetImportFail' => true]));
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain('AttributeError: module nudenet has no attribute _read_image')
+            ->toContain('ERROR: nudenet: the installed runtime cannot classify a blank frame');
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
     }
 });

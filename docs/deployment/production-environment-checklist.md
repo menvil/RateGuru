@@ -49,6 +49,13 @@
   valid state; to turn it on, set `CONTENT_STUDIO_OPENAI_ENABLED=true` and a key
   of its own, never the translation engine's — see
   [Content Studio publication plans](../architecture/studio-plans.md#configuration).
+- Content classification needs `MEDIA_CLASSIFICATION_OPENAI_API_KEY` declared
+  in `shared/.env`, blank or set. Blank, nothing is sent and NudeNet alone
+  rates uploads. Set to a key of its own, OpenAI's moderation is asked about
+  every upload NudeNet did not find NSFW (all of them where NudeNet is not
+  installed), its score deciding NSFW from 0.95, and the privacy policy has to
+  say so first — see
+  [content rating](../architecture/content-rating.md#openai-moderation).
 
 ## Queues
 

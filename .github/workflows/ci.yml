@@ -9,6 +9,12 @@ on:
     branches:
       - develop
 
+# A job reads the repository and no more, whatever the repository's default
+# for the token, unless it asks for more itself — the summary that comments on
+# the pull request does.
+permissions:
+  contents: read
+
 # A new push to the same branch/PR cancels the still-running outdated run.
 concurrency:
   group: ci-${{ github.ref }}
@@ -20,17 +26,17 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.5'
           extensions: mbstring, gd, exif
           coverage: none
 
       - name: Cache Composer packages
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: vendor
           key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
@@ -58,19 +64,19 @@ jobs:
       baseline-patterns: ${{ steps.baseline-report.outputs.baseline-patterns }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.5'
           extensions: mbstring, gd, exif
           coverage: none
 
       - name: Cache Composer packages
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: vendor
           key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
@@ -115,7 +121,7 @@ jobs:
 
       - name: Upload PHPStan suppression report
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: phpstan-suppressions
           path: phpstan-suppressions.json
@@ -129,20 +135,20 @@ jobs:
       size: ${{ steps.build-metrics.outputs.size }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # The admin panel's Filament theme builds on Filament's own theme CSS,
       # which ships inside vendor/filament, so the PHP dependencies have to be
       # installed before Vite can compile it.
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.5'
           extensions: mbstring, gd, exif
           coverage: none
 
       - name: Cache Composer packages
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: vendor
           key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
@@ -151,7 +157,7 @@ jobs:
         run: composer install --no-interaction --prefer-dist --no-progress
 
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 26
           cache: npm
@@ -229,19 +235,19 @@ jobs:
       # against its base — and a scope guard that silently skips on every pull
       # request protects nothing.
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 2
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.5'
           extensions: mbstring, pdo_pgsql, gd, exif
           coverage: none
 
       - name: Cache Composer packages
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: vendor
           key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
@@ -263,11 +269,37 @@ jobs:
             | awk '/ Ran / { count++ } END { print "migrations=" count+0 }' \
             >> "$GITHUB_OUTPUT"
 
+      # The pinned ffmpeg build the hosts run (FFMPEG_* in
+      # infrastructure/config/external-runtimes/versions.env), refused unless
+      # its archive has the committed digest, for the RATEGURU_REAL_FFMPEG
+      # tests: the video probe and its input whitelists against the real
+      # ffprobe (tests/Feature/Services/Media/RealFfmpegVideoProbeTest.php).
+      - name: Install ffmpeg
+        run: |
+          set -Eeuo pipefail
+          contract=infrastructure/config/external-runtimes/versions.env
+          value() { awk -v prefix="$1=" 'index($0, prefix) == 1 { print substr($0, length(prefix) + 1); exit }' "${contract}"; }
+          release="$(value FFMPEG_RELEASE)"
+          artifact="$(value FFMPEG_ARTIFACT)"
+          version="$(value FFMPEG_VERSION)"
+          work="$(mktemp -d)"
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --retry 3 \
+            --output "${work}/${artifact}" "https://github.com/BtbN/FFmpeg-Builds/releases/download/${release}/${artifact}"
+          echo "$(value FFMPEG_SHA256)  ${work}/${artifact}" | sha256sum --check --strict -
+          base="${artifact%.tar.xz}"
+          tar -xJf "${work}/${artifact}" -C "${work}" "${base}/bin/ffmpeg" "${base}/bin/ffprobe"
+          sudo install -m 0755 "${work}/${base}/bin/ffmpeg" "${work}/${base}/bin/ffprobe" /usr/local/bin/
+          rm -rf "${work}"
+          ffmpeg -hide_banner -version | head -n 1 | grep -F "ffmpeg version ${version} "
+          ffprobe -hide_banner -version | head -n 1 | grep -F "ffprobe version ${version} "
+
       # Unit and Feature only. Feature renders pages without Vite (see
       # tests/Pest.php), so this job needs no built assets; the Browser suite,
       # which loads them in a real browser, has a job of its own.
       - name: Run PostgreSQL tests
         id: pest
+        env:
+          RATEGURU_REAL_FFMPEG: '1'
         run: php artisan test --parallel --testsuite=Unit,Feature --log-junit junit.xml
 
       - name: Collect test results
@@ -307,7 +339,7 @@ jobs:
       # slower; tools/ci/bin/compare-runs.php reads them back.
       - name: Upload JUnit report
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: tests-junit
           path: junit.xml
@@ -316,7 +348,7 @@ jobs:
 
       - name: Upload Laravel logs on failure
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: laravel-logs
           path: storage/logs
@@ -369,19 +401,19 @@ jobs:
           done
 
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # Before the build as well as the tests: the admin panel's Filament theme
       # builds on Filament's own theme CSS, which ships inside vendor/filament.
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.5'
           extensions: mbstring, pdo_pgsql, gd, exif
           coverage: none
 
       - name: Cache Composer packages
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: vendor
           key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
@@ -390,7 +422,7 @@ jobs:
         run: composer install --no-interaction --prefer-dist --no-progress
 
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 26
           cache: npm
@@ -408,7 +440,7 @@ jobs:
       # `npx playwright install` skips the CDN download entirely, so a flaky
       # CDN only ever hurts the first run after a Playwright version bump.
       - name: Cache Playwright browsers
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -430,14 +462,47 @@ jobs:
       # Korean, Chinese and Hebrew, which Chromium draws as empty boxes without
       # them. So the step stays, but on a short leash. A healthy install takes
       # 14-25 s; a slow mirror has taken 136 and 173 s, on the critical path.
-      # One minute keeps the fonts in every ordinary run and caps a bad one.
+      #
+      # The leash is apt's own deadlines, not the step's. A step cut off by its
+      # timeout-minutes left apt and dpkg running as root into the test step —
+      # the runner's kill does not reach them under sudo — installing fonts and
+      # upgrading Mesa while Chromium ran, and every page that failed to start
+      # (a script that never ran) fell in such a job. So the packages are
+      # downloaded first, under `timeout`, which ends its whole process group,
+      # root's processes included: a download cut short changes nothing on the
+      # runner. Only once everything has arrived is it installed, from the local
+      # archive, with no network and in seconds.
       - name: Install Playwright system dependencies (best effort)
-        timeout-minutes: 1
+        timeout-minutes: 3
         continue-on-error: true
         run: |
           printf 'Acquire::Retries "3";\nAcquire::http::Timeout "15";\n' \
             | sudo tee /etc/apt/apt.conf.d/99-rateguru-ci >/dev/null
-          sudo npx playwright install-deps chromium
+          if ! sudo timeout --kill-after=5s 30s apt-get update -qq; then
+            echo "::warning::apt-get update did not finish in 30 s; the browser tests run without the optional fonts."
+            exit 0
+          fi
+          # What is missing, as Playwright's own simulated install lists it (it exits 1 when anything is).
+          missing=$( (npx playwright install-deps --dry-run chromium || true) | sed -n 's/^  \([^ ]\{1,\}\)$/\1/p' | tr '\n' ' ')
+          if [ -z "${missing// /}" ]; then
+            echo "Every Chromium dependency is installed."
+            exit 0
+          fi
+          echo "To install: ${missing}"
+          if ! sudo timeout --kill-after=5s 60s apt-get install -y -qq --no-install-recommends --download-only ${missing}; then
+            echo "::warning::The optional Chromium packages did not download in 60 s; the browser tests run without them."
+            exit 0
+          fi
+          sudo timeout --kill-after=5s 60s apt-get install -y -qq --no-install-recommends --no-download ${missing}
+
+      # Nothing may still be installing while Chromium runs. If something is,
+      # the warning names it, so a failure below can be traced to it.
+      - name: Check nothing is still installing
+        run: |
+          if pgrep -a -f '(apt-get|dpkg|unattended-upgr|apt\.systemd)'; then
+            echo "::warning::A package install is still running as the browser tests start."
+          fi
+          echo "Fonts known to fontconfig: $(fc-list | wc -l)"
 
       - name: Prepare application
         run: |
@@ -449,7 +514,7 @@ jobs:
 
       - name: Upload JUnit report
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: browser-junit
           path: browser-junit.xml
@@ -458,10 +523,21 @@ jobs:
 
       - name: Upload Laravel logs on failure
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: browser-laravel-logs
           path: storage/logs
+          retention-days: 5
+
+      # What the page looked like when a test gave up on it: the plugin's
+      # failed assertions and waitForScript() save one here.
+      - name: Upload browser screenshots on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: browser-screenshots
+          path: tests/Browser/Screenshots
+          if-no-files-found: ignore
           retention-days: 5
 
   tests-architecture:
@@ -517,19 +593,19 @@ jobs:
       # against its base — and a scope guard that silently skips on every pull
       # request protects nothing.
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 2
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.5'
           extensions: mbstring, pdo_sqlite, gd, exif
           coverage: none
 
       - name: Cache Composer packages
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: vendor
           key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
@@ -558,7 +634,7 @@ jobs:
       # none starting after two minutes, so a source takes at most two minutes
       # and the last attempt's three; the step's timeout is both sources' worst.
       - name: Cache the rclone package
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/rclone-package
           key: rclone-${{ env.RCLONE_VERSION }}-${{ env.RCLONE_DEB_SHA256 }}
@@ -654,7 +730,7 @@ jobs:
           fi
 
       - name: Upload shard partition report
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: architecture-shard-${{ matrix.shard }}
           path: shard-${{ matrix.shard }}.json
@@ -665,7 +741,7 @@ jobs:
       # legs — so every leg keeps its report, red runs included.
       - name: Upload Architecture JUnit report
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: architecture-junit-${{ matrix.shard }}
           path: architecture-junit.xml
@@ -688,12 +764,12 @@ jobs:
       # course; the rest of ci.yml predates the habit and is left to a change of
       # its own rather than widened here.
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.5'
           coverage: none
@@ -745,17 +821,17 @@ jobs:
           --health-retries=10
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.5'
           extensions: mbstring, pdo_mysql, gd, exif
           coverage: none
 
       - name: Cache Composer packages
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: vendor
           key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
@@ -788,7 +864,7 @@ jobs:
 
       - name: Upload JUnit report
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: mariadb-junit
           path: mariadb-junit.xml
@@ -828,17 +904,17 @@ jobs:
       rollback: ${{ steps.rollback.outcome }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.5'
           extensions: mbstring, pdo_sqlite, gd, exif
           coverage: none
 
       - name: Cache Composer packages
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: vendor
           key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
@@ -857,7 +933,7 @@ jobs:
 
       - name: Upload JUnit report
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: sqlite-junit
           path: sqlite-junit.xml
@@ -902,17 +978,17 @@ jobs:
       npm-vulnerabilities: ${{ steps.dependency-metrics.outputs.npm-vulnerabilities }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.5'
           extensions: mbstring
           coverage: none
 
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 26
           cache: npm
@@ -997,7 +1073,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
@@ -1037,7 +1113,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 

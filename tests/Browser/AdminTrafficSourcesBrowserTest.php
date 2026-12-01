@@ -66,6 +66,8 @@ it('picks a custom range in the period picker’s own calendar with two clicks, 
     waitForScript($page, $visits, '2', 10.0);
     $page->click('#rg-admin-traffic-period');
     waitForScript($page, "getComputedStyle(document.querySelector('{$panel}')).display !== 'none'");
+    // The calendar fits its months to the panel a frame after it opens.
+    waitForScript($page, "document.querySelectorAll('{$panel} .rg-admin-date-range__month').length", $width >= 768 ? 2 : 1);
 
     // One drop-down: every report page's presets beside one calendar — two months on a wide screen, one on a phone — whole on the screen, the page no wider.
     expect($page->script(<<<JS
@@ -531,7 +533,7 @@ it('shows on the way here under the tiles and each site’s paid impressions in 
     JS))->toBe([
         'overflow' => false, 'scrolled' => true,
         'head' => ['Paid impr.', 'Reached', 'Visits'],
-        'cells' => ['20', '75.0% 15 visits', '15'],
+        'cells' => ['20', '75.00% 15 visits', '15'],
         'aligned' => true,
     ]);
 
@@ -571,3 +573,35 @@ it('keeps every filter’s menu whole on the screen, a long campaign name and al
     expect($page->script('document.documentElement.scrollWidth > window.innerWidth'))->toBeFalse();
     $page->assertNoJavaScriptErrors();
 })->with([1280, 800, 390]);
+
+it('swaps Sites & zones to the Quality columns, every cell under its heading, the page no wider at any width', function (int $width) {
+    $today = CarbonImmutable::now('UTC')->startOfDay();
+    $source = TrafficSource::factory()->create(['name' => 'PopAds main', 'block_level' => TrafficBlockLevel::Site]);
+    TrafficVisit::factory()->count(3)->create(['source_id' => $source->id, 'site_ref' => '40123', 'arrived_at' => $today->subDay()->setTime(10, 0), 'network_day' => $today->subDay()->toDateString(), 'opened_at' => $today->subDay()->setTime(10, 0), 'measured_at' => $today->subDay()->setTime(10, 0), 'seen_at' => $today->subDay()->setTime(10, 0), 'engaged_at' => $today->subDay()->setTime(10, 0)]);
+    $page = visitAdminEditor('/admin/traffic-sources?view=sites', $width);
+
+    waitForScript($page, "document.querySelector('[data-testid=\"traffic-list-columns\"]') !== null", true, 10.0);
+    $page->select('[data-testid="traffic-list-columns"]', 'quality');
+    waitForScript($page, "document.querySelector('[data-testid=\"traffic-site-human\"]')?.textContent.trim() ?? null", '100.00%3', 10.0);
+
+    // Each row has a cell for every heading, in a grid as wide as its columns (1320 pixels at least, wider than the panel at either width) that scrolls inside its panel; the page never does.
+    expect($page->script(<<<'JS'
+        (() => {
+            const grid = document.querySelector('.rg-admin-traffic__perf-grid--quality')
+            const head = grid.querySelector('.rg-admin-traffic__perf-row--head')
+            const row = grid.querySelector('[data-testid="traffic-site-row"]')
+            const panel = grid.closest('.rg-admin-table__scroll')
+            const wider = panel.scrollWidth > panel.clientWidth
+            panel.scrollLeft = 40
+
+            return {
+                overflow: document.documentElement.scrollWidth > window.innerWidth,
+                wider,
+                scrolls: panel.scrollLeft > 0,
+                cells: row.children.length === head.children.length,
+                address: new URLSearchParams(location.search).get('cols'),
+            }
+        })()
+    JS))->toBe(['overflow' => false, 'wider' => true, 'scrolls' => true, 'cells' => true, 'address' => 'quality']);
+    $page->assertNoJavaScriptErrors();
+})->with([1440, 390]);

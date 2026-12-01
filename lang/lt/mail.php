@@ -33,6 +33,13 @@ return [
         'body' => 'Žinutė',
     ],
 
+    'email_changed' => [
+        'subject' => 'Jūsų el. pašto adresas svetainėje :site pakeistas',
+        'line' => 'Jūsų :site paskyros el. pašto adresas pakeistas į :email.',
+        'not_you' => 'Jei tai buvote ne jūs, prisijunkite ir nedelsdami jį pakeiskite atgal. Jei negalite prisijungti, parašykite mums: :contact',
+        'action' => 'Atidaryti profilį',
+    ],
+
     'social' => [
         'account' => ':provider paskyra: :email',
         'action' => 'Peržiūrėti susietas paskyras',

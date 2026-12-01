@@ -3,9 +3,12 @@
 use App\Actions\Import\StoreImportedImageAction;
 use App\Actions\Studio\UpdateStudioPlanAction;
 use App\Data\Studio\StudioPlanData;
+use App\Enums\ContentRating;
+use App\Enums\ContentRatingSource;
 use App\Enums\MediaKind;
 use App\Enums\MediaVariantName;
 use App\Enums\StudioImageAnalysisStatus;
+use App\Enums\StudioPlanStatus;
 use App\Filament\Resources\StudioPlans\Pages\EditStudioPlan;
 use App\Jobs\GenerateMediaVariantsJob;
 use App\Jobs\Studio\AnalyzeStudioPlanImageJob;
@@ -66,7 +69,8 @@ it('stores a JPEG, PNG or WebP photo the moment it is uploaded, owned by the adm
 
     expect($asset)->kind->toBe(MediaKind::PostImage)->mime_type->toBe($mime)->owner_user_id->toBe($this->admin->id)
         ->and($plan->fresh()->only(['title', 'lock_version']))->toBe(['title' => 'Saved title', 'lock_version' => 2])
-        ->and($page->viewData('shownPhoto'))->toMatchArray(['name' => $name, 'details' => ['320 × 200', $page->viewData('shownPhoto')['details'][1], $mime]])
+        // Not rated yet: no classifier has seen it.
+        ->and($page->viewData('shownPhoto'))->toMatchArray(['name' => $name, 'details' => ['320 × 200', $page->viewData('shownPhoto')['details'][1], $mime, 'Not rated']])
         ->and($page->viewData('shownPhoto')['url'])->not->toBeNull()
         ->and($page->viewData('analysisImageId'))->toBe($asset->id);
 
@@ -98,8 +102,7 @@ it('refuses a file too large or of a kind the site does not take as soon as it i
     Queue::assertNothingPushed();
 })->with([
     'too large' => [fn () => UploadedFile::fake()->image('big.jpg', 1600, 1600), 'Choose an image of 1 KB or less.'],
-    'a GIF' => [fn () => UploadedFile::fake()->image('moving.gif', 20, 20), 'Choose a JPEG, PNG or WebP image.'],
-    'not an image' => [fn () => UploadedFile::fake()->create('notes.pdf', 10, 'application/pdf'), 'Choose a JPEG, PNG or WebP image.'],
+    'not an image or a video' => [fn () => UploadedFile::fake()->create('notes.pdf', 10, 'application/pdf'), 'Choose a JPEG, PNG or WebP image, an MP4, MOV or WebM video, or a GIF.'],
 ]);
 
 it('says by the drop zone when the image cannot be read, storing and analysing nothing', function () {
@@ -278,6 +281,35 @@ it('keeps another administrator\'s saved texts when a photo comes from an editor
     expect($plan->fresh())->title->toBe('Theirs')->image_asset_id->toBeNull()->lock_version->toBe(2);
 });
 
+it('lets the administrator mark the draft\'s photo SFW or NSFW, over the classifiers', function () {
+    $plan = StudioPlan::factory()->create();
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->upload('photo', [UploadedFile::fake()->image('photo.jpg', 64, 64)]);
+
+    $page->assertSeeHtml('data-testid="studio-photo-rate-nsfw"')
+        ->call('setPhotoContentRating', 'nsfw', $plan->fresh()->image_asset_id)
+        ->assertSee('NSFW by a moderator')
+        ->assertDontSeeHtml('data-testid="studio-photo-rate-nsfw"')
+        ->assertSeeHtml('data-testid="studio-photo-rate-sfw"');
+
+    expect($plan->fresh()->imageAsset)
+        ->content_rating->toBe(ContentRating::Nsfw)
+        ->content_rating_source->toBe(ContentRatingSource::Moderator);
+});
+
+it('rates no photo but the one the editor showed, on a plan still being drafted', function (Closure $meanwhile) {
+    $plan = StudioPlan::factory()->create();
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->upload('photo', [UploadedFile::fake()->image('photo.jpg', 64, 64)]);
+    $shown = $plan->fresh()->image_asset_id;
+    $meanwhile($plan->fresh());
+
+    $page->call('setPhotoContentRating', 'nsfw', $shown)->assertDispatched('rg-admin-toast');
+
+    expect(MediaAsset::query()->whereKey($shown)->value('content_rating'))->toBe(ContentRating::Unknown);
+})->with([
+    'another photo put in' => [fn (StudioPlan $plan) => $plan->forceFill(['image_asset_id' => MediaAsset::factory()->create()->id])->save()],
+    'the plan approved' => [fn (StudioPlan $plan) => $plan->forceFill(['status' => StudioPlanStatus::Approved])->save()],
+]);
+
 it('takes the photo off at once, releasing it to the media lifecycle', function () {
     configureStudioImageAnalysis();
     $plan = StudioPlan::factory()->create();
@@ -290,7 +322,7 @@ it('takes the photo off at once, releasing it to the media lifecycle', function 
         ->assertDispatched('rg-admin-toast', message: 'Photo removed from this draft', tone: 'info')
         ->assertViewHas('shownPhoto', null)
         ->assertViewHas('analysisImageId', null)
-        ->assertSee('Drop a photo here');
+        ->assertSee('Drop a photo or video here');
 
     expect($plan->fresh()->image_asset_id)->toBeNull()
         ->and(MediaAsset::withTrashed()->find($asset->id)->trashed())->toBeTrue();
@@ -304,7 +336,8 @@ it('shows the saved photo at a variant\'s size when one is on disk', function ()
 
     Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
         ->assertViewHas('shownPhoto', fn (array $photo): bool => str_ends_with((string) $photo['url'], 'post-images/feed-1280.webp'))
-        ->assertSee('Replace')
+        ->assertDontSee('Replace')
+        ->assertSeeHtml('data-testid="studio-plan-media-remove"')
         ->assertSeeHtml('aria-label="Remove from draft"');
 });
 
@@ -340,6 +373,8 @@ it('imports a photo from a direct link without Save, through the safe importer, 
 
     expect($plan->fresh()->imageAsset)->width->toBe(300)->height->toBe(200)
         ->and($plan->fresh()->source_url)->toBe('https://example.com/story')
+        // The link it was taken from stays on the file, for moderators to open.
+        ->and($plan->fresh()->imageAsset->takenFrom())->toBe('https://example.com/photo.png')
         ->and(glob(sys_get_temp_dir().'/rg_import_*') ?: [])->toBe($temporary)
         ->and(StudioPlanImageAnalysis::query()->sole()->source_image_asset_id)->toBe($plan->fresh()->image_asset_id);
     Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 1);
@@ -389,10 +424,31 @@ it('imports nothing from a link that is no web address', function () {
         ->set('imageUrl', 'ftp://example.com/a.jpg')
         ->call('importImage', 'link')
         ->assertHasErrors('imageUrl')
-        ->assertSee('Enter a full web address to an image, starting with https://.');
+        ->assertSee('Paste the full link of an image, a video or a post, starting with https://.');
 
     expect($plan->fresh()->image_asset_id)->toBeNull();
 });
+
+it('says by the link when its site is blocked in Project settings, fetching nothing from it', function (string $url) {
+    bindFakeHostResolver();
+    ProjectSettings::factory()->create(['blocked_import_domains' => ['example.com']]);
+    app(ProjectSettingsManager::class)->flush();
+    $transport = new ScriptedImportHttpTransport([]);
+    app()->instance(ImportHttpTransport::class, $transport);
+    $plan = StudioPlan::factory()->create();
+
+    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
+        ->set('imageUrl', $url)
+        ->call('importImage', 'link')
+        ->assertHasErrors('imageUrl')
+        ->assertSee('Links from this site are blocked in Project settings. Download the image and upload it instead.');
+
+    expect($transport->calls)->toBe([])
+        ->and($plan->fresh()->image_asset_id)->toBeNull();
+})->with([
+    'a picture\'s link' => ['https://cdn.example.com/photo.jpg'],
+    'a post\'s link' => ['https://example.com/post/1'],
+]);
 
 it('cleans the imported file up even when the image is refused, says so by the link, and asks for no analysis', function () {
     configureStudioImageAnalysis();
@@ -441,7 +497,7 @@ it('says by the link when nothing can be downloaded from it, and tries the same 
     $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
         ->set('imageUrl', 'https://nowhere.invalid/photo.jpg')
         ->call('importImage', 'link')
-        ->assertHasErrors(['imageUrl' => 'No image could be downloaded from this link. Use a direct link to a JPEG, PNG or WebP file.'])
+        ->assertHasErrors(['imageUrl' => 'No image could be downloaded from this link. Use a link to a JPEG, PNG or WebP file, or to a public post.'])
         ->assertSet('imageSource', 'link')
         ->assertSet('step', 'image');
 
@@ -450,13 +506,13 @@ it('says by the link when nothing can be downloaded from it, and tries the same 
     // Sent again unchanged after it failed, it is tried again, and says so again
     // rather than clearing the error for nothing; Try again fetches it too.
     $page->call('importImage', 'link')
-        ->assertHasErrors(['imageUrl' => 'No image could be downloaded from this link. Use a direct link to a JPEG, PNG or WebP file.']);
+        ->assertHasErrors(['imageUrl' => 'No image could be downloaded from this link. Use a link to a JPEG, PNG or WebP file, or to a public post.']);
     $page->set('imageUrl', 'https://example.com/photo.jpg')->call('retryImport')->assertHasNoErrors();
 
     expect($plan->fresh()->imageAsset)->width->toBe(120);
 });
 
-it('imports the image of a public post without Save, and analyses it', function () {
+it('imports the image of a public post without Save, from the one link field, and analyses it', function () {
     configureStudioImageAnalysis();
     bindFakeHostResolver();
     $transport = new ScriptedImportHttpTransport([
@@ -467,13 +523,16 @@ it('imports the image of a public post without Save, and analyses it', function 
     $plan = StudioPlan::factory()->create();
 
     Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
-        ->set('imageSource', 'post')
-        ->assertSee('From social post')
+        // One block, as the site's own form has: the drop zone and one link field, no source to switch to.
+        ->assertSee('Drop a photo or video here')
+        ->assertSee('or paste a link')
+        ->assertDontSee('Image source')
+        ->assertDontSee('From social post')
         ->assertSee('Instagram')
-        ->set('postUrl', 'https://example.com/story')
-        ->call('importImage', 'post')
+        ->set('imageUrl', 'https://example.com/story')
+        ->call('importImage', 'link')
         ->assertHasNoErrors()
-        ->assertSet('postUrl', '')
+        ->assertSet('imageUrl', '')
         ->assertSet('lockVersion', 2);
 
     expect($plan->fresh()->imageAsset)->width->toBe(400)->height->toBe(300)
@@ -481,25 +540,26 @@ it('imports the image of a public post without Save, and analyses it', function 
     Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 1);
 });
 
-it('says which site a post link is for', function () {
+it('says which site a link is for, and takes "post" from an older page as the one link source', function () {
     Livewire::test(EditStudioPlan::class, ['record' => StudioPlan::factory()->create()->id])
         ->set('imageSource', 'post')
-        ->set('postUrl', 'https://www.instagram.com/p/C0ffee/')
+        ->assertSet('imageSource', 'link')
+        ->set('imageUrl', 'https://www.instagram.com/p/C0ffee/')
         ->assertViewHas('detectedPlatform', 'Instagram')
         ->assertSee('Detected: Instagram post.')
-        ->set('postUrl', 'https://example.com/story')
+        ->set('imageUrl', 'https://example.com/story')
         ->assertViewHas('detectedPlatform', null);
 });
 
-it('says so by the post link when the post shows no image, or importing from links is switched off', function (Closure $arrange, string $message) {
+it('says so by the link when a post shows no image, or importing from links is switched off', function (Closure $arrange, string $message) {
     bindFakeHostResolver();
     $arrange();
     $plan = StudioPlan::factory()->create();
 
     Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
-        ->set('postUrl', 'https://example.com/story')
-        ->call('importImage', 'post')
-        ->assertHasErrors(['postUrl' => $message]);
+        ->set('imageUrl', 'https://example.com/story')
+        ->call('importImage', 'link')
+        ->assertHasErrors(['imageUrl' => $message]);
 
     expect($plan->fresh()->image_asset_id)->toBeNull();
     Queue::assertNothingPushed();
@@ -569,21 +629,24 @@ it('imports a link it kept once more after the photo was removed or replaced by 
 
 it('forgets in the browser what it sent once a photo is kept or removed, and learns whether there is one', function () {
     expect(Livewire::test(EditStudioPlan::class, ['record' => StudioPlan::factory()->create()->id])->html())
-        ->toContain('x-on:rg-studio-photo-kept.window="replacing = false; imported = { link: \'\', post: \'\' }; saved = $event.detail.saved"')
+        ->toContain('x-on:rg-studio-photo-kept.window="imported = { link: \'\', post: \'\' }; saved = $event.detail.saved; if (! saved) previewing = false"')
         ->toMatch('/x-init="\\s*saved = false\\n/');
 
     expect(Livewire::test(EditStudioPlan::class, ['record' => StudioPlan::factory()->withImage()->create()->id])->html())
         ->toMatch('/x-init="\\s*saved = true\\n/');
 });
 
-it('keeps the choice of a new photo out of the way while a chosen file is on its way, showing it in place of the photo', function () {
+it('keeps the choice of a new photo out of the way while a chosen file is on its way, and offers none beside a saved one', function () {
     $empty = Livewire::test(EditStudioPlan::class, ['record' => StudioPlan::factory()->create()->id])->html();
     $saved = Livewire::test(EditStudioPlan::class, ['record' => StudioPlan::factory()->withImage()->create()->id])->html();
 
     expect($empty)->toContain('x-show="! previewing"')
-        ->and($saved)->toContain('x-show="replacing &amp;&amp; ! previewing"')
+        ->and($empty)->toContain('rg-admin-studio__chooser')
+        // A saved photo has its cross instead: taken off, the choice is back.
+        ->and($saved)->not->toContain('rg-admin-studio__chooser')
+        ->and($saved)->toContain('data-testid="studio-plan-media-remove"')
         // The chosen file's image is the browser's alone, so a redraw never takes its address away.
-        ->and($saved)->toMatch('/<img alt="The chosen photo"[^>]*wire:ignore[^>]*x-show="previewing"/')
+        ->and($saved)->toMatch('/<img alt="The chosen file"[^>]*wire:ignore[^>]*x-show="previewing && preview"/')
         ->and($saved)->toMatch('/<img src="[^"]+" alt="Photo for the publication"[^>]*x-ref="kept" x-show="! previewing"/');
 });
 
@@ -607,4 +670,24 @@ it('fetches an address that failed again when it is given again, keeping its err
         ->assertHasErrors('imageUrl');
 
     expect($transport->calls)->toHaveCount(2);
+});
+
+it('imports an image whose link names no file, an image CDN\'s, from the one link field', function () {
+    configureStudioImageAnalysis();
+    bindFakeHostResolver();
+    // The link is no post: the page read finds no picture, so the link itself is taken as one.
+    $transport = new ScriptedImportHttpTransport([
+        new ImportTransportResponse(200, ['content-type' => 'image/jpeg'], jpegMarkerBytes(400, 300)),
+        new ImportTransportResponse(200, ['content-type' => 'image/jpeg'], jpegMarkerBytes(400, 300)),
+    ]);
+    app()->instance(ImportHttpTransport::class, $transport);
+    $plan = StudioPlan::factory()->create();
+
+    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
+        ->set('imageUrl', 'https://cdn.example.com/image?id=42')
+        ->call('importImage', 'link')
+        ->assertHasNoErrors();
+
+    expect($plan->fresh()->imageAsset)->width->toBe(400)->height->toBe(300)
+        ->and(collect($transport->calls)->map(fn ($target) => $target->url)->last())->toBe('https://cdn.example.com/image?id=42');
 });

@@ -13,6 +13,8 @@ use App\Models\TrafficVisit;
 use App\Queries\Analytics\AnalyticsRollupGate;
 use App\Queries\Users\UnconfirmedAccountsQuery;
 use App\Support\Analytics\ArrivalWindow;
+use App\Support\Traffic\Capture\BotSignals;
+use App\Support\Traffic\Capture\VisitQuality;
 use App\Support\Traffic\Reports\ReportFigures;
 use App\Support\Traffic\Reports\SignupFigures;
 use App\Support\Traffic\Reports\TrafficReportFilter;
@@ -86,6 +88,7 @@ final class TrafficReportQuery implements RawSqlPersistenceBoundary
     public function summary(TrafficReportFilter $filter, ?CarbonInterface $unconfirmedBefore = null): array
     {
         [$metrics, $bindings] = self::metrics();
+        [$presence, $presenceBindings] = self::presenceMetrics();
         [$signups, $signupBindings] = self::signupMetrics($unconfirmedBefore ?? UnconfirmedAccountsQuery::cutoff());
         $path = [
             'SUM(CASE WHEN signup_form_at IS NOT NULL THEN 1 ELSE 0 END) AS signup_form',
@@ -103,7 +106,7 @@ final class TrafficReportQuery implements RawSqlPersistenceBoundary
         return $this->visits($filter)
             ->groupBy('device', 'channel')
             ->select('device', 'channel')
-            ->selectRaw(implode(', ', [$metrics, $signups, ...$path]), [...$bindings, ...$signupBindings, 'game', 'post', 'feed', 'other', 600, 3600, 86400])
+            ->selectRaw(implode(', ', [$metrics, $presence, $signups, ...$path]), [...$bindings, ...$presenceBindings, ...$signupBindings, 'game', 'post', 'feed', 'other', 600, 3600, 86400])
             // In one order whatever plan the database picks: the same visits give the same list.
             ->orderBy('device')
             ->orderBy('channel')
@@ -185,6 +188,8 @@ final class TrafficReportQuery implements RawSqlPersistenceBoundary
     public function zones(TrafficReportFilter $filter, bool $byZone, int $minVisits = 1, ?array $campaignIds = null): array
     {
         [$metrics, $bindings] = self::metrics();
+        [$flags, $flagBindings] = self::flagMetrics();
+        [$presence, $presenceBindings] = self::presenceMetrics();
         $columns = $byZone ? ['source_id', 'site_ref', 'zone_ref'] : ['source_id', 'site_ref'];
 
         return $this->visits($filter)
@@ -192,7 +197,7 @@ final class TrafficReportQuery implements RawSqlPersistenceBoundary
             ->when($campaignIds !== null, fn (Builder $query) => $query->whereIn('campaign_id', $campaignIds))
             ->groupBy(...$columns)
             ->select(...$columns)
-            ->selectRaw('MIN(campaign_id) AS campaign_id, COUNT(DISTINCT campaign_id) AS campaigns, MIN(arrived_at) AS first_at, '.$metrics, $bindings)
+            ->selectRaw('MIN(campaign_id) AS campaign_id, COUNT(DISTINCT campaign_id) AS campaigns, MIN(arrived_at) AS first_at, '.$metrics.', '.$flags.', '.$presence, [...$bindings, ...$flagBindings, ...$presenceBindings])
             ->havingRaw('COUNT(*) >= ?', [$minVisits])
             ->tap(fn (Builder $query) => self::byEveryColumn($query, $columns))
             ->toBase()
@@ -207,6 +212,52 @@ final class TrafficReportQuery implements RawSqlPersistenceBoundary
                 'figures' => ReportFigures::fromRow($row),
             ])
             ->all();
+    }
+
+    /**
+     * Of each network site's — or zone's — visits with an address on record
+     * (a visit's details keep its address hash as long as they are kept), how
+     * many there were, and how many came from an address the same place sent
+     * another visit from: grouped by place and address, then by place.
+     *
+     * @return array<string, array{addressed: int, repeated: int}> by self::placeKey()
+     */
+    public function repeatAddresses(TrafficReportFilter $filter, bool $byZone): array
+    {
+        $columns = $byZone ? ['source_id', 'site_ref', 'zone_ref'] : ['source_id', 'site_ref'];
+        $placed = array_map(fn (string $column): string => 'placed.'.$column, $columns);
+        $perAddress = TrafficVisit::query()
+            ->fromSub($this->visits($filter)->where('channel', TrafficChannel::Network)->select('id', ...$columns)->toBase(), 'placed')
+            ->join('traffic_visit_details', 'traffic_visit_details.visit_id', '=', 'placed.id')
+            ->whereNotNull('traffic_visit_details.ip_hash')
+            ->groupBy([...$placed, 'traffic_visit_details.ip_hash'])
+            ->select($placed)
+            ->selectRaw('COUNT(*) AS visits', [])
+            ->toBase();
+
+        return TrafficVisit::query()
+            ->fromSub($perAddress, 'addresses')
+            ->groupBy(...$columns)
+            ->select($columns)
+            ->selectRaw('SUM(visits) AS addressed, SUM(CASE WHEN visits > ? THEN visits ELSE 0 END) AS repeated', [1])
+            ->tap(fn (Builder $query) => self::byEveryColumn($query, $columns))
+            ->toBase()
+            ->get()
+            ->mapWithKeys(fn (object $row): array => [self::placeKey((int) $row->source_id, $row->site_ref, $byZone ? $row->zone_ref : null) => [
+                'addressed' => (int) $row->addressed,
+                'repeated' => (int) $row->repeated,
+            ]])
+            ->all();
+    }
+
+    /**
+     * A network site's or zone's place as repeatAddresses() keys it: its
+     * source, site and zone — none for a site — encoded whole, so an ID a
+     * network sends with a separator in it never shares a key with another.
+     */
+    public static function placeKey(int $sourceId, ?string $siteRef, ?string $zoneRef): string
+    {
+        return json_encode([$sourceId, (string) $siteRef, (string) $zoneRef], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
     }
 
     /**
@@ -579,6 +630,88 @@ final class TrafficReportQuery implements RawSqlPersistenceBoundary
             'SUM(CASE WHEN account_at IS NOT NULL AND NOT known THEN value_real ELSE 0 END) AS value_accounts',
             'SUM(value_expected) AS value_expected',
         ]), []];
+    }
+
+    /**
+     * How many of a row's visits carried any sign of not being a person, and
+     * each sign (BotSignals), as SQL — read from the visits only: Analytics'
+     * own rows of them keep no such flags, so a game's sums never ask.
+     *
+     * @return array{0: string, 1: list<int>}
+     */
+    private static function flagMetrics(): array
+    {
+        $flags = [
+            'crawlers' => BotSignals::CRAWLER,
+            'prefetches' => BotSignals::PREFETCH,
+            'headless' => BotSignals::HEADLESS,
+            'no_browser_headers' => BotSignals::NO_BROWSER_HEADERS,
+            'bursts' => BotSignals::BURST,
+            'datacenters' => BotSignals::DATACENTER,
+            'not_pages' => BotSignals::NOT_A_PAGE,
+            'hint_mismatches' => BotSignals::HINTS_MISMATCH,
+        ];
+
+        return [implode(', ', [
+            'SUM(CASE WHEN bot_flags <> 0 THEN 1 ELSE 0 END) AS flagged',
+            ...array_map(fn (string $alias): string => 'SUM(CASE WHEN (bot_flags & ?) <> 0 THEN 1 ELSE 0 END) AS '.$alias, array_keys($flags)),
+        ]), array_values($flags)];
+    }
+
+    /**
+     * What a row's landing pages measured of their visitors (VisitQuality),
+     * as SQL — read from the visits only, as the flags are: how many pages
+     * reported at all, how many were on screen and used, how many in a browser something drives, how many
+     * with any sign that counts only together with another, and how many look
+     * like a person's. The signs counted one CASE each, so no engine needs a
+     * bit count of its own.
+     *
+     * @return array{0: string, 1: list<int>}
+     */
+    private static function presenceMetrics(): array
+    {
+        [$automated, $automatedBindings] = self::automatedTest();
+        [$human, $humanBindings] = self::humanLikeTest();
+
+        return [implode(', ', [
+            'SUM(CASE WHEN measured_at IS NOT NULL THEN 1 ELSE 0 END) AS measured',
+            // Seen and used only where the page measured: a visit from before pages measured keeps no share of them.
+            'SUM(CASE WHEN measured_at IS NOT NULL AND seen_at IS NOT NULL THEN 1 ELSE 0 END) AS seen',
+            'SUM(CASE WHEN measured_at IS NOT NULL AND engaged_at IS NOT NULL THEN 1 ELSE 0 END) AS engaged',
+            'SUM(CASE WHEN '.$automated.' THEN 1 ELSE 0 END) AS automated',
+            'SUM(CASE WHEN (quality_flags & ?) <> 0 OR (bot_flags & ?) <> 0 THEN 1 ELSE 0 END) AS mismatched',
+            'SUM(CASE WHEN '.$human.' THEN 1 ELSE 0 END) AS human_like',
+        ]), [...$automatedBindings, VisitQuality::softQualityMask(), VisitQuality::softBotMask(), ...$humanBindings]];
+    }
+
+    /**
+     * Whether a visit of traffic_visits was in a browser something drives
+     * (VisitQuality), as SQL: what Analytics' own rows keep as `automated`.
+     *
+     * @return array{0: string, 1: list<int>}
+     */
+    public static function automatedTest(): array
+    {
+        return ['((quality_flags & ?) <> 0 OR (bot_flags & ?) <> 0)', [VisitQuality::AUTOMATION_QUALITY_FLAGS, VisitQuality::AUTOMATION_BOT_FLAGS]];
+    }
+
+    /**
+     * Whether a visit of traffic_visits looks like a person's
+     * (VisitQuality::isHumanLike()) on a page that measured it, as SQL — the signs that count only
+     * together counted one CASE each, so no engine needs a bit count of its
+     * own: what Analytics' own rows keep as `human_like`.
+     *
+     * @return array{0: string, 1: list<int>}
+     */
+    public static function humanLikeTest(): array
+    {
+        $soft = [...array_map(fn (int $flag): array => ['quality_flags', $flag], VisitQuality::SOFT_QUALITY_FLAGS), ...array_map(fn (int $flag): array => ['bot_flags', $flag], VisitQuality::SOFT_BOT_FLAGS)];
+        $softCount = implode(' + ', array_map(fn (array $sign): string => 'CASE WHEN ('.$sign[0].' & ?) <> 0 THEN 1 ELSE 0 END', $soft));
+
+        return [
+            '(measured_at IS NOT NULL AND seen_at IS NOT NULL AND engaged_at IS NOT NULL AND (bot_flags & ?) = 0 AND (quality_flags & ?) = 0 AND ('.$softCount.') <= ?)',
+            [VisitQuality::HARD_BOT_FLAGS, VisitQuality::HARD_QUALITY_FLAGS, ...array_column($soft, 1), VisitQuality::MOST_SOFT],
+        ];
     }
 
     /**

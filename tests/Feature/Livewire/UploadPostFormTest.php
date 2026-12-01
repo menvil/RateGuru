@@ -47,13 +47,66 @@ it('renders the upload form fields, loading state and image preview for an authe
     expect($html)
         ->toContain('wire:loading')
         ->toContain('Uploading')
-        // Switching to the image url tab clears the selected file, here and on the server,
-        // and stops one still uploading from arriving after the switch.
-        ->toContain("\$wire.cancelUpload('image')")
-        ->toContain("\$wire.set('image', null)")
+        // A link typed lets the chosen file go, here and on the server, and stops one still
+        // uploading from arriving after it; a file chosen lets the link go.
+        ->toContain('useLink()')
+        ->toContain("this.\$wire.cancelUpload('image')")
+        ->toContain("this.\$wire.set('image', null, false)")
+        ->toContain('useFile()')
         ->toContain('x-data')
         ->toContain('previewUrl')
         ->toContain('FileReader');
+});
+
+it('shows what was chosen alone, with a cross that lets it go and brings the choice of a file or a link back', function () {
+    $html = Livewire::actingAs(User::factory()->create())->test(UploadPostForm::class)->html();
+
+    expect($html)
+        // A file chosen: its preview alone, the drop zone and the link field gone.
+        ->toContain('data-testid="upload-media-preview"')
+        ->toContain('x-show="chosenFile"')
+        ->toContain('x-show="!chosenFile && imageTab !== \'url\'"')
+        // The cross, named for screen readers, lets go of the file and the link alike.
+        ->toContain('data-testid="upload-media-remove"')
+        ->toContain('aria-label="'.__('ui.upload.remove_media').'"')
+        ->toContain('removeMedia()')
+        ->toContain('this.$wire.forgetMedia()')
+        // A chosen video shows its own frame and length before a byte is sent.
+        ->toContain(':poster="posterUrl"')
+        ->toContain('data-testid="upload-video-duration"');
+});
+
+it('lets go of the chosen file or link with what was said of it when its cross is pressed', function () {
+    Livewire::actingAs(User::factory()->create())
+        ->test(UploadPostForm::class)
+        ->set('importedImageUrl', 'not a link')
+        ->set('linkPreview', ['video' => false, 'image' => 'https://example.com/a.jpg', 'duration' => null])
+        ->tap(fn ($form) => $form->instance()->addError('video', __('validation.uploaded', ['attribute' => 'video'])))
+        ->tap(fn ($form) => $form->instance()->addError('importedImageUrl', 'A link error.'))
+        ->call('forgetMedia')
+        ->assertHasNoErrors(['video', 'image', 'importedImageUrl'])
+        ->assertSet('importedImageUrl', null)
+        ->assertSet('linkPreview', null)
+        ->assertSet('previewedLink', '');
+});
+
+it('lets go of what was said of the file before when a new one is chosen, keeping the link\'s', function () {
+    Livewire::actingAs(User::factory()->create())
+        ->test(UploadPostForm::class)
+        ->tap(fn ($form) => $form->instance()->addError('video', __('validation.uploaded', ['attribute' => 'video'])))
+        ->call('forgetMediaErrors')
+        ->assertHasNoErrors('video');
+});
+
+it('holds Create post back while the file is still uploading or the link still being read', function () {
+    $html = Livewire::actingAs(User::factory()->create())->test(UploadPostForm::class)->html();
+
+    expect($html)
+        // Busy from the pick — its length still being read — until its one upload is over, and while a link is read.
+        ->toContain('return this.sending || this.uploadProgress !== null || this.linkReading;')
+        ->toContain('x-bind:disabled="formBusy"')
+        ->toContain('x-on:submit.capture="if (formBusy) { $event.preventDefault(); $event.stopImmediatePropagation(); }"')
+        ->toContain('if (!current() || sent) return;');
 });
 
 it('blocks guest users', function () {
@@ -472,7 +525,8 @@ it('says a picture link is no web address before trying to fetch it', function (
 ]);
 
 it('tries a picture link as long as a link may be', function () {
-    $link = 'https://example.com/'.str_repeat('a', PostContentRules::SOURCE_URL_LIMIT - 20);
+    // A picture's link (one that names a picture file): fetched as one.
+    $link = 'https://example.com/'.str_repeat('a', PostContentRules::SOURCE_URL_LIMIT - 24).'.jpg';
     $import = $this->mock(StoreImportedImageAction::class);
     $import->shouldReceive('download')->once()->with($link)->andThrow(new RuntimeException('unreachable'));
 

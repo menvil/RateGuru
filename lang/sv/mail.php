@@ -33,6 +33,13 @@ return [
         'body' => 'Meddelande',
     ],
 
+    'email_changed' => [
+        'subject' => 'Din e-postadress på :site har ändrats',
+        'line' => 'E-postadressen för ditt :site-konto har ändrats till :email.',
+        'not_you' => 'Om det inte var du, logga in och ändra tillbaka den direkt. Om du inte kan logga in, skriv till oss: :contact',
+        'action' => 'Öppna din profil',
+    ],
+
     'social' => [
         'account' => ':provider-konto: :email',
         'action' => 'Granska kopplade konton',

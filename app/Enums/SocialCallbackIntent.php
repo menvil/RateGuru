@@ -21,4 +21,10 @@ enum SocialCallbackIntent
      * signed in to the account that started it.
      */
     case StaleConnect;
+
+    /** The signed-in account that asked to confirm it is its holder, with this provider, is back to finish it. */
+    case Confirm;
+
+    /** A confirmation was started, and this callback cannot finish it — for the same reasons as a stale connection. */
+    case StaleConfirm;
 }

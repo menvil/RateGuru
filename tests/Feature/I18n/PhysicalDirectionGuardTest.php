@@ -85,6 +85,8 @@ const PHYSICAL_DIRECTION_ALLOWED_DECLARATIONS = [
 const PHYSICAL_DIRECTION_ALLOWED_SCRIPT = [
     // How far the list reaches past the screen: from the trigger's right edge on a right-to-left page, its left edge otherwise.
     'resources/views/components/locale-switcher.blade.php' => ['.left', '.right'],
+    // The room beside the feed on its start side: right of it on a right-to-left page, left of it otherwise.
+    'resources/views/components/cookie-notice.blade.php' => ['.left', '.right'],
 ];
 
 /**

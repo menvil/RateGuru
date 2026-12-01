@@ -98,7 +98,11 @@
             </section>
 
             <div class="mt-4" data-testid="post-show-hero">
-            @if($post->public_image_url)
+            @php
+                // A video plays without its poster's file too: it still shows.
+                $standaloneImageVideo = $postImagePresenter->video($post, \App\Enums\PostImageContext::Standalone);
+            @endphp
+            @if($post->public_image_url || $standaloneImageVideo)
                 @php
                     $standaloneImage = $postImagePresenter->responsive($post, \App\Enums\PostImageContext::Standalone);
                 @endphp
@@ -109,6 +113,7 @@
                     :sizes="$standaloneImage?->sizes"
                     :width="$standaloneImage?->width"
                     :height="$standaloneImage?->height"
+                    :video="$standaloneImageVideo"
                     context="standalone"
                     open-fullscreen="imageOpen = true"
                     testid="post-show-image-open"
@@ -220,22 +225,10 @@
                 @endif
             </footer>
 
-            @if($post->category || $post->source_url)
+            {{-- The post's source is for moderators only (the admin's post viewer), never shown here. --}}
+            @if($post->category)
                 <section class="mt-4 flex flex-wrap items-center gap-2">
-                    @if($post->category)
-                        <x-posts.category-link :category="$post->category" test-id="post-show-category" />
-                    @endif
-
-                    @if($post->source_url)
-                        <a
-                            href="{{ $post->source_url }}"
-                            rel="nofollow noopener noreferrer"
-                            target="_blank"
-                            class="text-xs font-semibold text-rg-accent2 hover:underline"
-                        >
-                            {{ __('ui.upload.source_url') }}
-                        </a>
-                    @endif
+                    <x-posts.category-link :category="$post->category" test-id="post-show-category" />
                 </section>
             @endif
 
@@ -245,7 +238,11 @@
                 </x-ui.modal>
             @endif
 
-            @if($post->public_image_url)
+            @php
+                // A video plays without its poster's file too: it still shows.
+                $fullscreenImageVideo = $postImagePresenter->video($post, \App\Enums\PostImageContext::Fullscreen);
+            @endphp
+            @if($post->public_image_url || $fullscreenImageVideo)
                 @php
                     $fullscreenImage = $postImagePresenter->responsive($post, \App\Enums\PostImageContext::Fullscreen);
                 @endphp
@@ -257,6 +254,7 @@
                         :sizes="$fullscreenImage?->sizes"
                         :width="$fullscreenImage?->width"
                         :height="$fullscreenImage?->height"
+                        :video="$fullscreenImageVideo"
                         context="fullscreen"
                         image-testid="post-fullscreen-image"
                         loading="lazy"

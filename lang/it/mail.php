@@ -33,6 +33,13 @@ return [
         'body' => 'Messaggio',
     ],
 
+    'email_changed' => [
+        'subject' => 'L’indirizzo e-mail del tuo account :site è stato modificato',
+        'line' => 'L’indirizzo e-mail del tuo account :site è stato modificato in :email.',
+        'not_you' => 'Se non sei stato tu, accedi e ripristinalo subito. Se non riesci ad accedere, scrivici: :contact',
+        'action' => 'Apri il tuo profilo',
+    ],
+
     'social' => [
         'account' => 'Account :provider: :email',
         'action' => 'Controlla gli account collegati',

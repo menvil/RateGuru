@@ -14,6 +14,8 @@ return [
     'followers' => 'Pratioci',
     'following' => 'Praćenja',
     'no_posts' => 'Još nema objavljenih objava',
+    'processing_videos' => 'Video snimci u obradi',
+    'processing_video' => 'U obradi',
     'no_posts_description' => 'Ovaj korisnik još nije ništa objavio.',
     'no_activity' => 'Još nema aktivnosti',
     'activity_private' => 'Aktivnost ovog korisnika je privatna.',
@@ -33,6 +35,7 @@ return [
         'title' => 'Podaci profila',
         'description' => 'Ažuriraj podatke profila svog naloga i e-mail adresu.',
         'email_unverified' => 'Tvoja e-mail adresa nije potvrđena.',
+        'email_changed_meanwhile' => 'Tvoja e-mail adresa je promijenjena u drugoj kartici ili sesiji. Ponovo učitaj stranicu da je vidiš prije čuvanja.',
         'resend_verification' => 'Klikni ovdje da ponovo pošalješ e-mail za potvrdu.',
         'verification_sent' => 'Novi link za potvrdu je poslat na tvoju e-mail adresu.',
     ],
@@ -75,5 +78,6 @@ return [
         'unavailable' => 'Prijava preko :provider je trenutno isključena.',
         'not_connected_error' => ':provider nije povezan s tvojim nalogom.',
         'last_method_error' => ':provider je jedini način prijave na tvoj nalog. Prvo postavi lozinku ili poveži drugi nalog.',
+        'confirm_email_first' => 'Za povezivanje naloga Google ili Facebook potvrdi svoju e-mail adresu.',
     ],
 ];

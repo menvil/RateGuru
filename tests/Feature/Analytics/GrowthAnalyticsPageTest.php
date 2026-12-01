@@ -17,6 +17,7 @@ use App\Models\TrafficVisit;
 use App\Models\User;
 use App\Support\Analytics\AnalyticsSource;
 use App\Support\Traffic\Capture\BotSignals;
+use App\Support\Traffic\Capture\PresenceChecks;
 use App\Support\Traffic\Reports\ReportPeriod;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -44,7 +45,7 @@ beforeEach(function () {
 function recordAnalyticsVisits(bool $site = true): void
 {
     TrafficSetting::current()->forceFill(['capture_enabled' => true, 'site_capture_enabled' => $site])->save();
-    TrafficSetting::forgetCaptureFlags();
+    TrafficSetting::refreshCaptureFlags();
 }
 
 /** The open Overview's figures, read as the page reads them once it is in a browser. */
@@ -448,6 +449,30 @@ it('marks Activated users too early while the period’s last accounts can still
         ->and($flag(['from' => '2026-11-01', 'to' => '2026-11-10']))->toBeNull();
 });
 
+it('shows each source’s share of visits that looked like a person’s, and what the landing pages measured, once pages measure', function () {
+    $reported = ['measured_at' => '2026-11-15 10:00:03'];
+    $used = [...$reported, 'seen_at' => '2026-11-15 10:00:03', 'engaged_at' => '2026-11-15 10:00:05'];
+    analyticsVisit('person', [...$used, 'source_key' => 'reddit:organic']);
+    analyticsVisit('unseen', [...$reported, 'source_key' => 'reddit:organic']);
+    analyticsVisit('silent', ['source_key' => 'reddit:organic']);
+    analyticsVisit('vpn', [...$used, 'bot_flags' => BotSignals::DATACENTER, 'source_key' => 'reddit:organic']);
+    analyticsVisit('driven', [...$used, 'quality_flags' => PresenceChecks::WEBDRIVER, 'source_key' => 'reddit:organic']);
+    // Seen and used before pages measured: no share of the measured visits counts it.
+    analyticsVisit('earlier', ['seen_at' => '2026-11-15 10:00:03', 'engaged_at' => '2026-11-15 10:00:05', 'source_key' => 'reddit:organic']);
+
+    $overview = analyticsOverview();
+    $reddit = collect($overview['sources']['rows'])->firstWhere('name', 'Reddit');
+    $notes = collect($overview['notes'])->pluck('text', 'title');
+
+    // Too few to divide by: the count, and no rate below thirty.
+    expect($reddit['cells'][4])->toBe(['1', '—'])
+        // Of the four whose page reported; a datacenter of all six whose page ran.
+        ->and($overview['sources']['total']['cells'][4])->toBe('1 · 25.0%')
+        ->and($notes['Opened in the background, never seen'])->toBe('1 visit (25.0% of the 4 whose page reported) opened behind the window and were never on screen: a popunder many close unseen.')
+        ->and($notes['Automated browsers'])->toBe('1 visit (25.0% of the 4 whose page reported) came in a browser something drives: WebDriver, an automation tool, BotD or a headless browser.')
+        ->and($notes['From datacenters'])->toBe('1 visit (16.7%) came from a hosting, cloud or VPN network. iCloud Private Relay isn’t counted.');
+});
+
 it('draws the sources table, Referral performance and Data notes for the period and the device alone, whatever source and campaign are chosen', function () {
     $exo = TrafficSource::factory()->create(['name' => 'ExoClick tests']);
 
@@ -475,7 +500,8 @@ it('draws the sources table, Referral performance and Data notes for the period 
 
     expect($rows->keys()->all())->toBe(['Reddit', 'Google', 'Direct / Unknown', 'ExoClick tests', 'Shared results'])
         ->and($rows['Reddit']['visitors'])->toBe('31')
-        ->and($rows['Reddit']['cells'])->toBe([['12', '38.7%'], ['0', '—'], ['3', '9.7%'], ['0', '0.0%']])
+        // Human-like shows “—” where none of a source's pages reported.
+        ->and($rows['Reddit']['cells'])->toBe([['12', '38.7%'], ['0', '—'], ['3', '9.7%'], ['0', '0.0%'], ['—', '—']])
         ->and($rows['Reddit']['basis'])->toBe('65% tagged · 35% referrer')
         ->and($rows['Reddit']['medium'])->toBe('organic_social')
         // Below thirty to divide by, a rate is no rate.
@@ -495,7 +521,7 @@ it('draws the sources table, Referral performance and Data notes for the period 
         ]);
 
     $narrowed = analyticsOverview(['source' => 'reddit:organic', 'campaign' => 'tag:spring']);
-    $unselected = fn (array $sources): array => [...$sources, 'rows' => array_map(fn (array $row): array => [...$row, 'selected' => false], $sources['rows'])];
+    $unselected = fn (array $sources): array => [...$sources, 'lit' => false, 'rows' => array_map(fn (array $row): array => [...$row, 'selected' => false], $sources['rows'])];
 
     expect($unselected($narrowed['sources']))->toBe($unselected($all['sources']))
         ->and($narrowed['referral'])->toBe($all['referral'])
@@ -505,8 +531,9 @@ it('draws the sources table, Referral performance and Data notes for the period 
         ->and(collect($narrowed['sources']['rows'])->firstWhere('selected', true)['name'])->toBe('Reddit')
         ->and($narrowed['funnel']['note'])->toStartWith('Reddit · spring · Last 30 days.')
         // And the card says so, while a source or a campaign is chosen.
+        ->and([$all['sourcesTitle'], $narrowed['sourcesTitle']])->toBe(['Traffic sources', 'All traffic sources'])
         ->and($all['sourcesNote'])->toBe('Click a source to filter the whole page. Start rate uses visitors; registration and activation use new visitors.')
-        ->and($narrowed['sourcesNote'])->toBe('Every source, for the period and the device, whatever source or campaign is chosen. Click a source to filter the whole page. Start rate uses visitors; registration and activation use new visitors.');
+        ->and($narrowed['sourcesNote'])->toBe('Every source for the period and device, the chosen one lit to compare with the rest. Click a source to filter the whole page. Start rate uses visitors; registration and activation use new visitors.');
 
     // The device narrows them all.
     $desktop = analyticsOverview(['device' => 'desktop']);
@@ -515,6 +542,51 @@ it('draws the sources table, Referral performance and Data notes for the period 
         ->and($desktop['sources']['total']['visitors'])->toBe('4')
         // A day's spend is no device's.
         ->and(collect($desktop['notes'])->pluck('text', 'title')['Spend'])->toBe('No paid source spent anything in this period. Unpaid visitors cost nothing.');
+});
+
+it('lights the source the page is narrowed to among every source, in the last place when past the biggest — a paid campaign’s own too — and none for a campaign named by its tag', function () {
+    config(['analytics.sources_top' => 2]);
+    $pop = TrafficSource::factory()->create(['name' => 'PopAds main']);
+    $campaign = TrafficCampaign::factory()->create(['source_id' => $pop->id, 'name' => 'US popunder']);
+
+    foreach (range(1, 3) as $n) {
+        analyticsVisit('reddit-'.$n, ['source_key' => 'reddit:organic', 'campaign_key' => $n === 1 ? 'tag:spring' : null]);
+    }
+
+    analyticsVisit('google-1', ['source_key' => 'google:organic']);
+    analyticsVisit('google-2', ['source_key' => 'google:organic']);
+    analyticsVisit('bing-1', ['source_key' => 'bing:organic']);
+    analyticsClick('pop-1', $campaign);
+
+    $table = function (array $query): array {
+        $data = analyticsOverview($query);
+
+        return [
+            'title' => $data['sourcesTitle'],
+            'rows' => collect($data['sources']['rows'])->map(fn (array $row): string => $row['name'].' '.$row['visitors'].($row['selected'] ? ' (lit)' : ''))->all(),
+            'lit' => $data['sources']['lit'],
+            'note' => str($data['sourcesNote'])->before('Click a source')->trim()->toString(),
+            'total' => $data['sources']['total']['visitors'],
+        ];
+    };
+
+    // Nothing chosen: the two biggest, then everyone else — PopAds main among them.
+    expect($table([]))->toBe(['title' => 'Traffic sources', 'rows' => ['Reddit 3', 'Google 2', 'Other referrals 2'], 'lit' => false, 'note' => '', 'total' => '7']);
+
+    // The paid source chosen, or its campaign alone: past the two biggest, it takes the last place, lit; everyone else's row counts the one it moved.
+    $lit = ['title' => 'All traffic sources', 'rows' => ['Reddit 3', 'PopAds main 1 (lit)', 'Other referrals 3'], 'lit' => true, 'note' => 'Every source for the period and device, the chosen one lit to compare with the rest.', 'total' => '7'];
+
+    expect($table(['source' => 'paid:'.$pop->id]))->toBe($lit)
+        ->and($table(['campaign' => 'paid:'.$campaign->id]))->toBe($lit)
+        // A campaign named by its tag may come by any source: none is lit, and the card says it counts every one.
+        ->and($table(['campaign' => 'tag:spring']))->toBe(['title' => 'All traffic sources', 'rows' => ['Reddit 3', 'Google 2', 'Other referrals 2'], 'lit' => false, 'note' => 'Every source for the period and device, whatever source or campaign is chosen.', 'total' => '7']);
+
+    // The rest are set back only while a row is lit.
+    Livewire::withQueryParams(['source' => 'paid:'.$pop->id])->test(GrowthAnalyticsPage::class)->call('load')
+        ->assertSeeHtml('rg-admin-analytics__sources-card--lit')
+        ->assertSee('All traffic sources');
+    Livewire::withQueryParams(['campaign' => 'tag:spring'])->test(GrowthAnalyticsPage::class)->call('load')
+        ->assertDontSeeHtml('rg-admin-analytics__sources-card--lit');
 });
 
 it('sorts the sources by visitors or a rate, the rows without one last and everyone else’s at the foot', function () {

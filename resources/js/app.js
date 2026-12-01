@@ -5,6 +5,7 @@ import './auth-modal.js';
 import './modal.js';
 import './feed-links.js';
 import './games.js';
+import './post-video.js';
 import './traffic.js';
 
 // Shows a theme preference on the page, and remembers nothing.
@@ -20,6 +21,8 @@ function rgApplyTheme(pref) {
 window.rgSetTheme = function (pref) {
     rgApplyTheme(pref);
     try { localStorage.setItem('rateguru.theme.preference', pref); } catch (e) {}
+    // Every theme button on the page names the theme in use: they all follow.
+    window.dispatchEvent(new CustomEvent('rg-theme-applied'));
 };
 
 // Re-apply theme after wire:navigate swaps the page, because the server always

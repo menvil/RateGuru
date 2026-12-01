@@ -40,4 +40,8 @@
             {{ __('auth.social.log_in_with', ['provider' => $provider->label()]) }}
         </a>
     @endforeach
+    @if ($providers !== [])
+        {{-- Signing in with a provider can make an account: doing so confirms what the email form's box asks. --}}
+        <x-auth.social-age-terms class="text-center text-xs leading-5 text-rg-muted" />
+    @endif
 </div>

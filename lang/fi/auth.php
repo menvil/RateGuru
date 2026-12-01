@@ -33,6 +33,10 @@ return [
         'action' => 'Rekisteröidy',
         'refused' => 'Rekisteröitymistäsi ei voitu viimeistellä. Yritä myöhemmin uudelleen.',
         'javascript_required' => 'Turvatarkistus ei latautunut. Ota JavaScript käyttöön tai lataa sivu uudelleen, niin voit viimeistellä rekisteröitymisen.',
+        'age_terms' => 'Olen vähintään 18-vuotias ja hyväksyn :terms ja :privacy.',
+        'age_terms_required' => 'Vahvista, että olet vähintään 18-vuotias ja hyväksyt käyttöehdot ja tietosuojakäytännön.',
+        'terms_link' => 'käyttöehdot',
+        'privacy_link' => 'tietosuojakäytännön',
     ],
 
     'divider' => 'tai',
@@ -52,6 +56,14 @@ return [
         'action' => 'Vahvista',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Turvallisuutesi vuoksi vahvista, että kyse on sinusta: kirjaudu uudelleen sisään profiiliisi yhdistetyllä tilillä.',
+        'continue_with' => 'Jatka palvelulla :provider',
+        'mismatch' => 'Tämä :provider-tili ei ole se, joka on yhdistetty profiiliisi.',
+        'no_method' => 'Tililläsi ei ole salasanaa eikä kirjautumistapaa, joka toimisi juuri nyt. Aseta ensin salasana – lähetämme sinulle linkin sähköpostitse.',
+        'confirmed' => 'Vahvistettu. Voit nyt jatkaa.',
+    ],
+
     'verify_email' => [
         'intro' => 'Kiitos rekisteröitymisestä! Ennen kuin aloitat, vahvistaisitko sähköpostiosoitteesi napsauttamalla linkkiä, jonka juuri lähetimme sinulle? Jos et saanut viestiä, lähetämme mielellämme uuden.',
         'link_sent' => 'Uusi vahvistuslinkki on lähetetty nykyiseen sähköpostiosoitteeseesi.',
@@ -64,6 +76,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Kirjaudu :provider-tilillä',
+        'age_terms' => 'Jatkamalla vahvistat, että olet vähintään 18-vuotias ja hyväksyt :terms ja :privacy.',
         'unavailable' => 'Kirjautuminen :provider-tilillä ei ole tällä hetkellä käytettävissä.',
         'unavailable_notice' => 'Kirjautuminen :provider-tilillä on poistettu käytöstä. Jos olet aiemmin kirjautunut :provider-tilillä, aseta tilillesi salasana – lähetämme sinulle linkin sähköpostitse.',
         'unavailable_set_password' => 'Aseta salasana',
@@ -78,5 +91,6 @@ return [
         'provider_already_linked' => 'Tilisi on jo yhdistetty toiseen :provider-tiliin.',
         'pending_link' => 'Tällä sähköpostiosoitteella on jo tili. Kirjaudu sisään samalla tavalla kuin aiemmin – salasanalla tai toisella some-tilillä – niin :provider-tilisi yhdistetään automaattisesti.',
         'password_removed' => 'Sähköpostiosoitteesi on vahvistettu :provider-tilin kautta. Tälle sähköpostiosoitteelle aiemmin asetettu salasana poistettiin – voit asettaa uuden profiilissasi.',
+        'address_unconfirmed' => 'Vahvista ensin sähköpostiosoitteesi ja yhdistä sitten :provider.',
     ],
 ];

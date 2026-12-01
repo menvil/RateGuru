@@ -72,6 +72,10 @@
         {
             "name": "Content Studio AI",
             "description": "Photo analysis in Content Studio's publication editor: OpenAI describes a\ndraft's saved photo when an administrator asks. Its own key and settings,\nindependent of Translation AI's. Off unless enabled and given a key; while it\nis off the application, its queues and the admin run as before, and the editor\nsays photo analysis is not configured.\n\nThe key is supplied here, in this host's .env, and nowhere else: never in the\nrepository, a workflow, or a GitHub environment secret."
+        },
+        {
+            "name": "Content classification AI",
+            "description": "OpenAI's moderation, which helps rate every new post's photo, video and GIF\nSFW or NSFW. It is asked only about what NudeNet, on the host, did not find\nNSFW, and about everything where NudeNet is not installed; its score makes\na picture NSFW from 0.95. Its own key, independent of Translation AI's and\nContent Studio's. With the key blank nothing is sent and the ratings come\nfrom NudeNet alone; with it set, those uploads are shown to OpenAI, which\nbelongs in the privacy policy.\n\nThe key is supplied here, in this host's .env, and nowhere else: never in the\nrepository, a workflow, or a GitHub environment secret."
         }
     ],
     "keys": [
@@ -776,6 +780,13 @@
             "section": "Content Studio AI",
             "classification": "target",
             "value": "https://api.openai.com/v1"
+        },
+        {
+            "key": "MEDIA_CLASSIFICATION_OPENAI_API_KEY",
+            "section": "Content classification AI",
+            "classification": "target",
+            "value": "",
+            "sensitive": true
         },
         {
             "key": "APP_FAKER_LOCALE",

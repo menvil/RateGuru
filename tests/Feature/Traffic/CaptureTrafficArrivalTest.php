@@ -21,6 +21,7 @@ use App\Models\TrafficVisitDetail;
 use App\Models\User;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Traffic\Capture\ArrivalToken;
+use App\Support\Traffic\Capture\BotSignals;
 use App\Support\Traffic\Capture\TrafficArrival;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\Events\RetrievingKey;
@@ -30,8 +31,9 @@ use Illuminate\Testing\TestResponse;
 
 /**
  * A paid click is recorded when its page is asked for, before anything is
- * drawn: on any page of the site, before the guest-viewing check sends the
- * visitor to sign in, once per network click id; and a page without rg_src
+ * drawn: on any landing page of the site — never a reset or confirmation
+ * link — before the guest-viewing check sends the visitor to sign in, once
+ * per network click id; and a page without rg_src
  * that is no game costs nothing. While Record site visits is on too, the
  * site's own pages carry their unpaid arrival as a game page does, by the
  * channel they were reached through; the administration, a game's preview,
@@ -148,6 +150,15 @@ it('counts one network click once, however often its page is asked for', functio
     clickOn('/games/'.$this->slug.'?rg_src=exo&cid=tag-5');
 
     expect(TrafficVisit::query()->count())->toBe(1);
+});
+
+it('marks a paid click whose page was not opened as one — inside a frame, by a script — and one whose hints are another browser’s', function () {
+    clickOn('/?rg_src=exo&cid=tag-top', 'browserAbrowserAbrowserAbrowserAbrowserA');
+    clickOn('/?rg_src=exo&cid=tag-framed', 'browserBbrowserBbrowserBbrowserBbrowserB', ['Sec-Fetch-Dest' => 'iframe']);
+    clickOn('/?rg_src=exo&cid=tag-fetched', 'browserCbrowserCbrowserCbrowserCbrowserC', ['Sec-Fetch-Mode' => 'cors', 'Sec-Fetch-Dest' => 'empty']);
+    clickOn('/?rg_src=exo&cid=tag-hinted', 'browserDbrowserDbrowserDbrowserDbrowserD', ['Sec-CH-UA-Platform' => '"Linux"']);
+
+    expect(TrafficVisit::query()->orderBy('id')->pluck('bot_flags')->all())->toBe([0, BotSignals::NOT_A_PAGE, BotSignals::NOT_A_PAGE, BotSignals::HINTS_MISMATCH]);
 });
 
 it('passes a click no browser has run yet to the browser that asks for it, and keeps an opened one with its own', function () {
@@ -283,6 +294,16 @@ it('hands the site’s own pages their unpaid arrival while Record site visits i
 
     expect(printedArrival(clickOn('/saved')->assertOk())['route'])->toBe('saved-posts.index')
         ->and(TrafficVisit::query()->count())->toBe(0);
+});
+
+it('carries in an unpaid page’s token that it was drawn inside a frame, never for a page a wire:navigate move fetched', function () {
+    recordTraffic(site: true);
+    $moved = ['Sec-Fetch-Mode' => 'cors', 'Sec-Fetch-Dest' => 'empty', 'Sec-Fetch-Site' => 'same-origin', 'X-Livewire-Navigate' => '1', 'Accept' => '*/*'];
+
+    expect(printedArrival(clickOn('/', headers: ['Sec-Fetch-Dest' => 'iframe']))['page_flags'] ?? null)->toBe(BotSignals::NOT_A_PAGE)
+        ->and(printedArrival(clickOn('/', headers: $moved)))->not->toHaveKey('page_flags')
+        // Another site's script can claim to be a move, and still be one.
+        ->and(printedArrival(clickOn('/', headers: [...$moved, 'Sec-Fetch-Site' => 'cross-site']))['page_flags'] ?? null)->toBe(BotSignals::NOT_A_PAGE);
 });
 
 it('draws the post asked for, and hands its arrival that post, when the page came from another post', function () {
@@ -477,6 +498,26 @@ it('draws the page whatever goes wrong while recording the click', function () {
     clickOn('/games/'.$this->slug.'?rg_src=exo&cid=tag-11')->assertOk();
 
     expect(TrafficVisit::query()->count())->toBe(0);
+});
+
+it('records no paid click on a page that is no landing — a password reset, a confirmation link — whatever its address carries', function (Closure $url) {
+    $user = User::factory()->unverified()->create();
+
+    clickOn($url($user));
+
+    expect(TrafficVisit::query()->count())->toBe(0);
+})->with([
+    'a password-reset link' => [fn (User $user): string => route('password.reset', ['token' => 'a-reset-token', 'email' => $user->email, 'rg_src' => 'exo', 'cid' => 'tag-9'], false)],
+    'the reset-link request' => [fn (User $user): string => route('password.request', ['rg_src' => 'exo', 'cid' => 'tag-9'], false)],
+]);
+
+it('tells Check a link the pages a paid click lands on, as it records them', function () {
+    expect(CaptureTrafficArrival::takesPaidClickAt('/games/'.$this->slug))->toBeTrue()
+        ->and(CaptureTrafficArrival::takesPaidClickAt('/'))->toBeTrue()
+        ->and(CaptureTrafficArrival::takesPaidClickAt(route('posts.show', Post::factory()->published()->create(), false)))->toBeTrue()
+        ->and(CaptureTrafficArrival::takesPaidClickAt(route('password.reset', ['token' => 'a-reset-token'], false)))->toBeFalse()
+        ->and(CaptureTrafficArrival::takesPaidClickAt(route('password.request', [], false)))->toBeFalse()
+        ->and(CaptureTrafficArrival::takesPaidClickAt('/no-such-page'))->toBeFalse();
 });
 
 it('records nothing for a HEAD request', function () {

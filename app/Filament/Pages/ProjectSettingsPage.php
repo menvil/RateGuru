@@ -12,10 +12,12 @@ use App\Queries\Languages\LanguageStatusQuery;
 use App\Queries\SocialProvidersInUseQuery;
 use App\Services\Settings\ProjectPresetStatusService;
 use App\Support\Auth\SocialProviderAvailability;
+use App\Support\Import\BlockedImportDomains;
 use App\Support\Languages\LanguageRankingSettings;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Translations\ProjectContentSection;
 use App\Support\Translations\ProjectTranslationCatalog;
+use App\Support\Translations\ProjectTranslationUnit;
 use App\Support\Translations\TranslatableField;
 use Filament\Pages\Page;
 use Filament\Support\Enums\Width;
@@ -84,6 +86,9 @@ final class ProjectSettingsPage extends Page
     /** The text fields a project cannot leave blank. */
     public const REQUIRED = ['site_name', 'object_singular_name', 'object_plural_name', 'upload_cta_label', 'feed_title'];
 
+    /** How many languages a translation summary names in one group before counting the rest. */
+    private const int LISTED_LANGUAGES = 3;
+
     /** Each feature flag and what it does. */
     public const FLAGS = [
         'show_comments' => 'Comment threads under posts. Turning this off hides existing comments without deleting them.',
@@ -94,9 +99,11 @@ final class ProjectSettingsPage extends Page
         'show_saved_posts' => 'People can save posts to a private list.',
         'allow_user_uploads' => 'Turn off to pause all new posts across the site. Existing posts stay visible.',
         'allow_url_imports' => 'A post can start from a link: the server fetches the page and its picture. Off, pictures are uploaded only.',
+        'autoplay_feed_videos' => 'A video in the feed starts by itself, muted, while most of it is on screen, one at a time, and pauses when scrolled away; its file is fetched as it comes near. Off, a video shows its poster with a play button, and starts, and is fetched, only when that is pressed.',
         'allow_guest_viewing' => 'Visitors can browse without an account. Off means every page asks to sign in.',
         'guest_actions_open_sign_up' => 'A guest who votes, rates or votes on a comment is offered sign-up instead of sign-in, if no account has used their browser before. Off, they are asked to sign in, as before.',
         'allow_games' => 'Live games can be played at /games/… Off, every game page answers that it does not exist; games are still edited, published and previewed here.',
+        'keep_ip_addresses' => 'Keeps the IP address each member signed up from and the one their latest visit started from, for admins to see who shares an address. Update the privacy page first: it may say the site keeps no IP address. Off, only the country, the city and a one-way hash of the address are kept, which still finds the accounts that share one. Switching it off forgets the addresses kept so far.',
         'content_studio_verified_adults' => 'Everyone shown in the photos Content Studio uses is a verified adult (18+) who agreed to their publication. On, the texts and discussions it writes may flirt with and compliment the people shown — never graphic. Off, they keep to the situation. Applying a preset switches it off.',
     ];
 
@@ -192,6 +199,9 @@ final class ProjectSettingsPage extends Page
         foreach (SocialProvider::values() as $provider) {
             $data['sign_in_providers'][$provider] = (bool) ($stored['sign_in_providers'][$provider] ?? true);
         }
+
+        // One domain a line, as the field shows them; saved as the list BlockedImportDomains reads.
+        $data['blocked_import_domains'] = implode("\n", array_filter(is_array($stored['blocked_import_domains'] ?? null) ? $stored['blocked_import_domains'] : [], is_string(...)));
 
         $data['language_ranking'] = LanguageRankingSettings::fromArray(is_array($stored['language_ranking'] ?? null) ? $stored['language_ranking'] : [])->toArray();
 
@@ -304,6 +314,16 @@ final class ProjectSettingsPage extends Page
             $messages["data.language_ranking.{$number}.between"] = "Enter a whole number from {$least} to ".number_format($most).'.';
         }
 
+        $rules['data.blocked_import_domains'] = ['nullable', 'string', 'max:50000', function (string $attribute, mixed $value, \Closure $fail): void {
+            ['domains' => $domains, 'invalid' => $invalid] = BlockedImportDomains::parse((string) $value);
+
+            if ($invalid !== []) {
+                $fail('Not a domain: '.self::listed(array_map(fn (string $entry): string => '“'.Str::limit($entry, 60).'”', $invalid)).'. Enter one a line, as example.com.');
+            } elseif (count($domains) > BlockedImportDomains::MAX) {
+                $fail('Keep it to '.BlockedImportDomains::MAX.' domains or fewer.');
+            }
+        }];
+
         foreach (self::pageKeys() as $key) {
             foreach (['title', 'content'] as $field) {
                 [$limit] = $fields['static_pages'][$field];
@@ -329,10 +349,20 @@ final class ProjectSettingsPage extends Page
             $validated[$field] = is_string($validated[$field] ?? null) ? trim($validated[$field]) : null;
         }
 
+        // Kept as typed until it is compared with what was read, so a list
+        // that was not touched is not written back.
+        $validated['blocked_import_domains'] = implode("\n", BlockedImportDomains::parse((string) ($validated['blocked_import_domains'] ?? ''))['domains']);
+
         // Only what this draft changed is written. Another administrator may
         // have saved since the page was read, and a setting left as it was
         // read here — a sign-in provider, a flag, a page — keeps their value.
-        app(SaveProjectSettingsAction::class)->handle(self::changedFrom($this->saved, $validated));
+        $changed = self::changedFrom($this->saved, $validated);
+
+        if (array_key_exists('blocked_import_domains', $changed)) {
+            $changed['blocked_import_domains'] = BlockedImportDomains::parse($changed['blocked_import_domains'])['domains'];
+        }
+
+        app(SaveProjectSettingsAction::class)->handle($changed);
 
         // The draft becomes the row as it is stored now — this save, and what
         // anyone else saved since the page was read — so the page shows what
@@ -380,16 +410,22 @@ final class ProjectSettingsPage extends Page
     {
         $settings = ProjectSettings::query()->find(1);
         $status = app(ContentTranslationStatus::class);
+        // Read once for the settings and the static pages: which of their translations need an update. A text with no
+        // English shows no translation, so it has none to update.
+        $outdated = $status->languages() === [] ? [] : $status->outdatedUnits(array_values(array_filter([
+            ...app(ProjectTranslationCatalog::class)->unitsIn(ProjectContentSection::ProjectSettings),
+            ...app(ProjectTranslationCatalog::class)->unitsIn(ProjectContentSection::StaticPages),
+        ], fn (ProjectTranslationUnit $unit): bool => $unit->requiresTranslation())));
 
         return [
             'tab' => is_string($this->tab) && array_key_exists($this->tab, self::TABS) ? $this->tab : 'identity',
             'page' => in_array($this->page, self::pageKeys(), true) ? $this->page : 'about',
-            'pages' => $this->staticPages($settings, $status),
+            'pages' => $this->staticPages($settings, $status, $outdated),
             'preset' => $this->preset($settings),
             'host' => (string) parse_url((string) config('app.url'), PHP_URL_HOST),
             'translations' => [
-                'identity' => $this->settingsTranslations($settings, $status, array_keys(self::TEXT_FIELDS['identity'])),
-                'labels' => $this->settingsTranslations($settings, $status, array_keys(self::TEXT_FIELDS['labels'])),
+                'identity' => $this->settingsTranslations($settings, $status, array_keys(self::TEXT_FIELDS['identity']), $outdated),
+                'labels' => $this->settingsTranslations($settings, $status, array_keys(self::TEXT_FIELDS['labels']), $outdated),
             ],
             'providers' => $this->providers(),
             'published' => Post::query()->published()->count(),
@@ -490,9 +526,10 @@ final class ProjectSettingsPage extends Page
      * Translation Center on the first missing one.
      *
      * @param  list<string>  $fields
-     * @return array{text: string, url: ?string}
+     * @param  array<string, list<string>>  $outdated  the units to update in each language (ContentTranslationStatus::outdatedUnits())
+     * @return array{text: string, url: ?string, update: ?string}
      */
-    private function settingsTranslations(?ProjectSettings $settings, ContentTranslationStatus $status, array $fields): array
+    private function settingsTranslations(?ProjectSettings $settings, ContentTranslationStatus $status, array $fields, array $outdated): array
     {
         $units = [];
 
@@ -502,9 +539,12 @@ final class ProjectSettingsPage extends Page
             }
         }
 
+        $outdated = ContentTranslationStatus::outdatedAmong($outdated, array_keys($units));
+
         return [
-            'text' => self::translationSummary($status, $units, fn (string $unit): string => Str::lower(self::fieldLabel(Str::after($unit, ':')))),
+            'text' => self::translationSummary($status, $units, fn (string $unit): string => Str::lower(self::fieldLabel(Str::after($unit, ':'))), $outdated),
             'url' => $units === [] || $status->languages() === [] ? null : $status->translateUnitsUrl(ProjectContentSection::ProjectSettings, $units),
+            'update' => $status->canTranslate() ? $status->updateUrl(ProjectContentSection::ProjectSettings, $outdated) : null,
         ];
     }
 
@@ -512,9 +552,10 @@ final class ProjectSettingsPage extends Page
      * Each static page: its title, how many offered languages miss its title
      * or content, and Translation Center on the first missing one.
      *
-     * @return array<string, array{label: string, url: string, missing: int, translations: string, translate: ?string}>
+     * @param  array<string, list<string>>  $outdated  the units to update in each language (ContentTranslationStatus::outdatedUnits())
+     * @return array<string, array{label: string, url: string, missing: int, outdated: int, translations: string, translate: ?string, update: ?string}>
      */
-    private function staticPages(?ProjectSettings $settings, ContentTranslationStatus $status): array
+    private function staticPages(?ProjectSettings $settings, ContentTranslationStatus $status, array $outdated): array
     {
         $stored = is_array($settings?->static_pages) ? $settings->static_pages : [];
         $pages = [];
@@ -533,13 +574,17 @@ final class ProjectSettingsPage extends Page
             }
 
             $missing = count(array_filter(array_keys($status->languages()), fn (string $locale): bool => collect($units)->contains(fn (array $chips): bool => collect($chips)->firstWhere('code', $locale)['value'] === null)));
+            $pageOutdated = ContentTranslationStatus::outdatedAmong($outdated, array_keys($units));
 
             $pages[$key] = [
                 'label' => __("admin.static_pages.{$key}"),
                 'url' => route("pages.{$key}"),
                 'missing' => $missing,
-                'translations' => self::translationSummary($status, $units, fn (string $unit): string => Str::afterLast($unit, ':')),
+                // The languages with a translation of the page to update, shown in the list when none is missing.
+                'outdated' => count($pageOutdated),
+                'translations' => self::translationSummary($status, $units, fn (string $unit): string => Str::afterLast($unit, ':'), $pageOutdated),
                 'translate' => $status->languages() === [] ? null : $status->translateUnitsUrl(ProjectContentSection::StaticPages, $units),
+                'update' => $status->canTranslate() ? $status->updateUrl(ProjectContentSection::StaticPages, $pageOutdated) : null,
             ];
         }
 
@@ -548,13 +593,18 @@ final class ProjectSettingsPage extends Page
 
     /**
      * “Translations: Русский and Deutsch complete · Български missing the
-     * description.” — the offered languages that have every unit, then each
-     * that misses some, naming the one it misses or counting them.
+     * description · to update in Українська.” — the offered languages that
+     * have every unit current, each that misses some (naming the one it misses
+     * or counting them), and those with a translation made from English since
+     * changed. One line however many languages are offered: past
+     * LISTED_LANGUAGES, the languages missing some or to update are named
+     * three at most and the rest counted, and the complete ones only counted.
      *
      * @param  array<string, list<array{code: string, native: string, value: ?string}>>  $units
      * @param  callable(string): string  $name
+     * @param  array<string, list<string>>  $outdated  the units to update in each language (ContentTranslationStatus::outdatedUnits())
      */
-    private static function translationSummary(ContentTranslationStatus $status, array $units, callable $name): string
+    private static function translationSummary(ContentTranslationStatus $status, array $units, callable $name, array $outdated = []): string
     {
         if ($status->languages() === []) {
             return 'English is the only language visitors are offered.';
@@ -566,23 +616,48 @@ final class ProjectSettingsPage extends Page
 
         $complete = [];
         $missing = [];
+        $toUpdate = [];
 
         foreach ($status->languages() as $code => $language) {
             $absent = array_keys(array_filter($units, fn (array $chips): bool => collect($chips)->firstWhere('code', $code)['value'] === null));
 
-            if ($absent === []) {
+            if (isset($outdated[$code])) {
+                $toUpdate[] = $language['native'];
+            }
+
+            if ($absent !== []) {
+                $missing[$language['native']] = count($absent) === 1 ? 'the '.$name($absent[0]) : (string) count($absent);
+            } elseif (! isset($outdated[$code])) {
                 $complete[] = $language['native'];
-            } else {
-                $missing[] = $language['native'].' missing '.(count($absent) === 1 ? 'the '.$name($absent[0]) : count($absent));
             }
         }
 
         $parts = array_filter([
-            $complete === [] ? null : Str::of(implode(', ', array_slice($complete, 0, -1)))->whenNotEmpty(fn ($list) => $list->append(' and '))->append(end($complete)).' complete',
-            ...$missing,
+            match (true) {
+                $complete === [] => null,
+                count($complete) > self::LISTED_LANGUAGES => count($complete).' languages complete',
+                default => self::listed($complete).' complete',
+            },
+            ...(count($missing) > self::LISTED_LANGUAGES
+                ? ['missing in '.self::listed(array_keys($missing))]
+                : array_map(fn (string $language, string $what): string => "{$language} missing {$what}", array_keys($missing), $missing)),
+            $toUpdate === [] ? null : 'to update in '.self::listed($toUpdate),
         ]);
 
         return 'Translations: '.implode(' · ', $parts).'.';
+    }
+
+    /** “A”, “A and B”, “A, B and C” — or past LISTED_LANGUAGES, “A, B, C and 17 more”. */
+    private static function listed(array $names): string
+    {
+        $named = array_slice($names, 0, self::LISTED_LANGUAGES);
+        $more = count($names) - count($named);
+
+        if ($more > 0) {
+            return implode(', ', $named)." and {$more} more";
+        }
+
+        return count($named) === 1 ? $named[0] : implode(', ', array_slice($named, 0, -1)).' and '.end($named);
     }
 
     /**

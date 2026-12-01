@@ -14,6 +14,7 @@ use App\Enums\SocialProvider;
 use App\Enums\TrafficChannel;
 use App\Enums\TrafficDevice;
 use App\Enums\TrafficKnownReason;
+use App\Exceptions\Auth\SocialAuthenticationException;
 use App\Livewire\Games\PlayGame;
 use App\Models\AccountAttribution;
 use App\Models\AccountBrowser;
@@ -54,7 +55,7 @@ function finishGameIn(string $token, string $goal = 'account'): GameAttempt
 function registerIn(string $token, string $email = 'new@example.com', string $page = '/posts/123'): User
 {
     test()->withCookie((string) config('games.visitor_cookie.name'), $token)
-        ->post('/register', ['name' => 'New Member', 'email' => $email, 'password' => 'password', 'password_confirmation' => 'password'] + authModalFields('register', $page))
+        ->post('/register', ['name' => 'New Member', 'email' => $email, 'password' => 'password', 'password_confirmation' => 'password', 'age_terms' => '1'] + authModalFields('register', $page))
         ->assertRedirect();
     auth()->logout();
 
@@ -184,21 +185,34 @@ it('confirms an account signed up through Google at once', function () {
         ->and($attribution->confirmed_at)->not->toBeNull();
 });
 
-it('confirms a new account when it links Google from its profile', function () {
+it('confirms a new account when it links a Google account that proves its address', function () {
     $attempt = finishGameIn($this->token);
     $member = registerIn($this->token);
 
-    app(LinkSocialAccountAction::class)->execute($member, new SocialIdentity(SocialProvider::Google, 'g-2', 'new@example.com', 'New Member', null, false));
+    app(LinkSocialAccountAction::class)->execute($member, new SocialIdentity(SocialProvider::Google, 'g-2', (string) $member->email, 'New Member', null, true));
 
     expect(AccountAttribution::query()->sole()->confirmed_at)->not->toBeNull()
         ->and($attempt->fresh()->goal_reached_at)->not->toBeNull();
+});
+
+it('never confirms a new account through a Google account that proves nothing about its address', function () {
+    $attempt = finishGameIn($this->token);
+    $member = registerIn($this->token);
+
+    expect(fn () => app(LinkSocialAccountAction::class)->execute($member, new SocialIdentity(SocialProvider::Google, 'g-2', 'new@example.com', 'New Member', null, false)))
+        ->toThrow(SocialAuthenticationException::class);
+
+    expect(AccountAttribution::query()->sole()->confirmed_at)->toBeNull()
+        ->and($attempt->fresh()->goal_reached_at)->toBeNull()
+        ->and($member->socialAccounts()->count())->toBe(0);
 });
 
 it('confirms a new account that links Google even when the security email cannot be sent', function () {
     $member = registerIn($this->token);
     Notification::shouldReceive('send')->andThrow(new RuntimeException('The mail queue is down.'));
 
-    expect(fn () => app(LinkSocialAccountAction::class)->execute($member, new SocialIdentity(SocialProvider::Google, 'g-3', 'new@example.com', 'New Member', null, false)))
+    // An unconfirmed account gains only an identity that proves its own address.
+    expect(fn () => app(LinkSocialAccountAction::class)->execute($member, new SocialIdentity(SocialProvider::Google, 'g-3', (string) $member->email, 'New Member', null, true)))
         ->toThrow(RuntimeException::class, 'The mail queue is down.');
 
     expect(AccountAttribution::query()->sole()->confirmed_at)->not->toBeNull();
@@ -373,7 +387,7 @@ it('marks the visit that saw a sign-up form in the game', function () {
 });
 
 it('issues no visitor cookie on sign-up while visits are not recorded', function () {
-    $this->post('/register', ['name' => 'New Member', 'email' => 'quiet@example.com', 'password' => 'password', 'password_confirmation' => 'password'])
+    $this->post('/register', ['name' => 'New Member', 'email' => 'quiet@example.com', 'password' => 'password', 'password_confirmation' => 'password', 'age_terms' => '1'])
         ->assertCookieMissing($this->cookie);
 
     expect(AccountAttribution::query()->sole()->visitor_hash)->toBeNull();

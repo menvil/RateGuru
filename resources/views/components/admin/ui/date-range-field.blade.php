@@ -127,6 +127,7 @@
         first: { year: 1970, month: 0 },
         count: 1,
         observer: null,
+        fitFrame: null,
         dayLength: 86400000,
         weekdays: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
         months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
@@ -139,13 +140,21 @@
             this.reset()
 
             // Drawn in its panel, it shows as many months as the panel has room for.
+            // A second month can change the calendar's own height, so the months
+            // change in the next frame rather than inside the observer's callback:
+            // a size changed there is reported again in the same frame, and the
+            // browser raises that as a ResizeObserver loop error.
             if (this.inline) {
-                this.observer = new ResizeObserver(() => this.fit(this.$root.clientWidth))
+                this.observer = new ResizeObserver(() => {
+                    cancelAnimationFrame(this.fitFrame)
+                    this.fitFrame = requestAnimationFrame(() => this.fit(this.$root.clientWidth))
+                })
                 this.observer.observe(this.$root)
             }
         },
         destroy() {
             this.observer?.disconnect()
+            cancelAnimationFrame(this.fitFrame)
         },
         pad(number) {
             return String(number).padStart(2, '0')

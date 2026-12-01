@@ -61,6 +61,7 @@ it('refuses a link in the name at registration', function () {
         'email' => 'victim@example.com',
         'password' => 'password',
         'password_confirmation' => 'password',
+        'age_terms' => '1',
     ])->assertSessionHasErrors('name');
 
     $this->assertGuest();

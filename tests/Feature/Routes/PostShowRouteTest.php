@@ -142,7 +142,8 @@ it('renders post metadata', function () {
         // Tags are named by slug, as the sidebar's top tags and the tag filter name them.
         ->assertSee('#pasta')
         ->assertSee('href="'.route('feed', ['tag' => 'pasta']).'"', false)
-        ->assertSee('Source');
+        // Its source is for moderators: never on the public page.
+        ->assertDontSee('https://example.com/original', false);
 });
 
 it('renders the comments section on post page', function () {
@@ -192,7 +193,7 @@ it('renders seo title for post page', function () {
 
     $this->get(route('posts.show', $post))
         ->assertOk()
-        ->assertSee('<title>Sample Post · '.config('app.name', 'RateGuru').'</title>', false);
+        ->assertSee('<title>Sample Post · '.site_name().'</title>', false);
 });
 
 it('does not show hidden post to guest', function () {

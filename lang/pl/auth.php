@@ -33,6 +33,10 @@ return [
         'action' => 'Zarejestruj się',
         'refused' => 'Nie udało się dokończyć rejestracji. Spróbuj ponownie później.',
         'javascript_required' => 'Nie udało się wczytać kontroli bezpieczeństwa. Włącz JavaScript lub odśwież stronę, aby dokończyć rejestrację.',
+        'age_terms' => 'Mam co najmniej 18 lat i akceptuję :terms oraz :privacy.',
+        'age_terms_required' => 'Potwierdź, że masz co najmniej 18 lat i akceptujesz Warunki korzystania oraz Politykę prywatności.',
+        'terms_link' => 'Warunki korzystania',
+        'privacy_link' => 'Politykę prywatności',
     ],
 
     'divider' => 'lub',
@@ -52,6 +56,14 @@ return [
         'action' => 'Potwierdź',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Dla Twojego bezpieczeństwa potwierdź, że to Ty: zaloguj się ponownie kontem połączonym z Twoim profilem.',
+        'continue_with' => 'Kontynuuj przez :provider',
+        'mismatch' => 'To konto :provider nie jest kontem połączonym z Twoim profilem.',
+        'no_method' => 'Twoje konto nie ma hasła ani działającego teraz sposobu logowania. Najpierw ustaw hasło — wyślemy Ci link e-mailem.',
+        'confirmed' => 'Potwierdzono. Możesz teraz kontynuować.',
+    ],
+
     'verify_email' => [
         'intro' => 'Dziękujemy za rejestrację! Zanim zaczniesz, potwierdź swój adres e-mail, klikając link, który właśnie Ci wysłaliśmy. Jeśli wiadomość do Ciebie nie dotarła, chętnie wyślemy kolejną.',
         'link_sent' => 'Nowy link potwierdzający został wysłany na Twój aktualny adres e-mail.',
@@ -64,6 +76,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Zaloguj się przez :provider',
+        'age_terms' => 'Kontynuując, potwierdzasz, że masz co najmniej 18 lat i akceptujesz :terms oraz :privacy.',
         'unavailable' => 'Logowanie przez :provider jest obecnie niedostępne.',
         'unavailable_notice' => 'Logowanie przez :provider jest wyłączone. Jeśli Twoje konto korzystało z logowania przez :provider, ustaw do niego hasło — wyślemy Ci link e-mailem.',
         'unavailable_set_password' => 'Ustaw hasło',
@@ -78,5 +91,6 @@ return [
         'provider_already_linked' => 'Twoje konto jest już połączone z innym kontem :provider.',
         'pending_link' => 'Do tego adresu e-mail jest już przypisane konto. Zaloguj się tak jak wcześniej — hasłem lub innym kontem społecznościowym — a Twoje konto :provider zostanie połączone automatycznie.',
         'password_removed' => 'Twój adres e-mail został potwierdzony przez :provider. Hasło ustawione wcześniej dla tego adresu e-mail zostało usunięte — możesz ustawić nowe w swoim profilu.',
+        'address_unconfirmed' => 'Najpierw potwierdź swój adres e-mail, a potem połącz :provider.',
     ],
 ];

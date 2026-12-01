@@ -14,6 +14,8 @@ return [
     'followers' => 'Pengikut',
     'following' => 'Mengikuti',
     'no_posts' => 'Belum ada postingan yang dipublikasikan',
+    'processing_videos' => 'Video yang sedang diproses',
+    'processing_video' => 'Sedang diproses',
     'no_posts_description' => 'Pengguna ini belum memublikasikan postingan apa pun.',
     'no_activity' => 'Belum ada aktivitas',
     'activity_private' => 'Aktivitas pengguna ini bersifat privat.',
@@ -33,6 +35,7 @@ return [
         'title' => 'Informasi profil',
         'description' => 'Perbarui informasi profil dan alamat email akunmu.',
         'email_unverified' => 'Alamat emailmu belum diverifikasi.',
+        'email_changed_meanwhile' => 'Alamat emailmu diubah di tab atau sesi lain. Muat ulang halaman untuk melihatnya sebelum menyimpan.',
         'resend_verification' => 'Klik di sini untuk mengirim ulang email verifikasi.',
         'verification_sent' => 'Tautan verifikasi baru telah dikirim ke alamat emailmu.',
     ],
@@ -75,5 +78,6 @@ return [
         'unavailable' => 'Masuk dengan :provider sedang dinonaktifkan.',
         'not_connected_error' => ':provider tidak terhubung ke akunmu.',
         'last_method_error' => ':provider adalah satu-satunya cara untuk masuk ke akunmu. Buat kata sandi atau hubungkan akun lain terlebih dahulu.',
+        'confirm_email_first' => 'Konfirmasi alamat emailmu untuk menghubungkan Google atau Facebook.',
     ],
 ];

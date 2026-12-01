@@ -13,14 +13,185 @@
          a word; the server checks every field and says what is wrong. --}}
     <form
         wire:submit.prevent="submit"
+        {{-- Held back while the file is uploading or the link being read — Enter in a field too —
+             before Livewire takes the submission. --}}
+        x-on:submit.capture="if (formBusy) { $event.preventDefault(); $event.stopImmediatePropagation(); }"
         novalidate
         data-testid="upload-form"
         class="space-y-4"
         x-data="{
+            {{-- Which the post's picture comes from — a file or a link — set by whichever was given last:
+                 one block takes both, and giving one lets the other go. --}}
             imageTab: @if($importedImageUrl) 'url' @else 'file' @endif,
-            previewUrl: @js($importedImageUrl ?? null),
+            previewUrl: null,
+            previewIsVideo: false,
+            {{-- A chosen video's frame from where its poster will be taken, and its length, shown
+                 before a byte is sent. --}}
+            posterUrl: null,
+            duration: null,
+            {{-- A link changed and not read yet: from the first keystroke its old preview and old
+                 error go and "Reading the link…" shows, until the answer for the latest link is in. --}}
+            linkReading: false,
+            linkAsk: 0,
+            {{-- A file chosen and not yet up: from the pick — its length still being read — until its
+                 upload has finished, failed or been let go. --}}
+            sending: false,
+            {{-- Whether the form may be posted now: nothing still on its way. --}}
+            get formBusy() {
+                return this.sending || this.uploadProgress !== null || this.linkReading;
+            },
             fileName: null,
+            mediaError: null,
+            uploadProgress: null,
+            maxVideoSeconds: @js((int) config('uploads.videos.max_duration_seconds')),
+            maxVideoBytes: @js((int) config('uploads.videos.max_kilobytes') * 1024),
             tagOpen: false,
+            {{-- Which pick is current: every reset moves it on, so what an earlier pick still
+                 had on its way — a video's metadata, a preview, its upload — lands nowhere. --}}
+            pick: 0,
+            {{-- A file chosen: only its preview shows, with Remove, until it is removed. --}}
+            get chosenFile() {
+                return this.imageTab === 'file' && this.fileName !== null;
+            },
+            clearMedia() {
+                this.pick++;
+                if (this.previewIsVideo && this.previewUrl) URL.revokeObjectURL(this.previewUrl);
+                this.previewUrl = null;
+                this.previewIsVideo = false;
+                this.posterUrl = null;
+                this.duration = null;
+                this.fileName = null;
+                this.uploadProgress = null;
+                this.sending = false;
+            },
+            {{-- Remove: whatever was given — a file or a link — goes, here and on the server, and the
+                 choice of a file or a link is back. --}}
+            removeMedia() {
+                this.clearMedia();
+                this.mediaError = null;
+                if (this.$refs.image) this.$refs.image.value = '';
+                this.forgetFiles();
+                this.imageTab = 'file';
+                this.linkAsk++;
+                this.linkReading = false;
+                this.$wire.forgetMedia();
+                const link = this.$root.querySelector('[data-testid=upload-image-url-input]');
+                if (link) link.value = '';
+            },
+            {{-- Both fields let go of what they held, here and on the server, before anything else:
+                 what is shown is then what is posted, also when the new file is refused. --}}
+            forgetFiles() {
+                this.$wire.cancelUpload('image');
+                this.$wire.cancelUpload('video');
+                this.$wire.set('image', null, false);
+                this.$wire.set('video', null, false);
+            },
+            {{-- A file given: the link lets go, here and on the server, so what is shown is what is posted. --}}
+            useFile() {
+                this.imageTab = 'file';
+                this.$wire.importedImageUrl = null;
+                this.$wire.set('linkPreview', null, false);
+            },
+            {{-- The link read as it was when typing paused: an earlier answer arriving after a later
+                 link was asked for leaves "Reading the link…" up. --}}
+            readLink(value) {
+                const ask = this.linkAsk;
+                this.$wire.previewLink(value).finally(() => { if (ask === this.linkAsk) this.linkReading = false; });
+            },
+            {{-- A link given: the file lets go — one still on its way too, or it would be posted instead. --}}
+            useLink() {
+                if (this.imageTab === 'url') return;
+                this.imageTab = 'url';
+                this.clearMedia();
+                this.mediaError = null;
+                if (this.$refs.image) this.$refs.image.value = '';
+                this.forgetFiles();
+            },
+            {{-- A video or animated GIF goes to $video, anything else to $image. Some systems give
+                 a clip no type at all; its name decides then. --}}
+            pickMedia(file) {
+                this.mediaError = null;
+                this.clearMedia();
+                this.forgetFiles();
+                if (!file) return;
+                {{-- What the server said of the file before goes with it. --}}
+                this.$wire.forgetMediaErrors();
+                this.useFile();
+                const pick = this.pick;
+                const current = () => pick === this.pick;
+                const isVideo = file.type.startsWith('video/') || file.type === 'image/gif' || file.type === 'application/mp4'
+                    || (file.type === '' && /\.(mp4|m4v|mov|webm|gif)$/i.test(file.name));
+                const field = isVideo ? 'video' : 'image';
+                if (isVideo && file.size > this.maxVideoBytes) {
+                    this.mediaError = @js(__('ui.upload.error_video_too_large', ['megabytes' => intdiv((int) config('uploads.videos.max_kilobytes'), 1024)]));
+                    this.$refs.image.value = '';
+                    this.fileName = null;
+                    return;
+                }
+                this.fileName = file.name;
+                this.sending = true;
+                {{-- Sent once per pick, whatever calls for it — the clip's metadata, or the probe failing
+                     after it — so no second upload of the same file outlives the first. --}}
+                let sent = false;
+                const send = () => {
+                    if (!current() || sent) return;
+                    sent = true;
+                    this.uploadProgress = 0;
+                    const done = () => { if (current()) { this.uploadProgress = null; this.sending = false; } };
+                    this.$wire.upload(field, file,
+                        done,
+                        {{-- Said once, by the field's own error, which the server adds for an upload that failed. --}}
+                        () => { if (!current()) return; done(); this.$wire.set(field, null, false); },
+                        (event) => { if (current()) this.uploadProgress = event.detail.progress; },
+                        done,
+                    );
+                };
+                if (isVideo && !/gif$/i.test(file.type || file.name)) {
+                    this.previewIsVideo = true;
+                    this.previewUrl = URL.createObjectURL(file);
+                    {{-- Its length is known from the metadata before a byte is sent, so a clip that is
+                         too long is refused here rather than after a long upload. Then a frame is taken
+                         from where the server takes the poster — a tenth of the way in, at most three
+                         seconds — to show while the clip itself loads. --}}
+                    const probe = document.createElement('video');
+                    probe.preload = 'auto';
+                    probe.muted = true;
+                    probe.onloadedmetadata = () => {
+                        if (!current()) return;
+                        if (Number.isFinite(probe.duration) && probe.duration > this.maxVideoSeconds + 0.5) {
+                            this.mediaError = @js(__('ui.upload.error_video_too_long', ['seconds' => (int) config('uploads.videos.max_duration_seconds')]));
+                            this.clearMedia();
+                            this.$refs.image.value = '';
+                            return;
+                        }
+                        if (Number.isFinite(probe.duration)) {
+                            const seconds = Math.round(probe.duration);
+                            this.duration = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+                            probe.currentTime = Math.min(3, probe.duration / 10);
+                        }
+                        send();
+                    };
+                    probe.onseeked = () => {
+                        if (!current()) return;
+                        try {
+                            const canvas = document.createElement('canvas');
+                            canvas.width = probe.videoWidth;
+                            canvas.height = probe.videoHeight;
+                            canvas.getContext('2d').drawImage(probe, 0, 0);
+                            this.posterUrl = canvas.toDataURL('image/jpeg', 0.85);
+                        } catch (error) {
+                            {{-- No frame: the clip shows as it plays. --}}
+                        }
+                    };
+                    probe.onerror = send;
+                    probe.src = this.previewUrl;
+                    return;
+                }
+                const reader = new FileReader();
+                reader.onload = e => { if (current()) this.previewUrl = e.target.result; };
+                reader.readAsDataURL(file);
+                send();
+            },
             initTagOpen() {
                 this.$watch('tagOpen', v => {
                     if (v) this.$nextTick(() => this.$refs.tagInput?.focus());
@@ -35,8 +206,11 @@
             if (tagOpen) { $event.stopImmediatePropagation(); tagOpen = false; }
         "
         x-on:upload-modal-opened.window="
-            previewUrl = null;
-            fileName = null;
+            clearMedia();
+            {{-- An upload still on its way from before would land in the fresh form. --}}
+            $wire.cancelUpload('image');
+            $wire.cancelUpload('video');
+            mediaError = null;
             imageTab = 'file';
             tagOpen = false;
             if ($refs.image) $refs.image.value = '';
@@ -76,54 +250,46 @@
             </div>
         </div>
 
-        {{-- Image with tabs --}}
-        <div>
+        {{-- The post's picture, GIF or video: one framed field takes a file — picked or dropped — or a
+             link, with no tabs to switch between. Once one is given, its preview shows at the top with
+             Remove, and the other way goes: a file chosen shows its preview alone; a link keeps its
+             field below its preview, where another link replaces it. Remove brings the choice back. --}}
+        <div data-testid="upload-media-input">
             <x-input-label :value="__('ui.upload.image')" />
 
-            @if($uploadSettings->featureFlag('allow_url_imports'))
-            {{-- Each tab's picture is the only one: changing tabs lets the other tab's go, here and
-                 on the server, so what is shown is what is posted. --}}
-            <div class="mt-1 flex gap-1 border-b border-rg-border pb-2">
-                <button
-                    type="button"
-                    x-on:click="
-                        if (imageTab === 'file') return;
-                        imageTab = 'file';
-                        previewUrl = null;
-                        $wire.importedImageUrl = null;
-                    "
-                    data-testid="image-tab-file"
-                    :class="imageTab === 'file'
-                        ? 'bg-rg-accent text-rg-onAccent'
-                        : 'text-rg-muted hover:text-rg-text'"
-                    class="rounded-rgSm px-3 py-1 text-xs font-medium transition"
-                >{{ __('ui.upload.image_tab_file') }}</button>
-                <button
-                    type="button"
-                    x-on:click="
-                        if (imageTab === 'url') return;
-                        imageTab = 'url';
-                        previewUrl = null;
-                        fileName = null;
-                        $refs.image.value = '';
-                        {{-- A file still on its way is stopped too: arriving after the switch, it would be posted instead of the link's. --}}
-                        $wire.cancelUpload('image');
-                        $wire.set('image', null);
-                    "
-                    data-testid="image-tab-url"
-                    :class="imageTab === 'url'
-                        ? 'bg-rg-accent text-rg-onAccent'
-                        : 'text-rg-muted hover:text-rg-text'"
-                    class="rounded-rgSm px-3 py-1 text-xs font-medium transition"
-                >{{ __('ui.upload.image_tab_url') }}</button>
-            </div>
-            @endif
+            <div class="mt-1 rounded-rgCard border border-rg-border bg-rg-card2 p-3" data-testid="upload-media-field">
+            {{-- The chosen file's preview: a picture or a GIF as itself, a video playing with its frame
+                 and length — before a byte is sent. --}}
+            <div x-show="chosenFile" x-cloak class="relative" data-testid="upload-media-preview">
+                <template x-if="previewUrl && !previewIsVideo">
+                    <img :src="previewUrl" alt="{{ __('ui.upload.selected_image_alt') }}" decoding="async" class="max-h-56 w-full rounded-rgMedia object-contain" />
+                </template>
 
-            {{-- File upload tab --}}
-            <div x-show="imageTab === 'file'" class="mt-2">
+                <template x-if="previewIsVideo">
+                    <div class="relative">
+                        <video :src="previewUrl" :poster="posterUrl" muted playsinline autoplay loop aria-label="{{ __('ui.upload.selected_video_label') }}" data-testid="upload-video-preview" class="max-h-56 w-full rounded-rgMedia bg-rg-card object-contain"></video>
+                        <span x-show="duration" x-text="duration" data-testid="upload-video-duration" class="pointer-events-none absolute bottom-2 inset-s-2 inline-flex items-center gap-1 rounded-rgPill border border-rg-border2 bg-rg-card/95 px-2 py-0.5 text-xs font-semibold text-rg-text"></span>
+                    </div>
+                </template>
+
+                <x-ui.media-remove-button x-on:click="removeMedia()" data-testid="upload-media-remove" />
+
+                <p x-text="fileName" class="mt-2 truncate text-xs text-rg-muted"></p>
+
+                <div x-show="uploadProgress !== null" x-cloak class="mt-2 w-full" data-testid="upload-progress">
+                    <div class="h-1.5 w-full overflow-hidden rounded-rgPill bg-rg-border">
+                        <div class="h-full bg-rg-accent transition-all" :style="`width: ${uploadProgress ?? 0}%`"></div>
+                    </div>
+                    <p class="mt-1 text-xs text-rg-muted" x-text="@js(__('ui.upload.uploading_progress', ['percent' => '__P__'])).replace('__P__', uploadProgress ?? 0)"></p>
+                </div>
+            </div>
+
+            {{-- A file --}}
+            <div>
                 <label
                     for="image"
-                    class="flex cursor-pointer flex-col items-center justify-center rounded-rgCard border border-dashed border-rg-border2 bg-rg-card2 px-4 py-6 text-center transition hover:border-rg-accentBorder hover:bg-rg-card"
+                    x-show="!chosenFile && imageTab !== 'url'"
+                    class="flex cursor-pointer flex-col items-center justify-center rounded-rgCard border border-dashed border-rg-border2 bg-rg-card px-4 py-6 text-center transition hover:border-rg-accentBorder"
                     data-testid="upload-image-dropzone"
                     x-on:dragover.prevent
                     x-on:drop.prevent="
@@ -137,64 +303,135 @@
                         id="image"
                         name="image"
                         type="file"
-                        accept="image/*"
-                        wire:model="image"
+                        accept="image/*,{{ implode(',', config('uploads.videos.mimetypes')) }}"
                         x-ref="image"
                         class="sr-only"
-                        x-on:change="
-                            const file = $event.target.files[0];
-                            if (!file) { previewUrl = null; fileName = null; return; }
-                            fileName = file.name;
-                            const reader = new FileReader();
-                            reader.onload = e => previewUrl = e.target.result;
-                            reader.readAsDataURL(file);
-                        "
+                        x-on:change="pickMedia($event.target.files[0])"
                     />
 
-                    <template x-if="previewUrl && imageTab === 'file'">
-                        <img :src="previewUrl" alt="{{ __('ui.upload.selected_image_alt') }}" decoding="async" class="max-h-56 w-full rounded-rgMedia object-contain" />
-                    </template>
-
-                    <div x-show="!previewUrl || imageTab !== 'file'" class="flex flex-col items-center gap-2">
+                    <div class="flex flex-col items-center gap-2">
                         <span class="grid size-10 place-items-center rounded-rgPill border border-rg-border2 bg-rg-card text-rg-muted">
                             <x-ui.icon name="upload" class="size-5" />
                         </span>
                         <div>
                             <p class="text-sm font-semibold text-rg-text">{{ __('ui.upload.image_drop_text') }}</p>
                             <p class="mt-1 text-xs text-rg-muted">{{ __('ui.upload.image_drop_hint') }}</p>
+                            <p class="mt-1 text-xs text-rg-muted" data-testid="upload-video-hint">{{ __('ui.upload.media_drop_hint_video', ['seconds' => (int) config('uploads.videos.max_duration_seconds'), 'megabytes' => intdiv((int) config('uploads.videos.max_kilobytes'), 1024)]) }}</p>
                         </div>
                         <span class="mt-1 inline-flex h-9 items-center rounded-rgControl border border-rg-border2 bg-rg-card px-4 text-[13px] font-semibold text-rg-text">
                             {{ __('ui.upload.image_browse') }}
                         </span>
                     </div>
-
-                    <p x-show="fileName && imageTab === 'file'" x-text="fileName" class="mt-2 text-xs text-rg-muted"></p>
                 </label>
+
+                <p x-show="mediaError" x-cloak x-text="mediaError" role="alert" data-testid="upload-media-error" class="mt-1 text-sm text-rg-dangerText"></p>
+                {{-- What the server said of the file: in the frame, once, never beside a message of the browser's own. --}}
+                <div data-testid="field-error-image" class="mt-1" x-show="!mediaError">
+                    <x-input-error :messages="$errors->get('image')" />
+                </div>
+                <div data-testid="field-error-video" class="mt-1" x-show="!mediaError">
+                    <x-input-error :messages="$errors->get('video')" />
+                </div>
             </div>
 
-            {{-- URL tab --}}
+            {{-- Or a link: its preview above it once read, where another link replaces it. --}}
             @if($uploadSettings->featureFlag('allow_url_imports'))
-            <div x-show="imageTab === 'url'" class="mt-2 space-y-2">
-                <x-ui.input
-                    name="importedImageUrl"
-                    type="url"
-                    wire:model.defer="importedImageUrl"
-                    :placeholder="__('ui.upload.image_url_placeholder')"
-                    data-testid="upload-image-url-input"
-                    x-on:input="previewUrl = $event.target.value || null"
-                />
-                <div data-testid="field-error-image-url">
+            <div class="space-y-2" x-show="!chosenFile" x-bind:class="imageTab === 'url' ? '' : 'mt-3'">
+                <p x-show="imageTab !== 'url'" class="flex items-center gap-3 text-sm font-semibold text-rg-text" aria-hidden="true" data-testid="upload-or-paste-link">
+                    <span class="h-px flex-1 bg-rg-border"></span>
+                    {{ __('ui.upload.or_paste_link') }}
+                    <span class="h-px flex-1 bg-rg-border"></span>
+                </p>
+                {{-- What the link would post, read as it is pasted: its picture, its GIF as itself, or its
+                     video's still and length. A still the site does not let another page show is simply
+                     left out, and the video is still said to be one. --}}
+                @if($linkPreview)
+                    <div x-show="imageTab === 'url' && !linkReading" x-data="{ length: null, playable: true, stillFailed: false }" data-testid="upload-link-preview" class="relative overflow-hidden rounded-rgMedia border border-rg-border bg-rg-card">
+                        @if($linkPreview['play'] ?? null)
+                            {{-- A video file's own address plays as it is, as a video chosen from the computer does,
+                                 its length read from it. A site that will not let another page play it — X's video
+                                 host refuses a page of another site — leaves its still in its place, or the label
+                                 alone: the preview never blinks out. --}}
+                            <video x-show="playable" src="{{ $linkPreview['play'] }}" @if($linkPreview['image']) poster="{{ $linkPreview['image'] }}" @endif muted playsinline autoplay loop preload="metadata" aria-label="{{ __('ui.upload.link_preview_video') }}" data-testid="upload-link-video" class="max-h-56 w-full bg-rg-card object-contain"
+                                x-on:loadedmetadata="if (Number.isFinite($el.duration)) { const s = Math.round($el.duration); length = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }"
+                                x-on:error="playable = false"></video>
+                            @if($linkPreview['image'])
+                                <img x-show="!playable && !stillFailed" x-cloak src="{{ $linkPreview['image'] }}" alt="{{ __('ui.upload.url_image_alt') }}" decoding="async" referrerpolicy="no-referrer" x-on:error="stillFailed = true" data-testid="upload-link-video-still" class="max-h-56 w-full object-contain" />
+                            @endif
+                        @elseif($linkPreview['image'])
+                            <img x-show="!stillFailed" src="{{ $linkPreview['image'] }}" alt="{{ __('ui.upload.url_image_alt') }}" decoding="async" referrerpolicy="no-referrer" x-on:error="stillFailed = true" class="max-h-56 w-full object-contain" />
+                        @endif
+                        @if($linkPreview['video'])
+                            {{-- A video with nothing of it to show — no still, or one that would not load, and
+                                 nothing to play — still looks like one: a frame with its play mark, its length
+                                 under it, so the author sees the link was read and the video will be taken. --}}
+                            @php
+                                // When nothing else shows: no still and nothing to play; a still that would not load;
+                                // a video the site would not play, and its still, if any, not loading either.
+                                $placeholderShows = match (true) {
+                                    ! ($linkPreview['play'] ?? null) && ! $linkPreview['image'] => null,
+                                    ! ($linkPreview['play'] ?? null) => 'stillFailed',
+                                    ! $linkPreview['image'] => '!playable',
+                                    default => '!playable && stillFailed',
+                                };
+                            @endphp
+                            <div
+                                @if($placeholderShows !== null) x-show="{{ $placeholderShows }}" x-cloak @endif
+                                data-testid="upload-link-video-placeholder"
+                                class="flex aspect-video w-full flex-col items-center justify-center gap-3 bg-rg-card2 px-4 text-center"
+                            >
+                                <span class="grid size-12 place-items-center rounded-rgPill border border-rg-border2 bg-rg-card text-rg-text">
+                                    <x-ui.icon name="play" class="size-5" />
+                                </span>
+                                <p class="text-sm text-rg-muted">{{ __('ui.upload.link_preview_video_taken') }}</p>
+                            </div>
+                        @endif
+                        @if($linkPreview['video'])
+                            <p class="flex items-center gap-2 px-3 py-2 text-sm text-rg-text" data-testid="upload-link-preview-video">
+                                <x-ui.icon name="play" class="size-4" />
+                                <span>{{ __('ui.upload.link_preview_video') }}@if($linkPreview['duration']) · {{ $linkPreview['duration'] }}@else<span x-show="length" x-text="' · ' + length"></span>@endif</span>
+                            </p>
+                        @endif
+                        <x-ui.media-remove-button x-on:click="removeMedia()" data-testid="upload-link-remove" />
+                    </div>
+                @endif
+                <p x-show="linkReading" x-cloak class="text-xs text-rg-muted" data-testid="upload-link-reading">{{ __('ui.upload.link_reading') }}</p>
+                {{-- A cross in the field whenever it holds a link: also when the link could not be read and
+                     there is no preview to remove, the choice of a file or a link is one press away. --}}
+                <div class="relative">
+                    <x-ui.input
+                        name="importedImageUrl"
+                        type="url"
+                        :raised="true"
+                        class="pe-11"
+                        wire:model.defer="importedImageUrl"
+                        :placeholder="__('ui.upload.image_url_placeholder')"
+                        :aria-label="__('ui.upload.or_paste_link')"
+                        data-testid="upload-image-url-input"
+                        x-on:input="$event.target.value.trim() !== '' ? useLink() : (imageTab = 'file'); linkAsk++; linkReading = $event.target.value.trim() !== ''"
+                        x-on:input.debounce.800ms="readLink($event.target.value)"
+                    />
+                    <button
+                        type="button"
+                        x-show="imageTab === 'url'"
+                        x-cloak
+                        x-on:click="removeMedia()"
+                        aria-label="{{ __('ui.upload.remove_media') }}"
+                        title="{{ __('ui.upload.remove_media') }}"
+                        data-testid="upload-link-clear"
+                        class="absolute inset-e-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-rgPill text-rg-muted transition hover:bg-rg-cardHover hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
+                    >
+                        <x-ui.icon name="x" class="size-4" />
+                    </button>
+                </div>
+                <p class="text-xs text-rg-muted" data-testid="upload-link-hint">{{ __('ui.upload.media_url_hint') }}</p>
+                <div data-testid="field-error-image-url" x-show="!linkReading">
                     <x-input-error :messages="$errors->get('importedImageUrl')" />
                 </div>
-                <template x-if="previewUrl && imageTab === 'url'">
-                    <img :src="previewUrl" alt="{{ __('ui.upload.url_image_alt') }}" decoding="async" class="max-h-48 w-full rounded-rgMedia object-contain" />
-                </template>
             </div>
             @endif
-
-            <div data-testid="field-error-image" class="mt-1">
-                <x-input-error :messages="$errors->get('image')" />
             </div>
+
         </div>
 
         {{-- Author's optional ground-truth answers to the voting questions. The toggle
@@ -391,7 +628,9 @@
         @endif
 
         <div class="flex justify-end">
-            <x-ui.button type="submit" wire:loading.attr="disabled">
+            {{-- Not while the file is still uploading or the link still being read: posting then would
+                 find no picture yet. Closing the form stays open to the author. --}}
+            <x-ui.button type="submit" wire:loading.attr="disabled" x-bind:disabled="formBusy" data-testid="upload-submit">
                 <span wire:loading.remove wire:target="submit">{{ __('ui.upload.submit') }}</span>
                 <span wire:loading wire:target="submit">{{ __('ui.upload.submitting') }}</span>
             </x-ui.button>

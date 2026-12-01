@@ -7,6 +7,9 @@
 // parts of the current address: on the press that wire:navigate acts on
 // (mousedown, Enter) and on the click a new tab or a programmatic click uses.
 // Only the parts the feed reads are kept, never an empty one or the page.
+// The content mode is not among them: a ?mode= is kept as the visitor's
+// choice when the page opens (ContentModePreference), and that applies on
+// every page after it.
 var RG_FEED_PARTS = ['search', 'tag', 'category', 'ratings', 'sort', 'feed']
 
 function rgFeedPartOf(key) {

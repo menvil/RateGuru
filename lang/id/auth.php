@@ -33,6 +33,10 @@ return [
         'action' => 'Daftar',
         'refused' => 'Kami tidak bisa menyelesaikan pendaftaranmu. Coba lagi nanti.',
         'javascript_required' => 'Pemeriksaan keamanan tidak termuat. Aktifkan JavaScript atau muat ulang halaman untuk menyelesaikan pendaftaran.',
+        'age_terms' => 'Saya berusia 18 tahun atau lebih, dan saya menerima :terms dan :privacy.',
+        'age_terms_required' => 'Konfirmasi bahwa Anda berusia 18 tahun atau lebih dan menerima Ketentuan Penggunaan dan Kebijakan Privasi.',
+        'terms_link' => 'Ketentuan Penggunaan',
+        'privacy_link' => 'Kebijakan Privasi',
     ],
 
     'divider' => 'atau',
@@ -52,6 +56,14 @@ return [
         'action' => 'Konfirmasi',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Demi keamananmu, konfirmasi bahwa ini memang kamu: masuk lagi dengan akun yang terhubung ke profilmu.',
+        'continue_with' => 'Lanjutkan dengan :provider',
+        'mismatch' => 'Akun :provider itu bukan akun yang terhubung ke profilmu.',
+        'no_method' => 'Akunmu tidak punya kata sandi dan tidak ada cara masuk yang berfungsi saat ini. Atur kata sandi terlebih dahulu — kami akan mengirimkan tautan lewat email.',
+        'confirmed' => 'Terkonfirmasi. Sekarang kamu bisa melanjutkan.',
+    ],
+
     'verify_email' => [
         'intro' => 'Terima kasih sudah mendaftar! Sebelum mulai, bisakah kamu memverifikasi alamat emailmu dengan mengeklik tautan yang baru saja kami kirimkan? Jika kamu tidak menerima email tersebut, kami akan dengan senang hati mengirimkan yang baru.',
         'link_sent' => 'Tautan verifikasi baru telah dikirim ke alamat email yang kamu berikan saat mendaftar.',
@@ -64,6 +76,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Masuk dengan :provider',
+        'age_terms' => 'Dengan melanjutkan, Anda mengonfirmasi bahwa Anda berusia 18 tahun atau lebih dan menerima :terms dan :privacy.',
         'unavailable' => 'Masuk dengan :provider sedang tidak tersedia.',
         'unavailable_notice' => 'Masuk dengan :provider dinonaktifkan. Jika dulu kamu masuk dengan :provider, buat kata sandi untuk akunmu — kami akan mengirimkan tautannya lewat email.',
         'unavailable_set_password' => 'Buat kata sandi',
@@ -78,5 +91,6 @@ return [
         'provider_already_linked' => 'Akunmu sudah terhubung ke akun :provider lain.',
         'pending_link' => 'Alamat email ini sudah memiliki akun. Masuk seperti sebelumnya — dengan kata sandi atau akun media sosial lain — dan akun :provider kamu akan terhubung secara otomatis.',
         'password_removed' => 'Emailmu sudah dikonfirmasi melalui :provider. Kata sandi yang sebelumnya dibuat untuk alamat email ini telah dihapus — kamu bisa membuat yang baru di profilmu.',
+        'address_unconfirmed' => 'Konfirmasi alamat emailmu terlebih dahulu, lalu hubungkan :provider.',
     ],
 ];

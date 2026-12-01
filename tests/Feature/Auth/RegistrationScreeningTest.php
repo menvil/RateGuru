@@ -276,6 +276,7 @@ it('checks nothing when it is off', function () {
         'email' => 'new@example.com',
         'password' => 'password',
         'password_confirmation' => 'password',
+        'age_terms' => '1',
     ])->assertSessionHasNoErrors();
 
     $this->assertAuthenticated();
@@ -323,6 +324,7 @@ it('shows a refusal on the sign-up inside a game, at the step with the button', 
         'email' => 'new@example.com',
         'password' => 'password',
         'password_confirmation' => 'password',
+        'age_terms' => '1',
         RegistrationFormStamp::FIELD => $stamp[1],
         ScreenRegistrationAction::HONEYPOT_FIELD => 'x',
         '_auth_surface' => 'embedded',
@@ -360,7 +362,7 @@ it('records a sign-up form sent, and nothing refused when the account is made', 
 it('records a taken address and any other mistake in the form as refusals, before the form reaches its controller', function () {
     User::factory()->create(['email' => 'taken@example.com']);
 
-    $visit = signUpFromVisit([...screenedSignUp(), 'email' => 'taken@example.com', 'password' => 'short', 'password_confirmation' => 'short']);
+    $visit = signUpFromVisit([...screenedSignUp(), 'email' => 'taken@example.com', 'password' => 'short', 'password_confirmation' => 'short', 'age_terms' => '1']);
 
     expect($visit)->signup_submitted_at->not->toBeNull()->signup_refused_at->not->toBeNull()
         ->signup_refusals->toBe(SignupRefusal::mask([SignupRefusal::EmailTaken, SignupRefusal::Invalid]));

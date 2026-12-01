@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin;
 
 use App\Actions\Users\UpdateUserAccountAction;
+use App\Enums\ContentRating;
 use App\Enums\ModerationActionType;
 use App\Enums\SocialProvider;
 use App\Enums\UserRole;
@@ -14,12 +15,14 @@ use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Filament\Resources\Users\UserResource;
 use App\Filament\Support\ModerationListFormat;
 use App\Models\Comment;
+use App\Models\MediaAsset;
 use App\Models\ModerationLog;
 use App\Models\Post;
 use App\Models\User;
 use App\Queries\Users\ModerationUsersQuery;
 use App\Queries\Users\UnconfirmedAccountsQuery;
 use App\Queries\Users\UserModerationProfileQuery;
+use Carbon\CarbonInterface;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -193,6 +196,7 @@ final class UserEditor extends Component
         $decision = $profile->statusDecision($person);
         $providers = $profile->providers($person);
         $locale = $person->locale !== null ? config("locales.supported.{$person->locale}.native") : null;
+        $places = $profile->places($person);
 
         return view('livewire.admin.user-editor', [
             'person' => [
@@ -204,7 +208,10 @@ final class UserEditor extends Component
                 'confirmation' => self::confirmation($person),
                 'posts' => number_format(array_sum($posts)),
                 'comments' => number_format($profile->comments($person)),
-                'reports' => number_format(app(ModerationUsersQuery::class)->reportsOnContentOf($person)),
+                'postVotes' => number_format($profile->postVotes($person)),
+                'commentVotes' => number_format($profile->commentVotes($person)),
+                'reportsFiled' => number_format($profile->reportsFiled($person)),
+                'reportsReceived' => number_format(app(ModerationUsersQuery::class)->reportsOnContentOf($person)),
                 'since' => $decision === null
                     ? 'Since joining'
                     : 'Since '.ModerationListFormat::when($decision->created_at).($decision->moderator !== null ? ' by '.$decision->moderator->name : ''),
@@ -214,6 +221,9 @@ final class UserEditor extends Component
                     ...array_map(fn (string $provider): ?string => SocialProvider::tryFrom($provider)?->label(), $providers),
                 ])) ?: 'None',
                 'language' => is_string($locale) ? $locale : 'Not chosen',
+                'signupPlace' => self::place($places['signup']),
+                'visitPlace' => self::place($places['visit']),
+                'lastSeen' => $person->last_seen_at?->format('d M Y, H:i') ?? 'Not seen yet',
                 'postsBreakdown' => implode(' · ', array_filter([
                     $posts['published'] > 0 ? number_format($posts['published']).' published' : null,
                     $posts['pending'] > 0 ? number_format($posts['pending']).' pending' : null,
@@ -328,8 +338,11 @@ final class UserEditor extends Component
         $subject = match ($log->target_type) {
             Post::class => 'Post #'.$log->target_id,
             Comment::class => 'Comment #'.$log->target_id,
+            MediaAsset::class => 'Picture #'.$log->target_id,
             default => null,
         };
+        $metadata = $log->getAttribute('metadata');
+        $rated = is_array($metadata) && is_string($metadata['to_rating'] ?? null) ? ContentRating::tryFrom($metadata['to_rating']) : null;
 
         [$icon, $tone, $title] = match ($log->action) {
             ModerationActionType::BanUser => ['ban', 'danger', 'Banned'],
@@ -343,6 +356,7 @@ final class UserEditor extends Component
             ModerationActionType::HidePost, ModerationActionType::HideComment => ['eye-off', 'danger', $subject.' hidden'],
             ModerationActionType::RestorePost, ModerationActionType::RestoreComment => ['eye', 'default', $subject.' restored'],
             ModerationActionType::FinalizePostRemoval, ModerationActionType::FinalizeCommentRemoval => ['lock', 'danger', 'Removal of '.Str::lower((string) $subject).' finalized'],
+            ModerationActionType::RateContent => ['image', 'default', $subject.($rated !== null ? ' marked '.$rated->label() : ' rated')],
         };
 
         $isAboutThePerson = $subject === null;
@@ -394,6 +408,31 @@ final class UserEditor extends Component
         abort_if($person === null, 404);
 
         return $person;
+    }
+
+    /**
+     * A place as a row of Account shows it: where, and when for a visit; then the address while it is kept, how
+     * many other accounts share it with the way to them, or that it is known only from the visits recorded. The way
+     * to the others searches the address's hash, never the address: an address in a link would land in browser
+     * histories and server logs.
+     *
+     * @param  ?array{country: ?string, city: ?string, ip: ?string, hash: ?string, at: ?CarbonInterface, fromVisits: bool, others: int}  $place
+     * @return array{where: string, when: ?string, ip: ?string, others: ?string, othersUrl: ?string, fromVisits: bool}
+     */
+    private static function place(?array $place): array
+    {
+        if ($place === null) {
+            return ['where' => 'Unknown', 'when' => null, 'ip' => null, 'others' => null, 'othersUrl' => null, 'fromVisits' => false];
+        }
+
+        return [
+            'where' => ModerationListFormat::place($place['country'], $place['city']),
+            'when' => $place['at']?->format('d M Y, H:i'),
+            'ip' => $place['ip'],
+            'others' => $place['others'] > 0 ? Str::plural('other account', $place['others'], prependCount: true).' from this IP' : null,
+            'othersUrl' => $place['others'] > 0 && $place['hash'] !== null ? ListUsers::getUrl(['q' => $place['hash']]) : null,
+            'fromVisits' => $place['fromVisits'],
+        ];
     }
 
     /**

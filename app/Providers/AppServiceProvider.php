@@ -30,17 +30,23 @@ use App\Services\Media\GdImageVariantProcessor;
 use App\Services\Media\ImageIngestor;
 use App\Services\Media\ImageVariantProcessor;
 use App\Services\Media\MediaStorage;
+use App\Services\Media\MediaToolRunner;
 use App\Services\Media\MediaUrlResolver;
+use App\Services\Media\ProcessMediaToolRunner;
 use App\Support\Auth\DisposableDomainList;
+use App\Support\Auth\RecordMemberPlaceOnSignIn;
 use App\Support\Auth\RememberSessionGenerationOnLogin;
 use App\Support\Auth\SendConfirmationMailOnSignUp;
 use App\Support\Auth\SocialProviderAvailability;
 use App\Support\Feed\FeedAddress;
+use App\Support\Feed\SyncContentModeOnSignIn;
 use App\Support\Games\Play\ClaimGameAttemptsOnSignIn;
 use App\Support\Games\Play\GameVisitorResolver;
 use App\Support\Geo\GeoDatabaseLocator;
 use App\Support\Geo\GeoLookup;
 use App\Support\Geo\MmdbGeoLookup;
+use App\Support\Geo\MmdbNetworkLookup;
+use App\Support\Geo\NetworkLookup;
 use App\Support\Import\Dns\DnsHostResolver;
 use App\Support\Import\Dns\HostResolver;
 use App\Support\Import\ImportHttpTransport;
@@ -110,6 +116,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(MediaUrlResolver::class, FilesystemMediaUrlResolver::class);
         $this->app->singleton(ImageIngestor::class, GdImageIngestor::class);
         $this->app->singleton(ImageVariantProcessor::class, GdImageVariantProcessor::class);
+        $this->app->singleton(MediaToolRunner::class, ProcessMediaToolRunner::class);
 
         $this->app->singleton(HostResolver::class, DnsHostResolver::class);
         $this->app->singleton(ImportHttpTransport::class, PinnedImportHttpTransport::class);
@@ -130,7 +137,13 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(GeoDatabaseLocator::class, fn (): GeoDatabaseLocator => new GeoDatabaseLocator((string) config('geo.directory')));
         $this->app->scoped(GeoLookup::class, fn ($app): GeoLookup => new MmdbGeoLookup(
             $app->make(GeoDatabaseLocator::class),
-            TrafficSetting::current()->geo_edition,
+            TrafficSetting::current()->cityEdition(),
+            $app->make(PublicIpClassifier::class),
+            $app->make(DomainLogger::class),
+        ));
+        // The networks' database and lists beside it, scoped the same way.
+        $this->app->scoped(NetworkLookup::class, fn ($app): NetworkLookup => new MmdbNetworkLookup(
+            $app->make(GeoDatabaseLocator::class),
             $app->make(PublicIpClassifier::class),
             $app->make(DomainLogger::class),
         ));
@@ -165,6 +178,8 @@ class AppServiceProvider extends ServiceProvider
         // has just made its own (docs/architecture/traffic.md, "Accounts").
         Event::listen([Registered::class, Login::class], AttributeAccountOnSignIn::class);
         Event::listen(Verified::class, ConfirmAttributionOnVerified::class);
+        Event::listen([Registered::class, Login::class], RecordMemberPlaceOnSignIn::class);
+        Event::listen([Registered::class, Login::class], SyncContentModeOnSignIn::class);
         // A moment of a play becomes its visit's mark, conversion and
         // postbacks, inside the game action's own transaction.
         Event::listen(GameMilestoneReached::class, RecordGameMilestoneOnVisit::class);

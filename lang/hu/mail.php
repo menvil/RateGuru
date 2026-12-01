@@ -33,6 +33,13 @@ return [
         'body' => 'Üzenet',
     ],
 
+    'email_changed' => [
+        'subject' => 'Megváltozott az e-mail-címed itt: :site',
+        'line' => 'A(z) :site fiókod e-mail-címe erre változott: :email.',
+        'not_you' => 'Ha nem te voltál, jelentkezz be, és azonnal változtasd vissza. Ha nem tudsz bejelentkezni, írj nekünk: :contact',
+        'action' => 'Profil megnyitása',
+    ],
+
     'social' => [
         'account' => ':provider-fiók: :email',
         'action' => 'Kapcsolt fiókok áttekintése',

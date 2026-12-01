@@ -14,6 +14,8 @@ return [
     'followers' => '粉丝',
     'following' => '关注',
     'no_posts' => '暂无已发布的帖子',
+    'processing_videos' => '处理中的视频',
+    'processing_video' => '处理中',
     'no_posts_description' => '该用户尚未发布任何帖子。',
     'no_activity' => '暂无动态',
     'activity_private' => '该用户的动态不公开。',
@@ -33,6 +35,7 @@ return [
         'title' => '个人资料信息',
         'description' => '更新您账号的个人资料信息和电子邮箱地址。',
         'email_unverified' => '您的电子邮箱地址尚未验证。',
+        'email_changed_meanwhile' => '您的电子邮箱地址已在另一个标签页或会话中更改。请先重新加载页面查看，再保存。',
         'resend_verification' => '点击此处重新发送验证邮件。',
         'verification_sent' => '新的验证链接已发送到您的电子邮箱地址。',
     ],
@@ -75,5 +78,6 @@ return [
         'unavailable' => ':provider 登录目前已关闭。',
         'not_connected_error' => ':provider 未关联到您的账号。',
         'last_method_error' => ':provider 是您登录账号的唯一方式。请先设置密码或关联其他账号。',
+        'confirm_email_first' => '请确认您的电子邮箱地址，以便关联 Google 或 Facebook。',
     ],
 ];

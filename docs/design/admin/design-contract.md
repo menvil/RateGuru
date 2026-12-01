@@ -655,9 +655,10 @@ settings (`manage-project-settings`), the boundary Languages uses.
   the same figures Languages shows for it, whatever the filters show — kept current as rows are saved.
 - **Filters in the browser.** The toolbar (TBL-02) has the clearable search (“Search source, key or translation”:
   English text, the content's name, its field, its keys and the stored and drafted translation), Section (FRM-10, with
-  each section's missing count) and Missing only / All (FRM-08), and the result count. They run over the units
-  already on the page — a bounded list — and send nothing to the server; the URL keeps them with replaceState
-  (`q`, `section`, `mode=missing`), and a value the page does not know is dropped.
+  each section's missing count), Game (FRM-10, each game whose texts are listed, with its missing count; shown only
+  when a game's texts are listed) and Missing only / Needs update / All (FRM-08), and the result count. They run over
+  the units already on the page — a bounded list — and send nothing to the server; the URL keeps them with
+  replaceState (`q`, `section`, `game`, `mode`), and a value the page does not know is dropped.
 - **Rows** (`240px minmax(0,1fr) minmax(0,1fr)`): the item (section badge, entity, field, mono key, constraint
   chips — “Max 80”, “Single line” or “Multiline”, each placeholder — and Context), the English reference in a
   sunken box with its length and Edit source ↗ to the editor of its English text, and the target field — an input
@@ -754,8 +755,18 @@ settings (`manage-project-settings`), the boundary Languages uses.
   Typing in a generated suggestion makes it an ordinary edit, saved as typed and left out of Save all generated;
   saving it lets the server's copy go. Discard and Discard generated let suggestions go on the server too; if
   the server cannot be told, the draft stays.
-- **Not in this step.** No review states and no translation history; source fingerprints exist only to keep a
-  generated suggestion from outliving the English it was made from, and go with it.
+- **Not in this step.** No review states and no translation history. A source fingerprint is kept with every
+  saved translation (`project_translation_sources`): it keeps a generated suggestion from outliving the English it
+  was made from, and tells an outdated translation — one made from English since changed — apart.
+- **English changed.** An outdated row has the warning badge “English changed · update”, the note “Made from older
+  English. Visitors see it until you save.”, Update with AI, and Save without an edit. Under the English, “Changed
+  since it was translated”: each changed sentence whole, the words taken out struck through (danger tones), the
+  words put in marked (success tones), every changed word of an edit marked; a long text — more than two sentences —
+  lists the first six, counts the rest, says “A long text: read the whole translation again, since a change can
+  alter the sentences around it.” and keeps the old English in full behind “The old English in full”.
+- **Elsewhere.** Languages shows “n to update” under a language's missing count, linking to Needs update in that
+  language; Categories, Tags and Rating groups show “Translations to update” beside
+  their figures while any of their texts' translations need one, linking to Needs update on the section.
 
 **Translation field states (DOM-01)** — they must never look alike:
 
@@ -1000,8 +1011,13 @@ through `SaveProjectSettingsAction`. Static pages are its last tab; they have no
   settings saved. Visitors see the changes on their next page load.”
 - **Site identity and Object labels (LAY-02):** each English text (FRM-02, the description FRM-03 counted to its
   translation limit) with what it is used for and “Differs from preset · “…”” while it does; in the card's sunken
-  footer which offered languages miss which texts — “Translations: Русский complete · Български missing the
-  description.” — and Translate into Translation Center on the first missing one. Beside the card, “Where visitors
+  footer which offered languages miss which texts, and which have a translation to update since its English
+  changed — “Translations: Русский complete · Български missing the description · to update in Deutsch.” — with
+  Translate into Translation Center on the first missing one and Update on the first to update. One line however
+  many languages are offered: past three, the languages missing a text or with one to update are named three at most
+  and the rest counted (“missing in Русский, Deutsch, Français and 17 more”), and the complete ones only counted
+  (“5 languages complete”). Static pages say the same of each page's title and content, and the list of pages says
+  “n to update” of a page with nothing missing and a translation to update. Beside the card, “Where visitors
   see it”: the site header, the feed's title and count and a post's links drawn from the draft as it is typed.
 - **Defaults:** Default theme (System, Light, Dark) and Default sort (Hot, New, Top), each a segmented control
   (FRM-08) with an icon per option and what the chosen one means under it.
@@ -1068,10 +1084,11 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
   “Step n of 4” and Continue — on the last step Review and confirm — in a footer kept at the foot of the window;
   moving between them saves nothing and loses nothing, and none is locked by an incomplete draft. Continue waits
   only while a photo is on its way, saying “Wait for the photo to finish uploading.”
-  - **Image:** nothing waits for Save. While there is no photo, its sources (FRM-08): Upload — Upload image, or a
-    file dropped on the drop zone, the limit read from `uploads.images.max_kilobytes` —, From link — a direct link
-    to an image — and From social post — a public post's link, with the sites read directly (Instagram, X,
-    Facebook, Pinterest) and the one the link is for marked. A file is previewed at once in place of the
+  - **Image:** nothing waits for Save. While there is no photo, one block takes it, as the site's own upload form
+    does, with no source to switch to first (FRM-08): the drop zone — Upload image, or a file dropped on it, the
+    limit read from `uploads.images.max_kilobytes` — and under it, after “or paste a link”, one field for any link:
+    a direct link to an image is taken as it is, a public post's or a page's link gives its picture, with the sites
+    read directly (Instagram, X, Facebook, Pinterest) and the one the link is for marked. A file is previewed at once in place of the
     sources, which stay out of the way until it is stored, uploaded (“Uploading photo…” with its progress),
     stored (“Processing photo…”) and analysed, its preview kept until the saved photo has loaded in its place so
     the photo never blinks out; a link is imported (“Importing
@@ -1378,7 +1395,10 @@ games' actions (`docs/architecture/games.md`); the operator guide is `docs/admin
   Preview (Preview as Anonymous or Logged in; Theme Dark or Light, kept from step to step; the step in an iPhone from
   the flow as it stands, unsaved edits included; Open full preview).
 - **Versions:** a content set and a flow, the checks (rounds, results, flow) and Publish Vn — asked first, with
-  “take over Vm's traffic” as an option; the note when the set or flow, or a translation of it, changed since the
+  “take over Vm's traffic” as an option; under the checks a warning notice (never a hold) when the texts the version
+  would freeze are not all translated: a line per offered language, “Russian: 3 missing · 1 needs an update”, each
+  figure a link to Translation Center narrowed to the game and to Missing only or Needs update, and the languages
+  named again in the publish dialog; the note when the set or flow, or a translation of it, changed since the
   newest version made from them, naming the changes as the notice under the tabs does; the versions with their set, flow, rounds, traffic, attempts, publisher and
   Preview, Retire and Restore (retired versions behind Show archived).
 - **Traffic:** per audience — anonymous visitors and logged-in players — the shares of the active versions (FRM-05,
@@ -1477,9 +1497,10 @@ start. The architecture is `docs/architecture/analytics.md`; the operator guide 
   first six with “+18% vs the previous 30 days”; the acquisition funnel of eight steps with Of previous and Of
   visitors and See an example journey; Visitors per hour, day or week as bars with their markers, on a scale of round
   values, with a readout line of the busiest bar or the one pointed at, tapped or arrowed to; Traffic sources
-  (Source · medium, group badge, Attribution basis, Visitors, Started, Completed, Registered, Activated; Sort; a row
-  filters the page, the chosen one sunken; Other referrals; All sources); Referral performance; Data notes; Tracking
-  with Tracking settings.
+  (Source · medium, group badge, Attribution basis, Visitors, Started, Completed, Registered, Activated, Human-like; Sort; a row
+  filters the page; while a source or a campaign is chosen, titled All traffic sources, the source the page is narrowed
+  to lit — info background, a bar at its start — and the other rows set back to 45 % until pointed at; Other referrals;
+  All sources); Referral performance; Data notes; Tracking with Tracking settings.
 - **Site engagement:** the scope line; nine cards, each with its unit as a pill (Visitors, Actions, Accounts) and the
   change against the window before but Unique post viewers; Website funnel; Compare sources (sides A and B, each a
   choice of the six biggest sources); Content engagement (Post as `#id`, views, viewers, votes, comments, engagement,
@@ -1550,13 +1571,14 @@ Deviations from the fifth delivery for Experiments and Analytics, each for the r
 | Hidden Site and Language filters; Tablet; Demo data; € | none; mobile and desktop; $ | one deployment is one brand; a browser's language is kept 90 days; the owner's decisions; a prototype artefact |
 | Sources as “Name · medium” from a tag dictionary; Instagram and Google Ads found automatically by fbclid and gclid | a key of network and class of traffic — tagged and untagged traffic of a network one row, its paid traffic another (Google Ads beside Google); a paid source by its `rg_src` link; an unknown site by its domain, folded into Other referrals | a person counts once per source; a click ID without spend gives neither a price nor a postback |
 | A campaign silently wins over the source; the campaign list never narrows | both apply together; the list narrows to the source's campaigns; choosing another source drops a campaign that isn't its | a filter is never silently ignored |
+| Overview's Traffic sources: the chosen source's row sunken | while a source or a campaign is chosen, “All traffic sources”: every source still, the one the page is narrowed to — a paid campaign's own too — lit and listed (in the last place when past the ten biggest), the rest set back | the table never narrows, so the chosen source reads against all the others; campaigns and creatives are on the Campaigns tab |
 | A tab ignores a filter without saying so; Landings ignore the source and campaign, Geography the campaign | Games and Retention say so; Landings and Geography read every filter | honest filters; one population, by the session's entry |
 | Registration and activation of every visitor; “Rates use unique visitors”, “{x}% of visitors” | of new visitors; “Start rate uses visitors; registration and activation use new visitors”, “{x}% of new visitors”, “Registered · of new visitors” | a known visitor can't make a new account |
 | A registration rate marked below 4.5 % | below two thirds of the table's rate, from 30 new visitors | an absolute line depends on the site |
 | Funnel: Result viewers, Registration CTA clicks, Registration starts | Reached the goal, Saw the sign-up form, Signed up; Site engagement's Registration funnel adds what opened the sign-in dialog, the registration form seen and the sign-up started (the email form sent, or Google or Facebook) | the milestones a visit records — a few named steps of registration, never a record of every click |
 | Source rows add up to the total | a person in every source they came from; the total counts each person once | people, not visits |
 | Referral: share links generated, valid codes | Share clicks, Results shared, Visits from shared results and how far they went | shared links carry no code |
-| Data notes: consent, blocked events, duplicates, “Ad spend isn't connected” | Unattributed, Crawlers and previews, Pages that never ran, Spend — the spend no visit took included, as Traffic sources counts it | what the application records |
+| Data notes: consent, blocked events, duplicates, “Ad spend isn't connected” | Unattributed, Crawlers and previews, Pages that never ran, Opened in the background, never seen, Automated browsers, From datacenters, Spend — the spend no visit took included, as Traffic sources counts it | what the application records |
 | Demo chart markers | a version published, a paid campaign's first click, a comparison started (a split named by its scope); at most six | what is recorded |
 | The chart as the screen draws it | the screen's own bars (`rg-admin-analytics__bars`), as Translation AI's | the kit reference names no chart, and the frozen kit takes one only through a reviewed design change |
 | Advertising cost data with four modes; the ExoClick settings drawer | “Where spend comes from”, read only; Settings opens the source's editor | demo modes; a source's settings live in Traffic sources |
@@ -1579,7 +1601,10 @@ Campaigns, Value, Spend, Sources and Logs, each read once the page is in a brows
 Add source. Editors — a source, a campaign — are OVL-02 drawers with a draft saved by their footer. Sources →
 Tracking holds Record visits, then Record site visits as a row under it, off on a new installation and on only
 while Record visits is — what Growth → Analytics reads the whole site's visitors from, changing nothing on this
-page — and Send postbacks.
+page — then Record what visitors see and do as a row under it the same way (landing pages measure whether they
+were on screen and used, and what contradicts the browser; off until the privacy page says so), and Send
+postbacks. Below the IP database a networks line names the networks' database build, the hosting and VPN
+networks and Private Relay ranges it holds, any last error, and DB-IP's credit.
 
 Deviations from the fifth delivery, each for the reason given:
 
@@ -1689,7 +1714,7 @@ resource keeps the route, the navigation item — with the open reports, warning
   the report's id; Type (All, Posts, Comments, People) as a filter dropdown (FRM-10); “n reports”.
 - **Docked or over the list:** where the main column leaves 1048 for the list, the open report's chain docks
   beside it as the 448 panel, sticky as the page scrolls, and the list condenses to Target · Reason · reporter ·
-  Status · Created — opened wide with nothing chosen, the first report opens. Otherwise the list keeps Type ·
+  Status · Created; no report opens by itself, so the page opens on the full list. Otherwise the list keeps Type ·
   Target · Reason · Reporter · Status · Created · Actions (Resolve and Ignore on an open report, Open details),
   scrolling inside its card, and the chain floats over it on the right, 472 wide with its card's shadow. A report's
   target opens its chain; the report is in the address (`?report=2284`).
@@ -1728,9 +1753,12 @@ editor — or the list on them where they are not the viewer's to edit.
   (`?suspicious=1`): shadowbanned, or with reported posts or comments.
 - **Table (TBL-01):** the avatar, the username — which opens the person's editor for whoever may edit it — the name
   and when they joined, to the minute; the email address (“Removed on deletion” for a deleted account), with “Not
-  confirmed” under an address nobody confirmed (never a persona’s); the role, staff as an
-  outline badge; the status (STS-01); trust as a two-step bar and its word (Trusted, Not trusted); posts; the
-  reports on their posts and comments (STS-02); Edit and the row menu.
+  confirmed” under an address nobody confirmed (never a persona’s); Location — the flag, city and country the
+  account was made from, and under it “Last visit: …” with its day when the latest visit started somewhere else; the
+  role, staff as an outline badge; the status (STS-01); trust as a two-step bar and its word (Trusted, Not trusted); posts,
+  post votes, comments, comment votes and reports filed; the reports on their posts and comments (STS-02, “Reports
+  received”); Edit and the row menu. As the card narrows the less needed columns give way — reports filed, role,
+  comment votes, trust, post votes, comments, posts, then Location — before the card scrolls sideways.
 - **Row menu (TBL-04):** the person, their status and trust as its caption; Edit user, View posts (the Posts list
   on them), then Mark trusted, Restore access, Limit, Shadowban and Ban as their status allows — each unavailable
   one kept with why: “This is your account”, “Administrators can’t be sanctioned”, “Administrators only”, “Already
@@ -1742,8 +1770,9 @@ editor — or the list on them where they are not the viewer's to edit.
   actions and dialogs are in the person's editor, the dialogs over it; Undo is the list's, which shows the change
   in its row and in the drawer.
 - **A person's editor (OVL-02, 680):** a row's Edit or username opens it, the address saying on whom
-  (`?user=12`); titled with the username, the name and when they joined under it, then stats Posts, Comments and
-  Reports (on their content).
+  (`?user=12`); titled with the username, the name and when they joined under it, then stats Posts, Post votes,
+  Comments, Comment votes (the votes they cast, up and down), Reports filed (by them) and Reports received (on
+  their content) — on a phone two to a row.
 - **The draft (NAV-02):** Profile — Name, Username (“Public as @name”), Email (a new address has to be confirmed
   again); Role & trust — Role as a segmented control (FRM-08) with what it allows, Trust as radio cards (FRM-09):
   Not trusted, Trusted; Password — a new one, shown or hidden, empty to keep the current one. The drawer's footer
@@ -1752,7 +1781,9 @@ editor — or the list on them where they are not the viewer's to edit.
   Edit in Content Studio and Close.
 - **Where they stand:** Status — the badge, since when and by whom (the decision that set it, with its reason),
   that status is changed only by a moderation action, and those actions; Account — sign-in methods, language,
-  joined (to the minute), the email address confirmed and when — or not, and for an account the cleanup of
+  joined (to the minute), Signed up from and Last visit (when it started) — the flag, city and country, the IP
+  address while Project settings keep them, “N other accounts from this IP” leading to the list searched for it, or
+  “From the visits recorded” for an account made before places were kept — and Last seen, the email address confirmed and when — or not, and for an account the cleanup of
   unconfirmed accounts removes, when it does — posts by status; Moderation history (DOM-02) — the moderation of the person and of their posts and
   comments, newest first, then when the account was created.
 - **Access:** moderators see the list; editing an account and every moderation action are an administrator's,
@@ -1888,6 +1919,7 @@ checks the files of the one asset it shows. The page keeps its route, its naviga
 | Report ids | “R-2284”, the target's “P-48090” | “Report #2284”, the target's “#48090” (“@name” for a person) | the ids as stored, as the other lists show them |
 | Report targets | posts and comments | posts, comments and people, with Type: People | a person can be reported, and their report reads as their chain |
 | Report order | oldest first in every tab | Open oldest first; Resolved, Ignored and All newest first | the queue waits oldest first, and a closed report is looked up by when it came in |
+| The first report's chain open on arrival | nothing open until a report is chosen (a click, J or K, or `?report=`); closing one still opens the next open one | no admin row or panel opens by itself, the owner's decision |
 | Hide target reasons | “Shared with the author.”; pet-specific chips | “Stored in the moderation log.”; the reasons visitors report with | a hide's reason is not sent to the author |
 | Ban reasons | Repeated spam, Harassment, Animal sale, Ban evasion | Repeated spam, Harassment, Scam, Ban evasion | for a project about anything |
 | What a ban does | “Signs them out everywhere and blocks sign-in.” | “They can still sign in, browse and manage their account.”, and no new posts, comments, votes, reports or follows | a ban stops participation and never locks anyone out of their account (docs/architecture/user-lifecycle.md) |
@@ -1927,7 +1959,7 @@ checks the files of the one asset it shows. The page keeps its route, its naviga
 | Publications & plans figures | Total publications, Drafts, Scheduled, Published | Total plans, Drafts, With image, With author | the figures a plan's own row counts; what ran is the Action queue's |
 | Publications & plans columns and states | Date · launch, Comments; Scheduled, Publishing, Published, Plan running, Error; Open plan, Unschedule, View errors, View post | Image, Publication date and Last updated; the plan's own status — Draft, Approved, Running, Completed, Cancelled; Edit draft and Delete draft, or Open | how a plan runs is shown on its Publication step and in the Action queue; Unschedule is Stop remaining actions there, never back to a draft |
 | Publication editor footer | Back, Step n of 4, Continue, and Review and confirm on the last step | the same, Review and confirm disabled while the approval preflight finds anything and held back with anything unsaved on the page, each said in the footer; Continue waits only for a photo on its way | approval publishes the plan as it is saved, and only once nothing stops it; no step is locked by an incomplete draft |
-| Image sources | Upload, From link and From social post, “up to 20 MB”, Re-run analysis | the same three, the limit `uploads.images.max_kilobytes` sets, a link imported once it is complete instead of Load image or Import image, and the sites the importer reads directly marked; Re-run analysis or Try again after the first analysis, which starts by itself | the upload limit is the site's; a social post's image is found by the site's own import (`ImportFromUrlAction`), which reads four sites directly and any other public page by its preview image |
+| Image sources | Upload, From link and From social post, “up to 20 MB”, Re-run analysis | the prototype's three sources as one block — the drop zone and, after “or paste a link”, one field that tells a file from a post itself, no source switch — the limit `uploads.images.max_kilobytes` sets, a link imported once it is complete instead of Load image or Import image, and the sites the importer reads directly marked; Re-run analysis or Try again after the first analysis, which starts by itself | the upload limit is the site's; a social post's image is found by the site's own import (`ImportFromUrlAction`), which reads four sites directly and any other public page by its preview image |
 | Post texts | Tone of new variants, 10 titles, 10 descriptions, Generate 10 more and a Generate of its own on each column, the first set written on entering the step; Final description up to 500 | one Generate for both columns, in the Context card, and nothing written until it is pressed; the newest batch shown, each earlier one kept on the server but no longer in view; Final description up to 2,000 | a batch is one paid request for both columns, asked for only by Generate, and kept on the server so reopening the draft shows it again without another; a post's description takes 2,000 characters |
 | Tones and the author's voice | five tones, on the Post step only; suggestions with no author; Discussion settings without a tone | a sixth tone, Spicy / Adult humour, never chosen at first; the same six in Discussion settings, the tone the last whole tree was asked in chosen on opening; the suggestions written in the saved author's voice, said under Author’s voice, Generate saving the draft first while another author is chosen | adult humour is a mood an administrator chooses, never the default, and never a statement about anyone's age; a post's texts appear under its author's name, so they are written as the author writes |
 | Post author picker | Editorial accounts, Users and Personas, Pick random | living personas, searched on the server | a plan's author is a persona and nothing else |

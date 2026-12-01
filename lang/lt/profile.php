@@ -14,6 +14,8 @@ return [
     'followers' => 'Sekėjai',
     'following' => 'Sekama',
     'no_posts' => 'Paskelbtų įrašų dar nėra',
+    'processing_videos' => 'Apdorojami vaizdo įrašai',
+    'processing_video' => 'Apdorojama',
     'no_posts_description' => 'Šis naudotojas dar nepaskelbė jokių įrašų.',
     'no_activity' => 'Veiklos dar nėra',
     'activity_private' => 'Šio naudotojo veikla privati.',
@@ -33,6 +35,7 @@ return [
         'title' => 'Profilio informacija',
         'description' => 'Atnaujinkite paskyros profilio informaciją ir el. pašto adresą.',
         'email_unverified' => 'Jūsų el. pašto adresas nepatvirtintas.',
+        'email_changed_meanwhile' => 'Jūsų el. pašto adresas buvo pakeistas kitame skirtuke ar seanse. Prieš išsaugodami įkelkite puslapį iš naujo, kad jį pamatytumėte.',
         'resend_verification' => 'Spustelėkite čia, kad patvirtinimo laiškas būtų išsiųstas dar kartą.',
         'verification_sent' => 'Nauja patvirtinimo nuoroda išsiųsta jūsų el. pašto adresu.',
     ],
@@ -75,5 +78,6 @@ return [
         'unavailable' => 'Prisijungimas per :provider šiuo metu išjungtas.',
         'not_connected_error' => ':provider nesusietas su jūsų paskyra.',
         'last_method_error' => ':provider yra vienintelis būdas prisijungti prie jūsų paskyros. Pirmiausia nustatykite slaptažodį arba susiekite kitą paskyrą.',
+        'confirm_email_first' => 'Patvirtinkite savo el. pašto adresą, kad galėtumėte susieti Google arba Facebook.',
     ],
 ];

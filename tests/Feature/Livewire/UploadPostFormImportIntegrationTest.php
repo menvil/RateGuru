@@ -2,6 +2,7 @@
 
 use App\Actions\Import\StoreImportedImageAction;
 use App\Livewire\Feed\UploadPostForm;
+use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Models\User;
 use App\Support\Import\ImportHttpTransport;
@@ -41,23 +42,18 @@ it('switches to upload mode when applying import preview', function () {
         ->assertSet('activeTab', 'upload');
 });
 
-it('upload form has import tab option', function () {
-    $user = User::factory()->create();
-
-    Livewire::actingAs($user)
+it('takes a file or a link in one block, with no tabs to switch between', function () {
+    Livewire::actingAs(User::factory()->create())
         ->test(UploadPostForm::class)
-        ->assertSee('data-testid="image-tab-url"', false);
+        ->assertSeeHtml('data-testid="upload-media-input"')
+        ->assertSeeHtml('data-testid="upload-image-dropzone"')
+        ->assertSeeHtml('data-testid="upload-image-url-input"')
+        ->assertSee(__('ui.upload.or_paste_link'))
+        ->assertDontSeeHtml('data-testid="image-tab-file"')
+        ->assertDontSeeHtml('data-testid="image-tab-url"');
 });
 
-it('upload form has upload tab option', function () {
-    $user = User::factory()->create();
-
-    Livewire::actingAs($user)
-        ->test(UploadPostForm::class)
-        ->assertSee('data-testid="image-tab-file"', false);
-});
-
-it('submit downloads importedImageUrl before validation and creates post', function () {
+it('submit checks the form, downloads importedImageUrl and creates post', function () {
     $user = User::factory()->create();
     $fakeImage = UploadedFile::fake()->image('imported.jpg', 100, 100);
 
@@ -78,62 +74,45 @@ it('submit downloads importedImageUrl before validation and creates post', funct
         ->assertDispatched('post-uploaded')
         ->assertDispatched('toast', message: __('ui.upload.success_published'))
         ->assertHasNoErrors();
+
+    // The link it was taken from stays on the file, for moderators to open.
+    expect(Post::query()->where('title', 'Imported Dish')->sole()->imageAsset->takenFrom())->toBe('https://example.com/image.jpg');
 });
 
-it('cleans up the imported temp file even when post creation fails validation, clears the stale image, and re-downloads on a corrected retry', function () {
+it('reads nothing from the link while the rest of the form is refused, and cleans up a download its picture then fails', function () {
     // Called as a direct method on a resolved instance, not through
     // Livewire::test()->call(): the component's own validate() call, on a
     // raw UploadedFile assigned outside Livewire's normal ->set() upload
     // handling (exactly what download() returns), can't be snapshotted by
     // Livewire's own request/response cycle once it fails -- an unrelated,
-    // pre-existing WithFileUploads limitation, not something this test is
-    // about. Calling submit() directly sidesteps that snapshot step
-    // entirely while still exercising the exact same finally-block cleanup
-    // logic a real failed submission would run.
+    // pre-existing WithFileUploads limitation. Calling submit() directly
+    // exercises the same finally-block cleanup a real failed submission runs.
     $user = User::factory()->create();
     $this->actingAs($user);
 
-    $firstFakeImage = UploadedFile::fake()->image('imported.jpg', 100, 100);
-    $secondFakeImage = UploadedFile::fake()->image('imported-retry.jpg', 100, 100);
+    // Wider than any picture may be: refused only once it is downloaded.
+    $tooWide = UploadedFile::fake()->image('imported.jpg', (int) config('uploads.images.max_width', 6000) + 1, 10);
 
     $mock = $this->mock(StoreImportedImageAction::class);
-    $mock->shouldReceive('download')
-        ->twice()
-        ->andReturn($firstFakeImage, $secondFakeImage);
-    $mock->shouldReceive('cleanup')
-        ->once()
-        ->with($firstFakeImage);
+    $mock->shouldReceive('download')->once()->andReturn($tooWide);
+    $mock->shouldReceive('cleanup')->once()->with($tooWide);
 
     $form = app(UploadPostForm::class);
     $form->mount();
     $form->title = ''; // fails the "required|min:3" rule
     $form->importedImageUrl = 'https://example.com/image.jpg';
 
-    try {
-        $form->submit();
-    } catch (ValidationException) {
-        // Expected -- title is blank. The mock's ->once() expectation on
-        // cleanup() is what this test is actually verifying.
-    }
+    // A blank title: refused before the link is read at all.
+    expect(fn () => $form->submit())->toThrow(ValidationException::class);
+    $mock->shouldNotHaveReceived('download');
 
-    // The now-deleted file must not linger on the component -- a retry
-    // needs $this->image === null to trigger a fresh download instead of
-    // trying to reuse a path cleanup() already removed. The URL itself is
-    // preserved so that fresh download has something to fetch.
-    expect($form->image)->toBeNull()
-        ->and($form->importedImageUrl)->toBe('https://example.com/image.jpg');
-
-    // Correct the title and retry: this must re-download (proving the
-    // mock's ->twice() download() expectation) and clean up the *new*
-    // file this time (the ->once()->with($firstFakeImage) expectation on
-    // cleanup() above already fully accounts for the first file; asserting
-    // no exception here is enough to prove the second submission proceeds
-    // past image handling instead of erroring on a stale reference).
+    // A title, and a picture its own rules refuse: downloaded, refused, and
+    // the temp file cleaned up — the link kept for a corrected retry.
     $form->title = 'Imported Dish';
 
-    expect(fn () => $form->submit())->not->toThrow(ValidationException::class);
-
-    $mock->shouldHaveReceived('cleanup')->with($secondFakeImage)->once();
+    expect(fn () => $form->submit())->toThrow(ValidationException::class);
+    expect($form->image)->toBeNull()
+        ->and($form->importedImageUrl)->toBe('https://example.com/image.jpg');
 });
 
 it('fetches nothing from the kept link while url imports are switched off', function () {

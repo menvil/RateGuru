@@ -24,7 +24,9 @@ Growth → Traffic sources (`/admin/traffic-sources`), for active administrators
    (its note at the top of the editor) and save.
 4. Campaigns → Get the link: choose the source and a game, paste the link as
    the target URL of the network's campaigns. Check a link reads a pasted link
-   the way the server reads a click.
+   the way the server reads a click, and says so when its page takes no paid
+   click — anything but a game or one of the site's own pages, such as a
+   password page.
 5. Run a small campaign; its clicks appear, and its campaign shows up by itself,
    as New. With the source's API connected, its name, targeting, bid and budget
    are read from the network within a few hours; choose its stage (Testing,
@@ -182,7 +184,17 @@ The rule is gentle with traffic it can't judge yet:
   account, a site is judged once it has spent twice that target (a $0.60
   target: from $1.20); without one, from $2 spent or 200 clicks. The badge on
   a site says which applied.
-- Weak starts and bots wait for neither.
+- **Weak start** needs at least 1,000 clicks on the site: on pop traffic a
+  few hundred bring a start or two at most, too few to tell a weak site from
+  an unlucky one. Then it means, of those who opened the page, the game
+  started below 60 % as often as on the source. A settings row still on the
+  old 60 clicks moved to 1,000; a number you chose, and a source's own, stay.
+- Weak starts and bots wait for neither. A weak start is judged whenever the
+  money can't judge a site yet — it hasn't cost enough, or the value of an
+  account isn't measured (it needs 30 confirmed accounts across the site,
+  which on pop traffic can take months) — however much the site has cost by
+  then. Its badge says how often those who opened the page started the game
+  there, against the source.
 - **Low reach** — paid impressions that mostly never arrive (Impressions that
   never arrive, below) — is only shown and counted in Worth blocking: the
   rule never blocks a site for it, and it never hides the rule's own verdict.
@@ -340,6 +352,124 @@ come's figures. Many email sign-ups with few confirmations from one zone or
 country usually means bots: **Find in Sites & zones** opens a network's zone
 in the list where it is blocked.
 
+Two more columns of **Sites & zones** say how much of a place looks like no
+person at all:
+
+- **Flagged** — the share of its visits with any sign of a bot that RateGuru
+  records on every click: a crawler or link preview, a prefetch, a headless
+  browser, a request without the headers every browser sends, a burst of
+  clicks from one address, an address on a hosting, cloud or VPN provider's
+  network (see Networks below), a page not opened as one (fetched by a
+  script, loaded as an image or inside another site's frame), or Client
+  Hints that name another browser, system or device than its User-Agent
+  does. Hovering a share lists which, with how many. Most
+  bots on pop traffic look like ordinary browsers, so a low share clears
+  nothing; a high one is worth a look.
+- **Repeat address** — the share of its visits, of those whose address is
+  still on record (a visit's details are kept 90 days; only a hash of the
+  address, never the address), that came from an address the same place sent
+  another visit from too. Mobile networks put many people behind one address,
+  so compare places of one source and device: a place far above the others
+  sends the same few machines again and again, and one at almost none may
+  rotate proxies for every visit.
+
+Both sort like the other columns. The share under **Started** — of those who
+opened the page, how many started the game — is the one that tells bots from
+people best on pop traffic so far.
+
+The columns sort by their figures; to cut the list by a share instead, use
+**Where … below / above … %** above it: pick the share — Reached (of paid
+impressions), Opened (of visits), Started (of opened), Finished (of started),
+Accounts (of finished), Flagged, Repeat address — and a percent, and only the
+rows on that side of it stay, in the counts of the segments too. With **Hide
+under 1,000 clicks** and *Started (of opened) below 2 %*, say, the list is the
+big places where almost nobody starts. A row with nothing to take that share
+of — no visit opened the page, for Started — is on neither side, and a share
+that reads exactly the percent (2.00% against 2) is on neither side either:
+shares show, and are compared, to a hundredth of a percent. Accounts shows its
+share of finished only until a post is published there; the filter uses that
+share all the same. **Find in Sites & zones** clears the share filter, so the
+row it opens always shows. The filter is kept in the page's address, like the
+rest, and when it leaves nothing the list says so rather than that no network
+sent a click.
+
+## Networks
+
+RateGuru names the network every click comes from — its ASN, never the
+address — with DB-IP's free ASN database, kept current by itself the way the
+IP database is (Sources → Tracking shows its build and how many networks the
+lists hold). A click from a hosting, cloud or VPN provider's network — AWS,
+Google Cloud, Azure, Hetzner, OVH, NordVPN and some thousand more, as
+X4BNet's curated list names them — is flagged **Datacenter or VPN network**:
+counted in Flagged, named in Logs and Journeys, never refused. People on
+iPhones behind iCloud Private Relay come through Akamai, Cloudflare or Fastly,
+which are on that list; their addresses are Apple's published Private Relay
+ranges, so they are not flagged. Clicks recorded before the database came, or
+while it is missing, have no network.
+
+## Seen and used
+
+With **Record what visitors see and do** on, the page each visitor lands on —
+a paid click's page, a game, or a page of the site — reports whether it was on
+screen (a popunder loads behind the window, and many are closed unseen) and
+whether the visitor touched, clicked, typed or scrolled it, and checks what
+about the browser contradicts what it says it is:
+
+- **Driven by WebDriver**, **Automation tool** — navigator.webdriver, the marks
+  of Phantom, Nightmare, Selenium, Playwright or Cypress, or BotD (an open
+  library bundled with the site, which calls no one) naming a bot;
+- **Inside another site's frame** — the landing page loaded inside another
+  page, often a hidden one;
+- **Time zone not of its country** — the browser's zone none of its address's
+  country's (UTC says nothing);
+- **Touch not of its device**, **Impossible screen**, **System not of its
+  browser** — a phone with no touch, an iPhone without its five touch points,
+  no screen, a browser window larger than the screen (zooming the page out
+  doesn't count), the 800 × 600 page automation opens, Windows in the
+  User-Agent on a Linux machine;
+- **Software graphics** — drawn without a graphics card, as on servers;
+- **Input while hidden**, **Scripted input** — a touch while the page was
+  hidden, or clicks, touches or scrolls a script made where nobody made any
+  (typed keys don't count: password managers fill fields that way).
+
+None of them alone proves a bot — a VPN moves an address, a privacy browser
+hides its zone — so they are counted, not acted on. Logs → Clicks and
+Journeys show **seen**, **engaged** and each finding on a visit, and under
+them **Facts the page measured**: whether the visit looks like a person's,
+then what the page reported — on screen when it began, how long until it was
+and until it loaded, how long on screen, the first input and how many, the
+time zone, languages, system, screen and window, touch points, cores and
+memory, graphics, WebDriver, automation marks, BotD and a frame. Kept 90
+days, as a visit's details are; a journey shows them for each of its visits.
+
+**On the way here** adds two steps between opening the page and starting the
+game: **Seen on screen** and **Touched, clicked, typed or scrolled**, each
+of the visits whose page reported what it measured. They show wherever a
+page reported on the filters.
+
+In **Sites & zones**, **Columns → Quality: who the visitors were** swaps the
+money for what each place's visitors were:
+
+- **Seen**, **Used** — of its visits whose page reported, the share on
+  screen, and the share whose visitor touched, clicked, typed or scrolled it;
+- **Human-like** — of the same, the share that looks like a person's: the page seen and
+  used, no sign that is enough by itself (a crawler, a headless or automated
+  browser, a datacenter or VPN network, a page not opened as one or inside a
+  frame), and at most one sign that counts only together with another;
+- **Flagged**, as in the money columns; **Datacenter**; **Automated** —
+  WebDriver, an automation tool, BotD or a headless browser; **Mismatch** —
+  any sign that counts only together (time zone, touch, screen, graphics,
+  system, hints, input while hidden, scripted input); **Repeat address**.
+
+**Datacenter**, **Automated** and **Mismatch** are shares of every visit:
+they are read off the request as much as off the page's report. Each sorts,
+and **Where** keeps the places whose share is above or below a percent —
+Human-like below 5 %, say. A place none of whose pages reported shows “—”
+for Seen, Used and Human-like, and is on neither side of such a filter:
+visits recorded before pages measured, or whose report never came, are not
+counted as unseen. A block rule built on them comes once a week or two of
+data shows where the line falls.
+
 ## Logs
 
 Logs → Clicks, Milestones and Postbacks (in a postback's path too) name each
@@ -356,6 +486,12 @@ was counted when that is not it — the rate you set, the campaign's price, or a
 fixed price, a typed-in or CSV figure or the network's bill shared out over the
 day — whether it is still an estimate, or that it is not counted (yet: a click
 on a fixed price is not counted until that price is first shared out).
+
+**What happened** in Logs → Clicks also names each sign of a bot the click
+carried — crawler or link preview, prefetch, headless browser, no browser
+headers, burst from one address, datacenter or VPN network, not opened as a
+page, client hints not of its User-Agent — and a visit's step in Journeys says the same
+("Signs of a bot: …").
 
 ## Privacy page
 
@@ -376,4 +512,29 @@ on, add to the privacy page (Project settings → Static pages), for example:
 year: which site or link brought you, the pages and posts you open, and
 whether you sign up and come back. We keep which posts a browser opened for
 90 days and the rest of a visit for 400 days. Nothing is shared with an
-analytics company, and we don't keep your IP address."
+analytics company, and we don't keep your IP address." — drop that last clause
+once Project settings keep IP addresses (`docs/admin/project-settings.md`).
+
+**Record what visitors see and do** (off until you switch it on, and only with
+Record visits) has the page a visitor lands on measure, in their browser,
+whether it was on screen and touched, and read a few facts of the browser —
+its time zone, languages, system, screen and window sizes, touch points, cores
+and memory, whether automation drives it, whether its graphics are drawn by
+software — which the server compares with what the browser says it is. Under
+the EU's ePrivacy rules reading a device that way likely needs the privacy
+page to say so, and for EU visitors it is worth a lawyer's look before
+switching it on. A sentence for the privacy page, added first: "On the first
+page of each visit, our own script checks that a person, not a program, is
+visiting. It records whether the page was shown, how long, and whether and
+when it was touched, clicked, typed in or scrolled; and it reads these
+settings of your browser: its time zone, languages, operating system, screen,
+window and pixel size, number of touch points, processor cores and memory,
+how many plugins it lists, whether its graphics are drawn by a graphics card,
+whether it is inside another site's page, and whether automation software
+controls it. We keep this with the visit — the details for 90 days — and use
+it only to tell real visits from automated ones and to stop paying for fake
+traffic. It is never shared or sold, and never used to recognise you on other
+sites." Nothing goes to another company: the check runs in the site's own
+script and reports to the site. Those settings together could help tell one
+browser from another, which is why the sentence names them all rather than
+promising there is no fingerprint.

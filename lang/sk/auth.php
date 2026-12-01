@@ -33,6 +33,10 @@ return [
         'action' => 'Zaregistrovať sa',
         'refused' => 'Registráciu sa nepodarilo dokončiť. Skús to znova neskôr.',
         'javascript_required' => 'Bezpečnostná kontrola sa nenačítala. Zapni JavaScript alebo znova načítaj stránku a dokonči registráciu.',
+        'age_terms' => 'Mám 18 alebo viac rokov a prijímam :terms a :privacy.',
+        'age_terms_required' => 'Potvrďte, že máte 18 alebo viac rokov a prijímate Podmienky používania a Zásady ochrany súkromia.',
+        'terms_link' => 'Podmienky používania',
+        'privacy_link' => 'Zásady ochrany súkromia',
     ],
 
     'divider' => 'alebo',
@@ -52,6 +56,14 @@ return [
         'action' => 'Potvrdiť',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Kvôli tvojej bezpečnosti potvrď, že si to ty: prihlás sa znova účtom prepojeným s tvojím profilom.',
+        'continue_with' => 'Pokračovať cez :provider',
+        'mismatch' => 'Tento účet :provider nie je ten, ktorý je prepojený s tvojím profilom.',
+        'no_method' => 'Tvoj účet nemá heslo ani prihlásenie, ktoré by teraz fungovalo. Najprv si nastav heslo — pošleme ti odkaz e-mailom.',
+        'confirmed' => 'Potvrdené. Teraz môžeš pokračovať.',
+    ],
+
     'verify_email' => [
         'intro' => 'Vďaka za registráciu! Skôr než začneš, over svoju e-mailovú adresu kliknutím na odkaz, ktorý sme ti práve poslali. Ak ti e-mail neprišiel, radi ti pošleme ďalší.',
         'link_sent' => 'Na tvoju aktuálnu e-mailovú adresu sme poslali nový potvrdzovací odkaz.',
@@ -64,6 +76,7 @@ return [
 
     'social' => [
         'log_in_with' => 'Prihlásiť sa cez :provider',
+        'age_terms' => 'Pokračovaním potvrdzujete, že máte 18 alebo viac rokov a prijímate :terms a :privacy.',
         'unavailable' => 'Prihlásenie cez :provider je momentálne nedostupné.',
         'unavailable_notice' => 'Prihlásenie cez :provider je vypnuté. Ak sa prihlasuješ cez :provider, nastav si pre svoj účet heslo — pošleme ti odkaz e-mailom.',
         'unavailable_set_password' => 'Nastaviť heslo',
@@ -78,5 +91,6 @@ return [
         'provider_already_linked' => 'Tvoj účet je už prepojený s iným účtom :provider.',
         'pending_link' => 'K tejto e-mailovej adrese už existuje účet. Prihlás sa tak ako predtým — heslom alebo iným sociálnym účtom — a tvoj účet :provider sa prepojí automaticky.',
         'password_removed' => 'Tvoj e-mail je potvrdený cez :provider. Heslo, ktoré bolo nastavené pre túto e-mailovú adresu, bolo odstránené — nové si môžeš nastaviť vo svojom profile.',
+        'address_unconfirmed' => 'Najprv over svoju e-mailovú adresu a potom prepoj :provider.',
     ],
 ];

@@ -2,6 +2,8 @@
 
 namespace App\Services\Media;
 
+use App\Enums\PostStatus;
+use App\Enums\StudioPlanStatus;
 use App\Models\Game;
 use App\Models\GameResultProfile;
 use App\Models\GameRoundOption;
@@ -41,6 +43,27 @@ class MediaReferenceChecker
         return Post::withTrashed()->where('image_asset_id', $asset->id)->exists()
             || User::where('avatar_asset_id', $asset->id)->exists()
             || StudioPlan::query()->where('image_asset_id', $asset->id)->exists()
+            || Game::query()->where('cover_asset_id', $asset->id)->exists()
+            || GameRoundOption::query()->where('asset_id', $asset->id)->exists()
+            || GameResultProfile::query()->where('share_asset_id', $asset->id)->exists()
+            || $asset->gameVersions()->exists();
+    }
+
+    /**
+     * Whether anything may still show the asset: everything isReferenced()
+     * counts but a post a moderator took out of view — hidden, its removal
+     * perhaps finalised, or rejected — which nobody outside moderation sees,
+     * and a Content Studio plan done with — completed, its post made, or
+     * cancelled — which shows its photo to no one: the test
+     * MediaLifecycleService::withdraw() takes a picture off the public disk
+     * by, and reinstate() puts it back by. Their references stay: purging
+     * still waits for them.
+     */
+    public function isServedBeyondRemovedPosts(MediaAsset $asset): bool
+    {
+        return Post::withTrashed()->where('image_asset_id', $asset->id)->whereNotIn('status', [PostStatus::Hidden, PostStatus::Rejected])->exists()
+            || User::where('avatar_asset_id', $asset->id)->exists()
+            || StudioPlan::query()->where('image_asset_id', $asset->id)->whereNotIn('status', [StudioPlanStatus::Completed, StudioPlanStatus::Cancelled])->exists()
             || Game::query()->where('cover_asset_id', $asset->id)->exists()
             || GameRoundOption::query()->where('asset_id', $asset->id)->exists()
             || GameResultProfile::query()->where('share_asset_id', $asset->id)->exists()

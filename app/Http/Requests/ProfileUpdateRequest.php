@@ -43,7 +43,20 @@ class ProfileUpdateRequest extends FormRequest
             'current_password' => $this->changesEmailOfAccountWithPassword()
                 ? ['required', 'string', 'max:255', new ContainsNoNullCharacter, 'current_password']
                 : ['nullable'],
+            // The address the form was drawn with. A form drawn before
+            // the address moved, in another tab or session, is refused as
+            // such (ProfileController), not asked for a password to put the
+            // old address back.
+            'drawn_email' => ['nullable', 'string', 'max:255'],
         ];
+    }
+
+    /** The address the form was drawn with: the one it carries, or, from a form that carries none, the account's own. */
+    public function drawnFromEmail(): string
+    {
+        $drawn = $this->input('drawn_email');
+
+        return is_string($drawn) && $drawn !== '' ? $drawn : (string) $this->user()->email;
     }
 
     private function changesEmailOfAccountWithPassword(): bool
@@ -51,6 +64,7 @@ class ProfileUpdateRequest extends FormRequest
         $user = $this->user();
 
         return $user->password !== null
+            && $this->drawnFromEmail() === $user->email
             && is_string($this->input('email'))
             && $this->input('email') !== $user->email;
     }

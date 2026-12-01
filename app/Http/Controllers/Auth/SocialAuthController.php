@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Actions\Auth\CompletePendingSocialLinkAction;
+use App\Actions\Auth\ConfirmIdentityWithProviderAction;
 use App\Actions\Auth\ResolveSocialLoginAction;
 use App\Actions\Traffic\RecordRegistrationStepAction;
 use App\Enums\SocialCallbackIntent;
@@ -14,6 +15,7 @@ use App\Http\Requests\Auth\SocialCallbackRequest;
 use App\Http\Requests\Auth\SocialRedirectRequest;
 use App\Models\User;
 use App\Support\Auth\AuthSurfaceContext;
+use App\Support\Auth\RecentConfirmation;
 use App\Support\Auth\SocialLinkContext;
 use App\Support\Auth\SocialProviderGateway;
 use App\Support\Games\Play\GameVisitorResolver;
@@ -75,6 +77,7 @@ class SocialAuthController extends Controller
         SocialProviderGateway $gateway,
         ResolveSocialLoginAction $resolveSocialLogin,
         CompletePendingSocialLinkAction $completePendingSocialLink,
+        ConfirmIdentityWithProviderAction $confirmIdentity,
     ): RedirectResponse {
         /** @var array{code?: string|null, error?: string|null} $validated */
         $validated = $request->validated();
@@ -90,6 +93,20 @@ class SocialAuthController extends Controller
             assert($user instanceof User);
 
             return $this->finishConnecting($validated, $provider, $user, $gateway, $resolveSocialLogin, $session);
+        }
+
+        if ($intent === SocialCallbackIntent::Confirm) {
+            assert($user instanceof User);
+
+            return $this->finishConfirming($validated, $provider, $user, $gateway, $confirmIdentity, $session);
+        }
+
+        if ($intent === SocialCallbackIntent::StaleConfirm) {
+            $gateway->abandon($session);
+
+            return $user !== null
+                ? redirect()->route('password.confirm')->withErrors(['provider' => __('auth.social.expired', ['provider' => $provider->label()])])
+                : AuthSurfaceContext::page()->redirectAfterSocialFailure(__('auth.social.expired', ['provider' => $provider->label()]));
         }
 
         if ($intent === SocialCallbackIntent::StaleConnect) {
@@ -147,6 +164,33 @@ class SocialAuthController extends Controller
         }
 
         return $response;
+    }
+
+    /**
+     * The account that asked to confirm it is its holder is back from the
+     * provider: a sign-in of the identity connected to it is the proof, and
+     * the person returns to the change they were making.
+     *
+     * @param  array{code?: string|null, error?: string|null}  $validated
+     */
+    private function finishConfirming(
+        array $validated,
+        SocialProvider $provider,
+        User $user,
+        SocialProviderGateway $gateway,
+        ConfirmIdentityWithProviderAction $confirmIdentity,
+        Session $session,
+    ): RedirectResponse {
+        try {
+            $confirmIdentity->execute($user, $gateway->identityFromCallback($provider, $validated));
+        } catch (SocialAuthenticationException $exception) {
+            return redirect()->route('password.confirm')->withErrors(['provider' => $exception->userMessage()]);
+        }
+
+        RecentConfirmation::record($session, now()->getTimestamp());
+
+        return redirect()->intended(route('profile.edit', absolute: false))
+            ->with('toast', ['message' => __('auth.confirm_identity.confirmed')]);
     }
 
     /**

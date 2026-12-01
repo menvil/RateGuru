@@ -4,8 +4,12 @@ use App\Actions\Posts\CreatePostAction;
 use App\Data\Posts\CreatePostData;
 use App\Enums\MediaKind;
 use App\Enums\MediaStatus;
+use App\Enums\MediaType;
+use App\Enums\MediaVariantName;
 use App\Enums\PostStatus;
 use App\Exceptions\Posts\CannotCreatePostException;
+use App\Jobs\ImportVideoAssetJob;
+use App\Jobs\ProcessVideoAssetJob;
 use App\Models\MediaAsset;
 use App\Models\Post;
 use App\Models\User;
@@ -57,6 +61,21 @@ it('uses a stored post image as it is: no storer, no new asset, no copy, its own
     expect(Storage::disk('public')->allFiles())->toBe([$asset->path]);
 });
 
+it('uses a stored Ready video as it is — a Content Studio draft\'s — processing nothing again', function () {
+    Queue::fake();
+    $persona = User::factory()->persona()->create();
+    $video = videoAssetWithPosterVariants(['owner_user_id' => User::factory()->admin()->create()->id], MediaVariantName::PostFeed1280);
+
+    $post = app(CreatePostAction::class)->handle($persona, new CreatePostData(title: 'A clip', imageAssetId: $video->id));
+
+    expect($post->image_asset_id)->toBe($video->id)
+        // A stored video is ready already: the post follows the rule every post does, not a video's wait.
+        ->and($post->status)->toBe(PostStatus::Pending)
+        ->and(MediaAsset::query()->count())->toBe(1);
+    Queue::assertNotPushed(ProcessVideoAssetJob::class);
+    Queue::assertNotPushed(ImportVideoAssetJob::class);
+});
+
 it('refuses a stored image that is no Ready post image no post uses, creating nothing', function (Closure $asset) {
     $persona = User::factory()->persona()->create();
     $id = $asset();
@@ -69,6 +88,7 @@ it('refuses a stored image that is no Ready post image no post uses, creating no
     'none at all' => [fn () => 2_000_000_000],
     'an avatar' => [fn () => storedPostImage(['kind' => MediaKind::Avatar])->id],
     'still processing' => [fn () => storedPostImage(['status' => MediaStatus::Processing])->id],
+    'a video still processing' => [fn () => storedPostImage(['status' => MediaStatus::Processing, 'media_type' => MediaType::Video])->id],
     'failed' => [fn () => storedPostImage(['status' => MediaStatus::Failed])->id],
     'deleted' => [function () {
         $asset = storedPostImage();
