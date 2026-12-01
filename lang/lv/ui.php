@@ -220,6 +220,14 @@ return [
         ],
     ],
     'theme' => 'Motīvs',
+    'content_mode' => [
+        'label' => 'Rādīt',
+        'title' => 'Ko rāda plūsma',
+        'description' => 'Visas ziņas, tikai darbam piemērotās vai nepiemērotās. Tiek saglabāts šajā pārlūkā un jūsu kontā.',
+        'all' => 'Visi',
+        'sfw' => 'SFW',
+        'nsfw' => 'NSFW',
+    ],
     'settings' => [
         'language' => 'Valoda',
         'language_description' => 'Izvēlieties vēlamo saskarnes valodu.',
@@ -333,7 +341,6 @@ return [
         'deleted' => 'Dzēsts lietotājs',
     ],
     'theme_options' => [
-        'system' => 'Sistēmas',
         'light' => 'Gaišs',
         'dark' => 'Tumšs',
     ],

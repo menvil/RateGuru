@@ -217,6 +217,14 @@ return [
         ],
     ],
     'theme' => 'Tema',
+    'content_mode' => [
+        'label' => 'Vis',
+        'title' => 'Hva feeden viser',
+        'description' => 'Alle innlegg, bare de som passer på jobben, eller de som ikke gjør det. Lagres i denne nettleseren og på kontoen din.',
+        'all' => 'Alle',
+        'sfw' => 'SFW',
+        'nsfw' => 'NSFW',
+    ],
     'settings' => [
         'language' => 'Språk',
         'language_description' => 'Velg hvilket språk du vil bruke i grensesnittet.',
@@ -330,7 +338,6 @@ return [
         'deleted' => 'Slettet bruker',
     ],
     'theme_options' => [
-        'system' => 'Systemstandard',
         'light' => 'Lyst',
         'dark' => 'Mørkt',
     ],

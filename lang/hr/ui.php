@@ -217,6 +217,14 @@ return [
         ],
     ],
     'theme' => 'Tema',
+    'content_mode' => [
+        'label' => 'Prikaži',
+        'title' => 'Što prikazuje feed',
+        'description' => 'Sve objave, samo one prikladne za posao ili one koje to nisu. Sprema se u ovom pregledniku i na vašem računu.',
+        'all' => 'Sve',
+        'sfw' => 'SFW',
+        'nsfw' => 'NSFW',
+    ],
     'settings' => [
         'language' => 'Jezik',
         'language_description' => 'Odaberi željeni jezik sučelja.',
@@ -330,7 +338,6 @@ return [
         'deleted' => 'Izbrisani korisnik',
     ],
     'theme_options' => [
-        'system' => 'Sustav',
         'light' => 'Svijetla',
         'dark' => 'Tamna',
     ],

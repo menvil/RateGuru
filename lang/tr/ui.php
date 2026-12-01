@@ -217,6 +217,14 @@ return [
         ],
     ],
     'theme' => 'Tema',
+    'content_mode' => [
+        'label' => 'Göster',
+        'title' => 'Akışta neler gösterilir',
+        'description' => 'Tüm gönderiler, yalnızca iş için uygun olanlar veya uygun olmayanlar. Bu tarayıcıda ve hesabınızda saklanır.',
+        'all' => 'Tümü',
+        'sfw' => 'SFW',
+        'nsfw' => 'NSFW',
+    ],
     'settings' => [
         'language' => 'Dil',
         'language_description' => 'Tercih ettiğiniz arayüz dilini seçin.',
@@ -330,7 +338,6 @@ return [
         'deleted' => 'Silinmiş kullanıcı',
     ],
     'theme_options' => [
-        'system' => 'Sistem',
         'light' => 'Açık',
         'dark' => 'Koyu',
     ],

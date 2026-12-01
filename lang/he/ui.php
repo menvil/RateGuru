@@ -224,6 +224,14 @@ return [
         ],
     ],
     'theme' => 'ערכת נושא',
+    'content_mode' => [
+        'label' => 'הצג',
+        'title' => 'מה הפיד מציג',
+        'description' => 'כל הפוסטים, רק אלה שמתאימים לעבודה, או אלה שלא. נשמר בדפדפן הזה ובחשבון שלך.',
+        'all' => 'הכול',
+        'sfw' => 'SFW',
+        'nsfw' => 'NSFW',
+    ],
     'settings' => [
         'language' => 'שפה',
         'language_description' => 'בחירת שפת הממשק המועדפת.',
@@ -337,7 +345,6 @@ return [
         'deleted' => 'משתמש שנמחק',
     ],
     'theme_options' => [
-        'system' => 'לפי המערכת',
         'light' => 'בהיר',
         'dark' => 'כהה',
     ],

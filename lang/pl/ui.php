@@ -217,6 +217,14 @@ return [
         ],
     ],
     'theme' => 'Motyw',
+    'content_mode' => [
+        'label' => 'Pokaż',
+        'title' => 'Co pokazuje kanał',
+        'description' => 'Wszystkie posty, tylko bezpieczne w pracy albo te, które takie nie są. Zapisywane w tej przeglądarce i na Twoim koncie.',
+        'all' => 'Wszystko',
+        'sfw' => 'SFW',
+        'nsfw' => 'NSFW',
+    ],
     'settings' => [
         'language' => 'Język',
         'language_description' => 'Wybierz preferowany język interfejsu.',
@@ -330,7 +338,6 @@ return [
         'deleted' => 'Usunięty użytkownik',
     ],
     'theme_options' => [
-        'system' => 'Systemowy',
         'light' => 'Jasny',
         'dark' => 'Ciemny',
     ],

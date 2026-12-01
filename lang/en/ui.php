@@ -217,6 +217,14 @@ return [
         ],
     ],
     'theme' => 'Theme',
+    'content_mode' => [
+        'label' => 'Show',
+        'title' => 'What the feed shows',
+        'description' => 'All posts, only those safe for work, or those that are not. Kept in this browser and on your account.',
+        'all' => 'All',
+        'sfw' => 'SFW',
+        'nsfw' => 'NSFW',
+    ],
     'settings' => [
         'language' => 'Language',
         'language_description' => 'Choose your preferred interface language.',
@@ -330,7 +338,6 @@ return [
         'deleted' => 'Deleted user',
     ],
     'theme_options' => [
-        'system' => 'System',
         'light' => 'Light',
         'dark' => 'Dark',
     ],

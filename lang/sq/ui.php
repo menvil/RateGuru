@@ -217,6 +217,14 @@ return [
         ],
     ],
     'theme' => 'Tema',
+    'content_mode' => [
+        'label' => 'Shfaq',
+        'title' => 'Çfarë shfaq rrjedha',
+        'description' => 'Të gjitha postimet, vetëm ato të përshtatshme për punën ose ato që nuk janë. Ruhet në këtë shfletues dhe në llogarinë tuaj.',
+        'all' => 'Të gjitha',
+        'sfw' => 'SFW',
+        'nsfw' => 'NSFW',
+    ],
     'settings' => [
         'language' => 'Gjuha',
         'language_description' => 'Zgjidh gjuhën e preferuar të ndërfaqes.',
@@ -330,7 +338,6 @@ return [
         'deleted' => 'Përdorues i fshirë',
     ],
     'theme_options' => [
-        'system' => 'Sistemi',
         'light' => 'E çelët',
         'dark' => 'E errët',
     ],

@@ -217,6 +217,14 @@ return [
         ],
     ],
     'theme' => 'Tema',
+    'content_mode' => [
+        'label' => 'Mostrar',
+        'title' => 'O que o feed mostra',
+        'description' => 'Todas as publicações, só as seguras para o trabalho, ou as que não são. Guardado neste navegador e na sua conta.',
+        'all' => 'Tudo',
+        'sfw' => 'SFW',
+        'nsfw' => 'NSFW',
+    ],
     'settings' => [
         'language' => 'Idioma',
         'language_description' => 'Escolha o idioma de sua preferência para a interface.',
@@ -330,7 +338,6 @@ return [
         'deleted' => 'Usuário excluído',
     ],
     'theme_options' => [
-        'system' => 'Sistema',
         'light' => 'Claro',
         'dark' => 'Escuro',
     ],

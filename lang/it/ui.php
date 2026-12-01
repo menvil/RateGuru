@@ -217,6 +217,14 @@ return [
         ],
     ],
     'theme' => 'Tema',
+    'content_mode' => [
+        'label' => 'Mostra',
+        'title' => 'Cosa mostra il feed',
+        'description' => 'Tutti i post, solo quelli adatti al lavoro o quelli che non lo sono. Salvato in questo browser e nel tuo account.',
+        'all' => 'Tutto',
+        'sfw' => 'SFW',
+        'nsfw' => 'NSFW',
+    ],
     'settings' => [
         'language' => 'Lingua',
         'language_description' => 'Scegli la lingua dell\'interfaccia che preferisci.',
@@ -330,7 +338,6 @@ return [
         'deleted' => 'Utente eliminato',
     ],
     'theme_options' => [
-        'system' => 'Sistema',
         'light' => 'Chiaro',
         'dark' => 'Scuro',
     ],

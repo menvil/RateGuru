@@ -43,6 +43,7 @@ function buildAnonymizationGraph(): array
         'display_name' => 'Original Display',
         'bio' => 'Original bio',
         'profile_website_url' => 'https://original.example',
+        'content_mode' => 'sfw',
     ]);
     $other = User::factory()->create();
 
@@ -134,6 +135,8 @@ it('tombstones the user while preserving all community contribution', function (
         ->and($fresh->display_name)->toBeNull()
         ->and($fresh->bio)->toBeNull()
         ->and($fresh->profile_website_url)->toBeNull()
+        // The feed's content mode the person chose, a preference like the theme.
+        ->and($fresh->content_mode)->toBeNull()
         ->and($fresh->email_verified_at)->toBeNull()
         ->and($fresh->remember_token)->toBeNull()
         ->and($fresh->role)->toBe(UserRole::User)

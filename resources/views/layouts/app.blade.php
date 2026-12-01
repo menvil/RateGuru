@@ -57,9 +57,9 @@
                      until it has run. The language and theme switchers are always shown
                      from the desktop width (data-header-fit-always), where the menu that
                      also holds them is gone. The brand's full size comes before all of
-                     them: it is made smaller only once they are all put away. Below 360px
-                     the gaps and the row's ends are tighter, for the brand's sake. --}}
-                <div class="rg-app-header-layout mx-auto flex h-[60px] w-full max-w-[1440px] items-center gap-1.5 px-3 max-[359px]:gap-1 max-[359px]:px-2 sm:gap-2 sm:px-4" data-header-fit-row>
+                     them: it is made smaller only once they are all put away. On a phone
+                     the gaps and the row's ends are tight, for the brand's sake. --}}
+                <div class="rg-app-header-layout mx-auto flex h-[60px] w-full max-w-[1440px] items-center gap-1 px-2 sm:gap-2 sm:px-4" data-header-fit-row>
                     <button
                         type="button"
                         class="grid size-9 shrink-0 cursor-pointer place-items-center rounded-rgControl border border-rg-border2 bg-rg-card text-rg-text2 transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent lg:hidden"
@@ -70,16 +70,26 @@
                         <x-ui.icon name="menu" class="size-5" />
                     </button>
 
-                    {{-- Drawn at 22px, the drawer's size too, wherever its whole name fits beside
-                         the controls that are always shown; where it does not, the fit steps it
-                         down to the largest size that does, no lower than 15px. The breakpoint
-                         sizes stand until the fit has run, and without JavaScript. --}}
-                    <a href="{{ url('/') }}" class="min-w-0 shrink self-center rounded-rgControl px-1 py-1 text-[17px] font-extrabold tracking-tight text-rg-text transition-colors hover:text-rg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent focus-visible:ring-offset-2 focus-visible:ring-offset-rg-bg sm:px-2 sm:text-[22px]" data-testid="site-brand" data-header-fit-brand-size="22" data-header-fit-brand-min-size="15">
-                        {{-- As wide as the name and no wider, at the start of the line: the name
-                             reads its own way (x-brand-wordmark), and a box of the column's width
-                             would put a Latin name at its left on a page read right to left. --}}
-                        <x-brand-wordmark class="block w-fit max-w-full truncate" data-header-fit-brand />
-                    </a>
+                    {{-- The brand, and beside it which posts the site shows: the mode reads
+                         as the site's own state, on the brand's baseline and the row's gap away
+                         from it at every width. The mode is one of the row's optional controls;
+                         below the desktop width the drawer also holds it, from there on only here. --}}
+                    <div class="flex min-w-0 shrink items-baseline gap-1 sm:gap-2" data-testid="site-brand-group">
+                        {{-- Drawn at 22px, the drawer's size too, wherever its whole name fits beside
+                             the controls that are always shown; where it does not, the fit steps it
+                             down to the largest size that does, no lower than 15px. The breakpoint
+                             sizes stand until the fit has run, and without JavaScript. --}}
+                        <a href="{{ url('/') }}" class="min-w-0 shrink rounded-rgControl px-1 py-1 text-[17px] font-extrabold tracking-tight text-rg-text transition-colors hover:text-rg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent focus-visible:ring-offset-2 focus-visible:ring-offset-rg-bg sm:px-2 sm:text-[22px]" data-testid="site-brand" data-header-fit-brand-size="22" data-header-fit-brand-min-size="15">
+                            {{-- As wide as the name and no wider, at the start of the line: the name
+                                 reads its own way (x-brand-wordmark), and a box of the column's width
+                                 would put a Latin name at its left on a page read right to left. --}}
+                            <x-brand-wordmark class="block w-fit max-w-full truncate" data-header-fit-brand />
+                        </a>
+
+                        <div class="hidden sm:block" data-testid="header-content-mode" data-header-fit="7" data-header-fit-display="block" data-header-fit-always="(min-width: 1024px)">
+                            <livewire:feed.content-mode-switcher />
+                        </div>
+                    </div>
 
                     <x-ui.search-form
                         :action="route('feed')"
@@ -175,9 +185,9 @@
                                     class="absolute inset-e-0 z-50 mt-2 w-52 ltr:origin-top-right rtl:origin-top-left rounded-rgCard border border-rg-border bg-rg-card p-1 text-sm text-rg-text shadow-rgPopover ring-1 ring-rg-borderSoft"
                                     style="display: none;"
                                 >
-                                    <div class="hidden px-3 py-2 lg:block">
-                                        <p class="mb-2 text-xs font-medium text-rg-muted">{{ __('ui.theme') }}</p>
-                                        <livewire:theme.theme-switcher layout="dropdown" />
+                                    <div class="hidden items-center justify-between gap-2 px-3 py-2 lg:flex">
+                                        <p class="text-xs font-medium text-rg-muted">{{ __('ui.theme') }}</p>
+                                        <livewire:theme.theme-switcher layout="compact" />
                                     </div>
 
                                     <div class="my-1 hidden border-t border-rg-border lg:block"></div>
@@ -245,7 +255,7 @@
                                     class="rg-header-icon-button"
                                     data-testid="guest-upload-button"
                                     data-auth-trigger="upload"
-                                    data-header-fit="6"
+                                    data-header-fit="8"
                                     data-header-fit-display="inline-flex"
                                     x-on:click="rgOpenAuthModal($event, 'register', {{ \Illuminate\Support\Js::from(route('register')) }})"
                                     elevated
@@ -269,7 +279,7 @@
                                     href="{{ route('register') }}"
                                     data-testid="header-register-link"
                                     data-auth-trigger="header_signup"
-                                    data-header-fit="5"
+                                    data-header-fit="6"
                                     data-header-fit-display="inline-flex"
                                     x-on:click="rgOpenAuthModal($event, 'register')"
                                     class="hidden sm:inline-flex h-[38px] cursor-pointer items-center justify-center gap-2 rounded-rgControl bg-rg-accent px-4 text-[13px] font-semibold text-rg-onAccent transition-colors hover:bg-rg-accentHover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent focus-visible:ring-offset-2 focus-visible:ring-offset-rg-bg"
@@ -362,7 +372,7 @@
                 {{-- A modal dialog: the focus stays in it while it is open, the page under
                      it does not scroll, and the focus goes back to the menu button after. --}}
                 <div
-                    class="fixed inset-y-0 inset-s-0 flex w-[85vw] flex-col overflow-y-auto border-e border-rg-border bg-rg-sidebar px-4 py-4"
+                    class="fixed inset-y-0 inset-s-0 flex w-[85vw] flex-col overflow-y-auto border-e border-rg-border bg-rg-sidebar px-3 py-4 max-[389px]:w-[92vw] max-[359px]:w-full max-[359px]:px-2"
                     data-testid="mobile-nav-panel"
                     x-trap.noscroll="mobileNavOpen"
                     x-transition:enter="transition ease-out duration-200"
@@ -372,27 +382,69 @@
                     x-transition:leave-start="translate-x-0"
                     x-transition:leave-end="ltr:-translate-x-full rtl:translate-x-full"
                 >
-                    <div class="mb-4 flex items-center justify-between gap-2">
-                        {{-- The header brand's full size: the two match wherever the header has room for it. --}}
+                    {{-- One row: the brand, then the site's settings for this visitor — which posts
+                         it shows, its language, its theme — and the close button, each the close
+                         button's height and still 40px to the finger, 8px apart so no two of those
+                         40px overlap (6px below 360px, for the brand). The brand is drawn at the
+                         header's full size, 22px, where its whole name fits beside them; where it
+                         does not, a pixel smaller at a time, no lower than 15px, each time the
+                         drawer opens. --}}
+                    <div
+                        class="mb-4 flex items-center gap-2 max-[359px]:gap-1.5"
+                        data-testid="mobile-nav-settings"
+                        x-data="{
+                            fitBrand(framesLeft = 10) {
+                                const brand = this.$refs.brand;
+
+                                // Not drawn yet while the drawer is still being shown: a few frames
+                                // later. Never while it is closed or hidden, as from the desktop width.
+                                if (brand.getBoundingClientRect().width === 0) {
+                                    if (mobileNavOpen && framesLeft > 0) {
+                                        requestAnimationFrame(() => this.fitBrand(framesLeft - 1));
+                                    }
+
+                                    return;
+                                }
+
+                                let size = 22;
+
+                                for (; size > 15; size--) {
+                                    brand.style.fontSize = size + 'px';
+
+                                    if (window.rgBrandDrawnWhole(brand)) break;
+                                }
+
+                                brand.style.fontSize = size + 'px';
+                                this.$el.dataset.brandFitted = String(size);
+                            },
+                        }"
+                        x-effect="if (mobileNavOpen) $nextTick(() => fitBrand())"
+                        x-on:resize.window.debounce.100ms="if (mobileNavOpen) fitBrand()"
+                    >
                         <a
                             href="{{ url('/') }}"
-                            class="min-w-0 truncate text-[22px] font-extrabold tracking-tight text-rg-text transition-colors hover:text-rg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
+                            x-ref="brand"
+                            class="me-auto min-w-0 truncate text-[22px] font-extrabold tracking-tight text-rg-text transition-colors hover:text-rg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
                             data-testid="mobile-nav-brand"
                         >
                             <x-brand-wordmark />
                         </a>
-                        <div class="flex shrink-0 items-center gap-2">
-                            <x-locale-switcher compact />
-                            <button
-                                type="button"
-                                class="grid size-8 cursor-pointer place-items-center rounded-rgSm border border-rg-border2 bg-rg-card2 text-rg-text2 transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
-                                aria-label="{{ __('ui.nav.close_menu') }}"
-                                data-testid="mobile-nav-close"
-                                x-on:click="mobileNavOpen = false"
-                            >
-                                <x-ui.icon name="x" class="size-4" />
-                            </button>
+                        <div class="shrink-0" data-testid="mobile-nav-content-mode">
+                            <livewire:feed.content-mode-switcher layout="compact" />
                         </div>
+                        <x-locale-switcher compact align="start" />
+                        <div class="shrink-0" data-testid="mobile-nav-theme">
+                            <livewire:theme.theme-switcher layout="compact" />
+                        </div>
+                        <button
+                            type="button"
+                            class="grid size-8 shrink-0 cursor-pointer place-items-center rounded-rgSm border border-rg-border2 bg-rg-card2 text-rg-text2 transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
+                            aria-label="{{ __('ui.nav.close_menu') }}"
+                            data-testid="mobile-nav-close"
+                            x-on:click="mobileNavOpen = false"
+                        >
+                            <x-ui.icon name="x" class="size-4" />
+                        </button>
                     </div>
 
                     <x-ui.search-form
@@ -405,10 +457,6 @@
                         class="mb-4 flex items-center gap-2"
                         data-testid="mobile-nav-search"
                     />
-
-                    <div class="mb-5" data-testid="mobile-nav-theme">
-                        <livewire:theme.theme-switcher layout="dropdown" />
-                    </div>
 
                     @include('layouts.partials.app-sidebar-content')
                 </div>

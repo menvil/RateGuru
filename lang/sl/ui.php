@@ -217,6 +217,14 @@ return [
         ],
     ],
     'theme' => 'Tema',
+    'content_mode' => [
+        'label' => 'Prikaži',
+        'title' => 'Kaj prikazuje vir',
+        'description' => 'Vse objave, samo primerne za službo ali tiste, ki niso. Shrani se v tem brskalniku in v vašem računu.',
+        'all' => 'Vse',
+        'sfw' => 'SFW',
+        'nsfw' => 'NSFW',
+    ],
     'settings' => [
         'language' => 'Jezik',
         'language_description' => 'Izberi želeni jezik vmesnika.',
@@ -330,7 +338,6 @@ return [
         'deleted' => 'Izbrisan uporabnik',
     ],
     'theme_options' => [
-        'system' => 'Sistemska',
         'light' => 'Svetla',
         'dark' => 'Temna',
     ],

@@ -8,50 +8,65 @@ use function Pest\Laravel\actingAs;
 it('theme switcher is visible on the feed page', function () {
     visit(route('feed'))
         ->assertVisible('[data-testid="desktop-header-theme"] [data-testid="theme-switcher"]')
-        ->assertVisible('[data-testid="desktop-header-theme"] [data-testid="theme-option-system"]')
-        ->assertVisible('[data-testid="desktop-header-theme"] [data-testid="theme-option-light"]')
-        ->assertVisible('[data-testid="desktop-header-theme"] [data-testid="theme-option-dark"]');
+        ->assertVisible('[data-testid="desktop-header-theme"] [data-testid="theme-toggle"]');
 });
 
-it('can switch to light theme via theme switcher', function () {
-    // The headless browser prefers light, so the page already starts light:
-    // the test goes dark first, so that light is something the click did.
-    $page = visit(route('feed'))
-        ->click('[data-testid="desktop-header-theme"] [data-testid="theme-option-dark"]')
-        ->assertAttributeContains('html[lang]', 'data-theme', 'dark');
+it('turns the theme the other way with each press, from the device\'s own at first', function () {
+    $toggle = '[data-testid="desktop-header-theme"] [data-testid="theme-toggle"]';
 
-    $page->click('[data-testid="desktop-header-theme"] [data-testid="theme-option-light"]')
-        ->assertAttributeContains('html[lang]', 'data-theme', 'light')
-        ->assertAttributeContains('html[lang]', 'data-theme-preference', 'light');
+    // The headless browser's device prefers light, so the page starts light.
+    $page = visit(route('feed'))->assertAttributeContains('html[lang]', 'data-theme', 'light')->click($toggle);
+    waitForScript($page, 'document.documentElement.dataset.themePreference', 'dark');
+    $page->assertAttributeContains('html[lang]', 'data-theme', 'dark');
+
+    $page->click($toggle);
+    waitForScript($page, 'document.documentElement.dataset.themePreference', 'light');
+    $page->assertAttributeContains('html[lang]', 'data-theme', 'light');
+    waitForScript($page, "document.querySelector('{$toggle}').dataset.themeCurrent", 'light');
+});
+
+it('names the theme just chosen on every button on the page, the pressed one and the drawer\'s', function () {
+    $labels = "[...document.querySelectorAll('[data-testid=\"theme-toggle\"]')].map((button) => button.getAttribute('aria-label')).join(',')";
+    $page = visit(route('feed'));
+
+    waitForScript($page, $labels, 'Theme: Light,Theme: Light');
+
+    // Turned off from the server too: the labels change on the page itself, at the press.
+    gateLivewireRequests($page);
+    $page->script('window.livewireGate.hold = true');
+    $page->click('[data-testid="desktop-header-theme"] [data-testid="theme-toggle"]');
+
+    waitForScript($page, $labels, 'Theme: Dark,Theme: Dark');
+    $page->script('window.releaseLivewire()');
 });
 
 it('shows a guest the theme they chose, after a reload too, in every switcher on the page', function () {
     $page = visit(route('feed'));
-    $pressed = fn (string $option): string => "[...document.querySelectorAll('[data-testid=\"theme-option-{$option}\"]')].map((button) => button.getAttribute('aria-pressed')).join(',')";
+    $shown = "[...document.querySelectorAll('[data-testid=\"theme-toggle\"]')].map((button) => button.dataset.themeCurrent).join(',')";
 
-    $page->script("[...document.querySelectorAll('[data-testid=\"theme-option-dark\"]')].find((button) => button.offsetParent !== null).click()");
+    $page->click('[data-testid="desktop-header-theme"] [data-testid="theme-toggle"]');
     waitForScript($page, 'document.documentElement.dataset.themePreference', 'dark');
 
     $page->navigate(route('feed'));
 
-    waitForScript($page, $pressed('dark'), 'true,true');
-
-    expect($page->script($pressed('system')))->toBe('false,false');
+    // The header's button and the drawer's.
+    waitForScript($page, $shown, 'dark,dark');
 });
 
 it('marks a guest\'s theme in every switcher after a page reached through a navigate link too', function () {
     $post = Post::factory()->published()->create();
     $page = visit(route('feed'));
-    $pressed = fn (string $option): string => "[...document.querySelectorAll('[data-testid=\"theme-option-{$option}\"]')].map((button) => button.getAttribute('aria-pressed')).join(',')";
+    $shown = "[...document.querySelectorAll('[data-testid=\"theme-toggle\"]')].map((button) => button.dataset.themeCurrent).join(',')";
 
-    $page->script("[...document.querySelectorAll('[data-testid=\"theme-option-dark\"]')].find((button) => button.offsetParent !== null).click()");
-    waitForScript($page, 'document.documentElement.dataset.themePreference', 'dark');
+    // Pressed twice at once, before the server answers the first: there and back.
+    $page->script("const toggle = document.querySelector('[data-testid=\"desktop-header-theme\"] [data-testid=\"theme-toggle\"]'); toggle.click(); toggle.click()");
+    waitForScript($page, 'document.documentElement.dataset.themePreference', 'light');
 
     // The author's profile, reached as a reader reaches it: no full page load.
     $page->script("document.querySelector('a[wire\\\\:navigate][href=\"".route('profile.show', $post->user->public_username)."\"]').click()");
     waitForScript($page, 'location.pathname', parse_url(route('profile.show', $post->user->public_username), PHP_URL_PATH));
 
-    waitForScript($page, $pressed('dark'), 'true,true');
+    waitForScript($page, $shown, 'light,light');
 });
 
 it('lets the theme saved to the account outrank the one the browser kept, on a load and after a navigate link', function () {

@@ -217,6 +217,14 @@ return [
         ],
     ],
     'theme' => 'Tema',
+    'content_mode' => [
+        'label' => 'Visa',
+        'title' => 'Vad flödet visar',
+        'description' => 'Alla inlägg, bara de som passar på jobbet, eller de som inte gör det. Sparas i den här webbläsaren och på ditt konto.',
+        'all' => 'Alla',
+        'sfw' => 'SFW',
+        'nsfw' => 'NSFW',
+    ],
     'settings' => [
         'language' => 'Språk',
         'language_description' => 'Välj vilket språk du vill använda i gränssnittet.',
@@ -330,7 +338,6 @@ return [
         'deleted' => 'Raderad användare',
     ],
     'theme_options' => [
-        'system' => 'System',
         'light' => 'Ljust',
         'dark' => 'Mörkt',
     ],

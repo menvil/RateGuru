@@ -217,6 +217,14 @@ return [
         ],
     ],
     'theme' => 'Tema',
+    'content_mode' => [
+        'label' => 'Tampilkan',
+        'title' => 'Yang ditampilkan feed',
+        'description' => 'Semua postingan, hanya yang aman untuk kerja, atau yang tidak. Disimpan di browser ini dan di akun Anda.',
+        'all' => 'Semua',
+        'sfw' => 'SFW',
+        'nsfw' => 'NSFW',
+    ],
     'settings' => [
         'language' => 'Bahasa',
         'language_description' => 'Pilih bahasa tampilan yang kamu inginkan.',
@@ -330,7 +338,6 @@ return [
         'deleted' => 'Pengguna terhapus',
     ],
     'theme_options' => [
-        'system' => 'Sistem',
         'light' => 'Terang',
         'dark' => 'Gelap',
     ],

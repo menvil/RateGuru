@@ -1,67 +1,45 @@
-@php
-    $options = [
-        ['value' => 'system', 'label' => __('ui.theme_options.system'), 'icon' => 'monitor'],
-        ['value' => 'light',  'label' => __('ui.theme_options.light'),  'icon' => 'sun'],
-        ['value' => 'dark',   'label' => __('ui.theme_options.dark'),   'icon' => 'moon'],
-    ];
-@endphp
-
 {{-- A guest's choice lives in the browser, out of the server's sight: once the
      page has applied it, a switcher drawn with another one takes it up. Taken
      up on livewire:navigated, which Livewire fires once a page is in — on the
      first load as after a navigate link, where the choice is applied again
      only then — so once a page, and after the theme scripts have run. --}}
+{{-- What the button says: the theme in use, as the page shows it. The page
+     names it from its data-theme as soon as it starts — a guest's choice kept
+     in the browser, the device's theme — and again at every change; the
+     server's label stands only until then. --}}
+@php($labels = ['light' => __('ui.theme').': '.__('ui.theme_options.light'), 'dark' => __('ui.theme').': '.__('ui.theme_options.dark')])
+@php($label = $labels[$preference] ?? __('ui.theme'))
+
 @php($follow = "if (document.documentElement.dataset.themePreference && document.documentElement.dataset.themePreference !== ".\Illuminate\Support\Js::from($preference).") \$wire.followPreference(document.documentElement.dataset.themePreference)")
 
-@if($layout === 'dropdown')
-    {{-- Icon-only buttons for inside the user dropdown --}}
-    <div data-testid="theme-switcher" class="flex gap-1" x-data x-on:livewire:navigated.document="{{ $follow }}">
-        @foreach($options as $option)
-            <button
-                type="button"
-                wire:key="theme-option-{{ $option['value'] }}"
-                wire:click="setThemePreference('{{ $option['value'] }}')"
-                onclick="rgSetTheme('{{ $option['value'] }}')"
-                data-testid="theme-option-{{ $option['value'] }}"
-                title="{{ $option['label'] }}"
-                aria-label="{{ $option['label'] }}"
-                aria-pressed="{{ $preference === $option['value'] ? 'true' : 'false' }}"
-                @class([
-                    'flex flex-1 cursor-pointer items-center justify-center rounded-rgSm py-2 transition-all',
-                    'bg-rg-card2 text-rg-text shadow-sm ring-1 ring-rg-border' => $preference === $option['value'],
-                    'text-rg-muted hover:bg-rg-card2 hover:text-rg-text' => $preference !== $option['value'],
-                ])
-            >
-                <x-ui.icon name="{{ $option['icon'] }}" class="size-4" />
-            </button>
-        @endforeach
-    </div>
-@else
-    {{-- Compact icon-only switcher for the header (guest users) --}}
-    <div
-        data-testid="theme-switcher"
-        class="flex items-center gap-0.5 rounded-rgControl border border-rg-border bg-rg-card p-0.5"
-        x-data
-        x-on:livewire:navigated.document="{{ $follow }}"
+{{-- One button: the page follows the device's theme until it is pressed, and
+     each press turns the theme the page shows the other way, light or dark —
+     worked out on the page from the theme it shows then, so two quick presses
+     go there and back. It shows the theme in use: a sun or a moon, drawn by
+     the page's data-theme, so the device's theme is right before any script.
+     One key whatever the theme, so the button stays the same element and
+     keeps the focus. In the header 40px, like the language's; in the drawer
+     ('compact') the height of its close button, still 40px to the finger. --}}
+<div data-testid="theme-switcher" x-data x-on:livewire:navigated.document="{{ $follow }}">
+    <button
+        type="button"
+        wire:key="theme-toggle"
+        x-init="$el.title = $el.ariaLabel = $el.dataset[document.documentElement.dataset.theme === 'dark' ? 'labelDark' : 'labelLight']"
+        x-on:rg-theme-applied.window="$el.title = $el.ariaLabel = $el.dataset[document.documentElement.dataset.theme === 'dark' ? 'labelDark' : 'labelLight']"
+        x-on:click="const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; rgSetTheme(next); $wire.setThemePreference(next)"
+        data-testid="theme-toggle"
+        data-theme-current="{{ $preference }}"
+        title="{{ $label }}"
+        aria-label="{{ $label }}"
+        data-label-light="{{ $labels['light'] }}"
+        data-label-dark="{{ $labels['dark'] }}"
+        @class([
+            'size-10 rounded-rgControl bg-rg-card' => $layout !== 'compact',
+            'size-8 rounded-rgSm bg-rg-card2 before:absolute before:-inset-1' => $layout === 'compact',
+            'relative grid shrink-0 cursor-pointer place-items-center border border-rg-border2 text-rg-text2 transition-colors hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent',
+        ])
     >
-        @foreach($options as $option)
-            <button
-                type="button"
-                wire:key="theme-option-{{ $option['value'] }}"
-                wire:click="setThemePreference('{{ $option['value'] }}')"
-                onclick="rgSetTheme('{{ $option['value'] }}')"
-                data-testid="theme-option-{{ $option['value'] }}"
-                title="{{ $option['label'] }}"
-                aria-label="{{ $option['label'] }}"
-                aria-pressed="{{ $preference === $option['value'] ? 'true' : 'false' }}"
-                @class([
-                    'flex cursor-pointer items-center justify-center rounded-[7px] p-1.5 transition-all',
-                    'bg-rg-surface text-rg-text shadow-sm' => $preference === $option['value'],
-                    'text-rg-muted hover:text-rg-text' => $preference !== $option['value'],
-                ])
-            >
-                <x-ui.icon name="{{ $option['icon'] }}" class="size-3.5" />
-            </button>
-        @endforeach
-    </div>
-@endif
+        <x-ui.icon name="sun" class="size-4 [[data-theme=dark]_&]:hidden" />
+        <x-ui.icon name="moon" class="hidden size-4 [[data-theme=dark]_&]:block" />
+    </button>
+</div>

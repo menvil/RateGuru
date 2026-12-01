@@ -128,6 +128,7 @@ Cookies are small files a site stores in your browser. This page lists every coo
 | rg_game_visitor | A random identifier for this browser: counts visits and plays, keeps a game's version the same for you, and tells which link or ad brought you | 1 year; until you close the browser once you turn measurement off |
 | rg_cookie_notice | Remembers that you closed the note about cookies on the home page | 1 year |
 | rg_measurement | Remembers that you turned measurement off | 1 year |
+| rg_content_mode | Which posts the feed shows you, as you chose: all, only those safe for work, or those that are not | 1 year |
 
 All of them are set by this site only, and none is used to follow you on other sites.
 

@@ -141,6 +141,8 @@
     }
 
     window.rgFitHeader = fit;
+    // The same measure for the drawer's brand, fitted to its own row.
+    window.rgBrandDrawnWhole = drawnWhole;
 
     document.addEventListener('livewire:navigated', fit);
     document.addEventListener('alpine:initialized', fit);

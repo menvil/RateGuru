@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Queries\Categories\ActiveCategorySlugsQuery;
 use App\Queries\Feed\MatchedUsersQuery;
 use App\Services\Feed\FeedPostDeletionService;
+use App\Support\Feed\ContentModePreference;
 use App\Support\Feed\FeedAddress;
 use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Settings\ProjectSettingsManager;
@@ -16,6 +17,7 @@ use App\Support\View\AppLayoutData;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -54,6 +56,14 @@ class FeedPage extends Component
     #[Url(as: 'mode', except: '')]
     public string $mode = '';
 
+    /**
+     * The mode shown while the address names none: the visitor's, as it was
+     * when the page opened, then whatever a switcher on it chose. Fixed so a
+     * choice made in another tab does not change this one's feed under it.
+     */
+    #[Locked]
+    public string $preferredMode = '';
+
     public ?int $selectedPostId = null;
 
     public ?string $deleteError = null;
@@ -69,7 +79,19 @@ class FeedPage extends Component
     public function mount(): void
     {
         // One of the modes, or nothing: anything else reads as the default.
+        // One asked for by the address is kept in this browser too: someone
+        // who came by a link to the SFW feed stays in it as they browse.
         $this->mode = FeedContentMode::tryFromInput($this->mode)->value ?? '';
+        $user = auth()->user();
+        $preference = app(ContentModePreference::class);
+        $this->preferredMode = $preference->current(request(), $user instanceof User ? $user : null)->value;
+
+        // The address's mode is the visitor's from here on, on this page too.
+        if ($this->mode !== '') {
+            $preference->rememberInBrowser(FeedContentMode::from($this->mode));
+            $this->preferredMode = $this->mode;
+        }
+
         $this->normalizeSort();
         $this->normalizeFilters();
         $this->normalizeFeed();
@@ -283,10 +305,29 @@ class FeedPage extends Component
         return $this->normalizeFilterValues($values, $allowed);
     }
 
+    /** The mode this feed shows: the address's, else the visitor's (preferredMode). */
+    public function effectiveMode(): string
+    {
+        return $this->mode !== '' ? $this->mode : $this->preferredMode;
+    }
+
+    /** A switcher on the page chose: the feed follows it, and its address no longer names another. */
+    #[On('content-mode-changed')]
+    public function followContentMode(mixed $mode = null): void
+    {
+        $chosen = FeedContentMode::tryFromInput($mode);
+
+        if ($chosen !== null) {
+            $this->mode = '';
+            $this->preferredMode = $chosen->value;
+        }
+    }
+
     /**
      * The feed as it is now, without its tag: where removing the tag filter
      * leads. The sort stays only when it is not the default one, as the
-     * address carries it.
+     * address carries it. The mode is not carried: the visitor's choice,
+     * which a ?mode= became when the page opened, applies there.
      */
     public function urlWithoutTag(): string
     {
@@ -296,7 +337,6 @@ class FeedPage extends Component
             'ratings' => $this->ratings,
             'sort' => $this->sort === 'newest' ? null : $this->sort,
             'feed' => $this->feed,
-            'mode' => $this->mode,
         ]))->with(['tag' => null]);
     }
 

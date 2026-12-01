@@ -217,6 +217,14 @@ return [
         ],
     ],
     'theme' => 'Teema',
+    'content_mode' => [
+        'label' => 'Näytä',
+        'title' => 'Mitä syöte näyttää',
+        'description' => 'Kaikki julkaisut, vain työpaikalle sopivat tai ne, jotka eivät sovi. Tallennetaan tähän selaimeen ja tilillesi.',
+        'all' => 'Kaikki',
+        'sfw' => 'SFW',
+        'nsfw' => 'NSFW',
+    ],
     'settings' => [
         'language' => 'Kieli',
         'language_description' => 'Valitse käyttöliittymän kieli.',
@@ -330,7 +338,6 @@ return [
         'deleted' => 'Poistettu käyttäjä',
     ],
     'theme_options' => [
-        'system' => 'Järjestelmä',
         'light' => 'Vaalea',
         'dark' => 'Tumma',
     ],

@@ -136,9 +136,8 @@ it('keeps mobile search beside authenticated actions and opens an eighty five pe
         ->resize(390, 844)
         ->click('[data-testid="mobile-nav-trigger"]')
         ->assertVisible('[data-testid="mobile-nav-panel"]')
-        ->assertVisible('[data-testid="mobile-nav-theme"] [data-testid="theme-option-system"]')
-        ->assertVisible('[data-testid="mobile-nav-theme"] [data-testid="theme-option-light"]')
-        ->assertVisible('[data-testid="mobile-nav-theme"] [data-testid="theme-option-dark"]');
+        ->assertVisible('[data-testid="mobile-nav-theme"] [data-testid="theme-toggle"]')
+        ->assertVisible('[data-testid="mobile-nav-content-mode"] [data-testid="content-mode-toggle"]');
 
     $drawerGeometry = $page->script(<<<'JS'
         (() => {
@@ -165,4 +164,42 @@ it('keeps the focus in the open mobile menu and gives it back to the menu button
     $page->keys(':focus', 'Escape');
 
     waitForScript($page, 'document.activeElement?.dataset.testid', 'mobile-nav-trigger');
+});
+
+it('closes the content mode list in the mobile menu on Escape, keeping the menu open, then the menu on the next', function () {
+    $page = visit(route('feed'))->resize(390, 844);
+    $toggle = '[data-testid="mobile-nav-content-mode"] [data-testid="content-mode-toggle"]';
+
+    $page->click('[data-testid="mobile-nav-trigger"]')
+        ->assertVisible('[data-testid="mobile-nav-panel"]')
+        ->click($toggle);
+
+    waitForScript($page, "document.querySelector('{$toggle}').getAttribute('aria-expanded')", 'true');
+
+    $page->keys($toggle, 'Escape');
+
+    waitForScript($page, "document.querySelector('{$toggle}').getAttribute('aria-expanded')", 'false');
+    waitForScript($page, "document.activeElement === document.querySelector('{$toggle}')");
+    // The menu itself never saw that Escape: it is still open, not closing.
+    expect($page->script('Alpine.$data(document.querySelector(\'[data-testid="mobile-nav-trigger"]\')).mobileNavOpen'))->toBeTrue();
+
+    $page->keys(':focus', 'Escape');
+
+    waitForScript($page, 'document.activeElement?.dataset.testid', 'mobile-nav-trigger');
+});
+
+it('gives the focus back to the content mode button once a mode is chosen from its list', function () {
+    $page = visit(route('feed'))->resize(390, 844);
+    $toggle = '[data-testid="mobile-nav-content-mode"] [data-testid="content-mode-toggle"]';
+
+    $page->click('[data-testid="mobile-nav-trigger"]')
+        ->assertVisible('[data-testid="mobile-nav-panel"]')
+        ->click($toggle);
+
+    waitForScript($page, "document.querySelector('{$toggle}').getAttribute('aria-expanded')", 'true');
+
+    $page->click('[data-testid="mobile-nav-content-mode"] [data-testid="content-mode-choice-sfw"]');
+
+    waitForScript($page, "document.querySelector('{$toggle}').getAttribute('aria-expanded')", 'false');
+    waitForScript($page, "document.activeElement === document.querySelector('{$toggle}')");
 });

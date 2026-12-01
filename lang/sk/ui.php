@@ -217,6 +217,14 @@ return [
         ],
     ],
     'theme' => 'Motív',
+    'content_mode' => [
+        'label' => 'Zobraziť',
+        'title' => 'Čo zobrazuje kanál',
+        'description' => 'Všetky príspevky, len vhodné do práce alebo tie nevhodné. Uloží sa v tomto prehliadači aj vo vašom účte.',
+        'all' => 'Všetko',
+        'sfw' => 'SFW',
+        'nsfw' => 'NSFW',
+    ],
     'settings' => [
         'language' => 'Jazyk',
         'language_description' => 'Vyber si preferovaný jazyk rozhrania.',
@@ -330,7 +338,6 @@ return [
         'deleted' => 'Odstránený používateľ',
     ],
     'theme_options' => [
-        'system' => 'Systémový',
         'light' => 'Svetlý',
         'dark' => 'Tmavý',
     ],

@@ -219,6 +219,14 @@ return [
         ],
     ],
     'theme' => 'Tema',
+    'content_mode' => [
+        'label' => 'Rodyti',
+        'title' => 'Ką rodo srautas',
+        'description' => 'Visi įrašai, tik tinkami darbe arba netinkami. Išsaugoma šioje naršyklėje ir jūsų paskyroje.',
+        'all' => 'Visi',
+        'sfw' => 'SFW',
+        'nsfw' => 'NSFW',
+    ],
     'settings' => [
         'language' => 'Kalba',
         'language_description' => 'Pasirinkite pageidaujamą sąsajos kalbą.',
@@ -332,7 +340,6 @@ return [
         'deleted' => 'Ištrintas naudotojas',
     ],
     'theme_options' => [
-        'system' => 'Sistemos',
         'light' => 'Šviesi',
         'dark' => 'Tamsi',
     ],

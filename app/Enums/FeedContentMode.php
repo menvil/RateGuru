@@ -7,8 +7,9 @@ use Illuminate\Contracts\Database\Query\Builder;
 /**
  * Which posts a feed or a profile shows by their picture's content rating:
  * everything, only what is rated SFW, or the NSFW ones — those not rated yet
- * with them, since a doubtful case is NSFW. The default is feed.content_mode;
- * a page asks for another with ?mode=.
+ * with them, since a doubtful case is NSFW. A page asks for one with ?mode=;
+ * otherwise the visitor's choice applies (ContentModePreference), else
+ * feed.content_mode.
  */
 enum FeedContentMode: string
 {

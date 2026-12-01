@@ -18,7 +18,8 @@ use function Pest\Laravel\actingAs;
  * desktop width, where the drawer is gone, the language switcher (and a
  * guest's theme switcher) are always there. An upload button whose words
  * are put away is square, like the icon buttons beside it. The drawer draws
- * the brand at the header's full size, whole even on the narrowest phone.
+ * the brand in one row with its settings and close button, at the header's
+ * full size wherever that fits and whole even on the narrowest phone.
  */
 
 beforeEach(function () {
@@ -195,6 +196,7 @@ function drawerBrandAt(mixed $page, int $width): array
     $page->resize($width, 800);
     waitForViewportSize($page, $width, 800);
     openMobileNav($page);
+    waitForScript($page, 'Boolean(document.querySelector(\'[data-testid="mobile-nav-settings"]\').dataset.brandFitted)');
 
     return $page->script(<<<'JS'
         (() => {
@@ -218,7 +220,10 @@ it('fits a guest\'s header to every width in every language, Log in always, then
         expectHeaderRowFitted(headerRowAt($page, $width), $locale, guest: true, width: $width);
     }
 
-    expect(drawerBrandAt($page, 320))->toBe(['size' => 22, 'headerFull' => 22, 'whole' => true]);
+    $narrowest = drawerBrandAt($page, 320);
+    expect($narrowest['whole'])->toBeTrue()
+        ->and($narrowest['headerFull'])->toBe(22)
+        ->and($narrowest['size'])->toBeGreaterThanOrEqual(15)->toBeLessThanOrEqual(22);
 })->with(supportedLocales());
 
 it('fits a signed-in reader\'s header to every width in every language', function (string $locale) {

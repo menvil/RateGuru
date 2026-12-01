@@ -217,6 +217,14 @@ return [
         ],
     ],
     'theme' => 'Tema',
+    'content_mode' => [
+        'label' => 'Ipakita',
+        'title' => 'Ano ang ipinapakita ng feed',
+        'description' => 'Lahat ng post, ang mga ligtas lang para sa trabaho, o ang mga hindi. Naka-save sa browser na ito at sa iyong account.',
+        'all' => 'Lahat',
+        'sfw' => 'SFW',
+        'nsfw' => 'NSFW',
+    ],
     'settings' => [
         'language' => 'Wika',
         'language_description' => 'Piliin ang gusto mong wika ng interface.',
@@ -330,7 +338,6 @@ return [
         'deleted' => 'Na-delete na user',
     ],
     'theme_options' => [
-        'system' => 'Sistema',
         'light' => 'Maliwanag',
         'dark' => 'Madilim',
     ],

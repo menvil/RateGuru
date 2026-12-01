@@ -217,6 +217,14 @@ return [
         ],
     ],
     'theme' => 'Giao diện',
+    'content_mode' => [
+        'label' => 'Hiển thị',
+        'title' => 'Nguồn cấp hiển thị gì',
+        'description' => 'Tất cả bài đăng, chỉ những bài an toàn khi ở nơi làm việc, hoặc những bài không an toàn. Được lưu trong trình duyệt này và trong tài khoản của bạn.',
+        'all' => 'Tất cả',
+        'sfw' => 'SFW',
+        'nsfw' => 'NSFW',
+    ],
     'settings' => [
         'language' => 'Ngôn ngữ',
         'language_description' => 'Chọn ngôn ngữ giao diện bạn muốn dùng.',
@@ -330,7 +338,6 @@ return [
         'deleted' => 'Người dùng đã bị xóa',
     ],
     'theme_options' => [
-        'system' => 'Hệ thống',
         'light' => 'Sáng',
         'dark' => 'Tối',
     ],
