@@ -1,0 +1,171 @@
+lang/mk/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+docs/architecture/content-rating.md
+  s_1f43f39fbe0537::t_dc9a9aec7c5524 69-71,176-180,185,197-201,205-208
+  s_1f43f39fbe0537::t_57e37463197cab 77-78,169-174,189-195,227-228,261-301
+  s_1f43f39fbe0537::t_f5b1b7a23c9a45 114-117,181-184,186-188
+  s_1f43f39fbe0537::t_c5bb7b2e771c12 196,202-204,210-211
+  s_1f43f39fbe0537::t_af410a1f3afdb2 216-226,231-235,237-243,253-260
+  ai_agent 353-355,357-359,367,371-372,363,368,304,307,313,350,315,323
+  s_1f43f39fbe0537::t_0c88eaedb2def4 213-215,229-230,236
+  s_1f43f39fbe0537::t_5934ecae86895c 360-362,364,369-370
+  s_1f43f39fbe0537::t_3cfe28ff081081 41-42,303,308-312,346
+  s_1f43f39fbe0537::t_8d392f8b7e24eb 305-306,344-345,347-349
+  s_1f43f39fbe0537::t_de50ad3af1cc45 314,316-322,324,331-333,343
+tests/Feature/Theme/ThemeSwitcherTest.php
+  s_1f43f39fbe0537::t_fa79957fa1eb40 15,30,34-35,42
+  s_1f43f39fbe0537::t_486f7e5f5a22b6 25-26,37
+lang/it/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+app/Providers/AppServiceProvider.php
+  s_1f43f39fbe0537::t_f5adc2db1d5f54 42,182
+lang/sv/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+resources/views/livewire/feed/feed-page.blade.php
+  s_1f43f39fbe0537::t_40ff2f21a0e0fd 141-142
+lang/et/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+database/migrations/2026_11_30_160000_add_the_content_mode_cookie_to_the_cookies_page.php
+  s_1f43f39fbe0537::t_4d68054ca73482 1-10,12-23,25,27-43,57
+app/Livewire/Feed/ContentModeSwitcher.php
+  s_1f43f39fbe0537::t_146bc62538a1a2 1-21,23-26,29,32-35,37-52,54-66
+  s_1f43f39fbe0537::t_aa5914e8bfc367 27,30-31
+lang/da/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/sq/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/hi/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/ro/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/zh/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+resources/translations/confirmed-english.json
+  s_1f43f39fbe0537::t_9c4b1697ace923 339-344
+lang/pl/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/ar/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 230-237
+lang/cnr/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/nb/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+app/Support/Feed/SyncContentModeOnSignIn.php
+  s_1f43f39fbe0537::t_f5adc2db1d5f54 1-12,15-31,34-44
+app/Support/Feed/ContentModePreference.php
+  s_1f43f39fbe0537::t_f5adc2db1d5f54 1-18,21-32,35-37,44-53,55-57,64
+config/static-pages.php
+  s_1f43f39fbe0537::t_ccb02b08f02812 73
+  s_1f43f39fbe0537::t_4d68054ca73482 131
+lang/hu/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/bs/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/ms/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+resources/views/profile/edit.blade.php
+  s_1f43f39fbe0537::t_65ad1774277009 49-56
+tests/Feature/Database/ContentModeCookieRowMigrationTest.php
+  s_1f43f39fbe0537::t_dc2768036a1524 1-70
+lang/is/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/lv/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 223-230
+tests/Feature/Livewire/ContentModeSwitcherTest.php
+  s_1f43f39fbe0537::t_1d3638826c1062 1-33,35-86,93-105,107-145,147-149,151-153,155-156,159-195
+  s_1f43f39fbe0537::t_dfe0a38a3ead07 34
+  s_1f43f39fbe0537::t_936e9c526aa72a 87-92
+lang/sk/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/tr/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/en/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/fr/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/sr/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220,225-227
+database/migrations/2026_11_30_150000_add_content_mode_to_users_table.php
+  s_1f43f39fbe0537::t_f5adc2db1d5f54 1-24
+lang/el/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/id/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/es/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/sl/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+resources/views/livewire/feed/content-mode-switcher.blade.php
+  s_1f43f39fbe0537::t_146bc62538a1a2 1-24,29-31,34-36,38,41,44,51,70-71
+  s_1f43f39fbe0537::t_aa5914e8bfc367 42,48-49
+  s_1f43f39fbe0537::t_9969c430a6d74e 45
+lang/lt/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 222-229
+lang/pt/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/ur/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 228-235
+lang/fil/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/ja/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/uk/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/ka/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/ru/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 224-231
+tests/Feature/Domain/TerminalUserWriteBarrierTest.php
+  s_1f43f39fbe0537::t_dfe0a38a3ead07 10,13,165,169,173,178,186,188-189
+lang/bg/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/nl/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+tests/Browser/ThemeSwitcherBrowserTest.php
+  s_1f43f39fbe0537::t_486f7e5f5a22b6 23-25
+app/Livewire/Feed/FeedPage.php
+  s_1f43f39fbe0537::t_6d94c376180d7d 49-57
+  s_1f43f39fbe0537::t_40ff2f21a0e0fd 294-295,12,60,76-77,79-80,82,302-304,306-307,310-311,313,315-320,322-324,326-328
+  s_1f43f39fbe0537::t_dbb5bd948b2b9d 296-298,300,78,312
+  s_1f43f39fbe0537::t_68c53c1ba3ad48 5
+  s_1f43f39fbe0537::t_4e13ec3e6315c2 75
+app/Actions/Users/UpdateContentModePreferenceAction.php
+  s_1f43f39fbe0537::t_f5adc2db1d5f54 1-33
+lang/de/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/cs/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/bn/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/fi/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/he/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 227-234
+app/Models/User.php
+  s_1f43f39fbe0537::t_f5adc2db1d5f54 54
+lang/th/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/vi/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/hr/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+resources/views/layouts/app.blade.php
+  s_1f43f39fbe0537::t_72ec3557ca75e9 278
+  s_1f43f39fbe0537::t_de882dcee57403 407
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "5a8de65889c252ca7913735aae9bcd44669e89d8",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
