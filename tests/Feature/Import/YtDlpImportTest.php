@@ -571,15 +571,19 @@ it('reads a Facebook share link that leads to a post as the reel of the post\'s 
 it('reads a Facebook share link as it is when where it leads cannot be asked, or is somewhere it does not know', function (Closure $answer) {
     config(['import.ytdlp.sites' => ['facebook.com' => 'Facebook']]);
     bindFakeHostResolver(['www.facebook.com' => ['157.240.2.35']]);
-    app()->instance(ImportHttpTransport::class, new ScriptedImportHttpTransport([$answer]));
+    app()->instance(ImportHttpTransport::class, $transport = new ScriptedImportHttpTransport([$answer]));
     $runner = ytDlpStandIn(ytDlpVideoJson(['extractor_key' => 'Facebook']));
+    Log::spy();
 
     app(ResolveMediaLinkAction::class)->handle(User::factory()->create(), 'https://www.facebook.com/share/v/1L1NvkkCyQ/');
 
-    expect(end($runner->calls[0]['arguments']))->toBe('https://www.facebook.com/share/v/1L1NvkkCyQ/');
+    expect(end($runner->calls[0]['arguments']))->toBe('https://www.facebook.com/share/v/1L1NvkkCyQ/')
+        ->and($transport->calls)->toHaveCount(1);
+    // Asked, and answered: an answer that leads nowhere it knows is logged, which no failure to ask is.
+    Log::shouldHaveReceived('warning')->with('ResolveMediaLinkAction: a Facebook share link led nowhere it knows.', Mockery::any())->once();
 })->with([
-    'an error' => [fn () => fn () => new ImportTransportResponse(400, [], '')],
-    'a photo' => [fn () => fn () => new ImportTransportResponse(302, ['location' => 'https://www.facebook.com/photo/?fbid=1'], '')],
+    'an error' => [fn () => new ImportTransportResponse(400, [], '')],
+    'a photo' => [fn () => new ImportTransportResponse(302, ['location' => 'https://www.facebook.com/photo/?fbid=1'], '')],
 ]);
 
 it('shows a pasted page\'s video before posting — its still and length — and posts it without reading the link again', function () {
