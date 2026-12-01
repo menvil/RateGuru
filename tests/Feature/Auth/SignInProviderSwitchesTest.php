@@ -21,14 +21,6 @@ use Livewire\Livewire;
  * with it is told on the login page how to set a password.
  */
 
-/** @param  array<string, bool>  $providers */
-function switchSignInProviders(array $providers): void
-{
-    (ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create())
-        ->update(['sign_in_providers' => $providers]);
-    app(ProjectSettingsManager::class)->flush();
-}
-
 // The admin switches.
 
 it('offers a switch per provider in Project settings, both on until switched off', function () {
@@ -309,6 +301,7 @@ it('still says the last switched-off sign-in was removed, on a card with nothing
     switchSignInProviders(['google' => false, 'facebook' => false]);
 
     $this->actingAs($user)
+        ->withSession(recentlyConfirmedSession())
         ->followingRedirects()
         ->delete(route('profile.connected-accounts.destroy', ['provider' => 'facebook']))
         ->assertOk()
@@ -327,6 +320,8 @@ it('never counts a switched-off provider as a way in when disconnecting', functi
         ->assertOk()
         ->assertDontSee('data-testid="disconnect-google"', false)
         ->assertSee('data-testid="disconnect-facebook"', false);
+
+    $this->withSession(recentlyConfirmedSession());
 
     $this->delete(route('profile.connected-accounts.destroy', ['provider' => 'google']))
         ->assertSessionHasErrors(['social' => __('profile.connected.last_method_error', ['provider' => 'Google'])], null, 'connectedAccounts');

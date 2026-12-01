@@ -84,7 +84,7 @@ it('offers to disconnect either provider of an account without a password that h
 it('starts the provider round trip from the profile', function (string $provider, string $host) {
     $user = User::factory()->create();
 
-    $response = $this->actingAs($user)->post(route('profile.connected-accounts.store', ['provider' => $provider]));
+    $response = $this->actingAs($user)->withSession(recentlyConfirmedSession())->post(route('profile.connected-accounts.store', ['provider' => $provider]));
 
     $response->assertRedirect();
     expect((string) $response->headers->get('Location'))->toStartWith($host);
@@ -165,7 +165,7 @@ it('records which account asked for which provider before leaving for the provid
     expect(session(SocialLinkContext::SESSION_KEY))->toMatchArray([
         'user_id' => $user->id,
         'provider' => 'facebook',
-    ])->and(array_keys(session(SocialLinkContext::SESSION_KEY)))->toEqualCanonicalizing(['user_id', 'provider', 'created_at']);
+    ])->and(array_keys(session(SocialLinkContext::SESSION_KEY)))->toEqualCanonicalizing(['user_id', 'provider', 'created_at', 'purpose']);
 });
 
 it('never turns a sign-in started as a guest into a connection once the session is signed in', function () {
@@ -320,6 +320,7 @@ it('never reads a connection context it did not write', function (mixed $payload
     'a string user id' => [['user_id' => '1', 'provider' => 'google', 'created_at' => 1]],
     'an unknown provider' => [['user_id' => 1, 'provider' => 'github', 'created_at' => 1]],
     'no timestamp' => [['user_id' => 1, 'provider' => 'google']],
+    'an unknown purpose' => [['user_id' => 1, 'provider' => 'google', 'created_at' => 1, 'purpose' => 'take-over']],
 ]);
 
 it('discards the OAuth state of a callback it refuses, so it cannot be replayed into a sign-in', function () {
@@ -351,7 +352,7 @@ it('disconnects a provider and emails the account about it', function () {
     SocialAccount::factory()->for($user)->google()->create(['provider_email' => 'ivan.personal@gmail.com']);
     $facebook = SocialAccount::factory()->for($user)->facebook()->create();
 
-    $response = $this->actingAs($user)->delete(route('profile.connected-accounts.destroy', ['provider' => 'google']));
+    $response = $this->actingAs($user)->withSession(recentlyConfirmedSession())->delete(route('profile.connected-accounts.destroy', ['provider' => 'google']));
 
     $response->assertRedirect(connectedAccountsUrl())
         ->assertSessionHasNoErrors()
@@ -371,7 +372,7 @@ it('disconnects one provider of an account without a password that has both', fu
     SocialAccount::factory()->for($user)->google()->create();
     SocialAccount::factory()->for($user)->facebook()->create();
 
-    $this->actingAs($user)->delete(route('profile.connected-accounts.destroy', ['provider' => 'facebook']))
+    $this->actingAs($user)->withSession(recentlyConfirmedSession())->delete(route('profile.connected-accounts.destroy', ['provider' => 'facebook']))
         ->assertSessionHasNoErrors();
 
     expect($user->socialAccounts()->pluck('provider')->map->value->all())->toBe(['google']);
@@ -382,7 +383,7 @@ it('refuses to disconnect the only way into an account without a password', func
     $user = User::factory()->withoutPassword()->create();
     SocialAccount::factory()->for($user)->google()->create();
 
-    $response = $this->actingAs($user)->delete(route('profile.connected-accounts.destroy', ['provider' => 'google']));
+    $response = $this->actingAs($user)->withSession(recentlyConfirmedSession())->delete(route('profile.connected-accounts.destroy', ['provider' => 'google']));
 
     $response->assertRedirect(connectedAccountsUrl())
         ->assertSessionHasErrors(['social' => __('profile.connected.last_method_error', ['provider' => 'Google'])], null, 'connectedAccounts');
@@ -394,7 +395,7 @@ it('refuses to disconnect a provider that is not connected', function () {
     Notification::fake();
     $user = User::factory()->create();
 
-    $this->actingAs($user)->delete(route('profile.connected-accounts.destroy', ['provider' => 'facebook']))
+    $this->actingAs($user)->withSession(recentlyConfirmedSession())->delete(route('profile.connected-accounts.destroy', ['provider' => 'facebook']))
         ->assertRedirect(connectedAccountsUrl())
         ->assertSessionHasErrors(['social' => __('profile.connected.not_connected_error', ['provider' => 'Facebook'])], null, 'connectedAccounts');
 
@@ -405,7 +406,7 @@ it('never disconnects another account\'s provider', function () {
     $user = User::factory()->create();
     $other = SocialAccount::factory()->google()->create();
 
-    $this->actingAs($user)->delete(route('profile.connected-accounts.destroy', ['provider' => 'google']))
+    $this->actingAs($user)->withSession(recentlyConfirmedSession())->delete(route('profile.connected-accounts.destroy', ['provider' => 'google']))
         ->assertSessionHasErrors(['social'], null, 'connectedAccounts');
 
     expect($other->fresh())->not->toBeNull();

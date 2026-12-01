@@ -32,6 +32,17 @@
         data-testid="connected-accounts-error"
     />
 
+    {{-- An account whose address nobody has proved connects nothing yet. The re-send button submits the profile form's own verification form, on the same page. --}}
+    @if ($connectedAccounts->connectingAwaitsConfirmation() && $connectedAccounts->providers() !== [])
+        <p class="mt-4 text-sm text-rg-text2" data-testid="connected-accounts-confirm-first">
+            {{ __('profile.connected.confirm_email_first') }}
+
+            <button form="send-verification" class="rounded-rgSm text-sm text-rg-accent underline hover:text-rg-text focus:outline-none focus:ring-2 focus:ring-rg-accent" data-testid="connected-accounts-resend">
+                {{ __('profile.information.resend_verification') }}
+            </button>
+        </p>
+    @endif
+
     {{-- Nothing to list once the last switched-off sign-in is removed: the card is shown then only for its message. --}}
     @if ($connectedAccounts->providers() !== [])
     <ul class="mt-6 divide-y divide-rg-border rounded-rgControl border border-rg-border">
@@ -74,7 +85,11 @@
                     </div>
                 </div>
 
-                @if ($connectedAccounts->canConnect($provider))
+                @if ($connectedAccounts->canConnect($provider) && $connectedAccounts->connectingAwaitsConfirmation())
+                    <x-ui.button type="button" variant="secondary" size="sm" disabled data-testid="connect-{{ $provider->value }}">
+                        {{ __('profile.connected.connect') }}
+                    </x-ui.button>
+                @elseif ($connectedAccounts->canConnect($provider))
                     <form method="post" action="{{ route('profile.connected-accounts.store', ['provider' => $provider->value]) }}">
                         @csrf
 

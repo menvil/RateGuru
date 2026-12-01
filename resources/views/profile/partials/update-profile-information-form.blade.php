@@ -16,6 +16,8 @@
     <form method="post" action="{{ route('profile.update') }}" class="mt-6 space-y-6">
         @csrf
         @method('patch')
+        {{-- The address this form was drawn with, so a change made meanwhile elsewhere is never put back. --}}
+        <input type="hidden" name="drawn_email" value="{{ old('drawn_email', $user->email) }}">
 
         <div>
             <x-input-label for="name" :value="__('auth.fields.name')" />

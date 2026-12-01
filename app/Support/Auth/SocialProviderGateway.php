@@ -51,6 +51,32 @@ final class SocialProviderGateway
     }
 
     /**
+     * The round trip that confirms a signed-in account's holder
+     * (RecentConfirmation): the same as a sign-in, but asking the provider
+     * to make its own holder prove themselves again rather than letting a
+     * browser still signed in to it pass without a word — Facebook asks for
+     * the password again; Google, which offers no forced sign-in to an
+     * application, shows its account chooser instead of picking silently.
+     *
+     * @throws SocialAuthenticationException when the provider is unavailable
+     */
+    public function redirectToConfirm(SocialProvider $provider): RedirectResponse
+    {
+        $this->ensureAvailable($provider);
+
+        $driver = $this->driver($provider);
+
+        if ($driver instanceof AbstractProvider) {
+            $driver->with(match ($provider) {
+                SocialProvider::Google => ['prompt' => 'select_account'],
+                SocialProvider::Facebook => ['auth_type' => 'reauthenticate'],
+            });
+        }
+
+        return $driver->redirect();
+    }
+
+    /**
      * @param  array{code?: string|null, error?: string|null}  $callback  the validated callback query
      *
      * @throws SocialAuthenticationException for an unavailable provider, or a cancelled, refused, replayed or expired round trip

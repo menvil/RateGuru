@@ -128,7 +128,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     // Limited, as it checks the current password when the email changes.
     Route::patch('/profile', [ProfileController::class, 'update'])->middleware('throttle:6,1,profile-update')->name('profile.update');
-    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    // Limited, as it checks the password, or the address of an account without one.
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->middleware('throttle:6,1,profile-destroy')->name('profile.destroy');
 
     Route::post('/profile/connected-accounts/{provider}', [ConnectedAccountController::class, 'store'])
         ->whereIn('provider', SocialProvider::values())

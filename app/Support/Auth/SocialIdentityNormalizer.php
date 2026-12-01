@@ -54,9 +54,15 @@ final class SocialIdentityNormalizer
     private function providerVouchesForEmail(SocialProvider $provider, string $email, array $raw): bool
     {
         return match ($provider) {
-            // Google hosts its own mail domains, and says so explicitly for any
-            // other address it has confirmed with a code. A missing or malformed
-            // claim is not a confirmation.
+            // Google is the authority for an address only where it runs the
+            // mailbox: its own mail domains, and a Workspace domain, which it
+            // names in the `hd` claim and whose accounts the domain's owner
+            // manages. For any other address its email_verified is history —
+            // the address was confirmed with a code once, when the Google
+            // account was made — and a mailbox can change hands after that,
+            // so a former owner of a company address would carry its
+            // confirmation into the account of whoever holds the address now.
+            // A missing or malformed claim is not a confirmation either.
             //
             // Both domains, because googlemail.com is not a different mailbox:
             // Google runs it as the alternate name for the same Gmail account —
@@ -66,7 +72,7 @@ final class SocialIdentityNormalizer
             // spelling of their own address and unvouched under the other.
             SocialProvider::Google => str_ends_with($email, '@gmail.com')
                 || str_ends_with($email, '@googlemail.com')
-                || ($raw['email_verified'] ?? null) === true,
+                || (($raw['email_verified'] ?? null) === true && is_string($raw['hd'] ?? null) && trim($raw['hd']) !== ''),
             // Facebook only completes a registration, and only reports an
             // address, after the address has been confirmed.
             SocialProvider::Facebook => true,
