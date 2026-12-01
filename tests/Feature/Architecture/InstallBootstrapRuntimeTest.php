@@ -105,7 +105,7 @@ function bootstrapRuntimeRequiredPackages(): array
         'acl', 'bash', 'bind9-dnsutils', 'ca-certificates', 'certbot', 'coreutils', 'cron', 'curl',
         'diffutils', 'findutils', 'gnupg', 'grep', 'gzip', 'hostname',
         'iproute2', 'jq', 'libc-bin', 'mawk', 'nftables', 'nginx', 'openssh-server', 'openssl',
-        'passwd', 'procps', 'redis-server', 'rsync', 'sed', 'sudo',
+        'passwd', 'procps', 'python3', 'python3-venv', 'redis-server', 'rsync', 'sed', 'sudo',
         'supervisor', 'tar', 'unzip', 'util-linux', 'xz-utils',
     ];
 
@@ -267,6 +267,63 @@ function bootstrapRuntimeFixtureDenoVersion(array $options): string
 function bootstrapRuntimeDenoArchiveContent(array $options): string
 {
     return 'DENO-ARCHIVE:'.bootstrapRuntimeFixtureDenoVersion($options);
+}
+
+/** What the python3 stub says it is unless a test says otherwise; its series is part of NudeNet's fingerprint. */
+const BOOTSTRAP_RUNTIME_PYTHON_VERSION = 'Python 3.10.12';
+
+/**
+ * The bytes the curl stub serves as NudeNet's model; their SHA-256 is what
+ * the fixture contract pins unless a test pins another.
+ *
+ * @param  array<string, mixed>  $options
+ */
+function bootstrapRuntimeNudeNetModelContent(array $options): string
+{
+    return $options['nudenetModelContent'] ?? "NUDENET-640M-MODEL\n";
+}
+
+/**
+ * What NudeNet's runtime is built from besides the contract, as the fixture
+ * writes it beside it: a stand-in for the pinned requirements, and for the
+ * program the launcher runs.
+ *
+ * @return array{requirements.txt: string, classify.py: string}
+ */
+function bootstrapRuntimeNudeNetSources(): array
+{
+    return [
+        'requirements.txt' => "nudenet==3.4.2 \\\n    --hash=sha256:".str_repeat('a', 64)."\n",
+        'classify.py' => "print('classify')\n",
+    ];
+}
+
+/** The fingerprint a runtime built from the fixture's contract records, as nudenet_fingerprint computes it. */
+function bootstrapRuntimeNudeNetFingerprint(array $options): string
+{
+    $sources = bootstrapRuntimeNudeNetSources();
+
+    return hash('sha256', hash('sha256', $sources['requirements.txt'])."\n".hash('sha256', $sources['classify.py'])."\n"
+        .($options['nudenetSha256'] ?? hash('sha256', bootstrapRuntimeNudeNetModelContent($options)))."\n"
+        ."3.10\n");
+}
+
+function bootstrapRuntimeNudeNetDir(string $scratch): string
+{
+    return $scratch.'/fs/opt/rateguru-nudenet';
+}
+
+function bootstrapRuntimeNudeNetLauncherPath(string $scratch): string
+{
+    return $scratch.'/fs/usr-local-bin/rateguru-nudenet';
+}
+
+/** The launcher, byte for byte, as nudenet_launcher prints it for the fixture's NUDENET_DIR. */
+function bootstrapRuntimeNudeNetLauncher(string $scratch): string
+{
+    $dir = bootstrapRuntimeNudeNetDir($scratch);
+
+    return "#!/bin/sh\n# NudeNet for the content classifier, installed by install-bootstrap-runtime.\nexec {$dir}/venv/bin/python -I {$dir}/classify.py \"\$@\"\n";
 }
 
 /**
@@ -480,6 +537,7 @@ function bootstrapRuntimeWriteHostFiles(string $scratch, array $options): void
     bootstrapRuntimeWriteYtDlpFixture($scratch, $options);
     bootstrapRuntimeWriteDenoFixture($scratch, $options);
     bootstrapRuntimeWriteFfmpegFixture($scratch, $options);
+    bootstrapRuntimeWriteNudeNetFixture($scratch, $options);
 
     // The running nginx master: its PID file and its executable as the kernel
     // shows it — the installed binary, or one an upgrade has replaced.
@@ -683,6 +741,74 @@ function bootstrapRuntimeWriteDenoFixture(string $scratch, array $options): void
 }
 
 /**
+ * NudeNet's landscape: its rows in the shared contract, the sources beside
+ * it, and the runtime and its launcher in whatever state the scenario needs:
+ * 'compliant', 'absent', 'stale' (built from something else, with a marker
+ * file of its own), 'launcher' (the launcher's contents not the managed
+ * ones), 'not-dir' (a file where NUDENET_DIR belongs) or 'launcher-dir' (a
+ * directory where the launcher belongs).
+ *
+ * @param  array<string, mixed>  $options
+ */
+function bootstrapRuntimeWriteNudeNetFixture(string $scratch, array $options): void
+{
+    $sourceDir = $scratch.'/fs/nudenet';
+    expect(@mkdir($sourceDir, 0o755, true))->toBeTrue();
+
+    foreach (bootstrapRuntimeNudeNetSources() as $name => $content) {
+        if (! in_array($name, $options['nudenetMissingSources'] ?? [], true)) {
+            file_put_contents("{$sourceDir}/{$name}", $content);
+        }
+    }
+
+    $dir = bootstrapRuntimeNudeNetDir($scratch);
+    $launcher = bootstrapRuntimeNudeNetLauncherPath($scratch);
+
+    file_put_contents($scratch.'/fs/external-runtimes.env', implode("\n", [
+        'NUDENET_MODEL_URL=https://api.github.com/repos/notAI-tech/NudeNet/releases/assets/176832019',
+        'NUDENET_MODEL_SHA256='.($options['nudenetSha256'] ?? hash('sha256', bootstrapRuntimeNudeNetModelContent($options))),
+        'NUDENET_DIR='.$dir,
+        'NUDENET_BINARY='.$launcher,
+        'NUDENET_OWNER='.bootstrapRuntimeCurrentUser(),
+        'NUDENET_GROUP='.bootstrapRuntimeCurrentGroup(),
+    ])."\n", FILE_APPEND);
+
+    $state = $options['nudenetInstalled'] ?? 'compliant';
+
+    if ($state === 'absent') {
+        return;
+    }
+
+    expect(@mkdir(dirname($dir), 0o755, true) || is_dir(dirname($dir)))->toBeTrue();
+
+    if ($state === 'not-dir') {
+        file_put_contents($dir, "not a directory\n");
+
+        return;
+    }
+
+    expect(@mkdir($dir.'/venv/bin', 0o755, true))->toBeTrue();
+    file_put_contents($dir.'/venv/bin/python', "#!/bin/bash\nexit 0\n");
+    chmod($dir.'/venv/bin/python', 0o755);
+    file_put_contents($dir.'/classify.py', bootstrapRuntimeNudeNetSources()['classify.py']);
+    file_put_contents($dir.'/640m.onnx', bootstrapRuntimeNudeNetModelContent($options));
+    file_put_contents($dir.'/fingerprint', $state === 'stale' ? "built-from-something-else\n" : bootstrapRuntimeNudeNetFingerprint($options)."\n");
+
+    if ($state === 'stale') {
+        file_put_contents($dir.'/old-runtime-marker', "the runtime installed before\n");
+    }
+
+    if ($state === 'launcher-dir') {
+        expect(@mkdir($launcher, 0o755, true))->toBeTrue();
+
+        return;
+    }
+
+    file_put_contents($launcher, $state === 'launcher' ? "#!/bin/sh\nexec something-else\n" : bootstrapRuntimeNudeNetLauncher($scratch));
+    chmod($launcher, 0o755);
+}
+
+/**
  * The managed ffmpeg landscape: its rows in the shared contract (the digest
  * of the archive the curl stub serves, unless a test pins another), and the
  * pair at the managed directory in whatever state the scenario needs:
@@ -795,6 +921,55 @@ function bootstrapRuntimeWriteToolStubs(string $scratch, array $options): void
     foreach (['psql', 'pg_dump', 'pg_restore'] as $tool) {
         bootstrapRuntimeWriteStub($scratch.'/tools/'.$tool, $pgStub);
     }
+
+    // python3: always present as a behavioral stub. It reports its version
+    // (part of NudeNet's fingerprint) and "creates" a virtual environment
+    // holding the staged venv python. Every call is logged, the venv's too.
+    bootstrapRuntimeWriteStub($scratch.'/tools/python3', <<<'STUB'
+        #!/bin/bash
+        printf 'python3 %s\n' "$*" >> "${STUB_LOG}/python.log"
+        if [[ "$1" == "--version" ]]; then
+            printf '%s\n' "${STUB_PYTHON_VERSION:-Python 3.10.12}"
+            exit 0
+        fi
+        if [[ "$1" == "-m" && "$2" == "venv" ]]; then
+            dir="${!#}"
+            PATH="${STUB_REAL_PATH}" mkdir -p "${dir}/bin" || exit 1
+            PATH="${STUB_REAL_PATH}" cp "${STUB_STAGED_DIR}/venv-python" "${dir}/bin/python" || exit 1
+            printf 'home = /usr/bin\n' > "${dir}/pyvenv.cfg"
+            exit 0
+        fi
+        exit 1
+        STUB);
+
+    // The virtual environment's python: pip "installs" (or fails to); the
+    // blank frame is written; classify.py answers one empty score set for it
+    // when the model it sits beside exists — or crashes, as a broken pin would.
+    bootstrapRuntimeWriteStub($scratch.'/staged/venv-python', <<<'STUB'
+        #!/bin/bash
+        printf 'venv-python %s\n' "$*" >> "${STUB_LOG}/python.log"
+        if [[ "$1" == "-I" && "$2" == "-m" && "$3" == "pip" ]]; then
+            [[ "${STUB_PIP_FAIL:-}" != "true" ]]
+            exit
+        fi
+        if [[ "$1" == "-I" && "$2" == "-c" ]]; then
+            printf 'JPEG' > "${!#}"
+            exit
+        fi
+        if [[ "$1" == "-I" && "$2" == */classify.py ]]; then
+            if [[ "${STUB_NUDENET_IMPORT_FAIL:-}" == "true" || ! -f "${2%/classify.py}/640m.onnx" ]]; then
+                printf 'Traceback (most recent call last):\nAttributeError: module nudenet has no attribute _read_image\n' >&2
+                exit 1
+            fi
+            if [[ -n "${STUB_NUDENET_ANSWER:-}" ]]; then
+                printf '%s\n' "${STUB_NUDENET_ANSWER}"
+            else
+                printf '{"frames": [{}], "model": "640m"}\n'
+            fi
+            exit 0
+        fi
+        exit 1
+        STUB);
 
     // unzip: always present as a behavioral stub (like the php/pg binaries).
     // "Extracting" the fake archive materializes the staged extracted-rclone
@@ -1074,6 +1249,10 @@ function bootstrapRuntimeWriteMutationStubs(string $scratch, array $options): vo
             printf '%s' "${STUB_DENO_ARCHIVE_CONTENT}" > "${out}"
             exit 0
         fi
+        if [[ "${url}" == *"api.github.com/repos/notAI-tech/NudeNet/releases/assets/"* ]]; then
+            printf '%s' "${STUB_NUDENET_MODEL_CONTENT}" > "${out}"
+            exit 0
+        fi
         if [[ "${url}" == *"github.com/yt-dlp/yt-dlp/releases/download/"* ]]; then
             if [[ "${url}" == *SHA2-256SUMS.sig ]]; then
                 printf 'DETACHED-SIGNATURE-BY:%s:%s\n' "${STUB_YTDLP_SIGNER}" "$(<"${STUB_YTDLP_SIGNED_DIGEST_FILE}")" > "${out}"
@@ -1286,6 +1465,15 @@ function bootstrapRuntimeWriteMutationStubs(string $scratch, array $options): vo
  *   denoOwner/denoGroup/denoFileMode: as for rclone
  *   denoExtractedVersion: version the extracted binary reports
  *   denoOmitBinary:  bool — the zip has no deno in it
+ *   nudenetInstalled: 'compliant' | 'absent' | 'stale' | 'launcher' |
+ *                    'not-dir' | 'launcher-dir' — NudeNet's runtime (default compliant)
+ *   nudenetSha256/nudenetModelContent: the model's pinned digest and the
+ *                    bytes served for it (default: the served bytes' digest)
+ *   nudenetMissingSources: list of source files left out beside the contract
+ *   nudenetPipFail/nudenetImportFail: bool — pip, or the staged classify.py, fails
+ *   nudenetAnswer:   what the staged classify.py prints for the blank frame
+ *                    (default: one empty score set)
+ *   pythonVersion:   what the python3 stub prints for --version
  *
  * @param  array<string, mixed>  $options
  * @return array<string, string>
@@ -1324,6 +1512,7 @@ function bootstrapRuntimeFixture(string $scratch, array $options = []): array
         'RATEGURU_BOOTSTRAP_RCLONE_CONTRACT_FILE' => $scratch.'/fs/external-runtimes.env',
         'RATEGURU_BOOTSTRAP_RCLONE_KEY_FILE' => $scratch.'/fs/rclone-release-signing-key.asc',
         'RATEGURU_BOOTSTRAP_YTDLP_KEY_FILE' => $scratch.'/fs/yt-dlp-release-signing-key.asc',
+        'RATEGURU_BOOTSTRAP_NUDENET_SOURCE_DIR' => $scratch.'/fs/nudenet',
         'STUB_LOG' => $scratch.'/log',
         'STUB_DPKG_STATE' => $scratch.'/fs/dpkg-installed.txt',
         'STUB_REAL_PATH' => getenv('PATH') ?: '/usr/bin:/bin',
@@ -1353,6 +1542,7 @@ function bootstrapRuntimeFixture(string $scratch, array $options = []): array
         'STUB_EXTRACTED_FFMPEG_VERSION' => $options['ffmpegExtractedVersion'] ?? bootstrapRuntimeFixtureFfmpegVersion($options),
         'STUB_DENO_ARCHIVE_CONTENT' => bootstrapRuntimeDenoArchiveContent($options),
         'STUB_EXTRACTED_DENO_VERSION' => $options['denoExtractedVersion'] ?? bootstrapRuntimeFixtureDenoVersion($options),
+        'STUB_NUDENET_MODEL_CONTENT' => bootstrapRuntimeNudeNetModelContent($options),
         'STUB_YTDLP_SIGNER' => ($options['ytdlpBadSignature'] ?? false) ? 'UNKNOWN-KEY' : 'YTDLP-RELEASE',
     ];
 
@@ -1366,6 +1556,22 @@ function bootstrapRuntimeFixture(string $scratch, array $options = []): array
 
     if ($options['denoOmitBinary'] ?? false) {
         $env['STUB_UNZIP_OMIT_DENO'] = 'true';
+    }
+
+    if ($options['nudenetPipFail'] ?? false) {
+        $env['STUB_PIP_FAIL'] = 'true';
+    }
+
+    if ($options['nudenetImportFail'] ?? false) {
+        $env['STUB_NUDENET_IMPORT_FAIL'] = 'true';
+    }
+
+    if (isset($options['nudenetAnswer'])) {
+        $env['STUB_NUDENET_ANSWER'] = $options['nudenetAnswer'];
+    }
+
+    if (isset($options['pythonVersion'])) {
+        $env['STUB_PYTHON_VERSION'] = $options['pythonVersion'];
     }
 
     if (isset($options['curlFailPattern'])) {
@@ -1424,6 +1630,7 @@ function bootstrapRuntimeCleanHostFixture(string $scratch, array $extra = []): a
         'ytdlpInstalled' => 'absent',
         'denoInstalled' => 'absent',
         'ffmpegInstalled' => 'absent',
+        'nudenetInstalled' => 'absent',
     ], $extra));
 }
 
@@ -2530,10 +2737,10 @@ it('bootstraps a host that genuinely lacks curl and gpg: tooling first, external
 
         // Both keys were fetched only after the tooling existed, and the
         // rclone release material only after both repositories converged;
-        // then yt-dlp's, Deno's and ffmpeg's, in that order.
+        // then yt-dlp's, Deno's, ffmpeg's and NudeNet's model, in that order.
         $curlLog = (string) file_get_contents($scratch.'/log/curl.log');
         $curlLines = array_values(array_filter(explode("\n", $curlLog)));
-        expect(count($curlLines))->toBe(9, "unexpected curl activity:\n{$curlLog}");
+        expect(count($curlLines))->toBe(10, "unexpected curl activity:\n{$curlLog}");
         expect($curlLines[0])->toContain('keyserver.ubuntu.com');
         expect($curlLines[1])->toContain('postgresql.org');
         expect($curlLines[2])->toContain('downloads.rclone.org');
@@ -2545,6 +2752,7 @@ it('bootstraps a host that genuinely lacks curl and gpg: tooling first, external
 
         expect($curlLines[7])->toContain('https://github.com/denoland/deno/releases/download/');
         expect($curlLines[8])->toContain('https://github.com/BtbN/FFmpeg-Builds/releases/download/');
+        expect($curlLines[9])->toContain('https://api.github.com/repos/notAI-tech/NudeNet/releases/assets/176832019');
     } finally {
         bootstrapRuntimeCleanup($scratch);
     }
@@ -4289,5 +4497,483 @@ it('lets apt accept a repository renaming itself, and nothing broader, in every 
         foreach (['--allow-releaseinfo-change ', '--allow-releaseinfo-change-origin', '--allow-releaseinfo-change-suite', '--allow-releaseinfo-change-codename', '--allow-unauthenticated', '--allow-insecure-repositories', 'AllowReleaseInfoChange'] as $broader) {
             expect(str_contains($source, $broader))->toBeFalse("{$script}: {$broader}");
         }
+    }
+});
+
+// =============================================================================
+// Managed external runtime — NudeNet
+// =============================================================================
+
+/** @return list<string> the lines of a stub log, or none when it was never written */
+function bootstrapRuntimeLogLines(string $scratch, string $log): array
+{
+    $path = "{$scratch}/log/{$log}";
+
+    return is_file($path) ? array_values(array_filter(explode("\n", (string) file_get_contents($path)))) : [];
+}
+
+it('passes the NudeNet check when its runtime and launcher are in place, asking python3 nothing but its version', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], bootstrapRuntimeFixture($scratch));
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain('PASS     nudenet — 640m model, '.bootstrapRuntimeNudeNetDir($scratch).', run by '.bootstrapRuntimeNudeNetLauncherPath($scratch).' (managed external runtime)');
+        expect(bootstrapRuntimeLogLines($scratch, 'python.log'))->each->toBe('python3 --version')
+            ->and(bootstrapRuntimeLogLines($scratch, 'curl.log'))->toBe([]);
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('builds NudeNet on a host prepared before it: the pinned packages by digest, the model by digest, checked, then renamed into place', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'absent']);
+        $dir = bootstrapRuntimeNudeNetDir($scratch);
+        $launcher = bootstrapRuntimeNudeNetLauncherPath($scratch);
+        $sources = $scratch.'/fs/nudenet';
+
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain("MISSING  nudenet — {$dir} absent")
+            ->toContain("-> apply: build NudeNet from the contract: a virtual environment with the pinned packages, the verified model, classify.py and {$launcher}");
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, "the build must converge and verify:\n{$output}");
+        expect($output)->toContain('nudenet requires reconciliation (state: absent) — building it from the contract')
+            ->toContain('nudenet: creating a virtual environment with Python 3.10.12')
+            ->toContain('nudenet: installing the pinned packages, each checked against its committed digest')
+            ->toContain('nudenet: checking that the runtime classifies a blank frame')
+            ->toContain("nudenet installed at {$dir}, run by {$launcher}")
+            ->toContain('PASS     nudenet — 640m model')
+            ->toContain('HOST RUNTIME CONTRACT: SATISFIED');
+
+        // The runtime is what was built from the contract, and nothing of the
+        // build is left beside it.
+        expect(is_file($dir.'/venv/bin/python'))->toBeTrue()
+            ->and((string) file_get_contents($dir.'/640m.onnx'))->toBe(bootstrapRuntimeNudeNetModelContent([]))
+            ->and((string) file_get_contents($dir.'/classify.py'))->toBe(bootstrapRuntimeNudeNetSources()['classify.py'])
+            ->and((string) file_get_contents($dir.'/fingerprint'))->toBe(bootstrapRuntimeNudeNetFingerprint([])."\n")
+            ->and((string) file_get_contents($launcher))->toBe(bootstrapRuntimeNudeNetLauncher($scratch))
+            ->and(fileperms($launcher) & 0o777)->toBe(0o755)
+            ->and(glob($dir.'.*') ?: [])->toBe([])
+            ->and(glob($launcher.'.*') ?: [])->toBe([]);
+
+        // A venv beside the destination; pip only by digest, no dependency of
+        // its own, no source build; the import check against the model.
+        $python = bootstrapRuntimeLogLines($scratch, 'python.log');
+        expect(preg_grep('#^python3 -m venv '.preg_quote($dir, '#').'\.new\.\w+/venv$#', $python))->toHaveCount(1)
+            ->and(preg_grep('#^venv-python -I -m pip install --disable-pip-version-check --no-cache-dir --no-input --require-hashes --no-deps --only-binary=:all: -r '.preg_quote($sources, '#').'/requirements\.txt$#', $python))->toHaveCount(1)
+            ->and(preg_grep('#^venv-python -I -c import sys, numpy, cv2; .+ \S+\.new\.\w+/blank\.jpg$#', $python))->toHaveCount(1)
+            ->and(preg_grep('#^venv-python -I \S+\.new\.\w+/classify\.py \S+\.new\.\w+/blank\.jpg$#', $python))->toHaveCount(1)
+            ->and(is_file($dir.'/blank.jpg'))->toBeFalse('the blank frame was left in the runtime');
+
+        $curl = bootstrapRuntimeLogLines($scratch, 'curl.log');
+        expect($curl)->toHaveCount(1)
+            ->and($curl[0])->toContain('--proto =https')
+            ->and($curl[0])->toContain('--header Accept: application/octet-stream')
+            ->and($curl[0])->toEndWith('-- https://api.github.com/repos/notAI-tech/NudeNet/releases/assets/176832019')
+            ->and(is_file($scratch.'/log/apt.log'))->toBeFalse('building NudeNet must never touch apt');
+
+        // A second apply builds and fetches nothing.
+        @unlink($scratch.'/log/curl.log');
+        @unlink($scratch.'/log/python.log');
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain("nudenet already installed at {$dir} — nothing to do");
+        expect(bootstrapRuntimeLogLines($scratch, 'curl.log'))->toBe([])
+            ->and(bootstrapRuntimeLogLines($scratch, 'python.log'))->each->toBe('python3 --version');
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('rebuilds a NudeNet runtime built from anything else, replacing it whole', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'stale']);
+        $dir = bootstrapRuntimeNudeNetDir($scratch);
+
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain("CONFLICT nudenet — {$dir} is not the runtime the contract's requirements, classify.py, model and Python build");
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain('nudenet requires reconciliation (state: stale)');
+        expect(is_file($dir.'/old-runtime-marker'))->toBeFalse('the runtime built before was kept')
+            ->and((string) file_get_contents($dir.'/fingerprint'))->toBe(bootstrapRuntimeNudeNetFingerprint([])."\n")
+            ->and(glob($dir.'.*') ?: [])->toBe([]);
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('writes only NudeNet\'s launcher again when it alone is wrong', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'launcher']);
+        $launcher = bootstrapRuntimeNudeNetLauncherPath($scratch);
+
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain("CONFLICT nudenet — {$launcher} is not the managed launcher")
+            ->toContain("-> apply: write {$launcher} again");
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect((string) file_get_contents($launcher))->toBe(bootstrapRuntimeNudeNetLauncher($scratch))
+            ->and(bootstrapRuntimeLogLines($scratch, 'curl.log'))->toBe([])
+            ->and(bootstrapRuntimeLogLines($scratch, 'python.log'))->each->toBe('python3 --version');
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('leaves the installed NudeNet untouched, naming the step, when pip, the model\'s digest or the blank frame fails', function (array $failure, string $reason) {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'stale'] + $failure);
+        $dir = bootstrapRuntimeNudeNetDir($scratch);
+        $launcher = bootstrapRuntimeNudeNetLauncherPath($scratch);
+        $before = (string) file_get_contents($launcher);
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain("ERROR: nudenet: {$reason}");
+        expect((string) file_get_contents($dir.'/old-runtime-marker'))->toBe("the runtime installed before\n")
+            ->and((string) file_get_contents($dir.'/fingerprint'))->toBe("built-from-something-else\n")
+            ->and((string) file_get_contents($launcher))->toBe($before)
+            ->and(glob($dir.'.*') ?: [])->toBe([]);
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+})->with([
+    'pip' => [['nudenetPipFail' => true], 'pip could not install the pinned packages'],
+    'the model\'s digest' => [['nudenetSha256' => str_repeat('0', 64)], 'checksum mismatch for the model: expected '.str_repeat('0', 64)],
+    'the blank frame' => [['nudenetImportFail' => true], 'the installed runtime cannot classify a blank frame'],
+    'a blank frame answered with no score list' => [['nudenetAnswer' => '{"frames": "x", "model": "640m"}'], 'the installed runtime cannot classify a blank frame'],
+    'a blank frame answered with a score set that is not one' => [['nudenetAnswer' => '{"frames": ["x"], "model": "640m"}'], 'the installed runtime cannot classify a blank frame'],
+    'a blank frame answered twice' => [['nudenetAnswer' => "{\"frames\": [{}], \"model\": \"640m\"}\n{\"frames\": [{}], \"model\": \"640m\"}"], 'the installed runtime cannot classify a blank frame'],
+    'a blank frame answered by another model' => [['nudenetAnswer' => '{"frames": [{}], "model": "320n"}'], 'the installed runtime cannot classify a blank frame'],
+]);
+
+it('refuses, before fetching anything, to replace a file where NudeNet\'s directory belongs or a directory where its launcher belongs', function (string $state, string $report, string $refusal) {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => $state]);
+        $report = str_replace(['{dir}', '{launcher}'], [bootstrapRuntimeNudeNetDir($scratch), bootstrapRuntimeNudeNetLauncherPath($scratch)], $report);
+        $refusal = str_replace(['{dir}', '{launcher}'], [bootstrapRuntimeNudeNetDir($scratch), bootstrapRuntimeNudeNetLauncherPath($scratch)], $refusal);
+        $snapshot = bootstrapRuntimeTreeSnapshot($scratch.'/fs');
+
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain("CONFLICT nudenet — {$report}");
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain("ERROR: nudenet: {$refusal}");
+        expect(bootstrapRuntimeLogLines($scratch, 'curl.log'))->toBe([])
+            ->and(bootstrapRuntimeTreeSnapshot($scratch.'/fs'))->toBe($snapshot);
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+})->with([
+    'a file where the directory belongs' => ['not-dir', '{dir} is not a directory', '{dir} is not a directory — refusing to replace it; move it aside by hand'],
+    'a directory where the launcher belongs' => ['launcher-dir', '{launcher} is a directory, not the launcher', '{launcher} is a directory — refusing to install over it; move it aside by hand'],
+]);
+
+it('fails closed when NudeNet\'s contract rows or the sources beside them are missing', function (array $options, ?string $droppedRow) {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'absent'] + $options);
+
+        if ($droppedRow !== null) {
+            $contract = $scratch.'/fs/external-runtimes.env';
+            file_put_contents($contract, preg_replace('/^'.$droppedRow.'=.*\n/m', '', (string) file_get_contents($contract)));
+        }
+
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain('CONFLICT nudenet — external-runtimes contract or '.$scratch.'/fs/nudenet unreadable or incomplete');
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain('ERROR: nudenet: external-runtimes contract or '.$scratch.'/fs/nudenet unreadable or incomplete');
+        expect(is_dir(bootstrapRuntimeNudeNetDir($scratch)))->toBeFalse()
+            ->and(bootstrapRuntimeLogLines($scratch, 'curl.log'))->toBe([]);
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+})->with([
+    'no model digest' => [[], 'NUDENET_MODEL_SHA256'],
+    'no model URL' => [[], 'NUDENET_MODEL_URL'],
+    'no directory' => [[], 'NUDENET_DIR'],
+    'no requirements' => [['nudenetMissingSources' => ['requirements.txt']], null],
+    'no classify.py' => [['nudenetMissingSources' => ['classify.py']], null],
+]);
+
+it('commits NudeNet\'s pin: the 640m model from its release by digest, and every package pinned by digest', function () {
+    $contract = bootstrapRuntimeCommittedRcloneContract();
+    $dir = base_path('infrastructure/config/external-runtimes/nudenet');
+    $requirements = (string) file_get_contents($dir.'/requirements.txt');
+
+    // The 640m.onnx asset of NudeNet's v3.4-weights release, by its API address.
+    expect($contract['NUDENET_MODEL_URL'])->toBe('https://api.github.com/repos/notAI-tech/NudeNet/releases/assets/176832019')
+        ->and($contract['NUDENET_MODEL_SHA256'])->toMatch('/^[0-9a-f]{64}$/')
+        ->and($contract['NUDENET_DIR'])->toBe('/opt/rateguru-nudenet')
+        ->and($contract['NUDENET_BINARY'])->toBe('/usr/local/bin/rateguru-nudenet');
+
+    // Each requirement is one exact version followed by at least one digest,
+    // and the four the classifier runs on are those requirements.in names.
+    preg_match_all('/^([a-z0-9._-]+)==(\S+) \\\\\n((?:    --hash=sha256:[0-9a-f]{64}(?: \\\\)?\n)+)/m', $requirements, $pinned, PREG_SET_ORDER);
+    $versions = array_column($pinned, 2, 1);
+    $lines = array_filter(explode("\n", $requirements), fn (string $line): bool => $line !== '' && ! str_starts_with($line, '#'));
+
+    expect(count($lines))->toBe(count($pinned) + substr_count($requirements, '--hash=sha256:'))
+        ->and(array_keys($versions))->toContain('nudenet', 'onnxruntime', 'numpy', 'opencv-python-headless');
+
+    preg_match_all('/^([a-z0-9._-]+)==(\S+)$/m', (string) file_get_contents($dir.'/requirements.in'), $direct, PREG_SET_ORDER);
+    expect(array_column($direct, 1))->toContain('nudenet', 'onnxruntime', 'numpy', 'opencv-python-headless');
+    foreach ($direct as [, $name, $version]) {
+        expect($versions[$name] ?? null)->toBe($version, "{$name} is pinned at another version than requirements.in names");
+    }
+
+    expect(is_file($dir.'/classify.py'))->toBeTrue();
+});
+
+it('installs NudeNet\'s packages only by digest, with no dependency pip finds itself and nothing built from source', function () {
+    $source = bootstrapRuntimeSource();
+
+    expect(substr_count($source, 'pip install'))->toBe(1)
+        ->and($source)->toContain('--require-hashes --no-deps --only-binary=:all: -r "${NUDENET_SOURCE_DIR}/requirements.txt"');
+});
+
+it('finds a NudeNet runtime stale when its model, its classify.py or its python is not what the contract builds', function (Closure $damage) {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch);
+        $damage(bootstrapRuntimeNudeNetDir($scratch));
+
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain('CONFLICT nudenet — '.bootstrapRuntimeNudeNetDir($scratch).' is not the runtime');
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain('nudenet requires reconciliation (state: stale)')
+            ->toContain('PASS     nudenet');
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+})->with([
+    'the model gone' => [fn (string $dir) => unlink($dir.'/640m.onnx')],
+    'the model cut short' => [fn (string $dir) => file_put_contents($dir.'/640m.onnx', 'NUDENET')],
+    'classify.py edited' => [fn (string $dir) => file_put_contents($dir.'/classify.py', "print('something else')\n")],
+    'the environment\'s python gone' => [fn (string $dir) => unlink($dir.'/venv/bin/python')],
+]);
+
+it('keeps a NudeNet runtime through a patch release of the host\'s Python, and rebuilds it for another series', function (string $version, bool $stale) {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], bootstrapRuntimeFixture($scratch, ['pythonVersion' => $version]));
+
+        expect($exit)->toBe($stale ? 1 : 0, $output);
+        expect($output)->toContain($stale ? 'CONFLICT nudenet' : 'PASS     nudenet');
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+})->with([
+    'a patch release' => ['Python 3.10.14', false],
+    'another series' => ['Python 3.12.3', true],
+]);
+
+it('removes what a NudeNet build that was killed part way left beside the runtime', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'stale']);
+        $dir = bootstrapRuntimeNudeNetDir($scratch);
+        expect(@mkdir($dir.'.new.Ab12Cd/venv', 0o755, true))->toBeTrue();
+        expect(@mkdir($dir.'.old.Ef34Gh/runtime', 0o755, true))->toBeTrue();
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain("nudenet: removing {$dir}.new.Ab12Cd, left by an earlier run")
+            ->toContain("nudenet: removing {$dir}.old.Ef34Gh, left by an earlier run");
+        expect(glob($dir.'.*') ?: [])->toBe([]);
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('puts back the runtime a killed build set aside, keeping it when it still matches, fetching nothing and removing the half-built one', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'compliant']);
+        $dir = bootstrapRuntimeNudeNetDir($scratch);
+
+        // Killed after the installed runtime was set aside, before its replacement was renamed in.
+        expect(@mkdir($dir.'.old.Ef34Gh', 0o755))->toBeTrue()
+            ->and(rename($dir, $dir.'.old.Ef34Gh/runtime'))->toBeTrue()
+            ->and(@mkdir($dir.'.new.Ab12Cd/venv', 0o755, true))->toBeTrue();
+
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain("MISSING  nudenet — {$dir} absent; an earlier run set {$dir}.old.Ef34Gh/runtime aside")
+            ->toContain("put {$dir}.old.Ef34Gh/runtime back, and build NudeNet from the contract");
+
+        @unlink($scratch.'/log/curl.log');
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain("nudenet: putting back {$dir}.old.Ef34Gh/runtime, the installed runtime an earlier run set aside")
+            ->toContain("nudenet: removing {$dir}.new.Ab12Cd, left by an earlier run")
+            ->toContain("nudenet at {$dir} matches the contract — nothing to build")
+            ->not->toContain("nudenet already installed at {$dir} — nothing to do");
+        expect(bootstrapRuntimeLogLines($scratch, 'curl.log'))->toBe([])
+            ->and(is_dir($dir.'/venv'))->toBeTrue()
+            ->and(glob($dir.'.*') ?: [])->toBe([]);
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('puts back a set-aside runtime that no longer matches, then replaces it whole with a build', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'stale']);
+        $dir = bootstrapRuntimeNudeNetDir($scratch);
+        expect(@mkdir($dir.'.old.Ef34Gh', 0o755))->toBeTrue()
+            ->and(rename($dir, $dir.'.old.Ef34Gh/runtime'))->toBeTrue();
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain("nudenet: putting back {$dir}.old.Ef34Gh/runtime")
+            ->toContain('nudenet requires reconciliation (state: stale)')
+            ->toContain("nudenet installed at {$dir}");
+        expect(bootstrapRuntimeLogLines($scratch, 'curl.log'))->not->toBe([])
+            ->and(glob($dir.'.*') ?: [])->toBe([]);
+
+        [$exit] = bootstrapRuntimeRun(['--check'], $env);
+        expect($exit)->toBe(0);
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('builds a missing NudeNet runtime, removing a half-built one an earlier run left', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'absent']);
+        $dir = bootstrapRuntimeNudeNetDir($scratch);
+        expect(@mkdir($dir.'.new.Ab12Cd/venv', 0o755, true))->toBeTrue();
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain("nudenet: removing {$dir}.new.Ab12Cd, left by an earlier run")
+            ->not->toContain('putting back');
+        expect(glob($dir.'.*') ?: [])->toBe([])
+            ->and(is_dir($dir.'/venv'))->toBeTrue();
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('keeps every set-aside runtime, and stops, when there is more than one or something else stands where the runtime goes', function (string $case) {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'compliant']);
+        $dir = bootstrapRuntimeNudeNetDir($scratch);
+        expect(@mkdir($dir.'.old.Ef34Gh', 0o755))->toBeTrue()
+            ->and(rename($dir, $dir.'.old.Ef34Gh/runtime'))->toBeTrue();
+
+        if ($case === 'two set aside') {
+            expect(@mkdir($dir.'.old.Ij56Kl/runtime', 0o755, true))->toBeTrue();
+        } else {
+            expect(file_put_contents($dir, "not a runtime\n"))->not->toBeFalse();
+        }
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain($case === 'two set aside'
+            ? "nudenet: {$dir} is absent and earlier runs set more than one runtime aside"
+            : "nudenet: {$dir} is not a directory — refusing to replace it");
+        expect(is_dir($dir.'.old.Ef34Gh/runtime/venv'))->toBeTrue();
+
+        if ($case === 'two set aside') {
+            [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+            expect($exit)->toBe(1)
+                ->and($output)->toContain("CONFLICT nudenet — {$dir} absent; earlier runs set more than one runtime aside");
+        }
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+})->with(['two set aside', 'a file where the runtime goes']);
+
+it('never follows a set-aside entry that is a symlink', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'absent']);
+        $dir = bootstrapRuntimeNudeNetDir($scratch);
+        expect(@mkdir($scratch.'/elsewhere/runtime/venv', 0o755, true))->toBeTrue();
+        @mkdir(dirname($dir), 0o755, true);
+        expect(symlink($scratch.'/elsewhere', $dir.'.old.Ef34Gh'))->toBeTrue();
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->not->toContain('putting back');
+        expect(is_dir($scratch.'/elsewhere/runtime/venv'))->toBeTrue();
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('shows what the blank frame\'s run said when it fails', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], bootstrapRuntimeFixture($scratch, ['nudenetInstalled' => 'absent', 'nudenetImportFail' => true]));
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain('AttributeError: module nudenet has no attribute _read_image')
+            ->toContain('ERROR: nudenet: the installed runtime cannot classify a blank frame');
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
     }
 });

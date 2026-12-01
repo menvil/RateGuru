@@ -70,6 +70,7 @@ We do not sell your personal data and we do not use it for automated decisions t
 - **Error monitoring.** When something breaks, Sentry receives a technical report with the page's address (without its query), our internal number for your account and the error — never your name, email address, password or what you typed.
 - **Sign-in providers.** Google and Facebook, when you choose to sign in with them.
 - **Bot protection.** Cloudflare, through Turnstile on the email sign-up form.
+- **Content rating.** To tell whether a picture or video is safe for work, the site first checks it on its own server. One that check does not find explicit may then be sent to OpenAI's moderation service — the picture, or a few frames of a video, without your name, account or anything you wrote — which only rates it, and does not keep it to train its models.
 - **AI services.** We use AI service providers, such as OpenAI, to detect the language of posts and comments (their text, with links, addresses and names removed) and to translate the site's own pages. They process the text for us and do not keep it to train their models.
 - **Advertising networks.** When an ad brought you, we tell the network that its click reached a step — for example that it led to an account — with the network's own click identifier and a value. We never send your name, email address, IP address or account to them.
 - **When the law requires it.** To authorities or courts when we must, or to protect people's safety or our rights.

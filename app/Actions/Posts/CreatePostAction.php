@@ -5,6 +5,7 @@ namespace App\Actions\Posts;
 use App\Actions\Languages\QueueLanguageCheckAction;
 use App\Actions\Traffic\RecordAccountBonusAction;
 use App\Data\Posts\CreatePostData;
+use App\Enums\ContentRating;
 use App\Enums\MediaKind;
 use App\Enums\MediaStatus;
 use App\Enums\MediaType;
@@ -169,6 +170,11 @@ final class CreatePostAction
                     'status' => $status,
                     'published_at' => $publishedAt,
                     'image_asset_id' => $imageAssetId,
+                    // A photo stored before (Content Studio's) brings the rating
+                    // it already has; it is locked above, so none is set between.
+                    'content_rating' => $data->imageAssetId !== null
+                        ? (MediaAsset::query()->whereKey($imageAssetId)->value('content_rating') ?? ContentRating::Unknown)
+                        : ContentRating::Unknown,
                     'language' => $language->language(),
                     'language_share' => $language->share(),
                     // Given dates are kept as given; none, and Eloquent stamps the post as ever.

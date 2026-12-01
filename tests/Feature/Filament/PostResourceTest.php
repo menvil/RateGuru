@@ -5,14 +5,17 @@ use App\Enums\ClassificationStatus;
 use App\Enums\ContentRating;
 use App\Enums\ContentRatingSource;
 use App\Enums\MediaVariantName;
+use App\Enums\ModerationActionType;
 use App\Enums\UserRole;
 use App\Filament\Resources\Posts\Pages\ListPosts;
 use App\Filament\Resources\Posts\PostResource;
 use App\Filament\Resources\Users\UserResource;
 use App\Filament\Support\AdminNavigationGroup;
 use App\Models\Category;
+use App\Models\MediaAsset;
 use App\Models\MediaClassification;
 use App\Models\MediaVariant;
+use App\Models\ModerationLog;
 use App\Models\Post;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -280,6 +283,47 @@ it('shows in the viewer the post\'s content rating and what each classifier last
 
     $asset->forceFill(['content_rating' => ContentRating::Nsfw, 'content_rating_source' => ContentRatingSource::Moderator])->save();
     Livewire::withQueryParams(['status' => 'all'])->test(ListPosts::class)->call('view', $post->id)->assertSee('NSFW · by a moderator');
+});
+
+it('lets a moderator mark a post\'s picture SFW or NSFW from the viewer, over the classifiers, on every post showing it', function () {
+    Storage::fake('public');
+    $this->actingAs(User::factory()->moderator()->create());
+    $post = videoPostWithPosterVariants([], MediaVariantName::PostDetail1920);
+    $post->imageAsset->forceFill(['content_rating' => ContentRating::Sfw, 'content_rating_source' => ContentRatingSource::Auto])->save();
+
+    $page = Livewire::withQueryParams(['status' => 'all'])->test(ListPosts::class)->call('view', $post->id)
+        ->assertSeeHtml('data-testid="post-viewer-rate-sfw"')
+        ->assertSeeHtml('data-testid="post-viewer-rate-nsfw"')
+        ->call('setContentRating', $post->id, 'nsfw')
+        ->assertDispatched('rg-admin-toast');
+
+    $asset = $post->imageAsset->refresh();
+    expect($asset->content_rating)->toBe(ContentRating::Nsfw)
+        ->and($asset->content_rating_source)->toBe(ContentRatingSource::Moderator)
+        ->and($post->refresh()->content_rating)->toBe(ContentRating::Nsfw);
+
+    // Who said so, and what it was before, is in the moderation log.
+    $log = ModerationLog::query()->where('action', ModerationActionType::RateContent)->sole();
+    expect($log->target_type)->toBe(MediaAsset::class)
+        ->and($log->target_id)->toBe($asset->id)
+        ->and($log->metadata)->toBe(['from_rating' => 'sfw', 'from_source' => 'auto', 'to_rating' => 'nsfw']);
+
+    // The rating given is not offered again; the other is.
+    $page->assertSee('NSFW · by a moderator')
+        ->assertDontSeeHtml('data-testid="post-viewer-rate-nsfw"')
+        ->assertSeeHtml('data-testid="post-viewer-rate-sfw"');
+
+    // Anything but SFW or NSFW is not a rating a moderator gives.
+    $page->call('setContentRating', $post->id, 'unknown');
+    expect($asset->refresh()->content_rating)->toBe(ContentRating::Nsfw);
+});
+
+it('lets only those who moderate rate a post\'s picture', function () {
+    $post = Post::factory()->create();
+
+    expect(User::factory()->moderator()->create()->can('rateContent', $post))->toBeTrue()
+        ->and(User::factory()->admin()->create()->can('rateContent', $post))->toBeTrue()
+        ->and(User::factory()->create()->can('rateContent', $post))->toBeFalse();
 });
 
 it('shows each classifier\'s latest answer, however often another answered since', function () {

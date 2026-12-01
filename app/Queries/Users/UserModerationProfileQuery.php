@@ -8,6 +8,7 @@ use App\Models\AccountAttribution;
 use App\Models\AccountBrowser;
 use App\Models\Comment;
 use App\Models\CommentVote;
+use App\Models\MediaAsset;
 use App\Models\ModerationLog;
 use App\Models\Post;
 use App\Models\PostVote;
@@ -51,7 +52,9 @@ final class UserModerationProfileQuery
             ->where(fn (Builder $about) => $about
                 ->where(fn (Builder $self) => $self->where('target_type', User::class)->where('target_id', $person->id))
                 ->orWhere(fn (Builder $posts) => $posts->where('target_type', Post::class)->whereIn('target_id', Post::query()->withoutGlobalScope(SoftDeletingScope::class)->select('id')->where('user_id', $person->id)))
-                ->orWhere(fn (Builder $comments) => $comments->where('target_type', Comment::class)->whereIn('target_id', Comment::query()->withoutGlobalScope(SoftDeletingScope::class)->select('id')->where('user_id', $person->id))))
+                ->orWhere(fn (Builder $comments) => $comments->where('target_type', Comment::class)->whereIn('target_id', Comment::query()->withoutGlobalScope(SoftDeletingScope::class)->select('id')->where('user_id', $person->id)))
+                // A moderator's rating of a picture the person uploaded.
+                ->orWhere(fn (Builder $pictures) => $pictures->where('target_type', MediaAsset::class)->whereIn('target_id', MediaAsset::query()->withoutGlobalScope(SoftDeletingScope::class)->select('id')->where('owner_user_id', $person->id))))
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->limit($limit)

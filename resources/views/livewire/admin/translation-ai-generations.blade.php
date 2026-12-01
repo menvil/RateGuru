@@ -35,7 +35,7 @@
                     <div class="rg-admin-translation-ai__generation-language">
                         <span class="rg-admin-translation-ai__generation-flag" aria-hidden="true">{{ $row['flag'] }}</span>
                         <span class="rg-admin-translation-ai__stack">
-                            <span class="rg-admin-table__primary">{{ $row['language'] }} — {{ $row['native'] }}</span>
+                            <span class="rg-admin-table__primary">{{ $row['language'] }} — <x-admin.lang :code="$row['locale']">{{ $row['native'] }}</x-admin.lang></span>
                             <span class="rg-admin-table__meta"><span class="rg-admin-mono">{{ $row['locale'] }}</span> · {{ $row['owner'] }} · {{ $row['started'] }}</span>
                         </span>
                     </div>

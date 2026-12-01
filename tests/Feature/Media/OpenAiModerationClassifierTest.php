@@ -251,7 +251,7 @@ it('is recorded as its sexual score on the asset\'s classification', function ()
         ->and($record->raw['model'])->toBe('omni-moderation-2024-09-26');
 });
 
-it('runs in shadow mode wherever its key is set, and nowhere else', function (?string $key, array $expected) {
+it('decides, after NudeNet, only about what NudeNet did not find NSFW, wherever its key is set, and nowhere else', function (?string $key, array $expected) {
     $config = configFileWithEnvironment('media', ['MEDIA_CLASSIFICATION_OPENAI_API_KEY'], $key === null ? [] : ['MEDIA_CLASSIFICATION_OPENAI_API_KEY' => $key]);
 
     expect($config['classification']['classifiers'])->toBe($expected);
@@ -262,5 +262,5 @@ it('runs in shadow mode wherever its key is set, and nowhere else', function (?s
 })->with([
     'no key' => [null, []],
     'a blank key' => ['', []],
-    'a key' => ['sk-a-key', [['classifier' => OpenAiModerationClassifier::class, 'mode' => 'shadow']]],
+    'a key' => ['sk-a-key', [['classifier' => OpenAiModerationClassifier::class, 'mode' => 'active', 'cascade' => true]]],
 ]);
