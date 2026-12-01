@@ -309,6 +309,7 @@ return [
         'url_image_alt' => 'Преглед слике',
         'link_reading' => 'Читамо везу…',
         'link_preview_video' => 'Видео',
+        'remove_media' => 'Уклони',
     ],
     'a11y' => [
         'switch_language' => 'Промени језик',

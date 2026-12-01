@@ -312,6 +312,7 @@ return [
         'url_image_alt' => 'Attēla priekšskatījums',
         'link_reading' => 'Lasām saiti…',
         'link_preview_video' => 'Video',
+        'remove_media' => 'Noņemt',
     ],
     'a11y' => [
         'switch_language' => 'Mainīt valodu',

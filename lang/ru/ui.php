@@ -313,6 +313,7 @@ return [
         'url_image_alt' => 'Предпросмотр изображения',
         'link_reading' => 'Читаем ссылку…',
         'link_preview_video' => 'Видео',
+        'remove_media' => 'Удалить',
     ],
     'a11y' => [
         'switch_language' => 'Переключить язык',

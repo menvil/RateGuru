@@ -309,6 +309,7 @@ return [
         'url_image_alt' => 'Podgląd obrazu',
         'link_reading' => 'Odczytujemy link…',
         'link_preview_video' => 'Wideo',
+        'remove_media' => 'Usuń',
     ],
     'a11y' => [
         'switch_language' => 'Zmień język',

@@ -309,6 +309,7 @@ return [
         'url_image_alt' => 'სურათის გადახედვა',
         'link_reading' => 'ბმულს ვკითხულობთ…',
         'link_preview_video' => 'ვიდეო',
+        'remove_media' => 'წაშლა',
     ],
     'a11y' => [
         'switch_language' => 'ენის შეცვლა',

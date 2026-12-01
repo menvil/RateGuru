@@ -309,6 +309,7 @@ return [
         'url_image_alt' => 'ছবির প্রিভিউ',
         'link_reading' => 'লিঙ্কটি পড়া হচ্ছে…',
         'link_preview_video' => 'ভিডিও',
+        'remove_media' => 'সরান',
     ],
     'a11y' => [
         'switch_language' => 'ভাষা পরিবর্তন করুন',

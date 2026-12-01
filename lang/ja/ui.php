@@ -309,6 +309,7 @@ return [
         'url_image_alt' => '画像のプレビュー',
         'link_reading' => 'リンクを読み込んでいます…',
         'link_preview_video' => '動画',
+        'remove_media' => '削除',
     ],
     'a11y' => [
         'switch_language' => '言語を切り替える',

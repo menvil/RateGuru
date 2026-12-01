@@ -309,6 +309,7 @@ return [
         'url_image_alt' => 'Forskoðun myndar',
         'link_reading' => 'Les tengilinn…',
         'link_preview_video' => 'Myndband',
+        'remove_media' => 'Fjarlægja',
     ],
     'a11y' => [
         'switch_language' => 'Skipta um tungumál',

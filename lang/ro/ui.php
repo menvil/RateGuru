@@ -309,6 +309,7 @@ return [
         'url_image_alt' => 'Previzualizare imagine',
         'link_reading' => 'Citim linkul…',
         'link_preview_video' => 'Videoclip',
+        'remove_media' => 'Elimină',
     ],
     'a11y' => [
         'switch_language' => 'Schimbă limba',

@@ -58,6 +58,24 @@ it('renders the upload form fields, loading state and image preview for an authe
         ->toContain('FileReader');
 });
 
+it('shows what was chosen alone, with a cross that lets it go and brings the choice of a file or a link back', function () {
+    $html = Livewire::actingAs(User::factory()->create())->test(UploadPostForm::class)->html();
+
+    expect($html)
+        // A file chosen: its preview alone, the drop zone and the link field gone.
+        ->toContain('data-testid="upload-media-preview"')
+        ->toContain('x-show="chosenFile"')
+        ->toContain('x-show="!chosenFile && imageTab !== \'url\'"')
+        // The cross, named for screen readers, lets go of the file and the link alike.
+        ->toContain('data-testid="upload-media-remove"')
+        ->toContain('aria-label="'.__('ui.upload.remove_media').'"')
+        ->toContain('removeMedia()')
+        ->toContain("this.\$wire.set('importedImageUrl', null, false)")
+        // A chosen video shows its own frame and length before a byte is sent.
+        ->toContain(':poster="posterUrl"')
+        ->toContain('data-testid="upload-video-duration"');
+});
+
 it('blocks guest users', function () {
     Livewire::test(UploadPostForm::class)
         ->assertForbidden();

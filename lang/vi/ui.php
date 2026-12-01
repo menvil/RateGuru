@@ -309,6 +309,7 @@ return [
         'url_image_alt' => 'Xem trước hình ảnh',
         'link_reading' => 'Đang đọc liên kết…',
         'link_preview_video' => 'Video',
+        'remove_media' => 'Xóa',
     ],
     'a11y' => [
         'switch_language' => 'Chuyển ngôn ngữ',
