@@ -175,6 +175,15 @@ it('shows a video link\'s still as the copy it fetched, which no site can refuse
         ->assertSet('linkPreview.play', 'https://video.twimg.com/ext_tw_video/1/pu/vid/avc1/720x1280/b.mp4');
 });
 
+it('shows a video link with no still as a video all the same, saying it will be taken when posted', function () {
+    Livewire::actingAs(User::factory()->create())
+        ->test(UploadPostForm::class)
+        ->set('linkPreview', ['video' => true, 'image' => null, 'play' => null, 'duration' => '0:09'])
+        ->assertSeeHtml('data-testid="upload-link-video-placeholder"')
+        ->assertSee(__('ui.upload.link_preview_video_taken'))
+        ->assertSeeText(__('ui.upload.link_preview_video').' · 0:09');
+});
+
 it('fetches a picture\'s link once, as it is read, says at once what will not come, and posts the copy it fetched', function () {
     // Where Livewire keeps its temporary uploads under test: the fetched picture's copy goes there.
     Storage::fake('tmp-for-tests');

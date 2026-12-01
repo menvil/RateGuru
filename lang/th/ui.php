@@ -309,6 +309,7 @@ return [
         'url_image_alt' => 'ตัวอย่างรูปภาพ',
         'link_reading' => 'กำลังอ่านลิงก์…',
         'link_preview_video' => 'วิดีโอ',
+        'link_preview_video_taken' => 'วิดีโอจะถูกดึงจากลิงก์เมื่อคุณโพสต์',
         'remove_media' => 'ลบออก',
     ],
     'a11y' => [

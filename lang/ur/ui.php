@@ -317,6 +317,7 @@ return [
         'url_image_alt' => 'تصویر کا پیش نظارہ',
         'link_reading' => 'لنک پڑھا جا رہا ہے…',
         'link_preview_video' => 'ویڈیو',
+        'link_preview_video_taken' => 'پوسٹ کرنے پر ویڈیو لنک سے لی جائے گی۔',
         'remove_media' => 'ہٹائیں',
     ],
     'a11y' => [

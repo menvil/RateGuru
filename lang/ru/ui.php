@@ -313,6 +313,7 @@ return [
         'url_image_alt' => 'Предпросмотр изображения',
         'link_reading' => 'Читаем ссылку…',
         'link_preview_video' => 'Видео',
+        'link_preview_video_taken' => 'Видео заберём по ссылке, когда вы опубликуете пост.',
         'remove_media' => 'Удалить',
     ],
     'a11y' => [

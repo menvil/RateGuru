@@ -28,6 +28,32 @@ it('fetches a url and returns status, headers, body, and the final url', functio
         ->and($response->finalUrl)->toBe('https://good.example/page');
 });
 
+it('says where an address leads without going there: one request, validated and pinned like every fetch', function (ImportTransportResponse $answer, ?string $target) {
+    $transport = new ScriptedImportHttpTransport([$answer]);
+    app()->instance(ImportHttpTransport::class, $transport);
+
+    expect(app(SafeImportHttpClient::class)->redirectTarget('https://good.example/share/r/abc'))->toBe($target)
+        ->and($transport->calls)->toHaveCount(1)
+        ->and($transport->calls[0]->ip)->toBe('93.184.216.34');
+})->with([
+    'a redirect, resolved against it' => [new ImportTransportResponse(302, ['location' => '/story.php?story_fbid=1#frag'], ''), 'https://good.example/story.php?story_fbid=1'],
+    'a redirect elsewhere, not followed nor judged here' => [new ImportTransportResponse(301, ['location' => 'https://private.example/x'], ''), 'https://private.example/x'],
+    'no redirect' => [new ImportTransportResponse(200, [], '<html></html>'), null],
+    'an error' => [new ImportTransportResponse(400, [], ''), null],
+    'a redirect naming nothing' => [new ImportTransportResponse(302, [], ''), null],
+    'a redirect naming what cannot be read' => [new ImportTransportResponse(302, ['location' => 'http://[::1'], ''), null],
+]);
+
+it('refuses to ask where an unsafe address leads, before calling the transport', function () {
+    $transport = new ScriptedImportHttpTransport([]);
+    app()->instance(ImportHttpTransport::class, $transport);
+
+    expect(fn () => app(SafeImportHttpClient::class)->redirectTarget('https://private.example/share/r/abc'))
+        ->toThrow(UnsafeImportUrlException::class);
+
+    expect($transport->calls)->toBeEmpty();
+});
+
 it('rejects an unsafe url before ever calling the transport', function () {
     $transport = new ScriptedImportHttpTransport([]);
     app()->instance(ImportHttpTransport::class, $transport);

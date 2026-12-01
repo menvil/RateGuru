@@ -26,6 +26,10 @@ it('reads a post as the reel of its id, and a reel, a page\'s video or a watch p
     'a reel' => ['https://www.facebook.com/reel/2177190282902266/?fs=e&rdid=Lr', 'https://www.facebook.com/reel/2177190282902266'],
     'a page\'s video' => ['https://www.facebook.com/kafe.finik.9/videos/1085683734522640/?x=1', 'https://www.facebook.com/kafe.finik.9/videos/1085683734522640/'],
     'a watch page' => ['https://www.facebook.com/watch/?v=1085683734522640&ref=share', 'https://www.facebook.com/watch/?v=1085683734522640'],
+    'a watch page with no slash' => ['https://www.facebook.com/watch?v=1085683734522640', 'https://www.facebook.com/watch/?v=1085683734522640'],
+    'a permalink' => ['https://www.facebook.com/permalink.php?story_fbid=1085683734522640&id=1', 'https://www.facebook.com/reel/1085683734522640'],
+    'a page\'s video under its title' => ['https://www.facebook.com/kafe.finik.9/videos/a-title/1085683734522640/', 'https://www.facebook.com/kafe.finik.9/videos/a-title/1085683734522640/'],
+    'a post known only by its pfbid' => ['https://www.facebook.com/story.php?story_fbid=pfbid02abcDEF&id=1', null],
     // A server not signed in is sent to log in first: the page it was asked for is read.
     'the login page in front of a post' => ['https://www.facebook.com/login/?next=https%3A%2F%2Fwww.facebook.com%2Fstory.php%3Fstory_fbid%3D3264543367240991%26id%3D1', 'https://www.facebook.com/reel/3264543367240991'],
     'the login page in front of the login page' => ['https://www.facebook.com/login/?next=https%3A%2F%2Fwww.facebook.com%2Flogin%2F', null],

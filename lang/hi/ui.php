@@ -309,6 +309,7 @@ return [
         'url_image_alt' => 'तस्वीर का प्रीव्यू',
         'link_reading' => 'लिंक पढ़ा जा रहा है…',
         'link_preview_video' => 'वीडियो',
+        'link_preview_video_taken' => 'पोस्ट करते समय वीडियो लिंक से लिया जाएगा।',
         'remove_media' => 'हटाएँ',
     ],
     'a11y' => [

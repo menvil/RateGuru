@@ -316,6 +316,7 @@ return [
         'url_image_alt' => 'תצוגה מקדימה של התמונה',
         'link_reading' => 'קוראים את הקישור…',
         'link_preview_video' => 'וידאו',
+        'link_preview_video_taken' => 'הסרטון יילקח מהקישור בעת הפרסום.',
         'remove_media' => 'הסרה',
     ],
     'a11y' => [

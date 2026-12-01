@@ -309,6 +309,7 @@ return [
         'url_image_alt' => '图片预览',
         'link_reading' => '正在读取链接…',
         'link_preview_video' => '视频',
+        'link_preview_video_taken' => '发布时将从链接获取视频。',
         'remove_media' => '移除',
     ],
     'a11y' => [

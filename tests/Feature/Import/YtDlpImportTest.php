@@ -11,6 +11,7 @@ use App\Enums\PostStatus;
 use App\Exceptions\Import\ImportFetchException;
 use App\Exceptions\Import\ImportSiteRefusingException;
 use App\Exceptions\Import\MediaLinkRefusedException;
+use App\Exceptions\Import\UnsafeImportUrlException;
 use App\Exceptions\Import\YtDlpChallengeUnsolvedException;
 use App\Jobs\ImportVideoAssetJob;
 use App\Jobs\ProcessVideoAssetJob;
@@ -25,6 +26,7 @@ use App\Services\Media\MediaToolResult;
 use App\Services\Media\MediaToolRunner;
 use App\Support\Import\ImportHttpTransport;
 use App\Support\Import\ImportTransportResponse;
+use App\Support\Import\ResolvedImportTarget;
 use App\Support\Import\SafeImportHttpClient;
 use App\Support\Import\YtDlp;
 use App\Support\Import\YtDlpIsolation;
@@ -568,7 +570,7 @@ it('reads a Facebook share link that leads to a post as the reel of the post\'s 
         ->and(end($runner->calls[0]['arguments']))->toBe('https://www.facebook.com/reel/1085683734522640');
 });
 
-it('reads a Facebook share link as it is when where it leads cannot be asked, or is somewhere it does not know', function (Closure $answer) {
+it('reads a Facebook share link as it is when it leads nowhere the rule knows, and logs where', function (Closure $answer) {
     config(['import.ytdlp.sites' => ['facebook.com' => 'Facebook']]);
     bindFakeHostResolver(['www.facebook.com' => ['157.240.2.35']]);
     app()->instance(ImportHttpTransport::class, $transport = new ScriptedImportHttpTransport([$answer]));
@@ -585,6 +587,46 @@ it('reads a Facebook share link as it is when where it leads cannot be asked, or
     'an error' => [fn () => new ImportTransportResponse(400, [], '')],
     'a photo' => [fn () => new ImportTransportResponse(302, ['location' => 'https://www.facebook.com/photo/?fbid=1'], '')],
 ]);
+
+it('reads a Facebook share link as it is when where it leads cannot be asked, and refuses one it may not ask at all', function () {
+    config(['import.ytdlp.sites' => ['facebook.com' => 'Facebook']]);
+    bindFakeHostResolver(['www.facebook.com' => ['157.240.2.35']]);
+    app()->instance(ImportHttpTransport::class, new ScriptedImportHttpTransport([
+        fn (ResolvedImportTarget $target) => throw ImportFetchException::connectionError($target->url, 'reset'),
+    ]));
+    $runner = ytDlpStandIn(ytDlpVideoJson(['extractor_key' => 'Facebook']));
+    Log::spy();
+
+    app(ResolveMediaLinkAction::class)->handle(User::factory()->create(), 'https://www.facebook.com/share/v/1L1NvkkCyQ/');
+
+    expect(end($runner->calls[0]['arguments']))->toBe('https://www.facebook.com/share/v/1L1NvkkCyQ/');
+    Log::shouldNotHaveReceived('warning', ['ResolveMediaLinkAction: a Facebook share link led nowhere it knows.', Mockery::any()]);
+
+    // A share link whose name leads to a private address is asked nothing, and refused as any such link is.
+    bindFakeHostResolver(['www.facebook.com' => ['10.0.0.5']]);
+    app()->instance(ImportHttpTransport::class, $transport = new ScriptedImportHttpTransport([]));
+
+    expect(fn () => app(ResolveMediaLinkAction::class)->handle(User::factory()->create(), 'https://www.facebook.com/share/v/1L1NvkkCyQ/'))
+        ->toThrow(UnsafeImportUrlException::class)
+        ->and($transport->calls)->toBeEmpty();
+});
+
+it('takes a page\'s still from its list of stills when the extractor names no single one, as RedGifs\' does', function () {
+    ytDlpStandIn(ytDlpVideoJson(['thumbnails' => [
+        ['id' => 'poster', 'url' => 'https://media.redgifs.com/ALoop-poster.jpg'],
+        ['id' => 'insecure', 'url' => 'http://media.redgifs.com/ALoop-plain.jpg'],
+        ['id' => 'thumbnail', 'url' => 'https://media.redgifs.com/ALoop-mobile.jpg'],
+    ]]));
+
+    expect(app(YtDlp::class)->probe('https://www.redgifs.com/watch/aloop')->thumbnail)->toBe('https://media.redgifs.com/ALoop-mobile.jpg');
+
+    // Its own still, where it names one, comes first; none over plain http.
+    ytDlpStandIn(ytDlpVideoJson(['thumbnail' => 'https://media.redgifs.com/ALoop-own.jpg', 'thumbnails' => [['url' => 'https://media.redgifs.com/ALoop-mobile.jpg']]]));
+    expect(app(YtDlp::class)->probe('https://www.redgifs.com/watch/aloop')->thumbnail)->toBe('https://media.redgifs.com/ALoop-own.jpg');
+
+    ytDlpStandIn(ytDlpVideoJson(['thumbnails' => [['url' => 'http://media.redgifs.com/ALoop-plain.jpg']]]));
+    expect(app(YtDlp::class)->probe('https://www.redgifs.com/watch/aloop')->thumbnail)->toBeNull();
+});
 
 it('shows a pasted page\'s video before posting — its still and length — and posts it without reading the link again', function () {
     $runner = ytDlpStandIn(ytDlpVideoJson(['thumbnail' => 'https://media.redgifs.com/a-poster.jpg']));

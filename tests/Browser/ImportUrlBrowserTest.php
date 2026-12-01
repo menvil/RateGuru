@@ -83,7 +83,8 @@ it('holds Create post back while the chosen file is still uploading', function (
     $page = visit(route('feed'))->click('[data-testid="open-upload-button"]');
     $disabled = "document.querySelector('[data-testid=\"upload-submit\"]').disabled";
 
-    expect($page->script($disabled))->toBeFalse();
+    // Ready once the form has settled: any request of the form's, the one opening it too, holds the button back while it runs.
+    waitForScript($page, $disabled, false);
 
     // On its way, as the form keeps an upload's progress.
     $page->script("Alpine.\$data(document.querySelector('[data-testid=\"upload-form\"]')).uploadProgress = 40");

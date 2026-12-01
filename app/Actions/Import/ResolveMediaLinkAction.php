@@ -276,16 +276,12 @@ final class ResolveMediaLinkAction
     }
 
     /**
-     * A short link as the page it stands for: youtu.be/ID — what YouTube's
-     * Share button gives — is the watch page of that video, which YouTube's
-     * own extractor reads; its query (a share token, a start time) goes. Any
-     * other link as it is.
-     */
-    /**
      * Where a Facebook share link leads, as the page yt-dlp is to read, or
-     * null — the link then read as it is. Asked with imports switched on
-     * alone, through the client every import goes through; a target this
-     * does not know is logged, so a change of Facebook's shows.
+     * null — the link then read as it is: when it cannot be asked, or leads
+     * nowhere this knows. Asked with imports switched on alone, through the
+     * client every import goes through, which refuses the share link itself
+     * as it refuses any address it may not fetch. A target this does not
+     * know is logged, so a change of Facebook's shows.
      */
     private function facebookShareTarget(string $url): ?string
     {
@@ -312,6 +308,12 @@ final class ResolveMediaLinkAction
         return $readable;
     }
 
+    /**
+     * A short link as the page it stands for: youtu.be/ID — what YouTube's
+     * Share button gives — is the watch page of that video, which YouTube's
+     * own extractor reads; its query (a share token, a start time) goes. Any
+     * other link as it is.
+     */
     private static function fullLink(string $url): string
     {
         $host = strtolower((string) parse_url($url, PHP_URL_HOST));

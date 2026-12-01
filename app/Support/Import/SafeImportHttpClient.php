@@ -81,8 +81,12 @@ class SafeImportHttpClient
      * Where an address sends its visitor, without going there: one request
      * to it, validated and pinned as every hop is, and the address its
      * redirect names — resolved against it, its fragment dropped — or null
-     * when it answers with no redirect. The address named is not validated
-     * here: whatever fetches it next validates it, as get() does every hop.
+     * when it answers with no redirect, or names one that cannot be read.
+     * The address named is not validated here: whatever fetches it next
+     * validates it, as get() does every hop.
+     *
+     * @throws UnsafeImportUrlException when the address itself may not be fetched
+     * @throws ImportFetchException when it cannot be asked
      */
     public function redirectTarget(string $url): ?string
     {
@@ -101,7 +105,15 @@ class SafeImportHttpClient
 
         $location = $response->header('Location');
 
-        return $location === null || $location === '' ? null : $this->resolveRedirectUrl($target->url, $location);
+        if ($location === null || $location === '') {
+            return null;
+        }
+
+        try {
+            return $this->resolveRedirectUrl($target->url, $location);
+        } catch (UnsafeImportUrlException) {
+            return null;
+        }
     }
 
     /**

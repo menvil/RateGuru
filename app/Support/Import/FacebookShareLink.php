@@ -25,9 +25,10 @@ final class FacebookShareLink
 
     /**
      * The page yt-dlp is to read for where a share link leads: the reel of a
-     * post's id, a reel, a page's video or a watch page as themselves, their
-     * query dropped. A login page is read for the page it was asked for.
-     * Null for anywhere else, or nowhere.
+     * post's numeric id (story.php, permalink.php), a reel, a page's video or
+     * a watch page as themselves, their query dropped. A login page is read
+     * for the page it was asked for. Null for anywhere else — a post known
+     * only by its pfbid, a photo — or nowhere.
      */
     public static function readable(?string $target): ?string
     {
@@ -39,10 +40,10 @@ final class FacebookShareLink
         parse_str((string) parse_url($target, PHP_URL_QUERY), $query);
 
         return match (true) {
-            $path === '/story.php' && self::isId($query['story_fbid'] ?? null) => 'https://www.facebook.com/reel/'.$query['story_fbid'],
+            in_array($path, ['/story.php', '/permalink.php'], true) && self::isId($query['story_fbid'] ?? null) => 'https://www.facebook.com/reel/'.$query['story_fbid'],
             preg_match('#^/reel/(\d+)/?$#', $path, $reel) === 1 => 'https://www.facebook.com/reel/'.$reel[1],
-            preg_match('#^/[A-Za-z0-9.\-_]+/videos/(\d+)/?$#', $path) === 1 => 'https://www.facebook.com'.rtrim($path, '/').'/',
-            $path === '/watch/' && self::isId($query['v'] ?? null) => 'https://www.facebook.com/watch/?v='.$query['v'],
+            preg_match('#^/[A-Za-z0-9.\-_]+/videos/(?:[A-Za-z0-9\-_%.]+/)?(\d+)/?$#', $path) === 1 => 'https://www.facebook.com'.rtrim($path, '/').'/',
+            in_array($path, ['/watch', '/watch/'], true) && self::isId($query['v'] ?? null) => 'https://www.facebook.com/watch/?v='.$query['v'],
             str_starts_with($path, '/login') && is_string($query['next'] ?? null) && ! str_starts_with((string) parse_url($query['next'], PHP_URL_PATH), '/login') => self::readable($query['next']),
             default => null,
         };

@@ -309,6 +309,7 @@ return [
         'url_image_alt' => 'Previzualizare imagine',
         'link_reading' => 'Citim linkul…',
         'link_preview_video' => 'Videoclip',
+        'link_preview_video_taken' => 'Videoclipul va fi preluat de la link când publicați.',
         'remove_media' => 'Elimină',
     ],
     'a11y' => [

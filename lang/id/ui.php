@@ -309,6 +309,7 @@ return [
         'url_image_alt' => 'Pratinjau gambar',
         'link_reading' => 'Membaca tautan…',
         'link_preview_video' => 'Video',
+        'link_preview_video_taken' => 'Video akan diambil dari tautan saat Anda memposting.',
         'remove_media' => 'Hapus',
     ],
     'a11y' => [
