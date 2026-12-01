@@ -1,0 +1,23 @@
+docs/architecture/user-lifecycle.md
+  s_4b9dc6ab6b25d3::t_35fba8e30f2b54 302
+app/Actions/Users/PurgeUnconfirmedAccountAction.php
+  s_4b9dc6ab6b25d3::t_5b7b4335b8a086 10,53-57,70,79-87
+tests/Feature/Actions/PurgeUnconfirmedAccountActionTest.php
+  s_4b9dc6ab6b25d3::t_5b7b4335b8a086 28-29,149-177
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "a44392a886826619c5a1abfe30ee6835cfdedce3",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
