@@ -1,0 +1,118 @@
+lang/ro/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/uk/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/ja/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/sl/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/id/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/sk/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/cnr/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/sq/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/lv/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 315
+lang/de/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/fi/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/ms/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/th/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/el/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/fil/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/fr/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/is/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/bs/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/lt/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 314
+lang/bg/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/hi/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/hr/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/bn/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/cs/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/pl/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/sv/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/pt/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/hu/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/sr/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/nl/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+resources/views/livewire/feed/upload-post-form.blade.php
+  s_4b9dc6ab6b25d3::t_2e2b14dcbd238d 25-28,38-41,47-48,52-64,120-122,124-125,134-138,141-152,220-223,228-237,239-253,258,279,297,299-300,305-322
+  s_4b9dc6ab6b25d3::t_c33c11980f55e4 238
+lang/ur/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 320
+tests/Browser/ImportUrlBrowserTest.php
+  s_4b9dc6ab6b25d3::t_6b341693a4203b 50-51,54
+  s_4b9dc6ab6b25d3::t_4dfb2760cfd78d 23,38,40-42,44-49,52-53,55-63
+lang/et/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/tr/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/da/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/es/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/mk/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/en/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/nb/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/ru/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 316
+lang/ar/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 322
+lang/ka/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+resources/views/components/ui/media-remove-button.blade.php
+  s_4b9dc6ab6b25d3::t_daf8eed365191b 1,6-8,12-14
+  s_4b9dc6ab6b25d3::t_5cc78149f39c61 2-5,9-11
+lang/it/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/he/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 319
+tests/Feature/Livewire/UploadPostFormTest.php
+  s_4b9dc6ab6b25d3::t_22bf4e9470b4b9 61-78
+lang/vi/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+lang/zh/ui.php
+  s_4b9dc6ab6b25d3::t_0af2f83c062e19 312
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "9da8fd07d18b609f9690436618f2158c16e310da",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
