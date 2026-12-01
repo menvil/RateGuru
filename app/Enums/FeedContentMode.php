@@ -19,7 +19,17 @@ enum FeedContentMode: string
     /** What ?mode= asked for, or the configured default for anything else. */
     public static function fromQuery(?string $value): self
     {
-        return self::tryFrom(strtolower(trim((string) $value))) ?? self::default();
+        return self::tryFromInput($value) ?? self::default();
+    }
+
+    /**
+     * The mode a value from outside names — an address, a cookie, a column, a
+     * switcher's call — in any case and spacing; null for anything else,
+     * a list (?mode[]=) included.
+     */
+    public static function tryFromInput(mixed $value): ?self
+    {
+        return is_string($value) ? self::tryFrom(strtolower(trim($value))) : null;
     }
 
     public static function default(): self

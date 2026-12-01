@@ -103,12 +103,19 @@ it('never hides from a member, in the feed, a post of their own', function () {
 });
 
 it('keeps the mode on the feed\'s own links: its sort, filters and tags', function () {
-    $request = Request::create('/', 'GET', ['mode' => 'sfw', 'tag' => 'pasta']);
-    $request->setRouteResolver(fn () => app('router')->getRoutes()->match(Request::create(route('feed'))));
-    $address = FeedAddress::fromRequest($request, []);
+    $feedAddress = function (array $query): FeedAddress {
+        $request = Request::create('/', 'GET', $query);
+        $request->setRouteResolver(fn () => app('router')->getRoutes()->match(Request::create(route('feed'))));
 
-    expect($address->with(['sort' => 'top']))->toContain('mode=sfw')
-        ->and(FeedAddress::fromRequest(Request::create('/', 'GET', ['mode' => 'nonsense']), [])->part('mode'))->toBeNull();
+        return FeedAddress::fromRequest($request, []);
+    };
+
+    expect($feedAddress(['mode' => 'sfw', 'tag' => 'pasta'])->with(['sort' => 'top']))->toContain('mode=sfw')
+        // Read as the feed reads it: in any case and spacing.
+        ->and($feedAddress(['mode' => ' SFW '])->with(['sort' => 'top']))->toContain('mode=sfw')
+        ->and($feedAddress(['mode' => 'All'])->part('mode'))->toBe('all')
+        ->and($feedAddress(['mode' => 'nonsense'])->part('mode'))->toBeNull()
+        ->and($feedAddress(['mode' => ['sfw']])->part('mode'))->toBeNull();
 
     Livewire::withQueryParams(['mode' => 'SFW', 'tag' => 'pasta'])->test(FeedPage::class)
         ->assertSet('mode', 'sfw')

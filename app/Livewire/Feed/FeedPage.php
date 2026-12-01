@@ -69,7 +69,7 @@ class FeedPage extends Component
     public function mount(): void
     {
         // One of the modes, or nothing: anything else reads as the default.
-        $this->mode = FeedContentMode::tryFrom(strtolower(trim($this->mode)))->value ?? '';
+        $this->mode = FeedContentMode::tryFromInput($this->mode)->value ?? '';
         $this->normalizeSort();
         $this->normalizeFilters();
         $this->normalizeFeed();
