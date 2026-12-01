@@ -611,8 +611,10 @@ it('names a place’s bot signs in a card on pointing at, focusing or tapping it
     $today = CarbonImmutable::now('UTC')->startOfDay();
     $source = TrafficSource::factory()->create(['name' => 'PopAds main', 'block_level' => TrafficBlockLevel::Site]);
     $visit = ['source_id' => $source->id, 'site_ref' => '40124', 'arrived_at' => $today->subDay()->setTime(10, 0), 'network_day' => $today->subDay()->toDateString()];
-    TrafficVisit::factory()->count(3)->create([...$visit, 'bot_flags' => BotSignals::DATACENTER]);
+    // Four flagged: three from a datacenter, one headless and one of those both, so each bar is a part of the four, not of the biggest sign.
+    TrafficVisit::factory()->count(2)->create([...$visit, 'bot_flags' => BotSignals::DATACENTER]);
     TrafficVisit::factory()->create([...$visit, 'bot_flags' => BotSignals::DATACENTER | BotSignals::HEADLESS]);
+    TrafficVisit::factory()->create([...$visit, 'bot_flags' => BotSignals::HEADLESS]);
     TrafficVisit::factory()->count(4)->create($visit);
     $page = visitAdminEditor('/admin/traffic-sources?view=sites', $width);
     $cell = '[data-testid="traffic-site-row"] [data-testid="traffic-site-flagged"]';
@@ -636,16 +638,28 @@ it('names a place’s bot signs in a card on pointing at, focusing or tapping it
                 onBody: card.parentElement === document.body && getComputedStyle(card).opacity === '1',
                 role: card.getAttribute('role'),
                 text: card.textContent.replace(/\s+/g, ' ').trim(),
+                bars: [...card.querySelectorAll('.rg-admin-traffic__flag-tip-bar > i')].map((bar) => bar.style.width),
             }
         })()
     JS))->toBe([
         'inside' => true,
         'onBody' => true,
         'role' => 'tooltip',
-        'text' => '4 of 8 visits with a sign of a bot Datacenter or VPN network 4 Headless browser 1 A visit with more than one sign counts under each.',
+        'text' => '4 of 8 visits with a sign of a bot Datacenter or VPN network 3 Headless browser 2 A visit with more than one sign counts under each.',
+        'bars' => ['75%', '50%'],
     ]);
 
+    // The pointer moved from the figure onto the card keeps it open, to be read; off both, it goes.
+    $page->hover('#'.$page->script("document.querySelector('{$cell}').getAttribute('aria-describedby')"));
+    usleep(400000);
+    expect($page->script($shown))->toBeTrue();
     $page->hover('.rg-admin-traffic__segments');
+    waitForScript($page, $shown, false, 5.0);
+
+    // Opened by the pointer while the focus is elsewhere: Escape still puts it away.
+    $page->hover($cell);
+    waitForScript($page, $shown, true, 5.0);
+    $page->keys('[data-testid="traffic-list-columns"]', 'Escape');
     waitForScript($page, $shown, false, 5.0);
 
     // Focused, as a tab or a tap does: open, and kept open when a mouse passes off it; Escape puts it away.

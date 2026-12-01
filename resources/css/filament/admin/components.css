@@ -16666,12 +16666,12 @@
     /*
      * The card, teleported to the body: fixed to the window and placed by the
      * cell's script, under the figure or over it, its right edge on the
-     * figure's. The pointer passes through it, so it never holds itself open.
+     * figure's. A pointer on it keeps it open, so it can be read and its text
+     * picked out.
      */
     .rg-admin-traffic__flag-tip {
         position: fixed;
         z-index: 40;
-        pointer-events: none;
         display: grid;
         gap: 8px;
         width: 280px;
