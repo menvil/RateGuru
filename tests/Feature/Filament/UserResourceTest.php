@@ -1,6 +1,8 @@
 <?php
 
 use App\Actions\Moderation\LimitUserAction;
+use App\Actions\Moderation\RateMediaContentAction;
+use App\Enums\ContentRating;
 use App\Enums\ReportStatus;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
@@ -15,6 +17,7 @@ use App\Models\AccountAttribution;
 use App\Models\AccountBrowser;
 use App\Models\Comment;
 use App\Models\CommentVote;
+use App\Models\MediaAsset;
 use App\Models\ModerationLog;
 use App\Models\Post;
 use App\Models\PostVote;
@@ -331,6 +334,22 @@ it('shows where the person stands: the decision behind their status, their accou
         ->and($history[0])->toMatchArray(['icon' => 'shield-alert', 'title' => 'Limited by Daria Kovaleva', 'body' => 'Reason: Repeated vitamin promos.'])
         ->and(end($history)['title'])->toBe('Account created')
         ->and($page->viewData('options')['restore'])->toBeTrue();
+});
+
+it('lists a moderator\'s rating of a picture the person uploaded in their moderation history, and none of someone else\'s', function () {
+    $admin = User::factory()->admin()->create(['name' => 'Daria Kovaleva']);
+    $this->actingAs($admin);
+    $person = User::factory()->create();
+    $theirs = MediaAsset::factory()->create(['owner_user_id' => $person->id]);
+    $someoneElses = MediaAsset::factory()->create(['owner_user_id' => User::factory()->create()->id]);
+    app(RateMediaContentAction::class)->handle($admin, $theirs, ContentRating::Nsfw);
+    app(RateMediaContentAction::class)->handle($admin, $someoneElses, ContentRating::Sfw);
+
+    $history = Livewire::test(UserEditor::class, ['userId' => $person->id])->viewData('history');
+    $titles = array_column($history, 'title');
+
+    expect($history[0])->toMatchArray(['icon' => 'image', 'title' => "Picture #{$theirs->id} marked NSFW", 'body' => 'By Daria Kovaleva.'])
+        ->and($titles)->not->toContain("Picture #{$someoneElses->id} marked SFW");
 });
 
 it('counts a person\'s posts and comments, each beside the votes they cast on its kind, then the reports they filed and those on their content', function () {

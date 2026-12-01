@@ -43,6 +43,12 @@ class PostPolicy
         return $this->canModerate($user);
     }
 
+    /** Saying whether the post's picture is SFW or NSFW, over the classifiers. */
+    public function rateContent(User $user, Post $post): bool
+    {
+        return $this->canModerate($user);
+    }
+
     /**
      * Author deletion is owner-only: admin/moderator roles act through
      * Hide/Restore moderation, never through the author-retention path.

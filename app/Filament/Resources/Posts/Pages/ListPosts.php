@@ -6,6 +6,7 @@ use App\Actions\Moderation\ApprovePostAction;
 use App\Actions\Moderation\FinalizePostRemovalAction;
 use App\Actions\Moderation\HidePostAction;
 use App\Actions\Moderation\MarkUserTrustedAction;
+use App\Actions\Moderation\RateMediaContentAction;
 use App\Actions\Moderation\RejectPostAction;
 use App\Actions\Moderation\RestorePostAction;
 use App\Enums\ClassificationMode;
@@ -367,6 +368,37 @@ final class ListPosts extends Page
     }
 
     /**
+     * A moderator's word on whether the post's picture is SFW or NSFW: set on
+     * its media and every post showing it, and never changed by the
+     * classifiers after.
+     */
+    public function setContentRating(mixed $id, mixed $rating): void
+    {
+        $post = is_int($id) || (is_string($id) && ctype_digit($id)) ? $this->find((int) $id) : null;
+        $rating = is_string($rating) ? ContentRating::tryFrom($rating) : null;
+
+        if ($post?->imageAsset === null || ! in_array($rating, ContentRating::moderatorChoices(), true)) {
+            return;
+        }
+
+        if (! $this->moderator()->can('rateContent', $post)) {
+            $this->toast('You may not rate this post\'s picture.', tone: 'error');
+
+            return;
+        }
+
+        try {
+            app(RateMediaContentAction::class)->handle($this->moderator(), $post->imageAsset, $rating);
+        } catch (CannotModeratePostException) {
+            $this->toast('You may not rate this post\'s picture.', tone: 'error');
+
+            return;
+        }
+
+        $this->toast('“'.self::shortTitle($post).'” marked '.$rating->label());
+    }
+
+    /**
      * @return array<string, mixed>
      */
     protected function getViewData(): array
@@ -535,7 +567,7 @@ final class ListPosts extends Page
      * The original image of the post being viewed, what it is, its content
      * rating, and what each classifier last said about it.
      *
-     * @return array{title: string, url: string, poster: ?string, video: bool, meta: string, rating: array{label: string, tone: string}, classifiers: list<string>}|null
+     * @return array{id: int, title: string, url: string, poster: ?string, video: bool, meta: string, rating: array{label: string, tone: string, value: string, byModerator: bool}, canRate: bool, classifiers: list<string>}|null
      */
     private function viewer(): ?array
     {
@@ -552,6 +584,7 @@ final class ListPosts extends Page
         }
 
         return [
+            'id' => $post->id,
             'title' => $post->title,
             'url' => $video->src ?? $url,
             'poster' => $url,
@@ -565,6 +598,7 @@ final class ListPosts extends Page
                 $asset->disk,
             ])),
             'rating' => self::contentRating($asset),
+            'canRate' => $this->moderator()->can('rateContent', $post),
             'classifiers' => self::classifiers($asset),
             // Where it came from, for the moderator to open the original:
             // the link it was taken from, or none for a file uploaded; and
@@ -590,12 +624,15 @@ final class ListPosts extends Page
             : null;
     }
 
-    /** @return array{label: string, tone: string} */
+    /** @return array{label: string, tone: string, value: string, byModerator: bool} */
     private static function contentRating(MediaAsset $asset): array
     {
-        $by = $asset->content_rating_source === ContentRatingSource::Moderator ? ' · by a moderator' : '';
+        $byModerator = $asset->content_rating_source === ContentRatingSource::Moderator;
+        $by = $byModerator ? ' · by a moderator' : '';
 
         return [
+            'value' => $asset->content_rating->value,
+            'byModerator' => $byModerator,
             'label' => $asset->content_rating->label().($asset->content_rating === ContentRating::Unknown ? '' : $by),
             'tone' => match ($asset->content_rating) {
                 ContentRating::Sfw => 'success',
