@@ -309,6 +309,7 @@ return [
         'url_image_alt' => 'Kuvan esikatselu',
         'link_reading' => 'Luetaan linkkiä…',
         'link_preview_video' => 'Video',
+        'link_preview_video_taken' => 'Video haetaan linkistä, kun julkaiset.',
         'remove_media' => 'Poista',
     ],
     'a11y' => [

@@ -309,6 +309,7 @@ return [
         'url_image_alt' => 'Náhľad obrázka',
         'link_reading' => 'Načítavame odkaz…',
         'link_preview_video' => 'Video',
+        'link_preview_video_taken' => 'Video sa z odkazu stiahne, keď príspevok zverejníte.',
         'remove_media' => 'Odstrániť',
     ],
     'a11y' => [

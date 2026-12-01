@@ -309,6 +309,7 @@ return [
         'url_image_alt' => 'Forhåndsvisning af billede',
         'link_reading' => 'Læser linket…',
         'link_preview_video' => 'Video',
+        'link_preview_video_taken' => 'Videoen hentes fra linket, når du slår opslaget op.',
         'remove_media' => 'Fjern',
     ],
     'a11y' => [

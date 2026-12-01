@@ -309,6 +309,7 @@ return [
         'url_image_alt' => 'Bildvorschau',
         'link_reading' => 'Link wird gelesen…',
         'link_preview_video' => 'Video',
+        'link_preview_video_taken' => 'Das Video wird beim Veröffentlichen über den Link geholt.',
         'remove_media' => 'Entfernen',
     ],
     'a11y' => [

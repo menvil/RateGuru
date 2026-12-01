@@ -309,6 +309,7 @@ return [
         'url_image_alt' => 'Parapamja e imazhit',
         'link_reading' => 'Po lexojmë lidhjen…',
         'link_preview_video' => 'Video',
+        'link_preview_video_taken' => 'Videoja do të merret nga lidhja kur ta postoni.',
         'remove_media' => 'Hiq',
     ],
     'a11y' => [

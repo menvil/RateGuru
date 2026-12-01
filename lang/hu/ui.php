@@ -309,6 +309,7 @@ return [
         'url_image_alt' => 'Kép előnézete',
         'link_reading' => 'A link beolvasása…',
         'link_preview_video' => 'Videó',
+        'link_preview_video_taken' => 'A videót közzétételkor töltjük le a hivatkozásról.',
         'remove_media' => 'Eltávolítás',
     ],
     'a11y' => [

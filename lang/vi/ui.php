@@ -309,6 +309,7 @@ return [
         'url_image_alt' => 'Xem trước hình ảnh',
         'link_reading' => 'Đang đọc liên kết…',
         'link_preview_video' => 'Video',
+        'link_preview_video_taken' => 'Video sẽ được lấy từ liên kết khi bạn đăng.',
         'remove_media' => 'Xóa',
     ],
     'a11y' => [
