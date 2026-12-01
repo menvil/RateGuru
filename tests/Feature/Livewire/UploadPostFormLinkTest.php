@@ -105,6 +105,23 @@ it('takes the photo of a post that leads with one, as a picture fetched now', fu
     Queue::assertNotPushed(ImportVideoAssetJob::class);
 });
 
+it('shows a link to an animated GIF\'s file as the GIF itself before posting, as a GIF chosen from the computer shows, not as a video', function () {
+    Livewire::actingAs(User::factory()->create())
+        ->test(UploadPostForm::class)
+        ->call('previewLink', 'https://videos.example/loop.gif')
+        ->assertHasNoErrors()
+        ->assertSet('linkPreview', ['video' => false, 'image' => 'https://videos.example/loop.gif', 'duration' => null])
+        ->assertSeeHtml('src="https://videos.example/loop.gif"')
+        ->assertDontSeeHtml('data-testid="upload-link-preview-video"');
+
+    // A video file's link is still said to be a video.
+    Livewire::actingAs(User::factory()->create())
+        ->test(UploadPostForm::class)
+        ->call('previewLink', 'https://videos.example/clip.mp4')
+        ->assertSet('linkPreview', ['video' => true, 'image' => null, 'duration' => null]);
+    Http::assertNothingSent();
+});
+
 it('takes a direct link to a video file, and fetches nothing while posting', function () {
     Livewire::actingAs(User::factory()->create())
         ->test(UploadPostForm::class)

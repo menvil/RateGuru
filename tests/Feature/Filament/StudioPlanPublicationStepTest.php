@@ -116,7 +116,7 @@ it('says each thing that stops a plan from being approved, with the step that ho
     publicationStep($plan)
         ->assertSee('Ready to approve?')
         ->assertSee('Choose a persona as the author.')
-        ->assertSee('Add a photo.')
+        ->assertSee('Add a photo or a video.')
         ->assertSeeHtml('wire:click="editPart(\'image\')"')
         ->assertSee('Fix what stops the plan before approving it.')
         ->call('askToApprove')

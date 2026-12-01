@@ -16,7 +16,7 @@ decisions behind it are recorded in `docs/architecture/content-studio-phase-0.md
 | `author_user_id` | the Persona the post is to be published as; nullable, restricted |
 | `created_by_user_id` | the administrator who made the plan; restricted |
 | `approved_by_user_id`, `approved_at` | who approved it and when, in UTC; nullable, written only by its approval; the account restricted |
-| `image_asset_id` | the photo, a `post_image` MediaAsset; nullable, restricted |
+| `image_asset_id` | the photo, video or animated GIF, a `post_image` MediaAsset; nullable, restricted |
 | `title`, `description`, `source_url` | the post's texts, each nullable |
 | `category_id` | nullable; set to null if the category itself is deleted — a Draft's only: an approved or running plan's category cannot be deleted |
 | `tag_ids`, `author_answer_option_ids` | JSON lists of ids: whole numbers, once each, ascending |
@@ -75,6 +75,7 @@ write goes through one of the actions in `app/Actions/Studio` and nothing else:
 | `CreateStudioPlanAction` | a new Draft at version 1, its creator the administrator |
 | `UpdateStudioPlanAction` | replaces what `StudioPlanData` holds; never the photo, and no date its discussion or votes would run past (see "The discussion" and "The votes") |
 | `SetStudioPlanImageAction` | uploads or replaces the photo |
+| `SetStudioPlanVideoAction` | gives the Draft a video or animated GIF, uploaded or by link, through the media queue a member's video takes (see `docs/architecture/media.md`) |
 | `RemoveStudioPlanImageAction` | takes the photo off |
 | `DeleteStudioPlanDraftAction` | deletes the Draft's row outright, its discussion and votes with it |
 | `SaveStudioDiscussionTreeAction` | saves the Draft's whole discussion (see "The discussion") |
@@ -1870,7 +1871,9 @@ An administrator can have a Draft's saved photo described by OpenAI, as
 structured technical context for the text generators — never shown to
 visitors, and never anything but a description: no title, text or post is made
 from it here. A photo's first analysis is asked for by the editor's Image step
-the moment the photo is stored on the Draft; any other is asked for by an
+the moment the photo is stored on the Draft; a video's, of its poster, the
+moment the media queue has made it Ready (`AnalyseReadyStudioMediaAction`),
+since only processing makes the poster; any other is asked for by an
 administrator, through Re-run analysis or Try again. Every request is a
 separate, paid call, and nothing is sent while analysis is not configured.
 

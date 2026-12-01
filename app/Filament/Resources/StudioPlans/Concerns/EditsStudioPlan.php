@@ -2,20 +2,27 @@
 
 namespace App\Filament\Resources\StudioPlans\Concerns;
 
-use App\Actions\Import\ImportFromUrlAction;
+use App\Actions\Import\ResolvedMediaLink;
+use App\Actions\Import\ResolveMediaLinkAction;
 use App\Actions\Import\StoreImportedImageAction;
 use App\Actions\Moderation\RateMediaContentAction;
 use App\Actions\Studio\RemoveStudioPlanImageAction;
 use App\Actions\Studio\RequestStudioImageAnalysisAction;
 use App\Actions\Studio\SetStudioPlanImageAction;
+use App\Actions\Studio\SetStudioPlanVideoAction;
 use App\Data\Studio\StudioPlanData;
 use App\Enums\ContentRating;
 use App\Enums\ContentRatingSource;
 use App\Enums\ImageInputSource;
+use App\Enums\MediaStatus;
+use App\Enums\MediaType;
+use App\Enums\PostImageContext;
 use App\Enums\StudioPlanApprovalProblem;
 use App\Enums\StudioPlanPublicationMode;
 use App\Enums\StudioPlanStatus;
+use App\Exceptions\Abuse\RateLimitExceededException;
 use App\Exceptions\Import\ImportDomainBlockedException;
+use App\Exceptions\Import\MediaLinkRefusedException;
 use App\Exceptions\Import\UnsafeImportUrlException;
 use App\Exceptions\Import\UrlImportDisabledException;
 use App\Exceptions\Moderation\CannotModeratePostException;
@@ -37,6 +44,9 @@ use App\Models\User;
 use App\Queries\Categories\ActiveCategoriesQuery;
 use App\Queries\Personas\PersonasQuery;
 use App\Services\Media\Exceptions\ImageIngestException;
+use App\Services\Media\Exceptions\VideoIngestException;
+use App\Services\Media\Exceptions\VideoTooLargeException;
+use App\Services\Media\Exceptions\VideoTooLongException;
 use App\Support\Import\ImportProviderDetector;
 use App\Support\Media\PostImagePresenter;
 use App\Support\Posts\PostContentRules;
@@ -193,6 +203,14 @@ trait EditsStudioPlan
     #[Locked]
     public string $keptUpload = '';
 
+    /**
+     * The still of the video a link just gave the draft, as its page shows
+     * it: in the photo's place while the video is fetched and processed, for
+     * this editor alone — the poster processing makes takes its place.
+     */
+    #[Locked]
+    public ?string $linkedVideoStill = null;
+
     /** The file name of the photo the last one replaced, while the editor stays open. */
     #[Locked]
     public ?string $replacedPhoto = null;
@@ -311,7 +329,9 @@ trait EditsStudioPlan
 
     /**
      * A photo from the computer is checked as soon as it arrives, then stored
-     * and analysed; a wrong file is said by the drop zone and stores nothing.
+     * and analysed; a video or an animated GIF is checked, stored and handed
+     * to the media queue, which processes, rates and analyses it. A wrong
+     * file is said by the drop zone and stores nothing.
      */
     public function updatedPhoto(): void
     {
@@ -334,8 +354,21 @@ trait EditsStudioPlan
         }
 
         $this->keptUpload = $photo->getFilename();
+
+        if (self::isVideoFile($photo)) {
+            $this->keepVideo($photo);
+
+            return;
+        }
+
         $this->keepPhoto('photo', $photo, ImageInputSource::Upload);
     }
+
+    /**
+     * Draws the editor again while the draft's video is on its way, so its
+     * poster, or its failure, shows once processing has settled it.
+     */
+    public function refreshPhoto(): void {}
 
     /**
      * Switching the source keeps nothing of the other one's, and no error of
@@ -351,11 +384,13 @@ trait EditsStudioPlan
     }
 
     /**
-     * Imports the image a link points at — a direct link to an image, or the
-     * picture of a public post or page — once the browser finds the address
-     * complete, through the importers the site's own uploads use: the safe
-     * client for every request, no private address, the temporary file always
-     * removed. The same address is never fetched twice running.
+     * Imports what a link brings — a picture's, a video file's, a post's on X
+     * or a page's on one of yt-dlp's sites — once the browser finds the
+     * address complete, read the way the site's own upload form reads it
+     * (ResolveMediaLinkAction): a picture is downloaded through the safe
+     * client and stored as the photo, the temporary file always removed; a
+     * video is handed to the media queue, which fetches and processes it.
+     * The same address is never fetched twice running.
      */
     public function importImage(mixed $source = 'link'): void
     {
@@ -373,17 +408,24 @@ trait EditsStudioPlan
         $this->validateOnly($field, $this->imageRules(), $this->imageMessages());
         $this->importedFrom = $url;
         $kept = false;
-        // Which kind the link is, the link says: a file is taken as it is,
-        // anything else gives its picture.
         $direct = app(ImportProviderDetector::class)->detect($url) === 'direct_image';
 
         try {
-            $guessed = false;
-            $imageUrl = $direct ? $url : $this->postImageUrl($url, $guessed);
+            $resolved = $this->resolveLink($url);
 
-            if ($imageUrl === null) {
+            if ($resolved === null) {
                 return;
             }
+
+            if ($resolved->videoUrl !== null) {
+                $kept = $this->keepLinkedVideo($resolved->videoUrl, $url, $resolved->previewStill());
+
+                return;
+            }
+
+            $imageUrl = (string) $resolved->imageUrl;
+            // A link that named no picture, tried as one's: an image CDN's address.
+            $guessed = ! $direct && $imageUrl === $url;
 
             $importer = app(StoreImportedImageAction::class);
 
@@ -463,6 +505,7 @@ trait EditsStudioPlan
         $this->forgetPhotoInputs();
         $this->importedFrom = '';
         $this->replacedPhoto = null;
+        $this->linkedVideoStill = null;
         $this->dispatch('rg-studio-photo-kept', saved: false);
         $this->toast('Photo removed from this draft', 'info');
     }
@@ -760,6 +803,7 @@ trait EditsStudioPlan
         }
 
         $this->forgetPhotoInputs();
+        $this->linkedVideoStill = null;
         $this->replacedPhoto = $previous;
         $this->dispatch('rg-studio-photo-kept', saved: true);
         $this->analysePhoto($plan);
@@ -790,42 +834,115 @@ trait EditsStudioPlan
     }
 
     /**
-     * The image of a public post: what the site's own import finds for the
-     * link. Where it finds none, the link itself is tried as a picture's — an
-     * image CDN's address names no file ($guessed then says so, for the
-     * error). None — said by the field — when importing is switched off or
-     * the address is not one to fetch.
+     * What a link brings, read as the site's own upload form reads it; none —
+     * said by the field — when importing is switched off, the site is
+     * blocked, the address is not one to fetch, or there is nothing to take.
      */
-    private function postImageUrl(string $url, bool &$guessed = false): ?string
+    private function resolveLink(string $url): ?ResolvedMediaLink
     {
         try {
-            $preview = app(ImportFromUrlAction::class)->handle($url);
+            return app(ResolveMediaLinkAction::class)->handle($this->admin(), $url);
         } catch (UrlImportDisabledException) {
             $this->addError('imageUrl', 'Importing from links is switched off in Project settings.');
-
-            return null;
         } catch (ImportDomainBlockedException) {
             $this->addError('imageUrl', self::BLOCKED_SITE);
-
-            return null;
         } catch (UnsafeImportUrlException) {
             $this->addError('imageUrl', 'This address can’t be imported. Use the link of a public post.');
-
-            return null;
+        } catch (MediaLinkRefusedException|RateLimitExceededException $exception) {
+            // What the upload form tells a member, said the same way here.
+            $this->addError('imageUrl', $exception->getMessage());
         } catch (Throwable $exception) {
             report($exception);
             $this->addError('imageUrl', 'This post couldn’t be read. Try again, or upload the file.');
-
-            return null;
         }
 
-        if (! $preview->isSupported() || $preview->imageUrl === null) {
-            $guessed = true;
+        return null;
+    }
 
-            return $url;
+    /**
+     * Gives the plan an uploaded video or GIF through the plan's own action,
+     * against the version this editor last read or wrote. Its analysis is
+     * asked for once it is processed, of its poster. Whether it was kept.
+     */
+    private function keepVideo(UploadedFile $file): bool
+    {
+        $plan = $this->photoPlan();
+
+        if ($plan === null) {
+            return false;
         }
 
-        return $preview->imageUrl;
+        $previous = $plan->image_asset_id !== null ? MediaAsset::query()->find($plan->image_asset_id)?->original_filename : null;
+
+        try {
+            app(SetStudioPlanVideoAction::class)->fromFile($this->admin(), $plan, $file, $this->lockVersion);
+        } catch (CannotManageStudioPlanException $exception) {
+            $this->refusePhoto($exception);
+
+            return false;
+        } catch (VideoIngestException $exception) {
+            // The file's fault, as the upload form says it: said, never reported.
+            $this->addError('photo', match (true) {
+                $exception instanceof VideoTooLongException => 'This video is longer than '.self::maxVideoSeconds().' seconds.',
+                $exception instanceof VideoTooLargeException => 'Choose a video of '.Number::fileSize(self::maxVideoKilobytes() * 1024).' or less.',
+                default => 'This video can’t be used. Choose another MP4, MOV or WebM video, or a GIF.',
+            });
+
+            return false;
+        }
+
+        $this->keptMedia($plan, $previous, fromUpload: true);
+
+        return true;
+    }
+
+    /**
+     * Gives the plan the video a link brings: fetched and processed by the
+     * media queue, its page's still shown meanwhile. Whether it was kept.
+     */
+    private function keepLinkedVideo(string $videoUrl, string $link, ?string $still): bool
+    {
+        $plan = $this->photoPlan();
+
+        if ($plan === null) {
+            return false;
+        }
+
+        $previous = $plan->image_asset_id !== null ? MediaAsset::query()->find($plan->image_asset_id)?->original_filename : null;
+
+        try {
+            app(SetStudioPlanVideoAction::class)->fromLink($this->admin(), $plan, $videoUrl, $link, $this->lockVersion);
+        } catch (CannotManageStudioPlanException $exception) {
+            $this->refusePhoto($exception);
+
+            return false;
+        }
+
+        $this->keptMedia($plan, $previous, fromUpload: false);
+        $this->linkedVideoStill = $still !== null && str_starts_with($still, 'https://') ? $still : null;
+
+        return true;
+    }
+
+    /** What keeping a video leaves the editor with, as keeping a photo does — less its analysis, which waits for the poster. */
+    private function keptMedia(StudioPlan $plan, ?string $previous, bool $fromUpload): void
+    {
+        $this->movedVersion($plan->lock_version);
+
+        if ($fromUpload) {
+            $this->importedFrom = '';
+        }
+
+        $this->forgetPhotoInputs();
+        $this->linkedVideoStill = null;
+        $this->replacedPhoto = $previous;
+        $this->dispatch('rg-studio-photo-kept', saved: true);
+    }
+
+    /** Whether an upload is a video or an animated GIF, by what its contents say it is — the upload form's own rule. */
+    private static function isVideoFile(mixed $file): bool
+    {
+        return $file instanceof UploadedFile && in_array($file->getMimeType(), (array) config('uploads.videos.mimetypes'), true);
     }
 
     private function forgetPhotoInputs(): void
@@ -991,6 +1108,8 @@ trait EditsStudioPlan
             'analysisConfigured' => app(StudioImageAnalyzer::class)->isConfigured(),
             'detectedPlatform' => $detectedPlatform,
             'maxImageSize' => Number::fileSize(self::maxImageKilobytes() * 1024),
+            'maxVideoSize' => Number::fileSize(self::maxVideoKilobytes() * 1024),
+            'maxVideoSeconds' => self::maxVideoSeconds(),
             'author' => StudioPlanFormat::author($author),
             'authorChoices' => $this->authorChoices(),
             'categories' => $this->categoryOptions($category),
@@ -1159,11 +1278,29 @@ trait EditsStudioPlan
         return (int) config('uploads.images.max_kilobytes', 5120);
     }
 
-    /** @return array<string, list<mixed>> */
+    private static function maxVideoKilobytes(): int
+    {
+        return (int) config('uploads.videos.max_kilobytes');
+    }
+
+    private static function maxVideoSeconds(): int
+    {
+        return (int) config('uploads.videos.max_duration_seconds');
+    }
+
+    /**
+     * A photo is held to the image rules; a video or GIF — by what its
+     * contents say it is — to the video rules the upload form holds one to,
+     * and to ffprobe and the upload policy once it is stored.
+     *
+     * @return array<string, list<mixed>>
+     */
     private function imageRules(): array
     {
         return [
-            'photo' => ['nullable', File::image()->types(['jpg', 'jpeg', 'png', 'webp'])->max(self::maxImageKilobytes())],
+            'photo' => self::isVideoFile($this->photo)
+                ? ['nullable', 'file', 'mimetypes:'.implode(',', (array) config('uploads.videos.mimetypes')), 'max:'.self::maxVideoKilobytes()]
+                : ['nullable', File::image()->types(['jpg', 'jpeg', 'png', 'webp'])->max(self::maxImageKilobytes())],
             'imageUrl' => ['nullable', 'url:http,https', 'max:'.PostContentRules::SOURCE_URL_LIMIT],
         ];
     }
@@ -1171,20 +1308,27 @@ trait EditsStudioPlan
     /** @return array<string, string> */
     private function imageMessages(): array
     {
+        $kind = 'Choose a JPEG, PNG or WebP image, an MP4, MOV or WebM video, or a GIF.';
+
         return [
-            'photo.image' => 'Choose a JPEG, PNG or WebP image.',
-            'photo.mimes' => 'Choose a JPEG, PNG or WebP image.',
-            'photo.max' => 'Choose an image of '.Number::fileSize(self::maxImageKilobytes() * 1024).' or less.',
-            'photo.file' => 'Choose a JPEG, PNG or WebP image.',
-            'imageUrl.*' => 'Paste the full link of an image or a post, starting with https://.',
+            'photo.image' => $kind,
+            'photo.mimes' => $kind,
+            'photo.mimetypes' => $kind,
+            'photo.max' => self::isVideoFile($this->photo)
+                ? 'Choose a video of '.Number::fileSize(self::maxVideoKilobytes() * 1024).' or less.'
+                : 'Choose an image of '.Number::fileSize(self::maxImageKilobytes() * 1024).' or less.',
+            'photo.file' => $kind,
+            'imageUrl.*' => 'Paste the full link of an image, a video or a post, starting with https://.',
         ];
     }
 
     /**
-     * The plan's photo as the editor shows it, with what it is — its size,
-     * type and content rating; none while the plan has none.
+     * The plan's photo or video as the editor shows it, with what it is — its
+     * size, type, length and content rating — and how far a video has got:
+     * on its way (its link's still meanwhile, when a link brought it), ready
+     * to play with its poster, or failed. None while the plan has none.
      *
-     * @return array{url: ?string, name: ?string, details: list<string>, rating: string, ratedByModerator: bool}|null
+     * @return array{url: ?string, name: ?string, details: list<string>, rating: string, ratedByModerator: bool, kind: string, status: string, video: array{src: string, poster: ?string}|null, still: ?string}|null
      */
     private function photoDetails(?MediaAsset $saved): ?array
     {
@@ -1192,17 +1336,37 @@ trait EditsStudioPlan
             return null;
         }
 
+        $saved->loadMissing('variants');
+        $presenter = app(PostImagePresenter::class);
+        $kind = match ($saved->media_type) {
+            MediaType::Video => 'video',
+            MediaType::Animation => 'animation',
+            default => 'photo',
+        };
+        $status = match ($saved->status) {
+            MediaStatus::Ready => 'ready',
+            MediaStatus::Failed => 'failed',
+            default => 'processing',
+        };
+        $video = $kind !== 'photo' && $status === 'ready' ? $presenter->assetVideo($saved, PostImageContext::Standalone) : null;
+
         return [
-            'url' => app(PostImagePresenter::class)->assetPreviewUrl($saved),
+            // A video's picture is its poster, which only processing makes.
+            'url' => $kind === 'photo' || $status === 'ready' ? $presenter->assetPreviewUrl($saved) : null,
             'name' => $saved->original_filename,
             'details' => array_values(array_filter([
                 $saved->width !== null && $saved->height !== null ? $saved->width.' × '.$saved->height : null,
-                Number::fileSize((int) $saved->byte_size, precision: 1),
-                $saved->mime_type,
+                $saved->duration_ms !== null ? ((int) round($saved->duration_ms / 1000)).' s' : null,
+                (int) $saved->byte_size > 0 ? Number::fileSize((int) $saved->byte_size, precision: 1) : null,
+                $saved->mime_type !== 'application/octet-stream' ? $saved->mime_type : null,
                 $saved->content_rating->label().($saved->content_rating_source === ContentRatingSource::Moderator ? ' by a moderator' : ''),
             ])),
             'rating' => $saved->content_rating->value,
             'ratedByModerator' => $saved->content_rating_source === ContentRatingSource::Moderator,
+            'kind' => $kind,
+            'status' => $status,
+            'video' => $video !== null ? ['src' => $video->src, 'poster' => $video->poster] : null,
+            'still' => $status === 'processing' ? $this->linkedVideoStill : null,
         ];
     }
 

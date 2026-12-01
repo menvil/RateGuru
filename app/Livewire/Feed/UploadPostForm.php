@@ -385,14 +385,20 @@ final class UploadPostForm extends Component
         };
     }
 
-    /** @return array{video: bool, image: ?string, duration: ?string} */
+    /**
+     * What the form shows of a link before posting: its picture, or its
+     * video's still and length — and an animated GIF's file as itself, the
+     * way a GIF chosen from the computer shows, not said to be a video.
+     *
+     * @return array{video: bool, image: ?string, duration: ?string}
+     */
     private static function previewOf(ResolvedMediaLink $resolved): array
     {
         $seconds = $resolved->durationSeconds;
 
         return [
-            'video' => $resolved->isVideo(),
-            'image' => $resolved->previewImageUrl,
+            'video' => $resolved->isVideo() && ! $resolved->isGifFile(),
+            'image' => $resolved->previewStill(),
             'duration' => $seconds === null ? null : intdiv($seconds, 60).':'.str_pad((string) ($seconds % 60), 2, '0', STR_PAD_LEFT),
         ];
     }

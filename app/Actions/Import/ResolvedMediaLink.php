@@ -27,6 +27,23 @@ final readonly class ResolvedMediaLink
         return $this->videoUrl !== null;
     }
 
+    /**
+     * Whether the video is an animated GIF's file: a file the browser shows
+     * as itself, so it is shown so before posting — as a GIF chosen from the
+     * computer is — not said to be a video.
+     */
+    public function isGifFile(): bool
+    {
+        return $this->videoUrl !== null
+            && str_ends_with(strtolower((string) parse_url($this->videoUrl, PHP_URL_PATH)), '.gif');
+    }
+
+    /** What shows of it before posting: its picture, a video's still, or an animated GIF's file itself. */
+    public function previewStill(): ?string
+    {
+        return $this->isGifFile() ? $this->videoUrl : $this->previewImageUrl;
+    }
+
     /** @return array{imageUrl: ?string, videoUrl: ?string, source: ?string, previewImageUrl: ?string, durationSeconds: ?int, pageUrl: ?string} */
     public function toArray(): array
     {

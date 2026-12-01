@@ -134,6 +134,23 @@ web address arrives the same way: the caller downloads it with
 `StoreImportedImageAction::download()`, passes the file in with
 `ImageInputSource::UrlImport`, and calls `cleanup()` afterwards.
 
+A plan's video or animated GIF takes the path a member's video post takes,
+through `SetStudioPlanVideoAction`: an uploaded file passes ffprobe and the
+upload policy and is stored on the private disk (`VideoUploadStorer`), a link
+is read the way the upload form reads one (`ResolveMediaLinkAction`) and
+fetched later; the asset is made waiting to be processed
+(`MediaAssetCreator::createProcessing()` or `createAwaitingDownload()`) under
+the same locks and version check as a photo, the previous one released the
+same way, and `VideoProcessingQueue` — the one starter `CreatePostAction`
+uses too — hands it to the media queue after the commit. Processing makes its
+renditions and poster and rates it with the classifiers as for any post; once
+it is Ready, `ProcessVideoAssetJob` asks for the analysis of its poster for
+every Draft still holding it (`AnalyseReadyStudioMediaAction`), and
+`FinalizePostMediaAction` does nothing, since no post holds it yet. The plan
+can be approved only once it is Ready, and its post is then made from it as
+it is, published by the rule every post follows rather than waiting for its
+video.
+
 - **Owner.** The administrator who uploaded it (`owner_user_id`), never the
   Persona the plan is to be published as. A post image's path names no
   account (`media/post-images/Y/m/{uuid}`), so changing the plan's author does

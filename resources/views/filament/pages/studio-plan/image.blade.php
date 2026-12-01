@@ -1,14 +1,23 @@
 {{--
-    Step 1 · Image. The plan's photo — previewed, with what it is, Replace
-    and Remove from draft — or, while there is none, where one comes from:
-    the computer, through Upload image or dropped on the drop zone, a direct
-    link to an image, or a public social post. Nothing waits for Save: a file
-    is uploaded, stored on the plan (a new publication's Draft made for it
+    Step 1 · Image. The plan's photo or video — previewed, with what it is,
+    Replace and Remove from draft — or, while there is none, where one comes
+    from: the computer, through Upload file or dropped on the drop zone, or a
+    link — to an image, a video file, or a public post — read the way the
+    site's own upload form reads it. Nothing waits for Save: a file is
+    uploaded, stored on the plan (a new publication's Draft made for it
     first) and analysed the moment it is chosen, and a link is imported once
     it is complete. A file dropped on the photo replaces it the same way.
 
-    The browser's half: the preview of a chosen file at once, in place of
-    where photos come from until the upload is over, the upload's progress —
+    A video or animated GIF goes through the media queue a member's video
+    takes: processed into its renditions and poster, rated SFW or NSFW, and
+    its poster analysed. Meanwhile the card shows it on its way — the chosen
+    file's own frame, or the still of the page a link was to — and draws
+    itself again every few seconds until it is ready to play, or failed.
+
+    The browser's half: the preview of a chosen file at once — a video's
+    frame from where its poster will be taken, a tenth of the way in and at
+    most three seconds, as the upload form shows it — in place of where
+    photos come from until the upload is over, the upload's progress —
     Uploading photo…, then Processing photo… while the server stores it — and
     an import's, announced as `rg-studio-photo-phase` to the analysis card
     beside it and to Continue. The chosen file stays shown until the photo
@@ -32,6 +41,8 @@
         name: '',
         // The chosen file's address, kept until another is chosen — an image losing it would blank before it hides.
         preview: null,
+        // What was chosen: a photo, or a video or GIF the media queue takes.
+        kind: 'photo',
         previewing: false,
         // Whether the plan has a saved photo, as the server last said.
         saved: false,
@@ -51,14 +62,19 @@
             this.phase = phase
             window.dispatchEvent(new CustomEvent('rg-studio-photo-phase', { detail: { phase } }))
         },
-        finish() {
+        finish(ok = true) {
             this.progress = 0
             this.begin('')
 
             // The photo the server kept may still be loading: the chosen file stays in its place until it has.
             const kept = this.$refs.kept
 
-            if (! this.previewing || ! kept || kept.complete) {
+            // A video on its way has nothing to play yet: its chosen frame stays until it has.
+            if (ok && this.previewing && this.kind === 'video' && ! kept) {
+                return
+            }
+
+            if (! this.previewing || ! kept || kept.tagName !== 'IMG' || kept.complete) {
                 this.previewing = false
 
                 return
@@ -79,16 +95,51 @@
             }
 
             this.name = file.name
+            // A video or GIF by what the browser says it is, as the upload form tells one.
+            this.kind = file.type.startsWith('video/') || file.type === 'image/gif' || file.type === 'application/mp4' ? 'video' : 'photo'
             this.preview = URL.createObjectURL(file)
+
+            // A video shows its own frame from where its poster will be taken; a GIF shows as itself.
+            if (this.kind === 'video' && file.type !== 'image/gif') {
+                const source = this.preview
+                this.preview = null
+                this.frameOf(source).then((frame) => { this.preview = frame })
+            }
+
             this.previewing = true
             this.begin('uploading')
-            this.$wire.upload('photo', file, () => this.finish(), () => this.finish(), (event) => {
+            this.$wire.upload('photo', file, () => this.finish(true), () => this.finish(false), (event) => {
                 this.progress = event.detail.progress
 
                 if (this.progress >= 100 && this.phase === 'uploading') {
                     this.begin('processing')
                 }
             }, () => this.finish())
+        },
+        // A frame of a chosen video, a tenth of the way in and at most three seconds — where the
+        // server takes the poster — as a picture's address; null when the browser cannot play it.
+        frameOf(source) {
+            return new Promise((resolve) => {
+                const video = document.createElement('video')
+                const done = (frame) => { URL.revokeObjectURL(source); video.removeAttribute('src'); resolve(frame) }
+                video.muted = true
+                video.playsInline = true
+                video.preload = 'auto'
+                video.addEventListener('loadedmetadata', () => { video.currentTime = Math.min(3, (video.duration || 0) / 10) }, { once: true })
+                video.addEventListener('seeked', () => {
+                    try {
+                        const canvas = document.createElement('canvas')
+                        canvas.width = video.videoWidth
+                        canvas.height = video.videoHeight
+                        canvas.getContext('2d').drawImage(video, 0, 0)
+                        done(canvas.toDataURL('image/jpeg', 0.85))
+                    } catch (error) {
+                        done(null)
+                    }
+                }, { once: true })
+                video.addEventListener('error', () => done(null), { once: true })
+                video.src = source
+            })
         },
         importFrom(source, value) {
             const url = (value ?? '').trim()
@@ -129,7 +180,7 @@
     {{-- A try that failed may be made again with the same address. --}}
     x-on:rg-studio-import-failed.window="imported[$event.detail.source] = ''"
 >
-    <x-admin.ui.card flush title="Photo for the publication" description="Drop a file, or paste a link to an image or a post. The upload rules and checks every post's image goes through apply.">
+    <x-admin.ui.card flush title="Photo or video for the publication" description="Drop a file, or paste a link to an image, a video or a post. The upload rules and checks every post's media goes through apply.">
         @if ($hasPhoto)
             <x-slot:aside>
                 <x-admin.ui.badge tone="success" :dot="true">{{ $replacedPhoto !== null ? 'Replaced' : 'Saved' }}</x-admin.ui.badge>
@@ -140,9 +191,9 @@
             <div class="rg-admin-studio__progress-line">
                 <x-admin.ui.icon name="loader" :size="15" class="rg-admin-studio__spinner" />
                 <span class="rg-admin-studio__progress-text">
-                    <span x-show="phase === 'uploading'">Uploading photo…</span>
-                    <span x-show="phase === 'processing'">Processing photo…</span>
-                    <span x-show="phase === 'importing'">Importing photo…</span>
+                    <span x-show="phase === 'uploading'" x-text="kind === 'video' ? 'Uploading video…' : 'Uploading photo…'">Uploading photo…</span>
+                    <span x-show="phase === 'processing'" x-text="kind === 'video' ? 'Checking video…' : 'Processing photo…'">Processing photo…</span>
+                    <span x-show="phase === 'importing'">Importing from the link…</span>
                     <span class="rg-admin-studio__progress-name" x-show="phase !== 'importing'" x-text="name"></span>
                 </span>
                 <span class="rg-admin-studio__progress-value" x-show="phase === 'uploading'" x-text="`${progress}%`"></span>
@@ -179,18 +230,31 @@
                 x-on:drop.prevent="send($event.dataTransfer?.files?.[0])"
             >
                 {{-- The browser's own: the server never draws it again, so its address is never taken away mid-upload. --}}
-                <img alt="The chosen photo" class="rg-admin-studio__preview-image" wire:key="studio-plan-photo-chosen" wire:ignore x-show="previewing" x-bind:src="preview" x-cloak />
-                @if ($hasPhoto && $shownPhoto['url'] !== null)
+                <img alt="The chosen file" class="rg-admin-studio__preview-image" wire:key="studio-plan-photo-chosen" wire:ignore x-show="previewing && preview" x-bind:src="preview" x-cloak />
+                <span class="rg-admin-studio__preview-empty" wire:key="studio-plan-photo-chosen-video" wire:ignore x-show="previewing && ! preview" x-cloak><x-admin.ui.icon name="play" :size="32" /><span x-text="name"></span></span>
+                @if ($hasPhoto && $shownPhoto['video'] !== null)
+                    <video src="{{ $shownPhoto['video']['src'] }}" @if ($shownPhoto['video']['poster'] !== null) poster="{{ $shownPhoto['video']['poster'] }}" @endif controls playsinline muted preload="metadata" class="rg-admin-studio__preview-image" wire:key="studio-plan-video-{{ $analysisImageId }}" x-ref="kept" x-show="! previewing" x-init="previewing = false" data-testid="studio-plan-video"></video>
+                @elseif ($hasPhoto && $shownPhoto['status'] === 'processing')
+                    {{-- On its way: drawn again until processing settles it. --}}
+                    <span class="rg-admin-studio__preview-empty" wire:key="studio-plan-video-processing-{{ $analysisImageId }}" wire:poll.5s="refreshPhoto" x-show="! previewing" data-testid="studio-plan-video-processing">
+                        @if ($shownPhoto['still'] !== null)
+                            <img src="{{ $shownPhoto['still'] }}" alt="The linked video's still" class="rg-admin-studio__preview-image" referrerpolicy="no-referrer" x-on:error="$el.remove()" />
+                        @endif
+                        <span><x-admin.ui.icon name="loader" :size="15" class="rg-admin-studio__spinner" /> Processing the video. It plays here once it is ready.</span>
+                    </span>
+                @elseif ($hasPhoto && $shownPhoto['status'] === 'failed')
+                    <span class="rg-admin-studio__preview-empty" x-show="! previewing" data-testid="studio-plan-video-failed"><x-admin.ui.icon name="play" :size="32" />The video couldn’t be processed. Replace it with another file or link.</span>
+                @elseif ($hasPhoto && $shownPhoto['url'] !== null)
                     <img src="{{ $shownPhoto['url'] }}" alt="Photo for the publication" class="rg-admin-studio__preview-image" wire:key="studio-plan-photo-{{ $analysisImageId }}" x-ref="kept" x-show="! previewing" />
                 @elseif ($hasPhoto)
                     <span class="rg-admin-studio__preview-empty" x-show="! previewing"><x-admin.ui.icon name="image" :size="32" />Preview unavailable</span>
                 @endif
-                <span class="rg-admin-studio__preview-drop" x-show="dragging" x-cloak>Drop to replace the photo</span>
+                <span class="rg-admin-studio__preview-drop" x-show="dragging" x-cloak>Drop to replace it</span>
             </figure>
             @if ($hasPhoto)
                 <div class="rg-admin-studio__photo-meta">
                     <div class="rg-admin-studio__photo-text">
-                        <p class="rg-admin-studio__photo-name">{{ $shownPhoto['name'] ?? 'Photo' }}</p>
+                        <p class="rg-admin-studio__photo-name">{{ $shownPhoto['name'] ?? ($shownPhoto['kind'] === 'photo' ? 'Photo' : 'Video') }}</p>
                         @if ($shownPhoto['details'] !== [])
                             <p class="rg-admin-studio__photo-details">{{ implode(' · ', $shownPhoto['details']) }}</p>
                         @endif
@@ -209,7 +273,7 @@
                     <x-admin.ui.icon-button size="sm" icon="trash-2" label="Remove from draft" x-bind:disabled="busy" wire:click="removePhoto" wire:loading.attr="disabled" wire:target="removePhoto" />
                 </div>
                 @if ($replacedPhoto !== null)
-                    <p class="rg-admin-hint">Replaced {{ $replacedPhoto }}.{{ $analysisConfigured ? ' The analysis runs again for the new photo.' : '' }}</p>
+                    <p class="rg-admin-hint">Replaced {{ $replacedPhoto }}.{{ $analysisConfigured ? ($shownPhoto['kind'] === 'photo' ? ' The analysis runs again for the new photo.' : ' The analysis runs again once the new video is processed.') : '' }}</p>
                 @endif
             @endif
         </div>
@@ -242,20 +306,20 @@
                     x-on:drop.prevent="send($event.dataTransfer?.files?.[0])"
                 >
                     <span class="rg-admin-studio__dropzone-icon" aria-hidden="true"><x-admin.ui.icon name="image-up" :size="22" /></span>
-                    <p class="rg-admin-studio__dropzone-title">Drop a photo here</p>
-                    <p class="rg-admin-studio__dropzone-hint">JPEG, PNG or WebP, up to {{ $maxImageSize }}</p>
-                    <x-admin.ui.button variant="primary" icon="upload" x-bind:disabled="busy" x-on:click="$refs.photo.click()" aria-describedby="rg-admin-studio-photo-note">Upload image</x-admin.ui.button>
+                    <p class="rg-admin-studio__dropzone-title">Drop a photo or video here</p>
+                    <p class="rg-admin-studio__dropzone-hint">JPEG, PNG or WebP, up to {{ $maxImageSize }} · MP4, MOV, WebM or GIF, up to {{ $maxVideoSize }} and {{ $maxVideoSeconds }} seconds</p>
+                    <x-admin.ui.button variant="primary" icon="upload" x-bind:disabled="busy" x-on:click="$refs.photo.click()" aria-describedby="rg-admin-studio-photo-note">Upload file</x-admin.ui.button>
                     <input
                         type="file"
                         id="rg-admin-studio-photo"
                         class="rg-admin-sr-only"
                         tabindex="-1"
                         aria-hidden="true"
-                        accept="image/jpeg,image/png,image/webp"
+                        accept="image/jpeg,image/png,image/webp,{{ implode(',', config('uploads.videos.mimetypes')) }}"
                         x-ref="photo"
                         x-on:change="send($event.target.files[0]); $event.target.value = ''"
                     />
-                    <p id="rg-admin-studio-photo-note" class="rg-admin-hint">Saved to this draft and analysed as soon as it is uploaded.</p>
+                    <p id="rg-admin-studio-photo-note" class="rg-admin-hint">Saved to this draft as soon as it is uploaded. A photo is analysed at once; a video once it is processed.</p>
                 </div>
                 @error('photo')
                     <x-admin.ui.inline-notice tone="warning" role="alert">
@@ -268,7 +332,7 @@
 
                 <p class="rg-admin-studio__or" aria-hidden="true"><span>or paste a link</span></p>
 
-                {{-- One field for any link: a file is taken as it is, a post or a page gives its picture. --}}
+                {{-- One field for any link, read as the upload form reads it: a file is taken as it is, a post or a page gives its video or its picture. --}}
                 <div class="rg-admin-studio__stack" wire:key="studio-plan-image-link">
                     <x-admin.ui.text-field
                         label="Link"
@@ -276,8 +340,8 @@
                         type="url"
                         icon="link"
                         :value="$imageUrl"
-                        placeholder="https://www.instagram.com/p/… or https://example.com/photo.jpg"
-                        hint="A link to a public post — on Instagram, X, YouTube, RedGifs, Facebook and many other sites — or straight to a JPEG, PNG or WebP file. Its picture is copied into the site's storage as soon as it is pasted; the post's source address is set on the Post step."
+                        placeholder="https://www.redgifs.com/watch/… or https://example.com/photo.jpg"
+                        hint="A link to a public post — on Instagram, X, RedGifs, Facebook and many other sites — or straight to an image, video or GIF file. Its video, or its picture, is copied into the site's storage as soon as it is pasted; the post's source address is set on the Post step."
                         :error="$errors->first('imageUrl') ?: null"
                         autocomplete="off"
                         spellcheck="false"

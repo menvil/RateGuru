@@ -50,63 +50,6 @@ beforeEach(function () {
     Queue::fake();
 });
 
-/** yt-dlp's JSON for a page with one video. */
-function ytDlpVideoJson(array $changes = []): string
-{
-    return (string) json_encode($changes + [
-        '_type' => 'video',
-        'extractor_key' => 'RedGifs',
-        'title' => 'A loop',
-        'duration' => 12.4,
-        'filesize_approx' => 4_000_000,
-        // As RedGifs gives them: MP4s with no codec named at all.
-        'formats' => [['format_id' => 'sd', 'ext' => 'mp4', 'url' => 'https://media.redgifs.com/a-mobile.mp4'], ['format_id' => 'hd', 'ext' => 'mp4', 'url' => 'https://media.redgifs.com/a.mp4']],
-    ]);
-}
-
-/**
- * A runner standing in for yt-dlp and ffprobe: yt-dlp "downloads" a file to
- * the place its -o names; ffprobe answers as for an acceptable clip.
- */
-function ytDlpStandIn(?string $probeJson = null, bool $downloads = true, string $probeError = 'ERROR: [Instagram] ABC123: There is no video in this post', int $downloadExit = 0, string $downloadError = '', string $probeWarning = ''): object
-{
-    $runner = new class($probeJson, $downloads, $probeError, $downloadExit, $downloadError, $probeWarning) implements MediaToolRunner
-    {
-        /** @var list<array{tool: MediaTool, arguments: list<string>}> */
-        public array $calls = [];
-
-        public function __construct(private ?string $probeJson, private bool $downloads, private string $probeError, private int $downloadExit, private string $downloadError, private string $probeWarning) {}
-
-        public function run(MediaTool $tool, array $arguments, int $timeoutSeconds): MediaToolResult
-        {
-            $this->calls[] = ['tool' => $tool, 'arguments' => $arguments];
-
-            if ($tool === MediaTool::YtDlp && in_array('--dump-single-json', $arguments, true)) {
-                // No JSON: yt-dlp failing, by default as it does for a post
-                // with no video in it.
-                // A run that answered may still have warned on stderr.
-                return new MediaToolResult($this->probeJson === null ? 1 : 0, (string) $this->probeJson, $this->probeJson === null ? $this->probeError : $this->probeWarning);
-            }
-
-            if ($tool === MediaTool::YtDlp) {
-                $template = $arguments[array_search('-o', $arguments, true) + 1];
-
-                if ($this->downloads && $this->downloadExit === 0) {
-                    file_put_contents(str_replace('%(ext)s', 'mp4', $template), 'the video bytes');
-                }
-
-                return new MediaToolResult($this->downloadExit, '', $this->downloadError);
-            }
-
-            return acceptableFfprobeResult();
-        }
-    };
-
-    app()->instance(MediaToolRunner::class, $runner);
-
-    return $runner;
-}
-
 it('gives yt-dlp only links to its sites, over https, and only their own extractor', function () {
     $sites = app(YtDlpSites::class);
 

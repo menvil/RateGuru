@@ -169,8 +169,15 @@ final class PostImagePresenter
      */
     public function video(Post $post, PostImageContext $context): ?PostVideo
     {
-        $asset = $post->imageAsset;
+        return $this->assetVideo($post->imageAsset, $context);
+    }
 
+    /**
+     * What video() plays, for an asset on its own: a Content Studio draft's
+     * video, before any post holds it.
+     */
+    public function assetVideo(?MediaAsset $asset, PostImageContext $context): ?PostVideo
+    {
         if ($asset === null || self::isStill($asset) || $asset->status !== MediaStatus::Ready) {
             return null;
         }

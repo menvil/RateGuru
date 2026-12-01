@@ -12,9 +12,7 @@ use App\Enums\MediaType;
 use App\Enums\PostStatus;
 use App\Exceptions\Posts\CannotCreatePostException;
 use App\Jobs\GenerateMediaVariantsJob;
-use App\Jobs\ImportVideoAssetJob;
 use App\Jobs\NotifyFollowersAboutNewPostJob;
-use App\Jobs\ProcessVideoAssetJob;
 use App\Models\Category;
 use App\Models\Concerns\LocksActorForWrite;
 use App\Models\MediaAsset;
@@ -29,6 +27,7 @@ use App\Support\AbuseGuards\RateLimitKey;
 use App\Support\Languages\LanguageProfile;
 use App\Support\Media\ImageUploadStorer;
 use App\Support\Media\MediaAssetCreator;
+use App\Support\Media\VideoProcessingQueue;
 use App\Support\Media\VideoUploadStorer;
 use App\Support\Observability\DomainLogger;
 use App\Support\Posts\PostPublicationRule;
@@ -64,6 +63,7 @@ final class CreatePostAction
         private readonly QueueLanguageCheckAction $languageChecks,
         private readonly VideoUploadStorer $videoUploadStorer,
         private readonly PostPublicationRule $publicationRule,
+        private readonly VideoProcessingQueue $videoQueue,
     ) {}
 
     public function handle(User $user, CreatePostData $data): Post
@@ -231,22 +231,10 @@ final class CreatePostAction
         }
 
         if ($storedVideo !== null || $data->videoUrl !== null) {
-            try {
-                // A linked video is fetched first; an uploaded one is here.
-                $data->videoUrl !== null
-                    ? ImportVideoAssetJob::dispatch((int) $post->image_asset_id)->afterCommit()
-                    : ProcessVideoAssetJob::dispatch((int) $post->image_asset_id)->afterCommit();
-            } catch (Throwable $exception) {
-                // Never queued, so nothing would ever settle it: the asset
-                // fails at once rather than counting against the author's
-                // limit, and the author is told the upload did not work.
-                MediaAsset::query()
-                    ->whereKey($post->image_asset_id)
-                    ->where('status', MediaStatus::Processing)
-                    ->update(['status' => MediaStatus::Failed, 'processing_error' => 'The video could not be queued for processing.']);
-
-                throw $exception;
-            }
+            // A linked video is fetched first; an uploaded one is here. One
+            // that cannot be queued fails, and the author is told the upload
+            // did not work.
+            $this->videoQueue->start((int) $post->image_asset_id, fromLink: $data->videoUrl !== null);
         } elseif ($post->image_asset_id !== null) {
             try {
                 // ->afterCommit(): the structural "after DB::transaction()
