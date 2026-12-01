@@ -327,14 +327,21 @@
                      video's still and length. A still the site does not let another page show is simply
                      left out, and the video is still said to be one. --}}
                 @if($linkPreview)
-                    <div x-show="imageTab === 'url' && !linkReading" data-testid="upload-link-preview" class="relative overflow-hidden rounded-rgMedia border border-rg-border bg-rg-card">
-                        @if($linkPreview['image'])
+                    <div x-show="imageTab === 'url' && !linkReading" x-data="{ length: null }" data-testid="upload-link-preview" class="relative overflow-hidden rounded-rgMedia border border-rg-border bg-rg-card">
+                        @if($linkPreview['play'] ?? null)
+                            {{-- A video file's own address plays as it is, as a video chosen from the computer does,
+                                 its length read from it; a site that will not let another page play it leaves the
+                                 still, or the label alone. --}}
+                            <video src="{{ $linkPreview['play'] }}" @if($linkPreview['image']) poster="{{ $linkPreview['image'] }}" @endif muted playsinline autoplay loop preload="metadata" referrerpolicy="no-referrer" aria-label="{{ __('ui.upload.link_preview_video') }}" data-testid="upload-link-video" class="max-h-56 w-full bg-rg-card object-contain"
+                                x-on:loadedmetadata="if (Number.isFinite($el.duration)) { const s = Math.round($el.duration); length = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }"
+                                x-on:error="$el.remove()"></video>
+                        @elseif($linkPreview['image'])
                             <img src="{{ $linkPreview['image'] }}" alt="{{ __('ui.upload.url_image_alt') }}" decoding="async" referrerpolicy="no-referrer" x-on:error="$el.remove()" class="max-h-56 w-full object-contain" />
                         @endif
                         @if($linkPreview['video'])
                             <p class="flex items-center gap-2 px-3 py-2 text-sm text-rg-text" data-testid="upload-link-preview-video">
                                 <x-ui.icon name="play" class="size-4" />
-                                <span>{{ __('ui.upload.link_preview_video') }}@if($linkPreview['duration']) · {{ $linkPreview['duration'] }}@endif</span>
+                                <span>{{ __('ui.upload.link_preview_video') }}@if($linkPreview['duration']) · {{ $linkPreview['duration'] }}@else<span x-show="length" x-text="' · ' + length"></span>@endif</span>
                             </p>
                         @endif
                         <x-ui.media-remove-button x-on:click="removeMedia()" data-testid="upload-link-remove" />

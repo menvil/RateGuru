@@ -21,6 +21,8 @@ use App\Services\Media\Exceptions\MediaToolTimedOutException;
 use App\Services\Media\Exceptions\MediaToolUnavailableException;
 use App\Services\Media\MediaToolResult;
 use App\Services\Media\MediaToolRunner;
+use App\Support\Import\ImportHttpTransport;
+use App\Support\Import\ImportTransportResponse;
 use App\Support\Import\SafeImportHttpClient;
 use App\Support\Import\YtDlp;
 use App\Support\Import\YtDlpIsolation;
@@ -556,7 +558,7 @@ it('shows a pasted page\'s video before posting — its still and length — and
         ->test(UploadPostForm::class)
         ->call('previewLink', ' https://www.redgifs.com/watch/aloop ')
         ->assertHasNoErrors()
-        ->assertSet('linkPreview', ['video' => true, 'image' => 'https://media.redgifs.com/a-poster.jpg', 'duration' => '0:13'])
+        ->assertSet('linkPreview', ['video' => true, 'image' => 'https://media.redgifs.com/a-poster.jpg', 'play' => null, 'duration' => '0:13'])
         ->assertSeeText(__('ui.upload.link_preview_video').' · 0:13')
         ->assertSeeHtml('src="https://media.redgifs.com/a-poster.jpg"');
     expect($probes())->toBe(1);
@@ -573,17 +575,23 @@ it('shows a pasted page\'s video before posting — its still and length — and
 });
 
 it('says at once, by the link, why a pasted link cannot be posted, and shows a picture\'s link as the picture', function () {
+    // Where Livewire keeps its temporary uploads under test: the fetched picture's copy goes there.
+    Storage::fake('tmp-for-tests');
     ytDlpStandIn(ytDlpVideoJson(['duration' => 9999]));
+    bindFakeHostResolver(['www.redgifs.com' => ['104.18.0.1'], 'cdn.example.com' => ['93.184.216.34']]);
+    app()->instance(ImportHttpTransport::class, new ScriptedImportHttpTransport([
+        new ImportTransportResponse(200, ['content-type' => 'image/jpeg'], jpegMarkerBytes(640, 480)),
+    ]));
 
     Livewire::actingAs(User::factory()->create())
         ->test(UploadPostForm::class)
         ->call('previewLink', 'https://www.redgifs.com/watch/long')
         ->assertHasErrors(['importedImageUrl' => __('ui.upload.error_video_too_long', ['seconds' => (int) config('uploads.videos.max_duration_seconds')])])
         ->assertSet('linkPreview', null)
-        // A picture's own link needs no reading: it is shown as itself.
+        // A picture's own link is fetched, and shown as the copy that would be posted.
         ->call('previewLink', 'https://cdn.example.com/photo.jpg')
         ->assertHasNoErrors()
-        ->assertSet('linkPreview', ['video' => false, 'image' => 'https://cdn.example.com/photo.jpg', 'duration' => null])
+        ->assertSet('linkPreview', fn (array $preview): bool => $preview['video'] === false && $preview['play'] === null && $preview['duration'] === null && str_contains((string) $preview['image'], 'preview-file'))
         // Emptied: nothing shown.
         ->call('previewLink', '')
         ->assertSet('linkPreview', null)

@@ -38,6 +38,17 @@ final readonly class ResolvedMediaLink
             && str_ends_with(strtolower((string) parse_url($this->videoUrl, PHP_URL_PATH)), '.gif');
     }
 
+    /**
+     * Whether the video is a video file's own address — one a browser plays
+     * as it is, before posting — rather than a page's, which only yt-dlp
+     * reads.
+     */
+    public function isVideoFile(): bool
+    {
+        return $this->videoUrl !== null
+            && in_array(strtolower(pathinfo((string) parse_url($this->videoUrl, PHP_URL_PATH), PATHINFO_EXTENSION)), ['mp4', 'm4v', 'mov', 'webm'], true);
+    }
+
     /** What shows of it before posting: its picture, a video's still, or an animated GIF's file itself. */
     public function previewStill(): ?string
     {

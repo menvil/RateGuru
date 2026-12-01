@@ -63,6 +63,22 @@ it('keeps a typed link\'s field below its preview, the drop zone gone, and its R
     waitForScript($page, "document.querySelector('[data-testid=\"upload-image-dropzone\"]').checkVisibility() && document.querySelector('[data-testid=\"upload-image-url-input\"]').value === '' && ! document.querySelector('[data-testid=\"upload-link-preview\"]')?.checkVisibility()");
 });
 
+it('offers a cross in the link field when the link could not be read, which brings the choice back', function () {
+    // A host that is nowhere: the link is refused at once, and there is no preview to remove.
+    bindFakeHostResolver([]);
+    $page = visit(route('feed'))
+        ->click('[data-testid="open-upload-button"]')
+        ->type('[data-testid="upload-image-url-input"]', 'https://nowhere.rateguru.test/clip.mp4');
+
+    waitForScript($page, "document.querySelector('[data-testid=\"field-error-image-url\"]').textContent.trim() !== ''", true, 10.0);
+    expect($page->script("[document.querySelector('[data-testid=\"upload-link-clear\"]').checkVisibility(), document.querySelector('[data-testid=\"upload-image-dropzone\"]').checkVisibility()]"))
+        ->toBe([true, false]);
+
+    $page->click('[data-testid="upload-link-clear"]');
+
+    waitForScript($page, "document.querySelector('[data-testid=\"upload-image-dropzone\"]').checkVisibility() && document.querySelector('[data-testid=\"upload-image-url-input\"]').value === '' && document.querySelector('[data-testid=\"field-error-image-url\"]').textContent.trim() === ''");
+});
+
 it('lets a typed link go when a file is chosen', function () {
     $page = visit(route('feed'))
         ->click('[data-testid="open-upload-button"]')

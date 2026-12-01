@@ -8,6 +8,8 @@ use App\Livewire\Feed\UploadPostForm;
 use App\Models\MediaAsset;
 use App\Models\Post;
 use App\Models\User;
+use App\Support\Import\ImportHttpTransport;
+use App\Support\Import\ImportTransportResponse;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -110,16 +112,52 @@ it('shows a link to an animated GIF\'s file as the GIF itself before posting, as
         ->test(UploadPostForm::class)
         ->call('previewLink', 'https://videos.example/loop.gif')
         ->assertHasNoErrors()
-        ->assertSet('linkPreview', ['video' => false, 'image' => 'https://videos.example/loop.gif', 'duration' => null])
+        ->assertSet('linkPreview', ['video' => false, 'image' => 'https://videos.example/loop.gif', 'play' => null, 'duration' => null])
         ->assertSeeHtml('src="https://videos.example/loop.gif"')
         ->assertDontSeeHtml('data-testid="upload-link-preview-video"');
 
-    // A video file's link is still said to be a video.
+    // A video file's link is said to be a video, and plays as it is, as a video chosen from the computer does.
     Livewire::actingAs(User::factory()->create())
         ->test(UploadPostForm::class)
         ->call('previewLink', 'https://videos.example/clip.mp4')
-        ->assertSet('linkPreview', ['video' => true, 'image' => null, 'duration' => null]);
+        ->assertSet('linkPreview', ['video' => true, 'image' => null, 'play' => 'https://videos.example/clip.mp4', 'duration' => null])
+        ->assertSeeHtml('data-testid="upload-link-video"')
+        ->assertSeeHtml('src="https://videos.example/clip.mp4"');
     Http::assertNothingSent();
+});
+
+it('fetches a picture\'s link once, as it is read, says at once what will not come, and posts the copy it fetched', function () {
+    // Where Livewire keeps its temporary uploads under test: the fetched picture's copy goes there.
+    Storage::fake('tmp-for-tests');
+    Storage::fake('public');
+    bindFakeHostResolver(['images.example' => ['93.184.216.41']]);
+    $transport = new ScriptedImportHttpTransport([
+        new ImportTransportResponse(404, ['content-type' => 'text/html'], 'gone'),
+        new ImportTransportResponse(200, ['content-type' => 'image/jpeg'], jpegMarkerBytes(640, 480)),
+    ]);
+    app()->instance(ImportHttpTransport::class, $transport);
+
+    $form = Livewire::actingAs(User::factory()->create())
+        ->test(UploadPostForm::class)
+        // Nothing at the link: said by the field at once, no preview.
+        ->call('previewLink', 'https://images.example/missing.jpg')
+        ->assertHasErrors('importedImageUrl')
+        ->assertSet('linkPreview', null)
+        ->assertSet('linkedPicture', '')
+        // A picture: its copy is the preview.
+        ->call('previewLink', 'https://images.example/dish.jpg')
+        ->assertHasNoErrors()
+        ->assertSet('linkedPicture', fn (string $file): bool => $file !== '')
+        ->assertSet('linkPreview.image', fn (string $preview): bool => str_contains($preview, 'preview-file'));
+
+    // Posted as the copy: the picture is not fetched again.
+    $form->set('title', 'A dish')
+        ->set('importedImageUrl', 'https://images.example/dish.jpg')
+        ->call('submit')
+        ->assertSet('submitError', null);
+
+    expect(Post::query()->sole()->imageAsset)->width->toBe(640)->height->toBe(480)
+        ->and($transport->calls)->toHaveCount(2);
 });
 
 it('takes a direct link to a video file, and fetches nothing while posting', function () {
