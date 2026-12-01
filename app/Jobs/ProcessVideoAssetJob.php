@@ -23,7 +23,9 @@ use Throwable;
  * job that finds another run holding the asset is released to come back.
  *
  * Its post waits as a draft meanwhile; FinalizePostMediaAction publishes it
- * once the media is Ready, or tells the author it Failed.
+ * once the media is Ready, or tells the author it Failed. A Content Studio
+ * draft's video, which has no post yet, has its poster analysed for the
+ * draft there instead (AnalyseReadyStudioMediaAction).
  */
 final class ProcessVideoAssetJob implements RunsOnMediaQueue, ShouldQueue
 {

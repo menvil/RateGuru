@@ -102,8 +102,7 @@ it('refuses a file too large or of a kind the site does not take as soon as it i
     Queue::assertNothingPushed();
 })->with([
     'too large' => [fn () => UploadedFile::fake()->image('big.jpg', 1600, 1600), 'Choose an image of 1 KB or less.'],
-    'a GIF' => [fn () => UploadedFile::fake()->image('moving.gif', 20, 20), 'Choose a JPEG, PNG or WebP image.'],
-    'not an image' => [fn () => UploadedFile::fake()->create('notes.pdf', 10, 'application/pdf'), 'Choose a JPEG, PNG or WebP image.'],
+    'not an image or a video' => [fn () => UploadedFile::fake()->create('notes.pdf', 10, 'application/pdf'), 'Choose a JPEG, PNG or WebP image, an MP4, MOV or WebM video, or a GIF.'],
 ]);
 
 it('says by the drop zone when the image cannot be read, storing and analysing nothing', function () {
@@ -323,7 +322,7 @@ it('takes the photo off at once, releasing it to the media lifecycle', function 
         ->assertDispatched('rg-admin-toast', message: 'Photo removed from this draft', tone: 'info')
         ->assertViewHas('shownPhoto', null)
         ->assertViewHas('analysisImageId', null)
-        ->assertSee('Drop a photo here');
+        ->assertSee('Drop a photo or video here');
 
     expect($plan->fresh()->image_asset_id)->toBeNull()
         ->and(MediaAsset::withTrashed()->find($asset->id)->trashed())->toBeTrue();
@@ -337,7 +336,8 @@ it('shows the saved photo at a variant\'s size when one is on disk', function ()
 
     Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
         ->assertViewHas('shownPhoto', fn (array $photo): bool => str_ends_with((string) $photo['url'], 'post-images/feed-1280.webp'))
-        ->assertSee('Replace')
+        ->assertDontSee('Replace')
+        ->assertSeeHtml('data-testid="studio-plan-media-remove"')
         ->assertSeeHtml('aria-label="Remove from draft"');
 });
 
@@ -424,7 +424,7 @@ it('imports nothing from a link that is no web address', function () {
         ->set('imageUrl', 'ftp://example.com/a.jpg')
         ->call('importImage', 'link')
         ->assertHasErrors('imageUrl')
-        ->assertSee('Paste the full link of an image or a post, starting with https://.');
+        ->assertSee('Paste the full link of an image, a video or a post, starting with https://.');
 
     expect($plan->fresh()->image_asset_id)->toBeNull();
 });
@@ -524,7 +524,7 @@ it('imports the image of a public post without Save, from the one link field, an
 
     Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
         // One block, as the site's own form has: the drop zone and one link field, no source to switch to.
-        ->assertSee('Drop a photo here')
+        ->assertSee('Drop a photo or video here')
         ->assertSee('or paste a link')
         ->assertDontSee('Image source')
         ->assertDontSee('From social post')
@@ -629,21 +629,24 @@ it('imports a link it kept once more after the photo was removed or replaced by 
 
 it('forgets in the browser what it sent once a photo is kept or removed, and learns whether there is one', function () {
     expect(Livewire::test(EditStudioPlan::class, ['record' => StudioPlan::factory()->create()->id])->html())
-        ->toContain('x-on:rg-studio-photo-kept.window="replacing = false; imported = { link: \'\', post: \'\' }; saved = $event.detail.saved"')
+        ->toContain('x-on:rg-studio-photo-kept.window="imported = { link: \'\', post: \'\' }; saved = $event.detail.saved; if (! saved) previewing = false"')
         ->toMatch('/x-init="\\s*saved = false\\n/');
 
     expect(Livewire::test(EditStudioPlan::class, ['record' => StudioPlan::factory()->withImage()->create()->id])->html())
         ->toMatch('/x-init="\\s*saved = true\\n/');
 });
 
-it('keeps the choice of a new photo out of the way while a chosen file is on its way, showing it in place of the photo', function () {
+it('keeps the choice of a new photo out of the way while a chosen file is on its way, and offers none beside a saved one', function () {
     $empty = Livewire::test(EditStudioPlan::class, ['record' => StudioPlan::factory()->create()->id])->html();
     $saved = Livewire::test(EditStudioPlan::class, ['record' => StudioPlan::factory()->withImage()->create()->id])->html();
 
     expect($empty)->toContain('x-show="! previewing"')
-        ->and($saved)->toContain('x-show="replacing &amp;&amp; ! previewing"')
+        ->and($empty)->toContain('rg-admin-studio__chooser')
+        // A saved photo has its cross instead: taken off, the choice is back.
+        ->and($saved)->not->toContain('rg-admin-studio__chooser')
+        ->and($saved)->toContain('data-testid="studio-plan-media-remove"')
         // The chosen file's image is the browser's alone, so a redraw never takes its address away.
-        ->and($saved)->toMatch('/<img alt="The chosen photo"[^>]*wire:ignore[^>]*x-show="previewing"/')
+        ->and($saved)->toMatch('/<img alt="The chosen file"[^>]*wire:ignore[^>]*x-show="previewing && preview"/')
         ->and($saved)->toMatch('/<img src="[^"]+" alt="Photo for the publication"[^>]*x-ref="kept" x-show="! previewing"/');
 });
 

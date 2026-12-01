@@ -3,6 +3,8 @@
 namespace App\Livewire\Admin;
 
 use App\Actions\Studio\RequestStudioImageAnalysisAction;
+use App\Enums\MediaStatus;
+use App\Enums\MediaType;
 use App\Enums\StudioImageAnalysisError;
 use App\Enums\StudioImageAnalysisStatus;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
@@ -17,6 +19,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Number;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -125,6 +128,18 @@ final class StudioPlanImageAnalysisCard extends Component
         $phase = $analysis === null ? null : self::phaseOf($analysis, $now);
         $description = $analysis?->result !== null ? StudioImageDescription::from($analysis->result) : null;
         $photo = $state === 'current' && $this->imageAssetId !== null ? MediaAsset::query()->find($this->imageAssetId) : null;
+        // A video still on its way has no poster to analyse yet; the card waits for it.
+        $media = match ($photo?->status) {
+            MediaStatus::Processing => 'processing',
+            MediaStatus::Failed => 'failed',
+            default => 'ready',
+        };
+        // A video just made Ready has its analysis asked for a moment later,
+        // by the media queue (AnalyseReadyStudioMediaAction): the card keeps
+        // looking for it a while, rather than saying it was never run.
+        $awaitingAnalysis = $media === 'ready' && $analysis === null && $configured && $plan?->isDraft() === true
+            && $photo !== null && $photo->media_type !== MediaType::Image
+            && $photo->updated_at !== null && $photo->updated_at->greaterThan($now->subMinutes(10));
 
         return view('livewire.admin.studio-plan-image-analysis-card', [
             'state' => $state,
@@ -137,7 +152,8 @@ final class StudioPlanImageAnalysisCard extends Component
             'model' => $analysis?->model,
             'configured' => $configured,
             'draft' => $plan?->isDraft() === true,
-            'polling' => $phase === 'queued' || $phase === 'running',
+            'polling' => $phase === 'queued' || $phase === 'running' || $media === 'processing' || $awaitingAnalysis,
+            'media' => $awaitingAnalysis ? 'awaiting' : $media,
             'photo' => $photo !== null ? self::photoRows($photo) : [],
         ]);
     }
@@ -183,8 +199,9 @@ final class StudioPlanImageAnalysisCard extends Component
         return array_values(array_filter([
             $photo->original_filename !== null ? ['file', 'File', (string) $photo->original_filename] : null,
             $photo->width !== null && $photo->height !== null ? ['ruler', 'Dimensions', $photo->width.' × '.$photo->height] : null,
-            ['hard-drive', 'Size', Number::fileSize((int) $photo->byte_size, precision: 1)],
-            ['file-image', 'Format', strtoupper(str_replace('image/', '', $photo->mime_type))],
+            $photo->duration_ms !== null ? ['timer', 'Length', ((int) round($photo->duration_ms / 1000)).' s'] : null,
+            (int) $photo->byte_size > 0 ? ['hard-drive', 'Size', Number::fileSize((int) $photo->byte_size, precision: 1)] : null,
+            $photo->mime_type !== 'application/octet-stream' ? ['file-image', 'Format', strtoupper((string) Str::after($photo->mime_type, '/'))] : null,
         ]));
     }
 

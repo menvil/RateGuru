@@ -60,7 +60,7 @@ it('draws the editor with Save draft in the top bar and every field as saved', f
         ->toContain('Save draft')
         ->toContain('Step 1 of 4 · Image')
         ->toContain('Upload &amp; analysis')
-        ->toContain('Drop a photo here');
+        ->toContain('Drop a photo or video here');
 
     Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
         ->assertSet('postTitle', 'A quiet harbour')

@@ -1482,6 +1482,63 @@ function acceptableFfprobeResult(array $format = [], bool $gif = false): MediaTo
     return new MediaToolResult(0, ffprobeJson($streams, $format + ($gif ? ['format_name' => 'gif', 'duration' => '2.400000'] : ['duration' => '15.000000'])), '');
 }
 
+/** yt-dlp's JSON for a page with one video. */
+function ytDlpVideoJson(array $changes = []): string
+{
+    return (string) json_encode($changes + [
+        '_type' => 'video',
+        'extractor_key' => 'RedGifs',
+        'title' => 'A loop',
+        'duration' => 12.4,
+        'filesize_approx' => 4_000_000,
+        // As RedGifs gives them: MP4s with no codec named at all.
+        'formats' => [['format_id' => 'sd', 'ext' => 'mp4', 'url' => 'https://media.redgifs.com/a-mobile.mp4'], ['format_id' => 'hd', 'ext' => 'mp4', 'url' => 'https://media.redgifs.com/a.mp4']],
+    ]);
+}
+
+/**
+ * A runner standing in for yt-dlp and ffprobe: yt-dlp "downloads" a file to
+ * the place its -o names; ffprobe answers as for an acceptable clip.
+ */
+function ytDlpStandIn(?string $probeJson = null, bool $downloads = true, string $probeError = 'ERROR: [Instagram] ABC123: There is no video in this post', int $downloadExit = 0, string $downloadError = '', string $probeWarning = ''): object
+{
+    $runner = new class($probeJson, $downloads, $probeError, $downloadExit, $downloadError, $probeWarning) implements MediaToolRunner
+    {
+        /** @var list<array{tool: MediaTool, arguments: list<string>}> */
+        public array $calls = [];
+
+        public function __construct(private ?string $probeJson, private bool $downloads, private string $probeError, private int $downloadExit, private string $downloadError, private string $probeWarning) {}
+
+        public function run(MediaTool $tool, array $arguments, int $timeoutSeconds): MediaToolResult
+        {
+            $this->calls[] = ['tool' => $tool, 'arguments' => $arguments];
+
+            if ($tool === MediaTool::YtDlp && in_array('--dump-single-json', $arguments, true)) {
+                // No JSON: yt-dlp failing, by default as it does for a post
+                // with no video in it.
+                // A run that answered may still have warned on stderr.
+                return new MediaToolResult($this->probeJson === null ? 1 : 0, (string) $this->probeJson, $this->probeJson === null ? $this->probeError : $this->probeWarning);
+            }
+
+            if ($tool === MediaTool::YtDlp) {
+                $template = $arguments[array_search('-o', $arguments, true) + 1];
+
+                if ($this->downloads && $this->downloadExit === 0) {
+                    file_put_contents(str_replace('%(ext)s', 'mp4', $template), 'the video bytes');
+                }
+
+                return new MediaToolResult($this->downloadExit, '', $this->downloadError);
+            }
+
+            return acceptableFfprobeResult();
+        }
+    };
+
+    app()->instance(MediaToolRunner::class, $runner);
+
+    return $runner;
+}
+
 /**
  * An upload whose contents a type check reads as the video or GIF it says
  * it is — enough for validation; ffprobe itself is faked by the test.
@@ -1542,14 +1599,16 @@ final class RecordingMediaToolRunner implements MediaToolRunner
     /** @var list<array{tool: MediaTool, arguments: list<string>, timeout: int}> */
     public array $calls = [];
 
-    /** @param  list<MediaToolResult>  $results */
+    /** @param  list<MediaToolResult|Closure(): MediaToolResult>  $results  a closure answers, after doing what happens meanwhile */
     public function __construct(private array $results = []) {}
 
     public function run(MediaTool $tool, array $arguments, int $timeoutSeconds): MediaToolResult
     {
         $this->calls[] = ['tool' => $tool, 'arguments' => $arguments, 'timeout' => $timeoutSeconds];
 
-        return array_shift($this->results) ?? new MediaToolResult(0, '', '');
+        $next = array_shift($this->results);
+
+        return ($next instanceof Closure ? $next() : $next) ?? new MediaToolResult(0, '', '');
     }
 }
 
@@ -1557,7 +1616,7 @@ final class RecordingMediaToolRunner implements MediaToolRunner
  * Binds a RecordingMediaToolRunner answering with $results, in order, and
  * returns it so the test can read back what was run.
  *
- * @param  list<MediaToolResult>  $results
+ * @param  list<MediaToolResult|Closure(): MediaToolResult>  $results
  */
 function bindRecordingMediaToolRunner(array $results = []): RecordingMediaToolRunner
 {
@@ -9349,11 +9408,11 @@ function postWithVariants(array $variantDimensionsByName): Post
 }
 
 /**
- * A published video post whose asset is its MP4 master (on disk), with these
- * variants — poster image variants, video renditions — each on disk too.
- * $attributes override the asset's (media_type, has_audio, status, ...).
+ * A Ready video's asset on the public disk with the named variants — the
+ * poster's pictures and the renditions — and no post: what a Content Studio
+ * draft holds once processed. videoPostWithPosterVariants() puts it in a post.
  */
-function videoPostWithPosterVariants(array $attributes = [], MediaVariantName ...$names): Post
+function videoAssetWithPosterVariants(array $attributes = [], MediaVariantName ...$names): MediaAsset
 {
     $asset = MediaAsset::factory()->postImage()->dimensions(1080, 1920)->create($attributes + [
         'media_type' => MediaType::Video,
@@ -9377,7 +9436,17 @@ function videoPostWithPosterVariants(array $attributes = [], MediaVariantName ..
         Storage::disk('public')->put($variant->path, $video ? 'mp4' : 'webp');
     }
 
-    return Post::factory()->published()->create(['image_asset_id' => $asset->id])->load('imageAsset.variants');
+    return $asset->load('variants');
+}
+
+/**
+ * A published video post whose asset is its MP4 master (on disk), with these
+ * variants — poster image variants, video renditions — each on disk too.
+ * $attributes override the asset's (media_type, has_audio, status, ...).
+ */
+function videoPostWithPosterVariants(array $attributes = [], MediaVariantName ...$names): Post
+{
+    return Post::factory()->published()->create(['image_asset_id' => videoAssetWithPosterVariants($attributes, ...$names)->id])->load('imageAsset.variants');
 }
 
 /** The public URL of one of a postWithVariants() post's variants. */

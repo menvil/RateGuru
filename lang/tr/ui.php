@@ -309,6 +309,7 @@ return [
         'url_image_alt' => 'Görsel önizlemesi',
         'link_reading' => 'Bağlantı okunuyor…',
         'link_preview_video' => 'Video',
+        'remove_media' => 'Kaldır',
     ],
     'a11y' => [
         'switch_language' => 'Dili değiştir',

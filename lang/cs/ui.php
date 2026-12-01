@@ -309,6 +309,7 @@ return [
         'url_image_alt' => 'Náhled obrázku',
         'link_reading' => 'Načítáme odkaz…',
         'link_preview_video' => 'Video',
+        'remove_media' => 'Odebrat',
     ],
     'a11y' => [
         'switch_language' => 'Přepnout jazyk',

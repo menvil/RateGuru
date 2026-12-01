@@ -309,6 +309,7 @@ return [
         'url_image_alt' => 'Pratinjau gambar',
         'link_reading' => 'Membaca tautan…',
         'link_preview_video' => 'Video',
+        'remove_media' => 'Hapus',
     ],
     'a11y' => [
         'switch_language' => 'Ganti bahasa',

@@ -66,6 +66,8 @@ it('picks a custom range in the period picker’s own calendar with two clicks, 
     waitForScript($page, $visits, '2', 10.0);
     $page->click('#rg-admin-traffic-period');
     waitForScript($page, "getComputedStyle(document.querySelector('{$panel}')).display !== 'none'");
+    // The calendar fits its months to the panel a frame after it opens.
+    waitForScript($page, "document.querySelectorAll('{$panel} .rg-admin-date-range__month').length", $width >= 768 ? 2 : 1);
 
     // One drop-down: every report page's presets beside one calendar — two months on a wide screen, one on a phone — whole on the screen, the page no wider.
     expect($page->script(<<<JS

@@ -14,7 +14,7 @@ use App\Support\Import\ImportTransportResponse;
 use App\Support\Import\UrlImportValidator;
 use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Support\Facades\Exceptions;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
 /*
@@ -111,27 +111,40 @@ it('tells the author a pasted link to a blocked site is not supported, fetching 
 });
 
 it('takes a link to any other site as before', function () {
+    // Where Livewire keeps its temporary uploads under test: the fetched picture's copy goes there.
+    Storage::fake('tmp-for-tests');
     bindFakeHostResolver();
     blockImportsFrom('blocked.example');
+    app()->instance(ImportHttpTransport::class, new ScriptedImportHttpTransport([
+        new ImportTransportResponse(200, ['content-type' => 'image/jpeg'], jpegMarkerBytes(640, 480)),
+    ]));
 
     Livewire::actingAs(User::factory()->create())
         ->test(UploadPostForm::class)
         ->call('previewLink', 'https://example.com/photo.jpg')
         ->assertHasNoErrors('importedImageUrl')
-        ->assertSet('linkPreview.image', 'https://example.com/photo.jpg');
+        // Shown as the copy fetched for it, never the site's own address.
+        ->assertSet('linkPreview.image', fn (string $preview): bool => str_contains($preview, 'preview-file'));
 });
 
 it('refuses a previewed page\'s picture once the page\'s site is blocked, though the picture is on another host', function () {
+    // Where Livewire keeps its temporary uploads under test: the fetched picture's copy goes there.
+    Storage::fake('tmp-for-tests');
     bindFakeHostResolver(['news.example.org' => ['93.184.216.40'], 'cdn.example.org' => ['93.184.216.41']]);
-    Http::fake([
-        'news.example.org/*' => Http::response('<head><meta property="og:image" content="https://cdn.example.org/story.jpg"></head>', 200, ['Content-Type' => 'text/html']),
+    // The page, then its picture, each fetched once, as the preview reads the link; nothing more is scripted.
+    $transport = new ScriptedImportHttpTransport([
+        new ImportTransportResponse(200, ['content-type' => 'text/html'], '<head><meta property="og:image" content="https://cdn.example.org/story.jpg"></head>'),
+        new ImportTransportResponse(200, ['content-type' => 'image/jpeg'], jpegMarkerBytes(640, 480)),
     ]);
-    $this->mock(StoreImportedImageAction::class, fn ($mock) => $mock->shouldNotReceive('download'));
+    app()->instance(ImportHttpTransport::class, $transport);
 
     $form = Livewire::actingAs(User::factory()->create())
         ->test(UploadPostForm::class)
         ->call('previewLink', 'https://news.example.org/story')
-        ->assertSet('linkPreview.image', 'https://cdn.example.org/story.jpg');
+        ->assertHasNoErrors()
+        ->assertSet('linkPreview.image', fn (string $preview): bool => str_contains($preview, 'preview-file'));
+
+    expect(collect($transport->calls)->map(fn ($target) => $target->url)->all())->toBe(['https://news.example.org/story', 'https://cdn.example.org/story.jpg']);
 
     // Blocked after the preview read it: its picture's host is not, and
     // the page is not read again on submit.

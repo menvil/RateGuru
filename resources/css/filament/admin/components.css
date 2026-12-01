@@ -8514,15 +8514,15 @@
         object-fit: contain;
     }
 
-    /* A file dragged over the photo replaces it when dropped. */
-    .rg-admin-studio__preview-drop {
+    /* The cross over the preview's corner: takes the photo or video off the draft, and the choice is back. */
+    .rg-admin-studio__preview-clear {
         position: absolute;
-        inset: 0;
-        display: grid;
-        place-items: center;
-        background: rgb(255 255 255 / 0.86);
-        font-size: var(--rg-admin-text-body);
-        font-weight: var(--rg-admin-weight-medium);
+        top: var(--rg-admin-space-2);
+        right: var(--rg-admin-space-2);
+        z-index: 1;
+        border-radius: var(--rg-admin-radius-lg);
+        background: var(--rg-admin-surface-card);
+        box-shadow: var(--rg-admin-shadow-xs);
     }
 
     .rg-admin-studio__preview-empty {
@@ -8561,12 +8561,6 @@
         color: var(--rg-admin-text-tertiary);
         font-size: var(--rg-admin-text-micro);
         line-height: var(--rg-admin-leading-micro);
-    }
-
-    /* Replacing a photo: its Cancel, at the end of the line. */
-    .rg-admin-studio__chooser-bar {
-        display: flex;
-        justify-content: flex-end;
     }
 
     /* Between the drop zone and the link field: one block, two ways to give a photo. */
