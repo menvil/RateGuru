@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Feed;
 
+use App\Enums\FeedContentMode;
 use App\Livewire\Concerns\CountsPostViews;
 use App\Models\RatingGroup;
 use App\Models\User;
@@ -45,6 +46,14 @@ class FeedPage extends Component
     #[Url(as: 'feed', except: null)]
     public ?string $feed = null;
 
+    /**
+     * Which posts it shows by their picture's rating: all, sfw or nsfw
+     * (FeedContentMode); none given, or anything else, is the configured
+     * default.
+     */
+    #[Url(as: 'mode', except: '')]
+    public string $mode = '';
+
     public ?int $selectedPostId = null;
 
     public ?string $deleteError = null;
@@ -59,6 +68,8 @@ class FeedPage extends Component
 
     public function mount(): void
     {
+        // One of the modes, or nothing: anything else reads as the default.
+        $this->mode = FeedContentMode::tryFromInput($this->mode)->value ?? '';
         $this->normalizeSort();
         $this->normalizeFilters();
         $this->normalizeFeed();
@@ -285,6 +296,7 @@ class FeedPage extends Component
             'ratings' => $this->ratings,
             'sort' => $this->sort === 'newest' ? null : $this->sort,
             'feed' => $this->feed,
+            'mode' => $this->mode,
         ]))->with(['tag' => null]);
     }
 

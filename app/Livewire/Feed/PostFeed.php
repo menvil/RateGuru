@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Feed;
 
+use App\Enums\FeedContentMode;
 use App\Livewire\Concerns\ShowsAPageThatExists;
 use App\Models\User;
 use App\Queries\Feed\FeedLanguageOrder;
@@ -37,6 +38,10 @@ class PostFeed extends Component
     public bool $followingOnly = false;
 
     public ?int $selectedPostId = null;
+
+    /** The page's ?mode=, read as a FeedContentMode; fixed, like the hits chosen for it. */
+    #[Locked]
+    public string $mode = '';
 
     /**
      * The viewer's language first, as this feed was opened with it: the language, since when a post counts as fresh
@@ -81,7 +86,7 @@ class PostFeed extends Component
             // Top ranks all time: its groups are by language alone.
             'since' => $this->sort === 'top' ? null : $since->toIso8601String(),
             'hot_floor' => $this->sort === 'hot' && $ranking->hotFloorPercentile > 0
-                ? $feedQuery->hotScoreAt($ranking->hotFloorPercentile, $now->subDays(2))
+                ? $feedQuery->hotScoreAt($ranking->hotFloorPercentile, $now->subDays(2), FeedContentMode::fromQuery($this->mode))
                 : null,
         ];
 
@@ -89,7 +94,7 @@ class PostFeed extends Component
 
         if ($ranking->hitEvery > 0 && $unfiltered && in_array($this->sort, ['newest', 'hot'], true)) {
             $this->hitEvery = $ranking->hitEvery;
-            $this->hitIds = $feedQuery->hitCandidates(app()->getLocale(), auth()->id(), $ranking->hitTopPercent, $now);
+            $this->hitIds = $feedQuery->hitCandidates(app()->getLocale(), auth()->id(), $ranking->hitTopPercent, $now, contentMode: FeedContentMode::fromQuery($this->mode));
         }
     }
 
@@ -119,8 +124,10 @@ class PostFeed extends Component
             hotFloor: $this->languageOrder['hot_floor'],
         );
 
+        $contentMode = FeedContentMode::fromQuery($this->mode);
+
         $paginator = $this->pageThatExists(fn () => $languages !== null && $this->hitIds !== []
-            ? $feedQuery->paginateWithHits($this->sort, $languages, $this->hitIds, $this->hitEvery)
+            ? $feedQuery->paginateWithHits($this->sort, $languages, $this->hitIds, $this->hitEvery, contentMode: $contentMode, ownPostsOf: auth()->id())
             : $feedQuery->paginate(
                 search: $this->search !== '' ? $this->search : null,
                 tag: $this->tag !== '' ? $this->tag : null,
@@ -129,6 +136,8 @@ class PostFeed extends Component
                 ratingFilters: $this->ratings,
                 followedByUserId: $this->followingOnly ? auth()->id() : null,
                 languages: $languages,
+                contentMode: $contentMode,
+                ownPostsOf: auth()->id(),
             ))->onEachSide(1);
         $posts = $paginator->getCollection();
         $user = auth()->user();
