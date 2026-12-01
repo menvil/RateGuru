@@ -35,6 +35,7 @@ return [
         'title' => 'Informații de profil',
         'description' => 'Actualizează informațiile de profil și adresa de e-mail ale contului tău.',
         'email_unverified' => 'Adresa ta de e-mail nu este confirmată.',
+        'email_changed_meanwhile' => 'Adresa ta de e-mail a fost schimbată în altă filă sau sesiune. Reîncarcă pagina ca s-o vezi înainte de a salva.',
         'resend_verification' => 'Apasă aici pentru a retrimite e-mailul de confirmare.',
         'verification_sent' => 'Un nou link de confirmare a fost trimis la adresa ta de e-mail.',
     ],
@@ -77,5 +78,6 @@ return [
         'unavailable' => 'Autentificarea cu :provider este dezactivată momentan.',
         'not_connected_error' => ':provider nu este conectat la contul tău.',
         'last_method_error' => ':provider este singura modalitate de autentificare în contul tău. Setează mai întâi o parolă sau conectează alt cont.',
+        'confirm_email_first' => 'Confirmă-ți adresa de e-mail ca să poți conecta Google sau Facebook.',
     ],
 ];

@@ -35,6 +35,7 @@ return [
         'title' => 'Informacje o profilu',
         'description' => 'Zaktualizuj informacje profilowe i adres e-mail swojego konta.',
         'email_unverified' => 'Twój adres e-mail nie został zweryfikowany.',
+        'email_changed_meanwhile' => 'Twój adres e-mail został zmieniony w innej karcie lub sesji. Przed zapisaniem odśwież stronę, aby go zobaczyć.',
         'resend_verification' => 'Kliknij tutaj, aby ponownie wysłać e-mail weryfikacyjny.',
         'verification_sent' => 'Nowy link weryfikacyjny został wysłany na Twój adres e-mail.',
     ],
@@ -77,5 +78,6 @@ return [
         'unavailable' => 'Logowanie przez :provider jest obecnie wyłączone.',
         'not_connected_error' => 'Konto :provider nie jest połączone z Twoim kontem.',
         'last_method_error' => ':provider to jedyny sposób logowania do Twojego konta. Najpierw ustaw hasło lub połącz inne konto.',
+        'confirm_email_first' => 'Potwierdź swój adres e-mail, aby połączyć Google lub Facebook.',
     ],
 ];

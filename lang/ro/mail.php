@@ -33,6 +33,13 @@ return [
         'body' => 'Mesaj',
     ],
 
+    'email_changed' => [
+        'subject' => 'Adresa ta de e-mail pe :site a fost schimbată',
+        'line' => 'Adresa de e-mail a contului tău :site a fost schimbată în :email.',
+        'not_you' => 'Dacă nu ai fost tu, autentifică-te și schimb-o înapoi imediat. Dacă nu te poți autentifica, scrie-ne: :contact',
+        'action' => 'Deschide-ți profilul',
+    ],
+
     'social' => [
         'account' => 'Cont :provider: :email',
         'action' => 'Verifică conturile conectate',

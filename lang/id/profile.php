@@ -35,6 +35,7 @@ return [
         'title' => 'Informasi profil',
         'description' => 'Perbarui informasi profil dan alamat email akunmu.',
         'email_unverified' => 'Alamat emailmu belum diverifikasi.',
+        'email_changed_meanwhile' => 'Alamat emailmu diubah di tab atau sesi lain. Muat ulang halaman untuk melihatnya sebelum menyimpan.',
         'resend_verification' => 'Klik di sini untuk mengirim ulang email verifikasi.',
         'verification_sent' => 'Tautan verifikasi baru telah dikirim ke alamat emailmu.',
     ],
@@ -77,5 +78,6 @@ return [
         'unavailable' => 'Masuk dengan :provider sedang dinonaktifkan.',
         'not_connected_error' => ':provider tidak terhubung ke akunmu.',
         'last_method_error' => ':provider adalah satu-satunya cara untuk masuk ke akunmu. Buat kata sandi atau hubungkan akun lain terlebih dahulu.',
+        'confirm_email_first' => 'Konfirmasi alamat emailmu untuk menghubungkan Google atau Facebook.',
     ],
 ];

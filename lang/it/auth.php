@@ -56,6 +56,14 @@ return [
         'action' => 'Conferma',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Per la tua sicurezza, conferma che sei tu: accedi di nuovo con un account collegato al tuo profilo.',
+        'continue_with' => 'Continua con :provider',
+        'mismatch' => 'Questo account :provider non è quello collegato al tuo profilo.',
+        'no_method' => 'Il tuo account non ha una password né un metodo di accesso che funzioni in questo momento. Imposta prima una password: ti invieremo un link via e-mail.',
+        'confirmed' => 'Confermato. Ora puoi continuare.',
+    ],
+
     'verify_email' => [
         'intro' => 'Grazie per esserti registrato! Prima di iniziare, puoi verificare il tuo indirizzo e-mail facendo clic sul link che ti abbiamo appena inviato? Se non hai ricevuto l\'e-mail, te ne invieremo volentieri un\'altra.',
         'link_sent' => 'Un nuovo link di conferma è stato inviato al tuo indirizzo e-mail attuale.',
@@ -83,5 +91,6 @@ return [
         'provider_already_linked' => 'Il tuo account è già collegato a un altro account :provider.',
         'pending_link' => 'Esiste già un account con questo indirizzo e-mail. Accedi come hai fatto finora, con la tua password o con un altro account social, e il tuo account :provider verrà collegato automaticamente.',
         'password_removed' => 'Il tuo indirizzo e-mail è confermato tramite :provider. La password impostata in precedenza per questo indirizzo e-mail è stata rimossa: puoi impostarne una nuova nel tuo profilo.',
+        'address_unconfirmed' => 'Verifica prima il tuo indirizzo e-mail, poi collega :provider.',
     ],
 ];

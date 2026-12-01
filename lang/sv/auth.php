@@ -56,6 +56,14 @@ return [
         'action' => 'Bekräfta',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'För din säkerhet behöver du bekräfta att det är du: logga in igen med ett konto som är kopplat till din profil.',
+        'continue_with' => 'Fortsätt med :provider',
+        'mismatch' => 'Det :provider-kontot är inte det som är kopplat till din profil.',
+        'no_method' => 'Ditt konto har varken lösenord eller någon inloggning som fungerar just nu. Skapa ett lösenord först – vi skickar en länk till dig via e-post.',
+        'confirmed' => 'Bekräftat. Du kan fortsätta nu.',
+    ],
+
     'verify_email' => [
         'intro' => 'Tack för att du registrerade dig! Innan du sätter igång: bekräfta din e-postadress genom att klicka på länken vi just skickade till dig. Om du inte har fått mejlet skickar vi gärna ett nytt.',
         'link_sent' => 'En ny bekräftelselänk har skickats till din nuvarande e-postadress.',
@@ -83,5 +91,6 @@ return [
         'provider_already_linked' => 'Ditt konto är redan kopplat till ett annat :provider-konto.',
         'pending_link' => 'Det finns redan ett konto med den här e-postadressen. Logga in som du gjorde tidigare – med ditt lösenord eller med ett annat socialt konto – så kopplas ditt :provider-konto automatiskt.',
         'password_removed' => 'Din e-postadress är bekräftad via :provider. Ett lösenord som tidigare angetts för den här e-postadressen har tagits bort – du kan ange ett nytt i din profil.',
+        'address_unconfirmed' => 'Bekräfta din e-postadress först och koppla sedan :provider.',
     ],
 ];

@@ -33,6 +33,13 @@ return [
         'body' => '消息',
     ],
 
+    'email_changed' => [
+        'subject' => '您在 :site 的电子邮箱地址已更改',
+        'line' => '您的 :site 账号的电子邮箱地址已更改为 :email。',
+        'not_you' => '如果这不是您本人的操作，请登录并立即改回。如果无法登录，请联系我们：:contact',
+        'action' => '打开您的个人资料',
+    ],
+
     'social' => [
         'account' => ':provider 账号：:email',
         'action' => '查看已关联账号',

@@ -56,6 +56,14 @@ return [
         'action' => 'Konfirmasi',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Demi keamananmu, konfirmasi bahwa ini memang kamu: masuk lagi dengan akun yang terhubung ke profilmu.',
+        'continue_with' => 'Lanjutkan dengan :provider',
+        'mismatch' => 'Akun :provider itu bukan akun yang terhubung ke profilmu.',
+        'no_method' => 'Akunmu tidak punya kata sandi dan tidak ada cara masuk yang berfungsi saat ini. Atur kata sandi terlebih dahulu — kami akan mengirimkan tautan lewat email.',
+        'confirmed' => 'Terkonfirmasi. Sekarang kamu bisa melanjutkan.',
+    ],
+
     'verify_email' => [
         'intro' => 'Terima kasih sudah mendaftar! Sebelum mulai, bisakah kamu memverifikasi alamat emailmu dengan mengeklik tautan yang baru saja kami kirimkan? Jika kamu tidak menerima email tersebut, kami akan dengan senang hati mengirimkan yang baru.',
         'link_sent' => 'Tautan verifikasi baru telah dikirim ke alamat email yang kamu berikan saat mendaftar.',
@@ -83,5 +91,6 @@ return [
         'provider_already_linked' => 'Akunmu sudah terhubung ke akun :provider lain.',
         'pending_link' => 'Alamat email ini sudah memiliki akun. Masuk seperti sebelumnya — dengan kata sandi atau akun media sosial lain — dan akun :provider kamu akan terhubung secara otomatis.',
         'password_removed' => 'Emailmu sudah dikonfirmasi melalui :provider. Kata sandi yang sebelumnya dibuat untuk alamat email ini telah dihapus — kamu bisa membuat yang baru di profilmu.',
+        'address_unconfirmed' => 'Konfirmasi alamat emailmu terlebih dahulu, lalu hubungkan :provider.',
     ],
 ];

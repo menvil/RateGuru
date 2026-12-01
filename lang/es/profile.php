@@ -35,6 +35,7 @@ return [
         'title' => 'Información del perfil',
         'description' => 'Actualiza la información del perfil y la dirección de correo electrónico de tu cuenta.',
         'email_unverified' => 'Tu dirección de correo electrónico no está verificada.',
+        'email_changed_meanwhile' => 'Tu dirección de correo electrónico se cambió en otra pestaña o sesión. Vuelve a cargar la página para verla antes de guardar.',
         'resend_verification' => 'Haz clic aquí para reenviar el correo de verificación.',
         'verification_sent' => 'Se ha enviado un nuevo enlace de verificación a tu dirección de correo electrónico.',
     ],
@@ -77,5 +78,6 @@ return [
         'unavailable' => 'El inicio de sesión con :provider está desactivado en este momento.',
         'not_connected_error' => ':provider no está conectado a tu cuenta.',
         'last_method_error' => ':provider es la única forma de iniciar sesión en tu cuenta. Primero establece una contraseña o conecta otra cuenta.',
+        'confirm_email_first' => 'Verifica tu dirección de correo electrónico para conectar Google o Facebook.',
     ],
 ];

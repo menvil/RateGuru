@@ -56,6 +56,14 @@ return [
         'action' => 'Sahkan',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Demi keselamatan anda, sahkan bahawa ini memang anda: log masuk semula dengan akaun yang disambungkan ke profil anda.',
+        'continue_with' => 'Teruskan dengan :provider',
+        'mismatch' => 'Akaun :provider itu bukan akaun yang disambungkan ke profil anda.',
+        'no_method' => 'Akaun anda tiada kata laluan dan tiada cara log masuk yang berfungsi sekarang. Tetapkan kata laluan dahulu — kami akan menghantar pautan melalui e-mel.',
+        'confirmed' => 'Disahkan. Anda boleh teruskan sekarang.',
+    ],
+
     'verify_email' => [
         'intro' => 'Terima kasih kerana mendaftar! Sebelum bermula, bolehkah anda mengesahkan alamat e-mel anda dengan mengklik pautan yang baru kami hantar kepada anda? Jika anda tidak menerima e-mel itu, kami dengan senang hati akan menghantar yang lain.',
         'link_sent' => 'Pautan pengesahan baharu telah dihantar ke alamat e-mel semasa anda.',
@@ -83,5 +91,6 @@ return [
         'provider_already_linked' => 'Akaun anda sudah disambungkan ke akaun :provider yang lain.',
         'pending_link' => 'Alamat e-mel ini sudah mempunyai akaun. Log masuk seperti sebelum ini — dengan kata laluan anda atau akaun sosial lain — dan akaun :provider anda akan disambungkan secara automatik.',
         'password_removed' => 'E-mel anda telah disahkan melalui :provider. Kata laluan yang pernah ditetapkan untuk alamat e-mel ini telah dialih keluar — anda boleh menetapkan yang baharu dalam profil anda.',
+        'address_unconfirmed' => 'Sahkan alamat e-mel anda dahulu, kemudian sambungkan :provider.',
     ],
 ];

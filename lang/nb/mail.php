@@ -33,6 +33,13 @@ return [
         'body' => 'Melding',
     ],
 
+    'email_changed' => [
+        'subject' => 'E-postadressen din på :site er endret',
+        'line' => 'E-postadressen til :site-kontoen din er endret til :email.',
+        'not_you' => 'Hvis dette ikke var deg, logger du inn og endrer den tilbake med en gang. Hvis du ikke kan logge inn, skriv til oss: :contact',
+        'action' => 'Åpne profilen din',
+    ],
+
     'social' => [
         'account' => ':provider-konto: :email',
         'action' => 'Se gjennom tilkoblede kontoer',

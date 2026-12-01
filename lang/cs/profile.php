@@ -35,6 +35,7 @@ return [
         'title' => 'Informace o profilu',
         'description' => 'Uprav profilové informace svého účtu a e-mailovou adresu.',
         'email_unverified' => 'Tvoje e-mailová adresa není ověřená.',
+        'email_changed_meanwhile' => 'Tvoje e-mailová adresa byla změněna v jiné kartě nebo relaci. Než uložíš, načti stránku znovu, ať ji vidíš.',
         'resend_verification' => 'Klikni sem pro opětovné odeslání ověřovacího e-mailu.',
         'verification_sent' => 'Na tvou e-mailovou adresu byl odeslán nový ověřovací odkaz.',
     ],
@@ -77,5 +78,6 @@ return [
         'unavailable' => 'Přihlášení přes :provider je momentálně vypnuté.',
         'not_connected_error' => 'Účet :provider není propojený s tvým účtem.',
         'last_method_error' => ':provider je jediný způsob přihlášení k tvému účtu. Nejdřív si nastav heslo nebo propoj jiný účet.',
+        'confirm_email_first' => 'Pro propojení Googlu nebo Facebooku ověř svou e-mailovou adresu.',
     ],
 ];

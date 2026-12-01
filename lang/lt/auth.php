@@ -56,6 +56,14 @@ return [
         'action' => 'Patvirtinti',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Jūsų saugumui patvirtinkite, kad tai jūs: dar kartą prisijunkite paskyra, susieta su jūsų profiliu.',
+        'continue_with' => 'Tęsti su :provider',
+        'mismatch' => 'Ši :provider paskyra nėra ta, kuri susieta su jūsų profiliu.',
+        'no_method' => 'Jūsų paskyra neturi slaptažodžio ir šiuo metu veikiančio prisijungimo būdo. Pirmiausia nustatykite slaptažodį — atsiųsime jums nuorodą el. paštu.',
+        'confirmed' => 'Patvirtinta. Dabar galite tęsti.',
+    ],
+
     'verify_email' => [
         'intro' => 'Ačiū, kad užsiregistravote! Prieš pradėdami patvirtinkite savo el. pašto adresą paspausdami nuorodą, kurią ką tik išsiuntėme jums el. paštu. Jei laiško negavote, mielai atsiųsime kitą.',
         'link_sent' => 'Nauja patvirtinimo nuoroda išsiųsta jūsų dabartiniu el. pašto adresu.',
@@ -83,5 +91,6 @@ return [
         'provider_already_linked' => 'Jūsų paskyra jau susieta su kita :provider paskyra.',
         'pending_link' => 'Šiuo el. pašto adresu jau užregistruota paskyra. Prisijunkite taip, kaip anksčiau — slaptažodžiu arba kita socialinio tinklo paskyra, — ir jūsų :provider paskyra bus susieta automatiškai.',
         'password_removed' => 'Jūsų el. paštas patvirtintas per :provider. Šiam el. pašto adresui anksčiau nustatytas slaptažodis pašalintas — naują galite nustatyti savo profilyje.',
+        'address_unconfirmed' => 'Pirmiausia patvirtinkite savo el. pašto adresą, tada susiekite :provider.',
     ],
 ];

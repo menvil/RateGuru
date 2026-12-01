@@ -35,6 +35,7 @@ return [
         'title' => 'Profila informācija',
         'description' => 'Atjauniniet sava konta profila informāciju un e-pasta adresi.',
         'email_unverified' => 'Jūsu e-pasta adrese nav apstiprināta.',
+        'email_changed_meanwhile' => 'Jūsu e-pasta adrese tika mainīta citā cilnē vai sesijā. Pirms saglabāšanas pārlādējiet lapu, lai to redzētu.',
         'resend_verification' => 'Noklikšķiniet šeit, lai vēlreiz nosūtītu apstiprinājuma e-pastu.',
         'verification_sent' => 'Uz jūsu e-pasta adresi ir nosūtīta jauna apstiprinājuma saite.',
     ],
@@ -77,5 +78,6 @@ return [
         'unavailable' => 'Pieteikšanās ar :provider pašlaik ir izslēgta.',
         'not_connected_error' => ':provider nav savienots ar jūsu kontu.',
         'last_method_error' => ':provider ir vienīgais veids, kā pieteikties jūsu kontā. Vispirms iestatiet paroli vai savienojiet citu kontu.',
+        'confirm_email_first' => 'Apstipriniet savu e-pasta adresi, lai savienotu Google vai Facebook.',
     ],
 ];

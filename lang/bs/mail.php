@@ -33,6 +33,13 @@ return [
         'body' => 'Poruka',
     ],
 
+    'email_changed' => [
+        'subject' => 'Tvoja e-mail adresa na :site je promijenjena',
+        'line' => 'E-mail adresa tvog računa na :site promijenjena je u :email.',
+        'not_you' => 'Ako to nisi ti, prijavi se i odmah je vrati. Ako se ne možeš prijaviti, piši nam: :contact',
+        'action' => 'Otvori svoj profil',
+    ],
+
     'social' => [
         'account' => ':provider račun: :email',
         'action' => 'Pregledaj povezane račune',

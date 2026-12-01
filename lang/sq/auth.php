@@ -56,6 +56,14 @@ return [
         'action' => 'Konfirmo',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Për sigurinë tënde, konfirmo që je ti: hyr sërish me një llogari të lidhur me profilin tënd.',
+        'continue_with' => 'Vazhdo me :provider',
+        'mismatch' => 'Kjo llogari :provider nuk është ajo që është lidhur me profilin tënd.',
+        'no_method' => 'Llogaria jote nuk ka fjalëkalim dhe as ndonjë mënyrë hyrjeje që funksionon tani. Fillimisht vendos një fjalëkalim — do të të dërgojmë një lidhje me email.',
+        'confirmed' => 'U konfirmua. Tani mund të vazhdosh.',
+    ],
+
     'verify_email' => [
         'intro' => 'Faleminderit që u regjistrove! Para se të fillosh, a mund ta verifikosh adresën tënde të email-it duke klikuar lidhjen që sapo të dërguam? Nëse nuk e ke marrë email-in, me kënaqësi do të të dërgojmë një tjetër.',
         'link_sent' => 'Një lidhje e re konfirmimi u dërgua në adresën tënde aktuale të email-it.',
@@ -83,5 +91,6 @@ return [
         'provider_already_linked' => 'Llogaria jote është lidhur tashmë me një llogari tjetër :provider.',
         'pending_link' => 'Për këtë adresë email-i ekziston tashmë një llogari. Hyr si më parë – me fjalëkalimin ose me një llogari tjetër sociale – dhe llogaria jote :provider do të lidhet automatikisht.',
         'password_removed' => 'Email-i yt është konfirmuar përmes :provider. Një fjalëkalim që ishte vendosur për këtë adresë email-i u hoq – mund të vendosësh një të ri te profili yt.',
+        'address_unconfirmed' => 'Fillimisht konfirmo adresën tënde të email-it, pastaj lidh :provider.',
     ],
 ];

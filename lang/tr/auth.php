@@ -56,6 +56,14 @@ return [
         'action' => 'Onayla',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Güvenliğiniz için siz olduğunuzu doğrulayın: profilinize bağlı bir hesapla yeniden giriş yapın.',
+        'continue_with' => ':provider ile devam et',
+        'mismatch' => 'Bu :provider hesabı, profilinize bağlı olan hesap değil.',
+        'no_method' => 'Hesabınızın şifresi yok ve şu anda çalışan bir giriş yöntemi de yok. Önce bir şifre belirleyin — size e-postayla bir bağlantı göndereceğiz.',
+        'confirmed' => 'Doğrulandı. Artık devam edebilirsiniz.',
+    ],
+
     'verify_email' => [
         'intro' => 'Kaydolduğunuz için teşekkürler! Başlamadan önce, size az önce e-postayla gönderdiğimiz bağlantıya tıklayarak e-posta adresinizi doğrular mısınız? E-postayı almadıysanız size memnuniyetle yenisini göndeririz.',
         'link_sent' => 'Mevcut e-posta adresinize yeni bir doğrulama bağlantısı gönderildi.',
@@ -83,5 +91,6 @@ return [
         'provider_already_linked' => 'Hesabınız zaten başka bir :provider hesabına bağlı.',
         'pending_link' => 'Bu e-posta adresine ait bir hesap zaten var. Daha önce nasıl giriş yaptıysanız öyle giriş yapın — şifrenizle veya başka bir sosyal hesapla — :provider hesabınız otomatik olarak bağlanacak.',
         'password_removed' => 'E-posta adresiniz :provider üzerinden doğrulandı. Bu e-posta adresi için daha önce belirlenmiş bir şifre kaldırıldı — profilinizden yeni bir şifre belirleyebilirsiniz.',
+        'address_unconfirmed' => 'Önce e-posta adresinizi doğrulayın, ardından :provider hesabını bağlayın.',
     ],
 ];

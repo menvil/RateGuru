@@ -33,6 +33,13 @@ return [
         'body' => 'Mesazhi',
     ],
 
+    'email_changed' => [
+        'subject' => 'Adresa jote e email-it në :site u ndryshua',
+        'line' => 'Adresa e email-it e llogarisë tënde në :site u ndryshua në :email.',
+        'not_you' => 'Nëse nuk ishe ti, hyr dhe ktheje menjëherë. Nëse nuk mund të hysh, na shkruaj: :contact',
+        'action' => 'Hap profilin tënd',
+    ],
+
     'social' => [
         'account' => 'Llogaria :provider: :email',
         'action' => 'Shiko llogaritë e lidhura',

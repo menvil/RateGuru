@@ -56,6 +56,14 @@ return [
         'action' => 'Bevestigen',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Bevestig voor je veiligheid dat jij het bent: log opnieuw in met een account dat aan je profiel is gekoppeld.',
+        'continue_with' => 'Doorgaan met :provider',
+        'mismatch' => 'Dat :provider-account is niet het account dat aan je profiel is gekoppeld.',
+        'no_method' => 'Je account heeft geen wachtwoord en op dit moment geen werkende manier om in te loggen. Stel eerst een wachtwoord in — we sturen je een link per e-mail.',
+        'confirmed' => 'Bevestigd. Je kunt nu verder.',
+    ],
+
     'verify_email' => [
         'intro' => 'Bedankt voor je registratie! Wil je, voordat je begint, je e-mailadres bevestigen door op de link te klikken die we je zojuist hebben gemaild? Heb je de e-mail niet ontvangen, dan sturen we je graag een nieuwe.',
         'link_sent' => 'Er is een nieuwe bevestigingslink verzonden naar je huidige e-mailadres.',
@@ -83,5 +91,6 @@ return [
         'provider_already_linked' => 'Je account is al gekoppeld aan een ander :provider-account.',
         'pending_link' => 'Er bestaat al een account met dit e-mailadres. Log in zoals je dat eerder deed — met je wachtwoord of met een ander sociaal account — en je :provider-account wordt automatisch gekoppeld.',
         'password_removed' => 'Je e-mailadres is bevestigd via :provider. Een wachtwoord dat voor dit e-mailadres was ingesteld, is verwijderd — je kunt in je profiel een nieuw wachtwoord instellen.',
+        'address_unconfirmed' => 'Bevestig eerst je e-mailadres en koppel daarna :provider.',
     ],
 ];

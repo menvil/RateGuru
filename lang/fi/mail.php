@@ -33,6 +33,13 @@ return [
         'body' => 'Viesti',
     ],
 
+    'email_changed' => [
+        'subject' => 'Sähköpostiosoitteesi palvelussa :site vaihdettiin',
+        'line' => ':site-tilisi sähköpostiosoitteeksi vaihdettiin :email.',
+        'not_you' => 'Jos et tehnyt tätä itse, kirjaudu sisään ja vaihda osoite heti takaisin. Jos et pääse kirjautumaan, kirjoita meille: :contact',
+        'action' => 'Avaa profiilisi',
+    ],
+
     'social' => [
         'account' => ':provider-tili: :email',
         'action' => 'Tarkista yhdistetyt tilit',
