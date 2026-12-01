@@ -2,6 +2,7 @@
 
 namespace App\Actions\Posts;
 
+use App\Actions\Studio\AnalyseReadyStudioMediaAction;
 use App\Actions\Traffic\RecordAccountBonusAction;
 use App\Enums\MediaStatus;
 use App\Enums\PostStatus;
@@ -41,6 +42,12 @@ final class FinalizePostMediaAction
 
     public function ready(MediaAsset $asset): void
     {
+        // Every video that becomes Ready passes here — the job, its last
+        // attempt, the sweep — and a Content Studio draft's, which no post
+        // holds yet, has its poster analysed for the draft instead. Never
+        // throws.
+        app(AnalyseReadyStudioMediaAction::class)->handle($asset);
+
         $post = DB::transaction(function () use ($asset): ?Post {
             $post = Post::query()->where('image_asset_id', $asset->id)->first();
 

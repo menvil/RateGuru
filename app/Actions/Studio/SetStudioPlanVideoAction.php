@@ -40,7 +40,7 @@ use Throwable;
  * 5. after the commit the media queue takes it: processed into its master,
  *    renditions and poster, then rated SFW or NSFW by the classifiers, and —
  *    once Ready — its poster analysed for the draft
- *    (AnalyseReadyStudioMediaAction). The draft can be approved only once it
+ *    (AnalyseReadyStudioMediaAction, from FinalizePostMediaAction). The draft can be approved only once it
  *    is Ready (StudioPlanApprovalPreflight).
  *
  * A failure or a refusal past the store removes the file it wrote, unless an

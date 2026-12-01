@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Posts\FinalizePostMediaAction;
 use App\Actions\Studio\AnalyseReadyStudioMediaAction;
 use App\Enums\MediaStatus;
 use App\Enums\MediaType;
@@ -47,6 +48,15 @@ it('asks for the analysis of a draft\'s video once the media queue has made it R
 
     expect($analysis->status)->toBe(StudioImageAnalysisStatus::Queued)
         ->and($analysis->source_image_asset_id)->toBe($video->id);
+    Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 1);
+});
+
+it('asks for it also when the video is made Ready by the job\'s last attempt or the sweep, which finalize it alone', function () {
+    [$plan, $video] = studioDraftWithVideo(MediaStatus::Ready);
+
+    app(FinalizePostMediaAction::class)->ready($video);
+
+    expect(StudioPlanImageAnalysis::query()->where('studio_plan_id', $plan->id)->sole()->source_image_asset_id)->toBe($video->id);
     Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 1);
 });
 

@@ -629,7 +629,7 @@ it('imports a link it kept once more after the photo was removed or replaced by 
 
 it('forgets in the browser what it sent once a photo is kept or removed, and learns whether there is one', function () {
     expect(Livewire::test(EditStudioPlan::class, ['record' => StudioPlan::factory()->create()->id])->html())
-        ->toContain('x-on:rg-studio-photo-kept.window="imported = { link: \'\', post: \'\' }; saved = $event.detail.saved"')
+        ->toContain('x-on:rg-studio-photo-kept.window="imported = { link: \'\', post: \'\' }; saved = $event.detail.saved; if (! saved) previewing = false"')
         ->toMatch('/x-init="\\s*saved = false\\n/');
 
     expect(Livewire::test(EditStudioPlan::class, ['record' => StudioPlan::factory()->withImage()->create()->id])->html())

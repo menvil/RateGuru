@@ -84,7 +84,7 @@
             {{-- The link read as it was when typing paused: an earlier answer arriving after a later
                  link was asked for leaves "Reading the link…" up. --}}
             readLink(value) {
-                const ask = ++this.linkAsk;
+                const ask = this.linkAsk;
                 this.$wire.previewLink(value).finally(() => { if (ask === this.linkAsk) this.linkReading = false; });
             },
             {{-- A link given: the file lets go — one still on its way too, or it would be posted instead. --}}
@@ -360,7 +360,7 @@
                         :placeholder="__('ui.upload.image_url_placeholder')"
                         :aria-label="__('ui.upload.or_paste_link')"
                         data-testid="upload-image-url-input"
-                        x-on:input="$event.target.value.trim() !== '' ? useLink() : (imageTab = 'file'); linkReading = $event.target.value.trim() !== ''"
+                        x-on:input="$event.target.value.trim() !== '' ? useLink() : (imageTab = 'file'); linkAsk++; linkReading = $event.target.value.trim() !== ''"
                         x-on:input.debounce.800ms="readLink($event.target.value)"
                     />
                     <button

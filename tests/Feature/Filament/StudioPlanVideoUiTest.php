@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\MediaStatus;
+use App\Enums\MediaTool;
 use App\Enums\MediaType;
 use App\Enums\MediaVariantName;
 use App\Filament\Resources\StudioPlans\Pages\EditStudioPlan;
@@ -11,6 +12,8 @@ use App\Livewire\Admin\StudioPlanImageAnalysisCard;
 use App\Models\MediaAsset;
 use App\Models\StudioPlan;
 use App\Models\User;
+use App\Services\Media\Exceptions\MediaToolUnavailableException;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -123,4 +126,39 @@ it('has the analysis card wait for a video still being processed, offering nothi
     Livewire::test(StudioPlanImageAnalysisCard::class, ['planId' => $plan->id, 'imageAssetId' => $video->id])
         ->assertSee('The video is being processed. Its poster is analysed as soon as it is ready.')
         ->assertDontSee('Re-run analysis');
+});
+
+it('says by the drop zone when the video cannot be checked just now, never leaving the editor waiting', function () {
+    Exceptions::fake();
+    bindRecordingMediaToolRunner([fn () => throw MediaToolUnavailableException::cannotStart(MediaTool::Ffprobe)]);
+    $plan = StudioPlan::factory()->create();
+
+    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
+        ->upload('photo', [fakeVideoUpload()])
+        ->assertHasErrors('photo')
+        ->assertSee('The video couldn’t be checked just now. Try again.')
+        ->assertSet('lockVersion', 1);
+
+    expect($plan->fresh()->image_asset_id)->toBeNull();
+    Exceptions::assertReported(MediaToolUnavailableException::class);
+});
+
+it('lets the temporary upload of a video go once it is stored', function () {
+    bindRecordingMediaToolRunner([acceptableFfprobeResult()]);
+    $plan = StudioPlan::factory()->create();
+
+    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->upload('photo', [fakeVideoUpload()])->assertHasNoErrors();
+
+    // The upload itself; Livewire's own note beside it goes with its daily clean-up.
+    expect(array_filter(Storage::disk('tmp-for-tests')->allFiles('livewire-tmp'), fn (string $file): bool => ! str_ends_with($file, '.json')))->toBe([]);
+});
+
+it('keeps the analysis card looking while a video just made ready has its analysis asked for', function () {
+    configureStudioImageAnalysis();
+    $video = MediaAsset::factory()->postImage()->create(['media_type' => MediaType::Video, 'status' => MediaStatus::Ready]);
+    $plan = StudioPlan::factory()->create(['image_asset_id' => $video->id]);
+
+    Livewire::test(StudioPlanImageAnalysisCard::class, ['planId' => $plan->id, 'imageAssetId' => $video->id])
+        ->assertSee('The video is ready. Its poster’s analysis starts in a moment.')
+        ->assertSeeHtml('wire:poll');
 });

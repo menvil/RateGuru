@@ -4,6 +4,7 @@ namespace App\Livewire\Admin;
 
 use App\Actions\Studio\RequestStudioImageAnalysisAction;
 use App\Enums\MediaStatus;
+use App\Enums\MediaType;
 use App\Enums\StudioImageAnalysisError;
 use App\Enums\StudioImageAnalysisStatus;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
@@ -133,6 +134,12 @@ final class StudioPlanImageAnalysisCard extends Component
             MediaStatus::Failed => 'failed',
             default => 'ready',
         };
+        // A video just made Ready has its analysis asked for a moment later,
+        // by the media queue (AnalyseReadyStudioMediaAction): the card keeps
+        // looking for it a while, rather than saying it was never run.
+        $awaitingAnalysis = $media === 'ready' && $analysis === null && $configured && $plan?->isDraft() === true
+            && $photo !== null && $photo->media_type !== MediaType::Image
+            && $photo->updated_at !== null && $photo->updated_at->greaterThan($now->subMinutes(10));
 
         return view('livewire.admin.studio-plan-image-analysis-card', [
             'state' => $state,
@@ -145,8 +152,8 @@ final class StudioPlanImageAnalysisCard extends Component
             'model' => $analysis?->model,
             'configured' => $configured,
             'draft' => $plan?->isDraft() === true,
-            'polling' => $phase === 'queued' || $phase === 'running' || $media === 'processing',
-            'media' => $media,
+            'polling' => $phase === 'queued' || $phase === 'running' || $media === 'processing' || $awaitingAnalysis,
+            'media' => $awaitingAnalysis ? 'awaiting' : $media,
             'photo' => $photo !== null ? self::photoRows($photo) : [],
         ]);
     }

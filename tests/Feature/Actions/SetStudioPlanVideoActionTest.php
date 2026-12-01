@@ -121,6 +121,26 @@ it('refuses a video from an editor drawn before the draft changed, removing the 
     Queue::assertNothingPushed();
 });
 
+it('removes the file it stored when the draft changed while the video was being checked', function () {
+    $plan = StudioPlan::factory()->create();
+    // Another editor saves the draft while ffprobe reads the upload.
+    $runner = bindRecordingMediaToolRunner([function () use ($plan) {
+        StudioPlan::query()->whereKey($plan->id)->update(['lock_version' => 2]);
+
+        return acceptableFfprobeResult();
+    }]);
+
+    expect(fn () => app(SetStudioPlanVideoAction::class)->fromFile(User::factory()->admin()->create(), $plan, fakeVideoUpload(), 1))
+        ->toThrow(CannotManageStudioPlanException::class);
+
+    // Checked and stored, then refused under the lock — and the stored file gone with the refusal.
+    expect($runner->calls)->toHaveCount(1)
+        ->and($plan->fresh())->image_asset_id->toBeNull()->lock_version->toBe(2)
+        ->and(MediaAsset::query()->exists())->toBeFalse()
+        ->and(Storage::disk('local')->allFiles())->toBe([]);
+    Queue::assertNothingPushed();
+});
+
 it('lets no one but an administrator who manages plans give a draft a video', function () {
     $plan = StudioPlan::factory()->create();
 

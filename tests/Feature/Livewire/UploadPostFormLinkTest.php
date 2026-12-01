@@ -13,6 +13,7 @@ use App\Support\Import\ImportTransportResponse;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
@@ -246,4 +247,50 @@ it('tries a link to no file and no known site\'s post as a picture\'s, as it alw
         ->assertSet('submitError', null);
 
     expect(Post::query()->sole()->source_url)->toBeNull();
+});
+
+it('posts a picture\'s link again with where it came from after a failed submit, from the copy its preview fetched', function () {
+    Storage::fake('public');
+    Storage::fake('tmp-for-tests');
+    bindFakeHostResolver(['images.example' => ['93.184.216.41']]);
+    // Fetched for the preview, and again by the retry, which reads a link that failed to post afresh.
+    $transport = new ScriptedImportHttpTransport([
+        new ImportTransportResponse(200, ['content-type' => 'image/jpeg'], jpegMarkerBytes(640, 480)),
+        new ImportTransportResponse(200, ['content-type' => 'image/jpeg'], jpegMarkerBytes(640, 480)),
+    ]);
+    app()->instance(ImportHttpTransport::class, $transport);
+    $form = Livewire::actingAs(User::factory()->create())
+        ->test(UploadPostForm::class)
+        ->call('previewLink', 'https://images.example/dish.jpg')
+        ->set('title', 'A dish')
+        ->set('importedImageUrl', 'https://images.example/dish.jpg');
+
+    // Refused at the last step: the copy stays for the retry, never in the form's own picture.
+    config(['rate_limits.upload.max_attempts' => 0]);
+    $form->call('submit')->assertSet('image', null)->assertSet('linkedPicture', fn (string $file): bool => $file !== '');
+    expect(Post::query()->count())->toBe(0);
+
+    config(['rate_limits.upload.max_attempts' => 100]);
+    RateLimiter::clear('upload');
+    $form->call('submit')->assertSet('submitError', null)->assertSet('linkedPicture', '');
+
+    // Posted from the link, with where it came from — never as a file of its own — and its copy let go.
+    expect(Post::query()->sole()->imageAsset->metadata['origin']['link'])->toBe('https://images.example/dish.jpg')
+        ->and(array_filter(Storage::disk('tmp-for-tests')->allFiles('livewire-tmp'), fn (string $file): bool => ! str_ends_with($file, '.json')))->toBe([]);
+});
+
+it('lets the copy of a link\'s picture go with the cross, and what was said on submit with it', function () {
+    Storage::fake('tmp-for-tests');
+    bindFakeHostResolver(['images.example' => ['93.184.216.41']]);
+    app()->instance(ImportHttpTransport::class, new ScriptedImportHttpTransport([new ImportTransportResponse(200, ['content-type' => 'image/jpeg'], jpegMarkerBytes(640, 480))]));
+
+    Livewire::actingAs(User::factory()->create())
+        ->test(UploadPostForm::class)
+        ->call('previewLink', 'https://images.example/dish.jpg')
+        ->set('submitError', 'Could not fetch this URL.')
+        ->call('forgetMedia')
+        ->assertSet('linkedPicture', '')
+        ->assertSet('submitError', null);
+
+    expect(array_filter(Storage::disk('tmp-for-tests')->allFiles('livewire-tmp'), fn (string $file): bool => ! str_ends_with($file, '.json')))->toBe([]);
 });

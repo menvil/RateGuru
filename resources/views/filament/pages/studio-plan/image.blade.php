@@ -220,7 +220,7 @@
             onError(() => { $wire.cancelUpload('photo'); finish() })
         })
     "
-    x-on:rg-studio-photo-kept.window="imported = { link: '', post: '' }; saved = $event.detail.saved"
+    x-on:rg-studio-photo-kept.window="imported = { link: '', post: '' }; saved = $event.detail.saved; if (! saved) previewing = false"
     {{-- A try that failed may be made again with the same address. --}}
     x-on:rg-studio-import-failed.window="imported[$event.detail.source] = ''"
 >
@@ -282,7 +282,8 @@
                         <span><x-admin.ui.icon name="loader" :size="15" class="rg-admin-studio__spinner" /> Processing the video. It plays here once it is ready.</span>
                     </span>
                 @elseif ($hasPhoto && $shownPhoto['status'] === 'failed')
-                    <span class="rg-admin-studio__preview-empty" x-show="! previewing" data-testid="studio-plan-video-failed"><x-admin.ui.icon name="play" :size="32" />The video couldn’t be processed. Replace it with another file or link.</span>
+                    {{-- Failed while its chosen frame was still shown: the frame goes, and the failure shows. --}}
+                    <span class="rg-admin-studio__preview-empty" x-show="! previewing" x-init="previewing = false" data-testid="studio-plan-video-failed"><x-admin.ui.icon name="play" :size="32" />The video couldn’t be processed. Replace it with another file or link.</span>
                 @elseif ($hasPhoto && $shownPhoto['url'] !== null)
                     <img src="{{ $shownPhoto['url'] }}" alt="Photo for the publication" class="rg-admin-studio__preview-image" wire:key="studio-plan-photo-{{ $analysisImageId }}" x-ref="kept" x-show="! previewing" />
                 @elseif ($hasPhoto)

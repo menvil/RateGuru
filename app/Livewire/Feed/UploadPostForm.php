@@ -137,7 +137,8 @@ final class UploadPostForm extends Component
      */
     public function forgetMedia(): void
     {
-        $this->reset(['image', 'video', 'importedImageUrl', 'linkPreview', 'previewedLink', 'previewedResolution', 'linkedPicture']);
+        $this->forgetLinkedPicture();
+        $this->reset(['image', 'video', 'importedImageUrl', 'linkPreview', 'previewedLink', 'previewedResolution', 'submitError']);
         $this->resetErrorBag(['image', 'video', 'importedImageUrl']);
     }
 
@@ -169,7 +170,7 @@ final class UploadPostForm extends Component
         if ($url === '') {
             $this->previewedLink = '';
             $this->previewedResolution = null;
-            $this->linkedPicture = '';
+            $this->forgetLinkedPicture();
 
             return;
         }
@@ -180,7 +181,7 @@ final class UploadPostForm extends Component
             return;
         }
 
-        $this->linkedPicture = '';
+        $this->forgetLinkedPicture();
 
         $author = auth()->user();
 
@@ -206,6 +207,7 @@ final class UploadPostForm extends Component
 
         if ($picture !== null && ($refusal = $this->pictureRefusal($picture)) !== null) {
             $this->addError('importedImageUrl', $refusal);
+            $picture->delete();
 
             return;
         }
@@ -242,6 +244,9 @@ final class UploadPostForm extends Component
         // still point at the temp file so the finally block can clean it up
         // either way.
         $importedTempFile = null;
+        // The copy the link's preview fetched, when posting takes it: let go of
+        // on a failure like a fresh download is, though kept for the retry.
+        $previewCopy = null;
         $videoUrl = null;
         // The post's source when the author named none: never written into the
         // form, so a failed submission leaves the field as the author left it.
@@ -307,9 +312,9 @@ final class UploadPostForm extends Component
                 if ($imageUrl !== null) {
                     // The copy its preview fetched, when the link is the one
                     // read; otherwise fetched now.
-                    $copy = $cached !== null ? $this->linkedPictureFile() : null;
-                    $this->image = $copy ?? app(StoreImportedImageAction::class)->download($imageUrl);
-                    $importedTempFile = $copy === null ? $this->image : null;
+                    $previewCopy = $cached !== null ? $this->linkedPictureFile() : null;
+                    $this->image = $previewCopy ?? app(StoreImportedImageAction::class)->download($imageUrl);
+                    $importedTempFile = $previewCopy === null ? $this->image : null;
                     $imageSource = ImageInputSource::UrlImport;
                 }
             } catch (\Throwable $e) {
@@ -359,6 +364,9 @@ final class UploadPostForm extends Component
                     $this->video->delete();
                 }
 
+                // The link's picture is the post's own now: its copy goes too.
+                $this->forgetLinkedPicture();
+
                 $this->reset(['title', 'description', 'sourceUrl', 'image', 'video', 'tagIds', 'categoryId', 'knowsCorrectAnswer', 'authorAnswers', 'linkPreview', 'previewedLink', 'previewedResolution', 'linkedPicture']);
                 $this->importedImageUrl = null;
                 $this->activeTab = 'upload';
@@ -405,6 +413,14 @@ final class UploadPostForm extends Component
                     $this->image = null;
                 }
             }
+
+            // The preview's copy stays where it is ($linkedPicture), for the
+            // retry to take again with the link it came from; $this->image
+            // never keeps it, or a retry would post it as a file of its own,
+            // its link and where it came from gone.
+            if ($previewCopy !== null && $this->image === $previewCopy) {
+                $this->image = null;
+            }
         }
     }
 
@@ -440,6 +456,13 @@ final class UploadPostForm extends Component
         $validator = Validator::make(['image' => $picture], ['image' => Arr::except($this->rules()['image'], [0])], [], ['image' => __('ui.upload.image')]);
 
         return $validator->fails() ? $validator->errors()->first('image') : null;
+    }
+
+    /** Lets go of the copy of the picture the link last read brought, deleting it: no other link takes it. */
+    private function forgetLinkedPicture(): void
+    {
+        $this->linkedPictureFile()?->delete();
+        $this->linkedPicture = '';
     }
 
     /** The copy of the picture the link last read brings, while it is still among the temporary uploads. */

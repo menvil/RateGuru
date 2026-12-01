@@ -889,6 +889,20 @@ trait EditsStudioPlan
             });
 
             return false;
+        } catch (Throwable $exception) {
+            // The host's — ffprobe missing or stalled, storage failing — not
+            // the file's: reported, and said by the drop zone, as the upload
+            // form says it, so the editor is never left waiting.
+            report($exception);
+            $this->addError('photo', 'The video couldn’t be checked just now. Try again.');
+
+            return false;
+        } finally {
+            // Its original is stored by now, or nothing was: the temporary
+            // upload, up to the video limit, need not wait a day for clean-up.
+            if ($file instanceof TemporaryUploadedFile) {
+                $file->delete();
+            }
         }
 
         $this->keptMedia($plan, $previous, fromUpload: true);

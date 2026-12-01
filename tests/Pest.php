@@ -1599,14 +1599,16 @@ final class RecordingMediaToolRunner implements MediaToolRunner
     /** @var list<array{tool: MediaTool, arguments: list<string>, timeout: int}> */
     public array $calls = [];
 
-    /** @param  list<MediaToolResult>  $results */
+    /** @param  list<MediaToolResult|Closure(): MediaToolResult>  $results  a closure answers, after doing what happens meanwhile */
     public function __construct(private array $results = []) {}
 
     public function run(MediaTool $tool, array $arguments, int $timeoutSeconds): MediaToolResult
     {
         $this->calls[] = ['tool' => $tool, 'arguments' => $arguments, 'timeout' => $timeoutSeconds];
 
-        return array_shift($this->results) ?? new MediaToolResult(0, '', '');
+        $next = array_shift($this->results);
+
+        return ($next instanceof Closure ? $next() : $next) ?? new MediaToolResult(0, '', '');
     }
 }
 
@@ -1614,7 +1616,7 @@ final class RecordingMediaToolRunner implements MediaToolRunner
  * Binds a RecordingMediaToolRunner answering with $results, in order, and
  * returns it so the test can read back what was run.
  *
- * @param  list<MediaToolResult>  $results
+ * @param  list<MediaToolResult|Closure(): MediaToolResult>  $results
  */
 function bindRecordingMediaToolRunner(array $results = []): RecordingMediaToolRunner
 {

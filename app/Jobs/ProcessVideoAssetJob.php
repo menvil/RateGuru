@@ -3,7 +3,6 @@
 namespace App\Jobs;
 
 use App\Actions\Posts\FinalizePostMediaAction;
-use App\Actions\Studio\AnalyseReadyStudioMediaAction;
 use App\Enums\MediaStatus;
 use App\Models\MediaAsset;
 use App\Services\Media\Classification\QueueMediaClassification;
@@ -26,7 +25,7 @@ use Throwable;
  * Its post waits as a draft meanwhile; FinalizePostMediaAction publishes it
  * once the media is Ready, or tells the author it Failed. A Content Studio
  * draft's video, which has no post yet, has its poster analysed for the
- * draft once Ready (AnalyseReadyStudioMediaAction).
+ * draft there instead (AnalyseReadyStudioMediaAction).
  */
 final class ProcessVideoAssetJob implements RunsOnMediaQueue, ShouldQueue
 {
@@ -87,9 +86,6 @@ final class ProcessVideoAssetJob implements RunsOnMediaQueue, ShouldQueue
         // be written must not leave ready media unclassified.
         if ($asset->status === MediaStatus::Ready) {
             $classification->ready($asset);
-            // A Content Studio draft's video has no post yet: its poster is
-            // analysed for the draft instead. Never throws either.
-            app(AnalyseReadyStudioMediaAction::class)->handle($asset);
             $finalize->ready($asset);
         } elseif ($asset->status === MediaStatus::Failed) {
             $finalize->failed($asset);
