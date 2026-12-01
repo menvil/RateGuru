@@ -73,10 +73,15 @@ it('asks a newcomer to confirm their email before they post, then publishes thei
         ->click('@open-upload-button')
         ->type('@upload-image-url-input', 'https://images.rateguru.test/second-dish.jpg')
         ->type('#title', 'My second dish')
-        ->click('[data-testid="upload-form"] button[type="submit"]')
-        ->assertMissing('@upload-modal')
-        ->assertSeeIn('@toast-container', 'Your post has been published.')
-        ->assertSeeIn('@post-card-title', 'My second dish');
+        ->click('[data-testid="upload-form"] button[type="submit"]');
+
+    // Publishing imports, normalises and stores the picture before it answers,
+    // and the feed draws the card in a request of its own after: each is
+    // waited for, never read the moment the button is pressed. The toast
+    // first, since it leaves after five seconds.
+    eventually(fn () => $page->assertSeeIn('@toast-container', 'Your post has been published.'), 15.0);
+    eventually(fn () => $page->assertMissing('@upload-modal'));
+    eventually(fn () => $page->assertSeeIn('@post-card-title', 'My second dish'), 10.0);
 
     // The picture went through import, normalisation and storage, and the
     // card shows what came out.
