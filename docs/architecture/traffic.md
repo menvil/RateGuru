@@ -26,8 +26,10 @@ worker. Money is US dollars only, as exact decimals (`TrafficMoney`).
 ## Capture
 
 `CaptureTrafficArrival` (web middleware, GET only) records a paid click before
-any route's own middleware can send the visitor elsewhere: an address carrying
-`rg_src` with a source's key. Without `rg_src`, a game page or a game's result
+any route's own middleware can send the visitor elsewhere: a landing page — a
+game page, or one of the site's own pages listed below — whose address carries
+`rg_src` with a source's key. Never any other page: a password-reset link, a
+confirmation link or a provider's answer carries what is nobody's to keep. Without `rg_src`, a game page or a game's result
 page carries its unpaid arrival in an encrypted token: the channel it was
 reached through, the referrer's host, the page's route and path. While Record
 site visits (`site_capture_enabled`) is on too, so do the site's own pages —

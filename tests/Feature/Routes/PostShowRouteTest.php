@@ -193,7 +193,7 @@ it('renders seo title for post page', function () {
 
     $this->get(route('posts.show', $post))
         ->assertOk()
-        ->assertSee('<title>Sample Post · '.config('app.name', 'RateGuru').'</title>', false);
+        ->assertSee('<title>Sample Post · '.site_name().'</title>', false);
 });
 
 it('does not show hidden post to guest', function () {

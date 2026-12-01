@@ -3,12 +3,14 @@
 use App\Actions\Games\PublishGameVersionAction;
 use App\Enums\GameStatus;
 use App\Enums\GameVersionStatus;
+use App\Enums\PostStatus;
 use App\Filament\Resources\Games\Pages\PreviewGame;
 use App\Models\GameAnswer;
 use App\Models\GameAssignment;
 use App\Models\GameAttempt;
 use App\Models\GameEvent;
 use App\Models\GameVersion;
+use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Models\TrafficVisit;
 use App\Models\User;
@@ -72,6 +74,28 @@ it('plays the version for whoever holds its link, through to the result, recordi
     callPage($page, 'games.preview-game', [['init'], ['continue'], ['choose', [0]], ['next'], ['choose', [0]], ['next']])->assertOk();
 
     expect(recordedByGames())->toBe($before);
+});
+
+it('shows nothing of a version whose post a moderator has since hidden, as the game itself would not, while the admin preview still does', function () {
+    $post = Post::query()->findOrFail($this->v2->read()->postIds()[0]);
+    $title = (string) $post->title;
+    $page = $this->get(VersionTestLink::url($this->game->slug, (int) $this->v2->id))->assertOk();
+
+    // Hidden after the link was opened: the very next render shows nothing of it.
+    $post->forceFill(['status' => PostStatus::Hidden])->save();
+
+    callPage($page, 'games.preview-game', [['continue']])
+        ->assertOk()
+        ->assertDontSee($title);
+
+    $this->get(VersionTestLink::url($this->game->slug, (int) $this->v2->id))
+        ->assertOk()
+        ->assertSee(__('games.play.unavailable'));
+
+    $this->actingAs($this->draft['admin'])
+        ->get(route('games.preview', ['game' => $this->game->id, 'version' => $this->v2->id]))
+        ->assertOk()
+        ->assertDontSee(__('games.play.unavailable'));
 });
 
 it('keeps working with parameters a channel adds on the way, and still records nothing', function () {
