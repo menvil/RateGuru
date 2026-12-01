@@ -944,6 +944,17 @@ it('refreshes only a live site it knows, of an active, deployed and healthy targ
 
         return $env;
     }, 'the application is not healthy'],
+    // Nothing would tell the renders apart, after the change or after a return from it.
+    'no post media file deployed' => [function (array $host, array $env): array {
+        File::deleteDirectory($host['fs'].'/home/www/rateguru/production/tits-guru/current/public/storage');
+
+        return $env;
+    }, 'no post media file is deployed'],
+    'post media Nginx cannot read' => [function (array $host, array $env): array {
+        publicHttpToggle($host, 'media-unreadable');
+
+        return $env;
+    }, '/storage/media/posts/1/feed.webp answers HTTP 403 now, not as the earlier render serves it'],
 ]);
 
 it('keeps --confirm-public for --activate alone, and runs as root only', function () {

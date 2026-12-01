@@ -1000,6 +1000,32 @@ media_answers() {
     done
 }
 
+# report_render_proof — before a refresh, what will prove which render Nginx
+# serves, after the change and after a return from it: a post media file that
+# answers 200 without the week's Cache-Control now, as the earlier render
+# serves it. Every other answer is the same in both renders, so without it
+# neither could be proved, and the refresh is refused.
+report_render_proof() {
+    local path address probed code cache
+    section "RENDER PROOF"
+
+    path="$(media_probe_path)"
+    if [[ -z "${path}" ]]; then
+        item FAIL "render:proof" "no post media file is deployed under ${APP_ROOT}/current/public/storage/media — nothing would tell the current render from the earlier one, after the change or after a return from it"
+        return 0
+    fi
+
+    while read -r address probed code cache; do
+        [[ -n "${address}" ]] || continue
+        if [[ "${code}" == 200 && "${cache}" != "${MEDIA_CACHE_CONTROL}" ]]; then
+            item PASS "render:proof@${address}" "${probed} is HTTP 200 without the week's Cache-Control, as the earlier render serves it — the change, and any return from it, can be proved"
+        else
+            [[ -z "${cache}" ]] || code="${code} with Cache-Control: ${cache}"
+            item FAIL "render:proof@${address}" "${probed} answers HTTP ${code} now, not as the earlier render serves it — neither the change nor a return from it could be proved"
+        fi
+    done <<<"$(media_answers)"
+}
+
 # judge_current_render — after a change to public-active, that Nginx serves the
 # current render and not an earlier one: a post media file comes with the
 # week's Cache-Control, which no earlier render gives. Every other answer of a
@@ -1694,6 +1720,8 @@ run_https_refresh() {
     report_application
     [[ "${HOOK_STATE}" == installed ]] \
         || item FAIL "hook:${HOOK_FILE}" "the renewal hook is not in place — a live site serves the certificate it renews"
+    # A live site holding the current render has nothing to prove but its answers.
+    [[ "${HOST_STATE}" != public-active || "$(site_render)" == current ]] || report_render_proof
     refuse_if_failed
 
     record_answers_before

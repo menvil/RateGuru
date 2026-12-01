@@ -13736,7 +13736,8 @@ function publicHttpStubs(): array
                     # Post media: files from Nginx itself, with the week's cache
                     # only where the loaded render gives it one.
                     if [[ "${path}" == /storage/media/* ]]; then
-                        if ! grep -q 'location ^~ /storage/media/' "${live}"; then respond 200 "" "media"
+                        if [[ -e "${STUB_TOGGLES}/media-unreadable" ]]; then respond 403 "" "Forbidden"
+                        elif ! grep -q 'location ^~ /storage/media/' "${live}"; then respond 200 "" "media"
                         elif [[ -e "${STUB_TOGGLES}/media-refused" ]]; then respond 403 "" "Forbidden"
                         else respond 200 "" "media" "" "public, max-age=604800"; fi
                         exit 0

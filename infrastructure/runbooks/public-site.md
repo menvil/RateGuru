@@ -580,7 +580,14 @@ current render gives: a post media file, found under the deployed release's
 `public/storage/media`, must come back `200` with `Cache-Control: public,
 max-age=604800`. A reload the Nginx master did not take therefore fails, and
 the earlier render is put back. With no media file deployed — a site just
-opened — the run says so and does not judge it.
+opened — GO LIVE says so and does not judge it.
+
+`--refresh` goes further, because both renders of a live site are
+`public-active` and nothing else tells them apart. Before anything changes, it
+needs a post media file that answers `200` without that `Cache-Control`, as
+the earlier render serves it. A site with no media file, or one whose media
+Nginx cannot read, is refused. A return after a failed refresh must find post
+media answering exactly as before the run; otherwise it says CRITICAL.
 
 When the render changes again, the render it replaces gets a name in
 `EARLIER_PUBLIC_ACTIVE_RENDERS`, a branch in `render_https_site`, and a
