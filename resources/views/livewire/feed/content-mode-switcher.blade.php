@@ -76,7 +76,7 @@
                     aria-pressed="{{ $current === $option ? 'true' : 'false' }}"
                     wire:key="content-mode-choice-{{ $option->value }}"
                     wire:click="setContentMode('{{ $option->value }}')"
-                    x-on:click="open = false"
+                    x-on:click="open = false; $refs.toggle.focus()"
                     data-testid="content-mode-choice-{{ $option->value }}"
                     @class([
                         'flex w-full cursor-pointer items-center gap-2 rounded-rgSm px-3 py-2 text-start text-sm transition hover:bg-rg-card2',

@@ -187,3 +187,19 @@ it('closes the content mode list in the mobile menu on Escape, keeping the menu 
 
     waitForScript($page, 'document.activeElement?.dataset.testid', 'mobile-nav-trigger');
 });
+
+it('gives the focus back to the content mode button once a mode is chosen from its list', function () {
+    $page = visit(route('feed'))->resize(390, 844);
+    $toggle = '[data-testid="mobile-nav-content-mode"] [data-testid="content-mode-toggle"]';
+
+    $page->click('[data-testid="mobile-nav-trigger"]')
+        ->assertVisible('[data-testid="mobile-nav-panel"]')
+        ->click($toggle);
+
+    waitForScript($page, "document.querySelector('{$toggle}').getAttribute('aria-expanded')", 'true');
+
+    $page->click('[data-testid="mobile-nav-content-mode"] [data-testid="content-mode-choice-sfw"]');
+
+    waitForScript($page, "document.querySelector('{$toggle}').getAttribute('aria-expanded')", 'false');
+    waitForScript($page, "document.activeElement === document.querySelector('{$toggle}')");
+});

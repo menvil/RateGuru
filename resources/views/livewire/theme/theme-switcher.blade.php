@@ -3,8 +3,10 @@
      up on livewire:navigated, which Livewire fires once a page is in — on the
      first load as after a navigate link, where the choice is applied again
      only then — so once a page, and after the theme scripts have run. --}}
-{{-- What the button says: the theme in use. The server knows it once the
-     person chose; while the page follows the device, the page names it. --}}
+{{-- What the button says: the theme in use, as the page shows it. The page
+     names it from its data-theme as soon as it starts — a guest's choice kept
+     in the browser, the device's theme — and again at every change; the
+     server's label stands only until then. --}}
 @php($labels = ['light' => __('ui.theme').': '.__('ui.theme_options.light'), 'dark' => __('ui.theme').': '.__('ui.theme_options.dark')])
 @php($label = $labels[$preference] ?? __('ui.theme'))
 
@@ -22,7 +24,7 @@
     <button
         type="button"
         wire:key="theme-toggle"
-        x-init="if (! $el.dataset.chosen) $el.title = $el.ariaLabel = $el.dataset[document.documentElement.dataset.theme === 'dark' ? 'labelDark' : 'labelLight']"
+        x-init="$el.title = $el.ariaLabel = $el.dataset[document.documentElement.dataset.theme === 'dark' ? 'labelDark' : 'labelLight']"
         x-on:rg-theme-applied.window="$el.title = $el.ariaLabel = $el.dataset[document.documentElement.dataset.theme === 'dark' ? 'labelDark' : 'labelLight']"
         x-on:click="const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; rgSetTheme(next); $wire.setThemePreference(next)"
         data-testid="theme-toggle"
@@ -31,7 +33,6 @@
         aria-label="{{ $label }}"
         data-label-light="{{ $labels['light'] }}"
         data-label-dark="{{ $labels['dark'] }}"
-        @if (isset($labels[$preference])) data-chosen="1" @endif
         @class([
             'size-10 rounded-rgControl bg-rg-card' => $layout !== 'compact',
             'size-8 rounded-rgSm bg-rg-card2 before:absolute before:-inset-1' => $layout === 'compact',

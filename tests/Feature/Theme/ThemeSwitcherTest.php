@@ -28,7 +28,10 @@ it('turns the theme the page shows the other way, light or dark, worked out on t
         ->assertSee('aria-label="'.$label.'"', false)
         ->assertSee('data-label-light="Theme: Light"', false)
         ->assertSee('data-label-dark="Theme: Dark"', false)
-        // Every button on the page, the pressed one and the others, names the theme the page shows once it changes.
+        // Every button on the page names the theme the page shows: as it starts, whatever the server's label
+        // (a guest's choice kept in the browser), and once it changes, the pressed button and the others.
+        ->assertSee('x-init="$el.title = $el.ariaLabel = $el.dataset[document.documentElement.dataset.theme === \'dark\' ? \'labelDark\' : \'labelLight\']"', false)
+        ->assertDontSee('data-chosen', false)
         ->assertSee('x-on:rg-theme-applied.window="$el.title = $el.ariaLabel = $el.dataset[document.documentElement.dataset.theme === \'dark\' ? \'labelDark\' : \'labelLight\']"', false);
 })->with([
     // Following the device, the page names the theme it shows.
