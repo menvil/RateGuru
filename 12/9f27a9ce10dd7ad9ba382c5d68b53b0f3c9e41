@@ -1,0 +1,25 @@
+app/Support/Feed/FeedAddress.php
+  s_1f43f39fbe0537::t_0960578661cd20 55-57
+app/Enums/FeedContentMode.php
+  s_1f43f39fbe0537::t_edbac36f8e5294 22-32
+app/Livewire/Feed/FeedPage.php
+  s_1f43f39fbe0537::t_1dcfd71fb4812e 72
+tests/Feature/Livewire/FeedContentModeTest.php
+  s_1f43f39fbe0537::t_96afbd1eaf3124 106-118
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "129f27a9ce10dd7ad9ba382c5d68b53b0f3c9e41",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
