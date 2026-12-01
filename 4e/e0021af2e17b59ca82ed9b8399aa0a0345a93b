@@ -1,0 +1,23 @@
+tests/Feature/Media/NudeNetClassifierTest.php
+  s_1f43f39fbe0537::t_e8ac03560254b9 112-125
+app/Services/Media/Classification/NudeNetClassifier.php
+  s_1f43f39fbe0537::t_4fbda29b6c3035 27-30
+docs/architecture/content-rating.md
+  s_1f43f39fbe0537::t_3706df39d24411 234-235
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "4ee0021af2e17b59ca82ed9b8399aa0a0345a93b",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
