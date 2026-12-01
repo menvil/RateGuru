@@ -1,0 +1,22 @@
+tests/Feature/Database/StaticPagesSeededBeforeWrittenMigrationTest.php
+  s_1f43f39fbe0537::t_8fbedd5cb484f1 1-40,42-110
+  s_1f43f39fbe0537::t_686aa4f6dc3b9f 41
+database/migrations/2026_12_01_150000_fill_the_static_pages_of_projects_seeded_before_they_were_written.php
+  s_1f43f39fbe0537::t_c22bd02c4d0623 1-117
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "11284f8878aeabc734132e724d51107ecffea882",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
