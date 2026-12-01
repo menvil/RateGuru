@@ -125,7 +125,7 @@ final class YtDlp
             title: is_string($info['title'] ?? null) ? $info['title'] : null,
             durationSeconds: is_numeric($info['duration'] ?? null) ? (int) ceil((float) $info['duration']) : null,
             approximateBytes: is_numeric($info['filesize'] ?? $info['filesize_approx'] ?? null) ? (int) ($info['filesize'] ?? $info['filesize_approx']) : null,
-            thumbnail: is_string($info['thumbnail'] ?? null) && str_starts_with($info['thumbnail'], 'https://') ? $info['thumbnail'] : null,
+            thumbnail: self::still($info),
             pageUrl: is_string($info['webpage_url'] ?? null) ? $info['webpage_url'] : null,
         );
     }
@@ -297,6 +297,27 @@ final class YtDlp
      * requests, forbidden, a check that it is no robot, a rate limit —
      * rather than that the page is private, gone or not a video's.
      */
+    /**
+     * The page's still: its own `thumbnail`, or — where the extractor named
+     * only its list, as RedGifs' does — the last https one of `thumbnails`,
+     * which yt-dlp lists from worst to best. Never one over plain http.
+     *
+     * @param  array<string, mixed>  $info
+     */
+    private static function still(array $info): ?string
+    {
+        if (is_string($info['thumbnail'] ?? null) && str_starts_with($info['thumbnail'], 'https://')) {
+            return $info['thumbnail'];
+        }
+
+        $listed = array_filter(
+            is_array($info['thumbnails'] ?? null) ? $info['thumbnails'] : [],
+            fn (mixed $thumbnail): bool => is_array($thumbnail) && is_string($thumbnail['url'] ?? null) && str_starts_with($thumbnail['url'], 'https://'),
+        );
+
+        return $listed === [] ? null : (string) end($listed)['url'];
+    }
+
     private static function saysRefused(string $errorOutput): bool
     {
         return preg_match('/HTTP Error (?:403|429)|Too Many Requests|confirm (?:you|that you)(?:\x{2019}|\')?re not a bot|rate[- ]limit/iu', $errorOutput) === 1;
