@@ -69,7 +69,8 @@ it('imports a pasted link without Save, analyses the photo, and polls until the 
 
     expect($plan->image_asset_id)->not->toBeNull()
         ->and($page->script("document.querySelector('.rg-admin-studio__photo-name')?.textContent.trim()"))->toBe('harbour.jpg')
-        ->and($page->script("[...document.querySelectorAll('.rg-admin-studio__photo-meta button')].map((button) => button.getAttribute('aria-label') ?? button.textContent.trim())"))->toBe(['Replace', 'Remove from draft'])
+        // A moderator rates the photo beside its name, then replaces or removes it.
+        ->and($page->script("[...document.querySelectorAll('.rg-admin-studio__photo-meta button')].map((button) => button.getAttribute('aria-label') ?? button.textContent.trim())"))->toBe(['Mark SFW', 'Mark NSFW', 'Replace', 'Remove from draft'])
         // The sources give way to the photo, until Replace.
         ->and($page->script("document.querySelector('.rg-admin-studio__chooser').offsetParent === null"))->toBeTrue()
         ->and($page->script("document.querySelector('[data-analysis]').hasAttribute('wire:poll.3s.visible')"))->toBeTrue()
