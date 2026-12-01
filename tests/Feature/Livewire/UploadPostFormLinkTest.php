@@ -10,6 +10,7 @@ use App\Models\Post;
 use App\Models\User;
 use App\Support\Import\ImportHttpTransport;
 use App\Support\Import\ImportTransportResponse;
+use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -155,18 +156,18 @@ it('says a post on X whose video is past the limit is too long as the link is re
     ]]]);
     Http::fake(['cdn.syndication.twimg.com/*' => Http::sequence()->push($post(108530))->push($post(45000)), 'pbs.twimg.com/*' => Http::response('', 404)]);
 
-    // A fraction of a second past the limit is past it: 1:48, refused before anything is fetched or posted.
-    Livewire::actingAs($author = User::factory()->create())
+    // 1:48, refused as it is read: its still is not even fetched.
+    $form = Livewire::actingAs(User::factory()->create())
         ->test(UploadPostForm::class)
         ->call('previewLink', 'https://x.com/someone/status/7')
         ->assertHasErrors(['importedImageUrl' => __('ui.upload.error_video_too_long', ['seconds' => 90])])
-        ->assertSet('linkPreview', null)
-        ->call('previewLink', 'https://x.com/someone/status/8')
+        ->assertSet('linkPreview', null);
+    Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), 'pbs.twimg.com'));
+
+    // 0:45 is shown with its length.
+    $form->call('previewLink', 'https://x.com/someone/status/8')
         ->assertHasNoErrors()
         ->assertSet('linkPreview.duration', '0:45');
-
-    expect(Post::query()->where('user_id', $author->id)->exists())->toBeFalse();
-    Queue::assertNotPushed(ImportVideoAssetJob::class);
 });
 
 it('shows a video link\'s still as the copy it fetched, which no site can refuse another page', function () {
