@@ -24,9 +24,10 @@ use stdClass;
  * labelled set it caught 95% of NSFW at 0.2, flagging 4% of SFW, and left
  * lingerie and swimwear alone where general models did not.
  *
- * A video's score in each category is its second-highest frame's, so one
- * noisy frame never decides; each frame's scores are kept too. The answer is
- * kept as NudeNet gave it, per frame.
+ * A video's score in each category is its second-highest frame's, so of two
+ * frames or more one noisy frame never decides; a video of one frame is
+ * scored by that frame. Each frame's scores are kept too. The answer is kept
+ * as NudeNet gave it, per frame.
  *
  * A failure is a reason that names no file: NudeNet itself names a frame it
  * cannot read by its position, and its output is never quoted.

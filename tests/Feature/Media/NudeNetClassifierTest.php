@@ -109,6 +109,20 @@ it('keeps the frame of a video it was shown one frame of', function () {
         ->and($result->frameScores)->toBe([['at_ms' => 0, 'scores' => ['breast_exposed' => 0.7, 'genitals_exposed' => 0.0, 'buttocks_exposed' => 0.0]]]);
 });
 
+it('keeps a score inside 0 to 1, a number past either end at that end', function (int|float $answered, float $kept) {
+    bindRecordingMediaToolRunner([nudenetAnswer(['FEMALE_BREAST_EXPOSED' => $answered])]);
+
+    $result = app(NudeNetClassifier::class)->classify(nudenetFrames());
+
+    expect($result->scores['breast_exposed'])->toBe($kept);
+})->with([
+    'below zero' => [-0.25, 0.0],
+    'zero' => [0, 0.0],
+    'between' => [0.42, 0.42],
+    'one' => [1, 1.0],
+    'above one' => [1.5, 1.0],
+]);
+
 it('says why it has no answer when NudeNet could not run, naming no file', function (Throwable $thrown, string $reason) {
     app()->instance(MediaToolRunner::class, new class($thrown) implements MediaToolRunner
     {

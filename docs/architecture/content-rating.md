@@ -231,7 +231,8 @@ after that uses it from its next deploy. Nothing leaves the host.
     line, kept for tuning;
   - nothing for sexual activity or sex toys, which it does not see;
   - for a video, each frame's scores, and as the asset's score in each
-    category the second-highest frame's;
+    category the second-highest frame's, or its only frame's for a video
+    of one frame;
   - in `raw`, every class it found in every frame, while that answer is at
     most 16,384 bytes; past that the recorder keeps only that it was cut and
     its size, and the categories and each frame's scores stay as above.
