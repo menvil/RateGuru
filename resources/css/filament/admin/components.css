@@ -8515,7 +8515,7 @@
     }
 
     /* A video fills the preview and keeps its own shape inside it: a tall one stands, letterboxed, never cropped. */
-    video.rg-admin-studio__preview-image {
+    .rg-admin-studio__preview-video {
         width: 100%;
         height: 100%;
     }
