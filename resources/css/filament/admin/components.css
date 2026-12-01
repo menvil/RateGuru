@@ -8514,6 +8514,36 @@
         object-fit: contain;
     }
 
+    /* A video fills the preview and keeps its own shape inside it: a tall one stands, letterboxed, never cropped. */
+    video.rg-admin-studio__preview-image {
+        width: 100%;
+        height: 100%;
+    }
+
+    /* A video on its way: its link's still filling the preview as a photo would, the status over its corner. */
+    .rg-admin-studio__preview-processing {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .rg-admin-studio__preview-status {
+        position: absolute;
+        left: var(--rg-admin-space-3);
+        bottom: var(--rg-admin-space-3);
+        display: inline-flex;
+        align-items: center;
+        gap: var(--rg-admin-space-2);
+        padding: var(--rg-admin-space-2) var(--rg-admin-space-3);
+        border-radius: var(--rg-admin-radius-lg);
+        background: var(--rg-admin-surface-card);
+        box-shadow: var(--rg-admin-shadow-xs);
+        color: var(--rg-admin-text-secondary);
+        font-size: var(--rg-admin-text-micro);
+    }
+
     /* The cross over the preview's corner: takes the photo or video off the draft, and the choice is back. */
     .rg-admin-studio__preview-clear {
         position: absolute;

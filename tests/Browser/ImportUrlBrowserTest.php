@@ -79,6 +79,24 @@ it('offers a cross in the link field when the link could not be read, which brin
     waitForScript($page, "document.querySelector('[data-testid=\"upload-image-dropzone\"]').checkVisibility() && document.querySelector('[data-testid=\"upload-image-url-input\"]').value === '' && document.querySelector('[data-testid=\"field-error-image-url\"]').textContent.trim() === ''");
 });
 
+it('holds Create post back while the chosen file is still uploading', function () {
+    $page = visit(route('feed'))->click('[data-testid="open-upload-button"]');
+    $disabled = "document.querySelector('[data-testid=\"upload-submit\"]').disabled";
+
+    expect($page->script($disabled))->toBeFalse();
+
+    // On its way, as the form keeps an upload's progress.
+    $page->script("Alpine.\$data(document.querySelector('[data-testid=\"upload-form\"]')).uploadProgress = 40");
+    waitForScript($page, $disabled, true);
+
+    $page->script("Alpine.\$data(document.querySelector('[data-testid=\"upload-form\"]')).uploadProgress = null");
+    waitForScript($page, $disabled, false);
+
+    // A clip whose length is still being read, before its upload starts, holds it back too.
+    $page->script("Alpine.\$data(document.querySelector('[data-testid=\"upload-form\"]')).sending = true");
+    waitForScript($page, $disabled, true);
+});
+
 it('lets a typed link go when a file is chosen', function () {
     $page = visit(route('feed'))
         ->click('[data-testid="open-upload-button"]')

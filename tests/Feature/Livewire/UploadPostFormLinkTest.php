@@ -127,6 +127,54 @@ it('shows a link to an animated GIF\'s file as the GIF itself before posting, as
     Http::assertNothingSent();
 });
 
+it('keeps a video link\'s still in its place when the site will not let another page play the video', function () {
+    // X's post: its video's own address, and a still, as its reader gives them.
+    Http::fake(['cdn.syndication.twimg.com/*' => Http::response(xSyndicatedPost([
+        'mediaDetails' => [[
+            'type' => 'video',
+            'media_url_https' => 'https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/still.jpg',
+            'video_info' => ['variants' => [['content_type' => 'video/mp4', 'bitrate' => 2176000, 'url' => 'https://video.twimg.com/ext_tw_video/1/pu/vid/avc1/720x1280/b.mp4']]],
+        ]],
+    ]))]);
+
+    Livewire::actingAs(User::factory()->create())
+        ->test(UploadPostForm::class)
+        ->call('previewLink', 'https://x.com/someone/status/7')
+        ->assertHasNoErrors()
+        ->assertSet('linkPreview.play', 'https://video.twimg.com/ext_tw_video/1/pu/vid/avc1/720x1280/b.mp4')
+        // The video plays while it may; refused, its still shows instead, never nothing.
+        ->assertSeeHtml('x-on:error="playable = false"')
+        ->assertSeeHtml('data-testid="upload-link-video-still"');
+});
+
+it('shows a video link\'s still as the copy it fetched, which no site can refuse another page', function () {
+    Storage::fake('tmp-for-tests');
+    bindFakeHostResolver([
+        'x.com' => ['104.244.42.1'],
+        'cdn.syndication.twimg.com' => ['151.101.0.157'],
+        'pbs.twimg.com' => ['151.101.64.159'],
+        'video.twimg.com' => ['151.101.128.158'],
+    ]);
+    // X's post, then its video's still, each fetched once.
+    app()->instance(ImportHttpTransport::class, new ScriptedImportHttpTransport([
+        new ImportTransportResponse(200, ['content-type' => 'application/json'], xSyndicatedPost([
+            'mediaDetails' => [[
+                'type' => 'video',
+                'media_url_https' => 'https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/still.jpg',
+                'video_info' => ['variants' => [['content_type' => 'video/mp4', 'bitrate' => 2176000, 'url' => 'https://video.twimg.com/ext_tw_video/1/pu/vid/avc1/720x1280/b.mp4']]],
+            ]],
+        ])),
+        new ImportTransportResponse(200, ['content-type' => 'image/jpeg'], jpegMarkerBytes(720, 1280)),
+    ]));
+
+    Livewire::actingAs(User::factory()->create())
+        ->test(UploadPostForm::class)
+        ->call('previewLink', 'https://x.com/someone/status/7')
+        ->assertHasNoErrors()
+        ->assertSet('linkPreview.image', fn (string $still): bool => str_contains($still, 'preview-file'))
+        ->assertSet('linkPreview.play', 'https://video.twimg.com/ext_tw_video/1/pu/vid/avc1/720x1280/b.mp4');
+});
+
 it('fetches a picture\'s link once, as it is read, says at once what will not come, and posts the copy it fetched', function () {
     // Where Livewire keeps its temporary uploads under test: the fetched picture's copy goes there.
     Storage::fake('tmp-for-tests');

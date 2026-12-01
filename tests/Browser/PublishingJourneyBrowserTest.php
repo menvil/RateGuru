@@ -7,6 +7,7 @@ use App\Support\Import\ImportHttpTransport;
 use App\Support\Import\ImportTransportResponse;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Tests\Browser\Support\ImageFixtures;
 
@@ -31,6 +32,8 @@ it('asks a newcomer to confirm their email before they post, then publishes thei
     // network under it is scripted. The address is in the reserved .test
     // zone, so the browser's own preview of it never reaches anyone.
     bindFakeHostResolver(['images.rateguru.test' => ['93.184.216.34']]);
+    // Where Livewire keeps its temporary uploads under test: the link's picture is fetched there as the link is read.
+    Storage::fake('tmp-for-tests');
     app()->instance(ImportHttpTransport::class, new ScriptedImportHttpTransport([
         new ImportTransportResponse(200, ['content-type' => 'image/jpeg'], jpegMarkerBytes(640, 480)),
     ]));
@@ -72,8 +75,11 @@ it('asks a newcomer to confirm their email before they post, then publishes thei
         ->assertMissing('@account-confirmation-notice')
         ->click('@open-upload-button')
         ->type('@upload-image-url-input', 'https://images.rateguru.test/second-dish.jpg')
-        ->type('#title', 'My second dish')
-        ->click('[data-testid="upload-form"] button[type="submit"]');
+        ->type('#title', 'My second dish');
+
+    // Create post waits for the link to be read: its picture is fetched as it is, and posted as that copy.
+    waitForScript($page, "document.querySelector('[data-testid=\"upload-link-preview\"]')?.checkVisibility() && ! document.querySelector('[data-testid=\"upload-submit\"]').disabled", true, 10.0);
+    $page->click('[data-testid="upload-form"] button[type="submit"]');
 
     // Publishing imports, normalises and stores the picture before it answers,
     // and the feed draws the card in a request of its own after: each is

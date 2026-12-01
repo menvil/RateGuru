@@ -13,6 +13,9 @@
          a word; the server checks every field and says what is wrong. --}}
     <form
         wire:submit.prevent="submit"
+        {{-- Held back while the file is uploading or the link being read — Enter in a field too —
+             before Livewire takes the submission. --}}
+        x-on:submit.capture="if (formBusy) { $event.preventDefault(); $event.stopImmediatePropagation(); }"
         novalidate
         data-testid="upload-form"
         class="space-y-4"
@@ -30,6 +33,13 @@
                  error go and "Reading the link…" shows, until the answer for the latest link is in. --}}
             linkReading: false,
             linkAsk: 0,
+            {{-- A file chosen and not yet up: from the pick — its length still being read — until its
+                 upload has finished, failed or been let go. --}}
+            sending: false,
+            {{-- Whether the form may be posted now: nothing still on its way. --}}
+            get formBusy() {
+                return this.sending || this.uploadProgress !== null || this.linkReading;
+            },
             fileName: null,
             mediaError: null,
             uploadProgress: null,
@@ -52,6 +62,7 @@
                 this.duration = null;
                 this.fileName = null;
                 this.uploadProgress = null;
+                this.sending = false;
             },
             {{-- Remove: whatever was given — a file or a link — goes, here and on the server, and the
                  choice of a file or a link is back. --}}
@@ -114,17 +125,25 @@
                 if (isVideo && file.size > this.maxVideoBytes) {
                     this.mediaError = @js(__('ui.upload.error_video_too_large', ['megabytes' => intdiv((int) config('uploads.videos.max_kilobytes'), 1024)]));
                     this.$refs.image.value = '';
+                    this.fileName = null;
                     return;
                 }
                 this.fileName = file.name;
+                this.sending = true;
+                {{-- Sent once per pick, whatever calls for it — the clip's metadata, or the probe failing
+                     after it — so no second upload of the same file outlives the first. --}}
+                let sent = false;
                 const send = () => {
-                    if (!current()) return;
+                    if (!current() || sent) return;
+                    sent = true;
                     this.uploadProgress = 0;
+                    const done = () => { if (current()) { this.uploadProgress = null; this.sending = false; } };
                     this.$wire.upload(field, file,
-                        () => { if (current()) this.uploadProgress = null; },
+                        done,
                         {{-- Said once, by the field's own error, which the server adds for an upload that failed. --}}
-                        () => { if (!current()) return; this.uploadProgress = null; this.$wire.set(field, null, false); },
+                        () => { if (!current()) return; done(); this.$wire.set(field, null, false); },
                         (event) => { if (current()) this.uploadProgress = event.detail.progress; },
+                        done,
                     );
                 };
                 if (isVideo && !/gif$/i.test(file.type || file.name)) {
@@ -327,14 +346,18 @@
                      video's still and length. A still the site does not let another page show is simply
                      left out, and the video is still said to be one. --}}
                 @if($linkPreview)
-                    <div x-show="imageTab === 'url' && !linkReading" x-data="{ length: null }" data-testid="upload-link-preview" class="relative overflow-hidden rounded-rgMedia border border-rg-border bg-rg-card">
+                    <div x-show="imageTab === 'url' && !linkReading" x-data="{ length: null, playable: true }" data-testid="upload-link-preview" class="relative overflow-hidden rounded-rgMedia border border-rg-border bg-rg-card">
                         @if($linkPreview['play'] ?? null)
                             {{-- A video file's own address plays as it is, as a video chosen from the computer does,
-                                 its length read from it; a site that will not let another page play it leaves the
-                                 still, or the label alone. --}}
-                            <video src="{{ $linkPreview['play'] }}" @if($linkPreview['image']) poster="{{ $linkPreview['image'] }}" @endif muted playsinline autoplay loop preload="metadata" referrerpolicy="no-referrer" aria-label="{{ __('ui.upload.link_preview_video') }}" data-testid="upload-link-video" class="max-h-56 w-full bg-rg-card object-contain"
+                                 its length read from it. A site that will not let another page play it — X's video
+                                 host refuses a page of another site — leaves its still in its place, or the label
+                                 alone: the preview never blinks out. --}}
+                            <video x-show="playable" src="{{ $linkPreview['play'] }}" @if($linkPreview['image']) poster="{{ $linkPreview['image'] }}" @endif muted playsinline autoplay loop preload="metadata" aria-label="{{ __('ui.upload.link_preview_video') }}" data-testid="upload-link-video" class="max-h-56 w-full bg-rg-card object-contain"
                                 x-on:loadedmetadata="if (Number.isFinite($el.duration)) { const s = Math.round($el.duration); length = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }"
-                                x-on:error="$el.remove()"></video>
+                                x-on:error="playable = false"></video>
+                            @if($linkPreview['image'])
+                                <img x-show="!playable" x-cloak src="{{ $linkPreview['image'] }}" alt="{{ __('ui.upload.url_image_alt') }}" decoding="async" referrerpolicy="no-referrer" x-on:error="$el.remove()" data-testid="upload-link-video-still" class="max-h-56 w-full object-contain" />
+                            @endif
                         @elseif($linkPreview['image'])
                             <img src="{{ $linkPreview['image'] }}" alt="{{ __('ui.upload.url_image_alt') }}" decoding="async" referrerpolicy="no-referrer" x-on:error="$el.remove()" class="max-h-56 w-full object-contain" />
                         @endif
@@ -580,7 +603,9 @@
         @endif
 
         <div class="flex justify-end">
-            <x-ui.button type="submit" wire:loading.attr="disabled">
+            {{-- Not while the file is still uploading or the link still being read: posting then would
+                 find no picture yet. Closing the form stays open to the author. --}}
+            <x-ui.button type="submit" wire:loading.attr="disabled" x-bind:disabled="formBusy" data-testid="upload-submit">
                 <span wire:loading.remove wire:target="submit">{{ __('ui.upload.submit') }}</span>
                 <span wire:loading wire:target="submit">{{ __('ui.upload.submitting') }}</span>
             </x-ui.button>
