@@ -70,10 +70,32 @@ it('shows what was chosen alone, with a cross that lets it go and brings the cho
         ->toContain('data-testid="upload-media-remove"')
         ->toContain('aria-label="'.__('ui.upload.remove_media').'"')
         ->toContain('removeMedia()')
-        ->toContain("this.\$wire.set('importedImageUrl', null, false)")
+        ->toContain('this.$wire.forgetMedia()')
         // A chosen video shows its own frame and length before a byte is sent.
         ->toContain(':poster="posterUrl"')
         ->toContain('data-testid="upload-video-duration"');
+});
+
+it('lets go of the chosen file or link with what was said of it when its cross is pressed', function () {
+    Livewire::actingAs(User::factory()->create())
+        ->test(UploadPostForm::class)
+        ->set('importedImageUrl', 'not a link')
+        ->set('linkPreview', ['video' => false, 'image' => 'https://example.com/a.jpg', 'duration' => null])
+        ->tap(fn ($form) => $form->instance()->addError('video', __('validation.uploaded', ['attribute' => 'video'])))
+        ->tap(fn ($form) => $form->instance()->addError('importedImageUrl', 'A link error.'))
+        ->call('forgetMedia')
+        ->assertHasNoErrors(['video', 'image', 'importedImageUrl'])
+        ->assertSet('importedImageUrl', null)
+        ->assertSet('linkPreview', null)
+        ->assertSet('previewedLink', '');
+});
+
+it('lets go of what was said of the file before when a new one is chosen, keeping the link\'s', function () {
+    Livewire::actingAs(User::factory()->create())
+        ->test(UploadPostForm::class)
+        ->tap(fn ($form) => $form->instance()->addError('video', __('validation.uploaded', ['attribute' => 'video'])))
+        ->call('forgetMediaErrors')
+        ->assertHasNoErrors('video');
 });
 
 it('blocks guest users', function () {

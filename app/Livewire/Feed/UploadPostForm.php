@@ -121,6 +121,26 @@ final class UploadPostForm extends Component
     }
 
     /**
+     * The cross over a preview: whatever was chosen — a file or a link — goes,
+     * with what was said of it, and the choice of a file or a link is back.
+     */
+    public function forgetMedia(): void
+    {
+        $this->reset(['image', 'video', 'importedImageUrl', 'linkPreview', 'previewedLink', 'previewedResolution']);
+        $this->resetErrorBag(['image', 'video', 'importedImageUrl']);
+    }
+
+    /**
+     * A new file chosen: what was said of the one before — a failed upload,
+     * a refused file — goes with it. The new file is said of again once it is
+     * uploaded and checked.
+     */
+    public function forgetMediaErrors(): void
+    {
+        $this->resetErrorBag(['image', 'video']);
+    }
+
+    /**
      * Reads a link as it is pasted — through the same Action posting uses,
      * its rate limit and its rules — and shows what it would post: its
      * picture, or its video's still and length; or why not, at once rather

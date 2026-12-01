@@ -26,6 +26,10 @@
                  before a byte is sent. --}}
             posterUrl: null,
             duration: null,
+            {{-- A link changed and not read yet: from the first keystroke its old preview and old
+                 error go and "Reading the link…" shows, until the answer for the latest link is in. --}}
+            linkReading: false,
+            linkAsk: 0,
             fileName: null,
             mediaError: null,
             uploadProgress: null,
@@ -57,8 +61,9 @@
                 if (this.$refs.image) this.$refs.image.value = '';
                 this.forgetFiles();
                 this.imageTab = 'file';
-                this.$wire.set('importedImageUrl', null, false);
-                this.$wire.set('linkPreview', null, false);
+                this.linkAsk++;
+                this.linkReading = false;
+                this.$wire.forgetMedia();
                 const link = this.$root.querySelector('[data-testid=upload-image-url-input]');
                 if (link) link.value = '';
             },
@@ -76,6 +81,12 @@
                 this.$wire.importedImageUrl = null;
                 this.$wire.set('linkPreview', null, false);
             },
+            {{-- The link read as it was when typing paused: an earlier answer arriving after a later
+                 link was asked for leaves "Reading the link…" up. --}}
+            readLink(value) {
+                const ask = ++this.linkAsk;
+                this.$wire.previewLink(value).finally(() => { if (ask === this.linkAsk) this.linkReading = false; });
+            },
             {{-- A link given: the file lets go — one still on its way too, or it would be posted instead. --}}
             useLink() {
                 if (this.imageTab === 'url') return;
@@ -92,6 +103,8 @@
                 this.clearMedia();
                 this.forgetFiles();
                 if (!file) return;
+                {{-- What the server said of the file before goes with it. --}}
+                this.$wire.forgetMediaErrors();
                 this.useFile();
                 const pick = this.pick;
                 const current = () => pick === this.pick;
@@ -109,7 +122,8 @@
                     this.uploadProgress = 0;
                     this.$wire.upload(field, file,
                         () => { if (current()) this.uploadProgress = null; },
-                        () => { if (!current()) return; this.uploadProgress = null; this.$wire.set(field, null, false); this.mediaError = @js(__('ui.upload.error_generic')); },
+                        {{-- Said once, by the field's own error, which the server adds for an upload that failed. --}}
+                        () => { if (!current()) return; this.uploadProgress = null; this.$wire.set(field, null, false); },
                         (event) => { if (current()) this.uploadProgress = event.detail.progress; },
                     );
                 };
@@ -292,6 +306,13 @@
                 </label>
 
                 <p x-show="mediaError" x-cloak x-text="mediaError" role="alert" data-testid="upload-media-error" class="mt-1 text-sm text-rg-dangerText"></p>
+                {{-- What the server said of the file: in the frame, once, never beside a message of the browser's own. --}}
+                <div data-testid="field-error-image" class="mt-1" x-show="!mediaError">
+                    <x-input-error :messages="$errors->get('image')" />
+                </div>
+                <div data-testid="field-error-video" class="mt-1" x-show="!mediaError">
+                    <x-input-error :messages="$errors->get('video')" />
+                </div>
             </div>
 
             {{-- Or a link: its preview above it once read, where another link replaces it. --}}
@@ -306,7 +327,7 @@
                      video's still and length. A still the site does not let another page show is simply
                      left out, and the video is still said to be one. --}}
                 @if($linkPreview)
-                    <div x-show="imageTab === 'url'" wire:loading.remove wire:target="previewLink" data-testid="upload-link-preview" class="relative overflow-hidden rounded-rgMedia border border-rg-border bg-rg-card">
+                    <div x-show="imageTab === 'url' && !linkReading" data-testid="upload-link-preview" class="relative overflow-hidden rounded-rgMedia border border-rg-border bg-rg-card">
                         @if($linkPreview['image'])
                             <img src="{{ $linkPreview['image'] }}" alt="{{ __('ui.upload.url_image_alt') }}" decoding="async" referrerpolicy="no-referrer" x-on:error="$el.remove()" class="max-h-56 w-full object-contain" />
                         @endif
@@ -319,32 +340,43 @@
                         <x-ui.media-remove-button x-on:click="removeMedia()" data-testid="upload-link-remove" />
                     </div>
                 @endif
-                <p wire:loading wire:target="previewLink" class="text-xs text-rg-muted" data-testid="upload-link-reading">{{ __('ui.upload.link_reading') }}</p>
-                <x-ui.input
-                    name="importedImageUrl"
-                    type="url"
-                    :raised="true"
-                    wire:model.defer="importedImageUrl"
-                    :placeholder="__('ui.upload.image_url_placeholder')"
-                    :aria-label="__('ui.upload.or_paste_link')"
-                    data-testid="upload-image-url-input"
-                    x-on:input="$event.target.value.trim() !== '' ? useLink() : (imageTab = 'file')"
-                    x-on:input.debounce.800ms="$wire.previewLink($event.target.value)"
-                />
+                <p x-show="linkReading" x-cloak class="text-xs text-rg-muted" data-testid="upload-link-reading">{{ __('ui.upload.link_reading') }}</p>
+                {{-- A cross in the field whenever it holds a link: also when the link could not be read and
+                     there is no preview to remove, the choice of a file or a link is one press away. --}}
+                <div class="relative">
+                    <x-ui.input
+                        name="importedImageUrl"
+                        type="url"
+                        :raised="true"
+                        class="pe-11"
+                        wire:model.defer="importedImageUrl"
+                        :placeholder="__('ui.upload.image_url_placeholder')"
+                        :aria-label="__('ui.upload.or_paste_link')"
+                        data-testid="upload-image-url-input"
+                        x-on:input="$event.target.value.trim() !== '' ? useLink() : (imageTab = 'file'); linkReading = $event.target.value.trim() !== ''"
+                        x-on:input.debounce.800ms="readLink($event.target.value)"
+                    />
+                    <button
+                        type="button"
+                        x-show="imageTab === 'url'"
+                        x-cloak
+                        x-on:click="removeMedia()"
+                        aria-label="{{ __('ui.upload.remove_media') }}"
+                        title="{{ __('ui.upload.remove_media') }}"
+                        data-testid="upload-link-clear"
+                        class="absolute inset-e-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-rgPill text-rg-muted transition hover:bg-rg-cardHover hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
+                    >
+                        <x-ui.icon name="x" class="size-4" />
+                    </button>
+                </div>
                 <p class="text-xs text-rg-muted" data-testid="upload-link-hint">{{ __('ui.upload.media_url_hint') }}</p>
-                <div data-testid="field-error-image-url">
+                <div data-testid="field-error-image-url" x-show="!linkReading">
                     <x-input-error :messages="$errors->get('importedImageUrl')" />
                 </div>
             </div>
             @endif
             </div>
 
-            <div data-testid="field-error-image" class="mt-1">
-                <x-input-error :messages="$errors->get('image')" />
-            </div>
-            <div data-testid="field-error-video" class="mt-1">
-                <x-input-error :messages="$errors->get('video')" />
-            </div>
         </div>
 
         {{-- Author's optional ground-truth answers to the voting questions. The toggle
