@@ -86,19 +86,6 @@ function readyVideoAsset(int $durationMs = 6000, MediaType $type = MediaType::Vi
     return $asset;
 }
 
-/** Classifiers bound and configured under $bindings => mode. */
-function configureClassifiers(array $classifiers): void
-{
-    $entries = [];
-
-    foreach ($classifiers as $binding => [$classifier, $mode]) {
-        app()->instance($binding, $classifier);
-        $entries[] = ['classifier' => $binding, 'mode' => $mode];
-    }
-
-    config(['media.classification.classifiers' => $entries]);
-}
-
 it('takes the poster\'s moment and the middle of every two-second stretch, at most thirty', function () {
     expect(ClassificationFrameSampler::times(5000))->toBe([[500, 'poster'], [1250, 'frame'], [3750, 'frame']])
         ->and(ClassificationFrameSampler::times(900))->toBe([[90, 'poster'], [450, 'frame']])

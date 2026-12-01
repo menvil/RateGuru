@@ -18,7 +18,9 @@
      * new English, it is current again.
      *
      * The field is a single-line input or a textarea, as the content's own
-     * editor has it, and is bound to the browser's draft only: typing sends
+     * editor has it, written the target language's way — right to left for
+     * Hebrew, Arabic or Urdu, while the screen around it stays left to right —
+     * and is bound to the browser's draft only: typing sends
      * nothing, and nothing is stored until Save. AI translate (on a missing
      * row), Suggest alternative (on a saved one, whose saved version stays
      * stored until Save) and Regenerate (on an AI suggestion) ask for a
@@ -117,7 +119,7 @@
         x-bind:aria-busy="waiting(unit) ? 'true' : 'false'"
         x-bind:class="{ 'rg-admin-translation-row__target--generated': state(unit) === 'ai' }"
     >
-        <span class="rg-admin-translation-row__cell-label">{{ $target['native'] }} · {{ $target['code'] }}</span>
+        <span class="rg-admin-translation-row__cell-label"><x-admin.lang :code="$target['code']">{{ $target['native'] }}</x-admin.lang> · {{ $target['code'] }}</span>
         <label for="{{ $dom }}-field" class="rg-admin-sr-only">{{ $fieldLabel }}</label>
         {{-- The field first, level with the English text beside it; its state and count sit under it. --}}
         @if ($row['multiline'])
@@ -125,6 +127,7 @@
                 id="{{ $dom }}-field"
                 rows="{{ $rowsTall }}"
                 lang="{{ $target['code'] }}"
+                dir="{{ $target['direction'] }}"
                 placeholder="{{ $placeholder }}"
                 class="rg-admin-textarea rg-admin-textarea--compact rg-admin-translation-row__field-control"
                 aria-describedby="{{ $describedBy }}"
@@ -144,6 +147,7 @@
                     id="{{ $dom }}-field"
                     type="text"
                     lang="{{ $target['code'] }}"
+                    dir="{{ $target['direction'] }}"
                     value="{{ $row['stored'] }}"
                     placeholder="{{ $placeholder }}"
                     autocomplete="off"

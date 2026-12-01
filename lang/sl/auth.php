@@ -56,6 +56,14 @@ return [
         'action' => 'Potrdi',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Zaradi tvoje varnosti potrdi, da si to ti: znova se prijavi z računom, povezanim s tvojim profilom.',
+        'continue_with' => 'Nadaljuj s storitvijo :provider',
+        'mismatch' => 'Ta račun :provider ni tisti, ki je povezan s tvojim profilom.',
+        'no_method' => 'Tvoj račun nima gesla niti načina prijave, ki bi zdaj deloval. Najprej nastavi geslo — povezavo ti pošljemo po e-pošti.',
+        'confirmed' => 'Potrjeno. Zdaj lahko nadaljuješ.',
+    ],
+
     'verify_email' => [
         'intro' => 'Hvala za registracijo! Preden začneš, potrdi svoj e-poštni naslov s klikom na povezavo, ki smo ti jo pravkar poslali. Če e-pošta ni prispela, ti bomo z veseljem poslali novo.',
         'link_sent' => 'Nova povezava za potrditev je bila poslana na tvoj trenutni e-poštni naslov.',
@@ -83,5 +91,6 @@ return [
         'provider_already_linked' => 'Tvoj račun je že povezan z drugim računom :provider.',
         'pending_link' => 'Za ta e-poštni naslov račun že obstaja. Prijavi se tako kot prej — z geslom ali z drugim družbenim računom — in tvoj račun :provider bo samodejno povezan.',
         'password_removed' => 'Tvoj e-poštni naslov je potrjen prek storitve :provider. Geslo, ki je bilo nastavljeno za ta e-poštni naslov, je bilo odstranjeno — novega lahko nastaviš v svojem profilu.',
+        'address_unconfirmed' => 'Najprej potrdi svoj e-poštni naslov, nato poveži :provider.',
     ],
 ];

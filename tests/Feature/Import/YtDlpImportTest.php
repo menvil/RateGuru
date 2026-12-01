@@ -716,7 +716,7 @@ it('lets the preview go when the upload form opens again, and posts nothing it r
     expect(Post::query()->where('title', 'Too late')->exists())->toBeFalse();
 });
 
-it('takes what a preview read once: a submit that fails after it reads the link again, counted, on the next try', function () {
+it('takes what a preview read once, and keeps it through a submit the form refuses before any link is read', function () {
     $runner = ytDlpStandIn(ytDlpVideoJson());
     $probes = fn (): int => collect($runner->calls)->filter(fn (array $call): bool => in_array('--dump-single-json', $call['arguments'], true))->count();
 
@@ -724,15 +724,15 @@ it('takes what a preview read once: a submit that fails after it reads the link 
         ->test(UploadPostForm::class)
         ->call('previewLink', 'https://www.redgifs.com/watch/aloop')
         ->set('importedImageUrl', 'https://www.redgifs.com/watch/aloop')
-        // No title: the submit fails after taking the preview's reading.
+        // No title: refused before the link is touched, so the preview's reading stays.
         ->call('submit')
         ->assertHasErrors('title')
-        ->assertSet('previewedLink', '');
+        ->assertSet('previewedLink', 'https://www.redgifs.com/watch/aloop');
     expect($probes())->toBe(1);
 
     $form->set('title', 'Second try')->call('submit')->assertSet('submitError', null);
 
-    expect($probes())->toBe(2)
+    expect($probes())->toBe(1)
         ->and(Post::query()->where('title', 'Second try')->exists())->toBeTrue();
 });
 

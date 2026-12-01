@@ -33,6 +33,13 @@ return [
         'body' => 'Mesej',
     ],
 
+    'email_changed' => [
+        'subject' => 'Alamat e-mel anda di :site telah ditukar',
+        'line' => 'Alamat e-mel akaun :site anda telah ditukar kepada :email.',
+        'not_you' => 'Jika ini bukan anda, log masuk dan tukar semula dengan segera. Jika anda tidak dapat log masuk, tulis kepada kami: :contact',
+        'action' => 'Buka profil anda',
+    ],
+
     'social' => [
         'account' => 'Akaun :provider: :email',
         'action' => 'Semak akaun yang disambungkan',

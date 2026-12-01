@@ -4,6 +4,7 @@ namespace App\Queries\Feed;
 
 use App\Contracts\Persistence\RawSqlPersistenceBoundary;
 use App\Contracts\Persistence\StablePaginationBoundary;
+use App\Enums\FeedContentMode;
 use App\Models\Category;
 use App\Models\Follow;
 use App\Models\Post;
@@ -34,10 +35,14 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
         array $ratingFilters = [],
         ?int $followedByUserId = null,
         ?FeedLanguageOrder $languages = null,
+        FeedContentMode $contentMode = FeedContentMode::All,
+        ?int $ownPostsOf = null,
     ): Builder {
         $query = $this->base()
             ->published()
             ->with(['user.avatarAsset.variants', 'imageAsset.variants', 'tags', 'category']);
+
+        $contentMode->constrain($query, $ownPostsOf);
 
         if ($followedByUserId !== null) {
             $query->whereIn(
@@ -137,6 +142,8 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
         array $ratingFilters = [],
         ?int $followedByUserId = null,
         ?FeedLanguageOrder $languages = null,
+        FeedContentMode $contentMode = FeedContentMode::All,
+        ?int $ownPostsOf = null,
     ): LengthAwarePaginator {
         return $this->query(
             search: $search,
@@ -146,6 +153,8 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
             ratingFilters: $ratingFilters,
             followedByUserId: $followedByUserId,
             languages: $languages,
+            contentMode: $contentMode,
+            ownPostsOf: $ownPostsOf,
         )
             ->paginate($this->normalizePerPage($perPage));
     }
@@ -162,13 +171,13 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
      *
      * @param  list<int>  $hitIds  best first (hitCandidates), fixed for as long as the feed is looked through
      */
-    public function paginateWithHits(string $sort, FeedLanguageOrder $languages, array $hitIds, int $every, ?int $perPage = null): LengthAwarePaginator
+    public function paginateWithHits(string $sort, FeedLanguageOrder $languages, array $hitIds, int $every, ?int $perPage = null, FeedContentMode $contentMode = FeedContentMode::All, ?int $ownPostsOf = null): LengthAwarePaginator
     {
         $perPage = $this->normalizePerPage($perPage);
         $page = max(1, Paginator::resolveCurrentPage('page'));
         $every = max(2, $every);
 
-        $withoutHits = $this->query(sort: $sort, languages: $languages)->whereNotIn('posts.id', $hitIds)->reorder()->count();
+        $withoutHits = $this->query(sort: $sort, languages: $languages, contentMode: $contentMode, ownPostsOf: $ownPostsOf)->whereNotIn('posts.id', $hitIds)->reorder()->count();
         // Hit k sits at place k × every, after k × every − k posts of the feed: only as many as the feed can carry.
         $placed = array_slice($hitIds, 0, min(count($hitIds), intdiv($withoutHits, $every - 1)));
         $total = $withoutHits + count($hitIds);
@@ -181,12 +190,12 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
             $slots[$k * $every - 1] = $placed[$k - 1];
         }
 
-        $feed = $this->query(sort: $sort, languages: $languages)
+        $feed = $this->query(sort: $sort, languages: $languages, contentMode: $contentMode, ownPostsOf: $ownPostsOf)
             ->whereNotIn('posts.id', $placed)
             ->offset($start - $before)
             ->limit($perPage - count($slots))
             ->get();
-        $hits = $this->query()->whereIn('posts.id', array_values($slots))->get()->keyBy('id');
+        $hits = $this->query(contentMode: $contentMode)->whereIn('posts.id', array_values($slots))->get()->keyBy('id');
 
         $items = [];
         $next = 0;
@@ -219,9 +228,9 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
      *
      * @return list<int>
      */
-    public function hitCandidates(string $viewerLanguage, ?int $viewerId, int $topPercent, CarbonImmutable $now, int $limit = 20): array
+    public function hitCandidates(string $viewerLanguage, ?int $viewerId, int $topPercent, CarbonImmutable $now, int $limit = 20, FeedContentMode $contentMode = FeedContentMode::All): array
     {
-        $week = Post::query()
+        $week = $contentMode->constrain(Post::query())
             ->published()
             ->where('published_at', '>=', $now->subDays(7))
             ->get(['id', 'user_id', 'language', 'published_at', 'upvotes_count', 'downvotes_count', 'comments_count']);
@@ -252,9 +261,9 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
      * The hot score at a percentile of the posts published since a moment — what a post has to reach in Hot to be
      * lifted by its language — or null when none was published. Read in PHP, the window holding a couple of days.
      */
-    public function hotScoreAt(int $percentile, CarbonImmutable $since): ?float
+    public function hotScoreAt(int $percentile, CarbonImmutable $since, FeedContentMode $contentMode = FeedContentMode::All): ?float
     {
-        $scores = Post::query()->published()->where('published_at', '>=', $since)->pluck('hot_score')->map(fn ($score): float => (float) $score)->sort()->values();
+        $scores = $contentMode->constrain(Post::query())->published()->where('published_at', '>=', $since)->pluck('hot_score')->map(fn ($score): float => (float) $score)->sort()->values();
 
         if ($scores->isEmpty()) {
             return null;

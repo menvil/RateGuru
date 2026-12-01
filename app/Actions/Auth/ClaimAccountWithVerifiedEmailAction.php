@@ -38,6 +38,7 @@ final class ClaimAccountWithVerifiedEmailAction
 
     public function __construct(
         private readonly LinkSocialAccountAction $linkSocialAccount,
+        private readonly RevokeUnprovenSignInIdentitiesAction $revokeUnprovenIdentities,
         private readonly SocialIdentityNormalizer $normalizer,
         private readonly DomainLogger $logger,
     ) {}
@@ -98,7 +99,7 @@ final class ClaimAccountWithVerifiedEmailAction
             // including one of the incoming provider, and the link then happens
             // against an account with nothing in its way.
             if ($secured) {
-                $this->revokeUnprovenIdentities($locked, $identity);
+                $this->revokeUnprovenIdentities->execute($locked, (string) $this->normalizer->normalizeEmail($identity->email), $identity);
             }
 
             // Every linking rule still applies to what is left: the identity is
@@ -147,48 +148,5 @@ final class ClaimAccountWithVerifiedEmailAction
         ]);
 
         return $claim;
-    }
-
-    /**
-     * Removes every sign-in identity on this account that cannot prove it owns the
-     * address being claimed.
-     *
-     * A link survives only on evidence: its own provider confirmed the SAME
-     * address. One the provider did not confirm, one pointing at a different
-     * mailbox, one with no address at all, and one written before that proof was
-     * recorded are all revoked — the last because an absent record is not a record
-     * of consent. The cost is one re-link for a person whose link was genuinely
-     * theirs; the cost of the other choice is a stranger keeping access to an
-     * account its owner has just confirmed.
-     *
-     * Two identities of the incoming provider need saying separately:
-     *
-     *  - the same subject is the incoming identity itself, arriving again. Left
-     *    alone: the link below refreshes its recorded proof.
-     *  - a different subject that CANNOT prove the address is revoked, which is
-     *    what makes the claim possible at all — otherwise linking refuses and the
-     *    unproven link outlives the owner's attempt to take the account back.
-     *  - a different subject that CAN prove it is left in place, and the link then
-     *    refuses. Two providers' confirmations of one address pointing at two
-     *    subjects is a contradiction between authorities, not something to resolve
-     *    by preferring whoever happened to sign in second.
-     */
-    private function revokeUnprovenIdentities(User $locked, SocialIdentity $identity): void
-    {
-        $claimed = $this->normalizer->normalizeEmail($identity->email);
-
-        foreach ($locked->socialAccounts()->get() as $other) {
-            $sameProvider = $other->provider === $identity->provider;
-
-            if ($sameProvider && $other->provider_user_id === $identity->providerUserId) {
-                continue;
-            }
-
-            if ($other->provesOwnershipOf($claimed)) {
-                continue;
-            }
-
-            $other->delete();
-        }
     }
 }

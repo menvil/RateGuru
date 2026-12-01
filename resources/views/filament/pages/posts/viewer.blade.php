@@ -31,6 +31,15 @@
                 <p class="rg-admin-viewer__meta">{{ $viewer['meta'] }}</p>
                 <p class="rg-admin-viewer__meta">
                     <x-admin.ui.badge :tone="$viewer['rating']['tone']">{{ $viewer['rating']['label'] }}</x-admin.ui.badge>
+                    @if ($viewer['canRate'])
+                        <x-admin.content-rating-choices
+                            :rating="$viewer['rating']['value']"
+                            :by-moderator="$viewer['rating']['byModerator']"
+                            :call="fn (string $rating): string => 'setContentRating('.$viewer['id'].', \''.$rating.'\')'"
+                            testid="post-viewer-rate"
+                            wire:target="setContentRating"
+                        />
+                    @endif
                     @foreach ($viewer['classifiers'] as $line)
                         <span>{{ $line }}</span>@if (! $loop->last)<span aria-hidden="true"> · </span>@endif
                     @endforeach

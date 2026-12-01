@@ -33,6 +33,13 @@ return [
         'body' => 'Bericht',
     ],
 
+    'email_changed' => [
+        'subject' => 'Je e-mailadres bij :site is gewijzigd',
+        'line' => 'Het e-mailadres van je :site-account is gewijzigd in :email.',
+        'not_you' => 'Was jij dit niet? Log dan in en zet het meteen terug. Kun je niet inloggen, schrijf ons dan: :contact',
+        'action' => 'Open je profiel',
+    ],
+
     'social' => [
         'account' => ':provider-account: :email',
         'action' => 'Gekoppelde accounts bekijken',

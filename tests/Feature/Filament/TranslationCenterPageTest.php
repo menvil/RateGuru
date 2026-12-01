@@ -196,7 +196,7 @@ it('switches the target language on the server, keeping it in the URL', function
 
     expect($page->get('locale'))->toBe($second)
         ->and(livewireFragment($page, "//*[@role='row'][contains(@class, 'rg-admin-translation-row--head')]"))
-        ->toContain(e(config("locales.supported.{$second}.native")).' · '.$second);
+        ->toMatch('/>'.preg_quote(e(config("locales.supported.{$second}.native")), '/').'<\/bdi>\s*· '.$second.'/u');
 
     $attribute = collect((new ReflectionProperty(TranslationCenterPage::class, 'locale'))->getAttributes())->first()?->newInstance();
 
@@ -294,6 +294,27 @@ it('draws a row as the reference does: item, English and the target field with i
         ->toContain('Visitors see the English text')
         ->toContain('0 / 80')
         ->toContain('Save &amp; next');
+});
+
+it('writes a right-to-left language\'s field right to left, and every other left to right, in a line and a textarea alike', function () {
+    $rtl = rightToLeftLocales()[0];
+    $ltr = leftToRightTranslatedLocales()[0];
+    $category = Category::factory()->create(['slug' => 'dogs', 'name' => 'Dogs', 'is_active' => true]);
+    $group = RatingGroup::factory()->create(['description' => 'What is it like?', 'is_active' => true]);
+    $native = preg_quote(e(config("locales.supported.{$rtl}.native")), '/');
+
+    $page = translationCenter($rtl);
+    $line = (string) translationRow($page, "categories:{$category->id}:name");
+    $text = (string) translationRow($page, "rating_groups:{$group->id}:description");
+
+    expect($line)->toMatch('/<input[^>]*lang="'.$rtl.'"\s+dir="rtl"/')
+        ->and($text)->toMatch('/<textarea[^>]*lang="'.$rtl.'"\s+dir="rtl"/')
+        // The English beside it, and the screen around it, stay left to right; the language's name is read its own way.
+        ->and($line)->toContain('lang="en">Dogs</div>')
+        ->and($line)->toMatch("/<bdi lang=\"{$rtl}\" dir=\"rtl\"\\s*>{$native}<\\/bdi>\\s*· {$rtl}/u")
+        ->and((string) livewireFragment($page, "//*[@role='columnheader'][3]"))->toMatch("/<bdi lang=\"{$rtl}\" dir=\"rtl\"\\s*>{$native}<\\/bdi>\\s*· {$rtl}/u");
+
+    expect((string) translationRow(translationCenter($ltr), "categories:{$category->id}:name"))->toMatch('/<input[^>]*lang="'.$ltr.'"\s+dir="ltr"/');
 });
 
 it('opens a row on its stored translation, and a multiline unit in a textarea', function () {
@@ -606,6 +627,30 @@ it('reads one unit\'s context when the drawer opens, other languages as context 
             && str_contains($context['target'], " · {$target}")
             && array_column($context['others'], 'code') === [$other]
             && $context['others'][0]['text'] === 'Кучета');
+});
+
+it('gives each other language\'s translation in the drawer the way it is read, and so does what AI translate sends', function () {
+    $rtl = rightToLeftLocales()[0];
+    [$target, $ltr] = leftToRightTranslatedLocales();
+    $category = Category::factory()->create(['slug' => 'dogs', 'name' => 'Dogs', 'name_translations' => [$rtl => 'כלבים', $ltr => 'Hunde'], 'is_active' => true]);
+
+    $page = translationCenter($target);
+
+    $page
+        ->call('context', "categories:{$category->id}:name", $target)
+        ->assertReturned(function (array $context) use ($rtl, $ltr): bool {
+            $others = array_column($context['others'], 'dir', 'code');
+            $sent = array_column($context['ai']['others'], 'dir', 'code');
+
+            return $others[$rtl] === 'rtl' && $others[$ltr] === 'ltr'
+                && $sent[$rtl] === 'rtl' && $sent[$ltr] === 'ltr';
+        });
+
+    // The drawer the browser fills in, as the page draws it: both lists bind each text's language and direction.
+    $drawer = (string) livewireFragment($page, "//template[@x-if='context']");
+
+    expect(substr_count($drawer, 'x-bind:dir="other.dir"'))->toBe(2)
+        ->and(substr_count($drawer, 'x-bind:lang="other.code"'))->toBe(2);
 });
 
 it('has no context for a unit or a language that is not one now', function (Closure $arguments) {

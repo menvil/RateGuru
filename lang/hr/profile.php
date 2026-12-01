@@ -35,6 +35,7 @@ return [
         'title' => 'Podaci profila',
         'description' => 'Ažuriraj podatke profila svog računa i adresu e-pošte.',
         'email_unverified' => 'Tvoja adresa e-pošte nije potvrđena.',
+        'email_changed_meanwhile' => 'Tvoja adresa e-pošte promijenjena je u drugoj kartici ili sesiji. Ponovno učitaj stranicu da je vidiš prije spremanja.',
         'resend_verification' => 'Klikni ovdje za ponovno slanje e-poruke za potvrdu.',
         'verification_sent' => 'Nova poveznica za potvrdu poslana je na tvoju adresu e-pošte.',
     ],
@@ -77,5 +78,6 @@ return [
         'unavailable' => 'Prijava putem usluge :provider trenutačno je isključena.',
         'not_connected_error' => ':provider nije povezan s tvojim računom.',
         'last_method_error' => ':provider je jedini način prijave u tvoj račun. Najprije postavi lozinku ili poveži drugi račun.',
+        'confirm_email_first' => 'Za povezivanje Googlea ili Facebooka potvrdi svoju adresu e-pošte.',
     ],
 ];

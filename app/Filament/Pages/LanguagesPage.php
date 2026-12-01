@@ -54,7 +54,7 @@ use UnitEnum;
  * language against what is installed and what is offered now, because what
  * the browser sends is not a permission.
  *
- * @phpstan-type LanguageRow array{code: string, flag: string, label: string, native: string, enabled: bool, default: bool, reference: bool, catalog: TranslationCatalogReport, project: ProjectTranslationReport, missing: int, outdated: int, incomplete: bool, search: string, translate: ?string}
+ * @phpstan-type LanguageRow array{code: string, flag: string, label: string, native: string, direction: 'ltr'|'rtl', enabled: bool, default: bool, reference: bool, catalog: TranslationCatalogReport, project: ProjectTranslationReport, missing: int, outdated: int, incomplete: bool, search: string, translate: ?string}
  */
 final class LanguagesPage extends Page
 {
@@ -519,6 +519,7 @@ final class LanguagesPage extends Page
                 'flag' => $info['flag'],
                 'label' => $info['label'],
                 'native' => $info['native'],
+                'direction' => $locales->direction($code),
                 'enabled' => in_array($code, $enabled, true),
                 'default' => $locales->isDefault($code),
                 // What every other language is translated from.

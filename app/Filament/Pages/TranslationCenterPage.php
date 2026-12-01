@@ -73,7 +73,7 @@ use UnitEnum;
  * installed languages now; UpdateProjectTranslationAction is the final
  * safeguard for a write.
  *
- * @phpstan-type TargetLanguage array{code: string, label: string, native: string, flag: string, enabled: bool}
+ * @phpstan-type TargetLanguage array{code: string, label: string, native: string, flag: string, direction: 'ltr'|'rtl', enabled: bool}
  */
 final class TranslationCenterPage extends Page
 {
@@ -357,7 +357,7 @@ final class TranslationCenterPage extends Page
             $text = $found->translation($code);
 
             if ($code !== $target['code'] && $text !== null) {
-                $others[] = ['code' => $code, 'flag' => $language['flag'], 'label' => "{$language['label']} — {$language['native']}", 'text' => $text];
+                $others[] = ['code' => $code, 'dir' => $language['direction'], 'flag' => $language['flag'], 'label' => "{$language['label']} — {$language['native']}", 'text' => $text];
             }
         }
 
@@ -405,7 +405,7 @@ final class TranslationCenterPage extends Page
         $supplied = [];
 
         foreach ($item->existingTranslations as $code => $text) {
-            $supplied[] = ['code' => $code, 'flag' => $languages->flag($code), 'label' => "{$languages->label($code)} — {$languages->nativeLabel($code)}", 'text' => $text];
+            $supplied[] = ['code' => $code, 'dir' => $languages->direction($code), 'flag' => $languages->flag($code), 'label' => "{$languages->label($code)} — {$languages->nativeLabel($code)}", 'text' => $text];
         }
 
         $stored = count(array_filter(
@@ -448,6 +448,8 @@ final class TranslationCenterPage extends Page
                     'label' => $info['label'],
                     'native' => $info['native'],
                     'flag' => $info['flag'],
+                    // Its field, and its text wherever it is shown, are written and read this way.
+                    'direction' => $locales->direction($code),
                     'enabled' => in_array($code, $enabled, true),
                 ];
             }

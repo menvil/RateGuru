@@ -35,6 +35,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -215,6 +216,11 @@ final class UploadPostForm extends Component
             // answered with "could not fetch".
             $this->validateOnly('importedImageUrl');
 
+            // The rest of the form before anything is fetched: a post refused
+            // for its title or tags costs no download and no read counted
+            // against the import limit. The picture is the link's to bring.
+            $this->validate(Arr::except($this->rules(), ['image', 'video']));
+
             try {
                 // What the link brings — a picture now, or a video once the
                 // post exists — and where it came from, decided by the Action.
@@ -226,8 +232,9 @@ final class UploadPostForm extends Component
                 // The link its preview read is taken as it came to, once:
                 // neither read twice nor counted twice against the import
                 // limit, though a site blocked since is blocked for it too.
-                // A submit that fails after it — a missing title — reads it
-                // again, counted, on the next try.
+                // A submit that fails after it reads it again, counted, on
+                // the next try; one the form refuses — a missing title — is
+                // refused above, before it is taken.
                 $cached = trim((string) $this->importedImageUrl) === $this->previewedLink && $this->previewedResolution !== null
                     ? ResolvedMediaLink::fromArray($this->previewedResolution)
                     : null;

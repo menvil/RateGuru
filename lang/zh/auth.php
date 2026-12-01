@@ -56,6 +56,14 @@ return [
         'action' => '确认',
     ],
 
+    'confirm_identity' => [
+        'intro' => '为了您的安全，请确认是您本人：使用与您的个人资料关联的账号重新登录。',
+        'continue_with' => '使用 :provider 继续',
+        'mismatch' => '该 :provider 账号不是与您的个人资料关联的账号。',
+        'no_method' => '您的账号没有密码，目前也没有可用的登录方式。请先设置密码——我们会通过电子邮件向您发送链接。',
+        'confirmed' => '已确认。现在可以继续了。',
+    ],
+
     'verify_email' => [
         'intro' => '感谢注册！开始使用之前，请点击我们刚刚发送到您邮箱的链接，验证您的电子邮箱地址。如果您没有收到邮件，我们很乐意再发送一封。',
         'link_sent' => '新的确认链接已发送到您当前的电子邮箱地址。',
@@ -83,5 +91,6 @@ return [
         'provider_already_linked' => '您的账号已关联到另一个 :provider 账号。',
         'pending_link' => '此电子邮箱地址已注册账号。请使用之前的方式登录（使用密码或其他社交账号），您的 :provider 账号将自动关联。',
         'password_removed' => '您的电子邮箱已通过 :provider 验证。此前为该电子邮箱地址设置的密码已被移除——您可以在个人资料中设置新密码。',
+        'address_unconfirmed' => '请先确认您的电子邮箱地址，然后再关联 :provider。',
     ],
 ];

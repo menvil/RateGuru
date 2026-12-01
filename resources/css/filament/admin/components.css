@@ -4946,6 +4946,19 @@
         color: var(--rg-admin-text-secondary);
     }
 
+    /*
+     * A name or a translation in a right-to-left language, in one of the
+     * administration's left-to-right lists: read right to left, cut at its
+     * own end, but kept to the list's left edge like every other row, so a
+     * column of names stays straight.
+     */
+    .rg-admin-languages__names [dir="rtl"],
+    .rg-admin-rating-group__language-name[dir="rtl"],
+    .rg-admin-taxonomy__translation-language[dir="rtl"],
+    .rg-admin-taxonomy__translation-value[dir="rtl"] {
+        text-align: left;
+    }
+
     .rg-admin-taxonomy__translation-value {
         flex: 1;
         min-width: 0;
@@ -10036,6 +10049,12 @@
         font-size: var(--rg-admin-text-micro);
         line-height: var(--rg-admin-leading-micro);
         color: var(--rg-admin-text-tertiary);
+    }
+
+    /* The English hint in an empty right-to-left field reads, and sits, as the English around it does. */
+    .rg-admin-translation-row [dir="rtl"]::placeholder {
+        direction: ltr;
+        text-align: left;
     }
 
     .rg-admin-translation-context__other-translation {

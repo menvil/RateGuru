@@ -35,6 +35,7 @@ return [
         'title' => 'Profiilin tiedot',
         'description' => 'Päivitä tilisi profiilitiedot ja sähköpostiosoite.',
         'email_unverified' => 'Sähköpostiosoitettasi ei ole vahvistettu.',
+        'email_changed_meanwhile' => 'Sähköpostiosoitteesi vaihdettiin toisessa välilehdessä tai istunnossa. Lataa sivu uudelleen nähdäksesi sen ennen tallentamista.',
         'resend_verification' => 'Lähetä vahvistusviesti uudelleen napsauttamalla tästä.',
         'verification_sent' => 'Uusi vahvistuslinkki on lähetetty sähköpostiosoitteeseesi.',
     ],
@@ -77,5 +78,6 @@ return [
         'unavailable' => 'Kirjautuminen :provider-tilillä on tällä hetkellä poistettu käytöstä.',
         'not_connected_error' => ':provider-tiliä ei ole yhdistetty tiliisi.',
         'last_method_error' => ':provider-tili on ainoa tapa kirjautua tilillesi. Aseta ensin salasana tai yhdistä toinen tili.',
+        'confirm_email_first' => 'Vahvista sähköpostiosoitteesi, jotta voit yhdistää Googlen tai Facebookin.',
     ],
 ];

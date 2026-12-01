@@ -4,17 +4,21 @@ namespace App\Filament\Resources\StudioPlans\Concerns;
 
 use App\Actions\Import\ImportFromUrlAction;
 use App\Actions\Import\StoreImportedImageAction;
+use App\Actions\Moderation\RateMediaContentAction;
 use App\Actions\Studio\RemoveStudioPlanImageAction;
 use App\Actions\Studio\RequestStudioImageAnalysisAction;
 use App\Actions\Studio\SetStudioPlanImageAction;
 use App\Data\Studio\StudioPlanData;
+use App\Enums\ContentRating;
 use App\Enums\ContentRatingSource;
 use App\Enums\ImageInputSource;
 use App\Enums\StudioPlanApprovalProblem;
 use App\Enums\StudioPlanPublicationMode;
+use App\Enums\StudioPlanStatus;
 use App\Exceptions\Import\ImportDomainBlockedException;
 use App\Exceptions\Import\UnsafeImportUrlException;
 use App\Exceptions\Import\UrlImportDisabledException;
+use App\Exceptions\Moderation\CannotModeratePostException;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
 use App\Exceptions\Studio\CannotRequestStudioImageAnalysisException;
 use App\Filament\Resources\StudioPlans\StudioActionPlan;
@@ -461,6 +465,47 @@ trait EditsStudioPlan
         $this->replacedPhoto = null;
         $this->dispatch('rg-studio-photo-kept', saved: false);
         $this->toast('Photo removed from this draft', 'info');
+    }
+
+    /**
+     * The administrator's word on whether the draft's photo is SFW or NSFW:
+     * set on the photo, and on the post made from it, and never changed by
+     * the classifiers after.
+     */
+    public function setPhotoContentRating(mixed $rating, mixed $photoId): void
+    {
+        $rating = is_string($rating) ? ContentRating::tryFrom($rating) : null;
+        $plan = $this->planId !== 0 ? StudioPlan::query()->find($this->planId) : null;
+
+        if ($plan === null || ! in_array($rating, ContentRating::moderatorChoices(), true)) {
+            return;
+        }
+
+        // The photo the editor showed, on a plan still being drafted: one
+        // replaced meanwhile, or a plan already approved or run, is not rated
+        // unseen — a post made from it would take the rating with no one
+        // having looked.
+        if ($plan->status !== StudioPlanStatus::Draft || $plan->image_asset_id === null || ! is_numeric($photoId) || (int) $photoId !== $plan->image_asset_id) {
+            $this->toast('The photo changed meanwhile, so nothing was rated.', 'error');
+
+            return;
+        }
+
+        if (! $this->admin()->can('manage-studio-plans')) {
+            $this->toast('You may not rate this photo.', 'error');
+
+            return;
+        }
+
+        try {
+            app(RateMediaContentAction::class)->handle($this->admin(), $plan->imageAsset, $rating);
+        } catch (CannotModeratePostException) {
+            $this->toast('You may not rate this photo.', 'error');
+
+            return;
+        }
+
+        $this->toast('Photo marked '.$rating->label());
     }
 
     /**
@@ -1139,7 +1184,7 @@ trait EditsStudioPlan
      * The plan's photo as the editor shows it, with what it is — its size,
      * type and content rating; none while the plan has none.
      *
-     * @return array{url: ?string, name: ?string, details: list<string>}|null
+     * @return array{url: ?string, name: ?string, details: list<string>, rating: string, ratedByModerator: bool}|null
      */
     private function photoDetails(?MediaAsset $saved): ?array
     {
@@ -1156,6 +1201,8 @@ trait EditsStudioPlan
                 $saved->mime_type,
                 $saved->content_rating->label().($saved->content_rating_source === ContentRatingSource::Moderator ? ' by a moderator' : ''),
             ])),
+            'rating' => $saved->content_rating->value,
+            'ratedByModerator' => $saved->content_rating_source === ContentRatingSource::Moderator,
         ];
     }
 

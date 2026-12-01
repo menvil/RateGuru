@@ -56,6 +56,14 @@ return [
         'action' => 'Kinnita',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Sinu turvalisuse huvides kinnita, et see oled sina: logi uuesti sisse kontoga, mis on sinu profiiliga ühendatud.',
+        'continue_with' => 'Jätka teenusega :provider',
+        'mismatch' => 'See :provider konto ei ole see, mis on sinu profiiliga ühendatud.',
+        'no_method' => 'Sinu kontol pole parooli ega sisselogimisviisi, mis praegu töötaks. Määra esmalt parool — saadame sulle lingi e-postiga.',
+        'confirmed' => 'Kinnitatud. Võid nüüd jätkata.',
+    ],
+
     'verify_email' => [
         'intro' => 'Täname registreerumast! Enne alustamist kinnita palun oma e-posti aadress, klõpsates lingil, mille sulle just e-postiga saatsime. Kui sa e-kirja ei saanud, saadame meelsasti uue.',
         'link_sent' => 'Sinu praegusele e-posti aadressile saadeti uus kinnituslink.',
@@ -83,5 +91,6 @@ return [
         'provider_already_linked' => 'Sinu konto on juba ühendatud teise :provider kontoga.',
         'pending_link' => 'Selle e-posti aadressiga konto on juba olemas. Logi sisse samamoodi nagu varem — parooliga või mõne teise sotsiaalmeedia kontoga — ja sinu :provider konto ühendatakse automaatselt.',
         'password_removed' => 'Sinu e-post on kinnitatud teenuse :provider kaudu. Sellele e-posti aadressile varem määratud parool eemaldati — uue saad määrata oma profiilis.',
+        'address_unconfirmed' => 'Kinnita esmalt oma e-posti aadress ja seejärel ühenda :provider.',
     ],
 ];

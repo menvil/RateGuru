@@ -237,21 +237,18 @@ it('trusts Google for a Workspace address with an email_verified claim and a dom
     expect(User::query()->where('email', 'me@corp.example')->sole()->email_verified_at)->not->toBeNull();
 });
 
-it('trusts Google for any address it reports as confirmed', function (array $claims) {
+it('trusts Google for a confirmed address only where it runs the mailbox: a Workspace domain', function () {
     Notification::fake();
-    Socialite::fake('google', fakeSocialiteUser(array_merge(['email' => 'me@outlook.example'], $claims)));
+    Socialite::fake('google', fakeSocialiteUser(['email' => 'me@outlook.example', 'email_verified' => true, 'hd' => 'outlook.example']));
 
     $this->get(socialCallbackUrl('google'));
 
     $user = User::query()->where('email', 'me@outlook.example')->sole();
     expect($user->email_verified_at)->not->toBeNull();
     Notification::assertNotSentTo($user, VerifyEmail::class);
-})->with([
-    'confirmed, no Workspace domain' => [['email_verified' => true]],
-    'confirmed on a Workspace domain' => [['email_verified' => true, 'hd' => 'outlook.example']],
-]);
+});
 
-it('does not trust Google for an address it has not confirmed', function (array $claims) {
+it('does not trust Google for an address it has not confirmed, or confirmed without running its mailbox', function (array $claims) {
     Notification::fake();
     Socialite::fake('google', fakeSocialiteUser(array_merge(['email' => 'me@outlook.example'], $claims)));
 
@@ -265,6 +262,12 @@ it('does not trust Google for an address it has not confirmed', function (array 
     'explicitly unconfirmed' => [['email_verified' => false]],
     'a domain without a confirmation' => [['hd' => 'outlook.example']],
     'confirmed as a string' => [['email_verified' => 'true', 'hd' => 'outlook.example']],
+    // A Google account made on someone else's mailbox: confirmed once, with a
+    // code, when it was made — and kept by whoever made it after the mailbox
+    // passed to somebody else.
+    'confirmed, no Workspace domain' => [['email_verified' => true]],
+    'confirmed, with an empty Workspace domain' => [['email_verified' => true, 'hd' => ' ']],
+    'confirmed, with a malformed Workspace domain' => [['email_verified' => true, 'hd' => ['outlook.example']]],
 ]);
 
 it('trusts the address Facebook reports, because Facebook confirms it before reporting it', function () {

@@ -35,6 +35,7 @@ return [
         'title' => 'Profilinformation',
         'description' => 'Uppdatera profilinformationen och e-postadressen för ditt konto.',
         'email_unverified' => 'Din e-postadress är inte bekräftad.',
+        'email_changed_meanwhile' => 'Din e-postadress ändrades i en annan flik eller session. Läs in sidan igen för att se den innan du sparar.',
         'resend_verification' => 'Klicka här för att skicka bekräftelsemejlet igen.',
         'verification_sent' => 'En ny bekräftelselänk har skickats till din e-postadress.',
     ],
@@ -77,5 +78,6 @@ return [
         'unavailable' => 'Inloggning med :provider är avstängd just nu.',
         'not_connected_error' => ':provider är inte kopplat till ditt konto.',
         'last_method_error' => ':provider är det enda sättet att logga in på ditt konto. Ange ett lösenord eller koppla ett annat konto först.',
+        'confirm_email_first' => 'Bekräfta din e-postadress för att koppla Google eller Facebook.',
     ],
 ];

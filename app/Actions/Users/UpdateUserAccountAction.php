@@ -9,15 +9,18 @@ use App\Enums\UserRole;
 use App\Exceptions\Moderation\CannotModerateUserException;
 use App\Exceptions\Users\CannotUpdateUserAccountException;
 use App\Models\User;
+use App\Support\Auth\SessionGeneration;
 use App\Support\Database\UniqueColumnViolation;
 use Illuminate\Contracts\Hashing\Hasher;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use SensitiveParameter;
 
 /**
  * An administrator's edit of someone's account: their name, username and
- * email address, their role, whether they are trusted, and a new password.
+ * email address, their role, whether they are trusted, and a new password,
+ * which signs the account out everywhere.
  * Never their lifecycle status — that moves only through the moderation
  * actions, which log it.
  *
@@ -110,8 +113,15 @@ final class UpdateUserAccountAction
                 $locked->email_verified_at = null;
             }
 
+            // A new password is how an administrator puts a stolen account
+            // back in its owner's hands, so like a reset it ends everything
+            // the old one opened: every session and "remember me".
             if (filled($changes['password'] ?? null)) {
-                $locked->password = app(Hasher::class)->make((string) $changes['password']);
+                $locked->forceFill([
+                    'password' => app(Hasher::class)->make((string) $changes['password']),
+                    'remember_token' => Str::random(60),
+                    'session_generation' => SessionGeneration::next(),
+                ]);
             }
 
             $locked->save();

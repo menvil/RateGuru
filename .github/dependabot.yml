@@ -27,8 +27,12 @@ updates:
           - minor
           - patch
 
+  # The workflows, and the composite actions they run, which pin actions of
+  # their own: without them listed their pins fall behind the workflows'.
   - package-ecosystem: github-actions
-    directory: /
+    directories:
+      - /
+      - /.github/actions/*
     schedule:
       interval: weekly
       day: monday

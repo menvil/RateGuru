@@ -105,7 +105,7 @@ it('writes the emails in the recipient\'s language', function () {
     SocialAccount::factory()->for($user)->google()->create(['provider_email' => 'ivan.personal@gmail.com']);
     SocialAccount::factory()->for($user)->facebook()->create();
 
-    $this->actingAs($user)->delete(route('profile.connected-accounts.destroy', ['provider' => 'google']));
+    $this->actingAs($user)->withSession(recentlyConfirmedSession())->delete(route('profile.connected-accounts.destroy', ['provider' => 'google']));
 
     Notification::assertSentTo(
         $user,

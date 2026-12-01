@@ -16,6 +16,17 @@ enum ContentRating: string
     case Sfw = 'sfw';
     case Nsfw = 'nsfw';
 
+    /**
+     * The ratings a moderator gives: a picture is SFW or NSFW, never left
+     * unknown by a person.
+     *
+     * @return list<self>
+     */
+    public static function moderatorChoices(): array
+    {
+        return [self::Sfw, self::Nsfw];
+    }
+
     /** How the admin and Content Studio name it. */
     public function label(): string
     {

@@ -7,7 +7,7 @@
 // parts of the current address: on the press that wire:navigate acts on
 // (mousedown, Enter) and on the click a new tab or a programmatic click uses.
 // Only the parts the feed reads are kept, never an empty one or the page.
-var RG_FEED_PARTS = ['search', 'tag', 'category', 'ratings', 'sort', 'feed']
+var RG_FEED_PARTS = ['search', 'tag', 'category', 'ratings', 'sort', 'feed', 'mode']
 
 function rgFeedPartOf(key) {
     return key.split('[')[0]

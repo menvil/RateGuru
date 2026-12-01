@@ -3,7 +3,8 @@
      * The context of one unit (OVL-02): where the text appears, its English
      * reference, its constraints and the other languages that already
      * translate it, read for this unit alone when the drawer opens. Other
-     * languages are read-only here; each is edited by choosing it as the
+     * languages are read-only here, each written its own way, right to left
+     * for one read so; each is edited by choosing it as the
      * target language. They are what AI translate passes along as context,
      * never a source: English is.
      *
@@ -93,7 +94,7 @@
                         <span class="rg-admin-translation-context__flag" aria-hidden="true" x-text="other.flag"></span>
                         <span class="rg-admin-translation-context__other-text">
                             <span class="rg-admin-translation-context__other-language" x-text="other.label"></span>
-                            <span class="rg-admin-translation-context__other-translation" x-bind:lang="other.code" x-text="other.text"></span>
+                            <span class="rg-admin-translation-context__other-translation" x-bind:lang="other.code" x-bind:dir="other.dir" x-text="other.text"></span>
                         </span>
                     </li>
                 </template>
@@ -148,7 +149,7 @@
                                     <template x-for="other in context.ai.others" x-bind:key="other.code">
                                         <li>
                                             <span class="rg-admin-translation-context__payload-language" x-text="other.label + ' · context only'"></span>
-                                            <span x-bind:lang="other.code" x-text="other.text"></span>
+                                            <span x-bind:lang="other.code" x-bind:dir="other.dir" x-text="other.text"></span>
                                         </li>
                                     </template>
                                 </ul>

@@ -3,9 +3,12 @@
 use App\Actions\Import\StoreImportedImageAction;
 use App\Actions\Studio\UpdateStudioPlanAction;
 use App\Data\Studio\StudioPlanData;
+use App\Enums\ContentRating;
+use App\Enums\ContentRatingSource;
 use App\Enums\MediaKind;
 use App\Enums\MediaVariantName;
 use App\Enums\StudioImageAnalysisStatus;
+use App\Enums\StudioPlanStatus;
 use App\Filament\Resources\StudioPlans\Pages\EditStudioPlan;
 use App\Jobs\GenerateMediaVariantsJob;
 use App\Jobs\Studio\AnalyzeStudioPlanImageJob;
@@ -278,6 +281,35 @@ it('keeps another administrator\'s saved texts when a photo comes from an editor
 
     expect($plan->fresh())->title->toBe('Theirs')->image_asset_id->toBeNull()->lock_version->toBe(2);
 });
+
+it('lets the administrator mark the draft\'s photo SFW or NSFW, over the classifiers', function () {
+    $plan = StudioPlan::factory()->create();
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->upload('photo', [UploadedFile::fake()->image('photo.jpg', 64, 64)]);
+
+    $page->assertSeeHtml('data-testid="studio-photo-rate-nsfw"')
+        ->call('setPhotoContentRating', 'nsfw', $plan->fresh()->image_asset_id)
+        ->assertSee('NSFW by a moderator')
+        ->assertDontSeeHtml('data-testid="studio-photo-rate-nsfw"')
+        ->assertSeeHtml('data-testid="studio-photo-rate-sfw"');
+
+    expect($plan->fresh()->imageAsset)
+        ->content_rating->toBe(ContentRating::Nsfw)
+        ->content_rating_source->toBe(ContentRatingSource::Moderator);
+});
+
+it('rates no photo but the one the editor showed, on a plan still being drafted', function (Closure $meanwhile) {
+    $plan = StudioPlan::factory()->create();
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->upload('photo', [UploadedFile::fake()->image('photo.jpg', 64, 64)]);
+    $shown = $plan->fresh()->image_asset_id;
+    $meanwhile($plan->fresh());
+
+    $page->call('setPhotoContentRating', 'nsfw', $shown)->assertDispatched('rg-admin-toast');
+
+    expect(MediaAsset::query()->whereKey($shown)->value('content_rating'))->toBe(ContentRating::Unknown);
+})->with([
+    'another photo put in' => [fn (StudioPlan $plan) => $plan->forceFill(['image_asset_id' => MediaAsset::factory()->create()->id])->save()],
+    'the plan approved' => [fn (StudioPlan $plan) => $plan->forceFill(['status' => StudioPlanStatus::Approved])->save()],
+]);
 
 it('takes the photo off at once, releasing it to the media lifecycle', function () {
     configureStudioImageAnalysis();

@@ -31,8 +31,9 @@ use Illuminate\Testing\TestResponse;
 
 /**
  * A paid click is recorded when its page is asked for, before anything is
- * drawn: on any page of the site, before the guest-viewing check sends the
- * visitor to sign in, once per network click id; and a page without rg_src
+ * drawn: on any landing page of the site — never a reset or confirmation
+ * link — before the guest-viewing check sends the visitor to sign in, once
+ * per network click id; and a page without rg_src
  * that is no game costs nothing. While Record site visits is on too, the
  * site's own pages carry their unpaid arrival as a game page does, by the
  * channel they were reached through; the administration, a game's preview,
@@ -497,6 +498,26 @@ it('draws the page whatever goes wrong while recording the click', function () {
     clickOn('/games/'.$this->slug.'?rg_src=exo&cid=tag-11')->assertOk();
 
     expect(TrafficVisit::query()->count())->toBe(0);
+});
+
+it('records no paid click on a page that is no landing — a password reset, a confirmation link — whatever its address carries', function (Closure $url) {
+    $user = User::factory()->unverified()->create();
+
+    clickOn($url($user));
+
+    expect(TrafficVisit::query()->count())->toBe(0);
+})->with([
+    'a password-reset link' => [fn (User $user): string => route('password.reset', ['token' => 'a-reset-token', 'email' => $user->email, 'rg_src' => 'exo', 'cid' => 'tag-9'], false)],
+    'the reset-link request' => [fn (User $user): string => route('password.request', ['rg_src' => 'exo', 'cid' => 'tag-9'], false)],
+]);
+
+it('tells Check a link the pages a paid click lands on, as it records them', function () {
+    expect(CaptureTrafficArrival::takesPaidClickAt('/games/'.$this->slug))->toBeTrue()
+        ->and(CaptureTrafficArrival::takesPaidClickAt('/'))->toBeTrue()
+        ->and(CaptureTrafficArrival::takesPaidClickAt(route('posts.show', Post::factory()->published()->create(), false)))->toBeTrue()
+        ->and(CaptureTrafficArrival::takesPaidClickAt(route('password.reset', ['token' => 'a-reset-token'], false)))->toBeFalse()
+        ->and(CaptureTrafficArrival::takesPaidClickAt(route('password.request', [], false)))->toBeFalse()
+        ->and(CaptureTrafficArrival::takesPaidClickAt('/no-such-page'))->toBeFalse();
 });
 
 it('records nothing for a HEAD request', function () {

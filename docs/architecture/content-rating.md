@@ -38,8 +38,8 @@ The post's rating is its media's, kept in step:
 - a post made later takes its asset's rating when it is made;
 - a post whose asset is gone keeps the rating it had.
 
-The index the SFW mode's filter needs comes with that filter: built
-concurrently, and shaped by its query.
+Feeds and profiles show posts by their rating (see "Viewing by rating"),
+through partial indexes shaped by those queries.
 
 ## Every classifier's answer
 
@@ -74,7 +74,8 @@ provider calls things:
   on this site's own pictures, where almost everything is close to it.
 
 `MediaClassificationRecorder` runs one classifier on one asset and records
-its answer or its failure. It never changes the asset's rating.
+its answer or its failure. It never changes the asset's rating: the job
+does, from the active classifiers' answers (see "Deciding a rating").
 
 - **Scores:** only the project's categories are kept, each a finite score in
   0..1. Read a score as a number: JSON gives 1.0 back as 1.
@@ -165,8 +166,12 @@ answer never matches.
 
 **Media stored before a classifier was configured:** `php artisan
 media:classify --limit=N` queues it, newest first, for every configured
-classifier that has not answered for it yet. Use it, for example, to try a
-classifier in shadow mode on real uploads.
+classifier that has not answered for it yet. Use it, for example, to rate
+the media uploaded before the classifiers were turned on.
+- `--unrated` queues as well every asset that has no rating although every
+  classifier has answered for it, for example answers recorded in shadow
+  mode before the classifiers were made active. Its job asks no one and
+  rates it from the answers it has.
 - An asset a classifier failed on counts as answered unless
   `--retry-failed` is given. Then the command clears those failures (the
   configured classifiers' own, at their model version, on the assets it
@@ -181,10 +186,13 @@ classifier in shadow mode on real uploads.
 (`omni-moderation-2024-09-26`, free) about every photo and every video or GIF
 frame. The model is a dated one, not the `-latest` alias, because answers are
 looked up by model version: a new model is a deliberate change in
-`config/media.php`, and assets are asked again under it. It is on wherever `MEDIA_CLASSIFICATION_OPENAI_API_KEY` is set, and
-only there, in shadow mode: it records its scores and decides no rating.
-With the key set, every new upload is shown to OpenAI, so the privacy policy
-has to say so before it is set on production.
+`config/media.php`, and assets are asked again under it.
+
+It is on wherever `MEDIA_CLASSIFICATION_OPENAI_API_KEY` is set, and only
+there. It is active and cascades after NudeNet: only what NudeNet did not
+find NSFW is shown to it (see "Deciding a rating"). With the key set, those
+uploads are shown to OpenAI, so the privacy policy has to say so before it is
+set on production.
 
 - **What is sent:** each frame in a request of its own, as a base64 JPEG and
   never a link, with the classifier's own key (`media.classification.openai`).
@@ -202,15 +210,123 @@ has to say so before it is set on production.
   - Any other answer, a connection that fails, or a body without a `sexual`
     score ends the run as a failed answer. Its reason names no file and holds
     no key.
-  - Every frame of one asset together gets five minutes, well inside the
-    job's fifteen. Each request waits no longer than the time left, a retry
+  - Every frame of one asset together gets four minutes. With the wait for
+    another run (two minutes), the frames' five and NudeNet's two, that is
+    inside the job's fifteen. Each request waits no longer than the time left, a retry
     is made only while it fits, and an answer that comes later is not taken.
 - **No redirects:** one would carry the key somewhere nobody configured.
 
 On the project's labelled set (1,375 photos, 2026-11-30) its score caught 95%
 of NSFW from 0.90 up. It also flagged 7% of lingerie and 62% of implied
 nudity, so on its own it draws the line too wide for this site. A model run
-on the host, NudeNet, is to decide with it.
+on the host, NudeNet (below), is to decide with it.
+
+## NudeNet
+
+`NudeNetClassifier` runs NudeNet's 640m model on the host, through the
+launcher `install-bootstrap-runtime` installs
+(`/usr/local/bin/rateguru-nudenet`; see the bootstrap runbook). It is on
+wherever that launcher is installed, and only there, active and first; never
+under the test suite, which stands in for it. The
+configuration is cached when a release is deployed, so a host given NudeNet
+after that uses it from its next deploy. Nothing leaves the host.
+
+- **How it runs:** once per asset, with every frame's file, as a media tool
+  (`MediaTool::NudeNet`), within `media.classification.nudenet.timeout`
+  (120 s). It answers, per frame, the highest score of each body-part class
+  it found.
+- **What is kept:**
+  - `breast_exposed`, `genitals_exposed` (the anus with the genitals) and
+    `buttocks_exposed`: the exposed parts it names. Buttocks are SFW by the
+    line, kept for tuning;
+  - nothing for sexual activity or sex toys, which it does not see;
+  - for a video, each frame's scores, and as the asset's score in each
+    category the second-highest frame's, or its only frame's for a video
+    of one frame;
+  - in `raw`, every class it found in every frame, while that answer is at
+    most 16,384 bytes; past that the recorder keeps only that it was cut and
+    its size, and the categories and each frame's scores stay as above.
+- **What it refuses:** an answer that is not one JSON object of classes and
+  numbers per frame, in a list — an object where the list goes, a class that
+  is not a name, a score that is not a number — is a failed answer, never a
+  frame that found nothing.
+- **When it fails:** it could not be started, did not answer in time, was
+  stopped, could not read a frame, or answered something other than one
+  score set per frame. Each is a failed answer whose reason names no file;
+  what NudeNet printed is never quoted.
+
+On the project's labelled set it caught 95% of NSFW from a breast or genitals
+score of 0.2, flagging 4% of SFW: lingerie, swimwear and implied nudity, which
+OpenAI's score flags, it mostly left alone. Together, NudeNet at 0.45 or
+OpenAI at 0.95 caught 95% while flagging 3%.
+
+## Deciding a rating
+
+The active classifiers decide an asset's rating
+(`App\Services\Media\Classification\ContentRatingDecider`), by the
+thresholds in `media.classification.nsfw_thresholds`: per classifier, the
+categories and the score from which its answer makes a picture NSFW.
+
+| Classifier | NSFW from |
+|---|---|
+| `nudenet` | `breast_exposed` or `genitals_exposed` 0.45 |
+| `openai-moderation` | `sexual` 0.95 |
+
+On the project's labelled set (1,375 photos, reviewed by the owner,
+2026-11-30) these caught 95% of NSFW and flagged 3% of SFW.
+
+- **NSFW** as soon as one answer meets one of its classifier's thresholds.
+- **SFW** once every active classifier has answered and none met one.
+- **No decision** while one has not answered, or failed, and none met one: the
+  rating stays as it is, and the asset stays unrated until a retry answers.
+- An answer is the classifier's latest at its model version, whatever mode it
+  was given in: one recorded in shadow mode counts like an active one.
+- A classifier in shadow mode never decides.
+
+**The cascade:** the classifiers are asked in the configured order, NudeNet
+first. A classifier configured with `'cascade' => true` (OpenAI's) is not
+asked once the active ones before it made the asset NSFW, and it does not
+count as still to answer, so no job is queued for it. Only what NudeNet did
+not find NSFW is sent out.
+
+**Setting it** (`App\Actions\Media\SetMediaContentRatingAction`): the job,
+after every run, sets the decided rating on the asset (with the deciding
+answers' highest score per category in `content_scores`, `auto` as its
+source and the time) and on every post showing it, deleted ones included, in
+one transaction. A rating a moderator set is never changed by the
+classifiers. A moderator's rating replaces anyone's.
+
+**A post made from a stored photo** (Content Studio's) takes the photo's
+rating when it is made, under the same lock that keeps the photo from being
+rated between.
+
+## Viewing by rating
+
+A feed (home, a tag, a category, a search, Following) shows the posts of one
+content mode (`App\Enums\FeedContentMode`):
+
+| Mode | Shows |
+|---|---|
+| `nsfw` | posts rated NSFW, and those not rated yet: a doubtful case is NSFW |
+| `sfw` | posts rated SFW only |
+| `all` | every post |
+
+- **The default** is `feed.content_mode` (`nsfw`).
+- **Another mode:** a page asks for it with `?mode=all`, `?mode=sfw` or
+  `?mode=nsfw`. Anything else is the default.
+- **The feed keeps the mode** on its own links: the sidebar's sorts,
+  categories, tags and Following (`FeedAddress`), the chip that removes a tag,
+  and the tag and category links inside posts (`feed-links.js`). It applies
+  the mode to its pages, its strong posts from other languages and their
+  candidates, and the hot floor. Links that leave the feed, to a post or a
+  profile, do not carry it yet; a member's or visitor's own setting is to
+  come.
+- **A member's own posts** are never hidden from them in the feed.
+- **A profile** shows every post of its author, whatever the mode.
+- **Indexes:** on PostgreSQL each narrowing mode has a partial index of its
+  published posts (`content_rating = 'sfw'` and `<> 'sfw'`), in the newest
+  feed's order, built concurrently so posts are written to meanwhile.
+  Elsewhere there is one index by status, rating and date.
 
 ## Where it shows
 
@@ -218,5 +334,19 @@ on the host, NudeNet, is to decide with it.
   a badge, and each classifier's latest answer on one line. A shadow
   classifier is marked as such; the line gives its three strongest categories
   from 0.05 up, or that it failed.
+  - Beside the badge, *Mark SFW* and *Mark NSFW*, for whoever may moderate
+    posts (`PostPolicy::rateContent`). The one a moderator already gave is
+    not offered again.
+  - A moderator's rating (`RateMediaContentAction`: SFW or NSFW only, from
+    whoever may moderate content) is set on the post's media and every post
+    showing it (`SetMediaContentRatingAction`, source `moderator`), and the
+    classifiers never change it. The moderation log keeps who gave it and
+    what the rating was before.
 - **Content Studio's photo details:** the rating beside the photo's size and
   type, with no query of its own.
+  - *Mark SFW* and *Mark NSFW* there set the administrator's rating on the
+    draft's photo, as a moderator's, through the same action. Only the photo
+    the editor showed, on a plan still a Draft, is rated. The post made from
+    it takes the rating.
+
+Authors never see a rating or these controls: for them nothing changes.

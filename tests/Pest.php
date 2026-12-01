@@ -128,6 +128,7 @@ use App\Support\Analytics\AnalyticsFilter;
 use App\Support\Analytics\AnalyticsPeriod;
 use App\Support\Analytics\AnalyticsSource;
 use App\Support\Analytics\CampaignKey;
+use App\Support\Auth\RecentConfirmation;
 use App\Support\Auth\RegistrationFormStamp;
 use App\Support\Games\Flow\FlowStepDraft;
 use App\Support\Games\Flow\GameFlowValidator;
@@ -183,6 +184,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -203,6 +205,9 @@ use Sentry\State\HubInterface as SentryHubInterface;
 use Sentry\Transport\Result as SentryTransportResult;
 use Sentry\Transport\ResultStatus as SentryResultStatus;
 use Sentry\Transport\TransportInterface as SentryTransportInterface;
+use Symfony\Component\Mailer\Exception\TransportException;
+use Symfony\Component\Mailer\SentMessage;
+use Symfony\Component\Mailer\Transport\AbstractTransport;
 use Symfony\Component\Process\Process;
 use Symfony\Component\Yaml\Yaml;
 use Tests\TestCase;
@@ -1170,15 +1175,23 @@ function seedFeedFilterGroups(): void
  * Distinct marker colors in each corner: TL=red, TR=green, BL=blue,
  * BR=white — lets orientation tests assert on physical pixel positions, not
  * just reported dimensions.
+ *
+ * Each color fills its whole quarter of the picture, not one pixel: a JPEG
+ * encoder smears a lone pixel into its neighbours, and how far depends on the
+ * build of the codec, so a single red pixel read back as red on one machine
+ * and as something else on another. A quarter of one color reads back as that
+ * color at its corner whatever the codec.
  */
 function makeMarkerImage(int $width, int $height): GdImage
 {
     $im = imagecreatetruecolor($width, $height);
-    imagefill($im, 0, 0, imagecolorallocate($im, 0, 0, 0));
-    imagesetpixel($im, 0, 0, imagecolorallocate($im, 255, 0, 0));
-    imagesetpixel($im, $width - 1, 0, imagecolorallocate($im, 0, 255, 0));
-    imagesetpixel($im, 0, $height - 1, imagecolorallocate($im, 0, 0, 255));
-    imagesetpixel($im, $width - 1, $height - 1, imagecolorallocate($im, 255, 255, 255));
+    $halfW = intdiv($width, 2);
+    $halfH = intdiv($height, 2);
+
+    imagefilledrectangle($im, 0, 0, $halfW - 1, $halfH - 1, imagecolorallocate($im, 255, 0, 0));
+    imagefilledrectangle($im, $halfW, 0, $width - 1, $halfH - 1, imagecolorallocate($im, 0, 255, 0));
+    imagefilledrectangle($im, 0, $halfH, $halfW - 1, $height - 1, imagecolorallocate($im, 0, 0, 255));
+    imagefilledrectangle($im, $halfW, $halfH, $width - 1, $height - 1, imagecolorallocate($im, 255, 255, 255));
 
     return $im;
 }
@@ -1243,12 +1256,10 @@ function markerBytesWithAlpha(string $format, int $width = 20, int $height = 10)
 }
 
 /**
- * Solid corner BLOCKS (not single pixels, unlike makeMarkerImage() above) —
- * a single marker pixel gets diluted below markerCornerColor()'s detection
- * threshold once imagecopyresampled()'s interpolation and JPEG's lossy
- * compression both apply, which never happens to makeMarkerImage()'s own
- * pixel-preserving flip/rotate use in GdImageIngestorTest. Block size scales
- * with the image so it survives even an aggressive downscale (e.g.
+ * Solid corner BLOCKS on a black ground, sized to the image rather than
+ * filling quarters as makeMarkerImage() above does — a resize's
+ * interpolation and JPEG's lossy compression both blur an edge, and a block
+ * that scales with the image survives even an aggressive downscale (e.g.
  * 4000x500 -> 640x80, ~0.16x, exercised in GdImageVariantProcessorTest).
  */
 function containResizeMarkerBytes(int $width, int $height): string
@@ -8442,16 +8453,60 @@ function connectedAccountsUrl(): string
 }
 
 /**
- * Signs in as $user and presses Connect for $provider on the Connected
- * accounts card — the only start that lets a later callback attach an
- * identity to a signed-in account. Returns the test case for the callback.
+ * Signs in as $user, confirms it is them (RecentConfirmation) and presses
+ * Connect for $provider on the Connected accounts card — the only start that
+ * lets a later callback attach an identity to a signed-in account. Returns
+ * the test case for the callback.
  */
 function startConnectingProvider(User $user, string $provider): TestCase
 {
-    $test = test()->actingAs($user);
+    $test = test()->actingAs($user)->withSession(recentlyConfirmedSession());
     $test->post(route('profile.connected-accounts.store', ['provider' => $provider]))->assertRedirect();
 
     return $test;
+}
+
+/** Makes every mail fail to send, as a mail server that is down does. */
+function useFailingMailServer(): void
+{
+    Mail::extend('failing', fn () => new class extends AbstractTransport
+    {
+        protected function doSend(SentMessage $message): void
+        {
+            throw new TransportException('The mail server is down.');
+        }
+
+        public function __toString(): string
+        {
+            return 'failing';
+        }
+    });
+    config(['mail.mailers.failing' => ['transport' => 'failing'], 'mail.default' => 'failing']);
+}
+
+/**
+ * Switches Google and Facebook sign-in on or off in Project settings, as an
+ * administrator does.
+ *
+ * @param  array<string, bool>  $providers
+ */
+function switchSignInProviders(array $providers): void
+{
+    (ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create())
+        ->update(['sign_in_providers' => $providers]);
+    app(ProjectSettingsManager::class)->flush();
+}
+
+/**
+ * The session of someone who confirmed a moment ago that they hold the
+ * account (RecentConfirmation): the changes that ask for that proof go
+ * through with it.
+ *
+ * @return array<string, int>
+ */
+function recentlyConfirmedSession(): array
+{
+    return [RecentConfirmation::SESSION_KEY => now()->getTimestamp()];
 }
 
 /**
@@ -9078,6 +9133,18 @@ function rightToLeftLocales(): array
         localesConfig()['supported'],
         fn (array $info): bool => ($info['direction'] ?? null) === 'rtl',
     ));
+}
+
+/**
+ * The installed languages besides English read left to right, in config
+ * order: an ordinary language beside a right-to-left one, in a test about
+ * direction.
+ *
+ * @return list<string>
+ */
+function leftToRightTranslatedLocales(): array
+{
+    return array_values(array_diff(translatedLocales(), rightToLeftLocales()));
 }
 
 /**
@@ -16165,6 +16232,25 @@ function draftVideoPost(User $author, MediaStatus $status, MediaType $type = Med
     ]);
 
     return [$post, $asset];
+}
+
+/**
+ * Classifiers bound and configured, in order, under $binding => [classifier,
+ * mode] — or [classifier, mode, true] for one that cascades (asked only while
+ * the active ones before it have not made the asset NSFW).
+ *
+ * @param  array<string, array{0: MediaContentClassifier, 1: string, 2?: bool}>  $classifiers
+ */
+function configureClassifiers(array $classifiers): void
+{
+    $entries = [];
+
+    foreach ($classifiers as $binding => $entry) {
+        app()->instance($binding, $entry[0]);
+        $entries[] = ['classifier' => $binding, 'mode' => $entry[1], ...(($entry[2] ?? false) ? ['cascade' => true] : [])];
+    }
+
+    config(['media.classification.classifiers' => $entries]);
 }
 
 /**

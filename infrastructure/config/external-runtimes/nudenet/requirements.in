@@ -1,0 +1,7 @@
+# The packages NudeNet's classifier runs on, as install-bootstrap-runtime
+# installs them: requirements.txt is generated from this file (see its header).
+# numpy 2.2 is the last to support Python 3.10, Ubuntu 22.04's.
+nudenet==3.4.2
+onnxruntime==1.23.2
+numpy==2.2.6
+opencv-python-headless==5.1.0.95

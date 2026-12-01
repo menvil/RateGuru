@@ -56,6 +56,14 @@ return [
         'action' => 'Potvrdi',
     ],
 
+    'confirm_identity' => [
+        'intro' => 'Radi tvoje bezbjednosti potvrdi da si to ti: ponovo se prijavi nalogom povezanim s tvojim profilom.',
+        'continue_with' => 'Nastavi preko usluge :provider',
+        'mismatch' => 'Taj :provider nalog nije onaj koji je povezan s tvojim profilom.',
+        'no_method' => 'Tvoj nalog nema lozinku ni prijavu koja trenutno radi. Prvo postavi lozinku — poslaćemo ti link e-poštom.',
+        'confirmed' => 'Potvrđeno. Sada možeš da nastaviš.',
+    ],
+
     'verify_email' => [
         'intro' => 'Hvala na registraciji! Prije nego što počneš, potvrdi svoju e-mail adresu klikom na link koji smo ti upravo poslali. Ako e-mail nije stigao, rado ćemo ti poslati novi.',
         'link_sent' => 'Novi link za potvrdu je poslat na tvoju trenutnu e-mail adresu.',
@@ -83,5 +91,6 @@ return [
         'provider_already_linked' => 'Tvoj nalog je već povezan s drugim :provider nalogom.',
         'pending_link' => 'Za ovu e-mail adresu već postoji nalog. Prijavi se kao i ranije — lozinkom ili drugim društvenim nalogom — i tvoj :provider nalog biće automatski povezan.',
         'password_removed' => 'Tvoj e-mail je potvrđen preko :provider. Lozinka koja je bila postavljena za ovu e-mail adresu je uklonjena — novu možeš da postaviš u svom profilu.',
+        'address_unconfirmed' => 'Prvo potvrdi svoju e-mail adresu, a zatim poveži :provider.',
     ],
 ];
