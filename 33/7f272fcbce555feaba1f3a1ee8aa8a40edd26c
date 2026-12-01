@@ -1,0 +1,31 @@
+tests/Feature/Import/YtDlpImportTest.php
+  s_4b9dc6ab6b25d3::t_1cb1b1c7b379fd 3,13,555-583
+tests/Unit/Support/Import/FacebookShareLinkTest.php
+  s_4b9dc6ab6b25d3::t_1cb1b1c7b379fd 1-36
+app/Actions/Import/ResolveMediaLinkAction.php
+  s_4b9dc6ab6b25d3::t_5b94d13fb1eb5f 16,18,28,30,84-90,284-314
+app/Support/Import/FacebookShareLink.php
+  s_4b9dc6ab6b25d3::t_93da75cebc8e58 1-63
+tests/Feature/Import/PinnedImportHttpTransportTest.php
+  s_4b9dc6ab6b25d3::t_1cb1b1c7b379fd 42-50
+app/Support/Import/SafeImportHttpClient.php
+  s_4b9dc6ab6b25d3::t_93da75cebc8e58 81-106
+app/Support/Import/PinnedImportHttpTransport.php
+  s_4b9dc6ab6b25d3::t_93da75cebc8e58 142-145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "337f272fcbce555feaba1f3a1ee8aa8a40edd26c",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
