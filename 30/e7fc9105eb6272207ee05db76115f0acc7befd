@@ -1,0 +1,151 @@
+lang/sr/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220,225-227
+resources/views/livewire/theme/theme-switcher.blade.php
+  s_1f43f39fbe0537::t_97a8aec755ac9a 13-20,22-24,27-28,34-43
+  s_1f43f39fbe0537::t_d199e1691a713e 21
+  s_1f43f39fbe0537::t_d192fa6e05ae22 6-10,25-26,29-33
+lang/mk/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/el/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/id/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/nb/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/fi/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/uk/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+tests/Feature/Livewire/ContentModeSwitcherTest.php
+  s_1f43f39fbe0537::t_1d3638826c1062 1-3,5-10,12-35,37-88,95-107,110-145,169-171,173,176-177,179-181,183-184,187-223,152-153,157,159-160,163,165,167-168
+  s_1f43f39fbe0537::t_dfe0a38a3ead07 36
+  s_1f43f39fbe0537::t_936e9c526aa72a 89-94
+  s_1f43f39fbe0537::t_35afb972afca85 4,146-151,154-156,158,161,164,178,182
+  s_1f43f39fbe0537::t_1baccabae5a0c8 11,166
+  s_1f43f39fbe0537::t_ecc7f0c754754a 162,172,174-175
+  s_1f43f39fbe0537::t_059407123f61ab 185-186
+lang/ms/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/sv/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/es/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/lv/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 223-230
+lang/bn/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/tr/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+resources/translations/confirmed-english.json
+  s_1f43f39fbe0537::t_9c4b1697ace923 339-344
+tests/Feature/Theme/ThemeSwitcherTest.php
+  s_1f43f39fbe0537::t_fa79957fa1eb40 9,45,10-15,21,23-27,37-38,40,42-43,46-52,54,31,36
+  s_1f43f39fbe0537::t_486f7e5f5a22b6 19-20,39
+  s_1f43f39fbe0537::t_059407123f61ab 8
+  s_1f43f39fbe0537::t_0079a8f894a932 22,41
+  s_1f43f39fbe0537::t_ecc7f0c754754a 18,28-30,32-35
+lang/ro/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/hi/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/nl/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/pt/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/hr/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/bg/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/bs/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/cs/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/fr/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/it/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/lt/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 222-229
+lang/he/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 227-234
+lang/et/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/pl/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/hu/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/ru/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 224-231
+lang/sl/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+docs/mobile/mobile-ux-guidelines.md
+  ai_agent 66
+lang/is/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/ur/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 228-235
+lang/zh/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+resources/js/header-fit.js
+  s_1f43f39fbe0537::t_d192fa6e05ae22 144-145
+lang/th/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/da/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/sk/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/cnr/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+app/Livewire/Feed/FeedPage.php
+  s_1f43f39fbe0537::t_6d94c376180d7d 50-58
+  s_1f43f39fbe0537::t_40ff2f21a0e0fd 306-307,12,66,82-83,88,90,93,309-310,312-317,319-321,323-325,94
+  s_1f43f39fbe0537::t_68c53c1ba3ad48 5
+  s_1f43f39fbe0537::t_4e13ec3e6315c2 81
+  s_1f43f39fbe0537::t_dbb5bd948b2b9d 84,20,59-65,85-87,91,308,311,318,322,326-331
+  s_1f43f39fbe0537::t_d192fa6e05ae22 89,92
+resources/views/layouts/app.blade.php
+  s_1f43f39fbe0537::t_72ec3557ca75e9 282
+  s_1f43f39fbe0537::t_de882dcee57403 434,91,385-386,427,432-433,435-438
+  s_1f43f39fbe0537::t_d69a416109c61f 60-62,389-392,394-395,397,407,412,415,419-423,426
+  s_1f43f39fbe0537::t_62bb6c8c7187fc 73,76,78-81,83-87,90,92
+  s_1f43f39fbe0537::t_fa79957fa1eb40 88,398,405,408-411,413,416-418
+  s_1f43f39fbe0537::t_8e47580e208a22 89,258
+  s_1f43f39fbe0537::t_97a8aec755ac9a 188-190
+  s_1f43f39fbe0537::t_8eba75e0b3721d 401,406
+  s_1f43f39fbe0537::t_dbddd0b18cbf01 439-447
+  s_1f43f39fbe0537::t_ca0c96ff1cdb9c 74-75,77
+  s_1f43f39fbe0537::t_d192fa6e05ae22 82,387,396,399-400,402-404,414
+  s_1f43f39fbe0537::t_d790b388c3d80d 375,388,393
+lang/fil/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/en/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/ja/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/ar/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 230-237
+lang/sq/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/ka/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/de/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+lang/vi/ui.php
+  s_1f43f39fbe0537::t_906a913f6debec 220-227
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "30e7fc9105eb6272207ee05db76115f0acc7befd",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
