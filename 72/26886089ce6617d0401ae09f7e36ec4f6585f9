@@ -1,0 +1,21 @@
+app/Support/Import/YtDlp.php
+  s_4b9dc6ab6b25d3::t_589aba89356aa5 128,300-320
+tests/Feature/Import/YtDlpImportTest.php
+  s_4b9dc6ab6b25d3::t_364dbfe9e89b63 553-569
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "7226886089ce6617d0401ae09f7e36ec4f6585f9",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
