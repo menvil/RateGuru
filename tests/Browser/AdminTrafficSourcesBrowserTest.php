@@ -651,7 +651,8 @@ it('names a place’s bot signs in a card on pointing at, focusing or tapping it
 
     // The pointer moved from the figure onto the card keeps it open, to be read; off both, it goes.
     $page->hover('#'.$page->script("document.querySelector('{$cell}').getAttribute('aria-describedby')"));
-    usleep(400000);
+    // Twice the 150 ms grace the figure gives on leaving it: had the card not kept itself open, it would be gone by then.
+    proveNothingHappensFor($page, 0.3, 'the card closing once the pointer left the figure for it');
     expect($page->script($shown))->toBeTrue();
     $page->hover('.rg-admin-traffic__segments');
     waitForScript($page, $shown, false, 5.0);
