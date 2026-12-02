@@ -1,0 +1,25 @@
+tests/Pest.php
+  s_4b9dc6ab6b25d3::t_b50eef73173d83 13739-13744
+infrastructure/scripts/prepare-public-https
+  s_4b9dc6ab6b25d3::t_e9ac1247715289 191,992-994,997,1009-1011,1017-1018,1032,1043,1354-1358
+infrastructure/runbooks/public-site.md
+  s_4b9dc6ab6b25d3::t_b50eef73173d83 589-593
+tests/Feature/Architecture/PublicHttpsTest.php
+  s_4b9dc6ab6b25d3::t_b50eef73173d83 900-916
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "0e06ae7fd8fe895773a3b84cc9b6500714f79a1f",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
