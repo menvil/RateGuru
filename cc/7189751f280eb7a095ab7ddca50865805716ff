@@ -1,0 +1,9 @@
+.github/workflows/browser-hang-probe.yml
+  ai_agent 23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "cc7189751f280eb7a095ab7ddca50865805716ff",
+  "prompts": {}
+}
