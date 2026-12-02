@@ -433,8 +433,8 @@ name, and a name nobody lists, must answer exactly as before.
 
 ### The operations
 
-`prepare-public-https --check|--apply|--verify|--rollback|--activate|--deactivate
---target tits-guru`. It runs as root from a trusted bundle, through five
+`prepare-public-https --check|--apply|--verify|--rollback|--activate|--deactivate|--refresh
+--target tits-guru`. It runs as root from a trusted bundle, through six
 workflows. All of them run from `main` only, in `production-tits-guru` with
 the bootstrap credential, in the `rateguru-staging-deployment` group, and
 never on a merge or a schedule:
@@ -446,6 +446,7 @@ never on a merge or a schedule:
 | **Rollback tits.guru HTTPS** | `ROLLBACK tits-guru HTTPS` | `--rollback` | `tls-ready` → `http-acme-ready` |
 | **GO LIVE tits.guru** | `OPEN tits.guru TO THE PUBLIC` | `--activate --confirm-public` | `tls-ready` → `public-active` |
 | **Close tits.guru public site** | `CLOSE tits.guru TO THE PUBLIC` | `--deactivate` | `public-active` → `tls-ready` |
+| **Refresh tits.guru public site** | `REFRESH tits.guru PUBLIC SITE` | `--refresh` | `public-active` (an earlier render) → `public-active` (the current one) |
 
 The confirmation is judged in a job with no Environment and no secret. GO
 LIVE's job also checks out `main` and refuses unless its registry says
@@ -470,6 +471,7 @@ Every changing mode shares one transaction:
    | `--rollback` | `tls-ready` | `planned` |
    | `--activate` | `tls-ready` | `active` |
    | `--deactivate` | `public-active` | any, and the two may differ; the host's registry must name the target |
+   | `--refresh` | `public-active`, holding an earlier render (a no-op with the current one) | `active` |
 
    Anything else is refused before a change. `--rollback` and `--deactivate`
    never wait on the certificate, and `--deactivate` never waits on the
@@ -545,6 +547,56 @@ wrong:
 - **What still stops it.** `nginx -t` failing, a reload failing, or the 503 not
   answering after the reload. These are failures to install the closed
   configuration, and the transaction puts `public-active` back.
+
+### A live site's render: `--refresh`
+
+A live site keeps the `public-active` render it was opened with. When that
+render changes — the media cache and the video upload limit were the first
+such change — the live file no longer matches it, and nothing else brings it
+there: `--apply` is for a planned target, and `--activate` refuses a site that
+is already open.
+
+The script keeps every earlier `public-active` render a live site may still
+hold, byte for byte, by name (`EARLIER_PUBLIC_ACTIVE_RENDERS`). A file that is
+one of them:
+- is `public-active`: **Close tits.guru public site** closes it, and a failed
+  change puts it back;
+- fails **Verify tits.guru HTTPS** as drift, naming the earlier render;
+- is refused by **GO LIVE tits.guru**, which points to the refresh.
+
+**Refresh tits.guru public site** (`REFRESH tits.guru PUBLIC SITE`) runs
+`--refresh`. It needs what GO LIVE needs but the confirmation flag: `tits-guru`
+active in both registries, a deployed and healthy release, the certificate,
+and the renewal hook. It starts only from `public-active`. A closed site has
+no live render to refresh: GO LIVE writes the current one. It then writes the
+current render, proves it as every change does (`nginx -t`, the routing of
+every other site before the reload, the application over HTTPS and every other
+site after it), and any failure puts the earlier render back. With the current
+render already in place it is a no-op.
+
+Every other answer of a live site is the same in every render, so a change to
+`public-active` — GO LIVE's too — is also proved by the one answer only the
+current render gives: a post media file, found under the deployed release's
+`public/storage/media`, must come back `200` with `Cache-Control: public,
+max-age=604800`. A reload the Nginx master did not take therefore fails, and
+the earlier render is put back. With no media file deployed — a site just
+opened — GO LIVE says so and does not judge it.
+
+`--refresh` goes further, because both renders of a live site are
+`public-active` and nothing else tells them apart. Before anything changes, it
+needs a post media file that answers `200` without that `Cache-Control`, as
+the earlier render serves it. A site with no media file, or one whose media
+Nginx cannot read, is refused. That file, and its answers as judged then, are
+the run's baseline: the change asks the same file, and a return after a failed
+refresh must find it answering exactly as judged — `200` without the week's
+`Cache-Control` — otherwise it says CRITICAL. A later look at post media is
+never the baseline, since it might answer the same in both renders.
+
+When the render changes again, the render it replaces gets a name in
+`EARLIER_PUBLIC_ACTIVE_RENDERS`, a branch in `render_https_site`, and a
+fixture of its exact bytes in `tests/Fixtures/public-https/`. Otherwise the
+live site would read as foreign, and both the refresh and the close would
+refuse it. A name is dropped once no live site holds its render.
 
 `tits-guru` is `active` in the repository (8.6.2), and in the host's own
 registry once **Prepare tits.guru host** has installed it. That does not open

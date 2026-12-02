@@ -1,0 +1,159 @@
+name: Refresh tits.guru public site
+
+# The live public site of tits-guru's host from an earlier public-active render
+# to the current one: infrastructure/scripts/prepare-public-https --refresh
+# --target tits-guru, run from trusted main tooling, after a typed confirmation.
+#
+# A live site keeps the render it was opened with; a change to that render —
+# the media cache and the video upload limit, say — reaches it only this way.
+# The site stays open throughout. The run needs what GO LIVE needs: tits-guru
+# active in both registries, a deployed and healthy release, a valid
+# certificate and the renewal hook. It replaces only a render it knows, byte
+# for byte; validates with nginx -t and proves before the one reload that
+# every other site keeps its route; proves the application over HTTPS and
+# every other site after it; and any failure puts the earlier render back. A
+# return it cannot prove — post media must answer as before the run — says
+# CRITICAL instead. It runs only where post media can tell the two renders
+# apart. Run again, it changes nothing. Nothing here runs on a merge or a
+# schedule.
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Type exactly "REFRESH tits.guru PUBLIC SITE" to bring the live public site of tits.guru to the current render
+        required: true
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+# tits-guru shares its physical host with staging today, so this must never run
+# halfway through a mutation of either target, nor while anything else reads
+# that machine: the domain every change to it waits in. It waits rather than
+# cancelling anything. On the host, prepare-public-https holds the host's own
+# infrastructure lock for the whole run.
+concurrency:
+  group: rateguru-staging-deployment
+  cancel-in-progress: false
+
+jobs:
+  # --- main-only control-plane gate (begin) ---
+  #
+  # Fail-closed, and deliberately a job of its own with NO `environment:`.
+  #
+  # The production-tits-guru Environment permits `main` and `v*`. `v*` has to be
+  # there, because Release to production runs with `github.ref` at the tag — but
+  # GitHub matches an Environment's allowlist against the ref of the RUN, and a
+  # workflow_dispatch ref may be a tag as well as a branch. So the allowlist
+  # alone would also admit a manual dispatch of THIS workflow from a tag, and
+  # the workflow definition that then ran would be the one at that tag.
+  #
+  # A manual production operation is a main-only operation, so anything else is
+  # refused here, before a single production job starts. Because this job holds
+  # no Environment, a refused run never has those credentials available to it at
+  # all — the job that owns them never begins.
+  #
+  # WHAT THIS IS NOT. It guards against accidental and casual misuse: a tag
+  # selected in the Run workflow dropdown, or the habit of dispatching from
+  # develop, neither of which can reach a production job any more.
+  # It is NOT a boundary against someone who can already create an arbitrary
+  # trusted tag, because they would author this very file at that tag. Who may
+  # create `v*` is a GitHub tag ruleset, which is a separate permission boundary
+  # and the one that actually bounds that case. See
+  # infrastructure/runbooks/deployment-targets.md.
+  validate-ref:
+    name: Refuse any ref but main
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - name: Require refs/heads/main
+        shell: bash
+        env:
+          RUN_REF: ${{ github.ref }}
+        run: |
+          set -Eeuo pipefail
+
+          if [[ "${RUN_REF}" != "refs/heads/main" ]]; then
+            echo "A manual production operation runs from main and nowhere else." >&2
+            echo "Dispatched ref: ${RUN_REF}" >&2
+            echo "Re-run with main selected. New application code reaches production only through Release to production, from a v* tag." >&2
+            exit 1
+          fi
+
+          echo "Control plane: ${RUN_REF}"
+  # --- main-only control-plane gate (end) ---
+  validate-confirmation:
+    name: Require the typed confirmation
+    runs-on: ubuntu-24.04
+
+    needs: [validate-ref]
+    timeout-minutes: 5
+
+    steps:
+      - name: Require exactly "REFRESH tits.guru PUBLIC SITE"
+        shell: bash
+        env:
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          set -Eeuo pipefail
+
+          if [[ "${CONFIRMATION}" != "REFRESH tits.guru PUBLIC SITE" ]]; then
+            echo "confirmation must be exactly 'REFRESH tits.guru PUBLIC SITE' to bring the live public site of tits.guru to the current render" >&2
+            exit 1
+          fi
+
+          echo "Confirmed: REFRESH tits.guru PUBLIC SITE"
+
+  refresh:
+    name: Refresh tits.guru's live public site
+    runs-on: ubuntu-24.04
+
+    needs: [validate-ref, validate-confirmation]
+
+    # The GitHub Environment holding this target's own credentials. Only this
+    # job, downstream of the main-only gate and the typed confirmation, ever receives them.
+    environment: production-tits-guru
+    timeout-minutes: 20
+
+    steps:
+      # Operational tooling always comes from main, the production control
+      # plane — never from the integration branch.
+      - name: Checkout trusted tooling
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Refresh on the production host
+        id: public
+        uses: ./.github/actions/prepare-rateguru-public-https
+        with:
+          operation: refresh
+          deployment-target: tits-guru
+
+          bootstrap-host: ${{ vars.DEPLOY_HOST }}
+          bootstrap-port: ${{ vars.DEPLOY_PORT }}
+
+          # The privileged bootstrap credential: the configuration of Nginx and
+          # Certbot's tree are root's. Never the deploy key.
+          bootstrap-user: ${{ vars.BOOTSTRAP_USER }}
+          bootstrap-ssh-key: ${{ secrets.BOOTSTRAP_SSH_KEY }}
+          bootstrap-known-hosts: ${{ secrets.BOOTSTRAP_KNOWN_HOSTS }}
+
+      # The action writes the result of every completed run. A run that
+      # produced no result at all says so here, rather than leaving an empty
+      # summary that could be read as nothing wrong.
+      - name: Report an incomplete run
+        if: ${{ always() && steps.public.outputs.status == '' }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          {
+            echo "## tits-guru public site refreshed"
+            echo
+            echo "The refresh did not complete, so there is no result, and what the host holds now is not known here. The job log says whether the earlier render was put back and proved; a return it could not prove says CRITICAL. If the log ends before saying either, inspect the host: nginx -t, the public site's file, and what https://tits.guru answers."
+          } >> "${GITHUB_STEP_SUMMARY}"

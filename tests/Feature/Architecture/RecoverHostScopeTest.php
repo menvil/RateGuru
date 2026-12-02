@@ -568,6 +568,9 @@ it('adds no rehearsal harness and no host provisioner', function () {
         'provision-tits-guru.yml',
         'recover-production.yml',
         'recover-staging.yml',
+        // tits-guru's live public site brought to the current render, guarded
+        // by PublicHttpsWorkflowTest.
+        'refresh-tits-guru-public-site.yml',
         'release-tits-guru-recovered-outbound.yml',
         'release.yml',
         'repair-production.yml',

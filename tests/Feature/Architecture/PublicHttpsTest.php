@@ -803,6 +803,177 @@ it('still refuses to close what it cannot prove is this target\'s live site', fu
     }, 'it is none of the known renders'],
 ]);
 
+it('keeps every earlier public-active render byte for byte, as a live site may still hold it', function () {
+    // Each earlier render the script names is pinned by a fixture of its exact
+    // bytes — what a live site opened with it still holds, and what --refresh
+    // must recognise to replace — and is not the current render.
+    preg_match('/^EARLIER_PUBLIC_ACTIVE_RENDERS=\(([^)]*)\)$/m', File::get(infraScript('prepare-public-https')), $list);
+    $names = preg_split('/\s+/', trim($list[1]));
+    expect($names)->toContain('no-media-locations');
+    foreach ($names as $name) {
+        expect(publicHttpsRender('public-active', $name))
+            ->toBe(File::get(base_path("tests/Fixtures/public-https/public-active-{$name}.conf")), "the earlier render {$name}")
+            ->not->toBe(publicHttpsRender('public-active'));
+    }
+
+    // A name with no branch of its own is refused, never rendered as the current site.
+    expect(fn () => publicHttpsRender('public-active', 'no-such-render'))->toThrow(Exception::class);
+
+    // The render GO LIVE first wrote differs from the current one by the media and upload locations alone.
+    $current = publicHttpsRender('public-active');
+    expect($current)->toContain('    location ^~ /storage/media/ {')->toContain('        client_max_body_size 128m;');
+    expect(publicHttpsRender('public-active', 'no-media-locations'))
+        ->not->toContain('/storage/media/')
+        ->not->toContain('upload-file')
+        ->toContain("    client_max_body_size 64m;\n");
+});
+
+it('refreshes a live site from an earlier render to the current one with one validated reload, then changes nothing', function () {
+    $env = publicHttpsLiveWithEarlierRender($this->host);
+
+    // Verify says so, as a difference to fix.
+    [$exit, $output] = publicHttpsRun($this->host, 'verify', $env);
+    expect($exit)->toBe(1, $output);
+    expect(publicHttpsResult($output))->toMatchArray(['mode' => 'verify', 'status' => 'fail', 'state' => 'public-active']);
+    expect($output)->toContain('DRIFT    file:/etc/nginx/sites-available/rateguru-tits-guru-public the live site holds the earlier render no-media-locations, not the current one — --refresh takes it there');
+
+    [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
+    expect($exit)->toBe(0, $output);
+    expect(publicHttpsResult($output))->toMatchArray(['mode' => 'refresh', 'status' => 'pass', 'state' => 'public-active', 'lifecycle' => 'active', 'certificate' => 'valid', 'hook' => 'installed', 'changed' => true, 'reloaded' => true, 'rolled_back' => false]);
+    expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe(publicHttpsRender('public-active'));
+    clearstatcache();
+    expect(substr(sprintf('%o', fileperms($this->host['fs'].PUBLIC_HTTP_FILE)), -4))->toBe('0644');
+    expect($output)
+        ->toContain('WARN     file:/etc/nginx/sites-available/rateguru-tits-guru-public the earlier public-active render no-media-locations')
+        ->toContain('PASS     application:health')
+        ->toContain('PASS     https:tits.guru@127.0.0.1                    a verified certificate, and / is HTTP 200 from the application')
+        ->toContain('PASS     https:tits.guru@127.0.0.1:media              /storage/media/posts/1/feed.webp is HTTP 200 with Cache-Control: public, max-age=604800 — the current render is served')
+        ->toContain('REFRESH: PASS');
+    expect(publicHttpLog($this->host, 'mutations.log'))->toBe("systemctl reload nginx\n");
+
+    // Run again: nothing written, nothing reloaded, and Verify passes.
+    publicHttpResetLogs($this->host);
+    [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
+    expect($exit)->toBe(0, $output);
+    expect(publicHttpsResult($output))->toMatchArray(['mode' => 'refresh', 'status' => 'pass', 'state' => 'public-active', 'changed' => false, 'reloaded' => false]);
+    expect($output)->toContain('no-op');
+    expect(publicHttpLog($this->host, 'mutations.log'))->toBe('');
+
+    [$exit, $output] = publicHttpsRun($this->host, 'verify', $env);
+    expect($exit)->toBe(0, $output);
+});
+
+it('puts a live site\'s earlier render back when its refresh fails', function (string $toggle, string $reported, string $mutations) {
+    $env = publicHttpsLiveWithEarlierRender($this->host);
+    publicHttpToggle($this->host, $toggle);
+
+    [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
+    expect($exit)->toBe(1, $output);
+    expect(publicHttpsResult($output))->toMatchArray(['mode' => 'refresh', 'status' => 'fail', 'state' => 'public-active', 'rolled_back' => true, 'changed' => false]);
+    expect($output)->toContain($reported)->toContain('RESTORED: the public site is public-active again');
+    expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe(publicHttpsRender('public-active', 'no-media-locations'));
+    expect(publicHttpLog($this->host, 'mutations.log'))->toBe($mutations);
+})->with([
+    'nginx -t refuses the current render' => ['nginx-t-fail-with-media', 'nginx -t fails with public-active in place', ''],
+    'the reload fails' => ['reload-fail-once', 'systemctl reload nginx failed', "systemctl reload nginx\nsystemctl reload nginx\n"],
+    'the reload never takes effect' => ['reload-ignored', 'Nginx does not serve the current render', "systemctl reload nginx\nsystemctl reload nginx\n"],
+    'post media is refused under the current render' => ['media-refused', 'Nginx does not serve the current render', "systemctl reload nginx\nsystemctl reload nginx\n"],
+]);
+
+it('says CRITICAL, and exits 2, when a failed refresh cannot prove the earlier render is served again', function () {
+    // The current render goes live but fails its proof; the reload that would
+    // put the earlier one back is not taken. Both answer as public-active:
+    // only post media tells them apart.
+    $env = publicHttpsLiveWithEarlierRender($this->host);
+    publicHttpToggle($this->host, 'media-refused');
+    publicHttpToggle($this->host, 'reload-ignored-after-one');
+
+    [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
+    expect($exit)->toBe(2, $output);
+    expect(publicHttpsResult($output))->toMatchArray(['mode' => 'refresh', 'status' => 'critical', 'state' => 'unknown']);
+    expect($output)
+        ->toContain('restore: post media does not answer as before this run — Nginx may still serve the render this run wrote')
+        ->toContain('CRITICAL: the refresh of the public site failed AND the return to public-active could not be proved')
+        ->not->toContain('RESTORED');
+});
+
+it('holds a failed refresh\'s return to the answers its proof judged, not to a later look at post media', function () {
+    // Post media answers once on each address, as the earlier render serves
+    // it, and is unreadable after: a later look would find answers the same
+    // in both renders, which would prove any return.
+    $env = publicHttpsLiveWithEarlierRender($this->host);
+    publicHttpToggle($this->host, 'media-unreadable-after-one');
+
+    [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
+    expect($exit)->toBe(2, $output);
+    expect(publicHttpsResult($output))->toMatchArray(['mode' => 'refresh', 'status' => 'critical', 'state' => 'unknown']);
+    expect($output)
+        ->toContain('is HTTP 200 without the week\'s Cache-Control, as the earlier render serves it')
+        ->toContain('Nginx does not serve the current render')
+        ->toContain('restore: post media does not answer as before this run — Nginx may still serve the render this run wrote')
+        ->not->toContain('RESTORED');
+});
+
+it('closes a live site that holds an earlier render, and keeps GO LIVE from opening it again', function () {
+    $env = publicHttpsLiveWithEarlierRender($this->host);
+
+    // Already open: GO LIVE is not the way to change its render.
+    [$exit, $output] = publicHttpsRun($this->host, 'activate', $env, 'tits-guru', ['--confirm-public']);
+    expect($exit)->toBe(1, $output);
+    expect($output)->toContain('public-active with the earlier render no-media-locations — the site is already open; --refresh takes it to the current render');
+    expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe(publicHttpsRender('public-active', 'no-media-locations'));
+    expect(publicHttpLog($this->host, 'mutations.log'))->toBe('');
+
+    // Closing it never waits on its render.
+    [$exit, $output] = publicHttpsRun($this->host, 'deactivate', $env);
+    expect($exit)->toBe(0, $output);
+    expect(publicHttpsResult($output))->toMatchArray(['mode' => 'deactivate', 'status' => 'pass', 'state' => 'tls-ready', 'changed' => true, 'rolled_back' => false]);
+    expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe(publicHttpsRender('tls-ready'));
+});
+
+it('refreshes only a live site it knows, of an active, deployed and healthy target', function (callable $arrange, string $reported) {
+    $env = publicHttpsLiveWithEarlierRender($this->host);
+    $env = $arrange($this->host, $env);
+    $tree = publicHttpTree($this->host);
+    $site = file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE);
+    publicHttpResetLogs($this->host);
+
+    [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
+    expect($exit)->toBe(1, $output);
+    expect($output)->toContain($reported)->toContain('REFRESH: REFUSED');
+    expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe($site);
+    expect(publicHttpTree($this->host))->toBe($tree);
+    expect(publicHttpLog($this->host, 'mutations.log'))->toBe('');
+})->with([
+    'a closed site' => [function (array $host, array $env): array {
+        file_put_contents($host['fs'].PUBLIC_HTTP_FILE, publicHttpsRender('tls-ready'));
+
+        return $env;
+    }, 'tls-ready — the site is closed: it holds no live render to refresh, and GO LIVE writes the current one'],
+    'a hand-edited live site' => [function (array $host, array $env): array {
+        file_put_contents($host['fs'].PUBLIC_HTTP_FILE, publicHttpsRender('public-active', 'no-media-locations')."# edited\n");
+
+        return $env;
+    }, 'it is none of the known renders'],
+    'a planned target' => [fn (array $host, array $env): array => [], 'lifecycle=planned in the trusted bundle\'s registry — --refresh needs active'],
+    'an application that is down' => [function (array $host, array $env): array {
+        publicHttpToggle($host, 'app-down');
+
+        return $env;
+    }, 'the application is not healthy'],
+    // Nothing would tell the renders apart, after the change or after a return from it.
+    'no post media file deployed' => [function (array $host, array $env): array {
+        File::deleteDirectory($host['fs'].'/home/www/rateguru/production/tits-guru/current/public/storage');
+
+        return $env;
+    }, 'no post media file is deployed'],
+    'post media Nginx cannot read' => [function (array $host, array $env): array {
+        publicHttpToggle($host, 'media-unreadable');
+
+        return $env;
+    }, '/storage/media/posts/1/feed.webp answers HTTP 403 now, not as the earlier render serves it'],
+]);
+
 it('keeps --confirm-public for --activate alone, and runs as root only', function () {
     publicHttpsReady($this->host);
 
