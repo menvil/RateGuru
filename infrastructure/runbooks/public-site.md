@@ -551,9 +551,12 @@ wrong:
 ### A live site's render: `--refresh`
 
 A live site keeps the `public-active` render it was opened with. When that
-render changes — the media cache and the video upload limit were the first
-such change — the live file no longer matches it, and nothing else brings it
-there: `--apply` is for a planned target, and `--activate` refuses a site that
+render changes, the live file no longer matches it, and nothing else brings
+it there. The first such change was the media cache and the video upload limit.
+Compressed text answers and a cache for build files joined it before any
+refresh ran, so the one live site, opened with `no-media-locations`, takes
+them all in a single refresh. Nothing brings the live file there but the
+refresh: `--apply` is for a planned target, and `--activate` refuses a site that
 is already open.
 
 The script keeps every earlier `public-active` render a live site may still
@@ -596,7 +599,9 @@ When the render changes again, the render it replaces gets a name in
 `EARLIER_PUBLIC_ACTIVE_RENDERS`, a branch in `render_https_site`, and a
 fixture of its exact bytes in `tests/Fixtures/public-https/`. Otherwise the
 live site would read as foreign, and both the refresh and the close would
-refuse it. A name is dropped once no live site holds its render.
+refuse it. A name is dropped once no live site holds its render, and a render
+no live site ever held needs none: the render with post media but without
+compression or the build file cache was never written to a live site.
 
 `tits-guru` is `active` in the repository (8.6.2), and in the host's own
 registry once **Prepare tits.guru host** has installed it. That does not open
