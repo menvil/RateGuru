@@ -139,6 +139,10 @@ final class PinnedImportHttpTransport implements ImportHttpTransport
                 ...($sink !== null ? ['sink' => $sink] : []),
                 'curl' => self::curlOptions($target, $sink !== null),
             ])
+                // As a browser following a link says it is: some sites answer
+                // a request without it with an error — Facebook's share links
+                // with 400 rather than their redirect.
+                ->withHeaders(['Sec-Fetch-Mode' => 'navigate'])
                 ->timeout($policy->timeoutSeconds)
                 ->connectTimeout($policy->connectTimeoutSeconds)
                 ->withoutRedirecting()
