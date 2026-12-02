@@ -68,16 +68,11 @@ it('renders public-active through the target\'s own release and PHP-FPM pool, ne
 
 it('compresses and caches the live site\'s text and build files as staging does', function () {
     // The two sites serve the same build: a type compressed or a build file kept on one is on the other.
-    $line = static fn (string $vhost, string $directive): array => preg_match_all('/^    '.preg_quote($directive, '/').' .*;$/m', $vhost, $found) ? $found[0] : [];
     $render = publicHttpsRender('public-active');
+    $directives = static fn (string $block): array => preg_match_all('/^    gzip\w* .*;$/m', $block, $found) ? $found[0] : [];
 
-    foreach (['gzip', 'gzip_vary', 'gzip_comp_level', 'gzip_min_length', 'gzip_types'] as $directive) {
-        expect($line($render, $directive))->toBe(array_values(array_unique($line(stagingVhost(), $directive))), $directive);
-    }
-
-    expect(preg_match('#^    location /build/assets/ \{\n(.*?)^    \}#ms', $render, $production))->toBe(1);
-    expect(preg_match('#^    location /build/assets/ \{\n(.*?)^    \}#ms', stagingVhost(), $staging))->toBe(1);
-    expect($production[1])->toBe($staging[1]);
+    expect($directives($render))->not->toBeEmpty()->toBe($directives(stagingPublicServerBlock()));
+    expect(nginxLocationBody($render, '/build/assets/'))->toBe(nginxLocationBody(stagingPublicServerBlock(), '/build/assets/'));
 });
 
 it('takes http-acme-ready to tls-ready with one validated reload, installing the renewal hook and changing nothing else', function () {

@@ -577,11 +577,11 @@ every other site before the reload, the application over HTTPS and every other
 site after it), and any failure puts the earlier render back. With the current
 render already in place it is a no-op.
 
-Every other answer of a live site is the same in every render, so a change to
-`public-active` — GO LIVE's too — is also proved by the one answer only the
-current render gives: a post media file, found under the deployed release's
-`public/storage/media`, must come back `200` with `Cache-Control: public,
-max-age=604800`. A reload the Nginx master did not take therefore fails, and
+A change to `public-active` — GO LIVE's too — is also proved by one answer
+only the current render gives. Compressed text and the build file cache tell
+the renders apart as well, but the proof reads only this one: a post media
+file, found under the deployed release's `public/storage/media`, must come back
+`200` with `Cache-Control: public, max-age=604800`. A reload the Nginx master did not take therefore fails, and
 the earlier render is put back. With no media file deployed — a site just
 opened — GO LIVE says so and does not judge it.
 
