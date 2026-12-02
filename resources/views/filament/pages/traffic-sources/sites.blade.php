@@ -87,7 +87,7 @@
             <option value="below">below</option>
             <option value="above">above</option>
         </select>
-        <input type="number" min="0" max="100" step="0.1" class="rg-admin-input rg-admin-traffic__share-input" wire:model.live.debounce.500ms="sharePercent" aria-label="Percent" placeholder="%" @disabled($shareColumn === '') data-testid="traffic-share-percent" />
+        <input type="number" min="0" max="100" step="0.1" inputmode="decimal" class="rg-admin-input rg-admin-traffic__share-input" wire:model.live.debounce.500ms="sharePercent" aria-label="Percent" placeholder="0" @disabled($shareColumn === '') data-testid="traffic-share-percent" />
         <span class="rg-admin-traffic__note">%</span>
     </label>
 </div>

@@ -87,6 +87,7 @@ class ImportFromUrlAction
                     warnings: $preview->warnings,
                     unsupportedReason: $preview->unsupportedReason,
                     videoUrl: $preview->videoUrl,
+                    videoSeconds: $preview->videoSeconds,
                 );
             }
 

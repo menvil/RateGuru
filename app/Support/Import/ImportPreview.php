@@ -20,6 +20,9 @@ class ImportPreview
         // The site refused this server the page — too many requests, or
         // forbidden — rather than the page having nothing to take.
         public readonly bool $refusedByTheSite = false,
+        // That video's length in whole seconds, rounded up, where the site
+        // says it: a post on X does. Null when it does not.
+        public readonly ?int $videoSeconds = null,
     ) {}
 
     public function hasImage(): bool
