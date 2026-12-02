@@ -343,14 +343,7 @@ final class TrafficSourcesView
                 ];
             }, $shown),
             'rest' => count($groups) > count($shown) ? ['count' => count($groups) - count($shown), 'figures' => $total->minus($shownSum)] : null,
-            'noun' => match ($dimension) {
-                TrafficDimension::Source => 'sources',
-                TrafficDimension::Campaign => 'campaigns',
-                TrafficDimension::Site => 'sites',
-                TrafficDimension::Zone => 'zones',
-                TrafficDimension::Country => 'countries',
-                default => 'rows',
-            },
+            'noun' => Str::plural($dimension->noun(), max(1, count($groups) - count($shown))),
             'total' => $total,
             'paid' => $paid->signedUp !== $total->signedUp ? $paid : null,
         ];
@@ -717,7 +710,7 @@ final class TrafficSourcesView
                 'key' => $levelKey,
                 'count' => count($rest),
                 'figures' => collect($rest)->reduce(fn (ReportFigures $sum, array $group): ReportFigures => $sum->plus($group['figures']), new ReportFigures),
-                'noun' => strtolower($dimension->label()).'s',
+                'noun' => Str::plural($dimension->noun(), count($rest)),
                 'list' => $blockable && isset($filter->where['source_id']) ? ['source' => (int) $filter->where['source_id'], 'level' => $dimension->value] : null,
             ];
         }
@@ -1062,10 +1055,12 @@ final class TrafficSourcesView
         $picked = array_flip($page->selected);
         $ticked = collect($rows)->filter(fn (array $row): bool => isset($picked[$row['key']]));
 
+        $listed = ($page->listBy === 'site' ? TrafficDimension::Site : TrafficDimension::Zone)->noun();
+
         return [
             ...$list,
-            'noun' => $page->listBy === 'site' ? 'sites' : 'zones',
-            'insight' => $all->isEmpty() ? null : $all->count().' '.($page->listBy === 'site' ? 'sites' : 'zones').'.'
+            'noun' => Str::plural($listed),
+            'insight' => $all->isEmpty() ? null : $all->count().' '.Str::plural($listed, $all->count()).'.'
                 .($biggest > 0 ? ' The '.$biggest.' biggest take 80% of the spend: sort by Spend and start there.' : '')
                 .($early->isNotEmpty() ? ' '.$early->count().' are too early to judge the money (under '.TrafficMoney::format($rule['block_min_spend']).' and '.number_format((int) $rule['block_min_clicks']).' clicks each'
                     .($targets ? ', or under '.self::multiple((string) $rule['block_target_multiple']).' × the target price of an account where one is set' : '').') yet spent '.TrafficMoney::format($early->sum(fn (array $row): float => (float) $row['figures']->spend)).' together; bots show after '.number_format((int) $rule['block_bot_clicks']).' clicks and a weak start after '.number_format((int) $rule['block_start_clicks']).', so those are caught early.'

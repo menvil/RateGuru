@@ -103,7 +103,7 @@ it('shows ten rows a level and folds the rest into one row that opens a source�
         ->set('open', ['type=network', 'type=network|source='.$this->source->id, 'type=network|source='.$this->source->id.'|campaign='.$campaign->id])
         ->assertSee('site 40112')
         ->assertDontSee('site 40101')
-        ->assertSee('+ 2 more site ids · open as a list')
+        ->assertSee('+ 2 more sites · open as a list')
         ->call('listSites', $this->source->id, 'site')
         ->assertSet('reportView', 'sites')
         ->assertSet('listBy', 'site')
