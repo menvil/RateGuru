@@ -241,12 +241,15 @@ pest()->beforeEach(function (): void {
 // The server the browser talks to is kept from corrupting a reused connection:
 // see keepBodilessResponsesOffKeepAliveConnections(); and from handing one
 // request what another left behind: see forgetRequestStateAfterEachRequest().
+// Where each worker is, for a run that hangs: see traceBrowserTest().
 pest()->beforeEach(function (): void {
+    traceBrowserTest('start '.static::class.'::'.$this->name().' '.$this->dataName());
     keepBodilessResponsesOffKeepAliveConnections($this->app);
     forgetRequestStateAfterEachRequest($this->app);
     $this->browserJavaScriptErrors = watchBrowserJavaScriptErrors($this->app);
 })->afterEach(function (): void {
     assertNoBrowserJavaScriptErrors($this->browserJavaScriptErrors);
+    traceBrowserTest('end');
 })->in('Browser');
 
 /*
@@ -8751,6 +8754,24 @@ function submitAndWaitForNewPage(mixed $page, string $submit): mixed
 }
 
 /**
+ * Opens the upload form from the header and returns once the server has
+ * answered the opening. Opening asks the server to reset the form, and
+ * Livewire sends that request a few milliseconds after the click with every
+ * field changed by then: a value typed first — as Playwright types, at once —
+ * goes along, is reset, and comes back wiped. No one types that fast; a test
+ * waits instead.
+ */
+function openUploadForm(mixed $page): mixed
+{
+    $page->script("() => { window.__rgUploadFormAnswers = 0; Livewire.interceptMessage(({ message, onFinish }) => message.component.name === 'feed.upload-post-form' && onFinish(() => window.__rgUploadFormAnswers++)); return true; }");
+    $page->click('[data-testid="open-upload-button"]');
+
+    waitForScript($page, 'window.__rgUploadFormAnswers > 0');
+
+    return $page;
+}
+
+/**
  * Runs $assertions until they pass, and lets their last failure through once
  * $timeoutSeconds have gone by — waitForScript() for a state that is easier to
  * say in PHP than in one JavaScript expression.
@@ -8961,6 +8982,28 @@ function assertNoBrowserJavaScriptErrors(ArrayObject $errors, float $quietSecond
     );
 
     expect($reported)->toBe([], 'the pages this test opened raised JavaScript errors');
+}
+
+/**
+ * Writes a line — a test starting, a test ending — to this worker's own file
+ * in the directory BROWSER_TEST_TRACE_DIR names, and does nothing without it.
+ * CI names one: a Browser run that hangs prints only the progress dots, which
+ * say neither which test nor which worker, and its watchdog reads these files
+ * to name the test each worker started and never finished.
+ */
+function traceBrowserTest(string $line): void
+{
+    $directory = getenv('BROWSER_TEST_TRACE_DIR');
+
+    if (! is_string($directory) || $directory === '') {
+        return;
+    }
+
+    file_put_contents(
+        $directory.'/'.getmypid().'.log',
+        (new DateTimeImmutable)->format('H:i:s.v').' '.$line."\n",
+        FILE_APPEND,
+    );
 }
 
 /**

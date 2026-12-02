@@ -235,6 +235,22 @@ it('runs primary and compatibility test suites in ci', function () {
     }
 });
 
+it('cuts a hung Browser run short in ci and names the test each worker was in', function () {
+    $job = Yaml::parseFile(base_path('.github/workflows/ci.yml'))['jobs']['tests-browser'];
+    $step = collect($job['steps'])->firstWhere('name', 'Run Browser tests');
+
+    expect(preg_match('/deadline=\$\(\(SECONDS \+ (\d+)\)\)/', $step['run'], $deadline))->toBe(1);
+
+    // The watchdog fires inside the step's cap with two minutes left to
+    // describe the run, and the step's cap comes before the job's.
+    expect((int) $deadline[1])->toBeLessThanOrEqual($step['timeout-minutes'] * 60 - 120)
+        ->and($step['timeout-minutes'])->toBeLessThan($job['timeout-minutes'])
+        // It reads the files the Browser tests write where the step says.
+        ->and($step['env'])->toHaveKey('BROWSER_TEST_TRACE_DIR')
+        ->and($step['run'])->toContain('"${BROWSER_TEST_TRACE_DIR}"/*.log')
+        ->and(File::get(base_path('tests/Pest.php')))->toContain("getenv('BROWSER_TEST_TRACE_DIR')");
+});
+
 it('links the database support contract from the project entry points', function () {
     expect(File::get(base_path('README.md')))
         ->toContain('[Database support](docs/architecture/database-support.md)');

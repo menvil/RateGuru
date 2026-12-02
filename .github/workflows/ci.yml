@@ -509,8 +509,58 @@ jobs:
           cp .env.example .env
           php artisan key:generate --force
 
+      # A hung run is cut short and described rather than left to the job's
+      # hour. The suite takes four to six and a half minutes here, so one still
+      # running at twelve has hung — as eight of one day's runs did, and only
+      # that day's, with nothing left to tell which test or what it waited on.
+      # Before stopping it the watchdog names the test each worker started and
+      # never finished (tests/Pest.php writes one line per test start and end;
+      # see traceBrowserTest()) and records the processes, CPU, sockets and
+      # PostgreSQL's sessions and waits; the failure uploads them with the
+      # Laravel logs. The step's own cap only backs the watchdog up.
       - name: Run Browser tests
-        run: php artisan test --parallel --testsuite=Browser --log-junit browser-junit.xml
+        timeout-minutes: 15
+        env:
+          BROWSER_TEST_TRACE_DIR: ${{ github.workspace }}/storage/logs/browser-tests
+        run: |
+          set -uo pipefail
+          # The description goes on past a command that finds nothing.
+          set +e
+          mkdir -p "${BROWSER_TEST_TRACE_DIR}"
+          php artisan test --parallel --testsuite=Browser --log-junit browser-junit.xml &
+          suite=$!
+          deadline=$((SECONDS + 720))
+          while kill -0 "${suite}" 2>/dev/null && (( SECONDS < deadline )); do sleep 5; done
+          if ! kill -0 "${suite}" 2>/dev/null; then
+            wait "${suite}"
+            exit $?
+          fi
+
+          echo "::error::The Browser suite was still running after 12 minutes. What each part of it was doing follows; it is uploaded with the Laravel logs."
+          {
+            echo "== The last line of each worker's trace: a test it started and never finished does not end in 'end'"
+            for trace in "${BROWSER_TEST_TRACE_DIR}"/*.log; do
+              [ -e "${trace}" ] || continue
+              echo "worker ${trace##*/}, $(grep -c ' start ' "${trace}") tests started: $(tail -n 1 "${trace}" | cut -c1-300)"
+            done
+            echo "== Processes"
+            ps -eo pid,ppid,etimes,pcpu,stat,wchan:32,args --forest | grep -v -E '\[.*\]$' | cut -c1-260
+            echo "== CPU over two seconds"
+            top -b -n 2 -d 2 -w 200 | tail -n 25
+            echo "== Sockets"
+            sudo ss -tanpi | grep -E 'php|node|chrome|:5432' | cut -c1-260
+            echo "== PostgreSQL sessions"
+            docker exec ${{ job.services.postgres.id }} psql -U rateguru -d postgres -c "select datname, pid, state, wait_event_type, wait_event, now() - xact_start as transaction_age, left(query, 160) as query from pg_stat_activity where datname like 'rateguru%' order by datname, pid"
+            echo "== PostgreSQL locks waited for"
+            docker exec ${{ job.services.postgres.id }} psql -U rateguru -d postgres -c "select pid, locktype, mode, relation::regclass from pg_locks where not granted"
+            echo "== The end of the Laravel log"
+            tail -n 80 storage/logs/laravel.log | cut -c1-300
+          } 2>&1 | tee "${BROWSER_TEST_TRACE_DIR}/state.txt"
+
+          pkill -KILL -f 'artisan test --parallel'
+          pkill -KILL -f 'bin/worker.php'
+          pkill -KILL -f 'playwright'
+          exit 1
 
       - name: Upload JUnit report
         if: always()
