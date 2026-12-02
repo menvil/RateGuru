@@ -248,8 +248,11 @@ pest()->beforeEach(function (): void {
     forgetRequestStateAfterEachRequest($this->app);
     $this->browserJavaScriptErrors = watchBrowserJavaScriptErrors($this->app);
 })->afterEach(function (): void {
-    assertNoBrowserJavaScriptErrors($this->browserJavaScriptErrors);
-    traceBrowserTest('end');
+    try {
+        assertNoBrowserJavaScriptErrors($this->browserJavaScriptErrors);
+    } finally {
+        traceBrowserTest('end');
+    }
 })->in('Browser');
 
 /*
@@ -8989,7 +8992,9 @@ function assertNoBrowserJavaScriptErrors(ArrayObject $errors, float $quietSecond
  * in the directory BROWSER_TEST_TRACE_DIR names, and does nothing without it.
  * CI names one: a Browser run that hangs prints only the progress dots, which
  * say neither which test nor which worker, and its watchdog reads these files
- * to name the test each worker started and never finished.
+ * to name the test each worker started and never finished. The lines come
+ * from the Browser hooks, inside the test case's own set-up and tear-down: a
+ * worker whose last line is an old `end` is stuck between two tests.
  */
 function traceBrowserTest(string $line): void
 {

@@ -242,11 +242,16 @@ it('cuts a hung Browser run short in ci and names the test each worker was in', 
     expect(preg_match('/deadline=\$\(\(SECONDS \+ (\d+)\)\)/', $step['run'], $deadline))->toBe(1);
 
     // The watchdog fires inside the step's cap with two minutes left to
-    // describe the run, and the step's cap comes before the job's.
+    // describe the run, and the step's cap comes before the job's. Its error
+    // says the minutes it waited.
     expect((int) $deadline[1])->toBeLessThanOrEqual($step['timeout-minutes'] * 60 - 120)
+        ->and($step['run'])->toContain('(( SECONDS < deadline ))')
+        ->toContain('still running after '.intdiv((int) $deadline[1], 60).' minutes')
         ->and($step['timeout-minutes'])->toBeLessThan($job['timeout-minutes'])
-        // It reads the files the Browser tests write where the step says.
-        ->and($step['env'])->toHaveKey('BROWSER_TEST_TRACE_DIR')
+        // It reads the files the Browser tests write where the step says, in
+        // the folder a failed run uploads.
+        ->and($step['env']['BROWSER_TEST_TRACE_DIR'] ?? null)->toStartWith('${{ github.workspace }}/storage/logs/')
+        ->and(collect($job['steps'])->firstWhere('name', 'Upload Laravel logs on failure')['with']['path'])->toBe('storage/logs')
         ->and($step['run'])->toContain('"${BROWSER_TEST_TRACE_DIR}"/*.log')
         ->and(File::get(base_path('tests/Pest.php')))->toContain("getenv('BROWSER_TEST_TRACE_DIR')");
 });
