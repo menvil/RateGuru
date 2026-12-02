@@ -1,0 +1,172 @@
+# Temporary: fires the Browser step's watchdog early to see what it reports.
+name: Browser hang probe
+'on':
+  push:
+    branches:
+    - probe/browser-hang
+  workflow_dispatch: 
+permissions:
+  contents: read
+jobs:
+  browser:
+    name: Browser watchdog probe
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: rateguru_test
+      DB_USERNAME: rateguru
+      DB_PASSWORD: rateguru
+    services:
+      postgres:
+        image: postgres:18.4-trixie@sha256:a02db8cac496f15b094798a38254f14d6e00741f709360e5e00bb6668ea31636
+        env:
+          POSTGRES_DB: rateguru_test
+          POSTGRES_USER: rateguru
+          POSTGRES_PASSWORD: rateguru
+        ports:
+        - 5432:5432
+        options: --health-cmd="pg_isready -U rateguru -d rateguru_test" --health-interval=5s
+          --health-timeout=5s --health-retries=10
+    steps:
+    - name: Install the PostgreSQL extensions
+      run: |
+        set -Eeuo pipefail
+        docker exec ${{ job.services.postgres.id }} sh -c 'apt-get -o Acquire::Retries=3 update -qq && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq --no-install-recommends postgresql-18-roaringbitmap'
+        for database in template1 rateguru_test; do
+          docker exec ${{ job.services.postgres.id }} psql -U rateguru -d "${database}" -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION IF NOT EXISTS roaringbitmap'
+        done
+    - name: Checkout
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+    - name: Setup PHP
+      uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+      with:
+        php-version: '8.5'
+        extensions: mbstring, pdo_pgsql, gd, exif
+        coverage: none
+    - name: Cache Composer packages
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: vendor
+        key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+    - name: Install PHP dependencies
+      run: composer install --no-interaction --prefer-dist --no-progress
+    - name: Setup Node
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      with:
+        node-version: 26
+        cache: npm
+    - name: Install Node dependencies
+      run: npm ci
+    - name: Build assets
+      run: npm run build
+    - name: Cache Playwright browsers
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: "~/.cache/ms-playwright"
+        key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+    - name: Install Playwright
+      timeout-minutes: 10
+      run: npx playwright install chromium
+    - name: Install Playwright system dependencies (best effort)
+      timeout-minutes: 3
+      continue-on-error: true
+      run: |
+        printf 'Acquire::Retries "3";\nAcquire::http::Timeout "15";\n' \
+          | sudo tee /etc/apt/apt.conf.d/99-rateguru-ci >/dev/null
+        if ! sudo timeout --kill-after=5s 30s apt-get update -qq; then
+          echo "::warning::apt-get update did not finish in 30 s; the browser tests run without the optional fonts."
+          exit 0
+        fi
+        # What is missing, as Playwright's own simulated install lists it (it exits 1 when anything is).
+        missing=$( (npx playwright install-deps --dry-run chromium || true) | sed -n 's/^  \([^ ]\{1,\}\)$/\1/p' | tr '\n' ' ')
+        if [ -z "${missing// /}" ]; then
+          echo "Every Chromium dependency is installed."
+          exit 0
+        fi
+        echo "To install: ${missing}"
+        if ! sudo timeout --kill-after=5s 60s apt-get install -y -qq --no-install-recommends --download-only ${missing}; then
+          echo "::warning::The optional Chromium packages did not download in 60 s; the browser tests run without them."
+          exit 0
+        fi
+        sudo timeout --kill-after=5s 60s apt-get install -y -qq --no-install-recommends --no-download ${missing}
+    - name: Check nothing is still installing
+      run: |
+        if pgrep -a -f '(apt-get|dpkg|unattended-upgr|apt\.systemd)'; then
+          echo "::warning::A package install is still running as the browser tests start."
+        fi
+        echo "Fonts known to fontconfig: $(fc-list | wc -l)"
+    - name: Prepare application
+      run: |
+        cp .env.example .env
+        php artisan key:generate --force
+    - name: Run Browser tests
+      timeout-minutes: 15
+      env:
+        BROWSER_TEST_TRACE_DIR: "${{ github.workspace }}/storage/logs/browser-tests"
+      run: |
+        set -uo pipefail
+        # The description goes on past a command that finds nothing.
+        set +e
+        mkdir -p "${BROWSER_TEST_TRACE_DIR}"
+        php artisan test --parallel --testsuite=Browser --log-junit browser-junit.xml &
+        suite=$!
+        deadline=$((SECONDS + 60))
+        while kill -0 "${suite}" 2>/dev/null && (( SECONDS < deadline )); do sleep 5; done
+        if ! kill -0 "${suite}" 2>/dev/null; then
+          wait "${suite}"
+          exit $?
+        fi
+
+        # On a line of its own: the progress dots leave theirs unfinished,
+        # and a workflow command only counts at the start of a line.
+        printf '\n::error::%s\n' "The Browser suite was still running after 12 minutes. What each part of it was doing follows; it is uploaded with the Laravel logs."
+        {
+          echo "== The last line of each worker's trace: a test it started and never finished does not end in 'end'"
+          for trace in "${BROWSER_TEST_TRACE_DIR}"/*.log; do
+            [ -e "${trace}" ] || continue
+            echo "worker ${trace##*/}, $(grep -c ' start ' "${trace}") tests started: $(tail -n 1 "${trace}" | cut -c1-300)"
+          done
+          echo "== Processes"
+          ps -eo pid,ppid,etimes,pcpu,stat,wchan:32,args --forest | grep -v -E '\[.*\]$' | cut -c1-260
+          echo "== The busiest processes over two seconds"
+          top -b -n 2 -d 2 -w 200 | awk '/^top -/ { sample++ } sample == 2' | head -n 30
+          echo "== Sockets"
+          sudo ss -tanpi | grep -E 'php|node|chrome|:5432' | cut -c1-260
+          echo "== PostgreSQL sessions"
+          docker exec ${{ job.services.postgres.id }} psql -U rateguru -d postgres -c "select datname, pid, state, wait_event_type, wait_event, now() - xact_start as transaction_age, left(query, 160) as query from pg_stat_activity where datname like 'rateguru%' order by datname, pid"
+          echo "== PostgreSQL locks waited for"
+          docker exec ${{ job.services.postgres.id }} psql -U rateguru -d postgres -c "select pid, locktype, mode, relation::regclass from pg_locks where not granted"
+          echo "== The end of the Laravel log"
+          tail -n 80 storage/logs/laravel.log | cut -c1-300
+        } 2>&1 | tee "${BROWSER_TEST_TRACE_DIR}/state.txt"
+
+        pkill -KILL -f 'artisan test --parallel'
+        pkill -KILL -f 'bin/worker.php'
+        pkill -KILL -f 'playwright'
+        exit 1
+    - name: Upload JUnit report
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: browser-junit
+        path: browser-junit.xml
+        if-no-files-found: ignore
+        retention-days: 30
+    - name: Upload Laravel logs on failure
+      if: failure()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: browser-laravel-logs
+        path: storage/logs
+        retention-days: 5
+    - name: Upload browser screenshots on failure
+      if: failure()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: browser-screenshots
+        path: tests/Browser/Screenshots
+        if-no-files-found: ignore
+        retention-days: 5
