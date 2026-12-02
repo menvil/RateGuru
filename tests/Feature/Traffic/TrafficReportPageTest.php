@@ -161,8 +161,12 @@ it('shows in Sites & zones how many of each place’s visits carried a sign of a
 
     $page->assertSee('Flagged')
         ->assertSee('Repeat address')
-        ->assertSee('No browser headers 4')
         ->assertSee('of 4')
+        // Its signs in a card of their own, opened on hover, focus or a tap, never in the browser's title.
+        ->assertSeeHtml('data-testid="traffic-flag-tip"')
+        ->assertSeeHtml('x-bind:aria-describedby="id"')
+        ->assertSeeInOrder(['4 of 4 visits with a sign of a bot', 'No browser headers', '4'])
+        ->assertDontSeeHtml('title="No browser headers 4"')
         ->call('sortBy', 'flagged')->assertSeeInOrder(['site 70001', 'site 70002'])
         ->call('sortBy', 'repeat')->assertSeeInOrder(['site 70002', 'site 70001']);
 });

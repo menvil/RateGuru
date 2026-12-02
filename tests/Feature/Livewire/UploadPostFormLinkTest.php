@@ -10,6 +10,7 @@ use App\Models\Post;
 use App\Models\User;
 use App\Support\Import\ImportHttpTransport;
 use App\Support\Import\ImportTransportResponse;
+use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -145,6 +146,28 @@ it('keeps a video link\'s still in its place when the site will not let another 
         // The video plays while it may; refused, its still shows instead, never nothing.
         ->assertSeeHtml('x-on:error="playable = false"')
         ->assertSeeHtml('data-testid="upload-link-video-still"');
+});
+
+it('says a post on X whose video is past the limit is too long as the link is read, and shows a shorter one\'s length', function () {
+    $post = fn (int $millis): string => xSyndicatedPost(['id_str' => '7', 'mediaDetails' => [[
+        'type' => 'video',
+        'media_url_https' => 'https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/still.jpg',
+        'video_info' => ['duration_millis' => $millis, 'variants' => [['content_type' => 'video/mp4', 'bitrate' => 2176000, 'url' => 'https://video.twimg.com/ext_tw_video/1/pu/vid/avc1/720x1280/b.mp4']]],
+    ]]]);
+    Http::fake(['cdn.syndication.twimg.com/*' => Http::sequence()->push($post(108530))->push($post(45000)), 'pbs.twimg.com/*' => Http::response('', 404)]);
+
+    // 1:48, refused as it is read: its still is not even fetched.
+    $form = Livewire::actingAs(User::factory()->create())
+        ->test(UploadPostForm::class)
+        ->call('previewLink', 'https://x.com/someone/status/7')
+        ->assertHasErrors(['importedImageUrl' => __('ui.upload.error_video_too_long', ['seconds' => 90])])
+        ->assertSet('linkPreview', null);
+    Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), 'pbs.twimg.com'));
+
+    // 0:45 is shown with its length.
+    $form->call('previewLink', 'https://x.com/someone/status/8')
+        ->assertHasNoErrors()
+        ->assertSet('linkPreview.duration', '0:45');
 });
 
 it('shows a video link\'s still as the copy it fetched, which no site can refuse another page', function () {
