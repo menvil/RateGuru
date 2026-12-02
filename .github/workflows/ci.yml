@@ -536,7 +536,9 @@ jobs:
             exit $?
           fi
 
-          echo "::error::The Browser suite was still running after 12 minutes. What each part of it was doing follows; it is uploaded with the Laravel logs."
+          # On a line of its own: the progress dots leave theirs unfinished,
+          # and a workflow command only counts at the start of a line.
+          printf '\n::error::%s\n' "The Browser suite was still running after 12 minutes. What each part of it was doing follows; it is uploaded with the Laravel logs."
           {
             echo "== The last line of each worker's trace: a test it started and never finished does not end in 'end'"
             for trace in "${BROWSER_TEST_TRACE_DIR}"/*.log; do
@@ -545,8 +547,8 @@ jobs:
             done
             echo "== Processes"
             ps -eo pid,ppid,etimes,pcpu,stat,wchan:32,args --forest | grep -v -E '\[.*\]$' | cut -c1-260
-            echo "== CPU over two seconds"
-            top -b -n 2 -d 2 -w 200 | tail -n 25
+            echo "== The busiest processes over two seconds"
+            top -b -n 2 -d 2 -w 200 | awk '/^top -/ { sample++ } sample == 2' | head -n 30
             echo "== Sockets"
             sudo ss -tanpi | grep -E 'php|node|chrome|:5432' | cut -c1-260
             echo "== PostgreSQL sessions"
