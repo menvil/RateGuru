@@ -132,6 +132,20 @@ it('takes the video a post leads with, at the highest bitrate no larger than 108
         ->and($preview->imageUrl)->toBe('https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/thumb.jpg');
 });
 
+it('gives the length of the video a post leads with, rounded up to whole seconds, where X says it', function (array $videoInfo, ?int $seconds) {
+    Http::fake(['cdn.syndication.twimg.com/*' => Http::response(xSyndicatedPost(['mediaDetails' => [[
+        'type' => 'video',
+        'media_url_https' => 'https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/thumb.jpg',
+        'video_info' => [...$videoInfo, 'variants' => [['content_type' => 'video/mp4', 'bitrate' => 2176000, 'url' => 'https://video.twimg.com/ext_tw_video/1/pu/vid/avc1/720x1280/b.mp4']]],
+    ]]]), 200)]);
+
+    expect(app(XPostImportAdapter::class)->preview('https://x.com/someone/status/1')->videoSeconds)->toBe($seconds);
+})->with([
+    'a whole number' => [['duration_millis' => 45000], 45],
+    'a fraction past the limit' => [['duration_millis' => 90001], 91],
+    'not said' => [[], null],
+]);
+
 it('takes the MP4 X serves for an animated GIF, and nothing for a post that leads with a photo', function () {
     Http::fake(['cdn.syndication.twimg.com/*' => Http::sequence()
         ->push(xSyndicatedPost(['mediaDetails' => [[

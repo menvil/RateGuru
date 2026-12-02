@@ -17,7 +17,7 @@ description: >-
 # well-formed result, writes it into the job summary, and removes everything it
 # uploaded.
 #
-# WHAT IT TOUCHES. apply, rollback, activate and deactivate change the public
+# WHAT IT TOUCHES. apply, rollback, activate, deactivate and refresh change the public
 # site's own file in /etc/nginx/sites-available and its Certbot renewal hook,
 # and reload Nginx; verify changes nothing. None of them issues, renews or
 # removes a certificate, runs Certbot, changes DNS or the firewall, or touches
@@ -36,9 +36,10 @@ inputs:
   operation:
     required: true
     description: >-
-      apply, verify, rollback, activate or deactivate, fixed by the calling
-      workflow. Never an operator's choice: each operation has a workflow of
-      its own, and activate — GO LIVE — one behind its own confirmation.
+      apply, verify, rollback, activate, deactivate or refresh, fixed by the
+      calling workflow. Never an operator's choice: each operation has a
+      workflow of its own, and activate — GO LIVE — one behind its own
+      confirmation.
 
   deployment-target:
     required: true
@@ -98,9 +99,9 @@ runs:
         set -Eeuo pipefail
 
         case "${OPERATION}" in
-          apply|verify|rollback|activate|deactivate) ;;
+          apply|verify|rollback|activate|deactivate|refresh) ;;
           *)
-            echo "Invalid operation: ${OPERATION} (expected apply, verify, rollback, activate or deactivate)" >&2
+            echo "Invalid operation: ${OPERATION} (expected apply, verify, rollback, activate, deactivate or refresh)" >&2
             exit 1
             ;;
         esac
@@ -370,6 +371,7 @@ runs:
                or ($mode == "rollback" and .state == "http-acme-ready" and .hook == "absent" and (.rolled_back | not))
                or ($mode == "activate" and .state == "public-active" and .lifecycle == "active" and .certificate == "valid" and (.rolled_back | not))
                or ($mode == "deactivate" and .state == "tls-ready" and (.rolled_back | not))
+               or ($mode == "refresh" and .state == "public-active" and .lifecycle == "active" and .certificate == "valid" and .hook == "installed" and (.rolled_back | not))
                or ($mode == "verify" and (.state | IN("not-prepared", "http-acme-ready", "tls-ready", "public-active")) and (.changed | not) and (.reloaded | not)))
         ' <<<"${json}" >/dev/null || {
           echo "The machine-readable result is not a public HTTPS result for ${DEPLOYMENT_TARGET} (${OPERATION}): ${json}" >&2
@@ -410,6 +412,10 @@ runs:
                "public-active: the application is open to the public over HTTPS. Close tits.guru public site takes it back to tls-ready at any time."
              elif .mode == "deactivate" and .status == "pass" then
                "tls-ready: the application is closed to the public again. HTTPS, the certificate and ACME stay."
+             elif .mode == "refresh" and .status == "pass" and .changed then
+               "public-active: the live site now holds the current render, and the application answers over HTTPS as before."
+             elif .mode == "refresh" and .status == "pass" then
+               "public-active: the live site already held the current render. Nothing was written and Nginx was not reloaded."
              elif .mode == "rollback" and .status == "pass" then
                "http-acme-ready: HTTPS is withdrawn from the public site. The certificate is kept and the renewal hook removed; prepare-public-http owns the site again."
              elif .rolled_back then

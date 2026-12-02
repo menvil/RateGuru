@@ -103,7 +103,7 @@ it('shows ten rows a level and folds the rest into one row that opens a source�
         ->set('open', ['type=network', 'type=network|source='.$this->source->id, 'type=network|source='.$this->source->id.'|campaign='.$campaign->id])
         ->assertSee('site 40112')
         ->assertDontSee('site 40101')
-        ->assertSee('+ 2 more site ids · open as a list')
+        ->assertSee('+ 2 more sites · open as a list')
         ->call('listSites', $this->source->id, 'site')
         ->assertSet('reportView', 'sites')
         ->assertSet('listBy', 'site')
@@ -161,8 +161,12 @@ it('shows in Sites & zones how many of each place’s visits carried a sign of a
 
     $page->assertSee('Flagged')
         ->assertSee('Repeat address')
-        ->assertSee('No browser headers 4')
         ->assertSee('of 4')
+        // Its signs in a card of their own, opened on hover, focus or a tap, never in the browser's title.
+        ->assertSeeHtml('data-testid="traffic-flag-tip"')
+        ->assertSeeHtml('x-bind:aria-describedby="id"')
+        ->assertSeeInOrder(['4 of 4 visits with a sign of a bot', 'No browser headers', '4'])
+        ->assertDontSeeHtml('title="No browser headers 4"')
         ->call('sortBy', 'flagged')->assertSeeInOrder(['site 70001', 'site 70002'])
         ->call('sortBy', 'repeat')->assertSeeInOrder(['site 70002', 'site 70001']);
 });

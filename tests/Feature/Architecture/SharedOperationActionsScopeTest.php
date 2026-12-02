@@ -144,12 +144,14 @@ it('keeps one operator-facing workflow per environment, with no target selector 
         'verify-tits-guru-public-http.yml',
         'rollback-tits-guru-public-http.yml',
         // and over HTTPS: its preparation, read-only verification and rollback,
-        // GO LIVE, and its closing to the public again.
+        // GO LIVE, its closing to the public again, and a live site's render
+        // refreshed.
         'prepare-tits-guru-https.yml',
         'verify-tits-guru-https.yml',
         'rollback-tits-guru-https.yml',
         'go-live-tits-guru.yml',
         'close-tits-guru-public-site.yml',
+        'refresh-tits-guru-public-site.yml',
         // tits-guru's outbound mail: its guarded activation, the rollback of
         // that activation while it is planned, and the first real delivery.
         'activate-tits-guru-mail.yml',
@@ -607,6 +609,7 @@ it('serializes every mutation of the same target in the GitHub orchestration lay
         'rollback-tits-guru-https.yml:rollback' => ['tits-guru', 'rateguru-staging-deployment'],
         'go-live-tits-guru.yml:activate' => ['tits-guru', 'rateguru-staging-deployment'],
         'close-tits-guru-public-site.yml:deactivate' => ['tits-guru', 'rateguru-staging-deployment'],
+        'refresh-tits-guru-public-site.yml:refresh' => ['tits-guru', 'rateguru-staging-deployment'],
     ];
 
     $found = [];

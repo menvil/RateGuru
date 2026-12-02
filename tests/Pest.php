@@ -9471,6 +9471,27 @@ function stagingVhost(): string
     return File::get(base_path('infrastructure/config/nginx/rateguru-staging'));
 }
 
+/** The staging vhost's public HTTPS server block, where visitors arrive. */
+function stagingPublicServerBlock(): string
+{
+    expect(preg_match('/^server \{\n(?:(?!^\}).)*?listen 443 ssl.*?^\}/ms', stagingVhost(), $matches))
+        ->toBe(1, 'the staging vhost has no public HTTPS server block');
+
+    return $matches[0];
+}
+
+/**
+ * The body of an Nginx server block's location with this plain prefix, at the
+ * block's own indentation: what is inside its braces, nested locations and all.
+ */
+function nginxLocationBody(string $block, string $prefix): string
+{
+    expect(preg_match('#^    location '.preg_quote($prefix, '#').' \{\n(.*?)^    \}#ms', $block, $location))
+        ->toBe(1, "no location {$prefix} in the server block");
+
+    return $location[1];
+}
+
 /**
  * Makes the project offer these installed languages through the same action
  * the Languages page uses — so a test cannot set up a state the application
@@ -9874,12 +9895,13 @@ function trustedToolingRefs(): array
         'verify-tits-guru-public-http.yml' => 'main',
         'rollback-tits-guru-public-http.yml' => 'main',
         // and over HTTPS: tls-ready, its verification and rollback, GO LIVE,
-        // and closing it to the public again.
+        // closing it to the public again, and a live site's render refreshed.
         'prepare-tits-guru-https.yml' => 'main',
         'verify-tits-guru-https.yml' => 'main',
         'rollback-tits-guru-https.yml' => 'main',
         'go-live-tits-guru.yml' => 'main',
         'close-tits-guru-public-site.yml' => 'main',
+        'refresh-tits-guru-public-site.yml' => 'main',
         'prepare-production-host.yml' => 'main',
         'repair-production.yml' => 'main',
         'restore-production.yml' => 'main',
@@ -13581,6 +13603,11 @@ function publicHttpStubs(): array
                         echo "nginx: [emerg] the configuration without the public site is refused" >&2
                         exit 1
                     fi
+                    # The current public-active render alone: a live site's refresh refused.
+                    if [[ -e "${STUB_TOGGLES}/nginx-t-fail-with-media" ]] && grep -q 'location ^~ /storage/media/' "${fs}/etc/nginx/sites-available/rateguru-tits-guru-public" 2>/dev/null; then
+                        echo "nginx: [emerg] the media locations are refused" >&2
+                        exit 1
+                    fi
                     dump >/dev/null || exit 1
                     echo "nginx: configuration file /etc/nginx/nginx.conf test is successful" >&2
                     ;;
@@ -13608,6 +13635,12 @@ function publicHttpStubs(): array
                     [[ "$2" == nginx ]] || exit 1
                     [[ -e "${STUB_TOGGLES}/reload-fail" ]] && exit 1
                     if [[ -e "${STUB_TOGGLES}/reload-fail-once" ]]; then rm -f "${STUB_TOGGLES}/reload-fail-once"; exit 1; fi
+                    # A reload the master did not take: the old configuration keeps answering.
+                    [[ -e "${STUB_TOGGLES}/reload-ignored" ]] && exit 0
+                    if [[ -e "${STUB_TOGGLES}/reload-ignored-after-one" ]]; then
+                        [[ -e "${STUB_STATE}/reloaded-once" ]] && exit 0
+                        touch "${STUB_STATE}/reloaded-once"
+                    fi
                     # For the toggle's milliseconds the configuration before
                     # this reload keeps answering too, as old workers do.
                     if [[ -e "${STUB_TOGGLES}/reload-overlap" ]]; then
@@ -13721,6 +13754,21 @@ function publicHttpStubs(): array
                     fi
                 fi
                 if grep -q 'fastcgi_pass' "${live}"; then
+                    # Post media: files from Nginx itself, with the week's cache
+                    # only where the loaded render gives it one.
+                    if [[ "${path}" == /storage/media/* ]]; then
+                        # Post media that answers once on each address, and is unreadable after.
+                        if [[ -e "${STUB_TOGGLES}/media-unreadable-after-one" ]]; then
+                            asked="${STUB_STATE}/media-asked-${address//[^0-9A-Za-z.]/_}"
+                            [[ -e "${asked}" ]] && { respond 403 "" "Forbidden"; exit 0; }
+                            touch "${asked}"
+                        fi
+                        if [[ -e "${STUB_TOGGLES}/media-unreadable" ]]; then respond 403 "" "Forbidden"
+                        elif ! grep -q 'location ^~ /storage/media/' "${live}"; then respond 200 "" "media"
+                        elif [[ -e "${STUB_TOGGLES}/media-refused" ]]; then respond 403 "" "Forbidden"
+                        else respond 200 "" "media" "" "public, max-age=604800"; fi
+                        exit 0
+                    fi
                     [[ -e "${STUB_TOGGLES}/app-down" ]] && { respond 502 "" "Bad Gateway"; exit 0; }
                     respond 200 "" "RateGuru"
                 else
@@ -14030,20 +14078,51 @@ function publicHttpsResult(string $output): ?array
     return json_decode($matches[1][0], true);
 }
 
-/** The public site's STATE render for tits-guru, as prepare-public-https renders it. */
-function publicHttpsRender(string $state): string
+/**
+ * The public site's STATE render for tits-guru, as prepare-public-https renders
+ * it; with RENDER, the earlier public-active render of that name a live site may
+ * still hold.
+ */
+function publicHttpsRender(string $state, string $render = ''): string
 {
     static $renders = [];
 
-    return $renders[$state] ??= publicHttpBash(<<<BASH
+    return $renders["{$state} {$render}"] ??= publicHttpBash(<<<BASH
         set -Eeuo pipefail
         source infrastructure/scripts/prepare-public-https
         TARGET_ID=tits-guru
         MODE=check
         load_target
         load_https_target
-        render_https_site {$state}
+        render_https_site {$state} {$render}
         BASH);
+}
+
+/**
+ * HOST live, as GO LIVE left it, but holding the earlier public-active RENDER:
+ * a site opened before the render it would get today. The environment of an
+ * active tits-guru.
+ *
+ * @return array<string, string>
+ */
+function publicHttpsLiveWithEarlierRender(array $host, string $render = 'no-media-locations'): array
+{
+    publicHttpsTlsReady($host);
+    $env = publicHttpsActiveTarget($host);
+    publicHttpsDeployed($host);
+    // A post's picture, for the answer that tells one render from another.
+    $media = $host['fs'].'/home/www/rateguru/production/tits-guru/current/public/storage/media/posts/1';
+    @mkdir($media, 0o755, true);
+    file_put_contents($media.'/feed.webp', 'webp');
+    [$exit, $output] = publicHttpsRun($host, 'activate', $env, 'tits-guru', ['--confirm-public']);
+    expect($exit)->toBe(0, $output);
+
+    // On disk and loaded: Nginx serves it, as it would have since GO LIVE.
+    file_put_contents($host['fs'].PUBLIC_HTTP_FILE, publicHttpsRender('public-active', $render));
+    copy($host['fs'].PUBLIC_HTTP_FILE, $host['state'].'/live-public');
+    publicHttpResetLogs($host);
+
+    return $env;
 }
 
 /** HOST in http-acme-ready, as Prepare tits.guru public HTTP leaves it, with the lineage in place. */

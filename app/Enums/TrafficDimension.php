@@ -70,4 +70,23 @@ enum TrafficDimension: string
             self::SignupPlace => 'Where they signed up',
         };
     }
+
+    /** What a report calls one row of this dimension, as in “+ 1 more country”; Str::plural() makes it many. */
+    public function noun(): string
+    {
+        return match ($this) {
+            self::Type => 'traffic type',
+            self::Source => 'source',
+            self::Campaign => 'campaign',
+            self::Site => 'site',
+            self::Zone => 'zone',
+            self::Device => 'device',
+            self::Country => 'country',
+            self::City => 'city',
+            self::Game => 'game',
+            self::Version => 'game version',
+            self::SignupMethod => 'sign-up method',
+            self::SignupPlace => 'place',
+        };
+    }
 }

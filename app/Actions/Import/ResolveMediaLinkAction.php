@@ -13,7 +13,9 @@ use App\Services\Media\Exceptions\MediaToolUnavailableException;
 use App\Support\AbuseGuards\ActionRateLimiter;
 use App\Support\AbuseGuards\RateLimitKey;
 use App\Support\Import\BlockedImportDomains;
+use App\Support\Import\FacebookShareLink;
 use App\Support\Import\ImportProviderDetector;
+use App\Support\Import\SafeImportHttpClient;
 use App\Support\Import\UrlImportValidator;
 use App\Support\Import\YtDlp;
 use App\Support\Import\YtDlpProbeException;
@@ -23,7 +25,9 @@ use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
+use Throwable;
 
 /**
  * Decides what a link given to the upload form brings
@@ -77,6 +81,13 @@ final class ResolveMediaLinkAction
             message: __('ui.rate_limit.uploading'),
         );
 
+        // A Facebook share link is read as the page it leads to a server can
+        // read: its post's reel (FacebookShareLink). Counted above, so asking
+        // where it leads costs no read the author was not counted for.
+        if (FacebookShareLink::is($url)) {
+            $url = $this->facebookShareTarget($url) ?? $url;
+        }
+
         $provider = $this->detector->detect($url);
 
         if ($provider === 'direct_image') {
@@ -128,12 +139,22 @@ final class ResolveMediaLinkAction
             throw MediaLinkRefusedException::nothingToTake();
         }
 
+        // Refused here when the site says the video is too long — a post on X
+        // does — as for a page yt-dlp reads, rather than once it is fetched.
+        $videoSeconds = $videoUrl === null ? null : $preview->videoSeconds;
+        $maxSeconds = (int) config('uploads.videos.max_duration_seconds');
+
+        if ($videoSeconds !== null && $videoSeconds > $maxSeconds) {
+            throw MediaLinkRefusedException::tooLong($maxSeconds);
+        }
+
         return new ResolvedMediaLink(
             $imageUrl,
             $videoUrl,
             in_array($provider, self::SOURCE_PROVIDERS, true) ? self::withoutQuery($url) : null,
             // A picture shows as itself; a video by its post's still, where it has one.
             previewImageUrl: $imageUrl ?? $preview->imageUrl,
+            durationSeconds: $videoSeconds,
         );
     }
 
@@ -265,6 +286,39 @@ final class ResolveMediaLinkAction
     }
 
     /**
+     * Where a Facebook share link leads, as the page yt-dlp is to read, or
+     * null — the link then read as it is: when it cannot be asked, or leads
+     * nowhere this knows. Asked with imports switched on alone, through the
+     * client every import goes through, which refuses the share link itself
+     * as it refuses any address it may not fetch. A target this does not
+     * know is logged, so a change of Facebook's shows.
+     */
+    private function facebookShareTarget(string $url): ?string
+    {
+        if (! app(ProjectSettingsManager::class)->featureEnabled('allow_url_imports')) {
+            throw new UrlImportDisabledException;
+        }
+
+        try {
+            $target = app(SafeImportHttpClient::class)->redirectTarget($url);
+        } catch (UnsafeImportUrlException $exception) {
+            throw $exception;
+        } catch (Throwable) {
+            return null;
+        }
+
+        $readable = FacebookShareLink::readable($target);
+
+        if ($readable === null) {
+            Log::warning('ResolveMediaLinkAction: a Facebook share link led nowhere it knows.', [
+                'path' => $target === null ? null : parse_url($target, PHP_URL_PATH),
+            ]);
+        }
+
+        return $readable;
+    }
+
+    /**
      * A short link as the page it stands for: youtu.be/ID — what YouTube's
      * Share button gives — is the watch page of that video, which YouTube's
      * own extractor reads; its query (a share token, a start time) goes. Any
@@ -288,16 +342,19 @@ final class ResolveMediaLinkAction
     {
         $bare = strtok($url, '?#') ?: null;
 
-        // A YouTube watch page is the video only with its v; nothing else of
-        // the query is kept.
+        // A watch page is the video only with its v — YouTube's, and
+        // Facebook's, which a share link may be read as; nothing else of the
+        // query is kept.
         $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+        $path = $bare === null ? null : parse_url($bare, PHP_URL_PATH);
         parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+        $v = is_string($query['v'] ?? null) ? $query['v'] : '';
 
-        if ($bare !== null && ($host === 'youtube.com' || str_ends_with($host, '.youtube.com')) && parse_url($bare, PHP_URL_PATH) === '/watch'
-            && is_string($query['v'] ?? null) && preg_match('/^[A-Za-z0-9_-]{6,20}$/', $query['v']) === 1) {
-            return $bare.'?v='.$query['v'];
-        }
+        $youTube = ($host === 'youtube.com' || str_ends_with($host, '.youtube.com')) && $path === '/watch'
+            && preg_match('/^[A-Za-z0-9_-]{6,20}$/', $v) === 1;
+        $facebook = ($host === 'facebook.com' || str_ends_with($host, '.facebook.com')) && in_array($path, ['/watch', '/watch/'], true)
+            && preg_match('/^\d{5,25}$/', $v) === 1;
 
-        return $bare;
+        return $youTube || $facebook ? $bare.'?v='.$v : $bare;
     }
 }

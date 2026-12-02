@@ -31,6 +31,7 @@ use App\Support\Traffic\Reports\SignupFigures;
 use App\Support\Traffic\Reports\TrafficReportFilter;
 use App\Support\Traffic\Reports\VisitFilter;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-11-17 12:00:00'));
@@ -43,6 +44,20 @@ function reportVisit(TrafficSource $source, array $attributes = []): TrafficVisi
 {
     return TrafficVisit::factory()->create(['source_id' => $source->id, 'arrived_at' => '2026-11-15 10:00:00', 'network_day' => '2026-11-15', 'opened_at' => '2026-11-15 10:00:00', ...$attributes]);
 }
+
+it('names the rows a report folds away by a noun of their own, one or many', function () {
+    expect(Str::plural(TrafficDimension::Country->noun(), 1))->toBe('country')
+        ->and(Str::plural(TrafficDimension::Country->noun(), 103))->toBe('countries')
+        ->and(Str::plural(TrafficDimension::City->noun(), 2))->toBe('cities')
+        ->and(Str::plural(TrafficDimension::Site->noun(), 2))->toBe('sites')
+        ->and(Str::plural(TrafficDimension::SignupPlace->noun(), 3))->toBe('places')
+        ->and(Str::plural(TrafficDimension::SignupMethod->noun(), 2))->toBe('sign-up methods');
+
+    // Never the label with an s stuck on: no "countrys", "site ids" or "where they signed ups".
+    foreach (TrafficDimension::cases() as $dimension) {
+        expect(Str::plural($dimension->noun(), 2))->not->toEndWith('ys')->not->toEndWith(' ups')->not->toContain(' ids');
+    }
+});
 
 it('adds the period up by device and type, with how its accounts came', function () {
     reportVisit($this->source, ['spend' => '0.10', 'account_at' => now(), 'signup_at' => now(), 'signup_place' => 'post', 'signup_after_seconds' => 900, 'value_real' => '0.5']);

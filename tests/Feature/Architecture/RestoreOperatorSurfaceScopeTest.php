@@ -54,6 +54,9 @@ it('adds exactly one restore action, two operator workflows and one server wrapp
         // like every other operator-facing operation here.
         'recover-production.yml',
         'recover-staging.yml',
+        // tits-guru's live public site brought to the current render, guarded
+        // by PublicHttpsWorkflowTest.
+        'refresh-tits-guru-public-site.yml',
         // The release of a recovered machine's held outbound mail, guarded by
         // ReleaseRecoveredOutboundWorkflowTest.
         'release-tits-guru-recovered-outbound.yml',

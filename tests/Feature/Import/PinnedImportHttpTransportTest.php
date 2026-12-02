@@ -39,6 +39,15 @@ it('pins the connection via CURLOPT_RESOLVE to host:port:ip, never touches TLS v
         ->and($seenOptions['progress'])->toBeCallable();
 });
 
+it('asks as a browser following a link does, so a site that answers anything else with an error answers it', function () {
+    Http::fake(['*' => Http::response('', 302, ['Location' => 'https://www.facebook.com/reel/1'])]);
+    $target = new ResolvedImportTarget(url: 'https://www.facebook.com/share/r/1cNu51Ui5A/', scheme: 'https', host: 'www.facebook.com', port: 443, ip: '157.240.2.35');
+
+    (new PinnedImportHttpTransport)->get($target, new ImportFetchPolicy(maxBytes: 1000, timeoutSeconds: 5, connectTimeoutSeconds: 2));
+
+    Http::assertSent(fn ($request): bool => $request->hasHeader('Sec-Fetch-Mode', 'navigate'));
+});
+
 it('asks for the transfer to stop the moment the body passes the cap, and not before', function () {
     $seenOptions = null;
 
