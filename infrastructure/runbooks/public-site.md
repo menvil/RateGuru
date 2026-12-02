@@ -601,7 +601,13 @@ fixture of its exact bytes in `tests/Fixtures/public-https/`. Otherwise the
 live site would read as foreign, and both the refresh and the close would
 refuse it. A name is dropped once no live site holds its render, and a render
 no live site ever held needs none: the render with post media but without
-compression or the build file cache was never written to a live site.
+compression or the build file cache was never written to a live site. That
+holds only while nothing writes it. The refresh and the compression reach main
+together, so no refresh runs from tooling that writes the render in between;
+and while main's tooling still writes it, neither Close nor GO LIVE runs, since
+reopening the site would write it too. Both of that render's answers to post
+media are the week's Cache-Control, so a name alone would not let the refresh
+prove a move away from it.
 
 `tits-guru` is `active` in the repository (8.6.2), and in the host's own
 registry once **Prepare tits.guru host** has installed it. That does not open
