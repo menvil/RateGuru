@@ -16638,11 +16638,94 @@
         width: auto;
     }
 
-    /* The share filter's percent: a few digits, as tall as the selects beside it. */
+    /* The share filter's percent: a few digits, right-aligned against the "%" after it, as tall as the selects beside it. */
     .rg-admin-traffic__share-input {
         width: 72px;
-        height: 28px;
-        padding: 0 8px;
+        height: var(--rg-admin-input-md);
+        padding: 0 10px;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+    }
+
+    /* A flagged share whose signs a card names: underlined dotted, and focusable, to say it opens one. */
+    .rg-admin-traffic__flagged {
+        cursor: help;
+    }
+
+    .rg-admin-traffic__flagged > strong {
+        text-decoration: underline dotted var(--rg-admin-text-tertiary);
+        text-underline-offset: 3px;
+    }
+
+    .rg-admin-traffic__flagged:focus-visible {
+        border-radius: var(--rg-admin-radius-xs);
+        outline: none;
+        box-shadow: var(--rg-admin-focus-halo);
+    }
+
+    /*
+     * The card, teleported to the body: fixed to the window and placed by the
+     * cell's script, under the figure or over it, its right edge on the
+     * figure's. A pointer on it keeps it open, so it can be read and its text
+     * picked out.
+     */
+    .rg-admin-traffic__flag-tip {
+        position: fixed;
+        z-index: 40;
+        display: grid;
+        gap: 8px;
+        width: 280px;
+        padding: 12px 14px;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-popover);
+        background: var(--rg-admin-surface-card);
+        box-shadow: var(--rg-admin-shadow-popover);
+        color: var(--rg-admin-text-secondary);
+        font-size: var(--rg-admin-text-caption);
+        font-weight: var(--rg-admin-weight-regular);
+        line-height: var(--rg-admin-leading-caption);
+        text-align: left;
+        white-space: normal;
+        cursor: default;
+    }
+
+    .rg-admin-traffic__flag-tip-head {
+        color: var(--rg-admin-text-strong);
+        font-weight: var(--rg-admin-weight-semibold);
+    }
+
+    .rg-admin-traffic__flag-tip-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 3px 12px;
+        align-items: baseline;
+    }
+
+    .rg-admin-traffic__flag-tip-count {
+        color: var(--rg-admin-text-strong);
+        font-variant-numeric: tabular-nums;
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-traffic__flag-tip-bar {
+        grid-column: 1 / -1;
+        height: 4px;
+        overflow: hidden;
+        border-radius: var(--rg-admin-radius-full);
+        background: var(--rg-admin-surface-sunken);
+    }
+
+    .rg-admin-traffic__flag-tip-bar > i {
+        display: block;
+        height: 100%;
+        border-radius: inherit;
+        background: var(--rg-admin-status-danger-dot);
+    }
+
+    .rg-admin-traffic__flag-tip-note {
+        color: var(--rg-admin-text-tertiary);
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
     }
 
     .rg-admin-traffic__list-search {
