@@ -570,6 +570,19 @@ it('reads a Facebook share link that leads to a post as the reel of the post\'s 
         ->and(end($runner->calls[0]['arguments']))->toBe('https://www.facebook.com/reel/1085683734522640');
 });
 
+it('keeps a Facebook share link that leads to a watch page as that page, its video\'s v and nothing else of its query', function () {
+    config(['import.ytdlp.sites' => ['facebook.com' => 'Facebook']]);
+    bindFakeHostResolver(['www.facebook.com' => ['157.240.2.35']]);
+    app()->instance(ImportHttpTransport::class, new ScriptedImportHttpTransport([new ImportTransportResponse(302, ['location' => 'https://www.facebook.com/watch/?v=1085683734522640&rdid=Vv&fbclid=x'], '')]));
+    $runner = ytDlpStandIn(ytDlpVideoJson(['extractor_key' => 'Facebook']));
+
+    $resolved = app(ResolveMediaLinkAction::class)->handle(User::factory()->create(), 'https://www.facebook.com/share/v/1L1NvkkCyQ/?mibextid=wwXIfr');
+
+    expect(end($runner->calls[0]['arguments']))->toBe('https://www.facebook.com/watch/?v=1085683734522640')
+        ->and($resolved->videoUrl)->toBe('https://www.facebook.com/watch/?v=1085683734522640')
+        ->and($resolved->source)->toBe('https://www.facebook.com/watch/?v=1085683734522640');
+});
+
 it('reads a Facebook share link as it is when it leads nowhere the rule knows, and logs where', function (Closure $answer) {
     config(['import.ytdlp.sites' => ['facebook.com' => 'Facebook']]);
     bindFakeHostResolver(['www.facebook.com' => ['157.240.2.35']]);

@@ -83,7 +83,8 @@ class SafeImportHttpClient
      * redirect names — resolved against it, its fragment dropped — or null
      * when it answers with no redirect, or names one that cannot be read.
      * The address named is not validated here: whatever fetches it next
-     * validates it, as get() does every hop.
+     * validates it, as get() does every hop. A site refusing this server is
+     * counted here as on every fetch (ImportRefusalMonitor).
      *
      * @throws UnsafeImportUrlException when the address itself may not be fetched
      * @throws ImportFetchException when it cannot be asked
@@ -97,9 +98,18 @@ class SafeImportHttpClient
         );
 
         $target = $this->validator->validate($url);
-        $response = $this->transport->get($target, $policy);
+
+        try {
+            $response = $this->transport->get($target, $policy);
+        } catch (ImportFetchException $exception) {
+            self::countRefusal($exception, $target->url);
+
+            throw $exception;
+        }
 
         if (! in_array($response->status, self::REDIRECT_STATUSES, true)) {
+            self::countRefusal(ImportFetchException::requestFailed($target->url, $response->status), $target->url);
+
             return null;
         }
 
@@ -159,9 +169,7 @@ class SafeImportHttpClient
             // A refusal counts however it surfaced: as the status a response
             // ended with, or as a transfer that broke off after the site had
             // already said no (the transport's own requestFailed()).
-            if ($exception->refusedByTheSite()) {
-                app(ImportRefusalMonitor::class)->record($target->url, "HTTP {$exception->status}");
-            }
+            self::countRefusal($exception, $target->url);
 
             throw $exception;
         }
@@ -172,6 +180,14 @@ class SafeImportHttpClient
             body: $response->body,
             finalUrl: $target->url,
         );
+    }
+
+    /** A site's answer that it refuses this server, told to the monitor; any other failure is not. */
+    private static function countRefusal(ImportFetchException $exception, string $url): void
+    {
+        if ($exception->refusedByTheSite()) {
+            app(ImportRefusalMonitor::class)->record($url, "HTTP {$exception->status}");
+        }
     }
 
     private function resolveRedirectUrl(string $currentUrl, string $location): string

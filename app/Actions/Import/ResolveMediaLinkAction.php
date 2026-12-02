@@ -332,16 +332,19 @@ final class ResolveMediaLinkAction
     {
         $bare = strtok($url, '?#') ?: null;
 
-        // A YouTube watch page is the video only with its v; nothing else of
-        // the query is kept.
+        // A watch page is the video only with its v — YouTube's, and
+        // Facebook's, which a share link may be read as; nothing else of the
+        // query is kept.
         $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+        $path = $bare === null ? null : parse_url($bare, PHP_URL_PATH);
         parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+        $v = is_string($query['v'] ?? null) ? $query['v'] : '';
 
-        if ($bare !== null && ($host === 'youtube.com' || str_ends_with($host, '.youtube.com')) && parse_url($bare, PHP_URL_PATH) === '/watch'
-            && is_string($query['v'] ?? null) && preg_match('/^[A-Za-z0-9_-]{6,20}$/', $query['v']) === 1) {
-            return $bare.'?v='.$query['v'];
-        }
+        $youTube = ($host === 'youtube.com' || str_ends_with($host, '.youtube.com')) && $path === '/watch'
+            && preg_match('/^[A-Za-z0-9_-]{6,20}$/', $v) === 1;
+        $facebook = ($host === 'facebook.com' || str_ends_with($host, '.facebook.com')) && in_array($path, ['/watch', '/watch/'], true)
+            && preg_match('/^\d{5,25}$/', $v) === 1;
 
-        return $bare;
+        return $youTube || $facebook ? $bare.'?v='.$v : $bare;
     }
 }

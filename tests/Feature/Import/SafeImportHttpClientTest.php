@@ -4,7 +4,9 @@ use App\Exceptions\Import\ImportFetchException;
 use App\Exceptions\Import\UnsafeImportUrlException;
 use App\Support\Import\ImportHttpTransport;
 use App\Support\Import\ImportTransportResponse;
+use App\Support\Import\ResolvedImportTarget;
 use App\Support\Import\SafeImportHttpClient;
+use Illuminate\Support\Facades\Log;
 
 beforeEach(function () {
     bindFakeHostResolver([
@@ -42,6 +44,31 @@ it('says where an address leads without going there: one request, validated and 
     'an error' => [new ImportTransportResponse(400, [], ''), null],
     'a redirect naming nothing' => [new ImportTransportResponse(302, [], ''), null],
     'a redirect naming what cannot be read' => [new ImportTransportResponse(302, ['location' => 'http://[::1'], ''), null],
+]);
+
+it('counts a site refusing to say where an address leads, as every fetch counts it, and no other answer', function (Closure $answer, ?string $refusal) {
+    app()->instance(ImportHttpTransport::class, new ScriptedImportHttpTransport([$answer]));
+    Log::spy();
+
+    try {
+        expect(app(SafeImportHttpClient::class)->redirectTarget('https://good.example/share/r/abc'))->toBeNull();
+    } catch (ImportFetchException) {
+        // A transfer that broke off goes on as any failure to ask.
+    }
+
+    if ($refusal === null) {
+        Log::shouldNotHaveReceived('warning', ['Import: a site refused a link.', Mockery::any()]);
+    } else {
+        Log::shouldHaveReceived('warning')->with('Import: a site refused a link.', Mockery::on(
+            fn (array $context): bool => $context['site'] === 'good.example' && $context['reason'] === $refusal,
+        ))->once();
+    }
+})->with([
+    'forbidden' => [fn () => new ImportTransportResponse(403, [], ''), 'HTTP 403'],
+    'too many requests' => [fn () => new ImportTransportResponse(429, [], ''), 'HTTP 429'],
+    'a transfer broken off after the site said no' => [fn (ResolvedImportTarget $target) => throw ImportFetchException::requestFailed($target->url, 403), 'HTTP 403'],
+    'an error that is no refusal' => [fn () => new ImportTransportResponse(400, [], ''), null],
+    'a connection that failed' => [fn (ResolvedImportTarget $target) => throw ImportFetchException::connectionError($target->url, 'reset'), null],
 ]);
 
 it('refuses to ask where an unsafe address leads, before calling the transport', function () {
