@@ -586,8 +586,11 @@ opened — GO LIVE says so and does not judge it.
 `public-active` and nothing else tells them apart. Before anything changes, it
 needs a post media file that answers `200` without that `Cache-Control`, as
 the earlier render serves it. A site with no media file, or one whose media
-Nginx cannot read, is refused. A return after a failed refresh must find post
-media answering exactly as before the run; otherwise it says CRITICAL.
+Nginx cannot read, is refused. That file, and its answers as judged then, are
+the run's baseline: the change asks the same file, and a return after a failed
+refresh must find it answering exactly as judged — `200` without the week's
+`Cache-Control` — otherwise it says CRITICAL. A later look at post media is
+never the baseline, since it might answer the same in both renders.
 
 When the render changes again, the render it replaces gets a name in
 `EARLIER_PUBLIC_ACTIVE_RENDERS`, a branch in `render_https_site`, and a

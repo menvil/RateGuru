@@ -897,6 +897,23 @@ it('says CRITICAL, and exits 2, when a failed refresh cannot prove the earlier r
         ->not->toContain('RESTORED');
 });
 
+it('holds a failed refresh\'s return to the answers its proof judged, not to a later look at post media', function () {
+    // Post media answers once on each address, as the earlier render serves
+    // it, and is unreadable after: a later look would find answers the same
+    // in both renders, which would prove any return.
+    $env = publicHttpsLiveWithEarlierRender($this->host);
+    publicHttpToggle($this->host, 'media-unreadable-after-one');
+
+    [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
+    expect($exit)->toBe(2, $output);
+    expect(publicHttpsResult($output))->toMatchArray(['mode' => 'refresh', 'status' => 'critical', 'state' => 'unknown']);
+    expect($output)
+        ->toContain('is HTTP 200 without the week\'s Cache-Control, as the earlier render serves it')
+        ->toContain('Nginx does not serve the current render')
+        ->toContain('restore: post media does not answer as before this run — Nginx may still serve the render this run wrote')
+        ->not->toContain('RESTORED');
+});
+
 it('closes a live site that holds an earlier render, and keeps GO LIVE from opening it again', function () {
     $env = publicHttpsLiveWithEarlierRender($this->host);
 

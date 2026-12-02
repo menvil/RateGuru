@@ -188,6 +188,7 @@ SAVED_HOOK_PRESENT=false
 PREVIOUS_STATE=""
 BEFORE_HTTPS=""
 BEFORE_MEDIA=""
+MEDIA_PATH=""
 BEFORE_HTTPS_FACTS=""
 BEFORE_LETSENCRYPT=""
 
@@ -988,11 +989,12 @@ media_probe_path() {
 
 # media_answers — what post media answers, on every probe address: the one
 # answer that tells a live site's renders apart, recorded before a change so
-# that a return to an earlier render is proved by it. Nothing without a media
-# file to ask for.
+# that a return to an earlier render is proved by it. The file is the one a
+# run chose first (MEDIA_PATH), so every answer of the run is of the same file.
+# Nothing without a media file to ask for.
 media_answers() {
     local path address code cache
-    path="$(media_probe_path)"
+    path="${MEDIA_PATH:-$(media_probe_path)}"
     [[ -n "${path}" ]] || return 0
     for address in "${PROBE_ADDRESSES[@]}"; do
         IFS='|' read -r code _ cache _ <<<"$(https_probe "${address}" "${PUBLIC_HOSTNAMES[0]}" "${path}" insecure)"
@@ -1004,12 +1006,16 @@ media_answers() {
 # serves, after the change and after a return from it: a post media file that
 # answers 200 without the week's Cache-Control now, as the earlier render
 # serves it. Every other answer is the same in both renders, so without it
-# neither could be proved, and the refresh is refused.
+# neither could be proved, and the refresh is refused. The file and the
+# answers judged here are the run's: the change asks the same file, and a
+# return from it must answer exactly as judged here (BEFORE_MEDIA).
 report_render_proof() {
     local path address probed code cache
     section "RENDER PROOF"
 
     path="$(media_probe_path)"
+    MEDIA_PATH="${path}"
+    BEFORE_MEDIA="$(media_answers)"
     if [[ -z "${path}" ]]; then
         item FAIL "render:proof" "no post media file is deployed under ${APP_ROOT}/current/public/storage/media — nothing would tell the current render from the earlier one, after the change or after a return from it"
         return 0
@@ -1023,7 +1029,7 @@ report_render_proof() {
             [[ -z "${cache}" ]] || code="${code} with Cache-Control: ${cache}"
             item FAIL "render:proof@${address}" "${probed} answers HTTP ${code} now, not as the earlier render serves it — neither the change nor a return from it could be proved"
         fi
-    done <<<"$(media_answers)"
+    done <<<"${BEFORE_MEDIA}"
 }
 
 # judge_current_render — after a change to public-active, that Nginx serves the
@@ -1034,7 +1040,7 @@ report_render_proof() {
 # so and not judged.
 judge_current_render() {
     local path address answer code cache
-    path="$(media_probe_path)"
+    path="${MEDIA_PATH:-$(media_probe_path)}"
     if [[ -z "${path}" ]]; then
         item WARN "https:${PUBLIC_HOSTNAMES[0]}:media" "no post media file is deployed to ask for — that Nginx serves the current render is not proved by its media cache"
         return 0
@@ -1345,7 +1351,11 @@ transition() {
     local from="$1" to="$2" count_before after
 
     PREVIOUS_STATE="${from}"
-    BEFORE_MEDIA="$(media_answers)"
+    # Post media as a refresh's proof judged it, or as it answers now: one
+    # file for the whole run, so a return from the change is held to answers
+    # of the same file.
+    [[ -n "${MEDIA_PATH}" ]] || MEDIA_PATH="$(media_probe_path)"
+    [[ -n "${BEFORE_MEDIA}" ]] || BEFORE_MEDIA="$(media_answers)"
     BEFORE_ROUTES="$(https_routes)"
     BEFORE_PROBES="$(probe_unchanged_names)"
     BEFORE_HTTPS="$(probe_https_others)"

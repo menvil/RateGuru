@@ -13736,6 +13736,12 @@ function publicHttpStubs(): array
                     # Post media: files from Nginx itself, with the week's cache
                     # only where the loaded render gives it one.
                     if [[ "${path}" == /storage/media/* ]]; then
+                        # Post media that answers once on each address, and is unreadable after.
+                        if [[ -e "${STUB_TOGGLES}/media-unreadable-after-one" ]]; then
+                            asked="${STUB_STATE}/media-asked-${address//[^0-9A-Za-z.]/_}"
+                            [[ -e "${asked}" ]] && { respond 403 "" "Forbidden"; exit 0; }
+                            touch "${asked}"
+                        fi
                         if [[ -e "${STUB_TOGGLES}/media-unreadable" ]]; then respond 403 "" "Forbidden"
                         elif ! grep -q 'location ^~ /storage/media/' "${live}"; then respond 200 "" "media"
                         elif [[ -e "${STUB_TOGGLES}/media-refused" ]]; then respond 403 "" "Forbidden"
