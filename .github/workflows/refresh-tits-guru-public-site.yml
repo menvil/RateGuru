@@ -5,7 +5,8 @@ name: Refresh tits.guru public site
 # --target tits-guru, run from trusted main tooling, after a typed confirmation.
 #
 # A live site keeps the render it was opened with; a change to that render —
-# the media cache and the video upload limit, say — reaches it only this way.
+# compression, the build file and media caches and the video upload limit,
+# say — reaches it only this way.
 # The site stays open throughout. The run needs what GO LIVE needs: tits-guru
 # active in both registries, a deployed and healthy release, a valid
 # certificate and the renewal hook. It replaces only a render it knows, byte

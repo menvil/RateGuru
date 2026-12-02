@@ -52,6 +52,9 @@ it('renders public-active through the target\'s own release and PHP-FPM pool, ne
         // A 100 MB video upload fits, and post media is cached for a week and
         // served as files only, never handed to PHP.
         ->toContain("    client_max_body_size 64m;\n")
+        // Text answers go out compressed, and a browser keeps every fingerprinted build file for good.
+        ->toContain("    gzip on;\n    gzip_vary on;\n    gzip_comp_level 5;\n    gzip_min_length 1024;\n")
+        ->toContain("    location /build/assets/ {\n        add_header Cache-Control \"public, max-age=31536000, immutable\";\n\n        try_files \$uri =404;\n    }\n")
         ->toContain("    location ^~ /storage/media/ {\n        add_header Cache-Control \"public, max-age=604800\";\n")
         ->toContain("        location ~ /\\. {\n            deny all;\n        }\n\n        try_files \$uri =404;\n    }\n")
         ->toContain("    location ~ ^/livewire(-[0-9a-f]+)?/upload-file\$ {\n        client_max_body_size 128m;\n")
@@ -61,6 +64,15 @@ it('renders public-active through the target\'s own release and PHP-FPM pool, ne
         ->not->toContain('default_server')
         ->not->toContain('auth_basic')
         ->not->toContain('Strict-Transport-Security');
+});
+
+it('compresses and caches the live site\'s text and build files as staging does', function () {
+    // The two sites serve the same build: a type compressed or a build file kept on one is on the other.
+    $render = publicHttpsRender('public-active');
+    $directives = static fn (string $block): array => preg_match_all('/^    gzip\w* .*;$/m', $block, $found) ? $found[0] : [];
+
+    expect($directives($render))->not->toBeEmpty()->toBe($directives(stagingPublicServerBlock()));
+    expect(nginxLocationBody($render, '/build/assets/'))->toBe(nginxLocationBody(stagingPublicServerBlock(), '/build/assets/'));
 });
 
 it('takes http-acme-ready to tls-ready with one validated reload, installing the renewal hook and changing nothing else', function () {
@@ -819,12 +831,14 @@ it('keeps every earlier public-active render byte for byte, as a live site may s
     // A name with no branch of its own is refused, never rendered as the current site.
     expect(fn () => publicHttpsRender('public-active', 'no-such-render'))->toThrow(Exception::class);
 
-    // The render GO LIVE first wrote differs from the current one by the media and upload locations alone.
+    // The render GO LIVE first wrote differs from the current one by the compression, the build file, media and upload locations alone.
     $current = publicHttpsRender('public-active');
-    expect($current)->toContain('    location ^~ /storage/media/ {')->toContain('        client_max_body_size 128m;');
+    expect($current)->toContain('    location ^~ /storage/media/ {')->toContain('        client_max_body_size 128m;')->toContain('    gzip on;')->toContain('    location /build/assets/ {');
     expect(publicHttpsRender('public-active', 'no-media-locations'))
         ->not->toContain('/storage/media/')
         ->not->toContain('upload-file')
+        ->not->toContain('gzip')
+        ->not->toContain('/build/assets/')
         ->toContain("    client_max_body_size 64m;\n");
 });
 

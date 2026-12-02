@@ -9471,6 +9471,27 @@ function stagingVhost(): string
     return File::get(base_path('infrastructure/config/nginx/rateguru-staging'));
 }
 
+/** The staging vhost's public HTTPS server block, where visitors arrive. */
+function stagingPublicServerBlock(): string
+{
+    expect(preg_match('/^server \{\n(?:(?!^\}).)*?listen 443 ssl.*?^\}/ms', stagingVhost(), $matches))
+        ->toBe(1, 'the staging vhost has no public HTTPS server block');
+
+    return $matches[0];
+}
+
+/**
+ * The body of an Nginx server block's location with this plain prefix, at the
+ * block's own indentation: what is inside its braces, nested locations and all.
+ */
+function nginxLocationBody(string $block, string $prefix): string
+{
+    expect(preg_match('#^    location '.preg_quote($prefix, '#').' \{\n(.*?)^    \}#ms', $block, $location))
+        ->toBe(1, "no location {$prefix} in the server block");
+
+    return $location[1];
+}
+
 /**
  * Makes the project offer these installed languages through the same action
  * the Languages page uses — so a test cannot set up a state the application

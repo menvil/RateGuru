@@ -551,9 +551,12 @@ wrong:
 ### A live site's render: `--refresh`
 
 A live site keeps the `public-active` render it was opened with. When that
-render changes — the media cache and the video upload limit were the first
-such change — the live file no longer matches it, and nothing else brings it
-there: `--apply` is for a planned target, and `--activate` refuses a site that
+render changes, the live file no longer matches it, and nothing else brings
+it there. The first such change was the media cache and the video upload limit.
+Compressed text answers and a cache for build files joined it before any
+refresh ran, so the one live site, opened with `no-media-locations`, takes
+them all in a single refresh. Nothing brings the live file there but the
+refresh: `--apply` is for a planned target, and `--activate` refuses a site that
 is already open.
 
 The script keeps every earlier `public-active` render a live site may still
@@ -574,11 +577,11 @@ every other site before the reload, the application over HTTPS and every other
 site after it), and any failure puts the earlier render back. With the current
 render already in place it is a no-op.
 
-Every other answer of a live site is the same in every render, so a change to
-`public-active` — GO LIVE's too — is also proved by the one answer only the
-current render gives: a post media file, found under the deployed release's
-`public/storage/media`, must come back `200` with `Cache-Control: public,
-max-age=604800`. A reload the Nginx master did not take therefore fails, and
+A change to `public-active` — GO LIVE's too — is also proved by one answer
+only the current render gives. Compressed text and the build file cache tell
+the renders apart as well, but the proof reads only this one: a post media
+file, found under the deployed release's `public/storage/media`, must come back
+`200` with `Cache-Control: public, max-age=604800`. A reload the Nginx master did not take therefore fails, and
 the earlier render is put back. With no media file deployed — a site just
 opened — GO LIVE says so and does not judge it.
 
@@ -596,7 +599,15 @@ When the render changes again, the render it replaces gets a name in
 `EARLIER_PUBLIC_ACTIVE_RENDERS`, a branch in `render_https_site`, and a
 fixture of its exact bytes in `tests/Fixtures/public-https/`. Otherwise the
 live site would read as foreign, and both the refresh and the close would
-refuse it. A name is dropped once no live site holds its render.
+refuse it. A name is dropped once no live site holds its render, and a render
+no live site ever held needs none: the render with post media but without
+compression or the build file cache was never written to a live site. That
+holds only while nothing writes it. The refresh and the compression reach main
+together, so no refresh runs from tooling that writes the render in between;
+and while main's tooling still writes it, neither Close nor GO LIVE runs, since
+reopening the site would write it too. Both of that render's answers to post
+media are the week's Cache-Control, so a name alone would not let the refresh
+prove a move away from it.
 
 `tits-guru` is `active` in the repository (8.6.2), and in the host's own
 registry once **Prepare tits.guru host** has installed it. That does not open
