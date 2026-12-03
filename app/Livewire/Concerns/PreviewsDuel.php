@@ -2,14 +2,15 @@
 
 namespace App\Livewire\Concerns;
 
-use App\Enums\GameAnswerOutcome;
 use App\Enums\GameDuelPhase;
 use App\Enums\GameDuelStatus;
 use App\Enums\GameFlowStepType;
+use App\Models\GameDuel;
 use App\Support\Games\Duel\DuelFight;
 use App\Support\Games\Duel\DuelLadderState;
 use App\Support\Games\Flow\DuelStepSettings;
 use App\Support\Games\Flow\GameFlowRunner;
+use App\Support\Games\Play\PreviewAttempt;
 use App\Support\Games\Scoring\GameScorer;
 use Livewire\Attributes\Locked;
 
@@ -88,27 +89,24 @@ trait PreviewsDuel
     private function startPreviewFight(DuelLadderState $state, bool $rematch): void
     {
         $ladder = $this->snapshot()->duel;
+        // The fight the game would start from here, by the same rule (StartDuelAction).
+        $fight = $ladder === null ? null : $state->nextFight($ladder, $rematch);
 
-        if ($ladder === null) {
+        if ($fight === null) {
             return;
         }
 
-        if ($rematch && $state->current !== null && $state->rematch !== null) {
-            $fight = ['rung' => $state->current->rung, 'persona' => $state->current->persona, 'set' => $state->rematch, 'target' => $ladder->set($state->rematch)?->matchesOf($state->current->persona) ?? 0, 'rematch' => true];
-        } elseif ($state->next !== null && isset($ladder->rungs[$state->next])) {
-            $rung = $ladder->rungs[$state->next];
-            $fight = ['rung' => $state->next, 'persona' => $rung['persona'], 'set' => $rung['set'], 'target' => $rung['target'], 'rematch' => false];
-        } else {
-            return;
-        }
-
-        $this->fights[] = [...$fight, 'status' => GameDuelStatus::Started->value, 'picks' => []];
+        $this->fights[] = [...$fight, 'rematch' => $rematch, 'status' => GameDuelStatus::Started->value, 'picks' => []];
         $this->gateAfter = null;
         $this->reveal = null;
     }
 
-    /** A pick in the fight under way, judged as the game judges it, and its reveal. */
-    private function chooseInPreviewFight(int $position): void
+    /**
+     * A pick in the fight under way, for the round on screen as the page sends
+     * it along — a pick sent for another round answers nothing, as in the
+     * game — judged as the game judges it, and its reveal.
+     */
+    private function chooseInPreviewFight(int $position, mixed $sentRound): void
     {
         $at = count($this->fights) - 1;
         $fight = $this->fights[$at] ?? null;
@@ -120,13 +118,17 @@ trait PreviewsDuel
             return;
         }
 
+        if ($sentRound !== null && (! is_numeric($sentRound) || (int) $sentRound !== $index)) {
+            return;
+        }
+
         $judged = GameScorer::judge($round, $position, $set->pointsPerRound);
         $fight['picks'][] = ['position' => $position, 'outcome' => $judged->outcome->value];
         $last = $index + 1 >= count($set->rounds);
 
         if ($last) {
-            $matches = count(array_filter($fight['picks'], fn (array $pick): bool => $pick['outcome'] === GameAnswerOutcome::Correct->value));
-            $fight['status'] = ($matches >= $fight['target'] ? GameDuelStatus::Won : GameDuelStatus::Lost)->value;
+            $played = PreviewAttempt::fights([$fight])->first();
+            $fight['status'] = (DuelLadderState::wins((int) $played?->player_matches, $fight['target']) ? GameDuelStatus::Won : GameDuelStatus::Lost)->value;
         }
 
         $this->fights[$at] = $fight;
@@ -142,12 +144,8 @@ trait PreviewsDuel
             return null;
         }
 
-        $fights = [];
-
-        foreach ($this->fights as $index => $fight) {
-            $matches = count(array_filter($fight['picks'], fn (array $pick): bool => $pick['outcome'] === GameAnswerOutcome::Correct->value));
-            $fights[] = new DuelFight($index + 1, $fight['rung'], $fight['persona'], $fight['set'], $fight['target'], $fight['rematch'], GameDuelStatus::from($fight['status']), $matches, count($fight['picks']));
-        }
+        // The fights read as the page draws them (PreviewAttempt), so the rules and the screen agree.
+        $fights = PreviewAttempt::fights($this->fights)->map(fn (GameDuel $fight): DuelFight => $fight->fight())->values()->all();
 
         return DuelLadderState::of($ladder, $this->previewSettings(), $fights, $this->visitorMode === 'authenticated');
     }

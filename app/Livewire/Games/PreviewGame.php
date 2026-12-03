@@ -111,6 +111,9 @@ final class PreviewGame extends Component
 
     private ?GameVersionSnapshot $snapshotRead = null;
 
+    /** Whether the draft's snapshot read holds its Duel's sets. */
+    private bool $snapshotDuel = false;
+
     /**
      * @param  int  $game  the game, from the admin preview's address; none on the game's public page, which names it by its slug — a test link
      */
@@ -178,10 +181,11 @@ final class PreviewGame extends Component
         $this->stepKey = (string) $next?->key;
     }
 
-    public function choose(mixed $position, mixed $round = null): void
+    /** A pick, for the round on screen as the page sends it along: one sent for another round answers nothing, as in the game. */
+    public function choose(mixed $position, mixed $sentRound = null): void
     {
         if (is_numeric($position) && $this->reveal === null && $this->stepType() === GameFlowStepType::Duel) {
-            $this->chooseInPreviewFight((int) $position);
+            $this->chooseInPreviewFight((int) $position, $sentRound);
 
             return;
         }
@@ -190,7 +194,8 @@ final class PreviewGame extends Component
         $index = count($this->answers);
         $round = $snapshot->round($index);
 
-        if (! is_numeric($position) || $this->reveal !== null || $round === null || $round->option((int) $position) === null) {
+        if (! is_numeric($position) || $this->reveal !== null || $round === null || $round->option((int) $position) === null
+            || ($sentRound !== null && (! is_numeric($sentRound) || (int) $sentRound !== $index))) {
             return;
         }
 
@@ -377,7 +382,8 @@ final class PreviewGame extends Component
 
     private function snapshot(): GameVersionSnapshot
     {
-        if ($this->snapshotRead !== null) {
+        // A draft read before the game was played through holds no Duel: read it again once it was.
+        if ($this->snapshotRead !== null && ($this->versionId > 0 || $this->snapshotDuel || count($this->answers) < $this->snapshotRead->roundCount())) {
             return $this->snapshotRead;
         }
 
@@ -392,8 +398,13 @@ final class PreviewGame extends Component
         $unsavedFlow = $this->flowDraft !== '' ? app(GamePreviewDrafts::class)->getFlow((int) auth()->id(), $this->flowId, $this->flowDraft) : null;
         $flow = $unsavedFlow !== null ? $query->draftFlow((int) $game->id, $this->flowId, $unsavedFlow) : $query->flow((int) $game->id, $this->flowId);
         abort_if($set === null || $flow === null, 404);
-        // The Duel's sets as saved, frozen with the draft the way Publish would freeze them.
-        $duelSets = array_map(fn (GameContentSet $duelSet): ContentSetReport => ContentSetReport::of($duelSet), $query->duelSets((int) $game->id, $flow));
+        // The Duel's sets as saved, frozen with the draft the way Publish would
+        // freeze them — read only once the game is played through, where the
+        // Duel can be met, not on every pick before it.
+        $duelSets = count($this->answers) >= $set->rounds->count()
+            ? array_map(fn (GameContentSet $duelSet): ContentSetReport => ContentSetReport::of($duelSet), $query->duelSets((int) $game->id, $flow))
+            : [];
+        $this->snapshotDuel = $duelSets !== [];
 
         return $this->snapshotRead = VersionSnapshotBuilder::buildForPreview($game, ContentSetReport::of($set), $flow, $duelSets);
     }

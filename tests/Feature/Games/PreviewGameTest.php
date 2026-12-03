@@ -207,6 +207,9 @@ it('plays a draft\'s Duel in the preview from its challenge to the boss, recordi
         ->call('acceptDuel')
         ->assertSeeHtml('data-duel-phase="ladder"')
         ->call('fight')
+        // A pick sent for a round not on screen answers nothing, as in the game.
+        ->call('choose', 1, 1)
+        ->assertDontSeeHtml('data-testid="game-duel-rival-pick"')
         ->call('choose', 0, 0)
         ->assertSeeHtml('data-testid="game-duel-rival-pick"')
         ->call('next')->call('choose', 0, 1)->call('next')

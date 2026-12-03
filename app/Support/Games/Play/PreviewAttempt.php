@@ -65,7 +65,7 @@ final class PreviewAttempt
      * @param  list<array{rung: int, persona: int, set: string, target: int, rematch: bool, status: string, picks: list<array{position: int, outcome: string}>}>  $fights
      * @return Collection<int, GameDuel>
      */
-    private static function fights(array $fights): Collection
+    public static function fights(array $fights): Collection
     {
         $models = new Collection;
 
