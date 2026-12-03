@@ -16,7 +16,9 @@ use Illuminate\Support\Facades\DB;
  * visitor sees. A move from any other step — an older tab — moves nothing: the
  * attempt stays where it is. A required email step lets nobody who still sees
  * it past without the email; one the visitor no longer sees — they signed in
- * on it — is passed over like any other.
+ * on it — is passed over like any other. A Duel is entered only by accepting
+ * its challenge on the result; going on from the result without it passes the
+ * Duel by.
  */
 final class MoveGameAttemptAction
 {
@@ -31,9 +33,9 @@ final class MoveGameAttemptAction
      *
      * @throws CannotPlayGameException
      */
-    public function handle(GameAttempt $attempt, GameVisitor $visitor, string $fromKey): ?string
+    public function handle(GameAttempt $attempt, GameVisitor $visitor, string $fromKey, bool $acceptDuel = false): ?string
     {
-        return DB::transaction(function () use ($attempt, $visitor, $fromKey): ?string {
+        return DB::transaction(function () use ($attempt, $visitor, $fromKey, $acceptDuel): ?string {
             $locked = GameAttempt::query()->whereKey($attempt->id)->lockForUpdate()->firstOrFail();
 
             if (! $locked->isCompleted() || $locked->current_step_key !== $fromKey) {
@@ -53,6 +55,11 @@ final class MoveGameAttemptAction
             }
 
             $next = GameFlowRunner::after($steps, $flowVisitor, $fromKey);
+
+            if ($next?->type === GameFlowStepType::Duel && ! $acceptDuel) {
+                $next = GameFlowRunner::after($steps, $flowVisitor, $next->key);
+            }
+
             $locked->forceFill(['current_step_key' => $next?->key, 'last_activity_at' => now()])->save();
 
             if ($next !== null) {

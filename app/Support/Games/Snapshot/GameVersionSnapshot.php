@@ -3,6 +3,7 @@
 namespace App\Support\Games\Snapshot;
 
 use App\Enums\GameFlowGoal;
+use App\Enums\GameFlowStepType;
 use App\Enums\GameMechanic;
 use App\Enums\GameRoundMode;
 use App\Support\Games\Flow\FlowStepDraft;
@@ -169,6 +170,18 @@ final readonly class GameVersionSnapshot
     {
         foreach ($this->steps as $step) {
             if ($step->key === $key) {
+                return $step;
+            }
+        }
+
+        return null;
+    }
+
+    /** The flow's Duel step, if it has one. */
+    public function duelStep(): ?SnapshotStep
+    {
+        foreach ($this->steps as $step) {
+            if ($step->type === GameFlowStepType::Duel) {
                 return $step;
             }
         }
