@@ -84,7 +84,7 @@ final class ContentSetDraftRules
             'personas' => ['nullable', 'array', 'max:'.self::MOST_PERSONAS],
             'personas.*.user_id' => ['required', 'integer', 'distinct', Rule::exists('users', 'id')->where('role', UserRole::Persona->value)],
             'personas.*.picks' => ['array'],
-            'personas.*.picks.*' => ['integer', 'in:0,1'],
+            'personas.*.picks.*' => ['required', 'integer', 'in:0,1'],
         ], [
             'rounds.*.internal_name.required' => 'Give the round a name.',
             'rounds.*.question.max' => 'Keep the question to '.self::QUESTION_MAX.' characters.',
@@ -107,7 +107,8 @@ final class ContentSetDraftRules
 
     /**
      * Each Persona's choices in the draft's rounds only: a choice for a round
-     * the draft no longer has is dropped.
+     * the draft no longer has is dropped, and a Persona left with no choice
+     * at all — a Persona is on a set by its choices — with it.
      *
      * @param  list<array<string, mixed>>  $personas
      * @param  list<mixed>  $roundKeys
@@ -117,10 +118,12 @@ final class ContentSetDraftRules
     {
         $keys = array_map('strval', $roundKeys);
 
-        return array_map(fn (array $persona): array => [
+        $kept = array_map(fn (array $persona): array => [
             'user_id' => (int) $persona['user_id'],
             'picks' => array_map('intval', array_intersect_key((array) ($persona['picks'] ?? []), array_flip($keys))),
         ], $personas);
+
+        return array_values(array_filter($kept, fn (array $persona): bool => $persona['picks'] !== []));
     }
 
     /** @param  array<string, mixed>  $round */

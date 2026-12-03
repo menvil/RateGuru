@@ -52,6 +52,9 @@ final class SaveContentSetAction
     use LocksGameDraft;
     use SavesOnlyChanges;
 
+    /** The Personas' choices one statement writes or removes. */
+    private const PICKS_PER_WRITE = 500;
+
     public function __construct(
         private readonly ContentSetDraftRules $rules,
         private readonly ImageUploadStorer $imageUploadStorer,
@@ -275,34 +278,50 @@ final class SaveContentSetAction
             }
         }
 
-        $changed = false;
-        $saved = GameRoundPersonaPick::query()->whereIn('round_id', array_values($roundIds))->get();
+        $saved = GameRoundPersonaPick::query()->whereIn('round_id', array_values($roundIds))->get(['id', 'round_id', 'persona_user_id', 'option_position']);
+        $gone = [];
+        // The choices that switched, by the option they switch to.
+        $switched = [0 => [], 1 => []];
 
         foreach ($saved as $pick) {
             $place = $pick->round_id.':'.$pick->persona_user_id;
 
             if (! array_key_exists($place, $wanted)) {
-                $pick->delete();
-                $changed = true;
+                $gone[] = (int) $pick->id;
 
                 continue;
             }
 
             if ($pick->option_position !== $wanted[$place]) {
-                $pick->forceFill(['option_position' => $wanted[$place]])->save();
-                $changed = true;
+                $switched[$wanted[$place]][] = (int) $pick->id;
             }
 
             unset($wanted[$place]);
         }
 
-        foreach ($wanted as $place => $position) {
-            [$roundId, $userId] = array_map('intval', explode(':', $place));
-            GameRoundPersonaPick::query()->create(['round_id' => $roundId, 'persona_user_id' => $userId, 'option_position' => $position]);
-            $changed = true;
+        // Up to 60 Personas in every round: written in batches, never a row at a time.
+        foreach (array_chunk($gone, self::PICKS_PER_WRITE) as $ids) {
+            GameRoundPersonaPick::query()->whereKey($ids)->delete();
         }
 
-        return $changed;
+        foreach ($switched as $position => $ids) {
+            foreach (array_chunk($ids, self::PICKS_PER_WRITE) as $batch) {
+                GameRoundPersonaPick::query()->whereKey($batch)->update(['option_position' => $position, 'updated_at' => now()]);
+            }
+        }
+
+        $new = [];
+
+        foreach ($wanted as $place => $position) {
+            [$roundId, $userId] = array_map('intval', explode(':', $place));
+            $new[] = ['round_id' => $roundId, 'persona_user_id' => $userId, 'option_position' => $position, 'created_at' => now(), 'updated_at' => now()];
+        }
+
+        foreach (array_chunk($new, self::PICKS_PER_WRITE) as $batch) {
+            GameRoundPersonaPick::query()->insert($batch);
+        }
+
+        return $gone !== [] || $switched[0] !== [] || $switched[1] !== [] || $new !== [];
     }
 
     /** @return list<int> the uploaded pictures the set shows now */

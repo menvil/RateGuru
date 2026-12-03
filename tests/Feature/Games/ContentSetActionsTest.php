@@ -327,3 +327,21 @@ it('copies the Personas\' choices with a copied set', function () {
         ->and(array_values($copied->personas[0]['picks']))->toBe([1, 0])
         ->and(array_keys($copied->personas[0]['picks']))->not->toBe([$first, $second]);
 });
+
+it('refuses a Persona\'s blank choice, and drops a Persona left without any', function () {
+    $draft = publishableGameDraft(1);
+    $persona = User::factory()->persona()->create();
+    $data = savedDraft($draft);
+    $key = $data->rounds[0]['key'];
+
+    expect(fn () => app(SaveContentSetAction::class)->handle($draft['admin'], $draft['set'], new ContentSetDraft($data->scoring, $data->rounds, $data->profiles, [
+        ['user_id' => $persona->id, 'picks' => [$key => '']],
+    ]), $draft['set']->lock_version))->toThrow(fn (ValidationException $exception) => expect($exception->errors())->toHaveKey("personas.0.picks.{$key}"));
+
+    app(SaveContentSetAction::class)->handle($draft['admin'], $draft['set'], new ContentSetDraft($data->scoring, $data->rounds, $data->profiles, [
+        ['user_id' => $persona->id, 'picks' => []],
+    ]), $draft['set']->lock_version);
+
+    expect(savedDraft($draft)->personas)->toBe([])
+        ->and($draft['set']->fresh()->lock_version)->toBe(1);
+});

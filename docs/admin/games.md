@@ -47,6 +47,8 @@ Prepare and preview a game first; switch games on when it is live.
    again to match that many rounds. A round added later gets a choice for
    every Persona at random, a copied round the choices of the round it copies.
    Up to 60 Personas per set; they are saved with the set and copied with it.
+   Players don't meet them yet: they will once a flow's Duel and the result's
+   comparison with other players are published.
 6. **Flow.** The screens around the game, in order: landing, intro,
    instructions, the game, result preview, email capture, full result,
    registration, share, and the next game or the feed. Each step can be shown

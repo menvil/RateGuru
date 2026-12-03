@@ -7,6 +7,7 @@ use App\Actions\Translations\RecordProjectTranslationSourceAction;
 use App\Exceptions\Games\CannotManageGameException;
 use App\Models\Game;
 use App\Models\GameContentSet;
+use App\Models\GameRoundPersonaPick;
 use App\Models\User;
 use App\Support\Translations\ProjectContentSection;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,9 @@ final class CreateContentSetAction
     use LocksGameDraft;
 
     public const NAME_MAX = 80;
+
+    /** The Personas' choices one insert writes. */
+    private const PICKS_PER_INSERT = 500;
 
     public function __construct(private readonly RecordProjectTranslationSourceAction $sources) {}
 
@@ -54,6 +58,8 @@ final class CreateContentSetAction
             ])->save();
 
             if ($source !== null) {
+                $picks = [];
+
                 foreach ($source->rounds as $round) {
                     $copy = $round->replicate(['content_set_id']);
                     $copy->forceFill(['content_set_id' => $set->id])->save();
@@ -66,8 +72,13 @@ final class CreateContentSetAction
                     }
 
                     foreach ($round->personaPicks as $pick) {
-                        $pick->replicate(['round_id'])->forceFill(['round_id' => $copy->id])->save();
+                        $picks[] = ['round_id' => $copy->id, 'persona_user_id' => $pick->persona_user_id, 'option_position' => $pick->option_position, 'created_at' => now(), 'updated_at' => now()];
                     }
+                }
+
+                // Up to 60 Personas in every round: written in batches, not a row at a time.
+                foreach (array_chunk($picks, self::PICKS_PER_INSERT) as $batch) {
+                    GameRoundPersonaPick::query()->insert($batch);
                 }
 
                 foreach ($source->profiles as $profile) {

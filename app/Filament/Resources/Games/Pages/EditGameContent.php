@@ -262,6 +262,9 @@ final class EditGameContent extends Page
             unset($this->personas[$at]['picks'][$key]);
         }
 
+        // A Persona is on a set by its choices: with the last round gone, none is left on it, as a save would say.
+        $this->personas = array_values(array_filter($this->personas, fn (array $persona): bool => $persona['picks'] !== []));
+
         // The round on screen stays on screen when another one goes.
         $shown = $this->rounds[$this->selected]['key'] ?? null;
         array_splice($this->rounds, (int) $index, 1);
@@ -446,6 +449,15 @@ final class EditGameContent extends Page
     public function addChosenPersonas(): void
     {
         $ids = array_values(array_filter(array_map(fn (mixed $id): int => is_numeric($id) ? (int) $id : 0, $this->personaChoice)));
+        $room = ContentSetDraftRules::MOST_PERSONAS - count($this->personas);
+
+        // Every Persona ticked joins, or none: never some of them without saying which.
+        if (count($ids) > $room) {
+            $this->toast('Only '.max(0, $room).' more '.Str::plural('Persona', max(0, $room)).' fit on this set. Untick '.(count($ids) - max(0, $room)).'.', 'error');
+
+            return;
+        }
+
         $this->addPersonas($ids);
     }
 
@@ -1171,6 +1183,8 @@ final class EditGameContent extends Page
     {
         $answers = $this->roundAnswers($checks);
         $scored = count(array_filter($answers, fn (array $round): bool => $round['scored']));
+        // What a choice can match: the rounds that score and have an answer — the most a strength can be.
+        $decided = count(array_filter($answers, fn (array $round): bool => $round['scored'] && $round['answer'] !== null));
         $people = User::query()->whereKey($this->personaIds())->with('avatarAsset.variants')->get()->keyBy('id');
         $rounds = [];
 
@@ -1220,6 +1234,7 @@ final class EditGameContent extends Page
             'rounds' => $rounds,
             'rows' => $rows,
             'scored' => $scored,
+            'decided' => $decided,
             'undecided' => array_values(array_map(fn (array $round): int => $round['number'], array_filter($rounds, fn (array $round): bool => $round['scored'] && $round['answer'] === null))),
             'unanswered' => count(array_filter($rows, fn (array $row): bool => in_array(null, array_column($row['cells'], 'pick'), true))),
         ];

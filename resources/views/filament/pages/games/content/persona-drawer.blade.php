@@ -35,6 +35,6 @@
 
     <x-slot:footer>
         <x-admin.ui.button x-on:click="dismiss()">Cancel</x-admin.ui.button>
-        <x-admin.ui.button variant="primary" :disabled="$personaChoice === []" wire:click="addChosenPersonas">Add {{ count($personaChoice) > 0 ? count($personaChoice).' ' : '' }}{{ \Illuminate\Support\Str::plural('Persona', max(1, count($personaChoice))) }}</x-admin.ui.button>
+        <x-admin.ui.button variant="primary" :disabled="$personaChoice === [] || count($personaChoice) > $personaPicker['room']" wire:click="addChosenPersonas">Add {{ count($personaChoice) > 0 ? count($personaChoice).' ' : '' }}{{ \Illuminate\Support\Str::plural('Persona', max(1, count($personaChoice))) }}</x-admin.ui.button>
     </x-slot:footer>
 </x-admin.ui.drawer>

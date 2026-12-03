@@ -574,3 +574,27 @@ it('opens the Personas pane at a Persona that can no longer answer, saying why t
         ->assertSet('pane', 'personas')
         ->assertSee('Only a Content Studio Persona can answer a set.');
 });
+
+it('takes every Persona off the set with its last round, and refuses a choice of more Personas than fit', function () {
+    $persona = User::factory()->persona()->create();
+
+    $page = Livewire::test(EditGameContent::class, ['record' => $this->draft['game']->id])
+        ->set('pane', 'personas')
+        ->call('openPersonas')
+        ->set('personaChoice', [(string) $persona->id])
+        ->call('addChosenPersonas')
+        ->call('removeRound', 1)
+        ->call('removeRound', 0);
+
+    expect($page->get('personas'))->toBe([]);
+
+    $many = User::factory()->persona()->count(ContentSetDraftRules::MOST_PERSONAS + 1)->create();
+
+    Livewire::test(EditGameContent::class, ['record' => $this->draft['game']->id])
+        ->set('pane', 'personas')
+        ->call('openPersonas')
+        ->set('personaChoice', $many->pluck('id')->map(fn (int $id): string => (string) $id)->all())
+        ->call('addChosenPersonas')
+        ->assertDispatched('rg-admin-toast', message: 'Only 60 more Personas fit on this set. Untick 1.', tone: 'error')
+        ->assertSet('personas', []);
+});

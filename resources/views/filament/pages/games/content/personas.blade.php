@@ -89,10 +89,10 @@
                                         >{{ $cell['pick'] ?? '–' }}</button>
                                     </span>
                                 @endforeach
-                                <span class="rg-admin-games__personas-cell rg-admin-games__personas-matches" role="cell">{{ $row['matches'] }} / {{ $table['scored'] }}</span>
+                                <span class="rg-admin-games__personas-cell rg-admin-games__personas-matches" role="cell">{{ $row['matches'] }} / {{ $table['decided'] }}</span>
                                 <span class="rg-admin-games__personas-cell" role="cell">
                                     <select class="rg-admin-games__select rg-admin-games__personas-strength" aria-label="Strength of {{ $row['name'] }}: rounds it matches" wire:change="setStrength({{ $row['id'] }}, $event.target.value)">
-                                        @for ($target = 0; $target <= $table['scored']; $target++)
+                                        @for ($target = 0; $target <= $table['decided']; $target++)
                                             <option value="{{ $target }}" @selected($target === $row['matches'])>{{ $target }} right</option>
                                         @endfor
                                     </select>
