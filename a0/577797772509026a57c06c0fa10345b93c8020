@@ -1,0 +1,141 @@
+lang/en/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/lt/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/fr/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/th/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/es/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/fil/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/pt/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/vi/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/fi/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+tests/Browser/AuthModalBrowserTest.php
+  s_4b9dc6ab6b25d3::t_b4144e2622d979 39,57-60
+  s_4b9dc6ab6b25d3::t_460c5c1c1012af 47-48
+lang/ro/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+resources/views/livewire/games/steps/signup.blade.php
+  s_4b9dc6ab6b25d3::t_a62450b80dd00a 3-4,60,69,71-78
+docs/architecture/user-lifecycle.md
+  s_4b9dc6ab6b25d3::t_9d3d3214cf5bcb 278
+tests/Feature/Auth/SocialRedirectTest.php
+  s_4b9dc6ab6b25d3::t_460c5c1c1012af 120-121
+lang/ms/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/it/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/mk/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+resources/views/components/ui/modal.blade.php
+  s_4b9dc6ab6b25d3::t_8f937ae385f8ac 103-106
+lang/nl/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/ur/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/zh/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+resources/views/components/auth/social-buttons.blade.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 40
+lang/sv/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/et/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/id/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+tests/Feature/Games/PlayGameSignupTest.php
+  s_4b9dc6ab6b25d3::t_7a8730264eec89 56-57,60
+  s_4b9dc6ab6b25d3::t_a62450b80dd00a 69
+resources/translations/confirmed-english.json
+  s_4b9dc6ab6b25d3::t_a283a83b65f024 42,538,543
+lang/sl/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+resources/views/components/auth/panel.blade.php
+  s_4b9dc6ab6b25d3::t_5b8c27396d7f62 42
+  s_4b9dc6ab6b25d3::t_c448af19156c52 60-69,71,73-100
+  s_4b9dc6ab6b25d3::t_dc476b3131318e 4,6-14,35,59
+  s_4b9dc6ab6b25d3::t_ddb3b42b67cc54 103
+lang/sr/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/ja/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/hi/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/bg/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/ka/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/ru/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+resources/css/app.css
+  s_4b9dc6ab6b25d3::t_a62450b80dd00a 1343-1363
+lang/sq/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/ar/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 80
+lang/lv/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+tests/Feature/Auth/AuthModalRenderingTest.php
+  s_4b9dc6ab6b25d3::t_460c5c1c1012af 9,157,167,170,175,178,180,185-186,188-189,194-195,256-257
+  s_4b9dc6ab6b25d3::t_a46a32185fbe48 181
+  s_4b9dc6ab6b25d3::t_3c0bec6146e462 176-177,179,182-184,187,190-193,196-197
+  s_4b9dc6ab6b25d3::t_36c5e81f8a7fc7 258
+lang/is/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/hu/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/nb/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/de/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/sk/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/tr/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/uk/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/cs/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/bs/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/he/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+docs/design/admin/design-contract.md
+  s_4b9dc6ab6b25d3::t_9d3d3214cf5bcb 1985
+lang/cnr/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+docs/dev/auth-modal.md
+  s_4b9dc6ab6b25d3::t_cf8ecc173fe68a 84-87,95-99
+lang/bn/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/pl/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/da/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/hr/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+lang/el/auth.php
+  s_4b9dc6ab6b25d3::t_3156260091788f 78
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "a0577797772509026a57c06c0fa10345b93c8020",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
