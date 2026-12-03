@@ -1,0 +1,132 @@
+lang/de/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/fr/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/mk/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/hu/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/bn/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/lv/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/da/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+app/Livewire/Concerns/PlaysDuel.php
+  s_b888557d4d545d::t_ab818256b8c583 5,33-37,39,61-65,69,71,75-85,89,92-93,95-101,103-105,122-124,128,195
+lang/en/games.php
+  s_b888557d4d545d::t_4212598ff50325 95,97
+lang/cnr/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/sq/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/sv/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+app/Support/Games/Duel/DuelPlayView.php
+  s_b888557d4d545d::t_7b53def414c3c6 13
+  s_b888557d4d545d::t_6ff7b173c0f897 45,50,61-62,66,76-77,82-83,85-86,110,112,138,141,143-144,148
+lang/es/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/fi/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/ur/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/cs/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/sr/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/sk/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/el/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/id/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/fil/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/tr/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/uk/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/et/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/ru/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+resources/views/livewire/games/steps/duel/save.blade.php
+  s_b888557d4d545d::t_4212598ff50325 2-5,8-11,13
+lang/nl/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/ar/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+app/Livewire/Games/PlayGame.php
+  s_b888557d4d545d::t_ab818256b8c583 415
+lang/it/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+tests/Feature/Games/PlayDuelTest.php
+  s_b888557d4d545d::t_856d7260742e22 82,88-89,91-92,106-107,124-130,133
+lang/is/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/bs/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/zh/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/bg/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/he/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/vi/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+app/Actions/Games/GameSignupFormRecorder.php
+  s_b888557d4d545d::t_ab818256b8c583 30-38
+lang/th/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/pl/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/ka/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+app/Actions/Games/StartDuelAction.php
+  s_b888557d4d545d::t_fac1ad281f8a75 47
+app/Support/Games/Play/GamePlayView.php
+  s_b888557d4d545d::t_de9ded62cc64c7 78,109,232,239,245,248-250,252-254
+lang/hr/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/hi/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+app/Support/Games/Duel/DuelLadderState.php
+  s_b888557d4d545d::t_fac1ad281f8a75 8-9,11,36,45,48-70,95-97,110-113,116,118,121,123-124,128,130
+lang/lt/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/nb/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/ja/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+app/Support/Games/Duel/DuelSaveBlock.php
+  s_b888557d4d545d::t_ab818256b8c583 24-27,33-38
+tests/Feature/Traffic/AccountAttributionTest.php
+  s_b888557d4d545d::t_856d7260742e22 407-430
+resources/views/livewire/games/steps/duel.blade.php
+  s_b888557d4d545d::t_4212598ff50325 85-86,99-100,125,127
+lang/pt/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/ms/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/sl/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+lang/ro/games.php
+  s_b888557d4d545d::t_ff95ba8f88c238 95,97
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "fe61715843dbf842ec44b843bf39c761f5103ec9",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
