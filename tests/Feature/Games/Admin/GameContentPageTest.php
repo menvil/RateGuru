@@ -594,6 +594,9 @@ it('takes every Persona off the set with its last round, and refuses a choice of
         ->set('pane', 'personas')
         ->call('openPersonas')
         ->set('personaChoice', $many->pluck('id')->map(fn (int $id): string => (string) $id)->all())
+        // Said in the drawer while the Add button is off, before anything is clicked.
+        ->assertSeeHtml('data-testid="game-personas-over-room"')
+        ->assertSee('Only 60 more Personas fit on this set. Untick 1.')
         ->call('addChosenPersonas')
         ->assertDispatched('rg-admin-toast', message: 'Only 60 more Personas fit on this set. Untick 1.', tone: 'error')
         ->assertSet('personas', []);

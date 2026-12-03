@@ -33,6 +33,10 @@
         @endif
     </div>
 
+    @if ($personaPicker['over'] !== null)
+        <x-admin.ui.inline-notice tone="warning" data-testid="game-personas-over-room">{{ $personaPicker['over'] }}</x-admin.ui.inline-notice>
+    @endif
+
     <x-slot:footer>
         <x-admin.ui.button x-on:click="dismiss()">Cancel</x-admin.ui.button>
         <x-admin.ui.button variant="primary" :disabled="$personaChoice === [] || count($personaChoice) > $personaPicker['room']" wire:click="addChosenPersonas">Add {{ count($personaChoice) > 0 ? count($personaChoice).' ' : '' }}{{ \Illuminate\Support\Str::plural('Persona', max(1, count($personaChoice))) }}</x-admin.ui.button>

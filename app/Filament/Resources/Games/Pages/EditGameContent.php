@@ -452,8 +452,10 @@ final class EditGameContent extends Page
         $room = ContentSetDraftRules::MOST_PERSONAS - count($this->personas);
 
         // Every Persona ticked joins, or none: never some of them without saying which.
-        if (count($ids) > $room) {
-            $this->toast('Only '.max(0, $room).' more '.Str::plural('Persona', max(0, $room)).' fit on this set. Untick '.(count($ids) - max(0, $room)).'.', 'error');
+        $over = self::overRoom(count($ids), $room);
+
+        if ($over !== null) {
+            $this->toast($over, 'error');
 
             return;
         }
@@ -1266,10 +1268,24 @@ final class EditGameContent extends Page
             ->values()
             ->all();
 
+        $room = max(0, ContentSetDraftRules::MOST_PERSONAS - count($present));
+
         return [
             'choices' => $choices,
-            'room' => max(0, ContentSetDraftRules::MOST_PERSONAS - count($present)),
+            'room' => $room,
+            // Said while the choice is over the room, where the Add button stays off.
+            'over' => self::overRoom(count($this->personaChoice), $room),
         ];
+    }
+
+    /** What to untick when more Personas are ticked than the set has room for; null while they fit. */
+    private static function overRoom(int $ticked, int $room): ?string
+    {
+        $room = max(0, $room);
+
+        return $ticked > $room
+            ? 'Only '.$room.' more '.Str::plural('Persona', $room).' fit on this set. Untick '.($ticked - $room).'.'
+            : null;
     }
 
     /** @return array<string, mixed>|null */
