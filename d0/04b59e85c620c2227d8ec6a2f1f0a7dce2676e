@@ -1,0 +1,89 @@
+docs/architecture/games.md
+  s_b888557d4d545d::t_2687725eb1eaac 61-78
+resources/views/livewire/games/steps/duel.blade.php
+  s_b888557d4d545d::t_0bf52f6f344c2f 1-8
+tests/Feature/Games/GameFlowActionsTest.php
+  s_b888557d4d545d::t_6b3e7b32bde2bf 139-173
+app/Support/Games/Flow/FlowFacts.php
+  s_b888557d4d545d::t_12ab7c0ca9107a 8-10,22,30-31
+tests/Unit/Support/Games/DuelStepSettingsTest.php
+  s_b888557d4d545d::t_6b3e7b32bde2bf 1-59
+app/Support/Games/Publishing/VersionChanges.php
+  s_b888557d4d545d::t_7d8d18a7ef82aa 6,77-84,307
+docs/admin/games.md
+  s_b888557d4d545d::t_2687725eb1eaac 62-73,75
+resources/css/filament/admin/components.css
+  s_b888557d4d545d::t_a898d5d4a25f50 13127-13159,13161-13188
+  s_b888557d4d545d::t_55e67e44864473 13160
+app/Queries/Games/GameFlowFactsQuery.php
+  s_b888557d4d545d::t_12ab7c0ca9107a 5-7,12,24-26,40-56,89-90,94-98,100,102-106,109-111,114-122,126-146
+  s_b888557d4d545d::t_d8e16973f3cebe 10
+  s_b888557d4d545d::t_2ea4cd86267f1f 108,112-113,123-125
+app/Support/Games/Flow/GameFlowValidator.php
+  s_b888557d4d545d::t_4b75b46d1e1992 16-19,121-130,198-201,235-311,315-318
+app/Support/Games/Flow/GameFlowStepSettings.php
+  s_b888557d4d545d::t_0af26cd339a1fc 6-7,29-31,69-76
+app/Enums/GameDuelGate.php
+  s_b888557d4d545d::t_2470537b21d839 1-23
+app/Support/Games/Flow/DuelStepSettings.php
+  s_b888557d4d545d::t_0af26cd339a1fc 1-123,125,127-134
+app/Queries/Games/GameDuelSetsQuery.php
+  s_b888557d4d545d::t_d8e16973f3cebe 1-22,24-65
+app/Support/Games/Flow/DraftFlow.php
+  s_b888557d4d545d::t_0aa5a36d186d64 60
+tests/Unit/Support/Games/GameFlowValidatorTest.php
+  s_b888557d4d545d::t_6b3e7b32bde2bf 250-281,283-284,290-307
+app/Models/GameFlowStep.php
+  s_b888557d4d545d::t_788a6ec42b4f2d 16-17,32-33,52-53,78-81,85-132
+resources/views/filament/pages/games/flow/texts.blade.php
+  s_b888557d4d545d::t_57028776219b21 10
+resources/views/components/admin/ui/icon.blade.php
+  s_b888557d4d545d::t_2470537b21d839 78
+app/Enums/GameFlowStepType.php
+  s_b888557d4d545d::t_5e5b4dbae53652 7-11,22,43,63,83,98,118,120-121,160-176,254,321-330,356-359
+tests/Feature/Games/Admin/GameFlowPageTest.php
+  s_b888557d4d545d::t_33f9152fe93a97 4,12-13,16,18,323-376,378-388
+  s_b888557d4d545d::t_525486f0ca5228 377
+database/migrations/2026_12_03_110000_add_keyed_texts_to_game_flow_steps_table.php
+  s_b888557d4d545d::t_788a6ec42b4f2d 1-26
+app/Actions/Games/SaveGameFlowAction.php
+  s_b888557d4d545d::t_0aa5a36d186d64 34-41
+resources/views/filament/pages/games/flow/settings.blade.php
+  s_b888557d4d545d::t_57028776219b21 184-186,201
+app/Data/Games/GameFlowDraft.php
+  s_b888557d4d545d::t_0aa5a36d186d64 18,48-51,72
+resources/views/filament/pages/games/flow/duel.blade.php
+  s_b888557d4d545d::t_1f5da1d10a62b3 1-124
+app/Filament/Resources/Games/Pages/EditGameFlow.php
+  s_b888557d4d545d::t_997653753456a5 10-11,30,38,329-349,351-359,361-478,480-484,486-521,523,525-558,877
+  s_b888557d4d545d::t_d8e16973f3cebe 31,479
+  s_b888557d4d545d::t_f76961811e5d13 793
+  s_b888557d4d545d::t_a815aaebd7fdca 1106,1112-1127
+tests/Feature/I18n/GameContentTranslationTest.php
+  s_b888557d4d545d::t_0b5ddf8315ee7c 201,203-204
+  s_b888557d4d545d::t_1dcedc5cf0f404 221-249
+app/Support/Games/Publishing/GamePublishReadiness.php
+  s_b888557d4d545d::t_7d8d18a7ef82aa 86-90
+app/Filament/Resources/Games/Pages/GameVersions.php
+  s_b888557d4d545d::t_05a7fee00c464d 142
+app/Enums/GameDuelGateMode.php
+  s_b888557d4d545d::t_2470537b21d839 1-22
+app/Support/Translations/ProjectTranslationCatalog.php
+  s_b888557d4d545d::t_dd515bf1baa0ac 117-131,335-337,728-729
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "d004b59e85c620c2227d8ec6a2f1f0a7dce2676e",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
