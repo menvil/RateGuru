@@ -1,0 +1,33 @@
+app/Support/Games/Duel/DuelPlayView.php
+  s_b888557d4d545d::t_5390148e06b578 70,96
+docs/architecture/games.md
+  s_b888557d4d545d::t_c76e63c7eef71a 576-584
+tests/Feature/Games/GameResultPercentileTest.php
+  s_b888557d4d545d::t_fa7f9257b0be2b 4,85-120
+resources/views/livewire/games/steps/full-result.blade.php
+  s_b888557d4d545d::t_5390148e06b578 45-46
+app/Support/Games/Duel/DuelTexts.php
+  s_b888557d4d545d::t_5390148e06b578 8,27,34,42-44,49
+app/Support/Games/Play/GamePlayView.php
+  s_b888557d4d545d::t_5390148e06b578 41,99-105,118,249-252
+tests/Feature/Games/PlayDuelTest.php
+  s_b888557d4d545d::t_fa7f9257b0be2b 6,193-202
+app/Queries/Games/GameResultPercentileQuery.php
+  s_b888557d4d545d::t_abb84ca5c25cc9 7,10,19-23,26-30,48-49,56-58,68,70,73,76,78-96,100-101,107-108
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "bb0bed62745cc52dea72527df11223f9853a3a74",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
