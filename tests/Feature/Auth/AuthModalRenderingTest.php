@@ -1,7 +1,9 @@
 <?php
 
 use App\Models\Post;
+use App\Models\SocialAccount;
 use App\Models\User;
+use Laravel\Socialite\Facades\Socialite;
 
 /*
  * What the pages render: one modal per guest page, three states inside it,
@@ -196,6 +198,30 @@ it('lets the form stand alone when no provider is available', function (string $
         ->and($ids)->not->toContain('auth-divider')
         ->and($ids)->not->toContain('social-buttons');
 })->with(['modal', 'page'])->with(['login', 'register']);
+
+it('puts a provider failure and a switched-off provider with the buttons, before the form', function (array $switches, array $expected) {
+    SocialAccount::factory()->facebook()->create();
+
+    // A Google sign-in started from the login page and cancelled there, while Google was still on.
+    Socialite::fake('google');
+    $this->get('/auth/google')->assertRedirect();
+    $this->get(socialCallbackUrl('google', ['code' => null, 'error' => 'access_denied']))->assertRedirect(route('login'));
+
+    switchSignInProviders($switches);
+    $html = $this->get('/login')->assertOk()->assertSee(trans('auth.social.cancelled', ['provider' => 'Google']))->getContent();
+    $ids = testIdsIn(pageDocument($html)->documentElement);
+
+    expect(array_values(array_intersect($ids, [...$expected, 'auth-divider'])))->toBe($expected);
+})->with([
+    'with a provider still on' => [
+        ['facebook' => false],
+        ['social-google', 'social-error', 'social-unavailable-notice', 'auth-divider', 'login-email', 'login-submit', 'auth-switch-to-register'],
+    ],
+    'with none on, and no divider' => [
+        ['google' => false, 'facebook' => false],
+        ['social-error', 'social-unavailable-notice', 'login-email', 'login-submit', 'auth-switch-to-register'],
+    ],
+]);
 
 it('asks for a reset link without providers and leads back to login', function (string $surface) {
     if ($surface === 'modal') {
