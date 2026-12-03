@@ -87,6 +87,12 @@ final readonly class GamePublishReadiness
         foreach ($duelSets as $duelSet) {
             $name = $duelSet->set->name;
 
+            if ((int) $duelSet->set->id === (int) $set->id) {
+                $lines[] = new ReadinessLine('duel', false, "“{$name}” is both the main game and a Duel's set. A player would meet the same pairs twice: choose another set for one of them.");
+
+                continue;
+            }
+
             if ($duelSet->setIssues !== []) {
                 $lines[] = new ReadinessLine('duel', false, "The Duel's set “{$name}” isn't ready: {$duelSet->setIssues[0]}");
             } elseif ($duelSet->roundsWithIssues() > 0) {

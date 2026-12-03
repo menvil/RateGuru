@@ -5,6 +5,7 @@ use App\Actions\Analytics\RefreshAnalyticsGameCellsAction;
 use App\Actions\Auth\ScreenRegistrationAction;
 use App\Actions\Games\ApplyGameTrafficAction;
 use App\Actions\Games\ChangeGameStatusAction;
+use App\Actions\Games\CreateContentSetAction;
 use App\Actions\Games\PublishGameVersionAction;
 use App\Actions\Settings\UpdateProjectLocaleSettingsAction;
 use App\Actions\Studio\ApplyStudioDiscussionGenerationAction;
@@ -35,7 +36,9 @@ use App\Enums\GameAttemptStatus;
 use App\Enums\GameAudience;
 use App\Enums\GameEventType;
 use App\Enums\GameFlowStepType;
+use App\Enums\GameSetRole;
 use App\Enums\GameStatus;
+use App\Enums\GameVersionStatus;
 use App\Enums\MediaResizeMode;
 use App\Enums\MediaStatus;
 use App\Enums\MediaTool;
@@ -81,8 +84,10 @@ use App\Models\GameFlowStep;
 use App\Models\GameResultProfile;
 use App\Models\GameRound;
 use App\Models\GameRoundOption;
+use App\Models\GameRoundPersonaPick;
 use App\Models\GameTrafficPeriod;
 use App\Models\GameVersion;
+use App\Models\GameVersionContentSet;
 use App\Models\MediaAsset;
 use App\Models\MediaVariant;
 use App\Models\PersonaProfile;
@@ -112,6 +117,7 @@ use App\Models\TranslationAiProviderCall;
 use App\Models\User;
 use App\Models\UserActivityDay;
 use App\Queries\Analytics\AnalyticsRollupGate;
+use App\Queries\Games\GameDraftQuery;
 use App\Queries\Games\GameTrafficQuery;
 use App\Services\Media\Classification\ClassificationInput;
 use App\Services\Media\Classification\ClassificationResult;
@@ -130,9 +136,12 @@ use App\Support\Analytics\AnalyticsSource;
 use App\Support\Analytics\CampaignKey;
 use App\Support\Auth\RecentConfirmation;
 use App\Support\Auth\RegistrationFormStamp;
+use App\Support\Games\Drafts\ContentSetReport;
 use App\Support\Games\Flow\FlowStepDraft;
 use App\Support\Games\Flow\GameFlowValidator;
+use App\Support\Games\Publishing\VersionSnapshotBuilder;
 use App\Support\Games\Results\ResultProfileCoverage;
+use App\Support\Games\Snapshot\GameVersionSnapshot;
 use App\Support\Games\Traffic\TrafficScope;
 use App\Support\Geo\GeoDatabaseLocator;
 use App\Support\Geo\Networks\AddressRanges;
@@ -15604,6 +15613,64 @@ function publishableGameDraft(int $rounds = 3, ?User $admin = null): array
     }
 
     return ['admin' => $admin, 'game' => $game->fresh(), 'set' => $set->fresh(), 'flow' => $flow->fresh()];
+}
+
+/** A copy of the main set — two rounds the crowd decided for A — answered by a Persona: A in as many rounds as it should match. */
+function duelSetAnsweredBy(array $draft, string $name, User $persona, int $matches): GameContentSet
+{
+    $set = app(CreateContentSetAction::class)->handle($draft['admin'], $draft['game'], $name, $draft['set']->id)->fresh();
+
+    foreach ($set->rounds as $index => $round) {
+        GameRoundPersonaPick::factory()->create(['round_id' => $round->id, 'persona_user_id' => $persona->id, 'option_position' => $index < $matches ? 0 : 1]);
+    }
+
+    return $set;
+}
+
+/** A Duel step right after the draft's Full Result, with this ladder (`persona:set` pairs) and these rematch sets. */
+function addDuelStep(array $draft, string $rungs, string $rematchSets = ''): GameFlowStep
+{
+    return GameFlowStep::factory()->create([
+        'flow_id' => $draft['flow']->id,
+        'position' => 3,
+        'type' => GameFlowStepType::Duel,
+        'settings' => [...GameFlowStepType::Duel->defaultSettings(), 'rungs' => $rungs, 'rematch_sets' => $rematchSets],
+    ]);
+}
+
+/**
+ * A version of the draft frozen with its Duel — as Publish freezes one, the
+ * players' screens aside — its sets' uses recorded with it.
+ *
+ * @param  array{admin: User, game: Game, set: GameContentSet, flow: GameFlow}  $draft
+ */
+function frozenDuelVersion(array $draft, int $number = 1): GameVersion
+{
+    $flow = app(GameDraftQuery::class)->flow($draft['game']->id, $draft['flow']->id);
+    $duelSets = array_map(fn (GameContentSet $set): ContentSetReport => ContentSetReport::of($set), app(GameDraftQuery::class)->duelSets($draft['game']->id, $flow));
+    $snapshot = VersionSnapshotBuilder::build($draft['game'], ContentSetReport::of($draft['set']->fresh()->load(GameDraftQuery::FROZEN_SET_RELATIONS)), $flow, $duelSets);
+    $version = GameVersion::factory()->create([
+        'game_id' => $draft['game']->id,
+        'number' => $number,
+        'status' => GameVersionStatus::Active,
+        'content_set_id' => $draft['set']->id,
+        'flow_id' => $flow->id,
+        'snapshot' => $snapshot->toArray(),
+        'snapshot_schema' => GameVersionSnapshot::SCHEMA,
+        'published_at' => now(),
+    ]);
+    $draft['game']->forceFill(['last_version_number' => $number])->save();
+    GameVersionContentSet::query()->create(['version_id' => $version->id, 'content_set_id' => $draft['set']->id, 'role' => GameSetRole::Main]);
+
+    foreach ($snapshot->duel->rungs ?? [] as $at => $rung) {
+        GameVersionContentSet::query()->create(['version_id' => $version->id, 'content_set_id' => (int) substr($rung['set'], 1), 'role' => GameSetRole::Rung, 'rung' => $at]);
+    }
+
+    foreach ($snapshot->duel->rematchSets ?? [] as $key) {
+        GameVersionContentSet::query()->create(['version_id' => $version->id, 'content_set_id' => (int) substr($key, 1), 'role' => GameSetRole::Rematch]);
+    }
+
+    return $version;
 }
 
 /**

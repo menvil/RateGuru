@@ -3,6 +3,7 @@
 namespace App\Queries\Games;
 
 use App\Data\Games\UnpublishedChanges;
+use App\Enums\GameSetRole;
 use App\Models\Game;
 use App\Models\GameContentSet;
 use App\Models\GameFlow;
@@ -11,11 +12,13 @@ use App\Models\GameResultProfile;
 use App\Models\GameRound;
 use App\Models\GameRoundOption;
 use App\Models\GameVersion;
+use App\Models\GameVersionContentSet;
 use App\Support\Games\Drafts\ContentSetReport;
 use App\Support\Games\Publishing\VersionChanges;
 use App\Support\Games\Publishing\VersionSnapshotBuilder;
 use App\Support\Games\Snapshot\GameVersionSnapshot;
 use App\Support\Games\Snapshot\LocalizedText;
+use App\Support\Games\Snapshot\SnapshotDuelSet;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -52,7 +55,47 @@ final class GameUnpublishedChangesQuery
         $versions = $this->inTraffic($game)->filter(fn (GameVersion $version): bool => (int) $version->content_set_id === $setId)->values();
         $newest = $versions->last();
 
-        return $newest === null ? null : $this->pair($game, $versions, $setId, (int) $newest->flow_id, own: 'set');
+        return $newest === null ? $this->forDuelSet($game, $setId) : $this->pair($game, $versions, $setId, (int) $newest->flow_id, own: 'set');
+    }
+
+    /**
+     * A set no version in traffic plays as its main game, saved after the
+     * newest one in traffic that froze it in its Duel — a rival's set or a
+     * rematch set — other than that version froze it.
+     */
+    private function forDuelSet(Game $game, int $setId): ?UnpublishedChanges
+    {
+        $ids = GameVersionContentSet::query()->where('content_set_id', $setId)->whereIn('role', [GameSetRole::Rung, GameSetRole::Rematch])->pluck('version_id')->map(fn (mixed $id): int => (int) $id)->all();
+        $versions = $this->inTraffic($game)->filter(fn (GameVersion $version): bool => in_array((int) $version->id, $ids, true))->values();
+        $newest = $versions->last();
+
+        if ($newest === null || ! $this->setEditedAfter($setId, $newest->published_at)) {
+            return null;
+        }
+
+        $set = $this->draftQuery->contentSet((int) $game->id, $setId);
+        $key = SnapshotDuelSet::keyOf($setId);
+
+        if ($set === null || $newest->read()->duel?->set($key) === null) {
+            return null;
+        }
+
+        $draft = VersionSnapshotBuilder::duelSetPreview(ContentSetReport::of($set));
+        $diff = fn (GameVersion $version): array => ($frozen = $version->read()->duel?->set($key)) === null ? [] : VersionChanges::duelSet($frozen, $draft);
+        $changes = $diff($newest);
+
+        if ($changes === []) {
+            return null;
+        }
+
+        return new UnpublishedChanges(
+            $versions->filter(fn (GameVersion $version): bool => $version->is($newest) || $diff($version) !== [])->map(fn (GameVersion $version): string => $version->label())->values()->all(),
+            $setId,
+            (int) $newest->flow_id,
+            (int) $newest->id,
+            $newest->label(),
+            [['title' => 'Duel set “'.$set->name.'”', 'changes' => $changes]],
+        );
     }
 
     /**

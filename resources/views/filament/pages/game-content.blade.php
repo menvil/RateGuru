@@ -39,7 +39,7 @@
                 <div class="rg-admin-games__pane-mode">
                     <x-admin.ui.segmented
                         label="Content"
-                        :options="['rounds' => 'Rounds', 'results' => 'Results'.($resultIssues > 0 ? ' · '.$resultIssues.' to fix' : ''), 'personas' => 'Personas'.($personaCount > 0 ? ' · '.$personaCount : '')]"
+                        :options="['rounds' => 'Rounds', 'results' => 'Results'.($resultIssues > 0 ? ' · '.$resultIssues.' to fix' : ''), 'personas' => 'Personas'.($personaCount > 0 ? ' · '.$personaCount : ''), 'usage' => 'Usage']"
                         :value="$pane"
                         class="rg-admin-games__pane-switch"
                         wire:model.live="pane"
@@ -74,6 +74,8 @@
                     @include('filament.pages.games.content.results')
                 @elseif ($pane === 'personas')
                     @include('filament.pages.games.content.personas')
+                @elseif ($pane === 'usage')
+                    @include('filament.pages.games.content.usage')
                 @elseif ($round !== null)
                     @include('filament.pages.games.content.round')
                 @else

@@ -5,12 +5,14 @@ namespace App\Actions\Games;
 use App\Actions\Games\Concerns\AppliesTrafficShares;
 use App\Actions\Games\Concerns\LocksGameDraft;
 use App\Enums\GameAudience;
+use App\Enums\GameSetRole;
 use App\Enums\GameVersionStatus;
 use App\Exceptions\Games\CannotManageGameException;
 use App\Models\Game;
 use App\Models\GameContentSet;
 use App\Models\GameFlowStep;
 use App\Models\GameVersion;
+use App\Models\GameVersionContentSet;
 use App\Models\GameVersionPost;
 use App\Models\User;
 use App\Queries\Games\GameDraftQuery;
@@ -99,6 +101,10 @@ final class PublishGameVersionAction
 
             $version->assets()->sync($snapshot->uploadedAssetIds());
 
+            foreach (self::setUses($set->id, $snapshot) as $use) {
+                GameVersionContentSet::query()->create(['version_id' => $version->id, ...$use]);
+            }
+
             foreach ($snapshot->postIds() as $postId) {
                 GameVersionPost::query()->create(['version_id' => $version->id, 'post_id' => $postId]);
             }
@@ -139,5 +145,27 @@ final class PublishGameVersionAction
                 $this->applyShares($game, $audience, $shares, $admin, $current->scope());
             }
         }
+    }
+
+    /**
+     * Every set the version froze and as what: the main set, each rival's
+     * set with its place, each rematch set.
+     *
+     * @return list<array{content_set_id: int, role: GameSetRole, rung: int|null}>
+     */
+    private static function setUses(int $mainSetId, GameVersionSnapshot $snapshot): array
+    {
+        $uses = [['content_set_id' => $mainSetId, 'role' => GameSetRole::Main, 'rung' => null]];
+        $idOf = fn (string $key): int => (int) substr($key, 1);
+
+        foreach ($snapshot->duel->rungs ?? [] as $at => $rung) {
+            $uses[] = ['content_set_id' => $idOf($rung['set']), 'role' => GameSetRole::Rung, 'rung' => $at];
+        }
+
+        foreach ($snapshot->duel->rematchSets ?? [] as $key) {
+            $uses[] = ['content_set_id' => $idOf($key), 'role' => GameSetRole::Rematch, 'rung' => null];
+        }
+
+        return $uses;
     }
 }

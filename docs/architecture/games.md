@@ -20,7 +20,7 @@ router.
 | Layer | Tables | Written by |
 | --- | --- | --- |
 | Draft | `games`, `game_content_sets`, `game_rounds`, `game_round_options`, `game_round_persona_picks`, `game_result_profiles`, `game_flows`, `game_flow_steps` | the editors' actions, under `lock_version` — renaming and restoring a set or a flow too |
-| Version | `game_versions` (snapshot JSON), `game_version_assets`, `game_version_posts` | `PublishGameVersionAction` only |
+| Version | `game_versions` (snapshot JSON), `game_version_assets`, `game_version_posts`, `game_version_content_sets` | `PublishGameVersionAction` only |
 | Traffic | `game_traffic_periods`, `game_traffic_shares` | `ApplyGameTrafficAction`, `EndGameTrafficSplitAction`, `PublishGameVersionAction` (taking traffic over) |
 | Runtime | `game_assignments`, `game_attempts`, `game_answers`, `game_email_captures`, `game_events` | the player's actions |
 
@@ -142,7 +142,12 @@ already keeps any other writer out. The posts and pictures a Duel's sets show
 are kept alive with the main set's. A
 published version is immutable: the model refuses any change but its status.
 Versions are retired, never deleted; a retired one can be restored. A set or
-flow that a version used is only ever archived.
+flow that a version used is only ever archived. `game_version_content_sets`
+records every set a version froze and as what (`GameSetRole`: its main game,
+a rival's set with the rival's place, a rematch set): the Content tab's Usage
+reads it, it keeps a set any version froze from being deleted, and the
+changes banner on a set a version plays only in its Duel compares that
+version's frozen copy of it (`VersionChanges::duelSet()`).
 
 `game_version_posts` lists the posts a version shows (no foreign key: a post's
 own deletion rules apply). If one of them is hidden or deleted, the version
