@@ -1,0 +1,62 @@
+resources/views/filament/pages/games/content/persona-drawer.blade.php
+  s_b888557d4d545d::t_8a0a446d123551 1-28,30-40
+  s_b888557d4d545d::t_dd366830aad884 29
+app/Support/Games/Drafts/PersonaPicksFiller.php
+  s_b888557d4d545d::t_4282b331282a27 1-46,48-100
+  s_b888557d4d545d::t_a5b44e2bed2987 47
+resources/views/filament/pages/games/content/personas.blade.php
+  s_b888557d4d545d::t_64bf8f989b7080 1-105
+database/migrations/2026_12_03_100000_create_game_round_persona_picks_table.php
+  s_b888557d4d545d::t_66787ce17fd157 1-34
+tests/Feature/Games/Admin/GameContentPageTest.php
+  s_b888557d4d545d::t_e2df70fe943486 454-533
+tests/Feature/Games/ContentSetActionsTest.php
+  s_b888557d4d545d::t_e2df70fe943486 240-329
+app/Data/Games/ContentSetDraft.php
+  s_b888557d4d545d::t_c45a49903d56ff 14-18,29,35,48,52-59,61-73,141
+  s_b888557d4d545d::t_48ef3158a49735 60
+database/factories/GameRoundPersonaPickFactory.php
+  s_b888557d4d545d::t_e0882f17410478 1-24
+app/Actions/Games/CreateContentSetAction.php
+  s_b888557d4d545d::t_0c0e7e744d4ca9 44,67-69
+  s_b888557d4d545d::t_4a5d651aa5504c 16-18
+resources/views/filament/pages/game-content.blade.php
+  s_b888557d4d545d::t_599c5d90babed7 5,16-19,42,47,75-76,105-106
+tests/Unit/Support/Games/PersonaPicksFillerTest.php
+  s_b888557d4d545d::t_05134987b1d161 1-67
+app/Filament/Resources/Games/Pages/EditGameContent.php
+  s_b888557d4d545d::t_595b49fdee5c09 15-16,21,26,30,36,53,59-60,87,109-122,223-224,227,243-244,255-259,423-553,555-557,806-808,822,948-951,1148-1173,1176-1178,1183-1234
+  s_b888557d4d545d::t_a5b44e2bed2987 554,1174-1175,1179-1182
+app/Models/GameRound.php
+  s_b888557d4d545d::t_82aa45476a24c9 72-81
+app/Actions/Games/SaveContentSetAction.php
+  s_b888557d4d545d::t_0c0e7e744d4ca9 18,37-39,128-129,150,183-186,257-305
+docs/architecture/games.md
+  s_b888557d4d545d::t_75aa4a25bd1aa5 22,79-86
+app/Models/GameRoundPersonaPick.php
+  s_b888557d4d545d::t_99e49b2d36736d 1-49
+app/Support/Games/ContentSetDraftRules.php
+  s_b888557d4d545d::t_55b30bcc29b261 9,19-23,47-48,84-87,92-93,104,108-123
+app/Queries/Games/GameDraftQuery.php
+  s_b888557d4d545d::t_5496f3a0d3a9f3 27
+docs/admin/games.md
+  s_b888557d4d545d::t_75aa4a25bd1aa5 39-50,60
+resources/css/filament/admin/components.css
+  s_b888557d4d545d::t_e8163cd6eb34cf 13023-13149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "fe685c57bf15a8b6332531853891c9a837d40a43",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
