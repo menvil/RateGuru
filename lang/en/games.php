@@ -24,6 +24,7 @@ return [
         'score' => ':score of :max points',
         'matched_crowd' => 'You matched the crowd in :matches of :total picks',
         'matched_right' => 'You got :matches of :total right',
+        'better_than' => 'Better than :percent% of players',
         'share_title' => 'Share your result',
         'share_default' => 'I got {profile} in {game}.',
         'copy_link' => 'Copy link',

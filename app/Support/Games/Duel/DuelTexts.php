@@ -9,10 +9,12 @@ use App\Support\Locale\IsolatedTranslation;
 
 /**
  * A Duel step's texts in the player's language: what the administrator wrote
- * for the step — {rival}, {target}, {count} and {wins} put in, the rival's
- * name read its own way — or, left empty or still the site's own words
- * (DuelDefaultTexts), the site's line (games.duel.*) with the plural form
- * its number asks for.
+ * for the step — {rival}, {target}, {count}, {wins} and {percent} put in, the
+ * rival's name read its own way — or, left empty or still the site's own
+ * words (DuelDefaultTexts), the site's line (games.duel.*) with the plural
+ * form its number asks for. A text that speaks of {percent} where there is
+ * no share of players to say — too few players yet, or the player behind
+ * half of them — gives way to the site's own words.
  */
 final readonly class DuelTexts
 {
@@ -22,12 +24,14 @@ final readonly class DuelTexts
     /**
      * @param  int  $count  the ladder's rivals
      * @param  int  $wins  the fights the player won
+     * @param  int|null  $percent  the share of players the game's result beats, where it is worth saying
      */
     public function __construct(
         private SnapshotStep $step,
         private string $locale,
         private int $count,
         private int $wins,
+        private ?int $percent = null,
     ) {}
 
     /** The text by its key, about this rival and its target where it speaks of one. */
@@ -36,11 +40,12 @@ final readonly class DuelTexts
         $written = $this->step->text($key, $this->locale);
         $untouched = DuelDefaultTexts::untouched($this->step->texts[$key] ?? LocalizedText::of([]), $key, $this->locale);
 
-        if (trim($written) !== '' && ! $untouched) {
+        if (trim($written) !== '' && ! $untouched && ($this->percent !== null || ! str_contains($written, '{percent}'))) {
             return StepText::written($written, ['{rival}' => $rival], [
                 '{target}' => (string) $target,
                 '{count}' => (string) $this->count,
                 '{wins}' => (string) $this->wins,
+                '{percent}' => (string) $this->percent,
             ]);
         }
 

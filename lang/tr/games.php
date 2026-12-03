@@ -24,6 +24,7 @@ return [
         'score' => ':score / :max puan',
         'matched_crowd' => ':total seçimden :matches tanesinde toplulukla aynı tercihi yaptınız',
         'matched_right' => ':total sorudan :matches tanesini doğru bildiniz',
+        'better_than' => 'Geride bıraktığınız oyuncular: %:percent',
         'share_title' => 'Sonucunuzu paylaşın',
         'share_default' => '{game} oyunundaki sonucum: {profile}.',
         'copy_link' => 'Bağlantıyı kopyala',

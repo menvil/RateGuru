@@ -24,6 +24,7 @@ return [
         'score' => ':score daripada :max mata',
         'matched_crowd' => 'Anda sependapat dengan ramai dalam :matches daripada :total pilihan',
         'matched_right' => 'Anda betul :matches daripada :total',
+        'better_than' => 'Lebih baik daripada :percent% pemain',
         'share_title' => 'Kongsi keputusan anda',
         'share_default' => 'Saya dapat {profile} dalam {game}.',
         'copy_link' => 'Salin pautan',

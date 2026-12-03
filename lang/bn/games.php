@@ -24,6 +24,7 @@ return [
         'score' => ':max পয়েন্টের মধ্যে :score',
         'matched_crowd' => ':total বারের মধ্যে :matches বার আপনার পছন্দ সবার সাথে মিলেছে',
         'matched_right' => 'আপনি :totalটির মধ্যে :matchesটি সঠিক করেছেন',
+        'better_than' => 'আপনি :percent% খেলোয়াড়ের চেয়ে ভালো করেছেন',
         'share_title' => 'আপনার ফলাফল শেয়ার করুন',
         'share_default' => '{game}-এ আমার ফলাফল: {profile}।',
         'copy_link' => 'লিংক কপি করুন',

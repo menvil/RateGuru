@@ -24,6 +24,7 @@ return [
         'score' => ':score/:max pistettä',
         'matched_crowd' => 'Valitsit samoin kuin yleisö :matches kertaa :total valinnasta',
         'matched_right' => 'Sait oikein :matches/:total',
+        'better_than' => 'Parempi kuin :percent% pelaajista',
         'share_title' => 'Jaa tuloksesi',
         'share_default' => 'Sain tuloksen {profile} pelissä {game}.',
         'copy_link' => 'Kopioi linkki',

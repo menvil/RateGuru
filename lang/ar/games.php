@@ -24,6 +24,7 @@ return [
         'score' => 'النقاط: :score من :max',
         'matched_crowd' => 'وافقت اختيار الجمهور في :matches من :total',
         'matched_right' => 'إجاباتك الصحيحة: :matches من :total',
+        'better_than' => 'أفضل من :percent% من اللاعبين',
         'share_title' => 'شارك نتيجتك',
         'share_default' => 'حصلت على {profile} في {game}.',
         'copy_link' => 'نسخ الرابط',

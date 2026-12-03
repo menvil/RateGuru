@@ -24,6 +24,7 @@ return [
         'score' => ':score от :max точки',
         'matched_crowd' => 'Съвпаднахте с публиката в :matches от :total избора',
         'matched_right' => 'Отговорихте правилно на :matches от :total',
+        'better_than' => 'По-добре от :percent% от играчите',
         'share_title' => 'Споделете резултата си',
         'share_default' => 'Моят резултат в {game}: {profile}.',
         'copy_link' => 'Копирай линк',

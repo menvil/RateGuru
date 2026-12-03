@@ -24,6 +24,7 @@ return [
         'score' => 'Punkty: :score z :max',
         'matched_crowd' => 'Wybory zgodne z większością: :matches z :total',
         'matched_right' => 'Poprawne odpowiedzi: :matches z :total',
+        'better_than' => 'Lepiej niż :percent% graczy',
         'share_title' => 'Udostępnij swój wynik',
         'share_default' => 'Mój wynik w {game}: {profile}.',
         'copy_link' => 'Kopiuj link',

@@ -24,6 +24,7 @@ return [
         'score' => ':score / :max pont',
         'matched_crowd' => ':total választásodból :matches egyezett a közönségével',
         'matched_right' => ':total válaszodból :matches helyes',
+        'better_than' => 'Jobb, mint a játékosok :percent%-a',
         'share_title' => 'Oszd meg az eredményed',
         'share_default' => 'Az eredményem a(z) {game} játékban: {profile}.',
         'copy_link' => 'Link másolása',

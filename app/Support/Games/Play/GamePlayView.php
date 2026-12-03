@@ -15,10 +15,12 @@ use App\Enums\ShareProvider;
 use App\Enums\SocialProvider;
 use App\Models\Game;
 use App\Models\GameAttempt;
+use App\Models\GameVersion;
 use App\Models\MediaAsset;
 use App\Models\MediaVariant;
 use App\Models\User;
 use App\Queries\Games\GameOnwardQuery;
+use App\Queries\Games\GameResultPercentileQuery;
 use App\Queries\Games\GameTrafficQuery;
 use App\Support\Auth\SocialProviderAvailability;
 use App\Support\Games\Duel\DuelPlayView;
@@ -220,6 +222,14 @@ final readonly class GamePlayView
         ];
     }
 
+    /** The share of players a result beats, once a version has players to compare with (GameResultPercentileQuery). */
+    private static function betterThan(int $versionId, GameVersionSnapshot $snapshot, int $matches): ?int
+    {
+        $version = $versionId > 0 ? GameVersion::query()->find($versionId) : null;
+
+        return $version === null ? null : app(GameResultPercentileQuery::class)->betterThan($version, $snapshot, $matches);
+    }
+
     /**
      * A Duel's part of the step: its challenge on the result while the
      * player can take it up, or the Duel's own screen — a preview's from the
@@ -249,7 +259,9 @@ final readonly class GamePlayView
                 'preview' => $preview,
             ];
 
-            return DuelPlayView::screen($snapshot, $step, $attempt, $visitor, $locale, $reveal, $gateAfter, $signup, $gameStep !== null ? $gameStep->settings : [], $sharing);
+            $betterThan = fn (): ?int => $attempt->matches !== null ? self::betterThan($versionId, $snapshot, (int) $attempt->matches) : null;
+
+            return DuelPlayView::screen($snapshot, $step, $attempt, $visitor, $locale, $reveal, $gateAfter, $signup, $gameStep !== null ? $gameStep->settings : [], $sharing, $betterThan);
         }
 
         // The Duel stands right after the result (GameFlowValidator), shown by audience alone.
@@ -468,6 +480,8 @@ final readonly class GamePlayView
             ],
             // Signed up or in from this attempt: the name is on the card now.
             'named' => $player !== null && $attempt->account_outcome !== null ? $player : null,
+            // Better than N% of players, where it is worth saying; a draft's preview has no players to compare with.
+            'betterThan' => self::betterThan($versionId, $snapshot, (int) ($attempt->matches ?? $result->matches)),
         ];
     }
 

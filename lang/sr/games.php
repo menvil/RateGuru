@@ -24,6 +24,7 @@ return [
         'score' => ':score од :max поена',
         'matched_crowd' => 'Публика се сложила с тобом у :matches од :total избора',
         'matched_right' => 'Тачних одговора: :matches од :total',
+        'better_than' => 'Боље од :percent% играча',
         'share_title' => 'Подели свој резултат',
         'share_default' => 'Мој резултат у игри {game}: {profile}.',
         'copy_link' => 'Копирај линк',

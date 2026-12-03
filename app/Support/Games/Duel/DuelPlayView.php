@@ -67,9 +67,10 @@ final class DuelPlayView
      * @param  array<string, mixed>|null  $signup  the sign-up a guest's save block is drawn from
      * @param  array<string, mixed>  $roundSettings  the game's own round settings — how a reveal moves on — which a fight's rounds follow
      * @param  Closure(): array{slug: string, version: int, title: string, site: string, preview: bool}  $sharing  what a title's sharing links to — the game, the version by its number (0 for a draft), its title and the site's name — read only once a title is shown
+     * @param  (Closure(): ?int)|null  $betterThan  the share of players the game's result beats, for the gate's {percent} — read only on the gate
      * @return array<string, mixed>|null
      */
-    public static function screen(GameVersionSnapshot $snapshot, SnapshotStep $step, GameAttempt $attempt, GameVisitor $visitor, string $locale, ?array $reveal, ?int $gateAfter, ?array $signup, array $roundSettings, Closure $sharing): ?array
+    public static function screen(GameVersionSnapshot $snapshot, SnapshotStep $step, GameAttempt $attempt, GameVisitor $visitor, string $locale, ?array $reveal, ?int $gateAfter, ?array $signup, array $roundSettings, Closure $sharing, ?Closure $betterThan = null): ?array
     {
         $ladder = $snapshot->duel;
 
@@ -83,7 +84,6 @@ final class DuelPlayView
         $state = DuelLadderState::ofAttempt($ladder, $settings, $fights, $attempt, $visitor);
         $hasAccount = DuelLadderState::hasAccount($attempt, $visitor);
         $wins = $fights->filter(fn (GameDuel $fight): bool => $fight->status === GameDuelStatus::Won)->count();
-        $texts = new DuelTexts($step, $locale, count($ladder->rungs), $wins);
         $rivals = self::rivals($ladder, $fights->all());
         $last = $fights->last();
         // A reveal belongs to the fight it was picked in; the last pick of a fight stays on screen with it.
@@ -93,6 +93,7 @@ final class DuelPlayView
             $gateAfter !== null && $last !== null && $gateAfter === (int) $last->id && $state->gated => 'gate',
             default => $state->phase->value,
         };
+        $texts = new DuelTexts($step, $locale, count($ladder->rungs), $wins, $phase === 'gate' && $betterThan !== null ? $betterThan() : null);
         // The rival of the fight under way or just over — the first before any — and the one after it.
         $rival = $rivals[$last->rung ?? 0] ?? null;
         $next = $state->next !== null ? ($rivals[$state->next] ?? null) : null;

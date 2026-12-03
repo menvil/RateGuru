@@ -24,6 +24,7 @@ return [
         'score' => ':score punkti :max-st',
         'matched_crowd' => 'Sinu valik ühtis rahva omaga :matches korral :total-st',
         'matched_right' => 'Õigeid vastuseid: :matches/:total',
+        'better_than' => 'Parem kui :percent% mängijatest',
         'share_title' => 'Jaga oma tulemust',
         'share_default' => 'Minu tulemus mängus {game}: {profile}.',
         'copy_link' => 'Kopeeri link',

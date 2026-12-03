@@ -24,6 +24,7 @@ return [
         'score' => 'Puncte: :score din :max',
         'matched_crowd' => 'Ai ales ca majoritatea: :matches din :total',
         'matched_right' => 'Răspunsuri corecte: :matches din :total',
+        'better_than' => 'Mai bine decât :percent% dintre jucători',
         'share_title' => 'Distribuie rezultatul tău',
         'share_default' => 'Am obținut {profile} în {game}.',
         'copy_link' => 'Copiază linkul',

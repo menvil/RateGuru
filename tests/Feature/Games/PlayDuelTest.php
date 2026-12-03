@@ -212,6 +212,17 @@ it('describes the rival\'s pick on the picture it chose, for a screen reader', f
         ->assertSeeHtml('aria-describedby="game-option-0-overlay game-option-0-badge game-option-0-rival"');
 });
 
+it('puts the share of players beaten in the gate\'s own title, and gives way to the site\'s words without one', function () {
+    $settings = $this->version->read()->toArray()['flow']['steps'][3];
+    changeDuelSettings($this->version, ['texts' => [...$settings['texts'], 'gate_title' => ['en' => 'Better than {percent}%: save before {rival}']]]);
+
+    // Too few players yet to say a share: the site's own words.
+    fightOnPage(playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight'), 2)
+        ->call('fight')
+        ->assertSeeHtml('Save your run before <bdi>@jessica</bdi>')
+        ->assertDontSeeHtml('{percent}');
+});
+
 it('passes the Duel by when the result goes on without its challenge', function () {
     playToResult($this->draft['game']->slug, 2)
         ->call('continue')
