@@ -12,8 +12,6 @@ use App\Enums\GameRoundMode;
 use App\Enums\GameVersionStatus;
 use App\Enums\ImageOrientation;
 use App\Enums\PostStatus;
-use App\Enums\UserRole;
-use App\Enums\UserStatus;
 use App\Exceptions\Games\CannotManageGameException;
 use App\Filament\Resources\Games\Concerns\InteractsWithGameEditor;
 use App\Filament\Resources\Games\Concerns\PicksPosts;
@@ -179,7 +177,14 @@ final class EditGameContent extends Page
         } catch (ValidationException $exception) {
             $this->setErrorBag($exception->validator->errors());
             $this->openFirstProfileWithErrors();
-            $this->toast('Some fields need fixing before the set can be saved.', 'error');
+            $persona = collect($exception->validator->errors()->getMessages())->first(fn (array $messages, string $key): bool => str_starts_with($key, 'personas'));
+
+            if ($persona !== null) {
+                // A Persona's errors show in its row: the pane opens there.
+                $this->pane = 'personas';
+            }
+
+            $this->toast($persona !== null ? $persona[0] : 'Some fields need fixing before the set can be saved.', 'error');
 
             return;
         } catch (ImageIngestException $exception) {
@@ -449,7 +454,7 @@ final class EditGameContent extends Page
     {
         $count = max(1, min(ContentSetDraftRules::MOST_PERSONAS, $this->randomPersonas));
         $pool = array_values(array_diff(app(PersonasQuery::class)->activeIds(), $this->personaIds()));
-        $this->addPersonas(array_slice((new Randomizer)->shuffleArray($pool), 0, $count));
+        $this->addPersonas(array_slice((new Randomizer)->shuffleArray($pool), 0, $count), checked: true);
     }
 
     public function removePersona(mixed $userId): void
@@ -479,17 +484,26 @@ final class EditGameContent extends Page
             return;
         }
 
-        $this->personas[$at]['picks'] = app(PersonaPicksFiller::class)->picksFor((int) $target, $this->roundAnswers());
+        $this->personas[$at]['picks'] = app(PersonaPicksFiller::class)->picksFor((int) $target, $this->roundAnswers(), $this->personas[$at]['picks']);
     }
 
-    /** @param  list<int>  $ids */
-    private function addPersonas(array $ids): void
+    /**
+     * @param  list<int>  $ids
+     * @param  bool  $checked  whether the ids are active Personas already
+     */
+    private function addPersonas(array $ids, bool $checked = false): void
     {
+        if ($this->rounds === []) {
+            // A Persona is on a set by its choices: with no round there is nothing to choose.
+            $this->toast('Add a round first: Personas answer the set’s rounds.', 'error');
+
+            return;
+        }
+
         $room = ContentSetDraftRules::MOST_PERSONAS - count($this->personas);
         $ids = array_slice(array_values(array_diff(array_unique($ids), $this->personaIds())), 0, max(0, $room));
         // Only active Personas join: the ones a duel or a result line may show.
-        $active = User::query()->whereKey($ids)->where('role', UserRole::Persona)->where('status', UserStatus::Active)->withoutTombstoned()->pluck('id')->map(fn (mixed $id): int => (int) $id)->all();
-        $ids = array_values(array_intersect($ids, $active));
+        $ids = $checked ? $ids : app(PersonasQuery::class)->activeAmong($ids);
 
         if ($ids === []) {
             $this->toast($room <= 0 ? 'A set holds at most '.ContentSetDraftRules::MOST_PERSONAS.' Personas.' : 'No Persona was added.', 'error');
@@ -499,7 +513,7 @@ final class EditGameContent extends Page
 
         $filler = app(PersonaPicksFiller::class);
         $answers = $this->roundAnswers();
-        $targets = $filler->spreadTargets(count($ids), count(array_filter($answers, fn (array $round): bool => $round['scored'])));
+        $targets = $filler->spreadTargets(count($ids), count(array_filter($answers, fn (array $round): bool => $round['scored'] && $round['answer'] !== null)));
 
         foreach ($ids as $index => $id) {
             $this->personas[] = ['user_id' => $id, 'picks' => $filler->picksFor($targets[$index], $answers)];
@@ -809,7 +823,8 @@ final class EditGameContent extends Page
         $this->selected = max(0, min($this->selected, count($this->rounds) - 1));
     }
 
-    private function draft(): ContentSetDraft
+    /** The set as the page holds it; the live preview takes it without its Personas, which it never shows. */
+    private function draft(bool $withPersonas = true): ContentSetDraft
     {
         return new ContentSetDraft(
             scoring: [
@@ -819,7 +834,7 @@ final class EditGameContent extends Page
             ],
             rounds: array_values($this->rounds),
             profiles: array_values($this->profiles),
-            personas: array_values($this->personas),
+            personas: $withPersonas ? array_values($this->personas) : null,
         );
     }
 
@@ -957,7 +972,7 @@ final class EditGameContent extends Page
                 'start' => 'round:'.$this->selected,
                 'framed' => 1,
                 'shape' => ImageOrientation::tryFrom($this->previewShape)?->value,
-                'draft' => app(GamePreviewDrafts::class)->put((int) auth()->id(), $this->setId, $this->draft(), $this->chosenPictures()),
+                'draft' => app(GamePreviewDrafts::class)->put((int) auth()->id(), $this->setId, $this->draft(withPersonas: false), $this->chosenPictures()),
             ]),
             'fullPreviewUrl' => GameResource::getUrl('preview', ['record' => $game, 'set' => $this->setId]),
         ];
@@ -1166,11 +1181,12 @@ final class EditGameContent extends Page
                 'number' => $index + 1,
                 'name' => $round['internal_name'],
                 'scored' => $answer['scored'],
-                'answer' => $answer['answer'] === null ? null : VersusRoundCheck::optionName($answer['answer']),
+                'answer' => $answer['answer'] === null ? null : self::letter($answer['answer']),
             ];
         }
 
-        $rows = array_map(function (array $persona) use ($answers, $people): array {
+        $errors = $this->getErrorBag();
+        $rows = array_map(function (array $persona, int $at) use ($answers, $people, $errors): array {
             // A Persona whose account is gone, deleted or tombstoned, is named as such and nothing else.
             $author = StudioPlanFormat::author($people->get($persona['user_id'])) ?? ['name' => 'Deleted account', 'username' => null, 'avatar' => null, 'initials' => '', 'problem' => 'deleted'];
 
@@ -1185,6 +1201,7 @@ final class EditGameContent extends Page
                     'restricted' => 'Restricted',
                     default => null,
                 },
+                'error' => $errors->first('personas.'.$at.'.user_id') ?: null,
                 'matches' => PersonaPicksFiller::matches($persona['picks'], $answers),
                 'cells' => array_map(function (string $key) use ($persona, $answers): array {
                     $pick = $persona['picks'][$key] ?? null;
@@ -1192,12 +1209,12 @@ final class EditGameContent extends Page
 
                     return [
                         'key' => $key,
-                        'pick' => $pick === null ? null : VersusRoundCheck::optionName($pick),
+                        'pick' => $pick === null ? null : self::letter($pick),
                         'hit' => $pick === null || ! $answer['scored'] || $answer['answer'] === null ? null : $pick === $answer['answer'],
                     ];
                 }, array_map('strval', array_column($this->rounds, 'key'))),
             ];
-        }, $this->personas);
+        }, array_values($this->personas), array_keys(array_values($this->personas)));
 
         return [
             'rounds' => $rounds,
@@ -1206,6 +1223,12 @@ final class EditGameContent extends Page
             'undecided' => array_values(array_map(fn (array $round): int => $round['number'], array_filter($rounds, fn (array $round): bool => $round['scored'] && $round['answer'] === null))),
             'unanswered' => count(array_filter($rows, fn (array $row): bool => in_array(null, array_column($row['cells'], 'pick'), true))),
         ];
+    }
+
+    /** An option as a Persona's choice shows it: A or B. */
+    private static function letter(int $position): string
+    {
+        return chr(ord('A') + $position);
     }
 
     /**

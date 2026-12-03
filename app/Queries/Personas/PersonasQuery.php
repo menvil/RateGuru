@@ -110,6 +110,29 @@ final class PersonasQuery implements RawSqlPersistenceBoundary, StablePagination
             ->all();
     }
 
+    /**
+     * Which of these accounts are active Personas, in the order given: who
+     * may join a game's content set.
+     *
+     * @param  list<int>  $ids
+     * @return list<int>
+     */
+    public function activeAmong(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        $active = $this->personas()
+            ->where('users.status', UserStatus::Active)
+            ->whereKey($ids)
+            ->pluck('users.id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->all();
+
+        return array_values(array_intersect($ids, $active));
+    }
+
     /** How many active Personas there are: what a random team is picked among. */
     public function activeCount(): int
     {

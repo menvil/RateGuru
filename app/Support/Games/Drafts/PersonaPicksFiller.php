@@ -22,13 +22,14 @@ final readonly class PersonaPicksFiller
 
     /**
      * Strengths for this many new Personas: spread evenly from 0 to the
-     * scored rounds, in a random order.
+     * rounds a choice can match — those that score and have an answer — in a
+     * random order.
      *
      * @return list<int>
      */
-    public function spreadTargets(int $count, int $scored): array
+    public function spreadTargets(int $count, int $decided): array
     {
-        $scored = max(0, $scored);
+        $scored = max(0, $decided);
 
         if ($count <= 0) {
             return [];
@@ -50,12 +51,14 @@ final readonly class PersonaPicksFiller
     /**
      * Choices that match the answer in exactly $target of the rounds that
      * score and have one — or in all of them, when there are fewer — and miss
-     * it in the others.
+     * it in the others. A round that cannot change the strength keeps the
+     * choice it had, or gets one at random.
      *
      * @param  array<string, array{scored: bool, answer: int|null}>  $rounds  by round key
+     * @param  array<string, int>  $kept  the choices made so far, by round key
      * @return array<string, int> the option chosen, by round key
      */
-    public function picksFor(int $target, array $rounds): array
+    public function picksFor(int $target, array $rounds, array $kept = []): array
     {
         $decided = array_keys(array_filter($rounds, fn (array $round): bool => $round['scored'] && $round['answer'] !== null));
         $right = array_flip(array_slice($this->random->shuffleArray($decided), 0, max(0, $target)));
@@ -63,7 +66,7 @@ final readonly class PersonaPicksFiller
 
         foreach ($rounds as $key => $round) {
             $picks[(string) $key] = match (true) {
-                ! $round['scored'] || $round['answer'] === null => $this->pick(),
+                ! $round['scored'] || $round['answer'] === null => $kept[(string) $key] ?? $this->pick(),
                 isset($right[$key]) => $round['answer'],
                 default => 1 - $round['answer'],
             };

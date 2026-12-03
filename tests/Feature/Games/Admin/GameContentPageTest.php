@@ -531,3 +531,46 @@ it('adds only active Personas, at random as many as asked for, and removes one',
 
     expect($page->get('personas'))->toHaveCount(2);
 });
+
+it('spreads new Personas over the rounds that have an answer, and adds none to a set without rounds', function () {
+    $personas = User::factory()->persona()->count(3)->create();
+    $ids = $personas->pluck('id')->map(fn (int $id): string => (string) $id)->all();
+
+    // A third round without posts yet has no answer: only the two decided rounds spread the strengths.
+    $page = Livewire::test(EditGameContent::class, ['record' => $this->draft['game']->id])
+        ->call('addRound')
+        ->set('pane', 'personas')
+        ->call('openPersonas')
+        ->set('personaChoice', $ids)
+        ->call('addChosenPersonas');
+
+    expect(collect($page->viewData('personaTable')['rows'])->pluck('matches')->sort()->values()->all())->toBe([0, 1, 2])
+        ->and($page->viewData('personaTable')['rows'][0]['cells'][0]['pick'])->toBeIn(['A', 'B']);
+
+    $set = GameContentSet::factory()->create(['game_id' => $this->draft['game']->id]);
+
+    Livewire::withQueryParams(['set' => $set->id])->test(EditGameContent::class, ['record' => $this->draft['game']->id])
+        ->set('pane', 'personas')
+        ->assertSee('Add a round first')
+        ->set('personaChoice', $ids)
+        ->call('addChosenPersonas')
+        ->assertSet('personas', []);
+});
+
+it('opens the Personas pane at a Persona that can no longer answer, saying why the set can\'t be saved', function () {
+    $persona = User::factory()->persona()->create();
+
+    $page = Livewire::test(EditGameContent::class, ['record' => $this->draft['game']->id])
+        ->set('pane', 'personas')
+        ->call('openPersonas')
+        ->set('personaChoice', [(string) $persona->id])
+        ->call('addChosenPersonas');
+
+    $persona->forceFill(['role' => 'user'])->save();
+
+    $page->set('pane', 'rounds')
+        ->dispatch('save-game-content')
+        ->assertHasErrors('personas.0.user_id')
+        ->assertSet('pane', 'personas')
+        ->assertSee('Only a Content Studio Persona can answer a set.');
+});

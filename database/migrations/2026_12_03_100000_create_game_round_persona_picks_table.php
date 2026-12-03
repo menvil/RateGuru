@@ -11,7 +11,6 @@ return new class extends Migration
         // The option a Content Studio Persona chose in a round of a content
         // set's draft: what a rival in a duel is measured by, and what a
         // Persona's result on the set is. One choice per Persona per round.
-        // A published version keeps its own copy in its snapshot.
         Schema::create('game_round_persona_picks', function (Blueprint $table) {
             $table->id();
             $table->foreignId('round_id')->constrained('game_rounds')->cascadeOnDelete();

@@ -55,6 +55,18 @@ it('matches every decided round when the strength asks for more, and leaves unde
         ->and(PersonaPicksFiller::matches($picks, $rounds))->toBe(1);
 });
 
+it('keeps the choice a round that cannot change the strength already had', function () {
+    $rounds = [
+        'r1' => ['scored' => true, 'answer' => 0],
+        'r2' => ['scored' => false, 'answer' => null],
+        'r3' => ['scored' => true, 'answer' => null],
+    ];
+
+    $picks = seededPersonaPicksFiller()->picksFor(1, $rounds, ['r1' => 1, 'r2' => 1, 'r3' => 0]);
+
+    expect($picks)->toBe(['r1' => 0, 'r2' => 1, 'r3' => 0]);
+});
+
 it('counts a match only in a round that scores and has an answer', function () {
     $rounds = [
         'r1' => ['scored' => true, 'answer' => 0],

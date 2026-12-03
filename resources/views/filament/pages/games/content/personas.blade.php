@@ -11,11 +11,15 @@
 <div class="rg-admin-games__round">
     <x-admin.ui.card title="Personas" :description="'Rivals in a duel, and the results players are compared with. A Persona’s strength is how many of the '.$table['scored'].' scored rounds it matches.'">
         <x-slot:aside>
-            <x-admin.ui.button size="sm" icon="plus" wire:click="openPersonas">Add Personas</x-admin.ui.button>
+            <x-admin.ui.button size="sm" icon="plus" :disabled="$rounds === []" wire:click="openPersonas">Add Personas</x-admin.ui.button>
         </x-slot:aside>
 
         <div class="rg-admin-games__form">
-            @if ($table['rows'] === [])
+            @if ($rounds === [])
+                <x-admin.ui.empty-state icon="users" title="Add a round first">
+                    Personas answer the set’s rounds: once it has one, they can join it.
+                </x-admin.ui.empty-state>
+            @elseif ($table['rows'] === [])
                 <x-admin.ui.empty-state icon="users" title="No Personas answer this set">
                     Add Personas to give the set rivals for a duel and results for players to beat. Their strengths are spread from none right to all right; any choice can be changed by hand.
                     <x-slot:action>
@@ -65,6 +69,9 @@
                                         @if ($row['problem'] !== null)
                                             <span class="rg-admin-games__status rg-admin-games__status--issue"><x-admin.ui.icon name="circle-alert" :size="12" />{{ $row['problem'] }}</span>
                                         @endif
+                                        @if ($row['error'] !== null)
+                                            <span class="rg-admin-games__status rg-admin-games__status--issue" role="alert"><x-admin.ui.icon name="circle-alert" :size="12" />{{ $row['error'] }} Remove it to save the set.</span>
+                                        @endif
                                     </span>
                                 </span>
                                 @foreach ($row['cells'] as $index => $cell)
@@ -98,7 +105,7 @@
                     </div>
                 </div>
 
-                <p class="rg-admin-games__note">{{ count($table['rows']) }} of at most {{ $mostPersonas }} Personas. A choice matches when it is the round’s answer: the correct option, or the crowd’s pick as the votes stand now. A published version keeps the choices and the answers as they were.</p>
+                <p class="rg-admin-games__note">{{ count($table['rows']) }} of at most {{ $mostPersonas }} Personas. A choice matches when it is the round’s answer: the correct option, or the crowd’s pick as the votes stand now.</p>
             @endif
         </div>
     </x-admin.ui.card>
