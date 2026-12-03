@@ -77,7 +77,7 @@ final class TrafficStep
             GameFlowStepType::Landing => ['opened'],
             GameFlowStepType::Game => $playing,
             GameFlowStepType::EmailCapture => ['email'],
-            GameFlowStepType::Registration => $account,
+            GameFlowStepType::Registration, GameFlowStepType::Duel => $account,
             GameFlowStepType::Share => ['shared'],
             GameFlowStepType::NextGame => ['next_game'],
             GameFlowStepType::Feed => ['feed', 'feed_voted'],

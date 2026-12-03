@@ -247,3 +247,61 @@ it('checks the linked post, the groups asked, the category, the tag and the page
         ->and($page(['destination' => 'page', 'path' => '/nowhere']))->toBe(['3: “/nowhere” isn’t a page of this site. Use the address of the feed, a post, a profile, a game or a static page.'])
         ->and($page(['destination' => 'category', 'category' => 'cats']))->toBe([]);
 });
+
+it('puts a Duel right after the Full Result, and asks for its ladder', function () {
+    $ladder = ['duel' => ['rungs' => '1:10,2:11']];
+
+    expect(GameFlowValidator::issues(flowOf([GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::Duel], $ladder)))->toBe([])
+        ->and(flowMessages(GameFlowValidator::issues(flowOf([GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::Share, GameFlowStepType::Duel], $ladder))))
+        ->toBe(['4: Duel comes right after the Full Result: its challenge shows on the result.'])
+        ->and(flowMessages(GameFlowValidator::issues(flowOf([GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::Duel]))))
+        ->toBe(['3: Missing settings: Ladder.']);
+});
+
+it('offers a Duel only right after the Full Result, and only while the result goes on to the next step', function () {
+    $steps = flowOf([GameFlowStepType::Landing, GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::Share]);
+    $sentOn = flowOf([GameFlowStepType::Game, GameFlowStepType::FullResult], ['full_result' => ['onward' => 'feed']]);
+
+    expect(GameFlowValidator::insertableAt($steps, 3))->toContain(GameFlowStepType::Duel)
+        ->and(GameFlowValidator::insertableAt($steps, 4))->not->toContain(GameFlowStepType::Duel)
+        ->and(GameFlowValidator::defaultPosition($steps, GameFlowStepType::Duel))->toBe(3)
+        ->and(GameFlowValidator::defaultPosition($sentOn, GameFlowStepType::Duel))->toBeNull();
+});
+
+it('gives each rival a Persona and a set of its own, and plays rematches on other sets', function () {
+    $steps = flowOf([GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::Duel], ['duel' => ['rungs' => '1:10,1:10', 'rematch_sets' => '10']]);
+
+    expect(flowMessages(GameFlowValidator::issues($steps)))->toBe([
+        '3: Two rivals play the same content set. Each rival needs a set of its own, so a player never meets the same pairs twice.',
+        '3: The same Persona stands twice on the ladder. Choose another rival for one of them.',
+        '3: A rematch set is also a rival’s set. A rematch is played on pairs the ladder doesn’t use.',
+    ]);
+});
+
+it('checks the ladder against the game: Personas still Personas, sets there and answered whole', function () {
+    $steps = flowOf([GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::Duel], ['duel' => ['rungs' => '1:10,2:11,3:12,4:13', 'rematch_sets' => '14,15']]);
+    $facts = new FlowFacts(
+        sets: [
+            10 => ['name' => 'Duel A', 'archived' => false, 'rounds' => 5, 'answered' => [1]],
+            11 => ['name' => 'Duel B', 'archived' => true, 'rounds' => 5, 'answered' => [2]],
+            12 => ['name' => 'Duel C', 'archived' => false, 'rounds' => 5, 'answered' => []],
+            13 => ['name' => 'Duel D', 'archived' => false, 'rounds' => 0, 'answered' => []],
+            15 => ['name' => 'Duel F', 'archived' => true, 'rounds' => 5, 'answered' => [1]],
+        ],
+        personas: [
+            1 => ['name' => '@alex', 'persona' => true],
+            2 => ['name' => '@mike', 'persona' => false],
+            3 => ['name' => '@jessica', 'persona' => true],
+            4 => ['name' => '@nora', 'persona' => true],
+        ],
+    );
+
+    expect(flowMessages(GameFlowValidator::issues($steps, facts: $facts)))->toBe([
+        '3: Rival 2 is no longer a Persona. Choose another rival.',
+        '3: Rival 2 plays “Duel B”, which is archived. Restore it, or choose another set.',
+        '3: @jessica hasn’t chosen in every round of “Duel C”. Choose in Content → Personas.',
+        '3: Rival 4 plays “Duel D”, which has no rounds yet.',
+        '3: A rematch set is no longer one of this game’s. Untick it.',
+        '3: The rematch set “Duel F” is archived. Restore it, or untick it.',
+    ]);
+});

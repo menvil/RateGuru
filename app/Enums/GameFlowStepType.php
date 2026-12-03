@@ -4,8 +4,11 @@ namespace App\Enums;
 
 /**
  * The screens a flow is made of. Each type has a fixed place relative to the
- * game (stage), a fixed meaning for each of the step's text columns, and the
- * settings GameFlowStepSettings checks. There is no other kind of step.
+ * game (stage), a fixed meaning for each of its texts, and the settings
+ * GameFlowStepSettings checks. There is no other kind of step.
+ *
+ * A text is one of the step's text columns, or — for a type with more texts
+ * than columns, such as Duel — a key of its own (GameFlowStep::text()).
  */
 enum GameFlowStepType: string
 {
@@ -16,6 +19,7 @@ enum GameFlowStepType: string
     case ResultPreview = 'result_preview';
     case EmailCapture = 'email_capture';
     case FullResult = 'full_result';
+    case Duel = 'duel';
     case Registration = 'registration';
     case Share = 'share';
     case NextGame = 'next_game';
@@ -36,6 +40,7 @@ enum GameFlowStepType: string
             self::ResultPreview => 'Result Preview',
             self::EmailCapture => 'Email Capture',
             self::FullResult => 'Full Result',
+            self::Duel => 'Duel',
             self::Registration => 'Registration CTA',
             self::Share => 'Share',
             self::NextGame => 'Next Game',
@@ -55,6 +60,7 @@ enum GameFlowStepType: string
             self::ResultPreview => 'Teaser before the full result',
             self::EmailCapture => 'Ask for an email address',
             self::FullResult => 'Score and result profile',
+            self::Duel => 'Beat Personas one after another, each on a set of its own',
             self::Registration => 'Invite to create an account',
             self::Share => 'Share the result',
             self::NextGame => 'Suggest another game',
@@ -74,6 +80,7 @@ enum GameFlowStepType: string
             self::ResultPreview => 'eye',
             self::EmailCapture => 'mail',
             self::FullResult => 'award',
+            self::Duel => 'swords',
             self::Registration => 'user-plus',
             self::Share => 'share-2',
             self::NextGame => 'arrow-right',
@@ -88,7 +95,7 @@ enum GameFlowStepType: string
         return match ($this) {
             self::Landing, self::Intro, self::Instructions => GameFlowStage::BeforeGame,
             self::Game => GameFlowStage::Game,
-            self::ResultPreview, self::EmailCapture, self::FullResult, self::Registration, self::Share => GameFlowStage::AfterGame,
+            self::ResultPreview, self::EmailCapture, self::FullResult, self::Duel, self::Registration, self::Share => GameFlowStage::AfterGame,
             self::NextGame, self::Feed, self::GoToPost, self::GoToPage => GameFlowStage::Exit,
         };
     }
@@ -108,9 +115,10 @@ enum GameFlowStepType: string
     }
 
     /**
-     * What each text column means for this type, by column: its label in the
+     * What each text means for this type, by column or key: its label in the
      * editor and whether English text is always required. Columns a type does
-     * not use are left out and stay empty.
+     * not use are left out and stay empty. A Duel's texts are optional: left
+     * empty, players read the site's own words.
      *
      * @return array<string, array{label: string, required: bool}>
      */
@@ -148,6 +156,23 @@ enum GameFlowStepType: string
                 'secondary_label' => ['label' => 'Way-on title', 'required' => false],
                 'notice' => ['label' => 'Way-on text', 'required' => false],
                 'button_label' => ['label' => 'Way-on button', 'required' => false],
+            ],
+            self::Duel => [
+                'challenge_title' => ['label' => 'Challenge title', 'required' => false],
+                'challenge_text' => ['label' => 'Challenge text', 'required' => false],
+                'challenge_button' => ['label' => 'Challenge button', 'required' => false],
+                'ladder_title' => ['label' => 'Ladder title', 'required' => false],
+                'win_title' => ['label' => 'Win title', 'required' => false],
+                'next_button' => ['label' => 'Next rival button', 'required' => false],
+                'lose_title' => ['label' => 'Loss title', 'required' => false],
+                'rematch_button' => ['label' => 'Rematch button', 'required' => false],
+                'save_title' => ['label' => 'Save reminder title', 'required' => false],
+                'save_text' => ['label' => 'Save reminder text', 'required' => false],
+                'gate_title' => ['label' => 'Gate title', 'required' => false],
+                'gate_text' => ['label' => 'Gate text', 'required' => false],
+                'gate_skip' => ['label' => 'Gate “Not now”', 'required' => false],
+                'champion_title' => ['label' => 'Champion title', 'required' => false],
+                'champion_text' => ['label' => 'Champion text', 'required' => false],
             ],
             self::Registration => [
                 'title' => ['label' => 'Title', 'required' => true],
@@ -226,6 +251,7 @@ enum GameFlowStepType: string
                 'notice' => '',
                 'button_label' => '',
             ],
+            self::Duel => [],
             self::Registration => [
                 'title' => 'Create your free account',
                 'body' => 'Join to vote, comment and play more games.',
@@ -292,6 +318,16 @@ enum GameFlowStepType: string
                 'url' => '',
                 'new_tab' => false,
             ],
+            self::Duel => [
+                'mode' => 'ladder',
+                'rungs' => '',
+                'rematches' => 1,
+                'rematch_sets' => '',
+                'gate' => GameDuelGate::BeforeBoss->value,
+                'gate_mode' => GameDuelGateMode::PlayUnsaved->value,
+                'save_screens' => 'result,ladder,win,lose',
+                'share_buttons' => 'share,link,x,facebook,whatsapp,telegram,email',
+            ],
             self::NextGame => ['next_game_id' => null],
             self::Feed => ['feed_sort' => ''],
             self::GoToPost => [
@@ -315,6 +351,12 @@ enum GameFlowStepType: string
             ],
             default => [],
         };
+    }
+
+    /** Whether a text of this type is one of the step's columns, rather than a key of its own. */
+    public static function isColumn(string $text): bool
+    {
+        return in_array($text, self::TEXT_COLUMNS, true);
     }
 
     public function isExit(): bool

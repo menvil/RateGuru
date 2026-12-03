@@ -175,7 +175,7 @@ final class GameVersions extends Page
         $chosenSet = $reports[$this->publishSetId] ?? null;
         $chosenFlow = $flows->firstWhere('id', $this->publishFlowId);
         $readiness = $chosenSet !== null && $chosenFlow !== null
-            ? GamePublishReadiness::of($game, $chosenSet, $chosenFlow, $gameIds, app(GameFlowFactsQuery::class)->for($chosenFlow->steps->map(fn (GameFlowStep $step) => $step->draft())->values()->all()))
+            ? GamePublishReadiness::of($game, $chosenSet, $chosenFlow, $gameIds, app(GameFlowFactsQuery::class)->for($chosenFlow->steps->map(fn (GameFlowStep $step) => $step->draft())->values()->all(), (int) $game->id))
             : null;
         // What the version would freeze untranslated, or translated from older English: a warning, never a hold.
         $chosenSetModel = $sets->firstWhere('id', $this->publishSetId);

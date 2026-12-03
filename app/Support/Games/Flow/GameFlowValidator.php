@@ -13,9 +13,10 @@ use App\Enums\GameStepAudience;
 
 /**
  * Whether a flow can be played: the game exactly once, a result after it,
- * every step where its stage allows, no step twice, one way out at most, and
- * the texts each step needs. The same rules tell an editor where a step may
- * be added.
+ * every step where its stage allows, no step twice, one way out at most, the
+ * texts each step needs, and a Duel right after the result with a ladder of
+ * Personas, each on a set of its own. The same rules tell an editor where a
+ * step may be added.
  */
 final class GameFlowValidator
 {
@@ -117,6 +118,16 @@ final class GameFlowValidator
                 $issues[] = new FlowIssue($index, 'Choose the next game.');
             }
 
+            if ($type === GameFlowStepType::Duel) {
+                if ($fullResultAt === null) {
+                    $issues[] = new FlowIssue($index, 'Duel needs a Full Result right before it: its challenge shows on the result.');
+                } elseif ($index !== $fullResultAt + 1) {
+                    $issues[] = new FlowIssue($index, 'Duel comes right after the Full Result: its challenge shows on the result.');
+                }
+
+                array_push($issues, ...self::ladderIssues($index, $step));
+            }
+
             $missing = [...$step->missingTexts(), ...self::missingSettings($step)];
 
             if ($missing !== []) {
@@ -184,6 +195,10 @@ final class GameFlowValidator
             $missing[] = 'Post';
         }
 
+        if ($step->type === GameFlowStepType::Duel && DuelStepSettings::of($step->settings)->rungs === []) {
+            $missing[] = 'Ladder';
+        }
+
         if (! $step->sendsToPage()) {
             return $missing;
         }
@@ -217,9 +232,90 @@ final class GameFlowValidator
         return array_diff($placeholders[1], ['click_id', 'game', 'result']) === [];
     }
 
+    /**
+     * What a Duel's ladder says of itself: each rival a Persona of its own on
+     * a set of its own, and a rematch on a set no rival plays.
+     *
+     * @return list<FlowIssue>
+     */
+    private static function ladderIssues(int $index, FlowStepDraft $step): array
+    {
+        $duel = DuelStepSettings::of($step->settings);
+        $issues = [];
+        $sets = array_column($duel->rungs, 'set');
+        $personas = array_column($duel->rungs, 'persona');
+
+        if (count(array_unique($sets)) < count($sets)) {
+            $issues[] = new FlowIssue($index, 'Two rivals play the same content set. Each rival needs a set of its own, so a player never meets the same pairs twice.');
+        }
+
+        if (count(array_unique($personas)) < count($personas)) {
+            $issues[] = new FlowIssue($index, 'The same Persona stands twice on the ladder. Choose another rival for one of them.');
+        }
+
+        if (array_intersect($duel->rematchSets, $sets) !== []) {
+            $issues[] = new FlowIssue($index, 'A rematch set is also a rival’s set. A rematch is played on pairs the ladder doesn’t use.');
+        }
+
+        return $issues;
+    }
+
+    /**
+     * What the site says of a Duel's ladder: every rival still a Persona,
+     * every set the game's, not archived, with rounds, and each rival's
+     * choices made in every round of its set.
+     *
+     * @return list<FlowIssue>
+     */
+    private static function duelFactIssues(int $index, FlowStepDraft $step, FlowFacts $facts): array
+    {
+        $duel = DuelStepSettings::of($step->settings);
+        $issues = [];
+
+        foreach ($duel->rungs as $at => $rung) {
+            $rival = 'Rival '.($at + 1);
+            $set = $facts->sets[$rung['set']] ?? null;
+            $persona = $facts->personas[$rung['persona']] ?? null;
+
+            if ($persona === null || ! $persona['persona']) {
+                $issues[] = new FlowIssue($index, "{$rival} is no longer a Persona. Choose another rival.");
+            }
+
+            if ($set === null) {
+                $issues[] = new FlowIssue($index, "{$rival}’s content set is no longer one of this game’s. Choose another set.");
+
+                continue;
+            }
+
+            if ($set['archived']) {
+                $issues[] = new FlowIssue($index, "{$rival} plays “{$set['name']}”, which is archived. Restore it, or choose another set.");
+            } elseif ($set['rounds'] === 0) {
+                $issues[] = new FlowIssue($index, "{$rival} plays “{$set['name']}”, which has no rounds yet.");
+            } elseif ($persona !== null && $persona['persona'] && ! in_array($rung['persona'], $set['answered'], true)) {
+                $issues[] = new FlowIssue($index, "{$persona['name']} hasn’t chosen in every round of “{$set['name']}”. Choose in Content → Personas.");
+            }
+        }
+
+        foreach ($duel->rematchSets as $setId) {
+            $set = $facts->sets[$setId] ?? null;
+
+            if ($set === null) {
+                $issues[] = new FlowIssue($index, 'A rematch set is no longer one of this game’s. Untick it.');
+            } elseif ($set['archived']) {
+                $issues[] = new FlowIssue($index, "The rematch set “{$set['name']}” is archived. Restore it, or untick it.");
+            }
+        }
+
+        return $issues;
+    }
+
     /** @return list<FlowIssue> what the site says of the posts and pages a step names */
     private static function factIssues(int $index, FlowStepDraft $step, FlowFacts $facts): array
     {
+        if ($step->type === GameFlowStepType::Duel) {
+            return self::duelFactIssues($index, $step, $facts);
+        }
+
         $issues = [];
         $postId = $step->setting('post_id');
 

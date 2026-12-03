@@ -7,7 +7,7 @@
     @continue (! isset($stepTexts[$column]))
     @php
         $text = $stepTexts[$column];
-        $multiline = in_array($column, ['body', 'notice', 'consent_label'], true) && ! in_array($column, $singleLine[$stepType->value] ?? [], true);
+        $multiline = (in_array($column, ['body', 'notice', 'consent_label'], true) || str_ends_with($column, '_text')) && ! in_array($column, $singleLine[$stepType->value] ?? [], true);
         $hint = $hints[$stepType->value][$column] ?? null;
         $required = in_array($column, $stepRequired, true) ? null : false;
         $error = $errors->first($path.'.texts.'.$column) ?: null;

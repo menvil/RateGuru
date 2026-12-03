@@ -48,6 +48,16 @@ final class DraftFlow
                 $attributes[$column] = (string) ($texts[$column] ?? '');
             }
 
+            $keyed = [];
+
+            foreach (array_keys($type->texts()) as $key) {
+                if (! GameFlowStepType::isColumn($key) && trim((string) ($texts[$key] ?? '')) !== '') {
+                    $keyed[$key] = (string) $texts[$key];
+                }
+            }
+
+            $attributes['texts'] = $keyed === [] ? null : $keyed;
+
             $step->forceFill($attributes);
             $steps->push($step);
         }

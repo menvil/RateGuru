@@ -7,6 +7,8 @@ use App\Actions\Games\SaveGameFlowAction;
 use App\Data\Games\GameFlowDraft;
 use App\Enums\GameAdvanceMode;
 use App\Enums\GameAudience;
+use App\Enums\GameDuelGate;
+use App\Enums\GameDuelGateMode;
 use App\Enums\GameFlowGoal;
 use App\Enums\GameFlowStepType;
 use App\Enums\GameOnward;
@@ -25,12 +27,15 @@ use App\Models\GameContentSet;
 use App\Models\GameFlow;
 use App\Models\GameVersion;
 use App\Models\Post;
+use App\Models\User;
+use App\Queries\Games\GameDuelSetsQuery;
 use App\Queries\Games\GameFlowFactsQuery;
 use App\Queries\Games\GamePostPickerQuery;
 use App\Queries\Games\GameUnpublishedChangesQuery;
 use App\Queries\Traffic\GameWorthQuery;
 use App\Services\Games\GamePreviewDrafts;
 use App\Support\Games\Flow\DraftFlow;
+use App\Support\Games\Flow\DuelStepSettings;
 use App\Support\Games\Flow\FlowGoalRules;
 use App\Support\Games\Flow\FlowIssue;
 use App\Support\Games\Flow\FlowStepDraft;
@@ -321,6 +326,236 @@ final class EditGameFlow extends Page
         $this->steps[$this->selected]['settings']['ask_groups'] = implode(',', array_slice($asked, 0, GameFlowStepSettings::MAX_ASK_GROUPS));
     }
 
+    // Duel
+
+    /**
+     * A rival added at the top of the selected Duel's ladder: on the first
+     * set no rival plays that has Personas, the weakest of its Personas not on
+     * the ladder yet — a ladder climbs from the weakest to the boss.
+     */
+    public function addRung(): void
+    {
+        $duel = $this->selectedDuel();
+
+        if ($duel === null) {
+            return;
+        }
+
+        if (count($duel->rungs) >= DuelStepSettings::MOST_RUNGS) {
+            $this->toast('A ladder holds at most '.DuelStepSettings::MOST_RUNGS.' rivals.', 'error');
+
+            return;
+        }
+
+        $used = array_column($duel->rungs, 'set');
+        $onLadder = array_column($duel->rungs, 'persona');
+
+        foreach ($this->duelSets() as $set) {
+            $free = array_values(array_filter($set['personas'], fn (array $persona): bool => ! in_array($persona['id'], $onLadder, true)));
+
+            if ($set['archived'] || in_array($set['id'], $used, true) || $free === []) {
+                continue;
+            }
+
+            usort($free, fn (array $a, array $b): int => $a['matches'] <=> $b['matches']);
+            $this->writeRungs([...$duel->rungs, ['persona' => $free[0]['id'], 'set' => $set['id']]]);
+
+            return;
+        }
+
+        $this->toast('No content set is free with Personas who answered it. Add Personas to a set in Content → Personas.', 'error');
+    }
+
+    /** A rival's set changed: a Persona who hasn't answered the new set gives way to one who has. */
+    public function setRungSet(mixed $index, mixed $setId): void
+    {
+        $duel = $this->selectedDuel();
+
+        if ($duel === null || ! is_numeric($index) || ! isset($duel->rungs[(int) $index]) || ! is_numeric($setId) || (int) $setId <= 0) {
+            return;
+        }
+
+        $rungs = $duel->rungs;
+        $rungs[(int) $index]['set'] = (int) $setId;
+        $set = collect($this->duelSets())->firstWhere('id', (int) $setId);
+        $answered = array_column($set['personas'] ?? [], 'id');
+
+        if (! in_array($rungs[(int) $index]['persona'], $answered, true) && $answered !== []) {
+            $free = array_values(array_diff($answered, array_column($rungs, 'persona')));
+            $rungs[(int) $index]['persona'] = $free[0] ?? $answered[0];
+        }
+
+        $this->writeRungs($rungs);
+    }
+
+    public function setRungPersona(mixed $index, mixed $personaId): void
+    {
+        $duel = $this->selectedDuel();
+
+        if ($duel === null || ! is_numeric($index) || ! isset($duel->rungs[(int) $index]) || ! is_numeric($personaId) || (int) $personaId <= 0) {
+            return;
+        }
+
+        $rungs = $duel->rungs;
+        $rungs[(int) $index]['persona'] = (int) $personaId;
+        $this->writeRungs($rungs);
+    }
+
+    public function moveRung(mixed $index, mixed $by): void
+    {
+        $duel = $this->selectedDuel();
+        $from = is_numeric($index) ? (int) $index : -1;
+        $to = $from + (is_numeric($by) ? (int) $by : 0);
+
+        if ($duel === null || ! isset($duel->rungs[$from], $duel->rungs[$to]) || $from === $to) {
+            return;
+        }
+
+        $rungs = $duel->rungs;
+        [$rungs[$from], $rungs[$to]] = [$rungs[$to], $rungs[$from]];
+        $this->writeRungs($rungs);
+    }
+
+    public function removeRung(mixed $index): void
+    {
+        $duel = $this->selectedDuel();
+
+        if ($duel === null || ! is_numeric($index) || ! isset($duel->rungs[(int) $index])) {
+            return;
+        }
+
+        $rungs = $duel->rungs;
+        array_splice($rungs, (int) $index, 1);
+        $this->writeRungs($rungs);
+    }
+
+    /** A set offered for rematches, or no longer. */
+    public function toggleRematchSet(mixed $setId): void
+    {
+        $duel = $this->selectedDuel();
+
+        if ($duel === null || ! is_numeric($setId) || (int) $setId <= 0) {
+            return;
+        }
+
+        $sets = in_array((int) $setId, $duel->rematchSets, true) ? array_values(array_diff($duel->rematchSets, [(int) $setId])) : [...$duel->rematchSets, (int) $setId];
+        $this->steps[$this->selected]['settings']['rematch_sets'] = implode(',', DuelStepSettings::ids(implode(',', $sets)));
+    }
+
+    /** A screen the guest is reminded to save on, or a share button shown, switched. */
+    public function toggleDuelChoice(mixed $setting, mixed $name): void
+    {
+        $duel = $this->selectedDuel();
+        $allowed = match ($setting) {
+            'save_screens' => DuelStepSettings::SAVE_SCREENS,
+            'share_buttons' => DuelStepSettings::SHARE_BUTTONS,
+            default => null,
+        };
+
+        if ($duel === null || $allowed === null || ! is_string($name) || ! in_array($name, $allowed, true)) {
+            return;
+        }
+
+        $chosen = $setting === 'save_screens' ? $duel->saveScreens : $duel->shareButtons;
+        $chosen = in_array($name, $chosen, true) ? array_values(array_diff($chosen, [$name])) : [...$chosen, $name];
+        $this->steps[$this->selected]['settings'][$setting] = implode(',', DuelStepSettings::names(implode(',', $chosen), $allowed));
+    }
+
+    /** The selected step's ladder settings, when it is a Duel. */
+    private function selectedDuel(): ?DuelStepSettings
+    {
+        $step = $this->steps[$this->selected] ?? null;
+
+        return $step !== null && ($step['type'] ?? null) === GameFlowStepType::Duel->value ? DuelStepSettings::of((array) ($step['settings'] ?? [])) : null;
+    }
+
+    /** @param  list<array{persona: int, set: int}>  $rungs */
+    private function writeRungs(array $rungs): void
+    {
+        $this->steps[$this->selected]['settings']['rungs'] = DuelStepSettings::writeRungs($rungs);
+    }
+
+    /**
+     * The game's content sets as a ladder may use them (GameDuelSetsQuery).
+     *
+     * @return list<array{id: int, name: string, archived: bool, rounds: int, decided: int, personas: list<array{id: int, name: string, matches: int}>}>
+     */
+    private function duelSets(): array
+    {
+        return app(GameDuelSetsQuery::class)->for($this->gameId);
+    }
+
+    /**
+     * The Duel panel: its ladder, each rival with its set and its target,
+     * the sets free for rematches, and what the editor should know of them.
+     *
+     * @param  array<string, mixed>  $step
+     * @return array<string, mixed>
+     */
+    private function duelPanel(array $step): array
+    {
+        $duel = DuelStepSettings::of((array) ($step['settings'] ?? []));
+        $sets = collect($this->duelSets())->keyBy('id');
+        $names = User::query()->whereKey(array_column($duel->rungs, 'persona'))->pluck('username', 'id');
+        $rungs = [];
+
+        foreach ($duel->rungs as $at => $rung) {
+            $set = $sets->get($rung['set']);
+            $persona = collect($set['personas'] ?? [])->firstWhere('id', $rung['persona']);
+            $rungs[] = [
+                'index' => $at,
+                'boss' => $at === count($duel->rungs) - 1 && count($duel->rungs) > 1,
+                'set' => $rung['set'],
+                'persona' => $rung['persona'],
+                'name' => $persona['name'] ?? '@'.($names[$rung['persona']] ?? 'unknown'),
+                'target' => $persona === null || $set === null ? null : $persona['matches'].' of '.$set['decided'],
+                'matches' => $persona['matches'] ?? null,
+                // The rival itself is offered even when it no longer answers the set, so the list says what is chosen.
+                'personas' => [...($persona === null ? [['id' => $rung['persona'], 'name' => '@'.($names[$rung['persona']] ?? 'unknown'), 'matches' => null]] : []), ...($set['personas'] ?? [])],
+            ];
+        }
+
+        $targets = array_values(array_filter(array_column($rungs, 'matches'), fn (?int $matches): bool => $matches !== null));
+        $sortedTargets = $targets;
+        sort($sortedTargets);
+        $rungSets = array_column($duel->rungs, 'set');
+        $rematchSets = $sets->reject(fn (array $set): bool => $set['archived'] || in_array($set['id'], $rungSets, true))->map(fn (array $set): array => [
+            'id' => $set['id'],
+            'name' => $set['name'],
+            'on' => in_array($set['id'], $duel->rematchSets, true),
+            'rivals' => count(array_intersect(array_column($set['personas'], 'id'), array_column($duel->rungs, 'persona'))),
+        ])->values()->all();
+        $notes = [];
+
+        if (count($targets) > 1 && $targets !== $sortedTargets) {
+            $notes[] = 'The targets don’t rise towards the boss. A ladder usually gets harder at each step.';
+        }
+
+        if ($duel->rematches > 0) {
+            foreach ($rungs as $rung) {
+                $covered = $sets->only($duel->rematchSets)->contains(fn (array $set): bool => in_array($rung['persona'], array_column($set['personas'], 'id'), true));
+
+                if (! $covered) {
+                    $notes[] = $rung['name'].' has answered no rematch set, so a player who loses to them is offered no rematch.';
+                }
+            }
+        }
+
+        return [
+            'rungs' => $rungs,
+            'sets' => $sets->reject(fn (array $set): bool => $set['archived'])->values()->all(),
+            'rematchSets' => $rematchSets,
+            'notes' => $notes,
+            'gates' => array_map(fn (GameDuelGate $gate): array => ['value' => $gate->value, 'label' => $gate->label()], GameDuelGate::cases()),
+            'gateModes' => array_map(fn (GameDuelGateMode $mode): array => ['value' => $mode->value, 'label' => $mode->label()], GameDuelGateMode::cases()),
+            'saveScreens' => array_map(fn (string $name): array => ['value' => $name, 'label' => ['result' => 'Result', 'ladder' => 'Ladder', 'win' => 'Win', 'lose' => 'Loss'][$name], 'on' => in_array($name, $duel->saveScreens, true)], DuelStepSettings::SAVE_SCREENS),
+            'shareButtons' => array_map(fn (string $name): array => ['value' => $name, 'label' => ['share' => 'More', 'link' => 'Link', 'x' => 'X', 'facebook' => 'Facebook', 'whatsapp' => 'WhatsApp', 'telegram' => 'Telegram', 'email' => 'Email'][$name], 'on' => in_array($name, $duel->shareButtons, true)], DuelStepSettings::SHARE_BUTTONS),
+            'mostRungs' => DuelStepSettings::MOST_RUNGS,
+            'mostRematches' => DuelStepSettings::MOST_REMATCHES,
+            'contentUrl' => GameResource::getUrl('content', ['record' => $this->gameId, 'view' => 'personas']),
+        ];
+    }
+
     private function resetPostLink(): void
     {
         $this->postLink = '';
@@ -555,7 +790,7 @@ final class EditGameFlow extends Page
         $chosenGoal = GameFlowGoal::tryFrom($this->goal);
         $goal = $chosenGoal ?? FlowGoalRules::defaultFor($drafts);
         $goalStep = FlowGoalRules::stepFor($drafts, $goal);
-        $issues = GameFlowValidator::issues($drafts, $chosenGoal, app(GameFlowFactsQuery::class)->for($drafts));
+        $issues = GameFlowValidator::issues($drafts, $chosenGoal, app(GameFlowFactsQuery::class)->for($drafts, $this->gameId));
         $flows = GameFlow::query()->where('game_id', $game->id)->withCount('versions')->with(['steps', 'versions' => fn ($query) => $query->orderBy('number')])->orderBy('position')->orderBy('id')->get();
         $flow = $flows->firstWhere('id', $this->flowId);
         $present = array_map(fn ($step): string => $step->type->value, $drafts);
@@ -639,6 +874,7 @@ final class EditGameFlow extends Page
             'step' => $step,
             'stepType' => $stepType,
             'stepTexts' => $stepType?->texts() ?? [],
+            'duel' => $stepType === GameFlowStepType::Duel ? $this->duelPanel($step) : null,
             'textLimits' => SaveGameFlowAction::TEXT_MAX,
             'audiences' => array_map(fn (GameStepAudience $audience): array => ['value' => $audience->value, 'label' => $audience->label()], GameStepAudience::cases()),
             'signups' => array_map(fn (GameSignupMode $mode): array => ['value' => $mode->value, 'label' => $mode->label()], GameSignupMode::cases()),
@@ -867,9 +1103,28 @@ final class EditGameFlow extends Page
                 GameFlowStepType::Feed => trim((string) ($texts['button_label'] ?? '')).' → '.mb_strtolower(['newest' => 'Newest', 'top' => 'Top', 'hot' => 'Hot'][$settings['feed_sort'] ?? ''] ?? 'the feed'),
                 GameFlowStepType::GoToPost => trim((string) ($texts['button_label'] ?? '')).' → '.$this->postTarget($settings, $postTitles).(($settings['auto_open'] ?? false) ? ' · opens by itself' : ''),
                 GameFlowStepType::GoToPage => trim((string) ($texts['button_label'] ?? '')).' → '.self::pageTarget($settings),
+                GameFlowStepType::Duel => self::ladderLine($settings),
                 default => $line !== '' ? '“'.Str::limit($line, 60).'”' : ($type?->description() ?? ''),
             },
         ];
+    }
+
+    /**
+     * A Duel's ladder as its card names it: “Ladder · 3 rivals · 1 rematch · account before the boss”.
+     *
+     * @param  array<string, mixed>  $settings
+     */
+    private static function ladderLine(array $settings): string
+    {
+        $duel = DuelStepSettings::of($settings);
+        $rivals = count($duel->rungs);
+
+        return implode(' · ', array_filter([
+            'Ladder',
+            $rivals === 0 ? 'no rivals yet' : $rivals.' '.Str::plural('rival', $rivals),
+            $duel->rematches === 0 ? 'no rematch' : $duel->rematches.' '.Str::plural('rematch', $duel->rematches),
+            $duel->gate === GameDuelGate::Never ? null : 'account '.mb_strtolower($duel->gate->label()),
+        ]));
     }
 
     /**
