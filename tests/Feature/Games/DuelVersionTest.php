@@ -5,10 +5,12 @@ use App\Actions\Games\PublishGameVersionAction;
 use App\Actions\Games\SaveContentSetAction;
 use App\Data\Games\ContentSetDraft;
 use App\Enums\GameFlowStepType;
+use App\Exceptions\Games\CannotManageGameException;
 use App\Filament\Resources\Games\Pages\GameVersions;
 use App\Models\GameContentSet;
 use App\Models\GameFlowStep;
 use App\Models\GameRoundPersonaPick;
+use App\Models\GameVersion;
 use App\Models\ProjectSettings;
 use App\Models\User;
 use App\Queries\Games\GameDraftQuery;
@@ -47,8 +49,11 @@ function addDuelStep(array $draft, string $rungs, string $rematchSets = ''): Gam
 
 it('freezes the main set\'s Personas\' answers into a version published now', function () {
     $persona = User::factory()->persona()->create();
-    $round = $this->draft['set']->rounds()->first();
-    GameRoundPersonaPick::factory()->create(['round_id' => $round->id, 'persona_user_id' => $persona->id, 'option_position' => 0]);
+    $rounds = $this->draft['set']->rounds()->orderBy('position')->get();
+
+    foreach ($rounds as $index => $round) {
+        GameRoundPersonaPick::factory()->create(['round_id' => $round->id, 'persona_user_id' => $persona->id, 'option_position' => $index]);
+    }
 
     $version = app(PublishGameVersionAction::class)->handle($this->draft['admin'], $this->draft['game'], $this->draft['set']->id, $this->draft['flow']->id);
     $snapshot = $version->fresh()->read();
@@ -56,7 +61,7 @@ it('freezes the main set\'s Personas\' answers into a version published now', fu
     expect($version->snapshot_schema)->toBe(3)
         ->and($snapshot->personas)->toHaveCount(1)
         ->and($snapshot->personas[0]->userId)->toBe($persona->id)
-        ->and($snapshot->personas[0]->picks)->toBe(['r'.$round->id => 0])
+        ->and($snapshot->personas[0]->picks)->toBe(['r'.$rounds[0]->id => 0, 'r'.$rounds[1]->id => 1])
         ->and($snapshot->duel)->toBeNull();
 });
 
@@ -111,10 +116,54 @@ it('names the Personas\' answers among the changes since the version a set was p
     $data = ContentSetDraft::of($this->draft['set']->fresh());
 
     app(SaveContentSetAction::class)->handle($this->draft['admin'], $this->draft['set']->fresh(), new ContentSetDraft($data->scoring, $data->rounds, $data->profiles, [
-        ['user_id' => $persona->id, 'picks' => [$data->rounds[0]['key'] => 0]],
+        ['user_id' => $persona->id, 'picks' => array_fill_keys(array_column($data->rounds, 'key'), 0)],
     ]), $this->draft['set']->fresh()->lock_version);
 
     $changes = app(GameUnpublishedChangesQuery::class)->sinceVersion($this->draft['game']->fresh(), $version, $this->draft['set']->id, $this->draft['flow']->id);
 
     expect(collect($changes->groups)->flatMap(fn (array $group): array => $group['changes'])->all())->toContain('Personas’ answers');
+});
+
+it('freezes only the answers of Personas still Personas that answered every round', function () {
+    [$whole, $partial, $demoted] = User::factory()->persona()->count(3)->create()->all();
+    $rounds = $this->draft['set']->rounds()->orderBy('position')->get();
+
+    foreach ($rounds as $round) {
+        GameRoundPersonaPick::factory()->create(['round_id' => $round->id, 'persona_user_id' => $whole->id, 'option_position' => 0]);
+        GameRoundPersonaPick::factory()->create(['round_id' => $round->id, 'persona_user_id' => $demoted->id, 'option_position' => 0]);
+    }
+
+    GameRoundPersonaPick::factory()->create(['round_id' => $rounds->first()->id, 'persona_user_id' => $partial->id, 'option_position' => 0]);
+    $demoted->forceFill(['role' => 'user'])->save();
+
+    $version = app(PublishGameVersionAction::class)->handle($this->draft['admin'], $this->draft['game'], $this->draft['set']->id, $this->draft['flow']->id);
+
+    expect(array_map(fn ($persona): int => $persona->userId, $version->fresh()->read()->personas))->toBe([$whole->id]);
+});
+
+it('says nothing of Personas\' answers against a version frozen before they were kept', function () {
+    $version = app(PublishGameVersionAction::class)->handle($this->draft['admin'], $this->draft['game'], $this->draft['set']->id, $this->draft['flow']->id);
+    $persona = User::factory()->persona()->create();
+    $data = ContentSetDraft::of($this->draft['set']->fresh());
+    $snapshot = $version->snapshot;
+    $snapshot['schema'] = 2;
+    unset($snapshot['personas'], $snapshot['duel']);
+    GameVersion::query()->whereKey($version->id)->toBase()->update(['snapshot' => json_encode($snapshot), 'snapshot_schema' => 2]);
+    $this->travel(1)->minutes();
+
+    app(SaveContentSetAction::class)->handle($this->draft['admin'], $this->draft['set']->fresh(), new ContentSetDraft($data->scoring, $data->rounds, $data->profiles, [
+        ['user_id' => $persona->id, 'picks' => array_fill_keys(array_column($data->rounds, 'key'), 0)],
+    ]), $this->draft['set']->fresh()->lock_version);
+
+    expect(app(GameUnpublishedChangesQuery::class)->sinceVersion($this->draft['game']->fresh(), GameVersion::query()->find($version->id), $this->draft['set']->id, $this->draft['flow']->id))->toBeNull();
+});
+
+it('names a Duel set that is gone in the reasons a version is held back, never as the main set gone', function () {
+    $mike = User::factory()->persona()->create();
+    $gone = duelSetAnsweredBy($this->draft, 'Duel A', $mike, 1);
+    addDuelStep($this->draft, "{$mike->id}:{$gone->id}");
+    $gone->delete();
+
+    expect(fn () => app(PublishGameVersionAction::class)->handle($this->draft['admin'], $this->draft['game'], $this->draft['set']->id, $this->draft['flow']->id))
+        ->toThrow(fn (CannotManageGameException $exception) => expect($exception->getMessage())->toStartWith('This version can’t be published yet:')->not->toContain('This content set is gone'));
 });

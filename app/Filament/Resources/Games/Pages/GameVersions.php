@@ -141,7 +141,6 @@ final class GameVersions extends Page
         $this->toast($version->label().($change === 'retire' ? ' archived' : ' restored'));
     }
 
-    /** @return array<string, mixed> */
     /**
      * What a version published now would freeze besides the flow: the main
      * set with its Personas' answers and — for a flow with a Duel — each rival
@@ -179,6 +178,7 @@ final class GameVersions extends Page
         return $lines;
     }
 
+    /** @return array<string, mixed> */
     protected function getViewData(): array
     {
         $game = $this->game();
@@ -213,7 +213,20 @@ final class GameVersions extends Page
 
         $chosenSet = $reports[$this->publishSetId] ?? null;
         $chosenFlow = $flows->firstWhere('id', $this->publishFlowId);
-        $duelSets = $chosenFlow instanceof GameFlow ? array_map(fn (GameContentSet $set): ContentSetReport => ContentSetReport::of($set), app(GameDraftQuery::class)->duelSets((int) $game->id, $chosenFlow)) : [];
+        $duelSets = [];
+
+        if ($chosenSet !== null && $chosenFlow instanceof GameFlow) {
+            $duelSetIds = GameDraftQuery::duelSetIds($chosenFlow);
+            // A Duel's set the page already reads is taken from there; only one it doesn't — archived — is read again.
+            $missing = array_diff($duelSetIds, array_keys($reports));
+            $others = $missing === [] ? [] : array_map(fn (GameContentSet $set): ContentSetReport => ContentSetReport::of($set), app(GameDraftQuery::class)->duelSets((int) $game->id, $chosenFlow));
+
+            foreach ($duelSetIds as $id) {
+                if (isset($reports[$id]) || isset($others[$id])) {
+                    $duelSets[$id] = $reports[$id] ?? $others[$id];
+                }
+            }
+        }
         $readiness = $chosenSet !== null && $chosenFlow !== null
             ? GamePublishReadiness::of($game, $chosenSet, $chosenFlow, $gameIds, app(GameFlowFactsQuery::class)->for($chosenFlow->steps->map(fn (GameFlowStep $step) => $step->draft())->values()->all(), (int) $game->id), $duelSets)
             : null;

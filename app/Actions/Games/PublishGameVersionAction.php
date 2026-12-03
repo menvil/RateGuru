@@ -8,6 +8,7 @@ use App\Enums\GameAudience;
 use App\Enums\GameVersionStatus;
 use App\Exceptions\Games\CannotManageGameException;
 use App\Models\Game;
+use App\Models\GameContentSet;
 use App\Models\GameFlowStep;
 use App\Models\GameVersion;
 use App\Models\GameVersionPost;
@@ -61,7 +62,10 @@ final class PublishGameVersionAction
             // The sets a Duel plays, locked after the main set in the order of their ids; the game's lock already keeps any other writer out.
             $duelSets = [];
 
-            foreach (GameDraftQuery::duelSetIds($flow) as $duelSetId) {
+            // A set no longer the game's is not locked: the flow's rules name it, and readiness holds the version back.
+            $present = GameContentSet::query()->where('game_id', $locked->id)->whereKey(GameDraftQuery::duelSetIds($flow))->orderBy('id')->pluck('id')->map(fn (mixed $id): int => (int) $id)->all();
+
+            foreach ($present as $duelSetId) {
                 $duelSets[$duelSetId] = ContentSetReport::of($this->lockContentSet($locked, $duelSetId)->load(GameDraftQuery::FROZEN_SET_RELATIONS));
             }
 

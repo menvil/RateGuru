@@ -11,7 +11,6 @@ use App\Models\GameFlowStep;
 use App\Models\GameResultProfile;
 use App\Models\GameRound;
 use App\Models\GameRoundOption;
-use App\Models\GameRoundPersonaPick;
 use App\Support\Games\Drafts\ContentSetReport;
 use App\Support\Games\Flow\DuelStepSettings;
 use App\Support\Games\Flow\FlowGoalRules;
@@ -37,9 +36,8 @@ use LogicException;
  * alone.
  *
  * Built only from sets their reports found publishable; the reports' checks
- * are what decided each round's answer. The sets' rounds come with their
- * options and posts, and their Personas' choices — a Duel's set's with the
- * Persona — loaded by the caller.
+ * are what decided each round's answer. The Personas' answers are read here,
+ * whatever the caller loaded.
  */
 final class VersionSnapshotBuilder
 {
@@ -75,6 +73,12 @@ final class VersionSnapshotBuilder
     private static function assemble(Game $game, ContentSetReport $content, GameFlow $flow, array $duelSets): GameVersionSnapshot
     {
         $set = $content->set;
+
+        // The Personas' answers are part of what a version keeps: read here whatever the caller loaded.
+        foreach ([$set, ...array_map(fn (ContentSetReport $report): GameContentSet => $report->set, $duelSets)] as $frozen) {
+            $frozen->loadMissing('rounds.personaPicks.persona');
+        }
+
         $locales = [LocalizedText::REFERENCE => true];
 
         $text = function (?string $english, ?array $translations) use (&$locales): LocalizedText {
@@ -150,7 +154,7 @@ final class VersionSnapshotBuilder
             );
 
             foreach ($set->rounds as $round) {
-                foreach (self::picksOf($round) as $pick) {
+                foreach ($round->personaPicks as $pick) {
                     $names[(int) $pick->persona_user_id] ??= (string) $pick->persona?->username;
                 }
             }
@@ -173,34 +177,27 @@ final class VersionSnapshotBuilder
 
     /**
      * The Personas' choices in a set's rounds, by round key, in the order of
-     * their ids.
+     * their ids: only a Persona still one, that chose in every round — what
+     * the editors offer for a rival, and what a result is compared with.
      *
      * @return list<SnapshotPersona>
      */
     private static function personas(GameContentSet $set): array
     {
         $picks = [];
+        $personas = [];
 
         foreach ($set->rounds as $round) {
-            foreach (self::picksOf($round) as $pick) {
+            foreach ($round->personaPicks as $pick) {
                 $picks[(int) $pick->persona_user_id]['r'.$round->id] = (int) $pick->option_position;
+                $personas[(int) $pick->persona_user_id] = $pick->persona?->isPersona() ?? false;
             }
         }
 
+        $picks = array_filter($picks, fn (array $chosen, int $userId): bool => $personas[$userId] && count($chosen) === $set->rounds->count(), ARRAY_FILTER_USE_BOTH);
         ksort($picks);
 
         return array_map(fn (int $userId, array $chosen): SnapshotPersona => new SnapshotPersona($userId, $chosen), array_keys($picks), array_values($picks));
-    }
-
-    /**
-     * A round's Personas' choices as the caller loaded them: none when it
-     * didn't, as for a preview of a draft that never shows them.
-     *
-     * @return iterable<GameRoundPersonaPick>
-     */
-    private static function picksOf(GameRound $round): iterable
-    {
-        return $round->relationLoaded('personaPicks') ? $round->personaPicks : [];
     }
 
     /** @return list<SnapshotRound> */

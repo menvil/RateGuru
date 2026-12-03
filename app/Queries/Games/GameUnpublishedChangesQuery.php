@@ -209,7 +209,7 @@ final class GameUnpublishedChangesQuery
         $flow = $this->draftQuery->flow((int) $game->id, $flowId);
 
         return $set === null || $flow === null ? null : [
-            'snapshot' => VersionSnapshotBuilder::buildForPreview($game, ContentSetReport::of($set->load('rounds.personaPicks')), $flow),
+            'snapshot' => VersionSnapshotBuilder::buildForPreview($game, ContentSetReport::of($set), $flow),
             'set' => $set->name,
             'flow' => $flow->name,
         ];

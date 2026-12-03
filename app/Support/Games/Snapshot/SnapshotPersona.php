@@ -2,6 +2,8 @@
 
 namespace App\Support\Games\Snapshot;
 
+use App\Support\Games\Drafts\PersonaPicksFiller;
+
 /**
  * A Persona's choices in a set's rounds as published: the option it chose,
  * by round key. What it matches is counted against the rounds' frozen answers.
@@ -37,15 +39,13 @@ final readonly class SnapshotPersona
      */
     public function matches(array $rounds): int
     {
-        $matches = 0;
+        $answers = [];
 
         foreach ($rounds as $round) {
-            if ($round->scored && $round->answer !== null && ($this->picks[$round->key] ?? null) === $round->answer) {
-                $matches++;
-            }
+            $answers[$round->key] = ['scored' => $round->scored, 'answer' => $round->answer];
         }
 
-        return $matches;
+        return PersonaPicksFiller::matches($this->picks, $answers);
     }
 
     /**

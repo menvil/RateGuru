@@ -243,7 +243,8 @@ final class VersionChanges
             }
         }
 
-        if (self::personaChoices($published->personas) !== self::personaChoices($draft->personas)) {
+        // A version frozen before Personas' answers were kept says nothing of them: only a version that keeps them is behind on them.
+        if ($published->schema >= 3 && self::personaChoices($published->personas) !== self::personaChoices($draft->personas)) {
             $changes[] = 'Personas’ answers';
         }
 
