@@ -22,6 +22,7 @@ use App\Support\Games\Drafts\ContentSetReport;
 use App\Support\Games\Publishing\GamePublishReadiness;
 use App\Support\Games\Publishing\VersionSnapshotBuilder;
 use App\Support\Games\Snapshot\GameVersionSnapshot;
+use App\Support\Games\Snapshot\SnapshotDuelSet;
 use App\Support\Observability\DomainLogger;
 use Illuminate\Support\Facades\DB;
 
@@ -153,17 +154,16 @@ final class PublishGameVersionAction
      *
      * @return list<array{content_set_id: int, role: GameSetRole, rung: int|null}>
      */
-    private static function setUses(int $mainSetId, GameVersionSnapshot $snapshot): array
+    public static function setUses(int $mainSetId, GameVersionSnapshot $snapshot): array
     {
         $uses = [['content_set_id' => $mainSetId, 'role' => GameSetRole::Main, 'rung' => null]];
-        $idOf = fn (string $key): int => (int) substr($key, 1);
 
         foreach ($snapshot->duel->rungs ?? [] as $at => $rung) {
-            $uses[] = ['content_set_id' => $idOf($rung['set']), 'role' => GameSetRole::Rung, 'rung' => $at];
+            $uses[] = ['content_set_id' => SnapshotDuelSet::idOf($rung['set']), 'role' => GameSetRole::Rung, 'rung' => $at];
         }
 
         foreach ($snapshot->duel->rematchSets ?? [] as $key) {
-            $uses[] = ['content_set_id' => $idOf($key), 'role' => GameSetRole::Rematch, 'rung' => null];
+            $uses[] = ['content_set_id' => SnapshotDuelSet::idOf($key), 'role' => GameSetRole::Rematch, 'rung' => null];
         }
 
         return $uses;

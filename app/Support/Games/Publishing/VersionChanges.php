@@ -243,8 +243,8 @@ final class VersionChanges
             'Points per match' => [$was['scoring'][0], $is['scoring'][0]],
             'Site votes each post needs' => [$was['scoring'][1], $is['scoring'][1]],
             'Gap the crowd pick needs' => [$was['scoring'][2], $is['scoring'][2]],
-        ] as $label => [$before, $after]) {
-            if ($before !== $after) {
+        ] as $label => [$old, $new]) {
+            if ($old !== $new) {
                 $changes[] = 'Scoring · '.$label;
             }
         }

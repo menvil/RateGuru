@@ -4,6 +4,11 @@
     version still takes traffic; then where the set could play as it stands,
     and what it lacks for each. A set belongs to its game alone.
 --}}
+@if ($usage === null)
+    <x-admin.ui.card>
+        <x-admin.ui.empty-state icon="layers" title="This content set no longer exists">Choose another set in the set menu.</x-admin.ui.empty-state>
+    </x-admin.ui.card>
+@else
 <div class="rg-admin-games__round">
     <x-admin.ui.card title="Where it plays" description="Versions freeze the set as it stood when they were published. Where a set plays is chosen in Flow and frozen in Versions.">
         @if ($usage['plays'] === [])
@@ -32,3 +37,4 @@
         <p class="rg-admin-games__note">A set belongs to this game alone.</p>
     </x-admin.ui.card>
 </div>
+@endif

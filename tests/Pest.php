@@ -36,7 +36,6 @@ use App\Enums\GameAttemptStatus;
 use App\Enums\GameAudience;
 use App\Enums\GameEventType;
 use App\Enums\GameFlowStepType;
-use App\Enums\GameSetRole;
 use App\Enums\GameStatus;
 use App\Enums\GameVersionStatus;
 use App\Enums\MediaResizeMode;
@@ -15660,14 +15659,8 @@ function frozenDuelVersion(array $draft, int $number = 1): GameVersion
         'published_at' => now(),
     ]);
     $draft['game']->forceFill(['last_version_number' => $number])->save();
-    GameVersionContentSet::query()->create(['version_id' => $version->id, 'content_set_id' => $draft['set']->id, 'role' => GameSetRole::Main]);
-
-    foreach ($snapshot->duel->rungs ?? [] as $at => $rung) {
-        GameVersionContentSet::query()->create(['version_id' => $version->id, 'content_set_id' => (int) substr($rung['set'], 1), 'role' => GameSetRole::Rung, 'rung' => $at]);
-    }
-
-    foreach ($snapshot->duel->rematchSets ?? [] as $key) {
-        GameVersionContentSet::query()->create(['version_id' => $version->id, 'content_set_id' => (int) substr($key, 1), 'role' => GameSetRole::Rematch]);
+    foreach (PublishGameVersionAction::setUses((int) $draft['set']->id, $snapshot) as $use) {
+        GameVersionContentSet::query()->create(['version_id' => $version->id, ...$use]);
     }
 
     return $version;

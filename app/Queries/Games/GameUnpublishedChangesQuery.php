@@ -52,10 +52,11 @@ final class GameUnpublishedChangesQuery
      */
     public function forSet(Game $game, int $setId): ?UnpublishedChanges
     {
-        $versions = $this->inTraffic($game)->filter(fn (GameVersion $version): bool => (int) $version->content_set_id === $setId)->values();
+        $inTraffic = $this->inTraffic($game);
+        $versions = $inTraffic->filter(fn (GameVersion $version): bool => (int) $version->content_set_id === $setId)->values();
         $newest = $versions->last();
 
-        return $newest === null ? $this->forDuelSet($game, $setId) : $this->pair($game, $versions, $setId, (int) $newest->flow_id, own: 'set');
+        return $newest === null ? $this->forDuelSet($game, $setId, $inTraffic) : $this->pair($game, $versions, $setId, (int) $newest->flow_id, own: 'set');
     }
 
     /**
@@ -63,10 +64,16 @@ final class GameUnpublishedChangesQuery
      * newest one in traffic that froze it in its Duel — a rival's set or a
      * rematch set — other than that version froze it.
      */
-    private function forDuelSet(Game $game, int $setId): ?UnpublishedChanges
+    /**
+     * The version published again takes the newest one's main set and flow:
+     * what Publish freezes the Duel set with.
+     *
+     * @param  Collection<int, GameVersion>  $inTraffic
+     */
+    private function forDuelSet(Game $game, int $setId, Collection $inTraffic): ?UnpublishedChanges
     {
         $ids = GameVersionContentSet::query()->where('content_set_id', $setId)->whereIn('role', [GameSetRole::Rung, GameSetRole::Rematch])->pluck('version_id')->map(fn (mixed $id): int => (int) $id)->all();
-        $versions = $this->inTraffic($game)->filter(fn (GameVersion $version): bool => in_array((int) $version->id, $ids, true))->values();
+        $versions = $inTraffic->filter(fn (GameVersion $version): bool => in_array((int) $version->id, $ids, true))->values();
         $newest = $versions->last();
 
         if ($newest === null || ! $this->setEditedAfter($setId, $newest->published_at)) {
@@ -90,7 +97,7 @@ final class GameUnpublishedChangesQuery
 
         return new UnpublishedChanges(
             $versions->filter(fn (GameVersion $version): bool => $version->is($newest) || $diff($version) !== [])->map(fn (GameVersion $version): string => $version->label())->values()->all(),
-            $setId,
+            (int) $newest->content_set_id,
             (int) $newest->flow_id,
             (int) $newest->id,
             $newest->label(),

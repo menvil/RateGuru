@@ -77,8 +77,11 @@ it('names a Duel set\'s edits since the version in traffic that froze it', funct
 
     $changes = app(GameUnpublishedChangesQuery::class)->forSet($this->draft['game']->fresh(), $boss->id);
 
+    // Published again, the Duel set is frozen with the version's own main set and flow.
     expect($changes)->not->toBeNull()
-        ->and($changes->groups)->toBe([['title' => 'Duel set “Duel B”', 'changes' => ['Round 1 · Question']]]);
+        ->and($changes->groups)->toBe([['title' => 'Duel set “Duel B”', 'changes' => ['Round 1 · Question']]])
+        ->and($changes->setId)->toBe($this->draft['set']->id)
+        ->and($changes->flowId)->toBe($this->draft['flow']->id);
 });
 
 it('refuses the main set as a rival\'s set', function () {
@@ -95,4 +98,20 @@ it('refuses the main set as a rival\'s set', function () {
     $readiness = GamePublishReadiness::of($this->draft['game'], ContentSetReport::of($this->draft['set']), $flow, [$this->draft['game']->id], duelSets: $duelSets);
 
     expect(collect($readiness->lines)->pluck('text')->all())->toContain('“'.$this->draft['set']->name.'” is both the main game and a Duel\'s set. A player would meet the same pairs twice: choose another set for one of them.');
+});
+
+it('counts on Usage only Personas still Personas, and holds back an archived set or one that scores nothing', function () {
+    $set = duelSetAnsweredBy($this->draft, 'Duel A', $this->mike, 1);
+    $this->mike->forceFill(['role' => 'user'])->save();
+    $this->actingAs($this->draft['admin']);
+
+    Livewire::withQueryParams(['set' => $set->id])->test(EditGameContent::class, ['record' => $this->draft['game']->id])
+        ->set('pane', 'usage')
+        ->assertSee('No Persona answered every round yet.');
+
+    $set->forceFill(['archived_at' => now()])->save();
+
+    Livewire::withQueryParams(['set' => $set->id])->test(EditGameContent::class, ['record' => $this->draft['game']->id])
+        ->set('pane', 'usage')
+        ->assertSee('The set is archived: restore it first.');
 });

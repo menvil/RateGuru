@@ -83,6 +83,9 @@ final class EditGameContent extends Page
 
     protected Width|string|null $maxContentWidth = 'rg-admin-main';
 
+    /** What the set menu and Usage need of a version: never its snapshot. */
+    private const VERSION_COLUMNS = ['id', 'game_id', 'content_set_id', 'flow_id', 'number', 'status'];
+
     #[Url(as: 'set', except: 0)]
     public int $setId = 0;
 
@@ -931,7 +934,11 @@ final class EditGameContent extends Page
         abort_if($game === null, 404);
 
         $checks = $this->checks();
-        $sets = GameContentSet::query()->where('game_id', $game->id)->withCount('rounds')->with(['versions' => fn ($query) => $query->orderBy('number'), 'versionUses.version'])->orderBy('position')->orderBy('id')->get();
+        $sets = GameContentSet::query()->where('game_id', $game->id)->withCount('rounds')->with([
+            // The versions' labels and states only: their snapshots are read where a rival's name is shown.
+            'versions' => fn ($query) => $query->select(self::VERSION_COLUMNS)->orderBy('number'),
+            'versionUses.version' => fn ($query) => $query->select(self::VERSION_COLUMNS),
+        ])->orderBy('position')->orderBy('id')->get();
         $set = $sets->firstWhere('id', $this->setId);
         $draftQuery = app(GameDraftQuery::class);
         $posts = $draftQuery->posts(collect($this->rounds)->flatMap(fn (array $round) => array_column($round['options'], 'post_id'))->filter()->map(fn (mixed $id): int => (int) $id)->values()->all());
@@ -1031,35 +1038,56 @@ final class EditGameContent extends Page
     private function usageView(GameContentSet $set, DraftContentChecks $checks): array
     {
         $inTraffic = app(GameTrafficQuery::class)->versionsInTraffic([(int) $set->game_id])[(int) $set->game_id] ?? [];
-        $plays = $set->versionUses->filter(fn (GameVersionContentSet $use): bool => $use->version !== null)->sortByDesc(fn (GameVersionContentSet $use): int => $use->version->number)->map(function (GameVersionContentSet $use) use ($inTraffic): array {
-            $version = $use->version;
-            $rungs = $use->role === GameSetRole::Rung ? ($version->read()->duel->rungs ?? []) : [];
-            $rival = $rungs[$use->rung ?? -1] ?? null;
+        $uses = $set->versionUses->filter(fn (GameVersionContentSet $use): bool => $use->version !== null)
+            ->map(fn (GameVersionContentSet $use): array => ['version' => $use->version, 'role' => $use->role, 'rung' => $use->rung])
+            ->values();
+        $recorded = $uses->where('role', GameSetRole::Main)->map(fn (array $use): int => (int) $use['version']->id)->all();
+
+        // A version that played the set as its main game and recorded no use of it — one made before uses were kept — still counts.
+        foreach ($set->versions as $version) {
+            if (! in_array((int) $version->id, $recorded, true)) {
+                $uses->push(['version' => $version, 'role' => GameSetRole::Main, 'rung' => null]);
+            }
+        }
+
+        $plays = $uses->sortByDesc(fn (array $use): int => $use['version']->number)->map(function (array $use) use ($inTraffic): array {
+            $version = $use['version'];
+            $rungs = $use['role'] === GameSetRole::Rung ? (GameVersion::query()->find($version->id)?->read()->duel->rungs ?? []) : [];
+            $rival = $rungs[$use['rung'] ?? -1] ?? null;
 
             return [
                 'version' => $version->label(),
-                'role' => match ($use->role) {
+                'role' => match ($use['role']) {
                     GameSetRole::Main => 'Main game',
-                    GameSetRole::Rung => ($use->rung === count($rungs) - 1 && count($rungs) > 1 ? 'Boss' : 'Rival '.(($use->rung ?? 0) + 1)).($rival !== null ? ' · @'.$rival['name'] : ''),
+                    GameSetRole::Rung => ($use['rung'] === count($rungs) - 1 && count($rungs) > 1 ? 'Boss' : 'Rival '.(($use['rung'] ?? 0) + 1)).($rival !== null ? ' · @'.$rival['name'] : ''),
                     GameSetRole::Rematch => 'Rematch',
                 },
                 'state' => ! $version->isActive() ? 'Retired' : (in_array((int) $version->id, $inTraffic, true) ? 'In traffic' : 'No traffic'),
             ];
         })->values()->all();
         $rounds = count($this->rounds);
-        $whole = count(array_filter($this->personas, fn (array $persona): bool => $rounds > 0 && count($persona['picks']) === $rounds));
-        $mainReady = $rounds > 0 && $checks->roundsWithIssues() === 0 && $checks->setIssues === [] && $checks->profileIssues === [];
+        // Only a Persona still one can stand on a ladder: the rules and the snapshot leave the others out.
+        $personas = app(PersonasQuery::class)->personasAmong($this->personaIds());
+        $whole = count(array_filter($this->personas, fn (array $persona): bool => $rounds > 0 && count($persona['picks']) === $rounds && in_array($persona['user_id'], $personas, true)));
+        $complete = $rounds > 0 && $checks->roundsWithIssues() === 0 && $checks->setIssues === [] && $checks->profileIssues === [];
+        $setProblem = match (true) {
+            $set->isArchived() => 'The set is archived: restore it first.',
+            ! $complete => 'Rounds or result profiles need fixing first.',
+            default => null,
+        };
+        $duelProblem = match (true) {
+            $setProblem !== null => $setProblem,
+            $checks->scoredRounds === 0 => 'None of its rounds scores: a player could never lose here.',
+            $whole === 0 => 'No Persona answered every round yet. Answer them in Personas.',
+            default => null,
+        };
 
         return [
             'plays' => $plays,
             'can' => [
-                ['place' => 'Main game', 'ready' => $mainReady, 'why' => $mainReady ? 'Rounds and result profiles are complete.' : 'Rounds or result profiles need fixing first.'],
-                ['place' => 'A rival on a Duel’s ladder', 'ready' => $mainReady && $whole > 0, 'why' => match (true) {
-                    ! $mainReady => 'Rounds or result profiles need fixing first: a rival’s set is frozen as the main set is.',
-                    $whole === 0 => 'No Persona answered every round yet. Answer them in Personas.',
-                    default => $whole.' '.Str::plural('Persona', $whole).' answered every round: each can be a rival here.',
-                }],
-                ['place' => 'A Duel’s rematch', 'ready' => $mainReady && $whole > 0, 'why' => $whole === 0 ? 'A rematch needs its rival’s answers on this set.' : 'A rival can meet a player again here when it is one of the Personas who answered it.'],
+                ['place' => 'Main game', 'ready' => $setProblem === null, 'why' => $setProblem ?? 'Rounds and result profiles are complete.'],
+                ['place' => 'A rival on a Duel’s ladder', 'ready' => $duelProblem === null, 'why' => $duelProblem ?? $whole.' '.Str::plural('Persona', $whole).' answered every round: each can be a rival here.'],
+                ['place' => 'A Duel’s rematch', 'ready' => $duelProblem === null, 'why' => $duelProblem ?? 'A rival can meet a player again here when it is one of the Personas who answered it.'],
             ],
         ];
     }

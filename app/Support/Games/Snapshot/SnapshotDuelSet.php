@@ -33,6 +33,12 @@ final readonly class SnapshotDuelSet
         return 'c'.$setId;
     }
 
+    /** The content set a key names: keyOf() read back. */
+    public static function idOf(string $key): int
+    {
+        return (int) substr($key, 1);
+    }
+
     /** @param  array<string, mixed>  $data */
     public static function fromArray(array $data): self
     {
