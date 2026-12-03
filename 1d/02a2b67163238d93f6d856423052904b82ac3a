@@ -1,0 +1,29 @@
+tests/Feature/Games/Admin/GameContentPageTest.php
+  s_b888557d4d545d::t_5df2df61d4924c 534-576
+app/Filament/Resources/Games/Pages/EditGameContent.php
+  s_b888557d4d545d::t_93a4f575e1bccc 180-187,457,487,490-494,496-502,506,516,826-827,837,975,1184,1188-1189,1204,1212,1217,1228-1231
+tests/Unit/Support/Games/PersonaPicksFillerTest.php
+  s_b888557d4d545d::t_5df2df61d4924c 58-69
+app/Support/Games/Drafts/PersonaPicksFiller.php
+  s_b888557d4d545d::t_93a4f575e1bccc 25-26,30,32,54-55,58,61,69
+app/Queries/Personas/PersonasQuery.php
+  s_b888557d4d545d::t_93a4f575e1bccc 113-135
+resources/views/filament/pages/games/content/personas.blade.php
+  s_b888557d4d545d::t_5df2df61d4924c 14,18-22,72-74,108
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "1d02a2b67163238d93f6d856423052904b82ac3a",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
