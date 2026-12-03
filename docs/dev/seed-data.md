@@ -71,6 +71,25 @@ It runs once: when the game exists it changes nothing, and without enough
 decided posts it makes nothing and says why. It is not called by
 `DatabaseSeeder`.
 
+To try a Duel — the ladder to the boss — build its demo game after the large
+dataset too; it needs twenty-five decided pairs:
+
+```bash
+php artisan db:seed --class=DuelDemoSeeder
+```
+
+`DuelDemoSeeder` builds "Trust Your Taste: Duel" the way an administrator
+would: forty Content Studio Personas; the main set of five pairs with thirty
+Personas on it, their strengths spread from none right to all right (so a
+result can say "Better than N% of players"); three ladder sets and a rematch
+set of other pairs, the rivals answering them with targets rising to the boss
+(2, 3 and 4 of 5); a flow "With a Duel" — the three rivals, one rematch, the
+gate before the boss. It publishes V1 without the Duel and V2 with it, gives
+V2 all the traffic, makes the game live, switches games on, and plays sixty
+guests through V2 with the game's own actions so its Analytics shows the
+ladder. Play it at `/games/trust-your-taste-duel`; it runs once, as
+`GamesDemoSeeder` does.
+
 ## Demo traffic and game analytics
 
 To look at Growth → Traffic sources and a game's Analytics, Value and Traffic
