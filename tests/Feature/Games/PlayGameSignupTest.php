@@ -53,10 +53,11 @@ it('asks an anonymous visitor for the email first, then a name and one password,
             'name="password_confirmation"',
             'Create account',
         ])
-        ->assertDontSee('data-testid="game-signup-google"', false);
+        ->assertDontSee('data-testid="game-signup-google"', false)
+        ->assertDontSee('data-testid="game-signup-divider"', false);
 });
 
-it('offers the providers the site signs people up with, coming back to the game', function () {
+it('offers the providers the site signs people up with ahead of the email, coming back to the game', function () {
     config()->set('services.google.client_id', 'google-client-id');
     config()->set('services.google.client_secret', 'google-client-secret');
     config()->set('services.facebook.client_id', null);
@@ -65,7 +66,7 @@ it('offers the providers the site signs people up with, coming back to the game'
     $redirect = e(route('auth.social.redirect', ['provider' => 'google', '_auth_surface' => 'embedded', '_auth_mode' => 'register', '_auth_return_to' => '/games/'.$slug]));
 
     playToResult($slug)
-        ->assertSeeHtmlInOrder(['Continue with email', 'href="'.$redirect.'"', 'Continue with Google'])
+        ->assertSeeHtmlInOrder(['href="'.$redirect.'"', 'Continue with Google', 'data-testid="game-signup-divider"', 'name="email"', 'Continue with email'])
         ->assertDontSee('Continue with Facebook');
 });
 

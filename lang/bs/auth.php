@@ -75,7 +75,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Prijavi se putem :provider',
+        'continue_with' => 'Nastavi putem usluge :provider',
         'age_terms' => 'Nastavkom potvrđujete da imate 18 ili više godina i da prihvatate :terms i :privacy.',
         'unavailable' => 'Prijava putem :provider trenutno nije dostupna.',
         'unavailable_notice' => 'Prijava putem :provider je isključena. Ako ti je :provider ranije služio za prijavu, postavi lozinku za svoj račun — poslat ćemo ti link e-mailom.',

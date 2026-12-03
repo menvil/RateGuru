@@ -100,7 +100,10 @@
                 </button>
             </div>
 
-            <div class="px-5 py-4 text-sm text-rg-text2{{ $fitViewport ? ' min-h-0 overflow-y-auto overscroll-contain' : '' }}" data-modal-body @if ($fitViewport) data-testid="modal-body" @endif>
+            {{-- A body that scrolls is also where anything positioned inside it is placed (relative): a
+                 visually hidden field placed by the dialog instead would stick out below it, and focusing
+                 a field would then scroll the whole dialog, header and close button with it. --}}
+            <div class="px-5 py-4 text-sm text-rg-text2{{ $fitViewport ? ' relative min-h-0 overflow-y-auto overscroll-contain' : '' }}" data-modal-body @if ($fitViewport) data-testid="modal-body" @endif>
                 {{ $slot }}
             </div>
 

@@ -1,12 +1,14 @@
 <?php
 
 use App\Models\Post;
+use App\Models\SocialAccount;
 use App\Models\User;
+use Laravel\Socialite\Facades\Socialite;
 
 /*
  * What the pages render: one modal per guest page, three states inside it,
  * the same form components on the standalone pages, and the fixed order —
- * email/password first, providers after it, the switch last.
+ * providers first, then email/password, the switch last.
  */
 
 /** @return list<string> the data-testid values in document order */
@@ -154,7 +156,7 @@ it('does not reuse the ids of the modal on the standalone pages', function (stri
     ['/forgot-password', ['page-forgot-password-email']],
 ]);
 
-it('keeps email and password first, the providers after them and the switch last', function (string $surface, string $mode) {
+it('leads with the providers, then email and password, and ends with the switch', function (string $surface, string $mode) {
     if ($surface === 'modal') {
         $modal = authModalElement($this->get('/')->assertOk()->getContent());
         $panel = (new DOMXPath($modal->ownerDocument))->query('.//*[@data-testid="auth-modal-'.$mode.'-panel"]', $modal)->item(0);
@@ -164,26 +166,62 @@ it('keeps email and password first, the providers after them and the switch last
         $prefix = $mode;
     }
 
-    $order = array_values(array_intersect(testIdsIn($panel), [
+    $expected = [
+        'social-google',
+        'social-facebook',
+        'auth-divider',
         $prefix.'-email',
         $prefix.'-password',
         $prefix.'-submit',
-        'auth-divider',
-        'social-google',
-        'social-facebook',
         'auth-switch-to-'.($mode === 'login' ? 'register' : 'login'),
-    ]));
+    ];
 
-    expect($order)->toBe([
-        $prefix.'-email',
-        $prefix.'-password',
-        $prefix.'-submit',
-        'auth-divider',
-        'social-google',
-        'social-facebook',
-        'auth-switch-to-'.($mode === 'login' ? 'register' : 'login'),
-    ]);
+    expect(array_values(array_intersect(testIdsIn($panel), $expected)))->toBe($expected);
 })->with(['modal', 'page'])->with(['login', 'register']);
+
+it('lets the form stand alone when no provider is available', function (string $surface, string $mode) {
+    switchSignInProviders(['google' => false, 'facebook' => false]);
+
+    if ($surface === 'modal') {
+        $modal = authModalElement($this->get('/')->assertOk()->getContent());
+        $panel = (new DOMXPath($modal->ownerDocument))->query('.//*[@data-testid="auth-modal-'.$mode.'-panel"]', $modal)->item(0);
+        $prefix = 'auth-modal-'.$mode;
+    } else {
+        $panel = pageDocument($this->get('/'.$mode)->assertOk()->getContent())->documentElement;
+        $prefix = $mode;
+    }
+
+    $ids = testIdsIn($panel);
+
+    expect(array_values(array_intersect($ids, [$prefix.'-email', $prefix.'-submit', 'auth-switch-to-'.($mode === 'login' ? 'register' : 'login')])))
+        ->toBe([$prefix.'-email', $prefix.'-submit', 'auth-switch-to-'.($mode === 'login' ? 'register' : 'login')])
+        ->and($ids)->not->toContain('auth-divider')
+        ->and($ids)->not->toContain('social-buttons');
+})->with(['modal', 'page'])->with(['login', 'register']);
+
+it('puts a provider failure and a switched-off provider with the buttons, before the form', function (array $switches, array $expected) {
+    SocialAccount::factory()->facebook()->create();
+
+    // A Google sign-in started from the login page and cancelled there, while Google was still on.
+    Socialite::fake('google');
+    $this->get('/auth/google')->assertRedirect();
+    $this->get(socialCallbackUrl('google', ['code' => null, 'error' => 'access_denied']))->assertRedirect(route('login'));
+
+    switchSignInProviders($switches);
+    $html = $this->get('/login')->assertOk()->assertSee(trans('auth.social.cancelled', ['provider' => 'Google']))->getContent();
+    $ids = testIdsIn(pageDocument($html)->documentElement);
+
+    expect(array_values(array_intersect($ids, [...$expected, 'auth-divider'])))->toBe($expected);
+})->with([
+    'with a provider still on' => [
+        ['facebook' => false],
+        ['social-google', 'social-error', 'social-unavailable-notice', 'auth-divider', 'login-email', 'login-submit', 'auth-switch-to-register'],
+    ],
+    'with none on, and no divider' => [
+        ['google' => false, 'facebook' => false],
+        ['social-error', 'social-unavailable-notice', 'login-email', 'login-submit', 'auth-switch-to-register'],
+    ],
+]);
 
 it('asks for a reset link without providers and leads back to login', function (string $surface) {
     if ($surface === 'modal') {
@@ -241,9 +279,9 @@ it('opens the reset-link state from the login form instead of leaving the page',
 it('labels the provider buttons the same in both states and on both pages', function (string $path) {
     $this->get($path)
         ->assertOk()
-        ->assertSee('Log in with Google')
-        ->assertSee('Log in with Facebook')
-        ->assertDontSee('Continue with Google')
+        ->assertSee('Continue with Google')
+        ->assertSee('Continue with Facebook')
+        ->assertDontSee('Log in with Google')
         ->assertDontSee('Sign up with Google');
 })->with(['/', '/login', '/register']);
 

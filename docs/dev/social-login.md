@@ -296,7 +296,7 @@ profile and the contact page.
   Connected accounts card; `SocialAccountConnectedNotification` and
   `SocialAccountDisconnectedNotification` — the security emails.
 - `resources/views/components/auth/social-buttons.blade.php` — the two
-  provider buttons, shown below the email/password form on `/login`,
+  provider buttons, shown above the email/password form on `/login`,
   `/register` and in both states of the [authentication modal](auth-modal.md).
 
 Tests: `tests/Feature/Auth/Social*Test.php`,

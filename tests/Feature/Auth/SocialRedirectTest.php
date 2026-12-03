@@ -117,8 +117,8 @@ it('shows the same provider buttons on the login and registration pages', functi
     $response = $this->get($path);
 
     $response->assertOk()
-        ->assertSee('Log in with Google')
-        ->assertSee('Log in with Facebook')
+        ->assertSee('Continue with Google')
+        ->assertSee('Continue with Facebook')
         ->assertDontSee('Register with Google')
         ->assertDontSee('Sign up with Google')
         ->assertSee(route('auth.social.redirect', ['provider' => 'google']))

@@ -75,7 +75,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Log in with :provider',
+        'continue_with' => 'Continue with :provider',
         'age_terms' => 'By continuing, you confirm that you are 18 or older and accept the :terms and the :privacy.',
         'unavailable' => 'Sign-in with :provider is currently unavailable.',
         'unavailable_notice' => 'Sign-in with :provider is turned off. If you used to sign in with :provider, set a password for your account — we will email you a link.',

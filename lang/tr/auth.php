@@ -75,7 +75,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => ':provider ile giriş yap',
+        'continue_with' => ':provider ile devam et',
         'age_terms' => 'Devam ederek 18 yaşında veya daha büyük olduğunuzu ve :terms ve :privacy kabul ettiğinizi onaylarsınız.',
         'unavailable' => ':provider ile giriş şu anda kullanılamıyor.',
         'unavailable_notice' => ':provider ile giriş kapatıldı. Daha önce :provider ile giriş yapıyorduysanız hesabınız için bir şifre belirleyin — size e-postayla bir bağlantı göndereceğiz.',

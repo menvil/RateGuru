@@ -75,7 +75,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => '使用 :provider 登录',
+        'continue_with' => '使用 :provider 继续',
         'age_terms' => '继续即表示你确认已年满 18 岁，并接受:terms和:privacy。',
         'unavailable' => '目前无法使用 :provider 登录。',
         'unavailable_notice' => ':provider 登录已关闭。如果您之前使用 :provider 登录，请为账号设置密码——我们会通过邮件向您发送链接。',

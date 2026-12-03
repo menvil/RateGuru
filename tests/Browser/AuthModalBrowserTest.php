@@ -36,7 +36,7 @@ function topOf(string $panel, string $testId): string
     return "document.querySelector('{$panel} [data-testid=\"{$testId}\"]').getBoundingClientRect().top";
 }
 
-it('opens the login form from the header, with the providers below the submit button', function () {
+it('opens the login form from the header, with the providers above the email and password', function () {
     $page = visit(route('feed'))
         ->assertMissing(AUTH_MODAL)
         ->click('[data-testid="header-login-link"]')
@@ -44,8 +44,8 @@ it('opens the login form from the header, with the providers below the submit bu
         ->assertVisible('[data-testid="auth-modal-login-form"]')
         ->assertMissing('[data-testid="auth-modal-register-form"]')
         ->assertVisible('[data-testid="auth-modal-title-login"]')
-        ->assertSeeIn(LOGIN_PANEL, 'Log in with Google')
-        ->assertSeeIn(LOGIN_PANEL, 'Log in with Facebook')
+        ->assertSeeIn(LOGIN_PANEL, 'Continue with Google')
+        ->assertSeeIn(LOGIN_PANEL, 'Continue with Facebook')
         ->assertPathIs('/');
 
     $submit = $page->script(topOf(LOGIN_PANEL, 'auth-modal-login-submit'));
@@ -54,10 +54,10 @@ it('opens the login form from the header, with the providers below the submit bu
     $facebook = $page->script(topOf(LOGIN_PANEL, 'social-facebook'));
     $switch = $page->script(topOf(LOGIN_PANEL, 'auth-switch-to-register'));
 
-    expect($password)->toBeLessThan($submit)
-        ->and($submit)->toBeLessThan($google)
-        ->and($google)->toBeLessThan($facebook)
-        ->and($facebook)->toBeLessThan($switch);
+    expect($google)->toBeLessThan($facebook)
+        ->and($facebook)->toBeLessThan($password)
+        ->and($password)->toBeLessThan($submit)
+        ->and($submit)->toBeLessThan($switch);
 });
 
 it('switches between login and sign-up without navigating, reloading or closing', function () {

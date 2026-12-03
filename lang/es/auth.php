@@ -75,7 +75,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Iniciar sesión con :provider',
+        'continue_with' => 'Continuar con :provider',
         'age_terms' => 'Al continuar, confirmas que tienes 18 años o más y que aceptas los :terms y la :privacy.',
         'unavailable' => 'El inicio de sesión con :provider no está disponible en este momento.',
         'unavailable_notice' => 'El inicio de sesión con :provider está desactivado. Si antes iniciabas sesión con :provider, establece una contraseña para tu cuenta — te enviaremos un enlace por correo electrónico.',

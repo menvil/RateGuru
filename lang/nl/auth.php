@@ -75,7 +75,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Inloggen met :provider',
+        'continue_with' => 'Doorgaan met :provider',
         'age_terms' => 'Door verder te gaan bevestig je dat je 18 jaar of ouder bent en akkoord gaat met de :terms en het :privacy.',
         'unavailable' => 'Inloggen met :provider is momenteel niet beschikbaar.',
         'unavailable_notice' => 'Inloggen met :provider is uitgeschakeld. Logde je eerder in met :provider? Stel dan een wachtwoord in voor je account — we sturen je een link per e-mail.',

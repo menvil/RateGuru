@@ -75,7 +75,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Logga in med :provider',
+        'continue_with' => 'Fortsätt med :provider',
         'age_terms' => 'Genom att fortsätta bekräftar du att du är 18 år eller äldre och godkänner :terms och :privacy.',
         'unavailable' => 'Inloggning med :provider är inte tillgänglig just nu.',
         'unavailable_notice' => 'Inloggning med :provider är avstängd. Om du brukade logga in med :provider kan du ange ett lösenord för ditt konto – vi skickar en länk till din e-post.',

@@ -1,16 +1,17 @@
 {{--
     One authentication screen, in the one order it is always shown:
 
-        email/password form  →  primary button  →  "or"  →  Google  →  Facebook  →  switch
+        Google  →  Facebook  →  "or"  →  email/password form  →  primary button  →  switch
 
-    The email/password form stays the primary path; the providers come after
-    it, and only those available right now — with none, the "or" goes too.
-    A provider switched off while accounts still sign in with it is named
-    in a notice on the login side, pointing those people to setting a
-    password. The reset-link request is the same screen without providers:
-    its form, then the way back to logging in. The standalone pages and
-    every mode of the modal are this component, so the two surfaces cannot
-    drift apart.
+    The providers lead: most people sign up and come back with one of them,
+    a tap instead of a form. Only those available right now are offered —
+    with none, the "or" goes too and the form stands alone. A provider
+    switched off while accounts still sign in with it is named in a notice
+    on the login side, where the providers are, pointing those people to
+    setting a password. The reset-link request is the same screen without
+    providers: its form, then the way back to logging in. The standalone
+    pages and every mode of the modal are this component, so the two
+    surfaces cannot drift apart.
 
     $socialProviders and $unavailableSocialProviders come from the view
     composer in AppServiceProvider.
@@ -31,12 +32,14 @@
     $mode = AuthModalMode::fromInput($mode);
     $isModal = $surface === AuthSurfaceContext::MODAL;
     $offersProviders = $mode !== AuthModalMode::ForgotPassword && $socialProviders !== [];
+    $namesUnavailable = $mode === AuthModalMode::Login && $unavailableSocialProviders !== [];
 
     // Login and sign-up point at each other; a reset-link request leads back to login.
     $other = $mode === AuthModalMode::Login ? AuthModalMode::Register : AuthModalMode::Login;
     $socialErrors = $active
         ? ($errors ?? new ViewErrorBag)->getBag($isModal ? AuthSurfaceContext::ERROR_BAG : 'default')->get('social')
         : [];
+    $hasProviderBlock = $offersProviders || $socialErrors !== [] || $namesUnavailable;
 
     $prompt = match ($mode) {
         AuthModalMode::Login => __('auth.prompts.no_account'),
@@ -53,55 +56,59 @@
         <x-auth-session-status class="mb-4" :status="$notice" data-testid="auth-notice" />
     @endif
 
+    {{-- What the providers have to say comes with them, before the form: a failed attempt, a provider switched off. --}}
+    @if ($hasProviderBlock)
+        <div @class(['space-y-4', 'mb-6' => ! $offersProviders])>
+            @if ($offersProviders)
+                <x-auth.social-buttons
+                    :providers="$socialProviders"
+                    :surface="$surface"
+                    :mode="$mode->value"
+                    :return-to="$returnTo"
+                />
+            @endif
+
+            <x-input-error :messages="$socialErrors" data-testid="social-error" />
+
+            @if ($namesUnavailable)
+                <div
+                    class="space-y-2 rounded-rgControl border border-rg-border bg-rg-card2 px-3 py-2.5 text-xs leading-relaxed text-rg-text2"
+                    data-testid="social-unavailable-notice"
+                >
+                    @foreach ($unavailableSocialProviders as $provider)
+                        <p>
+                            {{ __('auth.social.unavailable_notice', ['provider' => $provider->label()]) }}
+                            @if ($isModal)
+                                <button
+                                    type="button"
+                                    class="{{ $setPasswordClasses }}"
+                                    data-testid="social-unavailable-set-password"
+                                    x-on:click="$dispatch('open-auth-modal', { mode: '{{ AuthModalMode::ForgotPassword->value }}' })"
+                                >{{ __('auth.social.unavailable_set_password') }}</button>
+                            @else
+                                <a
+                                    class="{{ $setPasswordClasses }}"
+                                    href="{{ route('password.request') }}"
+                                    data-testid="social-unavailable-set-password"
+                                >{{ __('auth.social.unavailable_set_password') }}</a>
+                            @endif
+                        </p>
+                    @endforeach
+                </div>
+            @endif
+        </div>
+    @endif
+
+    @if ($offersProviders)
+        <x-auth.divider class="my-6" />
+    @endif
+
     @if ($mode === AuthModalMode::Login)
         <x-auth.login-form :surface="$surface" :return-to="$returnTo" :active="$active" />
     @elseif ($mode === AuthModalMode::Register)
         <x-auth.register-form :surface="$surface" :return-to="$returnTo" :active="$active" />
     @else
         <x-auth.forgot-password-form :surface="$surface" :return-to="$returnTo" :active="$active" />
-    @endif
-
-    @if ($offersProviders)
-        <x-auth.divider class="mt-6" />
-    @endif
-
-    <x-input-error :messages="$socialErrors" class="mt-4" data-testid="social-error" />
-
-    @if ($offersProviders)
-        <x-auth.social-buttons
-            class="mt-4"
-            :providers="$socialProviders"
-            :surface="$surface"
-            :mode="$mode->value"
-            :return-to="$returnTo"
-        />
-    @endif
-
-    @if ($mode === AuthModalMode::Login && $unavailableSocialProviders !== [])
-        <div
-            class="mt-4 space-y-2 rounded-rgControl border border-rg-border bg-rg-card2 px-3 py-2.5 text-xs leading-relaxed text-rg-text2"
-            data-testid="social-unavailable-notice"
-        >
-            @foreach ($unavailableSocialProviders as $provider)
-                <p>
-                    {{ __('auth.social.unavailable_notice', ['provider' => $provider->label()]) }}
-                    @if ($isModal)
-                        <button
-                            type="button"
-                            class="{{ $setPasswordClasses }}"
-                            data-testid="social-unavailable-set-password"
-                            x-on:click="$dispatch('open-auth-modal', { mode: '{{ AuthModalMode::ForgotPassword->value }}' })"
-                        >{{ __('auth.social.unavailable_set_password') }}</button>
-                    @else
-                        <a
-                            class="{{ $setPasswordClasses }}"
-                            href="{{ route('password.request') }}"
-                            data-testid="social-unavailable-set-password"
-                        >{{ __('auth.social.unavailable_set_password') }}</a>
-                    @endif
-                </p>
-            @endforeach
-        </div>
     @endif
 
     <p class="mt-6 text-center text-sm text-rg-muted">
