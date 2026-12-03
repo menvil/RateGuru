@@ -415,7 +415,7 @@ final class PlayGame extends Component
 
         $view = $this->unavailable !== null || $this->versionId === 0
             ? GamePlayView::unavailable($game, $this->unavailable ?? 'unavailable')
-            : GamePlayView::of($game, $this->versionId, $this->snapshot(), $this->stepKey, $this->attempt(), $this->reveal, $this->visitor(), app()->getLocale(), $this->nextGame(), $this->hasNextStep(), gateOpen: $this->gateOpen);
+            : GamePlayView::of($game, $this->versionId, $this->snapshot(), $this->stepKey, $this->attempt(), $this->reveal, $this->visitor(), app()->getLocale(), $this->nextGame(), $this->hasNextStep(), gateAfter: $this->gateAfter);
         // The save block's screen as drawn: a click counts it only then.
         $this->saveScreen = $view->data['duel']['save']['screen'] ?? $view->data['signup']['screen'] ?? null;
 

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Concerns;
 
+use App\Actions\Games\GameSignupFormRecorder;
 use App\Actions\Games\MoveGameAttemptAction;
 use App\Actions\Games\RecordDuelAnswerAction;
 use App\Actions\Games\RecordGameInteractionAction;
@@ -13,7 +14,6 @@ use App\Exceptions\Abuse\RateLimitExceededException;
 use App\Exceptions\Games\CannotPlayGameException;
 use App\Models\GameAttempt;
 use App\Models\GameDuel;
-use App\Support\Games\Duel\DuelFight;
 use App\Support\Games\Duel\DuelLadderState;
 use App\Support\Games\Flow\DuelStepSettings;
 use App\Support\Games\Flow\GameFlowRunner;
@@ -30,9 +30,13 @@ use Livewire\Attributes\Locked;
  */
 trait PlaysDuel
 {
-    /** The guest asked for the rival behind the gate: the gate is on screen. */
+    /**
+     * The won fight a guest went on from to the gate: the gate is on screen
+     * while it is the attempt's last fight, so it never outlives the fight —
+     * nor the attempt — it was opened after.
+     */
     #[Locked]
-    public bool $gateOpen = false;
+    public ?int $gateAfter = null;
 
     /** The save block's screen the page drew last: the only screen a click counts. */
     #[Locked]
@@ -54,27 +58,51 @@ trait PlaysDuel
         }
     }
 
-    /** The next rival up the ladder; a guest sees the gate first when the rival stands behind it. */
+    /**
+     * The next rival up the ladder. A guest whose next rival stands behind
+     * the gate gets the gate instead, however often they ask: only Not now
+     * (skipGate) goes past it.
+     */
     public function fight(): void
     {
         $attempt = $this->duelAttempt();
+        $state = $attempt === null ? null : $this->ladderState($attempt);
 
-        if ($attempt === null) {
+        if ($attempt === null || $state === null) {
             return;
         }
 
-        if (! $this->gateOpen && $this->ladderState($attempt)?->gated === true) {
-            $this->gateOpen = true;
+        if (! $state->gated) {
+            $this->startFight($attempt, false);
+
+            return;
+        }
+
+        $after = $state->current?->id;
+
+        if ($after !== null && $this->gateAfter !== $after) {
+            $this->gateAfter = $after;
+            $visitor = $this->visitor();
             $game = $this->game();
 
             if ($game !== null) {
-                app(RecordGameInteractionAction::class)->handle(GameEventType::GateViewed, $game, $this->visitor(), $attempt, $this->versionId);
+                app(RecordGameInteractionAction::class)->handle(GameEventType::GateViewed, $game, $visitor, $attempt, $this->versionId);
             }
 
-            return;
+            // The gate holds the sign-up: a form shown, for the funnel.
+            app(GameSignupFormRecorder::class)->shownOnScreen($attempt, $visitor);
         }
+    }
 
-        $this->startFight($attempt, false);
+    /** Not now at the gate: on to the rival behind it, where the gate lets a guest fight without an account. */
+    public function skipGate(): void
+    {
+        $attempt = $this->duelAttempt();
+        $state = $attempt === null ? null : $this->ladderState($attempt);
+
+        if ($attempt !== null && $state !== null && $state->gated && $state->current !== null && $this->gateAfter === $state->current->id) {
+            $this->startFight($attempt, false);
+        }
     }
 
     /** The same rival again after a loss, on a set the player hasn't fought it on. */
@@ -91,11 +119,13 @@ trait PlaysDuel
     {
         try {
             app(StartDuelAction::class)->handle($attempt, $this->visitor(), $rematch);
-            $this->gateOpen = false;
+            // A new fight starts clean: no gate, no reveal of the fight before.
+            $this->gateAfter = null;
+            $this->reveal = null;
         } catch (CannotPlayGameException $exception) {
             // A guest the gate holds stays on it; any other refusal draws where the attempt stands.
             if ($exception->reason !== 'account_needed') {
-                $this->gateOpen = false;
+                $this->gateAfter = null;
                 $this->stepKey = (string) $attempt->fresh()?->current_step_key;
             }
         } catch (RateLimitExceededException $exception) {
@@ -162,8 +192,6 @@ trait PlaysDuel
             return null;
         }
 
-        $fights = $attempt->duels()->get()->map(fn (GameDuel $fight): DuelFight => $fight->fight())->values()->all();
-
-        return DuelLadderState::of($snapshot->duel, DuelStepSettings::of($step->settings), $fights, ! $this->visitor()->isAnonymous() || $attempt->user_id !== null);
+        return DuelLadderState::ofAttempt($snapshot->duel, DuelStepSettings::of($step->settings), $attempt->duels()->get(), $attempt, $this->visitor());
     }
 }

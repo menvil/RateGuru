@@ -21,13 +21,21 @@ final class DuelSaveBlock
     public const RESULT = 'result';
 
     /**
-     * Whether a step asks a guest for an account in its flow: its own say,
-     * and on the result of a flow with a Duel, the Duel's save reminder too.
+     * Whether a step asks a guest for an account the moment it is entered:
+     * its own say, and on the result of a flow with a Duel, the Duel's save
+     * reminder too; a Duel, when its ladder — the screen it opens on — holds
+     * the save block. (Its gate asks later, when the guest reaches it.)
      *
      * @param  list<FlowStepDraft>  $steps
      */
     public static function asksForAccount(FlowStepDraft $step, array $steps): bool
     {
+        if ($step->type === GameFlowStepType::Duel) {
+            $duel = DuelStepSettings::of($step->settings);
+
+            return $duel->rungs !== [] && in_array('ladder', $duel->saveScreens, true);
+        }
+
         if (! $step->asksForAccount()) {
             return false;
         }

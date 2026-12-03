@@ -79,14 +79,17 @@ it('plays a fight with the rival\'s pick in each reveal, and leads a win on to t
         ->assertSeeHtmlInOrder(['Rival 1 of 2', 'You won', '2 : 1', '@jessica', 'Next: <bdi>@jessica</bdi>']);
 });
 
-it('opens the gate for a guest on the way to the boss, and Not now fights on', function () {
+it('opens the gate for a guest on the way to the boss, keeps it however often they ask, and Not now fights on', function () {
     $play = fightOnPage(playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight'), 2)
         ->call('fight')
         ->assertSeeHtml('data-duel-phase="gate"')
         ->assertSeeHtml('data-testid="game-duel-save"')
         ->assertSeeHtml('data-signup-screen="gate"')
-        ->assertSee('Save your run before the boss')
+        ->assertSeeHtml('Save your run before <bdi>@jessica</bdi>')
+        // A second ask — a double tap on the way on — stays at the gate.
         ->call('fight')
+        ->assertSeeHtml('data-duel-phase="gate"')
+        ->call('skipGate')
         ->assertSeeHtml('data-duel-phase="round"');
 
     expect(GameEvent::query()->where('type', GameEventType::GateViewed)->count())->toBe(1)
@@ -100,8 +103,8 @@ it('keeps a guest at the gate when the boss plays only with an account', functio
         ->call('fight')
         ->assertSeeHtml('data-duel-phase="gate"')
         ->assertDontSeeHtml('data-testid="game-duel-gate-skip"')
-        ->assertSee('The boss plays only with an account.')
-        ->call('fight')
+        ->assertSeeHtml('<bdi>@jessica</bdi> plays only with an account.')
+        ->call('skipGate')
         ->assertSeeHtml('data-duel-phase="gate"');
 });
 
@@ -118,9 +121,16 @@ it('shows each pair as both played it after a loss, and offers a rematch once', 
         ->assertDontSeeHtml('data-testid="game-duel-rematch"');
 });
 
+it('promises no more rematches than the rival has sets for', function () {
+    changeDuelSettings($this->version, ['settings' => [...$this->version->read()->toArray()['flow']['steps'][3]['settings'], 'rematches' => 2]]);
+
+    fightOnPage(playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight'), 0)
+        ->assertSeeHtml('1 rematch left');
+});
+
 it('ends the ladder when the boss falls, and goes on from it', function () {
     $play = fightOnPage(playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight'), 2)
-        ->call('fight')->call('fight');
+        ->call('fight')->call('skipGate');
 
     fightOnPage($play, 2)
         ->assertSeeHtml('data-duel-phase="champion"')

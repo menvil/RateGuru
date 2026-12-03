@@ -10,6 +10,7 @@ use App\Models\GameDuel;
 use App\Models\User;
 use App\Support\Games\Flow\DuelStepSettings;
 use App\Support\Games\Play\GamePlayView;
+use App\Support\Games\Play\GameVisitor;
 use App\Support\Games\Snapshot\GameVersionSnapshot;
 use App\Support\Games\Snapshot\SnapshotDuel;
 use App\Support\Games\Snapshot\SnapshotRound;
@@ -41,13 +42,12 @@ final class DuelPlayView
             return null;
         }
 
-        $rivals = self::rivals($ladder, []);
+        $rival = self::rivals($ladder, [], 1)[0];
         $texts = new DuelTexts($step, $locale, count($ladder->rungs), 0);
-        $rival = $rivals[0];
 
         return [
             'rival' => $rival,
-            'count' => count($rivals),
+            'count' => count($ladder->rungs),
             'title' => $texts->text('challenge_title', $rival['name'], $rival['target']),
             'text' => $texts->text('challenge_text', $rival['name'], $rival['target']),
             'button' => $texts->text('challenge_button', $rival['name'], $rival['target']),
@@ -58,13 +58,12 @@ final class DuelPlayView
      * The Duel's screen the attempt's fights lead to.
      *
      * @param  array<string, mixed>|null  $reveal  the pick just made in a fight, while its reveal is on screen
-     * @param  bool  $gateOpen  the guest asked for the next rival behind the gate
-     * @param  bool  $hasAccount  signed in, or the attempt is an account's: never gated
-     * @param  array<string, mixed>|null  $signup  the sign-up a guest's save block is drawn from; null for a player with an account
+     * @param  int|null  $gateAfter  the won fight the guest went on from to the gate: the gate stays open while it is the last fight
+     * @param  array<string, mixed>|null  $signup  the sign-up a guest's save block is drawn from
      * @param  array<string, mixed>  $roundSettings  the game's own round settings — how a reveal moves on — which a fight's rounds follow
      * @return array<string, mixed>|null
      */
-    public static function screen(GameVersionSnapshot $snapshot, SnapshotStep $step, GameAttempt $attempt, string $locale, ?array $reveal, bool $gateOpen, bool $hasAccount, ?array $signup, array $roundSettings = []): ?array
+    public static function screen(GameVersionSnapshot $snapshot, SnapshotStep $step, GameAttempt $attempt, GameVisitor $visitor, string $locale, ?array $reveal, ?int $gateAfter, ?array $signup, array $roundSettings = []): ?array
     {
         $ladder = $snapshot->duel;
 
@@ -74,15 +73,17 @@ final class DuelPlayView
 
         $settings = DuelStepSettings::of($step->settings);
         $fights = $attempt->duels()->with('answers')->get();
-        $state = DuelLadderState::of($ladder, $settings, $fights->map(fn (GameDuel $fight): DuelFight => $fight->fight())->values()->all(), $hasAccount);
+        $state = DuelLadderState::ofAttempt($ladder, $settings, $fights, $attempt, $visitor);
+        $hasAccount = DuelLadderState::hasAccount($attempt, $visitor);
         $wins = $fights->filter(fn (GameDuel $fight): bool => $fight->status === GameDuelStatus::Won)->count();
         $texts = new DuelTexts($step, $locale, count($ladder->rungs), $wins);
         $rivals = self::rivals($ladder, $fights->all());
         $last = $fights->last();
-        // The last pick of a fight stays on screen with its reveal until the player moves on.
+        // A reveal belongs to the fight it was picked in; the last pick of a fight stays on screen with it.
+        $reveal = $reveal !== null && $last !== null && (int) ($reveal['duel'] ?? 0) === (int) $last->id ? $reveal : null;
         $phase = match (true) {
-            $reveal !== null && $last !== null && (int) ($reveal['duel'] ?? 0) === (int) $last->id => GameDuelPhase::Round->value,
-            $gateOpen && $state->gated => 'gate',
+            $reveal !== null => GameDuelPhase::Round->value,
+            $gateAfter !== null && $last !== null && $gateAfter === (int) $last->id && $state->gated => 'gate',
             default => $state->phase->value,
         };
         // The rival of the fight under way or just over — the first before any — and the one after it.
@@ -106,11 +107,9 @@ final class DuelPlayView
             'roundSettings' => $roundSettings,
             'fight' => $phase === GameDuelPhase::Round->value && $last !== null ? self::fight($ladder, $last, $rivals[$last->rung] ?? null, $reveal, $locale) : null,
             'outcome' => in_array($phase, ['won', 'lost', 'champion', 'gate'], true) && $last !== null ? self::outcome($ladder, $last) : null,
-            'rematchesLeft' => $state->rematch !== null && $state->current !== null
-                ? max(0, $settings->rematches - $fights->filter(fn (GameDuel $fight): bool => $fight->rung === $state->current->rung && $fight->is_rematch)->count())
-                : null,
+            'rematchesLeft' => $state->phase === GameDuelPhase::Lost ? $state->rematchesLeft : 0,
             'gateSkips' => DuelLadderState::mayStart($state, $settings),
-            // The gate is the save block itself; the other screens show it where the save reminder is ticked.
+            // The gate always holds the save block; the other screens show it where the save reminder is ticked.
             'save' => ! $hasAccount && $signup !== null && $screen !== null && ($screen === 'gate' || in_array($screen, $settings->saveScreens, true))
                 ? [...$signup, 'screen' => $screen]
                 : null,
@@ -136,15 +135,17 @@ final class DuelPlayView
      * player stands with each — beaten (with the score), or not yet.
      *
      * @param  list<GameDuel>  $fights
+     * @param  int|null  $first  only the first this many rivals
      * @return list<array{place: int, persona: int, name: string, avatar: string|null, boss: bool, target: int, rounds: int, beaten: array{you: int, them: int}|null}>
      */
-    private static function rivals(SnapshotDuel $ladder, array $fights): array
+    private static function rivals(SnapshotDuel $ladder, array $fights, ?int $first = null): array
     {
-        $users = User::query()->whereIn('id', array_map(fn (array $rung): int => $rung['persona'], $ladder->rungs))->get()->keyBy('id');
+        $rungs = array_slice($ladder->rungs, 0, $first);
+        $users = User::query()->with('avatarAsset.variants')->whereIn('id', array_map(fn (array $rung): int => $rung['persona'], $rungs))->get()->keyBy('id');
         $count = count($ladder->rungs);
         $rivals = [];
 
-        foreach ($ladder->rungs as $place => $rung) {
+        foreach ($rungs as $place => $rung) {
             $won = (new Collection($fights))->first(fn (GameDuel $fight): bool => $fight->rung === $place && $fight->status === GameDuelStatus::Won);
 
             $rivals[] = [

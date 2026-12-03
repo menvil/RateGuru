@@ -82,7 +82,8 @@
 
             @case('gate')
                 <div class="rg-game__duel-head">
-                    <p class="rg-game__eyebrow">{{ __('games.duel.gate_eyebrow') }}</p>
+                    {{-- The gate stands before the boss, or before an earlier rival where the step says so. --}}
+                    <p class="rg-game__eyebrow">{{ ($duel['next']['boss'] ?? false) ? __('games.duel.gate_eyebrow') : __('games.duel.rival_of', ['place' => $duel['next']['place'] ?? 1, 'count' => $count]) }}</p>
                     <h1 class="rg-game__title rg-game__title--sm" {{ $texts['gate_title']->dir() }} data-testid="game-duel-title">{{ $texts['gate_title'] }}</h1>
                 </div>
                 @if ($duel['next'] !== null)
@@ -95,7 +96,8 @@
         @endswitch
 
         @if ($duel['save'] !== null)
-            @include('livewire.games.steps.duel.save', ['save' => $duel['save'], 'title' => $duel['phase'] === 'gate' ? $texts['gate_title'] : $texts['save_title'], 'text' => $duel['phase'] === 'gate' ? $texts['gate_text'] : $texts['save_text'], 'stepKey' => $data['stepKey']])
+            {{-- The gate's own title and line head the screen: its save block needs none of its own. --}}
+            @include('livewire.games.steps.duel.save', ['save' => $duel['save'], 'title' => $duel['phase'] === 'gate' ? null : $texts['save_title'], 'text' => $duel['phase'] === 'gate' ? null : $texts['save_text'], 'stepKey' => $data['stepKey']])
         @endif
 
         <div class="rg-game__actions rg-game__actions--stack">
@@ -120,9 +122,9 @@
                     @break
                 @case('gate')
                     @if ($duel['gateSkips'])
-                        <button type="button" class="rg-game__link" wire:click="fight" wire:loading.attr="disabled" data-testid="game-duel-gate-skip"><bdi>{{ $texts['gate_skip'] }}</bdi></button>
+                        <button type="button" class="rg-game__link" wire:click="skipGate" wire:loading.attr="disabled" data-testid="game-duel-gate-skip"><bdi>{{ $texts['gate_skip'] }}</bdi></button>
                     @else
-                        <p class="rg-game__note rg-game__note--center" data-testid="game-duel-gate-account-only">{{ __('games.duel.gate_account_only') }}</p>
+                        <p class="rg-game__note rg-game__note--center" data-testid="game-duel-gate-account-only">{{ \App\Support\Locale\IsolatedTranslation::line('games.duel.gate_account_only', ['rival' => $duel['next']['name'] ?? '']) }}</p>
                     @endif
                     @break
             @endswitch

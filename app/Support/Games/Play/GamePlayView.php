@@ -18,7 +18,6 @@ use App\Models\GameAttempt;
 use App\Models\MediaAsset;
 use App\Models\MediaVariant;
 use App\Models\User;
-use App\Queries\Games\GameFlowVisitorQuery;
 use App\Queries\Games\GameOnwardQuery;
 use App\Queries\Games\GameTrafficQuery;
 use App\Support\Auth\SocialProviderAvailability;
@@ -76,7 +75,7 @@ final readonly class GamePlayView
      * @param  ImageOrientation|null  $shape  every pair's frames in one shape, for a preview of how pictures of that shape sit
      * @param  array<string, array{src: string, width: int|null, height: int|null}>  $pictures  pictures a preview shows in options' places, by "round index:option position" — chosen in the editor, not stored yet
      */
-    public static function of(Game $game, int $versionId, GameVersionSnapshot $snapshot, string $stepKey, ?GameAttempt $attempt, ?array $reveal, GameVisitor $visitor, string $locale, ?Game $nextGame, bool $hasNext, bool $preview = false, ?ImageOrientation $shape = null, array $pictures = [], bool $gateOpen = false): self
+    public static function of(Game $game, int $versionId, GameVersionSnapshot $snapshot, string $stepKey, ?GameAttempt $attempt, ?array $reveal, GameVisitor $visitor, string $locale, ?Game $nextGame, bool $hasNext, bool $preview = false, ?ImageOrientation $shape = null, array $pictures = [], ?int $gateAfter = null): self
     {
         $title = $snapshot->title->in($locale);
         $gameData = self::gameData($game, $versionId, $snapshot, $locale);
@@ -107,7 +106,7 @@ final readonly class GamePlayView
             'round' => $step->type === GameFlowStepType::Game ? self::round($snapshot, $attempt, $reveal, $locale, $shape, $pictures) : null,
             'result' => $result,
             'signup' => self::signup($game, $step, $visitor, $snapshot),
-            'duel' => self::duel($game, $snapshot, $step, $attempt, $visitor, $locale, $reveal, $gateOpen, $preview),
+            'duel' => self::duel($game, $snapshot, $step, $attempt, $visitor, $locale, $reveal, $gateAfter, $preview),
             'onward' => self::onward($game, $step, $shown, $snapshot, $attempt, $visitor, $preview),
             'preview' => $preview,
             'authenticated' => ! $visitor->isAnonymous(),
@@ -230,33 +229,29 @@ final readonly class GamePlayView
      * @param  array<string, mixed>|null  $reveal
      * @return array<string, mixed>|null
      */
-    private static function duel(Game $game, GameVersionSnapshot $snapshot, SnapshotStep $step, ?GameAttempt $attempt, GameVisitor $visitor, string $locale, ?array $reveal, bool $gateOpen, bool $preview): ?array
+    private static function duel(Game $game, GameVersionSnapshot $snapshot, SnapshotStep $step, ?GameAttempt $attempt, GameVisitor $visitor, string $locale, ?array $reveal, ?int $gateAfter, bool $preview): ?array
     {
         if ($preview || $attempt === null || ! $attempt->isCompleted() || $snapshot->duel === null) {
             return null;
         }
 
         if ($step->type === GameFlowStepType::Duel) {
-            $hasAccount = ! $visitor->isAnonymous() || $attempt->user_id !== null;
-            $signup = $hasAccount ? null : [
+            $signup = [
                 'returnTo' => route('games.play', ['slug' => $game->slug], absolute: false),
                 'providers' => app(SocialProviderAvailability::class)->available(),
             ];
-
             $gameStep = GameFlowRunner::ofType($snapshot->flowSteps(), GameFlowStepType::Game);
 
-            return DuelPlayView::screen($snapshot, $step, $attempt, $locale, $reveal !== null && isset($reveal['duel']) ? $reveal : null, $gateOpen, $hasAccount, $signup, $gameStep !== null ? $gameStep->settings : []);
+            return DuelPlayView::screen($snapshot, $step, $attempt, $visitor, $locale, $reveal, $gateAfter, $signup, $gameStep !== null ? $gameStep->settings : []);
         }
 
-        if ($step->type !== GameFlowStepType::FullResult) {
-            return null;
-        }
+        // The Duel stands right after the result (GameFlowValidator), shown by audience alone.
+        $at = array_search($step, $snapshot->steps, true);
+        $duelStep = $step->type === GameFlowStepType::FullResult && is_int($at) ? ($snapshot->steps[$at + 1] ?? null) : null;
 
-        $steps = $snapshot->flowSteps();
-        $next = GameFlowRunner::after($steps, app(GameFlowVisitorQuery::class)->for($visitor, $snapshot, $visitor->audience), $step->key, intoDuel: true);
-        $duelStep = $next?->type === GameFlowStepType::Duel ? $snapshot->step($next->key) : null;
-
-        return $duelStep === null ? null : DuelPlayView::challenge($snapshot, $duelStep, $locale);
+        return $duelStep?->type === GameFlowStepType::Duel && $duelStep->audience->includes($visitor->audience)
+            ? DuelPlayView::challenge($snapshot, $duelStep, $locale)
+            : null;
     }
 
     /** @return array<string, mixed> */
