@@ -75,7 +75,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Logi sisse teenusega :provider',
+        'continue_with' => 'Jätka teenusega :provider',
         'age_terms' => 'Jätkates kinnitad, et oled vähemalt 18-aastane ja nõustud :terms ja :privacy.',
         'unavailable' => 'Sisselogimine teenusega :provider pole praegu saadaval.',
         'unavailable_notice' => 'Sisselogimine teenusega :provider on välja lülitatud. Kui logisid varem sisse teenusega :provider, määra oma kontole parool — saadame sulle e-postiga lingi.',

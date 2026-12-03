@@ -75,7 +75,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Bejelentkezés :provider-fiókkal',
+        'continue_with' => 'Folytatás ezzel: :provider',
         'age_terms' => 'A folytatással megerősíted, hogy elmúltál 18 éves, és elfogadod a :terms és az :privacy.',
         'unavailable' => 'A bejelentkezés :provider-fiókkal jelenleg nem érhető el.',
         'unavailable_notice' => 'A bejelentkezés :provider-fiókkal ki van kapcsolva. Ha eddig :provider-fiókkal jelentkeztél be, állíts be jelszót a fiókodhoz – e-mailben küldünk hozzá egy linket.',

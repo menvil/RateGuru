@@ -75,7 +75,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'התחברות עם :provider',
+        'continue_with' => 'המשך עם :provider',
         'age_terms' => 'בהמשך, אתם מאשרים שאתם בני 18 ומעלה ומקבלים את :terms ואת :privacy.',
         'unavailable' => 'ההתחברות עם :provider לא זמינה כרגע.',
         'unavailable_notice' => 'ההתחברות עם :provider מושבתת. אם התחברת בעבר עם :provider, אפשר להגדיר סיסמה לחשבון — נשלח קישור באימייל.',

@@ -75,7 +75,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Se connecter avec :provider',
+        'continue_with' => 'Continuer avec :provider',
         'age_terms' => 'En continuant, vous confirmez avoir 18 ans ou plus et accepter les :terms et la :privacy.',
         'unavailable' => 'La connexion avec :provider est actuellement indisponible.',
         'unavailable_notice' => 'La connexion avec :provider est désactivée. Si vous vous connectiez avec :provider, définissez un mot de passe pour votre compte — nous vous enverrons un lien par e-mail.',

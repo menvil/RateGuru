@@ -81,10 +81,10 @@ a switched-off provider, switch to the reset-link state the same way. Login
 and registration are the same composition, `<x-auth.panel>`, in a fixed
 order:
 
-1. the email/password form (`<x-auth.login-form>` / `<x-auth.register-form>`)
-2. its primary button
-3. the `or` divider
-4. Google, then Facebook (`<x-auth.social-buttons>`)
+1. Google, then Facebook (`<x-auth.social-buttons>`)
+2. the `or` divider
+3. the email/password form (`<x-auth.login-form>` / `<x-auth.register-form>`)
+4. its primary button
 5. the switch to the other state
 
 The reset-link state is that panel without providers: its form
@@ -92,9 +92,11 @@ The reset-link state is that panel without providers: its form
 login.
 
 The standalone pages render the very same panel, so the two surfaces cannot
-drift apart. Email/password stays the primary path; the providers come
-after it and read "Log in with …" in both states, because the provider flow
-decides on its own whether it signs in, signs up or links.
+drift apart. The providers lead: most people sign up and come back with
+one of them, a tap instead of a form. They read "Continue with …" in both
+states, because the provider flow decides on its own whether it signs in,
+signs up or links. With no provider available the form stands alone, and
+without the divider.
 
 All forms are in the DOM at once, so ids are prefixed by surface and mode
 (`modal-login-email`, `page-register-name`, `modal-forgot-password-email`, …).

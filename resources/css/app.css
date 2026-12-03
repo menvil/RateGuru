@@ -1340,6 +1340,27 @@ select:disabled {
         font-size: 13px;
     }
 
+    /* Between the providers and the email: "or" on a hairline, as the site's own sign-up draws it. */
+    .rg-game__signup-or {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 2px 0;
+        font-size: 12px;
+        font-weight: 500;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--rg-muted);
+    }
+
+    .rg-game__signup-or::before,
+    .rg-game__signup-or::after {
+        content: "";
+        flex: 1;
+        height: 1px;
+        background: var(--rg-border);
+    }
+
     .rg-game__signup-login {
         margin: 0;
         font-size: 13.5px;

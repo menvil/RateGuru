@@ -1,7 +1,7 @@
 {{--
     The sign-up set into the result for an anonymous visitor, in two short
-    steps instead of the site's whole form. First the email — or a provider,
-    one tap — or logging in instead; then, in the same place, a name and one
+    steps instead of the site's whole form. First a provider, one tap — or
+    the email, or logging in instead; then, in the same place, a name and one
     password the visitor can show to check it, which the site's registration
     takes as its confirmation too. It posts to that registration and comes
     back to the game, where the attempt becomes the new account's; a failed
@@ -57,14 +57,7 @@
                 <p class="rg-game__lead" {{ $shown['body']->dir() }}>{{ $shown['body'] }}</p>
             @endif
         @endif
-        <label class="rg-game__field">
-            <span class="rg-game__field-label">{{ __('auth.fields.email') }}</span>
-            <input type="email" name="email" class="rg-game__input" autocomplete="email" required x-model="email" x-ref="email" data-testid="game-signup-email">
-        </label>
-        @foreach ($bag->get('email') as $message)
-            <p class="rg-game__error" role="alert">{{ $message }}</p>
-        @endforeach
-        <button type="submit" class="rg-game__button rg-game__button--primary rg-game__button--wide" data-testid="game-signup-continue">{{ __('games.play.continue_with_email') }}</button>
+        {{-- The providers lead, as on the site's own sign-up: most people make their account with one. --}}
         @foreach ($signup['providers'] as $provider)
             <a href="{{ route('auth.social.redirect', ['provider' => $provider->value] + $origin) }}" class="rg-game__button rg-game__button--wide" data-provider="{{ $provider->value }}" data-testid="game-signup-{{ $provider->value }}">
                 <x-auth.social-provider-icon :provider="$provider" />
@@ -73,7 +66,16 @@
         @endforeach
         @if ($signup['providers'] !== [])
             <x-auth.social-age-terms class="rg-game__consent-text" link-class="rg-game__link" testid="game-signup-social-age-terms" />
+            <p class="rg-game__signup-or" aria-hidden="true" data-testid="game-signup-divider">{{ __('auth.divider') }}</p>
         @endif
+        <label class="rg-game__field">
+            <span class="rg-game__field-label">{{ __('auth.fields.email') }}</span>
+            <input type="email" name="email" class="rg-game__input" autocomplete="email" required x-model="email" x-ref="email" data-testid="game-signup-email">
+        </label>
+        @foreach ($bag->get('email') as $message)
+            <p class="rg-game__error" role="alert">{{ $message }}</p>
+        @endforeach
+        <button type="submit" class="rg-game__button rg-game__button--primary rg-game__button--wide" data-testid="game-signup-continue">{{ __('games.play.continue_with_email') }}</button>
         @if ($loginLabel === null)
             <p class="rg-game__signup-login">
                 {{ __('auth.prompts.have_account') }}

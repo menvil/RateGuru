@@ -75,7 +75,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Zaloguj się przez :provider',
+        'continue_with' => 'Kontynuuj przez :provider',
         'age_terms' => 'Kontynuując, potwierdzasz, że masz co najmniej 18 lat i akceptujesz :terms oraz :privacy.',
         'unavailable' => 'Logowanie przez :provider jest obecnie niedostępne.',
         'unavailable_notice' => 'Logowanie przez :provider jest wyłączone. Jeśli Twoje konto korzystało z logowania przez :provider, ustaw do niego hasło — wyślemy Ci link e-mailem.',

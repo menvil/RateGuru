@@ -75,7 +75,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Pieteikties ar :provider',
+        'continue_with' => 'Turpināt ar :provider',
         'age_terms' => 'Turpinot jūs apstiprināt, ka jums ir 18 vai vairāk gadu un jūs piekrītat :terms un :privacy.',
         'unavailable' => 'Pieteikšanās ar :provider pašlaik nav pieejama.',
         'unavailable_notice' => 'Pieteikšanās ar :provider ir izslēgta. Ja iepriekš pieteicāties ar :provider, iestatiet sava konta paroli — mēs nosūtīsim jums saiti pa e-pastu.',

@@ -75,7 +75,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Вход с :provider',
+        'continue_with' => 'Продължете с :provider',
         'age_terms' => 'Като продължите, потвърждавате, че сте на 18 или повече години и приемате :terms и :privacy.',
         'unavailable' => 'Входът чрез :provider в момента не е достъпен.',
         'unavailable_notice' => 'Входът чрез :provider е изключен. Ако сте влизали чрез :provider, задайте парола за профила си — ще ви изпратим линк по имейл.',

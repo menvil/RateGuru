@@ -37,7 +37,7 @@
             @if ($isModal) data-auth-return-link @endif
         >
             <x-auth.social-provider-icon :provider="$provider" />
-            {{ __('auth.social.log_in_with', ['provider' => $provider->label()]) }}
+            {{ __('auth.social.continue_with', ['provider' => $provider->label()]) }}
         </a>
     @endforeach
     @if ($providers !== [])

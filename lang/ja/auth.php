@@ -75,7 +75,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => ':provider でログイン',
+        'continue_with' => ':provider で続ける',
         'age_terms' => '続行すると、18歳以上であり、:termsと:privacyに同意したことになります。',
         'unavailable' => ':provider でのログインは現在ご利用いただけません。',
         'unavailable_notice' => ':provider でのログインは無効になっています。以前 :provider でログインしていた場合は、アカウントのパスワードを設定してください。設定用のリンクをメールでお送りします。',

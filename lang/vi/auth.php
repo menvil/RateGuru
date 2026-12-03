@@ -75,7 +75,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Đăng nhập bằng :provider',
+        'continue_with' => 'Tiếp tục với :provider',
         'age_terms' => 'Khi tiếp tục, bạn xác nhận rằng bạn đủ 18 tuổi trở lên và chấp nhận :terms và :privacy.',
         'unavailable' => 'Hiện không thể đăng nhập bằng :provider.',
         'unavailable_notice' => 'Đăng nhập bằng :provider đã bị tắt. Nếu trước đây bạn đăng nhập bằng :provider, hãy đặt mật khẩu cho tài khoản của mình — chúng tôi sẽ gửi liên kết qua email cho bạn.',
