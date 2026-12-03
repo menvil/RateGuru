@@ -117,6 +117,16 @@ final readonly class DuelStepSettings
     }
 
     /**
+     * Whether the Duel asks a guest for an account on its own screens: at its
+     * gate, or in the save block it shows them. The result's save block is
+     * the result's own ask.
+     */
+    public function asksForAccount(): bool
+    {
+        return $this->rungs !== [] && ($this->gateAt() !== null || array_diff($this->saveScreens, ['result']) !== []);
+    }
+
+    /**
      * The rung a guest is asked for an account before, by its index: the
      * boss's, or the second rival's; none for a ladder too short for it, or
      * without a gate.
