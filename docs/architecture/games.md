@@ -82,10 +82,11 @@ A version with a Duel shows its ladder beside its rounds and results
 (`GameMetricsQuery::ladder()`): from the attempts' events, the people of each
 step — `result_viewed`, the Duel entered (`step_viewed` with `step_type`
 `duel`), `duel_started` per rival's place, `gate_viewed`, `gate_dismissed`,
-`ladder_completed`, `save_prompt_clicked` by screen — the losses and rematches
-summed over the ladder's places, and the confirmed accounts credited to the
-attempts that took the challenge. Read live for the version in focus, as its
-rounds are.
+`ladder_completed`, `save_prompt_clicked` by screen — the fights lost and
+rematches played, and the confirmed accounts credited to an attempt that had
+entered the Duel before they signed up. The gate's steps show where the
+version has a gate, and the guests' steps for guests only. Read live for the
+version in focus, as its rounds are.
 
 ### Duels at play
 

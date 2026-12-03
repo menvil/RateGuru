@@ -275,7 +275,7 @@
                         </li>
                     @endforeach
                 </ol>
-                <p class="rg-admin-games__note">{{ $focus['ladder']['rematches'] }} · Save block clicked on {{ collect($focus['ladder']['saves'])->map(fn (array $save): string => $save['label'].' '.$save['count'])->implode(', ') }}</p>
+                <p class="rg-admin-games__note">{{ $focus['ladder']['summary'] }}</p>
             </x-admin.ui.card>
         @endif
     @endif

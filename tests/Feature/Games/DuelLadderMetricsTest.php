@@ -2,7 +2,6 @@
 
 use App\Enums\GameAudience;
 use App\Filament\Resources\Games\Pages\GameAnalytics;
-use App\Livewire\Games\PlayGame;
 use App\Models\ProjectSettings;
 use App\Models\User;
 use App\Queries\Games\GameMetricsQuery;
@@ -30,27 +29,24 @@ beforeEach(function () {
     $this->version = liveDuelGame($this->draft);
 });
 
-/** A guest's play through the result, each fight given as the rounds it gets right (one round a fight). */
-function ladderPlay(string $slug, string $browser): Testable
+/** A guest's play, in a browser of its own — no attempt of another session to resume — as far as the result. */
+function ladderGuest(string $slug, string $browser): Testable
 {
-    // A browser of its own: no attempt of another's session to resume.
     session()->flush();
 
-    return Livewire::withCookie((string) config('games.visitor_cookie.name'), $browser)
-        ->test(PlayGame::class, ['slug' => $slug])
-        ->call('init')->call('continue')->call('choose', 0)->call('next');
+    return playToResult($slug, 1, $browser);
 }
 
 it('counts the people at each step of the ladder', function () {
     $this->travelTo(CarbonImmutable::parse('2026-11-05 12:00:00'));
     $slug = $this->draft['game']->slug;
     // One goes on from the result without the Duel.
-    ladderPlay($slug, str_repeat('a', 40))->call('continue');
+    ladderGuest($slug, str_repeat('a', 40))->call('continue');
     // One loses to the first rival, takes the rematch and loses it too.
-    ladderPlay($slug, str_repeat('b', 40))->call('acceptDuel')->call('fight')->call('choose', 1, 0)->call('next')
+    ladderGuest($slug, str_repeat('b', 40))->call('acceptDuel')->call('fight')->call('choose', 1, 0)->call('next')
         ->call('rematch')->call('choose', 1, 0)->call('next');
     // One beats the first rival, meets the gate, goes on without saving and beats the boss, saving from the win.
-    ladderPlay($slug, str_repeat('c', 40))->call('acceptDuel')->call('fight')->call('choose', 0, 0)->call('next')
+    ladderGuest($slug, str_repeat('c', 40))->call('acceptDuel')->call('fight')->call('choose', 0, 0)->call('next')
         ->call('fight')->call('skipGate')->call('choose', 0, 0)->call('next')
         ->call('signUpStarted', 'google', 'win');
 
@@ -62,9 +58,9 @@ it('counts the people at each step of the ladder', function () {
         'fought' => [0 => 2, 1 => 1],
         'gate' => 1,
         'dismissed' => 1,
-        // One person's two losses at the same place: one person who lost there.
-        'lost' => 1,
-        'rematched' => 1,
+        // Fights: the first rival lost to twice, one rematch played.
+        'losses' => 2,
+        'rematches' => 1,
         'champions' => 1,
         'saves' => ['win' => 1],
         'confirmed' => 0,
@@ -72,7 +68,7 @@ it('counts the people at each step of the ladder', function () {
 });
 
 it('draws the ladder on the version\'s analytics', function () {
-    ladderPlay($this->draft['game']->slug, str_repeat('d', 40))->call('acceptDuel')->call('fight')->call('choose', 0, 0)->call('next');
+    ladderGuest($this->draft['game']->slug, str_repeat('d', 40))->call('acceptDuel')->call('fight')->call('choose', 0, 0)->call('next');
     session()->flush();
     $this->actingAs($this->draft['admin']);
 
