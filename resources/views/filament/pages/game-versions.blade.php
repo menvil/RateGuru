@@ -42,6 +42,18 @@
                     @endforelse
                 </fieldset>
 
+                @if ($freezes !== [])
+                    <div class="rg-admin-games__checks" data-testid="game-versions-freezes">
+                        <span class="rg-admin-label">This version freezes</span>
+                        <dl class="rg-admin-detail-list">
+                            @foreach ($freezes as $freeze)
+                                <div class="rg-admin-detail-row"><dt class="rg-admin-detail-row__label">{{ $freeze['label'] }}</dt><dd class="rg-admin-detail-row__value">{{ $freeze['text'] }}</dd></div>
+                            @endforeach
+                        </dl>
+                        <span class="rg-admin-games__note">Answers, targets and the crowd’s votes as they stand now. A version never changes after it is published.</span>
+                    </div>
+                @endif
+
                 <div class="rg-admin-games__checks">
                     <span class="rg-admin-label">Before publishing</span>
                     @if ($readiness !== null)

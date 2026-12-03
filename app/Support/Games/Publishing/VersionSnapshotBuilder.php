@@ -2,54 +2,77 @@
 
 namespace App\Support\Games\Publishing;
 
+use App\Enums\GameFlowStepType;
 use App\Enums\GameOptionSource;
 use App\Models\Game;
+use App\Models\GameContentSet;
 use App\Models\GameFlow;
 use App\Models\GameFlowStep;
 use App\Models\GameResultProfile;
 use App\Models\GameRound;
 use App\Models\GameRoundOption;
+use App\Models\GameRoundPersonaPick;
 use App\Support\Games\Drafts\ContentSetReport;
+use App\Support\Games\Flow\DuelStepSettings;
 use App\Support\Games\Flow\FlowGoalRules;
 use App\Support\Games\Snapshot\GameVersionSnapshot;
 use App\Support\Games\Snapshot\LocalizedText;
+use App\Support\Games\Snapshot\SnapshotDuel;
+use App\Support\Games\Snapshot\SnapshotDuelSet;
 use App\Support\Games\Snapshot\SnapshotOption;
+use App\Support\Games\Snapshot\SnapshotPersona;
 use App\Support\Games\Snapshot\SnapshotProfile;
 use App\Support\Games\Snapshot\SnapshotRound;
 use App\Support\Games\Snapshot\SnapshotStep;
+use Closure;
 use LogicException;
 
 /**
  * Freezes a game's content set and flow into a version's snapshot: every text
  * with the translations it has now, every round with the crowd's votes as they
- * stand now and the option that earns its point, the profiles and the flow.
- * From then on the version plays from this alone.
+ * stand now and the option that earns its point, the profiles, the Personas'
+ * choices and the flow — and, for a flow with a Duel, the sets its ladder and
+ * rematches play, each frozen the same way, and each rival's target: what it
+ * matches on its set as frozen. From then on the version plays from this
+ * alone.
  *
- * Built only from a set its report found publishable; the report's checks are
- * what decided each round's answer.
+ * Built only from sets their reports found publishable; the reports' checks
+ * are what decided each round's answer. The sets' rounds come with their
+ * options and posts, and their Personas' choices — a Duel's set's with the
+ * Persona — loaded by the caller.
  */
 final class VersionSnapshotBuilder
 {
-    public static function build(Game $game, ContentSetReport $content, GameFlow $flow): GameVersionSnapshot
+    /** @param  array<int, ContentSetReport>  $duelSets  the sets a Duel in the flow plays, by id */
+    public static function build(Game $game, ContentSetReport $content, GameFlow $flow, array $duelSets = []): GameVersionSnapshot
     {
         if (! $content->isPublishable()) {
             throw new LogicException('Only a publishable content set can be frozen into a version.');
         }
 
-        return self::assemble($game, $content, $flow);
+        foreach ($duelSets as $report) {
+            if (! $report->isPublishable()) {
+                throw new LogicException('Only publishable content sets can be frozen into a Duel.');
+            }
+        }
+
+        return self::assemble($game, $content, $flow, $duelSets);
     }
 
     /**
      * The same snapshot of a draft that is not publishable yet, for the admin
      * preview alone: a round whose point is not decided plays without one,
      * and nothing of it is ever stored.
+     *
+     * @param  array<int, ContentSetReport>  $duelSets
      */
-    public static function buildForPreview(Game $game, ContentSetReport $content, GameFlow $flow): GameVersionSnapshot
+    public static function buildForPreview(Game $game, ContentSetReport $content, GameFlow $flow, array $duelSets = []): GameVersionSnapshot
     {
-        return self::assemble($game, $content, $flow);
+        return self::assemble($game, $content, $flow, $duelSets);
     }
 
-    private static function assemble(Game $game, ContentSetReport $content, GameFlow $flow): GameVersionSnapshot
+    /** @param  array<int, ContentSetReport>  $duelSets */
+    private static function assemble(Game $game, ContentSetReport $content, GameFlow $flow, array $duelSets): GameVersionSnapshot
     {
         $set = $content->set;
         $locales = [LocalizedText::REFERENCE => true];
@@ -64,7 +87,126 @@ final class VersionSnapshotBuilder
             return $value;
         };
 
-        $rounds = $set->rounds->map(function (GameRound $round) use ($content, $text): SnapshotRound {
+        $rounds = self::rounds($content, $text);
+        $profiles = self::profiles($set, $text);
+
+        $steps = $flow->steps->map(function (GameFlowStep $step) use ($text): SnapshotStep {
+            $texts = [];
+
+            foreach (array_keys($step->type->texts()) as $key) {
+                $texts[$key] = $text($step->text($key), $step->textTranslations($key));
+            }
+
+            return new SnapshotStep($step->key(), $step->type, $step->audience, $step->settings ?? [], $texts);
+        })->values()->all();
+
+        $duelStep = $flow->steps->first(fn (GameFlowStep $step): bool => $step->type === GameFlowStepType::Duel);
+
+        return new GameVersionSnapshot(
+            gameId: (int) $game->id,
+            slug: $game->slug,
+            mechanic: $game->mechanic,
+            title: $text($game->title, $game->title_translations),
+            description: $text($game->description, $game->description_translations),
+            coverAssetId: $game->cover_asset_id,
+            pointsPerRound: $set->points_per_round,
+            crowdMinVotes: $set->crowd_min_votes,
+            crowdMinGap: $set->crowd_min_gap,
+            rounds: $rounds,
+            profiles: $profiles,
+            flowId: (int) $flow->id,
+            flowName: $flow->name,
+            steps: $steps,
+            locales: array_keys($locales),
+            flowGoal: $flow->goal ?? FlowGoalRules::defaultFor(array_map(fn (SnapshotStep $step) => $step->draft(), $steps)),
+            personas: self::personas($set),
+            duel: $duelStep !== null && $duelSets !== [] ? self::duel(DuelStepSettings::of($duelStep->settings ?? []), $duelSets, $text) : null,
+        );
+    }
+
+    /**
+     * A Duel's sets, each frozen as the main set is, and its ladder: each
+     * rival with its name now and its target on its set as frozen. A rival or
+     * a rematch whose set is not given is left out.
+     *
+     * @param  array<int, ContentSetReport>  $reports
+     */
+    private static function duel(DuelStepSettings $settings, array $reports, Closure $text): SnapshotDuel
+    {
+        $sets = [];
+        $names = [];
+
+        foreach ($reports as $id => $report) {
+            $set = $report->set;
+            $sets[SnapshotDuelSet::keyOf((int) $id)] = new SnapshotDuelSet(
+                key: SnapshotDuelSet::keyOf((int) $id),
+                name: $set->name,
+                pointsPerRound: $set->points_per_round,
+                crowdMinVotes: $set->crowd_min_votes,
+                crowdMinGap: $set->crowd_min_gap,
+                rounds: self::rounds($report, $text),
+                profiles: self::profiles($set, $text),
+                personas: self::personas($set),
+            );
+
+            foreach ($set->rounds as $round) {
+                foreach (self::picksOf($round) as $pick) {
+                    $names[(int) $pick->persona_user_id] ??= (string) $pick->persona?->username;
+                }
+            }
+        }
+
+        $rungs = [];
+
+        foreach ($settings->rungs as $rung) {
+            $set = $sets[SnapshotDuelSet::keyOf($rung['set'])] ?? null;
+
+            if ($set !== null) {
+                $rungs[] = ['persona' => $rung['persona'], 'name' => $names[$rung['persona']] ?? '', 'set' => $set->key, 'target' => $set->matchesOf($rung['persona']) ?? 0];
+            }
+        }
+
+        $rematchSets = array_values(array_filter(array_map(fn (int $id): string => SnapshotDuelSet::keyOf($id), $settings->rematchSets), fn (string $key): bool => isset($sets[$key])));
+
+        return new SnapshotDuel($sets, $rungs, $rematchSets);
+    }
+
+    /**
+     * The Personas' choices in a set's rounds, by round key, in the order of
+     * their ids.
+     *
+     * @return list<SnapshotPersona>
+     */
+    private static function personas(GameContentSet $set): array
+    {
+        $picks = [];
+
+        foreach ($set->rounds as $round) {
+            foreach (self::picksOf($round) as $pick) {
+                $picks[(int) $pick->persona_user_id]['r'.$round->id] = (int) $pick->option_position;
+            }
+        }
+
+        ksort($picks);
+
+        return array_map(fn (int $userId, array $chosen): SnapshotPersona => new SnapshotPersona($userId, $chosen), array_keys($picks), array_values($picks));
+    }
+
+    /**
+     * A round's Personas' choices as the caller loaded them: none when it
+     * didn't, as for a preview of a draft that never shows them.
+     *
+     * @return iterable<GameRoundPersonaPick>
+     */
+    private static function picksOf(GameRound $round): iterable
+    {
+        return $round->relationLoaded('personaPicks') ? $round->personaPicks : [];
+    }
+
+    /** @return list<SnapshotRound> */
+    private static function rounds(ContentSetReport $content, Closure $text): array
+    {
+        return $content->set->rounds->map(function (GameRound $round) use ($content, $text): SnapshotRound {
             $check = $content->rounds[(int) $round->id];
 
             return new SnapshotRound(
@@ -91,8 +233,12 @@ final class VersionSnapshotBuilder
                 })->values()->all(),
             );
         })->values()->all();
+    }
 
-        $profiles = $set->profiles->map(fn (GameResultProfile $profile): SnapshotProfile => new SnapshotProfile(
+    /** @return list<SnapshotProfile> */
+    private static function profiles(GameContentSet $set, Closure $text): array
+    {
+        return $set->profiles->map(fn (GameResultProfile $profile): SnapshotProfile => new SnapshotProfile(
             key: $profile->key,
             name: $text($profile->name, $profile->name_translations),
             description: $text($profile->description, $profile->description_translations),
@@ -102,34 +248,5 @@ final class VersionSnapshotBuilder
             shareText: $text($profile->share_text, $profile->share_text_translations),
             shareAssetId: $profile->share_asset_id,
         ))->values()->all();
-
-        $steps = $flow->steps->map(function (GameFlowStep $step) use ($text): SnapshotStep {
-            $texts = [];
-
-            foreach (array_keys($step->type->texts()) as $key) {
-                $texts[$key] = $text($step->text($key), $step->textTranslations($key));
-            }
-
-            return new SnapshotStep($step->key(), $step->type, $step->audience, $step->settings ?? [], $texts);
-        })->values()->all();
-
-        return new GameVersionSnapshot(
-            gameId: (int) $game->id,
-            slug: $game->slug,
-            mechanic: $game->mechanic,
-            title: $text($game->title, $game->title_translations),
-            description: $text($game->description, $game->description_translations),
-            coverAssetId: $game->cover_asset_id,
-            pointsPerRound: $set->points_per_round,
-            crowdMinVotes: $set->crowd_min_votes,
-            crowdMinGap: $set->crowd_min_gap,
-            rounds: $rounds,
-            profiles: $profiles,
-            flowId: (int) $flow->id,
-            flowName: $flow->name,
-            steps: $steps,
-            locales: array_keys($locales),
-            flowGoal: $flow->goal ?? FlowGoalRules::defaultFor(array_map(fn (SnapshotStep $step) => $step->draft(), $steps)),
-        );
     }
 }

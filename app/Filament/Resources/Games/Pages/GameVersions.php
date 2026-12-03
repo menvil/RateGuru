@@ -23,8 +23,10 @@ use App\Queries\Games\VersionTranslationCoverageQuery;
 use App\Support\Games\Drafts\ContentSetReport;
 use App\Support\Games\Flow\GameFlowValidator;
 use App\Support\Games\Publishing\GamePublishReadiness;
+use App\Support\Games\Publishing\VersionSnapshotBuilder;
 use Filament\Resources\Pages\Page;
 use Filament\Support\Enums\Width;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 
 /**
@@ -140,6 +142,43 @@ final class GameVersions extends Page
     }
 
     /** @return array<string, mixed> */
+    /**
+     * What a version published now would freeze besides the flow: the main
+     * set with its Personas' answers and — for a flow with a Duel — each rival
+     * with its set and the target it would freeze, the boss last, and the
+     * rematch sets.
+     *
+     * @param  array<int, ContentSetReport>  $duelSets
+     * @return list<array{label: string, text: string}>
+     */
+    private function freezes(Game $game, ContentSetReport $main, GameFlow $flow, array $duelSets): array
+    {
+        $main->set->loadMissing('rounds.personaPicks');
+        $snapshot = VersionSnapshotBuilder::buildForPreview($game, $main, $flow, $duelSets);
+        $personas = count($snapshot->personas);
+        $lines = [['label' => 'Main game', 'text' => $main->set->name.' · '.$snapshot->roundCount().' '.Str::plural('round', $snapshot->roundCount()).($personas > 0 ? ' · answers of '.$personas.' '.Str::plural('Persona', $personas) : '')]];
+        $duel = $snapshot->duel;
+
+        if ($duel === null) {
+            return $lines;
+        }
+
+        foreach ($duel->rungs as $at => $rung) {
+            $set = $duel->set($rung['set']);
+            $decided = $set === null ? 0 : count(array_filter($set->rounds, fn ($round): bool => $round->scored && $round->answer !== null));
+            $lines[] = [
+                'label' => $at === count($duel->rungs) - 1 && count($duel->rungs) > 1 ? 'Boss' : 'Rival '.($at + 1),
+                'text' => '@'.$rung['name'].' on '.($set->name ?? '—').' · target '.$rung['target'].' of '.$decided,
+            ];
+        }
+
+        if ($duel->rematchSets !== []) {
+            $lines[] = ['label' => 'Rematch', 'text' => implode(', ', array_map(fn (string $key): string => $duel->set($key)->name ?? '—', $duel->rematchSets))];
+        }
+
+        return $lines;
+    }
+
     protected function getViewData(): array
     {
         $game = $this->game();
@@ -174,8 +213,9 @@ final class GameVersions extends Page
 
         $chosenSet = $reports[$this->publishSetId] ?? null;
         $chosenFlow = $flows->firstWhere('id', $this->publishFlowId);
+        $duelSets = $chosenFlow instanceof GameFlow ? array_map(fn (GameContentSet $set): ContentSetReport => ContentSetReport::of($set), app(GameDraftQuery::class)->duelSets((int) $game->id, $chosenFlow)) : [];
         $readiness = $chosenSet !== null && $chosenFlow !== null
-            ? GamePublishReadiness::of($game, $chosenSet, $chosenFlow, $gameIds, app(GameFlowFactsQuery::class)->for($chosenFlow->steps->map(fn (GameFlowStep $step) => $step->draft())->values()->all(), (int) $game->id))
+            ? GamePublishReadiness::of($game, $chosenSet, $chosenFlow, $gameIds, app(GameFlowFactsQuery::class)->for($chosenFlow->steps->map(fn (GameFlowStep $step) => $step->draft())->values()->all(), (int) $game->id), $duelSets)
             : null;
         // What the version would freeze untranslated, or translated from older English: a warning, never a hold.
         $chosenSetModel = $sets->firstWhere('id', $this->publishSetId);
@@ -206,6 +246,7 @@ final class GameVersions extends Page
                 'valid' => GameFlowValidator::issues($flow->steps->map(fn (GameFlowStep $step) => $step->draft())->values()->all(), $flow->goal) === [],
             ])->all(),
             'readiness' => $readiness,
+            'freezes' => $chosenSet !== null && $chosenFlow !== null ? $this->freezes($game, $chosenSet, $chosenFlow, $duelSets) : [],
             'translationGaps' => array_map(fn (array $gap): array => [
                 ...$gap,
                 'missingUrl' => $gap['missing'] > 0 ? TranslationCenterPage::getUrl(['locale' => $gap['locale'], 'game' => $game->id, 'mode' => 'missing']) : null,

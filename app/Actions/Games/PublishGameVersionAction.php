@@ -12,6 +12,7 @@ use App\Models\GameFlowStep;
 use App\Models\GameVersion;
 use App\Models\GameVersionPost;
 use App\Models\User;
+use App\Queries\Games\GameDraftQuery;
 use App\Queries\Games\GameFlowFactsQuery;
 use App\Queries\Games\GameTrafficQuery;
 use App\Support\Games\Drafts\ContentSetReport;
@@ -54,18 +55,25 @@ final class PublishGameVersionAction
             $set = $this->lockContentSet($locked, $contentSetId);
             $flow = $this->lockFlow($locked, $flowId);
 
-            $set->load(['rounds.options.post.imageAsset.variants', 'rounds.options.asset.variants', 'profiles']);
+            $set->load(GameDraftQuery::FROZEN_SET_RELATIONS);
             $flow->load('steps');
+
+            // The sets a Duel plays, locked after the main set in the order of their ids; the game's lock already keeps any other writer out.
+            $duelSets = [];
+
+            foreach (GameDraftQuery::duelSetIds($flow) as $duelSetId) {
+                $duelSets[$duelSetId] = ContentSetReport::of($this->lockContentSet($locked, $duelSetId)->load(GameDraftQuery::FROZEN_SET_RELATIONS));
+            }
 
             $report = ContentSetReport::of($set);
             $drafts = $flow->steps->map(fn (GameFlowStep $step) => $step->draft())->values()->all();
-            $readiness = GamePublishReadiness::of($locked, $report, $flow, Game::query()->pluck('id')->map(fn (mixed $id): int => (int) $id)->all(), app(GameFlowFactsQuery::class)->for($drafts, (int) $locked->id));
+            $readiness = GamePublishReadiness::of($locked, $report, $flow, Game::query()->pluck('id')->map(fn (mixed $id): int => (int) $id)->all(), app(GameFlowFactsQuery::class)->for($drafts, (int) $locked->id), $duelSets);
 
             if (! $readiness->isReady()) {
                 throw CannotManageGameException::because('This version can’t be published yet: '.$readiness->problems()[0]);
             }
 
-            $snapshot = VersionSnapshotBuilder::build($locked, $report, $flow);
+            $snapshot = VersionSnapshotBuilder::build($locked, $report, $flow, $duelSets);
             $number = $locked->last_version_number + 1;
 
             $version = new GameVersion;

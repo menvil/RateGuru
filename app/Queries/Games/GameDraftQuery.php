@@ -4,12 +4,15 @@ namespace App\Queries\Games;
 
 use App\Data\Games\ContentSetDraft;
 use App\Data\Games\GameFlowDraft;
+use App\Enums\GameFlowStepType;
 use App\Models\GameContentSet;
 use App\Models\GameFlow;
+use App\Models\GameFlowStep;
 use App\Models\MediaAsset;
 use App\Models\Post;
 use App\Support\Games\Drafts\DraftContentSet;
 use App\Support\Games\Flow\DraftFlow;
+use App\Support\Games\Flow\DuelStepSettings;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -24,6 +27,61 @@ final class GameDraftQuery
         'rounds.options.post.imageAsset.variants',
         'rounds.options.asset.variants',
         'profiles.shareAsset.variants',
+    ];
+
+    /**
+     * The content sets a flow's Duel plays — its rivals' and its rematches' —
+     * each of this game, loaded as contentSet() loads one and with its
+     * Personas' choices and who made them, by id; none for a flow without a
+     * Duel.
+     *
+     * @return array<int, GameContentSet>
+     */
+    public function duelSets(int $gameId, GameFlow $flow): array
+    {
+        $ids = self::duelSetIds($flow);
+
+        if ($ids === []) {
+            return [];
+        }
+
+        return GameContentSet::query()
+            ->where('game_id', $gameId)
+            ->whereKey($ids)
+            ->with([...self::CONTENT_SET_RELATIONS, 'rounds.personaPicks.persona'])
+            ->orderBy('id')
+            ->get()
+            ->keyBy('id')
+            ->all();
+    }
+
+    /**
+     * The ids of the sets a flow's Duel names, ascending: what Publish locks
+     * after the main set.
+     *
+     * @return list<int>
+     */
+    public static function duelSetIds(GameFlow $flow): array
+    {
+        $step = $flow->steps->first(fn (GameFlowStep $step): bool => $step->type === GameFlowStepType::Duel);
+
+        if ($step === null) {
+            return [];
+        }
+
+        $duel = DuelStepSettings::of($step->settings ?? []);
+        $ids = array_values(array_unique([...array_column($duel->rungs, 'set'), ...$duel->rematchSets]));
+        sort($ids);
+
+        return $ids;
+    }
+
+    /** The relations a content set is frozen from, its Personas' choices too: what Publish loads on a set it has locked. */
+    public const FROZEN_SET_RELATIONS = [
+        'rounds.options.post.imageAsset.variants',
+        'rounds.options.asset.variants',
+        'profiles',
+        'rounds.personaPicks.persona',
     ];
 
     public function contentSet(int $gameId, int $contentSetId): ?GameContentSet
