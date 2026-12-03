@@ -451,3 +451,153 @@ it('refuses a video post for an option even when its id is sent past the picker'
         ->call('pickPost', $video->id)
         ->assertSet('rounds.0.options.0.post_id', $before);
 });
+
+it('adds Personas with strengths spread over the rounds, switches a choice, fills one from a strength and saves them with the set', function () {
+    $personas = User::factory()->persona()->count(3)->create();
+
+    $page = Livewire::test(EditGameContent::class, ['record' => $this->draft['game']->id])
+        ->set('pane', 'personas')
+        ->assertSee('No Personas answer this set')
+        ->call('openPersonas')
+        ->assertSee('Add Personas')
+        ->set('personaChoice', $personas->pluck('id')->map(fn (int $id): string => (string) $id)->all())
+        ->call('addChosenPersonas')
+        ->assertSet('choosingPersonas', false)
+        ->assertSee('@'.$personas[0]->username);
+
+    $rows = $page->viewData('personaTable')['rows'];
+    $keys = array_column($page->get('rounds'), 'key');
+
+    expect($rows)->toHaveCount(3)
+        ->and(collect($rows)->pluck('matches')->sort()->values()->all())->toBe([0, 1, 2]);
+
+    $first = $personas[0]->id;
+    $page->call('setStrength', $first, 2);
+
+    expect(collect($page->viewData('personaTable')['rows'])->firstWhere('id', $first)['matches'])->toBe(2);
+
+    // The crowd picked option A in every round, so B misses.
+    $page->call('togglePick', $first, $keys[0]);
+
+    expect(collect($page->viewData('personaTable')['rows'])->firstWhere('id', $first)['matches'])->toBe(1);
+
+    $page->dispatch('save-game-content')->assertHasNoErrors();
+
+    $saved = ContentSetDraft::of($this->draft['set']->fresh());
+
+    expect($saved->personas)->toHaveCount(3)
+        ->and(collect($saved->personas)->firstWhere('user_id', $first)['picks'])->toBe(['r'.$this->draft['set']->rounds()->first()->id => 1, 'r'.$this->draft['set']->rounds()->get()[1]->id => 0]);
+});
+
+it('gives every Persona a choice in a round added or copied, and forgets its choice in a round removed', function () {
+    $persona = User::factory()->persona()->create();
+
+    $page = Livewire::test(EditGameContent::class, ['record' => $this->draft['game']->id])
+        ->set('pane', 'personas')
+        ->call('openPersonas')
+        ->set('personaChoice', [(string) $persona->id])
+        ->call('addChosenPersonas')
+        ->call('setStrength', $persona->id, 0)
+        ->call('addRound')
+        ->call('duplicateRound', 0);
+
+    $keys = array_column($page->get('rounds'), 'key');
+    $picks = $page->get('personas')[0]['picks'];
+
+    expect(array_keys($picks))->toEqualCanonicalizing($keys)
+        ->and($picks[$keys[1]])->toBe($picks[$keys[0]]);
+
+    $page->call('removeRound', 0);
+
+    expect(array_keys($page->get('personas')[0]['picks']))->toEqualCanonicalizing(array_column($page->get('rounds'), 'key'));
+});
+
+it('adds only active Personas, at random as many as asked for, and removes one', function () {
+    User::factory()->persona()->count(4)->create();
+    $member = User::factory()->create();
+
+    $page = Livewire::test(EditGameContent::class, ['record' => $this->draft['game']->id])
+        ->set('pane', 'personas')
+        ->call('openPersonas')
+        ->set('personaChoice', [(string) $member->id])
+        ->call('addChosenPersonas')
+        ->assertSet('personas', [])
+        ->set('randomPersonas', 3)
+        ->call('addRandomPersonas');
+
+    expect($page->get('personas'))->toHaveCount(3);
+
+    $page->call('removePersona', $page->get('personas')[0]['user_id']);
+
+    expect($page->get('personas'))->toHaveCount(2);
+});
+
+it('spreads new Personas over the rounds that have an answer, and adds none to a set without rounds', function () {
+    $personas = User::factory()->persona()->count(3)->create();
+    $ids = $personas->pluck('id')->map(fn (int $id): string => (string) $id)->all();
+
+    // A third round without posts yet has no answer: only the two decided rounds spread the strengths.
+    $page = Livewire::test(EditGameContent::class, ['record' => $this->draft['game']->id])
+        ->call('addRound')
+        ->set('pane', 'personas')
+        ->call('openPersonas')
+        ->set('personaChoice', $ids)
+        ->call('addChosenPersonas');
+
+    expect(collect($page->viewData('personaTable')['rows'])->pluck('matches')->sort()->values()->all())->toBe([0, 1, 2])
+        ->and($page->viewData('personaTable')['rows'][0]['cells'][0]['pick'])->toBeIn(['A', 'B']);
+
+    $set = GameContentSet::factory()->create(['game_id' => $this->draft['game']->id]);
+
+    Livewire::withQueryParams(['set' => $set->id])->test(EditGameContent::class, ['record' => $this->draft['game']->id])
+        ->set('pane', 'personas')
+        ->assertSee('Add a round first')
+        ->set('personaChoice', $ids)
+        ->call('addChosenPersonas')
+        ->assertSet('personas', []);
+});
+
+it('opens the Personas pane at a Persona that can no longer answer, saying why the set can\'t be saved', function () {
+    $persona = User::factory()->persona()->create();
+
+    $page = Livewire::test(EditGameContent::class, ['record' => $this->draft['game']->id])
+        ->set('pane', 'personas')
+        ->call('openPersonas')
+        ->set('personaChoice', [(string) $persona->id])
+        ->call('addChosenPersonas');
+
+    $persona->forceFill(['role' => 'user'])->save();
+
+    $page->set('pane', 'rounds')
+        ->dispatch('save-game-content')
+        ->assertHasErrors('personas.0.user_id')
+        ->assertSet('pane', 'personas')
+        ->assertSee('Only a Content Studio Persona can answer a set.');
+});
+
+it('takes every Persona off the set with its last round, and refuses a choice of more Personas than fit', function () {
+    $persona = User::factory()->persona()->create();
+
+    $page = Livewire::test(EditGameContent::class, ['record' => $this->draft['game']->id])
+        ->set('pane', 'personas')
+        ->call('openPersonas')
+        ->set('personaChoice', [(string) $persona->id])
+        ->call('addChosenPersonas')
+        ->call('removeRound', 1)
+        ->call('removeRound', 0);
+
+    expect($page->get('personas'))->toBe([]);
+
+    $many = User::factory()->persona()->count(ContentSetDraftRules::MOST_PERSONAS + 1)->create();
+
+    Livewire::test(EditGameContent::class, ['record' => $this->draft['game']->id])
+        ->set('pane', 'personas')
+        ->call('openPersonas')
+        ->set('personaChoice', $many->pluck('id')->map(fn (int $id): string => (string) $id)->all())
+        // Said in the drawer while the Add button is off, before anything is clicked.
+        ->assertSeeHtml('data-testid="game-personas-over-room"')
+        ->assertSee('Only 60 more Personas fit on this set. Untick 1.')
+        ->call('addChosenPersonas')
+        ->assertDispatched('rg-admin-toast', message: 'Only 60 more Personas fit on this set. Untick 1.', tone: 'error')
+        ->assertSet('personas', []);
+});

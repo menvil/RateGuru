@@ -11,10 +11,11 @@ use App\Models\GameRoundOption;
 
 /**
  * A content set as the Content tab edits it, as plain arrays: its scoring,
- * its rounds in order with their two options, and its result profiles. Rows
- * carry their id once saved; a new one carries none. Each row has a `key`
- * that stays the same while it is edited, so an upload or an error can name
- * it before it has an id.
+ * its rounds in order with their two options, its result profiles, and the
+ * Personas who answer its rounds. Rows carry their id once saved; a new one
+ * carries none. Each row has a `key` that stays the same while it is edited,
+ * so an upload, an error or a Persona's choice can name it before it has an
+ * id.
  *
  * Only the English texts are here: translations stay on the rows, for
  * Translation Center.
@@ -25,11 +26,13 @@ final readonly class ContentSetDraft
      * @param  array{points_per_round: int, crowd_min_votes: int, crowd_min_gap: int}  $scoring
      * @param  list<array<string, mixed>>  $rounds
      * @param  list<array<string, mixed>>  $profiles
+     * @param  list<array{user_id: int, picks: array<string, int>}>|null  $personas  each Persona with the option it chose, by round key; null leaves the saved choices as they are
      */
     public function __construct(
         public array $scoring,
         public array $rounds,
         public array $profiles,
+        public ?array $personas = null,
     ) {}
 
     public static function of(GameContentSet $set): self
@@ -42,7 +45,30 @@ final readonly class ContentSetDraft
             ],
             rounds: $set->rounds->map(fn (GameRound $round): array => self::roundOf($round))->values()->all(),
             profiles: $set->profiles->map(fn (GameResultProfile $profile): array => self::profileOf($profile))->values()->all(),
+            personas: self::personasOf($set),
         );
+    }
+
+    /**
+     * The Personas who answer the set's rounds, in the order of their ids,
+     * each with the option it chose by round key.
+     *
+     * @return list<array{user_id: int, picks: array<string, int>}>
+     */
+    public static function personasOf(GameContentSet $set): array
+    {
+        $set->loadMissing('rounds.personaPicks');
+        $picks = [];
+
+        foreach ($set->rounds as $round) {
+            foreach ($round->personaPicks as $pick) {
+                $picks[(int) $pick->persona_user_id]['r'.$round->id] = (int) $pick->option_position;
+            }
+        }
+
+        ksort($picks);
+
+        return array_map(fn (int $userId, array $chosen): array => ['user_id' => $userId, 'picks' => $chosen], array_keys($picks), array_values($picks));
     }
 
     /** @return array<string, mixed> */
@@ -112,6 +138,6 @@ final readonly class ContentSetDraft
     /** @return array<string, mixed> */
     public function toArray(): array
     {
-        return ['scoring' => $this->scoring, 'rounds' => $this->rounds, 'profiles' => $this->profiles];
+        return ['scoring' => $this->scoring, 'rounds' => $this->rounds, 'profiles' => $this->profiles, 'personas' => $this->personas];
     }
 }

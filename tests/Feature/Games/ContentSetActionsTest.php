@@ -237,3 +237,111 @@ it('carries what a round\'s translations were made from over to its copy, so an 
     expect(translationSourceOf("game_rounds:{$copy->id}:question", $target)['reference'])->toBe('Which is cuter?')
         ->and(ProjectTranslationSourceFingerprint::isOutdated($unit, $target, ProjectTranslationSource::query()->where('unit_id', $unit->id)->where('locale', $target)->value('fingerprint')))->toBeTrue();
 });
+
+it('saves the option each Persona chose in each round with the set, and nothing when nothing changed', function () {
+    $draft = publishableGameDraft(2);
+    $alex = User::factory()->persona()->create();
+    $mike = User::factory()->persona()->create();
+    $data = savedDraft($draft);
+    [$first, $second] = array_column($data->rounds, 'key');
+
+    app(SaveContentSetAction::class)->handle($draft['admin'], $draft['set'], new ContentSetDraft($data->scoring, $data->rounds, $data->profiles, [
+        ['user_id' => $alex->id, 'picks' => [$first => 0, $second => 1]],
+        ['user_id' => $mike->id, 'picks' => [$first => 1]],
+    ]), $draft['set']->lock_version);
+
+    $set = $draft['set']->fresh();
+    $saved = savedDraft($draft);
+
+    expect($saved->personas)->toBe([
+        ['user_id' => $alex->id, 'picks' => [$first => 0, $second => 1]],
+        ['user_id' => $mike->id, 'picks' => [$first => 1]],
+    ])->and($set->lock_version)->toBe(2);
+
+    app(SaveContentSetAction::class)->handle($draft['admin'], $set, $saved, $set->lock_version);
+
+    expect($set->fresh()->lock_version)->toBe(2);
+});
+
+it('changes and removes Personas\' choices as the draft does, and leaves them be when a draft carries none', function () {
+    $draft = publishableGameDraft(2);
+    $alex = User::factory()->persona()->create();
+    $mike = User::factory()->persona()->create();
+    $data = savedDraft($draft);
+    [$first, $second] = array_column($data->rounds, 'key');
+    $save = fn (?array $personas) => app(SaveContentSetAction::class)->handle($draft['admin'], $draft['set'], new ContentSetDraft($data->scoring, $data->rounds, $data->profiles, $personas), $draft['set']->fresh()->lock_version);
+
+    $save([
+        ['user_id' => $alex->id, 'picks' => [$first => 0, $second => 0]],
+        ['user_id' => $mike->id, 'picks' => [$first => 0, $second => 0]],
+    ]);
+    $save([['user_id' => $alex->id, 'picks' => [$first => 1, 'gone-round' => 0]]]);
+
+    expect(savedDraft($draft)->personas)->toBe([['user_id' => $alex->id, 'picks' => [$first => 1]]]);
+
+    $save(null);
+
+    expect(savedDraft($draft)->personas)->toBe([['user_id' => $alex->id, 'picks' => [$first => 1]]]);
+});
+
+it('lets only a Content Studio Persona answer a set', function () {
+    $draft = publishableGameDraft(1);
+    $member = User::factory()->create();
+    $data = savedDraft($draft);
+
+    expect(fn () => app(SaveContentSetAction::class)->handle($draft['admin'], $draft['set'], new ContentSetDraft($data->scoring, $data->rounds, $data->profiles, [
+        ['user_id' => $member->id, 'picks' => [$data->rounds[0]['key'] => 0]],
+    ]), $draft['set']->lock_version))->toThrow(fn (ValidationException $exception) => expect($exception->errors())->toHaveKey('personas.0.user_id'));
+});
+
+it('drops the Personas\' choices in a round the set no longer has', function () {
+    $draft = publishableGameDraft(2);
+    $alex = User::factory()->persona()->create();
+    $data = savedDraft($draft);
+    [$first, $second] = array_column($data->rounds, 'key');
+
+    app(SaveContentSetAction::class)->handle($draft['admin'], $draft['set'], new ContentSetDraft($data->scoring, $data->rounds, $data->profiles, [
+        ['user_id' => $alex->id, 'picks' => [$first => 1, $second => 1]],
+    ]), $draft['set']->lock_version);
+    $data = savedDraft($draft);
+    app(SaveContentSetAction::class)->handle($draft['admin'], $draft['set'], new ContentSetDraft($data->scoring, [$data->rounds[0]], $data->profiles, $data->personas), $draft['set']->fresh()->lock_version);
+
+    expect(savedDraft($draft)->personas)->toBe([['user_id' => $alex->id, 'picks' => [$first => 1]]]);
+});
+
+it('copies the Personas\' choices with a copied set', function () {
+    $draft = publishableGameDraft(2);
+    $alex = User::factory()->persona()->create();
+    $data = savedDraft($draft);
+    [$first, $second] = array_column($data->rounds, 'key');
+
+    app(SaveContentSetAction::class)->handle($draft['admin'], $draft['set'], new ContentSetDraft($data->scoring, $data->rounds, $data->profiles, [
+        ['user_id' => $alex->id, 'picks' => [$first => 1, $second => 0]],
+    ]), $draft['set']->lock_version);
+
+    $copy = app(CreateContentSetAction::class)->handle($draft['admin'], $draft['game'], 'Duel A', $draft['set']->id);
+    $copied = ContentSetDraft::of($copy->fresh());
+
+    expect($copied->personas)->toHaveCount(1)
+        ->and($copied->personas[0]['user_id'])->toBe($alex->id)
+        ->and(array_values($copied->personas[0]['picks']))->toBe([1, 0])
+        ->and(array_keys($copied->personas[0]['picks']))->not->toBe([$first, $second]);
+});
+
+it('refuses a Persona\'s blank choice, and drops a Persona left without any', function () {
+    $draft = publishableGameDraft(1);
+    $persona = User::factory()->persona()->create();
+    $data = savedDraft($draft);
+    $key = $data->rounds[0]['key'];
+
+    expect(fn () => app(SaveContentSetAction::class)->handle($draft['admin'], $draft['set'], new ContentSetDraft($data->scoring, $data->rounds, $data->profiles, [
+        ['user_id' => $persona->id, 'picks' => [$key => '']],
+    ]), $draft['set']->lock_version))->toThrow(fn (ValidationException $exception) => expect($exception->errors())->toHaveKey("personas.0.picks.{$key}"));
+
+    app(SaveContentSetAction::class)->handle($draft['admin'], $draft['set'], new ContentSetDraft($data->scoring, $data->rounds, $data->profiles, [
+        ['user_id' => $persona->id, 'picks' => []],
+    ]), $draft['set']->lock_version);
+
+    expect(savedDraft($draft)->personas)->toBe([])
+        ->and($draft['set']->fresh()->lock_version)->toBe(1);
+});
