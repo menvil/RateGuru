@@ -1,0 +1,158 @@
+<?php
+
+use App\Enums\GameDuelGateMode;
+use App\Enums\GameEventType;
+use App\Livewire\Games\PlayGame;
+use App\Models\GameEvent;
+use App\Models\GameVersion;
+use App\Models\ProjectSettings;
+use App\Models\User;
+use Livewire\Features\SupportTesting\Testable;
+use Livewire\Livewire;
+
+/*
+ * A Duel played on the game page: the challenge on the result, the ladder,
+ * each fight a round of pairs with the rival's pick shown in its reveal, the
+ * gate a guest meets before the boss, a rematch after a loss, and the ladder
+ * beaten. Option 0 is the crowd's pick in every round: @alex matches one of
+ * two, the boss @jessica both.
+ */
+
+beforeEach(function () {
+    ProjectSettings::factory()->create();
+    $this->draft = publishableGameDraft(2);
+    $this->alex = User::factory()->persona()->create(['username' => 'alex']);
+    $this->boss = User::factory()->persona()->create(['username' => 'jessica']);
+    $first = duelSetAnsweredBy($this->draft, 'Duel A', $this->alex, 1);
+    $bossSet = duelSetAnsweredBy($this->draft, 'Duel B', $this->boss, 2);
+    $rematch = duelSetAnsweredBy($this->draft, 'Rematch', $this->alex, 1);
+    $this->step = addDuelStep($this->draft, "{$this->alex->id}:{$first->id},{$this->boss->id}:{$bossSet->id}", (string) $rematch->id);
+    $this->version = liveDuelGame($this->draft);
+});
+
+/** Answers each round of the fight on screen, the first `$right` with the crowd's pick. */
+function fightOnPage(Testable $play, int $right, int $rounds = 2): Testable
+{
+    for ($round = 0; $round < $rounds; $round++) {
+        $play->call('choose', $round < $right ? 0 : 1, $round)->call('next');
+    }
+
+    return $play;
+}
+
+/** The version's Duel step, its settings changed as given. */
+function changeDuelSettings(GameVersion $version, array $settings): void
+{
+    $snapshot = $version->read()->toArray();
+
+    foreach ($snapshot['flow']['steps'] as $index => $step) {
+        if ($step['type'] === 'duel') {
+            $snapshot['flow']['steps'][$index] = [...$step, ...$settings];
+        }
+    }
+
+    GameVersion::query()->whereKey($version->id)->toBase()->update(['snapshot' => json_encode($snapshot)]);
+}
+
+it('offers the Duel on the result and takes the player to its ladder', function () {
+    playToResult($this->draft['game']->slug, 2)
+        ->assertSeeHtml('data-testid="game-duel-challenge"')
+        // A rival's @name reads its own way inside the site's words.
+        ->assertSeeHtmlInOrder(['Duel · rival 1 of 2', '@alex', 'Beat <bdi>@alex</bdi>', 'Match the crowd 1 time or more', 'Accept the challenge'])
+        ->call('acceptDuel')
+        ->assertSeeHtml('data-duel-phase="ladder"')
+        ->assertSeeHtmlInOrder(['Ladder · 2 rivals', 'Beat 2 rivals in a row', '@alex', '@jessica', 'Boss', 'Play against @alex']);
+});
+
+it('plays a fight with the rival\'s pick in each reveal, and leads a win on to the next rival', function () {
+    $play = playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight')
+        ->assertSeeHtml('data-duel-phase="round"')
+        ->call('choose', 0, 0)
+        ->assertSeeHtml('data-testid="game-duel-rival-pick"')
+        ->assertSeeHtml('<bdi>@alex</bdi> matched the crowd here')
+        ->call('next')
+        ->call('choose', 0, 1)
+        ->assertSeeHtml('<bdi>@alex</bdi> missed this one')
+        ->call('next');
+
+    $play->assertSeeHtml('data-duel-phase="won"')
+        ->assertSeeHtmlInOrder(['Rival 1 of 2', 'You won', '2 : 1', '@jessica', 'Next: <bdi>@jessica</bdi>']);
+});
+
+it('opens the gate for a guest on the way to the boss, and Not now fights on', function () {
+    $play = fightOnPage(playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight'), 2)
+        ->call('fight')
+        ->assertSeeHtml('data-duel-phase="gate"')
+        ->assertSeeHtml('data-testid="game-duel-save"')
+        ->assertSeeHtml('data-signup-screen="gate"')
+        ->assertSee('Save your run before the boss')
+        ->call('fight')
+        ->assertSeeHtml('data-duel-phase="round"');
+
+    expect(GameEvent::query()->where('type', GameEventType::GateViewed)->count())->toBe(1)
+        ->and(GameEvent::query()->where('type', GameEventType::GateDismissed)->count())->toBe(1);
+});
+
+it('keeps a guest at the gate when the boss plays only with an account', function () {
+    changeDuelSettings($this->version, ['settings' => [...$this->version->read()->toArray()['flow']['steps'][3]['settings'], 'gate_mode' => GameDuelGateMode::AccountOnly->value]]);
+
+    fightOnPage(playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight'), 2)
+        ->call('fight')
+        ->assertSeeHtml('data-duel-phase="gate"')
+        ->assertDontSeeHtml('data-testid="game-duel-gate-skip"')
+        ->assertSee('The boss plays only with an account.')
+        ->call('fight')
+        ->assertSeeHtml('data-duel-phase="gate"');
+});
+
+it('shows each pair as both played it after a loss, and offers a rematch once', function () {
+    $play = fightOnPage(playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight'), 0)
+        ->assertSeeHtml('data-duel-phase="lost"')
+        ->assertSeeHtml('data-testid="game-duel-pairs"')
+        ->assertSeeHtmlInOrder(['Almost!', '0 : 1', '1 rematch left', 'Rematch on a new set'])
+        ->call('rematch')
+        ->assertSeeHtml('data-duel-phase="round"');
+
+    fightOnPage($play, 0)
+        ->assertSeeHtml('data-duel-phase="lost"')
+        ->assertDontSeeHtml('data-testid="game-duel-rematch"');
+});
+
+it('ends the ladder when the boss falls, and goes on from it', function () {
+    $play = fightOnPage(playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight'), 2)
+        ->call('fight')->call('fight');
+
+    fightOnPage($play, 2)
+        ->assertSeeHtml('data-duel-phase="champion"')
+        ->assertSeeHtmlInOrder(['You beat the boss!', 'You beat all 2 rivals in a row.'])
+        ->call('continue')
+        ->assertSeeHtml('data-testid="game-end"');
+});
+
+it('meets a signed-in player with no gate and no save block', function () {
+    $this->actingAs(User::factory()->create());
+
+    $play = Livewire::test(PlayGame::class, ['slug' => $this->draft['game']->slug])
+        ->call('init')->call('continue')
+        ->call('choose', 0)->call('next')->call('choose', 0)->call('next')
+        ->call('acceptDuel')
+        ->assertDontSeeHtml('data-testid="game-duel-save"')
+        ->call('fight');
+
+    fightOnPage($play, 2)->call('fight')
+        ->assertSeeHtml('data-duel-phase="round"');
+});
+
+it('reads the texts the step was given, the rival put in, before the site\'s own words', function () {
+    changeDuelSettings($this->version, ['texts' => ['challenge_title' => ['en' => 'Take on {rival}, {target} to beat']]]);
+
+    playToResult($this->draft['game']->slug, 2)
+        ->assertSeeHtml('Take on <bdi>@alex</bdi>, 1 to beat')
+        ->assertDontSeeHtml('Beat <bdi>@alex</bdi>');
+});
+
+it('passes the Duel by when the result goes on without its challenge', function () {
+    playToResult($this->draft['game']->slug, 2)
+        ->call('continue')
+        ->assertSeeHtml('data-testid="game-end"');
+});

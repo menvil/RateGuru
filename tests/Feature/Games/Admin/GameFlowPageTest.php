@@ -13,6 +13,7 @@ use App\Models\GameRound;
 use App\Models\GameRoundPersonaPick;
 use App\Models\ProjectSettings;
 use App\Models\User;
+use App\Queries\Games\GameFlowFactsQuery;
 use App\Support\Games\Drafts\ContentSetReport;
 use App\Support\Games\Flow\GameFlowTemplate;
 use App\Support\Games\Publishing\GamePublishReadiness;
@@ -370,7 +371,7 @@ it('builds a Duel\'s ladder from the sets Personas answered, weakest first, and 
     $page->assertSee('The same Persona stands twice on the ladder.');
 });
 
-it('says a ladder rival hasn\'t answered its set, and that a Duel can\'t be published yet', function () {
+it('says a ladder rival hasn\'t answered its set, and holds the version back until it has', function () {
     $set = app(CreateContentSetAction::class)->handle($this->draft['admin'], $this->draft['game'], 'Duel A', $this->draft['set']->id)->fresh();
     $persona = User::factory()->persona()->create(['username' => 'halfway']);
     GameRoundPersonaPick::factory()->create(['round_id' => $set->rounds->first()->id, 'persona_user_id' => $persona->id, 'option_position' => 0]);
@@ -382,10 +383,13 @@ it('says a ladder rival hasn\'t answered its set, and that a Duel can\'t be publ
         ->assertSee('@halfway hasn’t chosen in every round of “Duel A”.')
         ->call('save');
 
-    $readiness = GamePublishReadiness::of($this->draft['game'], ContentSetReport::of($this->draft['set']->fresh()), $this->draft['flow']->fresh(), [$this->draft['game']->id]);
+    $flow = $this->draft['flow']->fresh();
+    // As publishing checks it: with what the game's sets and Personas hold.
+    $facts = app(GameFlowFactsQuery::class)->for($flow->steps->map(fn (GameFlowStep $step) => $step->draft())->values()->all(), (int) $this->draft['game']->id);
+    $readiness = GamePublishReadiness::of($this->draft['game'], ContentSetReport::of($this->draft['set']->fresh()), $flow, [$this->draft['game']->id], $facts);
 
     expect($readiness->isReady())->toBeFalse()
-        ->and(collect($readiness->lines)->pluck('text')->all())->toContain('Players can’t play a Duel step yet. Publish this flow once its screens are in, or remove the Duel step.');
+        ->and(collect($readiness->lines)->pluck('text')->all())->toContain('The flow has 1 problem. Fix it in Flow.');
 });
 
 it('keeps a rematch set ticked in the list after it is archived, so it can be unticked, and never adds a rival on a rematch set', function () {

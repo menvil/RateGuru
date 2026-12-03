@@ -1325,6 +1325,232 @@ select:disabled {
         gap: 10px;
     }
 
+    /*
+     * A Duel's screens: one column up to 480 wide, as every step's card. A fight fills the screen as the game's
+     * round does, its score above the pair.
+     */
+    .rg-game__duel {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        width: 100%;
+        max-width: 480px;
+    }
+
+    .rg-game__duel--fight {
+        gap: 8px;
+        max-width: 880px;
+        height: 100%;
+    }
+
+    @media (min-width: 1024px) {
+        .rg-game--fit .rg-game__duel--fight {
+            max-width: none;
+        }
+    }
+
+    /* Under the score the round takes what is left, not the whole height. */
+    .rg-game--fit .rg-game__duel--fight > .rg-game__round {
+        flex: 1 1 0;
+        height: auto;
+        min-height: 0;
+    }
+
+    .rg-game__duel-head {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .rg-game__duel-head--center {
+        align-items: center;
+        text-align: center;
+    }
+
+    .rg-game__duel-vs {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--rg-text);
+    }
+
+    .rg-game__duel-side {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .rg-game__duel-side--end {
+        justify-content: flex-end;
+    }
+
+    .rg-game__duel-score {
+        font-size: 44px;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.02em;
+        color: var(--rg-text);
+        white-space: nowrap;
+    }
+
+    .rg-game__duel-score--small {
+        font-size: 22px;
+    }
+
+    .rg-game__duel-board {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        align-items: center;
+        gap: 12px;
+        text-align: center;
+    }
+
+    .rg-game__duel-board > .rg-game__duel-side {
+        flex-direction: column;
+    }
+
+    /* The ladder: each rival a row, the one to beat now in the accent, the beaten ones quieter. */
+    .rg-game__ladder {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .rg-game__rival {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 14px;
+        border: 1px solid var(--rg-border);
+        border-radius: 18px;
+        background: var(--rg-card-2);
+    }
+
+    .rg-game__rival--current {
+        border-color: var(--rg-accent-border);
+        background: var(--rg-accent-soft);
+    }
+
+    .rg-game__rival--beaten {
+        opacity: 0.72;
+    }
+
+    .rg-game__rival-who {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .rg-game__rival-name {
+        overflow: hidden;
+        font-weight: 700;
+        color: var(--rg-text);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .rg-game__rival-meta {
+        font-size: 12.5px;
+        color: var(--rg-text-2);
+    }
+
+    .rg-game__rival-aim,
+    .rg-game__rival-beaten {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 4px;
+        font-size: 12.5px;
+        color: var(--rg-text-2);
+        white-space: nowrap;
+    }
+
+    .rg-game__rival-beaten {
+        color: var(--rg-good);
+        font-weight: 700;
+    }
+
+    .rg-game__aim-dots {
+        display: flex;
+        gap: 3px;
+    }
+
+    .rg-game__aim-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: var(--rg-radius-pill);
+        background: var(--rg-border-2);
+    }
+
+    .rg-game__aim-dot--on {
+        background: var(--rg-accent);
+    }
+
+    /* The challenge on the result, and the save block on a Duel screen: cards of their own. */
+    .rg-game__card--hot,
+    .rg-game__duel-save {
+        padding: 16px;
+        border: 1px solid var(--rg-accent-border);
+        border-radius: 18px;
+        background: var(--rg-accent-soft);
+    }
+
+    .rg-game__duel-save {
+        gap: 10px;
+        border-color: var(--rg-border);
+        background: var(--rg-card-2);
+    }
+
+    .rg-game__duel-pairs {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+        color: var(--rg-text-2);
+    }
+
+    .rg-game__duel-pairs th,
+    .rg-game__duel-pairs td {
+        padding: 6px 4px;
+        border-top: 1px solid var(--rg-border);
+        text-align: center;
+    }
+
+    .rg-game__duel-mark {
+        display: inline-flex;
+        color: var(--rg-muted);
+    }
+
+    .rg-game__duel-mark--hit {
+        color: var(--rg-good);
+    }
+
+    .rg-game__duel-mark--miss {
+        color: var(--rg-danger-text);
+    }
+
+    /* The rival's pick, at the other top corner from the player's. */
+    .rg-game__badge--rival {
+        inset-inline-start: 12px;
+        inset-inline-end: auto;
+        background: var(--rg-accent);
+        color: var(--rg-on-accent);
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .rg-game__actions--stack {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
     /* The save block's email form, opened in place under its Email button. */
     .rg-game__signup-mail {
         display: flex;
