@@ -36,6 +36,14 @@ class ShareGameResultController extends Controller
         return $this->share($found, null, route('games.result', ['slug' => $slug, 'version' => (int) $version, 'profile' => $profile]), $provider, $urls, $settings, $visitors, $record);
     }
 
+    public function duel(string $slug, string $version, string $set, string $profile, ShareProvider $provider, GameResultQuery $results, ShareUrlBuilder $urls, ProjectSettingsManager $settings, GameVisitorResolver $visitors, RecordGameInteractionAction $record): RedirectResponse
+    {
+        $found = $results->findDuel($slug, (int) $version, (int) $set, $profile);
+        abort_if($found === null, 404);
+
+        return $this->share($found, null, route('games.duel-result', ['slug' => $slug, 'version' => (int) $version, 'set' => (int) $set, 'profile' => $profile]), $provider, $urls, $settings, $visitors, $record);
+    }
+
     public function player(string $slug, string $attempt, ShareProvider $provider, GameResultQuery $results, ShareUrlBuilder $urls, ProjectSettingsManager $settings, GameVisitorResolver $visitors, RecordGameInteractionAction $record): RedirectResponse
     {
         $found = $results->findPlayed($slug, $attempt);

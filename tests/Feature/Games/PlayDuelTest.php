@@ -24,10 +24,10 @@ beforeEach(function () {
     $this->draft = publishableGameDraft(2);
     $this->alex = User::factory()->persona()->create(['username' => 'alex']);
     $this->boss = User::factory()->persona()->create(['username' => 'jessica']);
-    $first = duelSetAnsweredBy($this->draft, 'Duel A', $this->alex, 1);
+    $this->first = duelSetAnsweredBy($this->draft, 'Duel A', $this->alex, 1);
     $bossSet = duelSetAnsweredBy($this->draft, 'Duel B', $this->boss, 2);
     $rematch = duelSetAnsweredBy($this->draft, 'Rematch', $this->alex, 1);
-    $this->step = addDuelStep($this->draft, "{$this->alex->id}:{$first->id},{$this->boss->id}:{$bossSet->id}", (string) $rematch->id);
+    $this->step = addDuelStep($this->draft, "{$this->alex->id}:{$this->first->id},{$this->boss->id}:{$bossSet->id}", (string) $rematch->id);
     $this->version = liveDuelGame($this->draft);
 });
 
@@ -127,6 +127,17 @@ it('promises no more rematches than the rival has sets for', function () {
 
     fightOnPage(playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight'), 0)
         ->assertSeeHtml('1 rematch left');
+});
+
+it('shows the title a fight won on its set, shared through the buttons the step chose', function () {
+    changeDuelSettings($this->version, ['settings' => [...$this->version->read()->toArray()['flow']['steps'][3]['settings'], 'share_buttons' => 'link,x']]);
+
+    fightOnPage(playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight'), 2)
+        ->assertSeeHtml('data-testid="game-duel-title-card"')
+        ->assertSeeHtml('data-testid="game-duel-title-name">Oracle<')
+        ->assertSeeHtml(e(route('games.duel-share', ['slug' => $this->draft['game']->slug, 'version' => 1, 'set' => $this->first->id, 'profile' => 'oracle', 'provider' => 'x'])))
+        ->assertSeeHtml('data-testid="game-share-copy"')
+        ->assertDontSeeHtml('data-testid="game-share-facebook"');
 });
 
 it('ends the ladder when the boss falls, and goes on from it', function () {

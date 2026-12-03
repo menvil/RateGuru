@@ -5,6 +5,7 @@ namespace App\Support\Games\Duel;
 use App\Enums\GameAnswerOutcome;
 use App\Enums\GameDuelPhase;
 use App\Enums\GameDuelStatus;
+use App\Enums\ShareProvider;
 use App\Models\GameAttempt;
 use App\Models\GameDuel;
 use App\Models\User;
@@ -13,8 +14,11 @@ use App\Support\Games\Play\GamePlayView;
 use App\Support\Games\Play\GameVisitor;
 use App\Support\Games\Snapshot\GameVersionSnapshot;
 use App\Support\Games\Snapshot\SnapshotDuel;
+use App\Support\Games\Snapshot\SnapshotDuelSet;
 use App\Support\Games\Snapshot\SnapshotRound;
 use App\Support\Games\Snapshot\SnapshotStep;
+use App\Support\Sharing\ShareMetadata;
+use App\Support\Sharing\ShareUrlBuilder;
 use Illuminate\Support\Collection;
 
 /**
@@ -61,9 +65,10 @@ final class DuelPlayView
      * @param  int|null  $gateAfter  the won fight the guest went on from to the gate: the gate stays open while it is the last fight
      * @param  array<string, mixed>|null  $signup  the sign-up a guest's save block is drawn from
      * @param  array<string, mixed>  $roundSettings  the game's own round settings — how a reveal moves on — which a fight's rounds follow
+     * @param  array{slug: string, version: int, title: string, site: string, preview: bool}  $sharing  what a title's sharing links to: the game, the version by its number (0 for a draft), its title and the site's name
      * @return array<string, mixed>|null
      */
-    public static function screen(GameVersionSnapshot $snapshot, SnapshotStep $step, GameAttempt $attempt, GameVisitor $visitor, string $locale, ?array $reveal, ?int $gateAfter, ?array $signup, array $roundSettings = []): ?array
+    public static function screen(GameVersionSnapshot $snapshot, SnapshotStep $step, GameAttempt $attempt, GameVisitor $visitor, string $locale, ?array $reveal, ?int $gateAfter, ?array $signup, array $roundSettings, array $sharing): ?array
     {
         $ladder = $snapshot->duel;
 
@@ -111,6 +116,7 @@ final class DuelPlayView
             'roundSettings' => $roundSettings,
             'fight' => $phase === GameDuelPhase::Round->value && $last !== null ? self::fight($ladder, $last, $rivals[$last->rung] ?? null, $reveal, $locale) : null,
             'outcome' => in_array($phase, ['won', 'lost', 'champion', 'gate'], true) && $last !== null ? self::outcome($ladder, $last) : null,
+            'title' => in_array($phase, ['won', 'lost', 'champion'], true) && $last !== null ? self::title($ladder, $last, $settings, $locale, $sharing) : null,
             'rematchesLeft' => $state->phase === GameDuelPhase::Lost ? $state->rematchesLeft : 0,
             'gateSkips' => DuelLadderState::mayStart($state, $settings),
             // The gate always holds the save block; the other screens show it where the save reminder is ticked.
@@ -230,6 +236,53 @@ final class DuelPlayView
         }
 
         return ['you' => $fight->player_matches, 'them' => $fight->target, 'rows' => $rows];
+    }
+
+    /**
+     * The title the fight just over won the player: the profile of its set
+     * for their matches, and its sharing — the buttons the step shows, each
+     * to the title's own page, through the site's address where a provider
+     * goes by it; straight to the provider in a preview or a draft.
+     *
+     * @param  array{slug: string, version: int, title: string, site: string, preview: bool}  $sharing
+     * @return array{name: string, description: string, icon: string|null, ways: list<string>, share: array{url: string, text: string, links: list<array{provider: string, label: string, url: string|null}>}}|null
+     */
+    private static function title(SnapshotDuel $ladder, GameDuel $fight, DuelStepSettings $settings, string $locale, array $sharing): ?array
+    {
+        $profile = $ladder->set($fight->set_key)?->profileFor($fight->player_matches);
+
+        if ($profile === null) {
+            return null;
+        }
+
+        $name = $profile->name->in($locale);
+        $route = ['slug' => $sharing['slug'], 'version' => $sharing['version'], 'set' => SnapshotDuelSet::idOf($fight->set_key), 'profile' => $profile->key];
+        $url = $sharing['version'] > 0 ? route('games.duel-result', $route) : route('games.play', ['slug' => $sharing['slug']]);
+        $text = strtr($profile->shareText->in($locale) !== '' ? $profile->shareText->in($locale) : __('games.play.share_default'), ['{profile}' => $name, '{game}' => $sharing['title']]);
+        $metadata = new ShareMetadata(title: $sharing['title'], shareText: $text, description: $text, url: $url, imageUrl: null, siteName: $sharing['site']);
+        $links = [];
+
+        foreach ([ShareProvider::X, ShareProvider::Facebook, ShareProvider::WhatsApp, ShareProvider::Telegram, ShareProvider::Email] as $provider) {
+            if (! in_array($provider->value, $settings->shareButtons, true) || ! config("share.providers.{$provider->value}.enabled", true)) {
+                continue;
+            }
+
+            $links[] = [
+                'provider' => $provider->value,
+                'label' => __('games.play.share_'.$provider->value),
+                'url' => ! $sharing['preview'] && $sharing['version'] > 0 && $provider->sharesThroughRedirect()
+                    ? route('games.duel-share', [...$route, 'provider' => $provider->value])
+                    : app(ShareUrlBuilder::class)->build($provider, $metadata),
+            ];
+        }
+
+        return [
+            'name' => $name,
+            'description' => $profile->description->in($locale),
+            'icon' => $profile->icon,
+            'ways' => $settings->shareButtons,
+            'share' => ['url' => $url, 'text' => $text, 'links' => $links],
+        ];
     }
 
     /** Whether a pick matched the round's frozen answer, in a round that scores. */

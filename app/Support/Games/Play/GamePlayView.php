@@ -106,7 +106,7 @@ final readonly class GamePlayView
             'round' => $step->type === GameFlowStepType::Game ? self::round($snapshot, $attempt, $reveal, $locale, $shape, $pictures) : null,
             'result' => $result,
             'signup' => self::signup($game, $step, $visitor, $snapshot),
-            'duel' => self::duel($game, $snapshot, $step, $attempt, $visitor, $locale, $reveal, $gateAfter),
+            'duel' => self::duel($game, $versionId, $snapshot, $step, $attempt, $visitor, $locale, $reveal, $gateAfter, $preview),
             'onward' => self::onward($game, $step, $shown, $snapshot, $attempt, $visitor, $preview),
             'preview' => $preview,
             'authenticated' => ! $visitor->isAnonymous(),
@@ -229,7 +229,7 @@ final readonly class GamePlayView
      * @param  array<string, mixed>|null  $reveal
      * @return array<string, mixed>|null
      */
-    private static function duel(Game $game, GameVersionSnapshot $snapshot, SnapshotStep $step, ?GameAttempt $attempt, GameVisitor $visitor, string $locale, ?array $reveal, ?int $gateAfter): ?array
+    private static function duel(Game $game, int $versionId, GameVersionSnapshot $snapshot, SnapshotStep $step, ?GameAttempt $attempt, GameVisitor $visitor, string $locale, ?array $reveal, ?int $gateAfter, bool $preview): ?array
     {
         if ($attempt === null || ! $attempt->isCompleted() || $snapshot->duel === null) {
             return null;
@@ -241,8 +241,15 @@ final readonly class GamePlayView
                 'providers' => app(SocialProviderAvailability::class)->available(),
             ];
             $gameStep = GameFlowRunner::ofType($snapshot->flowSteps(), GameFlowStepType::Game);
+            $sharing = [
+                'slug' => $game->slug,
+                'version' => (int) $game->versions()->whereKey($versionId)->value('number'),
+                'title' => $snapshot->title->in($locale),
+                'site' => app(ProjectSettingsManager::class)->current()->siteName(),
+                'preview' => $preview,
+            ];
 
-            return DuelPlayView::screen($snapshot, $step, $attempt, $visitor, $locale, $reveal, $gateAfter, $signup, $gameStep !== null ? $gameStep->settings : []);
+            return DuelPlayView::screen($snapshot, $step, $attempt, $visitor, $locale, $reveal, $gateAfter, $signup, $gameStep !== null ? $gameStep->settings : [], $sharing);
         }
 
         // The Duel stands right after the result (GameFlowValidator), shown by audience alone.

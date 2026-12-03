@@ -588,6 +588,14 @@ profile's instead. Every played result's provider links go through its
 attempt's address, `/games/{slug}/r/{attempt}/share/{provider}`, so the share
 is counted on the attempt; a guest's still shares the profile's page.
 
+A fight of a Duel won or lost wins the player a title: the profile of the
+fight's set for their matches, shown with the buttons the Duel step chose and
+shared as the title's own page, `/games/{slug}/v{n}/d/{set}/{profile}` — one
+of the version's frozen Duel sets, by its id — its providers through
+`/games/{slug}/v{n}/d/{set}/{profile}/share/{provider}`, counted on the way
+(`GameResultQuery::findDuel()`). A preview, or a draft, shares straight to
+the provider.
+
 Content's live preview plays the round on screen before it is saved. Each
 draw of the tab hands the draft to `GamePreviewDrafts`, in the cache for 30
 minutes under a stamp made from the draft itself and the administrator's id;

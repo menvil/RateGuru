@@ -86,6 +86,17 @@ final readonly class SnapshotDuelSet
         return $this->persona($userId)?->matches($this->rounds);
     }
 
+    public function profile(string $key): ?SnapshotProfile
+    {
+        foreach ($this->profiles as $profile) {
+            if ($profile->key === $key) {
+                return $profile;
+            }
+        }
+
+        return null;
+    }
+
     /** The title a player with this many matches wins on the set. */
     public function profileFor(int $matches): ?SnapshotProfile
     {

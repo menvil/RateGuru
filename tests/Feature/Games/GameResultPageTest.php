@@ -132,3 +132,24 @@ it('counts nothing a provider cannot take', function () {
 
     expect(GameEvent::query()->where('type', GameEventType::ShareClicked)->exists())->toBeFalse();
 });
+
+it('shows a title won in a Duel on a page of its own, and counts its share on the way', function () {
+    $persona = User::factory()->persona()->create();
+    $set = duelSetAnsweredBy($this->draft, 'Duel A', $persona, 1);
+    addDuelStep($this->draft, "{$persona->id}:{$set->id}");
+    frozenDuelVersion($this->draft, 2);
+
+    $this->get("/games/{$this->slug}/v2/d/{$set->id}/oracle")
+        ->assertOk()
+        ->assertSee('Oracle')
+        ->assertSee('Play the game');
+    // Only a set the version's Duel plays, and only a profile it has.
+    $this->get("/games/{$this->slug}/v1/d/{$set->id}/oracle")->assertNotFound();
+    $this->get("/games/{$this->slug}/v2/d/{$set->id}/nobody")->assertNotFound();
+
+    $response = $this->get("/games/{$this->slug}/v2/d/{$set->id}/oracle/share/x");
+
+    $response->assertRedirect();
+    expect($response->headers->get('Location'))->toContain(urlencode(route('games.duel-result', ['slug' => $this->slug, 'version' => 2, 'set' => $set->id, 'profile' => 'oracle'])))
+        ->and(GameEvent::query()->where('type', GameEventType::ShareClicked)->value('provider'))->toBe('x');
+});
