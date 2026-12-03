@@ -6,6 +6,7 @@ use App\Support\Games\Play\StepText;
 use App\Support\Games\Snapshot\LocalizedText;
 use App\Support\Games\Snapshot\SnapshotStep;
 use App\Support\Locale\IsolatedTranslation;
+use Closure;
 
 /**
  * A Duel step's texts in the player's language: what the administrator wrote
@@ -24,14 +25,14 @@ final readonly class DuelTexts
     /**
      * @param  int  $count  the ladder's rivals
      * @param  int  $wins  the fights the player won
-     * @param  int|null  $percent  the share of players the game's result beats, where it is worth saying
+     * @param  (Closure(): ?int)|null  $betterThan  the share of players the game's result beats, where it is worth saying — read only for a text that says it
      */
     public function __construct(
         private SnapshotStep $step,
         private string $locale,
         private int $count,
         private int $wins,
-        private ?int $percent = null,
+        private ?Closure $betterThan = null,
     ) {}
 
     /** The text by its key, about this rival and its target where it speaks of one. */
@@ -40,12 +41,15 @@ final readonly class DuelTexts
         $written = $this->step->text($key, $this->locale);
         $untouched = DuelDefaultTexts::untouched($this->step->texts[$key] ?? LocalizedText::of([]), $key, $this->locale);
 
-        if (trim($written) !== '' && ! $untouched && ($this->percent !== null || ! str_contains($written, '{percent}'))) {
+        // The share of players is read only for a text written to say it.
+        $percent = ! $untouched && str_contains($written, '{percent}') && $this->betterThan !== null ? ($this->betterThan)() : null;
+
+        if (trim($written) !== '' && ! $untouched && ($percent !== null || ! str_contains($written, '{percent}'))) {
             return StepText::written($written, ['{rival}' => $rival], [
                 '{target}' => (string) $target,
                 '{count}' => (string) $this->count,
                 '{wins}' => (string) $this->wins,
-                '{percent}' => (string) $this->percent,
+                '{percent}' => (string) $percent,
             ]);
         }
 

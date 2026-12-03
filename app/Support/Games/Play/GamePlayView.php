@@ -38,6 +38,7 @@ use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Sharing\ShareMetadata;
 use App\Support\Translations\TranslatableField;
 use App\Support\Urls\DisplayHost;
+use Closure;
 use Illuminate\Support\HtmlString;
 
 /**
@@ -95,6 +96,13 @@ final readonly class GamePlayView
         }
 
         $result = $attempt !== null && $attempt->status === GameAttemptStatus::Completed ? self::result($game, $versionId, $snapshot, $attempt, $visitor, $locale, $preview) : null;
+        // The share of players the result beats: read only where it is said — the result card, or a Duel text with {percent}.
+        $betterThan = fn (): ?int => $result !== null ? self::betterThan($versionId, $snapshot, $result['matches']) : null;
+
+        if ($result !== null && $step->type === GameFlowStepType::FullResult) {
+            $result['betterThan'] = $betterThan();
+        }
+
         $shown = self::texts($step, $locale, $result, $title);
 
         return new self('step', $title, [
@@ -107,7 +115,7 @@ final readonly class GamePlayView
             'round' => $step->type === GameFlowStepType::Game ? self::round($snapshot, $attempt, $reveal, $locale, $shape, $pictures) : null,
             'result' => $result,
             'signup' => self::signup($game, $step, $visitor, $snapshot),
-            'duel' => self::duel($game, $versionId, $snapshot, $step, $attempt, $visitor, $locale, $reveal, $gateAfter, $preview),
+            'duel' => self::duel($game, $versionId, $snapshot, $step, $attempt, $visitor, $locale, $reveal, $gateAfter, $preview, $betterThan),
             'onward' => self::onward($game, $step, $shown, $snapshot, $attempt, $visitor, $preview),
             'preview' => $preview,
             'authenticated' => ! $visitor->isAnonymous(),
@@ -238,7 +246,10 @@ final readonly class GamePlayView
      * @param  array<string, mixed>|null  $reveal
      * @return array<string, mixed>|null
      */
-    private static function duel(Game $game, int $versionId, GameVersionSnapshot $snapshot, SnapshotStep $step, ?GameAttempt $attempt, GameVisitor $visitor, string $locale, ?array $reveal, ?int $gateAfter, bool $preview): ?array
+    /**
+     * @param  Closure(): ?int  $betterThan
+     */
+    private static function duel(Game $game, int $versionId, GameVersionSnapshot $snapshot, SnapshotStep $step, ?GameAttempt $attempt, GameVisitor $visitor, string $locale, ?array $reveal, ?int $gateAfter, bool $preview, Closure $betterThan): ?array
     {
         if ($attempt === null || ! $attempt->isCompleted() || $snapshot->duel === null) {
             return null;
@@ -258,8 +269,6 @@ final readonly class GamePlayView
                 'site' => app(ProjectSettingsManager::class)->current()->siteName(),
                 'preview' => $preview,
             ];
-
-            $betterThan = fn (): ?int => $attempt->matches !== null ? self::betterThan($versionId, $snapshot, (int) $attempt->matches) : null;
 
             return DuelPlayView::screen($snapshot, $step, $attempt, $visitor, $locale, $reveal, $gateAfter, $signup, $gameStep !== null ? $gameStep->settings : [], $sharing, $betterThan);
         }
@@ -480,8 +489,6 @@ final readonly class GamePlayView
             ],
             // Signed up or in from this attempt: the name is on the card now.
             'named' => $player !== null && $attempt->account_outcome !== null ? $player : null,
-            // Better than N% of players, where it is worth saying; a draft's preview has no players to compare with.
-            'betterThan' => self::betterThan($versionId, $snapshot, (int) ($attempt->matches ?? $result->matches)),
         ];
     }
 

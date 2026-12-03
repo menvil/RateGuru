@@ -3,6 +3,7 @@
 use App\Enums\GameDuelGateMode;
 use App\Enums\GameEventType;
 use App\Livewire\Games\PlayGame;
+use App\Models\GameAttempt;
 use App\Models\GameDuel;
 use App\Models\GameEvent;
 use App\Models\GameVersion;
@@ -221,6 +222,18 @@ it('puts the share of players beaten in the gate\'s own title, and gives way to 
         ->call('fight')
         ->assertSeeHtml('Save your run before <bdi>@jessica</bdi>')
         ->assertDontSeeHtml('{percent}');
+});
+
+it('puts the share of players beaten into any of the Duel\'s texts once there is one', function () {
+    $settings = $this->version->read()->toArray()['flow']['steps'][3];
+    changeDuelSettings($this->version, ['texts' => [...$settings['texts'], 'win_title' => ['en' => 'Better than {percent}% of players']]]);
+
+    foreach (range(1, 10) as $player) {
+        GameAttempt::factory()->completed(0)->create(['version_id' => $this->version->id]);
+    }
+
+    fightOnPage(playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight'), 2)
+        ->assertSeeHtml('Better than 90% of players');
 });
 
 it('passes the Duel by when the result goes on without its challenge', function () {

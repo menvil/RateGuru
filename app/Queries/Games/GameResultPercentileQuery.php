@@ -4,8 +4,10 @@ namespace App\Queries\Games;
 
 use App\Enums\GameAttemptStatus;
 use App\Enums\UserRole;
+use App\Models\AccountBrowser;
 use App\Models\GameAttempt;
 use App\Models\GameVersion;
+use App\Models\User;
 use App\Support\Games\Snapshot\GameVersionSnapshot;
 use App\Support\Games\Snapshot\SnapshotPersona;
 use Illuminate\Database\Eloquent\Builder;
@@ -14,16 +16,18 @@ use Illuminate\Support\Facades\Cache;
 /**
  * How many players a result beats, as "better than N%": the version's
  * Personas on its main set, as frozen with it, and every person who
- * completed the game on that same main set in any of its versions — each
- * person once, at their best, the player among them; staff and Personas
- * who played are left out. A person is an account, or a guest's browser
- * while their attempts are no account's.
+ * completed the game on that same main set in any of its versions with as
+ * many scoring rounds — so every result counts out of the same — each
+ * person once, at their best, the player among them. Only players count:
+ * accounts with the player role, and guests' browsers no account has
+ * signed in on, so nobody counts twice.
  *
  * Said only when it is worth saying: with at least ten results to compare
- * against, and the player ahead of more than half of them. Counted without
- * reading each person's attempts: a person the result beats is one with no
- * attempt as good, so the beaten are everyone less those who reached it.
- * A version's figures are kept for ten minutes per result.
+ * against, and the player ahead of more than half of them — never all of
+ * them, as the player is one of the players. Counted without reading each
+ * person's attempts: a person the result beats is one with no attempt as
+ * good, so the beaten are everyone less those who reached it. A version's
+ * figures are kept for ten minutes per result.
  */
 final class GameResultPercentileQuery
 {
@@ -41,15 +45,17 @@ final class GameResultPercentileQuery
             fn (): array => $this->count($version, $snapshot, $matches),
         );
 
-        return $total >= self::FEWEST && $beaten * 2 > $total ? intdiv($beaten * 100, $total) : null;
+        // A result shown to someone who isn't counted — staff, a preview — still can't beat everyone.
+        return $total >= self::FEWEST && $beaten * 2 > $total ? min(99, intdiv($beaten * 100, $total)) : null;
     }
 
     /** @return array{0: int, 1: int} the results beaten, and all of them */
     private function count(GameVersion $version, GameVersionSnapshot $snapshot, int $matches): array
     {
         $personas = array_map(fn (SnapshotPersona $persona): int => $persona->matches($snapshot->rounds), $snapshot->personas);
-        $everyone = $this->people($this->played($version));
-        $reached = $this->people($this->played($version)->where('matches', '>=', $matches));
+        $versions = $this->comparable($version, $snapshot);
+        $everyone = $this->people($this->played($versions));
+        $reached = $this->people($this->played($versions)->where('matches', '>=', $matches));
 
         return [
             $everyone - $reached + count(array_filter($personas, fn (int $theirs): bool => $theirs < $matches)),
@@ -59,31 +65,46 @@ final class GameResultPercentileQuery
 
     /**
      * The completed attempts of the game on the version's main set, in any of
-     * its versions, by players — no staff, no Persona.
+     * its versions with as many scoring rounds as this one.
      *
+     * @param  list<int>  $versionIds
      * @return Builder<GameAttempt>
      */
-    private function played(GameVersion $version): Builder
+    private function played(array $versionIds): Builder
     {
-        $versions = GameVersion::query()->where('game_id', $version->game_id)->where('content_set_id', $version->content_set_id)->select('id');
-
         return GameAttempt::query()
-            ->whereIn('version_id', $versions)
+            ->whereIn('version_id', $versionIds)
             ->where('status', GameAttemptStatus::Completed)
-            ->whereNotNull('matches')
-            ->where(fn (Builder $player) => $player->whereNull('user_id')->orWhereHas('user', fn (Builder $user) => $user
-                ->whereNull('role')
-                ->orWhereNotIn('role', [UserRole::Persona->value, UserRole::Moderator->value, UserRole::Admin->value])));
+            ->whereNotNull('matches');
     }
 
     /**
-     * The people behind these attempts: the accounts, and the guests' browsers.
+     * The versions whose results compare with this one's: the same main set,
+     * as many scoring rounds.
+     *
+     * @return list<int>
+     */
+    private function comparable(GameVersion $version, GameVersionSnapshot $snapshot): array
+    {
+        return GameVersion::query()
+            ->where('game_id', $version->game_id)
+            ->where('content_set_id', $version->content_set_id)
+            ->get()
+            ->filter(fn (GameVersion $other): bool => (int) $other->id === (int) $version->id || $other->read()->scoredRoundCount() === $snapshot->scoredRoundCount())
+            ->map(fn (GameVersion $other): int => (int) $other->id)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * The players behind these attempts: accounts with the player role, and
+     * guests' browsers no account has signed in on.
      *
      * @param  Builder<GameAttempt>  $attempts
      */
     private function people(Builder $attempts): int
     {
-        return (clone $attempts)->whereNotNull('user_id')->distinct()->count('user_id')
-            + (clone $attempts)->whereNull('user_id')->distinct()->count('visitor_hash');
+        return (clone $attempts)->whereIn('user_id', User::query()->select('id')->where('role', UserRole::User->value))->distinct()->count('user_id')
+            + (clone $attempts)->whereNull('user_id')->whereNotIn('visitor_hash', AccountBrowser::query()->select('visitor_hash'))->distinct()->count('visitor_hash');
     }
 }

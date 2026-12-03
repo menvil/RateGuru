@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Models\AccountBrowser;
 use App\Models\GameAttempt;
 use App\Models\GameRoundPersonaPick;
 use App\Models\GameVersion;
@@ -80,4 +81,41 @@ it('shows the share on the result card, the player\'s own result among the playe
     // Eleven people with the player: ten beaten.
     playToResult($this->draft['game']->slug, 2)
         ->assertSeeHtml('data-testid="game-better-than">Better than 90% of players<');
+});
+
+it('counts a guest\'s browser an account signed in on only as that account', function () {
+    playedBy($this->version, array_fill(0, 9, 0));
+    $member = User::factory()->create();
+    AccountBrowser::factory()->create(['user_id' => $member->id, 'visitor_hash' => str_repeat('b', 64)]);
+    // The same person: once as a guest in that browser, once signed in.
+    playedBy($this->version, [0], ['visitor_hash' => str_repeat('b', 64)]);
+    playedBy($this->version, [2], ['user_id' => $member->id]);
+
+    // Ten people: nine at 0 and the member, at their best 2.
+    expect(betterThan($this->version, 2))->toBe(90);
+});
+
+it('compares only versions with as many scoring rounds, and never says better than everyone', function () {
+    playedBy($this->version, array_fill(0, 10, 0));
+    $longer = GameVersion::factory()->create([
+        'game_id' => $this->draft['game']->id,
+        'number' => 2,
+        'content_set_id' => $this->draft['set']->id,
+        'flow_id' => $this->draft['flow']->id,
+        'snapshot' => [...$this->version->read()->toArray(), 'rounds' => [...$this->version->read()->toArray()['rounds'], ...$this->version->read()->toArray()['rounds']]],
+    ]);
+    playedBy($longer, array_fill(0, 10, 4));
+
+    // A result shown to nobody counted — staff, a preview — beats all ten here, and is said as 99%.
+    expect(betterThan($this->version, 2))->toBe(99);
+});
+
+it('hides the share where the result hides its score', function () {
+    playedBy($this->version, array_fill(0, 10, 0));
+    $this->draft['flow']->steps()->where('type', 'full_result')->first()->forceFill(['settings' => [...$this->draft['flow']->steps()->where('type', 'full_result')->first()->settings, 'show_score' => false]])->save();
+    $hidden = liveGame($this->draft);
+    playedBy($hidden, array_fill(0, 10, 0));
+
+    playToResult($this->draft['game']->slug, 2)
+        ->assertDontSeeHtml('data-testid="game-better-than"');
 });

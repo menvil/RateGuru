@@ -67,7 +67,7 @@ final class DuelPlayView
      * @param  array<string, mixed>|null  $signup  the sign-up a guest's save block is drawn from
      * @param  array<string, mixed>  $roundSettings  the game's own round settings — how a reveal moves on — which a fight's rounds follow
      * @param  Closure(): array{slug: string, version: int, title: string, site: string, preview: bool}  $sharing  what a title's sharing links to — the game, the version by its number (0 for a draft), its title and the site's name — read only once a title is shown
-     * @param  (Closure(): ?int)|null  $betterThan  the share of players the game's result beats, for the gate's {percent} — read only on the gate
+     * @param  (Closure(): ?int)|null  $betterThan  the share of players the game's result beats, for a text's {percent} — read only where a text says it
      * @return array<string, mixed>|null
      */
     public static function screen(GameVersionSnapshot $snapshot, SnapshotStep $step, GameAttempt $attempt, GameVisitor $visitor, string $locale, ?array $reveal, ?int $gateAfter, ?array $signup, array $roundSettings, Closure $sharing, ?Closure $betterThan = null): ?array
@@ -93,7 +93,7 @@ final class DuelPlayView
             $gateAfter !== null && $last !== null && $gateAfter === (int) $last->id && $state->gated => 'gate',
             default => $state->phase->value,
         };
-        $texts = new DuelTexts($step, $locale, count($ladder->rungs), $wins, $phase === 'gate' && $betterThan !== null ? $betterThan() : null);
+        $texts = new DuelTexts($step, $locale, count($ladder->rungs), $wins, $betterThan);
         // The rival of the fight under way or just over — the first before any — and the one after it.
         $rival = $rivals[$last->rung ?? 0] ?? null;
         $next = $state->next !== null ? ($rivals[$state->next] ?? null) : null;
