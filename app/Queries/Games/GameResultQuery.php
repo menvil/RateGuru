@@ -9,8 +9,10 @@ use App\Models\GameAttempt;
 use App\Models\GameVersion;
 use App\Models\MediaAsset;
 use App\Support\Games\Play\PlayerHandle;
+use App\Support\Games\Snapshot\GameVersionSnapshot;
 use App\Support\Games\Snapshot\SnapshotDuelSet;
 use App\Support\Games\Snapshot\SnapshotProfile;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -30,22 +32,7 @@ final class GameResultQuery
      */
     public function find(string $slug, int $versionNumber, string $profileKey): ?array
     {
-        $game = Game::query()->where('slug', $slug)->where('status', '!=', GameStatus::Draft)->first();
-        $version = $game?->versions()->where('number', $versionNumber)->first();
-        $profile = $version?->read()->profile($profileKey);
-
-        if ($game === null || $version === null || $profile === null) {
-            return null;
-        }
-
-        $imageId = $profile->shareAssetId ?? $version->read()->coverAssetId;
-
-        return [
-            'game' => $game,
-            'version' => $version,
-            'profile' => $profile,
-            'image' => $imageId !== null ? MediaAsset::query()->with('variants')->find($imageId) : null,
-        ];
+        return $this->found($slug, $versionNumber, fn (GameVersionSnapshot $snapshot): ?SnapshotProfile => $snapshot->profile($profileKey));
     }
 
     /**
@@ -57,10 +44,23 @@ final class GameResultQuery
      */
     public function findDuel(string $slug, int $versionNumber, int $setId, string $profileKey): ?array
     {
+        return $this->found($slug, $versionNumber, fn (GameVersionSnapshot $snapshot): ?SnapshotProfile => $snapshot->duel?->set(SnapshotDuelSet::keyOf($setId))?->profile($profileKey));
+    }
+
+    /**
+     * A version's profile, as the given lookup picks it from the version's
+     * snapshot, with its picture: the profile's share image, or the game's
+     * cover. None of a draft game.
+     *
+     * @param  Closure(GameVersionSnapshot): ?SnapshotProfile  $pick
+     * @return array{game: Game, version: GameVersion, profile: SnapshotProfile, image: ?MediaAsset}|null
+     */
+    private function found(string $slug, int $versionNumber, Closure $pick): ?array
+    {
         $game = Game::query()->where('slug', $slug)->where('status', '!=', GameStatus::Draft)->first();
         $version = $game?->versions()->where('number', $versionNumber)->first();
         $snapshot = $version?->read();
-        $profile = $snapshot?->duel?->set(SnapshotDuelSet::keyOf($setId))?->profile($profileKey);
+        $profile = $snapshot !== null ? $pick($snapshot) : null;
 
         if ($game === null || $version === null || $snapshot === null || $profile === null) {
             return null;

@@ -88,13 +88,7 @@ final readonly class SnapshotDuelSet
 
     public function profile(string $key): ?SnapshotProfile
     {
-        foreach ($this->profiles as $profile) {
-            if ($profile->key === $key) {
-                return $profile;
-            }
-        }
-
-        return null;
+        return SnapshotProfile::find($this->profiles, $key);
     }
 
     /** The title a player with this many matches wins on the set. */

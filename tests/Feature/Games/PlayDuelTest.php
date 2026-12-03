@@ -137,7 +137,13 @@ it('shows the title a fight won on its set, shared through the buttons the step 
         ->assertSeeHtml('data-testid="game-duel-title-name">Oracle<')
         ->assertSeeHtml(e(route('games.duel-share', ['slug' => $this->draft['game']->slug, 'version' => 1, 'set' => $this->first->id, 'profile' => 'oracle', 'provider' => 'x'])))
         ->assertSeeHtml('data-testid="game-share-copy"')
-        ->assertDontSeeHtml('data-testid="game-share-facebook"');
+        ->assertSeeHtml("\$wire.sharedTitle('copy_link')")
+        ->assertDontSeeHtml('data-testid="game-share-facebook"')
+        ->call('sharedTitle', 'copy_link');
+
+    // A title shared is not the play's share: no Shared milestone, no share of the result.
+    expect(GameEvent::query()->where('type', GameEventType::TitleShared)->value('provider'))->toBe('copy_link')
+        ->and(GameEvent::query()->where('type', GameEventType::ShareClicked)->exists())->toBeFalse();
 });
 
 it('ends the ladder when the boss falls, and goes on from it', function () {

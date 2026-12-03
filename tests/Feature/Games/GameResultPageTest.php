@@ -150,6 +150,8 @@ it('shows a title won in a Duel on a page of its own, and counts its share on th
     $response = $this->get("/games/{$this->slug}/v2/d/{$set->id}/oracle/share/x");
 
     $response->assertRedirect();
+    // A title's share, never the result's.
     expect($response->headers->get('Location'))->toContain(urlencode(route('games.duel-result', ['slug' => $this->slug, 'version' => 2, 'set' => $set->id, 'profile' => 'oracle'])))
-        ->and(GameEvent::query()->where('type', GameEventType::ShareClicked)->value('provider'))->toBe('x');
+        ->and(GameEvent::query()->where('type', GameEventType::TitleShared)->value('provider'))->toBe('x')
+        ->and(GameEvent::query()->where('type', GameEventType::ShareClicked)->exists())->toBeFalse();
 });

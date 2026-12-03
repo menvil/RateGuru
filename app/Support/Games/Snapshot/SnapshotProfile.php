@@ -16,6 +16,22 @@ final readonly class SnapshotProfile
         public ?int $shareAssetId,
     ) {}
 
+    /**
+     * The profile with this key among a set's profiles.
+     *
+     * @param  list<self>  $profiles
+     */
+    public static function find(array $profiles, string $key): ?self
+    {
+        foreach ($profiles as $profile) {
+            if ($profile->key === $key) {
+                return $profile;
+            }
+        }
+
+        return null;
+    }
+
     /** @param  array<string, mixed>  $data */
     public static function fromArray(array $data): self
     {

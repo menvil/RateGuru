@@ -11,6 +11,7 @@ use App\Models\GameAttempt;
 use App\Models\GameVersion;
 use App\Models\MediaAsset;
 use App\Queries\Games\GameResultQuery;
+use App\Support\Games\Play\GameShare;
 use App\Support\Games\Play\GameVisitorResolver;
 use App\Support\Games\Snapshot\SnapshotProfile;
 use App\Support\Settings\ProjectSettingsManager;
@@ -24,7 +25,9 @@ use Illuminate\Http\RedirectResponse;
  * provider's share page with the result's address and text: the profile's
  * page, or the player's own result while it names them. A share made from a
  * played result is counted on the attempt that earned it, guest's or not, so
- * Analytics sees it; one the provider cannot take is not counted at all.
+ * Analytics sees it; a title a Duel's fight won is counted as a title shared,
+ * never as the result's share; one the provider cannot take is not counted
+ * at all.
  */
 class ShareGameResultController extends Controller
 {
@@ -41,7 +44,7 @@ class ShareGameResultController extends Controller
         $found = $results->findDuel($slug, (int) $version, (int) $set, $profile);
         abort_if($found === null, 404);
 
-        return $this->share($found, null, route('games.duel-result', ['slug' => $slug, 'version' => (int) $version, 'set' => (int) $set, 'profile' => $profile]), $provider, $urls, $settings, $visitors, $record);
+        return $this->share($found, null, route('games.duel-result', ['slug' => $slug, 'version' => (int) $version, 'set' => (int) $set, 'profile' => $profile]), $provider, $urls, $settings, $visitors, $record, GameEventType::TitleShared);
     }
 
     public function player(string $slug, string $attempt, ShareProvider $provider, GameResultQuery $results, ShareUrlBuilder $urls, ProjectSettingsManager $settings, GameVisitorResolver $visitors, RecordGameInteractionAction $record): RedirectResponse
@@ -57,19 +60,18 @@ class ShareGameResultController extends Controller
     }
 
     /** @param  array{game: Game, version: GameVersion, profile: SnapshotProfile, image: ?MediaAsset}  $found */
-    private function share(array $found, ?GameAttempt $attempt, string $url, ShareProvider $provider, ShareUrlBuilder $urls, ProjectSettingsManager $settings, GameVisitorResolver $visitors, RecordGameInteractionAction $record): RedirectResponse
+    private function share(array $found, ?GameAttempt $attempt, string $url, ShareProvider $provider, ShareUrlBuilder $urls, ProjectSettingsManager $settings, GameVisitorResolver $visitors, RecordGameInteractionAction $record, GameEventType $counted = GameEventType::ShareClicked): RedirectResponse
     {
         abort_unless($provider->sharesThroughRedirect() && config("share.providers.{$provider->value}.enabled", true), 404);
 
         $locale = app()->getLocale();
         $title = $found['version']->read()->title->in($locale);
-        $name = $found['profile']->name->in($locale);
-        $text = strtr($found['profile']->shareText->in($locale) !== '' ? $found['profile']->shareText->in($locale) : __('games.play.share_default'), ['{profile}' => $name, '{game}' => $title]);
+        $text = GameShare::text($found['profile'], $locale, $title);
 
         $target = $urls->build($provider, new ShareMetadata(title: $title, shareText: $text, description: $text, url: $url, imageUrl: null, siteName: $settings->current()->siteName()));
         abort_if($target === null, 404);
 
-        $record->handle(GameEventType::ShareClicked, $found['game'], $visitors->resolve(), $attempt, (int) $found['version']->id, $provider->value);
+        $record->handle($counted, $found['game'], $visitors->resolve(), $attempt, (int) $found['version']->id, $provider->value);
 
         return redirect()->away($target);
     }

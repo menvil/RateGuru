@@ -77,14 +77,15 @@
                 </div>
                 @if ($duel['title'] !== null)
                     {{-- The title the fight won on its set, to share. --}}
-                    <section class="rg-game__card rg-game__card--center rg-game__duel-title" data-testid="game-duel-title-card">
+                    <section class="rg-game__card rg-game__card--center" data-testid="game-duel-title-card">
+                        <span class="rg-game__tile" aria-hidden="true"><x-ui.icon :name="$duel['title']['icon'] !== '' ? $duel['title']['icon'] : 'award'" class="size-6" /></span>
                         <p class="rg-game__eyebrow">{{ __('games.play.your_result') }}</p>
                         <p class="rg-game__title rg-game__title--sm" {{ \App\Support\Locale\WrittenText::dir($duel['title']['name']) }} data-testid="game-duel-title-name">{{ $duel['title']['name'] }}</p>
                         @if ($duel['title']['description'] !== '')
                             <p class="rg-game__note" {{ \App\Support\Locale\WrittenText::dir($duel['title']['description']) }}>{{ $duel['title']['description'] }}</p>
                         @endif
                         @if ($duel['title']['ways'] !== [])
-                            @include('livewire.games.steps.share-buttons', ['share' => $duel['title']['share'], 'ways' => $duel['title']['ways']])
+                            @include('livewire.games.steps.share-buttons', ['share' => $duel['title']['share'], 'ways' => $duel['title']['ways'], 'counter' => 'sharedTitle'])
                         @endif
                     </section>
                 @endif
