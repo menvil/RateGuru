@@ -97,7 +97,7 @@
 
         @if ($duel['save'] !== null)
             {{-- The gate's own title and line head the screen: its save block needs none of its own. --}}
-            @include('livewire.games.steps.duel.save', ['save' => $duel['save'], 'title' => $duel['phase'] === 'gate' ? null : $texts['save_title'], 'text' => $duel['phase'] === 'gate' ? null : $texts['save_text'], 'stepKey' => $data['stepKey']])
+            @include('livewire.games.steps.duel.save', ['save' => $duel['save'], 'title' => $duel['phase'] === 'gate' ? null : $texts['save_title'], 'text' => $duel['phase'] === 'gate' ? null : $texts['save_text'], 'stepKey' => $data['stepKey'], 'preview' => $data['preview']])
         @endif
 
         <div class="rg-game__actions rg-game__actions--stack">

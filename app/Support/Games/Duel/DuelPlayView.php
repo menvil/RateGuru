@@ -72,7 +72,8 @@ final class DuelPlayView
         }
 
         $settings = DuelStepSettings::of($step->settings);
-        $fights = $attempt->duels()->with('answers')->get();
+        // A preview's attempt is never saved: its fights come along with it.
+        $fights = $attempt->exists ? $attempt->duels()->with('answers')->get() : $attempt->duels;
         $state = DuelLadderState::ofAttempt($ladder, $settings, $fights, $attempt, $visitor);
         $hasAccount = DuelLadderState::hasAccount($attempt, $visitor);
         $wins = $fights->filter(fn (GameDuel $fight): bool => $fight->status === GameDuelStatus::Won)->count();

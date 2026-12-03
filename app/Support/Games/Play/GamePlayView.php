@@ -106,7 +106,7 @@ final readonly class GamePlayView
             'round' => $step->type === GameFlowStepType::Game ? self::round($snapshot, $attempt, $reveal, $locale, $shape, $pictures) : null,
             'result' => $result,
             'signup' => self::signup($game, $step, $visitor, $snapshot),
-            'duel' => self::duel($game, $snapshot, $step, $attempt, $visitor, $locale, $reveal, $gateAfter, $preview),
+            'duel' => self::duel($game, $snapshot, $step, $attempt, $visitor, $locale, $reveal, $gateAfter),
             'onward' => self::onward($game, $step, $shown, $snapshot, $attempt, $visitor, $preview),
             'preview' => $preview,
             'authenticated' => ! $visitor->isAnonymous(),
@@ -223,15 +223,15 @@ final readonly class GamePlayView
 
     /**
      * A Duel's part of the step: its challenge on the result while the
-     * player can take it up, or the Duel's own screen. A preview, whose
-     * attempt is never saved, draws neither.
+     * player can take it up, or the Duel's own screen — a preview's from the
+     * fights it keeps in memory.
      *
      * @param  array<string, mixed>|null  $reveal
      * @return array<string, mixed>|null
      */
-    private static function duel(Game $game, GameVersionSnapshot $snapshot, SnapshotStep $step, ?GameAttempt $attempt, GameVisitor $visitor, string $locale, ?array $reveal, ?int $gateAfter, bool $preview): ?array
+    private static function duel(Game $game, GameVersionSnapshot $snapshot, SnapshotStep $step, ?GameAttempt $attempt, GameVisitor $visitor, string $locale, ?array $reveal, ?int $gateAfter): ?array
     {
-        if ($preview || $attempt === null || ! $attempt->isCompleted() || $snapshot->duel === null) {
+        if ($attempt === null || ! $attempt->isCompleted() || $snapshot->duel === null) {
             return null;
         }
 

@@ -7,6 +7,7 @@ use App\Livewire\Games\PreviewGame;
 use App\Models\GameAnswer;
 use App\Models\GameAssignment;
 use App\Models\GameAttempt;
+use App\Models\GameDuel;
 use App\Models\GameEmailCapture;
 use App\Models\GameEvent;
 use App\Models\GameFlowStep;
@@ -192,4 +193,32 @@ it('lets a pair grow no wider than its smaller picture is drawn at its own pixel
     MediaAsset::query()->whereKey($assets[1])->update(['width' => null, 'height' => null]);
 
     $round()->assertDontSee('--rg-game-widest', false);
+});
+
+it('plays a draft\'s Duel in the preview from its challenge to the boss, recording nothing', function () {
+    $alex = User::factory()->persona()->create(['username' => 'alex']);
+    $boss = User::factory()->persona()->create(['username' => 'jessica']);
+    $first = duelSetAnsweredBy($this->draft, 'Duel A', $alex, 1);
+    $last = duelSetAnsweredBy($this->draft, 'Duel B', $boss, 2);
+    addDuelStep($this->draft, "{$alex->id}:{$first->id},{$boss->id}:{$last->id}");
+
+    $preview = Livewire::withQueryParams(['start' => 'result:2'])->test(PreviewGame::class, ['game' => $this->draft['game']->id])
+        ->assertSeeHtml('data-testid="game-duel-challenge"')
+        ->call('acceptDuel')
+        ->assertSeeHtml('data-duel-phase="ladder"')
+        ->call('fight')
+        ->call('choose', 0, 0)
+        ->assertSeeHtml('data-testid="game-duel-rival-pick"')
+        ->call('next')->call('choose', 0, 1)->call('next')
+        ->assertSeeHtml('data-duel-phase="won"')
+        // The gate before the boss, for the anonymous visitor the preview plays as.
+        ->call('fight')
+        ->assertSeeHtml('data-duel-phase="gate"')
+        ->call('skipGate')
+        ->call('choose', 0, 0)->call('next')->call('choose', 0, 1)->call('next')
+        ->assertSeeHtml('data-duel-phase="champion"');
+
+    expect(GameDuel::query()->count())->toBe(0)
+        ->and(GameAttempt::query()->count())->toBe(0)
+        ->and($preview->get('fights'))->toHaveCount(2);
 });

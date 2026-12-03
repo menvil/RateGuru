@@ -94,7 +94,9 @@ Prepare and preview a game first; switch games on when it is live.
    step.
 7. **Preview.** Play the draft or any version as an anonymous visitor or a
    logged-in player, in any language, from the landing, from a given round,
-   or straight to a result. Nothing is recorded. With a published version
+   or straight to a result — and on through a Duel: its challenge, each
+   fight, the gate and the boss, the Duel's sets as saved. Nothing is
+   recorded. With a published version
    still active chosen, **Copy test link** copies a link to the game's page
    that plays that version for whoever opens it, signed in or not, for seven
    days while the game is live or paused — never while it is a draft — and

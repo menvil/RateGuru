@@ -6,7 +6,9 @@ use App\Enums\GameAnswerOutcome;
 use App\Enums\GameAudience;
 use App\Enums\GameFlowStepType;
 use App\Enums\ImageOrientation;
+use App\Livewire\Concerns\PreviewsDuel;
 use App\Models\Game;
+use App\Models\GameContentSet;
 use App\Models\GameVersion;
 use App\Queries\Games\GameDraftQuery;
 use App\Queries\Games\GameFlowVisitorQuery;
@@ -50,6 +52,8 @@ use Livewire\Component;
  */
 final class PreviewGame extends Component
 {
+    use PreviewsDuel;
+
     #[Locked]
     public int $gameId = 0;
 
@@ -174,8 +178,14 @@ final class PreviewGame extends Component
         $this->stepKey = (string) $next?->key;
     }
 
-    public function choose(mixed $position): void
+    public function choose(mixed $position, mixed $round = null): void
     {
+        if (is_numeric($position) && $this->reveal === null && $this->stepType() === GameFlowStepType::Duel) {
+            $this->chooseInPreviewFight((int) $position);
+
+            return;
+        }
+
         $snapshot = $this->snapshot();
         $index = count($this->answers);
         $round = $snapshot->round($index);
@@ -202,9 +212,11 @@ final class PreviewGame extends Component
         }
 
         $last = (bool) $this->reveal['last'];
+        $duel = isset($this->reveal['duel']);
         $this->reveal = null;
 
-        if ($last) {
+        // A fight's last reveal gives way to the fight's own screen, on the Duel.
+        if ($last && ! $duel) {
             $this->stepKey = (string) $this->afterGame()?->key;
         }
     }
@@ -234,6 +246,8 @@ final class PreviewGame extends Component
     public function replay(): void
     {
         $this->answers = [];
+        $this->fights = [];
+        $this->gateAfter = null;
         $this->reveal = null;
         $this->emailLeft = false;
         $this->stepKey = (string) GameFlowRunner::ofType($this->snapshot()->flowSteps(), GameFlowStepType::Game)?->key;
@@ -256,7 +270,7 @@ final class PreviewGame extends Component
         abort_if($game === null, 404);
 
         $snapshot = $this->snapshot();
-        $attempt = PreviewAttempt::of((int) $game->id, $this->visitor()->audience, $snapshot, $this->answers);
+        $attempt = PreviewAttempt::of((int) $game->id, $this->visitor()->audience, $snapshot, $this->answers, $this->fights);
         $hasNext = $this->stepKey !== '' && GameFlowRunner::after($snapshot->flowSteps(), $this->flowVisitor(), $this->stepKey) !== null;
         // A test link is a public page whoever holds it opens: like the game
         // itself, it shows nothing of a version one of whose posts has since
@@ -264,7 +278,7 @@ final class PreviewGame extends Component
         // editor deciding what to do about it, still shows it.
         $view = $this->testLink && app(GameTrafficQuery::class)->unplayableVersionIds([$this->versionId]) !== []
             ? GamePlayView::unavailable($game, 'unavailable')
-            : GamePlayView::of($game, $this->versionId, $snapshot, $this->stepKey, $attempt, $this->reveal, $this->visitor(), $this->locale, null, $hasNext, preview: true, shape: ImageOrientation::tryFrom($this->shape), pictures: $this->chosenPictures());
+            : GamePlayView::of($game, $this->versionId, $snapshot, $this->stepKey, $attempt, $this->reveal, $this->visitor(), $this->locale, null, $hasNext, preview: true, shape: ImageOrientation::tryFrom($this->shape), pictures: $this->chosenPictures(), gateAfter: $this->gateAfter);
         $source = $this->versionId > 0 ? 'V'.GameVersion::query()->whereKey($this->versionId)->value('number') : __('games.play.preview_draft');
 
         return view('livewire.games.play-game', ['play' => $view, 'preview' => $source, 'banner' => ! $this->framed])
@@ -378,8 +392,10 @@ final class PreviewGame extends Component
         $unsavedFlow = $this->flowDraft !== '' ? app(GamePreviewDrafts::class)->getFlow((int) auth()->id(), $this->flowId, $this->flowDraft) : null;
         $flow = $unsavedFlow !== null ? $query->draftFlow((int) $game->id, $this->flowId, $unsavedFlow) : $query->flow((int) $game->id, $this->flowId);
         abort_if($set === null || $flow === null, 404);
+        // The Duel's sets as saved, frozen with the draft the way Publish would freeze them.
+        $duelSets = array_map(fn (GameContentSet $duelSet): ContentSetReport => ContentSetReport::of($duelSet), $query->duelSets((int) $game->id, $flow));
 
-        return $this->snapshotRead = VersionSnapshotBuilder::buildForPreview($game, ContentSetReport::of($set), $flow);
+        return $this->snapshotRead = VersionSnapshotBuilder::buildForPreview($game, ContentSetReport::of($set), $flow, $duelSets);
     }
 
     /**
