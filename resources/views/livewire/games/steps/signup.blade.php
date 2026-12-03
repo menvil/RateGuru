@@ -11,9 +11,15 @@
 
     The Registration step sets it in under its own title (intro false), with
     its own button for the account and its own log-in link, or none.
+
+    The save block — on the result of a version with a Duel, and on the
+    Duel's own screens — is the same sign-up drawn shorter: the providers and
+    an Email button, which opens the email form in place. Its clicks count the
+    screen it stands on (signup.screen) along with the way chosen.
 --}}
 @use('App\Enums\AuthModalMode')
 @use('App\Support\Auth\AuthSurfaceContext')
+@use('Illuminate\Support\Js')
 @use('Illuminate\Support\MessageBag')
 @php
     $intro ??= true;
@@ -23,22 +29,30 @@
     $failed = old(AuthSurfaceContext::SURFACE_FIELD) === AuthSurfaceContext::EMBEDDED;
     $bag = $failed ? $errors->getBag(AuthSurfaceContext::ERROR_BAG) : new MessageBag;
     $step = $failed && ! $bag->has('email') ? 'details' : 'email';
+    $screen = $signup['screen'] ?? null;
+    $compact = $screen !== null;
+    // The save block opens the email form on its Email button; a failed sign-up comes back with it open.
+    $mail = ! $compact || $failed;
+    $counted = $compact ? ', '.Js::from($screen) : '';
     $origin = [
         AuthSurfaceContext::SURFACE_FIELD => AuthSurfaceContext::EMBEDDED,
         AuthSurfaceContext::MODE_FIELD => AuthModalMode::Register->value,
         AuthSurfaceContext::RETURN_FIELD => $signup['returnTo'],
     ];
     // The email first, on to the name and password; those then go to the site's registration.
-    $onSubmit = "if (step === 'email') { \$event.preventDefault(); step = 'details'; \$wire.signUpStarted('email'); \$nextTick(() => \$refs.name.focus()) }"
+    // The save block counted the email when its Email button opened the form.
+    $onSubmit = "if (step === 'email') { \$event.preventDefault(); step = 'details'; ".($compact ? '' : "\$wire.signUpStarted('email'); ")."\$nextTick(() => \$refs.name.focus()) }"
         .($preview ? " else { \$event.preventDefault(); \$wire.signUp('register') }" : '');
     // A provider, counted before the browser leaves for it.
     $onProvider = $preview
         ? "\$wire.signUp('register')"
-        : '$wire.signUpStarted(link.dataset.provider).finally(() => window.location.assign(link.href))';
+        : '$wire.signUpStarted(link.dataset.provider'.$counted.').finally(() => window.location.assign(link.href))';
+    $onEmail = 'mail = true; '.($preview ? '' : "\$wire.signUpStarted('email'".$counted.'); ').'$nextTick(() => $refs.email.focus())';
 @endphp
 <form method="POST" action="{{ route('register') }}" @class(['rg-game__signup', 'rg-game__signup--plain' => ! $intro]) data-testid="game-signup"
+    @if ($compact) data-signup-screen="{{ $screen }}" @endif
     wire:ignore wire:key="game-signup-{{ $stepKey }}"
-    x-data="{ step: @js($step), email: @js($failed ? (string) old('email', '') : ''), password: '', shown: false }"
+    x-data="{ step: @js($step), email: @js($failed ? (string) old('email', '') : ''), password: '', shown: false, mail: @js($mail) }"
     x-bind:data-signup-step="step"
     x-effect="step === 'details' && $nextTick(() => window.rgMountTurnstile?.($el))"
     @if ($failed) x-init="$nextTick(() => $el.scrollIntoView({ block: 'start' }))" @endif
@@ -64,18 +78,29 @@
                 {{ __('games.play.continue_with', ['provider' => $provider->label()]) }}
             </a>
         @endforeach
+        @if ($compact)
+            {{-- The third way beside the providers; the email form opens under it, in place. --}}
+            <button type="button" class="rg-game__button rg-game__button--wide" x-show="! mail" @style(['display: none' => $mail]) x-on:click="{{ $onEmail }}" data-testid="game-signup-email-open">
+                <x-ui.icon name="mail" class="size-4" />
+                {{ __('auth.fields.email') }}
+            </button>
+        @endif
         @if ($signup['providers'] !== [])
             <x-auth.social-age-terms class="rg-game__consent-text" link-class="rg-game__link" testid="game-signup-social-age-terms" />
-            <p class="rg-game__signup-or" aria-hidden="true" data-testid="game-signup-divider">{{ __('auth.divider') }}</p>
+            @unless ($compact)
+                <p class="rg-game__signup-or" aria-hidden="true" data-testid="game-signup-divider">{{ __('auth.divider') }}</p>
+            @endunless
         @endif
-        <label class="rg-game__field">
-            <span class="rg-game__field-label">{{ __('auth.fields.email') }}</span>
-            <input type="email" name="email" class="rg-game__input" autocomplete="email" required x-model="email" x-ref="email" data-testid="game-signup-email">
-        </label>
-        @foreach ($bag->get('email') as $message)
-            <p class="rg-game__error" role="alert">{{ $message }}</p>
-        @endforeach
-        <button type="submit" class="rg-game__button rg-game__button--primary rg-game__button--wide" data-testid="game-signup-continue">{{ __('games.play.continue_with_email') }}</button>
+        <div class="rg-game__signup-mail" x-show="mail" @style(['display: none' => ! $mail])>
+            <label class="rg-game__field">
+                <span class="rg-game__field-label">{{ __('auth.fields.email') }}</span>
+                <input type="email" name="email" class="rg-game__input" autocomplete="email" x-bind:required="mail" @required(! $compact) x-model="email" x-ref="email" data-testid="game-signup-email">
+            </label>
+            @foreach ($bag->get('email') as $message)
+                <p class="rg-game__error" role="alert">{{ $message }}</p>
+            @endforeach
+            <button type="submit" class="rg-game__button rg-game__button--primary rg-game__button--wide" data-testid="game-signup-continue">{{ __('games.play.continue_with_email') }}</button>
+        </div>
         @if ($loginLabel === null)
             <p class="rg-game__signup-login">
                 {{ __('auth.prompts.have_account') }}

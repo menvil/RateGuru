@@ -15667,6 +15667,27 @@ function frozenDuelVersion(array $draft, int $number = 1): GameVersion
 }
 
 /**
+ * A live game whose one version has the draft's Duel, frozen as Publish
+ * freezes it, given every visitor of both audiences, the game live and games
+ * allowed in Project settings.
+ *
+ * @param  array{admin: User, game: Game, set: GameContentSet, flow: GameFlow}  $draft
+ */
+function liveDuelGame(array $draft): GameVersion
+{
+    $version = frozenDuelVersion($draft);
+
+    foreach (GameAudience::cases() as $audience) {
+        app(ApplyGameTrafficAction::class)->handle($draft['admin'], $draft['game'], $audience, [$version->id => 100]);
+    }
+
+    app(ChangeGameStatusAction::class)->handle($draft['admin'], $draft['game']->fresh(), GameStatus::Live);
+    allowGames();
+
+    return $version;
+}
+
+/**
  * A live game visitors can play: the draft published as its first version,
  * given every visitor of both audiences, the game live and games allowed in
  * Project settings.

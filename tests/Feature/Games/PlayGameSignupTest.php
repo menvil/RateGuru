@@ -4,6 +4,7 @@ use App\Actions\Games\ChangeGameFlowAction;
 use App\Actions\Games\ClaimGuestGameAttemptsAction;
 use App\Enums\GameAccountOutcome;
 use App\Enums\GameEventType;
+use App\Enums\GameFlowStepType;
 use App\Enums\GameSignupMode;
 use App\Livewire\Games\PlayGame;
 use App\Livewire\Games\PreviewGame;
@@ -129,6 +130,45 @@ it('counts how signing up began, and nothing it does not know', function () {
 
     expect(GameEvent::query()->where('type', GameEventType::RegistrationCtaClicked)->orderBy('id')->pluck('provider')->all())
         ->toBe(['email', 'google', 'login']);
+});
+
+it('offers the save block on the result of a version with a Duel: the providers, then an Email button that opens the email form', function () {
+    config()->set('services.google.client_id', 'google-client');
+    config()->set('services.google.client_secret', 'google-secret');
+    $persona = User::factory()->persona()->create();
+    $set = duelSetAnsweredBy($this->draft, 'Duel A', $persona, 1);
+    addDuelStep($this->draft, "{$persona->id}:{$set->id}");
+    liveDuelGame($this->draft);
+
+    playToResult($this->draft['game']->slug)
+        ->assertSeeHtml('data-signup-screen="result"')
+        ->assertSeeHtmlInOrder(['data-testid="game-signup-google"', 'data-testid="game-signup-email-open"', 'data-testid="game-signup-email"', 'Continue with email'])
+        // The three ways stand together: no "or" between the providers and the email.
+        ->assertDontSee('data-testid="game-signup-divider"', false);
+});
+
+it('counts a save block\'s clicks with the screen it stands on, and no screen it does not know', function () {
+    $persona = User::factory()->persona()->create();
+    $set = duelSetAnsweredBy($this->draft, 'Duel A', $persona, 1);
+    addDuelStep($this->draft, "{$persona->id}:{$set->id}");
+    liveDuelGame($this->draft);
+
+    playToResult($this->draft['game']->slug)
+        ->call('signUpStarted', 'google', 'result')
+        ->call('signUpStarted', 'email', 'result')
+        ->call('signUpStarted', 'facebook', 'nowhere');
+
+    expect(GameEvent::query()->where('type', GameEventType::RegistrationCtaClicked)->orderBy('id')->pluck('provider')->all())->toBe(['google', 'email', 'facebook'])
+        ->and(GameEvent::query()->where('type', GameEventType::SavePromptClicked)->orderBy('id')->pluck('provider')->all())->toBe(['result', 'result']);
+});
+
+it('asks for no sign-up on a Duel version\'s result when the Duel\'s save reminder leaves the result out, and keeps the inline one without a Duel', function () {
+    $persona = User::factory()->persona()->create();
+    $set = duelSetAnsweredBy($this->draft, 'Duel A', $persona, 1);
+    addDuelStep($this->draft, "{$persona->id}:{$set->id}")->forceFill(['settings' => [...GameFlowStepType::Duel->defaultSettings(), 'rungs' => "{$persona->id}:{$set->id}", 'save_screens' => 'ladder,win,lose']])->save();
+    liveDuelGame($this->draft);
+
+    playToResult($this->draft['game']->slug)->assertDontSee('data-testid="game-signup"', false);
 });
 
 it('brings a failed sign-up back on the step its error belongs to, what was typed kept but the password', function (array $input, string $step, array $message) {

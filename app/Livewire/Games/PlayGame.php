@@ -26,6 +26,7 @@ use App\Models\GameVersion;
 use App\Queries\Games\GameFlowVisitorQuery;
 use App\Queries\Games\GameTrafficQuery;
 use App\Services\Traffic\RequestSignals;
+use App\Support\Games\Flow\DuelStepSettings;
 use App\Support\Games\Flow\FlowVisitor;
 use App\Support\Games\Flow\GameFlowRunner;
 use App\Support\Games\Play\GamePlayView;
@@ -316,15 +317,25 @@ final class PlayGame extends Component
         $this->openAuthModal($mode, AuthTrigger::Game);
     }
 
-    /** Signing up begun on the result itself — on with an email, or off to a provider — counted, by which. */
+    /**
+     * Signing up begun on the result itself — on with an email, or off to a
+     * provider — counted, by which; from a save block, the screen it stood on
+     * counted too.
+     */
     #[Renderless]
-    public function signUpStarted(mixed $method): void
+    public function signUpStarted(mixed $method, mixed $screen = null): void
     {
         $game = $this->game();
         $methods = ['email', ...array_map(fn (SocialProvider $provider): string => $provider->value, SocialProvider::cases())];
 
-        if ($game !== null && is_string($method) && in_array($method, $methods, true)) {
-            app(RecordGameInteractionAction::class)->handle(GameEventType::RegistrationCtaClicked, $game, $this->visitor(), $this->attempt(), $this->versionId, $method);
+        if ($game === null || ! is_string($method) || ! in_array($method, $methods, true)) {
+            return;
+        }
+
+        app(RecordGameInteractionAction::class)->handle(GameEventType::RegistrationCtaClicked, $game, $this->visitor(), $this->attempt(), $this->versionId, $method);
+
+        if (is_string($screen) && in_array($screen, DuelStepSettings::SAVE_SCREENS, true)) {
+            app(RecordGameInteractionAction::class)->handle(GameEventType::SavePromptClicked, $game, $this->visitor(), $this->attempt(), $this->versionId, $screen);
         }
     }
 
