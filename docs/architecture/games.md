@@ -387,9 +387,9 @@ transaction as the change it records: `view`, `assigned`, `step_viewed`,
 `email_captured`, `registration_cta_clicked`, `account_attributed`,
 `share_clicked`, `replay`, `exit`, `post_opened`, `post_voted`, `post_rated`,
 `feed_voted`, `goal_reached`, `account_confirmed`, `post_sign_in_form`, and a
-Duel's `duel_offered`, `duel_started` and `duel_finished` (the rival's place in
-`round_index`; `rival` or `rematch`, `won` or `lost` in `provider`),
-`ladder_completed`, `gate_viewed`, `gate_dismissed` and `save_prompt_clicked`. Each row carries the game, version, attempt, assignment, audience
+Duel's `duel_started` and `duel_finished` (the rival's place in `round_index`;
+`rival` or `rematch`, `won` or `lost` in `provider` — every reader of those
+columns filters by type), `ladder_completed` and `gate_dismissed`. Each row carries the game, version, attempt, assignment, audience
 and the user or the visitor's hash — ids and codes, never anything typed.
 An attempt's event carries the attempt's own game and the moment it was
 recorded, never earlier than the attempt's start: `GameMetricsQuery` reads an

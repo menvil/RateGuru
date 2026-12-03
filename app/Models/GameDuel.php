@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\GameDuelStatus;
+use App\Support\Games\Duel\DuelFight;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -48,24 +49,20 @@ class GameDuel extends Model
         ];
     }
 
-    /**
-     * The fight as the ladder's rules read it (DuelLadderState).
-     *
-     * @return array{id: int, rung: int, persona: int, set: string, target: int, rematch: bool, status: GameDuelStatus, matches: int, answered: int}
-     */
-    public function fight(): array
+    /** The fight as the ladder's rules read it (DuelLadderState). */
+    public function fight(): DuelFight
     {
-        return [
-            'id' => (int) $this->id,
-            'rung' => $this->rung,
-            'persona' => (int) $this->persona_user_id,
-            'set' => $this->set_key,
-            'target' => $this->target,
-            'rematch' => $this->is_rematch,
-            'status' => $this->status,
-            'matches' => $this->player_matches,
-            'answered' => $this->rounds_answered,
-        ];
+        return new DuelFight(
+            id: (int) $this->id,
+            rung: $this->rung,
+            persona: (int) $this->persona_user_id,
+            set: $this->set_key,
+            target: $this->target,
+            rematch: $this->is_rematch,
+            status: $this->status,
+            matches: $this->player_matches,
+            answered: $this->rounds_answered,
+        );
     }
 
     /** @return BelongsTo<GameAttempt, $this> */

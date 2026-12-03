@@ -26,11 +26,8 @@ enum GameEventType: string
     case FeedVoted = 'feed_voted';
     case AccountConfirmed = 'account_confirmed';
     case PostSignInForm = 'post_sign_in_form';
-    case DuelOffered = 'duel_offered';
     case DuelStarted = 'duel_started';
     case DuelFinished = 'duel_finished';
     case LadderCompleted = 'ladder_completed';
-    case GateViewed = 'gate_viewed';
     case GateDismissed = 'gate_dismissed';
-    case SavePromptClicked = 'save_prompt_clicked';
 }

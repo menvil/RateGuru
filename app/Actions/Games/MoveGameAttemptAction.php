@@ -54,11 +54,7 @@ final class MoveGameAttemptAction
                 throw CannotPlayGameException::becauseEmailIsRequired();
             }
 
-            $next = GameFlowRunner::after($steps, $flowVisitor, $fromKey);
-
-            if ($next?->type === GameFlowStepType::Duel && ! $acceptDuel) {
-                $next = GameFlowRunner::after($steps, $flowVisitor, $next->key);
-            }
+            $next = GameFlowRunner::after($steps, $flowVisitor, $fromKey, intoDuel: $acceptDuel);
 
             $locked->forceFill(['current_step_key' => $next?->key, 'last_activity_at' => now()])->save();
 

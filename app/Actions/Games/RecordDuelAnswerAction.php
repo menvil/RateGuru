@@ -2,6 +2,7 @@
 
 namespace App\Actions\Games;
 
+use App\Actions\Games\Concerns\LocksAttemptOnDuel;
 use App\Enums\GameAnswerOutcome;
 use App\Enums\GameDuelStatus;
 use App\Enums\GameEventType;
@@ -17,14 +18,17 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Records a player's pick in a round of a fight, as RecordGameAnswerAction
- * records the game's: only the round the fight stands on, the fight's row
- * locked, a repeat getting the answer already recorded, the outcome read
+ * records the game's: only while the attempt stands on its Duel, only the
+ * round the fight stands on, the attempt and the fight locked, a repeat
+ * getting the answer already recorded, the outcome read
  * from the version's frozen set — never from the browser, never from today's
  * votes. The last pick ends the fight: won when the player matched as many
  * rounds as the rival's target or more, a tie counting for the player.
  */
 final class RecordDuelAnswerAction
 {
+    use LocksAttemptOnDuel;
+
     public function __construct(
         private readonly ActionRateLimiter $limiter,
         private readonly GameEventRecorder $events,
@@ -37,7 +41,8 @@ final class RecordDuelAnswerAction
         $this->limiter->hitOrFail(RateLimitKey::gameVisitorAction('game-answer', $visitor->identityKey()), (int) $most, (int) $per);
 
         return DB::transaction(function () use ($attempt, $visitor, $duelId, $roundIndex, $position): GameDuelAnswer {
-            $duel = GameDuel::query()->whereKey($duelId)->where('attempt_id', $attempt->id)->lockForUpdate()->first();
+            [$locked, , $ladder] = $this->lockAttemptOnDuel($attempt);
+            $duel = GameDuel::query()->whereKey($duelId)->where('attempt_id', $locked->id)->lockForUpdate()->first();
 
             if ($duel === null) {
                 throw CannotPlayGameException::becauseAttemptIsOver();
@@ -49,8 +54,7 @@ final class RecordDuelAnswerAction
                 return $existing;
             }
 
-            $snapshot = $attempt->version->read();
-            $set = $snapshot->duel?->set($duel->set_key);
+            $set = $ladder->set($duel->set_key);
             $round = $set?->rounds[$roundIndex] ?? null;
 
             if ($duel->status !== GameDuelStatus::Started || $roundIndex !== $duel->rounds_answered || $set === null || $round === null || $round->option($position) === null) {
@@ -77,14 +81,15 @@ final class RecordDuelAnswerAction
             if ($roundIndex + 1 === count($set->rounds)) {
                 $won = $duel->player_matches >= $duel->target;
                 $duel->forceFill(['status' => $won ? GameDuelStatus::Won : GameDuelStatus::Lost, 'completed_at' => now()]);
-                $this->events->record(GameEventType::DuelFinished, (int) $attempt->game_id, $visitor, attempt: $attempt, detail: ['round_index' => $duel->rung, 'provider' => $won ? 'won' : 'lost']);
+                $this->events->record(GameEventType::DuelFinished, (int) $locked->game_id, $visitor, attempt: $locked, detail: ['round_index' => $duel->rung, 'provider' => $won ? 'won' : 'lost']);
 
-                if ($won && $duel->rung === count($snapshot->duel->rungs) - 1) {
-                    $this->events->record(GameEventType::LadderCompleted, (int) $attempt->game_id, $visitor, attempt: $attempt, detail: ['round_index' => $duel->rung]);
+                if ($won && $duel->rung === count($ladder->rungs) - 1) {
+                    $this->events->record(GameEventType::LadderCompleted, (int) $locked->game_id, $visitor, attempt: $locked, detail: ['round_index' => $duel->rung]);
                 }
             }
 
             $duel->save();
+            $locked->forceFill(['last_activity_at' => now()])->save();
 
             return $answer;
         });

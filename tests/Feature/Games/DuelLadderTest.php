@@ -1,13 +1,17 @@
 <?php
 
+use App\Actions\Games\ClaimGuestGameAttemptsAction;
 use App\Actions\Games\MoveGameAttemptAction;
 use App\Actions\Games\RecordDuelAnswerAction;
 use App\Actions\Games\StartDuelAction;
+use App\Enums\GameAccountOutcome;
 use App\Enums\GameAudience;
 use App\Enums\GameDuelGateMode;
 use App\Enums\GameDuelPhase;
 use App\Enums\GameDuelStatus;
 use App\Enums\GameEventType;
+use App\Enums\GameFlowStepType;
+use App\Enums\GameStatus;
 use App\Exceptions\Games\CannotPlayGameException;
 use App\Models\GameAttempt;
 use App\Models\GameDuel;
@@ -15,8 +19,10 @@ use App\Models\GameEvent;
 use App\Models\GameVersion;
 use App\Models\ProjectSettings;
 use App\Models\User;
+use App\Support\Games\Duel\DuelFight;
 use App\Support\Games\Duel\DuelLadderState;
 use App\Support\Games\Flow\DuelStepSettings;
+use App\Support\Games\Flow\GameFlowRunner;
 use App\Support\Games\Play\GameVisitor;
 
 beforeEach(function () {
@@ -26,9 +32,10 @@ beforeEach(function () {
     $this->boss = User::factory()->persona()->create(['username' => 'jessica']);
     $first = duelSetAnsweredBy($this->draft, 'Duel A', $this->alex, 1);
     $bossSet = duelSetAnsweredBy($this->draft, 'Duel B', $this->boss, 2);
-    $this->rematch = duelSetAnsweredBy($this->draft, 'Rematch', $this->alex, 0);
+    $this->rematch = duelSetAnsweredBy($this->draft, 'Rematch', $this->alex, 1);
     $this->step = addDuelStep($this->draft, "{$this->alex->id}:{$first->id},{$this->boss->id}:{$bossSet->id}", (string) $this->rematch->id);
     $this->version = frozenDuelVersion($this->draft);
+    $this->draft['game']->forceFill(['status' => GameStatus::Live])->save();
     $this->visitor = new GameVisitor(GameAudience::Anonymous, null, str_repeat('v', 64));
 });
 
@@ -54,7 +61,9 @@ function ladderState(GameAttempt $attempt): DuelLadderState
 {
     $snapshot = $attempt->version->read();
 
-    return DuelLadderState::of($snapshot->duel, DuelStepSettings::of($snapshot->duelStep()->settings), $attempt->duels()->get()->map(fn (GameDuel $duel): array => $duel->fight())->all(), $attempt->fresh()->user_id !== null);
+    $step = GameFlowRunner::ofType($snapshot->flowSteps(), GameFlowStepType::Duel);
+
+    return DuelLadderState::of($snapshot->duel, DuelStepSettings::of($step->settings), $attempt->duels()->get()->map(fn (GameDuel $duel): DuelFight => $duel->fight())->values()->all(), $attempt->fresh()->user_id !== null);
 }
 
 it('climbs the ladder: each rival in turn, a tie counted for the player, the boss last', function () {
@@ -93,12 +102,27 @@ it('keeps a guest from the boss without an account when the gate asks for one, a
     expect(fn () => app(StartDuelAction::class)->handle($attempt->fresh(), $this->visitor))
         ->toThrow(CannotPlayGameException::class, 'An account is needed to go on.');
 
-    $attempt->forceFill(['user_id' => User::factory()->create()->id])->save();
+    // Signing up takes the attempt, its fights with it: the player comes back to the boss.
+    app(ClaimGuestGameAttemptsAction::class)->handle(User::factory()->create(), [$attempt->public_id], GameAccountOutcome::Registered);
 
-    expect(app(StartDuelAction::class)->handle($attempt->fresh(), $this->visitor)->rung)->toBe(1);
+    expect($attempt->fresh()->duels()->count())->toBe(1)
+        ->and(ladderState($attempt)->next)->toBe(1)
+        ->and(app(StartDuelAction::class)->handle($attempt->fresh(), $this->visitor)->rung)->toBe(1);
 });
 
-it('offers a rematch after a loss on a set the rival answered, once, and none after', function () {
+it('lets a player who signed in at the gate fight on, before the attempt is theirs', function () {
+    $settings = $this->version->read()->toArray();
+    $settings['flow']['steps'][3]['settings']['gate_mode'] = GameDuelGateMode::AccountOnly->value;
+    GameVersion::query()->whereKey($this->version->id)->toBase()->update(['snapshot' => json_encode($settings)]);
+    $attempt = attemptOnDuel(GameVersion::query()->find($this->version->id), $this->step->key());
+    fightDuel($attempt, $this->visitor, app(StartDuelAction::class)->handle($attempt, $this->visitor), 2);
+    $signedIn = new GameVisitor(GameAudience::Authenticated, User::factory()->create()->id, null);
+
+    expect(app(StartDuelAction::class)->handle($attempt->fresh(), $signedIn)->rung)->toBe(1)
+        ->and(GameEvent::query()->where('attempt_id', $attempt->id)->pluck('type')->all())->not->toContain(GameEventType::GateDismissed);
+});
+
+it('offers a rematch after a loss, on a set the rival answered', function () {
     $attempt = attemptOnDuel($this->version, $this->step->key());
     $lost = fightDuel($attempt, $this->visitor, app(StartDuelAction::class)->handle($attempt, $this->visitor), 0);
 
@@ -107,13 +131,29 @@ it('offers a rematch after a loss on a set the rival answered, once, and none af
 
     $rematch = app(StartDuelAction::class)->handle($attempt, $this->visitor, rematch: true);
 
-    expect([$rematch->rung, $rematch->set_key, $rematch->is_rematch, $rematch->target])->toBe([0, 'c'.$this->rematch->id, true, 0]);
+    expect([$rematch->rung, $rematch->set_key, $rematch->is_rematch, $rematch->target])->toBe([0, 'c'.$this->rematch->id, true, 1]);
 
-    fightDuel($attempt, $this->visitor, $rematch, 0);
+    fightDuel($attempt, $this->visitor, $rematch, 1);
 
-    // A target of none is beaten with none: a tie is the player's.
     expect(ladderState($attempt)->phase)->toBe(GameDuelPhase::Won)
         ->and(ladderState($attempt)->next)->toBe(1);
+});
+
+it('offers no rematch once the rival\'s rematches are spent, nor for a rival that answered no rematch set', function () {
+    $attempt = attemptOnDuel($this->version, $this->step->key());
+    fightDuel($attempt, $this->visitor, app(StartDuelAction::class)->handle($attempt, $this->visitor), 0);
+    fightDuel($attempt, $this->visitor, app(StartDuelAction::class)->handle($attempt, $this->visitor, rematch: true), 0);
+
+    expect(ladderState($attempt)->phase)->toBe(GameDuelPhase::Lost)
+        ->and(ladderState($attempt)->rematch)->toBeNull()
+        ->and(fn () => app(StartDuelAction::class)->handle($attempt, $this->visitor, rematch: true))->toThrow(CannotPlayGameException::class);
+
+    $boss = attemptOnDuel($this->version, $this->step->key());
+    fightDuel($boss, $this->visitor, app(StartDuelAction::class)->handle($boss, $this->visitor), 2);
+    fightDuel($boss, $this->visitor, app(StartDuelAction::class)->handle($boss, $this->visitor), 0);
+
+    expect(ladderState($boss)->phase)->toBe(GameDuelPhase::Lost)
+        ->and(ladderState($boss)->rematch)->toBeNull();
 });
 
 it('scores a fight from the frozen set alone, records a repeat once, and takes only the round it stands on', function () {
@@ -133,6 +173,20 @@ it('passes the Duel by when the result goes on without its challenge, and enters
 
     expect(app(MoveGameAttemptAction::class)->handle($passing, $this->visitor, $result))->toBeNull()
         ->and(app(MoveGameAttemptAction::class)->handle($accepting, $this->visitor, $result, acceptDuel: true))->toBe($this->step->key());
+});
+
+it('takes no answer once the attempt has left its Duel, or its game no longer lets play go on', function () {
+    $attempt = attemptOnDuel($this->version, $this->step->key());
+    $duel = app(StartDuelAction::class)->handle($attempt, $this->visitor);
+    $attempt->forceFill(['current_step_key' => null])->save();
+
+    expect(fn () => app(RecordDuelAnswerAction::class)->handle($attempt, $this->visitor, $duel->id, 0, 0))->toThrow(CannotPlayGameException::class);
+
+    $attempt->forceFill(['current_step_key' => $this->step->key()])->save();
+    $attempt->game->forceFill(['status' => GameStatus::Archived])->save();
+
+    expect(fn () => app(RecordDuelAnswerAction::class)->handle($attempt, $this->visitor, $duel->id, 0, 0))->toThrow(CannotPlayGameException::class)
+        ->and($duel->fresh()->rounds_answered)->toBe(0);
 });
 
 it('starts no fight for an attempt that isn\'t on its Duel', function () {

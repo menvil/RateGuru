@@ -2,6 +2,7 @@
 
 namespace App\Actions\Games;
 
+use App\Actions\Games\Concerns\LocksAttemptOnDuel;
 use App\Enums\GameDuelPhase;
 use App\Enums\GameDuelStatus;
 use App\Enums\GameEventType;
@@ -10,6 +11,7 @@ use App\Models\GameAttempt;
 use App\Models\GameDuel;
 use App\Support\AbuseGuards\ActionRateLimiter;
 use App\Support\AbuseGuards\RateLimitKey;
+use App\Support\Games\Duel\DuelFight;
 use App\Support\Games\Duel\DuelLadderState;
 use App\Support\Games\Flow\DuelStepSettings;
 use App\Support\Games\Play\GameVisitor;
@@ -26,6 +28,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class StartDuelAction
 {
+    use LocksAttemptOnDuel;
+
     public function __construct(
         private readonly ActionRateLimiter $limiter,
         private readonly GameEventRecorder $events,
@@ -38,17 +42,12 @@ final class StartDuelAction
         $this->limiter->hitOrFail(RateLimitKey::gameVisitorAction('game-duel', $visitor->identityKey()), (int) $most, (int) $per);
 
         return DB::transaction(function () use ($attempt, $visitor, $rematch): GameDuel {
-            $locked = GameAttempt::query()->whereKey($attempt->id)->lockForUpdate()->first();
-            $snapshot = $locked?->version->read();
-            $step = $snapshot?->duelStep();
-
-            if ($locked === null || $snapshot?->duel === null || $step === null || ! $locked->isCompleted() || $locked->current_step_key !== $step->key) {
-                throw CannotPlayGameException::becauseAttemptIsOver();
-            }
-
+            [$locked, , $ladder, $step] = $this->lockAttemptOnDuel($attempt);
             $settings = DuelStepSettings::of($step->settings);
             $fights = $locked->duels()->get();
-            $state = DuelLadderState::of($snapshot->duel, $settings, $fights->map(fn (GameDuel $fight): array => $fight->fight())->all(), $locked->user_id !== null);
+            // Signed-in players are never gated: whoever asks, or whoever the attempt went to.
+            $hasAccount = $visitor->userId !== null || $locked->user_id !== null;
+            $state = DuelLadderState::of($ladder, $settings, $fights->map(fn (GameDuel $fight): DuelFight => $fight->fight())->values()->all(), $hasAccount);
 
             if ($state->phase === GameDuelPhase::Round) {
                 return $fights->last();
@@ -59,10 +58,10 @@ final class StartDuelAction
                     throw CannotPlayGameException::becauseAttemptIsOver();
                 }
 
-                $rung = $state->current['rung'];
-                $persona = $state->current['persona'];
+                $rung = $state->current->rung;
+                $persona = $state->current->persona;
                 $set = $state->rematch;
-                $target = $snapshot->duel->set($set)?->matchesOf($persona) ?? 0;
+                $target = $ladder->set($set)?->matchesOf($persona) ?? 0;
             } else {
                 if ($state->next === null) {
                     throw CannotPlayGameException::becauseAttemptIsOver();
@@ -72,7 +71,7 @@ final class StartDuelAction
                     throw CannotPlayGameException::becauseAccountIsNeeded();
                 }
 
-                $rival = $snapshot->duel->rungs[$state->next];
+                $rival = $ladder->rungs[$state->next];
                 $rung = $state->next;
                 $persona = $rival['persona'];
                 $set = $rival['set'];
