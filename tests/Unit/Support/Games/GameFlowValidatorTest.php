@@ -279,20 +279,22 @@ it('gives each rival a Persona and a set of its own, and plays rematches on othe
 });
 
 it('checks the ladder against the game: Personas still Personas, sets there and answered whole', function () {
-    $steps = flowOf([GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::Duel], ['duel' => ['rungs' => '1:10,2:11,3:12,4:13', 'rematch_sets' => '14,15']]);
+    $steps = flowOf([GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::Duel], ['duel' => ['rungs' => '1:10,2:11,3:12,4:13,5:16', 'rematch_sets' => '14,15']]);
     $facts = new FlowFacts(
         sets: [
-            10 => ['name' => 'Duel A', 'archived' => false, 'rounds' => 5, 'answered' => [1]],
-            11 => ['name' => 'Duel B', 'archived' => true, 'rounds' => 5, 'answered' => [2]],
-            12 => ['name' => 'Duel C', 'archived' => false, 'rounds' => 5, 'answered' => []],
-            13 => ['name' => 'Duel D', 'archived' => false, 'rounds' => 0, 'answered' => []],
-            15 => ['name' => 'Duel F', 'archived' => true, 'rounds' => 5, 'answered' => [1]],
+            10 => ['name' => 'Duel A', 'archived' => false, 'rounds' => 5, 'scored' => 5, 'answered' => [1]],
+            11 => ['name' => 'Duel B', 'archived' => true, 'rounds' => 5, 'scored' => 5, 'answered' => [2]],
+            12 => ['name' => 'Duel C', 'archived' => false, 'rounds' => 5, 'scored' => 5, 'answered' => []],
+            13 => ['name' => 'Duel D', 'archived' => false, 'rounds' => 0, 'scored' => 0, 'answered' => []],
+            15 => ['name' => 'Duel F', 'archived' => true, 'rounds' => 5, 'scored' => 5, 'answered' => [1]],
+            16 => ['name' => 'Duel G', 'archived' => false, 'rounds' => 3, 'scored' => 0, 'answered' => [5]],
         ],
         personas: [
             1 => ['name' => '@alex', 'persona' => true],
             2 => ['name' => '@mike', 'persona' => false],
             3 => ['name' => '@jessica', 'persona' => true],
             4 => ['name' => '@nora', 'persona' => true],
+            5 => ['name' => '@tom', 'persona' => true],
         ],
     );
 
@@ -301,6 +303,7 @@ it('checks the ladder against the game: Personas still Personas, sets there and 
         '3: Rival 2 plays “Duel B”, which is archived. Restore it, or choose another set.',
         '3: @jessica hasn’t chosen in every round of “Duel C”. Choose in Content → Personas.',
         '3: Rival 4 plays “Duel D”, which has no rounds yet.',
+        '3: Rival 5 plays “Duel G”, none of whose rounds scores: a player could never lose to them.',
         '3: A rematch set is no longer one of this game’s. Untick it.',
         '3: The rematch set “Duel F” is archived. Restore it, or untick it.',
     ]);

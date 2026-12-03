@@ -18,7 +18,7 @@ final readonly class FlowFacts
      * @param  list<string>  $categories
      * @param  list<string>  $tags
      * @param  array<string, bool>  $paths
-     * @param  array<int, array{name: string, archived: bool, rounds: int, answered: list<int>}>  $sets  the game's content sets a Duel names: each with the Personas who chose in every round
+     * @param  array<int, array{name: string, archived: bool, rounds: int, scored: int, answered: list<int>}>  $sets  the game's content sets a Duel names: each with the Personas who chose in every round
      * @param  array<int, array{name: string, persona: bool}>  $personas  the accounts a Duel names, and whether each is still a Persona
      */
     public function __construct(

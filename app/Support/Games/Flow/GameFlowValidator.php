@@ -291,6 +291,8 @@ final class GameFlowValidator
                 $issues[] = new FlowIssue($index, "{$rival} plays “{$set['name']}”, which is archived. Restore it, or choose another set.");
             } elseif ($set['rounds'] === 0) {
                 $issues[] = new FlowIssue($index, "{$rival} plays “{$set['name']}”, which has no rounds yet.");
+            } elseif ($set['scored'] === 0) {
+                $issues[] = new FlowIssue($index, "{$rival} plays “{$set['name']}”, none of whose rounds scores: a player could never lose to them.");
             } elseif ($persona !== null && $persona['persona'] && ! in_array($rung['persona'], $set['answered'], true)) {
                 $issues[] = new FlowIssue($index, "{$persona['name']} hasn’t chosen in every round of “{$set['name']}”. Choose in Content → Personas.");
             }

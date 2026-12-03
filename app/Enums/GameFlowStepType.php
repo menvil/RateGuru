@@ -353,6 +353,28 @@ enum GameFlowStepType: string
         };
     }
 
+    /**
+     * The texts of this type's own keys, as a step keeps them: trimmed, and
+     * only those written — an empty one leaves players the site's words.
+     *
+     * @param  array<string, mixed>  $texts  by column or key
+     * @return array<string, string>|null
+     */
+    public function keyedTexts(array $texts): ?array
+    {
+        $keyed = [];
+
+        foreach (array_keys($this->texts()) as $key) {
+            $value = trim((string) ($texts[$key] ?? ''));
+
+            if (! self::isColumn($key) && $value !== '') {
+                $keyed[$key] = $value;
+            }
+        }
+
+        return $keyed === [] ? null : $keyed;
+    }
+
     /** Whether a text of this type is one of the step's columns, rather than a key of its own. */
     public static function isColumn(string $text): bool
     {

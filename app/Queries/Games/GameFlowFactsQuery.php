@@ -33,7 +33,7 @@ final class GameFlowFactsQuery
     ) {}
 
     /** @param  list<FlowStepDraft>  $steps */
-    public function for(array $steps, ?int $gameId = null): FlowFacts
+    public function for(array $steps, int $gameId): FlowFacts
     {
         $postIds = [];
         $paths = [];
@@ -96,15 +96,17 @@ final class GameFlowFactsQuery
      * of its rounds; a set of another game is left out, as if it were gone.
      *
      * @param  list<int>  $ids
-     * @return array<int, array{name: string, archived: bool, rounds: int, answered: list<int>}>
+     * @return array<int, array{name: string, archived: bool, rounds: int, scored: int, answered: list<int>}>
      */
-    private function sets(array $ids, ?int $gameId): array
+    private function sets(array $ids, int $gameId): array
     {
         if ($ids === []) {
             return [];
         }
 
-        $sets = GameContentSet::query()->whereKey($ids)->when($gameId !== null, fn ($query) => $query->where('game_id', $gameId))->withCount('rounds')->get();
+        $sets = GameContentSet::query()->whereKey($ids)->where('game_id', $gameId)
+            ->withCount(['rounds', 'rounds as scored_rounds_count' => fn ($query) => $query->where('unscored', false)])
+            ->get();
         // How many rounds each Persona chose in, by set: counted here, a few thousand rows at most.
         $chosen = GameRoundPersonaPick::query()
             ->join('game_rounds', 'game_rounds.id', '=', 'game_round_persona_picks.round_id')
@@ -119,6 +121,7 @@ final class GameFlowFactsQuery
                 'name' => $set->name,
                 'archived' => $set->isArchived(),
                 'rounds' => $rounds,
+                'scored' => (int) $set->getAttribute('scored_rounds_count'),
                 'answered' => $chosen
                     ->filter(fn (int $count, string $place): bool => $rounds > 0 && $count === $rounds && str_starts_with($place, $set->id.':'))
                     ->keys()

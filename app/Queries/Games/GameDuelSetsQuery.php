@@ -20,7 +20,7 @@ final class GameDuelSetsQuery
     public function for(int $gameId): array
     {
         $sets = GameContentSet::query()->where('game_id', $gameId)
-            ->with(['rounds.options.post.imageAsset.variants', 'rounds.options.asset.variants', 'rounds.personaPicks.persona'])
+            ->with(['rounds.options.post.imageAsset.variants', 'rounds.options.asset.variants', 'rounds.personaPicks.persona', 'profiles'])
             ->orderBy('position')->orderBy('id')->get();
         $out = [];
 

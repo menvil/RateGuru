@@ -347,7 +347,8 @@ final class EditGameFlow extends Page
             return;
         }
 
-        $used = array_column($duel->rungs, 'set');
+        // A rival's set is no rival's yet and no rematch's.
+        $used = [...array_column($duel->rungs, 'set'), ...$duel->rematchSets];
         $onLadder = array_column($duel->rungs, 'persona');
 
         foreach ($this->duelSets() as $set) {
@@ -357,7 +358,7 @@ final class EditGameFlow extends Page
                 continue;
             }
 
-            usort($free, fn (array $a, array $b): int => $a['matches'] <=> $b['matches']);
+            // The set's Personas come weakest first.
             $this->writeRungs([...$duel->rungs, ['persona' => $free[0]['id'], 'set' => $set['id']]]);
 
             return;
@@ -461,6 +462,9 @@ final class EditGameFlow extends Page
         $this->steps[$this->selected]['settings'][$setting] = implode(',', DuelStepSettings::names(implode(',', $chosen), $allowed));
     }
 
+    /** @var list<array{id: int, name: string, archived: bool, rounds: int, decided: int, personas: list<array{id: int, name: string, matches: int}>}>|null the game's sets as a ladder may use them, read once a request */
+    private ?array $duelSets = null;
+
     /** The selected step's ladder settings, when it is a Duel. */
     private function selectedDuel(): ?DuelStepSettings
     {
@@ -482,7 +486,8 @@ final class EditGameFlow extends Page
      */
     private function duelSets(): array
     {
-        return app(GameDuelSetsQuery::class)->for($this->gameId);
+        // Read once a request: an action and the panel drawn after it share it.
+        return $this->duelSets ??= app(GameDuelSetsQuery::class)->for($this->gameId);
     }
 
     /**
@@ -519,12 +524,17 @@ final class EditGameFlow extends Page
         $sortedTargets = $targets;
         sort($sortedTargets);
         $rungSets = array_column($duel->rungs, 'set');
-        $rematchSets = $sets->reject(fn (array $set): bool => $set['archived'] || in_array($set['id'], $rungSets, true))->map(fn (array $set): array => [
+        // The free sets, and every set ticked whatever it has become since, so a tick the rules refuse can be taken back.
+        $rematchSets = $sets->filter(fn (array $set): bool => in_array($set['id'], $duel->rematchSets, true) || (! $set['archived'] && ! in_array($set['id'], $rungSets, true)))->map(fn (array $set): array => [
             'id' => $set['id'],
-            'name' => $set['name'],
+            'name' => $set['name'].($set['archived'] ? ' (archived)' : (in_array($set['id'], $rungSets, true) ? ' (a rival’s set)' : '')),
             'on' => in_array($set['id'], $duel->rematchSets, true),
             'rivals' => count(array_intersect(array_column($set['personas'], 'id'), array_column($duel->rungs, 'persona'))),
         ])->values()->all();
+
+        foreach (array_diff($duel->rematchSets, $sets->keys()->all()) as $gone) {
+            $rematchSets[] = ['id' => $gone, 'name' => 'A set no longer in this game', 'on' => true, 'rivals' => 0];
+        }
         $notes = [];
 
         if (count($targets) > 1 && $targets !== $sortedTargets) {
@@ -544,6 +554,8 @@ final class EditGameFlow extends Page
         return [
             'rungs' => $rungs,
             'sets' => $sets->reject(fn (array $set): bool => $set['archived'])->values()->all(),
+            // A rival's set the list no longer offers — archived, or gone — named as such, so the list says what is chosen.
+            'missingSets' => collect($duel->rungs)->pluck('set')->unique()->reject(fn (int $id): bool => $sets->has($id) && ! $sets->get($id)['archived'])->mapWithKeys(fn (int $id): array => [$id => $sets->has($id) ? $sets->get($id)['name'].' (archived)' : 'A set no longer in this game'])->all(),
             'rematchSets' => $rematchSets,
             'notes' => $notes,
             'gates' => array_map(fn (GameDuelGate $gate): array => ['value' => $gate->value, 'label' => $gate->label()], GameDuelGate::cases()),

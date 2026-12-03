@@ -387,3 +387,30 @@ it('says a ladder rival hasn\'t answered its set, and that a Duel can\'t be publ
     expect($readiness->isReady())->toBeFalse()
         ->and(collect($readiness->lines)->pluck('text')->all())->toContain('Players can’t play a Duel step yet. Publish this flow once its screens are in, or remove the Duel step.');
 });
+
+it('keeps a rematch set ticked in the list after it is archived, so it can be unticked, and never adds a rival on a rematch set', function () {
+    $duelSet = app(CreateContentSetAction::class)->handle($this->draft['admin'], $this->draft['game'], 'Duel A', $this->draft['set']->id)->fresh();
+    $rematch = app(CreateContentSetAction::class)->handle($this->draft['admin'], $this->draft['game'], 'Rematch', $this->draft['set']->id)->fresh();
+    $persona = User::factory()->persona()->create();
+
+    foreach ([$duelSet, $rematch] as $set) {
+        GameRoundPersonaPick::factory()->create(['round_id' => $set->rounds->first()->id, 'persona_user_id' => $persona->id, 'option_position' => 0]);
+    }
+
+    $page = Livewire::test(EditGameFlow::class, ['record' => $this->draft['game']->id])
+        ->call('insertStep', 'duel')
+        ->call('toggleRematchSet', $duelSet->id)
+        ->call('addRung');
+
+    // Duel A comes first but is ticked for rematches, so the rival goes on the next free set.
+    expect($page->get('steps.3.settings.rungs'))->toBe("{$persona->id}:{$rematch->id}");
+
+    $duelSet->forceFill(['archived_at' => now()])->save();
+    $page->call('$refresh');
+
+    expect(collect($page->viewData('duel')['rematchSets'])->firstWhere('id', $duelSet->id))->toMatchArray(['name' => 'Duel A (archived)', 'on' => true]);
+
+    $page->call('toggleRematchSet', $duelSet->id);
+
+    expect($page->get('steps.3.settings.rematch_sets'))->toBe('');
+});

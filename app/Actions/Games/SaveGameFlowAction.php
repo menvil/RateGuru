@@ -93,18 +93,7 @@ final class SaveGameFlowAction
                     $texts[$column] = array_key_exists($column, $type->texts()) && $value !== '' ? $value : null;
                 }
 
-                $keyed = [];
-
-                foreach (array_keys($type->texts()) as $key) {
-                    $value = trim((string) ($data['texts'][$key] ?? ''));
-
-                    // A text of the type's own key, kept only when written: empty, players read the site's words.
-                    if (! GameFlowStepType::isColumn($key) && $value !== '') {
-                        $keyed[$key] = $value;
-                    }
-                }
-
-                $texts['texts'] = $keyed === [] ? null : $keyed;
+                $texts['texts'] = $type->keyedTexts((array) ($data['texts'] ?? []));
 
                 $settings = GameFlowStepSettings::normalize($type, (array) ($data['settings'] ?? []));
 

@@ -31,6 +31,9 @@
                     <label class="rg-admin-games__rung-field">
                         <span class="rg-admin-sr-only">Content set of rival {{ $rung['index'] + 1 }}</span>
                         <select class="rg-admin-games__select" wire:change="setRungSet({{ $rung['index'] }}, $event.target.value)">
+                            @isset($duel['missingSets'][$rung['set']])
+                                <option value="{{ $rung['set'] }}" selected>{{ $duel['missingSets'][$rung['set']] }}</option>
+                            @endisset
                             @foreach ($duel['sets'] as $set)
                                 <option value="{{ $set['id'] }}" @selected($set['id'] === $rung['set'])>{{ $set['name'] }} · {{ $set['rounds'] }} {{ \Illuminate\Support\Str::plural('round', $set['rounds']) }}</option>
                             @endforeach
