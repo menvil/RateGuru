@@ -2,7 +2,7 @@
     /*
      * A game's Content tab (EditGameContent), in three panes: the content set
      * switcher and the set's rounds down the left; the round on screen — or
-     * the set's Results — in the middle; and the round's live preview on the
+     * the set's Results, or its Personas — in the middle; and the round's live preview on the
      * right, the site's own game screen as a phone shows it, unsaved edits
      * included. Below 1360 the preview opens over the page from Preview round.
      * The whole set is one draft until Save in the top bar; the browser counts
@@ -13,8 +13,10 @@
     // Rounds compare by their key, and their order as one value: moving a round is one change.
     $order = fn (string $rounds): string => "({$rounds} ?? []).map((round) => round.key).join()";
     $byKey = fn (string $rounds): string => "Object.fromEntries(({$rounds} ?? []).map((round) => [round.key, round]))";
-    $draft = '{ scoring: $wire.scoring, order: '.$order('$wire.rounds').', rounds: '.$byKey('$wire.rounds').', profiles: $wire.profiles, uploads: Object.keys($wire.uploads ?? {}).filter((key) => $wire.uploads[key]).length }';
-    $saved = '{ ...$wire.saved, order: '.$order('$wire.saved.rounds').', rounds: '.$byKey('$wire.saved.rounds').', uploads: 0 }';
+    // Personas compare by who they are: each one's choice in a round is one change.
+    $byPersona = fn (string $personas): string => "Object.fromEntries(({$personas} ?? []).map((persona) => [persona.user_id, persona.picks]))";
+    $draft = '{ scoring: $wire.scoring, order: '.$order('$wire.rounds').', rounds: '.$byKey('$wire.rounds').', profiles: $wire.profiles, personas: '.$byPersona('$wire.personas').', uploads: Object.keys($wire.uploads ?? {}).filter((key) => $wire.uploads[key]).length }';
+    $saved = '{ ...$wire.saved, order: '.$order('$wire.saved.rounds').', rounds: '.$byKey('$wire.saved.rounds').', personas: '.$byPersona('$wire.saved.personas').', uploads: 0 }';
     $live = $liveUrl !== null && $pane === 'rounds';
 @endphp
 
@@ -37,12 +39,12 @@
                 <div class="rg-admin-games__pane-mode">
                     <x-admin.ui.segmented
                         label="Content"
-                        :options="['rounds' => 'Rounds', 'results' => 'Results'.($resultIssues > 0 ? ' · '.$resultIssues.' to fix' : '')]"
+                        :options="['rounds' => 'Rounds', 'results' => 'Results'.($resultIssues > 0 ? ' · '.$resultIssues.' to fix' : ''), 'personas' => 'Personas'.($personaCount > 0 ? ' · '.$personaCount : '')]"
                         :value="$pane"
                         class="rg-admin-games__pane-switch"
                         wire:model.live="pane"
                     />
-                    <span class="rg-admin-games__note">Results belong to this set: profiles and score ranges for its rounds.</span>
+                    <span class="rg-admin-games__note">{{ $pane === 'personas' ? 'Personas answer this set’s rounds: rivals in a duel, and results players are compared with.' : 'Results belong to this set: profiles and score ranges for its rounds.' }}</span>
                 </div>
                 @include('filament.pages.games.content.rounds')
             </div>
@@ -70,6 +72,8 @@
 
                 @if ($pane === 'results')
                     @include('filament.pages.games.content.results')
+                @elseif ($pane === 'personas')
+                    @include('filament.pages.games.content.personas')
                 @elseif ($round !== null)
                     @include('filament.pages.games.content.round')
                 @else
@@ -96,6 +100,10 @@
 
     @if ($editing !== null)
         @include('filament.pages.games.content.profile-drawer')
+    @endif
+
+    @if ($personaPicker !== null)
+        @include('filament.pages.games.content.persona-drawer')
     @endif
 
     @if ($confirmingSet !== null)

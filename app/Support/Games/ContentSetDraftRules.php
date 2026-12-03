@@ -6,6 +6,7 @@ use App\Data\Games\ContentSetDraft;
 use App\Enums\GameOptionSource;
 use App\Enums\GameProfileIcon;
 use App\Enums\GameRoundMode;
+use App\Enums\UserRole;
 use App\Models\GameContentSet;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -15,9 +16,11 @@ use Illuminate\Validation\ValidationException;
 /**
  * What a saved content set may hold, whatever an editor sends: well-formed
  * rounds of exactly two options, texts within their lengths, scoring within
- * its bounds, profiles with whole ranges and known badges. A draft may still
- * be incomplete — a question not written yet, an option without its picture —
- * which is the publish report's to say, not a reason to refuse the save.
+ * its bounds, profiles with whole ranges and known badges, and Personas'
+ * choices of A or B in its rounds. A draft may still be incomplete — a
+ * question not written yet, an option without its picture, a round a Persona
+ * has not answered — which is the publish report's to say, not a reason to
+ * refuse the save.
  */
 final class ContentSetDraftRules
 {
@@ -40,6 +43,8 @@ final class ContentSetDraftRules
     public const MOST_ROUNDS = 50;
 
     public const MOST_PROFILES = 12;
+
+    public const MOST_PERSONAS = 60;
 
     /** @throws ValidationException keyed as the draft's own paths */
     public function validated(ContentSetDraft $draft, GameContentSet $set): ContentSetDraft
@@ -76,10 +81,16 @@ final class ContentSetDraftRules
             'profiles.*.icon' => ['required', Rule::enum(GameProfileIcon::class)],
             'profiles.*.share_text' => ['nullable', 'string', 'max:'.self::SHARE_TEXT_MAX],
             'profiles.*.share_asset_id' => ['nullable', 'integer'],
+            'personas' => ['nullable', 'array', 'max:'.self::MOST_PERSONAS],
+            'personas.*.user_id' => ['required', 'integer', 'distinct', Rule::exists('users', 'id')->where('role', UserRole::Persona->value)],
+            'personas.*.picks' => ['array'],
+            'personas.*.picks.*' => ['integer', 'in:0,1'],
         ], [
             'rounds.*.internal_name.required' => 'Give the round a name.',
             'rounds.*.question.max' => 'Keep the question to '.self::QUESTION_MAX.' characters.',
             'profiles.*.name.required' => 'Give the profile a name.',
+            'personas.max' => 'A set holds at most '.self::MOST_PERSONAS.' Personas.',
+            'personas.*.user_id.exists' => 'Only a Content Studio Persona can answer a set.',
         ])->validate();
 
         return new ContentSetDraft(
@@ -90,7 +101,26 @@ final class ContentSetDraftRules
             ],
             rounds: array_values(array_map(fn (array $round): array => self::cleanRound($round), $data['rounds'])),
             profiles: self::withKeys(array_values($data['profiles'])),
+            personas: $data['personas'] === null ? null : self::cleanPersonas(array_values($data['personas']), array_column($data['rounds'], 'key')),
         );
+    }
+
+    /**
+     * Each Persona's choices in the draft's rounds only: a choice for a round
+     * the draft no longer has is dropped.
+     *
+     * @param  list<array<string, mixed>>  $personas
+     * @param  list<mixed>  $roundKeys
+     * @return list<array{user_id: int, picks: array<string, int>}>
+     */
+    private static function cleanPersonas(array $personas, array $roundKeys): array
+    {
+        $keys = array_map('strval', $roundKeys);
+
+        return array_map(fn (array $persona): array => [
+            'user_id' => (int) $persona['user_id'],
+            'picks' => array_map('intval', array_intersect_key((array) ($persona['picks'] ?? []), array_flip($keys))),
+        ], $personas);
     }
 
     /** @param  array<string, mixed>  $round */

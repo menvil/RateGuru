@@ -13,8 +13,9 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Adds a content set to a game: an empty one, or a copy of another set of the
- * game — its scoring, rounds, options, profiles and their translations, the
- * uploaded pictures shared rather than copied. Nothing published changes.
+ * game — its scoring, rounds, options, profiles and their translations, and
+ * the Personas' choices in its rounds; the uploaded pictures shared rather
+ * than copied. Nothing published changes.
  */
 final class CreateContentSetAction
 {
@@ -40,7 +41,7 @@ final class CreateContentSetAction
         return DB::transaction(function () use ($admin, $game, $name, $copyOfSetId): GameContentSet {
             $lockedAdmin = $this->lockAdministrator($admin);
             $locked = $this->lockGame((int) $game->id);
-            $source = $copyOfSetId !== null ? $this->lockContentSet($locked, $copyOfSetId)->load(['rounds.options', 'profiles']) : null;
+            $source = $copyOfSetId !== null ? $this->lockContentSet($locked, $copyOfSetId)->load(['rounds.options', 'rounds.personaPicks', 'profiles']) : null;
 
             $set = new GameContentSet;
             $set->forceFill([
@@ -62,6 +63,10 @@ final class CreateContentSetAction
                         $optionCopy = $option->replicate(['round_id']);
                         $optionCopy->forceFill(['round_id' => $copy->id])->save();
                         $this->sources->copy(ProjectContentSection::GameRoundOptions, (int) $option->id, (int) $optionCopy->id);
+                    }
+
+                    foreach ($round->personaPicks as $pick) {
+                        $pick->replicate(['round_id'])->forceFill(['round_id' => $copy->id])->save();
                     }
                 }
 

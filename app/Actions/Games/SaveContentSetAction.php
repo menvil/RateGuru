@@ -15,6 +15,7 @@ use App\Models\GameContentSet;
 use App\Models\GameResultProfile;
 use App\Models\GameRound;
 use App\Models\GameRoundOption;
+use App\Models\GameRoundPersonaPick;
 use App\Models\User;
 use App\Services\Media\Exceptions\ImageIngestException;
 use App\Services\Media\MediaLifecycleService;
@@ -33,9 +34,9 @@ use Throwable;
 
 /**
  * Saves a content set as the Content tab holds it: scoring, rounds in order
- * with their options, result profiles. Rows the draft no longer has are
- * removed; new ones are made; the rest are updated. Translations stay on
- * their rows.
+ * with their options, result profiles, and the option each Persona chose in
+ * each round. Rows the draft no longer has are removed; new ones are made;
+ * the rest are updated. Translations stay on their rows.
  *
  * Pictures chosen on the tab arrive as uploads, keyed by where they go
  * (`round:{key}:{position}`, `profile:{key}`), and go through the media path
@@ -124,6 +125,8 @@ final class SaveContentSetAction
 
         $allowed = [...$before, ...array_values($assets)];
         $keptRounds = [];
+        /** @var array<string, int> $roundIds the saved round each draft key names */
+        $roundIds = [];
         // Whether anything players would meet changed: a save of what is already there writes nothing.
         $changed = $assets !== [];
 
@@ -144,6 +147,7 @@ final class SaveContentSetAction
             $changed = $this->keepsChanges($round) || $changed;
             $round->save();
             $keptRounds[] = (int) $round->id;
+            $roundIds[(string) $data['key']] = (int) $round->id;
 
             foreach ($data['options'] as $slot => $option) {
                 $place = "round:{$data['key']}:{$slot}";
@@ -175,6 +179,10 @@ final class SaveContentSetAction
         $goneRounds = $locked->rounds->reject(fn (GameRound $round): bool => in_array((int) $round->id, $keptRounds, true));
         $changed = $changed || $goneRounds->isNotEmpty();
         $goneRounds->each(fn (GameRound $round) => $round->delete());
+
+        if ($draft->personas !== null) {
+            $changed = $this->savePersonaPicks($draft->personas, $roundIds) || $changed;
+        }
 
         $keptProfiles = [];
 
@@ -244,6 +252,57 @@ final class SaveContentSetAction
         $set->setRawAttributes($locked->getAttributes(), true);
 
         return array_values($assets);
+    }
+
+    /**
+     * Makes the Personas' saved choices in the set's rounds the draft's: a
+     * choice the draft no longer has is removed, a changed one updated, a new
+     * one made.
+     *
+     * @param  list<array{user_id: int, picks: array<string, int>}>  $personas
+     * @param  array<string, int>  $roundIds  the saved round each draft key names
+     * @return bool whether anything changed
+     */
+    private function savePersonaPicks(array $personas, array $roundIds): bool
+    {
+        $wanted = [];
+
+        foreach ($personas as $persona) {
+            foreach ($persona['picks'] as $key => $position) {
+                if (isset($roundIds[$key])) {
+                    $wanted[$roundIds[$key].':'.$persona['user_id']] = $position;
+                }
+            }
+        }
+
+        $changed = false;
+        $saved = GameRoundPersonaPick::query()->whereIn('round_id', array_values($roundIds))->get();
+
+        foreach ($saved as $pick) {
+            $place = $pick->round_id.':'.$pick->persona_user_id;
+
+            if (! array_key_exists($place, $wanted)) {
+                $pick->delete();
+                $changed = true;
+
+                continue;
+            }
+
+            if ($pick->option_position !== $wanted[$place]) {
+                $pick->forceFill(['option_position' => $wanted[$place]])->save();
+                $changed = true;
+            }
+
+            unset($wanted[$place]);
+        }
+
+        foreach ($wanted as $place => $position) {
+            [$roundId, $userId] = array_map('intval', explode(':', $place));
+            GameRoundPersonaPick::query()->create(['round_id' => $roundId, 'persona_user_id' => $userId, 'option_position' => $position]);
+            $changed = true;
+        }
+
+        return $changed;
     }
 
     /** @return list<int> the uploaded pictures the set shows now */

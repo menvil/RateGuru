@@ -19,7 +19,7 @@ router.
 
 | Layer | Tables | Written by |
 | --- | --- | --- |
-| Draft | `games`, `game_content_sets`, `game_rounds`, `game_round_options`, `game_result_profiles`, `game_flows`, `game_flow_steps` | the editors' actions, under `lock_version` — renaming and restoring a set or a flow too |
+| Draft | `games`, `game_content_sets`, `game_rounds`, `game_round_options`, `game_round_persona_picks`, `game_result_profiles`, `game_flows`, `game_flow_steps` | the editors' actions, under `lock_version` — renaming and restoring a set or a flow too |
 | Version | `game_versions` (snapshot JSON), `game_version_assets`, `game_version_posts` | `PublishGameVersionAction` only |
 | Traffic | `game_traffic_periods`, `game_traffic_shares` | `ApplyGameTrafficAction`, `EndGameTrafficSplitAction`, `PublishGameVersionAction` (taking traffic over) |
 | Runtime | `game_assignments`, `game_attempts`, `game_answers`, `game_email_captures`, `game_events` | the player's actions |
@@ -75,6 +75,15 @@ A Versus round is **crowd** or **objective**.
   is always objective. Votes play no part.
 - **Unscored.** A round can count for nothing. It is part of the progress and
   of drop-off, but not of the score, and is never coloured right or wrong.
+
+A content set's Personas each choose A or B in its rounds
+(`game_round_persona_picks`, one choice per Persona per round, saved with the
+set by `SaveContentSetAction` and copied with it). A choice is not a vote: it
+never changes a post's counters or the crowd's pick. A Persona's matches on a
+set are counted like a player's, against the round's answer as the draft
+decides it; `PersonaPicksFiller` makes choices for a strength asked for, and
+spreads the strengths of Personas added together from none right to all
+right.
 
 `matches` is the number of scored rounds answered right; the score is
 `matches × points_per_round`. Result profiles cover match counts, not points:

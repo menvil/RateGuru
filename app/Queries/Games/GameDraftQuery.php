@@ -24,6 +24,7 @@ final class GameDraftQuery
         'rounds.options.post.imageAsset.variants',
         'rounds.options.asset.variants',
         'profiles.shareAsset.variants',
+        'rounds.personaPicks',
     ];
 
     public function contentSet(int $gameId, int $contentSetId): ?GameContentSet

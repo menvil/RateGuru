@@ -36,7 +36,18 @@ Prepare and preview a game first; switch games on when it is live.
 4. **Content → Results.** Points per round and the result profiles. Every
    number of matches, from none to all scored rounds, must belong to exactly
    one profile; "Fit ranges" spreads them again after rounds change.
-5. **Flow.** The screens around the game, in order: landing, intro,
+5. **Content → Personas.** Content Studio Personas who answer the set: each
+   picks A or B in every round. They are the rivals of a duel, and the results
+   players are compared with. **Add Personas** adds the ones you tick, or a
+   number of active ones at random; Personas added together get strengths
+   spread from none right to all right, so the set holds strong and weak
+   ones. A Persona's strength is how many scored rounds it matches: the
+   correct option, or the crowd's pick as the votes stand now. Click a choice
+   to switch it; choose a strength in a Persona's row to make its choices
+   again to match that many rounds. A round added later gets a choice for
+   every Persona at random, a copied round the choices of the round it copies.
+   Up to 60 Personas per set; they are saved with the set and copied with it.
+6. **Flow.** The screens around the game, in order: landing, intro,
    instructions, the game, result preview, email capture, full result,
    registration, share, and the next game or the feed. Each step can be shown
    to everyone, only to anonymous visitors or only to logged-in players. Full
@@ -46,7 +57,7 @@ Prepare and preview a game first; switch games on when it is live.
    the result card shows neither the profile's picture nor its icon. Next Game
    is skipped for visitors the chosen game gives no version to. A flow may end
    on Share, which then offers the way to the feed.
-6. **Preview.** Play the draft or any version as an anonymous visitor or a
+7. **Preview.** Play the draft or any version as an anonymous visitor or a
    logged-in player, in any language, from the landing, from a given round,
    or straight to a result. Nothing is recorded. With a published version
    still active chosen, **Copy test link** copies a link to the game's page

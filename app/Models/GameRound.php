@@ -69,4 +69,14 @@ class GameRound extends Model
     {
         return $this->hasMany(GameRoundOption::class, 'round_id')->orderBy('position');
     }
+
+    /**
+     * The options Personas chose in this round, one per Persona.
+     *
+     * @return HasMany<GameRoundPersonaPick, $this>
+     */
+    public function personaPicks(): HasMany
+    {
+        return $this->hasMany(GameRoundPersonaPick::class, 'round_id')->orderBy('persona_user_id');
+    }
 }
