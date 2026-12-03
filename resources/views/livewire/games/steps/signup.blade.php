@@ -40,14 +40,14 @@
         AuthSurfaceContext::RETURN_FIELD => $signup['returnTo'],
     ];
     // The email first, on to the name and password; those then go to the site's registration.
-    // The save block counted the email when its Email button opened the form.
-    $onSubmit = "if (step === 'email') { \$event.preventDefault(); step = 'details'; ".($compact ? '' : "\$wire.signUpStarted('email'); ")."\$nextTick(() => \$refs.name.focus()) }"
+    $onSubmit = "if (step === 'email') { \$event.preventDefault(); step = 'details'; \$wire.signUpStarted('email'".$counted."); \$nextTick(() => \$refs.name.focus()) }"
         .($preview ? " else { \$event.preventDefault(); \$wire.signUp('register') }" : '');
     // A provider, counted before the browser leaves for it.
     $onProvider = $preview
         ? "\$wire.signUp('register')"
         : '$wire.signUpStarted(link.dataset.provider'.$counted.').finally(() => window.location.assign(link.href))';
-    $onEmail = 'mail = true; '.($preview ? '' : "\$wire.signUpStarted('email'".$counted.'); ').'$nextTick(() => $refs.email.focus())';
+    // Opening the email form counts nothing: sending the email does, as everywhere.
+    $onEmail = 'mail = true; $nextTick(() => $refs.email.focus())';
 @endphp
 <form method="POST" action="{{ route('register') }}" @class(['rg-game__signup', 'rg-game__signup--plain' => ! $intro]) data-testid="game-signup"
     @if ($compact) data-signup-screen="{{ $screen }}" @endif

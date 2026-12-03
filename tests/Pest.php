@@ -15675,16 +15675,7 @@ function frozenDuelVersion(array $draft, int $number = 1): GameVersion
  */
 function liveDuelGame(array $draft): GameVersion
 {
-    $version = frozenDuelVersion($draft);
-
-    foreach (GameAudience::cases() as $audience) {
-        app(ApplyGameTrafficAction::class)->handle($draft['admin'], $draft['game'], $audience, [$version->id => 100]);
-    }
-
-    app(ChangeGameStatusAction::class)->handle($draft['admin'], $draft['game']->fresh(), GameStatus::Live);
-    allowGames();
-
-    return $version;
+    return playableVersion($draft, frozenDuelVersion($draft));
 }
 
 /**
@@ -15696,8 +15687,17 @@ function liveDuelGame(array $draft): GameVersion
  */
 function liveGame(array $draft): GameVersion
 {
-    $version = app(PublishGameVersionAction::class)->handle($draft['admin'], $draft['game'], $draft['set']->id, $draft['flow']->id);
+    return playableVersion($draft, app(PublishGameVersionAction::class)->handle($draft['admin'], $draft['game'], $draft['set']->id, $draft['flow']->id));
+}
 
+/**
+ * The draft's game live with this version given every visitor of both
+ * audiences, and games allowed in Project settings.
+ *
+ * @param  array{admin: User, game: Game, set: GameContentSet, flow: GameFlow}  $draft
+ */
+function playableVersion(array $draft, GameVersion $version): GameVersion
+{
     foreach (GameAudience::cases() as $audience) {
         app(ApplyGameTrafficAction::class)->handle($draft['admin'], $draft['game'], $audience, [$version->id => 100]);
     }

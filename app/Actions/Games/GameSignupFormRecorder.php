@@ -6,6 +6,7 @@ use App\Actions\Traffic\MarkTrafficVisitAction;
 use App\Actions\Traffic\RecordRegistrationStepAction;
 use App\Enums\TrafficEvent;
 use App\Models\GameAttempt;
+use App\Support\Games\Duel\DuelSaveBlock;
 use App\Support\Games\Flow\FlowStepDraft;
 use App\Support\Games\Play\GameVisitor;
 use Carbon\CarbonImmutable;
@@ -23,9 +24,10 @@ final class GameSignupFormRecorder
         private readonly RecordRegistrationStepAction $steps,
     ) {}
 
-    public function shown(GameAttempt $attempt, FlowStepDraft $step, GameVisitor $visitor): void
+    /** @param  list<FlowStepDraft>  $steps  the version's flow, whose Duel decides whether its result asks */
+    public function shown(GameAttempt $attempt, FlowStepDraft $step, GameVisitor $visitor, array $steps): void
     {
-        if ($attempt->traffic_visit_id !== null && $visitor->isAnonymous() && $step->asksForAccount()) {
+        if ($attempt->traffic_visit_id !== null && $visitor->isAnonymous() && DuelSaveBlock::asksForAccount($step, $steps)) {
             $now = CarbonImmutable::now();
             $this->marks->handle((int) $attempt->traffic_visit_id, TrafficEvent::SignupForm, $now);
             $this->steps->formShownOn((int) $attempt->traffic_visit_id, $now);

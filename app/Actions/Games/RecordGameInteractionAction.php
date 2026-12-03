@@ -41,7 +41,7 @@ final class RecordGameInteractionAction
 
         DB::transaction(function () use ($type, $game, $visitor, $attempt, $versionId, $detail): void {
             $this->events->record($type, (int) $game->id, $visitor, versionId: $versionId, attempt: $attempt, detail: [
-                'provider' => in_array($type, [GameEventType::ShareClicked, GameEventType::RegistrationCtaClicked, GameEventType::SavePromptClicked], true) ? $detail : null,
+                'provider' => $type !== GameEventType::Exit ? $detail : null,
                 'step_type' => $type === GameEventType::Exit ? $detail : null,
             ]);
 

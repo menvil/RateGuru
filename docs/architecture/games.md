@@ -426,13 +426,15 @@ how signing up began: `email` or a provider on the sign-up set into Full
 Result, or `register` / `login` for the site's dialog; `exit` names where the
 visitor was actually sent.
 
-A version with a Duel asks a guest for an account the same way wherever it
-asks — on its result and, later, on the Duel's screens: the save block, the
-sign-up set into the page drawn shorter (`GamePlayView::signup()` gives it a
-`screen`). Google and Facebook go straight to the provider; Email opens the
-email-first form in place. The result shows it only while the Duel's save
-reminder includes the result. A click counts `registration_cta_clicked` with
-the way chosen and `save_prompt_clicked` with the screen.
+A version with a Duel asks a guest for an account on its result as it will
+on the Duel's screens: with the save block, the sign-up set into the page
+drawn shorter (`DuelSaveBlock` names its screen). Google and Facebook go
+straight to the provider; Email opens the email-first form in place. The
+result shows it only while the Duel's save reminder includes the result, and
+the funnel's "sign-up form shown" follows the same rule. A Registration step
+keeps its own form. A provider chosen or an email sent counts
+`registration_cta_clicked` with the way and `save_prompt_clicked` with the
+screen, only the screen the page drew the block on.
 
 `GameMetricsQuery` reads the figures back (a registered raw-SQL boundary) —
 the visitors, the people behind the attempts, the accounts they signed in and

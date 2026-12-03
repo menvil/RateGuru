@@ -26,7 +26,7 @@ use App\Models\GameVersion;
 use App\Queries\Games\GameFlowVisitorQuery;
 use App\Queries\Games\GameTrafficQuery;
 use App\Services\Traffic\RequestSignals;
-use App\Support\Games\Flow\DuelStepSettings;
+use App\Support\Games\Duel\DuelSaveBlock;
 use App\Support\Games\Flow\FlowVisitor;
 use App\Support\Games\Flow\GameFlowRunner;
 use App\Support\Games\Play\GamePlayView;
@@ -320,7 +320,7 @@ final class PlayGame extends Component
     /**
      * Signing up begun on the result itself — on with an email, or off to a
      * provider — counted, by which; from a save block, the screen it stood on
-     * counted too.
+     * counted too, only when it is the screen the page drew it on.
      */
     #[Renderless]
     public function signUpStarted(mixed $method, mixed $screen = null): void
@@ -334,7 +334,10 @@ final class PlayGame extends Component
 
         app(RecordGameInteractionAction::class)->handle(GameEventType::RegistrationCtaClicked, $game, $this->visitor(), $this->attempt(), $this->versionId, $method);
 
-        if (is_string($screen) && in_array($screen, DuelStepSettings::SAVE_SCREENS, true)) {
+        $steps = $this->snapshot()->flowSteps();
+        $step = GameFlowRunner::find($steps, $this->stepKey);
+
+        if (is_string($screen) && $step !== null && $screen === DuelSaveBlock::screenOf($step, $steps)) {
             app(RecordGameInteractionAction::class)->handle(GameEventType::SavePromptClicked, $game, $this->visitor(), $this->attempt(), $this->versionId, $screen);
         }
     }
