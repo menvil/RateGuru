@@ -1,0 +1,31 @@
+tests/Pest.php
+  s_b888557d4d545d::t_0902429a393839 15563-15568,15570
+app/Queries/Games/GameMetricsQuery.php
+  s_b888557d4d545d::t_ff38508fed5110 751-756,758,765-773,776,778,781-792,798-801,803-806,808
+  s_b888557d4d545d::t_d29d08429d68eb 802
+docs/architecture/games.md
+  ai_agent 85-89
+app/Filament/Resources/Games/Analytics/GameAnalyticsView.php
+  s_b888557d4d545d::t_b480e62f3abe8e 6,25-27,759,778-781,783,786,788-791,793-794,798-799,802-803,805,809-817,819-824,830
+resources/views/filament/pages/games/analytics/cards.blade.php
+  s_b888557d4d545d::t_b480e62f3abe8e 278
+tests/Feature/Games/DuelLadderMetricsTest.php
+  s_b888557d4d545d::t_98f98e51564b4a 32-33,37,44,46,49,62-63,71
+  s_b888557d4d545d::t_28ca961c878f90 61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "20ad75a1bf1489f40dc616e6d0248ac43b11462b",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
