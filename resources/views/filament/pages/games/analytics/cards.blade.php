@@ -257,6 +257,27 @@
                 </ol>
             </x-admin.ui.card>
         </div>
+
+        @if ($focus['ladder'] !== null)
+            <x-admin.ui.card :title="$focus['ladder']['title']" :description="$focus['ladder']['note']" data-testid="game-analytics-ladder">
+                <ol class="rg-admin-games__meters">
+                    @foreach ($focus['ladder']['rows'] as $step)
+                        <li class="rg-admin-games__meter">
+                            <span class="rg-admin-games__meter-label">
+                                <span class="rg-admin-games__mechanic-name">{{ $step['label'] }}</span>
+                                @if ($step['sub'] !== '')
+                                    <span class="rg-admin-games__note">{{ $step['sub'] }}</span>
+                                @endif
+                            </span>
+                            <span class="rg-admin-games__bar" aria-hidden="true"><span style="width: {{ $step['bar'] }}%"></span></span>
+                            <span class="rg-admin-games__meter-value">{{ $step['share'] }}</span>
+                            <span class="rg-admin-games__note rg-admin-games__meter-extra">{{ $step['count'] }}</span>
+                        </li>
+                    @endforeach
+                </ol>
+                <p class="rg-admin-games__note">{{ $focus['ladder']['rematches'] }} · Save block clicked on {{ collect($focus['ladder']['saves'])->map(fn (array $save): string => $save['label'].' '.$save['count'])->implode(', ') }}</p>
+            </x-admin.ui.card>
+        @endif
     @endif
 
     <x-admin.ui.card title="Break down by" :description="$breakdownNote" data-testid="game-analytics-breakdown">

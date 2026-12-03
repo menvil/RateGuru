@@ -8,6 +8,7 @@ use App\Enums\GameAccountOutcome;
 use App\Enums\GameAttemptStatus;
 use App\Enums\GameAudience;
 use App\Enums\GameEventType;
+use App\Enums\GameFlowStepType;
 use App\Enums\GameOnwardKind;
 use App\Enums\TrafficDimension;
 use App\Models\AccountAttribution;
@@ -744,6 +745,70 @@ final class GameMetricsQuery implements RawSqlPersistenceBoundary
         }
 
         return $methods;
+    }
+
+    /**
+     * The people of a version's attempts at each step of its Duel's ladder,
+     * from the attempts' events: the result shown, the challenge taken (the
+     * attempt entering the Duel), each rival fought by its place on the
+     * ladder, the gate shown and passed by with Not now, rematches and
+     * losses, the boss beaten, the save block clicked by screen — and the
+     * accounts confirmed from the attempts that took the challenge.
+     *
+     * @return array{result: int, accepted: int, fought: array<int, int>, gate: int, dismissed: int, lost: int, rematched: int, champions: int, saves: array<string, int>, confirmed: int}
+     */
+    public function ladder(GameMetricsScope $scope, int $versionId): array
+    {
+        $person = self::person($scope);
+        $rows = $this->attemptEvents($scope)
+            ->where('game_attempts.version_id', $versionId)
+            ->whereIn('game_events.type', array_map(fn (GameEventType $type): string => $type->value, [
+                GameEventType::ResultViewed, GameEventType::StepViewed, GameEventType::DuelStarted, GameEventType::DuelFinished,
+                GameEventType::GateViewed, GameEventType::GateDismissed, GameEventType::LadderCompleted, GameEventType::SavePromptClicked,
+            ]))
+            ->groupBy('game_events.type', 'game_events.round_index', 'game_events.provider', 'game_events.step_type')
+            ->select('game_events.type', 'game_events.round_index', 'game_events.provider', 'game_events.step_type')
+            ->selectRaw("COUNT(DISTINCT {$person}) AS people", [])
+            ->toBase()
+            ->get();
+        $ladder = ['result' => 0, 'accepted' => 0, 'fought' => [], 'gate' => 0, 'dismissed' => 0, 'lost' => 0, 'rematched' => 0, 'champions' => 0, 'saves' => [], 'confirmed' => 0];
+
+        // Each step's people from its one row; losses, rematches and the gate's
+        // Not now are summed over the ladder's places, so one person losing to
+        // two rivals counts twice there.
+        foreach ($rows as $row) {
+            $people = (int) $row->people;
+            $rung = $row->round_index === null ? null : (int) $row->round_index;
+
+            match (GameEventType::from((string) $row->type)) {
+                GameEventType::ResultViewed => $ladder['result'] = max($ladder['result'], $people),
+                GameEventType::StepViewed => $row->step_type === GameFlowStepType::Duel->value ? $ladder['accepted'] = max($ladder['accepted'], $people) : null,
+                GameEventType::DuelStarted => $row->provider === 'rematch'
+                    ? $ladder['rematched'] += $people
+                    : ($rung !== null ? $ladder['fought'][$rung] = max($ladder['fought'][$rung] ?? 0, $people) : null),
+                GameEventType::DuelFinished => $row->provider === 'lost' ? $ladder['lost'] += $people : null,
+                GameEventType::GateViewed => $ladder['gate'] += $people,
+                GameEventType::GateDismissed => $ladder['dismissed'] += $people,
+                GameEventType::LadderCompleted => $ladder['champions'] += $people,
+                GameEventType::SavePromptClicked => $ladder['saves'][(string) $row->provider] = $people,
+                default => null,
+            };
+        }
+
+        ksort($ladder['fought']);
+        $took = $this->attemptEvents($scope)
+            ->where('game_attempts.version_id', $versionId)
+            ->where('game_events.type', GameEventType::StepViewed->value)
+            ->where('game_events.step_type', GameFlowStepType::Duel->value)
+            ->select('game_events.attempt_id');
+        $ladder['confirmed'] = $this->withConfirmedAccounts($this->attempts($scope))
+            ->where('game_attempts.version_id', $versionId)
+            ->whereIn('game_attempts.id', $took)
+            ->whereNotNull('confirmed_accounts.user_id')
+            ->distinct()
+            ->count('confirmed_accounts.user_id');
+
+        return $ladder;
     }
 
     /** The column a person of the scope's audience is told apart by: an anonymous visitor's cookie hash, a player's account. */

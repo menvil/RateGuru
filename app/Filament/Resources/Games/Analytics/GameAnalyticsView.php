@@ -21,6 +21,7 @@ use App\Queries\Traffic\TrafficReportQuery;
 use App\Queries\Users\UnconfirmedAccountsQuery;
 use App\Support\Games\Analytics\GameFunnel;
 use App\Support\Games\Analytics\GameMetricsScope;
+use App\Support\Games\Snapshot\SnapshotDuel;
 use App\Support\Geo\Countries;
 use App\Support\Traffic\Money\TrafficMoney;
 use App\Support\Traffic\Reports\ReportFigures;
@@ -752,6 +753,7 @@ final class GameAnalyticsView
         $completed = array_sum($results);
 
         return [
+            'ladder' => $snapshot->duel !== null ? self::ladder($snapshot->duel, $metrics->ladder($scope, (int) $version->id), $version->label()) : null,
             'label' => $version->label(),
             'note' => ($chosenForYou ? "{$version->label()} has the most attempts here; choose a version above to see another. " : '')
                 .'Of the '.number_format($funnel->started).' '.str('attempt')->plural($funnel->started).' started, how many answered each round.',
@@ -764,6 +766,48 @@ final class GameAnalyticsView
                 'bar' => $completed > 0 ? round(($results[$profile->key] ?? 0) * 100 / $completed, 1) : 0,
                 'share' => self::percent($results[$profile->key] ?? 0, $completed),
             ], $snapshot->profiles),
+        ];
+    }
+
+    /**
+     * The version's Duel, step by step, as a share of the people its result
+     * was shown to: the challenge taken, each rival fought — the last one the
+     * boss — the gate shown and Not now, the accounts confirmed from the
+     * Duel, and the boss beaten; then the rematches after losses, and the
+     * save block's clicks by screen.
+     *
+     * @param  array{result: int, accepted: int, fought: array<int, int>, gate: int, dismissed: int, lost: int, rematched: int, champions: int, saves: array<string, int>, confirmed: int}  $ladder
+     * @return array<string, mixed>
+     */
+    private static function ladder(SnapshotDuel $duel, array $ladder, string $label): array
+    {
+        $of = $ladder['result'];
+        $row = fn (string $step, int $people, string $sub = ''): array => [
+            'label' => $step,
+            'sub' => $sub,
+            'count' => number_format($people),
+            'bar' => $of > 0 ? min(100, round($people * 100 / $of, 1)) : 0,
+            'share' => self::percent($people, $of),
+        ];
+        $rows = [$row('Result shown', $of), $row('Took the challenge', $ladder['accepted'])];
+        $last = count($duel->rungs) - 1;
+
+        foreach ($duel->rungs as $place => $rung) {
+            $rows[] = $row(($place === $last && $last > 0 ? 'Boss' : 'Rival '.($place + 1)).' · @'.$rung['name'], $ladder['fought'][$place] ?? 0, 'fought');
+        }
+
+        $rows[] = $row('Met the gate', $ladder['gate'], 'a guest asked for an account');
+        $rows[] = $row('Not now', $ladder['dismissed'], 'fought on without saving');
+        $rows[] = $row('Account confirmed', $ladder['confirmed'], 'from a play that took the challenge');
+        $rows[] = $row('Beat the boss', $ladder['champions']);
+        $screens = ['result' => 'Result', 'ladder' => 'Ladder', 'win' => 'Win', 'lose' => 'Loss', 'gate' => 'Gate'];
+
+        return [
+            'title' => 'Duel ladder · '.$label,
+            'note' => 'Of the '.number_format($of).' '.str('person')->plural($of).' shown the result, how many went on at each step of the Duel.',
+            'rows' => $rows,
+            'rematches' => number_format($ladder['rematched']).' '.str('rematch')->plural($ladder['rematched']).' after '.number_format($ladder['lost']).' '.str('loss')->plural($ladder['lost']),
+            'saves' => array_map(fn (string $screen, string $name): array => ['label' => $name, 'count' => number_format($ladder['saves'][$screen] ?? 0)], array_keys($screens), $screens),
         ];
     }
 

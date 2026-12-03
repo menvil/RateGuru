@@ -76,6 +76,17 @@ game's, not archived, with rounds, and answered whole by its rival.
 `GamePublishReadiness` holds a version with a Duel to those rules, and checks
 each of its Duel sets as it checks the main set.
 
+### Duels in Analytics
+
+A version with a Duel shows its ladder beside its rounds and results
+(`GameMetricsQuery::ladder()`): from the attempts' events, the people of each
+step — `result_viewed`, the Duel entered (`step_viewed` with `step_type`
+`duel`), `duel_started` per rival's place, `gate_viewed`, `gate_dismissed`,
+`ladder_completed`, `save_prompt_clicked` by screen — the losses and rematches
+summed over the ladder's places, and the confirmed accounts credited to the
+attempts that took the challenge. Read live for the version in focus, as its
+rounds are.
+
 ### Duels at play
 
 A Duel's fights belong to the attempt (`game_duels`, each with its rival's
