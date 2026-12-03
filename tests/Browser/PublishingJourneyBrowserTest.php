@@ -72,8 +72,9 @@ it('asks a newcomer to confirm their email before they post, then publishes thei
     expect($newcomer->fresh()->hasVerifiedEmail())->toBeTrue();
 
     $page->navigate(route('feed'))
-        ->assertMissing('@account-confirmation-notice')
-        ->click('@open-upload-button')
+        ->assertMissing('@account-confirmation-notice');
+
+    openUploadForm($page)
         ->type('@upload-image-url-input', 'https://images.rateguru.test/second-dish.jpg')
         ->type('#title', 'My second dish');
 
