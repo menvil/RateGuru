@@ -88,6 +88,9 @@
     x-on:click="const link = $event.target.closest('a[data-provider]'); if (link) { $event.preventDefault(); {{ $onProvider }} }"
 >
     @csrf
+    {{-- The account's username for a password manager, whichever step asks for the password: the email, out of
+         sight and out of reach, never sent — the email field of the first step is. --}}
+    <input type="email" id="game-signup-username-{{ $stepKey }}" autocomplete="username" x-bind:value="email" value="{{ $failed ? old('email') : '' }}" class="sr-only" tabindex="-1" aria-hidden="true" readonly data-testid="game-signup-username">
     @foreach ($origin as $field => $value)
         @if ($field === AuthSurfaceContext::MODE_FIELD)
             {{-- The login's when the password of an account is asked for, the registration's otherwise. --}}
@@ -131,7 +134,7 @@
             </label>
             @unless ($failedLogin)
                 @foreach ($bag->get('email') as $message)
-                    <p class="rg-game__error" role="alert">{{ $message }}</p>
+                    <p class="rg-game__error" role="alert" data-server-error>{{ $message }}</p>
                 @endforeach
             @endunless
             <p class="rg-game__error" role="alert" x-show="error !== ''" x-text="error" style="display: none" data-testid="game-signup-email-error"></p>
@@ -160,7 +163,7 @@
             <input type="text" name="name" class="rg-game__input" dir="auto" autocomplete="name" value="{{ $failed ? old('name') : '' }}" x-ref="name" x-bind:required="step === 'details'" data-testid="game-signup-name">
         </label>
         @foreach ($bag->get('name') as $message)
-            <p class="rg-game__error" role="alert">{{ $message }}</p>
+            <p class="rg-game__error" role="alert" data-server-error>{{ $message }}</p>
         @endforeach
         <div class="rg-game__field">
             <span class="rg-game__signup-password-head">
@@ -172,14 +175,14 @@
             <input type="hidden" name="password_confirmation" x-bind:value="password" x-bind:disabled="step !== 'details'">
         </div>
         @foreach ([...$bag->get('password'), ...$bag->get('password_confirmation')] as $message)
-            <p class="rg-game__error" role="alert">{{ $message }}</p>
+            <p class="rg-game__error" role="alert" data-server-error>{{ $message }}</p>
         @endforeach
         <x-auth.age-terms id="game-signup-age-terms" :checked="$failed && old('age_terms')" :error="$bag->has('age_terms') ? 'game-signup-age-terms-error' : null" class="rg-game__consent" label-class="rg-game__consent-text" link-class="rg-game__link" testid="game-signup-age-terms" required-when="step === 'details'" />
         @if ($bag->has('age_terms'))
-            <p id="game-signup-age-terms-error" class="rg-game__error" role="alert">{{ $bag->first('age_terms') }}</p>
+            <p id="game-signup-age-terms-error" class="rg-game__error" role="alert" data-server-error>{{ $bag->first('age_terms') }}</p>
         @endif
         @foreach ($bag->get('registration') as $message)
-            <p class="rg-game__error" role="alert">{{ $message }}</p>
+            <p class="rg-game__error" role="alert" data-server-error>{{ $message }}</p>
         @endforeach
         {{-- A preview signs nobody up, so it has nothing to screen. --}}
         @unless ($preview)
@@ -204,7 +207,7 @@
         </div>
         @if ($failedLogin)
             @foreach ([...$bag->get('email'), ...$bag->get('password')] as $message)
-                <p class="rg-game__error" role="alert">{{ $message }}</p>
+                <p class="rg-game__error" role="alert" data-server-error>{{ $message }}</p>
             @endforeach
         @endif
         <p class="rg-game__signup-login">

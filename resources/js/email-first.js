@@ -102,8 +102,10 @@ window.rgEmailFirst = function ({ step = 'email', email = '', page = false, mess
             }
         },
 
+        // Back to the email: what the server refused for the last one no longer stands.
         change() {
             this.providers = [];
+            this.$root.querySelectorAll('[data-server-error]').forEach((element) => element.remove());
             this.go('email');
         },
 
@@ -215,6 +217,7 @@ window.rgGameSignIn = function ({ preview = false, screen = null, messages = {} 
         back() {
             this.step = 'email';
             this.providers = [];
+            this.$root.querySelectorAll('[data-server-error]').forEach((element) => element.remove());
             this.$nextTick(() => window.rgFocusWhenShown(this.$refs.email));
         },
 

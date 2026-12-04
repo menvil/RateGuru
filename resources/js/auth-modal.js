@@ -29,9 +29,19 @@ window.rgAuthModal = function ({ open = false, mode = 'login' } = {}) {
 
         // Opens the dialog, or switches the state of the one already open.
         show(detail) {
+            // Opened anew, the sign-in screen starts from the email again, whatever step it was left on: a person
+            // who closed it on a password and pressed Sign up wants the start, not that password. Moving between
+            // the dialog's own states, from the reset-link request back to the password, keeps the step.
+            const fresh = ! this.open;
+
             this.trigger = detail?.trigger ?? (this.open ? this.trigger : 'other');
             this.mode = normalize(detail?.mode);
             this.opened = this.mode;
+
+            if (fresh && this.mode !== 'forgot-password') {
+                this.screen()?.change?.();
+            }
+
             this.nameForStep(this.step());
             this.syncReturnPath();
             this.open = true;
@@ -65,9 +75,17 @@ window.rgAuthModal = function ({ open = false, mode = 'login' } = {}) {
             this.mode = step === 'password' ? 'login' : (step === 'register' ? 'register' : this.opened);
         },
 
-        // The sign-in screen's step on show: the email, or the one a failed submission came back on.
+        // The sign-in screen's own state, where Alpine has it.
+        screen() {
+            const element = this.$root.querySelector('[data-auth-panel="sign-in"] [data-email-first-step]');
+
+            return element ? window.Alpine?.$data(element) : null;
+        },
+
+        // The sign-in screen's step: the email, or the one a failed submission came back on — read from the screen
+        // itself, which its attribute follows only a moment later.
         step() {
-            return this.$root.querySelector('[data-auth-panel="sign-in"] [data-email-first-step]')?.dataset.emailFirstStep ?? 'email';
+            return this.screen()?.step ?? this.$root.querySelector('[data-auth-panel="sign-in"] [data-email-first-step]')?.dataset.emailFirstStep ?? 'email';
         },
 
         // Only a sign-up has one, drawn once its form is on screen. The step is the one just entered, when there is

@@ -33,7 +33,9 @@
         <input type="hidden" name="{{ AuthSurfaceContext::MODE_FIELD }}" value="{{ AuthModalMode::Register->value }}">
     @endif
 
-    <input type="hidden" name="email" value="{{ $active ? old('email') : '' }}" x-bind:value="email" data-testid="{{ $testId }}-email">
+    {{-- The email typed on the first step, as the account's username: a real field a password manager saves the
+         password under, out of sight and out of reach — the screen shows the email above the step. --}}
+    <input type="email" name="email" value="{{ $active ? old('email') : '' }}" x-bind:value="email" autocomplete="username" class="sr-only" tabindex="-1" aria-hidden="true" readonly data-testid="{{ $testId }}-email">
     <x-input-error :messages="$active ? $bag->get('email') : []" class="mb-4" data-testid="{{ $testId }}-email-error" />
 
     <div>

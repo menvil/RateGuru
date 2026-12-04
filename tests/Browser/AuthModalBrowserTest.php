@@ -135,6 +135,34 @@ it('names the provider an account without a password signs in with, and offers t
     waitForScript($page, 'document.activeElement.dataset.testid', 'modal-email-first-set-password');
 });
 
+it('starts from the email again when opened anew after a wrong password, the refusal gone', function () {
+    User::factory()->create(['email' => 'known@rateguru.test']);
+
+    $page = visit(route('feed'))->click('[data-testid="header-login-link"]');
+
+    continueWithEmail($page, 'known@rateguru.test', 'password')
+        ->type('[data-testid="auth-modal-login-password"]', 'not-the-password');
+
+    // Refused: back on the password, with the reason.
+    submitAndWaitForNewPage($page, '[data-testid="auth-modal-login-submit"]')
+        ->assertVisible('[data-testid="auth-modal-login-form"]')
+        ->assertSeeIn(SIGN_IN_PANEL, 'These credentials do not match our records.')
+        ->click(AUTH_MODAL.' [data-testid="modal-close"]');
+
+    waitForScript($page, AUTH_MODAL_SHOWN, false);
+
+    // Sign up now: the start of the screen, not the password it was left on, and no refusal of the last try.
+    $page->click('[data-testid="header-register-link"]')
+        ->assertVisible('[data-testid="modal-email-step"]')
+        ->assertVisible('[data-testid="auth-modal-title-register"]')
+        ->assertMissing('[data-testid="auth-modal-login-form"]')
+        ->assertDontSeeIn(SIGN_IN_PANEL, 'These credentials do not match our records.')
+        ->assertValue('[data-testid="modal-email-first-email"]', 'known@rateguru.test');
+
+    continueWithEmail($page, 'someone.else@rateguru.test', 'register')
+        ->assertVisible('[data-testid="auth-modal-register-form"]');
+});
+
 it('puts the focus in the first field of each step', function () {
     User::factory()->create(['email' => 'known@rateguru.test']);
 
