@@ -18,7 +18,10 @@ Prepare and preview a game first; switch games on when it is live.
    to 240 characters) and a cover picture; beside them an example round shows
    what the mechanic asks of a player. The address is locked once the game is
    first published.
-3. **Content → Rounds.** Each round is a question with two options:
+3. **Content → Rounds.** A bar across the Content tab holds the set switcher
+   and the set's four parts: Rounds, Results, Personas and Usage. Rounds lists
+   the set's rounds in a column of its own; the other parts take the full
+   width. Each round is a question with two options:
    - from a **post** — the round's point goes to the post the site's voters
      liked more. Both posts need at least 10 votes, and their upvote shares
      must differ — by any amount, or by at least the gap you set for the
