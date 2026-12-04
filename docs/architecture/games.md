@@ -110,9 +110,18 @@ the gate, and the ladder beaten. Each rival is drawn as a player is — the
 boss. A guest's way on to a gated rival opens the gate first (`gate_viewed`);
 "Not now" starts the fight where the gate lets them, and the server refuses
 it where it doesn't. The texts are the step's own where the administrator
-wrote them, `{rival}`, `{target}`, `{count}` and `{wins}` put in, or the
-site's `games.duel.*` lines with their plural forms (`DuelTexts`). A
-preview draws neither the challenge nor the Duel's screens.
+wrote them, with `{rival}`, `{target}`, `{count}` and `{wins}` put in.
+Otherwise they are the site's `games.duel.*` lines with their plural forms
+(`DuelTexts`): when a text is left empty, or is still in the site's own
+words (`DuelDefaultTexts`).
+
+A new Duel step starts in those words: in English from
+`GameFlowStepType::defaultTexts()`, and in every other language when
+`SaveGameFlowAction` first saves it. That save also records the English the
+translations were made from (`RecordProjectTranslationSourceAction::madeWith`),
+so changing the English shows them outdated in Translation Center.
+
+A preview draws neither the challenge nor the Duel's screens.
 
 ## Scoring
 

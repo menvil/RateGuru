@@ -142,6 +142,8 @@ it('keeps a Duel\'s texts by key, only those written, and its ladder as pairs', 
     $flow = $draft['flow']->load('steps');
     $steps = GameFlowDraft::of($flow)->steps;
     $duel = GameFlowDraft::newStep(GameFlowStepType::Duel, 'nduel');
+    // Every text cleared but one: the site's words it starts with are each a text written.
+    $duel['texts'] = array_fill_keys(array_keys($duel['texts']), '');
     $duel['texts']['challenge_title'] = '  Beat {rival}  ';
     $duel['texts']['title'] = 'Not a Duel text';
     $duel['settings']['rungs'] = '5:9,6:10';

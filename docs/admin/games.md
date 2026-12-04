@@ -75,8 +75,13 @@ Prepare and preview a game first; switch games on when it is live.
    guest is asked for an account (before the boss, before the second rival,
    or never) and what Not now does (fight on without saving, or go on only
    with an account), the screens a guest is reminded to save on, the share
-   buttons, and the texts — each left empty shows players the site's own
-   words. In a version with a Duel, the result's sign-up becomes the same save
+   buttons, and the texts. A new Duel step starts with the site's own words
+   in English, and in every other language in Translation Center, where any
+   of them can be fixed. While a text is still in those words, players read
+   the site's line, its number in the right plural form ("1 rival", "3
+   rivals"). A text you change is shown as you wrote it. Its translations
+   then show as outdated in Translation Center, ready for Translation AI. A
+   text left empty also shows the site's own words. In a version with a Duel, the result's sign-up becomes the same save
    block the Duel shows — Google, Facebook, and Email, which opens the email
    form — and the result shows it only while Result is among the screens a
    guest is reminded to save on. Players take the Duel up from the result's

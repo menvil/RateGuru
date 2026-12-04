@@ -3,14 +3,16 @@
 namespace App\Support\Games\Duel;
 
 use App\Support\Games\Play\StepText;
+use App\Support\Games\Snapshot\LocalizedText;
 use App\Support\Games\Snapshot\SnapshotStep;
 use App\Support\Locale\IsolatedTranslation;
 
 /**
  * A Duel step's texts in the player's language: what the administrator wrote
  * for the step — {rival}, {target}, {count} and {wins} put in, the rival's
- * name read its own way — or, left empty, the site's own words (games.duel.*)
- * with the plural form their number asks for.
+ * name read its own way — or, left empty or still the site's own words
+ * (DuelDefaultTexts), the site's line (games.duel.*) with the plural form
+ * its number asks for.
  */
 final readonly class DuelTexts
 {
@@ -32,8 +34,9 @@ final readonly class DuelTexts
     public function text(string $key, string $rival = '', int $target = 0): StepText
     {
         $written = $this->step->text($key, $this->locale);
+        $untouched = DuelDefaultTexts::untouched($this->step->texts[$key] ?? LocalizedText::of([]), $key, $this->locale);
 
-        if (trim($written) !== '') {
+        if (trim($written) !== '' && ! $untouched) {
             return StepText::written($written, ['{rival}' => $rival], [
                 '{target}' => (string) $target,
                 '{count}' => (string) $this->count,
