@@ -1,7 +1,8 @@
 {{--
     A rival of the Duel, drawn as any player is: its picture and @name, its
     place on the ladder — the last one named the boss — and its target, or
-    the score it was beaten by. $state: current, next or beaten.
+    the score it was beaten by. $state: current, next or beaten — or plain,
+    a row of a card of its own, such as the challenge.
 --}}
 @php($state ??= 'next')
 <div @class(['rg-game__rival', 'rg-game__rival--'.$state]) data-testid="game-duel-rival-{{ $rival['place'] }}">

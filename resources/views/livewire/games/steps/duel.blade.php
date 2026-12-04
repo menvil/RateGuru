@@ -18,9 +18,9 @@
 @elseif ($duel['phase'] === 'round')
     <section class="rg-game__duel rg-game__duel--fight" data-testid="game-step-duel" data-duel-phase="round">
         <div class="rg-game__duel-vs" aria-label="{{ __('games.duel.score', ['you' => $duel['fight']['score']['you'], 'rival' => $duel['fight']['rival']['name'] ?? '', 'them' => $duel['fight']['score']['them']]) }}">
-            <span class="rg-game__duel-side"><x-ui.avatar :name="__('games.duel.you')" size="sm" /><span>{{ __('games.duel.you') }}</span></span>
+            <span class="rg-game__duel-side"><x-ui.avatar :name="__('games.duel.you')" size="base" /><span>{{ __('games.duel.you') }}</span></span>
             <span class="rg-game__duel-score rg-game__duel-score--small" aria-hidden="true">{{ $duel['fight']['score']['you'] }} : {{ $duel['fight']['score']['them'] }}</span>
-            <span class="rg-game__duel-side rg-game__duel-side--end"><bdi>{{ $duel['fight']['rival']['name'] ?? '' }}</bdi><x-ui.avatar :src="$duel['fight']['rival']['avatar'] ?? null" :name="ltrim($duel['fight']['rival']['name'] ?? '', '@')" size="sm" /></span>
+            <span class="rg-game__duel-side rg-game__duel-side--end"><bdi>{{ $duel['fight']['rival']['name'] ?? '' }}</bdi><x-ui.avatar :src="$duel['fight']['rival']['avatar'] ?? null" :name="ltrim($duel['fight']['rival']['name'] ?? '', '@')" size="base" /></span>
         </div>
         @include('livewire.games.steps.game', ['data' => [...$data, 'round' => $duel['fight'], 'settings' => $duel['roundSettings']]])
     </section>
@@ -46,12 +46,12 @@
                 <div class="rg-game__duel-head rg-game__duel-head--center">
                     <p class="rg-game__eyebrow">{{ __('games.duel.rival_of', ['place' => $duel['rival']['place'] ?? 1, 'count' => $count]) }}</p>
                     @php($title = $texts[['won' => 'win_title', 'lost' => 'lose_title', 'champion' => 'champion_title'][$duel['phase']]])
-                    <h1 class="rg-game__title" {{ $title->dir() }} data-testid="game-duel-title">{{ $title }}</h1>
+                    <h1 class="rg-game__title rg-game__title--verdict" {{ $title->dir() }} data-testid="game-duel-title">{{ $title }}</h1>
                     @if ($duel['phase'] === 'champion')
                         <p class="rg-game__lead" {{ $texts['champion_text']->dir() }}>{{ $texts['champion_text'] }}</p>
                     @endif
                 </div>
-                <div class="rg-game__card">
+                <div class="rg-game__card rg-game__duel-result">
                     @include('livewire.games.steps.duel.board', ['outcome' => $duel['outcome'], 'rival' => $duel['rival']])
                     @if ($duel['phase'] === 'lost')
                         <table class="rg-game__duel-pairs" data-testid="game-duel-pairs">
