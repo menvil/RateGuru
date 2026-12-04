@@ -583,7 +583,7 @@ what to do with it.
 The result card says "Better than N% of players" where it is worth saying
 (`GameResultPercentileQuery`): against the version's Personas on its main
 set, as frozen with it, and every player who completed the game on that same
-main set in any version with as many scoring rounds — an account with the
+main set in any version with the same number of scoring rounds — an account with the
 player role, or a guest's browser no account has signed in on — each once at
 their best, the player among them; with ten results or more, and the player
 ahead of more than half, never all. It is counted without reading each

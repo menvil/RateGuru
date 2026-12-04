@@ -8,6 +8,7 @@ use App\Models\GameVersion;
 use App\Models\ProjectSettings;
 use App\Models\User;
 use App\Queries\Games\GameResultPercentileQuery;
+use Illuminate\Support\Facades\Cache;
 
 /*
  * "Better than N% of players": the version's Personas on its main set and
@@ -95,7 +96,7 @@ it('counts a guest\'s browser an account signed in on only as that account', fun
     expect(betterThan($this->version, 2))->toBe(90);
 });
 
-it('compares only versions with as many scoring rounds, and never says better than everyone', function () {
+it('compares only versions with the same number of scoring rounds, and never says better than everyone', function () {
     playedBy($this->version, array_fill(0, 10, 0));
     $longer = GameVersion::factory()->create([
         'game_id' => $this->draft['game']->id,
@@ -115,7 +116,9 @@ it('hides the share where the result hides its score', function () {
     $this->draft['flow']->steps()->where('type', 'full_result')->first()->forceFill(['settings' => [...$this->draft['flow']->steps()->where('type', 'full_result')->first()->settings, 'show_score' => false]])->save();
     $hidden = liveGame($this->draft);
     playedBy($hidden, array_fill(0, 10, 0));
-
     playToResult($this->draft['game']->slug, 2)
         ->assertDontSeeHtml('data-testid="game-better-than"');
+
+    // Not even counted: nothing would show it.
+    expect(Cache::has("games:better-than:{$hidden->id}:2"))->toBeFalse();
 });

@@ -99,7 +99,8 @@ final readonly class GamePlayView
         // The share of players the result beats: read only where it is said — the result card, or a Duel text with {percent}.
         $betterThan = fn (): ?int => $result !== null ? self::betterThan($versionId, $snapshot, $result['matches']) : null;
 
-        if ($result !== null && $step->type === GameFlowStepType::FullResult) {
+        // A ranking says what the score would: not read where the card hides the score.
+        if ($result !== null && $step->type === GameFlowStepType::FullResult && (bool) ($step->settings['show_score'] ?? true)) {
             $result['betterThan'] = $betterThan();
         }
 

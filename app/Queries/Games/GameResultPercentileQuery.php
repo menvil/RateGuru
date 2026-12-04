@@ -65,7 +65,7 @@ final class GameResultPercentileQuery
 
     /**
      * The completed attempts of the game on the version's main set, in any of
-     * its versions with as many scoring rounds as this one.
+     * its versions with the same number of scoring rounds as this one.
      *
      * @param  list<int>  $versionIds
      * @return Builder<GameAttempt>
@@ -80,7 +80,8 @@ final class GameResultPercentileQuery
 
     /**
      * The versions whose results compare with this one's: the same main set,
-     * as many scoring rounds.
+     * the same number of scoring rounds — 3 matches out of 5 and 3 out of 10
+     * are not the same result, so a longer or shorter version is left out.
      *
      * @return list<int>
      */
