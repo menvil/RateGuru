@@ -253,7 +253,7 @@ it('names each set\'s rounds and versions in the set menu, and says what the set
         ->assertSeeInOrder(['Content set', 'Standard', '2 rounds · Not in any version'])
         ->assertSee('This is the only set. Add another before deleting or archiving it.')
         ->assertDontSee('Delete set')
-        ->assertSee('Results belong to this set: profiles and score ranges for its rounds.')
+        ->assertSee('Rounds, results and Personas’ answers belong to this set.')
         ->assertSee('Drag rows to reorder, or use Move up and Move down.');
 
     liveGame($this->draft);

@@ -1,10 +1,12 @@
 @php
     /*
-     * A game's Content tab (EditGameContent), in three panes: the content set
-     * switcher and the set's rounds down the left; the round on screen — or
-     * the set's Results, or its Personas — in the middle; and the round's live preview on the
+     * A game's Content tab (EditGameContent): a bar with the content set
+     * switcher and the set's four parts — Rounds, Results, Personas, Usage —
+     * over the whole width; under it, for Rounds, the set's rounds down the
+     * left, the round on screen in the middle and its live preview on the
      * right, the site's own game screen as a phone shows it, unsaved edits
-     * included. Below 1360 the preview opens over the page from Preview round.
+     * included; the other parts take the width alone. Below 1360 the preview
+     * opens over the page from Preview round.
      * The whole set is one draft until Save in the top bar; the browser counts
      * what is unsaved (filament.pages.editor.script) and asks before the page
      * is left with unsaved changes. Each round says, as it stands, what keeps
@@ -30,25 +32,33 @@
     @include('filament.pages.editor.script')
     @include('filament.pages.games.editor-header', ['header' => $header])
 
-    <div @class(['rg-admin-games__workspace', 'rg-admin-games__workspace--live' => $live])>
-        <aside class="rg-admin-games__pane rg-admin-games__pane--rounds" aria-label="Content set">
-            <div class="rg-admin-games__pane-inner">
-                <div class="rg-admin-games__pane-top">
-                    @include('filament.pages.games.content.sets')
+    {{-- The set on screen and its four parts, over the whole width: the rounds keep a column of their own, the other parts take the page. --}}
+    <div class="rg-admin-games__content-bar">
+        <div class="rg-admin-games__content-set">
+            @include('filament.pages.games.content.sets')
+        </div>
+        <x-admin.ui.segmented
+            label="Content"
+            :options="['rounds' => 'Rounds', 'results' => 'Results'.($resultIssues > 0 ? ' · '.$resultIssues.' to fix' : ''), 'personas' => 'Personas'.($personaCount > 0 ? ' · '.$personaCount : ''), 'usage' => 'Usage']"
+            :value="$pane"
+            class="rg-admin-games__content-tabs"
+            wire:model.live="pane"
+        />
+        <span class="rg-admin-games__note rg-admin-games__content-note">{{ match ($pane) {
+            'personas' => 'Personas answer this set’s rounds: rivals in a duel, and the results players are compared with.',
+            'usage' => 'Where this set plays: chosen in Flow, frozen in Versions.',
+            default => 'Rounds, results and Personas’ answers belong to this set.',
+        } }}</span>
+    </div>
+
+    <div @class(['rg-admin-games__workspace', 'rg-admin-games__workspace--live' => $live, 'rg-admin-games__workspace--wide' => $pane !== 'rounds'])>
+        @if ($pane === 'rounds')
+            <aside class="rg-admin-games__pane rg-admin-games__pane--rounds" aria-label="Rounds">
+                <div class="rg-admin-games__pane-inner">
+                    @include('filament.pages.games.content.rounds')
                 </div>
-                <div class="rg-admin-games__pane-mode">
-                    <x-admin.ui.segmented
-                        label="Content"
-                        :options="['rounds' => 'Rounds', 'results' => 'Results'.($resultIssues > 0 ? ' · '.$resultIssues.' to fix' : ''), 'personas' => 'Personas'.($personaCount > 0 ? ' · '.$personaCount : ''), 'usage' => 'Usage']"
-                        :value="$pane"
-                        class="rg-admin-games__pane-switch"
-                        wire:model.live="pane"
-                    />
-                    <span class="rg-admin-games__note">{{ $pane === 'personas' ? 'Personas answer this set’s rounds: rivals in a duel, and results players are compared with.' : 'Results belong to this set: profiles and score ranges for its rounds.' }}</span>
-                </div>
-                @include('filament.pages.games.content.rounds')
-            </div>
-        </aside>
+            </aside>
+        @endif
 
         <section class="rg-admin-games__stage" aria-live="polite">
             <div class="rg-admin-games__stage-inner">

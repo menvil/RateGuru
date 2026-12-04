@@ -11958,6 +11958,55 @@
         }
     }
 
+    /* Results, Personas and Usage: no rounds column, the part takes the width — a Personas table needs it. */
+    .rg-admin-games__workspace--wide {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .rg-admin-games__workspace--wide .rg-admin-games__stage-inner {
+        max-width: 1280px;
+    }
+
+    /*
+     * Over the workspace: the set on screen, its four parts and a line on what the part on screen holds — a row,
+     * wrapping where it is narrow. Its set menu opens over the panes under it.
+     */
+    .rg-admin-games__content-bar {
+        position: relative;
+        z-index: 3;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--rg-admin-space-2) var(--rg-admin-space-4);
+        padding: 10px var(--rg-admin-space-6);
+        border-bottom: 1px solid var(--rg-admin-border-default);
+        background: var(--rg-admin-surface-card);
+    }
+
+    .rg-admin-games__content-set {
+        flex: none;
+        width: 296px;
+    }
+
+    .rg-admin-games__content-tabs {
+        flex: none;
+    }
+
+    .rg-admin-games__content-note {
+        flex: 1 1 220px;
+        min-width: 0;
+    }
+
+    /* A switch as wide as its panel, its options sharing it: Flow's step panel. */
+    .rg-admin-games__pane-switch {
+        display: flex;
+        width: 100%;
+    }
+
+    .rg-admin-games__pane-switch > .rg-admin-segmented__option {
+        flex: 1;
+    }
+
     .rg-admin-games__pane {
         min-width: 0;
         background: var(--rg-admin-surface-card);
@@ -11980,28 +12029,6 @@
     .rg-admin-games__pane--rounds > .rg-admin-games__pane-inner {
         z-index: 2;
         overflow: visible;
-    }
-
-    .rg-admin-games__pane-top {
-        padding: var(--rg-admin-space-3) var(--rg-admin-space-3) 10px;
-        border-bottom: 1px solid var(--rg-admin-border-default);
-    }
-
-    .rg-admin-games__pane-mode {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        padding: 10px var(--rg-admin-space-3);
-        border-bottom: 1px solid var(--rg-admin-border-default);
-    }
-
-    .rg-admin-games__pane-switch {
-        display: flex;
-        width: 100%;
-    }
-
-    .rg-admin-games__pane-switch > .rg-admin-segmented__option {
-        flex: 1;
     }
 
     .rg-admin-games__stage {
@@ -12081,6 +12108,14 @@
 
         .rg-admin-games__stage {
             padding: var(--rg-admin-space-4) var(--rg-admin-page-gutter) 32px;
+        }
+
+        .rg-admin-games__content-bar {
+            padding: 10px var(--rg-admin-page-gutter);
+        }
+
+        .rg-admin-games__content-set {
+            width: 100%;
         }
     }
 
