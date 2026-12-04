@@ -11,7 +11,6 @@ use App\Models\GameAttempt;
 use App\Models\GameDuel;
 use App\Support\AbuseGuards\ActionRateLimiter;
 use App\Support\AbuseGuards\RateLimitKey;
-use App\Support\Games\Duel\DuelFight;
 use App\Support\Games\Duel\DuelLadderState;
 use App\Support\Games\Flow\DuelStepSettings;
 use App\Support\Games\Play\GameVisitor;
@@ -45,9 +44,7 @@ final class StartDuelAction
             [$locked, , $ladder, $step] = $this->lockAttemptOnDuel($attempt);
             $settings = DuelStepSettings::of($step->settings);
             $fights = $locked->duels()->get();
-            // Signed-in players are never gated: whoever asks, or whoever the attempt went to.
-            $hasAccount = $visitor->userId !== null || $locked->user_id !== null;
-            $state = DuelLadderState::of($ladder, $settings, $fights->map(fn (GameDuel $fight): DuelFight => $fight->fight())->values()->all(), $hasAccount);
+            $state = DuelLadderState::ofAttempt($ladder, $settings, $fights, $locked, $visitor);
 
             if ($state->phase === GameDuelPhase::Round) {
                 return $fights->last();

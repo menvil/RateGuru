@@ -12,8 +12,10 @@
     $sizeClass = [
         'sm' => 'size-6 text-[10px]',
         'md' => 'size-7 text-[11px]',
+        'base' => 'size-8 text-[13px]',
         'lg' => 'size-9 text-sm',
         'xl' => 'size-[42px] text-base',
+        '2xl' => 'size-16 text-[25px]',
     ][$size] ?? 'size-7 text-[11px]';
 
     $colors = [

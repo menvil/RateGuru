@@ -47,8 +47,8 @@ Prepare and preview a game first; switch games on when it is live.
    again to match that many rounds. A round added later gets a choice for
    every Persona at random, a copied round the choices of the round it copies.
    Up to 60 Personas per set; they are saved with the set and copied with it.
-   Players don't meet them yet: they will once a flow's Duel and the result's
-   comparison with other players are published.
+   Players meet them as rivals once a version with a Duel is published; the
+   result's comparison with other players comes later.
    **Content → Usage** says, read only, where the set plays — each version
    that froze it and as what: the main game, a rival on its Duel's ladder, or
    a rematch — and whether that version takes traffic, then where it could
@@ -75,12 +75,23 @@ Prepare and preview a game first; switch games on when it is live.
    guest is asked for an account (before the boss, before the second rival,
    or never) and what Not now does (fight on without saving, or go on only
    with an account), the screens a guest is reminded to save on, the share
-   buttons, and the texts — each left empty shows players the site's own
-   words. In a version with a Duel, the result's sign-up becomes the same save
+   buttons, and the texts. A new Duel step starts with the site's own words
+   in English, and in every other language in Translation Center, where any
+   of them can be fixed. While a text is still in those words, players read
+   the site's line, its number in the right plural form ("1 rival", "3
+   rivals"). A text you change is shown as you wrote it. Its translations
+   then show as outdated in Translation Center, ready for Translation AI. A
+   text left empty also shows the site's own words. In a version with a Duel, the result's sign-up becomes the same save
    block the Duel shows — Google, Facebook, and Email, which opens the email
    form — and the result shows it only while Result is among the screens a
-   guest is reminded to save on. A version with a Duel can't be published yet: players have no
-   screens for it until they arrive with a later release.
+   guest is reminded to save on. Players take the Duel up from the result's
+   challenge card — the first rival, its target and **Accept the
+   challenge** — and climb the ladder fight by fight: each fight is a round
+   of pairs like the game's, the rival's pick shown with each reveal; a win
+   leads on to the next rival, a loss shows each pair as both played it and
+   offers a rematch while one is left, and beating the boss ends the
+   ladder. **Continue** on any of these screens goes on to the flow's next
+   step.
 7. **Preview.** Play the draft or any version as an anonymous visitor or a
    logged-in player, in any language, from the landing, from a given round,
    or straight to a result. Nothing is recorded. With a published version

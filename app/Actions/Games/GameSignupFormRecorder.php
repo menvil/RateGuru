@@ -27,7 +27,15 @@ final class GameSignupFormRecorder
     /** @param  list<FlowStepDraft>  $steps  the version's flow, whose Duel decides whether its result asks */
     public function shown(GameAttempt $attempt, FlowStepDraft $step, GameVisitor $visitor, array $steps): void
     {
-        if ($attempt->traffic_visit_id !== null && $visitor->isAnonymous() && DuelSaveBlock::asksForAccount($step, $steps)) {
+        if (DuelSaveBlock::asksForAccount($step, $steps)) {
+            $this->shownOnScreen($attempt, $visitor);
+        }
+    }
+
+    /** A screen within a step drew the sign-up: a Duel's gate. */
+    public function shownOnScreen(GameAttempt $attempt, GameVisitor $visitor): void
+    {
+        if ($attempt->traffic_visit_id !== null && $visitor->isAnonymous()) {
             $now = CarbonImmutable::now();
             $this->marks->handle((int) $attempt->traffic_visit_id, TrafficEvent::SignupForm, $now);
             $this->steps->formShownOn((int) $attempt->traffic_visit_id, $now);
