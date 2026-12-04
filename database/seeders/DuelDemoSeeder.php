@@ -6,7 +6,6 @@ use App\Actions\Games\ApplyGameTrafficAction;
 use App\Actions\Games\ChangeGameFlowAction;
 use App\Actions\Games\ChangeGameStatusAction;
 use App\Actions\Games\CreateContentSetAction;
-use App\Actions\Games\CreateGameAction;
 use App\Actions\Games\MoveGameAttemptAction;
 use App\Actions\Games\PublishGameVersionAction;
 use App\Actions\Games\RecordDuelAnswerAction;
@@ -18,7 +17,6 @@ use App\Actions\Games\StartGameAttemptAction;
 use App\Actions\Personas\CreatePersonaAction;
 use App\Data\Games\ContentSetDraft;
 use App\Data\Games\GameFlowDraft;
-use App\Data\Games\GameGeneralData;
 use App\Data\Personas\PersonaData;
 use App\Enums\GameAudience;
 use App\Enums\GameDuelPhase;
@@ -47,21 +45,24 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 
 /**
- * A live game with a Duel to look at locally — “Trust Your Taste: Duel” —
- * built the way an administrator would build it:
+ * A Duel added to the demo game, “Trust Your Taste” (GamesDemoSeeder's,
+ * made first when it isn't there), the way an administrator would add it:
  *
  * - forty Content Studio Personas;
- * - the main set of five pairs, thirty Personas on it with strengths spread
- *   from none right to all right, so a result can say "better than N%";
+ * - thirty of them answering the game's main set, their strengths spread
+ *   from none right to all right, so a result can say "better than N%"; a
+ *   main set still empty gets five pairs first;
  * - three ladder sets and a rematch set, each of five other pairs, the
  *   rivals' Personas answering them with targets rising to the boss
  *   (2, 3 and 4 of 5), and a few more Personas on each;
- * - a flow with a Duel right after Full Result: the three rivals, one
- *   rematch, the gate before the boss;
- * - V1 published without the Duel, V2 with it, V2 given all the traffic,
- *   the game live and games switched on;
- * - sixty guests' plays of V2 through the game's own actions — some passing
- *   the Duel by, some losing, some beating the boss — for its Analytics.
+ * - a flow "With a Duel": the game's flow with a Duel right after Full
+ *   Result — the three rivals, one rematch, the gate before the boss;
+ * - a version with it, given all the traffic, after the game's version
+ *   without it (published first when there is none); the game live and
+ *   games switched on;
+ * - sixty guests' plays of the version with the Duel through the game's own
+ *   actions — some passing the Duel by, some losing, some beating the boss —
+ *   for its Analytics.
  *
  * Its pairs need posts the crowd has decided between, twenty-five pairs of
  * them, so run the large dataset and the demo accounts first:
@@ -69,12 +70,12 @@ use Illuminate\Support\Str;
  *     php artisan db:seed --class=DemoFillSeeder
  *     php artisan db:seed --class=DuelDemoSeeder
  *
- * Safe to run again: once the game exists, it is left as it is. Local and
- * testing environments only.
+ * Safe to run again: once the game has its Duel flow, it is left as it is.
+ * Local and testing environments only.
  */
 class DuelDemoSeeder extends Seeder
 {
-    public const SLUG = 'trust-your-taste-duel';
+    public const FLOW = 'With a Duel';
 
     private const ROUNDS = 5;
 
@@ -104,16 +105,10 @@ class DuelDemoSeeder extends Seeder
             return;
         }
 
-        if (Game::query()->where('slug', self::SLUG)->exists()) {
-            $this->command?->info('The Duel demo game is already there; nothing was changed.');
-
-            return;
-        }
-
         $admin = User::query()->where('email', 'admin@rateguru.test')->first();
 
         if ($admin === null) {
-            $this->command?->warn('Seed the demo accounts first (php artisan db:seed); no game was made.');
+            $this->command?->warn('Seed the demo accounts first (php artisan db:seed); no Duel was added.');
 
             return;
         }
@@ -121,23 +116,54 @@ class DuelDemoSeeder extends Seeder
         $pairs = DecidedPostPairs::take(self::ROUNDS * self::SETS);
 
         if (count($pairs) < self::ROUNDS * self::SETS) {
-            $this->command?->warn('Too few posts the crowd decided between for '.(self::ROUNDS * self::SETS).' pairs; run DemoFillSeeder first. No game was made.');
+            $this->command?->warn('Too few posts the crowd decided between for '.(self::ROUNDS * self::SETS).' pairs; run DemoFillSeeder first. No Duel was added.');
+
+            return;
+        }
+
+        if (! Game::query()->where('slug', GamesDemoSeeder::SLUG)->exists()) {
+            $this->call(GamesDemoSeeder::class);
+        }
+
+        $game = Game::query()->where('slug', GamesDemoSeeder::SLUG)->first();
+
+        if ($game === null) {
+            $this->command?->warn('The demo game could not be made; no Duel was added.');
+
+            return;
+        }
+
+        if ($game->flows()->where('name', self::FLOW)->exists()) {
+            $this->command?->info('Trust Your Taste already has its Duel; nothing was changed.');
+
+            return;
+        }
+
+        // The game as its players have it: the newest version's set and flow, or, before any, its first ones.
+        $newest = $game->versions()->orderByDesc('number')->first();
+        $main = $newest !== null ? GameContentSet::query()->findOrFail($newest->content_set_id) : $game->contentSets()->whereNull('archived_at')->orderBy('id')->firstOrFail();
+        $mainFlow = $newest !== null ? GameFlow::query()->findOrFail($newest->flow_id) : $game->flows()->orderBy('id')->firstOrFail();
+        $chunks = array_chunk($pairs, self::ROUNDS);
+        $main = $main->fresh(['rounds.options', 'profiles']);
+        $answers = $main->rounds->isEmpty() ? [] : $this->crowdPicks(ContentSetDraft::of($main)->rounds);
+
+        if ($answers === null) {
+            $this->command?->warn('A round of the main set isn\'t two of the site\'s posts, so Personas can\'t answer it; no Duel was added.');
 
             return;
         }
 
         $personas = $this->personas($admin);
-        $game = app(CreateGameAction::class)->handle($admin, new GameGeneralData(
-            title: 'Trust Your Taste: Duel',
-            internalName: 'Trust Your Taste with a Duel (demo)',
-            slug: self::SLUG,
-            description: 'Pick the picture you think people liked more — then take on the ladder.',
-        ));
-        $main = $game->contentSets()->sole();
-        $mainFlow = $game->flows()->sole();
-        $chunks = array_chunk($pairs, self::ROUNDS);
+        $onMain = $this->spread(array_slice($personas, 0, self::ON_MAIN));
 
-        $this->fill($admin, $main, $chunks[0], $this->spread(array_slice($personas, 0, self::ON_MAIN)));
+        if ($answers === []) {
+            $this->fill($admin, $main, $chunks[0], $onMain);
+        } else {
+            // The main set as it stands, its Personas' answers added.
+            $data = ContentSetDraft::of($main);
+            app(SaveContentSetAction::class)->handle($admin, $main, new ContentSetDraft($data->scoring, $data->rounds, $data->profiles, $this->picks($answers, $onMain)), (int) $main->lock_version);
+        }
+
         $sets = [];
 
         foreach (['Ladder · Rival 1', 'Ladder · Rival 2', 'Ladder · Boss', 'Rematch'] as $index => $name) {
@@ -158,11 +184,16 @@ class DuelDemoSeeder extends Seeder
         }
 
         $duelFlow = $this->duelFlow($admin, $game, $mainFlow, $personas, $sets);
-        $v1 = app(PublishGameVersionAction::class)->handle($admin, $game->fresh(), (int) $main->id, (int) $mainFlow->id);
-        $v2 = app(PublishGameVersionAction::class)->handle($admin, $game->fresh(), (int) $main->id, (int) $duelFlow->id);
+
+        // The game without the Duel stays a version of its own, to compare with.
+        if ($newest === null) {
+            app(PublishGameVersionAction::class)->handle($admin, $game->fresh(), (int) $main->id, (int) $mainFlow->id);
+        }
+
+        $withDuel = app(PublishGameVersionAction::class)->handle($admin, $game->fresh(), (int) $main->id, (int) $duelFlow->id);
 
         foreach (GameAudience::cases() as $audience) {
-            app(ApplyGameTrafficAction::class)->handle($admin, $game->fresh(), $audience, [(int) $v2->id => 100]);
+            app(ApplyGameTrafficAction::class)->handle($admin, $game->fresh(), $audience, [(int) $withDuel->id => 100]);
         }
 
         app(ChangeGameStatusAction::class)->handle($admin, $game->fresh(), GameStatus::Live);
@@ -172,7 +203,32 @@ class DuelDemoSeeder extends Seeder
 
         $this->plays($game->fresh());
 
-        $this->command?->info('Trust Your Taste: Duel is live at /games/'.self::SLUG." — V{$v2->number} with the Duel takes every visitor; V{$v1->number} is the same game without it.");
+        $this->command?->info('Trust Your Taste is live at /games/'.GamesDemoSeeder::SLUG." with its Duel: V{$withDuel->number} takes every visitor; the versions before it are the game without the Duel.");
+    }
+
+    /**
+     * Each round's crowd pick, by round key, read from its two posts: the
+     * better liked one's place — or null when a round isn't two posts.
+     *
+     * @param  list<array<string, mixed>>  $rounds  as ContentSetDraft has them
+     * @return array<string, int>|null
+     */
+    private function crowdPicks(array $rounds): ?array
+    {
+        $answers = [];
+
+        foreach ($rounds as $round) {
+            $ids = array_map(fn (array $option): int => (int) ($option['post_id'] ?? 0), $round['options']);
+            $posts = Post::query()->whereKey($ids)->get()->keyBy('id');
+
+            if (count($ids) !== 2 || ! isset($posts[$ids[0]], $posts[$ids[1]])) {
+                return null;
+            }
+
+            $answers[(string) $round['key']] = DecidedPostPairs::crowdPick($posts[$ids[0]], $posts[$ids[1]]);
+        }
+
+        return $answers;
     }
 
     /**
@@ -237,22 +293,7 @@ class DuelDemoSeeder extends Seeder
             $answers[$key] = DecidedPostPairs::crowdPick($a, $b);
         }
 
-        $personas = [];
-
-        foreach ($strengths as $id => $strength) {
-            // The rounds this Persona gets right: as many as its strength, chosen at random.
-            $keys = array_keys($answers);
-            shuffle($keys);
-            $right = array_flip(array_slice($keys, 0, $strength));
-            $picks = [];
-
-            foreach ($answers as $key => $answer) {
-                $picks[$key] = isset($right[$key]) ? $answer : 1 - $answer;
-            }
-
-            $personas[] = ['user_id' => $id, 'picks' => $picks];
-        }
-
+        $personas = $this->picks($answers, $strengths);
         $names = ResultProfileCoverage::suggestedNames(self::ROUNDS);
         $profiles = [];
 
@@ -274,6 +315,34 @@ class DuelDemoSeeder extends Seeder
     }
 
     /**
+     * The Personas' choices on a set: each matching the crowd in as many
+     * rounds as its strength, those rounds chosen at random.
+     *
+     * @param  array<string, int>  $answers  the crowd's pick, by round key
+     * @param  array<int, int>  $strengths  by Persona id
+     * @return list<array{user_id: int, picks: array<string, int>}>
+     */
+    private function picks(array $answers, array $strengths): array
+    {
+        $personas = [];
+
+        foreach ($strengths as $id => $strength) {
+            $keys = array_keys($answers);
+            shuffle($keys);
+            $right = array_flip(array_slice($keys, 0, $strength));
+            $picks = [];
+
+            foreach ($answers as $key => $answer) {
+                $picks[$key] = isset($right[$key]) ? $answer : 1 - $answer;
+            }
+
+            $personas[] = ['user_id' => $id, 'picks' => $picks];
+        }
+
+        return $personas;
+    }
+
+    /**
      * A copy of the game's flow with a Duel right after Full Result: the three
      * rivals in order, the boss last, one rematch on the rematch set, the gate
      * before the boss.
@@ -283,7 +352,7 @@ class DuelDemoSeeder extends Seeder
      */
     private function duelFlow(User $admin, Game $game, GameFlow $from, array $personas, array $sets): GameFlow
     {
-        $flow = app(ChangeGameFlowAction::class)->create($admin, $game->fresh(), 'With a Duel', null, (int) $from->id)->fresh();
+        $flow = app(ChangeGameFlowAction::class)->create($admin, $game->fresh(), self::FLOW, null, (int) $from->id)->fresh();
         $draft = GameFlowDraft::of($flow);
         $steps = [];
         $drafts = array_map(fn (array $step): FlowStepDraft => new FlowStepDraft((string) $step['key'], GameFlowStepType::from((string) $step['type'])), $draft->steps);
