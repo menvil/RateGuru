@@ -109,9 +109,20 @@ final class PreviewGame extends Component
 
     public bool $consent = false;
 
+    /**
+     * A draft's Duel as the preview froze it once the game was played
+     * through — its sets, and the languages they add — kept for the rest of
+     * the playthrough, so a fight never mixes two saves of its set. Empty
+     * when the draft has no Duel; null before the game is played through.
+     *
+     * @var array{duel: array<string, mixed>|null, locales: list<string>}|null
+     */
+    #[Locked]
+    public ?array $frozenDuel = null;
+
     private ?GameVersionSnapshot $snapshotRead = null;
 
-    /** Whether the draft's snapshot read holds its Duel's sets. */
+    /** Whether the draft's snapshot read was read with its Duel, played through. */
     private bool $snapshotDuel = false;
 
     /**
@@ -252,6 +263,7 @@ final class PreviewGame extends Component
     {
         $this->answers = [];
         $this->fights = [];
+        $this->frozenDuel = null;
         $this->gateAfter = null;
         $this->reveal = null;
         $this->emailLeft = false;
@@ -399,14 +411,23 @@ final class PreviewGame extends Component
         $flow = $unsavedFlow !== null ? $query->draftFlow((int) $game->id, $this->flowId, $unsavedFlow) : $query->flow((int) $game->id, $this->flowId);
         abort_if($set === null || $flow === null, 404);
         // The Duel's sets as saved, frozen with the draft the way Publish would
-        // freeze them — read only once the game is played through, where the
-        // Duel can be met, not on every pick before it.
-        $duelSets = count($this->answers) >= $set->rounds->count()
+        // freeze them — read once the game is played through, where the Duel
+        // can be met, not on every pick before it, and kept from then on.
+        $played = count($this->answers) >= $set->rounds->count();
+        $duelSets = $played && $this->frozenDuel === null
             ? array_map(fn (GameContentSet $duelSet): ContentSetReport => ContentSetReport::of($duelSet), $query->duelSets((int) $game->id, $flow))
             : [];
-        $this->snapshotDuel = $duelSets !== [];
+        $snapshot = VersionSnapshotBuilder::buildForPreview($game, ContentSetReport::of($set), $flow, $duelSets);
+        $this->snapshotDuel = $played;
 
-        return $this->snapshotRead = VersionSnapshotBuilder::buildForPreview($game, ContentSetReport::of($set), $flow, $duelSets);
+        if ($played && $this->frozenDuel === null) {
+            $this->frozenDuel = ['duel' => $snapshot->toArray()['duel'] ?? null, 'locales' => $snapshot->locales];
+        } elseif ($played && $this->frozenDuel['duel'] !== null) {
+            $data = $snapshot->toArray();
+            $snapshot = GameVersionSnapshot::fromArray([...$data, 'duel' => $this->frozenDuel['duel'], 'locales' => array_values(array_unique([...$data['locales'], ...$this->frozenDuel['locales']]))]);
+        }
+
+        return $this->snapshotRead = $snapshot;
     }
 
     /**
