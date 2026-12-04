@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Games\ChangeGameFlowAction;
+use App\Actions\Games\CreateContentSetAction;
 use App\Actions\Games\SaveGameFlowAction;
 use App\Data\Games\GameFlowDraft;
 use App\Filament\Resources\Games\GameResource;
@@ -8,9 +9,13 @@ use App\Filament\Resources\Games\Pages\EditGameFlow;
 use App\Livewire\Games\PreviewGame;
 use App\Models\GameFlow;
 use App\Models\GameFlowStep;
+use App\Models\GameRound;
+use App\Models\GameRoundPersonaPick;
 use App\Models\ProjectSettings;
 use App\Models\User;
+use App\Support\Games\Drafts\ContentSetReport;
 use App\Support\Games\Flow\GameFlowTemplate;
+use App\Support\Games\Publishing\GamePublishReadiness;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -314,4 +319,98 @@ it('lets Full Result go on to a page, set as Go to Page sets one, and asks for w
         ->assertSee('Missing settings: Tag.')
         ->set('steps.2.settings.tag', 'cats')
         ->assertSee('Go to a page: #cats tag');
+});
+
+it('builds a Duel\'s ladder from the sets Personas answered, weakest first, and saves it with the flow', function () {
+    $sets = collect(['Duel A', 'Duel B'])->map(function (string $name) {
+        $copy = app(CreateContentSetAction::class)->handle($this->draft['admin'], $this->draft['game'], $name, $this->draft['set']->id);
+
+        return $copy->fresh();
+    });
+    $strong = User::factory()->persona()->create(['username' => 'strong']);
+    $weak = User::factory()->persona()->create(['username' => 'weak']);
+
+    foreach ($sets as $set) {
+        foreach ($set->rounds as $round) {
+            // The crowd picked A in every round: A matches, B misses.
+            GameRoundPersonaPick::factory()->create(['round_id' => $round->id, 'persona_user_id' => $strong->id, 'option_position' => 0]);
+            GameRoundPersonaPick::factory()->create(['round_id' => $round->id, 'persona_user_id' => $weak->id, 'option_position' => 1]);
+        }
+    }
+
+    $page = Livewire::test(EditGameFlow::class, ['record' => $this->draft['game']->id])
+        ->call('insertStep', 'duel')
+        ->assertSet('steps.3.type', 'duel')
+        ->assertSee('No rival yet')
+        ->call('addRung')
+        ->call('addRung');
+
+    expect($page->get('steps.3.settings.rungs'))->toBe("{$weak->id}:{$sets[0]->id},{$strong->id}:{$sets[1]->id}")
+        ->and($page->viewData('duel')['rungs'][1]['target'])->toBe('1 of 1')
+        ->and($page->viewData('duel')['rungs'][1]['boss'])->toBeTrue();
+
+    $page->call('setRungPersona', 0, $strong->id)
+        ->call('moveRung', 1, -1)
+        ->set('steps.3.settings.rematches', 0)
+        ->call('toggleDuelChoice', 'save_screens', 'lose')
+        ->call('toggleDuelChoice', 'share_buttons', 'email')
+        ->set('steps.3.texts.challenge_title', 'Beat {rival}')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $duel = GameFlow::query()->find($this->draft['flow']->id)->steps->last();
+
+    expect($duel->settings['rungs'])->toBe("{$strong->id}:{$sets[1]->id},{$strong->id}:{$sets[0]->id}")
+        ->and($duel->settings['rematches'])->toBe(0)
+        ->and($duel->settings['save_screens'])->toBe('result,ladder,win')
+        ->and($duel->settings['share_buttons'])->toBe('share,link,x,facebook,whatsapp,telegram')
+        ->and($duel->text('challenge_title'))->toBe('Beat {rival}');
+
+    // The same Persona twice is a problem the flow names.
+    $page->assertSee('The same Persona stands twice on the ladder.');
+});
+
+it('says a ladder rival hasn\'t answered its set, and that a Duel can\'t be published yet', function () {
+    $set = app(CreateContentSetAction::class)->handle($this->draft['admin'], $this->draft['game'], 'Duel A', $this->draft['set']->id)->fresh();
+    $persona = User::factory()->persona()->create(['username' => 'halfway']);
+    GameRoundPersonaPick::factory()->create(['round_id' => $set->rounds->first()->id, 'persona_user_id' => $persona->id, 'option_position' => 0]);
+    GameRound::factory()->create(['content_set_id' => $set->id, 'position' => 5]);
+
+    $page = Livewire::test(EditGameFlow::class, ['record' => $this->draft['game']->id])
+        ->call('insertStep', 'duel')
+        ->set('steps.3.settings.rungs', "{$persona->id}:{$set->id}")
+        ->assertSee('@halfway hasn’t chosen in every round of “Duel A”.')
+        ->call('save');
+
+    $readiness = GamePublishReadiness::of($this->draft['game'], ContentSetReport::of($this->draft['set']->fresh()), $this->draft['flow']->fresh(), [$this->draft['game']->id]);
+
+    expect($readiness->isReady())->toBeFalse()
+        ->and(collect($readiness->lines)->pluck('text')->all())->toContain('Players can’t play a Duel step yet. Publish this flow once its screens are in, or remove the Duel step.');
+});
+
+it('keeps a rematch set ticked in the list after it is archived, so it can be unticked, and never adds a rival on a rematch set', function () {
+    $duelSet = app(CreateContentSetAction::class)->handle($this->draft['admin'], $this->draft['game'], 'Duel A', $this->draft['set']->id)->fresh();
+    $rematch = app(CreateContentSetAction::class)->handle($this->draft['admin'], $this->draft['game'], 'Rematch', $this->draft['set']->id)->fresh();
+    $persona = User::factory()->persona()->create();
+
+    foreach ([$duelSet, $rematch] as $set) {
+        GameRoundPersonaPick::factory()->create(['round_id' => $set->rounds->first()->id, 'persona_user_id' => $persona->id, 'option_position' => 0]);
+    }
+
+    $page = Livewire::test(EditGameFlow::class, ['record' => $this->draft['game']->id])
+        ->call('insertStep', 'duel')
+        ->call('toggleRematchSet', $duelSet->id)
+        ->call('addRung');
+
+    // Duel A comes first but is ticked for rematches, so the rival goes on the next free set.
+    expect($page->get('steps.3.settings.rungs'))->toBe("{$persona->id}:{$rematch->id}");
+
+    $duelSet->forceFill(['archived_at' => now()])->save();
+    $page->call('$refresh');
+
+    expect(collect($page->viewData('duel')['rematchSets'])->firstWhere('id', $duelSet->id))->toMatchArray(['name' => 'Duel A (archived)', 'on' => true]);
+
+    $page->call('toggleRematchSet', $duelSet->id);
+
+    expect($page->get('steps.3.settings.rematch_sets'))->toBe('');
 });

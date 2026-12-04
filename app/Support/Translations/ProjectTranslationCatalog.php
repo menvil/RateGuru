@@ -114,6 +114,21 @@ final class ProjectTranslationCatalog
             'field_label' => [60, false],
             'notice' => [300, true],
             'consent_label' => [300, true],
+            'challenge_title' => [120, false],
+            'challenge_text' => [300, true],
+            'challenge_button' => [60, false],
+            'ladder_title' => [120, false],
+            'win_title' => [80, false],
+            'next_button' => [60, false],
+            'lose_title' => [80, false],
+            'rematch_button' => [60, false],
+            'save_title' => [120, false],
+            'save_text' => [300, true],
+            'gate_title' => [120, false],
+            'gate_text' => [300, true],
+            'gate_skip' => [60, false],
+            'champion_title' => [120, false],
+            'champion_text' => [300, true],
         ],
     ];
 
@@ -317,6 +332,9 @@ final class ProjectTranslationCatalog
 
         if ($section === ProjectContentSection::StaticPages) {
             $row->setAttribute('static_pages', $this->withPageText($row->getAttribute('static_pages'), (string) $address['page'], $address['field'], $locale, $text));
+        } elseif ($row instanceof GameFlowStep) {
+            // A step's text is a column or a key of its own (a Duel's), its translations kept beside it either way.
+            $row->setTextTranslations($address['field'], $this->withText($row->textTranslations($address['field']), $locale, $text));
         } else {
             $column = "{$address['field']}_translations";
             $row->setAttribute($column, $this->withText($row->getAttribute($column), $locale, $text));
@@ -707,8 +725,8 @@ final class ProjectTranslationCatalog
                 $key,
                 $label,
                 $field,
-                $step->getAttribute($field),
-                $step->getAttribute("{$field}_translations"),
+                $step->text($field),
+                $step->textTranslations($field),
                 'The '.lcfirst($text['label'])." of the game’s {$type->label()} screen.".self::GAME_PUBLISHING,
                 $location,
             );

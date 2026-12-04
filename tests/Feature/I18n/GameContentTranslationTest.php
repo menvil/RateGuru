@@ -198,10 +198,10 @@ it('holds a translation of a game’s content to the limits its English editor e
             'description' => [ContentSetDraftRules::PROFILE_DESCRIPTION_MAX, true],
             'share_text' => [ContentSetDraftRules::SHARE_TEXT_MAX, true],
         ])
-        // Every text column a step can have, each as long as its editor allows; the step editor draws these three as text areas.
+        // Every text a step can have — a column, or a Duel's text of its own key — each as long as its editor allows; the step editor draws the bodies and the Duel's texts as text areas.
         ->and(array_map(fn (array $limits): int => $limits[0], $fields['game_flow_steps']))->toBe(SaveGameFlowAction::TEXT_MAX)
-        ->and(array_keys(array_filter($fields['game_flow_steps'], fn (array $limits): bool => $limits[1])))->toBe(['body', 'notice', 'consent_label'])
-        ->and(array_keys($fields['game_flow_steps']))->toBe(GameFlowStepType::TEXT_COLUMNS);
+        ->and(array_keys(array_filter($fields['game_flow_steps'], fn (array $limits): bool => $limits[1])))->toBe(['body', 'notice', 'consent_label', 'challenge_text', 'save_text', 'gate_text', 'champion_text'])
+        ->and(array_keys($fields['game_flow_steps']))->toBe([...GameFlowStepType::TEXT_COLUMNS, ...array_keys(GameFlowStepType::Duel->texts())]);
 });
 
 it('keeps a share text’s placeholders in every translation of it', function () {
@@ -217,4 +217,33 @@ it('keeps a share text’s placeholders in every translation of it', function ()
     app(UpdateProjectTranslationAction::class)->handle($admin, "game_result_profiles:{$profile->id}:share_text", $target, 'Ich bin {profile} in {game}!');
 
     expect($profile->fresh()->share_text_translations)->toBe([$target => 'Ich bin {profile} in {game}!']);
+});
+
+it('lists a Duel step\'s texts by their own keys, and keeps a translation of one beside its English', function () {
+    [$target] = twoTranslatedLocales();
+    ProjectSettings::factory()->create();
+    $draft = publishableGameDraft(rounds: 1);
+    $duel = GameFlowStep::factory()->create([
+        'flow_id' => $draft['flow']->id,
+        'position' => 3,
+        'type' => GameFlowStepType::Duel,
+        'settings' => GameFlowStepType::Duel->defaultSettings(),
+        'texts' => ['challenge_title' => 'Beat {rival}'],
+    ]);
+
+    $units = gameTranslationUnits();
+    $title = $units["game_flow_steps:{$duel->id}:challenge_title"];
+
+    expect(array_values(array_map(fn (ProjectTranslationUnit $unit): string => $unit->field, array_filter($units, fn (ProjectTranslationUnit $unit): bool => $unit->recordId === $duel->id && $unit->section === ProjectContentSection::GameFlowSteps))))
+        ->toBe(array_keys(GameFlowStepType::Duel->texts()))
+        ->and([$title->label, $title->maxLength])->toBe(["{$draft['game']->title} → {$draft['flow']->name} → Duel", 120]);
+
+    app(UpdateProjectTranslationAction::class)->handle($draft['admin'], "game_flow_steps:{$duel->id}:challenge_title", $target, 'Besiege {rival}');
+
+    $duel->refresh();
+
+    expect($duel->texts_translations)->toBe(['challenge_title' => [$target => 'Besiege {rival}']])
+        ->and($duel->textTranslations('challenge_title'))->toBe([$target => 'Besiege {rival}'])
+        ->and($duel->texts)->toBe(['challenge_title' => 'Beat {rival}'])
+        ->and($duel->title_translations)->toBeNull();
 });

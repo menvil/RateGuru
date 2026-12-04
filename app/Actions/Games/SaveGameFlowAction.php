@@ -31,8 +31,14 @@ final class SaveGameFlowAction
     use LocksGameDraft;
     use SavesOnlyChanges;
 
-    /** The longest each text column holds. */
-    public const TEXT_MAX = ['title' => 160, 'body' => 600, 'button_label' => 60, 'secondary_label' => 80, 'field_label' => 60, 'notice' => 300, 'consent_label' => 300];
+    /** The longest each text holds, by column or key. */
+    public const TEXT_MAX = [
+        'title' => 160, 'body' => 600, 'button_label' => 60, 'secondary_label' => 80, 'field_label' => 60, 'notice' => 300, 'consent_label' => 300,
+        'challenge_title' => 120, 'challenge_text' => 300, 'challenge_button' => 60, 'ladder_title' => 120,
+        'win_title' => 80, 'next_button' => 60, 'lose_title' => 80, 'rematch_button' => 60,
+        'save_title' => 120, 'save_text' => 300, 'gate_title' => 120, 'gate_text' => 300, 'gate_skip' => 60,
+        'champion_title' => 120, 'champion_text' => 300,
+    ];
 
     public const MOST_STEPS = 20;
 
@@ -86,6 +92,8 @@ final class SaveGameFlowAction
                     // Only the columns the type uses hold anything.
                     $texts[$column] = array_key_exists($column, $type->texts()) && $value !== '' ? $value : null;
                 }
+
+                $texts['texts'] = $type->keyedTexts((array) ($data['texts'] ?? []));
 
                 $settings = GameFlowStepSettings::normalize($type, (array) ($data['settings'] ?? []));
 

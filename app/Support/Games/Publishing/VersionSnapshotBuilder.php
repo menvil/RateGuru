@@ -106,10 +106,8 @@ final class VersionSnapshotBuilder
         $steps = $flow->steps->map(function (GameFlowStep $step) use ($text): SnapshotStep {
             $texts = [];
 
-            foreach (array_keys($step->type->texts()) as $column) {
-                /** @var array<string, string>|null $translations */
-                $translations = $step->getAttribute($column.'_translations');
-                $texts[$column] = $text($step->getAttribute($column), $translations);
+            foreach (array_keys($step->type->texts()) as $key) {
+                $texts[$key] = $text($step->text($key), $step->textTranslations($key));
             }
 
             return new SnapshotStep($step->key(), $step->type, $step->audience, $step->settings ?? [], $texts);

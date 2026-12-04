@@ -83,6 +83,11 @@ final readonly class GamePublishReadiness
             }
         }
 
+        if ($flow->steps->contains(fn (GameFlowStep $step): bool => $step->type === GameFlowStepType::Duel)) {
+            // The ladder is built in Flow ahead of the screens that play it: until they are in, a version with it would show players nothing.
+            $lines[] = new ReadinessLine('flow', false, 'Players can’t play a Duel step yet. Publish this flow once its screens are in, or remove the Duel step.');
+        }
+
         $lines[] = $flowIssues === []
             ? new ReadinessLine('flow', true, 'Flow is valid: '.implode(' → ', $flow->steps->map(fn (GameFlowStep $step): string => $step->type->label())->all()).'.')
             : new ReadinessLine('flow', false, count($flowIssues) === 1 ? 'The flow has 1 problem. Fix it in Flow.' : 'The flow has '.count($flowIssues).' problems. Fix it in Flow.');

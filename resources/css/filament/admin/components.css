@@ -13124,6 +13124,68 @@
         color: var(--rg-admin-text-tertiary);
     }
 
+    /* Flow → Duel: the ladder, a rival a row with its set, its Persona and its target. */
+    .rg-admin-games__ladder {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-space-3);
+    }
+
+    .rg-admin-games__rungs {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-space-2);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .rg-admin-games__rung {
+        display: grid;
+        grid-template-columns: 28px minmax(0, 1fr) auto;
+        align-items: start;
+        gap: var(--rg-admin-space-2);
+        padding: var(--rg-admin-space-3);
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-control);
+    }
+
+    .rg-admin-games__rung-number {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: var(--rg-admin-gray-100);
+        font-family: var(--rg-admin-font-mono);
+        font-size: var(--rg-admin-text-caption);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-games__rung-fields {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-space-2);
+        min-width: 0;
+    }
+
+    .rg-admin-games__rung-field {
+        display: block;
+        min-width: 0;
+    }
+
+    .rg-admin-games__rung-tools {
+        display: flex;
+        gap: var(--rg-admin-space-1);
+    }
+
+    .rg-admin-games__choices {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--rg-admin-space-2) var(--rg-admin-space-4);
+    }
+
     .rg-admin-games__personas-random {
         display: flex;
         flex-wrap: wrap;

@@ -15,7 +15,7 @@ use App\Support\Games\Flow\GameFlowValidator;
 /**
  * A flow's steps as the Flow tab edits them, as plain arrays, in order: each
  * with its id once saved, a key that stays the same while it is edited, its
- * type, audience, settings and English texts by column.
+ * type, audience, settings and English texts by column or key.
  */
 final readonly class GameFlowDraft
 {
@@ -45,6 +45,10 @@ final readonly class GameFlowDraft
             $texts[$column] = (string) $step->getAttribute($column);
         }
 
+        foreach (array_keys($step->type->texts()) as $key) {
+            $texts[$key] = (string) $step->text($key);
+        }
+
         return [
             'id' => (int) $step->id,
             'key' => $step->key(),
@@ -65,7 +69,7 @@ final readonly class GameFlowDraft
     public static function newStep(GameFlowStepType $type, string $key, array $flow = []): array
     {
         $fresh = GameFlowValidator::fresh($type, $key, $flow);
-        $texts = array_fill_keys(GameFlowStepType::TEXT_COLUMNS, '');
+        $texts = array_fill_keys([...GameFlowStepType::TEXT_COLUMNS, ...array_keys($type->texts())], '');
 
         return [
             'id' => null,

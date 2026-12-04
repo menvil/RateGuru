@@ -12,7 +12,8 @@ use App\Enums\GameStepAudience;
 /**
  * Which step of a flow reaches a goal, and the goal a flow has when it names
  * none. An account is reached where the flow asks for one — a Registration
- * step, or sign-up on Full Result — or on the site, after a step that sends
+ * step, sign-up on Full Result, or a Duel's gate or save block — or on the
+ * site, after a step that sends
  * the visitor there: voting or commenting asks for an account, and a sign-up
  * within the goal's window counts. When Full Result sends the visitor on to a
  * post or the feed, it is the way in, and the steps after it are never shown.
@@ -127,6 +128,13 @@ final class FlowGoalRules
         // Sign-up on the result only while the result sends nobody on: sent on, it isn't drawn there.
         if ($result !== null && $onward === GameOnward::Next && $steps[$result]->signup() === GameSignupMode::Inline) {
             return $result;
+        }
+
+        // A Duel asks a guest on its own screens: at its gate, or in the save block it shows them.
+        $duel = self::indexOf($steps, GameFlowStepType::Duel);
+
+        if ($duel !== null && $steps[$duel]->audience !== GameStepAudience::Authenticated && DuelStepSettings::of($steps[$duel]->settings)->asksForAccount()) {
+            return $duel;
         }
 
         foreach ($steps as $index => $step) {

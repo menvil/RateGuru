@@ -181,6 +181,9 @@
                     @include('filament.pages.games.flow.page-settings')
                     @include('filament.pages.games.flow.texts', ['columns' => ['button_label']])
                     @break
+                @case('duel')
+                    @include('filament.pages.games.flow.duel')
+                    @break
                 @case('next_game')
                     <label class="rg-admin-field">
                         <span class="rg-admin-label">Next game</span>
@@ -195,7 +198,7 @@
                     @break
             @endswitch
 
-            @unless (in_array($stepType->value, ['full_result', 'feed', 'go_to_post', 'go_to_page'], true))
+            @unless (in_array($stepType->value, ['full_result', 'feed', 'go_to_post', 'go_to_page', 'duel'], true))
                 @include('filament.pages.games.flow.texts', ['columns' => array_keys($stepTexts)])
             @endunless
 

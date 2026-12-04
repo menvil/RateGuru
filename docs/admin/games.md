@@ -59,6 +59,20 @@ Prepare and preview a game first; switch games on when it is live.
    the result card shows neither the profile's picture nor its icon. Next Game
    is skipped for visitors the chosen game gives no version to. A flow may end
    on Share, which then offers the way to the feed.
+
+   **Duel** comes right after Full Result: a ladder of rivals, each a Persona
+   on a content set of its own, the last one the boss. **Add rival** takes the
+   next free set with Personas who answered it (Content → Personas) and its
+   weakest Persona; change a rival's set or Persona in its row, move it up or
+   down, or remove it. Each row shows the rival's target: how many of the
+   set's rounds it matches, which a player needs to equal or beat. Then the
+   rematches after a loss (0 to 2) and the sets they are played on, where a
+   guest is asked for an account (before the boss, before the second rival,
+   or never) and what Not now does (fight on without saving, or go on only
+   with an account), the screens a guest is reminded to save on, the share
+   buttons, and the texts — each left empty shows players the site's own
+   words. A version with a Duel can't be published yet: players have no
+   screens for it until they arrive with a later release.
 7. **Preview.** Play the draft or any version as an anonymous visitor or a
    logged-in player, in any language, from the landing, from a given round,
    or straight to a result. Nothing is recorded. With a published version

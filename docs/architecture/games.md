@@ -58,6 +58,24 @@ branches of each migration must describe one table. The shared behaviour test,
 `tests/Feature/Database/GameTablesTest.php`, holds each check — with the round
 options' cascade, post detach and asset restriction — on all three engines.
 
+### Duel steps
+
+A Duel step keeps its settings as scalars, like every step
+(`DuelStepSettings`): its ladder as `persona:set` pairs in order, the boss
+last; the rematch sets as ids; the gate (`before_boss`, `before_second`,
+`never`) and what Not now does there (`play_unsaved`, `account_only`); the
+save reminder's screens and the share buttons as names. Its texts outnumber
+the step's seven text columns, so a Duel keeps them by key in `texts`, each
+key's translations in `texts_translations` (`GameFlowStep::text()`,
+`textTranslations()`); Translation Center lists and writes them like the
+columns, and a version copies them into its snapshot by key. An empty text
+is not stored: players read the site's own words. `GameFlowValidator` keeps
+the Duel right after Full Result, each rival a Persona of its own on a set of
+its own, and — with the facts `GameFlowFactsQuery` reads — each set the
+game's, not archived, with rounds, and answered whole by its rival.
+`GamePublishReadiness` refuses a version with a Duel until players have
+screens for it.
+
 ## Scoring
 
 A Versus round is **crowd** or **objective**.

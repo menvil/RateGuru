@@ -3,6 +3,7 @@
 namespace App\Support\Games\Publishing;
 
 use App\Enums\GameAdvanceMode;
+use App\Enums\GameDuelGate;
 use App\Enums\GameFlowGoal;
 use App\Enums\GameFlowStepType;
 use App\Enums\GameOnward;
@@ -73,6 +74,14 @@ final class VersionChanges
         'url' => 'Site address',
         'new_tab' => 'Open in a new tab',
         'next_game_id' => 'Next game',
+        'mode' => 'Mode',
+        'rungs' => 'Ladder',
+        'rematches' => 'Rematches after a loss',
+        'rematch_sets' => 'Rematch sets',
+        'gate' => 'Ask a guest for an account',
+        'gate_mode' => 'A guest who says Not now',
+        'save_screens' => 'Save-progress reminder',
+        'share_buttons' => 'Share buttons',
     ];
 
     /**
@@ -295,6 +304,7 @@ final class VersionChanges
             GameFlowStepType::GoToPost => [...self::postSettings($settings), 'auto_open'],
             GameFlowStepType::GoToPage => self::pageSettings($settings),
             GameFlowStepType::NextGame => ['next_game_id'],
+            GameFlowStepType::Duel => ['rungs', 'rematches', ...((int) $settings['rematches'] > 0 ? ['rematch_sets'] : []), 'gate', ...($settings['gate'] !== GameDuelGate::Never->value ? ['gate_mode'] : []), 'save_screens', 'share_buttons'],
             default => [],
         };
     }

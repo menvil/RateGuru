@@ -15,6 +15,10 @@ it('finds the step that reaches each goal', function (array $types, array $setti
     'account on the site after a post' => [[GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::GoToPost], ['full_result' => ['signup' => GameSignupMode::None->value]], GameFlowGoal::Account, 2],
     'account when Full Result sends on' => [[GameFlowStepType::Game, GameFlowStepType::FullResult], ['full_result' => ['onward' => 'feed']], GameFlowGoal::Account, 1],
     'account when Full Result sends on to a page of the site' => [[GameFlowStepType::Game, GameFlowStepType::FullResult], ['full_result' => ['onward' => 'page', 'destination' => 'tag', 'tag' => 'cats']], GameFlowGoal::Account, 1],
+    'account at a Duel\'s gate or save block' => [[GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::Duel], ['full_result' => ['signup' => GameSignupMode::None->value], 'duel' => ['rungs' => '1:2,3:4']], GameFlowGoal::Account, 2],
+    'account at a Duel\'s gate alone' => [[GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::Duel], ['full_result' => ['signup' => GameSignupMode::None->value], 'duel' => ['rungs' => '1:2,3:4', 'save_screens' => '']], GameFlowGoal::Account, 2],
+    'no account at a one-rival Duel, which has no gate, without a save block' => [[GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::Duel], ['full_result' => ['signup' => GameSignupMode::None->value], 'duel' => ['rungs' => '1:2', 'save_screens' => '']], GameFlowGoal::Account, null],
+    'no account at a Duel that asks for none' => [[GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::Duel], ['full_result' => ['signup' => GameSignupMode::None->value], 'duel' => ['rungs' => '1:2,3:4', 'gate' => 'never', 'save_screens' => 'result']], GameFlowGoal::Account, null],
     'no account when Full Result sends on to another site' => [[GameFlowStepType::Game, GameFlowStepType::FullResult], ['full_result' => ['onward' => 'page', 'destination' => 'url', 'url' => 'https://example.com']], GameFlowGoal::Account, null],
     'page on Full Result' => [[GameFlowStepType::Game, GameFlowStepType::FullResult], ['full_result' => ['onward' => 'page']], GameFlowGoal::Page, 1],
     'email' => [[GameFlowStepType::Game, GameFlowStepType::EmailCapture, GameFlowStepType::FullResult], [], GameFlowGoal::Email, 1],
@@ -56,5 +60,6 @@ it('gives a flow with no goal the goal its steps are there for', function (array
     'direct play: a share' => [[GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::Share, GameFlowStepType::Feed], [], GameFlowGoal::Shared],
     'a post with the vote asked' => [[GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::GoToPost], [], GameFlowGoal::PostVoted],
     'a page' => [[GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::GoToPage], [], GameFlowGoal::Page],
+    'a Duel that asks for an account: an account' => [[GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::Duel], ['full_result' => ['signup' => GameSignupMode::None->value, 'share_enabled' => false], 'duel' => ['rungs' => '1:2']], GameFlowGoal::Account],
     'nothing after the result' => [[GameFlowStepType::Game, GameFlowStepType::FullResult], ['full_result' => ['signup' => GameSignupMode::None->value, 'share_enabled' => false]], GameFlowGoal::Completed],
 ]);

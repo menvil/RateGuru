@@ -48,6 +48,8 @@ final class DraftFlow
                 $attributes[$column] = (string) ($texts[$column] ?? '');
             }
 
+            $attributes['texts'] = $type->keyedTexts($texts);
+
             $step->forceFill($attributes);
             $steps->push($step);
         }
