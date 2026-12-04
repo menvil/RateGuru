@@ -11958,19 +11958,7 @@
         }
     }
 
-    /* Results, Personas and Usage: no rounds column, the part takes the width — a Personas table needs it. */
-    .rg-admin-games__workspace--wide {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .rg-admin-games__workspace--wide .rg-admin-games__stage-inner {
-        max-width: 1280px;
-    }
-
-    /*
-     * Over the workspace: the set on screen, its four parts and a line on what the part on screen holds — a row,
-     * wrapping where it is narrow. Its set menu opens over the panes under it.
-     */
+    /* Over the workspace: the set's four parts and a line on what the part on screen holds — a row, wrapping where it is narrow. */
     .rg-admin-games__content-bar {
         position: relative;
         z-index: 3;
@@ -11981,11 +11969,6 @@
         padding: 10px var(--rg-admin-space-6);
         border-bottom: 1px solid var(--rg-admin-border-default);
         background: var(--rg-admin-surface-card);
-    }
-
-    .rg-admin-games__content-set {
-        flex: none;
-        width: 296px;
     }
 
     .rg-admin-games__content-tabs {
@@ -12025,10 +12008,9 @@
         overflow: auto;
     }
 
-    /* The rounds pane scrolls its list alone, so the set menu can open over the page. */
+    /* The sets pane scrolls as one: the sets, the open set's rounds under it, the archived ones at its foot. */
     .rg-admin-games__pane--rounds > .rg-admin-games__pane-inner {
         z-index: 2;
-        overflow: visible;
     }
 
     .rg-admin-games__stage {
@@ -12112,10 +12094,6 @@
 
         .rg-admin-games__content-bar {
             padding: 10px var(--rg-admin-page-gutter);
-        }
-
-        .rg-admin-games__content-set {
-            width: 100%;
         }
     }
 
@@ -12273,6 +12251,87 @@
 
     .rg-admin-games__sets {
         position: relative;
+    }
+
+    /*
+     * Content's sets down the left: each a row that opens it; the one on screen a card on the sunken ground, its
+     * settings behind the gear and its rounds under it, set in from its edge.
+     */
+    .rg-admin-games__sets-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 14px var(--rg-admin-space-4) 10px;
+    }
+
+    .rg-admin-games__set-column {
+        gap: 4px;
+        padding: 0 var(--rg-admin-space-2) var(--rg-admin-space-2);
+    }
+
+    .rg-admin-games__set-go {
+        flex: none;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-games__set-open {
+        border: 1px solid var(--rg-admin-border-strong);
+        border-radius: var(--rg-admin-radius-md);
+        background: var(--rg-admin-surface-sunken);
+    }
+
+    .rg-admin-games__set-open-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 6px 8px 10px;
+    }
+
+    .rg-admin-games__set-settings {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        border: 0;
+        border-radius: var(--rg-admin-radius-item);
+        background: transparent;
+        color: var(--rg-admin-text-tertiary);
+        cursor: pointer;
+    }
+
+    .rg-admin-games__set-settings:hover,
+    .rg-admin-games__set-settings[aria-expanded="true"] {
+        background: var(--rg-admin-surface-hover);
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-games__set-open > .rg-admin-games__set-manage {
+        margin-top: 0;
+        padding: 10px;
+    }
+
+    .rg-admin-games__set-rounds {
+        margin-left: 12px;
+        border-top: 1px solid var(--rg-admin-border-default);
+        border-left: 1px solid var(--rg-admin-border-default);
+        border-top-left-radius: var(--rg-admin-radius-sm);
+        background: var(--rg-admin-surface-card);
+    }
+
+    .rg-admin-games__set-rounds .rg-admin-games__rounds-head {
+        padding: 10px var(--rg-admin-space-3) 8px;
+        border-bottom: 0;
+    }
+
+    .rg-admin-games__set-rounds .rg-admin-games__round-list {
+        overflow: visible;
+    }
+
+    .rg-admin-games__set-foot {
+        padding: 0 var(--rg-admin-space-2) var(--rg-admin-space-3);
     }
 
     .rg-admin-games__set-trigger {
