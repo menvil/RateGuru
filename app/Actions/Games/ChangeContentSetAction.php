@@ -80,7 +80,8 @@ final class ChangeContentSetAction
     public function delete(User $admin, GameContentSet $set): void
     {
         $this->change($admin, $set, function (GameContentSet $locked): void {
-            if (GameVersion::query()->where('content_set_id', $locked->id)->exists()) {
+            // Any version that froze the set — as its main game, a rival's set or a rematch set — keeps it from going.
+            if (GameVersion::query()->where('content_set_id', $locked->id)->exists() || $locked->versionUses()->exists()) {
                 throw CannotManageGameException::because('A published version was made from this set. Archive it instead.');
             }
 

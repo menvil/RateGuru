@@ -3,6 +3,7 @@
 namespace App\Queries\Games;
 
 use App\Data\Games\UnpublishedChanges;
+use App\Enums\GameSetRole;
 use App\Models\Game;
 use App\Models\GameContentSet;
 use App\Models\GameFlow;
@@ -10,12 +11,16 @@ use App\Models\GameFlowStep;
 use App\Models\GameResultProfile;
 use App\Models\GameRound;
 use App\Models\GameRoundOption;
+use App\Models\GameRoundPersonaPick;
 use App\Models\GameVersion;
+use App\Models\GameVersionContentSet;
+use App\Models\User;
 use App\Support\Games\Drafts\ContentSetReport;
 use App\Support\Games\Publishing\VersionChanges;
 use App\Support\Games\Publishing\VersionSnapshotBuilder;
 use App\Support\Games\Snapshot\GameVersionSnapshot;
 use App\Support\Games\Snapshot\LocalizedText;
+use App\Support\Games\Snapshot\SnapshotDuelSet;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -49,10 +54,55 @@ final class GameUnpublishedChangesQuery
      */
     public function forSet(Game $game, int $setId): ?UnpublishedChanges
     {
-        $versions = $this->inTraffic($game)->filter(fn (GameVersion $version): bool => (int) $version->content_set_id === $setId)->values();
+        $inTraffic = $this->inTraffic($game);
+        $versions = $inTraffic->filter(fn (GameVersion $version): bool => (int) $version->content_set_id === $setId)->values();
         $newest = $versions->last();
 
-        return $newest === null ? null : $this->pair($game, $versions, $setId, (int) $newest->flow_id, own: 'set');
+        return $newest === null ? $this->forDuelSet($game, $setId, $inTraffic) : $this->pair($game, $versions, $setId, (int) $newest->flow_id, own: 'set');
+    }
+
+    /**
+     * A set no version in traffic plays as its main game, saved after the
+     * newest one in traffic that froze it in its Duel — a rival's set or a
+     * rematch set — other than that version froze it. The version published
+     * again takes the newest one's main set and flow: what Publish freezes
+     * the Duel set with.
+     *
+     * @param  Collection<int, GameVersion>  $inTraffic
+     */
+    private function forDuelSet(Game $game, int $setId, Collection $inTraffic): ?UnpublishedChanges
+    {
+        $ids = GameVersionContentSet::query()->where('content_set_id', $setId)->whereIn('role', [GameSetRole::Rung, GameSetRole::Rematch])->pluck('version_id')->map(fn (mixed $id): int => (int) $id)->all();
+        $versions = $inTraffic->filter(fn (GameVersion $version): bool => in_array((int) $version->id, $ids, true))->values();
+        $newest = $versions->last();
+
+        if ($newest === null || ! $this->setEditedAfter($setId, $newest->published_at)) {
+            return null;
+        }
+
+        $set = $this->draftQuery->contentSet((int) $game->id, $setId);
+        $key = SnapshotDuelSet::keyOf($setId);
+
+        if ($set === null || $newest->read()->duel?->set($key) === null) {
+            return null;
+        }
+
+        $draft = VersionSnapshotBuilder::duelSetPreview(ContentSetReport::of($set));
+        $diff = fn (GameVersion $version): array => ($frozen = $version->read()->duel?->set($key)) === null ? [] : VersionChanges::duelSet($frozen, $draft);
+        $changes = $diff($newest);
+
+        if ($changes === []) {
+            return null;
+        }
+
+        return new UnpublishedChanges(
+            $versions->filter(fn (GameVersion $version): bool => $version->is($newest) || $diff($version) !== [])->map(fn (GameVersion $version): string => $version->label())->values()->all(),
+            (int) $newest->content_set_id,
+            (int) $newest->flow_id,
+            (int) $newest->id,
+            $newest->label(),
+            [['title' => 'Duel set “'.$set->name.'”', 'changes' => $changes]],
+        );
     }
 
     /**
@@ -174,16 +224,24 @@ final class GameUnpublishedChangesQuery
         return $groups === [] ? null : new UnpublishedChanges([$version->label()], $setId, $flowId, (int) $version->id, $version->label(), $groups);
     }
 
-    /** Whether the set, a round, an option or a result profile of it was saved at or after a moment. */
+    /**
+     * Whether the set, a round, an option, a result profile or a Persona's
+     * answer of it was saved at or after a moment — or an account that
+     * answered it: one that stopped being a Persona, or became one, drops
+     * out of or joins what the set freezes without the set being saved.
+     */
     private function setEditedAfter(int $setId, CarbonInterface $moment): bool
     {
         $rounds = GameRound::query()->select('id')->where('content_set_id', $setId);
+        $picks = GameRoundPersonaPick::query()->whereIn('round_id', $rounds);
 
         return $this->after($moment, [
             GameContentSet::query()->whereKey($setId)->value('updated_at'),
             GameRound::query()->where('content_set_id', $setId)->max('updated_at'),
             GameRoundOption::query()->whereIn('round_id', $rounds)->max('updated_at'),
             GameResultProfile::query()->where('content_set_id', $setId)->max('updated_at'),
+            (clone $picks)->max('updated_at'),
+            User::query()->whereIn('id', $picks->select('persona_user_id'))->max('updated_at'),
         ]);
     }
 

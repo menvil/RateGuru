@@ -5,12 +5,14 @@ namespace App\Actions\Games;
 use App\Actions\Games\Concerns\AppliesTrafficShares;
 use App\Actions\Games\Concerns\LocksGameDraft;
 use App\Enums\GameAudience;
+use App\Enums\GameSetRole;
 use App\Enums\GameVersionStatus;
 use App\Exceptions\Games\CannotManageGameException;
 use App\Models\Game;
 use App\Models\GameContentSet;
 use App\Models\GameFlowStep;
 use App\Models\GameVersion;
+use App\Models\GameVersionContentSet;
 use App\Models\GameVersionPost;
 use App\Models\User;
 use App\Queries\Games\GameDraftQuery;
@@ -20,6 +22,7 @@ use App\Support\Games\Drafts\ContentSetReport;
 use App\Support\Games\Publishing\GamePublishReadiness;
 use App\Support\Games\Publishing\VersionSnapshotBuilder;
 use App\Support\Games\Snapshot\GameVersionSnapshot;
+use App\Support\Games\Snapshot\SnapshotDuelSet;
 use App\Support\Observability\DomainLogger;
 use Illuminate\Support\Facades\DB;
 
@@ -99,6 +102,16 @@ final class PublishGameVersionAction
 
             $version->assets()->sync($snapshot->uploadedAssetIds());
 
+            $now = now();
+            GameVersionContentSet::query()->insert(array_map(fn (array $use): array => [
+                'version_id' => $version->id,
+                'content_set_id' => $use['content_set_id'],
+                'role' => $use['role']->value,
+                'rung' => $use['rung'],
+                'created_at' => $now,
+                'updated_at' => $now,
+            ], self::setUses($set->id, $snapshot)));
+
             foreach ($snapshot->postIds() as $postId) {
                 GameVersionPost::query()->create(['version_id' => $version->id, 'post_id' => $postId]);
             }
@@ -139,5 +152,26 @@ final class PublishGameVersionAction
                 $this->applyShares($game, $audience, $shares, $admin, $current->scope());
             }
         }
+    }
+
+    /**
+     * Every set the version froze and as what: the main set, each rival's
+     * set with its place, each rematch set.
+     *
+     * @return list<array{content_set_id: int, role: GameSetRole, rung: int|null}>
+     */
+    public static function setUses(int $mainSetId, GameVersionSnapshot $snapshot): array
+    {
+        $uses = [['content_set_id' => $mainSetId, 'role' => GameSetRole::Main, 'rung' => null]];
+
+        foreach ($snapshot->duel->rungs ?? [] as $at => $rung) {
+            $uses[] = ['content_set_id' => SnapshotDuelSet::idOf($rung['set']), 'role' => GameSetRole::Rung, 'rung' => $at];
+        }
+
+        foreach ($snapshot->duel->rematchSets ?? [] as $key) {
+            $uses[] = ['content_set_id' => SnapshotDuelSet::idOf($key), 'role' => GameSetRole::Rematch, 'rung' => null];
+        }
+
+        return $uses;
     }
 }

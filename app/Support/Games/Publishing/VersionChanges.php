@@ -15,6 +15,7 @@ use App\Enums\GameSignupMode;
 use App\Support\Games\Flow\GameFlowStepSettings;
 use App\Support\Games\Snapshot\GameVersionSnapshot;
 use App\Support\Games\Snapshot\LocalizedText;
+use App\Support\Games\Snapshot\SnapshotDuelSet;
 use App\Support\Games\Snapshot\SnapshotOption;
 use App\Support\Games\Snapshot\SnapshotPersona;
 use App\Support\Games\Snapshot\SnapshotProfile;
@@ -174,23 +175,51 @@ final class VersionChanges
      */
     public static function content(GameVersionSnapshot $published, GameVersionSnapshot $draft): array
     {
+        // A version frozen before Personas' answers were kept says nothing of them: only a version that keeps them is behind on them.
+        return self::setChanges(
+            ['rounds' => $published->rounds, 'scoring' => [$published->pointsPerRound, $published->crowdMinVotes, $published->crowdMinGap], 'profiles' => $published->profiles, 'personas' => $published->schema >= 3 ? $published->personas : null],
+            ['rounds' => $draft->rounds, 'scoring' => [$draft->pointsPerRound, $draft->crowdMinVotes, $draft->crowdMinGap], 'profiles' => $draft->profiles, 'personas' => $draft->personas],
+        );
+    }
+
+    /**
+     * A set a Duel plays, as a version froze it against the set as it stands:
+     * the same changes the main set names.
+     *
+     * @return list<string>
+     */
+    public static function duelSet(SnapshotDuelSet $published, SnapshotDuelSet $draft): array
+    {
+        return self::setChanges(
+            ['rounds' => $published->rounds, 'scoring' => [$published->pointsPerRound, $published->crowdMinVotes, $published->crowdMinGap], 'profiles' => $published->profiles, 'personas' => $published->personas],
+            ['rounds' => $draft->rounds, 'scoring' => [$draft->pointsPerRound, $draft->crowdMinVotes, $draft->crowdMinGap], 'profiles' => $draft->profiles, 'personas' => $draft->personas],
+        );
+    }
+
+    /**
+     * @param  array{rounds: list<SnapshotRound>, scoring: array{int, int, int}, profiles: list<SnapshotProfile>, personas: list<SnapshotPersona>|null}  $was  personas null when that copy never kept them
+     * @param  array{rounds: list<SnapshotRound>, scoring: array{int, int, int}, profiles: list<SnapshotProfile>, personas: list<SnapshotPersona>}  $is
+     * @return list<string>
+     */
+    private static function setChanges(array $was, array $is): array
+    {
         $changes = [];
-        $before = self::byKey($published->rounds);
-        $after = self::byKey($draft->rounds);
+        $before = self::byKey($was['rounds']);
+        $after = self::byKey($is['rounds']);
         $kept = self::keys(array_intersect_key($after, $before));
 
         if (self::reordered(self::keys($before), $kept)) {
             $changes[] = 'Round order';
         }
 
-        $was = array_flip(self::keys($before));
+        $at = array_flip(self::keys($before));
 
-        foreach ($draft->rounds as $index => $round) {
+        foreach ($is['rounds'] as $index => $round) {
             $name = 'Round '.($index + 1);
 
             // A kept round at another place says where it was: removed rounds are named by the version's places.
-            if (isset($before[$round->key]) && $was[$round->key] !== $index) {
-                $name .= ' (was Round '.($was[$round->key] + 1).')';
+            if (isset($before[$round->key]) && $at[$round->key] !== $index) {
+                $name .= ' (was Round '.($at[$round->key] + 1).')';
             }
 
             if (! isset($before[$round->key])) {
@@ -204,26 +233,26 @@ final class VersionChanges
             }
         }
 
-        foreach ($published->rounds as $index => $round) {
+        foreach ($was['rounds'] as $index => $round) {
             if (! isset($after[$round->key])) {
                 $changes[] = 'Round '.($index + 1).' removed';
             }
         }
 
         foreach ([
-            'Points per match' => [$published->pointsPerRound, $draft->pointsPerRound],
-            'Site votes each post needs' => [$published->crowdMinVotes, $draft->crowdMinVotes],
-            'Gap the crowd pick needs' => [$published->crowdMinGap, $draft->crowdMinGap],
-        ] as $label => [$was, $is]) {
-            if ($was !== $is) {
+            'Points per match' => [$was['scoring'][0], $is['scoring'][0]],
+            'Site votes each post needs' => [$was['scoring'][1], $is['scoring'][1]],
+            'Gap the crowd pick needs' => [$was['scoring'][2], $is['scoring'][2]],
+        ] as $label => [$old, $new]) {
+            if ($old !== $new) {
                 $changes[] = 'Scoring · '.$label;
             }
         }
 
-        $profilesBefore = self::byKey($published->profiles);
-        $profilesAfter = self::byKey($draft->profiles);
+        $profilesBefore = self::byKey($was['profiles']);
+        $profilesAfter = self::byKey($is['profiles']);
 
-        foreach ($draft->profiles as $profile) {
+        foreach ($is['profiles'] as $profile) {
             $old = $profilesBefore[$profile->key] ?? null;
 
             if ($old === null) {
@@ -237,14 +266,13 @@ final class VersionChanges
             }
         }
 
-        foreach ($published->profiles as $profile) {
+        foreach ($was['profiles'] as $profile) {
             if (! isset($profilesAfter[$profile->key])) {
                 $changes[] = self::profileName($profile).' removed';
             }
         }
 
-        // A version frozen before Personas' answers were kept says nothing of them: only a version that keeps them is behind on them.
-        if ($published->schema >= 3 && self::personaChoices($published->personas) !== self::personaChoices($draft->personas)) {
+        if ($was['personas'] !== null && self::personaChoices($was['personas']) !== self::personaChoices($is['personas'])) {
             $changes[] = 'Personas’ answers';
         }
 

@@ -49,6 +49,11 @@ Prepare and preview a game first; switch games on when it is live.
    Up to 60 Personas per set; they are saved with the set and copied with it.
    Players don't meet them yet: they will once a flow's Duel and the result's
    comparison with other players are published.
+   **Content → Usage** says, read only, where the set plays — each version
+   that froze it and as what: the main game, a rival on its Duel's ladder, or
+   a rematch — and whether that version takes traffic, then where it could
+   play as it stands and what it lacks. A set any version froze, as anything,
+   can only be archived.
 6. **Flow.** The screens around the game, in order: landing, intro,
    instructions, the game, result preview, email capture, full result,
    registration, share, and the next game or the feed. Each step can be shown

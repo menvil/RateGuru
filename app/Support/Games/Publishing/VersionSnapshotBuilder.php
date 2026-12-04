@@ -144,16 +144,7 @@ final class VersionSnapshotBuilder
 
         foreach ($reports as $id => $report) {
             $set = $report->set;
-            $sets[SnapshotDuelSet::keyOf((int) $id)] = new SnapshotDuelSet(
-                key: SnapshotDuelSet::keyOf((int) $id),
-                name: $set->name,
-                pointsPerRound: $set->points_per_round,
-                crowdMinVotes: $set->crowd_min_votes,
-                crowdMinGap: $set->crowd_min_gap,
-                rounds: self::rounds($report, $text),
-                profiles: self::profiles($set, $text),
-                personas: self::personas($set),
-            );
+            $sets[SnapshotDuelSet::keyOf((int) $id)] = self::duelSetOf($report, $text);
 
             foreach ($set->rounds as $round) {
                 foreach ($round->personaPicks as $pick) {
@@ -175,6 +166,33 @@ final class VersionSnapshotBuilder
         $rematchSets = array_values(array_filter(array_map(fn (int $id): string => SnapshotDuelSet::keyOf($id), $settings->rematchSets), fn (string $key): bool => isset($sets[$key])));
 
         return new SnapshotDuel($sets, $rungs, $rematchSets);
+    }
+
+    /**
+     * A set as a Duel would freeze it now — for the admin's comparison with
+     * a version that froze it, never stored.
+     */
+    public static function duelSetPreview(ContentSetReport $report): SnapshotDuelSet
+    {
+        $report->set->loadMissing('rounds.personaPicks.persona');
+
+        return self::duelSetOf($report, fn (?string $english, ?array $translations): LocalizedText => LocalizedText::fromColumns($english, $translations));
+    }
+
+    private static function duelSetOf(ContentSetReport $report, Closure $text): SnapshotDuelSet
+    {
+        $set = $report->set;
+
+        return new SnapshotDuelSet(
+            key: SnapshotDuelSet::keyOf((int) $set->id),
+            name: $set->name,
+            pointsPerRound: $set->points_per_round,
+            crowdMinVotes: $set->crowd_min_votes,
+            crowdMinGap: $set->crowd_min_gap,
+            rounds: self::rounds($report, $text),
+            profiles: self::profiles($set, $text),
+            personas: self::personas($set),
+        );
     }
 
     /**

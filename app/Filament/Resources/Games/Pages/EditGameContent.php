@@ -9,6 +9,7 @@ use App\Data\Games\ContentSetDraft;
 use App\Enums\GameOptionSource;
 use App\Enums\GameProfileIcon;
 use App\Enums\GameRoundMode;
+use App\Enums\GameSetRole;
 use App\Enums\GameVersionStatus;
 use App\Enums\ImageOrientation;
 use App\Enums\PostStatus;
@@ -20,10 +21,12 @@ use App\Filament\Resources\StudioPlans\StudioPlanFormat;
 use App\Models\Game;
 use App\Models\GameContentSet;
 use App\Models\GameVersion;
+use App\Models\GameVersionContentSet;
 use App\Models\Post;
 use App\Models\User;
 use App\Queries\Games\GameDraftQuery;
 use App\Queries\Games\GamePostPickerQuery;
+use App\Queries\Games\GameTrafficQuery;
 use App\Queries\Games\GameUnpublishedChangesQuery;
 use App\Queries\Personas\PersonasQuery;
 use App\Services\Games\GamePreviewDrafts;
@@ -40,6 +43,7 @@ use App\Support\Media\PostImagePresenter;
 use App\Support\Settings\ProjectSettingsManager;
 use Filament\Resources\Pages\Page;
 use Filament\Support\Enums\Width;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\File;
 use Illuminate\Validation\ValidationException;
@@ -79,10 +83,13 @@ final class EditGameContent extends Page
 
     protected Width|string|null $maxContentWidth = 'rg-admin-main';
 
+    /** What the set menu and Usage need of a version: never its snapshot. */
+    private const VERSION_COLUMNS = ['id', 'game_id', 'content_set_id', 'flow_id', 'number', 'status'];
+
     #[Url(as: 'set', except: 0)]
     public int $setId = 0;
 
-    /** Rounds, Results or Personas. */
+    /** Rounds, Results, Personas or Usage. */
     #[Url(as: 'view', except: 'rounds')]
     public string $pane = 'rounds';
 
@@ -428,7 +435,7 @@ final class EditGameContent extends Page
 
     public function showView(mixed $view): void
     {
-        $this->pane = in_array($view, ['results', 'personas'], true) ? $view : 'rounds';
+        $this->pane = in_array($view, ['results', 'personas', 'usage'], true) ? $view : 'rounds';
     }
 
     // Personas
@@ -927,7 +934,11 @@ final class EditGameContent extends Page
         abort_if($game === null, 404);
 
         $checks = $this->checks();
-        $sets = GameContentSet::query()->where('game_id', $game->id)->withCount('rounds')->with(['versions' => fn ($query) => $query->orderBy('number')])->orderBy('position')->orderBy('id')->get();
+        $sets = GameContentSet::query()->where('game_id', $game->id)->withCount('rounds')->with([
+            // The versions' labels and states only: their snapshots are read where a rival's name is shown.
+            'versions' => fn ($query) => $query->select(self::VERSION_COLUMNS)->orderBy('number'),
+            'versionUses.version' => fn ($query) => $query->select(self::VERSION_COLUMNS),
+        ])->orderBy('position')->orderBy('id')->get();
         $set = $sets->firstWhere('id', $this->setId);
         $draftQuery = app(GameDraftQuery::class);
         $posts = $draftQuery->posts(collect($this->rounds)->flatMap(fn (array $round) => array_column($round['options'], 'post_id'))->filter()->map(fn (mixed $id): int => (int) $id)->values()->all());
@@ -975,6 +986,7 @@ final class EditGameContent extends Page
             'editingIndex' => $this->editingProfile !== null ? $this->profileIndex($this->editingProfile) : null,
             'picker' => $this->pickerView($checks),
             'personaCount' => count($this->personas),
+            'usage' => $this->pane === 'usage' && $set !== null ? $this->usageView($set, $checks) : null,
             'personaTable' => $this->pane === 'personas' ? $this->personaTable($checks) : null,
             'personaPicker' => $this->choosingPersonas ? $this->personaPickerView() : null,
             'mostPersonas' => ContentSetDraftRules::MOST_PERSONAS,
@@ -992,10 +1004,10 @@ final class EditGameContent extends Page
         ];
     }
 
-    /** A set's rounds and the versions made from it: “5 rounds · Used in V1, V3”. */
+    /** A set's rounds and the versions that froze it, as anything: “5 rounds · Used in V1, V3”. */
     private function setUse(GameContentSet $set, int $rounds): string
     {
-        $numbers = fn (GameVersionStatus $status): string => $set->versions->where('status', $status)->map(fn (GameVersion $version): string => 'V'.$version->number)->implode(', ');
+        $numbers = fn (GameVersionStatus $status): string => self::usedBy($set)->where('status', $status)->sortBy('number')->map(fn (GameVersion $version): string => 'V'.$version->number)->implode(', ');
         $active = $numbers(GameVersionStatus::Active);
         $retired = $numbers(GameVersionStatus::Retired);
 
@@ -1007,6 +1019,83 @@ final class EditGameContent extends Page
     }
 
     /**
+     * The versions that froze a set, as their main game or in their Duel, each once.
+     *
+     * @return Collection<int, GameVersion>
+     */
+    private static function usedBy(GameContentSet $set): Collection
+    {
+        return $set->versions->merge($set->versionUses->map(fn (GameVersionContentSet $use): ?GameVersion => $use->version)->filter())->unique('id')->values();
+    }
+
+    /**
+     * The Usage tab: where the set plays now — each version that froze it and
+     * as what, whether that version still takes traffic — and where it could
+     * play as it stands, with what it lacks for each.
+     *
+     * @return array<string, mixed>
+     */
+    private function usageView(GameContentSet $set, DraftContentChecks $checks): array
+    {
+        $inTraffic = app(GameTrafficQuery::class)->versionsInTraffic([(int) $set->game_id])[(int) $set->game_id] ?? [];
+        $uses = $set->versionUses->filter(fn (GameVersionContentSet $use): bool => $use->version !== null)
+            ->map(fn (GameVersionContentSet $use): array => ['version' => $use->version, 'role' => $use->role, 'rung' => $use->rung])
+            ->values();
+        $recorded = $uses->where('role', GameSetRole::Main)->map(fn (array $use): int => (int) $use['version']->id)->all();
+
+        // A version that played the set as its main game and recorded no use of it — one made before uses were kept — still counts.
+        foreach ($set->versions as $version) {
+            if (! in_array((int) $version->id, $recorded, true)) {
+                $uses->push(['version' => $version, 'role' => GameSetRole::Main, 'rung' => null]);
+            }
+        }
+
+        // The ladders the set stands on, read from their versions' snapshots at once: the uses load versions without them.
+        $ladders = GameVersion::query()->whereIn('id', $uses->filter(fn (array $use): bool => $use['role'] === GameSetRole::Rung)->map(fn (array $use): int => (int) $use['version']->id)->all())->get()->keyBy('id');
+        $plays = $uses->sortByDesc(fn (array $use): int => $use['version']->number)->map(function (array $use) use ($inTraffic, $ladders): array {
+            $version = $use['version'];
+            $rungs = $use['role'] === GameSetRole::Rung ? ($ladders->get((int) $version->id)?->read()->duel->rungs ?? []) : [];
+            $rival = $rungs[$use['rung'] ?? -1] ?? null;
+
+            return [
+                'version' => $version->label(),
+                'role' => match ($use['role']) {
+                    GameSetRole::Main => 'Main game',
+                    GameSetRole::Rung => ($use['rung'] === count($rungs) - 1 && count($rungs) > 1 ? 'Boss' : 'Rival '.(($use['rung'] ?? 0) + 1)).($rival !== null ? ' · @'.$rival['name'] : ''),
+                    GameSetRole::Rematch => 'Rematch',
+                },
+                'state' => ! $version->isActive() ? 'Retired' : (in_array((int) $version->id, $inTraffic, true) ? 'In traffic' : 'No traffic'),
+            ];
+        })->values()->all();
+        $rounds = count($this->rounds);
+        // Only a Persona still one can stand on a ladder: the rules and the snapshot leave the others out.
+        $personas = app(PersonasQuery::class)->personasAmong($this->personaIds());
+        $whole = count(array_filter($this->personas, fn (array $persona): bool => $rounds > 0 && count($persona['picks']) === $rounds && in_array($persona['user_id'], $personas, true)));
+        $complete = $rounds > 0 && $checks->roundsWithIssues() === 0 && $checks->setIssues === [] && $checks->profileIssues === [];
+        $setProblem = match (true) {
+            $set->isArchived() => 'The set is archived: restore it first.',
+            // The set's own problem — empty, or no round scoring — said as publishing says it.
+            $checks->setIssues !== [] => $checks->setIssues[0],
+            ! $complete => 'Rounds or result profiles need fixing first.',
+            default => null,
+        };
+        $duelProblem = match (true) {
+            $setProblem !== null => $setProblem,
+            $whole === 0 => 'No Persona answered every round yet. Answer them in Personas.',
+            default => null,
+        };
+
+        return [
+            'plays' => $plays,
+            'can' => [
+                ['place' => 'Main game', 'ready' => $setProblem === null, 'why' => $setProblem ?? 'Rounds and result profiles are complete.'],
+                ['place' => 'A rival on a Duel’s ladder', 'ready' => $duelProblem === null, 'why' => $duelProblem ?? $whole.' '.Str::plural('Persona', $whole).' answered every round: each can be a rival here.'],
+                ['place' => 'A Duel’s rematch', 'ready' => $duelProblem === null, 'why' => $duelProblem ?? 'A rival can meet a player again here when it is one of the Personas who answered it.'],
+            ],
+        ];
+    }
+
+    /**
      * What the set on screen may become, and why: a set no version used may be
      * deleted, one a version used only archived, and a game's last set neither.
      *
@@ -1014,8 +1103,8 @@ final class EditGameContent extends Page
      */
     private function setManagement(GameContentSet $set, int $unarchived): array
     {
-        $active = $set->versions->where('status', GameVersionStatus::Active)->map(fn (GameVersion $version): string => 'V'.$version->number)->implode(', ');
-        $used = $set->versions->isNotEmpty();
+        $active = self::usedBy($set)->where('status', GameVersionStatus::Active)->sortBy('number')->map(fn (GameVersion $version): string => 'V'.$version->number)->implode(', ');
+        $used = self::usedBy($set)->isNotEmpty();
         $only = ! $set->isArchived() && $unarchived <= 1;
 
         return [

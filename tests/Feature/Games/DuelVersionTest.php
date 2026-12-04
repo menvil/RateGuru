@@ -1,10 +1,8 @@
 <?php
 
-use App\Actions\Games\CreateContentSetAction;
 use App\Actions\Games\PublishGameVersionAction;
 use App\Actions\Games\SaveContentSetAction;
 use App\Data\Games\ContentSetDraft;
-use App\Enums\GameFlowStepType;
 use App\Exceptions\Games\CannotManageGameException;
 use App\Filament\Resources\Games\Pages\GameVersions;
 use App\Models\GameContentSet;
@@ -27,28 +25,6 @@ beforeEach(function () {
     ProjectSettings::factory()->create();
     $this->draft = publishableGameDraft(2);
 });
-
-/** A copy of the main set — two rounds the crowd decided for A — answered by a Persona: A in as many rounds as it should match. */
-function duelSetAnsweredBy(array $draft, string $name, User $persona, int $matches): GameContentSet
-{
-    $set = app(CreateContentSetAction::class)->handle($draft['admin'], $draft['game'], $name, $draft['set']->id)->fresh();
-
-    foreach ($set->rounds as $index => $round) {
-        GameRoundPersonaPick::factory()->create(['round_id' => $round->id, 'persona_user_id' => $persona->id, 'option_position' => $index < $matches ? 0 : 1]);
-    }
-
-    return $set;
-}
-
-function addDuelStep(array $draft, string $rungs, string $rematchSets = ''): GameFlowStep
-{
-    return GameFlowStep::factory()->create([
-        'flow_id' => $draft['flow']->id,
-        'position' => 3,
-        'type' => GameFlowStepType::Duel,
-        'settings' => [...GameFlowStepType::Duel->defaultSettings(), 'rungs' => $rungs, 'rematch_sets' => $rematchSets],
-    ]);
-}
 
 it('freezes the main set\'s Personas\' answers into a version published now', function () {
     $persona = User::factory()->persona()->create();
