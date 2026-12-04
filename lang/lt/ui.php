@@ -46,6 +46,15 @@ return [
         'profile' => 'Profilis',
         'log_out' => 'Atsijungti',
     ],
+    'page_titles' => [
+        'about' => 'Apie mus',
+        'privacy' => 'Privatumo politika',
+        'cookies' => 'Slapukai',
+        'terms' => 'Naudojimo sąlygos',
+        'guidelines' => 'Bendruomenės taisyklės',
+        'copyright' => 'Autorių teisės',
+        'contact' => 'Kontaktai',
+    ],
     'contact' => [
         'name' => 'Vardas',
         'email' => 'El. paštas',

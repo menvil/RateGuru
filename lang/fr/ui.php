@@ -46,6 +46,15 @@ return [
         'profile' => 'Profil',
         'log_out' => 'Se déconnecter',
     ],
+    'page_titles' => [
+        'about' => 'À propos',
+        'privacy' => 'Politique de confidentialité',
+        'cookies' => 'Cookies',
+        'terms' => 'Conditions d’utilisation',
+        'guidelines' => 'Règles de la communauté',
+        'copyright' => 'Droits d’auteur',
+        'contact' => 'Contact',
+    ],
     'contact' => [
         'name' => 'Nom',
         'email' => 'E-mail',

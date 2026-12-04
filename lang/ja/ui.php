@@ -46,6 +46,15 @@ return [
         'profile' => 'プロフィール',
         'log_out' => 'ログアウト',
     ],
+    'page_titles' => [
+        'about' => 'サイトについて',
+        'privacy' => 'プライバシーポリシー',
+        'cookies' => 'Cookieについて',
+        'terms' => '利用規約',
+        'guidelines' => 'コミュニティガイドライン',
+        'copyright' => '著作権',
+        'contact' => 'お問い合わせ',
+    ],
     'contact' => [
         'name' => '名前',
         'email' => 'メールアドレス',

@@ -39,7 +39,6 @@ it('does not overwrite an installation preset', function () {
 it('preserves administrator edited static pages on subsequent seed runs', function () {
     $staticPages = config('static-pages.defaults');
     $staticPages['about']['en'] = [
-        'title' => 'Administrator title',
         'content' => 'Administrator content',
     ];
 

@@ -17,8 +17,12 @@ use Illuminate\Support\Str;
  */
 final class RepositoryTranslations
 {
-    /** The fields of a static page that are translated. */
-    public const STATIC_PAGE_FIELDS = ['title', 'content'];
+    /**
+     * The fields of a static page that are the project's to translate. Its
+     * title is application text (`ui.page_titles`), translated with the
+     * release.
+     */
+    public const STATIC_PAGE_FIELDS = ['content'];
 
     /**
      * Every translatable value of every preset, by preset key.

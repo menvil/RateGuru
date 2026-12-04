@@ -46,6 +46,15 @@ return [
         'profile' => 'Προφίλ',
         'log_out' => 'Αποσύνδεση',
     ],
+    'page_titles' => [
+        'about' => 'Σχετικά με εμάς',
+        'privacy' => 'Πολιτική απορρήτου',
+        'cookies' => 'Cookies',
+        'terms' => 'Όροι χρήσης',
+        'guidelines' => 'Οδηγίες κοινότητας',
+        'copyright' => 'Πνευματικά δικαιώματα',
+        'contact' => 'Επικοινωνία',
+    ],
     'contact' => [
         'name' => 'Όνομα',
         'email' => 'Διεύθυνση email',

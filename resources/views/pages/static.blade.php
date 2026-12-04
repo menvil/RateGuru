@@ -12,7 +12,8 @@
             <bdi>{{ $siteName }}</bdi>
         </p>
 
-        <h1 {{ \App\Support\Locale\WrittenText::dir($title) }} class="mt-3 text-xl font-bold text-rg-text">
+        {{-- The page's standard title (ui.page_titles): the site's own words, in the page's direction. --}}
+        <h1 class="mt-3 text-xl font-bold text-rg-text">
             {{ $title }}
         </h1>
 

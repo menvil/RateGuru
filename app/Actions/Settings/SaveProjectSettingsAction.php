@@ -18,8 +18,9 @@ final class SaveProjectSettingsAction
 
     /**
      * The general settings, in English. A static page is given by its English
-     * text alone (`static_pages[page][en][title|content]`), which replaces
-     * the English of that page and leaves every other language as stored.
+     * content alone (`static_pages[page][en][content]`), which replaces the
+     * English of that page and leaves every other language as stored. A page
+     * has no title to give: its title is application text (`ui.page_titles`).
      *
      * @param  array<string, mixed>  $settings
      */
@@ -117,7 +118,7 @@ final class SaveProjectSettingsAction
 
     /**
      * The stored pages with the given English fields written over them: a
-     * title or a text the settings do not give keeps what is stored.
+     * field the settings do not give keeps what is stored.
      *
      * @param  array<string, array<string, mixed>>  $english
      * @return array<string, mixed>

@@ -207,7 +207,7 @@ final class ProjectSettingsPage extends Page
 
         foreach (self::pageKeys() as $key) {
             $english = is_array($stored['static_pages'][$key][TranslatableField::REFERENCE_LOCALE] ?? null) ? $stored['static_pages'][$key][TranslatableField::REFERENCE_LOCALE] : [];
-            $data['static_pages'][$key][TranslatableField::REFERENCE_LOCALE] = ['title' => $english['title'] ?? null, 'content' => $english['content'] ?? null];
+            $data['static_pages'][$key][TranslatableField::REFERENCE_LOCALE] = ['content' => $english['content'] ?? null];
         }
 
         return $data;
@@ -324,15 +324,15 @@ final class ProjectSettingsPage extends Page
             }
         }];
 
+        // A page's title is application text (ui.page_titles): the page gives its content alone.
+        [$limit] = $fields['static_pages']['content'];
+
         foreach (self::pageKeys() as $key) {
-            foreach (['title', 'content'] as $field) {
-                [$limit] = $fields['static_pages'][$field];
-                // English is what every other language falls back to, and
-                // nothing falls back for English: it cannot be left blank.
-                $rules["data.static_pages.{$key}.en.{$field}"] = ['required', 'string', "max:{$limit}"];
-                $messages["data.static_pages.{$key}.en.{$field}.required"] = "Enter the {$field} of the ".__("admin.static_pages.{$key}").' page.';
-                $messages["data.static_pages.{$key}.en.{$field}.max"] = 'Keep it to '.number_format($limit).' characters or fewer.';
-            }
+            // English is what every other language falls back to, and
+            // nothing falls back for English: it cannot be left blank.
+            $rules["data.static_pages.{$key}.en.content"] = ['required', 'string', "max:{$limit}"];
+            $messages["data.static_pages.{$key}.en.content.required"] = 'Enter the content of the '.__("admin.static_pages.{$key}").' page.';
+            $messages["data.static_pages.{$key}.en.content.max"] = 'Keep it to '.number_format($limit).' characters or fewer.';
         }
 
         $validated = $this->validate($rules, $messages)['data'];
@@ -549,8 +549,9 @@ final class ProjectSettingsPage extends Page
     }
 
     /**
-     * Each static page: its title, how many offered languages miss its title
-     * or content, and Translation Center on the first missing one.
+     * Each static page: its name, how many offered languages miss its
+     * content, and Translation Center on the first missing one. Its title is
+     * application text (ui.page_titles), never the project's to translate.
      *
      * @param  array<string, list<string>>  $outdated  the units to update in each language (ContentTranslationStatus::outdatedUnits())
      * @return array<string, array{label: string, url: string, missing: int, outdated: int, translations: string, translate: ?string, update: ?string}>
@@ -563,7 +564,7 @@ final class ProjectSettingsPage extends Page
         foreach (self::pageKeys() as $key) {
             $units = [];
 
-            foreach (['title', 'content'] as $field) {
+            foreach (array_keys(ProjectTranslationCatalog::FIELDS['static_pages']) as $field) {
                 $translations = [];
 
                 foreach (array_keys($status->languages()) as $locale) {

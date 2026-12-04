@@ -1,15 +1,15 @@
 @php
     /*
-     * The static pages: the list on the left — each page's title, whether its
+     * The static pages: the list on the left — each page's name, whether its
      * translations are complete, “edited” while its draft is unsaved — and
-     * the open page on the right, its English title and content (FRM-02/03)
-     * with which offered languages miss what, and View page.
+     * the open page on the right, its English content (FRM-03) with which
+     * offered languages miss it, and View page. A page's title is application
+     * text (ui.page_titles), translated with the release: nothing here edits it.
      */
     use App\Filament\Pages\ProjectSettingsPage;
     use App\Support\Translations\ProjectTranslationCatalog;
 
     $current = $pages[$page];
-    [$titleLimit] = ProjectTranslationCatalog::FIELDS['static_pages']['title'];
     [$contentLimit] = ProjectTranslationCatalog::FIELDS['static_pages']['content'];
 @endphp
 
@@ -17,7 +17,7 @@
     <x-admin.ui.card flush>
         <nav class="rg-admin-settings__page-list" aria-label="Static pages">
             @foreach ($pages as $key => $item)
-                @php($refused = $errors->has('data.static_pages.'.$key.'.en.title') || $errors->has('data.static_pages.'.$key.'.en.content'))
+                @php($refused = $errors->has('data.static_pages.'.$key.'.en.content'))
                 <a
                     href="{{ ProjectSettingsPage::getUrl(['tab' => 'pages', 'page' => $key]) }}"
                     @class(['rg-admin-settings__page', 'rg-admin-settings__page--current' => $key === $page])
@@ -49,15 +49,6 @@
         </div>
 
         <div class="rg-admin-card__body rg-admin-settings__fields">
-            <x-admin.ui.text-field
-                label="Title"
-                tag="English · reference"
-                id="rg-admin-settings-page-title"
-                :value="$data['static_pages'][$page]['en']['title']"
-                :error="$errors->first('data.static_pages.'.$page.'.en.title') ?: null"
-                maxlength="{{ $titleLimit }}"
-                wire:model="data.static_pages.{{ $page }}.en.title"
-            />
             <x-admin.ui.textarea
                 label="Content"
                 id="rg-admin-settings-page-content"

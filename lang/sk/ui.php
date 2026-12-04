@@ -46,6 +46,15 @@ return [
         'profile' => 'Profil',
         'log_out' => 'Odhlásiť sa',
     ],
+    'page_titles' => [
+        'about' => 'O nás',
+        'privacy' => 'Zásady ochrany súkromia',
+        'cookies' => 'Súbory cookie',
+        'terms' => 'Podmienky používania',
+        'guidelines' => 'Pravidlá komunity',
+        'copyright' => 'Autorské práva',
+        'contact' => 'Kontakt',
+    ],
     'contact' => [
         'name' => 'Meno',
         'email' => 'E-mail',

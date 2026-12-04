@@ -287,10 +287,10 @@ it('draws a row as the reference does: item, English and the target field with i
         ->toContain('lang="en">Rabbits &amp; rodents</div>')
         ->toContain('17 characters')
         ->toContain('href="'.e(ManageCategories::getUrl(['edit' => $category->id])).'"')
-        ->toContain("<label for=\"rg-admin-tr-20-field\" class=\"rg-admin-sr-only\">{$label} translation of Rabbits &amp; rodents · Name</label>")
+        ->toContain("<label for=\"rg-admin-tr-13-field\" class=\"rg-admin-sr-only\">{$label} translation of Rabbits &amp; rodents · Name</label>")
         ->toContain('type="text"')
         ->toContain('placeholder="Missing · type a translation or use AI translate"')
-        ->toContain('aria-describedby="rg-admin-tr-20-note rg-admin-tr-20-counter rg-admin-tr-20-bulk"')
+        ->toContain('aria-describedby="rg-admin-tr-13-note rg-admin-tr-13-counter rg-admin-tr-13-bulk"')
         ->toContain('Visitors see the English text')
         ->toContain('0 / 80')
         ->toContain('Save &amp; next');
@@ -329,6 +329,24 @@ it('opens a row on its stored translation, and a multiline unit in a textarea', 
         ->toContain('Stored translation');
 });
 
+it('offers the content of each static page and never its title, which is application text', function () {
+    [$target] = twoTranslatedLocales();
+    // A title a project stored before titles were application text, in English and translated.
+    $pages = ProjectSettings::findOrFail(1)->static_pages;
+    $pages['about']['en']['title'] = 'A title stored before';
+    $pages['about'][$target] = ['title' => 'A translated title stored before'];
+    ProjectSettings::query()->update(['static_pages' => json_encode($pages)]);
+
+    $page = translationCenter($target, ['section' => 'static_pages']);
+
+    $pageRows = array_values(array_filter(translationRows($page), fn (string $unit): bool => str_starts_with($unit, 'static_pages:')));
+
+    expect($pageRows)->toBe(array_map(fn (string $key): string => "static_pages:{$key}:content", array_keys(config('static-pages.defaults'))))
+        ->and(translationRow($page, 'static_pages:about:title'))->toBeNull();
+
+    $page->assertDontSee('A title stored before')->assertDontSee('A translated title stored before');
+});
+
 it('shows each placeholder the translation has to keep', function () {
     [$target] = twoTranslatedLocales();
     $pages = ProjectSettings::findOrFail(1)->static_pages;
@@ -350,7 +368,7 @@ it('links each unit to the editor of its English text', function () {
     $page = translationCenter($target);
 
     expect(translationRow($page, 'project_settings:site_name'))->toContain(e(route('filament.admin.pages.project-settings')))
-        ->and(translationRow($page, 'static_pages:about:title'))->toContain(e(route('filament.admin.pages.project-settings')))
+        ->and(translationRow($page, 'static_pages:about:content'))->toContain(e(route('filament.admin.pages.project-settings')))
         ->and(translationRow($page, "tags:{$tag->id}:name"))->toContain(e(ManageTags::getUrl(['edit' => $tag->id])))
         ->and(translationRow($page, "rating_groups:{$group->id}:label"))->toContain(e(route('filament.admin.resources.rating-groups.edit', ['record' => $group])))
         // An option is edited on its group's page.

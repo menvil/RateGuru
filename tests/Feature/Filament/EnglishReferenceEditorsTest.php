@@ -77,20 +77,20 @@ it('offers no translation field in any editor, for any language', function () {
         $html = $settings->set('tab', $tab)->html();
 
         foreach (translatedLocales() as $locale) {
-            expect($html)->not->toContain(".{$locale}.title", "the settings editor draws a {$locale} field")
+            expect($html)->not->toContain(".{$locale}.content", "the settings editor draws a {$locale} field")
                 ->not->toMatch('/wire:model[^=]*="[^"]*_translations/');
         }
     }
 });
 
-it('edits each static page in English only', function () {
+it('edits each static page in English only, its content alone', function () {
     $settings = Livewire::withQueryParams(['tab' => 'pages'])->test(ProjectSettingsPage::class);
 
     foreach (array_keys(config('static-pages.defaults')) as $page) {
         $html = $settings->set('page', $page)->html();
 
-        expect($html)->toContain("wire:model=\"data.static_pages.{$page}.en.title\"")
-            ->toContain("wire:model=\"data.static_pages.{$page}.en.content\"")
+        expect($html)->toContain("wire:model=\"data.static_pages.{$page}.en.content\"")
+            ->not->toContain("data.static_pages.{$page}.en.title")
             ->and(array_keys($settings->get("data.static_pages.{$page}")))->toBe(['en']);
     }
 });
@@ -154,14 +154,14 @@ it('keeps the project\'s translations and the other languages of its pages when 
     $pages = config('static-pages.defaults');
 
     foreach (translatedLocales() as $locale) {
-        $pages['about'][$locale] = ['title' => "About ({$locale})", 'content' => "About us ({$locale})"];
+        $pages['about'][$locale] = ['content' => "About us ({$locale})"];
     }
 
     ProjectSettings::factory()->create(['site_name_translations' => translationsOf('Pawrank'), 'feed_title_translations' => translationsOf('Feed'), 'static_pages' => $pages]);
 
     Livewire::test(ProjectSettingsPage::class)
         ->set('data.site_name', 'Pawrank')
-        ->set('data.static_pages.about.en.title', 'About Pawrank')
+        ->set('data.static_pages.about.en.content', 'About Pawrank.')
         ->call('save')
         ->assertHasNoErrors();
 
@@ -170,10 +170,10 @@ it('keeps the project\'s translations and the other languages of its pages when 
     expect($settings->site_name)->toBe('Pawrank')
         ->and($settings->site_name_translations)->toBe(translationsOf('Pawrank'))
         ->and($settings->feed_title_translations)->toBe(translationsOf('Feed'))
-        ->and($settings->static_pages['about']['en']['title'])->toBe('About Pawrank');
+        ->and($settings->static_pages['about']['en']['content'])->toBe('About Pawrank.');
 
     foreach (translatedLocales() as $locale) {
-        expect($settings->static_pages['about'][$locale])->toBe(['title' => "About ({$locale})", 'content' => "About us ({$locale})"]);
+        expect($settings->static_pages['about'][$locale])->toBe(['content' => "About us ({$locale})"]);
     }
 });
 
@@ -183,7 +183,7 @@ it('never writes back translations saved in Translation Center while the setting
     $form = Livewire::test(ProjectSettingsPage::class);
 
     app(UpdateProjectTranslationAction::class)->handle($this->admin, 'project_settings:site_name', $locale, 'Saved meanwhile');
-    app(UpdateProjectTranslationAction::class)->handle($this->admin, 'static_pages:contact:title', $locale, 'Contact, saved meanwhile');
+    app(UpdateProjectTranslationAction::class)->handle($this->admin, 'static_pages:contact:content', $locale, 'Contact, saved meanwhile');
 
     $form->set('data.site_tagline', 'A new tagline')->call('save')->assertHasNoErrors();
 
@@ -191,7 +191,7 @@ it('never writes back translations saved in Translation Center while the setting
 
     expect($settings->site_tagline)->toBe('A new tagline')
         ->and($settings->site_name_translations[$locale])->toBe('Saved meanwhile')
-        ->and($settings->static_pages['contact'][$locale]['title'])->toBe('Contact, saved meanwhile');
+        ->and($settings->static_pages['contact'][$locale]['content'])->toBe('Contact, saved meanwhile');
 });
 
 it('carries no translation in the settings form\'s state', function () {
@@ -207,5 +207,5 @@ it('refuses to write translations with the other project settings', function (Cl
     expect(fn () => app(SaveProjectSettingsAction::class)->handle($settings(translatedLocales()[0])))->toThrow(InvalidArgumentException::class);
 })->with([
     'a translation column' => [fn (string $locale): array => ['site_name' => 'Pawrank', 'site_name_translations' => [$locale => 'Pawrank']]],
-    'a static page in another language' => [fn (string $locale): array => ['static_pages' => ['about' => [$locale => ['title' => 'About', 'content' => 'Us']]]]],
+    'a static page in another language' => [fn (string $locale): array => ['static_pages' => ['about' => [$locale => ['content' => 'Us']]]]],
 ]);

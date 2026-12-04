@@ -71,14 +71,20 @@ class ResolvedProjectSettings
     }
 
     /**
-     * A static page in the current language, field by field: the stored text
-     * of that language, otherwise the stored English. Only what the project
-     * stores is shown — config/static-pages.php seeded it once and is not read
-     * here.
+     * A static page in the current language.
+     *
+     * Its title is application text: the standard name of the page
+     * (`ui.page_titles`), translated in the repository like the links that
+     * lead to it. A title the project stored before titles were application
+     * text stays in the row and is never read.
+     *
+     * Its content is the project's: the stored text of that language,
+     * otherwise the stored English. Only what the project stores is shown —
+     * config/static-pages.php seeded it once and is not read here. It may be
+     * missing until it is filled in, which shows as empty.
      *
      * The page itself must be one the application has (config keys name the
-     * built-in pages); its content may be missing until it is filled in, which
-     * shows as empty.
+     * built-in pages).
      *
      * @return array{title: string, content: string}
      */
@@ -90,11 +96,10 @@ class ResolvedProjectSettings
 
         $page = $this->data['static_pages'][$pageKey] ?? [];
         $page = is_array($page) ? $page : [];
-        $locale = app()->getLocale();
 
         return [
-            'title' => $this->staticPageText($page, $locale, 'title'),
-            'content' => $this->staticPageText($page, $locale, 'content'),
+            'title' => __("ui.page_titles.{$pageKey}"),
+            'content' => $this->staticPageText($page, app()->getLocale(), 'content'),
         ];
     }
 
