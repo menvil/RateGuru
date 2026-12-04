@@ -227,7 +227,7 @@ final class PreviewGame extends Component
         $this->dispatch('toast', message: 'Preview: here the site’s sign-up would open. Nothing is created.');
     }
 
-    public function signUpStarted(mixed $method): void {}
+    public function signUpStarted(mixed $method, mixed $screen = null): void {}
 
     public function shared(mixed $provider): void {}
 

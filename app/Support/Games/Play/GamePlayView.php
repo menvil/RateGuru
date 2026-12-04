@@ -21,6 +21,7 @@ use App\Models\User;
 use App\Queries\Games\GameOnwardQuery;
 use App\Queries\Games\GameTrafficQuery;
 use App\Support\Auth\SocialProviderAvailability;
+use App\Support\Games\Duel\DuelSaveBlock;
 use App\Support\Games\Scoring\GameScorer;
 use App\Support\Games\Snapshot\GameVersionSnapshot;
 use App\Support\Games\Snapshot\SnapshotRound;
@@ -102,7 +103,7 @@ final readonly class GamePlayView
             'settings' => $step->settings,
             'round' => $step->type === GameFlowStepType::Game ? self::round($snapshot, $attempt, $reveal, $locale, $shape, $pictures) : null,
             'result' => $result,
-            'signup' => self::signup($game, $step, $visitor),
+            'signup' => self::signup($game, $step, $visitor, $snapshot),
             'onward' => self::onward($game, $step, $shown, $snapshot, $attempt, $visitor, $preview),
             'preview' => $preview,
             'authenticated' => ! $visitor->isAnonymous(),
@@ -194,18 +195,26 @@ final readonly class GamePlayView
      * registration comes back to, and the providers the site signs people up
      * with right now.
      *
-     * @return array{returnTo: string, providers: list<SocialProvider>}|null
+     * A version with a Duel asks on its result as the Duel asks on its
+     * screens, with the save block (DuelSaveBlock; `screen` names where it
+     * stands), and only while the Duel's save reminder includes the result.
+     *
+     * @return array{returnTo: string, providers: list<SocialProvider>, screen: string|null}|null
      */
-    private static function signup(Game $game, SnapshotStep $step, GameVisitor $visitor): ?array
+    private static function signup(Game $game, SnapshotStep $step, GameVisitor $visitor, GameVersionSnapshot $snapshot): ?array
     {
+        $steps = $snapshot->flowSteps();
+        $draft = $step->draft();
+
         // Sent on into the site, Full Result asks for no sign-up: voting there does.
-        if (! $step->draft()->asksForAccount() || ! $visitor->isAnonymous()) {
+        if (! $visitor->isAnonymous() || ! DuelSaveBlock::asksForAccount($draft, $steps)) {
             return null;
         }
 
         return [
             'returnTo' => route('games.play', ['slug' => $game->slug], absolute: false),
             'providers' => app(SocialProviderAvailability::class)->available(),
+            'screen' => DuelSaveBlock::screenOf($draft, $steps),
         ];
     }
 

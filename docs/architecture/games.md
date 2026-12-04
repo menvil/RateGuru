@@ -389,7 +389,8 @@ transaction as the change it records: `view`, `assigned`, `step_viewed`,
 `feed_voted`, `goal_reached`, `account_confirmed`, `post_sign_in_form`, and a
 Duel's `duel_started` and `duel_finished` (the rival's place in `round_index`;
 `rival` or `rematch`, `won` or `lost` in `provider` — every reader of those
-columns filters by type), `ladder_completed` and `gate_dismissed`. Each row carries the game, version, attempt, assignment, audience
+columns filters by type), `ladder_completed`, `gate_dismissed` and
+`save_prompt_clicked` (the screen of the save block clicked in `provider`). Each row carries the game, version, attempt, assignment, audience
 and the user or the visitor's hash — ids and codes, never anything typed.
 An attempt's event carries the attempt's own game and the moment it was
 recorded, never earlier than the attempt's start: `GameMetricsQuery` reads an
@@ -424,6 +425,16 @@ the page shows the link to copy by hand); `registration_cta_clicked` names
 how signing up began: `email` or a provider on the sign-up set into Full
 Result, or `register` / `login` for the site's dialog; `exit` names where the
 visitor was actually sent.
+
+A version with a Duel asks a guest for an account on its result as it will
+on the Duel's screens: with the save block, the sign-up set into the page
+drawn shorter (`DuelSaveBlock` names its screen). Google and Facebook go
+straight to the provider; Email opens the email-first form in place. The
+result shows it only while the Duel's save reminder includes the result, and
+the funnel's "sign-up form shown" follows the same rule. A Registration step
+keeps its own form. A provider chosen or an email sent counts
+`registration_cta_clicked` with the way and `save_prompt_clicked` with the
+screen, only the screen the page drew the block on.
 
 `GameMetricsQuery` reads the figures back (a registered raw-SQL boundary) —
 the visitors, the people behind the attempts, the accounts they signed in and

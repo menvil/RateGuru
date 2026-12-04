@@ -1325,6 +1325,13 @@ select:disabled {
         gap: 10px;
     }
 
+    /* The save block's email form, opened in place under its Email button. */
+    .rg-game__signup-mail {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
     .rg-game__signup-as {
         margin: -4px 0 2px;
         overflow-wrap: anywhere;
