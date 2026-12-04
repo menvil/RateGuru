@@ -93,7 +93,8 @@ final class DuelPlayView
             $gateAfter !== null && $last !== null && $gateAfter === (int) $last->id && $state->gated => 'gate',
             default => $state->phase->value,
         };
-        $texts = new DuelTexts($step, $locale, count($ladder->rungs), $wins, $betterThan);
+        // A fight's rounds show none of the texts: the share is not read for them.
+        $texts = new DuelTexts($step, $locale, count($ladder->rungs), $wins, $phase === GameDuelPhase::Round->value ? null : $betterThan);
         // The rival of the fight under way or just over — the first before any — and the one after it.
         $rival = $rivals[$last->rung ?? 0] ?? null;
         $next = $state->next !== null ? ($rivals[$state->next] ?? null) : null;

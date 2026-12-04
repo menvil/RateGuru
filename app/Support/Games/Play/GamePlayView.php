@@ -96,8 +96,15 @@ final readonly class GamePlayView
         }
 
         $result = $attempt !== null && $attempt->status === GameAttemptStatus::Completed ? self::result($game, $versionId, $snapshot, $attempt, $visitor, $locale, $preview) : null;
-        // The share of players the result beats: read only where it is said — the result card, or a Duel text with {percent}.
-        $betterThan = fn (): ?int => $result !== null ? self::betterThan($versionId, $snapshot, $result['matches']) : null;
+        // The share of players the result beats: read only where it is said — the result card, or a Duel text with {percent} — and once, however many texts say it.
+        $share = false;
+        $betterThan = function () use (&$share, $result, $versionId, $snapshot): ?int {
+            if ($share === false) {
+                $share = $result !== null ? self::betterThan($versionId, $snapshot, $result['matches']) : null;
+            }
+
+            return $share;
+        };
 
         // A ranking says what the score would: not read where the card hides the score.
         if ($result !== null && $step->type === GameFlowStepType::FullResult && (bool) ($step->settings['show_score'] ?? true)) {

@@ -9,6 +9,7 @@ use App\Models\GameEvent;
 use App\Models\GameVersion;
 use App\Models\ProjectSettings;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
@@ -234,6 +235,17 @@ it('puts the share of players beaten into any of the Duel\'s texts once there is
 
     fightOnPage(playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight'), 2)
         ->assertSeeHtml('Better than 90% of players');
+});
+
+it('does not read the share of players during a fight, where no text says it', function () {
+    $settings = $this->version->read()->toArray()['flow']['steps'][3];
+    changeDuelSettings($this->version, ['texts' => [...$settings['texts'], 'win_title' => ['en' => 'Better than {percent}% of players']]]);
+    $fight = playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight');
+    Cache::flush();
+
+    $fight->call('choose', 0, 0)->assertSeeHtml('data-duel-phase="round"');
+
+    expect(Cache::has("games:better-than:{$this->version->id}:2"))->toBeFalse();
 });
 
 it('puts the share of players beaten into the challenge on the result', function () {
