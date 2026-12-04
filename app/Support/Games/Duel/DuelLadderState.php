@@ -98,6 +98,37 @@ final readonly class DuelLadderState
     }
 
     /**
+     * The fight a request would start from here: after a loss, a rematch
+     * with the same rival on the next rematch set, its target what the rival
+     * matches there; otherwise the next rival up the ladder with its frozen
+     * target. None when the request has nothing to start.
+     *
+     * @return array{rung: int, persona: int, set: string, target: int}|null
+     */
+    public function nextFight(SnapshotDuel $duel, bool $rematch): ?array
+    {
+        if ($rematch) {
+            return $this->phase === GameDuelPhase::Lost && $this->rematch !== null && $this->current !== null
+                ? ['rung' => $this->current->rung, 'persona' => $this->current->persona, 'set' => $this->rematch, 'target' => $duel->set($this->rematch)?->matchesOf($this->current->persona) ?? 0]
+                : null;
+        }
+
+        if ($this->next === null || ! isset($duel->rungs[$this->next])) {
+            return null;
+        }
+
+        $rival = $duel->rungs[$this->next];
+
+        return ['rung' => $this->next, 'persona' => $rival['persona'], 'set' => $rival['set'], 'target' => $rival['target']];
+    }
+
+    /** Whether a fight ended with this many matches is the player's: a tie counts for them. */
+    public static function wins(int $matches, int $target): bool
+    {
+        return $matches >= $target;
+    }
+
+    /**
      * Whether a guest may start the next fight now: anyone with an account,
      * and a guest past the gate only while the gate lets them fight on.
      */

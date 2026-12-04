@@ -72,7 +72,8 @@ final class DuelPlayView
         }
 
         $settings = DuelStepSettings::of($step->settings);
-        $fights = $attempt->duels()->with('answers')->get();
+        // Loaded as they are here, or as a preview's unsaved attempt brought them along.
+        $fights = $attempt->loadMissing('duels.answers')->duels;
         $state = DuelLadderState::ofAttempt($ladder, $settings, $fights, $attempt, $visitor);
         $hasAccount = DuelLadderState::hasAccount($attempt, $visitor);
         $wins = $fights->filter(fn (GameDuel $fight): bool => $fight->status === GameDuelStatus::Won)->count();

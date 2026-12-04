@@ -12,6 +12,7 @@ use App\Models\GameDuel;
 use App\Models\GameDuelAnswer;
 use App\Support\AbuseGuards\ActionRateLimiter;
 use App\Support\AbuseGuards\RateLimitKey;
+use App\Support\Games\Duel\DuelLadderState;
 use App\Support\Games\Play\GameVisitor;
 use App\Support\Games\Scoring\GameScorer;
 use Illuminate\Support\Facades\DB;
@@ -79,7 +80,7 @@ final class RecordDuelAnswerAction
             ]);
 
             if ($roundIndex + 1 === count($set->rounds)) {
-                $won = $duel->player_matches >= $duel->target;
+                $won = DuelLadderState::wins($duel->player_matches, $duel->target);
                 $duel->forceFill(['status' => $won ? GameDuelStatus::Won : GameDuelStatus::Lost, 'completed_at' => now()]);
                 $this->events->record(GameEventType::DuelFinished, (int) $locked->game_id, $visitor, attempt: $locked, detail: ['round_index' => $duel->rung, 'provider' => $won ? 'won' : 'lost']);
 
