@@ -1,0 +1,28 @@
+app/Queries/Games/GameResultPercentileQuery.php
+  s_b888557d4d545d::t_67c9c5ace5b4c0 83-84
+  s_b888557d4d545d::t_a6c49d09b4ffb0 68
+app/Support/Games/Play/GamePlayView.php
+  s_b888557d4d545d::t_f7b085cd773588 102-103
+tests/Feature/Games/GameResultPercentileTest.php
+  s_b888557d4d545d::t_5ac9bc36d374a1 121-123
+  s_b888557d4d545d::t_c245c2b7fc6c18 11
+  s_b888557d4d545d::t_5a3de24b5631e6 99
+docs/architecture/games.md
+  s_b888557d4d545d::t_e26e315bc5eda7 586
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "17f89ddd7cb5929d38554dcb0e94581a5007f58b",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
