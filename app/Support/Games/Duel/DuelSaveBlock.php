@@ -39,13 +39,14 @@ final class DuelSaveBlock
 
     /**
      * The save block's screen a step's sign-up is drawn as — the result of a
-     * flow with a Duel — or null: the step's own sign-up.
+     * flow with a Duel, while the save reminder includes it — or null: the
+     * step's own sign-up, or none.
      *
      * @param  list<FlowStepDraft>  $steps
      */
     public static function screenOf(FlowStepDraft $step, array $steps): ?string
     {
-        return $step->type === GameFlowStepType::FullResult && self::duelOf($steps) !== null ? self::RESULT : null;
+        return $step->type === GameFlowStepType::FullResult && self::duelOf($steps) !== null && self::asksForAccount($step, $steps) ? self::RESULT : null;
     }
 
     /** @param  list<FlowStepDraft>  $steps */

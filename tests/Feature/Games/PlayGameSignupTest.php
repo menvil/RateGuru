@@ -181,7 +181,12 @@ it('asks for no sign-up on a Duel version\'s result when the Duel\'s save remind
     addDuelStep($this->draft, "{$persona->id}:{$set->id}")->forceFill(['settings' => [...GameFlowStepType::Duel->defaultSettings(), 'rungs' => "{$persona->id}:{$set->id}", 'save_screens' => 'ladder,win,lose']])->save();
     liveDuelGame($this->draft);
 
-    playToResult($this->draft['game']->slug)->assertDontSee('data-testid="game-signup"', false);
+    playToResult($this->draft['game']->slug)
+        ->assertDontSee('data-testid="game-signup"', false)
+        // Nor counts a click on the block it never drew there.
+        ->call('signUpStarted', 'google', 'result');
+
+    expect(GameEvent::query()->where('type', GameEventType::SavePromptClicked)->count())->toBe(0);
 });
 
 it('brings a failed sign-up back on the step its error belongs to, what was typed kept but the password', function (array $input, string $step, array $message) {
