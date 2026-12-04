@@ -165,6 +165,25 @@ it('previews a step without Not now as players see it, a sign-up there taken as 
     expect(GameEvent::query()->exists())->toBeFalse();
 });
 
+it('goes on from a sign-up in a preview as the signed-in player it makes, past the steps only guests see', function () {
+    replaceFlowSteps($this->draft['flow'], [GameFlowStepType::Landing, GameFlowStepType::Game, GameFlowStepType::ResultPreview, GameFlowStepType::FullResult, GameFlowStepType::Registration], settings: [
+        'result_preview' => ['ask_signup' => true, 'not_now' => false],
+        'full_result' => ['signup' => 'step'],
+    ]);
+    $this->actingAs($this->draft['admin']);
+    $key = GameFlowStep::query()->where('flow_id', $this->draft['flow']->id)->where('type', GameFlowStepType::ResultPreview->value)->sole()->key();
+
+    Livewire::withQueryParams(['start' => 'step:'.$key, 'visitor' => 'anonymous'])->test(PreviewGame::class, ['game' => $this->draft['game']->id])
+        ->call('signUp', 'register')
+        ->assertSee('data-testid="game-step-full_result"', false)
+        // The Registration step after it is a guest's: the player the sign-up made goes past it, to the end.
+        ->call('continue')
+        ->assertDontSee('data-testid="game-step-registration"', false)
+        // Played again, the preview is a guest's once more.
+        ->call('replay')
+        ->assertSet('signedUp', false);
+});
+
 it('takes a signed-in player straight to the result', function () {
     signUpBeforeResultGame($this->draft, ['not_now' => false]);
     $this->actingAs(User::factory()->create());

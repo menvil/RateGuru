@@ -81,6 +81,10 @@ final class PreviewGame extends Component
     #[Locked]
     public string $visitorMode = 'anonymous';
 
+    /** An anonymous preview signed up on a Result Preview that asks before the result: on from there, a signed-in player. */
+    #[Locked]
+    public bool $signedUp = false;
+
     #[Locked]
     public string $locale = 'en';
 
@@ -223,14 +227,16 @@ final class PreviewGame extends Component
     }
 
     /**
-     * Nothing is created in a preview. Signing up on a Result Preview that asks before the result is taken as done,
-     * as a guest who signed up there goes on to the result: the steps after it can be seen whatever its Not now.
+     * Nothing is created in a preview. Signing up on a Result Preview that asks before the result is taken as done:
+     * the preview goes on as the signed-in player a guest becomes there — past the steps only guests see, on to
+     * those only players see — whatever the step's Not now. Not now itself goes on as a guest.
      */
     public function signUp(mixed $mode = 'register'): void
     {
         $this->dispatch('toast', message: 'Preview: here the site’s sign-up would open. Nothing is created.');
 
         if (GameFlowRunner::find($this->snapshot()->flowSteps(), $this->stepKey)?->type === GameFlowStepType::ResultPreview) {
+            $this->signedUp = true;
             $this->continue();
         }
     }
@@ -244,6 +250,7 @@ final class PreviewGame extends Component
         $this->answers = [];
         $this->reveal = null;
         $this->emailLeft = false;
+        $this->signedUp = false;
         $this->stepKey = (string) GameFlowRunner::ofType($this->snapshot()->flowSteps(), GameFlowStepType::Game)?->key;
     }
 
@@ -405,7 +412,7 @@ final class PreviewGame extends Component
 
     private function visitor(): GameVisitor
     {
-        return $this->visitorMode === 'authenticated'
+        return $this->visitorMode === 'authenticated' || $this->signedUp
             ? new GameVisitor(GameAudience::Authenticated, (int) auth()->id(), null)
             : new GameVisitor(GameAudience::Anonymous, null, str_repeat('0', 64));
     }
@@ -417,6 +424,6 @@ final class PreviewGame extends Component
         // Next Game as the game decides it: live, and giving this audience a version.
         $nextGame = app(GameFlowVisitorQuery::class)->nextGame($this->snapshot(), $visitor->audience);
 
-        return new FlowVisitor($visitor->audience, $this->visitorMode === 'authenticated' || $this->emailLeft, $nextGame !== null);
+        return new FlowVisitor($visitor->audience, $visitor->audience === GameAudience::Authenticated || $this->emailLeft, $nextGame !== null);
     }
 }
