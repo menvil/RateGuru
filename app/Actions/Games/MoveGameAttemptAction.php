@@ -15,10 +15,10 @@ use Illuminate\Support\Facades\DB;
  * Moves a completed attempt on from the step it stands on to the next step the
  * visitor sees. A move from any other step — an older tab — moves nothing: the
  * attempt stays where it is. A required email step lets nobody who still sees
- * it past without the email, and a Result Preview that lets guests on only
- * with an account nobody past without one; a step the visitor no longer sees
- * — they signed in on it — is passed over like any other. A Duel is entered only by accepting
- * its challenge on the result; going on from the result without it passes the
+ * it past without the email. A Result Preview that needs an account lets no
+ * guest past at all. A step the visitor no longer sees — they signed in on
+ * it — is passed over like any other. A Duel is entered only by accepting its
+ * challenge on the result; going on from the result without it passes the
  * Duel by.
  */
 final class MoveGameAttemptAction

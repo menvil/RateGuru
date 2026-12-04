@@ -6,8 +6,9 @@
     visitor for an account before the result, the way on is the sign-up
     itself, drawn short — Google, Facebook, then Continue with email — under
     a prompt, with Not now to see the result anyway unless the step lets
-    guests on only with an account. A signed-in player never stands here
-    then: the result is theirs at once (GameFlowRunner).
+    guests on only with an account — though a preview, which signs nobody
+    up, always offers it, so the steps after can be seen. A signed-in player
+    never stands here then: the result is theirs at once (GameFlowRunner).
 --}}
 @use('App\Support\Games\Play\StepText')
 @php
@@ -40,7 +41,7 @@
             'stepKey' => $data['stepKey'],
             'intro' => false,
         ])
-        @unless ((bool) ($data['settings']['required'] ?? false))
+        @unless ((bool) ($data['settings']['required'] ?? false) && ! $data['preview'])
             <button type="button" class="rg-game__link" wire:click="continue" wire:loading.attr="disabled" data-testid="game-continue">{{ $notNow->inline() }}</button>
         @endunless
     @else

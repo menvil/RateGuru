@@ -116,6 +116,51 @@ it('lets no guest past a preview that needs an account, and offers no Not now', 
         ->assertDontSee('Leave your email to see your result.');
 });
 
+it('lets a guest who signed up in another tab on from the preview still open in this one', function () {
+    signUpBeforeResultGame($this->draft, ['required' => true]);
+    $page = playToPreview($this->draft['game']->slug);
+
+    $user = User::factory()->create();
+    app(ClaimGuestGameAttemptsAction::class)->handle($user, GameSessionAttempts::all(session()->driver()), GameAccountOutcome::Registered);
+    $this->actingAs($user);
+
+    $page->call('continue')->assertSee('data-testid="game-step-full_result"', false);
+});
+
+it('brings a failed sign-up back to the preview with its email form open and its error shown', function () {
+    signUpBeforeResultGame($this->draft);
+    User::factory()->create(['email' => 'taken@example.test']);
+    $key = GameFlowStep::query()->where('flow_id', $this->draft['flow']->id)->where('type', GameFlowStepType::ResultPreview->value)->sole()->key();
+    $page = route('games.preview', ['game' => $this->draft['game']->id, 'start' => 'step:'.$key, 'visitor' => 'anonymous'], absolute: false);
+
+    $this->post('/register', [
+        'name' => 'Ivan',
+        'email' => 'taken@example.test',
+        'password' => 'a-long-enough-password',
+        'password_confirmation' => 'a-long-enough-password',
+        'age_terms' => '1',
+        '_auth_surface' => 'embedded',
+        '_auth_mode' => 'register',
+        '_auth_return_to' => $page,
+    ])->assertRedirect($page);
+
+    $html = $this->actingAs($this->draft['admin'])->get($page)->assertOk()->getContent();
+
+    expect($html)->toContain("x-data=\"{ step: 'email', email: 'taken@example.test', password: '', shown: false, mail: true }\"")
+        ->toContain(e(trans('validation.unique', ['attribute' => 'email'])));
+});
+
+it('offers Not now in a preview of a preview that needs an account, so the steps after it can be seen', function () {
+    signUpBeforeResultGame($this->draft, ['required' => true]);
+    $this->actingAs($this->draft['admin']);
+    $key = GameFlowStep::query()->where('flow_id', $this->draft['flow']->id)->where('type', GameFlowStepType::ResultPreview->value)->sole()->key();
+
+    Livewire::withQueryParams(['start' => 'step:'.$key, 'visitor' => 'anonymous'])->test(PreviewGame::class, ['game' => $this->draft['game']->id])
+        ->assertSee('Not now — show my result')
+        ->call('continue')
+        ->assertSee('data-testid="game-step-full_result"', false);
+});
+
 it('takes a signed-in player straight to the result', function () {
     signUpBeforeResultGame($this->draft, ['required' => true]);
     $this->actingAs(User::factory()->create());
