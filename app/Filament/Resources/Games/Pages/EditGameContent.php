@@ -1050,9 +1050,11 @@ final class EditGameContent extends Page
             }
         }
 
-        $plays = $uses->sortByDesc(fn (array $use): int => $use['version']->number)->map(function (array $use) use ($inTraffic): array {
+        // The ladders the set stands on, read from their versions' snapshots at once: the uses load versions without them.
+        $ladders = GameVersion::query()->whereIn('id', $uses->filter(fn (array $use): bool => $use['role'] === GameSetRole::Rung)->map(fn (array $use): int => (int) $use['version']->id)->all())->get()->keyBy('id');
+        $plays = $uses->sortByDesc(fn (array $use): int => $use['version']->number)->map(function (array $use) use ($inTraffic, $ladders): array {
             $version = $use['version'];
-            $rungs = $use['role'] === GameSetRole::Rung ? (GameVersion::query()->find($version->id)?->read()->duel->rungs ?? []) : [];
+            $rungs = $use['role'] === GameSetRole::Rung ? ($ladders->get((int) $version->id)?->read()->duel->rungs ?? []) : [];
             $rival = $rungs[$use['rung'] ?? -1] ?? null;
 
             return [
@@ -1072,12 +1074,13 @@ final class EditGameContent extends Page
         $complete = $rounds > 0 && $checks->roundsWithIssues() === 0 && $checks->setIssues === [] && $checks->profileIssues === [];
         $setProblem = match (true) {
             $set->isArchived() => 'The set is archived: restore it first.',
+            // The set's own problem — empty, or no round scoring — said as publishing says it.
+            $checks->setIssues !== [] => $checks->setIssues[0],
             ! $complete => 'Rounds or result profiles need fixing first.',
             default => null,
         };
         $duelProblem = match (true) {
             $setProblem !== null => $setProblem,
-            $checks->scoredRounds === 0 => 'None of its rounds scores: a player could never lose here.',
             $whole === 0 => 'No Persona answered every round yet. Answer them in Personas.',
             default => null,
         };

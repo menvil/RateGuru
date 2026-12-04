@@ -84,6 +84,22 @@ it('names a Duel set\'s edits since the version in traffic that froze it', funct
         ->and($changes->flowId)->toBe($this->draft['flow']->id);
 });
 
+it('names a Duel set\'s Personas\' answers as changed once a rival on it is no longer a Persona, the set itself unsaved', function () {
+    $first = duelSetAnsweredBy($this->draft, 'Duel A', $this->mike, 1);
+    $boss = duelSetAnsweredBy($this->draft, 'Duel B', $this->jessica, 2);
+    addDuelStep($this->draft, "{$this->mike->id}:{$first->id},{$this->jessica->id}:{$boss->id}");
+    // Nothing of the set saved in the second the version is published, nor after it.
+    $this->travel(1)->minutes();
+    $version = frozenDuelVersion($this->draft);
+    app(ApplyGameTrafficAction::class)->handle($this->draft['admin'], $this->draft['game'], GameAudience::Anonymous, [$version->id => 100]);
+    $this->travel(1)->minutes();
+
+    $this->jessica->forceFill(['role' => 'user'])->save();
+
+    expect(app(GameUnpublishedChangesQuery::class)->forSet($this->draft['game']->fresh(), $boss->id)?->groups)
+        ->toBe([['title' => 'Duel set “Duel B”', 'changes' => ['Personas’ answers']]]);
+});
+
 it('refuses the main set as a rival\'s set', function () {
     $persona = User::factory()->persona()->create();
 
@@ -114,4 +130,13 @@ it('counts on Usage only Personas still Personas, and holds back an archived set
     Livewire::withQueryParams(['set' => $set->id])->test(EditGameContent::class, ['record' => $this->draft['game']->id])
         ->set('pane', 'usage')
         ->assertSee('The set is archived: restore it first.');
+
+    // Said as publishing says it, for the main game and a Duel alike.
+    $set->forceFill(['archived_at' => null])->save();
+    $set->rounds()->update(['unscored' => true]);
+
+    Livewire::withQueryParams(['set' => $set->id])->test(EditGameContent::class, ['record' => $this->draft['game']->id])
+        ->set('pane', 'usage')
+        ->assertSee('Every round plays without points. Score at least one round.')
+        ->assertDontSee('Rounds or result profiles need fixing first.');
 });

@@ -102,9 +102,15 @@ final class PublishGameVersionAction
 
             $version->assets()->sync($snapshot->uploadedAssetIds());
 
-            foreach (self::setUses($set->id, $snapshot) as $use) {
-                GameVersionContentSet::query()->create(['version_id' => $version->id, ...$use]);
-            }
+            $now = now();
+            GameVersionContentSet::query()->insert(array_map(fn (array $use): array => [
+                'version_id' => $version->id,
+                'content_set_id' => $use['content_set_id'],
+                'role' => $use['role']->value,
+                'rung' => $use['rung'],
+                'created_at' => $now,
+                'updated_at' => $now,
+            ], self::setUses($set->id, $snapshot)));
 
             foreach ($snapshot->postIds() as $postId) {
                 GameVersionPost::query()->create(['version_id' => $version->id, 'post_id' => $postId]);

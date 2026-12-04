@@ -11,8 +11,10 @@ use App\Models\GameFlowStep;
 use App\Models\GameResultProfile;
 use App\Models\GameRound;
 use App\Models\GameRoundOption;
+use App\Models\GameRoundPersonaPick;
 use App\Models\GameVersion;
 use App\Models\GameVersionContentSet;
+use App\Models\User;
 use App\Support\Games\Drafts\ContentSetReport;
 use App\Support\Games\Publishing\VersionChanges;
 use App\Support\Games\Publishing\VersionSnapshotBuilder;
@@ -62,11 +64,9 @@ final class GameUnpublishedChangesQuery
     /**
      * A set no version in traffic plays as its main game, saved after the
      * newest one in traffic that froze it in its Duel — a rival's set or a
-     * rematch set — other than that version froze it.
-     */
-    /**
-     * The version published again takes the newest one's main set and flow:
-     * what Publish freezes the Duel set with.
+     * rematch set — other than that version froze it. The version published
+     * again takes the newest one's main set and flow: what Publish freezes
+     * the Duel set with.
      *
      * @param  Collection<int, GameVersion>  $inTraffic
      */
@@ -224,16 +224,24 @@ final class GameUnpublishedChangesQuery
         return $groups === [] ? null : new UnpublishedChanges([$version->label()], $setId, $flowId, (int) $version->id, $version->label(), $groups);
     }
 
-    /** Whether the set, a round, an option or a result profile of it was saved at or after a moment. */
+    /**
+     * Whether the set, a round, an option, a result profile or a Persona's
+     * answer of it was saved at or after a moment — or an account that
+     * answered it: one that stopped being a Persona, or became one, drops
+     * out of or joins what the set freezes without the set being saved.
+     */
     private function setEditedAfter(int $setId, CarbonInterface $moment): bool
     {
         $rounds = GameRound::query()->select('id')->where('content_set_id', $setId);
+        $picks = GameRoundPersonaPick::query()->whereIn('round_id', $rounds);
 
         return $this->after($moment, [
             GameContentSet::query()->whereKey($setId)->value('updated_at'),
             GameRound::query()->where('content_set_id', $setId)->max('updated_at'),
             GameRoundOption::query()->whereIn('round_id', $rounds)->max('updated_at'),
             GameResultProfile::query()->where('content_set_id', $setId)->max('updated_at'),
+            (clone $picks)->max('updated_at'),
+            User::query()->whereIn('id', $picks->select('persona_user_id'))->max('updated_at'),
         ]);
     }
 
