@@ -158,12 +158,14 @@ window.rgAuthModal = function ({ open = false, mode = 'login' } = {}) {
                     return;
                 }
 
-                // The first field of the step on screen: the sign-in screen draws every step's form at once.
+                // The first field of the step on screen: the sign-in screen draws every step's form at once. None is
+                // on screen yet while Alpine shows the panel on the next animation frame, which a busy machine
+                // draws late — so it is looked for again, as a field that would not take the focus is.
                 const field = [...panel.querySelectorAll('[data-auth-initial-focus]')].find((candidate) => candidate.getClientRects().length > 0);
 
                 field?.focus();
 
-                if (field && document.activeElement !== field && attemptsLeft > 0) {
+                if ((! field || document.activeElement !== field) && attemptsLeft > 0) {
                     window.setTimeout(() => focus(attemptsLeft - 1), 50);
                 }
             };

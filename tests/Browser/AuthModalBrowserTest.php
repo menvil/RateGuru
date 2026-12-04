@@ -102,6 +102,9 @@ it('asks for a reset link in the same dialog and goes back to the password', fun
     // A value on window survives only as long as the document does.
     $page->script('window.__rgSameDocument = "yes"');
 
+    // A busy machine draws the next frame late, and Alpine shows a panel only then: the focus still lands.
+    $page->script('(() => { const later = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (callback) => window.setTimeout(() => later(callback), 300); })()');
+
     $page->click(SIGN_IN_PANEL.' [data-testid="auth-modal-login-forgot-password"]')
         ->assertVisible(AUTH_MODAL)
         ->assertVisible('[data-testid="auth-modal-forgot-password-form"]')
