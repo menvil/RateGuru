@@ -222,9 +222,17 @@ final class PreviewGame extends Component
         $this->continue();
     }
 
+    /**
+     * Nothing is created in a preview. Signing up on a Result Preview that asks before the result is taken as done,
+     * as a guest who signed up there goes on to the result: the steps after it can be seen whatever its Not now.
+     */
     public function signUp(mixed $mode = 'register'): void
     {
         $this->dispatch('toast', message: 'Preview: here the site’s sign-up would open. Nothing is created.');
+
+        if (GameFlowRunner::find($this->snapshot()->flowSteps(), $this->stepKey)?->type === GameFlowStepType::ResultPreview) {
+            $this->continue();
+        }
     }
 
     public function signUpStarted(mixed $method, mixed $screen = null): void {}
