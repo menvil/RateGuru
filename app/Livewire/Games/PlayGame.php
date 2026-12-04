@@ -336,9 +336,11 @@ final class PlayGame extends Component
 
         $steps = $this->snapshot()->flowSteps();
         $step = GameFlowRunner::find($steps, $this->stepKey);
+        $visitor = $this->visitor();
 
-        if (is_string($screen) && $step !== null && $screen === DuelSaveBlock::screenOf($step, $steps)) {
-            app(RecordGameInteractionAction::class)->handle(GameEventType::SavePromptClicked, $game, $this->visitor(), $this->attempt(), $this->versionId, $screen);
+        // The block is drawn for a guest only: a signed-in visitor's click is on no block.
+        if ($visitor->isAnonymous() && is_string($screen) && $step !== null && $screen === DuelSaveBlock::screenOf($step, $steps)) {
+            app(RecordGameInteractionAction::class)->handle(GameEventType::SavePromptClicked, $game, $visitor, $this->attempt(), $this->versionId, $screen);
         }
     }
 

@@ -164,6 +164,20 @@ it('counts a save block\'s clicks with the screen it stands on, and no screen it
         ->and(GameEvent::query()->where('type', GameEventType::SavePromptClicked)->orderBy('id')->pluck('provider')->all())->toBe(['result', 'result']);
 });
 
+it('counts no save block\'s screen for a signed-in player, shown none', function () {
+    $persona = User::factory()->persona()->create();
+    $set = duelSetAnsweredBy($this->draft, 'Duel A', $persona, 1);
+    addDuelStep($this->draft, "{$persona->id}:{$set->id}");
+    liveDuelGame($this->draft);
+    $this->actingAs(User::factory()->create());
+
+    playToResult($this->draft['game']->slug)
+        ->assertDontSee('data-signup-screen', false)
+        ->call('signUpStarted', 'google', 'result');
+
+    expect(GameEvent::query()->where('type', GameEventType::SavePromptClicked)->count())->toBe(0);
+});
+
 it('counts no save block\'s screen on a version without a Duel', function () {
     liveGame($this->draft);
 
