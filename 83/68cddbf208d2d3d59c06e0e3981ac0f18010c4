@@ -1,0 +1,19 @@
+tests/Browser/AdminGamesBrowserTest.php
+  s_b888557d4d545d::t_82cf65231c08fe 110-112
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "8368cddbf208d2d3d59c06e0e3981ac0f18010c4",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
