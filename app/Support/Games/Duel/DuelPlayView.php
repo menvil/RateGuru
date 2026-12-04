@@ -38,7 +38,7 @@ final class DuelPlayView
      *
      * @return array<string, mixed>|null
      */
-    public static function challenge(GameVersionSnapshot $snapshot, SnapshotStep $step, string $locale): ?array
+    public static function challenge(GameVersionSnapshot $snapshot, SnapshotStep $step, string $locale, ?Closure $betterThan = null): ?array
     {
         $ladder = $snapshot->duel;
         $first = $ladder?->rungs[0] ?? null;
@@ -48,7 +48,7 @@ final class DuelPlayView
         }
 
         $rival = self::rivals($ladder, [], 1)[0];
-        $texts = new DuelTexts($step, $locale, count($ladder->rungs), 0);
+        $texts = new DuelTexts($step, $locale, count($ladder->rungs), 0, $betterThan);
 
         return [
             'rival' => $rival,

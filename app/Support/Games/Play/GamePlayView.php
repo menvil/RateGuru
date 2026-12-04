@@ -279,7 +279,7 @@ final readonly class GamePlayView
         $duelStep = $step->type === GameFlowStepType::FullResult && is_int($at) ? ($snapshot->steps[$at + 1] ?? null) : null;
 
         return $duelStep?->type === GameFlowStepType::Duel && $duelStep->audience->includes($visitor->audience)
-            ? DuelPlayView::challenge($snapshot, $duelStep, $locale)
+            ? DuelPlayView::challenge($snapshot, $duelStep, $locale, $betterThan)
             : null;
     }
 

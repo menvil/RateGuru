@@ -236,6 +236,18 @@ it('puts the share of players beaten into any of the Duel\'s texts once there is
         ->assertSeeHtml('Better than 90% of players');
 });
 
+it('puts the share of players beaten into the challenge on the result', function () {
+    $settings = $this->version->read()->toArray()['flow']['steps'][3];
+    changeDuelSettings($this->version, ['texts' => [...$settings['texts'], 'challenge_text' => ['en' => 'You beat {percent}% of players. Now beat {rival}.']]]);
+
+    foreach (range(1, 10) as $player) {
+        GameAttempt::factory()->completed(0)->create(['version_id' => $this->version->id]);
+    }
+
+    playToResult($this->draft['game']->slug, 2)
+        ->assertSeeHtml('You beat 90% of players. Now beat <bdi>@alex</bdi>.');
+});
+
 it('passes the Duel by when the result goes on without its challenge', function () {
     playToResult($this->draft['game']->slug, 2)
         ->call('continue')
