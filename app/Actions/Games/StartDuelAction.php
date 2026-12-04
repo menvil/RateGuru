@@ -50,30 +50,17 @@ final class StartDuelAction
                 return $fights->last();
             }
 
-            if ($rematch) {
-                if ($state->phase !== GameDuelPhase::Lost || $state->rematch === null || $state->current === null) {
-                    throw CannotPlayGameException::becauseAttemptIsOver();
-                }
-
-                $rung = $state->current->rung;
-                $persona = $state->current->persona;
-                $set = $state->rematch;
-                $target = $ladder->set($set)?->matchesOf($persona) ?? 0;
-            } else {
-                if ($state->next === null) {
-                    throw CannotPlayGameException::becauseAttemptIsOver();
-                }
-
-                if (! DuelLadderState::mayStart($state, $settings)) {
-                    throw CannotPlayGameException::becauseAccountIsNeeded();
-                }
-
-                $rival = $ladder->rungs[$state->next];
-                $rung = $state->next;
-                $persona = $rival['persona'];
-                $set = $rival['set'];
-                $target = $rival['target'];
+            if (! $rematch && $state->next !== null && ! DuelLadderState::mayStart($state, $settings)) {
+                throw CannotPlayGameException::becauseAccountIsNeeded();
             }
+
+            $next = $state->nextFight($ladder, $rematch);
+
+            if ($next === null) {
+                throw CannotPlayGameException::becauseAttemptIsOver();
+            }
+
+            ['rung' => $rung, 'persona' => $persona, 'set' => $set, 'target' => $target] = $next;
 
             $duel = new GameDuel;
             $duel->forceFill([

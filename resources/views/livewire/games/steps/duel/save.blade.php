@@ -11,5 +11,5 @@
     @if ($text !== null && ! $text->isEmpty())
         <p class="rg-game__note" {{ $text->dir() }}>{{ $text }}</p>
     @endif
-    @include('livewire.games.steps.signup', ['signup' => $save, 'preview' => false, 'stepKey' => $stepKey.'-'.$save['screen'], 'intro' => false, 'loginLabel' => null])
+    @include('livewire.games.steps.signup', ['signup' => $save, 'preview' => $preview, 'stepKey' => $stepKey.'-'.$save['screen'], 'intro' => false, 'loginLabel' => null])
 </section>

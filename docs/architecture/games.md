@@ -121,7 +121,11 @@ A new Duel step starts in those words: in English from
 translations were made from (`RecordProjectTranslationSourceAction::madeWith`),
 so changing the English shows them outdated in Translation Center.
 
-A preview draws neither the challenge nor the Duel's screens.
+A preview plays the Duel too (`PreviewsDuel`): its fights live in the page's
+locked state, judged against the frozen sets by the same rules
+(`DuelLadderState`) and drawn from an unsaved attempt (`PreviewAttempt`),
+and nothing is recorded. A draft's preview freezes the Duel's sets as saved,
+the way Publish would.
 
 ## Scoring
 

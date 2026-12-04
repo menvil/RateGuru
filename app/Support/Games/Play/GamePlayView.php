@@ -100,7 +100,7 @@ final readonly class GamePlayView
         $kept = self::resultKept($snapshot, $step, $visitor, $attempt, $revealed);
         $shown = self::texts($step, $locale, $kept && $result !== null ? [...$result, 'profile' => null] : $result, $title);
         $signup = self::signup($game, $step, $visitor, $snapshot);
-        $duel = self::duel($game, $snapshot, $step, $attempt, $visitor, $locale, $reveal, $gateAfter, $preview);
+        $duel = self::duel($game, $snapshot, $step, $attempt, $visitor, $locale, $reveal, $gateAfter);
         $canReplay = $preview || $game->status === GameStatus::Live;
         // A guest who has not chosen to see it meets the lock: the result itself is not drawn.
         $locked = $kept && $step->type === GameFlowStepType::FullResult && $step->draft()->hidesResult()
@@ -306,15 +306,15 @@ final readonly class GamePlayView
 
     /**
      * A Duel's part of the step: its challenge on the result while the
-     * player can take it up, or the Duel's own screen. A preview, whose
-     * attempt is never saved, draws neither.
+     * player can take it up, or the Duel's own screen — a preview's from the
+     * fights it keeps in memory.
      *
      * @param  array<string, mixed>|null  $reveal
      * @return array<string, mixed>|null
      */
-    private static function duel(Game $game, GameVersionSnapshot $snapshot, SnapshotStep $step, ?GameAttempt $attempt, GameVisitor $visitor, string $locale, ?array $reveal, ?int $gateAfter, bool $preview): ?array
+    private static function duel(Game $game, GameVersionSnapshot $snapshot, SnapshotStep $step, ?GameAttempt $attempt, GameVisitor $visitor, string $locale, ?array $reveal, ?int $gateAfter): ?array
     {
-        if ($preview || $attempt === null || ! $attempt->isCompleted() || $snapshot->duel === null) {
+        if ($attempt === null || ! $attempt->isCompleted() || $snapshot->duel === null) {
             return null;
         }
 
