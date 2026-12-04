@@ -18,12 +18,12 @@ Prepare and preview a game first; switch games on when it is live.
    to 240 characters) and a cover picture; beside them an example round shows
    what the mechanic asks of a player. The address is locked once the game is
    first published.
-3. **Content → Rounds.** The game's content sets run down the left; click
-   one to open it. The open set holds its settings behind the gear: its name,
-   Copy set, and Delete or Archive. On Rounds, the set's rounds are listed
-   under it. A bar across the top switches between the set's four parts:
-   Rounds, Results, Personas and Usage. Each round is a question with two
-   options:
+3. **Content → Rounds.** The game's content sets run down the left, with a
+   search over their names; click one to open it. Under the list are the
+   open set's name, Copy set, New set, and Delete or Archive. A bar across the
+   top switches between the set's four parts: Rounds, Results, Personas and
+   Usage. On Rounds, the set's rounds stand in a column beside the sets. Each
+   round is a question with two options:
    - from a **post** — the round's point goes to the post the site's voters
      liked more. Both posts need at least 10 votes, and their upvote shares
      must differ — by any amount, or by at least the gap you set for the

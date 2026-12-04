@@ -2,11 +2,12 @@
     /*
      * A game's Content tab (EditGameContent): a bar with the set's four parts
      * — Rounds, Results, Personas, Usage — over the whole width; under it the
-     * game's content sets down the left, the one on screen marked with its
-     * rounds under it on Rounds; the round, Results, Personas or Usage in the
-     * middle; and on Rounds the round's live preview on the right, the site's
-     * own game screen as a phone shows it, unsaved edits included. Below 1360
-     * the preview opens over the page from Preview round.
+     * game's content sets down the left, the one on screen marked, with its
+     * name and tools under the list; on Rounds the set's rounds in a column
+     * beside them; the round, Results, Personas or Usage in the middle; and
+     * on Rounds the round's live preview on the right, the site's own game
+     * screen as a phone shows it, unsaved edits included. Below 1600 the
+     * preview opens over the page from Preview round.
      * The whole set is one draft until Save in the top bar; the browser counts
      * what is unsaved (filament.pages.editor.script) and asks before the page
      * is left with unsaved changes. Each round says, as it stands, what keeps
@@ -48,12 +49,20 @@
         } }}</span>
     </div>
 
-    <div @class(['rg-admin-games__workspace', 'rg-admin-games__workspace--live' => $live])>
-        <aside class="rg-admin-games__pane rg-admin-games__pane--rounds" aria-label="Content sets">
+    <div @class(['rg-admin-games__workspace', 'rg-admin-games__workspace--rounds' => $pane === 'rounds', 'rg-admin-games__workspace--live' => $live])>
+        <aside class="rg-admin-games__pane rg-admin-games__pane--sets" aria-label="Content sets">
             <div class="rg-admin-games__pane-inner">
                 @include('filament.pages.games.content.sets')
             </div>
         </aside>
+
+        @if ($pane === 'rounds')
+            <aside class="rg-admin-games__pane rg-admin-games__pane--rounds" aria-label="Rounds">
+                <div class="rg-admin-games__pane-inner">
+                    @include('filament.pages.games.content.rounds')
+                </div>
+            </aside>
+        @endif
 
         <section class="rg-admin-games__stage" aria-live="polite">
             <div class="rg-admin-games__stage-inner">
