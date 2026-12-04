@@ -225,15 +225,7 @@ final readonly class GamePlayView
             return false;
         }
 
-        $at = array_search($step, $snapshot->steps, true);
-
-        foreach ($snapshot->steps as $index => $candidate) {
-            if ($candidate->type === GameFlowStepType::FullResult && $candidate->draft()->hidesResult()) {
-                return is_int($at) && $at >= $index;
-            }
-        }
-
-        return false;
+        return GameFlowRunner::hiddenResultAt($snapshot->flowSteps(), $step->key) !== null;
     }
 
     /**

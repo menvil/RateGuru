@@ -493,7 +493,10 @@ final class PlayGame extends Component
         try {
             $attempt = app(StartGameAttemptAction::class)->handle($game, $this->visitor(), app()->getLocale(), $replay, $this->visitId, $from);
         } catch (CannotPlayGameException $exception) {
-            $this->unavailable = $exception->reason === 'not_live' ? ($game->status === GameStatus::Archived ? 'ended' : 'paused') : 'unavailable';
+            // A replay the result kept from a guest does not offer: nothing starts, and the page stays as it is.
+            if ($exception->reason !== 'account_needed') {
+                $this->unavailable = $exception->reason === 'not_live' ? ($game->status === GameStatus::Archived ? 'ended' : 'paused') : 'unavailable';
+            }
 
             return null;
         } catch (RateLimitExceededException $exception) {

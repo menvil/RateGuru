@@ -178,6 +178,31 @@ it('sends a guest to the post it offers, credited as the way on to that post', f
     $page->assertRedirect(route('posts.show', ['post' => $attempt->onward_post_id, 'vote' => 1]));
 });
 
+it('lets no guest play again from the lock that does not offer it, and leaves the page as it was', function () {
+    hideResultFromGuests($this->draft, ['offer_replay' => false]);
+    liveGame($this->draft);
+
+    playToResult($this->draft['game']->slug)
+        ->call('replay')
+        ->assertSet('unavailable', null)
+        ->assertSee('data-result-locked', false);
+
+    expect(GameAttempt::query()->count())->toBe(1)
+        ->and(GameEvent::query()->where('type', GameEventType::Replay)->exists())->toBeFalse();
+});
+
+it('lets a guest play again from the lock when it offers that', function () {
+    hideResultFromGuests($this->draft, ['offer_replay' => true]);
+    liveGame($this->draft);
+
+    playToResult($this->draft['game']->slug)
+        ->assertSee('data-testid="game-replay"', false)
+        ->call('replay')
+        ->assertDontSee('data-result-locked', false);
+
+    expect(GameEvent::query()->where('type', GameEventType::Replay)->count())->toBe(1);
+});
+
 it('shows a signed-in player the result as always', function () {
     hideResultFromGuests($this->draft);
     liveGame($this->draft);

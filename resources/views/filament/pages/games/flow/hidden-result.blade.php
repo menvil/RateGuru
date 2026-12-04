@@ -14,7 +14,7 @@
     $order = array_map(fn (string $value): GameResultOffer => GameResultOffer::from($value), explode(',', (string) $settings['offer_order']));
     $hasDuel = collect($steps)->slice($selected + 1, 1)->contains(fn (array $next): bool => ($next['type'] ?? null) === GameFlowStepType::Duel->value);
     $notes = [
-        'duel' => $hasDuel ? 'The challenge the result shows: the first rival, the target and Accept the challenge. The Duel’s gate asks for an account again before the boss.' : 'No Duel follows this step: add one right after it to offer its challenge.',
+        'duel' => $hasDuel ? 'The challenge the result shows: the first rival, the target and Accept the challenge. The Duel’s own account gate, if it has one, still asks where its settings put it.' : 'No Duel follows this step: add one right after it to offer its challenge.',
         'post' => 'The post block the result shows as a way on, its button going to the post. A vote there asks for an account, and one within 7 days counts for this game.',
         'feed' => 'Three votes in the feed within 30 minutes count as Voted in the feed.',
         'replay' => 'Play the game again, the result still waiting.',
