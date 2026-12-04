@@ -1,0 +1,170 @@
+tests/Feature/Filament/LanguagesPageTest.php
+  s_4b9dc6ab6b25d3::t_21fbc3d1b46b73 1025-1027,1031,1037-1038
+tests/Feature/Filament/ProjectSettingsPageTest.php
+  s_4b9dc6ab6b25d3::t_fb81626dc457c2 64,76,108,121,377-379,386-387,390-391,423
+lang/is/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+lang/tr/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+lang/ro/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+config/static-pages.php
+  s_4b9dc6ab6b25d3::t_2982905a2d34c7 8-9
+lang/he/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 52-60
+lang/pl/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+lang/fil/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+lang/de/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+lang/vi/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+tests/Feature/Actions/ApplyProjectPresetActionTest.php
+  s_4b9dc6ab6b25d3::t_0a0657b01e61c0 240
+lang/sv/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+lang/hu/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+app/Filament/Pages/ProjectSettingsPage.php
+  s_4b9dc6ab6b25d3::t_3a8919cc8e2bf9 210,327-329,331-335,552-554,567
+lang/en/admin.php
+  s_4b9dc6ab6b25d3::t_772099e3950ea1 12
+lang/es/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+lang/lv/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+tests/Feature/I18n/UserTextDirectionTest.php
+  s_4b9dc6ab6b25d3::t_219deb72876efc 270,275,277-278
+lang/ar/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 52-60
+lang/uk/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+lang/ru/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+tests/Feature/I18n/ProjectTranslationCatalogTest.php
+  s_4b9dc6ab6b25d3::t_838ae645baa880 78,84,89-90,95-107,113,116,118,288-289,366
+lang/hr/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+lang/nl/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+lang/sr/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+app/Support/Translations/ProjectTranslationCatalog.php
+  s_4b9dc6ab6b25d3::t_95bfb65218c699 31-35
+  s_4b9dc6ab6b25d3::t_14b34bb27fea72 30,577-578,602
+app/Support/Translations/ProjectTranslationRequestFactory.php
+  s_4b9dc6ab6b25d3::t_95bfb65218c699 82
+tests/Feature/Architecture/RepositoryProjectContentLanguageTest.php
+  s_4b9dc6ab6b25d3::t_4ee6c411c0c894 39-46
+tests/Feature/Filament/ProjectStaticPagesTest.php
+  s_4b9dc6ab6b25d3::t_e1b8d1fd981737 21,24,36-37,40,49-73
+  s_4b9dc6ab6b25d3::t_db00c7f5af5b6e 74
+tests/Feature/Filament/EnglishReferenceEditorsTest.php
+  s_4b9dc6ab6b25d3::t_2bf8d715ede021 80,86,92-93,157,164,173,176,186,194,210
+lang/fr/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+lang/ms/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+lang/cs/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+lang/nb/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+lang/sk/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+lang/en/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+tests/Feature/I18n/ProjectTranslationCompletenessTest.php
+  s_4b9dc6ab6b25d3::t_b2cc760aeb3d3e 120-122
+  s_4b9dc6ab6b25d3::t_0db56e4b27f54d 84,89,96,102,106,109-115,117-118,129,135,204,301-302,305-306,308-309,324-325
+resources/views/pages/static.blade.php
+  s_4b9dc6ab6b25d3::t_219deb72876efc 15-16
+tests/Feature/Filament/TranslationCenterPageTest.php
+  s_4b9dc6ab6b25d3::t_db00c7f5af5b6e 290,293,342-344
+  s_4b9dc6ab6b25d3::t_21fbc3d1b46b73 332-341,345-349,371
+lang/id/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+lang/el/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+lang/lt/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+lang/sq/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+resources/views/pages/contact.blade.php
+  s_4b9dc6ab6b25d3::t_219deb72876efc 15-16
+lang/th/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+lang/sl/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+app/Support/Settings/ProjectSettingsManager.php
+  s_4b9dc6ab6b25d3::t_2982905a2d34c7 113-115
+database/migrations/2026_12_01_150000_replace_every_placeholder_the_static_pages_were_seeded_with.php
+  s_4b9dc6ab6b25d3::t_344ea4769e5eb9 52-62,66,118
+app/Support/Settings/ResolvedProjectSettings.php
+  s_4b9dc6ab6b25d3::t_4b26febbeadb66 74-84,87,101-102
+tests/Feature/I18n/UpdateProjectTranslationActionTest.php
+  s_4b9dc6ab6b25d3::t_40bcdabdd61feb 117,122,126,130-131,134,136-139,143,147,150,345,348,452,480-481
+tests/Feature/I18n/TranslatableFieldTest.php
+  s_4b9dc6ab6b25d3::t_abb7a95bdc7f2a 36,50,54,57-58,63,71,158,166-167,172
+lang/bg/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+app/Actions/Settings/SaveProjectSettingsAction.php
+  s_4b9dc6ab6b25d3::t_a519e0f3dab908 21-23,121
+lang/bn/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+lang/et/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+lang/hi/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+lang/it/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+lang/mk/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+lang/bs/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+lang/ur/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 53-61
+resources/views/filament/pages/project-settings/pages.blade.php
+  s_4b9dc6ab6b25d3::t_b395b4c14e449a 3,5-7,20
+tests/Feature/I18n/ProjectTranslationRequestFactoryTest.php
+  s_4b9dc6ab6b25d3::t_f402a229308d31 79-80,179-181,199
+tests/Feature/Database/EveryStaticPagePlaceholderMigrationTest.php
+  s_4b9dc6ab6b25d3::t_04bcfcc85795b5 43-44
+  s_4b9dc6ab6b25d3::t_0856af8142c153 109
+tests/Feature/Routes/StaticPageRouteTest.php
+  s_4b9dc6ab6b25d3::t_caa366bdd663e3 8-12,32,38-39,43,48,57-62,67,72,80,85-87,92,96-98,101-102,105-109,113-116,119,130,133-135,140,142-143,148-149,152,159-160,164-165,168,172,177-178,181-182,224-249
+tests/Feature/Actions/BackfillProjectTranslationsActionTest.php
+  s_4b9dc6ab6b25d3::t_f9cff4e4f2761c 89,238,245,247,250,256-257,263-264,267,274-289
+lang/fi/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+lang/da/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+lang/ja/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+app/Support/Translations/RepositoryTranslations.php
+  s_4b9dc6ab6b25d3::t_95bfb65218c699 20-25
+lang/ka/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+lang/cnr/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+lang/pt/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+lang/zh/ui.php
+  s_4b9dc6ab6b25d3::t_b34da6551b2a69 49-57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "cfcbb40f5d86e32a4421403c6d375832d40f602b",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
