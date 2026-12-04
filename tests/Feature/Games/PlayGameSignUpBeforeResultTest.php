@@ -150,15 +150,38 @@ it('brings a failed sign-up back to the preview with its email form open and its
         ->toContain(e(trans('validation.unique', ['attribute' => 'email'])));
 });
 
-it('offers Not now in a preview of a preview that needs an account, so the steps after it can be seen', function () {
+it('previews a step without Not now as players see it, a sign-up there taken as done', function () {
     signUpBeforeResultGame($this->draft, ['not_now' => false]);
     $this->actingAs($this->draft['admin']);
     $key = GameFlowStep::query()->where('flow_id', $this->draft['flow']->id)->where('type', GameFlowStepType::ResultPreview->value)->sole()->key();
 
     Livewire::withQueryParams(['start' => 'step:'.$key, 'visitor' => 'anonymous'])->test(PreviewGame::class, ['game' => $this->draft['game']->id])
-        ->assertSee('Not now — show my result')
-        ->call('continue')
+        ->assertSee('data-testid="game-signup"', false)
+        ->assertDontSee('Not now — show my result')
+        ->call('signUp', 'register')
+        ->assertDispatched('toast')
         ->assertSee('data-testid="game-step-full_result"', false);
+
+    expect(GameEvent::query()->exists())->toBeFalse();
+});
+
+it('goes on from a sign-up in a preview as the signed-in player it makes, past the steps only guests see', function () {
+    replaceFlowSteps($this->draft['flow'], [GameFlowStepType::Landing, GameFlowStepType::Game, GameFlowStepType::ResultPreview, GameFlowStepType::FullResult, GameFlowStepType::Registration], settings: [
+        'result_preview' => ['ask_signup' => true, 'not_now' => false],
+        'full_result' => ['signup' => 'step'],
+    ]);
+    $this->actingAs($this->draft['admin']);
+    $key = GameFlowStep::query()->where('flow_id', $this->draft['flow']->id)->where('type', GameFlowStepType::ResultPreview->value)->sole()->key();
+
+    Livewire::withQueryParams(['start' => 'step:'.$key, 'visitor' => 'anonymous'])->test(PreviewGame::class, ['game' => $this->draft['game']->id])
+        ->call('signUp', 'register')
+        ->assertSee('data-testid="game-step-full_result"', false)
+        // The Registration step after it is a guest's: the player the sign-up made goes past it, to the end.
+        ->call('continue')
+        ->assertDontSee('data-testid="game-step-registration"', false)
+        // Played again, the preview is a guest's once more.
+        ->call('replay')
+        ->assertSet('signedUp', false);
 });
 
 it('takes a signed-in player straight to the result', function () {
