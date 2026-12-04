@@ -12282,6 +12282,12 @@
         color: var(--rg-admin-text-tertiary);
     }
 
+    /* The field's own ring goes; its box takes the focus, as a search field's does. */
+    .rg-admin-games__sets-search:focus-within {
+        border-color: var(--rg-admin-focus-ring);
+        box-shadow: var(--rg-admin-focus-halo);
+    }
+
     .rg-admin-games__sets-search-input {
         flex: 1;
         min-width: 0;
