@@ -1,17 +1,19 @@
 {{--
     One authentication screen, in the one order it is always shown:
 
-        Google  →  Facebook  →  "or"  →  email/password form  →  primary button  →  switch
+        Google  →  Facebook  →  "or"  →  email  →  Continue  →  what the email needs
 
     The providers lead: most people sign up and come back with one of them,
     a tap instead of a form. Only those available right now are offered —
-    with none, the "or" goes too and the form stands alone. A provider
-    switched off while accounts still sign in with it is named in a notice
-    on the login side, where the providers are, pointing those people to
-    setting a password. The reset-link request is the same screen without
-    providers: its form, then the way back to logging in. The standalone
-    pages and every mode of the modal are this component, so the two
-    surfaces cannot drift apart.
+    with none, the "or" goes too and the email stands alone. Logging in and
+    signing up are this one screen (x-auth.email-first): the email decides
+    whether its password, the rest of a new account or a provider comes
+    next, so there is no switch between them. A provider switched off while
+    accounts still sign in with it is named in a notice where the providers
+    are, pointing those people to setting a password. The reset-link request
+    is the same screen without providers: its form, then the way back to
+    logging in. The standalone pages and every mode of the modal are this
+    component, so the two surfaces cannot drift apart.
 
     $socialProviders and $unavailableSocialProviders come from the view
     composer in AppServiceProvider.
@@ -32,21 +34,17 @@
     $mode = AuthModalMode::fromInput($mode);
     $isModal = $surface === AuthSurfaceContext::MODAL;
     $offersProviders = $mode !== AuthModalMode::ForgotPassword && $socialProviders !== [];
-    $namesUnavailable = $mode === AuthModalMode::Login && $unavailableSocialProviders !== [];
+    $namesUnavailable = $mode !== AuthModalMode::ForgotPassword && $unavailableSocialProviders !== [];
 
-    // Login and sign-up point at each other; a reset-link request leads back to login.
-    $other = $mode === AuthModalMode::Login ? AuthModalMode::Register : AuthModalMode::Login;
+    // A reset-link request leads back to logging in; the sign-in screen needs no switch.
+    $other = AuthModalMode::Login;
     $socialErrors = $active
         ? ($errors ?? new ViewErrorBag)->getBag($isModal ? AuthSurfaceContext::ERROR_BAG : 'default')->get('social')
         : [];
     $hasProviderBlock = $offersProviders || $socialErrors !== [] || $namesUnavailable;
 
-    $prompt = match ($mode) {
-        AuthModalMode::Login => __('auth.prompts.no_account'),
-        AuthModalMode::Register => __('auth.prompts.have_account'),
-        AuthModalMode::ForgotPassword => __('auth.prompts.remembered_password'),
-    };
-    $switchLabel = $other === AuthModalMode::Register ? __('auth.register.action') : __('auth.login.action');
+    $prompt = __('auth.prompts.remembered_password');
+    $switchLabel = __('auth.login.action');
     $switchClasses = 'cursor-pointer rounded-md font-semibold text-rg-accent2 hover:text-rg-text focus:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent';
     $setPasswordClasses = 'cursor-pointer rounded-sm font-semibold text-rg-accent2 underline hover:text-rg-text focus:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent';
 @endphp
@@ -103,14 +101,13 @@
         <x-auth.divider class="my-6" />
     @endif
 
-    @if ($mode === AuthModalMode::Login)
-        <x-auth.login-form :surface="$surface" :return-to="$returnTo" :active="$active" />
-    @elseif ($mode === AuthModalMode::Register)
-        <x-auth.register-form :surface="$surface" :return-to="$returnTo" :active="$active" />
-    @else
+    @if ($mode === AuthModalMode::ForgotPassword)
         <x-auth.forgot-password-form :surface="$surface" :return-to="$returnTo" :active="$active" />
+    @else
+        <x-auth.email-first :surface="$surface" :return-to="$returnTo" :active="$active" />
     @endif
 
+    @if ($mode === AuthModalMode::ForgotPassword)
     <p class="mt-6 text-center text-sm text-rg-muted">
         {{ $prompt }}
 
@@ -130,4 +127,5 @@
             >{{ $switchLabel }}</a>
         @endif
     </p>
+    @endif
 </div>

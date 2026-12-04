@@ -35,5 +35,8 @@
                 </div>
             </section>
         </main>
+        {{-- Alpine comes with Livewire, which these pages have no component to bring along: the sign-in screen
+             steps from the email on to what it needs (x-auth.email-first). --}}
+        @livewireScripts
     </body>
 </html>

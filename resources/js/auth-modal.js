@@ -4,10 +4,14 @@ window.rgAuthModal = function ({ open = false, mode = 'login' } = {}) {
     // The states of the dialog (App\Enums\AuthModalMode); anything else is login.
     const modes = ['login', 'register', 'forgot-password'];
     const normalize = (value) => (modes.includes(value) ? value : 'login');
+    // Log in and Create account are one screen (x-auth.email-first); the reset-link request is the other.
+    const panelOf = (mode) => (mode === 'forgot-password' ? 'forgot-password' : 'sign-in');
 
     return {
         open: Boolean(open),
         mode: normalize(mode),
+        // The state the dialog was opened in: the email step is named for it again when the person goes back to it.
+        opened: normalize(mode),
         // What opened the dialog (App\Enums\AuthTrigger), kept while it stays open: a switch between its states inside
         // it names no opener of its own. The tracker keeps the first opener of a visit.
         trigger: 'other',
@@ -25,8 +29,20 @@ window.rgAuthModal = function ({ open = false, mode = 'login' } = {}) {
 
         // Opens the dialog, or switches the state of the one already open.
         show(detail) {
+            // Opened anew, the sign-in screen starts from the email again, whatever step it was left on: a person
+            // who closed it on a password and pressed Sign up wants the start, not that password. Moving between
+            // the dialog's own states, from the reset-link request back to the password, keeps the step.
+            const fresh = ! this.open;
+
             this.trigger = detail?.trigger ?? (this.open ? this.trigger : 'other');
             this.mode = normalize(detail?.mode);
+            this.opened = this.mode;
+
+            if (fresh && this.mode !== 'forgot-password') {
+                this.screen()?.change?.();
+            }
+
+            this.nameForStep(this.step());
             this.syncReturnPath();
             this.open = true;
             this.focusFirstField();
@@ -34,10 +50,49 @@ window.rgAuthModal = function ({ open = false, mode = 'login' } = {}) {
             this.showChallenge();
         },
 
-        // Only a sign-up has one, drawn once its form is on screen.
-        showChallenge() {
-            if (this.mode === 'register') {
-                this.$nextTick(() => window.rgMountTurnstile?.(this.$root.querySelector('[data-auth-panel="register"]')));
+        // The sign-in screen moved on from the email: the dialog is named for what it now asks — the password of an
+        // account, or the rest of a new one — and the sign-up form, now really shown, is counted.
+        stepped(step) {
+            if (! this.open || this.mode === 'forgot-password') {
+                return;
+            }
+
+            this.nameForStep(step);
+
+            if (step === 'register') {
+                this.tellTraffic(step);
+                this.showChallenge(step);
+            }
+        },
+
+        // The sign-in screen's title follows the step it is on: Log in for a password, Create account for a new one,
+        // and for the email the state the dialog was opened in. The reset-link request keeps its own.
+        nameForStep(step) {
+            if (this.mode === 'forgot-password') {
+                return;
+            }
+
+            this.mode = step === 'password' ? 'login' : (step === 'register' ? 'register' : this.opened);
+        },
+
+        // The sign-in screen's own state, where Alpine has it.
+        screen() {
+            const element = this.$root.querySelector('[data-auth-panel="sign-in"] [data-email-first-step]');
+
+            return element ? window.Alpine?.$data(element) : null;
+        },
+
+        // The sign-in screen's step: the email, or the one a failed submission came back on — read from the screen
+        // itself, which its attribute follows only a moment later.
+        step() {
+            return this.screen()?.step ?? this.$root.querySelector('[data-auth-panel="sign-in"] [data-email-first-step]')?.dataset.emailFirstStep ?? 'email';
+        },
+
+        // Only a sign-up has one, drawn once its form is on screen. The step is the one just entered, when there is
+        // one: the screen's own attribute follows it a moment later.
+        showChallenge(step = this.step()) {
+            if (this.mode === 'register' && step === 'register') {
+                this.$nextTick(() => window.rgMountTurnstile?.(this.$root.querySelector('[data-auth-panel="sign-in"]')));
             }
         },
 
@@ -46,15 +101,17 @@ window.rgAuthModal = function ({ open = false, mode = 'login' } = {}) {
         // page it names that post, so a game that sent the visitor there is
         // credited only for a dialog opened on it. Read when the dialog opens:
         // the page may have moved since the dialog was drawn.
-        tellTraffic() {
+        tellTraffic(step = this.step()) {
             if (this.mode === 'forgot-password' || typeof window.rgTrafficSignal !== 'function') {
                 return;
             }
 
             const post = document.querySelector('[data-rg-post]')?.dataset.rgPost;
+            // The registration form counts as shown only once its step is: Sign up opens the email first, like Log in.
+            const mode = step === 'register' ? 'register' : 'login';
 
             // The state shown and what opened the dialog, for the registration funnel's steps.
-            window.rgTrafficSignal('signup_form', { ...(post ? { post } : {}), mode: this.mode, trigger: this.trigger });
+            window.rgTrafficSignal('signup_form', { ...(post ? { post } : {}), mode, trigger: this.trigger });
         },
 
         // The page the person is on right now. Livewire may have changed the
@@ -95,17 +152,20 @@ window.rgAuthModal = function ({ open = false, mode = 'login' } = {}) {
                     return;
                 }
 
-                const panel = this.$root.querySelector(`[data-auth-panel="${mode}"]`);
+                const panel = this.$root.querySelector(`[data-auth-panel="${panelOf(mode)}"]`);
 
                 if (! panel || panel.contains(document.activeElement)) {
                     return;
                 }
 
-                const field = panel.querySelector('[data-auth-initial-focus]');
+                // The first field of the step on screen: the sign-in screen draws every step's form at once. None is
+                // on screen yet while Alpine shows the panel on the next animation frame, which a busy machine
+                // draws late — so it is looked for again, as a field that would not take the focus is.
+                const field = [...panel.querySelectorAll('[data-auth-initial-focus]')].find((candidate) => candidate.getClientRects().length > 0);
 
                 field?.focus();
 
-                if (field && document.activeElement !== field && attemptsLeft > 0) {
+                if ((! field || document.activeElement !== field) && attemptsLeft > 0) {
                     window.setTimeout(() => focus(attemptsLeft - 1), 50);
                 }
             };

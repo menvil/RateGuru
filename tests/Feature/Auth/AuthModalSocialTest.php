@@ -86,7 +86,7 @@ it('brings a cancelled provider sign-in back to its page with the modal open and
 
     expect($modal->getAttribute('data-auth-modal-open'))->toBe('true')
         ->and($modal->getAttribute('data-auth-modal-mode'))->toBe($mode)
-        ->and($xpath->evaluate('string(.//*[@data-testid="auth-modal-'.$mode.'-panel"]//*[@data-testid="social-error"])', $modal))->toContain($message)
+        ->and($xpath->evaluate('string(.//*[@data-testid="auth-modal-sign-in-panel"]//*[@data-testid="social-error"])', $modal))->toContain($message)
         ->and($xpath->evaluate('string(.//*[@data-testid="auth-modal-'.$other.'-panel"])', $modal))->not->toContain($message);
 })->with(['google', 'facebook'])->with(['login', 'register']);
 
@@ -150,8 +150,8 @@ it('reopens the modal in login mode with the pending-link message when an unconf
     // Whatever mode the person started in, they now have to sign in.
     expect($modal->getAttribute('data-auth-modal-open'))->toBe('true')
         ->and($modal->getAttribute('data-auth-modal-mode'))->toBe('login')
-        ->and($xpath->evaluate('string(.//*[@data-testid="auth-modal-login-panel"]//*[@data-testid="auth-notice"])', $modal))->toContain($message)
-        ->and($xpath->evaluate('string(.//*[@data-testid="auth-modal-register-panel"])', $modal))->not->toContain($message);
+        ->and($xpath->evaluate('string(.//*[@data-testid="auth-modal-sign-in-panel"]//*[@data-testid="auth-notice"])', $modal))->toContain($message)
+        ->and($xpath->evaluate('string(.//*[@data-testid="auth-modal-forgot-password-panel"])', $modal))->not->toContain($message);
 })->with(['google'])->with(['login', 'register']);
 
 it('links the pending identity after a password login in the modal and lands on the original page', function (string $provider) {

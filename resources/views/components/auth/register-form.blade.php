@@ -1,6 +1,9 @@
 {{--
-    The one registration form, shared by the standalone /register page and
-    the authentication modal. See login-form for what the surface changes.
+    The one registration form: the register step of the sign-in screen
+    (x-auth.email-first), on the standalone pages and in the authentication
+    modal alike. See login-form for what the surface changes. The email was
+    typed on the screen's first step: the form carries it, shows what was
+    wrong with it, and asks for the rest of the account.
 --}}
 @use('App\Enums\AuthModalMode')
 @use('App\Support\Auth\AuthSurfaceContext')
@@ -26,7 +29,14 @@
         <input type="hidden" name="{{ AuthSurfaceContext::SURFACE_FIELD }}" value="{{ AuthSurfaceContext::MODAL }}">
         <input type="hidden" name="{{ AuthSurfaceContext::MODE_FIELD }}" value="{{ AuthModalMode::Register->value }}">
         <input type="hidden" name="{{ AuthSurfaceContext::RETURN_FIELD }}" value="{{ $returnTo }}" data-auth-return-input>
+    @else
+        <input type="hidden" name="{{ AuthSurfaceContext::MODE_FIELD }}" value="{{ AuthModalMode::Register->value }}">
     @endif
+
+    {{-- The email typed on the first step, as the account's username: a real field a password manager saves the
+         password under, out of sight and out of reach — the screen shows the email above the step. --}}
+    <input type="email" name="email" value="{{ $active ? old('email') : '' }}" x-bind:value="email" autocomplete="username" class="sr-only" tabindex="-1" aria-hidden="true" readonly data-testid="{{ $testId }}-email">
+    <x-input-error :messages="$active ? $bag->get('email') : []" class="mb-4" data-testid="{{ $testId }}-email-error" />
 
     <div>
         <x-input-label :for="$idPrefix.'-name'" :value="__('auth.fields.name')" />
@@ -40,25 +50,9 @@
             dir="auto"
             :value="$active ? old('name') : null"
             required
-            :autofocus="! $isModal"
             autocomplete="name"
         />
         <x-input-error :messages="$active ? $bag->get('name') : []" class="mt-2" />
-    </div>
-
-    <div class="mt-4">
-        <x-input-label :for="$idPrefix.'-email'" :value="__('auth.fields.email')" />
-        <x-text-input
-            :id="$idPrefix.'-email'"
-            data-testid="{{ $testId }}-email"
-            class="mt-1 block w-full"
-            type="email"
-            name="email"
-            :value="$active ? old('email') : null"
-            required
-            autocomplete="username"
-        />
-        <x-input-error :messages="$active ? $bag->get('email') : []" class="mt-2" />
     </div>
 
     <div class="mt-4">

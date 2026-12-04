@@ -7,6 +7,7 @@ use App\Models\PostVote;
 use App\Models\ProjectSettings;
 use App\Models\RatingGroup;
 use App\Models\RatingVote;
+use App\Models\SocialAccount;
 use App\Models\User;
 use Database\Seeders\DefaultRatingConfigurationSeeder;
 use Illuminate\Auth\Events\Registered;
@@ -18,13 +19,14 @@ use function Pest\Laravel\assertGuest;
 
 /*
  * The authentication modal as a person meets it: opened from the header, the
- * guest upload button or a guest's vote, switched between its states, closed
- * again, and brought back by the server after a failed submission.
+ * guest upload button or a guest's vote, on its sign-in screen — the email
+ * first, then the password or the rest of a new account — switched to the
+ * reset-link request and back, closed again, and brought back by the server
+ * after a failed submission.
  */
 
 const AUTH_MODAL = '[data-testid="auth-modal"]';
-const LOGIN_PANEL = '[data-testid="auth-modal-login-panel"]';
-const REGISTER_PANEL = '[data-testid="auth-modal-register-panel"]';
+const SIGN_IN_PANEL = '[data-testid="auth-modal-sign-in-panel"]';
 const FORGOT_PASSWORD_PANEL = '[data-testid="auth-modal-forgot-password-panel"]';
 
 /** Whether the dialog is on screen, as one expression a test can wait for. */
@@ -36,61 +38,74 @@ function topOf(string $panel, string $testId): string
     return "document.querySelector('{$panel} [data-testid=\"{$testId}\"]').getBoundingClientRect().top";
 }
 
-it('opens the login form from the header, with the providers above the email and password', function () {
+it('opens the sign-in screen from the header, with the providers above the email', function () {
     $page = visit(route('feed'))
         ->assertMissing(AUTH_MODAL)
         ->click('[data-testid="header-login-link"]')
         ->assertVisible(AUTH_MODAL)
-        ->assertVisible('[data-testid="auth-modal-login-form"]')
+        ->assertVisible('[data-testid="modal-email-step"]')
+        ->assertMissing('[data-testid="auth-modal-login-form"]')
         ->assertMissing('[data-testid="auth-modal-register-form"]')
         ->assertVisible('[data-testid="auth-modal-title-login"]')
-        ->assertSeeIn(LOGIN_PANEL, 'Continue with Google')
-        ->assertSeeIn(LOGIN_PANEL, 'Continue with Facebook')
+        ->assertSeeIn(SIGN_IN_PANEL, 'Continue with Google')
+        ->assertSeeIn(SIGN_IN_PANEL, 'Continue with Facebook')
+        ->assertNotPresent(SIGN_IN_PANEL.' [data-testid="auth-switch-to-register"]')
         ->assertPathIs('/');
 
-    $submit = $page->script(topOf(LOGIN_PANEL, 'auth-modal-login-submit'));
-    $password = $page->script(topOf(LOGIN_PANEL, 'auth-modal-login-password'));
-    $google = $page->script(topOf(LOGIN_PANEL, 'social-google'));
-    $facebook = $page->script(topOf(LOGIN_PANEL, 'social-facebook'));
-    $switch = $page->script(topOf(LOGIN_PANEL, 'auth-switch-to-register'));
+    $google = $page->script(topOf(SIGN_IN_PANEL, 'social-google'));
+    $facebook = $page->script(topOf(SIGN_IN_PANEL, 'social-facebook'));
+    $email = $page->script(topOf(SIGN_IN_PANEL, 'modal-email-first-email'));
+    $continue = $page->script(topOf(SIGN_IN_PANEL, 'modal-email-first-continue'));
 
     expect($google)->toBeLessThan($facebook)
-        ->and($facebook)->toBeLessThan($password)
-        ->and($password)->toBeLessThan($submit)
-        ->and($submit)->toBeLessThan($switch);
+        ->and($facebook)->toBeLessThan($email)
+        ->and($email)->toBeLessThan($continue);
 });
 
-it('switches between login and sign-up without navigating, reloading or closing', function () {
+it('goes on from the email to the password or a new account without navigating, reloading or closing', function () {
+    User::factory()->create(['email' => 'known@rateguru.test']);
+
     $page = visit(route('feed', ['sort' => 'top']))
         ->click('[data-testid="header-login-link"]')
-        ->assertVisible('[data-testid="auth-modal-login-form"]');
+        ->assertVisible('[data-testid="modal-email-step"]');
 
     // A value on window survives only as long as the document does.
     $page->script('window.__rgSameDocument = "yes"');
 
-    $page->click(LOGIN_PANEL.' [data-testid="auth-switch-to-register"]')
-        ->assertVisible(AUTH_MODAL)
+    continueWithEmail($page, 'known@rateguru.test', 'password')
+        ->assertVisible('[data-testid="auth-modal-login-form"]')
+        ->assertMissing('[data-testid="auth-modal-register-form"]')
+        ->assertVisible('[data-testid="auth-modal-title-login"]')
+        ->assertSeeIn('[data-testid="modal-email-first-shown"]', 'known@rateguru.test')
+        ->click('[data-testid="modal-email-first-change"]')
+        ->assertVisible('[data-testid="modal-email-step"]');
+
+    // An address typed in capitals is the lower-case one a sign-up keeps.
+    continueWithEmail($page, 'Someone.New@RateGuru.test', 'register')
         ->assertVisible('[data-testid="auth-modal-register-form"]')
         ->assertMissing('[data-testid="auth-modal-login-form"]')
         ->assertVisible('[data-testid="auth-modal-title-register"]')
-        ->click(REGISTER_PANEL.' [data-testid="auth-switch-to-login"]')
-        ->assertVisible(AUTH_MODAL)
-        ->assertVisible('[data-testid="auth-modal-login-form"]')
-        ->assertMissing('[data-testid="auth-modal-register-form"]')
+        ->assertScript('document.querySelector(\'[data-testid="auth-modal-register-email"]\').value', 'someone.new@rateguru.test')
         ->assertPathIs('/')
         ->assertQueryStringHas('sort', 'top')
         ->assertScript('window.__rgSameDocument', 'yes');
 });
 
-it('asks for a reset link in the same dialog and goes back to login', function () {
+it('asks for a reset link in the same dialog and goes back to the password', function () {
+    User::factory()->create(['email' => 'forgetful@rateguru.test']);
+
     $page = visit(route('feed', ['sort' => 'top']))
-        ->click('[data-testid="header-login-link"]')
-        ->assertVisible('[data-testid="auth-modal-login-form"]');
+        ->click('[data-testid="header-login-link"]');
+
+    continueWithEmail($page, 'forgetful@rateguru.test', 'password');
 
     // A value on window survives only as long as the document does.
     $page->script('window.__rgSameDocument = "yes"');
 
-    $page->click(LOGIN_PANEL.' [data-testid="auth-modal-login-forgot-password"]')
+    // A busy machine draws the next frame late, and Alpine shows a panel only then: the focus still lands.
+    $page->script('(() => { const later = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (callback) => window.setTimeout(() => later(callback), 300); })()');
+
+    $page->click(SIGN_IN_PANEL.' [data-testid="auth-modal-login-forgot-password"]')
         ->assertVisible(AUTH_MODAL)
         ->assertVisible('[data-testid="auth-modal-forgot-password-form"]')
         ->assertMissing('[data-testid="auth-modal-login-form"]')
@@ -106,23 +121,68 @@ it('asks for a reset link in the same dialog and goes back to login', function (
         ->assertQueryStringHas('sort', 'top')
         ->assertScript('window.__rgSameDocument', 'yes');
 
-    waitForScript($page, 'document.activeElement.id', 'modal-login-email');
+    waitForScript($page, 'document.activeElement.id', 'modal-login-password');
 });
 
-it('puts the focus in the first field and keeps it predictable when the mode changes', function () {
+it('names the provider an account without a password signs in with, and offers to set a password', function () {
+    $user = User::factory()->create(['email' => 'social.only@rateguru.test', 'password' => null]);
+    SocialAccount::factory()->google()->for($user)->create();
+
+    $page = visit(route('feed'))->click('[data-testid="header-login-link"]');
+
+    continueWithEmail($page, 'social.only@rateguru.test', 'provider')
+        ->assertSeeIn('[data-testid="modal-email-first-provider"]', 'This email signs in with Google.')
+        ->assertMissing('[data-testid="auth-modal-login-form"]')
+        ->assertMissing('[data-testid="auth-modal-register-form"]');
+
+    waitForScript($page, 'document.activeElement.dataset.testid', 'modal-email-first-set-password');
+});
+
+it('starts from the email again when opened anew after a wrong password, the refusal gone', function () {
+    User::factory()->create(['email' => 'known@rateguru.test']);
+
+    $page = visit(route('feed'))->click('[data-testid="header-login-link"]');
+
+    continueWithEmail($page, 'known@rateguru.test', 'password')
+        ->type('[data-testid="auth-modal-login-password"]', 'not-the-password');
+
+    // Refused: back on the password, with the reason.
+    submitAndWaitForNewPage($page, '[data-testid="auth-modal-login-submit"]')
+        ->assertVisible('[data-testid="auth-modal-login-form"]')
+        ->assertSeeIn(SIGN_IN_PANEL, 'These credentials do not match our records.')
+        ->click(AUTH_MODAL.' [data-testid="modal-close"]');
+
+    waitForScript($page, AUTH_MODAL_SHOWN, false);
+
+    // Sign up now: the start of the screen, not the password it was left on, and no refusal of the last try.
+    $page->click('[data-testid="header-register-link"]')
+        ->assertVisible('[data-testid="modal-email-step"]')
+        ->assertVisible('[data-testid="auth-modal-title-register"]')
+        ->assertMissing('[data-testid="auth-modal-login-form"]')
+        ->assertDontSeeIn(SIGN_IN_PANEL, 'These credentials do not match our records.')
+        ->assertValue('[data-testid="modal-email-first-email"]', 'known@rateguru.test');
+
+    continueWithEmail($page, 'someone.else@rateguru.test', 'register')
+        ->assertVisible('[data-testid="auth-modal-register-form"]');
+});
+
+it('puts the focus in the first field of each step', function () {
+    User::factory()->create(['email' => 'known@rateguru.test']);
+
     $page = visit(route('feed'))
         ->click('[data-testid="header-login-link"]')
         ->assertVisible(AUTH_MODAL);
 
-    waitForScript($page, 'document.activeElement.id', 'modal-login-email');
+    waitForScript($page, 'document.activeElement.id', 'modal-email-first');
 
-    $page->click(LOGIN_PANEL.' [data-testid="auth-switch-to-register"]');
-
+    continueWithEmail($page, 'brand.new@rateguru.test', 'register');
     waitForScript($page, 'document.activeElement.id', 'modal-register-name');
 
-    $page->click(REGISTER_PANEL.' [data-testid="auth-switch-to-login"]');
+    $page->click('[data-testid="modal-email-first-change"]');
+    waitForScript($page, 'document.activeElement.id', 'modal-email-first');
 
-    waitForScript($page, 'document.activeElement.id', 'modal-login-email');
+    continueWithEmail($page, 'known@rateguru.test', 'password');
+    waitForScript($page, 'document.activeElement.id', 'modal-login-password');
 });
 
 it('never takes the focus back from a field the person is already in', function () {
@@ -135,17 +195,17 @@ it('never takes the focus back from a field the person is already in', function 
             window.dispatchEvent(new CustomEvent('open-auth-modal', { detail: { mode: 'register' } }));
 
             window.Alpine.nextTick(() => {
-                document.getElementById('modal-register-email').focus();
-                resolve(document.activeElement.id);
+                document.querySelector('[data-testid="auth-modal-sign-in-panel"] [data-testid="social-google"]').focus();
+                resolve(document.activeElement.dataset.testid);
             });
         })
     JS);
 
-    expect($focused)->toBe('modal-register-email');
+    expect($focused)->toBe('social-google');
 
     // Longer than the whole initial-focus window: the focus must stay put.
     proveNothingHappensFor($page, 1.5, 'the dialog taking the focus back from the field')
-        ->assertScript('document.activeElement.id', 'modal-register-email');
+        ->assertScript('document.activeElement.dataset.testid', 'social-google');
 });
 
 it('keeps what is typed in the field it was typed into, however fast', function () {
@@ -154,13 +214,11 @@ it('keeps what is typed in the field it was typed into, however fast', function 
     // No pause at all between opening and typing. Then longer than the whole
     // initial-focus window — about a second of retries — for nothing in it to
     // move what was typed: an absence, so a fixed wait.
-    $page->type('[data-testid="auth-modal-register-email"]', 'fast@rateguru.test')
-        ->type('[data-testid="auth-modal-register-password"]', 'password');
+    $page->type('[data-testid="modal-email-first-email"]', 'fast@rateguru.test');
 
     proveNothingHappensFor($page, 1.5, 'the dialog moving what was typed')
-        ->assertValue('[data-testid="auth-modal-register-email"]', 'fast@rateguru.test')
-        ->assertValue('[data-testid="auth-modal-register-password"]', 'password')
-        ->assertValue('[data-testid="auth-modal-register-name"]', '');
+        ->assertValue('[data-testid="modal-email-first-email"]', 'fast@rateguru.test')
+        ->assertScript('document.querySelector(\'[data-testid="modal-email-first"]\').dataset.emailFirstStep', 'email');
 });
 
 it('closes with the close button, with Escape and with the backdrop', function () {
@@ -174,9 +232,9 @@ it('closes with the close button, with Escape and with the backdrop', function (
 
     $page->click('[data-testid="header-login-link"]')->assertVisible(AUTH_MODAL);
 
-    waitForScript($page, 'document.activeElement.id', 'modal-login-email');
+    waitForScript($page, 'document.activeElement.id', 'modal-email-first');
 
-    $page->keys('#modal-login-email', 'Escape');
+    $page->keys('#modal-email-first', 'Escape');
 
     waitForScript($page, AUTH_MODAL_SHOWN, false);
 
@@ -223,9 +281,9 @@ it('takes Escape for itself, leaving the post open under it', function () {
 
     $page->click('[data-testid="header-login-link"]')->assertVisible(AUTH_MODAL);
 
-    waitForScript($page, 'document.activeElement.id', 'modal-login-email');
+    waitForScript($page, 'document.activeElement.id', 'modal-email-first');
 
-    $page->keys('#modal-login-email', 'Escape');
+    $page->keys('#modal-email-first', 'Escape');
 
     waitForScript($page, AUTH_MODAL_SHOWN, false);
 
@@ -255,9 +313,13 @@ it('locks the page scroll while it is open and gives it back afterwards', functi
 });
 
 it('shows Remember me only as checked or not: the white check on the accent, and no focus ring', function () {
+    User::factory()->create(['email' => 'remembered@rateguru.test']);
+
     $page = visit(route('feed'))
         ->click('[data-testid="header-login-link"]')
-        ->assertVisible(AUTH_MODAL)
+        ->assertVisible(AUTH_MODAL);
+
+    continueWithEmail($page, 'remembered@rateguru.test', 'password')
         ->click('#modal-login-remember');
 
     waitForScript($page, 'document.activeElement.id', 'modal-login-remember');
@@ -290,12 +352,13 @@ it('sits above the header and the page', function () {
     waitForScript($page, 'document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2).closest(\'[data-testid="auth-modal"]\') !== null');
 });
 
-it('opens in registration mode when a guest presses upload, without the old toast', function () {
+it('opens as Create account when a guest presses upload, the email first, without the old toast', function () {
     visit(route('feed'))
         ->click('[data-testid="guest-upload-button"]')
         ->assertVisible(AUTH_MODAL)
-        ->assertVisible('[data-testid="auth-modal-register-form"]')
-        ->assertMissing('[data-testid="auth-modal-login-form"]')
+        ->assertVisible('[data-testid="auth-modal-title-register"]')
+        ->assertVisible('[data-testid="modal-email-step"]')
+        ->assertMissing('[data-testid="auth-modal-register-form"]')
         ->assertScript('document.querySelectorAll(\'[data-testid="toast-container"] > div\').length', 0)
         ->assertDontSee('Create an account or sign in to upload a post.')
         ->assertPathIs('/');
@@ -318,23 +381,23 @@ it('opens in login mode over the same page when a guest votes on a post or answe
     $page->click("[data-testid=\"post-upvote-button-{$post->id}\"]");
     waitForScript($page, AUTH_MODAL_SHOWN);
 
-    $page->assertVisible('[data-testid="auth-modal-login-form"]')
+    $page->assertVisible('[data-testid="modal-email-step"]')
         ->assertMissing('[data-testid="auth-modal-register-form"]')
         // The reason stays on the card, for when the dialog is closed.
         ->assertSeeIn('[data-testid="post-card-vote-error"]', 'Sign in to vote.')
         ->assertPathIs('/')
         ->assertQueryStringHas('sort', 'top')
         ->assertScript('window.__rgSameDocument', 'yes')
-        ->assertScript('document.querySelector(\''.LOGIN_PANEL.' [data-auth-return-input]\').value', '/?sort=top');
+        ->assertScript('document.querySelector(\''.SIGN_IN_PANEL.' [data-auth-return-input]\').value', '/?sort=top');
 
-    waitForScript($page, 'document.activeElement.id', 'modal-login-email');
-    $page->keys('#modal-login-email', 'Escape');
+    waitForScript($page, 'document.activeElement.id', 'modal-email-first');
+    $page->keys('#modal-email-first', 'Escape');
     waitForScript($page, AUTH_MODAL_SHOWN, false);
 
     $page->click("[data-testid=\"rating-option-{$post->id}-{$option->id}\"]");
     waitForScript($page, AUTH_MODAL_SHOWN);
 
-    $page->assertVisible('[data-testid="auth-modal-login-form"]')
+    $page->assertVisible('[data-testid="modal-email-step"]')
         ->assertScript('window.__rgSameDocument', 'yes');
 
     expect(PostVote::query()->count())->toBe(0)
@@ -357,13 +420,13 @@ it('opens in login mode over the post\'s page when a guest votes on one of its c
     $page->click('[data-testid="comment-voting"]:visible button[aria-label="'.__('ui.a11y.vote_up').'"]');
 
     waitForScript($page, AUTH_MODAL_SHOWN);
-    $page->assertVisible(LOGIN_PANEL)
+    $page->assertVisible(SIGN_IN_PANEL)
         ->assertSeeIn('@comment-voting-error', __('ui.voting.errors.guest_comment'))
         ->assertPathIs(route('posts.show', $post, absolute: false))
         ->assertScript('window.__rgSameDocument', 'yes');
 
     // Signing in comes back to this post.
-    expect($page->script('document.querySelector(\''.LOGIN_PANEL.' [data-auth-return-input]\').value'))
+    expect($page->script('document.querySelector(\''.SIGN_IN_PANEL.' [data-auth-return-input]\').value'))
         ->toBe(route('posts.show', $post, absolute: false));
 
     expect(CommentVote::query()->count())->toBe(0);
@@ -374,8 +437,9 @@ it('returns to the post the person was reading after signing in', function () {
     User::factory()->create(['email' => 'modal-post@rateguru.test']);
 
     $page = visit(route('posts.show', $post))
-        ->click('[data-testid="header-login-link"]')
-        ->type('[data-testid="auth-modal-login-email"]', 'modal-post@rateguru.test')
+        ->click('[data-testid="header-login-link"]');
+
+    continueWithEmail($page, 'modal-post@rateguru.test', 'password')
         ->type('[data-testid="auth-modal-login-password"]', 'password');
 
     submitAndWaitForNewPage($page, '[data-testid="auth-modal-login-submit"]')
@@ -386,15 +450,14 @@ it('returns to the post the person was reading after signing in', function () {
     assertAuthenticated();
 });
 
-it('reopens in registration mode on the same page after a validation error', function () {
-    User::factory()->create(['email' => 'taken@rateguru.test']);
-
+it('reopens on the rest of a new account on the same page after a validation error', function () {
     $page = visit(route('feed', ['sort' => 'top']))
-        ->click('[data-testid="header-register-link"]')
+        ->click('[data-testid="header-register-link"]');
+
+    continueWithEmail($page, 'modal.person@rateguru.test', 'register')
         ->type('[data-testid="auth-modal-register-name"]', 'Modal Person')
-        ->type('[data-testid="auth-modal-register-email"]', 'taken@rateguru.test')
-        ->type('[data-testid="auth-modal-register-password"]', 'password')
-        ->type('[data-testid="auth-modal-register-password-confirmation"]', 'password')
+        ->type('[data-testid="auth-modal-register-password"]', 'short')
+        ->type('[data-testid="auth-modal-register-password-confirmation"]', 'short')
         ->check('[data-testid="auth-modal-register-age-terms-box"]');
 
     submitAndWaitForNewPage($page, '[data-testid="auth-modal-register-submit"]')
@@ -403,9 +466,9 @@ it('reopens in registration mode on the same page after a validation error', fun
         ->assertVisible(AUTH_MODAL)
         ->assertVisible('[data-testid="auth-modal-register-form"]')
         ->assertMissing('[data-testid="auth-modal-login-form"]')
-        ->assertSeeIn(REGISTER_PANEL, 'The email has already been taken.')
+        ->assertSeeIn(SIGN_IN_PANEL, 'The password field must be at least 8 characters.')
+        ->assertSeeIn('[data-testid="modal-email-first-shown"]', 'modal.person@rateguru.test')
         ->assertValue('[data-testid="auth-modal-register-name"]', 'Modal Person')
-        ->assertValue('[data-testid="auth-modal-register-email"]', 'taken@rateguru.test')
         ->assertValue('[data-testid="auth-modal-register-password"]', '');
 
     assertGuest();
@@ -418,9 +481,10 @@ it('registers from the modal and stays on the page', function () {
     Event::listen(Registered::class, fn (Registered $event) => $event->user->refresh());
 
     $page = visit(route('feed', ['sort' => 'hot']))
-        ->click('[data-testid="header-register-link"]')
+        ->click('[data-testid="header-register-link"]');
+
+    continueWithEmail($page, 'newcomer@rateguru.test', 'register')
         ->type('[data-testid="auth-modal-register-name"]', 'Modal Newcomer')
-        ->type('[data-testid="auth-modal-register-email"]', 'newcomer@rateguru.test')
         ->type('[data-testid="auth-modal-register-password"]', 'password')
         ->type('[data-testid="auth-modal-register-password-confirmation"]', 'password')
         ->check('[data-testid="auth-modal-register-age-terms-box"]');
@@ -445,27 +509,31 @@ it('points the provider links and the form at the page the person is on now, not
     $page->click('[data-testid="header-login-link"]')
         ->assertVisible(AUTH_MODAL);
 
-    $href = $page->script('document.querySelector(\''.LOGIN_PANEL.' [data-testid="social-google"]\').href');
+    $href = $page->script('document.querySelector(\''.SIGN_IN_PANEL.' [data-testid="social-google"]\').href');
     parse_str((string) parse_url((string) $href, PHP_URL_QUERY), $query);
 
     expect(parse_url((string) $href, PHP_URL_PATH))->toBe('/auth/google')
         ->and($query)->toBe(authModalFields('login', '/?sort=newest'))
-        ->and($page->script('document.querySelector(\''.LOGIN_PANEL.' [data-auth-return-input]\').value'))->toBe('/?sort=newest');
+        ->and($page->script('document.querySelector(\''.SIGN_IN_PANEL.' [data-auth-return-input]\').value'))->toBe('/?sort=newest');
 });
 
-it('fits a phone screen in both modes, with every control reachable', function (array $opens, string $panel, string $switch, array $viewport) {
+it('fits a phone screen on every step, with every control reachable', function (string $opens, ?string $email, string $last, array $viewport) {
     $page = visit(route('feed'))->resize(...$viewport);
 
-    // Sign-up is reached through the dialog's switch: a narrow phone's header may have room for Log in alone.
     // The upload button is one of the controls the header puts away where the row has no room for it, and a
-    // click on a control that is not drawn never returns: each is waited for first, so one put away fails here.
-    foreach ($opens as $control) {
-        waitForScript($page, "document.querySelector('{$control}').checkVisibility()");
-        $page->click($control);
-    }
+    // click on a control that is not drawn never returns: it is waited for first, so one put away fails here.
+    waitForScript($page, "document.querySelector('{$opens}').checkVisibility()");
+    $page->click($opens);
 
     $page->assertVisible(AUTH_MODAL)
         ->assertVisible(AUTH_MODAL.' [data-testid="modal-close"]');
+
+    // The registration form is the step a new email goes on to.
+    if ($email !== null) {
+        continueWithEmail($page, $email, 'register');
+    }
+
+    $panel = SIGN_IN_PANEL;
 
     // Settled: the panel's first field has the focus, so nothing will scroll any more.
     waitForScript($page, 'document.activeElement.matches(\''.$panel.' [data-auth-initial-focus]\')');
@@ -485,12 +553,12 @@ it('fits a phone screen in both modes, with every control reachable', function (
         const close = document.querySelector(\''.AUTH_MODAL.' [data-testid="modal-close"]\');
         const before = close.getBoundingClientRect().top;
         const inView = (el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight && r.left >= 0 && r.right <= window.innerWidth; };
-        const reachable = [...document.querySelectorAll(\''.$panel.' input:not([type=hidden]), '.$panel.' button, '.$panel.' a\')].every((el) => {
+        const reachable = [...document.querySelectorAll(\''.$panel.' input:not([type=hidden]), '.$panel.' button, '.$panel.' a\')].filter((el) => el.getClientRects().length > 0).every((el) => {
             el.scrollIntoView({ block: "center" });
             return inView(el);
         });
         body.scrollTop = body.scrollHeight;
-        const last = inView(document.querySelector(\''.$panel.' [data-testid="'.$switch.'"]\'));
+        const last = inView(document.querySelector(\''.$panel.' [data-testid="'.$last.'"]\'));
         const c = close.getBoundingClientRect();
         return [reachable, last, c.top === before, c.top >= 0 && c.bottom <= window.innerHeight];
     })()');
@@ -501,9 +569,10 @@ it('fits a phone screen in both modes, with every control reachable', function (
 
     waitForScript($page, AUTH_MODAL_SHOWN, false);
 })->with([
-    'login' => [['[data-testid="header-login-link"]'], LOGIN_PANEL, 'auth-switch-to-register'],
-    'register' => [['[data-testid="header-login-link"]', AUTH_MODAL.' [data-testid="auth-switch-to-register"]'], REGISTER_PANEL, 'auth-switch-to-login'],
-    'register from upload' => [['[data-testid="guest-upload-button"]'], REGISTER_PANEL, 'auth-switch-to-login'],
+    'the email' => ['[data-testid="header-login-link"]', null, 'modal-email-first-continue'],
+    // A narrow phone's header may have room for Log in alone: a new email goes on to the registration form.
+    'register' => ['[data-testid="header-login-link"]', 'phone.newcomer@rateguru.test', 'auth-modal-register-submit'],
+    'register from upload' => ['[data-testid="guest-upload-button"]', 'upload.newcomer@rateguru.test', 'auth-modal-register-submit'],
 ])->with([
     'small phone' => [MobileViewports::SMALL_MOBILE],
     'phone with the keyboard open' => [[375, 480]],
