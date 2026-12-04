@@ -4,6 +4,9 @@
     — the device's own sheet first where there is one, then the link to copy
     and the places to send it.
 
+    A step that chooses its ways — a Duel's share buttons — passes them as
+    $ways: "share" the device's sheet, "link" the copy, then the providers.
+
     The copy counts as a share only once the clipboard took the link. Where it
     cannot — no clipboard, an in-app browser that refuses it — the link opens
     below the row, selected, to copy by hand, the same way the site's own
@@ -11,6 +14,11 @@
 --}}
 @php
     $brands = ['x' => '#000000', 'facebook' => '#1877F2', 'whatsapp' => '#25D366', 'telegram' => '#26A5E4', 'email' => '#64748B'];
+    // The ways a step shows, where it chooses them (a Duel's share buttons): the device's sheet is "share", the copy "link".
+    $ways ??= null;
+    // What a share in the browser is counted as: the result's (shared), or a Duel title's (sharedTitle).
+    $counter ??= 'shared';
+    $shows = fn (string $way): bool => $ways === null || in_array($way, $ways, true);
 @endphp
 <div
     class="rg-game__share"
@@ -34,20 +42,24 @@
 
             this.copied = true;
             setTimeout(() => this.copied = false, 2000);
-            this.$wire.shared('copy_link');
+            this.$wire.{{ $counter }}('copy_link');
         }
     }"
     data-testid="game-share"
 >
     <div class="rg-game__share-row">
-        <button type="button" class="rg-game__share-way" x-cloak x-show="!! navigator.share" x-on:click="navigator.share({ title: @js($share['text']), text: @js($share['text']), url: @js($share['url']) }).catch(() => {}); $wire.shared('native')">
+        @if ($shows('share'))
+        <button type="button" class="rg-game__share-way" x-cloak x-show="!! navigator.share" x-on:click="navigator.share({ title: @js($share['text']), text: @js($share['text']), url: @js($share['url']) }).catch(() => {}); $wire.{{ $counter }}('native')">
             <span class="rg-game__share-chip rg-game__share-chip--native" aria-hidden="true"><x-ui.icon name="share" class="size-5" /></span>
             <span class="rg-game__share-name">{{ __('games.play.share_native') }}</span>
         </button>
+        @endif
+        @if ($shows('link'))
         <button type="button" class="rg-game__share-way" x-on:click="copy()" data-testid="game-share-copy">
             <span class="rg-game__share-chip rg-game__share-chip--copy" aria-hidden="true"><x-ui.icon name="copy" class="size-5" /></span>
             <span class="rg-game__share-name" x-text="copied ? @js(__('games.play.link_copied')) : @js(__('games.play.copy_link'))">{{ __('games.play.copy_link') }}</span>
         </button>
+        @endif
         @foreach ($share['links'] as $link)
             @if ($link['url'] !== null)
                 <a href="{{ $link['url'] }}" class="rg-game__share-way" target="_blank" rel="noopener noreferrer" data-testid="game-share-{{ $link['provider'] }}">
