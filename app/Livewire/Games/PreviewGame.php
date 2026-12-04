@@ -259,6 +259,8 @@ final class PreviewGame extends Component
 
     public function shared(mixed $provider): void {}
 
+    public function sharedTitle(mixed $provider): void {}
+
     public function replay(): void
     {
         $this->answers = [];

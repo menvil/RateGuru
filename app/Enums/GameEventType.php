@@ -32,4 +32,5 @@ enum GameEventType: string
     case GateViewed = 'gate_viewed';
     case GateDismissed = 'gate_dismissed';
     case SavePromptClicked = 'save_prompt_clicked';
+    case TitleShared = 'title_shared';
 }

@@ -156,13 +156,7 @@ final readonly class GameVersionSnapshot
 
     public function profile(string $key): ?SnapshotProfile
     {
-        foreach ($this->profiles as $profile) {
-            if ($profile->key === $key) {
-                return $profile;
-            }
-        }
-
-        return null;
+        return SnapshotProfile::find($this->profiles, $key);
     }
 
     public function step(string $key): ?SnapshotStep

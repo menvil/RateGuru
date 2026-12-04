@@ -420,7 +420,9 @@ transaction as the change it records: `view`, `assigned`, `step_viewed`,
 Duel's `duel_started` and `duel_finished` (the rival's place in `round_index`;
 `rival` or `rematch`, `won` or `lost` in `provider` — every reader of those
 columns filters by type), `ladder_completed`, `gate_viewed`, `gate_dismissed` and
-`save_prompt_clicked` (the screen of the save block clicked in `provider`). Each row carries the game, version, attempt, assignment, audience
+`save_prompt_clicked` (the screen of the save block clicked in `provider`),
+and `title_shared` — a title a Duel's fight won, shared, by where to, never
+counted as the result's `share_clicked`. Each row carries the game, version, attempt, assignment, audience
 and the user or the visitor's hash — ids and codes, never anything typed.
 An attempt's event carries the attempt's own game and the moment it was
 recorded, never earlier than the attempt's start: `GameMetricsQuery` reads an
@@ -587,6 +589,15 @@ Once the account is banned, limited or deleted, the player's page opens the
 profile's instead. Every played result's provider links go through its
 attempt's address, `/games/{slug}/r/{attempt}/share/{provider}`, so the share
 is counted on the attempt; a guest's still shares the profile's page.
+
+A fight of a Duel won or lost wins the player a title: the profile of the
+fight's set for their matches, shown with the buttons the Duel step chose and
+shared as the title's own page, `/games/{slug}/v{n}/d/{set}/{profile}` — one
+of the version's frozen Duel sets, by its id — its providers through
+`/games/{slug}/v{n}/d/{set}/{profile}/share/{provider}`, counted on the way
+(`GameResultQuery::findDuel()`) as `title_shared`. A preview, or a draft,
+shares straight to the provider. The result and a title say and link their
+shares the same way (`GameShare`).
 
 Content's live preview plays the round on screen before it is saved. Each
 draw of the tab hands the draft to `GamePreviewDrafts`, in the cache for 30

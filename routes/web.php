@@ -70,6 +70,14 @@ Route::middleware(RequireSignInWhileGuestViewingIsOff::class)->group(function ()
             ->where(['slug' => '[a-z0-9-]+', 'attempt' => '[0-9A-Za-z]{26}'])
             ->middleware('throttle:30,1')
             ->name('games.player-share');
+        // A title won in a Duel's fight: a profile of the set the fight was played on.
+        Route::get('/games/{slug}/v{version}/d/{set}/{profile}', [GameResultController::class, 'duel'])
+            ->where(['slug' => '[a-z0-9-]+', 'version' => '[0-9]+', 'set' => '[0-9]+', 'profile' => '[a-z0-9-]+'])
+            ->name('games.duel-result');
+        Route::get('/games/{slug}/v{version}/d/{set}/{profile}/share/{provider}', [ShareGameResultController::class, 'duel'])
+            ->where(['slug' => '[a-z0-9-]+', 'version' => '[0-9]+', 'set' => '[0-9]+', 'profile' => '[a-z0-9-]+'])
+            ->middleware('throttle:30,1')
+            ->name('games.duel-share');
     });
 });
 
