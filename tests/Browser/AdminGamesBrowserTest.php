@@ -107,6 +107,9 @@ it('fills a round’s option from the post picker and saves it', function () {
     // The live preview plays the round before it is saved: at 1440, beside the sets and rounds, it opens over the page.
     $page->click('.rg-admin-games__live-open');
     waitForScript($page, "!! document.querySelector('[data-testid=\"game-live-preview\"]')?.contentDocument?.querySelector('[data-testid=\"game-option-0\"]')", true, 10.0);
+    // Closed again, so the top bar it covers takes the click.
+    $page->click('.rg-admin-games__live-close');
+    waitForScript($page, "getComputedStyle(document.querySelector('.rg-admin-games__pane--live')).display === 'none'", true, 10.0);
     $page->click('.rg-admin-topbar__editor .rg-admin-button--primary');
     waitForScript($page, '! (window.Alpine?.store("adminEditor")?.changes > 0)', true, 10.0);
 
