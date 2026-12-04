@@ -8670,6 +8670,15 @@ function expectLivewireModelNotFound(string $component, array $parameters): void
     }
 }
 
+/** A rendered page as a DOM document, its markup read as UTF-8 and its errors ignored. */
+function pageDocument(string $html): DOMDocument
+{
+    $document = new DOMDocument;
+    @$document->loadHTML('<?xml encoding="UTF-8">'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+
+    return $document;
+}
+
 /**
  * The sign-in screen's first step in a browser: the email typed, Continue
  * pressed, and the screen on the step the email needs — `password`,

@@ -56,7 +56,8 @@ it('reopens the modal in the reset-link state when the address has no account', 
         ->and($xpath->evaluate('string(.//input[@id="modal-forgot-password-email"]/@value)', $modal))->toBe('nobody@example.com')
         // The login form of the same dialog shares the field name, not the error.
         ->and($xpath->evaluate('string(.//*[@data-testid="auth-modal-sign-in-panel"])', $modal))->not->toContain(trans('passwords.user'))
-        ->and($xpath->evaluate('string(.//input[@id="modal-login-email"]/@value)', $modal))->toBe('');
+        ->and($xpath->evaluate('string(.//input[@data-testid="auth-modal-login-email"]/@value)', $modal))->toBe('')
+        ->and($xpath->evaluate('string(.//*[@data-testid="modal-email-first"]/@x-data)', $modal))->toContain("email: ''");
 });
 
 it('keeps the errors of a failed modal request in the bag of the modal', function (string $email, string $messageKey) {

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Http\Requests\Auth\Concerns\NormalizesEmail;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -11,6 +12,11 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class EmailSignInRequest extends FormRequest
 {
+    use NormalizesEmail;
+
+    /** Marks the email step's own form, so a refusal of it posted without a script comes back on that step. */
+    public const STEP_FIELD = '_email_step';
+
     public function authorize(): bool
     {
         return true;
@@ -22,14 +28,5 @@ class EmailSignInRequest extends FormRequest
         return [
             'email' => ['required', 'string', 'email', 'max:255'],
         ];
-    }
-
-    protected function prepareForValidation(): void
-    {
-        $email = $this->input('email');
-
-        if (is_string($email)) {
-            $this->merge(['email' => mb_strtolower(trim($email))]);
-        }
     }
 }

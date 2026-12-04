@@ -2,17 +2,12 @@
 
 use App\Models\SocialAccount;
 use App\Models\User;
-use Illuminate\Support\Facades\RateLimiter;
 
 /*
  * The sign-in screen's first question: after this email, the password, the
  * rest of a new account, or the provider the account signs in with — asked
  * of guests only, and only so often.
  */
-
-beforeEach(function () {
-    RateLimiter::clear('email-sign-in');
-});
 
 it('asks for the rest of a new account when no account has the email', function () {
     $this->postJson(route('auth.email'), ['email' => 'nobody@example.test'])
@@ -60,6 +55,33 @@ it('answers only guests', function () {
     $this->actingAs(User::factory()->create())
         ->postJson(route('auth.email'), ['email' => 'nobody@example.test'])
         ->assertRedirect();
+});
+
+it('goes back to the page on the step the email needs when posted as a form, without a script', function (string $email, string $mode) {
+    User::factory()->create(['email' => 'known@example.test']);
+
+    $this->from('/register')->post(route('auth.email'), ['email' => $email, '_email_step' => '1'])
+        ->assertRedirect('/register')
+        ->assertSessionHasInput('email', mb_strtolower($email))
+        ->assertSessionHasInput('_auth_mode', $mode);
+
+    $xpath = new DOMXPath(pageDocument($this->get('/register')->assertOk()->getContent()));
+
+    expect($xpath->evaluate('string(//*[@data-testid="page-email-first"]/@data-email-first-step)'))->toBe($mode === 'login' ? 'password' : 'register');
+})->with([
+    'an account' => ['Known@Example.test', 'login'],
+    'no account' => ['new@example.test', 'register'],
+]);
+
+it('brings a refused address posted as a form back on the email step, with the reason', function () {
+    $this->from('/login')->post(route('auth.email'), ['email' => 'not-an-email', '_email_step' => '1'])
+        ->assertRedirect('/login');
+
+    // Followed straight away, the way a browser does: reading the session's errors in between would consume them.
+    $xpath = new DOMXPath(pageDocument($this->get('/login')->assertOk()->getContent()));
+
+    expect($xpath->evaluate('string(//*[@data-testid="page-email-first"]/@data-email-first-step)'))->toBe('email')
+        ->and($xpath->evaluate('string(//*[@data-email-first-panel="email"])'))->toContain(trans('validation.email', ['attribute' => 'email']));
 });
 
 it('answers a client only ten times a minute', function () {

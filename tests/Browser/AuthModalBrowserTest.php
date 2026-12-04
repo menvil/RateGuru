@@ -7,6 +7,7 @@ use App\Models\PostVote;
 use App\Models\ProjectSettings;
 use App\Models\RatingGroup;
 use App\Models\RatingVote;
+use App\Models\SocialAccount;
 use App\Models\User;
 use Database\Seeders\DefaultRatingConfigurationSeeder;
 use Illuminate\Auth\Events\Registered;
@@ -118,6 +119,20 @@ it('asks for a reset link in the same dialog and goes back to the password', fun
         ->assertScript('window.__rgSameDocument', 'yes');
 
     waitForScript($page, 'document.activeElement.id', 'modal-login-password');
+});
+
+it('names the provider an account without a password signs in with, and offers to set a password', function () {
+    $user = User::factory()->create(['email' => 'social.only@rateguru.test', 'password' => null]);
+    SocialAccount::factory()->google()->for($user)->create();
+
+    $page = visit(route('feed'))->click('[data-testid="header-login-link"]');
+
+    continueWithEmail($page, 'social.only@rateguru.test', 'provider')
+        ->assertSeeIn('[data-testid="modal-email-first-provider"]', 'This email signs in with Google.')
+        ->assertMissing('[data-testid="auth-modal-login-form"]')
+        ->assertMissing('[data-testid="auth-modal-register-form"]');
+
+    waitForScript($page, 'document.activeElement.dataset.testid', 'modal-email-first-set-password');
 });
 
 it('puts the focus in the first field of each step', function () {

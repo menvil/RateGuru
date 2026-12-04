@@ -10,6 +10,8 @@ window.rgAuthModal = function ({ open = false, mode = 'login' } = {}) {
     return {
         open: Boolean(open),
         mode: normalize(mode),
+        // The state the dialog was opened in: the email step is named for it again when the person goes back to it.
+        opened: normalize(mode),
         // What opened the dialog (App\Enums\AuthTrigger), kept while it stays open: a switch between its states inside
         // it names no opener of its own. The tracker keeps the first opener of a visit.
         trigger: 'other',
@@ -29,6 +31,8 @@ window.rgAuthModal = function ({ open = false, mode = 'login' } = {}) {
         show(detail) {
             this.trigger = detail?.trigger ?? (this.open ? this.trigger : 'other');
             this.mode = normalize(detail?.mode);
+            this.opened = this.mode;
+            this.nameForStep(this.step());
             this.syncReturnPath();
             this.open = true;
             this.focusFirstField();
@@ -43,14 +47,22 @@ window.rgAuthModal = function ({ open = false, mode = 'login' } = {}) {
                 return;
             }
 
-            if (step === 'password' || step === 'register') {
-                this.mode = step === 'password' ? 'login' : 'register';
-            }
+            this.nameForStep(step);
 
             if (step === 'register') {
                 this.tellTraffic(step);
                 this.showChallenge(step);
             }
+        },
+
+        // The sign-in screen's title follows the step it is on: Log in for a password, Create account for a new one,
+        // and for the email the state the dialog was opened in. The reset-link request keeps its own.
+        nameForStep(step) {
+            if (this.mode === 'forgot-password') {
+                return;
+            }
+
+            this.mode = step === 'password' ? 'login' : (step === 'register' ? 'register' : this.opened);
         },
 
         // The sign-in screen's step on show: the email, or the one a failed submission came back on.

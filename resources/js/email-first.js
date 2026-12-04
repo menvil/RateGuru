@@ -35,6 +35,13 @@ window.rgAskEmailStep = async function (form, email, messages) {
         throw new Error(messages.tooMany);
     }
 
+    // The page outlived its session: a fresh one carries a token that works, as a reload of the page would.
+    if (response.status === 419) {
+        window.location.reload();
+
+        throw new Error(messages.failed);
+    }
+
     const body = response.ok ? await response.json().catch(() => null) : null;
 
     if (! body || ! ['password', 'register', 'provider'].includes(body.step)) {
@@ -166,6 +173,7 @@ window.rgGameSignIn = function ({ preview = false, screen = null, messages = {} 
             this.error = '';
 
             if (preview) {
+                this.counted();
                 this.toDetails();
 
                 return;
@@ -177,12 +185,16 @@ window.rgGameSignIn = function ({ preview = false, screen = null, messages = {} 
                 const answer = await window.rgAskEmailStep(form, this.email, messages);
 
                 this.providers = answer.providers;
+                // An email sent counts as signing up begun with it, whatever it turns out to need, as it always has.
+                this.counted();
 
                 if (answer.step === 'register') {
                     this.toDetails();
                 } else {
                     this.step = answer.step;
-                    this.$nextTick(() => window.rgFocusWhenShown(this.$refs.secret));
+                    this.$nextTick(() => window.rgFocusWhenShown(answer.step === 'password'
+                        ? this.$refs.secret
+                        : this.$root.querySelector('[data-testid="game-signin-provider"] [data-signin-focus]')));
                 }
             } catch (failure) {
                 this.error = failure.message;
@@ -191,9 +203,12 @@ window.rgGameSignIn = function ({ preview = false, screen = null, messages = {} 
             }
         },
 
+        counted() {
+            this.$wire.signUpStarted('email', ...(screen ? [screen] : []));
+        },
+
         toDetails() {
             this.step = 'details';
-            this.$wire.signUpStarted('email', ...(screen ? [screen] : []));
             this.$nextTick(() => window.rgFocusWhenShown(this.$refs.name));
         },
 

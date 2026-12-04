@@ -15,7 +15,9 @@
 --}}
 @use('App\Enums\AuthModalMode')
 @use('App\Enums\SocialProvider')
+@use('App\Http\Requests\Auth\EmailSignInRequest')
 @use('App\Support\Auth\AuthSurfaceContext')
+@use('Illuminate\Support\ViewErrorBag')
 
 @props([
     'surface' => 'page',
@@ -26,18 +28,21 @@
 @php
     $isModal = $surface === AuthSurfaceContext::MODAL;
     $prefix = $isModal ? 'modal' : 'page';
-    // The form that failed names itself; one drawn before it did is known by its fields.
-    $failed = ! $active ? null : (AuthModalMode::tryFrom((string) old(AuthSurfaceContext::MODE_FIELD)) ?? match (true) {
+    // The form that failed names itself; one drawn before it did is known by its fields. The email
+    // step's own failure (an address it refused, without a script) comes back on the email step.
+    $emailStepFailed = $active && old(EmailSignInRequest::STEP_FIELD) !== null;
+    $failed = ! $active || $emailStepFailed ? null : (AuthModalMode::tryFrom((string) old(AuthSurfaceContext::MODE_FIELD)) ?? match (true) {
         old('name') !== null => AuthModalMode::Register,
         old('email') !== null => AuthModalMode::Login,
         default => null,
     });
+    $emailStepErrors = $emailStepFailed ? ($errors ?? new ViewErrorBag)->getBag($isModal ? AuthSurfaceContext::ERROR_BAG : 'default')->get('email') : [];
     $step = match ($failed) {
         AuthModalMode::Login => 'password',
         AuthModalMode::Register => 'register',
         default => 'email',
     };
-    $email = $failed !== null ? (string) old('email', '') : '';
+    $email = $failed !== null || $emailStepFailed ? (string) old('email', '') : '';
     $setPasswordClasses = 'cursor-pointer rounded-sm font-semibold text-rg-accent2 underline hover:text-rg-text focus:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent';
     $messages = [
         'failed' => __('auth.email_first.failed'),
@@ -65,6 +70,8 @@
         data-testid="{{ $prefix }}-email-step"
     >
         @csrf
+        {{-- Names this step's own submission, posted without a script, so a refusal comes back here. --}}
+        <input type="hidden" name="{{ EmailSignInRequest::STEP_FIELD }}" value="1">
         <x-input-label :for="$prefix.'-email-first'" :value="__('auth.fields.email')" />
         <x-text-input
             :id="$prefix.'-email-first'"
@@ -74,10 +81,12 @@
             type="email"
             name="email"
             x-model="email"
+            x-bind:readonly="checking"
             required
             :autofocus="! $isModal && $step === 'email'"
             autocomplete="username"
         />
+        <x-input-error :messages="$emailStepErrors" class="mt-2" x-show="error === ''" />
         <p class="mt-2 text-sm text-rg-danger" role="alert" x-show="error !== ''" x-text="error" style="display: none" data-testid="{{ $prefix }}-email-first-error"></p>
         <x-primary-button class="mt-6 w-full" x-bind:disabled="checking" data-testid="{{ $prefix }}-email-first-continue">
             {{ __('auth.email_first.continue') }}
@@ -86,7 +95,7 @@
 
     {{-- The email the step is for, and the way back to it. --}}
     <p class="mb-4 flex flex-wrap items-center gap-x-2 text-sm text-rg-text2" x-show="step !== 'email'" @style(['display: none' => $step === 'email'])>
-        <span class="min-w-0 break-all font-semibold text-rg-text" x-text="email" data-testid="{{ $prefix }}-email-first-shown">{{ $email }}</span>
+        <span class="min-w-0 break-all font-semibold text-rg-text" dir="ltr" x-text="email" data-testid="{{ $prefix }}-email-first-shown">{{ $email }}</span>
         <button
             type="button"
             class="cursor-pointer rounded-md font-semibold text-rg-accent2 hover:text-rg-text focus:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
@@ -96,14 +105,14 @@
     </p>
 
     <div x-show="step === 'password'" @style(['display: none' => $step !== 'password']) data-email-first-panel="password">
-        <x-auth.login-form :surface="$surface" :return-to="$returnTo" :active="$failed === AuthModalMode::Login" email-first />
+        <x-auth.login-form :surface="$surface" :return-to="$returnTo" :active="$failed === AuthModalMode::Login" />
     </div>
 
     <div x-show="step === 'register'" @style(['display: none' => $step !== 'register']) data-email-first-panel="register">
-        <x-auth.register-form :surface="$surface" :return-to="$returnTo" :active="$failed === AuthModalMode::Register" email-first />
+        <x-auth.register-form :surface="$surface" :return-to="$returnTo" :active="$failed === AuthModalMode::Register" />
     </div>
 
-    <div class="space-y-3 text-sm text-rg-text2" x-show="step === 'provider'" style="display: none" data-testid="{{ $prefix }}-email-first-provider">
+    <div class="space-y-3 text-sm text-rg-text2" x-show="step === 'provider'" style="display: none" data-email-first-panel="provider" data-testid="{{ $prefix }}-email-first-provider">
         <template x-for="provider in providers" x-bind:key="provider.value">
             <p x-text="providerLine(provider)"></p>
         </template>
@@ -113,10 +122,11 @@
                     type="button"
                     class="{{ $setPasswordClasses }}"
                     x-on:click="$dispatch('open-auth-modal', { mode: '{{ AuthModalMode::ForgotPassword->value }}' })"
+                    data-auth-initial-focus
                     data-testid="{{ $prefix }}-email-first-set-password"
                 >{{ __('auth.social.unavailable_set_password') }}</button>
             @else
-                <a class="{{ $setPasswordClasses }}" href="{{ route('password.request') }}" data-testid="{{ $prefix }}-email-first-set-password">{{ __('auth.social.unavailable_set_password') }}</a>
+                <a class="{{ $setPasswordClasses }}" href="{{ route('password.request') }}" data-auth-initial-focus data-testid="{{ $prefix }}-email-first-set-password">{{ __('auth.social.unavailable_set_password') }}</a>
             @endif
         </p>
     </div>

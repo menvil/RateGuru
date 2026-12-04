@@ -23,14 +23,6 @@ function testIdsIn(DOMNode $node): array
     return $ids;
 }
 
-function pageDocument(string $html): DOMDocument
-{
-    $document = new DOMDocument;
-    @$document->loadHTML('<?xml encoding="UTF-8">'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
-
-    return $document;
-}
-
 it('renders the modal exactly once for a guest, closed, in login mode', function (string $page) {
     Post::factory()->published()->create();
 
@@ -326,7 +318,8 @@ it('does not open because some other form on the page has errors', function () {
     expect($html)->toContain(trans('validation.email', ['attribute' => 'email']))
         ->and($modal->getAttribute('data-auth-modal-open'))->toBe('false')
         ->and($modal->textContent)->not->toContain(trans('validation.email', ['attribute' => 'email']))
-        ->and((new DOMXPath($modal->ownerDocument))->evaluate('string(.//input[@id="modal-login-email"]/@value)', $modal))->toBe('');
+        ->and((new DOMXPath($modal->ownerDocument))->evaluate('string(.//input[@data-testid="auth-modal-login-email"]/@value)', $modal))->toBe('')
+        ->and((new DOMXPath($modal->ownerDocument))->evaluate('string(.//*[@data-testid="modal-email-first"]/@x-data)', $modal))->toContain("email: ''");
 });
 
 it('keeps an authentication error out of the other forms of the page', function () {

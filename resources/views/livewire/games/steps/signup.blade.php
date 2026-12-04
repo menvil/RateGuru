@@ -127,7 +127,7 @@
         <div class="rg-game__signup-mail" x-show="mail" @style(['display: none' => ! $mail])>
             <label class="rg-game__field">
                 <span class="rg-game__field-label">{{ __('auth.fields.email') }}</span>
-                <input type="email" name="email" class="rg-game__input" autocomplete="email" x-bind:required="mail" @required(! $compact) x-model="email" x-ref="email" data-testid="game-signup-email">
+                <input type="email" name="email" class="rg-game__input" autocomplete="email" x-bind:required="mail" @required(! $compact) x-model="email" x-ref="email" x-bind:readonly="checking" data-testid="game-signup-email">
             </label>
             @unless ($failedLogin)
                 @foreach ($bag->get('email') as $message)
@@ -152,7 +152,7 @@
     <div class="rg-game__signup-step" x-show="step === 'details'" @style(['display: none' => $step !== 'details'])>
         <p class="rg-game__signup-title">{{ __('games.play.signup_almost') }}</p>
         <p class="rg-game__signup-as">
-            <span x-text="email">{{ $failed ? old('email') : '' }}</span> ·
+            <span dir="ltr" x-text="email">{{ $failed ? old('email') : '' }}</span> ·
             <button type="button" class="rg-game__link" x-on:click="back()" data-testid="game-signup-change">{{ __('games.play.signup_change') }}</button>
         </p>
         <label class="rg-game__field">
@@ -192,7 +192,7 @@
     <div class="rg-game__signup-step" x-show="step === 'password'" @style(['display: none' => $step !== 'password']) data-testid="game-signin">
         <p class="rg-game__signup-title">{{ __('games.play.welcome_back') }}</p>
         <p class="rg-game__signup-as">
-            <span x-text="email">{{ $failedLogin ? old('email') : '' }}</span> ·
+            <span dir="ltr" x-text="email">{{ $failedLogin ? old('email') : '' }}</span> ·
             <button type="button" class="rg-game__link" x-on:click="back()" data-testid="game-signin-change">{{ __('games.play.signup_change') }}</button>
         </p>
         <div class="rg-game__field">
@@ -216,7 +216,7 @@
     {{-- The email's account was made through Google or Facebook and has no password: that provider, or a password to set. --}}
     <div class="rg-game__signup-step" x-show="step === 'provider'" style="display: none" data-testid="game-signin-provider">
         <p class="rg-game__signup-as">
-            <span x-text="email"></span> ·
+            <span dir="ltr" x-text="email"></span> ·
             <button type="button" class="rg-game__link" x-on:click="back()">{{ __('games.play.signup_change') }}</button>
         </p>
         @foreach ($signup['providers'] as $provider)
@@ -229,7 +229,7 @@
             <p class="rg-game__lead" x-text="switchedOff(provider.value)"></p>
         </template>
         <p class="rg-game__signup-login">
-            <button type="button" class="rg-game__link" x-on:click="$dispatch('open-auth-modal', { mode: @js(AuthModalMode::ForgotPassword->value) })" data-testid="game-signin-set-password">{{ __('auth.social.unavailable_set_password') }}</button>
+            <button type="button" class="rg-game__link" x-on:click="$dispatch('open-auth-modal', { mode: @js(AuthModalMode::ForgotPassword->value) })" data-signin-focus data-testid="game-signin-set-password">{{ __('auth.social.unavailable_set_password') }}</button>
         </p>
     </div>
 </form>

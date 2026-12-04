@@ -200,8 +200,9 @@ it('logs a returning player in from the result: the email first, then their pass
     $page->click('[data-testid="game-signin-submit"]');
     waitForScript($page, "!! document.querySelector('[data-testid=\"game-step-full_result\"]') && ! document.querySelector('[data-testid=\"game-signup\"]')", true, 15.0);
 
+    // The email sent counts as signing up begun with it, whatever it turned out to need.
     expect(GameAttempt::query()->sole()->user_id)->toBe($user->id)
-        ->and(GameEvent::query()->where('type', GameEventType::RegistrationCtaClicked)->exists())->toBeFalse();
+        ->and(GameEvent::query()->where('type', GameEventType::RegistrationCtaClicked)->pluck('provider')->all())->toBe(['email']);
     $page->assertSeeIn('[data-testid="game-byline"]', '@returning');
     $page->assertNoJavaScriptErrors();
 });
