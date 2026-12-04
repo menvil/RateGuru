@@ -1385,6 +1385,11 @@ select:disabled {
         color: var(--rg-text-2);
     }
 
+    /* What continuing with Google or Facebook confirms, under their buttons: centred, as on the site's sign-up. */
+    .rg-game__signup-terms {
+        text-align: center;
+    }
+
     .rg-game__consent-text .rg-game__link {
         display: inline;
         min-height: 0;

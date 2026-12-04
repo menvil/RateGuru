@@ -89,7 +89,7 @@
             </button>
         @endif
         @if ($signup['providers'] !== [])
-            <x-auth.social-age-terms class="rg-game__consent-text" link-class="rg-game__link" testid="game-signup-social-age-terms" />
+            <x-auth.social-age-terms class="rg-game__consent-text rg-game__signup-terms" link-class="rg-game__link" testid="game-signup-social-age-terms" />
             @unless ($compact)
                 <p class="rg-game__signup-or" aria-hidden="true" data-testid="game-signup-divider">{{ __('auth.divider') }}</p>
             @endunless
