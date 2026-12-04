@@ -86,7 +86,7 @@ it('fills the language back in for content the project has not changed', functio
     expect($report->filled)->toBeGreaterThan(0)
         ->and($report->skippedCustomized)->toBe(0)
         ->and(ProjectSettings::findOrFail(1)->site_name_translations[$target])->toBe(presetValue('settings.site_name', $target))
-        ->and(ProjectSettings::findOrFail(1)->static_pages['about'][$target]['title'])->toBe(config("static-pages.defaults.about.{$target}.title"))
+        ->and(ProjectSettings::findOrFail(1)->static_pages['about'][$target]['content'])->toBe(config("static-pages.defaults.about.{$target}.content"))
         ->and(Category::query()->where('slug', 'landscape')->sole()->name_translations[$target])->toBe(presetValue('categories.0.name', $target))
         ->and(RatingGroup::query()->where('key', 'photographer_type')->sole()->label_translations[$target])->toBe(presetValue('rating_groups.0.label', $target))
         ->and(RatingGroup::query()->where('key', 'photographer_type')->sole()->description_translations[$target])->toBe(presetValue('rating_groups.0.description', $target))
@@ -235,40 +235,58 @@ it('fills a static page the project saved but did not rewrite, and skips one it 
     $report = backfill();
     $stored = ProjectSettings::findOrFail(1)->static_pages;
 
-    expect($stored['about'][$this->target]['title'])->toBe(config("static-pages.defaults.about.{$this->target}.title"))
+    expect($stored['about'][$this->target]['content'])->toBe(config("static-pages.defaults.about.{$this->target}.content"))
         ->and($stored['terms'][$this->target] ?? [])->not->toHaveKey('content')
         ->and($report->skippedCustomized)->toBe(1);
 });
 
 it('never updates static page text it filled when a later release ships a different one', function () {
     backfill();
-    $filled = config("static-pages.defaults.about.{$this->target}.title");
+    $filled = config("static-pages.defaults.about.{$this->target}.content");
 
-    config(["static-pages.defaults.about.{$this->target}.title" => 'A better title in a later release']);
+    config(["static-pages.defaults.about.{$this->target}.content" => 'A better text in a later release']);
     $report = backfill();
 
-    expect(ProjectSettings::findOrFail(1)->static_pages['about'][$this->target]['title'])->toBe($filled)
+    expect(ProjectSettings::findOrFail(1)->static_pages['about'][$this->target]['content'])->toBe($filled)
         ->and($report->filled)->toBe(0);
 });
 
 it('creates a built-in page a release adds, in every language the repository ships, once', function () {
     config(['static-pages.defaults.imprint' => [
-        'en' => ['title' => 'Imprint', 'content' => 'Who runs this site.'],
-        $this->target => ['title' => 'Imprint in another language', 'content' => 'Who runs this site, translated.'],
+        'en' => ['content' => 'Who runs this site.'],
+        $this->target => ['content' => 'Who runs this site, translated.'],
     ]]);
 
     backfill();
     $created = ProjectSettings::findOrFail(1)->static_pages['imprint'];
 
-    expect($created['en'])->toBe(['title' => 'Imprint', 'content' => 'Who runs this site.'])
-        ->and($created[$this->target])->toBe(['title' => 'Imprint in another language', 'content' => 'Who runs this site, translated.']);
+    expect($created['en'])->toBe(['content' => 'Who runs this site.'])
+        ->and($created[$this->target])->toBe(['content' => 'Who runs this site, translated.']);
 
     // From then on the page is the project's: a later release changes nothing.
-    config(['static-pages.defaults.imprint.en.title' => 'Legal notice']);
+    config(['static-pages.defaults.imprint.en.content' => 'Who runs this site now.']);
     $after = storedTranslations();
 
     expect(backfill()->filled)->toBe(0)
         ->and(storedTranslations())->toBe($after);
+});
+
+it('fills no page title, and leaves one a project stored before titles were application text as it is', function () {
+    // Even a repository that still shipped a translated title would lend none: a title is not the project's.
+    config([
+        'static-pages.defaults.about.en.title' => 'About us',
+        "static-pages.defaults.about.{$this->target}.title" => 'A translated title',
+    ]);
+    $pages = ProjectSettings::findOrFail(1)->static_pages;
+    $pages['about']['en']['title'] = 'About us';
+    ProjectSettings::query()->update(['static_pages' => json_encode($pages)]);
+
+    backfill();
+    $stored = ProjectSettings::findOrFail(1)->static_pages;
+
+    expect($stored['about']['en']['title'])->toBe('About us')
+        ->and($stored['about'][$this->target])->not->toHaveKey('title')
+        ->and($stored['privacy']['en'])->not->toHaveKey('title');
 });
 
 it('creates every page for a row that has none', function () {

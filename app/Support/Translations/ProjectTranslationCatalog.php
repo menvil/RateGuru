@@ -27,11 +27,12 @@ use InvalidArgumentException;
  * The one list of this project's translatable content, and where each piece
  * of it lives.
  *
- * Listed: the translatable project settings; every built-in static page;
- * active categories; active rating groups; active, unarchived options of
- * active groups; every tag — what a visitor can see — and the content of every
- * game that is not archived: its title and description, the rounds, options
- * and results of its unarchived content sets, and the steps of its unarchived
+ * Listed: the translatable project settings; the content of every built-in
+ * static page, whose title is application text (`ui.page_titles`); active
+ * categories; active rating groups; active, unarchived options of active
+ * groups; every tag — what a visitor can see — and the content of every game
+ * that is not archived: its title and description, the rounds, options and
+ * results of its unarchived content sets, and the steps of its unarchived
  * flows. A game is listed from its first draft, so it can be translated before
  * it is published; players read a game from its published version, which
  * keeps the translations it was published with. Inactive and archived content
@@ -72,7 +73,6 @@ final class ProjectTranslationCatalog
             'feed_title' => [120, false],
         ],
         'static_pages' => [
-            'title' => [160, false],
             'content' => [20000, true],
         ],
         'categories' => [
@@ -574,7 +574,8 @@ final class ProjectTranslationCatalog
 
     /**
      * The built-in pages as the project stores them. Which pages there are is
-     * the application's (config keys); what they say is the database's.
+     * the application's (config keys), and so is their title (`ui.page_titles`),
+     * translated with the release; what they say is the database's.
      *
      * @return list<ProjectTranslationUnit>
      */
@@ -598,7 +599,7 @@ final class ProjectTranslationCatalog
                     $field,
                     is_array($localized[self::REFERENCE] ?? null) ? ($localized[self::REFERENCE][$field] ?? null) : null,
                     array_map(fn (mixed $texts): mixed => is_array($texts) ? ($texts[$field] ?? null) : null, $localized),
-                    $field === 'title' ? "The title of the {$name} page." : "The text of the {$name} page.",
+                    "The text of the {$name} page.",
                 );
             }
         }

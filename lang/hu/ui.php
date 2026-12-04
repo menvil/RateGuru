@@ -46,6 +46,15 @@ return [
         'profile' => 'Profil',
         'log_out' => 'Kijelentkezés',
     ],
+    'page_titles' => [
+        'about' => 'Rólunk',
+        'privacy' => 'Adatvédelmi irányelvek',
+        'cookies' => 'Sütik',
+        'terms' => 'Felhasználási feltételek',
+        'guidelines' => 'Közösségi irányelvek',
+        'copyright' => 'Szerzői jog',
+        'contact' => 'Kapcsolat',
+    ],
     'contact' => [
         'name' => 'Név',
         'email' => 'E-mail-cím',

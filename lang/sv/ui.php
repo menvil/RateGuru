@@ -46,6 +46,15 @@ return [
         'profile' => 'Profil',
         'log_out' => 'Logga ut',
     ],
+    'page_titles' => [
+        'about' => 'Om oss',
+        'privacy' => 'Integritetspolicy',
+        'cookies' => 'Kakor',
+        'terms' => 'Användarvillkor',
+        'guidelines' => 'Communityriktlinjer',
+        'copyright' => 'Upphovsrätt',
+        'contact' => 'Kontakt',
+    ],
     'contact' => [
         'name' => 'Namn',
         'email' => 'E-post',

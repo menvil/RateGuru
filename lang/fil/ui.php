@@ -46,6 +46,15 @@ return [
         'profile' => 'Profile',
         'log_out' => 'Mag-log out',
     ],
+    'page_titles' => [
+        'about' => 'Tungkol sa Amin',
+        'privacy' => 'Patakaran sa Privacy',
+        'cookies' => 'Cookies',
+        'terms' => 'Mga Tuntunin ng Paggamit',
+        'guidelines' => 'Mga Alituntunin ng Komunidad',
+        'copyright' => 'Copyright',
+        'contact' => 'Makipag-ugnayan',
+    ],
     'contact' => [
         'name' => 'Pangalan',
         'email' => 'Email',

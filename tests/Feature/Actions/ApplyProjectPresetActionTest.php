@@ -237,7 +237,7 @@ it('gives a new installation a copy of every static page in every language the r
 
 it('leaves the static pages of an existing project as they are when a preset is forced over it', function () {
     $pages = config('static-pages.defaults');
-    $pages['about']['en']['title'] = 'About us, as the project wrote it';
+    $pages['about']['en']['content'] = 'About us, as the project wrote it.';
     ProjectSettings::factory()->create(['static_pages' => $pages]);
 
     app(ApplyProjectPresetAction::class)->handle('nature', force: true);

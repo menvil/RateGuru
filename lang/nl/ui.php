@@ -46,6 +46,15 @@ return [
         'profile' => 'Profiel',
         'log_out' => 'Uitloggen',
     ],
+    'page_titles' => [
+        'about' => 'Over ons',
+        'privacy' => 'Privacybeleid',
+        'cookies' => 'Cookies',
+        'terms' => 'Gebruiksvoorwaarden',
+        'guidelines' => 'Communityrichtlijnen',
+        'copyright' => 'Auteursrecht',
+        'contact' => 'Contact',
+    ],
     'contact' => [
         'name' => 'Naam',
         'email' => 'E-mail',

@@ -46,6 +46,15 @@ return [
         'profile' => 'Profil',
         'log_out' => 'Odjavi se',
     ],
+    'page_titles' => [
+        'about' => 'O nama',
+        'privacy' => 'Politika privatnosti',
+        'cookies' => 'Kolačići',
+        'terms' => 'Uslovi korišćenja',
+        'guidelines' => 'Smjernice zajednice',
+        'copyright' => 'Autorska prava',
+        'contact' => 'Kontakt',
+    ],
     'contact' => [
         'name' => 'Ime',
         'email' => 'E-mail',

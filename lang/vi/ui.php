@@ -46,6 +46,15 @@ return [
         'profile' => 'Hồ sơ',
         'log_out' => 'Đăng xuất',
     ],
+    'page_titles' => [
+        'about' => 'Giới thiệu',
+        'privacy' => 'Chính sách quyền riêng tư',
+        'cookies' => 'Cookie',
+        'terms' => 'Điều khoản sử dụng',
+        'guidelines' => 'Nguyên tắc cộng đồng',
+        'copyright' => 'Bản quyền',
+        'contact' => 'Liên hệ',
+    ],
     'contact' => [
         'name' => 'Tên',
         'email' => 'Địa chỉ email',

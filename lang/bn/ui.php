@@ -46,6 +46,15 @@ return [
         'profile' => 'প্রোফাইল',
         'log_out' => 'লগ আউট',
     ],
+    'page_titles' => [
+        'about' => 'আমাদের সম্পর্কে',
+        'privacy' => 'গোপনীয়তা নীতি',
+        'cookies' => 'কুকি',
+        'terms' => 'ব্যবহারের শর্তাবলি',
+        'guidelines' => 'কমিউনিটি নির্দেশিকা',
+        'copyright' => 'কপিরাইট',
+        'contact' => 'যোগাযোগ',
+    ],
     'contact' => [
         'name' => 'নাম',
         'email' => 'ইমেইল',

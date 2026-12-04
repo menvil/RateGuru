@@ -114,39 +114,40 @@ it('writes a rating group and a rating option field by field', function () {
         ->and($option->fresh()->label_translations)->toBeNull();
 });
 
-it('writes one field of one language of one static page, leaving the rest of the pages as they were', function () {
+it('writes one language of one static page, leaving the rest of the pages as they were', function () {
     [$target, $other] = twoTranslatedLocales();
     ProjectSettings::query()->update(['static_pages' => json_encode(staticPagesTranslatedInto([$target, $other]))]);
     $before = ProjectSettings::findOrFail(1)->static_pages;
 
-    saveTranslation('static_pages:about:title', $target, 'Новый заголовок');
+    saveTranslation('static_pages:about:content', $target, 'Новый текст');
 
     $after = ProjectSettings::findOrFail(1)->static_pages;
     $expected = $before;
-    $expected['about'][$target]['title'] = 'Новый заголовок';
+    $expected['about'][$target]['content'] = 'Новый текст';
 
     expect($after)->toEqual($expected)
-        ->and($after['about'][$target]['content'])->toBe($before['about'][$target]['content'])
         ->and($after['about'][$other])->toBe($before['about'][$other])
-        ->and($after['about']['en'])->toBe($before['about']['en']);
+        ->and($after['about']['en'])->toBe($before['about']['en'])
+        ->and($after['privacy'][$target])->toBe($before['privacy'][$target]);
 });
 
-it('removes a page language left without a field, and nothing else', function () {
+it('removes a page language left without content, and nothing else', function () {
     [$target, $other] = twoTranslatedLocales();
-    ProjectSettings::query()->update(['static_pages' => json_encode(staticPagesTranslatedInto([$target, $other]))]);
+    $pages = staticPagesTranslatedInto([$target, $other]);
+    // A title stored before titles were application text: never read, and left as it is.
+    $pages['about'][$other]['title'] = 'A title left from before';
+    ProjectSettings::query()->update(['static_pages' => json_encode($pages)]);
     $before = ProjectSettings::findOrFail(1)->static_pages;
 
-    saveTranslation('static_pages:about:title', $target, '');
-
-    expect(ProjectSettings::findOrFail(1)->static_pages['about'][$target])->toBe(['content' => $before['about'][$target]['content']]);
-
     saveTranslation('static_pages:about:content', $target, ' ');
+    saveTranslation('static_pages:about:content', $other, '');
 
     $after = ProjectSettings::findOrFail(1)->static_pages;
     $expected = $before;
-    unset($expected['about'][$target]);
+    unset($expected['about'][$target], $expected['about'][$other]['content']);
 
     expect($after['about'])->not->toHaveKey($target)
+        ->and($after['about'][$other])->toBe(['title' => 'A title left from before'])
         ->and($after)->toEqual($expected);
 });
 
@@ -341,10 +342,10 @@ it('records a project setting and a static page by their unit ids, from the Engl
     $pages = ProjectSettings::findOrFail(1)->static_pages;
 
     saveTranslation('project_settings:site_tagline', $target, 'Оценивайте всё');
-    saveTranslation('static_pages:about:title', $target, 'О нас');
+    saveTranslation('static_pages:about:content', $target, 'Сообщество.');
 
     expect(translationSourceOf('project_settings:site_tagline', $target)['reference'])->toBe(ProjectSettings::findOrFail(1)->site_tagline)
-        ->and(translationSourceOf('static_pages:about:title', $target)['reference'])->toBe($pages['about']['en']['title']);
+        ->and(translationSourceOf('static_pages:about:content', $target)['reference'])->toBe($pages['about']['en']['content']);
 });
 
 it('records the English inside the save\'s own transaction', function () {
@@ -448,7 +449,7 @@ it('removes a translation left behind once the English text is cleared, and refu
 
     expect($group->fresh()->description_translations)->toBe([$other => 'Какъв е?'])
         ->and($removed->translation($target))->toBeNull()
-        ->and(ProjectSettings::findOrFail(1)->static_pages['about'][$target])->toBe(['title' => $pages['about'][$target]['title']]);
+        ->and(ProjectSettings::findOrFail(1)->static_pages['about'])->not->toHaveKey($target);
 
     // New text still needs English to translate.
     expect(refusalOf(fn () => saveTranslation($unit, $other, 'Нов текст')))->toBe('nothing_to_translate: The English text is empty, so there is nothing to translate.')
@@ -476,7 +477,8 @@ it('refuses an id that names nothing the catalog lists now', function (Closure $
     }],
     'an inactive category' => [fn (): string => 'categories:'.Category::factory()->create(['is_active' => false])->id.':name'],
     'an archived option' => [fn (): string => 'rating_options:'.RatingOption::factory()->create(['archived_at' => now()])->id.':label'],
-    'a static page that is not built in' => [fn (): string => 'static_pages:imprint:title'],
+    'a static page that is not built in' => [fn (): string => 'static_pages:imprint:content'],
+    'a static page title, which is application text' => [fn (): string => 'static_pages:about:title'],
 ]);
 
 it('refuses a language that is not installed, English, and anything that is not a language', function (mixed $locale, string $reason) {
