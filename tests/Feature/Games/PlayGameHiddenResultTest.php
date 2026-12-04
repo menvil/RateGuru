@@ -124,8 +124,8 @@ it('takes a guest on to the feed or the post it offers, as a way on, and nowhere
         ->and($attempt->onward_at)->not->toBeNull();
 });
 
-it('follows the step’s own way when asked for a way it does not offer', function () {
-    hideResultFromGuests($this->draft, ['offer_feed' => false]);
+it('sends a guest asking for a way it does not offer to the feed, crediting nothing, never by the step’s own way on', function () {
+    hideResultFromGuests($this->draft, ['offer_feed' => false, 'onward' => 'post']);
     liveGame($this->draft);
 
     playToResult($this->draft['game']->slug)
@@ -133,6 +133,35 @@ it('follows the step’s own way when asked for a way it does not offer', functi
         ->assertRedirect(route('feed'));
 
     expect(GameAttempt::query()->sole()->onward_at)->toBeNull();
+
+    playToResult($this->draft['game']->slug)
+        ->call('leave', 'step')
+        ->assertRedirect(route('feed'));
+
+    expect(GameAttempt::query()->where('onward_at', '!=', null)->exists())->toBeFalse();
+});
+
+it('names no profile in the lock’s own words', function () {
+    hideResultFromGuests($this->draft, [], ['locked_prompt' => 'Sign up to meet your {profile} self']);
+    liveGame($this->draft);
+    $html = playToResult($this->draft['game']->slug)->html();
+
+    // The name reads its own way where it stands, and stands empty.
+    expect($html)->toContain('Sign up to meet your <bdi></bdi> self');
+});
+
+it('keeps the result from the guest on the steps after it too: no profile in their words, nothing to share', function () {
+    replaceFlowSteps($this->draft['flow'], [GameFlowStepType::Landing, GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::Share], settings: [
+        'full_result' => ['guest_result' => 'hidden'],
+    ]);
+    $this->actingAs($this->draft['admin']);
+    $share = GameFlowStep::query()->where('flow_id', $this->draft['flow']->id)->where('type', GameFlowStepType::Share->value)->sole();
+    $share->forceFill(['body' => 'I got {profile} in {game}'])->save();
+
+    Livewire::withQueryParams(['start' => 'step:'.$share->key(), 'visitor' => 'anonymous'])->test(PreviewGame::class, ['game' => $this->draft['game']->id])
+        ->assertSee('data-testid="game-step-share"', false)
+        ->assertSeeHtml('I got <bdi></bdi> in ')
+        ->assertDontSee('data-testid="game-share"', false);
 });
 
 it('sends a guest to the post it offers, credited as the way on to that post', function () {
@@ -188,6 +217,20 @@ it('offers the Duel’s challenge among what it offers when a Duel follows, acce
         ->call('acceptDuel')
         ->assertDontSee('data-result-locked', false)
         ->assertSee('data-testid="game-step-duel"', false);
+});
+
+it('lets a guest into the Duel past the lock only when it offers the challenge', function () {
+    $persona = User::factory()->persona()->create();
+    $set = duelSetAnsweredBy($this->draft, 'Duel A', $persona, 1);
+    addDuelStep($this->draft, "{$persona->id}:{$set->id}");
+    hideResultFromGuests($this->draft, ['offer_duel' => false, 'offer_result' => false]);
+    liveDuelGame($this->draft);
+
+    playToResult($this->draft['game']->slug)
+        ->assertDontSee('data-testid="game-duel-challenge"', false)
+        ->call('acceptDuel')
+        ->assertSee('data-result-locked', false)
+        ->assertDontSee('data-testid="game-step-duel"', false);
 });
 
 it('previews the lock, and the result once Not now is chosen there', function () {

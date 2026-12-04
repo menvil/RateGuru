@@ -55,8 +55,15 @@ final class LeaveGameAction
                 return GameExit::feed();
             }
 
-            // Only a way the step offers, and only the post or the feed: anything else follows the step's own way on.
+            // Only a way the step offers, and only the post or the feed: anything else follows the step's own way on —
+            // though a guest the result is kept from goes nowhere it has not been offered: to the feed, crediting nothing.
             $offer = in_array($offer, [GameResultOffer::Post, GameResultOffer::Feed], true) && in_array($offer, $step->offers(), true) ? $offer : null;
+
+            if ($offer === null && $step->hidesResult() && $visitor->isAnonymous() && $locked->result_revealed_at === null) {
+                $this->events->record(GameEventType::Exit, (int) $game->id, $visitor, attempt: $locked, detail: ['step_type' => 'feed']);
+
+                return GameExit::feed();
+            }
 
             [$exit, $kind, $postId, $milestone] = $this->destination($game, $step, $snapshot, $locked, $visitor, $offer);
             $first = $locked->onward_at === null;

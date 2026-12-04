@@ -96,13 +96,14 @@ final readonly class GamePlayView
         }
 
         $result = $attempt !== null && $attempt->status === GameAttemptStatus::Completed ? self::result($game, $versionId, $snapshot, $attempt, $visitor, $locale, $preview) : null;
-        $shown = self::texts($step, $locale, $result, $title);
+        // Kept from a guest, the result is drawn nowhere from its Full Result on, nor named in any text: the numbers alone stay.
+        $kept = self::resultKept($snapshot, $step, $visitor, $attempt, $revealed);
+        $shown = self::texts($step, $locale, $kept && $result !== null ? [...$result, 'profile' => null] : $result, $title);
         $signup = self::signup($game, $step, $visitor, $snapshot);
         $duel = self::duel($game, $snapshot, $step, $attempt, $visitor, $locale, $reveal, $gateAfter, $preview);
         $canReplay = $preview || $game->status === GameStatus::Live;
         // A guest who has not chosen to see it meets the lock: the result itself is not drawn.
-        $locked = $step->type === GameFlowStepType::FullResult && $step->draft()->hidesResult() && $visitor->isAnonymous()
-            && ! $revealed && $attempt?->result_revealed_at === null
+        $locked = $kept && $step->type === GameFlowStepType::FullResult && $step->draft()->hidesResult()
             ? self::locked($game, $step, $shown, $snapshot, $attempt, $visitor, $preview, $result, $duel, $canReplay)
             : null;
 
@@ -118,7 +119,7 @@ final readonly class GamePlayView
             'shown' => $shown,
             'settings' => $step->settings,
             'round' => $step->type === GameFlowStepType::Game ? self::round($snapshot, $attempt, $reveal, $locale, $shape, $pictures) : null,
-            'result' => $locked === null ? $result : null,
+            'result' => $kept ? null : $result,
             'locked' => $locked,
             'signup' => $signup,
             'duel' => $duel,
@@ -149,7 +150,13 @@ final readonly class GamePlayView
     private static function onward(Game $game, SnapshotStep $step, array $texts, GameVersionSnapshot $snapshot, ?GameAttempt $attempt, GameVisitor $visitor, bool $preview, ?string $offered = null): ?array
     {
         $draft = $step->draft();
-        // A post a hidden result offers a guest is drawn as the way on to a post is, and never opens by itself.
+
+        // A post a hidden result offers a guest is drawn as the way on to a post is, and never opens by itself;
+        // in the site's own words unless the step's way on is that post, whose words it then has.
+        if ($offered !== null && $draft->onward()->value !== $offered) {
+            $texts = [];
+        }
+
         $kind = $offered ?? match (true) {
             $draft->sendsToPage() => 'page',
             $draft->sendsToPost() => 'post',
@@ -206,6 +213,27 @@ final readonly class GamePlayView
             'newTab' => $newTab,
             'href' => $newTab ? app(GameOnwardQuery::class)->externalAddress((string) $draft->setting('url'), $game, $attempt) : null,
         ];
+    }
+
+    /**
+     * Whether the result is kept from this visitor on this step: a guest who
+     * has not chosen to see it, on or after a Full Result that hides it.
+     */
+    private static function resultKept(GameVersionSnapshot $snapshot, SnapshotStep $step, GameVisitor $visitor, ?GameAttempt $attempt, bool $revealed): bool
+    {
+        if (! $visitor->isAnonymous() || $revealed || $attempt?->result_revealed_at !== null) {
+            return false;
+        }
+
+        $at = array_search($step, $snapshot->steps, true);
+
+        foreach ($snapshot->steps as $index => $candidate) {
+            if ($candidate->type === GameFlowStepType::FullResult && $candidate->draft()->hidesResult()) {
+                return is_int($at) && $at >= $index;
+            }
+        }
+
+        return false;
     }
 
     /**

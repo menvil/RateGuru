@@ -4,6 +4,7 @@ namespace App\Actions\Games;
 
 use App\Enums\GameEventType;
 use App\Enums\GameFlowStepType;
+use App\Enums\GameResultOffer;
 use App\Exceptions\Games\CannotPlayGameException;
 use App\Models\GameAttempt;
 use App\Queries\Games\GameFlowVisitorQuery;
@@ -60,12 +61,13 @@ final class MoveGameAttemptAction
                 throw CannotPlayGameException::becauseAccountIsNeeded();
             }
 
-            // The Duel's challenge is one of the things a hidden result offers: accepting it is a way on.
-            if ($current !== null && $current->hidesResult() && $visitor->isAnonymous() && $locked->result_revealed_at === null && ! $acceptDuel) {
+            $next = GameFlowRunner::after($steps, $flowVisitor, $fromKey, intoDuel: $acceptDuel);
+
+            // Past a result kept from a guest only into the Duel it offers: its challenge is one of its ways on.
+            if ($current !== null && $current->hidesResult() && $visitor->isAnonymous() && $locked->result_revealed_at === null
+                && ! ($acceptDuel && in_array(GameResultOffer::Duel, $current->offers(), true) && $next?->type === GameFlowStepType::Duel)) {
                 throw CannotPlayGameException::becauseAccountIsNeeded();
             }
-
-            $next = GameFlowRunner::after($steps, $flowVisitor, $fromKey, intoDuel: $acceptDuel);
 
             $locked->forceFill(['current_step_key' => $next?->key, 'last_activity_at' => now()])->save();
 

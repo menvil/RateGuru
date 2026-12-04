@@ -373,13 +373,6 @@ final class PlayGame extends Component
         }
     }
 
-    /** Leaves the game for the feed or the next game, counted as an exit. */
-    /**
-     * Out of the game: 'step' follows the way out of the step on screen — a
-     * post, a page, the feed, as the flow says — and with $newTab only counts
-     * it, the page having opened it in a tab of its own; 'next' goes to the
-     * next game; anything else, to the feed.
-     */
     /** A guest's Not now on a result hidden until they sign up: the result is theirs on this attempt from now on. */
     public function revealResult(): void
     {
@@ -403,6 +396,13 @@ final class PlayGame extends Component
         $this->redirect(app(LeaveGameAction::class)->handle($game, $this->visitor(), $this->attempt(), $offer)->url);
     }
 
+    /** Leaves the game for the feed or the next game, counted as an exit. */
+    /**
+     * Out of the game: 'step' follows the way out of the step on screen — a
+     * post, a page, the feed, as the flow says — and with $newTab only counts
+     * it, the page having opened it in a tab of its own; 'next' goes to the
+     * next game; anything else, to the feed.
+     */
     public function leave(mixed $to, mixed $newTab = false): void
     {
         $game = $this->game();
