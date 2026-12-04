@@ -138,6 +138,17 @@
                     <x-admin.ui.switch label="Show profile" id="rg-admin-step-profile" :checked="(bool) ($step['settings']['show_profile'] ?? true)" wire:model.live="{{ $path }}.settings.show_profile" />
                     <x-admin.ui.switch label="Share buttons" id="rg-admin-step-share" :checked="(bool) ($step['settings']['share_enabled'] ?? true)" on-hint="A row of ways to share the result, whichever way on." wire:model.live="{{ $path }}.settings.share_enabled" />
                     @include('filament.pages.games.flow.choice', [
+                        'label' => 'Result for anonymous visitors',
+                        'options' => ['shown' => 'Shown, with sign-up beside it', 'hidden' => 'Hidden until they sign up'],
+                        'value' => $step['settings']['guest_result'] ?? 'shown',
+                        'model' => $path.'.settings.guest_result',
+                        'note' => 'Hidden: a lock in the card’s place, Google, Facebook and Continue with email under it, and what you offer meanwhile. Signing up opens the card in place, their name on it. Logged-in players always see their result.',
+                        'testid' => 'game-flow-guest-result',
+                    ])
+                    @if (($step['settings']['guest_result'] ?? 'shown') === 'hidden')
+                        @include('filament.pages.games.flow.hidden-result')
+                    @endif
+                    @include('filament.pages.games.flow.choice', [
                         'label' => 'Way on',
                         'options' => ['next' => 'Sign-up and sharing, then the next step', 'post' => 'Go to a post — one you link to, or one from the game', 'feed' => 'Go to the feed', 'page' => 'Go to a page — a category, a tag, a page of this site or another site'],
                         'value' => $onward,

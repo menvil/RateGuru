@@ -50,6 +50,8 @@ return [
         'signup_change' => 'Değiştir',
         'show_password' => 'Göster',
         'hide_password' => 'Gizle',
+        'locked_ready' => 'Sonucunuz hazır',
+        'locked_more' => 'Şimdi değil mi?',
         'create_account' => 'Hesap oluştur',
         'result_signup_prompt' => 'Sonucunuzun tamamını görmek için ücretsiz bir hesap oluşturun.',
         'result_not_now' => 'Şimdi değil — sonucumu göster',

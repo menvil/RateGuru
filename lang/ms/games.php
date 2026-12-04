@@ -50,6 +50,8 @@ return [
         'signup_change' => 'Tukar',
         'show_password' => 'Tunjuk',
         'hide_password' => 'Sembunyi',
+        'locked_ready' => 'Keputusan anda sudah sedia',
+        'locked_more' => 'Bukan sekarang?',
         'create_account' => 'Cipta akaun',
         'result_signup_prompt' => 'Cipta akaun percuma untuk melihat keputusan penuh anda.',
         'result_not_now' => 'Bukan sekarang — tunjukkan keputusan saya',

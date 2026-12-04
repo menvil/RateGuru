@@ -85,6 +85,10 @@ final class PreviewGame extends Component
     #[Locked]
     public bool $signedUp = false;
 
+    /** A guest of the preview chose to see a result its Full Result hides until they sign up. */
+    #[Locked]
+    public bool $revealed = false;
+
     #[Locked]
     public string $locale = 'en';
 
@@ -243,6 +247,18 @@ final class PreviewGame extends Component
 
     public function signUpStarted(mixed $method, mixed $screen = null): void {}
 
+    /** Not now on a hidden result: the preview shows the result, as a guest's attempt would from then on. */
+    public function revealResult(): void
+    {
+        $this->revealed = true;
+    }
+
+    /** A way on a hidden result offers: a preview sends nobody anywhere. */
+    public function takeOffer(mixed $offer): void
+    {
+        $this->dispatch('toast', message: 'Preview: here the visitor would go on to the '.($offer === 'post' ? 'post' : 'feed').'.');
+    }
+
     public function shared(mixed $provider): void {}
 
     public function replay(): void
@@ -251,6 +267,7 @@ final class PreviewGame extends Component
         $this->reveal = null;
         $this->emailLeft = false;
         $this->signedUp = false;
+        $this->revealed = false;
         $this->stepKey = (string) GameFlowRunner::ofType($this->snapshot()->flowSteps(), GameFlowStepType::Game)?->key;
     }
 
@@ -279,7 +296,7 @@ final class PreviewGame extends Component
         // editor deciding what to do about it, still shows it.
         $view = $this->testLink && app(GameTrafficQuery::class)->unplayableVersionIds([$this->versionId]) !== []
             ? GamePlayView::unavailable($game, 'unavailable')
-            : GamePlayView::of($game, $this->versionId, $snapshot, $this->stepKey, $attempt, $this->reveal, $this->visitor(), $this->locale, null, $hasNext, preview: true, shape: ImageOrientation::tryFrom($this->shape), pictures: $this->chosenPictures());
+            : GamePlayView::of($game, $this->versionId, $snapshot, $this->stepKey, $attempt, $this->reveal, $this->visitor(), $this->locale, null, $hasNext, preview: true, shape: ImageOrientation::tryFrom($this->shape), pictures: $this->chosenPictures(), revealed: $this->revealed);
         $source = $this->versionId > 0 ? 'V'.GameVersion::query()->whereKey($this->versionId)->value('number') : __('games.play.preview_draft');
 
         return view('livewire.games.play-game', ['play' => $view, 'preview' => $source, 'banner' => ! $this->framed])

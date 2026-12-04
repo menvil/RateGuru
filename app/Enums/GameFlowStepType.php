@@ -159,6 +159,10 @@ enum GameFlowStepType: string
                 'secondary_label' => ['label' => 'Way-on title', 'required' => false],
                 'notice' => ['label' => 'Way-on text', 'required' => false],
                 'button_label' => ['label' => 'Way-on button', 'required' => false],
+                // While the result waits for a guest's account (guest_result hidden): its own words, by key.
+                'locked_title' => ['label' => 'Headline without the score', 'required' => false],
+                'locked_prompt' => ['label' => 'Sign-up prompt', 'required' => false],
+                'locked_more' => ['label' => '“Not now?” heading', 'required' => false],
             ],
             self::Duel => [
                 'challenge_title' => ['label' => 'Challenge title', 'required' => false],
@@ -322,6 +326,14 @@ enum GameFlowStepType: string
                 'show_profile' => true,
                 'share_enabled' => true,
                 'signup' => GameSignupMode::Inline->value,
+                // A guest's result: shown, or hidden until they sign up — and what else is offered them then, in this order.
+                'guest_result' => GameGuestResult::Shown->value,
+                'offer_duel' => true,
+                'offer_post' => false,
+                'offer_feed' => false,
+                'offer_replay' => false,
+                'offer_result' => true,
+                'offer_order' => implode(',', GameResultOffer::values()),
                 'onward' => GameOnward::Next->value,
                 'post_target' => GamePostTarget::LastPick->value,
                 'post_id' => null,

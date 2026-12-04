@@ -50,6 +50,8 @@ return [
         'signup_change' => 'Breyta',
         'show_password' => 'Sýna',
         'hide_password' => 'Fela',
+        'locked_ready' => 'Niðurstaðan þín er tilbúin',
+        'locked_more' => 'Ekki núna?',
         'create_account' => 'Stofna aðgang',
         'result_signup_prompt' => 'Stofnaðu ókeypis aðgang til að sjá alla niðurstöðuna.',
         'result_not_now' => 'Ekki núna — sýna niðurstöðuna mína',

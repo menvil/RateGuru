@@ -69,7 +69,19 @@ Prepare and preview a game first; switch games on when it is live.
    and see their result at once. Two versions, one with the result waiting
    and one without, can share the traffic to see which brings more accounts.
    The wait is a step of the flow, not a lock on the result: a player who
-   looks for their result's own page still finds the profile there. With "Show profile" off,
+   looks for their result's own page still finds the profile there.
+
+   Full Result itself can keep the result from anonymous visitors: **Result
+   for anonymous visitors → Hidden until they sign up**. They see the score
+   (or, with Show score off, the step's own line), a lock where the card
+   would be, the sign-up drawn short, and under **Not now?** what you offer
+   meanwhile — the Duel's challenge (only while a Duel follows the step), a
+   post to rate, the feed, Play again — each switched on or off, moved up or
+   down, with its own settings under it, and last **Not now — show my
+   result**, which shows them the result and keeps it theirs on that play.
+   Without it, and with nothing offered, the result waits for an account.
+   Signing up or logging in opens the card in place, their name on it;
+   logged-in players always see their result. With "Show profile" off,
    the result card shows neither the profile's picture nor its icon. Next Game
    is skipped for visitors the chosen game gives no version to. A flow may end
    on Share, which then offers the way to the feed.

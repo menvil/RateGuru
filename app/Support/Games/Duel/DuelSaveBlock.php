@@ -40,6 +40,11 @@ final class DuelSaveBlock
             return false;
         }
 
+        // A result hidden until the guest signs up always asks, whatever the Duel's save reminder includes.
+        if ($step->hidesResult()) {
+            return true;
+        }
+
         $duel = $step->type === GameFlowStepType::FullResult ? self::duelOf($steps) : null;
 
         return $duel === null || in_array(self::RESULT, $duel->saveScreens, true);

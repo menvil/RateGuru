@@ -50,6 +50,8 @@ return [
         'signup_change' => 'Wijzigen',
         'show_password' => 'Tonen',
         'hide_password' => 'Verbergen',
+        'locked_ready' => 'Je resultaat is klaar',
+        'locked_more' => 'Niet nu?',
         'create_account' => 'Account aanmaken',
         'result_signup_prompt' => 'Maak een gratis account aan om je volledige resultaat te zien.',
         'result_not_now' => 'Niet nu — toon mijn resultaat',

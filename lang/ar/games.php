@@ -50,6 +50,8 @@ return [
         'signup_change' => 'تغيير',
         'show_password' => 'إظهار',
         'hide_password' => 'إخفاء',
+        'locked_ready' => 'نتيجتك جاهزة',
+        'locked_more' => 'ليس الآن؟',
         'create_account' => 'إنشاء حساب',
         'result_signup_prompt' => 'أنشئ حسابًا مجانيًا لترى نتيجتك كاملة.',
         'result_not_now' => 'ليس الآن — اعرض نتيجتي',

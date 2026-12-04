@@ -16,8 +16,9 @@ use Illuminate\Support\Facades\DB;
  * visitor sees. A move from any other step — an older tab — moves nothing: the
  * attempt stays where it is. A required email step lets nobody who still sees
  * it past without the email. A Result Preview that needs an account lets no
- * guest past at all. A step the visitor no longer sees — they signed in on
- * it — is passed over like any other. A Duel is entered only by accepting its
+ * guest past at all, and a Full Result hiding the result no guest who has
+ * not seen it: what it offers them is their way on. A step the visitor no
+ * longer sees — they signed in on it — is passed over like any other. A Duel is entered only by accepting its
  * challenge on the result; going on from the result without it passes the
  * Duel by.
  */
@@ -56,6 +57,11 @@ final class MoveGameAttemptAction
             }
 
             if ($current !== null && $current->needsAccount() && GameFlowRunner::isVisible($current, $flowVisitor)) {
+                throw CannotPlayGameException::becauseAccountIsNeeded();
+            }
+
+            // The Duel's challenge is one of the things a hidden result offers: accepting it is a way on.
+            if ($current !== null && $current->hidesResult() && $visitor->isAnonymous() && $locked->result_revealed_at === null && ! $acceptDuel) {
                 throw CannotPlayGameException::becauseAccountIsNeeded();
             }
 

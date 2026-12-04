@@ -50,6 +50,8 @@ return [
         'signup_change' => 'Vaihda',
         'show_password' => 'Näytä',
         'hide_password' => 'Piilota',
+        'locked_ready' => 'Tuloksesi on valmis',
+        'locked_more' => 'Ei nyt?',
         'create_account' => 'Luo tili',
         'result_signup_prompt' => 'Luo ilmainen tili nähdäksesi koko tuloksesi.',
         'result_not_now' => 'Ei nyt — näytä tulokseni',

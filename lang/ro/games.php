@@ -50,6 +50,8 @@ return [
         'signup_change' => 'Schimbă',
         'show_password' => 'Arată',
         'hide_password' => 'Ascunde',
+        'locked_ready' => 'Rezultatul tău e gata',
+        'locked_more' => 'Nu acum?',
         'create_account' => 'Creează cont',
         'result_signup_prompt' => 'Creează-ți un cont gratuit ca să vezi rezultatul complet.',
         'result_not_now' => 'Nu acum — arată-mi rezultatul',

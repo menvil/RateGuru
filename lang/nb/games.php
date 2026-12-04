@@ -50,6 +50,8 @@ return [
         'signup_change' => 'Endre',
         'show_password' => 'Vis',
         'hide_password' => 'Skjul',
+        'locked_ready' => 'Resultatet ditt er klart',
+        'locked_more' => 'Ikke nå?',
         'create_account' => 'Opprett konto',
         'result_signup_prompt' => 'Opprett en gratis konto for å se hele resultatet ditt.',
         'result_not_now' => 'Ikke nå — vis resultatet mitt',

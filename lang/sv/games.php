@@ -50,6 +50,8 @@ return [
         'signup_change' => 'Ändra',
         'show_password' => 'Visa',
         'hide_password' => 'Dölj',
+        'locked_ready' => 'Ditt resultat är klart',
+        'locked_more' => 'Inte nu?',
         'create_account' => 'Skapa konto',
         'result_signup_prompt' => 'Skapa ett gratiskonto för att se hela ditt resultat.',
         'result_not_now' => 'Inte nu — visa mitt resultat',

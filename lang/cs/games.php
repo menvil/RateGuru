@@ -50,6 +50,8 @@ return [
         'signup_change' => 'Změnit',
         'show_password' => 'Zobrazit',
         'hide_password' => 'Skrýt',
+        'locked_ready' => 'Tvůj výsledek je hotový',
+        'locked_more' => 'Teď ne?',
         'create_account' => 'Vytvořit účet',
         'result_signup_prompt' => 'Vytvoř si účet zdarma a uvidíš celý výsledek.',
         'result_not_now' => 'Teď ne — ukázat můj výsledek',

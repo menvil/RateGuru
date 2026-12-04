@@ -8,6 +8,7 @@ use App\Actions\Games\LeaveGameAction;
 use App\Actions\Games\MoveGameAttemptAction;
 use App\Actions\Games\RecordGameAnswerAction;
 use App\Actions\Games\RecordGameInteractionAction;
+use App\Actions\Games\RevealGameResultAction;
 use App\Actions\Games\StartGameAttemptAction;
 use App\Actions\Traffic\OpenTrafficVisitAction;
 use App\Enums\AuthModalMode;
@@ -15,6 +16,7 @@ use App\Enums\AuthTrigger;
 use App\Enums\GameAttemptStatus;
 use App\Enums\GameEventType;
 use App\Enums\GameFlowStepType;
+use App\Enums\GameResultOffer;
 use App\Enums\GameStatus;
 use App\Enums\SocialProvider;
 use App\Exceptions\Abuse\RateLimitExceededException;
@@ -378,6 +380,29 @@ final class PlayGame extends Component
      * it, the page having opened it in a tab of its own; 'next' goes to the
      * next game; anything else, to the feed.
      */
+    /** A guest's Not now on a result hidden until they sign up: the result is theirs on this attempt from now on. */
+    public function revealResult(): void
+    {
+        $attempt = $this->attempt();
+
+        if ($attempt !== null) {
+            app(RevealGameResultAction::class)->handle($attempt, $this->visitor());
+        }
+    }
+
+    /** A way on a hidden result offers a guest — the post or the feed — taken as the step sets it. */
+    public function takeOffer(mixed $offer): void
+    {
+        $game = $this->game();
+        $offer = is_string($offer) ? GameResultOffer::tryFrom($offer) : null;
+
+        if ($game === null || $offer === null) {
+            return;
+        }
+
+        $this->redirect(app(LeaveGameAction::class)->handle($game, $this->visitor(), $this->attempt(), $offer)->url);
+    }
+
     public function leave(mixed $to, mixed $newTab = false): void
     {
         $game = $this->game();

@@ -6,10 +6,12 @@ use App\Enums\GameAdvanceMode;
 use App\Enums\GameDuelGate;
 use App\Enums\GameFlowGoal;
 use App\Enums\GameFlowStepType;
+use App\Enums\GameGuestResult;
 use App\Enums\GameOnward;
 use App\Enums\GameOptionSource;
 use App\Enums\GamePageDestination;
 use App\Enums\GamePostTarget;
+use App\Enums\GameResultOffer;
 use App\Enums\GameRoundMode;
 use App\Enums\GameSignupMode;
 use App\Support\Games\Flow\GameFlowStepSettings;
@@ -61,6 +63,13 @@ final class VersionChanges
         'share_enabled' => 'Share buttons',
         'onward' => 'Way on',
         'signup' => 'Sign-up for anonymous visitors',
+        'guest_result' => 'Result for anonymous visitors',
+        'offer_duel' => 'Offered under “Not now?”',
+        'offer_post' => 'Offered under “Not now?”',
+        'offer_feed' => 'Offered under “Not now?”',
+        'offer_replay' => 'Offered under “Not now?”',
+        'offer_order' => 'Offered under “Not now?”',
+        'offer_result' => 'Not now — show my result',
         'feed_sort' => 'Which feed',
         'post_target' => 'Which post',
         'post_id' => 'Post',
@@ -351,7 +360,7 @@ final class VersionChanges
             GameFlowStepType::Game => ['advance', ...($settings['advance'] === GameAdvanceMode::Auto->value ? ['advance_seconds'] : [])],
             GameFlowStepType::ResultPreview => ['show_partial', 'ask_signup', ...((bool) ($settings['ask_signup'] ?? false) ? ['not_now'] : [])],
             GameFlowStepType::EmailCapture => ['required', 'skip_known', 'consent_enabled'],
-            GameFlowStepType::FullResult => ['show_score', 'show_profile', 'share_enabled', 'onward', ...match ($settings['onward']) {
+            GameFlowStepType::FullResult => ['show_score', 'show_profile', 'share_enabled', 'guest_result', ...self::hiddenResultSettings($settings), 'onward', ...match ($settings['onward']) {
                 GameOnward::Post->value => [...self::postSettings($settings), 'auto_open'],
                 GameOnward::Page->value => self::pageSettings($settings),
                 GameOnward::Feed->value => ['feed_sort'],
@@ -413,11 +422,46 @@ final class VersionChanges
             return array_keys($type->texts());
         }
 
-        return match (true) {
+        // A result hidden from guests shows the words of its lock too.
+        $locked = ($settings['guest_result'] ?? null) === GameGuestResult::Hidden->value ? ['locked_title', 'locked_prompt', 'locked_more'] : [];
+
+        return [...$locked, ...match (true) {
             $settings['onward'] !== GameOnward::Next->value => ['secondary_label', 'notice', 'button_label'],
             $settings['signup'] === GameSignupMode::Inline->value => ['title', 'body'],
             default => [],
-        };
+        }];
+    }
+
+    /**
+     * The settings of a Full Result hiding the result from guests, as its
+     * editor shows them: what it offers, in its order, the post and the feed
+     * among them with their own settings — unless the way on already shows
+     * those — and Not now.
+     *
+     * @param  array<string, bool|int|float|string|null>  $settings  normalised
+     * @return list<string>
+     */
+    private static function hiddenResultSettings(array $settings): array
+    {
+        if (($settings['guest_result'] ?? null) !== GameGuestResult::Hidden->value) {
+            return [];
+        }
+
+        $offered = [];
+
+        foreach (GameResultOffer::cases() as $offer) {
+            $offered[] = $offer->setting();
+
+            if ((bool) ($settings[$offer->setting()] ?? false) && $offer === GameResultOffer::Post && $settings['onward'] !== GameOnward::Post->value) {
+                array_push($offered, ...self::postSettings($settings));
+            }
+
+            if ((bool) ($settings[$offer->setting()] ?? false) && $offer === GameResultOffer::Feed && $settings['onward'] !== GameOnward::Feed->value) {
+                $offered[] = 'feed_sort';
+            }
+        }
+
+        return [...$offered, 'offer_order', 'offer_result'];
     }
 
     /**

@@ -105,6 +105,32 @@ it('asks for the teaser only while it stands in for the player\'s numbers', func
         ->and($teaserless(false)->missingTexts())->toBe(['Teaser message']);
 });
 
+it('keeps every offer of a hidden result in the order, each once, those left out after in their own order', function (mixed $order, string $kept) {
+    expect(GameFlowStepSettings::normalize(GameFlowStepType::FullResult, ['offer_order' => $order])['offer_order'])->toBe($kept)
+        ->and(GameFlowStepSettings::normalize(GameFlowStepType::FullResult, ['guest_result' => 'sideways'])['guest_result'])->toBe('shown');
+})->with([
+    'as written' => ['feed,replay,duel,post', 'feed,replay,duel,post'],
+    'some, others after' => ['post', 'post,duel,feed,replay'],
+    'repeats and strangers dropped' => ['feed, feed,nonsense,duel', 'feed,duel,post,replay'],
+    'nothing' => [null, 'duel,post,feed,replay'],
+]);
+
+it('offers a guest what a hidden result has switched on, in its order, and the result only while Not now is on', function () {
+    [$result] = flowOf([GameFlowStepType::FullResult], ['full_result' => [
+        'guest_result' => 'hidden', 'offer_order' => 'replay,feed,post,duel',
+        'offer_duel' => true, 'offer_post' => false, 'offer_feed' => true, 'offer_replay' => true, 'offer_result' => false,
+    ]]);
+    [$shown] = flowOf([GameFlowStepType::FullResult], ['full_result' => ['offer_feed' => true]]);
+
+    expect($result->hidesResult())->toBeTrue()
+        ->and(array_map(fn ($offer) => $offer->value, $result->offers()))->toBe(['replay', 'feed', 'duel'])
+        ->and($result->offersResult())->toBeFalse()
+        // Hidden, it asks for an account whatever way on it sends people by.
+        ->and($result->asksForAccount())->toBeTrue()
+        ->and($shown->hidesResult())->toBeFalse()
+        ->and($shown->offers())->toBe([]);
+});
+
 it('asks for the Continue button only while no sign-up stands in its place', function () {
     $buttonless = function (bool $asks): FlowStepDraft {
         $preview = GameFlowValidator::fresh(GameFlowStepType::ResultPreview, 'p');

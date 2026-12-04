@@ -50,6 +50,8 @@ return [
         'signup_change' => 'Ubah',
         'show_password' => 'Tampilkan',
         'hide_password' => 'Sembunyikan',
+        'locked_ready' => 'Hasilmu sudah siap',
+        'locked_more' => 'Nanti saja?',
         'create_account' => 'Buat akun',
         'result_signup_prompt' => 'Buat akun gratis untuk melihat hasil lengkapmu.',
         'result_not_now' => 'Nanti saja — tampilkan hasilku',

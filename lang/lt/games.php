@@ -50,6 +50,8 @@ return [
         'signup_change' => 'Keisti',
         'show_password' => 'Rodyti',
         'hide_password' => 'Slėpti',
+        'locked_ready' => 'Jūsų rezultatas paruoštas',
+        'locked_more' => 'Ne dabar?',
         'create_account' => 'Sukurti paskyrą',
         'result_signup_prompt' => 'Susikurkite nemokamą paskyrą, kad pamatytumėte visą rezultatą.',
         'result_not_now' => 'Ne dabar — rodyti mano rezultatą',

@@ -50,6 +50,8 @@ return [
         'signup_change' => 'পরিবর্তন করুন',
         'show_password' => 'দেখান',
         'hide_password' => 'লুকান',
+        'locked_ready' => 'আপনার ফলাফল তৈরি',
+        'locked_more' => 'এখন নয়?',
         'create_account' => 'অ্যাকাউন্ট তৈরি করুন',
         'result_signup_prompt' => 'আপনার পুরো ফলাফল দেখতে একটি বিনামূল্যের অ্যাকাউন্ট তৈরি করুন।',
         'result_not_now' => 'এখন নয় — আমার ফলাফল দেখান',

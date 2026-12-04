@@ -50,6 +50,8 @@ return [
         'signup_change' => '更改',
         'show_password' => '显示',
         'hide_password' => '隐藏',
+        'locked_ready' => '你的结果已准备好',
+        'locked_more' => '暂时不想？',
         'create_account' => '创建账户',
         'result_signup_prompt' => '创建免费账户，查看完整结果。',
         'result_not_now' => '以后再说 — 查看我的结果',

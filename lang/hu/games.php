@@ -50,6 +50,8 @@ return [
         'signup_change' => 'Módosítás',
         'show_password' => 'Megjelenítés',
         'hide_password' => 'Elrejtés',
+        'locked_ready' => 'Kész az eredményed',
+        'locked_more' => 'Most nem?',
         'create_account' => 'Fiók létrehozása',
         'result_signup_prompt' => 'Hozz létre ingyenes fiókot, hogy lásd a teljes eredményed.',
         'result_not_now' => 'Most nem — mutasd az eredményem',

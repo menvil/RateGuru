@@ -50,6 +50,8 @@ return [
         'signup_change' => 'Muuda',
         'show_password' => 'Näita',
         'hide_password' => 'Peida',
+        'locked_ready' => 'Sinu tulemus on valmis',
+        'locked_more' => 'Mitte praegu?',
         'create_account' => 'Loo konto',
         'result_signup_prompt' => 'Loo tasuta konto, et näha oma täielikku tulemust.',
         'result_not_now' => 'Mitte praegu — näita mu tulemust',

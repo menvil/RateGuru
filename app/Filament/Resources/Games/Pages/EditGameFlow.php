@@ -14,6 +14,7 @@ use App\Enums\GameFlowStepType;
 use App\Enums\GameOnward;
 use App\Enums\GamePageDestination;
 use App\Enums\GamePostTarget;
+use App\Enums\GameResultOffer;
 use App\Enums\GameSignupMode;
 use App\Enums\GameStepAudience;
 use App\Enums\GameVersionStatus;
@@ -612,6 +613,31 @@ final class EditGameFlow extends Page
         $this->steps[$this->selected]['settings']['advance_seconds'] = max(GameFlowStepSettings::ADVANCE_SECONDS_MIN, min(GameFlowStepSettings::ADVANCE_SECONDS_MAX, $seconds));
     }
 
+    /**
+     * Moves one of what a hidden result offers a guest a place up (-1) or
+     * down (1) in the selected Full Result's order.
+     */
+    public function moveOffer(mixed $offer, mixed $by): void
+    {
+        $step = $this->steps[$this->selected] ?? null;
+        $offer = is_string($offer) ? GameResultOffer::tryFrom($offer) : null;
+
+        if ($step === null || ($step['type'] ?? null) !== GameFlowStepType::FullResult->value || $offer === null || ! is_numeric($by)) {
+            return;
+        }
+
+        $order = explode(',', (string) GameFlowStepSettings::normalize(GameFlowStepType::FullResult, (array) ($step['settings'] ?? []))['offer_order']);
+        $at = array_search($offer->value, $order, true);
+        $to = is_int($at) ? $at + ((int) $by <=> 0) : null;
+
+        if ($to === null || $to < 0 || $to >= count($order)) {
+            return;
+        }
+
+        [$order[$at], $order[$to]] = [$order[$to], $order[$at]];
+        $this->steps[$this->selected]['settings']['offer_order'] = implode(',', $order);
+    }
+
     public function openInsert(mixed $position): void
     {
         $this->insertAt = is_numeric($position) ? max(0, min((int) $position, count($this->steps))) : null;
@@ -1109,7 +1135,7 @@ final class EditGameFlow extends Page
                 GameFlowStepType::ResultPreview => ($settings['ask_signup'] ?? false)
                     ? 'Sign-up before the result · '.(($settings['not_now'] ?? true) ? 'Not now link' : 'no Not now')
                     : ($line !== '' ? '“'.Str::limit($line, 60).'”' : $type->description()),
-                GameFlowStepType::FullResult => match ($settings['onward'] ?? GameOnward::Next->value) {
+                GameFlowStepType::FullResult => (($settings['guest_result'] ?? 'shown') === 'hidden' ? 'Hidden from guests until sign-up · ' : '').match ($settings['onward'] ?? GameOnward::Next->value) {
                     GameOnward::Post->value => (($settings['share_enabled'] ?? true) ? 'Share · ' : '').'Go to a post: '.$this->postTarget($settings, $postTitles).(($settings['auto_open'] ?? false) ? ', opens by itself' : ''),
                     GameOnward::Feed->value => (($settings['share_enabled'] ?? true) ? 'Share · ' : '').'Go to the feed',
                     GameOnward::Page->value => (($settings['share_enabled'] ?? true) ? 'Share · ' : '').'Go to a page: '.self::pageTarget($settings),

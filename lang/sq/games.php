@@ -50,6 +50,8 @@ return [
         'signup_change' => 'Ndrysho',
         'show_password' => 'Shfaq',
         'hide_password' => 'Fshih',
+        'locked_ready' => 'Rezultati yt është gati',
+        'locked_more' => 'Jo tani?',
         'create_account' => 'Krijo llogari',
         'result_signup_prompt' => 'Krijo një llogari falas për të parë rezultatin e plotë.',
         'result_not_now' => 'Jo tani — më trego rezultatin',

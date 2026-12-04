@@ -50,6 +50,8 @@ return [
         'signup_change' => 'Đổi',
         'show_password' => 'Hiện',
         'hide_password' => 'Ẩn',
+        'locked_ready' => 'Kết quả của bạn đã sẵn sàng',
+        'locked_more' => 'Để sau?',
         'create_account' => 'Tạo tài khoản',
         'result_signup_prompt' => 'Tạo tài khoản miễn phí để xem toàn bộ kết quả của bạn.',
         'result_not_now' => 'Để sau — xem kết quả của tôi',

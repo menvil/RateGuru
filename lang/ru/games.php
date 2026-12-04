@@ -50,6 +50,8 @@ return [
         'signup_change' => 'Изменить',
         'show_password' => 'Показать',
         'hide_password' => 'Скрыть',
+        'locked_ready' => 'Ваш результат готов',
+        'locked_more' => 'Не хотите сейчас?',
         'create_account' => 'Создать аккаунт',
         'result_signup_prompt' => 'Создайте бесплатный аккаунт, чтобы увидеть полный результат.',
         'result_not_now' => 'Не сейчас — показать результат',

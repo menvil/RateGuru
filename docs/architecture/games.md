@@ -402,6 +402,21 @@ guest who signs up or in on it comes back to the page past it, on the result;
 (`account_needed`). It holds the flow, not the result: the result's own page
 (`/games/{slug}/r/{attempt}`) is as it always was.
 
+Full Result can keep the result from a guest itself (`guest_result` hidden).
+`GamePlayView` then draws no result for them (`locked`): the score, or the
+step's `locked_title`, a lock, the `locked_prompt` over the sign-up drawn
+short, and under `locked_more` what the step offers (`GameResultOffer`:
+`offer_duel`, `offer_post`, `offer_feed`, `offer_replay`, in `offer_order`) —
+only what can be offered there: the Duel's challenge while a Duel follows,
+a post while there is one, a replay while the game is live. The post and the
+feed are the way on's own blocks, taken through `LeaveGameAction` with that
+offer (`takeOffer`), so a vote there counts for the attempt as a way on does;
+the challenge is accepted as on the result. `offer_result` adds Not now:
+`RevealGameResultAction` sets `game_attempts.result_revealed_at` and records
+`result_revealed`, and the attempt's result is the guest's from then on.
+`MoveGameAttemptAction` lets no guest past the lock otherwise. A signed-in
+visitor, the guest who signs up on it included, sees the result as always.
+
 Signing up or signing in claims the guest's attempts of the last day
 (`Registered` and `Login` listeners, `ClaimGuestGameAttemptsAction`): under a
 lock on the user row, with `canSignIn()` checked again, only attempts of this

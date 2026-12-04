@@ -50,6 +50,8 @@ return [
         'signup_change' => 'შეცვლა',
         'show_password' => 'ჩვენება',
         'hide_password' => 'დამალვა',
+        'locked_ready' => 'თქვენი შედეგი მზადაა',
+        'locked_more' => 'ახლა არა?',
         'create_account' => 'ანგარიშის შექმნა',
         'result_signup_prompt' => 'შექმენით უფასო ანგარიში, რომ ნახოთ სრული შედეგი.',
         'result_not_now' => 'ახლა არა — ჩემი შედეგის ნახვა',

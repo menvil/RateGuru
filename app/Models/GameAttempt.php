@@ -45,6 +45,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property GameOnwardKind|null $onward_kind
  * @property int|null $onward_post_id
  * @property CarbonImmutable|null $onward_at
+ * @property CarbonImmutable|null $result_revealed_at
  */
 class GameAttempt extends Model
 {
@@ -78,6 +79,7 @@ class GameAttempt extends Model
             'onward_kind' => GameOnwardKind::class,
             'onward_post_id' => 'integer',
             'onward_at' => 'immutable_datetime',
+            'result_revealed_at' => 'immutable_datetime',
         ];
     }
 

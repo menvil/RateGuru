@@ -50,6 +50,8 @@ return [
         'signup_change' => 'Palitan',
         'show_password' => 'Ipakita',
         'hide_password' => 'Itago',
+        'locked_ready' => 'Handa na ang resulta mo',
+        'locked_more' => 'Hindi muna?',
         'create_account' => 'Gumawa ng account',
         'result_signup_prompt' => 'Gumawa ng libreng account para makita ang buong resulta mo.',
         'result_not_now' => 'Hindi muna — ipakita ang resulta ko',

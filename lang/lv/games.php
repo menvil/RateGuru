@@ -50,6 +50,8 @@ return [
         'signup_change' => 'Mainīt',
         'show_password' => 'Rādīt',
         'hide_password' => 'Slēpt',
+        'locked_ready' => 'Jūsu rezultāts ir gatavs',
+        'locked_more' => 'Ne tagad?',
         'create_account' => 'Izveidot kontu',
         'result_signup_prompt' => 'Izveidojiet bezmaksas kontu, lai redzētu pilnu rezultātu.',
         'result_not_now' => 'Ne tagad — rādīt manu rezultātu',

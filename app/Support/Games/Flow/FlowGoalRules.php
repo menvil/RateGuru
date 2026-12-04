@@ -74,7 +74,7 @@ final class FlowGoalRules
         $step = $steps[$index];
 
         return in_array($step->type, [GameFlowStepType::GoToPost, GameFlowStepType::GoToPage, GameFlowStepType::Feed], true)
-            || ($step->type === GameFlowStepType::FullResult && $step->onward() !== GameOnward::Next);
+            || ($step->type === GameFlowStepType::FullResult && $step->onward() !== GameOnward::Next && ! $step->hidesResult());
     }
 
     /**
@@ -120,6 +120,11 @@ final class FlowGoalRules
 
         if ($preview !== null) {
             return $preview;
+        }
+
+        // A result hidden until the guest signs up asks there, whatever way on it sends them by.
+        if ($result !== null && $steps[$result]->hidesResult()) {
+            return $result;
         }
 
         // Sent on into the site, the visitor signs up there; sent to another site, nowhere this flow can count.

@@ -50,6 +50,8 @@ return [
         'signup_change' => 'Promijeni',
         'show_password' => 'Prikaži',
         'hide_password' => 'Sakrij',
+        'locked_ready' => 'Tvoj rezultat je spreman',
+        'locked_more' => 'Ne sada?',
         'create_account' => 'Napravi nalog',
         'result_signup_prompt' => 'Napravi besplatan nalog da vidiš cijeli rezultat.',
         'result_not_now' => 'Ne sada — prikaži moj rezultat',
