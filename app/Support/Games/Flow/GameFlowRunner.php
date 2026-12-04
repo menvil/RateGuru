@@ -44,11 +44,12 @@ final class GameFlowRunner
     /**
      * The visible step after the one with this key. The step itself may have
      * become invisible meanwhile — a guest who registered on it — and its
-     * place in the flow still counts.
+     * place in the flow still counts. A Duel is entered only by accepting its
+     * challenge on the result: any other way on passes it by.
      *
      * @param  list<FlowStepDraft>  $steps
      */
-    public static function after(array $steps, FlowVisitor $visitor, string $key): ?FlowStepDraft
+    public static function after(array $steps, FlowVisitor $visitor, string $key, bool $intoDuel = false): ?FlowStepDraft
     {
         $position = self::positionOf($steps, $key);
 
@@ -57,7 +58,7 @@ final class GameFlowRunner
         }
 
         foreach (array_slice($steps, $position + 1) as $step) {
-            if (self::isVisible($step, $visitor)) {
+            if (self::isVisible($step, $visitor) && ($intoDuel || $step->type !== GameFlowStepType::Duel)) {
                 return $step;
             }
         }

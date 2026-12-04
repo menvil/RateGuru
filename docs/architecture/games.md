@@ -22,7 +22,7 @@ router.
 | Draft | `games`, `game_content_sets`, `game_rounds`, `game_round_options`, `game_round_persona_picks`, `game_result_profiles`, `game_flows`, `game_flow_steps` | the editors' actions, under `lock_version` — renaming and restoring a set or a flow too |
 | Version | `game_versions` (snapshot JSON), `game_version_assets`, `game_version_posts`, `game_version_content_sets` | `PublishGameVersionAction` only |
 | Traffic | `game_traffic_periods`, `game_traffic_shares` | `ApplyGameTrafficAction`, `EndGameTrafficSplitAction`, `PublishGameVersionAction` (taking traffic over) |
-| Runtime | `game_assignments`, `game_attempts`, `game_answers`, `game_email_captures`, `game_events` | the player's actions |
+| Runtime | `game_assignments`, `game_attempts`, `game_answers`, `game_duels`, `game_duel_answers`, `game_email_captures`, `game_events` | the player's actions |
 
 Writes live in `app/Actions/Games`, reads in `app/Queries/Games`, and pure
 logic — scoring, coverage, flow rules, assignment — in `app/Support/Games`,
@@ -75,6 +75,27 @@ its own, and — with the facts `GameFlowFactsQuery` reads — each set the
 game's, not archived, with rounds, and answered whole by its rival.
 `GamePublishReadiness` refuses a version with a Duel until players have
 screens for it.
+
+### Duels at play
+
+A Duel's fights belong to the attempt (`game_duels`, each with its rival's
+place, Persona, frozen set and target; `game_duel_answers`, one per round), so
+they go to an account with the attempt when a guest signs up, and a new
+attempt climbs the ladder again. A Duel is entered only by accepting its
+challenge on the result (`MoveGameAttemptAction` with `acceptDuel`); going on
+from the result without it passes the Duel by. Where a player stands —
+the ladder, the gate, a fight, a win, a loss, the ladder beaten — is never
+stored: `DuelLadderState` works it out from the fights, so a reload or a
+return from a sign-in lands where the fights say. `StartDuelAction` starts the
+next rival up the ladder, or a rematch after a loss on a set the rival
+answered that the attempt hasn't fought it on, while the rival has rematches
+left; the server alone picks the rival and the set. A guest at the gate goes
+on only while the gate lets them fight without an account; otherwise the
+server refuses the fight. `RecordDuelAnswerAction` scores a pick as
+`RecordGameAnswerAction` does — the fight's row locked, only the round it
+stands on, a repeat harmless, the outcome from the frozen set — and the last
+pick ends the fight: won when the player matched as many rounds as the
+target or more.
 
 ## Scoring
 
@@ -365,7 +386,10 @@ transaction as the change it records: `view`, `assigned`, `step_viewed`,
 `started`, `round_answered`, `halfway`, `completed`, `result_viewed`,
 `email_captured`, `registration_cta_clicked`, `account_attributed`,
 `share_clicked`, `replay`, `exit`, `post_opened`, `post_voted`, `post_rated`,
-`feed_voted`, `goal_reached`, `account_confirmed` and `post_sign_in_form`. Each row carries the game, version, attempt, assignment, audience
+`feed_voted`, `goal_reached`, `account_confirmed`, `post_sign_in_form`, and a
+Duel's `duel_started` and `duel_finished` (the rival's place in `round_index`;
+`rival` or `rematch`, `won` or `lost` in `provider` — every reader of those
+columns filters by type), `ladder_completed` and `gate_dismissed`. Each row carries the game, version, attempt, assignment, audience
 and the user or the visitor's hash — ids and codes, never anything typed.
 An attempt's event carries the attempt's own game and the moment it was
 recorded, never earlier than the attempt's start: `GameMetricsQuery` reads an

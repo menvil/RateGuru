@@ -131,9 +131,10 @@ final readonly class DuelStepSettings
      * boss's, or the second rival's; none for a ladder too short for it, or
      * without a gate.
      */
-    public function gateAt(): ?int
+    public function gateAt(?int $rungs = null): ?int
     {
-        $count = count($this->rungs);
+        // A version reads its ladder from the snapshot: the count it froze.
+        $count = $rungs ?? count($this->rungs);
 
         return match ($this->gate) {
             GameDuelGate::BeforeBoss => $count >= 2 ? $count - 1 : null,
