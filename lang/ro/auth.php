@@ -41,6 +41,20 @@ return [
 
     'divider' => 'sau',
 
+    'email_first' => [
+
+        'continue' => 'Continuă',
+
+        'change' => 'Schimbă',
+
+        'signs_in_with' => 'Acest e-mail se conectează cu :provider.',
+
+        'failed' => 'Nu am putut verifica acest e-mail. Încearcă din nou.',
+
+        'too_many' => 'Prea multe încercări. Așteaptă un minut și încearcă din nou.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Resetare parolă',
         'intro' => 'Ai uitat parola? Nicio problemă. Spune-ne adresa ta de e-mail și îți vom trimite un link de resetare a parolei, cu care îți poți alege una nouă.',

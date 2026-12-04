@@ -53,6 +53,7 @@ return [
         'create_account' => 'Cipta akaun',
         'result_signup_prompt' => 'Cipta akaun percuma untuk melihat keputusan penuh anda.',
         'result_not_now' => 'Bukan sekarang — tunjukkan keputusan saya',
+        'welcome_back' => 'Selamat kembali',
         'name_on_card' => 'Nama anda kini pada kad: :name',
         'continue_with' => 'Teruskan dengan :provider',
         'email_invalid' => 'Masukkan alamat e-mel yang sah.',

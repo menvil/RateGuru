@@ -184,7 +184,8 @@ opener of the dialog and the first provider gone on to with it:
   a game showed a sign-in or sign-up form of its own, and what opened it first
   (`AuthTrigger`: the header's sign-up or log-in, an upload, a vote, a rating or
   a comment vote by a guest, a game, a game's own form, the standalone pages);
-- `register_form_at` — the registration form shown;
+- `register_form_at` — the registration form shown: on the site's sign-in
+  screen, once the email turns out to have no account;
 - `social_started_at` and `social_provider` — Continue with Google or Facebook
   pressed, a sign-up or a sign-in alike: only the provider's answer tells which;
 - `signup_submitted_at` — the email sign-up form sent, whatever came of it;

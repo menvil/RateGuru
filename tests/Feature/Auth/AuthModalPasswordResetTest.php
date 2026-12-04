@@ -33,7 +33,7 @@ it('emails the link and comes back to the page with the modal saying so', functi
         ->and($xpath->evaluate('string(.//*[@data-testid="auth-modal-forgot-password-panel"]//*[@data-testid="auth-notice"])', $modal))
         ->toContain(trans('passwords.sent'))
         // The notice belongs to the reset-link state only.
-        ->and($xpath->query('.//*[@data-testid="auth-modal-login-panel"]//*[@data-testid="auth-notice"]', $modal)->length)->toBe(0);
+        ->and($xpath->query('.//*[@data-testid="auth-modal-sign-in-panel"]//*[@data-testid="auth-notice"]', $modal)->length)->toBe(0);
 });
 
 it('reopens the modal in the reset-link state when the address has no account', function () {
@@ -55,7 +55,7 @@ it('reopens the modal in the reset-link state when the address has no account', 
         ->and($xpath->evaluate('string(.//*[@data-testid="auth-modal-forgot-password-panel"])', $modal))->toContain(trans('passwords.user'))
         ->and($xpath->evaluate('string(.//input[@id="modal-forgot-password-email"]/@value)', $modal))->toBe('nobody@example.com')
         // The login form of the same dialog shares the field name, not the error.
-        ->and($xpath->evaluate('string(.//*[@data-testid="auth-modal-login-panel"])', $modal))->not->toContain(trans('passwords.user'))
+        ->and($xpath->evaluate('string(.//*[@data-testid="auth-modal-sign-in-panel"])', $modal))->not->toContain(trans('passwords.user'))
         ->and($xpath->evaluate('string(.//input[@id="modal-login-email"]/@value)', $modal))->toBe('');
 });
 

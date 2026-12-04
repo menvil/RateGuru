@@ -53,6 +53,7 @@ return [
         'create_account' => 'Fiók létrehozása',
         'result_signup_prompt' => 'Hozz létre ingyenes fiókot, hogy lásd a teljes eredményed.',
         'result_not_now' => 'Most nem — mutasd az eredményem',
+        'welcome_back' => 'Üdv újra',
         'name_on_card' => 'A neved már a kártyán van: :name',
         'continue_with' => 'Folytatás ezzel: :provider',
         'email_invalid' => 'Adj meg egy érvényes e-mail-címet.',

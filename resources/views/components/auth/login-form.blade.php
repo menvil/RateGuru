@@ -4,6 +4,12 @@
     the element ids (every modal form lives in the DOM at once), the error
     bag, the marker fields that bring a modal submission back to its page,
     and whether "Forgot your password?" is a page or a state of the dialog.
+
+    On the sign-in screen (email-first) the email was typed on its first
+    step: the form carries the one the screen holds, shows what was wrong
+    with it — the credentials, or too many tries — and starts at the
+    password. Its marker field names it as the login, so a failed one comes
+    back on that step.
 --}}
 @use('App\Enums\AuthModalMode')
 @use('App\Support\Auth\AuthSurfaceContext')
@@ -13,6 +19,7 @@
     'surface' => 'page',
     'returnTo' => null,
     'active' => true,
+    'emailFirst' => false,
 ])
 
 @php
@@ -30,8 +37,14 @@
         <input type="hidden" name="{{ AuthSurfaceContext::SURFACE_FIELD }}" value="{{ AuthSurfaceContext::MODAL }}">
         <input type="hidden" name="{{ AuthSurfaceContext::MODE_FIELD }}" value="{{ AuthModalMode::Login->value }}">
         <input type="hidden" name="{{ AuthSurfaceContext::RETURN_FIELD }}" value="{{ $returnTo }}" data-auth-return-input>
+    @elseif ($emailFirst)
+        <input type="hidden" name="{{ AuthSurfaceContext::MODE_FIELD }}" value="{{ AuthModalMode::Login->value }}">
     @endif
 
+    @if ($emailFirst)
+        <input type="hidden" name="email" value="{{ $active ? old('email') : '' }}" x-bind:value="email" data-testid="{{ $testId }}-email">
+        <x-input-error :messages="$active ? $bag->get('email') : []" class="mb-4" data-testid="{{ $testId }}-email-error" />
+    @else
     <div>
         <x-input-label :for="$idPrefix.'-email'" :value="__('auth.fields.email')" />
         <x-text-input
@@ -48,12 +61,14 @@
         />
         <x-input-error :messages="$active ? $bag->get('email') : []" class="mt-2" />
     </div>
+    @endif
 
-    <div class="mt-4">
+    <div @class(['mt-4' => ! $emailFirst])>
         <x-input-label :for="$idPrefix.'-password'" :value="__('auth.fields.password')" />
         <x-text-input
             :id="$idPrefix.'-password'"
             data-testid="{{ $testId }}-password"
+            :data-auth-initial-focus="$emailFirst"
             class="mt-1 block w-full"
             type="password"
             name="password"

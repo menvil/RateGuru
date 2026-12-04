@@ -41,6 +41,20 @@ return [
 
     'divider' => 'eller',
 
+    'email_first' => [
+
+        'continue' => 'Fortsæt',
+
+        'change' => 'Skift',
+
+        'signs_in_with' => 'Denne e-mail logger ind med :provider.',
+
+        'failed' => 'Vi kunne ikke tjekke denne e-mail. Prøv igen.',
+
+        'too_many' => 'For mange forsøg. Vent et minut, og prøv igen.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Nulstil adgangskode',
         'intro' => 'Har du glemt din adgangskode? Intet problem. Oplys blot din e-mailadresse, så sender vi dig et link til nulstilling af adgangskoden, hvor du kan vælge en ny.',

@@ -41,6 +41,20 @@ return [
 
     'divider' => 'o',
 
+    'email_first' => [
+
+        'continue' => 'Magpatuloy',
+
+        'change' => 'Palitan',
+
+        'signs_in_with' => 'Nagsa-sign in ang email na ito gamit ang :provider.',
+
+        'failed' => 'Hindi namin ma-check ang email na ito. Subukan ulit.',
+
+        'too_many' => 'Masyadong maraming subok. Maghintay ng isang minuto at subukan ulit.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'I-reset ang password',
         'intro' => 'Nakalimutan ang iyong password? Walang problema. Ibigay lang sa amin ang iyong email address at padadalhan ka namin ng link para i-reset ang password, kung saan makakapili ka ng bago.',

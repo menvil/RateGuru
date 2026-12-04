@@ -41,6 +41,14 @@ return [
 
     'divider' => 'or',
 
+    'email_first' => [
+        'continue' => 'Continue',
+        'change' => 'Change',
+        'signs_in_with' => 'This email signs in with :provider.',
+        'failed' => 'We could not check this email. Try again.',
+        'too_many' => 'Too many tries. Wait a minute and try again.',
+    ],
+
     'forgot_password' => [
         'title' => 'Reset password',
         'intro' => 'Forgot your password? No problem. Just let us know your email address and we will email you a password reset link that will allow you to choose a new one.',

@@ -41,6 +41,20 @@ return [
 
     'divider' => 'ou',
 
+    'email_first' => [
+
+        'continue' => 'Continuer',
+
+        'change' => 'Modifier',
+
+        'signs_in_with' => 'Cette adresse e-mail se connecte avec :provider.',
+
+        'failed' => 'Nous n’avons pas pu vérifier cette adresse e-mail. Réessayez.',
+
+        'too_many' => 'Trop de tentatives. Attendez une minute et réessayez.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Réinitialiser le mot de passe',
         'intro' => 'Mot de passe oublié ? Aucun problème. Indiquez-nous simplement votre adresse e-mail et nous vous enverrons un lien de réinitialisation qui vous permettra d\'en choisir un nouveau.',

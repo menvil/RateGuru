@@ -41,6 +41,20 @@ return [
 
     'divider' => 'oder',
 
+    'email_first' => [
+
+        'continue' => 'Weiter',
+
+        'change' => 'Ändern',
+
+        'signs_in_with' => 'Diese E-Mail-Adresse meldet sich mit :provider an.',
+
+        'failed' => 'Wir konnten diese E-Mail-Adresse nicht prüfen. Versuch es noch einmal.',
+
+        'too_many' => 'Zu viele Versuche. Warte eine Minute und versuch es dann noch einmal.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Passwort zurücksetzen',
         'intro' => 'Passwort vergessen? Kein Problem. Gib einfach deine E-Mail-Adresse an, und wir schicken dir einen Link, mit dem du ein neues Passwort festlegen kannst.',

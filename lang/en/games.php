@@ -53,6 +53,7 @@ return [
         'create_account' => 'Create account',
         'result_signup_prompt' => 'Create a free account to see your full result.',
         'result_not_now' => 'Not now — show my result',
+        'welcome_back' => 'Welcome back',
         'name_on_card' => 'Your name is on the card now: :name',
         'continue_with' => 'Continue with :provider',
         'email_invalid' => 'Enter a valid email address.',

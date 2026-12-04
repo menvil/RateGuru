@@ -53,6 +53,7 @@ return [
         'create_account' => 'Opret konto',
         'result_signup_prompt' => 'Opret en gratis konto for at se hele dit resultat.',
         'result_not_now' => 'Ikke nu — vis mit resultat',
+        'welcome_back' => 'Velkommen tilbage',
         'name_on_card' => 'Dit navn står nu på kortet: :name',
         'continue_with' => 'Fortsæt med :provider',
         'email_invalid' => 'Indtast en gyldig e-mailadresse.',

@@ -53,6 +53,7 @@ return [
         'create_account' => 'Izveidot kontu',
         'result_signup_prompt' => 'Izveidojiet bezmaksas kontu, lai redzētu pilnu rezultātu.',
         'result_not_now' => 'Ne tagad — rādīt manu rezultātu',
+        'welcome_back' => 'Laipni lūdzam atpakaļ',
         'name_on_card' => 'Tavs vārds tagad ir uz kartītes: :name',
         'continue_with' => 'Turpināt ar :provider',
         'email_invalid' => 'Ievadiet derīgu e-pasta adresi.',

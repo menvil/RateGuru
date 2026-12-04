@@ -43,9 +43,10 @@ it('asks a newcomer to confirm their email before they post, then publishes thei
     Event::listen(Registered::class, fn (Registered $event) => $event->user->refresh());
 
     $page = visit(route('feed'))
-        ->click('@guest-upload-button')
+        ->click('@guest-upload-button');
+
+    continueWithEmail($page, 'nadia@rateguru.test', 'register')
         ->type('@auth-modal-register-name', 'Nadia Newcomer')
-        ->type('@auth-modal-register-email', 'nadia@rateguru.test')
         ->type('@auth-modal-register-password', 'password')
         ->type('@auth-modal-register-password-confirmation', 'password')
         ->check('@auth-modal-register-age-terms-box');

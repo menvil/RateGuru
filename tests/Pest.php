@@ -8671,6 +8671,22 @@ function expectLivewireModelNotFound(string $component, array $parameters): void
 }
 
 /**
+ * The sign-in screen's first step in a browser: the email typed, Continue
+ * pressed, and the screen on the step the email needs — `password`,
+ * `register` or `provider` — once the server has answered. The screen is the
+ * dialog's (`modal`) or a standalone page's (`page`).
+ */
+function continueWithEmail(mixed $page, string $email, string $step, string $surface = 'modal'): mixed
+{
+    $page->type('[data-testid="'.$surface.'-email-first-email"]', $email)
+        ->click('[data-testid="'.$surface.'-email-first-continue"]');
+
+    waitForScript($page, "document.querySelector('[data-testid=\"{$surface}-email-first\"]').dataset.emailFirstStep", $step);
+
+    return $page;
+}
+
+/**
  * Waits for the page to reach a state instead of guessing how long that takes.
  *
  * A fixed pause is a bet on the speed of the machine: fine on a laptop, lost

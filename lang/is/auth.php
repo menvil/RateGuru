@@ -41,6 +41,20 @@ return [
 
     'divider' => 'eða',
 
+    'email_first' => [
+
+        'continue' => 'Halda áfram',
+
+        'change' => 'Breyta',
+
+        'signs_in_with' => 'Þetta netfang skráir sig inn með :provider.',
+
+        'failed' => 'Ekki tókst að athuga netfangið. Reyndu aftur.',
+
+        'too_many' => 'Of margar tilraunir. Bíddu í mínútu og reyndu aftur.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Endurstilla lykilorð',
         'intro' => 'Gleymdirðu lykilorðinu? Ekkert mál. Gefðu okkur upp netfangið þitt og við sendum þér tölvupóst með hlekk til að endurstilla lykilorðið svo þú getir valið nýtt.',

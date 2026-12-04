@@ -41,6 +41,20 @@ return [
 
     'divider' => 'tai',
 
+    'email_first' => [
+
+        'continue' => 'Jatka',
+
+        'change' => 'Vaihda',
+
+        'signs_in_with' => 'Tällä sähköpostilla kirjaudutaan palvelun :provider kautta.',
+
+        'failed' => 'Sähköpostia ei voitu tarkistaa. Yritä uudelleen.',
+
+        'too_many' => 'Liian monta yritystä. Odota hetki ja yritä uudelleen.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Salasanan palautus',
         'intro' => 'Unohditko salasanasi? Ei hätää. Kerro meille sähköpostiosoitteesi, niin lähetämme sinulle linkin, jonka avulla voit valita uuden salasanan.',

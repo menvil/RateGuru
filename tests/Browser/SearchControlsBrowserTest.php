@@ -73,8 +73,7 @@ it('keeps authenticated desktop header actions aligned to the right', function (
         'email' => 'desktop-header@rateguru.test',
     ]);
 
-    $page = visit(route('login'))
-        ->type('[data-testid="login-email"]', 'desktop-header@rateguru.test')
+    $page = continueWithEmail(visit(route('login')), 'desktop-header@rateguru.test', 'password', 'page')
         ->type('[data-testid="login-password"]', 'password')
         ->click('[data-testid="login-submit"]')
         ->resize(1440, 900);
@@ -111,8 +110,7 @@ it('keeps mobile search beside authenticated actions and opens an eighty five pe
         'email' => 'mobile-header@rateguru.test',
     ]);
 
-    $page = visit(route('login'))
-        ->type('[data-testid="login-email"]', 'mobile-header@rateguru.test')
+    $page = continueWithEmail(visit(route('login')), 'mobile-header@rateguru.test', 'password', 'page')
         ->type('[data-testid="login-password"]', 'password')
         ->click('[data-testid="login-submit"]')
         ->resize(844, 390);

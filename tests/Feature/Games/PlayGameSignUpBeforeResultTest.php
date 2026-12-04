@@ -146,7 +146,7 @@ it('brings a failed sign-up back to the preview with its email form open and its
 
     $html = $this->actingAs($this->draft['admin'])->get($page)->assertOk()->getContent();
 
-    expect($html)->toContain("x-data=\"{ step: 'email', email: 'taken@example.test', password: '', shown: false, mail: true }\"")
+    expect($html)->toContain("x-data=\"{ step: 'email', email: 'taken@example.test', password: '', shown: false, mail: true, ")
         ->toContain(e(trans('validation.unique', ['attribute' => 'email'])));
 });
 
