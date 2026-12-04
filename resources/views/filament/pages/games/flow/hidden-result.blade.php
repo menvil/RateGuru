@@ -2,7 +2,9 @@
     A Full Result hiding the result from guests until they sign up: the words
     of its lock, then what it offers them meanwhile under "Not now?" — each
     switched on or off, moved up or down, its own settings under it while it
-    is on — and last the result without an account.
+    is on: Rate a post holds which post and what is asked there, Go to the
+    feed which feed — the same ones Way on uses, so Way on points here
+    while they are on — and last the result without an account.
 --}}
 @use('App\Enums\GameFlowStepType')
 @use('App\Enums\GameResultOffer')
@@ -11,7 +13,6 @@
     $settings = GameFlowStepSettings::normalize(GameFlowStepType::FullResult, (array) ($step['settings'] ?? []));
     $order = array_map(fn (string $value): GameResultOffer => GameResultOffer::from($value), explode(',', (string) $settings['offer_order']));
     $hasDuel = collect($steps)->slice($selected + 1, 1)->contains(fn (array $next): bool => ($next['type'] ?? null) === GameFlowStepType::Duel->value);
-    $way = $settings['onward'];
     $notes = [
         'duel' => $hasDuel ? 'The challenge the result shows: the first rival, the target and Accept the challenge. The Duel’s gate asks for an account again before the boss.' : 'No Duel follows this step: add one right after it to offer its challenge.',
         'post' => 'The post block the result shows as a way on, its button going to the post. A vote there asks for an account, and one within 7 days counts for this game.',
@@ -38,17 +39,9 @@
                 @if ($on)
                     <span class="rg-admin-games__note">{{ $notes[$offer->value] }}</span>
                     @if ($offer === GameResultOffer::Post)
-                        @if ($way === 'post')
-                            <span class="rg-admin-games__note">The post is the one set under Way on.</span>
-                        @else
-                            @include('filament.pages.games.flow.post-settings')
-                        @endif
+                        @include('filament.pages.games.flow.post-settings')
                     @elseif ($offer === GameResultOffer::Feed)
-                        @if ($way === 'feed')
-                            <span class="rg-admin-games__note">The feed is the one set under Way on.</span>
-                        @else
-                            @include('filament.pages.games.flow.choice', ['label' => 'Which feed', 'options' => $feedSorts, 'value' => $settings['feed_sort'], 'model' => $path.'.settings.feed_sort'])
-                        @endif
+                        @include('filament.pages.games.flow.choice', ['label' => 'Which feed', 'options' => $feedSorts, 'value' => $settings['feed_sort'], 'model' => $path.'.settings.feed_sort'])
                     @endif
                 @endif
             </div>

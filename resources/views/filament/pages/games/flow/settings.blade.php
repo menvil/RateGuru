@@ -134,6 +134,10 @@
                     @break
                 @case('full_result')
                     @php($onward = $step['settings']['onward'] ?? 'next')
+                    {{-- A hidden result offering a post or the feed holds which one under that offer; Way on uses the same. --}}
+                    @php($hidden = ($step['settings']['guest_result'] ?? 'shown') === 'hidden')
+                    @php($postOffered = $hidden && (bool) ($step['settings']['offer_post'] ?? false))
+                    @php($feedOffered = $hidden && (bool) ($step['settings']['offer_feed'] ?? false))
                     <x-admin.ui.switch label="Show score" id="rg-admin-step-score" :checked="(bool) ($step['settings']['show_score'] ?? true)" wire:model.live="{{ $path }}.settings.show_score" />
                     <x-admin.ui.switch label="Show profile" id="rg-admin-step-profile" :checked="(bool) ($step['settings']['show_profile'] ?? true)" wire:model.live="{{ $path }}.settings.show_profile" />
                     <x-admin.ui.switch label="Share buttons" id="rg-admin-step-share" :checked="(bool) ($step['settings']['share_enabled'] ?? true)" on-hint="A row of ways to share the result, whichever way on." wire:model.live="{{ $path }}.settings.share_enabled" />
@@ -145,7 +149,7 @@
                         'note' => 'Hidden: a lock in the card’s place, Google, Facebook and Continue with email under it, and what you offer meanwhile. Signing up opens the card in place, their name on it. Logged-in players always see their result.',
                         'testid' => 'game-flow-guest-result',
                     ])
-                    @if (($step['settings']['guest_result'] ?? 'shown') === 'hidden')
+                    @if ($hidden)
                         @include('filament.pages.games.flow.hidden-result')
                     @endif
                     @include('filament.pages.games.flow.choice', [
@@ -157,14 +161,22 @@
                         'testid' => 'game-flow-way-on',
                     ])
                     @if ($onward === 'post')
-                        @include('filament.pages.games.flow.post-settings')
+                        @if ($postOffered)
+                            <p class="rg-admin-games__note" data-testid="game-flow-way-on-offered">The post and what is asked there are set under Rate a post, above.</p>
+                        @else
+                            @include('filament.pages.games.flow.post-settings')
+                        @endif
                         @include('filament.pages.games.flow.texts', ['columns' => ['secondary_label', 'notice', 'button_label']])
                         @include('filament.pages.games.flow.auto-open', ['hint' => 'The prompt shows for 3 seconds, then the post opens. Players can still tap the button sooner.'])
                     @elseif ($onward === 'page')
                         @include('filament.pages.games.flow.page-settings')
                         @include('filament.pages.games.flow.texts', ['columns' => ['secondary_label', 'notice', 'button_label']])
                     @elseif ($onward === 'feed')
-                        @include('filament.pages.games.flow.choice', ['label' => 'Which feed', 'options' => $feedSorts, 'value' => $step['settings']['feed_sort'] ?? '', 'model' => $path.'.settings.feed_sort'])
+                        @if ($feedOffered)
+                            <p class="rg-admin-games__note" data-testid="game-flow-way-on-offered">Which feed is set under Go to the feed, above.</p>
+                        @else
+                            @include('filament.pages.games.flow.choice', ['label' => 'Which feed', 'options' => $feedSorts, 'value' => $step['settings']['feed_sort'] ?? '', 'model' => $path.'.settings.feed_sort'])
+                        @endif
                         @include('filament.pages.games.flow.texts', ['columns' => ['secondary_label', 'notice', 'button_label']])
                         <p class="rg-admin-games__note">Three votes in the feed within 30 minutes count as Voted in the feed.</p>
                     @else

@@ -77,7 +77,9 @@ Prepare and preview a game first; switch games on when it is live.
    would be, the sign-up drawn short, and under **Not now?** what you offer
    meanwhile — the Duel's challenge (only while a Duel follows the step), a
    post to rate, the feed, Play again — each switched on or off, moved up or
-   down, with its own settings under it, and last **Not now — show my
+   down, with its own settings under it (which post and what is asked there
+   under the post, which feed under the feed; a Way on to a post or the feed
+   uses the same and points there), and last **Not now — show my
    result**, which shows them the result and keeps it theirs on that play.
    Without it, and with nothing offered, the result waits for an account.
    Signing up or logging in opens the card in place, their name on it;

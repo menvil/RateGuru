@@ -180,7 +180,16 @@ it('hides Full Result from guests with its offers below it, each with its own se
         ->call('moveOffer', 'post', -1)
         ->assertSet('steps.2.settings.offer_order', 'post,duel,feed,replay')
         ->call('moveOffer', 'post', -1)
-        ->assertSet('steps.2.settings.offer_order', 'post,duel,feed,replay');
+        ->assertSet('steps.2.settings.offer_order', 'post,duel,feed,replay')
+        // Way on to a post uses the same post: it is chosen once, under the offer, and Way on points there.
+        ->set('steps.2.settings.onward', 'post')
+        ->assertSeeInOrder(['game-flow-offer-post', 'Which post', 'game-flow-offer-duel', 'game-flow-way-on', 'game-flow-way-on-offered', 'set under Rate a post, above'])
+        ->assertSeeHtmlInOrder(['data-testid="game-flow-way-on"', 'data-testid="game-flow-way-on-offered"'])
+        ->set('steps.2.settings.offer_post', false)
+        ->assertDontSee('game-flow-way-on-offered')
+        ->assertSeeInOrder(['game-flow-way-on', 'Which post'])
+        ->set('steps.2.settings.offer_post', true)
+        ->set('steps.2.settings.onward', 'next');
 
     expect(collect($page->viewData('cards'))->firstWhere('label', 'Full Result')['summary'])->toStartWith('Hidden from guests until sign-up · ');
 
