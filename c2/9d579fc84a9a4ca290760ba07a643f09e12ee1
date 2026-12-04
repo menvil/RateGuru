@@ -1,0 +1,30 @@
+docs/i18n/project-translation-lifecycle.md
+  s_4b9dc6ab6b25d3::t_3fb263149b5176 207-211
+  s_4b9dc6ab6b25d3::t_8db07999d0f392 12-13,23-25,96,140-153,160-169
+lang/README.md
+  s_4b9dc6ab6b25d3::t_3fb263149b5176 21-23
+docs/design/admin/design-contract.md
+  s_4b9dc6ab6b25d3::t_df6e98172a3581 635-637,1020,1039-1042
+  s_4b9dc6ab6b25d3::t_521f2a85b63aa5 638-640
+docs/i18n/multilingual-ui.md
+  s_4b9dc6ab6b25d3::t_bb3378eccaf26c 165
+docs/admin/project-settings.md
+  s_4b9dc6ab6b25d3::t_df6e98172a3581 45-47
+  s_4b9dc6ab6b25d3::t_3fb263149b5176 14,43-44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "c29d579fc84a9a4ca290760ba07a643f09e12ee1",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
