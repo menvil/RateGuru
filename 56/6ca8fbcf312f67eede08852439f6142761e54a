@@ -1,0 +1,49 @@
+app/Actions/Games/StartDuelAction.php
+  s_4b9dc6ab6b25d3::t_dbed3027a4c625 53-55,57,59-60,63
+app/Livewire/Concerns/PreviewsDuel.php
+  s_4b9dc6ab6b25d3::t_dbed3027a4c625 1-162
+tests/Feature/Games/Admin/GameContentPageTest.php
+  s_4b9dc6ab6b25d3::t_dbed3027a4c625 256
+resources/css/filament/admin/components.css
+  s_4b9dc6ab6b25d3::t_dbed3027a4c625 11950,11955-11960,11962,11966-11997,12003,12017,12048,12054,12083,12088,12094,12103-12106,12265-12314
+resources/views/livewire/games/steps/duel.blade.php
+  s_4b9dc6ab6b25d3::t_dbed3027a4c625 100
+app/Support/Games/Duel/DuelPlayView.php
+  s_4b9dc6ab6b25d3::t_dbed3027a4c625 75-76
+tests/Browser/AdminGamesBrowserTest.php
+  s_4b9dc6ab6b25d3::t_dbed3027a4c625 107-108,110-112
+app/Support/Games/Duel/DuelLadderState.php
+  s_4b9dc6ab6b25d3::t_dbed3027a4c625 101-130
+tests/Feature/Games/PreviewGameTest.php
+  s_4b9dc6ab6b25d3::t_dbed3027a4c625 10,16,198-241
+docs/admin/games.md
+  s_4b9dc6ab6b25d3::t_dbed3027a4c625 21-26,125-127
+app/Support/Games/Play/PreviewAttempt.php
+  s_4b9dc6ab6b25d3::t_dbed3027a4c625 8,11-12,25,27,56,60-97
+docs/architecture/games.md
+  s_4b9dc6ab6b25d3::t_dbed3027a4c625 124-128
+resources/views/filament/pages/game-content.blade.php
+  s_4b9dc6ab6b25d3::t_dbed3027a4c625 3-10,36-53,55,59-65
+app/Actions/Games/RecordDuelAnswerAction.php
+  s_4b9dc6ab6b25d3::t_dbed3027a4c625 15,83
+resources/views/filament/pages/games/content/sets.blade.php
+  s_4b9dc6ab6b25d3::t_dbed3027a4c625 2-7,10-11,14-17,19-24,26-42,44-45,62-63,65-74,77-80
+resources/views/livewire/games/steps/duel/save.blade.php
+  s_4b9dc6ab6b25d3::t_dbed3027a4c625 14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "566ca8fbcf312f67eede08852439f6142761e54a",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
