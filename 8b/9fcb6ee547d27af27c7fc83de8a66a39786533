@@ -1,0 +1,22 @@
+tests/Feature/Games/PreviewGameTest.php
+  s_4b9dc6ab6b25d3::t_34d1103477272a 230-248,250-251
+  s_4b9dc6ab6b25d3::t_6bb8695a8e2866 249
+app/Livewire/Concerns/PreviewsDuel.php
+  s_4b9dc6ab6b25d3::t_66a8a051c2f8a7 150-151
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "8b9fcb6ee547d27af27c7fc83de8a66a39786533",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
