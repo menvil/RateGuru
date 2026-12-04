@@ -42,6 +42,10 @@ trait PlaysDuel
     #[Locked]
     public ?string $saveScreen = null;
 
+    /** The fight the page drew last: the only one a pick counts in. */
+    #[Locked]
+    public ?int $fightOnScreen = null;
+
     /** The challenge on the result taken up: on to the Duel. */
     public function acceptDuel(): void
     {
@@ -139,7 +143,8 @@ trait PlaysDuel
         $attempt = $this->duelAttempt();
         $fight = $attempt === null ? null : GameDuel::query()->where('attempt_id', $attempt->id)->latest('id')->first();
 
-        if ($attempt === null || $fight === null || $fight->status !== GameDuelStatus::Started) {
+        // A tab still showing a fight another tab has since ended answers nothing in the one after it.
+        if ($attempt === null || $fight === null || $fight->status !== GameDuelStatus::Started || (int) $fight->id !== $this->fightOnScreen) {
             return;
         }
 

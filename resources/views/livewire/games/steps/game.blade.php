@@ -47,9 +47,11 @@
                 $share = $reveal['shares'][$position] ?? null;
                 // What the reveal says of the picture, read after its name: a
                 // button's label stands in for everything inside it.
+                $rivalPicked = $rivalPick !== null && $rivalPick['position'] === $position;
                 $described = array_filter([
                     $share !== null || $isAnswer ? 'game-option-'.$position.'-overlay' : null,
                     $picked ? 'game-option-'.$position.'-badge' : null,
+                    $rivalPicked ? 'game-option-'.$position.'-rival' : null,
                 ]);
             @endphp
             <button
@@ -86,8 +88,8 @@
                 @if ($picked)
                     <span class="rg-game__badge" id="game-option-{{ $position }}-badge">{{ __('games.play.you_picked') }}</span>
                 @endif
-                @if ($rivalPick !== null && $rivalPick['position'] === $position)
-                    <span class="rg-game__badge rg-game__badge--rival" data-testid="game-duel-rival-pick"><bdi>{{ $rivalName }}</bdi></span>
+                @if ($rivalPicked)
+                    <span class="rg-game__badge rg-game__badge--rival" id="game-option-{{ $position }}-rival" data-testid="game-duel-rival-pick"><bdi>{{ $rivalName }}</bdi></span>
                 @endif
             </button>
         @endforeach

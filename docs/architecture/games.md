@@ -73,8 +73,8 @@ is not stored: players read the site's own words. `GameFlowValidator` keeps
 the Duel right after Full Result, each rival a Persona of its own on a set of
 its own, and — with the facts `GameFlowFactsQuery` reads — each set the
 game's, not archived, with rounds, and answered whole by its rival.
-`GamePublishReadiness` refuses a version with a Duel until players have
-screens for it.
+`GamePublishReadiness` holds a version with a Duel to those rules, and checks
+each of its Duel sets as it checks the main set.
 
 ### Duels at play
 

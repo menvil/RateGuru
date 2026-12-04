@@ -89,6 +89,9 @@ final class DuelPlayView
         // The rival of the fight under way or just over — the first before any — and the one after it.
         $rival = $rivals[$last->rung ?? 0] ?? null;
         $next = $state->next !== null ? ($rivals[$state->next] ?? null) : null;
+        // The target a fight's texts speak of: the last fight's own — the first rival's before any — and a rematch's on its set.
+        $target = $last !== null ? (int) $last->target : (int) ($rival['target'] ?? 0);
+        $rematchTarget = $state->rematch !== null && $last !== null ? ($ladder->set($state->rematch)?->matchesOf((int) $last->persona_user_id) ?? $target) : $target;
         $screen = match ($phase) {
             'ladder' => 'ladder',
             'won', 'champion' => 'win',
@@ -115,10 +118,10 @@ final class DuelPlayView
                 : null,
             'texts' => [
                 'ladder_title' => $texts->text('ladder_title'),
-                'win_title' => $texts->text('win_title', $rival['name'] ?? ''),
+                'win_title' => $texts->text('win_title', $rival['name'] ?? '', $target),
                 'next_button' => $texts->text('next_button', $next['name'] ?? '', $next['target'] ?? 0),
-                'lose_title' => $texts->text('lose_title', $rival['name'] ?? ''),
-                'rematch_button' => $texts->text('rematch_button', $rival['name'] ?? ''),
+                'lose_title' => $texts->text('lose_title', $rival['name'] ?? '', $target),
+                'rematch_button' => $texts->text('rematch_button', $rival['name'] ?? '', $rematchTarget),
                 'save_title' => $texts->text('save_title'),
                 'save_text' => $texts->text('save_text'),
                 'gate_title' => $texts->text('gate_title', $next['name'] ?? '', $next['target'] ?? 0),
@@ -192,6 +195,8 @@ final class DuelPlayView
 
         return [
             ...$round,
+            // The fight drawn: a pick counts in it only (PlaysDuel).
+            'id' => (int) $fight->id,
             'rival' => $rival,
             'score' => ['you' => $fight->player_matches, 'them' => $them],
             // The rival's pick shows with the reveal, never before the player picks.

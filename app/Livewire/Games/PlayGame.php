@@ -418,6 +418,8 @@ final class PlayGame extends Component
             : GamePlayView::of($game, $this->versionId, $this->snapshot(), $this->stepKey, $this->attempt(), $this->reveal, $this->visitor(), app()->getLocale(), $this->nextGame(), $this->hasNextStep(), gateAfter: $this->gateAfter);
         // The save block's screen as drawn: a click counts it only then.
         $this->saveScreen = $view->data['duel']['save']['screen'] ?? $view->data['signup']['screen'] ?? null;
+        // The fight as drawn: a pick counts in it only then.
+        $this->fightOnScreen = $view->data['duel']['fight']['id'] ?? null;
 
         return view('livewire.games.play-game', ['play' => $view])
             ->layout('layouts.app', [...app(AppLayoutData::class)->toArray(), 'focused' => true]);

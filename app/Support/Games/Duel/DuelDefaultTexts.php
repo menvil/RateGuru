@@ -4,7 +4,6 @@ namespace App\Support\Games\Duel;
 
 use App\Enums\GameFlowStepType;
 use App\Support\Games\Snapshot\LocalizedText;
-use Illuminate\Translation\MessageSelector;
 use Illuminate\Translation\Translator;
 
 /**
@@ -54,7 +53,8 @@ final class DuelDefaultTexts
             }
 
             if (str_contains($line, '|')) {
-                $line = (new MessageSelector)->choose($line, self::NUMBER, $locale);
+                // The translator's own rules: the languages Laravel has none for included (PluralSelector).
+                $line = $translator->getSelector()->choose($line, self::NUMBER, $locale);
             }
 
             $texts[$key] = strtr($line, self::PLACEHOLDERS);

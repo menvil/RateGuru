@@ -3,6 +3,7 @@
 use App\Enums\GameDuelGateMode;
 use App\Enums\GameEventType;
 use App\Livewire\Games\PlayGame;
+use App\Models\GameDuel;
 use App\Models\GameEvent;
 use App\Models\GameVersion;
 use App\Models\ProjectSettings;
@@ -159,6 +160,39 @@ it('reads the texts the step was given, the rival put in, before the site\'s own
     playToResult($this->draft['game']->slug, 2)
         ->assertSeeHtml('Take on <bdi>@alex</bdi>, 1 to beat')
         ->assertDontSeeHtml('Beat <bdi>@alex</bdi>');
+});
+
+it('speaks of the fight\'s own target in the texts after it, and of the rematch\'s on the rematch button', function () {
+    changeDuelSettings($this->version, ['texts' => [
+        'lose_title' => ['en' => 'Needed {target} against {rival}'],
+        'rematch_button' => ['en' => 'Again: {target} to beat'],
+    ]]);
+
+    fightOnPage(playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight'), 0)
+        ->assertSeeHtml('Needed 1 against <bdi>@alex</bdi>')
+        ->assertSeeHtml('Again: 1 to beat');
+});
+
+it('counts a pick only in the fight its page drew, never in the one another tab started since', function () {
+    $stale = playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight')
+        ->assertSeeHtml('data-duel-phase="round"');
+    // Another tab of the same visitor loses that fight and starts the rematch.
+    $other = Livewire::test(PlayGame::class, ['slug' => $this->draft['game']->slug])->call('init');
+    fightOnPage($other, 0)->call('rematch')->assertSeeHtml('data-duel-phase="round"');
+    $rematch = GameDuel::query()->latest('id')->first();
+
+    // The first tab, still on the first fight, picks for its first pair.
+    $stale->call('choose', 0, 0);
+
+    expect($rematch->is_rematch)->toBeTrue()
+        ->and($rematch->answers()->count())->toBe(0);
+});
+
+it('describes the rival\'s pick on the picture it chose, for a screen reader', function () {
+    playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight')
+        ->call('choose', 0, 0)
+        ->assertSeeHtml('id="game-option-0-rival"')
+        ->assertSeeHtml('aria-describedby="game-option-0-overlay game-option-0-badge game-option-0-rival"');
 });
 
 it('passes the Duel by when the result goes on without its challenge', function () {

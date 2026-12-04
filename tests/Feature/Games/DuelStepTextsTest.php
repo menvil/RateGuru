@@ -34,6 +34,11 @@ it('starts a Duel step with the site\'s own English words', function () {
         ->and(array_keys(GameFlowStepType::Duel->defaultTexts()))->toBe(array_keys(GameFlowStepType::Duel->texts()));
 });
 
+it('writes a line with plural forms in the form the language gives three, Montenegrin\'s too', function () {
+    expect(DuelDefaultTexts::in('cnr')['challenge_text'])->toContain('{target} puta')
+        ->and(DuelDefaultTexts::in('en')['challenge_text'])->toContain('{target} times');
+});
+
 it('saves a new Duel step with the site\'s translations of its texts, each recorded as made from its English', function () {
     $draft = publishableGameDraft(1);
     $flow = $draft['flow']->fresh('steps');
