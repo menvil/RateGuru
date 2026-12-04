@@ -1,0 +1,151 @@
+app/Support/Games/Play/GamePlayView.php
+  s_4b9dc6ab6b25d3::t_9b864e2f67c783 194-196,201-202,204,220
+lang/pt/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/hr/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/sl/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/fr/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+tests/Unit/Support/Games/VersionChangesTest.php
+  s_4b9dc6ab6b25d3::t_eb66d0b1a74d37 232-252
+app/Support/Games/Publishing/VersionChanges.php
+  s_4b9dc6ab6b25d3::t_c0055f01dd1c3a 351,431
+  s_4b9dc6ab6b25d3::t_85747bd0888895 54,398-400,407-410,422-430,432-437
+lang/zh/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+resources/views/livewire/games/steps/result-preview.blade.php
+  s_4b9dc6ab6b25d3::t_84ea508e2c5232 12,15-16
+  s_4b9dc6ab6b25d3::t_1965ef07afc081 5-10,13-14,17,35-48
+lang/ro/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/hi/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+app/Filament/Resources/Games/Pages/EditGameFlow.php
+  s_4b9dc6ab6b25d3::t_c0055f01dd1c3a 1109-1111
+app/Livewire/Games/PlayGame.php
+  s_4b9dc6ab6b25d3::t_8fd115c5a65378 429-433
+lang/uk/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/th/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/en/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/bg/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+tests/Feature/Games/PlayGameSignUpBeforeResultTest.php
+  s_4b9dc6ab6b25d3::t_5b1bd89ff07e35 1-80,83-168,170-181
+  s_4b9dc6ab6b25d3::t_21e23f5db3fbf8 81-82,169
+lang/cnr/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/et/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/bs/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+app/Support/Games/Flow/GameFlowRunner.php
+  s_4b9dc6ab6b25d3::t_8fd115c5a65378 5,11-13,35
+lang/sv/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+app/Enums/GameFlowStepType.php
+  s_4b9dc6ab6b25d3::t_4bea0f63c06e1e 142-145,240-241,301
+lang/fi/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/mk/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/da/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/lv/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/id/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/it/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/vi/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/ar/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/sk/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/cs/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+tests/Browser/GamePlayBrowserTest.php
+  s_4b9dc6ab6b25d3::t_63365e549a3b13 6,141-175
+lang/de/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/ur/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/ru/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+app/Actions/Games/MoveGameAttemptAction.php
+  s_4b9dc6ab6b25d3::t_8fd115c5a65378 18-20,58-59
+lang/ka/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/hu/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/fil/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/ms/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/is/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+resources/views/filament/pages/games/flow/settings.blade.php
+  s_4b9dc6ab6b25d3::t_c0055f01dd1c3a 25-26,121,123-127,209
+lang/sr/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+tests/Unit/Support/Games/GameFlowValidatorTest.php
+  s_4b9dc6ab6b25d3::t_5b432167cd40bd 108-120,211-222
+lang/bn/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/ja/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/pl/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/tr/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+tests/Feature/Games/Admin/GameFlowPageTest.php
+  s_4b9dc6ab6b25d3::t_cf151615746dc5 140-162
+docs/architecture/games.md
+  s_4b9dc6ab6b25d3::t_eb39eb210764de 195-198,370-378,436
+lang/el/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/sq/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/he/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+docs/admin/games.md
+  s_4b9dc6ab6b25d3::t_eb39eb210764de 63-71
+resources/views/livewire/games/steps/signup.blade.php
+  s_4b9dc6ab6b25d3::t_21e23f5db3fbf8 56
+  s_4b9dc6ab6b25d3::t_1965ef07afc081 18-20,35-36,39,88
+lang/nb/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+tests/Unit/Support/Games/FlowGoalRulesTest.php
+  s_4b9dc6ab6b25d3::t_486380ddc15779 14-16,55,64
+lang/lt/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/nl/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+lang/es/games.php
+  s_4b9dc6ab6b25d3::t_ad05815e224c34 54-55
+app/Support/Games/Flow/FlowGoalRules.php
+  s_4b9dc6ab6b25d3::t_ec6b9afb964cfc 14-17,105,118-124,163-171
+app/Support/Games/Flow/FlowStepDraft.php
+  s_4b9dc6ab6b25d3::t_8fd115c5a65378 72-73,81,86-92,114-115,127-128
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "7ad19f9d6c07d4089dd2e70c379e78ae242e1d51",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
