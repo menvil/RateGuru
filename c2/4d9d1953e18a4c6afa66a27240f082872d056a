@@ -1,0 +1,21 @@
+tests/Browser/AuthModalBrowserTest.php
+  s_4b9dc6ab6b25d3::t_67d98ffe2889b3 105-107
+resources/js/auth-modal.js
+  s_4b9dc6ab6b25d3::t_3c31d9915de3b2 161-163,168
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "c24d9d1953e18a4c6afa66a27240f082872d056a",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
