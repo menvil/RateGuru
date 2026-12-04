@@ -105,6 +105,8 @@ final class VersionSnapshotBuilder
         })->values()->all();
 
         $duelStep = $flow->steps->first(fn (GameFlowStep $step): bool => $step->type === GameFlowStepType::Duel);
+        // Frozen before the languages are read: a Duel's set can be the only text in one.
+        $duel = $duelStep !== null && $duelSets !== [] ? self::duel(DuelStepSettings::of($duelStep->settings ?? []), $duelSets, $text) : null;
 
         return new GameVersionSnapshot(
             gameId: (int) $game->id,
@@ -124,7 +126,7 @@ final class VersionSnapshotBuilder
             locales: array_keys($locales),
             flowGoal: $flow->goal ?? FlowGoalRules::defaultFor(array_map(fn (SnapshotStep $step) => $step->draft(), $steps)),
             personas: self::personas($set),
-            duel: $duelStep !== null && $duelSets !== [] ? self::duel(DuelStepSettings::of($duelStep->settings ?? []), $duelSets, $text) : null,
+            duel: $duel,
         );
     }
 

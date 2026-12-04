@@ -14,8 +14,11 @@ use App\Models\GameVersion;
 use App\Models\ProjectSettings;
 use App\Models\User;
 use App\Queries\Games\GameDraftQuery;
+use App\Queries\Games\GameFlowFactsQuery;
 use App\Queries\Games\GameUnpublishedChangesQuery;
 use App\Support\Games\Drafts\ContentSetReport;
+use App\Support\Games\Flow\FlowIssue;
+use App\Support\Games\Flow\GameFlowValidator;
 use App\Support\Games\Publishing\GamePublishReadiness;
 use App\Support\Games\Publishing\VersionSnapshotBuilder;
 use Livewire\Livewire;
@@ -72,12 +75,15 @@ it('freezes a Duel\'s sets and its ladder, each rival\'s target counted on its f
     $boss = duelSetAnsweredBy($this->draft, 'Duel B', $jessica, 2);
     $rematch = duelSetAnsweredBy($this->draft, 'Rematch', $mike, 0);
     addDuelStep($this->draft, "{$mike->id}:{$first->id},{$jessica->id}:{$boss->id}", (string) $rematch->id);
+    // A language only the boss's set is written in is still one the version speaks.
+    $boss->rounds()->orderBy('position')->first()->update(['question_translations' => ['fr' => 'Laquelle ?']]);
     $flow = app(GameDraftQuery::class)->flow($this->draft['game']->id, $this->draft['flow']->id);
     $duelSets = array_map(fn (GameContentSet $set): ContentSetReport => ContentSetReport::of($set), app(GameDraftQuery::class)->duelSets($this->draft['game']->id, $flow));
 
     $snapshot = VersionSnapshotBuilder::build($this->draft['game'], ContentSetReport::of($this->draft['set']->load(GameDraftQuery::FROZEN_SET_RELATIONS)), $flow, $duelSets);
 
-    expect(array_keys($duelSets))->toBe([$first->id, $boss->id, $rematch->id])
+    expect($snapshot->locales)->toContain('fr')
+        ->and(array_keys($duelSets))->toBe([$first->id, $boss->id, $rematch->id])
         ->and($snapshot->duel->rungs)->toBe([
             ['persona' => $mike->id, 'name' => 'mike', 'set' => 'c'.$first->id, 'target' => 1],
             ['persona' => $jessica->id, 'name' => 'jessica', 'set' => 'c'.$boss->id, 'target' => 2],
@@ -163,7 +169,11 @@ it('names a Duel set that is gone in the reasons a version is held back, never a
     $gone = duelSetAnsweredBy($this->draft, 'Duel A', $mike, 1);
     addDuelStep($this->draft, "{$mike->id}:{$gone->id}");
     $gone->delete();
+    $flow = $this->draft['flow']->fresh('steps');
+    $drafts = $flow->steps->map(fn (GameFlowStep $step) => $step->draft())->values()->all();
 
+    expect(array_map(fn (FlowIssue $issue): string => $issue->message, GameFlowValidator::issues($drafts, $flow->goal, app(GameFlowFactsQuery::class)->for($drafts, (int) $this->draft['game']->id))))
+        ->toContain('Rival 1’s content set is no longer one of this game’s. Choose another set.');
     expect(fn () => app(PublishGameVersionAction::class)->handle($this->draft['admin'], $this->draft['game'], $this->draft['set']->id, $this->draft['flow']->id))
         ->toThrow(fn (CannotManageGameException $exception) => expect($exception->getMessage())->toStartWith('This version can’t be published yet:')->not->toContain('This content set is gone'));
 });
