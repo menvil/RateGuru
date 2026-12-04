@@ -25,7 +25,9 @@ return new class extends Migration
             $table->index('content_set_id');
         });
 
-        // The versions published before: each froze its main set alone.
+        // The versions published before: each froze its main set alone. None
+        // has a Duel — publishing held back any flow with a Duel step until
+        // the screens that play the ladder were in, and they come after this table.
         DB::table('game_versions')->orderBy('id')->select(['id', 'content_set_id', 'published_at'])->chunk(500, function ($versions): void {
             DB::table('game_version_content_sets')->insert($versions->map(fn (object $version): array => [
                 'version_id' => $version->id,
