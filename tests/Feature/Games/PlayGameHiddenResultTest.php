@@ -258,6 +258,21 @@ it('lets a guest into the Duel past the lock only when it offers the challenge',
         ->assertDontSee('data-testid="game-step-duel"', false);
 });
 
+it('previews the Duel’s challenge among what the lock offers when a Duel follows', function () {
+    $persona = User::factory()->persona()->create();
+    $set = duelSetAnsweredBy($this->draft, 'Duel A', $persona, 1);
+    addDuelStep($this->draft, "{$persona->id}:{$set->id}");
+    hideResultFromGuests($this->draft, ['offer_result' => false]);
+    $this->actingAs($this->draft['admin']);
+
+    Livewire::withQueryParams(['start' => 'result:1', 'visitor' => 'anonymous'])->test(PreviewGame::class, ['game' => $this->draft['game']->id])
+        ->assertSeeHtmlInOrder(['data-result-locked', 'data-testid="game-locked-more"', 'data-testid="game-duel-challenge"'])
+        ->call('acceptDuel')
+        ->assertSee('data-testid="game-step-duel"', false);
+
+    expect(GameEvent::query()->exists())->toBeFalse();
+});
+
 it('previews the lock, and the result once Not now is chosen there', function () {
     hideResultFromGuests($this->draft);
     $this->actingAs($this->draft['admin']);
