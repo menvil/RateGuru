@@ -127,11 +127,19 @@ attempt stands.
 A version is a content set and a flow frozen together. Its number rises
 monotonically per game (`games.last_version_number` under the game's lock, plus
 `unique(game_id, number)`), and numbers are never reused. The snapshot
-(`snapshot_schema = 2`) holds the game's texts, scoring, rounds, profiles, flow
-steps, the flow's goal and every translation, and is read through
-`GameVersionSnapshot`, which reads schema 1 too — a version published before
-goals existed, whose goal the migration that added them wrote into
-`game_versions.goal` by the rule it records. A
+(`snapshot_schema = 3`) holds the game's texts, scoring, rounds, profiles, flow
+steps, the flow's goal, every translation, the Personas' answers in the main
+set's rounds, and — for a flow with a Duel — the sets its ladder and rematches
+play, each frozen as the main set is (rounds with the crowd's votes and
+answers as they stood, profiles, Personas' answers), and the ladder: each
+rival's Persona, its name then, its set and its target, what it matched on
+that set as frozen. It is read through `GameVersionSnapshot`, which reads
+schemas 1 and 2 too, without Personas or a Duel — schema 1 is a version
+published before goals existed, whose goal the migration that added them
+wrote into `game_versions.goal` by the rule it records. Publish locks a
+Duel's sets after the main set, in the order of their ids; the game's lock
+already keeps any other writer out. The posts and pictures a Duel's sets show
+are kept alive with the main set's. A
 published version is immutable: the model refuses any change but its status.
 Versions are retired, never deleted; a retired one can be restored. A set or
 flow that a version used is only ever archived.

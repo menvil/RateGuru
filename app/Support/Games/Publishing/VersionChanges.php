@@ -16,6 +16,7 @@ use App\Support\Games\Flow\GameFlowStepSettings;
 use App\Support\Games\Snapshot\GameVersionSnapshot;
 use App\Support\Games\Snapshot\LocalizedText;
 use App\Support\Games\Snapshot\SnapshotOption;
+use App\Support\Games\Snapshot\SnapshotPersona;
 use App\Support\Games\Snapshot\SnapshotProfile;
 use App\Support\Games\Snapshot\SnapshotRound;
 use App\Support\Games\Snapshot\SnapshotStep;
@@ -242,7 +243,33 @@ final class VersionChanges
             }
         }
 
+        // A version frozen before Personas' answers were kept says nothing of them: only a version that keeps them is behind on them.
+        if ($published->schema >= 3 && self::personaChoices($published->personas) !== self::personaChoices($draft->personas)) {
+            $changes[] = 'Personas’ answers';
+        }
+
         return $changes;
+    }
+
+    /**
+     * The Personas' choices as one value: each Persona's, by round key.
+     *
+     * @param  list<SnapshotPersona>  $personas
+     * @return array<int, array<string, int>>
+     */
+    private static function personaChoices(array $personas): array
+    {
+        $choices = [];
+
+        foreach ($personas as $persona) {
+            $picks = $persona->picks;
+            ksort($picks);
+            $choices[$persona->userId] = $picks;
+        }
+
+        ksort($choices);
+
+        return $choices;
     }
 
     /**
