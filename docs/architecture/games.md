@@ -222,9 +222,10 @@ for. The snapshot always carries the goal in force, and so does
 next version published.
 
 `FlowGoalRules::stepFor()` names the step that reaches a goal. An account is
-reached where the flow asks for one — Registration, or sign-up on Full Result —
-or on the site after a step that sends the visitor there, where voting or
-commenting asks for an account. `GameFlowValidator` refuses a goal the flow
+reached where the flow asks for one — first a Result Preview asking before the
+result, then Registration, or sign-up on Full Result — or on the site after a
+step that sends the visitor there, where voting or commenting asks for an
+account. `GameFlowValidator` refuses a goal the flow
 cannot reach (“The goal “…” needs …”), and the editor offers the step that
 would.
 
@@ -396,6 +397,30 @@ registration — `POST /register` with the `embedded` surface of
 `AuthSurfaceContext`, which comes back to the game like the modal does but
 with the modal shut and a failure's errors in the form on the page.
 
+Result Preview can carry the same sign-up before the result (`ask_signup`),
+drawn short — Google, Facebook, then Continue with email opening the form in
+place — under a prompt, with Not now to the result while the step offers it
+(`not_now`). `GameFlowRunner` skips such a preview for a signed-in visitor, so a
+guest who signs up or in on it comes back to the page past it, on the result;
+`MoveGameAttemptAction` lets no anonymous visitor past one without it
+(`account_needed`). It holds the flow, not the result: the result's own page
+(`/games/{slug}/r/{attempt}`) is as it always was.
+
+Full Result can keep the result from a guest itself (`guest_result` hidden).
+`GamePlayView` then draws no result for them (`locked`): the score, or the
+step's `locked_title`, a lock, the `locked_prompt` over the sign-up drawn
+short, and under `locked_more` what the step offers (`GameResultOffer`:
+`offer_duel`, `offer_post`, `offer_feed`, `offer_replay`, in `offer_order`) —
+only what can be offered there: the Duel's challenge while a Duel follows,
+a post while there is one, a replay while the game is live. The post and the
+feed are the way on's own blocks, taken through `LeaveGameAction` with that
+offer (`takeOffer`), so a vote there counts for the attempt as a way on does;
+the challenge is accepted as on the result. `offer_result` adds Not now:
+`RevealGameResultAction` sets `game_attempts.result_revealed_at` and records
+`result_revealed`, and the attempt's result is the guest's from then on.
+`MoveGameAttemptAction` lets no guest past the lock otherwise. A signed-in
+visitor, the guest who signs up on it included, sees the result as always.
+
 Signing up or signing in claims the guest's attempts of the last day
 (`Registered` and `Login` listeners, `ClaimGuestGameAttemptsAction`): under a
 lock on the user row, with `canSignIn()` checked again, only attempts of this
@@ -453,7 +478,7 @@ whose result it is — for a provider only once the provider's address has been
 built, for a copied link only once the clipboard took it (where it refuses,
 the page shows the link to copy by hand); `registration_cta_clicked` names
 how signing up began: `email` or a provider on the sign-up set into Full
-Result, or `register` / `login` for the site's dialog; `exit` names where the
+Result or Result Preview, or `register` / `login` for the site's dialog; `exit` names where the
 visitor was actually sent.
 
 A version with a Duel asks a guest for an account on its result as it will

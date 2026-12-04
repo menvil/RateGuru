@@ -3,9 +3,14 @@
     the left, its title and what the step shows of it on the right: its
     author, upvotes, votes and comments — and the button. A post can open by itself after 3 seconds — once, so going
     back to the game never sends the visitor away again; another site can open
-    in a tab of its own, counted without leaving the game.
+    in a tab of its own, counted without leaving the game. A post a hidden
+    result offers a guest is drawn the same, its button taking that offer.
 --}}
-@php($onward = $data['onward'])
+@php
+    $onward ??= $data['onward'];
+    $go ??= "leave('step')";
+    $goTestid ??= 'game-onward-go';
+@endphp
 <div class="rg-game__onward" data-testid="game-onward" data-onward="{{ $onward['kind'] }}"
     @if ($onward['autoOpen']) x-data="{ seconds: 3 }" x-init="const tick = setInterval(() => { seconds--; if (seconds <= 0) { clearInterval(tick); $wire.leave('step') } }, 1000)" @endif
 >
@@ -52,7 +57,7 @@
         <a class="rg-game__button rg-game__button--primary rg-game__button--wide" href="{{ $onward['href'] }}" target="_blank" rel="noopener" x-on:click="$wire.leave('step', true)" data-testid="game-onward-go">{{ $onward['button']->inline() }} <span aria-hidden="true">↗</span></a>
         <p class="rg-game__hint">{{ __('games.play.opens_new_tab') }}</p>
     @else
-        <button type="button" class="rg-game__button rg-game__button--primary rg-game__button--wide" wire:click="leave('step')" wire:loading.attr="disabled" data-testid="game-onward-go">{{ $onward['button']->inline() }} <span class="rg-mirror-rtl" aria-hidden="true">→</span></button>
+        <button type="button" class="rg-game__button rg-game__button--primary rg-game__button--wide" wire:click="{{ $go }}" wire:loading.attr="disabled" data-testid="{{ $goTestid }}">{{ $onward['button']->inline() }} <span class="rg-mirror-rtl" aria-hidden="true">→</span></button>
         @if ($onward['autoOpen'])
             <p class="rg-game__hint" data-testid="game-onward-auto">{{ __('games.play.opens_by_itself') }}</p>
         @endif

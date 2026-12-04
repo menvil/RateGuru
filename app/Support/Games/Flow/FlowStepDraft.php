@@ -3,9 +3,11 @@
 namespace App\Support\Games\Flow;
 
 use App\Enums\GameFlowStepType;
+use App\Enums\GameGuestResult;
 use App\Enums\GameOnward;
 use App\Enums\GamePageDestination;
 use App\Enums\GamePostTarget;
+use App\Enums\GameResultOffer;
 use App\Enums\GameSignupMode;
 use App\Enums\GameStepAudience;
 
@@ -67,21 +69,69 @@ final readonly class FlowStepDraft
         return $groups === '' ? [] : explode(',', $groups);
     }
 
-    /** Whether the step sends the visitor to a post: Go to Post, or Full Result going on to one. */
     /**
      * Whether the step asks an anonymous visitor for an account: Registration,
-     * or Full Result with its sign-up set into it while it sends nobody on.
+     * Full Result hiding the result until they sign up, or with its sign-up
+     * set into it while it sends nobody on, or Result Preview asking before
+     * the result.
      */
     public function asksForAccount(): bool
     {
         return match ($this->type) {
             GameFlowStepType::Registration => true,
-            GameFlowStepType::FullResult => $this->onward() === GameOnward::Next
-                && (GameSignupMode::tryFrom((string) $this->setting('signup')) ?? GameSignupMode::Inline) === GameSignupMode::Inline,
+            GameFlowStepType::FullResult => $this->hidesResult() || ($this->onward() === GameOnward::Next
+                && (GameSignupMode::tryFrom((string) $this->setting('signup')) ?? GameSignupMode::Inline) === GameSignupMode::Inline),
+            GameFlowStepType::ResultPreview => (bool) $this->setting('ask_signup'),
             default => false,
         };
     }
 
+    /** Whether Full Result keeps the result from an anonymous visitor until they sign up. */
+    public function hidesResult(): bool
+    {
+        return $this->type === GameFlowStepType::FullResult
+            && GameGuestResult::tryFrom((string) $this->setting('guest_result')) === GameGuestResult::Hidden;
+    }
+
+    /**
+     * What a Full Result hiding the result offers a guest under "Not now?", in
+     * its order: those switched on. Whether each can be offered — a Duel after
+     * the step, a game still live — is the page's to say.
+     *
+     * @return list<GameResultOffer>
+     */
+    public function offers(): array
+    {
+        if (! $this->hidesResult()) {
+            return [];
+        }
+
+        $offers = [];
+
+        foreach (explode(',', (string) $this->setting('offer_order')) as $value) {
+            $offer = GameResultOffer::tryFrom(trim($value));
+
+            if ($offer !== null && (bool) $this->setting($offer->setting()) && ! in_array($offer, $offers, true)) {
+                $offers[] = $offer;
+            }
+        }
+
+        return $offers;
+    }
+
+    /** Whether a hidden result lets a guest see it without an account: its Not now. */
+    public function offersResult(): bool
+    {
+        return $this->hidesResult() && (bool) $this->setting('offer_result');
+    }
+
+    /** Whether the step lets an anonymous visitor on only with an account: Result Preview asking, without its Not now link. */
+    public function needsAccount(): bool
+    {
+        return $this->type === GameFlowStepType::ResultPreview && $this->asksForAccount() && ! (bool) $this->setting('not_now');
+    }
+
+    /** Whether the step sends the visitor to a post: Go to Post, or Full Result going on to one. */
     public function sendsToPost(): bool
     {
         return $this->type === GameFlowStepType::GoToPost || $this->onward() === GameOnward::Post;
@@ -103,7 +153,8 @@ final readonly class FlowStepDraft
      * The columns of the English texts the step needs. Some are needed only
      * by how the step is set: a skip link only while the email is optional,
      * a consent label only while the checkbox is shown, a teaser only while
-     * it stands in for the player's numbers.
+     * it stands in for the player's numbers, a Continue button only while
+     * no sign-up stands in its place.
      *
      * @return list<string>
      */
@@ -115,7 +166,8 @@ final readonly class FlowStepDraft
             if ($text['required']
                 || ($this->type === GameFlowStepType::EmailCapture && $column === 'secondary_label' && ! $this->setting('required'))
                 || ($this->type === GameFlowStepType::EmailCapture && $column === 'consent_label' && (bool) $this->setting('consent_enabled'))
-                || ($this->type === GameFlowStepType::ResultPreview && $column === 'body' && ! $this->setting('show_partial'))) {
+                || ($this->type === GameFlowStepType::ResultPreview && $column === 'body' && ! $this->setting('show_partial'))
+                || ($this->type === GameFlowStepType::ResultPreview && $column === 'button_label' && ! $this->asksForAccount())) {
                 $required[] = $column;
             }
         }

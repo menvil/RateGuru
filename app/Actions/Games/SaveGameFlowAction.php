@@ -44,6 +44,7 @@ final class SaveGameFlowAction
         'win_title' => 80, 'next_button' => 60, 'lose_title' => 80, 'rematch_button' => 60,
         'save_title' => 120, 'save_text' => 300, 'gate_title' => 120, 'gate_text' => 300, 'gate_skip' => 60,
         'champion_title' => 120, 'champion_text' => 300,
+        'locked_title' => 160, 'locked_prompt' => 160, 'locked_more' => 60,
     ];
 
     public const MOST_STEPS = 20;

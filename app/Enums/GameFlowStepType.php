@@ -139,7 +139,10 @@ enum GameFlowStepType: string
             self::ResultPreview => [
                 'title' => ['label' => 'Headline', 'required' => true],
                 'body' => ['label' => 'Teaser message', 'required' => false],
-                'button_label' => ['label' => 'Continue button', 'required' => true],
+                // Needed only while the button opens the result, not while sign-up stands in its place.
+                'button_label' => ['label' => 'Continue button', 'required' => false],
+                'notice' => ['label' => 'Sign-up prompt', 'required' => false],
+                'secondary_label' => ['label' => 'Not now link', 'required' => false],
             ],
             self::EmailCapture => [
                 'title' => ['label' => 'Title', 'required' => true],
@@ -156,6 +159,10 @@ enum GameFlowStepType: string
                 'secondary_label' => ['label' => 'Way-on title', 'required' => false],
                 'notice' => ['label' => 'Way-on text', 'required' => false],
                 'button_label' => ['label' => 'Way-on button', 'required' => false],
+                // While the result waits for a guest's account (guest_result hidden): its own words, by key.
+                'locked_title' => ['label' => 'Headline without the score', 'required' => false],
+                'locked_prompt' => ['label' => 'Sign-up prompt', 'required' => false],
+                'locked_more' => ['label' => '“Not now?” heading', 'required' => false],
             ],
             self::Duel => [
                 'challenge_title' => ['label' => 'Challenge title', 'required' => false],
@@ -234,6 +241,8 @@ enum GameFlowStepType: string
                 'title' => 'You matched {matches} of {total}',
                 'body' => 'Your result profile is ready.',
                 'button_label' => 'See my profile',
+                'notice' => '',
+                'secondary_label' => '',
             ],
             self::EmailCapture => [
                 'title' => 'Before your result',
@@ -310,13 +319,21 @@ enum GameFlowStepType: string
         return match ($this) {
             self::Landing => ['show_branding' => true],
             self::Game => ['advance' => GameAdvanceMode::Auto->value, 'advance_seconds' => 2.5],
-            self::ResultPreview => ['show_partial' => true],
+            self::ResultPreview => ['show_partial' => true, 'ask_signup' => false, 'not_now' => true],
             self::EmailCapture => ['required' => false, 'skip_known' => true, 'consent_enabled' => true],
             self::FullResult => [
                 'show_score' => true,
                 'show_profile' => true,
                 'share_enabled' => true,
                 'signup' => GameSignupMode::Inline->value,
+                // A guest's result: shown, or hidden until they sign up — and what else is offered them then, in this order.
+                'guest_result' => GameGuestResult::Shown->value,
+                'offer_duel' => true,
+                'offer_post' => false,
+                'offer_feed' => false,
+                'offer_replay' => false,
+                'offer_result' => true,
+                'offer_order' => implode(',', GameResultOffer::values()),
                 'onward' => GameOnward::Next->value,
                 'post_target' => GamePostTarget::LastPick->value,
                 'post_id' => null,

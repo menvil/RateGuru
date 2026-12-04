@@ -14496,6 +14496,48 @@
         margin-left: auto;
     }
 
+    /* Full Result hiding the result: what it offers guests meanwhile, each a card of its own with its order. */
+    .rg-admin-games__hidden-result,
+    .rg-admin-games__offers {
+        gap: 10px;
+    }
+
+    .rg-admin-games__offers {
+        margin: 0;
+        padding: 0;
+        border: 0;
+    }
+
+    .rg-admin-games__offers > legend {
+        margin-bottom: 6px;
+    }
+
+    .rg-admin-games__offer {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 10px 12px;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-md);
+    }
+
+    .rg-admin-games__offer--on {
+        border-color: var(--rg-admin-border-strong);
+    }
+
+    .rg-admin-games__offer-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    .rg-admin-games__offer-moves {
+        display: inline-flex;
+        flex: none;
+        gap: 4px;
+    }
+
     .rg-admin-games__radio-rows {
         gap: 4px;
         margin: 0;

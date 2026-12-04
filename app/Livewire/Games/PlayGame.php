@@ -8,6 +8,7 @@ use App\Actions\Games\LeaveGameAction;
 use App\Actions\Games\MoveGameAttemptAction;
 use App\Actions\Games\RecordGameAnswerAction;
 use App\Actions\Games\RecordGameInteractionAction;
+use App\Actions\Games\RevealGameResultAction;
 use App\Actions\Games\StartGameAttemptAction;
 use App\Actions\Traffic\OpenTrafficVisitAction;
 use App\Enums\AuthModalMode;
@@ -15,6 +16,7 @@ use App\Enums\AuthTrigger;
 use App\Enums\GameAttemptStatus;
 use App\Enums\GameEventType;
 use App\Enums\GameFlowStepType;
+use App\Enums\GameResultOffer;
 use App\Enums\GameStatus;
 use App\Enums\SocialProvider;
 use App\Exceptions\Abuse\RateLimitExceededException;
@@ -371,6 +373,29 @@ final class PlayGame extends Component
         }
     }
 
+    /** A guest's Not now on a result hidden until they sign up: the result is theirs on this attempt from now on. */
+    public function revealResult(): void
+    {
+        $attempt = $this->attempt();
+
+        if ($attempt !== null) {
+            app(RevealGameResultAction::class)->handle($attempt, $this->visitor());
+        }
+    }
+
+    /** A way on a hidden result offers a guest — the post or the feed — taken as the step sets it. */
+    public function takeOffer(mixed $offer): void
+    {
+        $game = $this->game();
+        $offer = is_string($offer) ? GameResultOffer::tryFrom($offer) : null;
+
+        if ($game === null || $offer === null) {
+            return;
+        }
+
+        $this->redirect(app(LeaveGameAction::class)->handle($game, $this->visitor(), $this->attempt(), $offer)->url);
+    }
+
     /** Leaves the game for the feed or the next game, counted as an exit. */
     /**
      * Out of the game: 'step' follows the way out of the step on screen — a
@@ -435,8 +460,11 @@ final class PlayGame extends Component
     {
         try {
             $this->stepKey = (string) app(MoveGameAttemptAction::class)->handle($attempt, $visitor, $this->stepKey);
-        } catch (CannotPlayGameException) {
-            $this->addError('email', __('games.play.email_required'));
+        } catch (CannotPlayGameException $exception) {
+            // The result waiting for an account offers no way past it: nothing to say to a request that went round it.
+            if ($exception->reason === 'email_required') {
+                $this->addError('email', __('games.play.email_required'));
+            }
         }
     }
 
@@ -465,7 +493,10 @@ final class PlayGame extends Component
         try {
             $attempt = app(StartGameAttemptAction::class)->handle($game, $this->visitor(), app()->getLocale(), $replay, $this->visitId, $from);
         } catch (CannotPlayGameException $exception) {
-            $this->unavailable = $exception->reason === 'not_live' ? ($game->status === GameStatus::Archived ? 'ended' : 'paused') : 'unavailable';
+            // A replay the result kept from a guest does not offer: nothing starts, and the page stays as it is.
+            if ($exception->reason !== 'account_needed') {
+                $this->unavailable = $exception->reason === 'not_live' ? ($game->status === GameStatus::Archived ? 'ended' : 'paused') : 'unavailable';
+            }
 
             return null;
         } catch (RateLimitExceededException $exception) {

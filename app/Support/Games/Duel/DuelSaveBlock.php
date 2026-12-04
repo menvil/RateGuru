@@ -40,6 +40,11 @@ final class DuelSaveBlock
             return false;
         }
 
+        // A result hidden until the guest signs up always asks, whatever the Duel's save reminder includes.
+        if ($step->hidesResult()) {
+            return true;
+        }
+
         $duel = $step->type === GameFlowStepType::FullResult ? self::duelOf($steps) : null;
 
         return $duel === null || in_array(self::RESULT, $duel->saveScreens, true);
@@ -54,7 +59,10 @@ final class DuelSaveBlock
      */
     public static function screenOf(FlowStepDraft $step, array $steps): ?string
     {
-        return $step->type === GameFlowStepType::FullResult && self::duelOf($steps) !== null && self::asksForAccount($step, $steps) ? self::RESULT : null;
+        $duel = $step->type === GameFlowStepType::FullResult ? self::duelOf($steps) : null;
+
+        // A hidden result asks whatever the reminder includes, but counts as its screen only while it includes the result.
+        return $duel !== null && in_array(self::RESULT, $duel->saveScreens, true) && self::asksForAccount($step, $steps) ? self::RESULT : null;
     }
 
     /** @param  list<FlowStepDraft>  $steps */

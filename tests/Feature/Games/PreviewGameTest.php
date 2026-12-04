@@ -227,6 +227,28 @@ it('plays a draft\'s Duel in the preview from its challenge to the boss, recordi
         ->and($preview->get('fights'))->toHaveCount(2);
 });
 
+it('plays the Duel as the signed-in player a guest became on a Result Preview: no gate before the boss', function () {
+    $alex = User::factory()->persona()->create(['username' => 'alex']);
+    $boss = User::factory()->persona()->create(['username' => 'jessica']);
+    $first = duelSetAnsweredBy($this->draft, 'Duel A', $alex, 1);
+    $last = duelSetAnsweredBy($this->draft, 'Duel B', $boss, 2);
+    replaceFlowSteps($this->draft['flow'], [GameFlowStepType::Game, GameFlowStepType::ResultPreview, GameFlowStepType::FullResult], settings: [
+        'result_preview' => ['ask_signup' => true],
+    ]);
+    addDuelStep($this->draft, "{$alex->id}:{$first->id},{$boss->id}:{$last->id}");
+    $preview = GameFlowStep::query()->where('flow_id', $this->draft['flow']->id)->where('type', GameFlowStepType::ResultPreview->value)->sole();
+
+    Livewire::withQueryParams(['start' => 'step:'.$preview->key(), 'visitor' => 'anonymous'])->test(PreviewGame::class, ['game' => $this->draft['game']->id])
+        ->call('signUp')
+        ->assertSeeHtml('data-testid="game-duel-challenge"')
+        ->call('acceptDuel')->call('fight')
+        ->call('choose', 0, 0)->call('next')->call('choose', 0, 1)->call('next')
+        ->assertSeeHtml('data-duel-phase="won"')
+        ->call('fight')
+        ->assertDontSeeHtml('data-duel-phase="gate"')
+        ->assertSeeHtml('data-duel-phase="round"');
+});
+
 it('keeps a Duel\'s sets as the preview froze them for the rest of the playthrough, a set saved meanwhile notwithstanding', function () {
     $alex = User::factory()->persona()->create(['username' => 'alex']);
     $first = duelSetAnsweredBy($this->draft, 'Duel A', $alex, 1);

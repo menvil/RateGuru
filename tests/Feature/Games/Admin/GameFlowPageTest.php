@@ -138,6 +138,67 @@ it('shows where an exit step leads on its card, after its button', function () {
     expect(collect($page->viewData('cards'))->firstWhere('label', 'Go to Feed')['summary'])->toBe('Go to the feed → top');
 });
 
+it('asks for sign-up before the result on Result Preview, its texts following the choice, and saves it', function () {
+    $page = Livewire::test(EditGameFlow::class, ['record' => $this->draft['game']->id])
+        ->call('insertStep', 'result_preview')
+        ->assertSet('steps.2.type', 'result_preview')
+        ->assertSee('Sign-up before the result')
+        ->assertSeeInOrder(['Headline', 'Teaser message', 'Continue button'])
+        ->assertDontSee('Not now link')
+        ->assertDontSee('Sign-up prompt')
+        ->set('steps.2.settings.ask_signup', true)
+        ->assertSeeInOrder(['Not now link', 'Headline', 'Teaser message', 'Sign-up prompt', 'Not now link'])
+        ->assertSee('Left empty, players read “Not now — show my result” in their language.')
+        ->assertDontSee('Continue button')
+        ->set('steps.2.settings.not_now', false)
+        ->assertSee('No Not now: the result waits for an account.')
+        ->assertDontSeeHtml('id="rg-admin-step-secondary_label"');
+
+    expect(collect($page->viewData('cards'))->firstWhere('label', 'Result Preview')['summary'])->toBe('Sign-up before the result · no Not now');
+
+    $page->call('save')->assertDispatched('rg-admin-toast', message: 'Flow saved', tone: 'success');
+
+    expect(GameFlowStep::query()->where('flow_id', $this->draft['flow']->id)->where('type', 'result_preview')->sole()->settings)
+        ->toMatchArray(['ask_signup' => true, 'not_now' => false]);
+});
+
+it('hides Full Result from guests with its offers below it, each with its own settings, in an order it moves, and saves them', function () {
+    $page = Livewire::test(EditGameFlow::class, ['record' => $this->draft['game']->id])
+        ->call('selectStep', 2)
+        ->assertSet('steps.2.type', 'full_result')
+        ->assertSee('Result for anonymous visitors')
+        ->assertDontSee('data-testid="game-flow-hidden-result"', false)
+        ->set('steps.2.settings.guest_result', 'hidden')
+        // Updated, the page comes back as JSON, its curly quotes and dashes escaped: only plain words are looked for.
+        ->assertSeeInOrder(['Headline without the score', 'Sign-up prompt', 'rg-admin-step-locked_more', 'in this order', 'game-flow-offer-duel', 'game-flow-offer-post', 'game-flow-offer-feed', 'game-flow-offer-replay', 'show my result'])
+        // No Duel follows this step: its challenge says how it could be offered.
+        ->assertSee('No Duel follows this step: add one right after it to offer its challenge.')
+        // The post's own settings open under it once it is offered.
+        ->assertDontSee('Which post')
+        ->set('steps.2.settings.offer_post', true)
+        ->assertSee('Which post')
+        ->call('moveOffer', 'post', -1)
+        ->assertSet('steps.2.settings.offer_order', 'post,duel,feed,replay')
+        ->call('moveOffer', 'post', -1)
+        ->assertSet('steps.2.settings.offer_order', 'post,duel,feed,replay')
+        // Way on to a post uses the same post: it is chosen once, under the offer, and Way on points there.
+        ->set('steps.2.settings.onward', 'post')
+        ->assertSeeInOrder(['game-flow-offer-post', 'Which post', 'game-flow-offer-duel', 'game-flow-way-on', 'game-flow-way-on-offered', 'set under Rate a post, above'])
+        ->assertSeeHtmlInOrder(['data-testid="game-flow-way-on"', 'data-testid="game-flow-way-on-offered"'])
+        ->set('steps.2.settings.offer_post', false)
+        ->assertDontSee('game-flow-way-on-offered')
+        ->assertSeeInOrder(['game-flow-way-on', 'Which post'])
+        ->set('steps.2.settings.offer_post', true)
+        ->set('steps.2.settings.onward', 'next');
+
+    expect(collect($page->viewData('cards'))->firstWhere('label', 'Full Result')['summary'])->toStartWith('Hidden from guests until sign-up · ');
+
+    $page->call('save')->assertDispatched('rg-admin-toast', message: 'Flow saved', tone: 'success');
+
+    expect(GameFlowStep::query()->where('flow_id', $this->draft['flow']->id)->where('type', 'full_result')->sole()->settings)
+        ->toMatchArray(['guest_result' => 'hidden', 'offer_post' => true, 'offer_order' => 'post,duel,feed,replay']);
+});
+
 it('lists the flow\'s problems as it stands, and keeps the game', function () {
     Livewire::test(EditGameFlow::class, ['record' => $this->draft['game']->id])
         ->call('removeStep', 2)

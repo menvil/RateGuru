@@ -32,4 +32,6 @@ enum GameEventType: string
     case GateViewed = 'gate_viewed';
     case GateDismissed = 'gate_dismissed';
     case SavePromptClicked = 'save_prompt_clicked';
+    // A guest chose to see the result a Full Result hid until they signed up.
+    case ResultRevealed = 'result_revealed';
 }
