@@ -5,9 +5,9 @@
     itself kept back behind a lock until the way on. Asking an anonymous
     visitor for an account before the result, the way on is the sign-up
     itself, drawn short — Google, Facebook, then Continue with email — under
-    a prompt, with Not now to see the result anyway unless the step lets
-    guests on only with an account — though a preview, which signs nobody
-    up, always offers it, so the steps after can be seen. A signed-in player
+    a prompt, with Not now to see the result anyway while the step offers
+    it; without it the result waits for an account — though a preview, which
+    signs nobody up, always offers it, so the steps after can be seen. A signed-in player
     never stands here then: the result is theirs at once (GameFlowRunner).
 --}}
 @use('App\Support\Games\Play\StepText')
@@ -41,9 +41,9 @@
             'stepKey' => $data['stepKey'],
             'intro' => false,
         ])
-        @unless ((bool) ($data['settings']['required'] ?? false) && ! $data['preview'])
+        @if ((bool) ($data['settings']['not_now'] ?? true) || $data['preview'])
             <button type="button" class="rg-game__link" wire:click="continue" wire:loading.attr="disabled" data-testid="game-continue">{{ $notNow->inline() }}</button>
-        @endunless
+        @endif
     @else
         <button type="button" class="rg-game__button rg-game__button--primary rg-game__button--wide" wire:click="continue" wire:loading.attr="disabled" data-testid="game-continue">{{ $shown['button_label']->inline() }}</button>
     @endif

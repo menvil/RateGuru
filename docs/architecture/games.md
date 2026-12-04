@@ -369,10 +369,10 @@ with the modal shut and a failure's errors in the form on the page.
 
 Result Preview can carry the same sign-up before the result (`ask_signup`),
 drawn short — Google, Facebook, then Continue with email opening the form in
-place — under a prompt, with Not now to the result unless the step is
-`required`. `GameFlowRunner` skips such a preview for a signed-in visitor, so a
+place — under a prompt, with Not now to the result while the step offers it
+(`not_now`). `GameFlowRunner` skips such a preview for a signed-in visitor, so a
 guest who signs up or in on it comes back to the page past it, on the result;
-`MoveGameAttemptAction` lets no anonymous visitor past a required one
+`MoveGameAttemptAction` lets no anonymous visitor past one without it
 (`account_needed`). It holds the flow, not the result: the result's own page
 (`/games/{slug}/r/{attempt}`) is as it always was.
 

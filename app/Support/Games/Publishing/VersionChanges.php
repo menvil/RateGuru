@@ -52,6 +52,7 @@ final class VersionChanges
         'advance_seconds' => 'Delay before the next pair',
         'show_partial' => 'Show partial score',
         'ask_signup' => 'Sign-up before the result',
+        'not_now' => 'Not now link',
         'required' => 'Required to continue',
         'skip_known' => 'Don’t ask again on a replay',
         'consent_enabled' => 'Marketing consent checkbox',
@@ -348,7 +349,7 @@ final class VersionChanges
         return match ($type) {
             GameFlowStepType::Landing => ['show_branding'],
             GameFlowStepType::Game => ['advance', ...($settings['advance'] === GameAdvanceMode::Auto->value ? ['advance_seconds'] : [])],
-            GameFlowStepType::ResultPreview => ['show_partial', 'ask_signup', ...((bool) ($settings['ask_signup'] ?? false) ? ['required'] : [])],
+            GameFlowStepType::ResultPreview => ['show_partial', 'ask_signup', ...((bool) ($settings['ask_signup'] ?? false) ? ['not_now'] : [])],
             GameFlowStepType::EmailCapture => ['required', 'skip_known', 'consent_enabled'],
             GameFlowStepType::FullResult => ['show_score', 'show_profile', 'share_enabled', 'onward', ...match ($settings['onward']) {
                 GameOnward::Post->value => [...self::postSettings($settings), 'auto_open'],
@@ -434,7 +435,7 @@ final class VersionChanges
             return ['title', 'body', 'button_label'];
         }
 
-        return ['title', 'body', 'notice', ...((bool) ($settings['required'] ?? false) ? [] : ['secondary_label'])];
+        return ['title', 'body', 'notice', ...((bool) ($settings['not_now'] ?? true) ? ['secondary_label'] : [])];
     }
 
     /**

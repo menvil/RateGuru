@@ -104,7 +104,7 @@ it('reads the prompt and Not now the flow wrote for them', function () {
 });
 
 it('lets no guest past a preview that needs an account, and offers no Not now', function () {
-    signUpBeforeResultGame($this->draft, ['required' => true]);
+    signUpBeforeResultGame($this->draft, ['not_now' => false]);
 
     playToPreview($this->draft['game']->slug)
         ->assertSee('data-testid="game-signup"', false)
@@ -117,7 +117,7 @@ it('lets no guest past a preview that needs an account, and offers no Not now', 
 });
 
 it('lets a guest who signed up in another tab on from the preview still open in this one', function () {
-    signUpBeforeResultGame($this->draft, ['required' => true]);
+    signUpBeforeResultGame($this->draft, ['not_now' => false]);
     $page = playToPreview($this->draft['game']->slug);
 
     $user = User::factory()->create();
@@ -151,7 +151,7 @@ it('brings a failed sign-up back to the preview with its email form open and its
 });
 
 it('offers Not now in a preview of a preview that needs an account, so the steps after it can be seen', function () {
-    signUpBeforeResultGame($this->draft, ['required' => true]);
+    signUpBeforeResultGame($this->draft, ['not_now' => false]);
     $this->actingAs($this->draft['admin']);
     $key = GameFlowStep::query()->where('flow_id', $this->draft['flow']->id)->where('type', GameFlowStepType::ResultPreview->value)->sole()->key();
 
@@ -162,7 +162,7 @@ it('offers Not now in a preview of a preview that needs an account, so the steps
 });
 
 it('takes a signed-in player straight to the result', function () {
-    signUpBeforeResultGame($this->draft, ['required' => true]);
+    signUpBeforeResultGame($this->draft, ['not_now' => false]);
     $this->actingAs(User::factory()->create());
 
     Livewire::test(PlayGame::class, ['slug' => $this->draft['game']->slug])
@@ -173,7 +173,7 @@ it('takes a signed-in player straight to the result', function () {
 });
 
 it('brings a guest who signed up on the preview back on the result, their name on the card', function () {
-    signUpBeforeResultGame($this->draft, ['required' => true]);
+    signUpBeforeResultGame($this->draft, ['not_now' => false]);
     $slug = $this->draft['game']->slug;
 
     playToPreview($slug);

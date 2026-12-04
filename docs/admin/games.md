@@ -62,9 +62,10 @@ Prepare and preview a game first; switch games on when it is live.
    a name and a password, or Google or Facebook where they are switched on —
    or leave sign-up to a Registration step after it. Result Preview can ask
    before the result instead: with **Sign-up before the result** on, Google,
-   Facebook and Continue with email stand under the lock, and **Not now**
-   opens the result without an account — unless **Required to continue** is
-   on, when the result waits for an account. Logged-in players skip that step
+   Facebook and Continue with email stand under the lock, and the **Not now
+   link** — “Not now — show my result” — opens the result without an
+   account; switched off, there is no such link and the result waits for an
+   account. Logged-in players skip that step
    and see their result at once. Two versions, one with the result waiting
    and one without, can share the traffic to see which brings more accounts.
    The wait is a step of the flow, not a lock on the result: a player who

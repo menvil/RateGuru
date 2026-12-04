@@ -1365,9 +1365,10 @@ select:disabled {
         background: var(--rg-border);
     }
 
+    /* The way to log in instead, large enough to see and to tap. */
     .rg-game__signup-login {
         margin: 0;
-        font-size: 13.5px;
+        font-size: 15px;
         color: var(--rg-text-2);
         text-align: center;
     }
@@ -1402,10 +1403,11 @@ select:disabled {
     .rg-game__signup-as > .rg-game__link,
     .rg-game__signup-password-head > .rg-game__link,
     .rg-game__signup-login > .rg-game__link {
-        min-height: 0;
-        padding: 0;
+        min-height: 40px;
+        padding: 0 4px;
         color: var(--rg-accent-2);
         font-size: inherit;
+        font-weight: 700;
     }
 
     .rg-game__lines {

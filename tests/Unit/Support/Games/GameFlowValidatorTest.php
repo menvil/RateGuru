@@ -209,7 +209,7 @@ it('skips the steps a visitor should not see', function () {
 });
 
 it('passes a signed-in player by a Result Preview that asks for an account, and only that one', function (bool $asks, array $authenticated) {
-    $steps = flowOf([GameFlowStepType::Game, GameFlowStepType::ResultPreview, GameFlowStepType::FullResult], ['result_preview' => ['ask_signup' => $asks, 'required' => true]]);
+    $steps = flowOf([GameFlowStepType::Game, GameFlowStepType::ResultPreview, GameFlowStepType::FullResult], ['result_preview' => ['ask_signup' => $asks, 'not_now' => false]]);
     $types = fn (array $visible): array => array_map(fn (FlowStepDraft $step): string => $step->type->value, $visible);
 
     expect($types(GameFlowRunner::visible($steps, new FlowVisitor(GameAudience::Anonymous))))->toBe(['game', 'result_preview', 'full_result'])

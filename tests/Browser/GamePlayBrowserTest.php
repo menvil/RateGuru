@@ -141,7 +141,7 @@ it('signs a guest up on the result in two steps, back on it signed in, the resul
 it('signs a guest up before the result, the email opening in place under Continue with email, and shows them the result as theirs', function () {
     Event::listen(Registered::class, fn (Registered $event) => $event->user->refresh());
     replaceFlowSteps($this->draft['flow'], [GameFlowStepType::Landing, GameFlowStepType::Game, GameFlowStepType::ResultPreview, GameFlowStepType::FullResult], settings: [
-        'result_preview' => ['ask_signup' => true, 'required' => true],
+        'result_preview' => ['ask_signup' => true, 'not_now' => false],
     ]);
     buttonPacedGame($this->draft);
     liveGame($this->draft);

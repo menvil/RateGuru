@@ -298,7 +298,7 @@ enum GameFlowStepType: string
         return match ($this) {
             self::Landing => ['show_branding' => true],
             self::Game => ['advance' => GameAdvanceMode::Auto->value, 'advance_seconds' => 2.5],
-            self::ResultPreview => ['show_partial' => true, 'ask_signup' => false, 'required' => false],
+            self::ResultPreview => ['show_partial' => true, 'ask_signup' => false, 'not_now' => true],
             self::EmailCapture => ['required' => false, 'skip_known' => true, 'consent_enabled' => true],
             self::FullResult => [
                 'show_score' => true,

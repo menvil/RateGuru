@@ -83,10 +83,10 @@ final readonly class FlowStepDraft
         };
     }
 
-    /** Whether the step lets an anonymous visitor on only with an account: Result Preview asking, with no Not now. */
+    /** Whether the step lets an anonymous visitor on only with an account: Result Preview asking, without its Not now link. */
     public function needsAccount(): bool
     {
-        return $this->type === GameFlowStepType::ResultPreview && $this->asksForAccount() && (bool) $this->setting('required');
+        return $this->type === GameFlowStepType::ResultPreview && $this->asksForAccount() && ! (bool) $this->setting('not_now');
     }
 
     /** Whether the step sends the visitor to a post: Go to Post, or Full Result going on to one. */
