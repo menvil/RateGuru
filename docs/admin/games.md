@@ -60,7 +60,15 @@ Prepare and preview a game first; switch games on when it is live.
    to everyone, only to anonymous visitors or only to logged-in players. Full
    Result can ask anonymous visitors to sign up right there — the email, then
    a name and a password, or Google or Facebook where they are switched on —
-   or leave sign-up to a Registration step after it. With "Show profile" off,
+   or leave sign-up to a Registration step after it. Result Preview can ask
+   before the result instead: with **Sign-up before the result** on, Google,
+   Facebook and Continue with email stand under the lock, and **Not now**
+   opens the result without an account — unless **Required to continue** is
+   on, when the result waits for an account. Logged-in players skip that step
+   and see their result at once. Two versions, one with the result waiting
+   and one without, can share the traffic to see which brings more accounts.
+   The wait is a step of the flow, not a lock on the result: a player who
+   looks for their result's own page still finds the profile there. With "Show profile" off,
    the result card shows neither the profile's picture nor its icon. Next Game
    is skipped for visitors the chosen game gives no version to. A flow may end
    on Share, which then offers the way to the feed.

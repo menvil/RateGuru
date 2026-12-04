@@ -51,6 +51,8 @@ return [
         'show_password' => 'Εμφάνιση',
         'hide_password' => 'Απόκρυψη',
         'create_account' => 'Δημιουργία λογαριασμού',
+        'result_signup_prompt' => 'Δημιουργήστε δωρεάν λογαριασμό για να δείτε ολόκληρο το αποτέλεσμά σας.',
+        'result_not_now' => 'Όχι τώρα — δείξε μου το αποτέλεσμα',
         'name_on_card' => 'Το όνομά σου είναι τώρα στην κάρτα: :name',
         'continue_with' => 'Συνέχεια με :provider',
         'email_invalid' => 'Εισαγάγετε μια έγκυρη διεύθυνση email.',

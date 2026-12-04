@@ -22,6 +22,8 @@
         'result_preview' => [
             'title' => 'Shown while Show partial score is on. '.$placeholders['result_preview'],
             'body' => 'Under the headline while Show partial score is on. While it’s off, it takes the headline’s place, large and on one line: the longer it is, the smaller it gets.',
+            'notice' => 'Above Google, Facebook and email. Left empty, players read “'.__('games.play.result_signup_prompt', [], 'en').'” in their language.',
+            'secondary_label' => 'Opens the result without an account. Left empty, players read “'.__('games.play.result_not_now', [], 'en').'” in their language.',
         ],
         'share' => ['title' => $placeholders['share'], 'body' => $placeholders['share']],
     ];
@@ -116,7 +118,13 @@
                     <p class="rg-admin-games__note">The rounds come from the content set the version is published with.</p>
                     @break
                 @case('result_preview')
+                    @php($asksSignup = (bool) ($step['settings']['ask_signup'] ?? false))
                     <x-admin.ui.switch label="Show partial score" id="rg-admin-step-partial" :checked="(bool) ($step['settings']['show_partial'] ?? true)" on-hint="The headline shows the player’s numbers." off-hint="The teaser takes the headline’s place, on one line; the numbers wait for the result." wire:model.live="{{ $path }}.settings.show_partial" />
+                    <x-admin.ui.switch label="Sign-up before the result" id="rg-admin-step-ask-signup" :checked="$asksSignup" on-hint="Under the lock, anonymous visitors see Google, Facebook and Continue with email. Logged-in players skip this step and see the result." off-hint="The button opens the result." wire:model.live="{{ $path }}.settings.ask_signup" data-testid="game-flow-preview-signup" />
+                    @if ($asksSignup)
+                        <x-admin.ui.switch label="Required to continue" id="rg-admin-step-account-required" :checked="(bool) ($step['settings']['required'] ?? false)" on-hint="The result waits for an account. Visitors can still leave." off-hint="“Not now” opens the result without an account." wire:model.live="{{ $path }}.settings.required" data-testid="game-flow-preview-required" />
+                    @endif
+                    @include('filament.pages.games.flow.texts', ['columns' => $asksSignup ? ['title', 'body', 'notice', ...((bool) ($step['settings']['required'] ?? false) ? [] : ['secondary_label'])] : ['title', 'body', 'button_label']])
                     @break
                 @case('email_capture')
                     <x-admin.ui.switch label="Required to continue" id="rg-admin-step-required" :checked="(bool) ($step['settings']['required'] ?? false)" on-hint="The result waits for an email. Visitors can still leave." off-hint="Visitors can skip it." wire:model.live="{{ $path }}.settings.required" />
@@ -198,7 +206,7 @@
                     @break
             @endswitch
 
-            @unless (in_array($stepType->value, ['full_result', 'feed', 'go_to_post', 'go_to_page', 'duel'], true))
+            @unless (in_array($stepType->value, ['result_preview', 'full_result', 'feed', 'go_to_post', 'go_to_page', 'duel'], true))
                 @include('filament.pages.games.flow.texts', ['columns' => array_keys($stepTexts)])
             @endunless
 

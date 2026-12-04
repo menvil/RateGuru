@@ -51,6 +51,8 @@ return [
         'show_password' => 'Tampilkan',
         'hide_password' => 'Sembunyikan',
         'create_account' => 'Buat akun',
+        'result_signup_prompt' => 'Buat akun gratis untuk melihat hasil lengkapmu.',
+        'result_not_now' => 'Nanti saja — tampilkan hasilku',
         'name_on_card' => 'Namamu kini ada di kartu: :name',
         'continue_with' => 'Lanjut dengan :provider',
         'email_invalid' => 'Masukkan alamat email yang valid.',

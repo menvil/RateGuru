@@ -51,6 +51,8 @@ return [
         'show_password' => 'دکھائیں',
         'hide_password' => 'چھپائیں',
         'create_account' => 'اکاؤنٹ بنائیں',
+        'result_signup_prompt' => 'اپنا پورا نتیجہ دیکھنے کے لیے مفت اکاؤنٹ بنائیں۔',
+        'result_not_now' => 'ابھی نہیں — میرا نتیجہ دکھائیں',
         'name_on_card' => 'اب کارڈ پر آپ کا نام ہے: :name',
         'continue_with' => ':provider کے ساتھ جاری رکھیں',
         'email_invalid' => 'درست ای میل پتہ درج کریں۔',

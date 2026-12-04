@@ -51,6 +51,8 @@ return [
         'show_password' => 'הצגה',
         'hide_password' => 'הסתרה',
         'create_account' => 'יצירת חשבון',
+        'result_signup_prompt' => 'צרו חשבון חינמי כדי לראות את התוצאה המלאה.',
+        'result_not_now' => 'לא עכשיו — להציג את התוצאה שלי',
         'name_on_card' => 'השם שלך מופיע עכשיו על הכרטיס: :name',
         'continue_with' => 'המשך עם :provider',
         'email_invalid' => 'יש להזין כתובת אימייל תקינה.',

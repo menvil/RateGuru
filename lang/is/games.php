@@ -51,6 +51,8 @@ return [
         'show_password' => 'Sýna',
         'hide_password' => 'Fela',
         'create_account' => 'Stofna aðgang',
+        'result_signup_prompt' => 'Stofnaðu ókeypis aðgang til að sjá alla niðurstöðuna.',
+        'result_not_now' => 'Ekki núna — sýna niðurstöðuna mína',
         'name_on_card' => 'Nafnið þitt er nú á kortinu: :name',
         'continue_with' => 'Halda áfram með :provider',
         'email_invalid' => 'Sláðu inn gilt netfang.',

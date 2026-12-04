@@ -51,6 +51,8 @@ return [
         'show_password' => 'Hiện',
         'hide_password' => 'Ẩn',
         'create_account' => 'Tạo tài khoản',
+        'result_signup_prompt' => 'Tạo tài khoản miễn phí để xem toàn bộ kết quả của bạn.',
+        'result_not_now' => 'Để sau — xem kết quả của tôi',
         'name_on_card' => 'Tên bạn giờ đã có trên thẻ: :name',
         'continue_with' => 'Tiếp tục với :provider',
         'email_invalid' => 'Hãy nhập địa chỉ email hợp lệ.',

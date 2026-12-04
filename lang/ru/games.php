@@ -51,6 +51,8 @@ return [
         'show_password' => 'Показать',
         'hide_password' => 'Скрыть',
         'create_account' => 'Создать аккаунт',
+        'result_signup_prompt' => 'Создайте бесплатный аккаунт, чтобы увидеть полный результат.',
+        'result_not_now' => 'Не сейчас — показать результат',
         'name_on_card' => 'Ваше имя теперь на карточке: :name',
         'continue_with' => 'Продолжить через :provider',
         'email_invalid' => 'Введите корректный адрес электронной почты.',

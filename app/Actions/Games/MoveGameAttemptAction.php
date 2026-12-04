@@ -15,8 +15,9 @@ use Illuminate\Support\Facades\DB;
  * Moves a completed attempt on from the step it stands on to the next step the
  * visitor sees. A move from any other step — an older tab — moves nothing: the
  * attempt stays where it is. A required email step lets nobody who still sees
- * it past without the email; one the visitor no longer sees — they signed in
- * on it — is passed over like any other. A Duel is entered only by accepting
+ * it past without the email, and a Result Preview that lets guests on only
+ * with an account nobody past without one; a step the visitor no longer sees
+ * — they signed in on it — is passed over like any other. A Duel is entered only by accepting
  * its challenge on the result; going on from the result without it passes the
  * Duel by.
  */
@@ -52,6 +53,10 @@ final class MoveGameAttemptAction
             if ($current?->type === GameFlowStepType::EmailCapture && (bool) $current->setting('required')
                 && GameFlowRunner::isVisible($current, $flowVisitor) && ! $locked->emailCapture()->exists()) {
                 throw CannotPlayGameException::becauseEmailIsRequired();
+            }
+
+            if ($current !== null && $current->needsAccount() && GameFlowRunner::isVisible($current, $flowVisitor)) {
+                throw CannotPlayGameException::becauseAccountIsNeeded();
             }
 
             $next = GameFlowRunner::after($steps, $flowVisitor, $fromKey, intoDuel: $acceptDuel);

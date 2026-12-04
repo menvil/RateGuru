@@ -51,6 +51,8 @@ return [
         'show_password' => 'Göster',
         'hide_password' => 'Gizle',
         'create_account' => 'Hesap oluştur',
+        'result_signup_prompt' => 'Sonucunuzun tamamını görmek için ücretsiz bir hesap oluşturun.',
+        'result_not_now' => 'Şimdi değil — sonucumu göster',
         'name_on_card' => 'Adın artık kartta: :name',
         'continue_with' => ':provider ile devam et',
         'email_invalid' => 'Geçerli bir e-posta adresi girin.',

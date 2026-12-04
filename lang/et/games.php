@@ -51,6 +51,8 @@ return [
         'show_password' => 'Näita',
         'hide_password' => 'Peida',
         'create_account' => 'Loo konto',
+        'result_signup_prompt' => 'Loo tasuta konto, et näha oma täielikku tulemust.',
+        'result_not_now' => 'Mitte praegu — näita mu tulemust',
         'name_on_card' => 'Sinu nimi on nüüd kaardil: :name',
         'continue_with' => 'Jätka teenusega :provider',
         'email_invalid' => 'Sisesta kehtiv e-posti aadress.',

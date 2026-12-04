@@ -51,6 +51,7 @@ final class VersionChanges
         'advance' => 'Next pair',
         'advance_seconds' => 'Delay before the next pair',
         'show_partial' => 'Show partial score',
+        'ask_signup' => 'Sign-up before the result',
         'required' => 'Required to continue',
         'skip_known' => 'Don’t ask again on a replay',
         'consent_enabled' => 'Marketing consent checkbox',
@@ -347,7 +348,7 @@ final class VersionChanges
         return match ($type) {
             GameFlowStepType::Landing => ['show_branding'],
             GameFlowStepType::Game => ['advance', ...($settings['advance'] === GameAdvanceMode::Auto->value ? ['advance_seconds'] : [])],
-            GameFlowStepType::ResultPreview => ['show_partial'],
+            GameFlowStepType::ResultPreview => ['show_partial', 'ask_signup', ...((bool) ($settings['ask_signup'] ?? false) ? ['required'] : [])],
             GameFlowStepType::EmailCapture => ['required', 'skip_known', 'consent_enabled'],
             GameFlowStepType::FullResult => ['show_score', 'show_profile', 'share_enabled', 'onward', ...match ($settings['onward']) {
                 GameOnward::Post->value => [...self::postSettings($settings), 'auto_open'],
@@ -394,13 +395,19 @@ final class VersionChanges
     /**
      * The texts the Flow editor shows for a step with these settings: all
      * its kind has, but a Full Result's — its sign-up texts while it signs up
-     * in place, its way-on texts while it sends the visitor on.
+     * in place, its way-on texts while it sends the visitor on — and a Result
+     * Preview's: its button while it opens the result, its sign-up texts while
+     * it asks for an account, Not now while guests may go on without one.
      *
      * @param  array<string, bool|int|float|string|null>  $settings  normalised
      * @return list<string>
      */
     private static function shownTexts(GameFlowStepType $type, array $settings): array
     {
+        if ($type === GameFlowStepType::ResultPreview) {
+            return self::previewTexts($settings);
+        }
+
         if ($type !== GameFlowStepType::FullResult) {
             return array_keys($type->texts());
         }
@@ -410,6 +417,24 @@ final class VersionChanges
             $settings['signup'] === GameSignupMode::Inline->value => ['title', 'body'],
             default => [],
         };
+    }
+
+    /**
+     * A Result Preview's texts the Flow editor shows, in its order: the
+     * headline and the teaser, then the button that opens the result, or,
+     * asking for an account, the prompt and — while guests may go on
+     * without one — Not now.
+     *
+     * @param  array<string, bool|int|float|string|null>  $settings  normalised
+     * @return list<string>
+     */
+    private static function previewTexts(array $settings): array
+    {
+        if (! (bool) ($settings['ask_signup'] ?? false)) {
+            return ['title', 'body', 'button_label'];
+        }
+
+        return ['title', 'body', 'notice', ...((bool) ($settings['required'] ?? false) ? [] : ['secondary_label'])];
     }
 
     /**

@@ -51,6 +51,8 @@ return [
         'show_password' => 'Zobraziť',
         'hide_password' => 'Skryť',
         'create_account' => 'Vytvoriť účet',
+        'result_signup_prompt' => 'Vytvor si účet zadarmo a uvidíš celý výsledok.',
+        'result_not_now' => 'Teraz nie — ukázať môj výsledok',
         'name_on_card' => 'Vaše meno je teraz na karte: :name',
         'continue_with' => 'Pokračovať cez :provider',
         'email_invalid' => 'Zadaj platnú e-mailovú adresu.',

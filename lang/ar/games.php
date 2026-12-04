@@ -51,6 +51,8 @@ return [
         'show_password' => 'إظهار',
         'hide_password' => 'إخفاء',
         'create_account' => 'إنشاء حساب',
+        'result_signup_prompt' => 'أنشئ حسابًا مجانيًا لترى نتيجتك كاملة.',
+        'result_not_now' => 'ليس الآن — اعرض نتيجتي',
         'name_on_card' => 'اسمك الآن على البطاقة: :name',
         'continue_with' => 'المتابعة باستخدام :provider',
         'email_invalid' => 'أدخل عنوان بريد إلكتروني صالحًا.',

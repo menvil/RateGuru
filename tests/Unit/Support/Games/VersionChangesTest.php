@@ -229,6 +229,27 @@ it('leaves out what the step’s own choices hide in the Flow editor, and a sett
     ],
 ]);
 
+it('names a Result Preview’s sign-up before the result, and the texts each way of it shows', function (array $was, array $is, array $changes) {
+    $preview = fn (array $own): Closure => function (array $s) use ($own): array {
+        $s['flow']['steps'][] = [
+            'key' => 's5', 'type' => 'result_preview', 'audience' => 'all',
+            'settings' => ['show_partial' => true, 'ask_signup' => false, 'required' => false, ...($own['settings'] ?? [])],
+            'texts' => ['title' => ['en' => 'You matched {matches}'], 'button_label' => ['en' => 'See my profile'], ...($own['texts'] ?? [])],
+        ];
+
+        return $s;
+    };
+
+    expect(VersionChanges::flow(changesSnapshot($preview($was)), changesSnapshot($preview($is))))->toBe($changes);
+})->with([
+    'asking before the result' => [[], ['settings' => ['ask_signup' => true]], ['Result Preview · Sign-up before the result']],
+    'the result waiting for an account' => [['settings' => ['ask_signup' => true]], ['settings' => ['ask_signup' => true, 'required' => true]], ['Result Preview · Required to continue']],
+    'the prompt and Not now while it asks' => [['settings' => ['ask_signup' => true]], ['settings' => ['ask_signup' => true], 'texts' => ['notice' => ['en' => 'Unlock it'], 'secondary_label' => ['en' => 'Later']]], ['Result Preview · Sign-up prompt', 'Result Preview · Not now link']],
+    'no button while it asks' => [['settings' => ['ask_signup' => true]], ['settings' => ['ask_signup' => true], 'texts' => ['button_label' => ['en' => 'Open it']]], []],
+    'no prompt while it asks for nothing' => [[], ['texts' => ['notice' => ['en' => 'Unlock it']]], []],
+    'no Not now while the result waits for an account' => [['settings' => ['ask_signup' => true, 'required' => true]], ['settings' => ['ask_signup' => true, 'required' => true], 'texts' => ['secondary_label' => ['en' => 'Later']]], []],
+]);
+
 it('names the flow’s goal, its steps added, removed and put in another order', function (Closure $edit, array $changes) {
     expect(VersionChanges::flow(changesSnapshot(), changesSnapshot($edit)))->toBe($changes);
 })->with([

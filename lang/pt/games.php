@@ -51,6 +51,8 @@ return [
         'show_password' => 'Mostrar',
         'hide_password' => 'Ocultar',
         'create_account' => 'Criar conta',
+        'result_signup_prompt' => 'Crie uma conta grátis para ver seu resultado completo.',
+        'result_not_now' => 'Agora não — ver meu resultado',
         'name_on_card' => 'O seu nome já está no cartão: :name',
         'continue_with' => 'Continuar com :provider',
         'email_invalid' => 'Informe um endereço de e-mail válido.',

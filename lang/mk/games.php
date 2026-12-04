@@ -51,6 +51,8 @@ return [
         'show_password' => 'Прикажи',
         'hide_password' => 'Сокриј',
         'create_account' => 'Создај сметка',
+        'result_signup_prompt' => 'Создајте бесплатна сметка за да го видите целиот резултат.',
+        'result_not_now' => 'Не сега — прикажи го мојот резултат',
         'name_on_card' => 'Вашето име сега е на картичката: :name',
         'continue_with' => 'Продолжи со :provider',
         'email_invalid' => 'Внесете валидна адреса на е-пошта.',

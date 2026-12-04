@@ -51,6 +51,8 @@ return [
         'show_password' => 'Ipakita',
         'hide_password' => 'Itago',
         'create_account' => 'Gumawa ng account',
+        'result_signup_prompt' => 'Gumawa ng libreng account para makita ang buong resulta mo.',
+        'result_not_now' => 'Hindi muna — ipakita ang resulta ko',
         'name_on_card' => 'Nasa card na ang pangalan mo: :name',
         'continue_with' => 'Magpatuloy gamit ang :provider',
         'email_invalid' => 'Maglagay ng wastong email address.',

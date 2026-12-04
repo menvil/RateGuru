@@ -3,6 +3,7 @@
 use App\Actions\Games\ChangeGameFlowAction;
 use App\Enums\GameAccountOutcome;
 use App\Enums\GameEventType;
+use App\Enums\GameFlowStepType;
 use App\Models\GameAttempt;
 use App\Models\GameEmailCapture;
 use App\Models\GameEvent;
@@ -134,6 +135,44 @@ it('signs a guest up on the result in two steps, back on it signed in, the resul
     // Their name on the card now, where the site's address was.
     $page->assertSee('Your name is on the card now: @'.$user->username)
         ->assertSeeIn('[data-testid="game-byline"]', '@'.$user->username);
+    $page->assertNoJavaScriptErrors();
+});
+
+it('signs a guest up before the result, the email opening in place under Continue with email, and shows them the result as theirs', function () {
+    Event::listen(Registered::class, fn (Registered $event) => $event->user->refresh());
+    replaceFlowSteps($this->draft['flow'], [GameFlowStepType::Landing, GameFlowStepType::Game, GameFlowStepType::ResultPreview, GameFlowStepType::FullResult], settings: [
+        'result_preview' => ['ask_signup' => true, 'required' => true],
+    ]);
+    buttonPacedGame($this->draft);
+    liveGame($this->draft);
+    $page = visitGame($this->draft['game']->slug, 390);
+
+    $page->click('[data-testid="game-start"]');
+    waitForScript($page, "!! document.querySelector('[data-testid=\"game-option-0\"]')", true, 10.0);
+    pickInGame($page, 0);
+    nextInGame($page, "document.querySelector('[data-testid=\"game-step-game\"]')?.dataset.round === '1'");
+    pickInGame($page, 0);
+    nextInGame($page, "!! document.querySelector('[data-testid=\"game-step-result_preview\"] [data-testid=\"game-signup-email-open\"]')");
+
+    // The email field waits behind its button, and opens in place.
+    expect($page->script("getComputedStyle(document.querySelector('[data-testid=\"game-signup-email\"]')).display === 'none' || ! document.querySelector('[data-testid=\"game-signup-email\"]').offsetParent"))->toBeTrue();
+    $page->click('[data-testid="game-signup-email-open"]');
+    waitForScript($page, "!! document.querySelector('[data-testid=\"game-signup-email\"]').offsetParent", true, 10.0);
+
+    $page->type('[data-testid="game-signup-email"]', 'before.result@example.test');
+    $page->click('[data-testid="game-signup-continue"]');
+    waitForScript($page, "document.querySelector('[data-testid=\"game-signup\"]').dataset.signupStep === 'details'", true, 10.0);
+    $page->type('[data-testid="game-signup-name"]', 'Before Result');
+    $page->type('[data-testid="game-signup-password"]', 'a-long-enough-password');
+    $page->check('[data-testid="game-signup-age-terms-box"]');
+    $page->click('[data-testid="game-signup-submit"]');
+    waitForScript($page, "!! document.querySelector('[data-testid=\"game-step-full_result\"]') && ! document.querySelector('[data-testid=\"game-signup\"]')", true, 15.0);
+
+    $user = User::query()->where('email', 'before.result@example.test')->sole();
+
+    expect(GameAttempt::query()->sole()->user_id)->toBe($user->id)
+        ->and($page->script('document.documentElement.scrollWidth > window.innerWidth'))->toBeFalse();
+    $page->assertSeeIn('[data-testid="game-byline"]', '@'.$user->username);
     $page->assertNoJavaScriptErrors();
 });
 

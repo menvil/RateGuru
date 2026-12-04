@@ -51,6 +51,8 @@ return [
         'show_password' => 'Arată',
         'hide_password' => 'Ascunde',
         'create_account' => 'Creează cont',
+        'result_signup_prompt' => 'Creează-ți un cont gratuit ca să vezi rezultatul complet.',
+        'result_not_now' => 'Nu acum — arată-mi rezultatul',
         'name_on_card' => 'Numele tău este acum pe card: :name',
         'continue_with' => 'Continuă cu :provider',
         'email_invalid' => 'Introdu o adresă de e-mail validă.',

@@ -51,6 +51,8 @@ return [
         'show_password' => 'Prikaži',
         'hide_password' => 'Sakrij',
         'create_account' => 'Napravi račun',
+        'result_signup_prompt' => 'Napravi besplatan račun da vidiš cijeli rezultat.',
+        'result_not_now' => 'Ne sada — prikaži moj rezultat',
         'name_on_card' => 'Vaše ime je sada na kartici: :name',
         'continue_with' => 'Nastavi putem :provider',
         'email_invalid' => 'Unesi ispravnu e-mail adresu.',

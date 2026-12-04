@@ -67,10 +67,10 @@ final readonly class FlowStepDraft
         return $groups === '' ? [] : explode(',', $groups);
     }
 
-    /** Whether the step sends the visitor to a post: Go to Post, or Full Result going on to one. */
     /**
      * Whether the step asks an anonymous visitor for an account: Registration,
-     * or Full Result with its sign-up set into it while it sends nobody on.
+     * Full Result with its sign-up set into it while it sends nobody on, or
+     * Result Preview asking before the result.
      */
     public function asksForAccount(): bool
     {
@@ -78,10 +78,18 @@ final readonly class FlowStepDraft
             GameFlowStepType::Registration => true,
             GameFlowStepType::FullResult => $this->onward() === GameOnward::Next
                 && (GameSignupMode::tryFrom((string) $this->setting('signup')) ?? GameSignupMode::Inline) === GameSignupMode::Inline,
+            GameFlowStepType::ResultPreview => (bool) $this->setting('ask_signup'),
             default => false,
         };
     }
 
+    /** Whether the step lets an anonymous visitor on only with an account: Result Preview asking, with no Not now. */
+    public function needsAccount(): bool
+    {
+        return $this->type === GameFlowStepType::ResultPreview && $this->asksForAccount() && (bool) $this->setting('required');
+    }
+
+    /** Whether the step sends the visitor to a post: Go to Post, or Full Result going on to one. */
     public function sendsToPost(): bool
     {
         return $this->type === GameFlowStepType::GoToPost || $this->onward() === GameOnward::Post;
@@ -103,7 +111,8 @@ final readonly class FlowStepDraft
      * The columns of the English texts the step needs. Some are needed only
      * by how the step is set: a skip link only while the email is optional,
      * a consent label only while the checkbox is shown, a teaser only while
-     * it stands in for the player's numbers.
+     * it stands in for the player's numbers, a Continue button only while
+     * no sign-up stands in its place.
      *
      * @return list<string>
      */
@@ -115,7 +124,8 @@ final readonly class FlowStepDraft
             if ($text['required']
                 || ($this->type === GameFlowStepType::EmailCapture && $column === 'secondary_label' && ! $this->setting('required'))
                 || ($this->type === GameFlowStepType::EmailCapture && $column === 'consent_label' && (bool) $this->setting('consent_enabled'))
-                || ($this->type === GameFlowStepType::ResultPreview && $column === 'body' && ! $this->setting('show_partial'))) {
+                || ($this->type === GameFlowStepType::ResultPreview && $column === 'body' && ! $this->setting('show_partial'))
+                || ($this->type === GameFlowStepType::ResultPreview && $column === 'button_label' && ! $this->asksForAccount())) {
                 $required[] = $column;
             }
         }

@@ -51,6 +51,8 @@ return [
         'show_password' => 'Tonen',
         'hide_password' => 'Verbergen',
         'create_account' => 'Account aanmaken',
+        'result_signup_prompt' => 'Maak een gratis account aan om je volledige resultaat te zien.',
+        'result_not_now' => 'Niet nu — toon mijn resultaat',
         'name_on_card' => 'Je naam staat nu op de kaart: :name',
         'continue_with' => 'Doorgaan met :provider',
         'email_invalid' => 'Voer een geldig e-mailadres in.',

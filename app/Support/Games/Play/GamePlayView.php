@@ -191,15 +191,17 @@ final readonly class GamePlayView
 
     /**
      * The sign-up set into a step for an anonymous visitor — the Registration
-     * step's own, or Full Result's while it asks for sign-up there: the page a
-     * registration comes back to, and the providers the site signs people up
-     * with right now.
+     * step's own, Full Result's while it asks for sign-up there, or Result
+     * Preview's while it asks before the result: the page a registration
+     * comes back to, and the providers the site signs people up with right now.
      *
      * A version with a Duel asks on its result as the Duel asks on its
      * screens, with the save block (DuelSaveBlock; `screen` names where it
      * stands), and only while the Duel's save reminder includes the result.
+     * Result Preview draws it as short (`folded`): the providers, then
+     * Continue with email, which opens the email form in place.
      *
-     * @return array{returnTo: string, providers: list<SocialProvider>, screen: string|null}|null
+     * @return array{returnTo: string, providers: list<SocialProvider>, screen: string|null, folded: bool}|null
      */
     private static function signup(Game $game, SnapshotStep $step, GameVisitor $visitor, GameVersionSnapshot $snapshot): ?array
     {
@@ -215,6 +217,7 @@ final readonly class GamePlayView
             'returnTo' => route('games.play', ['slug' => $game->slug], absolute: false),
             'providers' => app(SocialProviderAvailability::class)->available(),
             'screen' => DuelSaveBlock::screenOf($draft, $steps),
+            'folded' => $draft->type === GameFlowStepType::ResultPreview,
         ];
     }
 

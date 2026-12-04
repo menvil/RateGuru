@@ -11,9 +11,10 @@ use App\Enums\GameStepAudience;
 
 /**
  * Which step of a flow reaches a goal, and the goal a flow has when it names
- * none. An account is reached where the flow asks for one — a Registration
- * step, sign-up on Full Result, or a Duel's gate or save block — or on the
- * site, after a step that sends
+ * none. An account is reached where the flow asks for one — first a Result
+ * Preview asking before the result, then a Registration step, sign-up on Full
+ * Result, or a Duel's gate or save block — or on the site, after a step that
+ * sends
  * the visitor there: voting or commenting asks for an account, and a sign-up
  * within the goal's window counts. When Full Result sends the visitor on to a
  * post or the feed, it is the way in, and the steps after it are never shown.
@@ -101,7 +102,7 @@ final class FlowGoalRules
         }
 
         return match (true) {
-            self::indexOf($steps, GameFlowStepType::Registration) !== null => GameFlowGoal::Account,
+            self::askingPreview($steps) !== null, self::indexOf($steps, GameFlowStepType::Registration) !== null => GameFlowGoal::Account,
             self::indexOf($steps, GameFlowStepType::NextGame) !== null => GameFlowGoal::NextGame,
             self::indexOf($steps, GameFlowStepType::EmailCapture) !== null => GameFlowGoal::Email,
             self::indexOf($steps, GameFlowStepType::Share) !== null => GameFlowGoal::Shared,
@@ -114,6 +115,13 @@ final class FlowGoalRules
     /** @param  list<FlowStepDraft>  $steps */
     private static function accountStep(array $steps, ?int $result, GameOnward $onward): ?int
     {
+        // Asked before the result, the visitor signs up there, whatever comes after.
+        $preview = self::askingPreview($steps);
+
+        if ($preview !== null) {
+            return $preview;
+        }
+
         // Sent on into the site, the visitor signs up there; sent to another site, nowhere this flow can count.
         if ($result !== null && $onward !== GameOnward::Next && ! ($onward === GameOnward::Page && $steps[$result]->destination() === GamePageDestination::Url)) {
             return $result;
@@ -145,6 +153,22 @@ final class FlowGoalRules
             };
 
             if ($intoTheSite && $step->audience !== GameStepAudience::Authenticated) {
+                return $index;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The Result Preview asking an anonymous visitor for an account before the result, if any.
+     *
+     * @param  list<FlowStepDraft>  $steps
+     */
+    private static function askingPreview(array $steps): ?int
+    {
+        foreach ($steps as $index => $step) {
+            if ($step->type === GameFlowStepType::ResultPreview && $step->asksForAccount()) {
                 return $index;
             }
         }

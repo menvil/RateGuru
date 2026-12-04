@@ -1106,6 +1106,9 @@ final class EditGameFlow extends Page
             'summary' => match ($type) {
                 GameFlowStepType::Game => ($settings['advance'] ?? 'auto') === 'auto' ? 'Next pair after '.($settings['advance_seconds'] ?? 2.5).' s' : 'Next pair by button',
                 GameFlowStepType::EmailCapture => ($settings['required'] ?? false) ? 'Required to continue' : 'Optional · '.($texts['secondary_label'] ?? 'Skip'),
+                GameFlowStepType::ResultPreview => ($settings['ask_signup'] ?? false)
+                    ? 'Sign-up before the result · '.(($settings['required'] ?? false) ? 'required' : 'Not now allowed')
+                    : ($line !== '' ? '“'.Str::limit($line, 60).'”' : $type->description()),
                 GameFlowStepType::FullResult => match ($settings['onward'] ?? GameOnward::Next->value) {
                     GameOnward::Post->value => (($settings['share_enabled'] ?? true) ? 'Share · ' : '').'Go to a post: '.$this->postTarget($settings, $postTitles).(($settings['auto_open'] ?? false) ? ', opens by itself' : ''),
                     GameOnward::Feed->value => (($settings['share_enabled'] ?? true) ? 'Share · ' : '').'Go to the feed',

@@ -51,6 +51,8 @@ return [
         'show_password' => 'ჩვენება',
         'hide_password' => 'დამალვა',
         'create_account' => 'ანგარიშის შექმნა',
+        'result_signup_prompt' => 'შექმენით უფასო ანგარიში, რომ ნახოთ სრული შედეგი.',
+        'result_not_now' => 'ახლა არა — ჩემი შედეგის ნახვა',
         'name_on_card' => 'შენი სახელი ახლა ბარათზეა: :name',
         'continue_with' => 'გაგრძელება :provider-ით',
         'email_invalid' => 'შეიყვანეთ ელფოსტის სწორი მისამართი.',

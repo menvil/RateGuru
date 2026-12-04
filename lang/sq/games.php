@@ -51,6 +51,8 @@ return [
         'show_password' => 'Shfaq',
         'hide_password' => 'Fshih',
         'create_account' => 'Krijo llogari',
+        'result_signup_prompt' => 'Krijo një llogari falas për të parë rezultatin e plotë.',
+        'result_not_now' => 'Jo tani — më trego rezultatin',
         'name_on_card' => 'Emri yt tani është në kartë: :name',
         'continue_with' => 'Vazhdo me :provider',
         'email_invalid' => 'Shkruaj një adresë email-i të vlefshme.',
