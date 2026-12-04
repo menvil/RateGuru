@@ -41,6 +41,20 @@ return [
 
     'divider' => 'arba',
 
+    'email_first' => [
+
+        'continue' => 'Tęsti',
+
+        'change' => 'Keisti',
+
+        'signs_in_with' => 'Šis el. paštas jungiasi per :provider.',
+
+        'failed' => 'Nepavyko patikrinti šio el. pašto. Bandykite dar kartą.',
+
+        'too_many' => 'Per daug bandymų. Palaukite minutę ir bandykite dar kartą.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Slaptažodžio atkūrimas',
         'intro' => 'Pamiršote slaptažodį? Nieko tokio. Nurodykite savo el. pašto adresą ir atsiųsime slaptažodžio atkūrimo nuorodą, kuria galėsite pasirinkti naują slaptažodį.',

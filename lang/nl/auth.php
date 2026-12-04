@@ -41,6 +41,20 @@ return [
 
     'divider' => 'of',
 
+    'email_first' => [
+
+        'continue' => 'Doorgaan',
+
+        'change' => 'Wijzigen',
+
+        'signs_in_with' => 'Dit e-mailadres logt in met :provider.',
+
+        'failed' => 'We konden dit e-mailadres niet controleren. Probeer het opnieuw.',
+
+        'too_many' => 'Te veel pogingen. Wacht een minuut en probeer het opnieuw.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Wachtwoord opnieuw instellen',
         'intro' => 'Wachtwoord vergeten? Geen probleem. Laat ons je e-mailadres weten, dan sturen we je een link waarmee je een nieuw wachtwoord kunt kiezen.',

@@ -41,6 +41,20 @@ return [
 
     'divider' => 'alebo',
 
+    'email_first' => [
+
+        'continue' => 'Pokračovať',
+
+        'change' => 'Zmeniť',
+
+        'signs_in_with' => 'Tento e-mail sa prihlasuje cez :provider.',
+
+        'failed' => 'Tento e-mail sa nepodarilo overiť. Skús to znova.',
+
+        'too_many' => 'Príliš veľa pokusov. Počkaj minútu a skús to znova.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Obnovenie hesla',
         'intro' => 'Zabudnuté heslo? Žiadny problém. Zadaj svoju e-mailovú adresu a pošleme ti odkaz na obnovenie hesla, pomocou ktorého si nastavíš nové.',

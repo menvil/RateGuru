@@ -53,6 +53,7 @@ return [
         'create_account' => 'יצירת חשבון',
         'result_signup_prompt' => 'צרו חשבון חינמי כדי לראות את התוצאה המלאה.',
         'result_not_now' => 'לא עכשיו — להציג את התוצאה שלי',
+        'welcome_back' => 'ברוכים השבים',
         'name_on_card' => 'השם שלך מופיע עכשיו על הכרטיס: :name',
         'continue_with' => 'המשך עם :provider',
         'email_invalid' => 'יש להזין כתובת אימייל תקינה.',

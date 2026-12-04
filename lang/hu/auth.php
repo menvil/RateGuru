@@ -41,6 +41,20 @@ return [
 
     'divider' => 'vagy',
 
+    'email_first' => [
+
+        'continue' => 'Tovább',
+
+        'change' => 'Módosítás',
+
+        'signs_in_with' => 'Ez az e-mail-cím :provider fiókkal jelentkezik be.',
+
+        'failed' => 'Nem sikerült ellenőrizni ezt az e-mail-címet. Próbáld újra.',
+
+        'too_many' => 'Túl sok próbálkozás. Várj egy percet, és próbáld újra.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Jelszó visszaállítása',
         'intro' => 'Elfelejtetted a jelszavad? Semmi gond. Add meg az e-mail-címed, és küldünk egy jelszó-visszaállító linket, amellyel új jelszót választhatsz.',

@@ -53,6 +53,7 @@ return [
         'create_account' => 'Skapa konto',
         'result_signup_prompt' => 'Skapa ett gratiskonto för att se hela ditt resultat.',
         'result_not_now' => 'Inte nu — visa mitt resultat',
+        'welcome_back' => 'Välkommen tillbaka',
         'name_on_card' => 'Ditt namn står nu på kortet: :name',
         'continue_with' => 'Fortsätt med :provider',
         'email_invalid' => 'Ange en giltig e-postadress.',

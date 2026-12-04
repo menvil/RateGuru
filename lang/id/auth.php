@@ -41,6 +41,20 @@ return [
 
     'divider' => 'atau',
 
+    'email_first' => [
+
+        'continue' => 'Lanjut',
+
+        'change' => 'Ubah',
+
+        'signs_in_with' => 'Email ini masuk dengan :provider.',
+
+        'failed' => 'Kami tidak bisa memeriksa email ini. Coba lagi.',
+
+        'too_many' => 'Terlalu banyak percobaan. Tunggu satu menit lalu coba lagi.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Atur ulang kata sandi',
         'intro' => 'Lupa kata sandi? Tidak masalah. Beri tahu kami alamat emailmu, dan kami akan mengirimkan tautan untuk mengatur ulang kata sandi agar kamu bisa memilih yang baru.',

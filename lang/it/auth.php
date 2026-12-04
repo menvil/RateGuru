@@ -41,6 +41,20 @@ return [
 
     'divider' => 'oppure',
 
+    'email_first' => [
+
+        'continue' => 'Continua',
+
+        'change' => 'Cambia',
+
+        'signs_in_with' => 'Questa e-mail accede con :provider.',
+
+        'failed' => 'Non siamo riusciti a controllare questa e-mail. Riprova.',
+
+        'too_many' => 'Troppi tentativi. Attendi un minuto e riprova.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Reimposta la password',
         'intro' => 'Hai dimenticato la password? Nessun problema. Indicaci il tuo indirizzo e-mail e ti invieremo un link per reimpostare la password e sceglierne una nuova.',

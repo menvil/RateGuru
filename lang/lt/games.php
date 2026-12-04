@@ -53,6 +53,7 @@ return [
         'create_account' => 'Sukurti paskyrą',
         'result_signup_prompt' => 'Susikurkite nemokamą paskyrą, kad pamatytumėte visą rezultatą.',
         'result_not_now' => 'Ne dabar — rodyti mano rezultatą',
+        'welcome_back' => 'Sveiki sugrįžę',
         'name_on_card' => 'Jūsų vardas dabar yra kortelėje: :name',
         'continue_with' => 'Tęsti per :provider',
         'email_invalid' => 'Įveskite galiojantį el. pašto adresą.',

@@ -53,6 +53,7 @@ return [
         'create_account' => 'アカウントを作成',
         'result_signup_prompt' => '無料アカウントを作成すると、結果をすべて見られます。',
         'result_not_now' => 'あとで — 結果を見る',
+        'welcome_back' => 'おかえりなさい',
         'name_on_card' => 'カードにあなたの名前が入りました: :name',
         'continue_with' => ':providerで続ける',
         'email_invalid' => '有効なメールアドレスを入力してください。',
