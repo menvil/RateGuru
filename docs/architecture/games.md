@@ -73,8 +73,8 @@ is not stored: players read the site's own words. `GameFlowValidator` keeps
 the Duel right after Full Result, each rival a Persona of its own on a set of
 its own, and — with the facts `GameFlowFactsQuery` reads — each set the
 game's, not archived, with rounds, and answered whole by its rival.
-`GamePublishReadiness` refuses a version with a Duel until players have
-screens for it.
+`GamePublishReadiness` holds a version with a Duel to those rules, and checks
+each of its Duel sets as it checks the main set.
 
 ### Duels at play
 
@@ -96,6 +96,32 @@ server refuses the fight. `RecordDuelAnswerAction` scores a pick as
 stands on, a repeat harmless, the outcome from the frozen set — and the last
 pick ends the fight: won when the player matched as many rounds as the
 target or more.
+
+The page plays it in `PlayGame` (`PlaysDuel`), so the attempt is checked
+as this visitor's the one way every step is: `acceptDuel` from the result,
+`fight` and `rematch`, a pick through the same `choose` the game's round
+sends — answered for the fight under way while the attempt stands on the
+Duel — and `continue` on from it. `DuelPlayView` draws the screen the fights
+lead to: the challenge set into the result, the ladder, a fight drawn as a
+game round is (`GamePlayView::roundOf()`, the rival's pick shown with the
+reveal), the fight's score with each pair as both played it after a loss,
+the gate, and the ladder beaten. Each rival is drawn as a player is — the
+@name frozen with the version and its picture — the last one named the
+boss. A guest's way on to a gated rival opens the gate first (`gate_viewed`);
+"Not now" starts the fight where the gate lets them, and the server refuses
+it where it doesn't. The texts are the step's own where the administrator
+wrote them, with `{rival}`, `{target}`, `{count}` and `{wins}` put in.
+Otherwise they are the site's `games.duel.*` lines with their plural forms
+(`DuelTexts`): when a text is left empty, or is still in the site's own
+words (`DuelDefaultTexts`).
+
+A new Duel step starts in those words: in English from
+`GameFlowStepType::defaultTexts()`, and in every other language when
+`SaveGameFlowAction` first saves it. That save also records the English the
+translations were made from (`RecordProjectTranslationSourceAction::madeWith`),
+so changing the English shows them outdated in Translation Center.
+
+A preview draws neither the challenge nor the Duel's screens.
 
 ## Scoring
 
@@ -399,7 +425,7 @@ transaction as the change it records: `view`, `assigned`, `step_viewed`,
 `feed_voted`, `goal_reached`, `account_confirmed`, `post_sign_in_form`, and a
 Duel's `duel_started` and `duel_finished` (the rival's place in `round_index`;
 `rival` or `rematch`, `won` or `lost` in `provider` — every reader of those
-columns filters by type), `ladder_completed`, `gate_dismissed` and
+columns filters by type), `ladder_completed`, `gate_viewed`, `gate_dismissed` and
 `save_prompt_clicked` (the screen of the save block clicked in `provider`). Each row carries the game, version, attempt, assignment, audience
 and the user or the visitor's hash — ids and codes, never anything typed.
 An attempt's event carries the attempt's own game and the moment it was

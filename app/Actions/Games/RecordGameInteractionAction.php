@@ -14,13 +14,13 @@ use InvalidArgumentException;
 /**
  * Records what a visitor did that changes nothing else: a share clicked, by
  * where to; signing up begun, by how — an email, a provider, the site's
- * sign-up or log-in dialog — and, from a save block, on which screen; the
- * game left by its exit. A burst of the same
+ * sign-up or log-in dialog — and, from a save block, on which screen; a
+ * Duel's gate shown to a guest; the game left by its exit. A burst of the same
  * from one visitor counts three times every ten seconds at most.
  */
 final class RecordGameInteractionAction
 {
-    private const TYPES = [GameEventType::ShareClicked, GameEventType::RegistrationCtaClicked, GameEventType::SavePromptClicked, GameEventType::Exit];
+    private const TYPES = [GameEventType::ShareClicked, GameEventType::RegistrationCtaClicked, GameEventType::SavePromptClicked, GameEventType::GateViewed, GameEventType::Exit];
 
     public function __construct(
         private readonly GameEventRecorder $events,

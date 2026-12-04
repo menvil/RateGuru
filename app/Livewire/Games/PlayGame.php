@@ -20,13 +20,13 @@ use App\Enums\SocialProvider;
 use App\Exceptions\Abuse\RateLimitExceededException;
 use App\Exceptions\Games\CannotPlayGameException;
 use App\Livewire\Concerns\OpensAuthModal;
+use App\Livewire\Concerns\PlaysDuel;
 use App\Models\Game;
 use App\Models\GameAttempt;
 use App\Models\GameVersion;
 use App\Queries\Games\GameFlowVisitorQuery;
 use App\Queries\Games\GameTrafficQuery;
 use App\Services\Traffic\RequestSignals;
-use App\Support\Games\Duel\DuelSaveBlock;
 use App\Support\Games\Flow\FlowVisitor;
 use App\Support\Games\Flow\GameFlowRunner;
 use App\Support\Games\Play\GamePlayView;
@@ -60,6 +60,7 @@ use Throwable;
 final class PlayGame extends Component
 {
     use OpensAuthModal;
+    use PlaysDuel;
 
     #[Locked]
     public int $gameId = 0;
@@ -216,6 +217,12 @@ final class PlayGame extends Component
      */
     public function choose(mixed $position, mixed $round = null): void
     {
+        if (is_numeric($position) && $this->reveal === null && $this->currentType() === GameFlowStepType::Duel) {
+            $this->chooseInFight((int) $position, $round);
+
+            return;
+        }
+
         if (! is_numeric($position) || $this->currentType() !== GameFlowStepType::Game || $this->reveal !== null) {
             return;
         }
@@ -334,12 +341,10 @@ final class PlayGame extends Component
 
         app(RecordGameInteractionAction::class)->handle(GameEventType::RegistrationCtaClicked, $game, $this->visitor(), $this->attempt(), $this->versionId, $method);
 
-        $steps = $this->snapshot()->flowSteps();
-        $step = GameFlowRunner::find($steps, $this->stepKey);
         $visitor = $this->visitor();
 
-        // The block is drawn for a guest only: a signed-in visitor's click is on no block.
-        if ($visitor->isAnonymous() && is_string($screen) && $step !== null && $screen === DuelSaveBlock::screenOf($step, $steps)) {
+        // The block is drawn for a guest only: a signed-in visitor's click is on no block, whatever page it came from.
+        if ($visitor->isAnonymous() && is_string($screen) && $screen === $this->saveScreen) {
             app(RecordGameInteractionAction::class)->handle(GameEventType::SavePromptClicked, $game, $visitor, $this->attempt(), $this->versionId, $screen);
         }
     }
@@ -410,7 +415,11 @@ final class PlayGame extends Component
 
         $view = $this->unavailable !== null || $this->versionId === 0
             ? GamePlayView::unavailable($game, $this->unavailable ?? 'unavailable')
-            : GamePlayView::of($game, $this->versionId, $this->snapshot(), $this->stepKey, $this->attempt(), $this->reveal, $this->visitor(), app()->getLocale(), $this->nextGame(), $this->hasNextStep());
+            : GamePlayView::of($game, $this->versionId, $this->snapshot(), $this->stepKey, $this->attempt(), $this->reveal, $this->visitor(), app()->getLocale(), $this->nextGame(), $this->hasNextStep(), gateAfter: $this->gateAfter);
+        // The save block's screen as drawn: a click counts it only then.
+        $this->saveScreen = $view->data['duel']['save']['screen'] ?? $view->data['signup']['screen'] ?? null;
+        // The fight as drawn: a pick counts in it only then.
+        $this->fightOnScreen = $view->data['duel']['fight']['id'] ?? null;
 
         return view('livewire.games.play-game', ['play' => $view])
             ->layout('layouts.app', [...app(AppLayoutData::class)->toArray(), 'focused' => true]);

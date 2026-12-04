@@ -58,6 +58,10 @@
                 <button type="button" class="rg-game__link" wire:click="replay" data-testid="game-replay">{{ __('games.play.play_again') }}</button>
             @endif
         @else
+        @if ($data['duel'] !== null)
+            @include('livewire.games.steps.duel.challenge', ['challenge' => $data['duel']])
+        @endif
+
         @if ($data['signup'] !== null)
             @include('livewire.games.steps.signup', ['signup' => $data['signup'], 'preview' => $data['preview'], 'stepKey' => $data['stepKey']])
         @endif

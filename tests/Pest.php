@@ -15560,13 +15560,18 @@ function reportedCallArguments(Closure $failing): array
     return $values;
 }
 
-/** An anonymous visitor's one-question game, played as far as its Full Result step. */
-function playToResult(string $slug): Testable
+/** An anonymous visitor's game of this many rounds, each answered with the first picture, played as far as its Full Result step. */
+function playToResult(string $slug, int $rounds = 1): Testable
 {
-    return Livewire::withCookie((string) config('games.visitor_cookie.name'), str_repeat('s', 40))
+    $play = Livewire::withCookie((string) config('games.visitor_cookie.name'), str_repeat('s', 40))
         ->test(PlayGame::class, ['slug' => $slug])
-        ->call('init')->call('continue')->call('choose', 0)->call('next')
-        ->assertSee('data-testid="game-step-full_result"', false);
+        ->call('init')->call('continue');
+
+    for ($round = 0; $round < $rounds; $round++) {
+        $play->call('choose', 0)->call('next');
+    }
+
+    return $play->assertSee('data-testid="game-step-full_result"', false);
 }
 
 /**

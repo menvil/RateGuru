@@ -29,6 +29,7 @@ enum GameEventType: string
     case DuelStarted = 'duel_started';
     case DuelFinished = 'duel_finished';
     case LadderCompleted = 'ladder_completed';
+    case GateViewed = 'gate_viewed';
     case GateDismissed = 'gate_dismissed';
     case SavePromptClicked = 'save_prompt_clicked';
 }

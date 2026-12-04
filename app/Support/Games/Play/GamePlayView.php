@@ -21,7 +21,9 @@ use App\Models\User;
 use App\Queries\Games\GameOnwardQuery;
 use App\Queries\Games\GameTrafficQuery;
 use App\Support\Auth\SocialProviderAvailability;
+use App\Support\Games\Duel\DuelPlayView;
 use App\Support\Games\Duel\DuelSaveBlock;
+use App\Support\Games\Flow\GameFlowRunner;
 use App\Support\Games\Scoring\GameScorer;
 use App\Support\Games\Snapshot\GameVersionSnapshot;
 use App\Support\Games\Snapshot\SnapshotRound;
@@ -73,7 +75,7 @@ final readonly class GamePlayView
      * @param  ImageOrientation|null  $shape  every pair's frames in one shape, for a preview of how pictures of that shape sit
      * @param  array<string, array{src: string, width: int|null, height: int|null}>  $pictures  pictures a preview shows in options' places, by "round index:option position" — chosen in the editor, not stored yet
      */
-    public static function of(Game $game, int $versionId, GameVersionSnapshot $snapshot, string $stepKey, ?GameAttempt $attempt, ?array $reveal, GameVisitor $visitor, string $locale, ?Game $nextGame, bool $hasNext, bool $preview = false, ?ImageOrientation $shape = null, array $pictures = []): self
+    public static function of(Game $game, int $versionId, GameVersionSnapshot $snapshot, string $stepKey, ?GameAttempt $attempt, ?array $reveal, GameVisitor $visitor, string $locale, ?Game $nextGame, bool $hasNext, bool $preview = false, ?ImageOrientation $shape = null, array $pictures = [], ?int $gateAfter = null): self
     {
         $title = $snapshot->title->in($locale);
         $gameData = self::gameData($game, $versionId, $snapshot, $locale);
@@ -104,6 +106,7 @@ final readonly class GamePlayView
             'round' => $step->type === GameFlowStepType::Game ? self::round($snapshot, $attempt, $reveal, $locale, $shape, $pictures) : null,
             'result' => $result,
             'signup' => self::signup($game, $step, $visitor, $snapshot),
+            'duel' => self::duel($game, $snapshot, $step, $attempt, $visitor, $locale, $reveal, $gateAfter, $preview),
             'onward' => self::onward($game, $step, $shown, $snapshot, $attempt, $visitor, $preview),
             'preview' => $preview,
             'authenticated' => ! $visitor->isAnonymous(),
@@ -221,6 +224,39 @@ final readonly class GamePlayView
         ];
     }
 
+    /**
+     * A Duel's part of the step: its challenge on the result while the
+     * player can take it up, or the Duel's own screen. A preview, whose
+     * attempt is never saved, draws neither.
+     *
+     * @param  array<string, mixed>|null  $reveal
+     * @return array<string, mixed>|null
+     */
+    private static function duel(Game $game, GameVersionSnapshot $snapshot, SnapshotStep $step, ?GameAttempt $attempt, GameVisitor $visitor, string $locale, ?array $reveal, ?int $gateAfter, bool $preview): ?array
+    {
+        if ($preview || $attempt === null || ! $attempt->isCompleted() || $snapshot->duel === null) {
+            return null;
+        }
+
+        if ($step->type === GameFlowStepType::Duel) {
+            $signup = [
+                'returnTo' => route('games.play', ['slug' => $game->slug], absolute: false),
+                'providers' => app(SocialProviderAvailability::class)->available(),
+            ];
+            $gameStep = GameFlowRunner::ofType($snapshot->flowSteps(), GameFlowStepType::Game);
+
+            return DuelPlayView::screen($snapshot, $step, $attempt, $visitor, $locale, $reveal, $gateAfter, $signup, $gameStep !== null ? $gameStep->settings : []);
+        }
+
+        // The Duel stands right after the result (GameFlowValidator), shown by audience alone.
+        $at = array_search($step, $snapshot->steps, true);
+        $duelStep = $step->type === GameFlowStepType::FullResult && is_int($at) ? ($snapshot->steps[$at + 1] ?? null) : null;
+
+        return $duelStep?->type === GameFlowStepType::Duel && $duelStep->audience->includes($visitor->audience)
+            ? DuelPlayView::challenge($snapshot, $duelStep, $locale)
+            : null;
+    }
+
     /** @return array<string, mixed> */
     private static function gameData(Game $game, int $versionId, ?GameVersionSnapshot $snapshot, string $locale = 'en'): array
     {
@@ -276,11 +312,28 @@ final readonly class GamePlayView
      */
     private static function round(GameVersionSnapshot $snapshot, ?GameAttempt $attempt, ?array $reveal, string $locale, ?ImageOrientation $shape, array $pictures): array
     {
-        $answers = $attempt === null ? collect() : $attempt->answers->keyBy('round_index');
+        $outcomes = $attempt === null ? [] : $attempt->answers->mapWithKeys(fn ($answer): array => [(int) $answer->round_index => $answer->outcome->value])->all();
         $index = $reveal !== null ? (int) $reveal['round'] : ($attempt === null ? 0 : $attempt->rounds_answered);
-        $index = min($index, max(0, $snapshot->roundCount() - 1));
-        $round = $snapshot->round($index);
-        $next = $snapshot->round($index + 1);
+
+        return self::roundOf($snapshot->rounds, $outcomes, $index, $reveal, $locale, $shape, $pictures);
+    }
+
+    /**
+     * A round on screen among its rounds — the game's, or a Duel fight's set:
+     * its pair, the picks so far by outcome, and the reveal of the pick just
+     * made.
+     *
+     * @param  list<SnapshotRound>  $rounds
+     * @param  array<int, string>  $outcomes  the outcome of each round answered, by its index
+     * @param  array<string, mixed>|null  $reveal
+     * @param  array<string, array{src: string, width: int|null, height: int|null}>  $pictures
+     * @return array<string, mixed>
+     */
+    public static function roundOf(array $rounds, array $outcomes, int $index, ?array $reveal, string $locale, ?ImageOrientation $shape = null, array $pictures = []): array
+    {
+        $index = min($index, max(0, count($rounds) - 1));
+        $round = $rounds[$index] ?? null;
+        $next = $rounds[$index + 1] ?? null;
         $assetIds = array_values(array_filter([
             ...array_map(fn ($option) => $option->assetId, $round === null ? [] : $round->options),
             ...array_map(fn ($option) => $option->assetId, $next === null ? [] : $next->options),
@@ -288,10 +341,9 @@ final readonly class GamePlayView
         $assets = MediaAsset::query()->with('variants')->whereIn('id', $assetIds)->get()->keyBy('id');
         $progress = [];
 
-        foreach ($snapshot->rounds as $position => $item) {
-            $answer = $answers->get($position);
+        foreach (array_keys($rounds) as $position) {
             $progress[] = match (true) {
-                $answer !== null => $answer->outcome->value,
+                isset($outcomes[$position]) => $outcomes[$position],
                 $position === $index => 'current',
                 default => 'todo',
             };
@@ -301,7 +353,7 @@ final readonly class GamePlayView
 
         return [
             'index' => $index,
-            'total' => $snapshot->roundCount(),
+            'total' => count($rounds),
             'question' => $round?->question->in($locale) ?? '',
             'description' => $round?->description->in($locale) ?? '',
             'scored' => $round === null || $round->scored,
