@@ -74,6 +74,9 @@ window.rgEmailFirst = function ({ step = 'email', email = '', page = false, mess
         providers: [],
         error: '',
         checking: false,
+        // The latest lookup of an email: going back to the email (Change, or the dialog opened anew) starts over, and
+        // the answer of one asked before that no longer moves the screen on.
+        lookup: 0,
 
         // Drawn with the page: a standalone page's failed submission comes back on its step, which takes the focus;
         // a dialog that is still shut leaves the focus to the dialog, once it opens.
@@ -90,20 +93,33 @@ window.rgEmailFirst = function ({ step = 'email', email = '', page = false, mess
             this.error = '';
             this.checking = true;
 
+            const lookup = ++this.lookup;
+
             try {
                 const answer = await window.rgAskEmailStep(form, this.email, messages);
+
+                if (lookup !== this.lookup) {
+                    return;
+                }
 
                 this.providers = answer.providers;
                 this.go(answer.step);
             } catch (failure) {
-                this.error = failure.message;
+                if (lookup === this.lookup) {
+                    this.error = failure.message;
+                }
             } finally {
-                this.checking = false;
+                if (lookup === this.lookup) {
+                    this.checking = false;
+                }
             }
         },
 
-        // Back to the email: what the server refused for the last one no longer stands.
+        // Back to the email: what the server refused for the last one no longer stands, and a lookup still on its
+        // way is answered for nothing.
         change() {
+            this.lookup++;
+            this.checking = false;
             this.providers = [];
             this.$root.querySelectorAll('[data-server-error]').forEach((element) => element.remove());
             this.go('email');

@@ -166,6 +166,37 @@ it('starts from the email again when opened anew after a wrong password, the ref
         ->assertVisible('[data-testid="auth-modal-register-form"]');
 });
 
+it('stays on the email when opened anew, whatever a lookup asked before that still answers', function () {
+    User::factory()->create(['email' => 'known@rateguru.test']);
+
+    $page = visit(route('feed'))->click('[data-testid="header-login-link"]');
+
+    // The server answers two seconds late, and says when its answer is in.
+    $page->script('(() => { const send = window.fetch.bind(window); window.__rgAnswered = false; window.fetch = (...request) => new Promise((resolve, reject) => window.setTimeout(() => send(...request).then(resolve, reject), 2000)).finally(() => { window.__rgAnswered = true; }); })()');
+
+    $page->type('[data-testid="modal-email-first-email"]', 'known@rateguru.test')
+        ->click('[data-testid="modal-email-first-continue"]')
+        ->click(AUTH_MODAL.' [data-testid="modal-close"]');
+
+    waitForScript($page, AUTH_MODAL_SHOWN, false);
+
+    $page->click('[data-testid="header-register-link"]');
+
+    // Opened anew before the answer came, so the answer below is one asked before.
+    expect($page->script('window.__rgAnswered'))->toBeFalse();
+
+    waitForScript($page, 'window.__rgAnswered');
+    $page->script('window.__rgSettled = false; window.setTimeout(() => { window.__rgSettled = true; }, 300)');
+    waitForScript($page, 'window.__rgSettled');
+
+    // The answer for the email asked before came, and moved nothing on.
+    $page->assertVisible('[data-testid="modal-email-step"]')
+        ->assertMissing('[data-testid="auth-modal-login-form"]')
+        ->assertVisible('[data-testid="auth-modal-title-register"]');
+
+    continueWithEmail($page, 'someone.new@rateguru.test', 'register');
+});
+
 it('puts the focus in the first field of each step', function () {
     User::factory()->create(['email' => 'known@rateguru.test']);
 

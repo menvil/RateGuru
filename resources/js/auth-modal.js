@@ -29,16 +29,16 @@ window.rgAuthModal = function ({ open = false, mode = 'login' } = {}) {
 
         // Opens the dialog, or switches the state of the one already open.
         show(detail) {
-            // Opened anew, the sign-in screen starts from the email again, whatever step it was left on: a person
-            // who closed it on a password and pressed Sign up wants the start, not that password. Moving between
-            // the dialog's own states, from the reset-link request back to the password, keeps the step.
+            // Opened anew, in whichever state, the sign-in screen starts from the email again, whatever step it was
+            // left on: a person who closed it on a password and pressed Sign up wants the start, not that password.
+            // Moving between the dialog's own states, from the reset-link request back to the password, keeps the step.
             const fresh = ! this.open;
 
             this.trigger = detail?.trigger ?? (this.open ? this.trigger : 'other');
             this.mode = normalize(detail?.mode);
             this.opened = this.mode;
 
-            if (fresh && this.mode !== 'forgot-password') {
+            if (fresh) {
                 this.screen()?.change?.();
             }
 
