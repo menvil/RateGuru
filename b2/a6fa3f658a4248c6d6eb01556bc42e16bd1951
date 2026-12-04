@@ -1,0 +1,38 @@
+app/Actions/Games/StartGameAttemptAction.php
+  s_4b9dc6ab6b25d3::t_6a71bc305bca96 13,36-37,68-71,183-193
+app/Support/Games/Flow/FlowGoalRules.php
+  s_4b9dc6ab6b25d3::t_9c1802dc9ed7e6 107-108,187-196
+  s_4b9dc6ab6b25d3::t_4e2f27448bcd28 9
+  s_4b9dc6ab6b25d3::t_177b38db64613d 43-44,202-215
+app/Support/Games/Play/GamePlayView.php
+  s_4b9dc6ab6b25d3::t_6e04e50ad8f817 228
+tests/Feature/Games/PlayGameHiddenResultTest.php
+  s_4b9dc6ab6b25d3::t_c44b5a148afa9f 181,192,194
+  s_4b9dc6ab6b25d3::t_c3e0518a659b16 182-191,193,195-205
+lang/tr/games.php
+  s_4b9dc6ab6b25d3::t_4e2f27448bcd28 54
+tests/Unit/Support/Games/FlowGoalRulesTest.php
+  s_4b9dc6ab6b25d3::t_c3e0518a659b16 38-42
+resources/views/filament/pages/games/flow/hidden-result.blade.php
+  s_4b9dc6ab6b25d3::t_4e2f27448bcd28 17
+app/Support/Games/Flow/GameFlowRunner.php
+  s_4b9dc6ab6b25d3::t_6e04e50ad8f817 80-97
+app/Livewire/Games/PlayGame.php
+  s_4b9dc6ab6b25d3::t_6a71bc305bca96 496-499
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "b2a6fa3f658a4248c6d6eb01556bc42e16bd1951",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": null
+    }
+  }
+}
