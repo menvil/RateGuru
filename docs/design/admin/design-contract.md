@@ -632,11 +632,12 @@ the Localization section, after Languages, with the `languages` icon. It opens t
 settings (`manage-project-settings`), the boundary Languages uses.
 
 - **One list of what is translatable.** `App\Support\Translations\ProjectTranslationCatalog` lists every
-  translatable field of the project as a `ProjectTranslationUnit`: the translatable project settings, the title
-  and content of every built-in static page, active categories, active rating groups, active unarchived options of
-  active groups, and every tag — what a visitor can see. A unit carries a stable id built from the record id, not
-  from anything an administrator can rename (`project_settings:site_tagline`, `static_pages:about:title`,
-  `categories:17:name`, `rating_options:18:description`), its section, record and parent, its business key (slug,
+  translatable field of the project as a `ProjectTranslationUnit`: the translatable project settings, the content
+  of every built-in static page (its title is application text, `ui.page_titles`, translated with the release),
+  active categories, active rating groups, active unarchived options of active groups, and every tag — what a
+  visitor can see. A unit carries a stable id built from the record id, not from anything an administrator can
+  rename (`project_settings:site_tagline`, `static_pages:about:content`, `categories:17:name`,
+  `rating_options:18:description`), its section, record and parent, its business key (slug,
   key, `group.option`, setting or page), the English reference, what each language stores, the maximum length and
   single line or multiline its editor enforces, the placeholders of the English text, and where it appears.
   `ProjectTranslationCompleteness` counts over the same units, so Languages counts exactly what Translation Center
@@ -1016,7 +1017,7 @@ through `SaveProjectSettingsAction`. Static pages are its last tab; they have no
   Translate into Translation Center on the first missing one and Update on the first to update. One line however
   many languages are offered: past three, the languages missing a text or with one to update are named three at most
   and the rest counted (“missing in Русский, Deutsch, Français and 17 more”), and the complete ones only counted
-  (“5 languages complete”). Static pages say the same of each page's title and content, and the list of pages says
+  (“5 languages complete”). Static pages say the same of each page's content, and the list of pages says
   “n to update” of a page with nothing missing and a translation to update. Beside the card, “Where visitors
   see it”: the site header, the feed's title and count and a post's links drawn from the draft as it is typed.
 - **Defaults:** Default theme (System, Light, Dark) and Default sort (Hot, New, Top), each a segmented control
@@ -1035,9 +1036,10 @@ through `SaveProjectSettingsAction`. Static pages are its last tab; they have no
   OpenAI checks per day — each a number stepper (FRM-05) with its range and what it means, as many to a row as fit,
   held to its range on Save; under them how the languages look now — the published posts by language, where the
   checks of texts stand, how often the readings agreed (`docs/architecture/language-ranking.md`).
-- **Static pages:** the list — each page's title, “n translations missing” or “Translated”, “· edited” while its
-  draft differs — and the open page: its path, View page, the English Title and Content (FRM-03, “Plain text.
-  Line breaks are kept.”), and its translations in the footer with Translate.
+- **Static pages:** the list — each page's name, “n translations missing” or “Translated”, “· edited” while its
+  draft differs — and the open page: its path, View page, the English Content (FRM-03, “Plain text. Line breaks
+  are kept.”), and its translations in the footer with Translate. There is no title field: a page's title is
+  application text (`ui.page_titles`), the same standard name in every project, translated with the release.
 - **Access:** project settings are an administrator's (`manage-project-settings`); every write goes through
   `SaveProjectSettingsAction`, which refuses translations and the offered languages.
 
@@ -1982,7 +1984,7 @@ checks the files of the one asset it shows. The page keeps its route, its naviga
 | Growth text sizes | raw sizes in Traffic sources, Experiments and Analytics (10.5, 12, 12.5 and 13px) | the FND-02 scale through the `--rg-admin-text-*` tokens by role — 14 cells and names, 13 notes, 11 uppercase headers and tile labels, 15 card titles, 20 figures; where the prototype's size for a role differs from the other pages', the other pages' | the admin reads as one product, and the raw sizes read smaller than every other page |
 | Game flow | Preview as Anonymous, Email known or Logged in, without a theme; the flow's revisions (r1, r2) and a Result card over the tab | Preview as Anonymous or Logged in, with Theme (Dark, Light); no revisions; results edited in Content | a visitor is either logged in, their email known, or anonymous until they sign in; a version keeps its own copy of the flow, and a set's results are saved with its rounds |
 | Game result screens | “Your result” over Result Preview and beside Full Result; the result's address on the card; Show agreement on the content set and on Full Result, with the agreement line under the card; the profile's description under the card | no “Your result”; no agreement; the description large above the card, on the result and on the page a share opens; the card names the player by their @username once they have an account, as the reference does, and the site by its domain otherwise, never the result's address; with Show partial score off, Result Preview's teaser on one line in the headline's place | the card's score already says how many picks matched, and the result opens with the profile's own words; an address cut short on a card is no use to anyone, and the share carries the link |
-| Game result sign-up | Full Result's sign-up for anonymous visitors: an email field with Continue with email, Google and Apple, Log in; sharing only after signing up; the Registration step a button and a log-in link | the email or Google / Facebook (those switched on) or Log in, then a name and one password with Show, sent as its own confirmation — the site's real registration, coming back to the game; Apple left out; sign-up above sharing, sharing still there; the same sign-up on the Registration step, under its title, with its own button and log-in link | the site registers with a name, an email and a confirmed password, and the screen is for getting the visitor an account quickly: one field first, two after, never four at once; the site has no Apple sign-in; hiding sharing would cost the shares of everyone who doesn't sign up |
+| Game result sign-up | Full Result's sign-up for anonymous visitors: an email field with Continue with email, Google and Apple, Log in; sharing only after signing up; the Registration step a button and a log-in link | Google / Facebook (those switched on) first, then the email, or Log in; then a name and one password with Show, sent as its own confirmation — the site's real registration, coming back to the game; Apple left out; sign-up above sharing, sharing still there; the same sign-up on the Registration step, under its title, with its own button and log-in link | the site registers with a name, an email and a confirmed password, and the screen is for getting the visitor an account quickly: one field first, two after, never four at once; the site has no Apple sign-in; hiding sharing would cost the shares of everyone who doesn't sign up |
 | Game preview | a Player switch between game concepts; Desktop · in site; an Email known visitor; Picks and Score under Journey; each language's completeness beside it | the one player; Mobile and Desktop, the game alone; Anonymous and Logged in; Journey and the result jump; the languages by name | only the Versus player is built, and the game page never sits inside the site's shell; a visitor is either logged in or anonymous; the frame's own page shows the picks |
 | Content rounds and live preview | Results as a tab of its own; Delete round asked first | Results beside Rounds in Content; Delete takes the round out of the draft at once | a set's rounds and results are one draft, saved together; Discard brings a deleted round back until Save |
 | Content set menu | a set a live version uses can't be archived until that version is retired | a set any version used can be archived; the versions keep their own copy | archiving only keeps a set out of new versions, and a published version never reads its set again |

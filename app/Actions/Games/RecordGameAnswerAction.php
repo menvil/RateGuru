@@ -120,7 +120,7 @@ final class RecordGameAnswerAction
                 // attempt moves on to, so it is counted the way a move counts it.
                 if ($next !== null) {
                     $this->events->record($next->type === GameFlowStepType::FullResult ? GameEventType::ResultViewed : GameEventType::StepViewed, (int) $locked->game_id, $visitor, attempt: $locked, detail: ['step_type' => $next->type->value]);
-                    $this->signupForm->shown($locked, $next, $visitor);
+                    $this->signupForm->shown($locked, $next, $visitor, $steps);
                 }
             }
 

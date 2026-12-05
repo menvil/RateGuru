@@ -41,6 +41,20 @@ return [
 
     'divider' => 'vai',
 
+    'email_first' => [
+
+        'continue' => 'Turpināt',
+
+        'change' => 'Mainīt',
+
+        'signs_in_with' => 'Šis e-pasts piesakās ar :provider.',
+
+        'failed' => 'Neizdevās pārbaudīt šo e-pastu. Mēģiniet vēlreiz.',
+
+        'too_many' => 'Pārāk daudz mēģinājumu. Uzgaidiet minūti un mēģiniet vēlreiz.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Paroles atiestatīšana',
         'intro' => 'Aizmirsāt paroli? Nekas. Norādiet savu e-pasta adresi, un mēs nosūtīsim paroles atiestatīšanas saiti, ar kuru varēsiet izvēlēties jaunu paroli.',
@@ -75,7 +89,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Pieteikties ar :provider',
+        'continue_with' => 'Turpināt ar :provider',
         'age_terms' => 'Turpinot jūs apstiprināt, ka jums ir 18 vai vairāk gadu un jūs piekrītat :terms un :privacy.',
         'unavailable' => 'Pieteikšanās ar :provider pašlaik nav pieejama.',
         'unavailable_notice' => 'Pieteikšanās ar :provider ir izslēgta. Ja iepriekš pieteicāties ar :provider, iestatiet sava konta paroli — mēs nosūtīsim jums saiti pa e-pastu.',

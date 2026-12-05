@@ -2,6 +2,7 @@
 
 namespace App\Support\Locale;
 
+use Closure;
 use Illuminate\Support\HtmlString;
 
 /**
@@ -22,6 +23,27 @@ final class IsolatedTranslation
      */
     public static function line(string $key, array $isolated, array $replace = []): HtmlString
     {
+        return self::translate(fn (array $replace): string => __($key, $replace), $isolated, $replace);
+    }
+
+    /**
+     * A line with plural forms, the form chosen for this count.
+     *
+     * @param  array<string, string>  $isolated
+     * @param  array<string, string|int|float>  $replace
+     */
+    public static function choice(string $key, int $count, array $isolated, array $replace = []): HtmlString
+    {
+        return self::translate(fn (array $replace): string => trans_choice($key, $count, $replace), $isolated, $replace);
+    }
+
+    /**
+     * @param  Closure(array<string, string|int|float>): string  $translate
+     * @param  array<string, string>  $isolated
+     * @param  array<string, string|int|float>  $replace
+     */
+    private static function translate(Closure $translate, array $isolated, array $replace): HtmlString
+    {
         $pieces = [];
 
         foreach (array_keys($isolated) as $index => $name) {
@@ -33,6 +55,6 @@ final class IsolatedTranslation
             $replace[$name] = $marker;
         }
 
-        return new HtmlString(strtr(e(__($key, $replace)), $pieces));
+        return new HtmlString(strtr(e($translate($replace)), $pieces));
     }
 }

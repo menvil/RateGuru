@@ -13,19 +13,26 @@ use InvalidArgumentException;
 /**
  * Everything a published version plays from, read from its stored snapshot:
  * the game's texts and cover, scoring, rounds with the crowd's votes as they
- * stood, result profiles and the flow. A stored snapshot is never rewritten;
- * a later shape of it gets a new schema number and a reader of its own.
+ * stood, result profiles, the Personas' choices in those rounds, the flow,
+ * and — with a Duel in it — the sets the duel plays and its ladder. A stored
+ * snapshot is never rewritten; a later shape of it gets a new schema number
+ * and a reader of its own.
  */
 final readonly class GameVersionSnapshot
 {
-    /** The shape written now: the second adds the flow's goal. A first-shape snapshot is still read. */
-    public const SCHEMA = 2;
+    /**
+     * The shape written now: the second adds the flow's goal, the third the
+     * Personas' choices and a Duel's sets and ladder. Earlier shapes are still
+     * read, without them.
+     */
+    public const SCHEMA = 3;
 
     /**
      * @param  list<SnapshotRound>  $rounds
      * @param  list<SnapshotProfile>  $profiles
      * @param  list<SnapshotStep>  $steps
      * @param  list<string>  $locales
+     * @param  list<SnapshotPersona>  $personas  the Personas' choices in the main set's rounds
      */
     public function __construct(
         public int $gameId,
@@ -44,13 +51,15 @@ final readonly class GameVersionSnapshot
         public array $steps,
         public array $locales,
         public ?GameFlowGoal $flowGoal = null,
+        public array $personas = [],
+        public ?SnapshotDuel $duel = null,
         public int $schema = self::SCHEMA,
     ) {}
 
     /** @param  array<string, mixed>  $data */
     public static function fromArray(array $data): self
     {
-        if (! in_array($data['schema'] ?? null, [1, self::SCHEMA], true)) {
+        if (! in_array($data['schema'] ?? null, [1, 2, self::SCHEMA], true)) {
             throw new InvalidArgumentException('Unknown game version snapshot schema.');
         }
 
@@ -75,6 +84,8 @@ final readonly class GameVersionSnapshot
             steps: array_values(array_map(fn (array $step): SnapshotStep => SnapshotStep::fromArray($step), (array) $flow['steps'])),
             locales: array_values(array_map('strval', (array) ($data['locales'] ?? []))),
             flowGoal: GameFlowGoal::tryFrom((string) ($flow['goal'] ?? '')),
+            personas: SnapshotPersona::listFromArray((array) ($data['personas'] ?? [])),
+            duel: isset($data['duel']) && is_array($data['duel']) ? SnapshotDuel::fromArray($data['duel']) : null,
             schema: (int) $data['schema'],
         );
     }
@@ -106,6 +117,10 @@ final readonly class GameVersionSnapshot
                 ...($this->schema >= 2 ? ['goal' => $this->flowGoal?->value] : []),
             ],
             'locales' => $this->locales,
+            ...($this->schema >= 3 ? [
+                'personas' => array_map(fn (SnapshotPersona $persona): array => $persona->toArray(), $this->personas),
+                'duel' => $this->duel?->toArray(),
+            ] : []),
         ];
     }
 
@@ -141,13 +156,7 @@ final readonly class GameVersionSnapshot
 
     public function profile(string $key): ?SnapshotProfile
     {
-        foreach ($this->profiles as $profile) {
-            if ($profile->key === $key) {
-                return $profile;
-            }
-        }
-
-        return null;
+        return SnapshotProfile::find($this->profiles, $key);
     }
 
     public function step(string $key): ?SnapshotStep
@@ -182,12 +191,12 @@ final readonly class GameVersionSnapshot
         return true;
     }
 
-    /** @return list<int> the posts the version shows */
+    /** @return list<int> the posts the version shows, a Duel's sets' included */
     public function postIds(): array
     {
         $ids = [];
 
-        foreach ($this->rounds as $round) {
+        foreach ($this->allRounds() as $round) {
             foreach ($round->options as $option) {
                 if ($option->postId !== null) {
                     $ids[] = $option->postId;
@@ -200,8 +209,8 @@ final readonly class GameVersionSnapshot
 
     /**
      * The uploaded pictures the version shows — cover, uploaded options,
-     * profiles' share images — which the version keeps alive. A post's
-     * picture is the post's.
+     * profiles' share images, a Duel's sets' included — which the version
+     * keeps alive. A post's picture is the post's.
      *
      * @return list<int>
      */
@@ -209,7 +218,7 @@ final readonly class GameVersionSnapshot
     {
         $ids = $this->coverAssetId === null ? [] : [$this->coverAssetId];
 
-        foreach ($this->rounds as $round) {
+        foreach ($this->allRounds() as $round) {
             foreach ($round->options as $option) {
                 if ($option->postId === null && $option->assetId !== null) {
                     $ids[] = $option->assetId;
@@ -217,12 +226,36 @@ final readonly class GameVersionSnapshot
             }
         }
 
-        foreach ($this->profiles as $profile) {
+        foreach ($this->allProfiles() as $profile) {
             if ($profile->shareAssetId !== null) {
                 $ids[] = $profile->shareAssetId;
             }
         }
 
         return array_values(array_unique($ids));
+    }
+
+    /** @return list<SnapshotRound> the main set's rounds, then a Duel's sets' */
+    private function allRounds(): array
+    {
+        $rounds = $this->rounds;
+
+        foreach ($this->duel->sets ?? [] as $set) {
+            array_push($rounds, ...$set->rounds);
+        }
+
+        return $rounds;
+    }
+
+    /** @return list<SnapshotProfile> the main set's profiles, then a Duel's sets' */
+    private function allProfiles(): array
+    {
+        $profiles = $this->profiles;
+
+        foreach ($this->duel->sets ?? [] as $set) {
+            array_push($profiles, ...$set->profiles);
+        }
+
+        return $profiles;
     }
 }

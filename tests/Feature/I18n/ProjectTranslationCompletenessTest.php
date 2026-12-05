@@ -81,45 +81,58 @@ it('counts a static page language the project stores no text for as missing, wha
     shipRepositoryContentTranslatedInto([$target]);
     $pages = config('static-pages.defaults');
     unset($pages['about'][$target]);
-    $pages['privacy'][$target]['title'] = '   ';
+    $pages['privacy'][$target]['content'] = '   ';
     ProjectSettings::factory()->create(['static_pages' => $pages]);
 
     expect(config("static-pages.defaults.about.{$target}"))->not->toBeNull()
         ->and(missingIn(projectCompleteness($target), ProjectContentSection::StaticPages))
-        ->toBe(['about.title', 'about.content', 'privacy.title']);
+        ->toBe(['about.content', 'privacy.content']);
 });
 
 it('takes a stored translation as it is, whatever the English beside it says', function () {
     // The project owns both texts; nothing compares them with the repository.
     [$target] = twoTranslatedLocales();
     $pages = staticPagesTranslatedInto([$target]);
-    $pages['about']['en']['title'] = 'About us, rewritten';
+    $pages['about']['en']['content'] = 'About us, rewritten';
     ProjectSettings::factory()->create(['static_pages' => $pages]);
 
     expect(missingIn(projectCompleteness($target), ProjectContentSection::StaticPages))->toBe([]);
 });
 
-it('asks no translation of a static page field whose English the project leaves blank', function () {
+it('asks no translation of a static page whose English the project leaves blank', function () {
     [$target] = twoTranslatedLocales();
     $pages = staticPagesTranslatedInto([$target]);
     $pages['about']['en']['content'] = '';
-    unset($pages['about'][$target]);
+    unset($pages['about'][$target], $pages['privacy'][$target]);
     ProjectSettings::factory()->create(['static_pages' => $pages]);
 
-    expect(missingIn(projectCompleteness($target), ProjectContentSection::StaticPages))->toBe(['about.title']);
+    expect(missingIn(projectCompleteness($target), ProjectContentSection::StaticPages))->toBe(['privacy.content']);
+});
+
+it('counts no static page title, not even one a project stored before titles were application text', function () {
+    [$target] = twoTranslatedLocales();
+    $pages = staticPagesTranslatedInto([$target]);
+    $pages['about']['en']['title'] = 'About us';
+    ProjectSettings::factory()->create([...projectSettingsTranslationsIn([$target]), 'site_description' => 'About this site', 'static_pages' => $pages]);
+
+    $report = projectCompleteness($target);
+
+    // The translatable settings and the content of each page, nothing else.
+    expect($report->required)->toBe(count(PresetSettingsBuilder::TRANSLATABLE) + count(config('static-pages.defaults')))
+        ->and(missingIn($report, ProjectContentSection::StaticPages))->toBe([]);
 });
 
 it('reads every built-in page, from the project only', function () {
     // A page config adds is the project's only once the backfill has created
     // it there; until then the project has no text for it.
     [$target] = twoTranslatedLocales();
-    config(['static-pages.defaults.imprint' => ['en' => ['title' => 'Imprint', 'content' => 'Who runs this site.'], $target => ['title' => 'x', 'content' => 'y']]]);
+    config(['static-pages.defaults.imprint' => ['en' => ['content' => 'Who runs this site.'], $target => ['content' => 'y']]]);
     ProjectSettings::factory()->create(['static_pages' => staticPagesTranslatedInto([$target])]);
     $pages = ProjectSettings::findOrFail(1)->static_pages;
     $pages['imprint'][$target] = [];
     ProjectSettings::query()->update(['static_pages' => json_encode($pages)]);
 
-    expect(missingIn(projectCompleteness($target), ProjectContentSection::StaticPages))->toBe(['imprint.title', 'imprint.content']);
+    expect(missingIn(projectCompleteness($target), ProjectContentSection::StaticPages))->toBe(['imprint.content']);
 });
 
 // Content -----------------------------------------------------------------------
@@ -188,7 +201,7 @@ it('counts the fields that need a translation and the share that has one', funct
 
     $report = projectCompleteness($target);
     $settingsFields = count(PresetSettingsBuilder::TRANSLATABLE);
-    $pageFields = count(config('static-pages.defaults')) * 2;
+    $pageFields = count(config('static-pages.defaults'));
     $required = $settingsFields + $pageFields + 3;
 
     expect($report->required)->toBe($required)
@@ -285,21 +298,20 @@ it('reports a project that exercises every rule exactly as it always has', funct
     $privacy = config('static-pages.defaults.privacy.en');
     $contact = config('static-pages.defaults.contact.en');
 
-    // Seven settings but the blank description, seven pages of two fields but
-    // the blank terms content, two active categories, two active groups'
+    // Seven settings but the blank description, the content of seven pages
+    // but the blank terms content, two active categories, two active groups'
     // labels and one description, two live options' labels and one
     // description, two tags.
-    expect($reports['en']->required)->toBe(29)
-        ->and($reports['en']->translated)->toBe(29)
+    expect($reports['en']->required)->toBe(22)
+        ->and($reports['en']->translated)->toBe(22)
         ->and($reports['en']->missing)->toBe([])
-        ->and($reports[$target]->required)->toBe(29)
-        ->and($reports[$target]->translated)->toBe(16)
+        ->and($reports[$target]->required)->toBe(22)
+        ->and($reports[$target]->translated)->toBe(10)
         ->and(describedMissing($reports[$target]))->toBe([
             'project_settings:site_tagline.site_tagline (Site Tagline) “Rate anything”',
             'project_settings:object_singular_name.object_singular_name (Object Singular Name) “post”',
             'project_settings:object_plural_name.object_plural_name (Object Plural Name) “posts”',
             'project_settings:upload_cta_label.upload_cta_label (Upload Cta Label) “Upload post”',
-            "static_pages:about.title (About) “{$about['title']}”",
             "static_pages:about.content (About) “{$about['content']}”",
             "static_pages:privacy.content (Privacy) “{$privacy['content']}”",
             'categories:second.name (Second) “Second”',
@@ -309,13 +321,12 @@ it('reports a project that exercises every rule exactly as it always has', funct
             'rating_options:size.small.label (Size → Small) “Small”',
             'tags:blonde.name (Blonde) “Blonde”',
         ])
-        ->and($reports[$other]->required)->toBe(29)
-        ->and($reports[$other]->translated)->toBe(17)
+        ->and($reports[$other]->required)->toBe(22)
+        ->and($reports[$other]->translated)->toBe(11)
         ->and(describedMissing($reports[$other]))->toBe([
             'project_settings:site_name.site_name (Site Name) “RateGuru”',
             'project_settings:site_tagline.site_tagline (Site Tagline) “Rate anything”',
             'project_settings:feed_title.feed_title (Feed Title) “Latest posts”',
-            "static_pages:contact.title (Contact) “{$contact['title']}”",
             "static_pages:contact.content (Contact) “{$contact['content']}”",
             'categories:first.name (First) “First”',
             'categories:second.name (Second) “Second”',

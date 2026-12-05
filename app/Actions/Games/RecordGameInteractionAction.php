@@ -13,13 +13,15 @@ use InvalidArgumentException;
 
 /**
  * Records what a visitor did that changes nothing else: a share clicked, by
- * where to; signing up begun, by how — an email, a provider, the site's
- * sign-up or log-in dialog; the game left by its exit. A burst of the same
+ * where to — the result's, or a title a Duel's fight won, which is not the
+ * play's share; signing up begun, by how — an email, a provider, the site's
+ * sign-up or log-in dialog — and, from a save block, on which screen; a
+ * Duel's gate shown to a guest; the game left by its exit. A burst of the same
  * from one visitor counts three times every ten seconds at most.
  */
 final class RecordGameInteractionAction
 {
-    private const TYPES = [GameEventType::ShareClicked, GameEventType::RegistrationCtaClicked, GameEventType::Exit];
+    private const TYPES = [GameEventType::ShareClicked, GameEventType::TitleShared, GameEventType::RegistrationCtaClicked, GameEventType::SavePromptClicked, GameEventType::GateViewed, GameEventType::Exit];
 
     public function __construct(
         private readonly GameEventRecorder $events,
@@ -40,7 +42,7 @@ final class RecordGameInteractionAction
 
         DB::transaction(function () use ($type, $game, $visitor, $attempt, $versionId, $detail): void {
             $this->events->record($type, (int) $game->id, $visitor, versionId: $versionId, attempt: $attempt, detail: [
-                'provider' => in_array($type, [GameEventType::ShareClicked, GameEventType::RegistrationCtaClicked], true) ? $detail : null,
+                'provider' => $type !== GameEventType::Exit ? $detail : null,
                 'step_type' => $type === GameEventType::Exit ? $detail : null,
             ]);
 

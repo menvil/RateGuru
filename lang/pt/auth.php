@@ -41,6 +41,20 @@ return [
 
     'divider' => 'ou',
 
+    'email_first' => [
+
+        'continue' => 'Continuar',
+
+        'change' => 'Alterar',
+
+        'signs_in_with' => 'Este e-mail entra com :provider.',
+
+        'failed' => 'Não foi possível verificar este e-mail. Tente novamente.',
+
+        'too_many' => 'Tentativas demais. Aguarde um minuto e tente novamente.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Redefinir senha',
         'intro' => 'Esqueceu sua senha? Sem problemas. Informe seu endereço de e-mail e enviaremos um link de redefinição de senha para você escolher uma nova.',
@@ -75,7 +89,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Entrar com :provider',
+        'continue_with' => 'Continuar com :provider',
         'age_terms' => 'Ao continuar, você confirma que tem 18 anos ou mais e aceita os :terms e a :privacy.',
         'unavailable' => 'O login com :provider está indisponível no momento.',
         'unavailable_notice' => 'O login com :provider está desativado. Se você costumava entrar com :provider, defina uma senha para sua conta — enviaremos um link por e-mail.',

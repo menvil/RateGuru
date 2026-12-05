@@ -49,8 +49,7 @@ it('shows a chosen file\'s preview alone, with Remove, which brings the choice o
 it('keeps a typed link\'s field below its preview, the drop zone gone, and its Remove brings the choice back', function () {
     // A video file's link: read without a request, and previewed with no picture for the browser to fetch.
     bindFakeHostResolver(['videos.rateguru.test' => ['93.184.216.40']]);
-    $page = visit(route('feed'))
-        ->click('[data-testid="open-upload-button"]')
+    $page = openUploadForm(visit(route('feed')))
         ->type('[data-testid="upload-image-url-input"]', 'https://videos.rateguru.test/clip.mp4');
 
     // Read as it is pasted: its preview, with Remove, above the field that can take another link.
@@ -66,8 +65,7 @@ it('keeps a typed link\'s field below its preview, the drop zone gone, and its R
 it('offers a cross in the link field when the link could not be read, which brings the choice back', function () {
     // A host that is nowhere: the link is refused at once, and there is no preview to remove.
     bindFakeHostResolver([]);
-    $page = visit(route('feed'))
-        ->click('[data-testid="open-upload-button"]')
+    $page = openUploadForm(visit(route('feed')))
         ->type('[data-testid="upload-image-url-input"]', 'https://nowhere.rateguru.test/clip.mp4');
 
     waitForScript($page, "document.querySelector('[data-testid=\"field-error-image-url\"]').textContent.trim() !== ''", true, 10.0);
@@ -80,10 +78,10 @@ it('offers a cross in the link field when the link could not be read, which brin
 });
 
 it('holds Create post back while the chosen file is still uploading', function () {
-    $page = visit(route('feed'))->click('[data-testid="open-upload-button"]');
+    $page = openUploadForm(visit(route('feed')));
     $disabled = "document.querySelector('[data-testid=\"upload-submit\"]').disabled";
 
-    // Ready once the form has settled: any request of the form's, the one opening it too, holds the button back while it runs.
+    // Ready once the form has settled: any request of the form's holds the button back while it runs.
     waitForScript($page, $disabled, false);
 
     // On its way, as the form keeps an upload's progress.
@@ -99,8 +97,7 @@ it('holds Create post back while the chosen file is still uploading', function (
 });
 
 it('lets a typed link go when a file is chosen', function () {
-    $page = visit(route('feed'))
-        ->click('[data-testid="open-upload-button"]')
+    $page = openUploadForm(visit(route('feed')))
         ->type('[data-testid="upload-image-url-input"]', 'https://images.rateguru.test/dish.jpg');
 
     // A file chosen after the link, through the input's own change event: the
@@ -124,8 +121,7 @@ it('sends a source link a typed link hides, and shows it with what is wrong', fu
         new ImportTransportResponse(200, ['content-type' => 'image/jpeg'], jpegMarkerBytes(640, 480)),
     ]));
 
-    $page = visit(route('feed'))
-        ->click('[data-testid="open-upload-button"]')
+    $page = openUploadForm(visit(route('feed')))
         ->type('#title', 'A dish with a wrong source')
         ->type('#source_url', 'not a link')
         ->type('[data-testid="upload-image-url-input"]', 'https://images.rateguru.test/dish.jpg')

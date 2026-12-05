@@ -1,12 +1,14 @@
 <?php
 
 use App\Models\Post;
+use App\Models\SocialAccount;
 use App\Models\User;
+use Laravel\Socialite\Facades\Socialite;
 
 /*
  * What the pages render: one modal per guest page, three states inside it,
  * the same form components on the standalone pages, and the fixed order —
- * email/password first, providers after it, the switch last.
+ * providers first, then email/password, the switch last.
  */
 
 /** @return list<string> the data-testid values in document order */
@@ -19,14 +21,6 @@ function testIdsIn(DOMNode $node): array
     }
 
     return $ids;
-}
-
-function pageDocument(string $html): DOMDocument
-{
-    $document = new DOMDocument;
-    @$document->loadHTML('<?xml encoding="UTF-8">'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
-
-    return $document;
 }
 
 it('renders the modal exactly once for a guest, closed, in login mode', function (string $page) {
@@ -82,7 +76,8 @@ it('names the standalone pages as what showed their form, and the state each sho
         ->and($xpath->evaluate('string(//*[@data-rg-traffic-signal="signup_form"]/@data-rg-traffic-trigger)'))->toBe('page');
 })->with([
     'sign in' => ['/login', 'login'],
-    'sign up' => ['/register', 'register'],
+    // The page opens on the email, as Log in does; the registration form counts once the email needs it.
+    'sign up' => ['/register', 'login'],
 ]);
 
 it('no longer shows guests the sign-up-required toast', function () {
@@ -101,14 +96,12 @@ it('tells every modal form and provider link which page it was opened on', funct
             ->and($xpath->evaluate('string('.$form.'//input[@name="_auth_return_to"]/@value)', $modal))->toBe('/?sort=top&page=2');
     }
 
-    foreach (['login', 'register'] as $mode) {
-        foreach (['google', 'facebook'] as $provider) {
-            $href = $xpath->evaluate('string(.//*[@data-testid="auth-modal-'.$mode.'-panel"]//a[@data-testid="social-'.$provider.'"]/@href)', $modal);
-            parse_str((string) parse_url($href, PHP_URL_QUERY), $query);
+    foreach (['google', 'facebook'] as $provider) {
+        $href = $xpath->evaluate('string(.//*[@data-testid="auth-modal-sign-in-panel"]//a[@data-testid="social-'.$provider.'"]/@href)', $modal);
+        parse_str((string) parse_url($href, PHP_URL_QUERY), $query);
 
-            expect(parse_url($href, PHP_URL_PATH))->toBe('/auth/'.$provider)
-                ->and($query)->toBe(authModalFields($mode, '/?sort=top&page=2'));
-        }
+        expect(parse_url($href, PHP_URL_PATH))->toBe('/auth/'.$provider)
+            ->and($query)->toBe(authModalFields('login', '/?sort=top&page=2'));
     }
 });
 
@@ -122,8 +115,8 @@ it('gives every field of the modal its own id and a label that points at it', fu
     }
 
     expect($ids)->toContain(
-        'modal-login-email', 'modal-login-password', 'modal-login-remember',
-        'modal-register-name', 'modal-register-email', 'modal-register-password', 'modal-register-password-confirmation', 'modal-register-age-terms',
+        'modal-email-first', 'modal-login-password', 'modal-login-remember',
+        'modal-register-name', 'modal-register-password', 'modal-register-password-confirmation', 'modal-register-age-terms',
         'modal-forgot-password-email',
     )->and(array_unique($ids))->toHaveCount(count($ids));
 
@@ -133,7 +126,7 @@ it('gives every field of the modal its own id and a label that points at it', fu
         expect($target->length)->toBe(1, 'label for="'.$label->getAttribute('for').'" points at nothing');
     }
 
-    expect($xpath->query('.//label[@for]', $modal)->length)->toBe(9);
+    expect($xpath->query('.//label[@for]', $modal)->length)->toBe(8);
 });
 
 it('does not reuse the ids of the modal on the standalone pages', function (string $path, array $ids) {
@@ -149,41 +142,102 @@ it('does not reuse the ids of the modal on the standalone pages', function (stri
         ->and($html)->not->toContain('_auth_surface')
         ->and($html)->not->toContain('data-auth-modal');
 })->with([
-    ['/login', ['page-login-email', 'page-login-password', 'page-login-remember']],
-    ['/register', ['page-register-name', 'page-register-email', 'page-register-password', 'page-register-password-confirmation']],
+    ['/login', ['page-email-first', 'page-login-password', 'page-login-remember', 'page-register-name', 'page-register-password', 'page-register-password-confirmation']],
+    ['/register', ['page-email-first', 'page-login-password', 'page-login-remember', 'page-register-name', 'page-register-password', 'page-register-password-confirmation']],
     ['/forgot-password', ['page-forgot-password-email']],
 ]);
 
-it('keeps email and password first, the providers after them and the switch last', function (string $surface, string $mode) {
+it('leads with the providers, then the email and Continue, then the password or the rest of a new account, with no switch', function (string $surface, string $mode) {
     if ($surface === 'modal') {
         $modal = authModalElement($this->get('/')->assertOk()->getContent());
-        $panel = (new DOMXPath($modal->ownerDocument))->query('.//*[@data-testid="auth-modal-'.$mode.'-panel"]', $modal)->item(0);
-        $prefix = 'auth-modal-'.$mode;
+        $panel = (new DOMXPath($modal->ownerDocument))->query('.//*[@data-testid="auth-modal-sign-in-panel"]', $modal)->item(0);
+        [$prefix, $forms] = ['modal', 'auth-modal'];
     } else {
         $panel = pageDocument($this->get('/'.$mode)->assertOk()->getContent())->documentElement;
-        $prefix = $mode;
+        [$prefix, $forms] = ['page', ''];
     }
 
-    $order = array_values(array_intersect(testIdsIn($panel), [
-        $prefix.'-email',
-        $prefix.'-password',
-        $prefix.'-submit',
-        'auth-divider',
+    $form = fn (string $id): string => ltrim($forms.'-'.$id, '-');
+    $expected = [
         'social-google',
         'social-facebook',
-        'auth-switch-to-'.($mode === 'login' ? 'register' : 'login'),
-    ]));
+        'auth-divider',
+        $prefix.'-email-first-email',
+        $prefix.'-email-first-continue',
+        $form('login-password'),
+        $form('login-submit'),
+        $form('register-name'),
+        $form('register-password'),
+        $form('register-submit'),
+    ];
+    $ids = testIdsIn($panel);
 
-    expect($order)->toBe([
-        $prefix.'-email',
-        $prefix.'-password',
-        $prefix.'-submit',
-        'auth-divider',
-        'social-google',
-        'social-facebook',
-        'auth-switch-to-'.($mode === 'login' ? 'register' : 'login'),
-    ]);
+    expect(array_values(array_intersect($ids, $expected)))->toBe($expected)
+        // Logging in and signing up are one screen: the email decides, nothing switches between them.
+        ->and($ids)->not->toContain('auth-switch-to-register')
+        ->and($ids)->not->toContain('auth-switch-to-login')
+        ->and((new DOMXPath($panel->ownerDocument))->evaluate('string(.//*[@data-testid="'.$prefix.'-email-first"]/@data-email-first-step)', $panel))->toBe('email');
 })->with(['modal', 'page'])->with(['login', 'register']);
+
+it('lets the email stand alone when no provider is available', function (string $surface, string $mode) {
+    switchSignInProviders(['google' => false, 'facebook' => false]);
+
+    if ($surface === 'modal') {
+        $modal = authModalElement($this->get('/')->assertOk()->getContent());
+        $panel = (new DOMXPath($modal->ownerDocument))->query('.//*[@data-testid="auth-modal-sign-in-panel"]', $modal)->item(0);
+        $prefix = 'modal';
+    } else {
+        $panel = pageDocument($this->get('/'.$mode)->assertOk()->getContent())->documentElement;
+        $prefix = 'page';
+    }
+
+    $ids = testIdsIn($panel);
+
+    expect(array_values(array_intersect($ids, [$prefix.'-email-first-email', $prefix.'-email-first-continue'])))
+        ->toBe([$prefix.'-email-first-email', $prefix.'-email-first-continue'])
+        ->and($ids)->not->toContain('auth-divider')
+        ->and($ids)->not->toContain('social-buttons');
+})->with(['modal', 'page'])->with(['login', 'register']);
+
+it('brings a failed submission on a standalone page back on its own step of the sign-in screen', function (string $path, array $input, string $step, string $message) {
+    User::factory()->create(['email' => 'known@example.test']);
+
+    $this->from($path)->post('/'.$input['_auth_mode'], $input)->assertRedirect($path);
+
+    $xpath = new DOMXPath(pageDocument($this->get($path)->assertOk()->getContent()));
+
+    expect($xpath->evaluate('string(//*[@data-testid="page-email-first"]/@data-email-first-step)'))->toBe($step)
+        ->and($xpath->evaluate('string(//*[@data-testid="page-email-first-shown"])'))->toBe($input['email'])
+        ->and($xpath->evaluate('string(//*[@data-email-first-panel="'.$step.'"])'))->toContain($message);
+})->with([
+    'a wrong password, from Sign up' => ['/register', ['_auth_mode' => 'login', 'email' => 'known@example.test', 'password' => 'wrong'], 'password', 'These credentials do not match our records.'],
+    'a short password, from Log in' => ['/login', ['_auth_mode' => 'register', 'name' => 'Ivan', 'email' => 'new@example.test', 'password' => 'short', 'password_confirmation' => 'short', 'age_terms' => '1'], 'register', 'The password field must be at least 8 characters.'],
+]);
+
+it('puts a provider failure and a switched-off provider with the buttons, before the form', function (array $switches, array $expected) {
+    SocialAccount::factory()->facebook()->create();
+
+    // A Google sign-in started from the login page and cancelled there, while Google was still on.
+    Socialite::fake('google');
+    $this->get('/auth/google')->assertRedirect();
+    $this->get(socialCallbackUrl('google', ['code' => null, 'error' => 'access_denied']))->assertRedirect(route('login'));
+
+    switchSignInProviders($switches);
+    $html = $this->get('/login')->assertOk()->assertSee(trans('auth.social.cancelled', ['provider' => 'Google']))->getContent();
+    $ids = testIdsIn(pageDocument($html)->documentElement);
+
+    expect(array_values(array_intersect($ids, [...$expected, 'auth-divider'])))->toBe($expected)
+        ->and($ids)->not->toContain('auth-switch-to-register');
+})->with([
+    'with a provider still on' => [
+        ['facebook' => false],
+        ['social-google', 'social-error', 'social-unavailable-notice', 'auth-divider', 'page-email-first-email', 'login-submit'],
+    ],
+    'with none on, and no divider' => [
+        ['google' => false, 'facebook' => false],
+        ['social-error', 'social-unavailable-notice', 'page-email-first-email', 'login-submit'],
+    ],
+]);
 
 it('asks for a reset link without providers and leads back to login', function (string $surface) {
     if ($surface === 'modal') {
@@ -205,20 +259,14 @@ it('asks for a reset link without providers and leads back to login', function (
         ->and(trim($panel->ownerDocument->saveHTML($panel)))->toContain(e(trans('auth.prompts.remembered_password')));
 })->with(['modal', 'page']);
 
-it('has no tabs: the states are switched by the links inside the dialog', function () {
+it('has no tabs: the reset-link request is switched to and from by the links inside the dialog', function () {
     $modal = authModalElement($this->get('/')->assertOk()->getContent());
     $xpath = new DOMXPath($modal->ownerDocument);
 
     expect($xpath->query('.//*[@role="tab" or @role="tablist"]', $modal)->length)->toBe(0)
-        ->and($xpath->evaluate('string(.//button[@data-testid="auth-switch-to-register"]/@*[name()="x-on:click"])', $modal))
-        ->toBe("\$dispatch('open-auth-modal', { mode: 'register' })")
+        ->and($xpath->query('.//*[@data-testid="auth-switch-to-register"]', $modal)->length)->toBe(0)
         ->and($xpath->evaluate('string(.//button[@data-testid="auth-switch-to-login"]/@*[name()="x-on:click"])', $modal))
         ->toBe("\$dispatch('open-auth-modal', { mode: 'login' })")
-        // What continuing with Google or Facebook confirms is a paragraph of its own above it: the switch is the panel's last one.
-        ->and(trim($xpath->evaluate('string((.//*[@data-testid="auth-modal-login-panel"]//p)[last()])', $modal)))
-        ->toContain(trans('auth.prompts.no_account'))
-        ->and(trim($xpath->evaluate('string((.//*[@data-testid="auth-modal-register-panel"]//p)[last()])', $modal)))
-        ->toContain(trans('auth.prompts.have_account'))
         // The reset-link form has a paragraph of its own: the switch is the panel's last one.
         ->and(trim($xpath->evaluate('string((.//*[@data-testid="auth-modal-forgot-password-panel"]//p)[last()])', $modal)))
         ->toContain(trans('auth.prompts.remembered_password'));
@@ -241,20 +289,21 @@ it('opens the reset-link state from the login form instead of leaving the page',
 it('labels the provider buttons the same in both states and on both pages', function (string $path) {
     $this->get($path)
         ->assertOk()
-        ->assertSee('Log in with Google')
-        ->assertSee('Log in with Facebook')
-        ->assertDontSee('Continue with Google')
+        ->assertSee('Continue with Google')
+        ->assertSee('Continue with Facebook')
+        ->assertDontSee('Log in with Google')
         ->assertDontSee('Sign up with Google');
 })->with(['/', '/login', '/register']);
 
-it('switches between the standalone pages with plain links', function () {
+it('leads from the standalone pages to the reset-link request and back with plain links', function () {
     $login = new DOMXPath(pageDocument($this->get('/login')->assertOk()->getContent()));
     $register = new DOMXPath(pageDocument($this->get('/register')->assertOk()->getContent()));
     $forgot = new DOMXPath(pageDocument($this->get('/forgot-password')->assertOk()->getContent()));
 
-    expect($login->evaluate('string(//a[@data-testid="auth-switch-to-register"]/@href)'))->toBe(route('register'))
-        ->and($login->evaluate('string(//a[@data-testid="login-forgot-password"]/@href)'))->toBe(route('password.request'))
-        ->and($register->evaluate('string(//a[@data-testid="auth-switch-to-login"]/@href)'))->toBe(route('login'))
+    expect($login->evaluate('string(//a[@data-testid="login-forgot-password"]/@href)'))->toBe(route('password.request'))
+        ->and($register->evaluate('string(//a[@data-testid="login-forgot-password"]/@href)'))->toBe(route('password.request'))
+        ->and($login->query('//*[@data-testid="auth-switch-to-register"]')->length)->toBe(0)
+        ->and($register->query('//*[@data-testid="auth-switch-to-login"]')->length)->toBe(0)
         ->and($forgot->evaluate('string(//a[@data-testid="auth-switch-to-login"]/@href)'))->toBe(route('login'));
 });
 
@@ -269,7 +318,8 @@ it('does not open because some other form on the page has errors', function () {
     expect($html)->toContain(trans('validation.email', ['attribute' => 'email']))
         ->and($modal->getAttribute('data-auth-modal-open'))->toBe('false')
         ->and($modal->textContent)->not->toContain(trans('validation.email', ['attribute' => 'email']))
-        ->and((new DOMXPath($modal->ownerDocument))->evaluate('string(.//input[@id="modal-login-email"]/@value)', $modal))->toBe('');
+        ->and((new DOMXPath($modal->ownerDocument))->evaluate('string(.//input[@data-testid="auth-modal-login-email"]/@value)', $modal))->toBe('')
+        ->and((new DOMXPath($modal->ownerDocument))->evaluate('string(.//*[@data-testid="modal-email-first"]/@x-data)', $modal))->toContain("email: ''");
 });
 
 it('keeps an authentication error out of the other forms of the page', function () {

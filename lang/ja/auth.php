@@ -41,6 +41,20 @@ return [
 
     'divider' => 'または',
 
+    'email_first' => [
+
+        'continue' => '続ける',
+
+        'change' => '変更',
+
+        'signs_in_with' => 'このメールアドレスは :provider でログインします。',
+
+        'failed' => 'このメールアドレスを確認できませんでした。もう一度お試しください。',
+
+        'too_many' => '試行回数が多すぎます。1分待ってからもう一度お試しください。',
+
+    ],
+
     'forgot_password' => [
         'title' => 'パスワードの再設定',
         'intro' => 'パスワードをお忘れですか？ご心配なく。メールアドレスを入力していただければ、新しいパスワードを設定するためのリセット用リンクをメールでお送りします。',
@@ -75,7 +89,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => ':provider でログイン',
+        'continue_with' => ':provider で続ける',
         'age_terms' => '続行すると、18歳以上であり、:termsと:privacyに同意したことになります。',
         'unavailable' => ':provider でのログインは現在ご利用いただけません。',
         'unavailable_notice' => ':provider でのログインは無効になっています。以前 :provider でログインしていた場合は、アカウントのパスワードを設定してください。設定用のリンクをメールでお送りします。',

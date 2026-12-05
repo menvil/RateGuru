@@ -4,6 +4,7 @@ use App\Actions\Games\ChangeGameFlowAction;
 use App\Actions\Games\ClaimGuestGameAttemptsAction;
 use App\Enums\GameAccountOutcome;
 use App\Enums\GameEventType;
+use App\Enums\GameFlowStepType;
 use App\Enums\GameSignupMode;
 use App\Livewire\Games\PlayGame;
 use App\Livewire\Games\PreviewGame;
@@ -53,10 +54,11 @@ it('asks an anonymous visitor for the email first, then a name and one password,
             'name="password_confirmation"',
             'Create account',
         ])
-        ->assertDontSee('data-testid="game-signup-google"', false);
+        ->assertDontSee('data-testid="game-signup-google"', false)
+        ->assertDontSee('data-testid="game-signup-divider"', false);
 });
 
-it('offers the providers the site signs people up with, coming back to the game', function () {
+it('offers the providers the site signs people up with ahead of the email, coming back to the game', function () {
     config()->set('services.google.client_id', 'google-client-id');
     config()->set('services.google.client_secret', 'google-client-secret');
     config()->set('services.facebook.client_id', null);
@@ -65,7 +67,7 @@ it('offers the providers the site signs people up with, coming back to the game'
     $redirect = e(route('auth.social.redirect', ['provider' => 'google', '_auth_surface' => 'embedded', '_auth_mode' => 'register', '_auth_return_to' => '/games/'.$slug]));
 
     playToResult($slug)
-        ->assertSeeHtmlInOrder(['Continue with email', 'href="'.$redirect.'"', 'Continue with Google'])
+        ->assertSeeHtmlInOrder(['href="'.$redirect.'"', 'Continue with Google', 'data-testid="game-signup-divider"', 'name="email"', 'Continue with email'])
         ->assertDontSee('Continue with Facebook');
 });
 
@@ -130,6 +132,77 @@ it('counts how signing up began, and nothing it does not know', function () {
         ->toBe(['email', 'google', 'login']);
 });
 
+it('offers the save block on the result of a version with a Duel: the providers, then an Email button that opens the email form', function () {
+    config()->set('services.google.client_id', 'google-client');
+    config()->set('services.google.client_secret', 'google-secret');
+    $persona = User::factory()->persona()->create();
+    $set = duelSetAnsweredBy($this->draft, 'Duel A', $persona, 1);
+    addDuelStep($this->draft, "{$persona->id}:{$set->id}");
+    liveDuelGame($this->draft);
+
+    playToResult($this->draft['game']->slug)
+        ->assertSeeHtml('data-signup-screen="result"')
+        ->assertSeeHtmlInOrder(['data-testid="game-signup-google"', 'data-testid="game-signup-email-open"', 'data-testid="game-signup-email"', 'Continue with email'])
+        // The three ways stand together: no "or" between the providers and the email.
+        ->assertDontSee('data-testid="game-signup-divider"', false);
+});
+
+it('counts a save block\'s clicks with the screen it stands on, and no screen it does not know', function () {
+    $persona = User::factory()->persona()->create();
+    $set = duelSetAnsweredBy($this->draft, 'Duel A', $persona, 1);
+    addDuelStep($this->draft, "{$persona->id}:{$set->id}");
+    liveDuelGame($this->draft);
+
+    playToResult($this->draft['game']->slug)
+        ->call('signUpStarted', 'google', 'result')
+        ->call('signUpStarted', 'email', 'result')
+        // A screen the page did not draw the block on counts no screen.
+        ->call('signUpStarted', 'facebook', 'ladder')
+        ->call('signUpStarted', 'facebook', 'nowhere');
+
+    expect(GameEvent::query()->where('type', GameEventType::RegistrationCtaClicked)->orderBy('id')->pluck('provider')->all())->toBe(['google', 'email', 'facebook', 'facebook'])
+        ->and(GameEvent::query()->where('type', GameEventType::SavePromptClicked)->orderBy('id')->pluck('provider')->all())->toBe(['result', 'result']);
+});
+
+it('counts no save block\'s screen for a signed-in player, shown none', function () {
+    $persona = User::factory()->persona()->create();
+    $set = duelSetAnsweredBy($this->draft, 'Duel A', $persona, 1);
+    addDuelStep($this->draft, "{$persona->id}:{$set->id}");
+    liveDuelGame($this->draft);
+    $this->actingAs(User::factory()->create());
+
+    playToResult($this->draft['game']->slug)
+        ->assertDontSee('data-signup-screen', false)
+        ->call('signUpStarted', 'google', 'result');
+
+    expect(GameEvent::query()->where('type', GameEventType::SavePromptClicked)->count())->toBe(0);
+});
+
+it('counts no save block\'s screen on a version without a Duel', function () {
+    liveGame($this->draft);
+
+    playToResult($this->draft['game']->slug)
+        ->assertDontSee('data-signup-screen', false)
+        ->call('signUpStarted', 'email', 'result');
+
+    expect(GameEvent::query()->where('type', GameEventType::RegistrationCtaClicked)->pluck('provider')->all())->toBe(['email'])
+        ->and(GameEvent::query()->where('type', GameEventType::SavePromptClicked)->count())->toBe(0);
+});
+
+it('asks for no sign-up on a Duel version\'s result when the Duel\'s save reminder leaves the result out', function () {
+    $persona = User::factory()->persona()->create();
+    $set = duelSetAnsweredBy($this->draft, 'Duel A', $persona, 1);
+    addDuelStep($this->draft, "{$persona->id}:{$set->id}")->forceFill(['settings' => [...GameFlowStepType::Duel->defaultSettings(), 'rungs' => "{$persona->id}:{$set->id}", 'save_screens' => 'ladder,win,lose']])->save();
+    liveDuelGame($this->draft);
+
+    playToResult($this->draft['game']->slug)
+        ->assertDontSee('data-testid="game-signup"', false)
+        // Nor counts a click on the block it never drew there.
+        ->call('signUpStarted', 'google', 'result');
+
+    expect(GameEvent::query()->where('type', GameEventType::SavePromptClicked)->count())->toBe(0);
+});
+
 it('brings a failed sign-up back on the step its error belongs to, what was typed kept but the password', function (array $input, string $step, array $message) {
     User::factory()->create(['email' => 'taken@example.test']);
     $page = route('games.preview', ['game' => $this->draft['game']->id, 'start' => 'result:1', 'visitor' => 'anonymous'], absolute: false);
@@ -158,6 +231,69 @@ it('brings a failed sign-up back on the step its error belongs to, what was type
     'a short password, on the name and password' => [['password' => 'short', 'password_confirmation' => 'short', 'age_terms' => '1'], 'details', ['validation.min.string', ['attribute' => 'password', 'min' => 8]]],
 ]);
 
+it('asks about the email first, and posts the password of an account to the site\'s login instead', function () {
+    liveGame($this->draft);
+
+    playToResult($this->draft['game']->slug)
+        ->assertSeeHtml('data-email-step-url="'.route('auth.email').'"')
+        ->assertSeeHtml('x-bind:action="step === \'password\' ? \''.str_replace('/', '\/', route('login')).'\' : \''.str_replace('/', '\/', route('register')).'\'"')
+        ->assertSeeHtml('x-on:submit="if (step === &#039;email&#039;) { $event.preventDefault(); ask($el) }"')
+        ->assertSeeHtmlInOrder([
+            'data-testid="game-signup-email"',
+            'data-testid="game-signup-name"',
+            'data-testid="game-signin"',
+            'Welcome back',
+            'autocomplete="current-password"',
+            'data-testid="game-signin-forgot"',
+            'data-testid="game-signin-submit"',
+            'data-testid="game-signin-provider"',
+        ]);
+});
+
+it('brings a failed login from the game back on the password, the email kept and the error shown', function () {
+    User::factory()->create(['email' => 'player@example.test']);
+    $page = route('games.preview', ['game' => $this->draft['game']->id, 'start' => 'result:1', 'visitor' => 'anonymous'], absolute: false);
+
+    $this->post('/login', [
+        'email' => 'player@example.test',
+        'password' => 'not-the-password',
+        '_auth_surface' => 'embedded',
+        '_auth_mode' => 'login',
+        '_auth_return_to' => $page,
+    ])->assertRedirect($page);
+
+    $html = $this->actingAs($this->draft['admin'])->get($page)->assertOk()->getContent();
+
+    expect($html)->toContain("x-data=\"{ step: 'password', email: 'player@example.test'")
+        ->toContain('action="'.route('login').'"')
+        ->toContain('name="_auth_mode" value="login"')
+        ->toContain(e(trans('auth.failed')))
+        ->not->toContain('not-the-password')
+        ->not->toContain('data-auth-modal-open="true"');
+});
+
+it('logs a player in from the game and back on their result, theirs', function () {
+    liveGame($this->draft);
+    $slug = $this->draft['game']->slug;
+    $user = User::factory()->create(['email' => 'returning@example.test', 'username' => 'returning']);
+
+    playToResult($slug);
+
+    $this->post('/login', [
+        'email' => 'returning@example.test',
+        'password' => 'password',
+        '_auth_surface' => 'embedded',
+        '_auth_mode' => 'login',
+        '_auth_return_to' => '/games/'.$slug,
+    ])->assertRedirect('/games/'.$slug);
+
+    $this->assertAuthenticatedAs($user);
+
+    Livewire::test(PlayGame::class, ['slug' => $slug])
+        ->assertSeeHtml('data-testid="game-byline">@returning<')
+        ->assertDontSeeHtml('data-testid="game-signup"');
+});
+
 it('names the refusal as the unticked box’s description in a game', function () {
     $page = route('games.preview', ['game' => $this->draft['game']->id, 'start' => 'result:1', 'visitor' => 'anonymous'], absolute: false);
 
@@ -183,7 +319,7 @@ it('signs nobody up in a preview', function () {
 
     Livewire::withQueryParams(['start' => 'result:1', 'visitor' => 'anonymous'])->test(PreviewGame::class, ['game' => $this->draft['game']->id])
         ->assertSee('data-testid="game-signup"', false)
-        ->assertSee('else { $event.preventDefault(); $wire.signUp(&#039;register&#039;) }', false)
+        ->assertSee('else { $event.preventDefault(); $wire.signUp(step === &#039;password&#039; ? &#039;login&#039; : &#039;register&#039;) }', false)
         ->call('signUpStarted', 'email')
         ->call('signUp', 'register')
         ->assertDispatched('toast');

@@ -16,13 +16,13 @@ it('reads whether the posts the steps link to are published at once, and never a
     $queries = function (array $steps): int {
         DB::flushQueryLog();
         DB::enableQueryLog();
-        app(GameFlowFactsQuery::class)->for($steps);
+        app(GameFlowFactsQuery::class)->for($steps, 1);
         DB::disableQueryLog();
 
         return count(DB::getQueryLog());
     };
 
-    $posts = app(GameFlowFactsQuery::class)->for($steps($published, $hidden, $deleted))->posts;
+    $posts = app(GameFlowFactsQuery::class)->for($steps($published, $hidden, $deleted), 1)->posts;
     ksort($posts);
 
     expect($posts)->toBe([

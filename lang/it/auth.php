@@ -41,6 +41,20 @@ return [
 
     'divider' => 'oppure',
 
+    'email_first' => [
+
+        'continue' => 'Continua',
+
+        'change' => 'Cambia',
+
+        'signs_in_with' => 'Questa e-mail accede con :provider.',
+
+        'failed' => 'Non siamo riusciti a controllare questa e-mail. Riprova.',
+
+        'too_many' => 'Troppi tentativi. Attendi un minuto e riprova.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Reimposta la password',
         'intro' => 'Hai dimenticato la password? Nessun problema. Indicaci il tuo indirizzo e-mail e ti invieremo un link per reimpostare la password e sceglierne una nuova.',
@@ -75,7 +89,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Accedi con :provider',
+        'continue_with' => 'Continua con :provider',
         'age_terms' => 'Continuando, confermi di avere almeno 18 anni e di accettare i :terms e l’:privacy.',
         'unavailable' => 'L\'accesso con :provider non è al momento disponibile.',
         'unavailable_notice' => 'L\'accesso con :provider è disattivato. Se finora accedevi con :provider, imposta una password per il tuo account: ti invieremo un link via e-mail.',

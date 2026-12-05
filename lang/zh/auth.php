@@ -41,6 +41,20 @@ return [
 
     'divider' => '或',
 
+    'email_first' => [
+
+        'continue' => '继续',
+
+        'change' => '更改',
+
+        'signs_in_with' => '此邮箱通过 :provider 登录。',
+
+        'failed' => '无法检查此邮箱，请重试。',
+
+        'too_many' => '尝试次数过多，请等待一分钟后重试。',
+
+    ],
+
     'forgot_password' => [
         'title' => '重置密码',
         'intro' => '忘记密码？没关系。只需告诉我们您的电子邮箱地址，我们会向您发送一封包含密码重置链接的邮件，您可以通过该链接设置新密码。',
@@ -75,7 +89,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => '使用 :provider 登录',
+        'continue_with' => '使用 :provider 继续',
         'age_terms' => '继续即表示你确认已年满 18 岁，并接受:terms和:privacy。',
         'unavailable' => '目前无法使用 :provider 登录。',
         'unavailable_notice' => ':provider 登录已关闭。如果您之前使用 :provider 登录，请为账号设置密码——我们会通过邮件向您发送链接。',

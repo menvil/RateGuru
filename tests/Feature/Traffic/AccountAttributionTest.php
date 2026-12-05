@@ -10,6 +10,7 @@ use App\Enums\AccountSignupMethod;
 use App\Enums\AccountSignupPlace;
 use App\Enums\AuthTrigger;
 use App\Enums\GameEventType;
+use App\Enums\GameFlowStepType;
 use App\Enums\SocialProvider;
 use App\Enums\TrafficChannel;
 use App\Enums\TrafficDevice;
@@ -384,6 +385,47 @@ it('marks the visit that saw a sign-up form in the game', function () {
     expect($visit->fresh()->signup_form_at)->not->toBeNull()
         // The game's own form: opened by it, the registration form shown.
         ->and($visit->fresh())->auth_trigger->toBe(AuthTrigger::GameForm)->register_form_at->not->toBeNull();
+});
+
+it('marks no sign-up form on a Duel version\'s result that shows none', function () {
+    recordTraffic();
+    $draft = publishableGameDraft(1);
+    $persona = User::factory()->persona()->create();
+    $set = duelSetAnsweredBy($draft, 'Duel A', $persona, 1);
+    addDuelStep($draft, "{$persona->id}:{$set->id}")->forceFill(['settings' => [...GameFlowStepType::Duel->defaultSettings(), 'rungs' => "{$persona->id}:{$set->id}", 'save_screens' => 'ladder,win,lose']])->save();
+    liveDuelGame($draft);
+    $visit = TrafficVisit::factory()->unpaid()->create(['visitor_hash' => $this->hash, 'game_id' => $draft['game']->id]);
+
+    $play = Livewire::withCookie($this->cookie, $this->token)->test(PlayGame::class, ['slug' => $draft['game']->slug])
+        ->call('init')->call('continue');
+    GameAttempt::query()->sole()->forceFill(['traffic_visit_id' => $visit->id])->save();
+    $play->call('choose', 0)->call('next')->assertDontSee('data-testid="game-signup"', false);
+
+    expect($visit->fresh()->signup_form_at)->toBeNull();
+});
+
+it('marks the visit that met a Duel\'s gate as one that saw a sign-up form', function () {
+    recordTraffic();
+    $draft = publishableGameDraft(1);
+    $alex = User::factory()->persona()->create();
+    $boss = User::factory()->persona()->create();
+    $first = duelSetAnsweredBy($draft, 'Duel A', $alex, 0);
+    $last = duelSetAnsweredBy($draft, 'Duel B', $boss, 1);
+    // No save block anywhere: only the gate asks.
+    addDuelStep($draft, "{$alex->id}:{$first->id},{$boss->id}:{$last->id}")->forceFill(['settings' => [...GameFlowStepType::Duel->defaultSettings(), 'rungs' => "{$alex->id}:{$first->id},{$boss->id}:{$last->id}", 'save_screens' => '']])->save();
+    liveDuelGame($draft);
+    $visit = TrafficVisit::factory()->unpaid()->create(['visitor_hash' => $this->hash, 'game_id' => $draft['game']->id]);
+
+    $play = Livewire::withCookie($this->cookie, $this->token)->test(PlayGame::class, ['slug' => $draft['game']->slug])
+        ->call('init')->call('continue');
+    GameAttempt::query()->sole()->forceFill(['traffic_visit_id' => $visit->id])->save();
+    $play->call('choose', 0)->call('next')->call('acceptDuel')->call('fight')->call('choose', 0, 0)->call('next');
+
+    expect($visit->fresh()->signup_form_at)->toBeNull();
+
+    $play->call('fight')->assertSeeHtml('data-duel-phase="gate"');
+
+    expect($visit->fresh()->signup_form_at)->not->toBeNull();
 });
 
 it('issues no visitor cookie on sign-up while visits are not recorded', function () {

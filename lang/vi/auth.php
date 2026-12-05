@@ -41,6 +41,20 @@ return [
 
     'divider' => 'hoặc',
 
+    'email_first' => [
+
+        'continue' => 'Tiếp tục',
+
+        'change' => 'Đổi',
+
+        'signs_in_with' => 'Email này đăng nhập bằng :provider.',
+
+        'failed' => 'Không thể kiểm tra email này. Hãy thử lại.',
+
+        'too_many' => 'Thử quá nhiều lần. Hãy đợi một phút rồi thử lại.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Đặt lại mật khẩu',
         'intro' => 'Quên mật khẩu? Không sao cả. Chỉ cần cho chúng tôi biết địa chỉ email của bạn, chúng tôi sẽ gửi cho bạn một liên kết đặt lại mật khẩu để bạn có thể chọn mật khẩu mới.',
@@ -75,7 +89,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Đăng nhập bằng :provider',
+        'continue_with' => 'Tiếp tục với :provider',
         'age_terms' => 'Khi tiếp tục, bạn xác nhận rằng bạn đủ 18 tuổi trở lên và chấp nhận :terms và :privacy.',
         'unavailable' => 'Hiện không thể đăng nhập bằng :provider.',
         'unavailable_notice' => 'Đăng nhập bằng :provider đã bị tắt. Nếu trước đây bạn đăng nhập bằng :provider, hãy đặt mật khẩu cho tài khoản của mình — chúng tôi sẽ gửi liên kết qua email cho bạn.',

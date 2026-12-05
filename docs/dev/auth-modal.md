@@ -57,8 +57,11 @@ the element clicked (`data-auth-trigger`: `header_signup`, `header_login` and
 component (`vote`, `rating`, `comment_vote`, `game`). The dialog keeps the
 opener while it stays open — a switch between its states names none — and
 tells the tracker the state it shows and the opener each time it shows a form
-(`rgTrafficSignal('signup_form', { mode, trigger })`). The standalone pages
-name themselves (`data-rg-traffic-mode`, `data-rg-traffic-trigger="page"`).
+(`rgTrafficSignal('signup_form', { mode, trigger })`): `login` for the email
+first, `register` once the email turns out to need a new account. The
+standalone pages name themselves (`data-rg-traffic-mode="login"`,
+`data-rg-traffic-trigger="page"`), and their screen sends `register` the same
+way.
 An opener the server doesn't know counts as `other`. The tracker's signals of a
 page go one after another (`resources/js/traffic.js`), each once the one
 before has its answer, so the first opener of a visit is the first the person
@@ -71,33 +74,58 @@ until the minute is over. The limit is counted in the cache, and fails open:
 while the cache cannot be reached, every attempt is written. A failure to
 write the log never changes the refusal.
 
-## Three states, no tabs
+## One sign-in screen, and the reset-link request
 
-Login, registration and the reset-link request are three states of the one
-dialog (`App\Enums\AuthModalMode`). The link at the bottom switches between
-login and registration without navigation, reload or URL change; "Forgot
-your password?" in the login form, and "Set a password" in the notice about
-a switched-off provider, switch to the reset-link state the same way. Login
-and registration are the same composition, `<x-auth.panel>`, in a fixed
-order:
+Login and registration are one screen of the one dialog: the email first,
+then what it needs (`<x-auth.email-first>`). The reset-link request is the
+dialog's other state (`App\Enums\AuthModalMode::ForgotPassword`). "Forgot
+your password?" in the login step, and "Set a password" for a switched-off
+provider, switch to it without navigation, reload or URL change; its link at
+the bottom leads back. There are no tabs, and nothing switches between login
+and registration: the email decides. The screen is `<x-auth.panel>`, in a
+fixed order:
 
-1. the email/password form (`<x-auth.login-form>` / `<x-auth.register-form>`)
-2. its primary button
-3. the `or` divider
-4. Google, then Facebook (`<x-auth.social-buttons>`)
-5. the switch to the other state
+1. Google, then Facebook (`<x-auth.social-buttons>`)
+2. the `or` divider
+3. the email, and Continue
+4. what the email needs, asked of `POST /sign-in/email`
+   (`EmailSignInController`, `EmailSignInQuery`):
+   - **password** — an account with a password: the login form
+     (`<x-auth.login-form email-first>`), the email shown above it with
+     Change;
+   - **register** — no account has the email: the rest of the registration
+     form (`<x-auth.register-form email-first>`): name, password and its
+     confirmation, the age box, the screening;
+   - **provider** — an account made through Google or Facebook with no
+     password: which one signs it in (or that it is switched off), and Set a
+     password.
+
+The dialog is named for the step: Log in or Create account as it was opened,
+then Log in for a password and Create account for a new account. The
+registration form counts as shown (`signup_form` with `mode: register`) only
+once its step is: Sign up opens the email first, like Log in. A failed
+submission comes back on its own step, its marker field (`_auth_mode`) naming
+it, with what was typed and its errors.
+
+The check says whether an address has an account, as a sign-up refusing a
+taken address always has. It answers guests only and a client ten times a
+minute (`throttle:10,1,email-sign-in`). Addresses are lowered before they are
+checked and sent, as a sign-up requires them.
 
 The reset-link state is that panel without providers: its form
 (`<x-auth.forgot-password-form>`), its primary button, and the way back to
 login.
 
 The standalone pages render the very same panel, so the two surfaces cannot
-drift apart. Email/password stays the primary path; the providers come
-after it and read "Log in with …" in both states, because the provider flow
-decides on its own whether it signs in, signs up or links.
+drift apart; `/login` and `/register` are the same screen. The guest layout
+loads Livewire's script for Alpine, which the screen steps with. The
+providers lead: most people sign up and come back with one of them, a tap
+instead of a form. They read "Continue with …", because the provider flow
+decides on its own whether it signs in, signs up or links. With no provider
+available the email stands alone, and without the divider.
 
-All forms are in the DOM at once, so ids are prefixed by surface and mode
-(`modal-login-email`, `page-register-name`, `modal-forgot-password-email`, …).
+All forms are in the DOM at once, so ids are prefixed by surface and form
+(`modal-email-first`, `page-register-name`, `modal-forgot-password-email`, …).
 
 ## Coming back to the same page
 
@@ -199,8 +227,9 @@ reason `limits_unavailable`. `report` still lets the sign-up through, and
 Set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` from one widget in the
 Cloudflare dashboard, with the site's domains on it. Without both there is no
 widget and no check. `resources/js/turnstile.js` loads Cloudflare's script
-only when a sign-up form is on screen: the modal in its register state, the
-standalone page, or the details step of the form inside a game.
+only when a sign-up form is on screen: the sign-in screen on its register
+step, in the dialog or on a standalone page, or the details step of the form
+inside a game.
 
 | Cloudflare's answer | `report` | `enforce` |
 |---|---|---|

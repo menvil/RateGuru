@@ -80,4 +80,39 @@ final class RecordProjectTranslationSourceAction
             ];
         })->all());
     }
+
+    /**
+     * Remembers that translations a record was just written with were made
+     * from the English written with them — a new Duel step's texts in the
+     * site's own words, translated with them — so a later change to that
+     * English shows them outdated. Called inside the writing transaction; a
+     * record the unit already has stays.
+     *
+     * @param  array<string, string>  $english  by field
+     * @param  array<string, list<string>>  $locales  the languages translated, by field
+     */
+    public function madeWith(ProjectContentSection $section, int $id, array $english, array $locales): void
+    {
+        $now = now();
+        $records = [];
+
+        foreach ($locales as $field => $translated) {
+            $unitId = "{$section->value}:{$id}:{$field}";
+
+            foreach ($translated as $locale) {
+                $records[] = [
+                    'unit_id' => $unitId,
+                    'locale' => $locale,
+                    'fingerprint' => ProjectTranslationSourceFingerprint::for($unitId, $english[$field]),
+                    'reference' => $english[$field],
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+        }
+
+        if ($records !== []) {
+            ProjectTranslationSource::query()->insertOrIgnore($records);
+        }
+    }
 }

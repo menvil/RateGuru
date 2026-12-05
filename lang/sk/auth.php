@@ -41,6 +41,20 @@ return [
 
     'divider' => 'alebo',
 
+    'email_first' => [
+
+        'continue' => 'Pokračovať',
+
+        'change' => 'Zmeniť',
+
+        'signs_in_with' => 'Tento e-mail sa prihlasuje cez :provider.',
+
+        'failed' => 'Tento e-mail sa nepodarilo overiť. Skús to znova.',
+
+        'too_many' => 'Príliš veľa pokusov. Počkaj minútu a skús to znova.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Obnovenie hesla',
         'intro' => 'Zabudnuté heslo? Žiadny problém. Zadaj svoju e-mailovú adresu a pošleme ti odkaz na obnovenie hesla, pomocou ktorého si nastavíš nové.',
@@ -75,7 +89,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Prihlásiť sa cez :provider',
+        'continue_with' => 'Pokračovať cez :provider',
         'age_terms' => 'Pokračovaním potvrdzujete, že máte 18 alebo viac rokov a prijímate :terms a :privacy.',
         'unavailable' => 'Prihlásenie cez :provider je momentálne nedostupné.',
         'unavailable_notice' => 'Prihlásenie cez :provider je vypnuté. Ak sa prihlasuješ cez :provider, nastav si pre svoj účet heslo — pošleme ti odkaz e-mailom.',

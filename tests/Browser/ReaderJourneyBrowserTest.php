@@ -60,8 +60,9 @@ it('asks a guest to sign in to vote, and counts the vote once they have, on the 
     // The refused vote opens the login dialog by itself, over the header.
     $page = visit(route('feed'))
         ->click("@post-upvote-button-{$post->id}")
-        ->assertSeeIn('@post-card-vote-error', 'Sign in to vote.')
-        ->type('@auth-modal-login-email', 'guest-voter@rateguru.test')
+        ->assertSeeIn('@post-card-vote-error', 'Sign in to vote.');
+
+    continueWithEmail($page, 'guest-voter@rateguru.test', 'password')
         ->type('@auth-modal-login-password', 'password');
 
     submitAndWaitForNewPage($page, '@auth-modal-login-submit')

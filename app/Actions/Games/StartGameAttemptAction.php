@@ -10,6 +10,7 @@ use App\Enums\GameEventType;
 use App\Enums\GameFlowStepType;
 use App\Enums\GameMilestone;
 use App\Enums\GameOnwardKind;
+use App\Enums\GameResultOffer;
 use App\Enums\UserActivity;
 use App\Exceptions\Games\CannotPlayGameException;
 use App\Models\Game;
@@ -32,7 +33,8 @@ use Illuminate\Support\Str;
  * flow that opens on the game. The attempt is pinned to the version the
  * visitor is assigned now, for good; a replay starts another on the same
  * terms. Only a live game starts attempts, and only on a version that can be
- * played.
+ * played. A guest the result is kept from plays again only when the Full
+ * Result keeping it offers that.
  */
 final class StartGameAttemptAction
 {
@@ -61,6 +63,10 @@ final class StartGameAttemptAction
     {
         if (! $game->status->acceptsNewAttempts()) {
             throw CannotPlayGameException::becauseGameIsNotLive();
+        }
+
+        if ($replay && $from !== null && $this->keptWithoutReplay($from, $visitor)) {
+            throw CannotPlayGameException::becauseAccountIsNeeded();
         }
 
         [$most, $per] = config('games.rate_limits.start');
@@ -173,5 +179,17 @@ final class StartGameAttemptAction
         if ($sender !== null) {
             $this->milestones->reach(GameMilestone::NextGame, $sender, $visitor);
         }
+    }
+
+    /** Whether the play the guest comes back from keeps its result from them, on a step that offers no replay. */
+    private function keptWithoutReplay(GameAttempt $from, GameVisitor $visitor): bool
+    {
+        if (! $visitor->isAnonymous() || $from->result_revealed_at !== null || $from->current_step_key === null) {
+            return false;
+        }
+
+        $hidden = GameFlowRunner::hiddenResultAt($from->version->read()->flowSteps(), $from->current_step_key);
+
+        return $hidden !== null && ! in_array(GameResultOffer::Replay, $hidden->offers(), true);
     }
 }

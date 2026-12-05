@@ -41,6 +41,20 @@ return [
 
     'divider' => 'ose',
 
+    'email_first' => [
+
+        'continue' => 'Vazhdo',
+
+        'change' => 'Ndrysho',
+
+        'signs_in_with' => 'Ky email hyn me :provider.',
+
+        'failed' => 'Nuk mundëm ta kontrollonim këtë email. Provo përsëri.',
+
+        'too_many' => 'Shumë përpjekje. Prit një minutë dhe provo përsëri.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Rivendos fjalëkalimin',
         'intro' => 'Ke harruar fjalëkalimin? S’ka problem. Na trego adresën tënde të email-it dhe do të të dërgojmë një lidhje për rivendosjen e fjalëkalimit, me të cilën mund të zgjedhësh një të ri.',
@@ -75,7 +89,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Hyr me :provider',
+        'continue_with' => 'Vazhdo me :provider',
         'age_terms' => 'Duke vazhduar, konfirmon që je 18 vjeç ose më i/e madh/e dhe pranon :terms dhe :privacy.',
         'unavailable' => 'Hyrja me :provider nuk është e disponueshme për momentin.',
         'unavailable_notice' => 'Hyrja me :provider është çaktivizuar. Nëse hyje më parë me :provider, vendos një fjalëkalim për llogarinë tënde – do të të dërgojmë një lidhje me email.',

@@ -5,6 +5,7 @@ use App\Actions\Analytics\RefreshAnalyticsGameCellsAction;
 use App\Actions\Auth\ScreenRegistrationAction;
 use App\Actions\Games\ApplyGameTrafficAction;
 use App\Actions\Games\ChangeGameStatusAction;
+use App\Actions\Games\CreateContentSetAction;
 use App\Actions\Games\PublishGameVersionAction;
 use App\Actions\Settings\UpdateProjectLocaleSettingsAction;
 use App\Actions\Studio\ApplyStudioDiscussionGenerationAction;
@@ -36,6 +37,7 @@ use App\Enums\GameAudience;
 use App\Enums\GameEventType;
 use App\Enums\GameFlowStepType;
 use App\Enums\GameStatus;
+use App\Enums\GameVersionStatus;
 use App\Enums\MediaResizeMode;
 use App\Enums\MediaStatus;
 use App\Enums\MediaTool;
@@ -81,8 +83,10 @@ use App\Models\GameFlowStep;
 use App\Models\GameResultProfile;
 use App\Models\GameRound;
 use App\Models\GameRoundOption;
+use App\Models\GameRoundPersonaPick;
 use App\Models\GameTrafficPeriod;
 use App\Models\GameVersion;
+use App\Models\GameVersionContentSet;
 use App\Models\MediaAsset;
 use App\Models\MediaVariant;
 use App\Models\PersonaProfile;
@@ -112,6 +116,7 @@ use App\Models\TranslationAiProviderCall;
 use App\Models\User;
 use App\Models\UserActivityDay;
 use App\Queries\Analytics\AnalyticsRollupGate;
+use App\Queries\Games\GameDraftQuery;
 use App\Queries\Games\GameTrafficQuery;
 use App\Services\Media\Classification\ClassificationInput;
 use App\Services\Media\Classification\ClassificationResult;
@@ -130,9 +135,12 @@ use App\Support\Analytics\AnalyticsSource;
 use App\Support\Analytics\CampaignKey;
 use App\Support\Auth\RecentConfirmation;
 use App\Support\Auth\RegistrationFormStamp;
+use App\Support\Games\Drafts\ContentSetReport;
 use App\Support\Games\Flow\FlowStepDraft;
 use App\Support\Games\Flow\GameFlowValidator;
+use App\Support\Games\Publishing\VersionSnapshotBuilder;
 use App\Support\Games\Results\ResultProfileCoverage;
+use App\Support\Games\Snapshot\GameVersionSnapshot;
 use App\Support\Games\Traffic\TrafficScope;
 use App\Support\Geo\GeoDatabaseLocator;
 use App\Support\Geo\Networks\AddressRanges;
@@ -241,12 +249,18 @@ pest()->beforeEach(function (): void {
 // The server the browser talks to is kept from corrupting a reused connection:
 // see keepBodilessResponsesOffKeepAliveConnections(); and from handing one
 // request what another left behind: see forgetRequestStateAfterEachRequest().
+// Where each worker is, for a run that hangs: see traceBrowserTest().
 pest()->beforeEach(function (): void {
+    traceBrowserTest('start '.static::class.'::'.$this->name().' '.$this->dataName());
     keepBodilessResponsesOffKeepAliveConnections($this->app);
     forgetRequestStateAfterEachRequest($this->app);
     $this->browserJavaScriptErrors = watchBrowserJavaScriptErrors($this->app);
 })->afterEach(function (): void {
-    assertNoBrowserJavaScriptErrors($this->browserJavaScriptErrors);
+    try {
+        assertNoBrowserJavaScriptErrors($this->browserJavaScriptErrors);
+    } finally {
+        traceBrowserTest('end');
+    }
 })->in('Browser');
 
 /*
@@ -8656,6 +8670,31 @@ function expectLivewireModelNotFound(string $component, array $parameters): void
     }
 }
 
+/** A rendered page as a DOM document, its markup read as UTF-8 and its errors ignored. */
+function pageDocument(string $html): DOMDocument
+{
+    $document = new DOMDocument;
+    @$document->loadHTML('<?xml encoding="UTF-8">'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+
+    return $document;
+}
+
+/**
+ * The sign-in screen's first step in a browser: the email typed, Continue
+ * pressed, and the screen on the step the email needs — `password`,
+ * `register` or `provider` — once the server has answered. The screen is the
+ * dialog's (`modal`) or a standalone page's (`page`).
+ */
+function continueWithEmail(mixed $page, string $email, string $step, string $surface = 'modal'): mixed
+{
+    $page->type('[data-testid="'.$surface.'-email-first-email"]', $email)
+        ->click('[data-testid="'.$surface.'-email-first-continue"]');
+
+    waitForScript($page, "document.querySelector('[data-testid=\"{$surface}-email-first\"]').dataset.emailFirstStep", $step);
+
+    return $page;
+}
+
 /**
  * Waits for the page to reach a state instead of guessing how long that takes.
  *
@@ -8746,6 +8785,24 @@ function submitAndWaitForNewPage(mixed $page, string $submit): mixed
     $page->click($submit);
 
     waitForScript($page, 'window.__rgPageBeforeSubmit !== true && document.readyState === "complete"');
+
+    return $page;
+}
+
+/**
+ * Opens the upload form from the header and returns once the server has
+ * answered the opening. Opening asks the server to reset the form, and
+ * Livewire sends that request a few milliseconds after the click with every
+ * field changed by then: a value typed first — as Playwright types, at once —
+ * goes along, is reset, and comes back wiped. No one types that fast; a test
+ * waits instead.
+ */
+function openUploadForm(mixed $page): mixed
+{
+    $page->script("() => { window.__rgUploadFormAnswers = 0; Livewire.interceptMessage(({ message, onFinish }) => message.component.name === 'feed.upload-post-form' && onFinish(() => window.__rgUploadFormAnswers++)); return true; }");
+    $page->click('[data-testid="open-upload-button"]');
+
+    waitForScript($page, 'window.__rgUploadFormAnswers > 0');
 
     return $page;
 }
@@ -8961,6 +9018,30 @@ function assertNoBrowserJavaScriptErrors(ArrayObject $errors, float $quietSecond
     );
 
     expect($reported)->toBe([], 'the pages this test opened raised JavaScript errors');
+}
+
+/**
+ * Writes a line — a test starting, a test ending — to this worker's own file
+ * in the directory BROWSER_TEST_TRACE_DIR names, and does nothing without it.
+ * CI names one: a Browser run that hangs prints only the progress dots, which
+ * say neither which test nor which worker, and its watchdog reads these files
+ * to name the test each worker started and never finished. The lines come
+ * from the Browser hooks, inside the test case's own set-up and tear-down: a
+ * worker whose last line is an old `end` is stuck between two tests.
+ */
+function traceBrowserTest(string $line): void
+{
+    $directory = getenv('BROWSER_TEST_TRACE_DIR');
+
+    if (! is_string($directory) || $directory === '') {
+        return;
+    }
+
+    file_put_contents(
+        $directory.'/'.getmypid().'.log',
+        (new DateTimeImmutable)->format('H:i:s.v').' '.$line."\n",
+        FILE_APPEND,
+    );
 }
 
 /**
@@ -15504,13 +15585,22 @@ function reportedCallArguments(Closure $failing): array
     return $values;
 }
 
-/** An anonymous visitor's one-question game, played as far as its Full Result step. */
-function playToResult(string $slug): Testable
+/**
+ * An anonymous visitor's game of this many rounds, each answered with the
+ * first picture, played as far as its Full Result step — in the browser the
+ * cookie token names.
+ */
+function playToResult(string $slug, int $rounds = 1, string $browser = 'ssssssssssssssssssssssssssssssssssssssss'): Testable
 {
-    return Livewire::withCookie((string) config('games.visitor_cookie.name'), str_repeat('s', 40))
+    $play = Livewire::withCookie((string) config('games.visitor_cookie.name'), $browser)
         ->test(PlayGame::class, ['slug' => $slug])
-        ->call('init')->call('continue')->call('choose', 0)->call('next')
-        ->assertSee('data-testid="game-step-full_result"', false);
+        ->call('init')->call('continue');
+
+    for ($round = 0; $round < $rounds; $round++) {
+        $play->call('choose', 0)->call('next');
+    }
+
+    return $play->assertSee('data-testid="game-step-full_result"', false);
 }
 
 /**
@@ -15558,6 +15648,84 @@ function publishableGameDraft(int $rounds = 3, ?User $admin = null): array
     return ['admin' => $admin, 'game' => $game->fresh(), 'set' => $set->fresh(), 'flow' => $flow->fresh()];
 }
 
+/** A copy of the main set — two rounds the crowd decided for A — answered by a Persona: A in as many rounds as it should match. */
+function duelSetAnsweredBy(array $draft, string $name, User $persona, int $matches): GameContentSet
+{
+    $set = app(CreateContentSetAction::class)->handle($draft['admin'], $draft['game'], $name, $draft['set']->id)->fresh();
+
+    foreach ($set->rounds as $index => $round) {
+        GameRoundPersonaPick::factory()->create(['round_id' => $round->id, 'persona_user_id' => $persona->id, 'option_position' => $index < $matches ? 0 : 1]);
+    }
+
+    return $set;
+}
+
+/** A Duel step right after the draft's Full Result, with this ladder (`persona:set` pairs) and these rematch sets. */
+function addDuelStep(array $draft, string $rungs, string $rematchSets = ''): GameFlowStep
+{
+    return GameFlowStep::factory()->create([
+        'flow_id' => $draft['flow']->id,
+        'position' => 3,
+        'type' => GameFlowStepType::Duel,
+        'settings' => [...GameFlowStepType::Duel->defaultSettings(), 'rungs' => $rungs, 'rematch_sets' => $rematchSets],
+    ]);
+}
+
+/**
+ * A version of the draft frozen with its Duel — as Publish freezes one, the
+ * players' screens aside — its sets' uses recorded with it.
+ *
+ * @param  array{admin: User, game: Game, set: GameContentSet, flow: GameFlow}  $draft
+ */
+function frozenDuelVersion(array $draft, int $number = 1): GameVersion
+{
+    $flow = app(GameDraftQuery::class)->flow($draft['game']->id, $draft['flow']->id);
+    $duelSets = array_map(fn (GameContentSet $set): ContentSetReport => ContentSetReport::of($set), app(GameDraftQuery::class)->duelSets($draft['game']->id, $flow));
+    $snapshot = VersionSnapshotBuilder::build($draft['game'], ContentSetReport::of($draft['set']->fresh()->load(GameDraftQuery::FROZEN_SET_RELATIONS)), $flow, $duelSets);
+    $version = GameVersion::factory()->create([
+        'game_id' => $draft['game']->id,
+        'number' => $number,
+        'status' => GameVersionStatus::Active,
+        'content_set_id' => $draft['set']->id,
+        'flow_id' => $flow->id,
+        'snapshot' => $snapshot->toArray(),
+        'snapshot_schema' => GameVersionSnapshot::SCHEMA,
+        'published_at' => now(),
+    ]);
+    $draft['game']->forceFill(['last_version_number' => $number])->save();
+    foreach (PublishGameVersionAction::setUses((int) $draft['set']->id, $snapshot) as $use) {
+        GameVersionContentSet::query()->create(['version_id' => $version->id, ...$use]);
+    }
+
+    return $version;
+}
+
+/**
+ * A live game whose one version has the draft's Duel, frozen as Publish
+ * freezes it, given every visitor of both audiences, the game live and games
+ * allowed in Project settings.
+ *
+ * @param  array{admin: User, game: Game, set: GameContentSet, flow: GameFlow}  $draft
+ */
+function liveDuelGame(array $draft): GameVersion
+{
+    return playableVersion($draft, frozenDuelVersion($draft));
+}
+
+/** The version's Duel step, its settings changed as given. */
+function changeDuelSettings(GameVersion $version, array $settings): void
+{
+    $snapshot = $version->read()->toArray();
+
+    foreach ($snapshot['flow']['steps'] as $index => $step) {
+        if ($step['type'] === 'duel') {
+            $snapshot['flow']['steps'][$index] = [...$step, ...$settings];
+        }
+    }
+
+    GameVersion::query()->whereKey($version->id)->toBase()->update(['snapshot' => json_encode($snapshot)]);
+}
+
 /**
  * A live game visitors can play: the draft published as its first version,
  * given every visitor of both audiences, the game live and games allowed in
@@ -15567,8 +15735,17 @@ function publishableGameDraft(int $rounds = 3, ?User $admin = null): array
  */
 function liveGame(array $draft): GameVersion
 {
-    $version = app(PublishGameVersionAction::class)->handle($draft['admin'], $draft['game'], $draft['set']->id, $draft['flow']->id);
+    return playableVersion($draft, app(PublishGameVersionAction::class)->handle($draft['admin'], $draft['game'], $draft['set']->id, $draft['flow']->id));
+}
 
+/**
+ * The draft's game live with this version given every visitor of both
+ * audiences, and games allowed in Project settings.
+ *
+ * @param  array{admin: User, game: Game, set: GameContentSet, flow: GameFlow}  $draft
+ */
+function playableVersion(array $draft, GameVersion $version): GameVersion
+{
     foreach (GameAudience::cases() as $audience) {
         app(ApplyGameTrafficAction::class)->handle($draft['admin'], $draft['game'], $audience, [$version->id => 100]);
     }

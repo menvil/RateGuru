@@ -267,13 +267,15 @@ it('lets what an administrator writes for a game read its own way on every scree
 it('lets a page of the site that an administrator writes read its own way, the site\'s name staying where the page puts it', function () {
     ProjectSettings::query()->sole()->forceFill([
         'site_name' => 'RateGuru!',
-        'static_pages' => [...config('static-pages.defaults'), 'about' => ['en' => ['title' => 'About us?', 'content' => 'We rate photos.']]],
+        'static_pages' => [...config('static-pages.defaults'), 'about' => ['en' => ['content' => 'We rate photos.']]],
     ])->save();
     app(ProjectSettingsManager::class)->flush();
 
     $html = $this->get(route('pages.about'))->assertOk()->getContent();
+    $title = __('ui.page_titles.about', [], $this->locale);
 
-    expect(writtenTextMark($html, 'About us?'))->toBe('auto')
+    // The page's title is the site's own words, in the page's language and direction.
+    expect(livewireDom($html)->query('//*[@data-testid="static-page"]/h1[normalize-space(.) = "'.$title.'"][not(@dir)]')->length)->toBe(1)
         // The page's text is Markdown: its paragraphs take the direction its block reads its own way in.
         ->and(livewireDom($html)->query('//*[@data-testid="static-page-content"][@dir="auto"]/p[normalize-space(.) = "We rate photos."]')->length)->toBe(1)
         ->and(livewireDom($html)->query('//*[@data-testid="static-page"]/p/bdi[normalize-space(.) = "RateGuru!"]')->length)->toBe(1);

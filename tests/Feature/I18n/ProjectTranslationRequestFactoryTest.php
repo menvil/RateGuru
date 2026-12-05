@@ -76,8 +76,8 @@ it('describes a unit of every section to the engine', function (Closure $unit, s
         'project_settings.site_tagline', 180, false, 'The project’s tagline: one short line saying what the site is about.',
     ],
     'a static page' => [
-        fn () => 'static_pages:about:title',
-        'static_pages.title', 160, false, 'The title of the About page.',
+        fn () => 'static_pages:about:content',
+        'static_pages.content', 20000, true, 'The text of the About page.',
     ],
     'a category' => [
         fn () => 'categories:'.Category::factory()->create(['slug' => 'dogs', 'name' => 'Dogs', 'is_active' => true])->id.':name',
@@ -176,9 +176,9 @@ it('bounds the context so a long text stored in many languages can still be sent
 
     ProjectSettings::query()->firstOrFail()->update(['static_pages' => array_replace_recursive(config('static-pages.defaults'), [
         'about' => [
-            $first => ['title' => 'About', 'content' => $long],
-            $second => ['title' => 'About', 'content' => $long],
-            $third => ['title' => 'About', 'content' => $short],
+            $first => ['content' => $long],
+            $second => ['content' => $long],
+            $third => ['content' => $short],
         ],
     ])]);
 
@@ -196,7 +196,7 @@ it('turns several units into one logical batch, in the order given', function ()
     [$target] = twoTranslatedLocales();
     $dogs = Category::factory()->create(['name' => 'Dogs', 'is_active' => true]);
     $tag = Tag::factory()->create(['name' => 'zoomies']);
-    $ids = ["tags:{$tag->id}:name", 'project_settings:site_tagline', "categories:{$dogs->id}:name", 'static_pages:about:title'];
+    $ids = ["tags:{$tag->id}:name", 'project_settings:site_tagline', "categories:{$dogs->id}:name", 'static_pages:about:content'];
 
     $request = translationRequestFactory()->make(array_map(catalogUnit(...), $ids), $target);
 

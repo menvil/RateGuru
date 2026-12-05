@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Games\ChangeGameFlowAction;
+use App\Actions\Games\CreateContentSetAction;
 use App\Actions\Games\SaveGameFlowAction;
 use App\Data\Games\GameFlowDraft;
 use App\Filament\Resources\Games\GameResource;
@@ -8,9 +9,14 @@ use App\Filament\Resources\Games\Pages\EditGameFlow;
 use App\Livewire\Games\PreviewGame;
 use App\Models\GameFlow;
 use App\Models\GameFlowStep;
+use App\Models\GameRound;
+use App\Models\GameRoundPersonaPick;
 use App\Models\ProjectSettings;
 use App\Models\User;
+use App\Queries\Games\GameFlowFactsQuery;
+use App\Support\Games\Drafts\ContentSetReport;
 use App\Support\Games\Flow\GameFlowTemplate;
+use App\Support\Games\Publishing\GamePublishReadiness;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -130,6 +136,67 @@ it('shows where an exit step leads on its card, after its button', function () {
         ->set('steps.3.settings.feed_sort', 'top');
 
     expect(collect($page->viewData('cards'))->firstWhere('label', 'Go to Feed')['summary'])->toBe('Go to the feed → top');
+});
+
+it('asks for sign-up before the result on Result Preview, its texts following the choice, and saves it', function () {
+    $page = Livewire::test(EditGameFlow::class, ['record' => $this->draft['game']->id])
+        ->call('insertStep', 'result_preview')
+        ->assertSet('steps.2.type', 'result_preview')
+        ->assertSee('Sign-up before the result')
+        ->assertSeeInOrder(['Headline', 'Teaser message', 'Continue button'])
+        ->assertDontSee('Not now link')
+        ->assertDontSee('Sign-up prompt')
+        ->set('steps.2.settings.ask_signup', true)
+        ->assertSeeInOrder(['Not now link', 'Headline', 'Teaser message', 'Sign-up prompt', 'Not now link'])
+        ->assertSee('Left empty, players read “Not now — show my result” in their language.')
+        ->assertDontSee('Continue button')
+        ->set('steps.2.settings.not_now', false)
+        ->assertSee('No Not now: the result waits for an account.')
+        ->assertDontSeeHtml('id="rg-admin-step-secondary_label"');
+
+    expect(collect($page->viewData('cards'))->firstWhere('label', 'Result Preview')['summary'])->toBe('Sign-up before the result · no Not now');
+
+    $page->call('save')->assertDispatched('rg-admin-toast', message: 'Flow saved', tone: 'success');
+
+    expect(GameFlowStep::query()->where('flow_id', $this->draft['flow']->id)->where('type', 'result_preview')->sole()->settings)
+        ->toMatchArray(['ask_signup' => true, 'not_now' => false]);
+});
+
+it('hides Full Result from guests with its offers below it, each with its own settings, in an order it moves, and saves them', function () {
+    $page = Livewire::test(EditGameFlow::class, ['record' => $this->draft['game']->id])
+        ->call('selectStep', 2)
+        ->assertSet('steps.2.type', 'full_result')
+        ->assertSee('Result for anonymous visitors')
+        ->assertDontSee('data-testid="game-flow-hidden-result"', false)
+        ->set('steps.2.settings.guest_result', 'hidden')
+        // Updated, the page comes back as JSON, its curly quotes and dashes escaped: only plain words are looked for.
+        ->assertSeeInOrder(['Headline without the score', 'Sign-up prompt', 'rg-admin-step-locked_more', 'in this order', 'game-flow-offer-duel', 'game-flow-offer-post', 'game-flow-offer-feed', 'game-flow-offer-replay', 'show my result'])
+        // No Duel follows this step: its challenge says how it could be offered.
+        ->assertSee('No Duel follows this step: add one right after it to offer its challenge.')
+        // The post's own settings open under it once it is offered.
+        ->assertDontSee('Which post')
+        ->set('steps.2.settings.offer_post', true)
+        ->assertSee('Which post')
+        ->call('moveOffer', 'post', -1)
+        ->assertSet('steps.2.settings.offer_order', 'post,duel,feed,replay')
+        ->call('moveOffer', 'post', -1)
+        ->assertSet('steps.2.settings.offer_order', 'post,duel,feed,replay')
+        // Way on to a post uses the same post: it is chosen once, under the offer, and Way on points there.
+        ->set('steps.2.settings.onward', 'post')
+        ->assertSeeInOrder(['game-flow-offer-post', 'Which post', 'game-flow-offer-duel', 'game-flow-way-on', 'game-flow-way-on-offered', 'set under Rate a post, above'])
+        ->assertSeeHtmlInOrder(['data-testid="game-flow-way-on"', 'data-testid="game-flow-way-on-offered"'])
+        ->set('steps.2.settings.offer_post', false)
+        ->assertDontSee('game-flow-way-on-offered')
+        ->assertSeeInOrder(['game-flow-way-on', 'Which post'])
+        ->set('steps.2.settings.offer_post', true)
+        ->set('steps.2.settings.onward', 'next');
+
+    expect(collect($page->viewData('cards'))->firstWhere('label', 'Full Result')['summary'])->toStartWith('Hidden from guests until sign-up · ');
+
+    $page->call('save')->assertDispatched('rg-admin-toast', message: 'Flow saved', tone: 'success');
+
+    expect(GameFlowStep::query()->where('flow_id', $this->draft['flow']->id)->where('type', 'full_result')->sole()->settings)
+        ->toMatchArray(['guest_result' => 'hidden', 'offer_post' => true, 'offer_order' => 'post,duel,feed,replay']);
 });
 
 it('lists the flow\'s problems as it stands, and keeps the game', function () {
@@ -314,4 +381,101 @@ it('lets Full Result go on to a page, set as Go to Page sets one, and asks for w
         ->assertSee('Missing settings: Tag.')
         ->set('steps.2.settings.tag', 'cats')
         ->assertSee('Go to a page: #cats tag');
+});
+
+it('builds a Duel\'s ladder from the sets Personas answered, weakest first, and saves it with the flow', function () {
+    $sets = collect(['Duel A', 'Duel B'])->map(function (string $name) {
+        $copy = app(CreateContentSetAction::class)->handle($this->draft['admin'], $this->draft['game'], $name, $this->draft['set']->id);
+
+        return $copy->fresh();
+    });
+    $strong = User::factory()->persona()->create(['username' => 'strong']);
+    $weak = User::factory()->persona()->create(['username' => 'weak']);
+
+    foreach ($sets as $set) {
+        foreach ($set->rounds as $round) {
+            // The crowd picked A in every round: A matches, B misses.
+            GameRoundPersonaPick::factory()->create(['round_id' => $round->id, 'persona_user_id' => $strong->id, 'option_position' => 0]);
+            GameRoundPersonaPick::factory()->create(['round_id' => $round->id, 'persona_user_id' => $weak->id, 'option_position' => 1]);
+        }
+    }
+
+    $page = Livewire::test(EditGameFlow::class, ['record' => $this->draft['game']->id])
+        ->call('insertStep', 'duel')
+        ->assertSet('steps.3.type', 'duel')
+        ->assertSee('No rival yet')
+        ->call('addRung')
+        ->call('addRung');
+
+    expect($page->get('steps.3.settings.rungs'))->toBe("{$weak->id}:{$sets[0]->id},{$strong->id}:{$sets[1]->id}")
+        ->and($page->viewData('duel')['rungs'][1]['target'])->toBe('1 of 1')
+        ->and($page->viewData('duel')['rungs'][1]['boss'])->toBeTrue();
+
+    $page->call('setRungPersona', 0, $strong->id)
+        ->call('moveRung', 1, -1)
+        ->set('steps.3.settings.rematches', 0)
+        ->call('toggleDuelChoice', 'save_screens', 'lose')
+        ->call('toggleDuelChoice', 'share_buttons', 'email')
+        ->set('steps.3.texts.challenge_title', 'Beat {rival}')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $duel = GameFlow::query()->find($this->draft['flow']->id)->steps->last();
+
+    expect($duel->settings['rungs'])->toBe("{$strong->id}:{$sets[1]->id},{$strong->id}:{$sets[0]->id}")
+        ->and($duel->settings['rematches'])->toBe(0)
+        ->and($duel->settings['save_screens'])->toBe('result,ladder,win')
+        ->and($duel->settings['share_buttons'])->toBe('share,link,x,facebook,whatsapp,telegram')
+        ->and($duel->text('challenge_title'))->toBe('Beat {rival}');
+
+    // The same Persona twice is a problem the flow names.
+    $page->assertSee('The same Persona stands twice on the ladder.');
+});
+
+it('says a ladder rival hasn\'t answered its set, and holds the version back until it has', function () {
+    $set = app(CreateContentSetAction::class)->handle($this->draft['admin'], $this->draft['game'], 'Duel A', $this->draft['set']->id)->fresh();
+    $persona = User::factory()->persona()->create(['username' => 'halfway']);
+    GameRoundPersonaPick::factory()->create(['round_id' => $set->rounds->first()->id, 'persona_user_id' => $persona->id, 'option_position' => 0]);
+    GameRound::factory()->create(['content_set_id' => $set->id, 'position' => 5]);
+
+    $page = Livewire::test(EditGameFlow::class, ['record' => $this->draft['game']->id])
+        ->call('insertStep', 'duel')
+        ->set('steps.3.settings.rungs', "{$persona->id}:{$set->id}")
+        ->assertSee('@halfway hasn’t chosen in every round of “Duel A”.')
+        ->call('save');
+
+    $flow = $this->draft['flow']->fresh();
+    // As publishing checks it: with what the game's sets and Personas hold.
+    $facts = app(GameFlowFactsQuery::class)->for($flow->steps->map(fn (GameFlowStep $step) => $step->draft())->values()->all(), (int) $this->draft['game']->id);
+    $readiness = GamePublishReadiness::of($this->draft['game'], ContentSetReport::of($this->draft['set']->fresh()), $flow, [$this->draft['game']->id], $facts);
+
+    expect($readiness->isReady())->toBeFalse()
+        ->and(collect($readiness->lines)->pluck('text')->all())->toContain('The flow has 1 problem. Fix it in Flow.');
+});
+
+it('keeps a rematch set ticked in the list after it is archived, so it can be unticked, and never adds a rival on a rematch set', function () {
+    $duelSet = app(CreateContentSetAction::class)->handle($this->draft['admin'], $this->draft['game'], 'Duel A', $this->draft['set']->id)->fresh();
+    $rematch = app(CreateContentSetAction::class)->handle($this->draft['admin'], $this->draft['game'], 'Rematch', $this->draft['set']->id)->fresh();
+    $persona = User::factory()->persona()->create();
+
+    foreach ([$duelSet, $rematch] as $set) {
+        GameRoundPersonaPick::factory()->create(['round_id' => $set->rounds->first()->id, 'persona_user_id' => $persona->id, 'option_position' => 0]);
+    }
+
+    $page = Livewire::test(EditGameFlow::class, ['record' => $this->draft['game']->id])
+        ->call('insertStep', 'duel')
+        ->call('toggleRematchSet', $duelSet->id)
+        ->call('addRung');
+
+    // Duel A comes first but is ticked for rematches, so the rival goes on the next free set.
+    expect($page->get('steps.3.settings.rungs'))->toBe("{$persona->id}:{$rematch->id}");
+
+    $duelSet->forceFill(['archived_at' => now()])->save();
+    $page->call('$refresh');
+
+    expect(collect($page->viewData('duel')['rematchSets'])->firstWhere('id', $duelSet->id))->toMatchArray(['name' => 'Duel A (archived)', 'on' => true]);
+
+    $page->call('toggleRematchSet', $duelSet->id);
+
+    expect($page->get('steps.3.settings.rematch_sets'))->toBe('');
 });

@@ -41,6 +41,20 @@ return [
 
     'divider' => 'ili',
 
+    'email_first' => [
+
+        'continue' => 'Nastavi',
+
+        'change' => 'Promijeni',
+
+        'signs_in_with' => 'Ovaj e-mail se prijavljuje preko :provider.',
+
+        'failed' => 'Nijesmo mogli da provjerimo ovaj e-mail. Pokušaj ponovo.',
+
+        'too_many' => 'Previše pokušaja. Sačekaj minut pa pokušaj ponovo.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Obnova lozinke',
         'intro' => 'Zaboravljena lozinka? Nema problema. Unesi svoju e-mail adresu i poslaćemo ti link za resetovanje lozinke pomoću kojeg ćeš izabrati novu.',
@@ -75,7 +89,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Prijavi se preko :provider',
+        'continue_with' => 'Nastavi preko usluge :provider',
         'age_terms' => 'Nastavkom potvrđujete da imate 18 ili više godina i da prihvatate :terms i :privacy.',
         'unavailable' => 'Prijava preko :provider trenutno nije dostupna.',
         'unavailable_notice' => 'Prijava preko :provider je isključena. Ako ti je :provider ranije služio za prijavu, postavi lozinku za svoj nalog — poslaćemo ti link e-mailom.',

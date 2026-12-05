@@ -41,6 +41,20 @@ return [
 
     'divider' => 'sau',
 
+    'email_first' => [
+
+        'continue' => 'Continuă',
+
+        'change' => 'Schimbă',
+
+        'signs_in_with' => 'Acest e-mail se conectează cu :provider.',
+
+        'failed' => 'Nu am putut verifica acest e-mail. Încearcă din nou.',
+
+        'too_many' => 'Prea multe încercări. Așteaptă un minut și încearcă din nou.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Resetare parolă',
         'intro' => 'Ai uitat parola? Nicio problemă. Spune-ne adresa ta de e-mail și îți vom trimite un link de resetare a parolei, cu care îți poți alege una nouă.',
@@ -75,7 +89,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Autentifică-te cu :provider',
+        'continue_with' => 'Continuă cu :provider',
         'age_terms' => 'Continuând, confirmi că ai 18 ani sau mai mult și accepți :terms și :privacy.',
         'unavailable' => 'Autentificarea cu :provider nu este disponibilă momentan.',
         'unavailable_notice' => 'Autentificarea cu :provider este dezactivată. Dacă te autentificai cu :provider, setează o parolă pentru contul tău – îți vom trimite un link pe e-mail.',

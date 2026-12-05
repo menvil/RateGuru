@@ -41,6 +41,20 @@ return [
 
     'divider' => 'või',
 
+    'email_first' => [
+
+        'continue' => 'Jätka',
+
+        'change' => 'Muuda',
+
+        'signs_in_with' => 'See e-posti aadress logib sisse :provider kaudu.',
+
+        'failed' => 'Seda e-posti aadressi ei õnnestunud kontrollida. Proovi uuesti.',
+
+        'too_many' => 'Liiga palju katseid. Oota minut ja proovi uuesti.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Parooli lähtestamine',
         'intro' => 'Unustasid parooli? Pole probleemi. Sisesta oma e-posti aadress ja me saadame sulle parooli lähtestamise lingi, mille kaudu saad valida uue parooli.',
@@ -75,7 +89,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Logi sisse teenusega :provider',
+        'continue_with' => 'Jätka teenusega :provider',
         'age_terms' => 'Jätkates kinnitad, et oled vähemalt 18-aastane ja nõustud :terms ja :privacy.',
         'unavailable' => 'Sisselogimine teenusega :provider pole praegu saadaval.',
         'unavailable_notice' => 'Sisselogimine teenusega :provider on välja lülitatud. Kui logisid varem sisse teenusega :provider, määra oma kontole parool — saadame sulle e-postiga lingi.',

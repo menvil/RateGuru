@@ -16,14 +16,10 @@ use App\Enums\GameStatus;
 use App\Models\Game;
 use App\Models\Post;
 use App\Models\User;
-use App\Support\Games\Drafts\DraftImageState;
 use App\Support\Games\Results\ResultProfileCoverage;
-use App\Support\Games\Versus\CrowdComparison;
-use App\Support\Games\Versus\CrowdSide;
-use App\Support\Games\Versus\ImageState;
 use App\Support\Settings\ProjectSettingsManager;
+use Database\Seeders\Support\DecidedPostPairs;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -70,7 +66,7 @@ class GamesDemoSeeder extends Seeder
             return;
         }
 
-        $pairs = $this->pairs();
+        $pairs = DecidedPostPairs::take(self::ROUNDS);
 
         if (count($pairs) < self::ROUNDS) {
             $this->command?->warn('Too few posts with enough votes for '.self::ROUNDS.' rounds; run DemoFillSeeder first. No game was made.');
@@ -107,44 +103,6 @@ class GamesDemoSeeder extends Seeder
         app(ProjectSettingsManager::class)->flush();
 
         $this->command?->info('Trust Your Taste is live at /games/'.self::SLUG.'.');
-    }
-
-    /**
-     * Pairs of published posts with a picture a game can show — ready, in
-     * its feed size — that the crowd has clearly decided between: the least
-     * liked with the most liked, and inwards.
-     *
-     * @return list<array{0: Post, 1: Post}>
-     */
-    private function pairs(): array
-    {
-        $minVotes = (int) config('games.crowd.min_votes');
-        $minGap = (int) config('games.crowd.min_gap');
-        /** @var Collection<int, Post> $posts */
-        $posts = Post::query()->published()->whereNotNull('image_asset_id')->with('imageAsset.variants')->orderBy('id')->get()
-            ->filter(fn (Post $post): bool => DraftImageState::of($post->imageAsset) === ImageState::Ready)
-            ->filter(fn (Post $post): bool => $post->upvotes_count + $post->downvotes_count >= $minVotes)
-            ->sortBy(fn (Post $post): float => $post->upvotes_count / ($post->upvotes_count + $post->downvotes_count))
-            ->values();
-        $pairs = [];
-
-        for ($low = 0, $high = $posts->count() - 1; $low < $high && count($pairs) < self::ROUNDS; $low++, $high--) {
-            $a = $posts[$low];
-            $b = $posts[$high];
-            $crowd = CrowdComparison::of(
-                new CrowdSide((int) $a->id, (int) $a->upvotes_count, (int) $a->downvotes_count),
-                new CrowdSide((int) $b->id, (int) $b->upvotes_count, (int) $b->downvotes_count),
-                $minVotes,
-                $minGap,
-            );
-
-            if ($crowd->isMajority()) {
-                // The better liked post on either side, round by round.
-                $pairs[] = count($pairs) % 2 === 0 ? [$a, $b] : [$b, $a];
-            }
-        }
-
-        return $pairs;
     }
 
     /** @param  list<array{0: Post, 1: Post}>  $pairs */

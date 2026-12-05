@@ -3,18 +3,23 @@
 namespace App\Support\Games\Publishing;
 
 use App\Enums\GameAdvanceMode;
+use App\Enums\GameDuelGate;
 use App\Enums\GameFlowGoal;
 use App\Enums\GameFlowStepType;
+use App\Enums\GameGuestResult;
 use App\Enums\GameOnward;
 use App\Enums\GameOptionSource;
 use App\Enums\GamePageDestination;
 use App\Enums\GamePostTarget;
+use App\Enums\GameResultOffer;
 use App\Enums\GameRoundMode;
 use App\Enums\GameSignupMode;
 use App\Support\Games\Flow\GameFlowStepSettings;
 use App\Support\Games\Snapshot\GameVersionSnapshot;
 use App\Support\Games\Snapshot\LocalizedText;
+use App\Support\Games\Snapshot\SnapshotDuelSet;
 use App\Support\Games\Snapshot\SnapshotOption;
+use App\Support\Games\Snapshot\SnapshotPersona;
 use App\Support\Games\Snapshot\SnapshotProfile;
 use App\Support\Games\Snapshot\SnapshotRound;
 use App\Support\Games\Snapshot\SnapshotStep;
@@ -48,6 +53,8 @@ final class VersionChanges
         'advance' => 'Next pair',
         'advance_seconds' => 'Delay before the next pair',
         'show_partial' => 'Show partial score',
+        'ask_signup' => 'Sign-up before the result',
+        'not_now' => 'Not now link',
         'required' => 'Required to continue',
         'skip_known' => 'Don’t ask again on a replay',
         'consent_enabled' => 'Marketing consent checkbox',
@@ -56,6 +63,13 @@ final class VersionChanges
         'share_enabled' => 'Share buttons',
         'onward' => 'Way on',
         'signup' => 'Sign-up for anonymous visitors',
+        'guest_result' => 'Result for anonymous visitors',
+        'offer_duel' => 'Offered under “Not now?”',
+        'offer_post' => 'Offered under “Not now?”',
+        'offer_feed' => 'Offered under “Not now?”',
+        'offer_replay' => 'Offered under “Not now?”',
+        'offer_order' => 'Offered under “Not now?”',
+        'offer_result' => 'Not now — show my result',
         'feed_sort' => 'Which feed',
         'post_target' => 'Which post',
         'post_id' => 'Post',
@@ -73,6 +87,14 @@ final class VersionChanges
         'url' => 'Site address',
         'new_tab' => 'Open in a new tab',
         'next_game_id' => 'Next game',
+        'mode' => 'Mode',
+        'rungs' => 'Ladder',
+        'rematches' => 'Rematches after a loss',
+        'rematch_sets' => 'Rematch sets',
+        'gate' => 'Ask a guest for an account',
+        'gate_mode' => 'A guest who says Not now',
+        'save_screens' => 'Save-progress reminder',
+        'share_buttons' => 'Share buttons',
     ];
 
     /**
@@ -164,23 +186,51 @@ final class VersionChanges
      */
     public static function content(GameVersionSnapshot $published, GameVersionSnapshot $draft): array
     {
+        // A version frozen before Personas' answers were kept says nothing of them: only a version that keeps them is behind on them.
+        return self::setChanges(
+            ['rounds' => $published->rounds, 'scoring' => [$published->pointsPerRound, $published->crowdMinVotes, $published->crowdMinGap], 'profiles' => $published->profiles, 'personas' => $published->schema >= 3 ? $published->personas : null],
+            ['rounds' => $draft->rounds, 'scoring' => [$draft->pointsPerRound, $draft->crowdMinVotes, $draft->crowdMinGap], 'profiles' => $draft->profiles, 'personas' => $draft->personas],
+        );
+    }
+
+    /**
+     * A set a Duel plays, as a version froze it against the set as it stands:
+     * the same changes the main set names.
+     *
+     * @return list<string>
+     */
+    public static function duelSet(SnapshotDuelSet $published, SnapshotDuelSet $draft): array
+    {
+        return self::setChanges(
+            ['rounds' => $published->rounds, 'scoring' => [$published->pointsPerRound, $published->crowdMinVotes, $published->crowdMinGap], 'profiles' => $published->profiles, 'personas' => $published->personas],
+            ['rounds' => $draft->rounds, 'scoring' => [$draft->pointsPerRound, $draft->crowdMinVotes, $draft->crowdMinGap], 'profiles' => $draft->profiles, 'personas' => $draft->personas],
+        );
+    }
+
+    /**
+     * @param  array{rounds: list<SnapshotRound>, scoring: array{int, int, int}, profiles: list<SnapshotProfile>, personas: list<SnapshotPersona>|null}  $was  personas null when that copy never kept them
+     * @param  array{rounds: list<SnapshotRound>, scoring: array{int, int, int}, profiles: list<SnapshotProfile>, personas: list<SnapshotPersona>}  $is
+     * @return list<string>
+     */
+    private static function setChanges(array $was, array $is): array
+    {
         $changes = [];
-        $before = self::byKey($published->rounds);
-        $after = self::byKey($draft->rounds);
+        $before = self::byKey($was['rounds']);
+        $after = self::byKey($is['rounds']);
         $kept = self::keys(array_intersect_key($after, $before));
 
         if (self::reordered(self::keys($before), $kept)) {
             $changes[] = 'Round order';
         }
 
-        $was = array_flip(self::keys($before));
+        $at = array_flip(self::keys($before));
 
-        foreach ($draft->rounds as $index => $round) {
+        foreach ($is['rounds'] as $index => $round) {
             $name = 'Round '.($index + 1);
 
             // A kept round at another place says where it was: removed rounds are named by the version's places.
-            if (isset($before[$round->key]) && $was[$round->key] !== $index) {
-                $name .= ' (was Round '.($was[$round->key] + 1).')';
+            if (isset($before[$round->key]) && $at[$round->key] !== $index) {
+                $name .= ' (was Round '.($at[$round->key] + 1).')';
             }
 
             if (! isset($before[$round->key])) {
@@ -194,26 +244,26 @@ final class VersionChanges
             }
         }
 
-        foreach ($published->rounds as $index => $round) {
+        foreach ($was['rounds'] as $index => $round) {
             if (! isset($after[$round->key])) {
                 $changes[] = 'Round '.($index + 1).' removed';
             }
         }
 
         foreach ([
-            'Points per match' => [$published->pointsPerRound, $draft->pointsPerRound],
-            'Site votes each post needs' => [$published->crowdMinVotes, $draft->crowdMinVotes],
-            'Gap the crowd pick needs' => [$published->crowdMinGap, $draft->crowdMinGap],
-        ] as $label => [$was, $is]) {
-            if ($was !== $is) {
+            'Points per match' => [$was['scoring'][0], $is['scoring'][0]],
+            'Site votes each post needs' => [$was['scoring'][1], $is['scoring'][1]],
+            'Gap the crowd pick needs' => [$was['scoring'][2], $is['scoring'][2]],
+        ] as $label => [$old, $new]) {
+            if ($old !== $new) {
                 $changes[] = 'Scoring · '.$label;
             }
         }
 
-        $profilesBefore = self::byKey($published->profiles);
-        $profilesAfter = self::byKey($draft->profiles);
+        $profilesBefore = self::byKey($was['profiles']);
+        $profilesAfter = self::byKey($is['profiles']);
 
-        foreach ($draft->profiles as $profile) {
+        foreach ($is['profiles'] as $profile) {
             $old = $profilesBefore[$profile->key] ?? null;
 
             if ($old === null) {
@@ -227,13 +277,38 @@ final class VersionChanges
             }
         }
 
-        foreach ($published->profiles as $profile) {
+        foreach ($was['profiles'] as $profile) {
             if (! isset($profilesAfter[$profile->key])) {
                 $changes[] = self::profileName($profile).' removed';
             }
         }
 
+        if ($was['personas'] !== null && self::personaChoices($was['personas']) !== self::personaChoices($is['personas'])) {
+            $changes[] = 'Personas’ answers';
+        }
+
         return $changes;
+    }
+
+    /**
+     * The Personas' choices as one value: each Persona's, by round key.
+     *
+     * @param  list<SnapshotPersona>  $personas
+     * @return array<int, array<string, int>>
+     */
+    private static function personaChoices(array $personas): array
+    {
+        $choices = [];
+
+        foreach ($personas as $persona) {
+            $picks = $persona->picks;
+            ksort($picks);
+            $choices[$persona->userId] = $picks;
+        }
+
+        ksort($choices);
+
+        return $choices;
     }
 
     /**
@@ -283,9 +358,9 @@ final class VersionChanges
         return match ($type) {
             GameFlowStepType::Landing => ['show_branding'],
             GameFlowStepType::Game => ['advance', ...($settings['advance'] === GameAdvanceMode::Auto->value ? ['advance_seconds'] : [])],
-            GameFlowStepType::ResultPreview => ['show_partial'],
+            GameFlowStepType::ResultPreview => ['show_partial', 'ask_signup', ...((bool) ($settings['ask_signup'] ?? false) ? ['not_now'] : [])],
             GameFlowStepType::EmailCapture => ['required', 'skip_known', 'consent_enabled'],
-            GameFlowStepType::FullResult => ['show_score', 'show_profile', 'share_enabled', 'onward', ...match ($settings['onward']) {
+            GameFlowStepType::FullResult => ['show_score', 'show_profile', 'share_enabled', 'guest_result', ...self::hiddenResultSettings($settings), 'onward', ...match ($settings['onward']) {
                 GameOnward::Post->value => [...self::postSettings($settings), 'auto_open'],
                 GameOnward::Page->value => self::pageSettings($settings),
                 GameOnward::Feed->value => ['feed_sort'],
@@ -295,6 +370,7 @@ final class VersionChanges
             GameFlowStepType::GoToPost => [...self::postSettings($settings), 'auto_open'],
             GameFlowStepType::GoToPage => self::pageSettings($settings),
             GameFlowStepType::NextGame => ['next_game_id'],
+            GameFlowStepType::Duel => ['rungs', 'rematches', ...((int) $settings['rematches'] > 0 ? ['rematch_sets'] : []), 'gate', ...($settings['gate'] !== GameDuelGate::Never->value ? ['gate_mode'] : []), 'save_screens', 'share_buttons'],
             default => [],
         };
     }
@@ -329,22 +405,81 @@ final class VersionChanges
     /**
      * The texts the Flow editor shows for a step with these settings: all
      * its kind has, but a Full Result's — its sign-up texts while it signs up
-     * in place, its way-on texts while it sends the visitor on.
+     * in place, its way-on texts while it sends the visitor on — and a Result
+     * Preview's: its button while it opens the result, its sign-up texts while
+     * it asks for an account, Not now while guests may go on without one.
      *
      * @param  array<string, bool|int|float|string|null>  $settings  normalised
      * @return list<string>
      */
     private static function shownTexts(GameFlowStepType $type, array $settings): array
     {
+        if ($type === GameFlowStepType::ResultPreview) {
+            return self::previewTexts($settings);
+        }
+
         if ($type !== GameFlowStepType::FullResult) {
             return array_keys($type->texts());
         }
 
-        return match (true) {
+        // A result hidden from guests shows the words of its lock too.
+        $locked = ($settings['guest_result'] ?? null) === GameGuestResult::Hidden->value ? ['locked_title', 'locked_prompt', 'locked_more'] : [];
+
+        return [...$locked, ...match (true) {
             $settings['onward'] !== GameOnward::Next->value => ['secondary_label', 'notice', 'button_label'],
             $settings['signup'] === GameSignupMode::Inline->value => ['title', 'body'],
             default => [],
-        };
+        }];
+    }
+
+    /**
+     * The settings of a Full Result hiding the result from guests, as its
+     * editor shows them: what it offers, in its order, the post and the feed
+     * among them with their own settings — unless the way on already shows
+     * those — and Not now.
+     *
+     * @param  array<string, bool|int|float|string|null>  $settings  normalised
+     * @return list<string>
+     */
+    private static function hiddenResultSettings(array $settings): array
+    {
+        if (($settings['guest_result'] ?? null) !== GameGuestResult::Hidden->value) {
+            return [];
+        }
+
+        $offered = [];
+
+        foreach (GameResultOffer::cases() as $offer) {
+            $offered[] = $offer->setting();
+
+            if ((bool) ($settings[$offer->setting()] ?? false) && $offer === GameResultOffer::Post && $settings['onward'] !== GameOnward::Post->value) {
+                array_push($offered, ...self::postSettings($settings));
+            }
+
+            if ((bool) ($settings[$offer->setting()] ?? false) && $offer === GameResultOffer::Feed && $settings['onward'] !== GameOnward::Feed->value) {
+                $offered[] = 'feed_sort';
+            }
+        }
+
+        return [...$offered, 'offer_order', 'offer_result'];
+    }
+
+    /**
+     * A Result Preview's texts the Flow editor shows, in its order: the
+     * headline and the teaser, then the button that opens the result, or,
+     * asking for an account, the prompt and — while guests may go on
+     * without one — Not now.
+     *
+     * @param  array<string, bool|int|float|string|null>  $settings  normalised
+     * @return list<string>
+     */
+    private static function previewTexts(array $settings): array
+    {
+        if (! (bool) ($settings['ask_signup'] ?? false)) {
+            return ['title', 'body', 'button_label'];
+        }
+
+        return ['title', 'body', 'notice', ...((bool) ($settings['not_now'] ?? true) ? ['secondary_label'] : [])];
     }
 
     /**

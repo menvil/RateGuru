@@ -41,6 +41,20 @@ return [
 
     'divider' => 'ou',
 
+    'email_first' => [
+
+        'continue' => 'Continuer',
+
+        'change' => 'Modifier',
+
+        'signs_in_with' => 'Cette adresse e-mail se connecte avec :provider.',
+
+        'failed' => 'Nous n’avons pas pu vérifier cette adresse e-mail. Réessayez.',
+
+        'too_many' => 'Trop de tentatives. Attendez une minute et réessayez.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Réinitialiser le mot de passe',
         'intro' => 'Mot de passe oublié ? Aucun problème. Indiquez-nous simplement votre adresse e-mail et nous vous enverrons un lien de réinitialisation qui vous permettra d\'en choisir un nouveau.',
@@ -75,7 +89,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Se connecter avec :provider',
+        'continue_with' => 'Continuer avec :provider',
         'age_terms' => 'En continuant, vous confirmez avoir 18 ans ou plus et accepter les :terms et la :privacy.',
         'unavailable' => 'La connexion avec :provider est actuellement indisponible.',
         'unavailable_notice' => 'La connexion avec :provider est désactivée. Si vous vous connectiez avec :provider, définissez un mot de passe pour votre compte — nous vous enverrons un lien par e-mail.',

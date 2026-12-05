@@ -80,6 +80,17 @@ class GameContentSet extends Model
         return $this->hasMany(GameResultProfile::class, 'content_set_id')->orderBy('position')->orderBy('id');
     }
 
+    /**
+     * Every use a published version made of the set: as its main game, a
+     * rival's set or a rematch set.
+     *
+     * @return HasMany<GameVersionContentSet, $this>
+     */
+    public function versionUses(): HasMany
+    {
+        return $this->hasMany(GameVersionContentSet::class, 'content_set_id');
+    }
+
     /** @return HasMany<GameVersion, $this> */
     public function versions(): HasMany
     {

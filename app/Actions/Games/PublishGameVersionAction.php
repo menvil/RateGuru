@@ -5,19 +5,24 @@ namespace App\Actions\Games;
 use App\Actions\Games\Concerns\AppliesTrafficShares;
 use App\Actions\Games\Concerns\LocksGameDraft;
 use App\Enums\GameAudience;
+use App\Enums\GameSetRole;
 use App\Enums\GameVersionStatus;
 use App\Exceptions\Games\CannotManageGameException;
 use App\Models\Game;
+use App\Models\GameContentSet;
 use App\Models\GameFlowStep;
 use App\Models\GameVersion;
+use App\Models\GameVersionContentSet;
 use App\Models\GameVersionPost;
 use App\Models\User;
+use App\Queries\Games\GameDraftQuery;
 use App\Queries\Games\GameFlowFactsQuery;
 use App\Queries\Games\GameTrafficQuery;
 use App\Support\Games\Drafts\ContentSetReport;
 use App\Support\Games\Publishing\GamePublishReadiness;
 use App\Support\Games\Publishing\VersionSnapshotBuilder;
 use App\Support\Games\Snapshot\GameVersionSnapshot;
+use App\Support\Games\Snapshot\SnapshotDuelSet;
 use App\Support\Observability\DomainLogger;
 use Illuminate\Support\Facades\DB;
 
@@ -54,18 +59,28 @@ final class PublishGameVersionAction
             $set = $this->lockContentSet($locked, $contentSetId);
             $flow = $this->lockFlow($locked, $flowId);
 
-            $set->load(['rounds.options.post.imageAsset.variants', 'rounds.options.asset.variants', 'profiles']);
+            $set->load(GameDraftQuery::FROZEN_SET_RELATIONS);
             $flow->load('steps');
+
+            // The sets a Duel plays, locked after the main set in the order of their ids; the game's lock already keeps any other writer out.
+            $duelSets = [];
+
+            // A set no longer the game's is not locked: the flow's rules name it, and readiness holds the version back.
+            $present = GameContentSet::query()->where('game_id', $locked->id)->whereKey(GameDraftQuery::duelSetIds($flow))->orderBy('id')->pluck('id')->map(fn (mixed $id): int => (int) $id)->all();
+
+            foreach ($present as $duelSetId) {
+                $duelSets[$duelSetId] = ContentSetReport::of($this->lockContentSet($locked, $duelSetId)->load(GameDraftQuery::FROZEN_SET_RELATIONS));
+            }
 
             $report = ContentSetReport::of($set);
             $drafts = $flow->steps->map(fn (GameFlowStep $step) => $step->draft())->values()->all();
-            $readiness = GamePublishReadiness::of($locked, $report, $flow, Game::query()->pluck('id')->map(fn (mixed $id): int => (int) $id)->all(), app(GameFlowFactsQuery::class)->for($drafts));
+            $readiness = GamePublishReadiness::of($locked, $report, $flow, Game::query()->pluck('id')->map(fn (mixed $id): int => (int) $id)->all(), app(GameFlowFactsQuery::class)->for($drafts, (int) $locked->id), $duelSets);
 
             if (! $readiness->isReady()) {
                 throw CannotManageGameException::because('This version can’t be published yet: '.$readiness->problems()[0]);
             }
 
-            $snapshot = VersionSnapshotBuilder::build($locked, $report, $flow);
+            $snapshot = VersionSnapshotBuilder::build($locked, $report, $flow, $duelSets);
             $number = $locked->last_version_number + 1;
 
             $version = new GameVersion;
@@ -86,6 +101,16 @@ final class PublishGameVersionAction
             ])->save();
 
             $version->assets()->sync($snapshot->uploadedAssetIds());
+
+            $now = now();
+            GameVersionContentSet::query()->insert(array_map(fn (array $use): array => [
+                'version_id' => $version->id,
+                'content_set_id' => $use['content_set_id'],
+                'role' => $use['role']->value,
+                'rung' => $use['rung'],
+                'created_at' => $now,
+                'updated_at' => $now,
+            ], self::setUses($set->id, $snapshot)));
 
             foreach ($snapshot->postIds() as $postId) {
                 GameVersionPost::query()->create(['version_id' => $version->id, 'post_id' => $postId]);
@@ -127,5 +152,26 @@ final class PublishGameVersionAction
                 $this->applyShares($game, $audience, $shares, $admin, $current->scope());
             }
         }
+    }
+
+    /**
+     * Every set the version froze and as what: the main set, each rival's
+     * set with its place, each rematch set.
+     *
+     * @return list<array{content_set_id: int, role: GameSetRole, rung: int|null}>
+     */
+    public static function setUses(int $mainSetId, GameVersionSnapshot $snapshot): array
+    {
+        $uses = [['content_set_id' => $mainSetId, 'role' => GameSetRole::Main, 'rung' => null]];
+
+        foreach ($snapshot->duel->rungs ?? [] as $at => $rung) {
+            $uses[] = ['content_set_id' => SnapshotDuelSet::idOf($rung['set']), 'role' => GameSetRole::Rung, 'rung' => $at];
+        }
+
+        foreach ($snapshot->duel->rematchSets ?? [] as $key) {
+            $uses[] = ['content_set_id' => SnapshotDuelSet::idOf($key), 'role' => GameSetRole::Rematch, 'rung' => null];
+        }
+
+        return $uses;
     }
 }

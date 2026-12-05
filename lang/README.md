@@ -18,8 +18,9 @@ touched by the translation backfill — so a release that changes
 `lang/de/mail.php` changes the next mail.
 
 A project's own text — its settings, categories, tags, rating groups and
-options, static pages — lives in the **database**, which visitors are served
-from, and is translated there, in Translation Center.
+options, the content of its static pages — lives in the **database**, which
+visitors are served from, and is translated there, in Translation Center. The
+static pages' standard titles (`ui.page_titles`) are application text, here.
 `config/project_presets.php` and `config/static-pages.php` only seed a new
 project, in English alone; they are never a runtime fallback. See
 `docs/i18n/project-translation-lifecycle.md`.

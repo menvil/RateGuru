@@ -1,0 +1,51 @@
+{{--
+    Full Result keeping the result from a guest until they sign up: the
+    player's numbers or the step's own line as the headline, the result's
+    place locked, the prompt and the sign-up drawn short — Google, Facebook,
+    then Continue with email — and then what the step offers meanwhile under
+    its "Not now?", in its order: the Duel's challenge, a post to rate, the
+    feed, playing again, each drawn as the result draws it. Last, when the
+    step lets them, the result without an account: Not now, which shows it
+    here and keeps it theirs on this attempt. Signing up or logging in
+    brings the page back with the card open, their name on it.
+--}}
+@php($locked = $data['locked'])
+<section class="rg-game__card" data-testid="game-step-full_result" data-result-locked>
+    <x-games.headline :text="$locked['headline']" data-testid="game-locked-headline" />
+    <div class="rg-game__locked" aria-hidden="true">
+        <x-ui.icon name="lock" class="size-7" />
+        <span class="rg-game__locked-line"></span>
+        <span class="rg-game__locked-line rg-game__locked-line--short"></span>
+    </div>
+    @if ($data['signup'] !== null)
+        <p class="rg-game__signup-title" {{ $locked['prompt']->dir() }} data-testid="game-locked-prompt">{{ $locked['prompt'] }}</p>
+        @include('livewire.games.steps.signup', [
+            'signup' => $data['signup'],
+            'preview' => $data['preview'],
+            'stepKey' => $data['stepKey'],
+            'intro' => false,
+        ])
+    @endif
+    @if ($locked['offers'] !== [])
+        <p class="rg-game__signup-or" {{ $locked['more']->dir() }} data-testid="game-locked-more">{{ $locked['more'] }}</p>
+        @foreach ($locked['offers'] as $offer)
+            @switch ($offer['kind'])
+                @case('duel')
+                    @include('livewire.games.steps.duel.challenge', ['challenge' => $data['duel']])
+                    @break
+                @case('post')
+                    @include('livewire.games.steps.onward', ['onward' => $offer['onward'], 'go' => "takeOffer('post')", 'goTestid' => 'game-offer-post'])
+                    @break
+                @case('feed')
+                    <button type="button" class="rg-game__button rg-game__button--wide" wire:click="takeOffer('feed')" wire:loading.attr="disabled" data-testid="game-offer-feed"><span>{{ $offer['button']->inline() }} <span class="rg-mirror-rtl" aria-hidden="true">→</span></span></button>
+                    @break
+                @case('replay')
+                    <button type="button" class="rg-game__link" wire:click="replay" data-testid="game-replay">{{ __('games.play.play_again') }}</button>
+                    @break
+            @endswitch
+        @endforeach
+    @endif
+    @if ($locked['notNow'] !== null)
+        <button type="button" class="rg-game__link" wire:click="revealResult" wire:loading.attr="disabled" data-testid="game-reveal-result">{{ $locked['notNow']->inline() }}</button>
+    @endif
+</section>

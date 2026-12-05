@@ -4,6 +4,7 @@ namespace App\Actions\Games;
 
 use App\Actions\Games\Concerns\LocksGameDraft;
 use App\Actions\Games\Concerns\SavesOnlyChanges;
+use App\Actions\Translations\RecordProjectTranslationSourceAction;
 use App\Data\Games\GameFlowDraft;
 use App\Enums\GameFlowGoal;
 use App\Enums\GameFlowStepType;
@@ -12,8 +13,11 @@ use App\Exceptions\Games\CannotManageGameException;
 use App\Models\GameFlow;
 use App\Models\GameFlowStep;
 use App\Models\User;
+use App\Support\Games\Duel\DuelDefaultTexts;
 use App\Support\Games\Flow\GameFlowStepSettings;
+use App\Support\Locale\LocaleManager;
 use App\Support\Observability\DomainLogger;
+use App\Support\Translations\ProjectContentSection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -24,19 +28,32 @@ use Illuminate\Validation\ValidationException;
  * type with the audience its type allows, settings its type takes and texts
  * within their lengths. Steps the draft no longer has are removed. A flow may
  * be saved while it is not yet valid; the publish report says what it lacks.
- * A published version never changes: it keeps its own snapshot.
+ * A new Duel step's texts still in the site's own words come with the site's
+ * own translations of them, recorded as made from that English. A published
+ * version never changes: it keeps its own snapshot.
  */
 final class SaveGameFlowAction
 {
     use LocksGameDraft;
     use SavesOnlyChanges;
 
-    /** The longest each text column holds. */
-    public const TEXT_MAX = ['title' => 160, 'body' => 600, 'button_label' => 60, 'secondary_label' => 80, 'field_label' => 60, 'notice' => 300, 'consent_label' => 300];
+    /** The longest each text holds, by column or key. */
+    public const TEXT_MAX = [
+        'title' => 160, 'body' => 600, 'button_label' => 60, 'secondary_label' => 80, 'field_label' => 60, 'notice' => 300, 'consent_label' => 300,
+        'challenge_title' => 120, 'challenge_text' => 300, 'challenge_button' => 60, 'ladder_title' => 120,
+        'win_title' => 80, 'next_button' => 60, 'lose_title' => 80, 'rematch_button' => 60,
+        'save_title' => 120, 'save_text' => 300, 'gate_title' => 120, 'gate_text' => 300, 'gate_skip' => 60,
+        'champion_title' => 120, 'champion_text' => 300,
+        'locked_title' => 160, 'locked_prompt' => 160, 'locked_more' => 60,
+    ];
 
     public const MOST_STEPS = 20;
 
-    public function __construct(private readonly DomainLogger $logger) {}
+    public function __construct(
+        private readonly DomainLogger $logger,
+        private readonly LocaleManager $locales,
+        private readonly RecordProjectTranslationSourceAction $sources,
+    ) {}
 
     /**
      * @throws CannotManageGameException
@@ -87,6 +104,16 @@ final class SaveGameFlowAction
                     $texts[$column] = array_key_exists($column, $type->texts()) && $value !== '' ? $value : null;
                 }
 
+                $texts['texts'] = $type->keyedTexts((array) ($data['texts'] ?? []));
+                // A new Duel step's texts still in the site's own words come with the site's own translations of them.
+                $translated = ! $step->exists && $type === GameFlowStepType::Duel
+                    ? DuelDefaultTexts::translationsOf($texts['texts'] ?? [], array_keys($this->locales->supported()))
+                    : [];
+
+                if ($translated !== []) {
+                    $texts['texts_translations'] = $translated;
+                }
+
                 $settings = GameFlowStepSettings::normalize($type, (array) ($data['settings'] ?? []));
 
                 // Stored before a setting it now has a default for, the step reads as it always did: no change.
@@ -105,6 +132,11 @@ final class SaveGameFlowAction
                 $changed = $this->keepsChanges($step) || $changed;
                 $step->save();
                 $kept[] = (int) $step->id;
+
+                if ($translated !== []) {
+                    // Translated from this English: changed later, Translation Center shows them outdated.
+                    $this->sources->madeWith(ProjectContentSection::GameFlowSteps, (int) $step->id, $texts['texts'] ?? [], array_map(array_keys(...), $translated));
+                }
             }
 
             $gone = $existing->reject(fn (GameFlowStep $step): bool => in_array((int) $step->id, $kept, true));

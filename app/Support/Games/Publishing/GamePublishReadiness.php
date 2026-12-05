@@ -32,7 +32,8 @@ final readonly class GamePublishReadiness
     /**
      * @param  list<int>  $existingGameIds  the games a Next Game step may name
      */
-    public static function of(Game $game, ContentSetReport $content, GameFlow $flow, array $existingGameIds, ?FlowFacts $facts = null): self
+    /** @param  array<int, ContentSetReport>  $duelSets  the sets a Duel in the flow plays, by id */
+    public static function of(Game $game, ContentSetReport $content, GameFlow $flow, array $existingGameIds, ?FlowFacts $facts = null, array $duelSets = []): self
     {
         $lines = [];
         $set = $content->set;
@@ -80,6 +81,24 @@ final readonly class GamePublishReadiness
 
             if ($next !== null && ((int) $next === (int) $game->id || ! in_array((int) $next, $existingGameIds, true))) {
                 $flowIssues[] = new FlowIssue($index, 'The next game must be another game of this site.');
+            }
+        }
+
+        foreach ($duelSets as $duelSet) {
+            $name = $duelSet->set->name;
+
+            if ((int) $duelSet->set->id === (int) $set->id) {
+                $lines[] = new ReadinessLine('duel', false, "“{$name}” is both the main game and a Duel's set. A player would meet the same pairs twice: choose another set for one of them.");
+
+                continue;
+            }
+
+            if ($duelSet->setIssues !== []) {
+                $lines[] = new ReadinessLine('duel', false, "The Duel's set “{$name}” isn't ready: {$duelSet->setIssues[0]}");
+            } elseif ($duelSet->roundsWithIssues() > 0) {
+                $lines[] = new ReadinessLine('duel', false, "The Duel's set “{$name}” has {$duelSet->roundsWithIssues()} of ".count($duelSet->rounds).' rounds that need attention. Fix them in Content.');
+            } elseif ($duelSet->profileIssues !== []) {
+                $lines[] = new ReadinessLine('duel', false, "The Duel's set “{$name}” has result profiles that don't cover every result. Fix them in Content → Results: they are the titles players win there.");
             }
         }
 

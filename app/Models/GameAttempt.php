@@ -45,6 +45,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property GameOnwardKind|null $onward_kind
  * @property int|null $onward_post_id
  * @property CarbonImmutable|null $onward_at
+ * @property CarbonImmutable|null $result_revealed_at
  */
 class GameAttempt extends Model
 {
@@ -78,6 +79,7 @@ class GameAttempt extends Model
             'onward_kind' => GameOnwardKind::class,
             'onward_post_id' => 'integer',
             'onward_at' => 'immutable_datetime',
+            'result_revealed_at' => 'immutable_datetime',
         ];
     }
 
@@ -114,6 +116,16 @@ class GameAttempt extends Model
     public function answers(): HasMany
     {
         return $this->hasMany(GameAnswer::class, 'attempt_id')->orderBy('round_index');
+    }
+
+    /**
+     * The fights of the attempt's Duel, in the order they began.
+     *
+     * @return HasMany<GameDuel, $this>
+     */
+    public function duels(): HasMany
+    {
+        return $this->hasMany(GameDuel::class, 'attempt_id')->orderBy('id');
     }
 
     /** @return HasOne<GameEmailCapture, $this> */

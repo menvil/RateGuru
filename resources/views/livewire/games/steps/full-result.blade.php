@@ -1,3 +1,7 @@
+@if ($data['locked'] !== null)
+    {{-- The result kept from a guest until they sign up: the lock, the sign-up, and what else is offered. --}}
+    @include('livewire.games.steps.locked-result')
+@else
 @php
     /*
      * Full Result: the profile's description large above the card that goes
@@ -42,6 +46,10 @@
                     <h1 class="sr-only">{{ __('games.play.your_result') }}</h1>
                 @endif
                 <span class="rg-game__share-card-line" @if ((bool) ($settings['show_score'] ?? true)) data-testid="game-score" @endif>{{ (bool) ($settings['show_score'] ?? true) ? $score.' · ' : '' }}<span class="rg-game__share-card-host" dir="auto" data-testid="game-byline">{{ $result['share']['byline'] }}</span></span>
+                {{-- A ranking says what the score would: hidden with it. --}}
+                @if (($result['betterThan'] ?? null) !== null && (bool) ($settings['show_score'] ?? true))
+                    <span class="rg-game__share-card-line" data-testid="game-better-than">{{ __('games.play.better_than', ['percent' => $result['betterThan']]) }}</span>
+                @endif
             </div>
         </div>
 
@@ -58,6 +66,10 @@
                 <button type="button" class="rg-game__link" wire:click="replay" data-testid="game-replay">{{ __('games.play.play_again') }}</button>
             @endif
         @else
+        @if ($data['duel'] !== null)
+            @include('livewire.games.steps.duel.challenge', ['challenge' => $data['duel']])
+        @endif
+
         @if ($data['signup'] !== null)
             @include('livewire.games.steps.signup', ['signup' => $data['signup'], 'preview' => $data['preview'], 'stepKey' => $data['stepKey']])
         @endif
@@ -81,3 +93,4 @@
         @endif
     </div>
 </section>
+@endif

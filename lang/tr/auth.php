@@ -41,6 +41,20 @@ return [
 
     'divider' => 'veya',
 
+    'email_first' => [
+
+        'continue' => 'Devam et',
+
+        'change' => 'Değiştir',
+
+        'signs_in_with' => 'Bu e-posta :provider ile giriş yapıyor.',
+
+        'failed' => 'Bu e-postayı kontrol edemedik. Tekrar deneyin.',
+
+        'too_many' => 'Çok fazla deneme. Bir dakika bekleyip tekrar deneyin.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Şifre sıfırlama',
         'intro' => 'Şifrenizi mi unuttunuz? Sorun değil. E-posta adresinizi bize bildirin, size yeni bir şifre seçmenizi sağlayacak bir şifre sıfırlama bağlantısı gönderelim.',
@@ -75,7 +89,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => ':provider ile giriş yap',
+        'continue_with' => ':provider ile devam et',
         'age_terms' => 'Devam ederek 18 yaşında veya daha büyük olduğunuzu ve :terms ve :privacy kabul ettiğinizi onaylarsınız.',
         'unavailable' => ':provider ile giriş şu anda kullanılamıyor.',
         'unavailable_notice' => ':provider ile giriş kapatıldı. Daha önce :provider ile giriş yapıyorduysanız hesabınız için bir şifre belirleyin — size e-postayla bir bağlantı göndereceğiz.',

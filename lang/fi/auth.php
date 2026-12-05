@@ -41,6 +41,20 @@ return [
 
     'divider' => 'tai',
 
+    'email_first' => [
+
+        'continue' => 'Jatka',
+
+        'change' => 'Vaihda',
+
+        'signs_in_with' => 'Tällä sähköpostilla kirjaudutaan palvelun :provider kautta.',
+
+        'failed' => 'Sähköpostia ei voitu tarkistaa. Yritä uudelleen.',
+
+        'too_many' => 'Liian monta yritystä. Odota hetki ja yritä uudelleen.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Salasanan palautus',
         'intro' => 'Unohditko salasanasi? Ei hätää. Kerro meille sähköpostiosoitteesi, niin lähetämme sinulle linkin, jonka avulla voit valita uuden salasanan.',
@@ -75,7 +89,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Kirjaudu :provider-tilillä',
+        'continue_with' => 'Jatka palvelulla :provider',
         'age_terms' => 'Jatkamalla vahvistat, että olet vähintään 18-vuotias ja hyväksyt :terms ja :privacy.',
         'unavailable' => 'Kirjautuminen :provider-tilillä ei ole tällä hetkellä käytettävissä.',
         'unavailable_notice' => 'Kirjautuminen :provider-tilillä on poistettu käytöstä. Jos olet aiemmin kirjautunut :provider-tilillä, aseta tilillesi salasana – lähetämme sinulle linkin sähköpostitse.',

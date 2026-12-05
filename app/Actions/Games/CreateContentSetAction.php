@@ -7,20 +7,25 @@ use App\Actions\Translations\RecordProjectTranslationSourceAction;
 use App\Exceptions\Games\CannotManageGameException;
 use App\Models\Game;
 use App\Models\GameContentSet;
+use App\Models\GameRoundPersonaPick;
 use App\Models\User;
 use App\Support\Translations\ProjectContentSection;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Adds a content set to a game: an empty one, or a copy of another set of the
- * game — its scoring, rounds, options, profiles and their translations, the
- * uploaded pictures shared rather than copied. Nothing published changes.
+ * game — its scoring, rounds, options, profiles and their translations, and
+ * the Personas' choices in its rounds; the uploaded pictures shared rather
+ * than copied. Nothing published changes.
  */
 final class CreateContentSetAction
 {
     use LocksGameDraft;
 
     public const NAME_MAX = 80;
+
+    /** The Personas' choices one insert writes. */
+    private const PICKS_PER_INSERT = 500;
 
     public function __construct(private readonly RecordProjectTranslationSourceAction $sources) {}
 
@@ -40,7 +45,7 @@ final class CreateContentSetAction
         return DB::transaction(function () use ($admin, $game, $name, $copyOfSetId): GameContentSet {
             $lockedAdmin = $this->lockAdministrator($admin);
             $locked = $this->lockGame((int) $game->id);
-            $source = $copyOfSetId !== null ? $this->lockContentSet($locked, $copyOfSetId)->load(['rounds.options', 'profiles']) : null;
+            $source = $copyOfSetId !== null ? $this->lockContentSet($locked, $copyOfSetId)->load(['rounds.options', 'rounds.personaPicks', 'profiles']) : null;
 
             $set = new GameContentSet;
             $set->forceFill([
@@ -53,6 +58,8 @@ final class CreateContentSetAction
             ])->save();
 
             if ($source !== null) {
+                $picks = [];
+
                 foreach ($source->rounds as $round) {
                     $copy = $round->replicate(['content_set_id']);
                     $copy->forceFill(['content_set_id' => $set->id])->save();
@@ -63,6 +70,15 @@ final class CreateContentSetAction
                         $optionCopy->forceFill(['round_id' => $copy->id])->save();
                         $this->sources->copy(ProjectContentSection::GameRoundOptions, (int) $option->id, (int) $optionCopy->id);
                     }
+
+                    foreach ($round->personaPicks as $pick) {
+                        $picks[] = ['round_id' => $copy->id, 'persona_user_id' => $pick->persona_user_id, 'option_position' => $pick->option_position, 'created_at' => now(), 'updated_at' => now()];
+                    }
+                }
+
+                // Up to 60 Personas in every round: written in batches, not a row at a time.
+                foreach (array_chunk($picks, self::PICKS_PER_INSERT) as $batch) {
+                    GameRoundPersonaPick::query()->insert($batch);
                 }
 
                 foreach ($source->profiles as $profile) {

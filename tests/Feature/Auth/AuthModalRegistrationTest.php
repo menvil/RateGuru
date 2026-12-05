@@ -48,15 +48,16 @@ it('sends a failed modal registration back to its page and reopens the modal in 
 
     expect($modal->getAttribute('data-auth-modal-open'))->toBe('true')
         ->and($modal->getAttribute('data-auth-modal-mode'))->toBe('register')
-        ->and($xpath->evaluate('string(.//*[@data-testid="auth-modal-register-panel"])', $modal))->toContain($message)
-        // Non-sensitive input comes back, passwords never do.
+        ->and($xpath->evaluate('string(.//*[@data-testid="auth-modal-register-form"])', $modal))->toContain($message)
+        // The sign-in screen comes back on the rest of the account: non-sensitive input comes back, passwords never do.
+        ->and($xpath->evaluate('string(.//*[@data-testid="modal-email-first"]/@data-email-first-step)', $modal))->toBe('register')
         ->and($xpath->evaluate('string(.//input[@id="modal-register-name"]/@value)', $modal))->toBe('Ivan Moroz')
-        ->and($xpath->evaluate('string(.//input[@id="modal-register-email"]/@value)', $modal))->toBe('taken@example.com')
+        ->and($xpath->evaluate('string(.//input[@data-testid="auth-modal-register-email"]/@value)', $modal))->toBe('taken@example.com')
         ->and($xpath->evaluate('string(.//input[@id="modal-register-password"]/@value)', $modal))->toBe('')
         ->and($xpath->evaluate('string(.//input[@id="modal-register-password-confirmation"]/@value)', $modal))->toBe('')
         // It is the registration form that failed, not the login form.
-        ->and($xpath->evaluate('string(.//*[@data-testid="auth-modal-login-panel"])', $modal))->not->toContain($message)
-        ->and($xpath->evaluate('string(.//input[@id="modal-login-email"]/@value)', $modal))->toBe('');
+        ->and($xpath->evaluate('string(.//*[@data-testid="auth-modal-login-form"])', $modal))->not->toContain($message)
+        ->and($xpath->evaluate('string(.//input[@data-testid="auth-modal-login-email"]/@value)', $modal))->toBe('');
 });
 
 it('keeps the errors of a failed modal registration in the bag of the modal', function () {

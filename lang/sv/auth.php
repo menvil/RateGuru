@@ -41,6 +41,20 @@ return [
 
     'divider' => 'eller',
 
+    'email_first' => [
+
+        'continue' => 'Fortsätt',
+
+        'change' => 'Ändra',
+
+        'signs_in_with' => 'Den här e-postadressen loggar in med :provider.',
+
+        'failed' => 'Vi kunde inte kontrollera den här e-postadressen. Försök igen.',
+
+        'too_many' => 'För många försök. Vänta en minut och försök igen.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Återställ lösenord',
         'intro' => 'Glömt ditt lösenord? Inga problem. Ange din e-postadress så skickar vi en länk där du kan välja ett nytt lösenord.',
@@ -75,7 +89,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Logga in med :provider',
+        'continue_with' => 'Fortsätt med :provider',
         'age_terms' => 'Genom att fortsätta bekräftar du att du är 18 år eller äldre och godkänner :terms och :privacy.',
         'unavailable' => 'Inloggning med :provider är inte tillgänglig just nu.',
         'unavailable_notice' => 'Inloggning med :provider är avstängd. Om du brukade logga in med :provider kan du ange ett lösenord för ditt konto – vi skickar en länk till din e-post.',

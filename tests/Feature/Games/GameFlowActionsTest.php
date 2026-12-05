@@ -136,3 +136,40 @@ it('archives only while another flow remains, and deletes only a flow no version
 
     expect(GameFlow::query()->find($draft['flow']->id))->toBeNull();
 });
+
+it('keeps a Duel\'s texts by key, only those written, and its ladder as pairs', function () {
+    $draft = publishableGameDraft(1);
+    $flow = $draft['flow']->load('steps');
+    $steps = GameFlowDraft::of($flow)->steps;
+    $duel = GameFlowDraft::newStep(GameFlowStepType::Duel, 'nduel');
+    // Every text cleared but one: the site's words it starts with are each a text written.
+    $duel['texts'] = array_fill_keys(array_keys($duel['texts']), '');
+    $duel['texts']['challenge_title'] = '  Beat {rival}  ';
+    $duel['texts']['title'] = 'Not a Duel text';
+    $duel['settings']['rungs'] = '5:9,6:10';
+    $steps[] = $duel;
+
+    app(SaveGameFlowAction::class)->handle($draft['admin'], $flow, new GameFlowDraft($steps), $flow->lock_version);
+
+    $saved = GameFlow::query()->find($flow->id)->steps->last();
+
+    expect($saved->type)->toBe(GameFlowStepType::Duel)
+        ->and($saved->texts)->toBe(['challenge_title' => 'Beat {rival}'])
+        ->and($saved->text('challenge_title'))->toBe('Beat {rival}')
+        ->and($saved->text('ladder_title'))->toBeNull()
+        ->and($saved->title)->toBeNull()
+        ->and($saved->settings['rungs'])->toBe('5:9,6:10')
+        ->and(GameFlowDraft::stepOf($saved)['texts']['challenge_title'])->toBe('Beat {rival}');
+});
+
+it('refuses a Duel text longer than its key allows', function () {
+    $draft = publishableGameDraft(1);
+    $flow = $draft['flow']->load('steps');
+    $steps = GameFlowDraft::of($flow)->steps;
+    $duel = GameFlowDraft::newStep(GameFlowStepType::Duel, 'nduel');
+    $duel['texts']['challenge_button'] = str_repeat('a', 61);
+    $steps[] = $duel;
+
+    expect(fn () => app(SaveGameFlowAction::class)->handle($draft['admin'], $flow, new GameFlowDraft($steps), $flow->lock_version))
+        ->toThrow(fn (ValidationException $exception) => expect($exception->errors())->toHaveKey('steps.3.texts.challenge_button'));
+});

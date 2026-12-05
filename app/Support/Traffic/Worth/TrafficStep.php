@@ -2,10 +2,12 @@
 
 namespace App\Support\Traffic\Worth;
 
+use App\Enums\GameDuelGate;
 use App\Enums\GameFlowStepType;
 use App\Enums\GameOnward;
 use App\Enums\GameSignupMode;
 use App\Enums\TrafficEvent;
+use App\Support\Games\Flow\DuelStepSettings;
 
 /**
  * The steps a visit's worth is worked out for — opened, started, every round
@@ -78,12 +80,14 @@ final class TrafficStep
             GameFlowStepType::Game => $playing,
             GameFlowStepType::EmailCapture => ['email'],
             GameFlowStepType::Registration => $account,
+            // A Duel asks a guest for an account at its gate or in its save reminder; with neither, it asks nothing.
+            GameFlowStepType::Duel => DuelStepSettings::of($settings)->gate !== GameDuelGate::Never || DuelStepSettings::of($settings)->saveScreens !== [] ? $account : [],
             GameFlowStepType::Share => ['shared'],
             GameFlowStepType::NextGame => ['next_game'],
             GameFlowStepType::Feed => ['feed', 'feed_voted'],
             GameFlowStepType::GoToPost => $post,
             GameFlowStepType::GoToPage => ['page'],
-            GameFlowStepType::FullResult => match ($settings['onward'] ?? GameOnward::Next->value) {
+            GameFlowStepType::FullResult => array_values(array_unique([...match ($settings['onward'] ?? GameOnward::Next->value) {
                 GameOnward::Post->value => [...(($settings['share_enabled'] ?? true) ? ['shared'] : []), ...$post],
                 GameOnward::Feed->value => [...(($settings['share_enabled'] ?? true) ? ['shared'] : []), 'feed', 'feed_voted'],
                 GameOnward::Page->value => [...(($settings['share_enabled'] ?? true) ? ['shared'] : []), 'page'],
@@ -92,6 +96,13 @@ final class TrafficStep
                     ...(($settings['signup'] ?? GameSignupMode::Inline->value) === GameSignupMode::Inline->value ? $account : []),
                 ],
             },
+                // A result hidden from guests asks for an account itself, and takes them on to what it offers.
+                ...(($settings['guest_result'] ?? 'shown') === 'hidden' ? [
+                    ...$account,
+                    ...(($settings['offer_post'] ?? false) ? $post : []),
+                    ...(($settings['offer_feed'] ?? false) ? ['feed', 'feed_voted'] : []),
+                ] : []),
+            ])),
             default => [],
         };
     }

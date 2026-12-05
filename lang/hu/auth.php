@@ -41,6 +41,20 @@ return [
 
     'divider' => 'vagy',
 
+    'email_first' => [
+
+        'continue' => 'Tovább',
+
+        'change' => 'Módosítás',
+
+        'signs_in_with' => 'Ez az e-mail-cím :provider fiókkal jelentkezik be.',
+
+        'failed' => 'Nem sikerült ellenőrizni ezt az e-mail-címet. Próbáld újra.',
+
+        'too_many' => 'Túl sok próbálkozás. Várj egy percet, és próbáld újra.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Jelszó visszaállítása',
         'intro' => 'Elfelejtetted a jelszavad? Semmi gond. Add meg az e-mail-címed, és küldünk egy jelszó-visszaállító linket, amellyel új jelszót választhatsz.',
@@ -75,7 +89,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Bejelentkezés :provider-fiókkal',
+        'continue_with' => 'Folytatás ezzel: :provider',
         'age_terms' => 'A folytatással megerősíted, hogy elmúltál 18 éves, és elfogadod a :terms és az :privacy.',
         'unavailable' => 'A bejelentkezés :provider-fiókkal jelenleg nem érhető el.',
         'unavailable_notice' => 'A bejelentkezés :provider-fiókkal ki van kapcsolva. Ha eddig :provider-fiókkal jelentkeztél be, állíts be jelszót a fiókodhoz – e-mailben küldünk hozzá egy linket.',

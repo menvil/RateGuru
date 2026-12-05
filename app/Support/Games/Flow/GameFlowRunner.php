@@ -2,13 +2,15 @@
 
 namespace App\Support\Games\Flow;
 
+use App\Enums\GameAudience;
 use App\Enums\GameFlowStepType;
 
 /**
  * Which steps of a flow a visitor sees, and in what order. A step is skipped
  * when its audience is not theirs; an Email Capture when their email is known
- * and the step skips known emails; a Next Game step when its game is not live,
- * or gives the visitor's audience no version.
+ * and the step skips known emails; a Result Preview asking for an account
+ * when they have one — the result is theirs at once; a Next Game step when
+ * its game is not live, or gives the visitor's audience no version.
  * A skipped step is passed over, never shown empty.
  */
 final class GameFlowRunner
@@ -30,6 +32,7 @@ final class GameFlowRunner
 
         return match ($step->type) {
             GameFlowStepType::EmailCapture => ! ($visitor->emailKnown && (bool) $step->setting('skip_known')),
+            GameFlowStepType::ResultPreview => ! ($visitor->audience === GameAudience::Authenticated && $step->asksForAccount()),
             GameFlowStepType::NextGame => $visitor->nextGameAvailable,
             default => true,
         };
@@ -44,11 +47,12 @@ final class GameFlowRunner
     /**
      * The visible step after the one with this key. The step itself may have
      * become invisible meanwhile — a guest who registered on it — and its
-     * place in the flow still counts.
+     * place in the flow still counts. A Duel is entered only by accepting its
+     * challenge on the result: any other way on passes it by.
      *
      * @param  list<FlowStepDraft>  $steps
      */
-    public static function after(array $steps, FlowVisitor $visitor, string $key): ?FlowStepDraft
+    public static function after(array $steps, FlowVisitor $visitor, string $key, bool $intoDuel = false): ?FlowStepDraft
     {
         $position = self::positionOf($steps, $key);
 
@@ -57,7 +61,7 @@ final class GameFlowRunner
         }
 
         foreach (array_slice($steps, $position + 1) as $step) {
-            if (self::isVisible($step, $visitor)) {
+            if (self::isVisible($step, $visitor) && ($intoDuel || $step->type !== GameFlowStepType::Duel)) {
                 return $step;
             }
         }
@@ -71,6 +75,26 @@ final class GameFlowRunner
         $position = self::positionOf($steps, $key);
 
         return $position === null ? null : $steps[$position];
+    }
+
+    /**
+     * The Full Result that keeps the result from guests, when the step with
+     * this key is it or comes after it: from there on, a guest who has not
+     * chosen to see the result goes only where that step offers.
+     *
+     * @param  list<FlowStepDraft>  $steps
+     */
+    public static function hiddenResultAt(array $steps, string $key): ?FlowStepDraft
+    {
+        $at = self::positionOf($steps, $key);
+
+        foreach ($steps as $index => $step) {
+            if ($step->type === GameFlowStepType::FullResult && $step->hidesResult()) {
+                return $at !== null && $at >= $index ? $step : null;
+            }
+        }
+
+        return null;
     }
 
     /** @param  list<FlowStepDraft>  $steps */

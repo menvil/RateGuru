@@ -41,6 +41,20 @@ return [
 
     'divider' => 'ali',
 
+    'email_first' => [
+
+        'continue' => 'Nadaljuj',
+
+        'change' => 'Spremeni',
+
+        'signs_in_with' => 'Ta e-poštni naslov se prijavlja prek :provider.',
+
+        'failed' => 'Tega e-poštnega naslova nismo mogli preveriti. Poskusi znova.',
+
+        'too_many' => 'Preveč poskusov. Počakaj minuto in poskusi znova.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Ponastavitev gesla',
         'intro' => 'Pozabljeno geslo? Ni težav. Vpiši svoj e-poštni naslov in poslali ti bomo povezavo za ponastavitev, s katero lahko nastaviš novo geslo.',
@@ -75,7 +89,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Prijava s storitvijo :provider',
+        'continue_with' => 'Nadaljuj s storitvijo :provider',
         'age_terms' => 'Z nadaljevanjem potrjujete, da ste stari 18 let ali več in da sprejemate :terms in :privacy.',
         'unavailable' => 'Prijava s storitvijo :provider trenutno ni na voljo.',
         'unavailable_notice' => 'Prijava s storitvijo :provider je izklopljena. Če se prijavljaš s storitvijo :provider, nastavi geslo za svoj račun — povezavo ti bomo poslali po e-pošti.',

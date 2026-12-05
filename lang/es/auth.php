@@ -41,6 +41,20 @@ return [
 
     'divider' => 'o',
 
+    'email_first' => [
+
+        'continue' => 'Continuar',
+
+        'change' => 'Cambiar',
+
+        'signs_in_with' => 'Este correo inicia sesión con :provider.',
+
+        'failed' => 'No pudimos comprobar este correo. Inténtalo de nuevo.',
+
+        'too_many' => 'Demasiados intentos. Espera un minuto y vuelve a intentarlo.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Restablecer contraseña',
         'intro' => '¿Olvidaste tu contraseña? No hay problema. Indícanos tu dirección de correo electrónico y te enviaremos un enlace para restablecerla y elegir una nueva.',
@@ -75,7 +89,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Iniciar sesión con :provider',
+        'continue_with' => 'Continuar con :provider',
         'age_terms' => 'Al continuar, confirmas que tienes 18 años o más y que aceptas los :terms y la :privacy.',
         'unavailable' => 'El inicio de sesión con :provider no está disponible en este momento.',
         'unavailable_notice' => 'El inicio de sesión con :provider está desactivado. Si antes iniciabas sesión con :provider, establece una contraseña para tu cuenta — te enviaremos un enlace por correo electrónico.',

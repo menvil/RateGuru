@@ -41,6 +41,20 @@ return [
 
     'divider' => 'lub',
 
+    'email_first' => [
+
+        'continue' => 'Dalej',
+
+        'change' => 'Zmień',
+
+        'signs_in_with' => 'Ten e-mail loguje się przez :provider.',
+
+        'failed' => 'Nie udało się sprawdzić tego e-maila. Spróbuj ponownie.',
+
+        'too_many' => 'Zbyt wiele prób. Odczekaj minutę i spróbuj ponownie.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Resetowanie hasła',
         'intro' => 'Nie pamiętasz hasła? Nie ma problemu. Podaj swój adres e-mail, a wyślemy Ci link do zresetowania hasła, dzięki któremu ustawisz nowe.',
@@ -75,7 +89,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Zaloguj się przez :provider',
+        'continue_with' => 'Kontynuuj przez :provider',
         'age_terms' => 'Kontynuując, potwierdzasz, że masz co najmniej 18 lat i akceptujesz :terms oraz :privacy.',
         'unavailable' => 'Logowanie przez :provider jest obecnie niedostępne.',
         'unavailable_notice' => 'Logowanie przez :provider jest wyłączone. Jeśli Twoje konto korzystało z logowania przez :provider, ustaw do niego hasło — wyślemy Ci link e-mailem.',

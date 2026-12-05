@@ -13,7 +13,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * One screen of a flow. Its behaviour is `settings`, as GameFlowStepSettings
  * keeps it; its texts are the fixed columns, each meaning what its type says
- * (GameFlowStepType::texts()), each with its translations beside it.
+ * (GameFlowStepType::texts()), each with its translations beside it — or, for
+ * a type with texts of its own keys, `texts` and `texts_translations` by key.
  *
  * @property int $id
  * @property int $flow_id
@@ -28,6 +29,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $field_label
  * @property string|null $notice
  * @property string|null $consent_label
+ * @property array<string, string>|null $texts
+ * @property array<string, array<string, string>>|null $texts_translations
  */
 class GameFlowStep extends Model
 {
@@ -46,6 +49,8 @@ class GameFlowStep extends Model
             'type' => GameFlowStepType::class,
             'audience' => GameStepAudience::class,
             'settings' => 'array',
+            'texts' => 'array',
+            'texts_translations' => 'array',
         ];
 
         foreach (GameFlowStepType::TEXT_COLUMNS as $column) {
@@ -70,7 +75,61 @@ class GameFlowStep extends Model
             $texts[$column] = $this->getAttribute($column);
         }
 
+        foreach (array_keys($this->type->texts()) as $key) {
+            $texts[$key] = $this->text($key);
+        }
+
         return new FlowStepDraft($this->key(), $this->type, $this->audience, $this->settings ?? [], $texts);
+    }
+
+    /** A text's English, by column or by a key of the step's own. */
+    public function text(string $key): ?string
+    {
+        if (GameFlowStepType::isColumn($key)) {
+            $value = $this->getAttribute($key);
+
+            return is_string($value) ? $value : null;
+        }
+
+        $value = ($this->texts ?? [])[$key] ?? null;
+
+        return is_string($value) ? $value : null;
+    }
+
+    /**
+     * A text's translations, by language.
+     *
+     * @return array<string, string>|null
+     */
+    public function textTranslations(string $key): ?array
+    {
+        $value = GameFlowStepType::isColumn($key) ? $this->getAttribute($key.'_translations') : (($this->texts_translations ?? [])[$key] ?? null);
+
+        return is_array($value) ? $value : null;
+    }
+
+    /**
+     * Writes a text's translations, by column or key.
+     *
+     * @param  array<string, string>|null  $translations
+     */
+    public function setTextTranslations(string $key, ?array $translations): void
+    {
+        if (GameFlowStepType::isColumn($key)) {
+            $this->setAttribute($key.'_translations', $translations);
+
+            return;
+        }
+
+        $all = $this->texts_translations ?? [];
+
+        if ($translations === null || $translations === []) {
+            unset($all[$key]);
+        } else {
+            $all[$key] = $translations;
+        }
+
+        $this->setAttribute('texts_translations', $all === [] ? null : $all);
     }
 
     /** @return BelongsTo<GameFlow, $this> */

@@ -41,6 +41,14 @@ return [
 
     'divider' => 'or',
 
+    'email_first' => [
+        'continue' => 'Continue',
+        'change' => 'Change',
+        'signs_in_with' => 'This email signs in with :provider.',
+        'failed' => 'We could not check this email. Try again.',
+        'too_many' => 'Too many tries. Wait a minute and try again.',
+    ],
+
     'forgot_password' => [
         'title' => 'Reset password',
         'intro' => 'Forgot your password? No problem. Just let us know your email address and we will email you a password reset link that will allow you to choose a new one.',
@@ -75,7 +83,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Log in with :provider',
+        'continue_with' => 'Continue with :provider',
         'age_terms' => 'By continuing, you confirm that you are 18 or older and accept the :terms and the :privacy.',
         'unavailable' => 'Sign-in with :provider is currently unavailable.',
         'unavailable_notice' => 'Sign-in with :provider is turned off. If you used to sign in with :provider, set a password for your account — we will email you a link.',

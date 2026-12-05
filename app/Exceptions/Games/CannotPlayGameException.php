@@ -35,6 +35,11 @@ final class CannotPlayGameException extends DomainException
         return new self('An email is required to go on.', 'email_required');
     }
 
+    public static function becauseAccountIsNeeded(): self
+    {
+        return new self('An account is needed to go on.', 'account_needed');
+    }
+
     public static function becauseEmailIsInvalid(): self
     {
         return new self('The email address is not valid.', 'email_invalid');

@@ -6,9 +6,12 @@
      * earned, and the way on, by itself after the delay or by button. The
      * pair's frames follow its pictures — wide, upright or square — and a wide
      * pair stacks on a phone. The pick is marked the moment it is made; the
-     * server judges it.
+     * server judges it. In a Duel's fight the reveal shows the rival's pick
+     * too, and whether it matched.
      */
     $round = $data['round'];
+    $rivalPick = $round['rivalPick'] ?? null;
+    $rivalName = $round['rival']['name'] ?? '';
     $reveal = $round['reveal'];
     $auto = ($data['settings']['advance'] ?? 'auto') === 'auto';
     $seconds = (float) ($data['settings']['advance_seconds'] ?? 2.5);
@@ -44,9 +47,11 @@
                 $share = $reveal['shares'][$position] ?? null;
                 // What the reveal says of the picture, read after its name: a
                 // button's label stands in for everything inside it.
+                $rivalPicked = $rivalPick !== null && $rivalPick['position'] === $position;
                 $described = array_filter([
                     $share !== null || $isAnswer ? 'game-option-'.$position.'-overlay' : null,
                     $picked ? 'game-option-'.$position.'-badge' : null,
+                    $rivalPicked ? 'game-option-'.$position.'-rival' : null,
                 ]);
             @endphp
             <button
@@ -83,6 +88,9 @@
                 @if ($picked)
                     <span class="rg-game__badge" id="game-option-{{ $position }}-badge">{{ __('games.play.you_picked') }}</span>
                 @endif
+                @if ($rivalPicked)
+                    <span class="rg-game__badge rg-game__badge--rival" id="game-option-{{ $position }}-rival" data-testid="game-duel-rival-pick"><bdi>{{ $rivalName }}</bdi></span>
+                @endif
             </button>
         @endforeach
     </div>
@@ -94,6 +102,9 @@
                 <p class="rg-game__verdict-title">{{ $reveal['verdict'] }}</p>
                 @if ($reveal['detail'] !== '')
                     <p class="rg-game__note">{{ $reveal['detail'] }}</p>
+                @endif
+                @if ($rivalPick !== null && $rivalPick['scored'])
+                    <p class="rg-game__note" data-testid="game-duel-rival-line">{{ \App\Support\Locale\IsolatedTranslation::line($rivalPick['matched'] ? 'games.duel.rival_matched' : 'games.duel.rival_missed', ['rival' => $rivalName]) }}</p>
                 @endif
                 @if ($reveal['message'] !== '')
                     <p class="rg-game__note rg-game__note--message" {{ \App\Support\Locale\WrittenText::dir($reveal['message']) }} title="{{ $reveal['message'] }}">{{ $reveal['message'] }}</p>

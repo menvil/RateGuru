@@ -41,6 +41,20 @@ return [
 
     'divider' => 'o',
 
+    'email_first' => [
+
+        'continue' => 'Magpatuloy',
+
+        'change' => 'Palitan',
+
+        'signs_in_with' => 'Nagsa-sign in ang email na ito gamit ang :provider.',
+
+        'failed' => 'Hindi namin ma-check ang email na ito. Subukan ulit.',
+
+        'too_many' => 'Masyadong maraming subok. Maghintay ng isang minuto at subukan ulit.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'I-reset ang password',
         'intro' => 'Nakalimutan ang iyong password? Walang problema. Ibigay lang sa amin ang iyong email address at padadalhan ka namin ng link para i-reset ang password, kung saan makakapili ka ng bago.',
@@ -75,7 +89,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Mag-log in gamit ang :provider',
+        'continue_with' => 'Magpatuloy gamit ang :provider',
         'age_terms' => 'Sa pagpapatuloy, kinukumpirma mong ikaw ay 18 taong gulang o higit pa at tinatanggap mo ang :terms at ang :privacy.',
         'unavailable' => 'Kasalukuyang hindi available ang pag-sign in gamit ang :provider.',
         'unavailable_notice' => 'Naka-off ang pag-sign in gamit ang :provider. Kung dati kang nagsa-sign in gamit ang :provider, magtakda ng password para sa iyong account — padadalhan ka namin ng link sa email.',

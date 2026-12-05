@@ -41,6 +41,20 @@ return [
 
     'divider' => 'eða',
 
+    'email_first' => [
+
+        'continue' => 'Halda áfram',
+
+        'change' => 'Breyta',
+
+        'signs_in_with' => 'Þetta netfang skráir sig inn með :provider.',
+
+        'failed' => 'Ekki tókst að athuga netfangið. Reyndu aftur.',
+
+        'too_many' => 'Of margar tilraunir. Bíddu í mínútu og reyndu aftur.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Endurstilla lykilorð',
         'intro' => 'Gleymdirðu lykilorðinu? Ekkert mál. Gefðu okkur upp netfangið þitt og við sendum þér tölvupóst með hlekk til að endurstilla lykilorðið svo þú getir valið nýtt.',
@@ -75,7 +89,7 @@ return [
     ],
 
     'social' => [
-        'log_in_with' => 'Skrá inn með :provider',
+        'continue_with' => 'Halda áfram með :provider',
         'age_terms' => 'Með því að halda áfram staðfestir þú að þú sért 18 ára eða eldri og samþykkir :terms og :privacy.',
         'unavailable' => 'Innskráning með :provider er ekki í boði eins og er.',
         'unavailable_notice' => 'Slökkt er á innskráningu með :provider. Ef þú skráðir þig áður inn með :provider skaltu setja lykilorð fyrir aðganginn þinn — við sendum þér hlekk í tölvupósti.',
