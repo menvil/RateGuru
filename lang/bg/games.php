@@ -56,6 +56,7 @@ return [
         'create_account' => 'Създай акаунт',
         'result_signup_prompt' => 'Създайте безплатен акаунт, за да видите целия си резултат.',
         'result_not_now' => 'Не сега — покажи резултата ми',
+        'welcome_back' => 'Добре дошли отново',
         'name_on_card' => 'Името ви вече е на картата: :name',
         'continue_with' => 'Продължи с :provider',
         'email_invalid' => 'Въведете валиден имейл адрес.',

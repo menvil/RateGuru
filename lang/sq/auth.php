@@ -41,6 +41,20 @@ return [
 
     'divider' => 'ose',
 
+    'email_first' => [
+
+        'continue' => 'Vazhdo',
+
+        'change' => 'Ndrysho',
+
+        'signs_in_with' => 'Ky email hyn me :provider.',
+
+        'failed' => 'Nuk mundëm ta kontrollonim këtë email. Provo përsëri.',
+
+        'too_many' => 'Shumë përpjekje. Prit një minutë dhe provo përsëri.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Rivendos fjalëkalimin',
         'intro' => 'Ke harruar fjalëkalimin? S’ka problem. Na trego adresën tënde të email-it dhe do të të dërgojmë një lidhje për rivendosjen e fjalëkalimit, me të cilën mund të zgjedhësh një të ri.',

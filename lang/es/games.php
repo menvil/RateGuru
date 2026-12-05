@@ -56,6 +56,7 @@ return [
         'create_account' => 'Crear cuenta',
         'result_signup_prompt' => 'Crea una cuenta gratis para ver tu resultado completo.',
         'result_not_now' => 'Ahora no — ver mi resultado',
+        'welcome_back' => 'Hola de nuevo',
         'name_on_card' => 'Tu nombre ya está en la tarjeta: :name',
         'continue_with' => 'Continuar con :provider',
         'email_invalid' => 'Introduce una dirección de correo electrónico válida.',

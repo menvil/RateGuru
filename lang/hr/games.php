@@ -56,6 +56,7 @@ return [
         'create_account' => 'Izradi račun',
         'result_signup_prompt' => 'Izradi besplatan račun da vidiš cijeli rezultat.',
         'result_not_now' => 'Ne sada — prikaži moj rezultat',
+        'welcome_back' => 'Dobro došli natrag',
         'name_on_card' => 'Vaše ime sada je na kartici: :name',
         'continue_with' => 'Nastavi putem :provider',
         'email_invalid' => 'Unesi valjanu adresu e-pošte.',

@@ -56,6 +56,7 @@ return [
         'create_account' => 'Luo tili',
         'result_signup_prompt' => 'Luo ilmainen tili nähdäksesi koko tuloksesi.',
         'result_not_now' => 'Ei nyt — näytä tulokseni',
+        'welcome_back' => 'Tervetuloa takaisin',
         'name_on_card' => 'Nimesi on nyt kortissa: :name',
         'continue_with' => 'Jatka palvelulla :provider',
         'email_invalid' => 'Anna kelvollinen sähköpostiosoite.',

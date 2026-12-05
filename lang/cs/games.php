@@ -56,6 +56,7 @@ return [
         'create_account' => 'Vytvořit účet',
         'result_signup_prompt' => 'Vytvoř si účet zdarma a uvidíš celý výsledek.',
         'result_not_now' => 'Teď ne — ukázat můj výsledek',
+        'welcome_back' => 'Vítej zpět',
         'name_on_card' => 'Vaše jméno je teď na kartě: :name',
         'continue_with' => 'Pokračovat přes :provider',
         'email_invalid' => 'Zadej platnou e-mailovou adresu.',

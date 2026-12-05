@@ -41,6 +41,20 @@ return [
 
     'divider' => 'lub',
 
+    'email_first' => [
+
+        'continue' => 'Dalej',
+
+        'change' => 'Zmień',
+
+        'signs_in_with' => 'Ten e-mail loguje się przez :provider.',
+
+        'failed' => 'Nie udało się sprawdzić tego e-maila. Spróbuj ponownie.',
+
+        'too_many' => 'Zbyt wiele prób. Odczekaj minutę i spróbuj ponownie.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Resetowanie hasła',
         'intro' => 'Nie pamiętasz hasła? Nie ma problemu. Podaj swój adres e-mail, a wyślemy Ci link do zresetowania hasła, dzięki któremu ustawisz nowe.',

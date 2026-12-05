@@ -56,6 +56,7 @@ return [
         'create_account' => 'Направи налог',
         'result_signup_prompt' => 'Направи бесплатан налог да видиш цео резултат.',
         'result_not_now' => 'Не сада — прикажи мој резултат',
+        'welcome_back' => 'Добро дошли назад',
         'name_on_card' => 'Ваше име је сада на картици: :name',
         'continue_with' => 'Настави преко :provider',
         'email_invalid' => 'Унеси исправну имејл адресу.',

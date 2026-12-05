@@ -169,7 +169,8 @@ Everyone who came to any page of the site, games or not:
   period, so a sign-up a day after the landing counts: landed → opened sign-in
   or sign-up, split by what opened it (Sign up or Log in in the header, Upload,
   a vote, a rating or a comment vote, a game, a game's own form, the sign-in or
-  sign-up page) → saw the registration form → started signing up (the email
+  sign-up page) → saw the registration form (the sign-in screen shows it once
+  the email typed turns out to have no account) → started signing up (the email
   form sent, or Google or Facebook, which the sign-in form offers too) →
   signed up → confirmed the account → activated. Each step counts the people
   of the steps before it; its share of the step it follows and of the people

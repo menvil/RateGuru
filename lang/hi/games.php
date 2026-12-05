@@ -56,6 +56,7 @@ return [
         'create_account' => 'खाता बनाएँ',
         'result_signup_prompt' => 'अपना पूरा नतीजा देखने के लिए मुफ़्त खाता बनाएँ।',
         'result_not_now' => 'अभी नहीं — मेरा नतीजा दिखाएँ',
+        'welcome_back' => 'फिर से स्वागत है',
         'name_on_card' => 'अब कार्ड पर आपका नाम है: :name',
         'continue_with' => ':provider से जारी रखें',
         'email_invalid' => 'सही ईमेल पता डालें।',

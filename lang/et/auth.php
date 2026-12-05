@@ -41,6 +41,20 @@ return [
 
     'divider' => 'või',
 
+    'email_first' => [
+
+        'continue' => 'Jätka',
+
+        'change' => 'Muuda',
+
+        'signs_in_with' => 'See e-posti aadress logib sisse :provider kaudu.',
+
+        'failed' => 'Seda e-posti aadressi ei õnnestunud kontrollida. Proovi uuesti.',
+
+        'too_many' => 'Liiga palju katseid. Oota minut ja proovi uuesti.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Parooli lähtestamine',
         'intro' => 'Unustasid parooli? Pole probleemi. Sisesta oma e-posti aadress ja me saadame sulle parooli lähtestamise lingi, mille kaudu saad valida uue parooli.',

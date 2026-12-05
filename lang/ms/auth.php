@@ -41,6 +41,20 @@ return [
 
     'divider' => 'atau',
 
+    'email_first' => [
+
+        'continue' => 'Teruskan',
+
+        'change' => 'Tukar',
+
+        'signs_in_with' => 'E-mel ini log masuk dengan :provider.',
+
+        'failed' => 'Kami tidak dapat menyemak e-mel ini. Cuba lagi.',
+
+        'too_many' => 'Terlalu banyak cubaan. Tunggu seminit dan cuba lagi.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Tetapkan semula kata laluan',
         'intro' => 'Lupa kata laluan? Tiada masalah. Beritahu kami alamat e-mel anda dan kami akan menghantar pautan tetapan semula kata laluan melalui e-mel supaya anda boleh memilih kata laluan baharu.',

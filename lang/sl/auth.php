@@ -41,6 +41,20 @@ return [
 
     'divider' => 'ali',
 
+    'email_first' => [
+
+        'continue' => 'Nadaljuj',
+
+        'change' => 'Spremeni',
+
+        'signs_in_with' => 'Ta e-poštni naslov se prijavlja prek :provider.',
+
+        'failed' => 'Tega e-poštnega naslova nismo mogli preveriti. Poskusi znova.',
+
+        'too_many' => 'Preveč poskusov. Počakaj minuto in poskusi znova.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Ponastavitev gesla',
         'intro' => 'Pozabljeno geslo? Ni težav. Vpiši svoj e-poštni naslov in poslali ti bomo povezavo za ponastavitev, s katero lahko nastaviš novo geslo.',

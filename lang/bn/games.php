@@ -56,6 +56,7 @@ return [
         'create_account' => 'অ্যাকাউন্ট তৈরি করুন',
         'result_signup_prompt' => 'আপনার পুরো ফলাফল দেখতে একটি বিনামূল্যের অ্যাকাউন্ট তৈরি করুন।',
         'result_not_now' => 'এখন নয় — আমার ফলাফল দেখান',
+        'welcome_back' => 'আবার স্বাগতম',
         'name_on_card' => 'কার্ডে এখন আপনার নাম আছে: :name',
         'continue_with' => ':provider দিয়ে চালিয়ে যান',
         'email_invalid' => 'একটি সঠিক ইমেইল ঠিকানা দিন।',

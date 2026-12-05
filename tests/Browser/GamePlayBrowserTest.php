@@ -176,6 +176,37 @@ it('signs a guest up before the result, the email opening in place under Continu
     $page->assertNoJavaScriptErrors();
 });
 
+it('logs a returning player in from the result: the email first, then their password, and the result theirs', function () {
+    $user = User::factory()->create(['email' => 'returning@example.test', 'username' => 'returning']);
+    buttonPacedGame($this->draft);
+    liveGame($this->draft);
+    $page = visitGame($this->draft['game']->slug, 390);
+
+    $page->click('[data-testid="game-start"]');
+    waitForScript($page, "!! document.querySelector('[data-testid=\"game-option-0\"]')", true, 10.0);
+    pickInGame($page, 0);
+    nextInGame($page, "document.querySelector('[data-testid=\"game-step-game\"]')?.dataset.round === '1'");
+    pickInGame($page, 0);
+    nextInGame($page, "!! document.querySelector('[data-testid=\"game-signup-email\"]')");
+
+    // An address with an account goes on to its password, posted to the site's login.
+    $page->type('[data-testid="game-signup-email"]', 'Returning@Example.test');
+    $page->click('[data-testid="game-signup-continue"]');
+    waitForScript($page, "document.querySelector('[data-testid=\"game-signup\"]').dataset.signupStep === 'password'", true, 10.0);
+    waitForScript($page, 'document.activeElement.dataset.testid', 'game-signin-password');
+    $page->assertSee('returning@example.test');
+
+    $page->type('[data-testid="game-signin-password"]', 'password');
+    $page->click('[data-testid="game-signin-submit"]');
+    waitForScript($page, "!! document.querySelector('[data-testid=\"game-step-full_result\"]') && ! document.querySelector('[data-testid=\"game-signup\"]')", true, 15.0);
+
+    // The email sent counts as signing up begun with it, whatever it turned out to need.
+    expect(GameAttempt::query()->sole()->user_id)->toBe($user->id)
+        ->and(GameEvent::query()->where('type', GameEventType::RegistrationCtaClicked)->pluck('provider')->all())->toBe(['email']);
+    $page->assertSeeIn('[data-testid="game-byline"]', '@returning');
+    $page->assertNoJavaScriptErrors();
+});
+
 it('counts a copied link only once the clipboard took it, and offers the link to copy by hand when it refused', function () {
     buttonPacedGame($this->draft);
     liveGame($this->draft);
@@ -230,6 +261,6 @@ it('opens the site’s log-in dialog from the result instead', function () {
     $page->click('[data-testid="game-signup-login"]');
     waitForScript($page, 'getComputedStyle(document.querySelector(\'[data-testid="auth-modal"]\')).display !== "none"', true, 10.0);
 
-    $page->assertVisible('[data-testid="auth-modal-login-panel"]');
+    $page->assertVisible('[data-testid="auth-modal-sign-in-panel"]');
     $page->assertNoJavaScriptErrors();
 });

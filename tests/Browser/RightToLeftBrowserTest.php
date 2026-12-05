@@ -328,12 +328,12 @@ it('keeps the comment form left to right in the default language, its button on 
         ->toBeGreaterThanOrEqual(horizontalBox($page, '[data-testid="comment-body"]')['right']);
 });
 
-it('opens the sign-up dialog right to left, its close button at the end of the title', function (string $locale, int $width, array $opens) {
+it('opens the sign-up dialog right to left, its close button at the end of the title', function (string $locale, int $width, string $opens) {
     $page = visitInLanguage(route('feed'), $locale, $width);
 
-    foreach ($opens as $control) {
-        $page->click($control);
-    }
+    // The registration form is the step a new email goes on to.
+    $page->click($opens);
+    continueWithEmail($page, 'right.to.left@rateguru.test', 'register');
 
     waitForScript($page, 'document.querySelector(\'[data-testid="auth-modal-title-register"]\').checkVisibility()');
 
@@ -344,12 +344,12 @@ it('opens the sign-up dialog right to left, its close button at the end of the t
     expect($close['right'])->toBeLessThanOrEqual($title['left'])
         ->and($dialog['left'])->toBeGreaterThanOrEqual(0)
         ->and($dialog['right'])->toBeLessThanOrEqual($width)
-        ->and($page->script("getComputedStyle(document.querySelector('[data-testid=\"auth-modal-register-panel\"] input[name=\"name\"]')).direction"))->toBe('rtl')
+        ->and($page->script("getComputedStyle(document.querySelector('[data-testid=\"auth-modal-sign-in-panel\"] input[name=\"name\"]')).direction"))->toBe('rtl')
         ->and(pageDirection($page))->toBe(['dir' => 'rtl', 'direction' => 'rtl', 'overflow' => 0]);
 })->with(rightToLeftLocales())->with([
-    // On a phone, sign-up is reached through the sign-in dialog's switch: a narrow phone's header may have room for Log in alone.
-    'phone' => [390, ['[data-testid="header-login-link"]', '[data-testid="auth-modal"] [data-testid="auth-switch-to-register"]']],
-    'desktop' => [1440, ['[data-testid="header-register-link"]']],
+    // On a phone, sign-up is reached through Log in: a narrow phone's header may have room for it alone.
+    'phone' => [390, '[data-testid="header-login-link"]'],
+    'desktop' => [1440, '[data-testid="header-register-link"]'],
 ]);
 
 it('opens the sign-up dialog left to right in the default language, its close button on the right', function () {

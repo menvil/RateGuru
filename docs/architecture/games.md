@@ -404,7 +404,12 @@ pages say so.
 
 Full Result can carry the sign-up itself for an anonymous visitor: the email
 first, or a provider, or logging in instead; then a name and one password,
-shown on request and sent as its own confirmation. It is the site's own
+shown on request and sent as its own confirmation. The email is asked about
+first, as on the site's sign-in screen (`POST /sign-in/email`): an address
+with an account and a password goes on to that password instead, posted to
+`POST /login` with the same `embedded` surface and back to the game, and an
+account made through Google or Facebook to that provider, or the way to set
+a password. It is the site's own
 registration — `POST /register` with the `embedded` surface of
 `AuthSurfaceContext`, which comes back to the game like the modal does but
 with the modal shut and a failure's errors in the form on the page.

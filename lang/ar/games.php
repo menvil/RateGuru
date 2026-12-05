@@ -56,6 +56,7 @@ return [
         'create_account' => 'إنشاء حساب',
         'result_signup_prompt' => 'أنشئ حسابًا مجانيًا لترى نتيجتك كاملة.',
         'result_not_now' => 'ليس الآن — اعرض نتيجتي',
+        'welcome_back' => 'مرحبًا بعودتك',
         'name_on_card' => 'اسمك الآن على البطاقة: :name',
         'continue_with' => 'المتابعة باستخدام :provider',
         'email_invalid' => 'أدخل عنوان بريد إلكتروني صالحًا.',
