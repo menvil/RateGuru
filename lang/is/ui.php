@@ -46,6 +46,15 @@ return [
         'profile' => 'Prófíll',
         'log_out' => 'Skrá út',
     ],
+    'page_titles' => [
+        'about' => 'Um okkur',
+        'privacy' => 'Persónuverndarstefna',
+        'cookies' => 'Vafrakökur',
+        'terms' => 'Notkunarskilmálar',
+        'guidelines' => 'Samfélagsreglur',
+        'copyright' => 'Höfundarréttur',
+        'contact' => 'Hafa samband',
+    ],
     'contact' => [
         'name' => 'Nafn',
         'email' => 'Netfang',

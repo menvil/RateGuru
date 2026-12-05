@@ -24,6 +24,7 @@ return [
         'score' => ':score af :max stigum',
         'matched_crowd' => 'Þú valdir eins og fjöldinn í :matches af :total skiptum',
         'matched_right' => 'Þú svaraðir :matches af :total rétt',
+        'better_than' => 'Betri en :percent% spilara',
         'share_title' => 'Deildu niðurstöðunni',
         'share_default' => 'Ég fékk {profile} í {game}.',
         'copy_link' => 'Afrita hlekk',

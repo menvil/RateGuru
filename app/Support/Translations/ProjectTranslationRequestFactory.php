@@ -79,7 +79,7 @@ final class ProjectTranslationRequestFactory
 
     /**
      * What kind of text a unit is, stable across records: `categories.name`,
-     * `static_pages.title`. Never a record id, slug or page — those identify
+     * `static_pages.content`. Never a record id, slug or page — those identify
      * one piece of content, and the unit's id and context already carry them.
      */
     public static function contentType(ProjectTranslationUnit $unit): string

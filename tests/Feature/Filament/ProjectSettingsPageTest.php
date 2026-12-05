@@ -61,7 +61,7 @@ it('saves every tab together, and has nothing unsaved after', function () {
         ->set('data.site_name', '  Pawrank ')
         ->set('data.default_sort', 'new')
         ->set('data.feature_flags.show_comments', false)
-        ->set('data.static_pages.about.en.title', 'About Pawrank')
+        ->set('data.static_pages.about.en.content', 'About Pawrank.')
         ->dispatch('save-project-settings')
         ->assertHasNoErrors()
         ->assertDispatched('rg-admin-toast', message: 'Project settings saved. Visitors see the changes on their next page load.')
@@ -73,7 +73,7 @@ it('saves every tab together, and has nothing unsaved after', function () {
 
     expect($settings)->site_name->toBe('Pawrank')->default_sort->toBe('new')
         ->and($settings->feature_flags['show_comments'])->toBeFalse()
-        ->and($settings->static_pages['about']['en']['title'])->toBe('About Pawrank');
+        ->and($settings->static_pages['about']['en']['content'])->toBe('About Pawrank.');
 });
 
 it('keeps a sign-in provider switched off when this page switches another on', function () {
@@ -105,7 +105,7 @@ it('writes only what this page changed, never putting back what another administ
     ])->save();
 
     $page->set('data.site_tagline', 'Rate every dog')
-        ->set('data.static_pages.privacy.en.title', 'Privacy, retitled')
+        ->set('data.static_pages.terms.en.content', 'Terms, rewritten.')
         ->dispatch('save-project-settings')
         ->assertHasNoErrors()
         // And the page shows what is saved now, the other tab's values included.
@@ -118,7 +118,7 @@ it('writes only what this page changed, never putting back what another administ
     expect($fresh->site_tagline)->toBe('Rate every dog')
         ->and($fresh->sign_in_providers['google'])->toBeFalse()
         ->and($fresh->feature_flags['allow_user_uploads'])->toBeFalse()
-        ->and($fresh->static_pages['privacy']['en']['title'])->toBe('Privacy, retitled')
+        ->and($fresh->static_pages['terms']['en']['content'])->toBe('Terms, rewritten.')
         ->and($fresh->static_pages['privacy']['en']['content'])->toBe('Changed meanwhile.');
 });
 
@@ -336,7 +336,6 @@ it('says a static page has translations to update once its English changed', fun
     [$first] = twoTranslatedLocales();
     offerLocales([$first]);
     $admin = User::query()->whereKey(auth()->id())->firstOrFail();
-    app(UpdateProjectTranslationAction::class)->handle($admin, 'static_pages:privacy:title', $first, 'Privacy (translated)');
     app(UpdateProjectTranslationAction::class)->handle($admin, 'static_pages:privacy:content', $first, 'We keep little (translated).');
     $pages = ProjectSettings::query()->sole()->static_pages;
     $pages['privacy']['en']['content'] = 'We now keep the IP address you sign up from.';
@@ -375,17 +374,21 @@ it('lists the static pages with their translations, and edits the one chosen', f
     [$first] = twoTranslatedLocales();
     offerLocales([$first]);
     $pages = config('static-pages.defaults');
-    $pages['contact'][$first] = ['title' => 'Contact (translated)', 'content' => 'Write to us (translated).'];
+    $pages['contact'][$first] = ['content' => 'Write to us (translated).'];
+    // A title stored before titles were application text counts for nothing.
+    $pages['about'][$first] = ['title' => 'About (translated)'];
     ProjectSettings::query()->sole()->update(['static_pages' => $pages]);
 
     $page = Livewire::withQueryParams(['tab' => 'pages', 'page' => 'contact'])->test(ProjectSettingsPage::class);
     $listed = $page->viewData('pages');
 
     expect($listed['contact']['missing'])->toBe(0)
-        ->and($listed['about']['missing'])->toBe(1);
+        ->and($listed['about']['missing'])->toBe(1)
+        ->and($listed['about']['translations'])->toBe('Translations: '.config("locales.supported.{$first}.native").' missing the content.');
 
     $page->assertSet('page', 'contact')
-        ->assertSeeHtml('wire:model="data.static_pages.contact.en.title"')
+        ->assertSeeHtml('wire:model="data.static_pages.contact.en.content"')
+        ->assertDontSeeHtml('wire:model="data.static_pages.contact.en.title"')
         ->assertSeeHtml('href="'.e(route('pages.contact')).'"')
         ->set('page', 'nonsense')
         ->assertSet('page', 'about');
@@ -417,7 +420,7 @@ it('opens a setting or a static page from Translation Center on its tab', functi
 
     expect(TranslationSourceEditor::url($units->firstWhere('id', 'project_settings:site_name')))->toBe(ProjectSettingsPage::getUrl())
         ->and(TranslationSourceEditor::url($units->firstWhere('id', 'project_settings:feed_title')))->toBe(ProjectSettingsPage::getUrl(['tab' => 'labels']))
-        ->and(TranslationSourceEditor::url($units->firstWhere('id', 'static_pages:terms:title')))->toBe(ProjectSettingsPage::getUrl(['tab' => 'pages', 'page' => 'terms']));
+        ->and(TranslationSourceEditor::url($units->firstWhere('id', 'static_pages:terms:content')))->toBe(ProjectSettingsPage::getUrl(['tab' => 'pages', 'page' => 'terms']));
 });
 
 it('names every flag it shows, never by its translation key', function () {

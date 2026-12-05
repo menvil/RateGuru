@@ -76,6 +76,18 @@ game's, not archived, with rounds, and answered whole by its rival.
 `GamePublishReadiness` holds a version with a Duel to those rules, and checks
 each of its Duel sets as it checks the main set.
 
+### Duels in Analytics
+
+A version with a Duel shows its ladder beside its rounds and results
+(`GameMetricsQuery::ladder()`): from the attempts' events, the people of each
+step — `result_viewed`, the Duel entered (`step_viewed` with `step_type`
+`duel`), `duel_started` per rival's place, `gate_viewed`, `gate_dismissed`,
+`ladder_completed`, `save_prompt_clicked` by screen — the fights lost and
+rematches played, and the confirmed accounts credited to an attempt that had
+entered the Duel before they signed up. The gate's steps show where the
+version has a gate, and the guests' steps for guests only. Read live for the
+version in focus, as its rounds are.
+
 ### Duels at play
 
 A Duel's fights belong to the attempt (`game_duels`, each with its rival's
@@ -445,7 +457,9 @@ transaction as the change it records: `view`, `assigned`, `step_viewed`,
 Duel's `duel_started` and `duel_finished` (the rival's place in `round_index`;
 `rival` or `rematch`, `won` or `lost` in `provider` — every reader of those
 columns filters by type), `ladder_completed`, `gate_viewed`, `gate_dismissed` and
-`save_prompt_clicked` (the screen of the save block clicked in `provider`). Each row carries the game, version, attempt, assignment, audience
+`save_prompt_clicked` (the screen of the save block clicked in `provider`),
+and `title_shared` — a title a Duel's fight won, shared, by where to, never
+counted as the result's `share_clicked`. Each row carries the game, version, attempt, assignment, audience
 and the user or the visitor's hash — ids and codes, never anything typed.
 An attempt's event carries the attempt's own game and the moment it was
 recorded, never earlier than the attempt's start: `GameMetricsQuery` reads an
@@ -603,6 +617,18 @@ and the pictures shrink, keeping their shape, into what the question leaves.
 Every other step is one column, up to 480 wide, the result a share card beside
 what to do with it.
 
+The result card says "Better than N% of players" where it is worth saying
+(`GameResultPercentileQuery`): against the version's Personas on its main
+set, as frozen with it, and every player who completed the game on that same
+main set in any version with the same number of scoring rounds — an account with the
+player role, or a guest's browser no account has signed in on — each once at
+their best, the player among them; with ten results or more, and the player
+ahead of more than half, never all. It is counted without reading each
+person's attempts — the beaten are everyone less those who reached the
+result — read only where it is said, kept for ten minutes per version and
+result, and hidden where the result hides its score. A Duel's texts can say
+it as `{percent}`; without a share to say, they show the site's own words.
+
 The share card names the player by their @username while their account is in
 good standing (`PlayerHandle`), and the site by its domain otherwise. A
 player's result is shared as their own page, `/games/{slug}/r/{attempt}` —
@@ -612,6 +638,15 @@ Once the account is banned, limited or deleted, the player's page opens the
 profile's instead. Every played result's provider links go through its
 attempt's address, `/games/{slug}/r/{attempt}/share/{provider}`, so the share
 is counted on the attempt; a guest's still shares the profile's page.
+
+A fight of a Duel won or lost wins the player a title: the profile of the
+fight's set for their matches, shown with the buttons the Duel step chose and
+shared as the title's own page, `/games/{slug}/v{n}/d/{set}/{profile}` — one
+of the version's frozen Duel sets, by its id — its providers through
+`/games/{slug}/v{n}/d/{set}/{profile}/share/{provider}`, counted on the way
+(`GameResultQuery::findDuel()`) as `title_shared`. A preview, or a draft,
+shares straight to the provider. The result and a title say and link their
+shares the same way (`GameShare`).
 
 Content's live preview plays the round on screen before it is saved. Each
 draw of the tab hands the draft to `GamePreviewDrafts`, in the cache for 30

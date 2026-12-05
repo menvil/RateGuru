@@ -24,6 +24,7 @@ return [
         'score' => ':score van :max punten',
         'matched_crowd' => 'Je koos :matches van de :total keer hetzelfde als de meerderheid',
         'matched_right' => 'Je had er :matches van de :total goed',
+        'better_than' => 'Beter dan :percent% van de spelers',
         'share_title' => 'Deel je resultaat',
         'share_default' => 'Ik kreeg {profile} in {game}.',
         'copy_link' => 'Link kopiëren',

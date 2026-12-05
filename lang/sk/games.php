@@ -24,6 +24,7 @@ return [
         'score' => 'Body: :score z :max',
         'matched_crowd' => 'Voľby zhodné s väčšinou: :matches z :total',
         'matched_right' => 'Správne odpovede: :matches z :total',
+        'better_than' => 'Lepšie ako :percent% hráčov',
         'share_title' => 'Zdieľaj svoj výsledok',
         'share_default' => 'Môj výsledok v hre {game}: {profile}.',
         'copy_link' => 'Kopírovať odkaz',

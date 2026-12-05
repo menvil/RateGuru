@@ -5,13 +5,14 @@
 // edits the text from then on. A page a later release adds gets its text here
 // on the next deploy (docs/i18n/project-translation-lifecycle.md, "Static
 // pages"). Markdown, its HTML stripped (App\Support\Pages\PageMarkdown).
+// The content alone: a page's title is application text, lang/{locale}/ui.php
+// `page_titles`, and the keys here name the pages the application has.
 // What the legal pages say is taken from docs/legal/data-inventory.md: a
 // change there that these pages contradict changes them too.
 return [
     'defaults' => [
         'about' => [
             'en' => [
-                'title' => 'About us',
                 'content' => <<<'MD'
 A community for sharing pictures, rating them and seeing how other people rate them.
 
@@ -28,7 +29,6 @@ MD,
         ],
         'privacy' => [
             'en' => [
-                'title' => 'Privacy Policy',
                 'content' => <<<'MD'
 This policy explains what personal data this site collects, why, how long we keep it, who else receives it and what you can ask of us. It covers the site and everything on it.
 
@@ -113,7 +113,6 @@ MD,
         ],
         'cookies' => [
             'en' => [
-                'title' => 'Cookies',
                 'content' => <<<'MD'
 Cookies are small files a site stores in your browser. This page lists every cookie and similar storage this site uses, and why. See the [privacy policy](/privacy) for what we do with the data.
 
@@ -150,7 +149,6 @@ MD,
         ],
         'terms' => [
             'en' => [
-                'title' => 'Terms of Use',
                 'content' => <<<'MD'
 These terms are the agreement between you and the site's operator for using the site. By using it, or by creating an account, you accept them, together with the [community guidelines](/guidelines) and the [privacy policy](/privacy).
 
@@ -202,7 +200,6 @@ MD,
         ],
         'guidelines' => [
             'en' => [
-                'title' => 'Community guidelines',
                 'content' => <<<'MD'
 This site is for adults who share and rate pictures. These rules keep it a place people want to be. They are part of the [terms of use](/terms).
 
@@ -237,7 +234,6 @@ MD,
         ],
         'copyright' => [
             'en' => [
-                'title' => 'Copyright',
                 'content' => <<<'MD'
 We respect the rights of creators. If something on the site uses your work without your permission, tell us and we will take it down.
 
@@ -270,7 +266,6 @@ MD,
         ],
         'contact' => [
             'en' => [
-                'title' => 'Contact',
                 'content' => 'Use the form below to contact the site administration.',
             ],
         ],

@@ -122,6 +122,6 @@
 
 <div class="rg-admin-field">
     <span class="rg-admin-label">Texts</span>
-    <span class="rg-admin-games__note">Leave a text empty and players read the site’s own words, in their language. {rival}, {target}, {count} and {wins} become the rival’s name, its target, the number of rivals and the player’s wins.</span>
+    <span class="rg-admin-games__note">Leave a text empty and players read the site’s own words, in their language. {rival}, {target}, {count} and {wins} become the rival’s name, its target, the number of rivals and the player’s wins; {percent}, the share of players the game’s result beats — where there are too few players yet, or the player is behind half of them, a text with it shows the site’s words instead.</span>
 </div>
 @include('filament.pages.games.flow.texts', ['columns' => array_keys($stepTexts)])

@@ -24,6 +24,7 @@ return [
         'score' => 'Очки: :score из :max',
         'matched_crowd' => 'Совпадений с большинством: :matches из :total',
         'matched_right' => 'Правильных ответов: :matches из :total',
+        'better_than' => 'Лучше, чем у :percent% игроков',
         'share_title' => 'Поделитесь результатом',
         'share_default' => 'Мой результат в {game}: {profile}.',
         'copy_link' => 'Скопировать ссылку',

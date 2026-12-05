@@ -351,6 +351,17 @@ final class PlayGame extends Component
         }
     }
 
+    /** A title a Duel's fight won, shared in the browser — the link copied, the device's own sheet — counted as such. */
+    #[Renderless]
+    public function sharedTitle(mixed $provider): void
+    {
+        $game = $this->game();
+
+        if ($game !== null && is_string($provider) && in_array($provider, ['copy_link', 'native'], true)) {
+            app(RecordGameInteractionAction::class)->handle(GameEventType::TitleShared, $game, $this->visitor(), $this->attempt(), $this->versionId, $provider);
+        }
+    }
+
     /** A share made in the browser — the link copied, the device's own sheet — counted. */
     public function shared(mixed $provider): void
     {

@@ -46,6 +46,15 @@ return [
         'profile' => 'Profil',
         'log_out' => 'Deconectează-te',
     ],
+    'page_titles' => [
+        'about' => 'Despre noi',
+        'privacy' => 'Politica de confidențialitate',
+        'cookies' => 'Cookie-uri',
+        'terms' => 'Termeni de utilizare',
+        'guidelines' => 'Regulile comunității',
+        'copyright' => 'Drepturi de autor',
+        'contact' => 'Contact',
+    ],
     'contact' => [
         'name' => 'Nume',
         'email' => 'E-mail',

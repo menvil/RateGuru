@@ -3,6 +3,8 @@
 namespace App\Filament\Resources\Games\Analytics;
 
 use App\Enums\GameAudience;
+use App\Enums\GameDuelGateMode;
+use App\Enums\GameFlowStepType;
 use App\Enums\GameOnwardKind;
 use App\Enums\TrafficDevice;
 use App\Filament\Pages\Experiments\ExperimentsView;
@@ -21,6 +23,9 @@ use App\Queries\Traffic\TrafficReportQuery;
 use App\Queries\Users\UnconfirmedAccountsQuery;
 use App\Support\Games\Analytics\GameFunnel;
 use App\Support\Games\Analytics\GameMetricsScope;
+use App\Support\Games\Flow\DuelStepSettings;
+use App\Support\Games\Flow\GameFlowRunner;
+use App\Support\Games\Snapshot\GameVersionSnapshot;
 use App\Support\Geo\Countries;
 use App\Support\Traffic\Money\TrafficMoney;
 use App\Support\Traffic\Reports\ReportFigures;
@@ -752,6 +757,7 @@ final class GameAnalyticsView
         $completed = array_sum($results);
 
         return [
+            'ladder' => $snapshot->duel !== null ? self::ladder($snapshot, $metrics->ladder($scope, (int) $version->id), $version->label(), $scope->audience) : null,
             'label' => $version->label(),
             'note' => ($chosenForYou ? "{$version->label()} has the most attempts here; choose a version above to see another. " : '')
                 .'Of the '.number_format($funnel->started).' '.str('attempt')->plural($funnel->started).' started, how many answered each round.',
@@ -764,6 +770,70 @@ final class GameAnalyticsView
                 'bar' => $completed > 0 ? round(($results[$profile->key] ?? 0) * 100 / $completed, 1) : 0,
                 'share' => self::percent($results[$profile->key] ?? 0, $completed),
             ], $snapshot->profiles),
+        ];
+    }
+
+    /**
+     * The version's Duel, step by step, as a share of the people its result
+     * was shown to: the challenge taken, each rival fought — the last one the
+     * boss — and, for guests where the version has them, the gate shown,
+     * Not now where the gate lets them fight on unsaved, and the accounts
+     * confirmed from the Duel; the boss beaten; then
+     * the rematches after losses, and the save block's clicks on the screens
+     * it is shown on.
+     *
+     * @param  array{result: int, accepted: int, fought: array<int, int>, gate: int, dismissed: int, losses: int, rematches: int, champions: int, saves: array<string, int>, confirmed: int}  $ladder
+     * @return array<string, mixed>
+     */
+    private static function ladder(GameVersionSnapshot $snapshot, array $ladder, string $label, GameAudience $audience): array
+    {
+        $duel = $snapshot->duel;
+        $step = GameFlowRunner::ofType($snapshot->flowSteps(), GameFlowStepType::Duel);
+        $settings = DuelStepSettings::of($step->settings ?? []);
+        $guests = $audience === GameAudience::Anonymous;
+        $of = $ladder['result'];
+        $row = fn (string $name, int $people, string $sub = ''): array => [
+            'label' => $name,
+            'sub' => $sub,
+            'count' => number_format($people),
+            'bar' => $of > 0 ? min(100, round($people * 100 / $of, 1)) : 0,
+            // Accounts are counted against visitors: never more than all of them.
+            'share' => self::percent(min($people, $of), $of),
+        ];
+        $rows = [$row('Result shown', $of), $row('Took the challenge', $ladder['accepted'])];
+        $rungs = $duel !== null ? $duel->rungs : [];
+        $last = count($rungs) - 1;
+
+        foreach ($rungs as $place => $rung) {
+            $rows[] = $row(($place === $last && $last > 0 ? 'Boss' : 'Rival '.($place + 1)).' · @'.$rung['name'], $ladder['fought'][$place] ?? 0, 'fought');
+        }
+
+        if ($guests && $settings->gateAt(count($rungs)) !== null) {
+            $rows[] = $row('Met the gate', $ladder['gate'], 'asked for an account');
+
+            // A gate that lets a guest go on only with an account has no Not now to count.
+            if ($settings->gateMode === GameDuelGateMode::PlayUnsaved) {
+                $rows[] = $row('Not now', $ladder['dismissed'], 'fought on without saving');
+            }
+        }
+
+        if ($guests) {
+            $rows[] = $row('Account confirmed', $ladder['confirmed'], 'signed up after taking the challenge');
+        }
+
+        $rows[] = $row('Beat the boss', $ladder['champions']);
+        $names = ['result' => 'Result', 'ladder' => 'Ladder', 'win' => 'Win', 'lose' => 'Loss', 'gate' => 'Gate'];
+        // The save block's screens: those the step shows it on, and the gate where there is one.
+        $screens = array_values(array_filter(array_keys($names), fn (string $screen): bool => in_array($screen, $settings->saveScreens, true) || ($screen === 'gate' && $settings->gateAt(count($rungs)) !== null)));
+        $saves = $guests && $screens !== []
+            ? 'Save block clicked by '.implode(', ', array_map(fn (string $screen): string => number_format($ladder['saves'][$screen] ?? 0).' on '.$names[$screen], $screens)).'.'
+            : '';
+
+        return [
+            'title' => 'Duel ladder · '.$label,
+            'note' => 'Of the '.number_format($of).' '.str('person')->plural($of).' shown the result, how many went on at each step of the Duel.',
+            'rows' => $rows,
+            'summary' => trim(number_format($ladder['rematches']).' '.str('rematch')->plural($ladder['rematches']).' played after '.number_format($ladder['losses']).' '.str('fight')->plural($ladder['losses']).' lost. '.$saves),
         ];
     }
 

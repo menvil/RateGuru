@@ -46,6 +46,15 @@ return [
         'profile' => 'Profil',
         'log_out' => 'Log ud',
     ],
+    'page_titles' => [
+        'about' => 'Om os',
+        'privacy' => 'Privatlivspolitik',
+        'cookies' => 'Cookies',
+        'terms' => 'Brugsvilkår',
+        'guidelines' => 'Retningslinjer for fællesskabet',
+        'copyright' => 'Ophavsret',
+        'contact' => 'Kontakt',
+    ],
     'contact' => [
         'name' => 'Navn',
         'email' => 'E-mail',

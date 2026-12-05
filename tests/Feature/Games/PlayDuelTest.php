@@ -3,11 +3,12 @@
 use App\Enums\GameDuelGateMode;
 use App\Enums\GameEventType;
 use App\Livewire\Games\PlayGame;
+use App\Models\GameAttempt;
 use App\Models\GameDuel;
 use App\Models\GameEvent;
-use App\Models\GameVersion;
 use App\Models\ProjectSettings;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
@@ -24,10 +25,10 @@ beforeEach(function () {
     $this->draft = publishableGameDraft(2);
     $this->alex = User::factory()->persona()->create(['username' => 'alex']);
     $this->boss = User::factory()->persona()->create(['username' => 'jessica']);
-    $first = duelSetAnsweredBy($this->draft, 'Duel A', $this->alex, 1);
+    $this->first = duelSetAnsweredBy($this->draft, 'Duel A', $this->alex, 1);
     $bossSet = duelSetAnsweredBy($this->draft, 'Duel B', $this->boss, 2);
     $rematch = duelSetAnsweredBy($this->draft, 'Rematch', $this->alex, 1);
-    $this->step = addDuelStep($this->draft, "{$this->alex->id}:{$first->id},{$this->boss->id}:{$bossSet->id}", (string) $rematch->id);
+    $this->step = addDuelStep($this->draft, "{$this->alex->id}:{$this->first->id},{$this->boss->id}:{$bossSet->id}", (string) $rematch->id);
     $this->version = liveDuelGame($this->draft);
 });
 
@@ -39,20 +40,6 @@ function fightOnPage(Testable $play, int $right, int $rounds = 2): Testable
     }
 
     return $play;
-}
-
-/** The version's Duel step, its settings changed as given. */
-function changeDuelSettings(GameVersion $version, array $settings): void
-{
-    $snapshot = $version->read()->toArray();
-
-    foreach ($snapshot['flow']['steps'] as $index => $step) {
-        if ($step['type'] === 'duel') {
-            $snapshot['flow']['steps'][$index] = [...$step, ...$settings];
-        }
-    }
-
-    GameVersion::query()->whereKey($version->id)->toBase()->update(['snapshot' => json_encode($snapshot)]);
 }
 
 it('offers the Duel on the result and takes the player to its ladder', function () {
@@ -129,6 +116,23 @@ it('promises no more rematches than the rival has sets for', function () {
         ->assertSeeHtml('1 rematch left');
 });
 
+it('shows the title a fight won on its set, shared through the buttons the step chose', function () {
+    changeDuelSettings($this->version, ['settings' => [...$this->version->read()->toArray()['flow']['steps'][3]['settings'], 'share_buttons' => 'link,x']]);
+
+    fightOnPage(playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight'), 2)
+        ->assertSeeHtml('data-testid="game-duel-title-card"')
+        ->assertSeeHtml('data-testid="game-duel-title-name">Oracle<')
+        ->assertSeeHtml(e(route('games.duel-share', ['slug' => $this->draft['game']->slug, 'version' => 1, 'set' => $this->first->id, 'profile' => 'oracle', 'provider' => 'x'])))
+        ->assertSeeHtml('data-testid="game-share-copy"')
+        ->assertSeeHtml("\$wire.sharedTitle('copy_link')")
+        ->assertDontSeeHtml('data-testid="game-share-facebook"')
+        ->call('sharedTitle', 'copy_link');
+
+    // A title shared is not the play's share: no Shared milestone, no share of the result.
+    expect(GameEvent::query()->where('type', GameEventType::TitleShared)->value('provider'))->toBe('copy_link')
+        ->and(GameEvent::query()->where('type', GameEventType::ShareClicked)->exists())->toBeFalse();
+});
+
 it('ends the ladder when the boss falls, and goes on from it', function () {
     $play = fightOnPage(playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight'), 2)
         ->call('fight')->call('skipGate');
@@ -193,6 +197,52 @@ it('describes the rival\'s pick on the picture it chose, for a screen reader', f
         ->call('choose', 0, 0)
         ->assertSeeHtml('id="game-option-0-rival"')
         ->assertSeeHtml('aria-describedby="game-option-0-overlay game-option-0-badge game-option-0-rival"');
+});
+
+it('puts the share of players beaten in the gate\'s own title, and gives way to the site\'s words without one', function () {
+    $settings = $this->version->read()->toArray()['flow']['steps'][3];
+    changeDuelSettings($this->version, ['texts' => [...$settings['texts'], 'gate_title' => ['en' => 'Better than {percent}%: save before {rival}']]]);
+
+    // Too few players yet to say a share: the site's own words.
+    fightOnPage(playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight'), 2)
+        ->call('fight')
+        ->assertSeeHtml('Save your run before <bdi>@jessica</bdi>')
+        ->assertDontSeeHtml('{percent}');
+});
+
+it('puts the share of players beaten into any of the Duel\'s texts once there is one', function () {
+    $settings = $this->version->read()->toArray()['flow']['steps'][3];
+    changeDuelSettings($this->version, ['texts' => [...$settings['texts'], 'win_title' => ['en' => 'Better than {percent}% of players']]]);
+
+    foreach (range(1, 10) as $player) {
+        GameAttempt::factory()->completed(0)->create(['version_id' => $this->version->id]);
+    }
+
+    fightOnPage(playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight'), 2)
+        ->assertSeeHtml('Better than 90% of players');
+});
+
+it('does not read the share of players during a fight, where no text says it', function () {
+    $settings = $this->version->read()->toArray()['flow']['steps'][3];
+    changeDuelSettings($this->version, ['texts' => [...$settings['texts'], 'win_title' => ['en' => 'Better than {percent}% of players']]]);
+    $fight = playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight');
+    Cache::flush();
+
+    $fight->call('choose', 0, 0)->assertSeeHtml('data-duel-phase="round"');
+
+    expect(Cache::has("games:better-than:{$this->version->id}:2"))->toBeFalse();
+});
+
+it('puts the share of players beaten into the challenge on the result', function () {
+    $settings = $this->version->read()->toArray()['flow']['steps'][3];
+    changeDuelSettings($this->version, ['texts' => [...$settings['texts'], 'challenge_text' => ['en' => 'You beat {percent}% of players. Now beat {rival}.']]]);
+
+    foreach (range(1, 10) as $player) {
+        GameAttempt::factory()->completed(0)->create(['version_id' => $this->version->id]);
+    }
+
+    playToResult($this->draft['game']->slug, 2)
+        ->assertSeeHtml('You beat 90% of players. Now beat <bdi>@alex</bdi>.');
 });
 
 it('passes the Duel by when the result goes on without its challenge', function () {

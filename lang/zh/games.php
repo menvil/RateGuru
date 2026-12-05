@@ -24,6 +24,7 @@ return [
         'score' => ':score / :max 分',
         'matched_crowd' => '在 :total 次选择中，您有 :matches 次与大众一致',
         'matched_right' => '共 :total 题，您答对了 :matches 题',
+        'better_than' => '超过了 :percent% 的玩家',
         'share_title' => '分享您的结果',
         'share_default' => '我在 {game} 中得到了 {profile}。',
         'copy_link' => '复制链接',

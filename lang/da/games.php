@@ -24,6 +24,7 @@ return [
         'score' => ':score af :max point',
         'matched_crowd' => 'Du var enig med publikum i :matches af :total valg',
         'matched_right' => 'Du havde :matches af :total rigtige',
+        'better_than' => 'Bedre end :percent% af spillerne',
         'share_title' => 'Del dit resultat',
         'share_default' => 'Jeg fik {profile} i {game}.',
         'copy_link' => 'Kopiér link',

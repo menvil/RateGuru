@@ -24,6 +24,7 @@ return [
         'score' => ':score ქულა :max-დან',
         'matched_crowd' => ':total არჩევანიდან :matches-ში საზოგადოებას დაემთხვიეთ',
         'matched_right' => ':total კითხვიდან :matches-ს სწორად უპასუხეთ',
+        'better_than' => 'მოთამაშეთა :percent%-ზე უკეთესი',
         'share_title' => 'გააზიარეთ თქვენი შედეგი',
         'share_default' => 'თამაშში {game} მივიღე {profile}.',
         'copy_link' => 'ბმულის კოპირება',

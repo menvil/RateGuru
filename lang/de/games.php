@@ -24,6 +24,7 @@ return [
         'score' => ':score von :max Punkten',
         'matched_crowd' => 'Du warst dir in :matches von :total Fällen mit der Community einig',
         'matched_right' => 'Du hattest :matches von :total richtig',
+        'better_than' => 'Besser als :percent% der Spieler',
         'share_title' => 'Teile dein Ergebnis',
         'share_default' => 'Mein Ergebnis bei {game}: {profile}.',
         'copy_link' => 'Link kopieren',

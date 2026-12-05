@@ -46,6 +46,15 @@ return [
         'profile' => 'Profil',
         'log_out' => 'Keluar',
     ],
+    'page_titles' => [
+        'about' => 'Tentang Kami',
+        'privacy' => 'Kebijakan Privasi',
+        'cookies' => 'Cookie',
+        'terms' => 'Ketentuan Penggunaan',
+        'guidelines' => 'Pedoman Komunitas',
+        'copyright' => 'Hak Cipta',
+        'contact' => 'Hubungi Kami',
+    ],
     'contact' => [
         'name' => 'Nama',
         'email' => 'Email',

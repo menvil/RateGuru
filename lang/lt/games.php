@@ -24,6 +24,7 @@ return [
         'score' => ':score iš :max taškų',
         'matched_crowd' => 'Sutapimai su dauguma: :matches iš :total',
         'matched_right' => 'Teisingų atsakymų: :matches iš :total',
+        'better_than' => 'Geriau nei :percent% žaidėjų',
         'share_title' => 'Bendrinkite savo rezultatą',
         'share_default' => 'Žaidime {game} gavau {profile}.',
         'copy_link' => 'Kopijuoti nuorodą',

@@ -24,6 +24,7 @@ return [
         'score' => ':score av :max poäng',
         'matched_crowd' => 'Du valde som publiken i :matches av :total val',
         'matched_right' => 'Du hade :matches av :total rätt',
+        'better_than' => 'Bättre än :percent% av spelarna',
         'share_title' => 'Dela ditt resultat',
         'share_default' => 'Jag fick {profile} i {game}.',
         'copy_link' => 'Kopiera länk',

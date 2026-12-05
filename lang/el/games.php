@@ -24,6 +24,7 @@ return [
         'score' => ':score από :max πόντους',
         'matched_crowd' => 'Συμφωνήσατε με το κοινό σε :matches από τις :total επιλογές',
         'matched_right' => 'Βρήκατε σωστά :matches από :total',
+        'better_than' => 'Καλύτερα από το :percent% των παικτών',
         'share_title' => 'Κοινοποιήστε το αποτέλεσμά σας',
         'share_default' => 'Το αποτέλεσμά μου στο {game}: {profile}.',
         'copy_link' => 'Αντιγραφή συνδέσμου',

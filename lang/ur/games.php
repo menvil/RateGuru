@@ -24,6 +24,7 @@ return [
         'score' => ':max میں سے :score پوائنٹس',
         'matched_crowd' => ':total میں سے :matches بار آپ کی پسند اکثریت سے ملی',
         'matched_right' => 'آپ کے :total میں سے :matches جواب درست تھے',
+        'better_than' => ':percent% کھلاڑیوں سے بہتر',
         'share_title' => 'اپنا نتیجہ شیئر کریں',
         'share_default' => '{game} میں میرا نتیجہ: {profile}۔',
         'copy_link' => 'لنک کاپی کریں',

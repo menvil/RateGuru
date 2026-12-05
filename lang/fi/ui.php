@@ -46,6 +46,15 @@ return [
         'profile' => 'Profiili',
         'log_out' => 'Kirjaudu ulos',
     ],
+    'page_titles' => [
+        'about' => 'Tietoa meistä',
+        'privacy' => 'Tietosuojakäytäntö',
+        'cookies' => 'Evästeet',
+        'terms' => 'Käyttöehdot',
+        'guidelines' => 'Yhteisön ohjeet',
+        'copyright' => 'Tekijänoikeus',
+        'contact' => 'Yhteystiedot',
+    ],
     'contact' => [
         'name' => 'Nimi',
         'email' => 'Sähköposti',

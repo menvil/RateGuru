@@ -24,6 +24,7 @@ return [
         'score' => ':score sa :max na puntos',
         'matched_crowd' => 'Kapareho mo ang karamihan sa :matches sa :total na pinili',
         'matched_right' => 'Tama ka sa :matches sa :total',
+        'better_than' => 'Mas magaling kaysa sa :percent% ng mga manlalaro',
         'share_title' => 'Ibahagi ang resulta mo',
         'share_default' => 'Nakuha ko ang {profile} sa {game}.',
         'copy_link' => 'Kopyahin ang link',

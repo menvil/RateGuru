@@ -24,6 +24,7 @@ return [
         'score' => ':score z :max bodů',
         'matched_crowd' => 'Shoda s publikem v :matches z :total voleb',
         'matched_right' => 'Správně: :matches z :total',
+        'better_than' => 'Lepší než :percent% hráčů',
         'share_title' => 'Sdílej svůj výsledek',
         'share_default' => 'Můj výsledek ve hře {game}: {profile}.',
         'copy_link' => 'Kopírovat odkaz',
