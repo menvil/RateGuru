@@ -15560,10 +15560,14 @@ function reportedCallArguments(Closure $failing): array
     return $values;
 }
 
-/** An anonymous visitor's game of this many rounds, each answered with the first picture, played as far as its Full Result step. */
-function playToResult(string $slug, int $rounds = 1): Testable
+/**
+ * An anonymous visitor's game of this many rounds, each answered with the
+ * first picture, played as far as its Full Result step — in the browser the
+ * cookie token names.
+ */
+function playToResult(string $slug, int $rounds = 1, string $browser = 'ssssssssssssssssssssssssssssssssssssssss'): Testable
 {
-    $play = Livewire::withCookie((string) config('games.visitor_cookie.name'), str_repeat('s', 40))
+    $play = Livewire::withCookie((string) config('games.visitor_cookie.name'), $browser)
         ->test(PlayGame::class, ['slug' => $slug])
         ->call('init')->call('continue');
 
@@ -15681,6 +15685,20 @@ function frozenDuelVersion(array $draft, int $number = 1): GameVersion
 function liveDuelGame(array $draft): GameVersion
 {
     return playableVersion($draft, frozenDuelVersion($draft));
+}
+
+/** The version's Duel step, its settings changed as given. */
+function changeDuelSettings(GameVersion $version, array $settings): void
+{
+    $snapshot = $version->read()->toArray();
+
+    foreach ($snapshot['flow']['steps'] as $index => $step) {
+        if ($step['type'] === 'duel') {
+            $snapshot['flow']['steps'][$index] = [...$step, ...$settings];
+        }
+    }
+
+    GameVersion::query()->whereKey($version->id)->toBase()->update(['snapshot' => json_encode($snapshot)]);
 }
 
 /**

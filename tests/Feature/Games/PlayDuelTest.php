@@ -6,7 +6,6 @@ use App\Livewire\Games\PlayGame;
 use App\Models\GameAttempt;
 use App\Models\GameDuel;
 use App\Models\GameEvent;
-use App\Models\GameVersion;
 use App\Models\ProjectSettings;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
@@ -41,20 +40,6 @@ function fightOnPage(Testable $play, int $right, int $rounds = 2): Testable
     }
 
     return $play;
-}
-
-/** The version's Duel step, its settings changed as given. */
-function changeDuelSettings(GameVersion $version, array $settings): void
-{
-    $snapshot = $version->read()->toArray();
-
-    foreach ($snapshot['flow']['steps'] as $index => $step) {
-        if ($step['type'] === 'duel') {
-            $snapshot['flow']['steps'][$index] = [...$step, ...$settings];
-        }
-    }
-
-    GameVersion::query()->whereKey($version->id)->toBase()->update(['snapshot' => json_encode($snapshot)]);
 }
 
 it('offers the Duel on the result and takes the player to its ladder', function () {
