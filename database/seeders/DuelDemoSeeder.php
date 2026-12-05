@@ -32,6 +32,7 @@ use App\Models\GameAttempt;
 use App\Models\GameContentSet;
 use App\Models\GameDuel;
 use App\Models\GameFlow;
+use App\Models\GameVersion;
 use App\Models\Post;
 use App\Models\User;
 use App\Queries\Personas\PersonasQuery;
@@ -44,6 +45,7 @@ use App\Support\Games\Results\ResultProfileCoverage;
 use App\Support\Settings\ProjectSettingsManager;
 use Database\Seeders\Support\DecidedPostPairs;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -141,6 +143,30 @@ class DuelDemoSeeder extends Seeder
             return;
         }
 
+        // All of it or nothing: a run cut short leaves no Duel flow behind to stop the next one.
+        try {
+            $withDuel = DB::transaction(fn (): ?GameVersion => $this->addDuel($admin, $game, $pairs));
+        } finally {
+            // The settings read again as the transaction left them, committed or rolled back.
+            app(ProjectSettingsManager::class)->flush();
+        }
+
+        if ($withDuel === null) {
+            return;
+        }
+
+        $this->command?->info('Trust Your Taste is live at /games/'.GamesDemoSeeder::SLUG." with its Duel: V{$withDuel->number} takes every visitor; the versions before it are the game without the Duel.");
+    }
+
+    /**
+     * The Duel added to the game, its versions published and given the
+     * traffic, the game live, and guests' plays of it — or null, and nothing
+     * changed, where the main set's rounds can't be answered.
+     *
+     * @param  list<array{0: Post, 1: Post}>  $pairs
+     */
+    private function addDuel(User $admin, Game $game, array $pairs): ?GameVersion
+    {
         // The game as its players have it: the newest version's set and flow, or, before any, its first ones.
         $newest = $game->versions()->orderByDesc('number')->first();
         $main = $newest !== null ? GameContentSet::query()->findOrFail($newest->content_set_id) : $game->contentSets()->whereNull('archived_at')->orderBy('id')->firstOrFail();
@@ -152,11 +178,11 @@ class DuelDemoSeeder extends Seeder
         if ($answers === null) {
             $this->command?->warn('A round of the main set isn\'t two of the site\'s posts, so Personas can\'t answer it; no Duel was added.');
 
-            return;
+            return null;
         }
 
         $personas = $this->personas($admin);
-        $onMain = $this->spread(array_slice($personas, 0, self::ON_MAIN));
+        $onMain = $this->spread(array_slice($personas, 0, self::ON_MAIN), $answers === [] ? self::ROUNDS : count($answers));
 
         if ($answers === []) {
             $this->fill($admin, $main, $chunks[0], $onMain);
@@ -201,11 +227,12 @@ class DuelDemoSeeder extends Seeder
         app(ChangeGameStatusAction::class)->handle($admin, $game->fresh(), GameStatus::Live);
         $settings = app(ProjectSettingsManager::class)->lockedRow();
         $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'allow_games' => true]])->save();
+        // The guests' plays below read games switched on.
         app(ProjectSettingsManager::class)->flush();
 
         $this->plays($game->fresh());
 
-        $this->command?->info('Trust Your Taste is live at /games/'.GamesDemoSeeder::SLUG." with its Duel: V{$withDuel->number} takes every visitor; the versions before it are the game without the Duel.");
+        return $withDuel;
     }
 
     /**
@@ -255,17 +282,18 @@ class DuelDemoSeeder extends Seeder
     }
 
     /**
-     * Strengths spread from none right to all right over these Personas.
+     * Strengths spread from none right to all of the set's rounds right over
+     * these Personas.
      *
      * @param  list<User>  $personas
      * @return array<int, int> by Persona id
      */
-    private function spread(array $personas): array
+    private function spread(array $personas, int $rounds): array
     {
         $strengths = [];
 
         foreach ($personas as $index => $persona) {
-            $strengths[(int) $persona->id] = (int) round($index * self::ROUNDS / max(1, count($personas) - 1));
+            $strengths[(int) $persona->id] = (int) round($index * $rounds / max(1, count($personas) - 1));
         }
 
         return $strengths;
@@ -406,8 +434,18 @@ class DuelDemoSeeder extends Seeder
                     continue;
                 }
 
-                app(MoveGameAttemptAction::class)->handle($attempt, $visitor, (string) $attempt->current_step_key, acceptDuel: true);
-                $this->climb($attempt->fresh(), $visitor, $skill);
+                // On step by step, as the page goes, the challenge taken on the result, as far as the Duel.
+                $duelKey = GameFlowRunner::ofType($attempt->version->read()->flowSteps(), GameFlowStepType::Duel)?->key;
+
+                $at = $attempt->current_step_key;
+
+                for ($moves = 0; $duelKey !== null && $at !== null && $at !== $duelKey && $moves < 10; $moves++) {
+                    $at = app(MoveGameAttemptAction::class)->handle($attempt, $visitor, $at, acceptDuel: true);
+                }
+
+                if ($duelKey !== null && $at === $duelKey) {
+                    $this->climb($attempt->fresh(), $visitor, $skill);
+                }
             } catch (CannotPlayGameException) {
                 continue;
             }
