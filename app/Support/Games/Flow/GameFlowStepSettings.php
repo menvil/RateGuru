@@ -6,9 +6,11 @@ use App\Enums\GameAdvanceMode;
 use App\Enums\GameDuelGate;
 use App\Enums\GameDuelGateMode;
 use App\Enums\GameFlowStepType;
+use App\Enums\GameGuestResult;
 use App\Enums\GameOnward;
 use App\Enums\GamePageDestination;
 use App\Enums\GamePostTarget;
+use App\Enums\GameResultOffer;
 use App\Enums\GameSignupMode;
 
 /**
@@ -57,6 +59,8 @@ final class GameFlowStepSettings
                 'advance' => (GameAdvanceMode::tryFrom((string) $value) ?? GameAdvanceMode::Auto)->value,
                 'advance_seconds' => self::advanceSeconds($value),
                 'signup' => (GameSignupMode::tryFrom((string) $value) ?? GameSignupMode::Inline)->value,
+                'guest_result' => (GameGuestResult::tryFrom((string) $value) ?? GameGuestResult::Shown)->value,
+                'offer_order' => self::offerOrder($value),
                 'next_game_id', 'post_id' => is_numeric($value) && (int) $value > 0 ? (int) $value : null,
                 'onward' => (GameOnward::tryFrom((string) $value) ?? GameOnward::Next)->value,
                 'post_target' => (GamePostTarget::tryFrom((string) $value) ?? GamePostTarget::LastPick)->value,
@@ -79,6 +83,26 @@ final class GameFlowStepSettings
         }
 
         return $settings;
+    }
+
+    /**
+     * The order of what a hidden result offers a guest: each offer once, as
+     * written, then any left out in their own order — so every offer always
+     * has a place, whichever are switched on.
+     */
+    private static function offerOrder(mixed $value): string
+    {
+        $order = [];
+
+        foreach (explode(',', is_string($value) ? $value : '') as $offer) {
+            $offer = GameResultOffer::tryFrom(trim($offer));
+
+            if ($offer !== null && ! in_array($offer->value, $order, true)) {
+                $order[] = $offer->value;
+            }
+        }
+
+        return implode(',', [...$order, ...array_diff(GameResultOffer::values(), $order)]);
     }
 
     /** Rating group keys, as a comma-separated list: at most eight, each a key as groups have them. */

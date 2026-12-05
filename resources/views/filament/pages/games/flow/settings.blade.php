@@ -22,6 +22,8 @@
         'result_preview' => [
             'title' => 'Shown while Show partial score is on. '.$placeholders['result_preview'],
             'body' => 'Under the headline while Show partial score is on. While it’s off, it takes the headline’s place, large and on one line: the longer it is, the smaller it gets.',
+            'notice' => 'Above Google, Facebook and email. Left empty, players read “'.__('games.play.result_signup_prompt', [], 'en').'” in their language.',
+            'secondary_label' => 'Opens the result without an account. Left empty, players read “'.__('games.play.result_not_now', [], 'en').'” in their language.',
         ],
         'share' => ['title' => $placeholders['share'], 'body' => $placeholders['share']],
     ];
@@ -116,7 +118,13 @@
                     <p class="rg-admin-games__note">The rounds come from the content set the version is published with.</p>
                     @break
                 @case('result_preview')
+                    @php($asksSignup = (bool) ($step['settings']['ask_signup'] ?? false))
                     <x-admin.ui.switch label="Show partial score" id="rg-admin-step-partial" :checked="(bool) ($step['settings']['show_partial'] ?? true)" on-hint="The headline shows the player’s numbers." off-hint="The teaser takes the headline’s place, on one line; the numbers wait for the result." wire:model.live="{{ $path }}.settings.show_partial" />
+                    <x-admin.ui.switch label="Sign-up before the result" id="rg-admin-step-ask-signup" :checked="$asksSignup" on-hint="Under the lock, anonymous visitors see Google, Facebook and Continue with email. Logged-in players skip this step and see the result." off-hint="The button opens the result." wire:model.live="{{ $path }}.settings.ask_signup" data-testid="game-flow-preview-signup" />
+                    @if ($asksSignup)
+                        <x-admin.ui.switch label="Not now link" id="rg-admin-step-not-now" :checked="(bool) ($step['settings']['not_now'] ?? true)" on-hint="Under the sign-up, “Not now — show my result” opens the result without an account." off-hint="No Not now: the result waits for an account. Visitors can still leave." wire:model.live="{{ $path }}.settings.not_now" data-testid="game-flow-preview-not-now" />
+                    @endif
+                    @include('filament.pages.games.flow.texts', ['columns' => $asksSignup ? ['title', 'body', 'notice', ...((bool) ($step['settings']['not_now'] ?? true) ? ['secondary_label'] : [])] : ['title', 'body', 'button_label']])
                     @break
                 @case('email_capture')
                     <x-admin.ui.switch label="Required to continue" id="rg-admin-step-required" :checked="(bool) ($step['settings']['required'] ?? false)" on-hint="The result waits for an email. Visitors can still leave." off-hint="Visitors can skip it." wire:model.live="{{ $path }}.settings.required" />
@@ -126,9 +134,24 @@
                     @break
                 @case('full_result')
                     @php($onward = $step['settings']['onward'] ?? 'next')
+                    {{-- A hidden result offering a post or the feed holds which one under that offer; Way on uses the same. --}}
+                    @php($hidden = ($step['settings']['guest_result'] ?? 'shown') === 'hidden')
+                    @php($postOffered = $hidden && (bool) ($step['settings']['offer_post'] ?? false))
+                    @php($feedOffered = $hidden && (bool) ($step['settings']['offer_feed'] ?? false))
                     <x-admin.ui.switch label="Show score" id="rg-admin-step-score" :checked="(bool) ($step['settings']['show_score'] ?? true)" wire:model.live="{{ $path }}.settings.show_score" />
                     <x-admin.ui.switch label="Show profile" id="rg-admin-step-profile" :checked="(bool) ($step['settings']['show_profile'] ?? true)" wire:model.live="{{ $path }}.settings.show_profile" />
                     <x-admin.ui.switch label="Share buttons" id="rg-admin-step-share" :checked="(bool) ($step['settings']['share_enabled'] ?? true)" on-hint="A row of ways to share the result, whichever way on." wire:model.live="{{ $path }}.settings.share_enabled" />
+                    @include('filament.pages.games.flow.choice', [
+                        'label' => 'Result for anonymous visitors',
+                        'options' => ['shown' => 'Shown, with sign-up beside it', 'hidden' => 'Hidden until they sign up'],
+                        'value' => $step['settings']['guest_result'] ?? 'shown',
+                        'model' => $path.'.settings.guest_result',
+                        'note' => 'Hidden: a lock in the card’s place, Google, Facebook and Continue with email under it, and what you offer meanwhile. Signing up opens the card in place, their name on it. Logged-in players always see their result.',
+                        'testid' => 'game-flow-guest-result',
+                    ])
+                    @if ($hidden)
+                        @include('filament.pages.games.flow.hidden-result')
+                    @endif
                     @include('filament.pages.games.flow.choice', [
                         'label' => 'Way on',
                         'options' => ['next' => 'Sign-up and sharing, then the next step', 'post' => 'Go to a post — one you link to, or one from the game', 'feed' => 'Go to the feed', 'page' => 'Go to a page — a category, a tag, a page of this site or another site'],
@@ -138,14 +161,22 @@
                         'testid' => 'game-flow-way-on',
                     ])
                     @if ($onward === 'post')
-                        @include('filament.pages.games.flow.post-settings')
+                        @if ($postOffered)
+                            <p class="rg-admin-games__note" data-testid="game-flow-way-on-offered">The post and what is asked there are set under Rate a post, above.</p>
+                        @else
+                            @include('filament.pages.games.flow.post-settings')
+                        @endif
                         @include('filament.pages.games.flow.texts', ['columns' => ['secondary_label', 'notice', 'button_label']])
                         @include('filament.pages.games.flow.auto-open', ['hint' => 'The prompt shows for 3 seconds, then the post opens. Players can still tap the button sooner.'])
                     @elseif ($onward === 'page')
                         @include('filament.pages.games.flow.page-settings')
                         @include('filament.pages.games.flow.texts', ['columns' => ['secondary_label', 'notice', 'button_label']])
                     @elseif ($onward === 'feed')
-                        @include('filament.pages.games.flow.choice', ['label' => 'Which feed', 'options' => $feedSorts, 'value' => $step['settings']['feed_sort'] ?? '', 'model' => $path.'.settings.feed_sort'])
+                        @if ($feedOffered)
+                            <p class="rg-admin-games__note" data-testid="game-flow-way-on-offered">Which feed is set under Go to the feed, above.</p>
+                        @else
+                            @include('filament.pages.games.flow.choice', ['label' => 'Which feed', 'options' => $feedSorts, 'value' => $step['settings']['feed_sort'] ?? '', 'model' => $path.'.settings.feed_sort'])
+                        @endif
                         @include('filament.pages.games.flow.texts', ['columns' => ['secondary_label', 'notice', 'button_label']])
                         <p class="rg-admin-games__note">Three votes in the feed within 30 minutes count as Voted in the feed.</p>
                     @else
@@ -198,7 +229,7 @@
                     @break
             @endswitch
 
-            @unless (in_array($stepType->value, ['full_result', 'feed', 'go_to_post', 'go_to_page', 'duel'], true))
+            @unless (in_array($stepType->value, ['result_preview', 'full_result', 'feed', 'go_to_post', 'go_to_page', 'duel'], true))
                 @include('filament.pages.games.flow.texts', ['columns' => array_keys($stepTexts)])
             @endunless
 

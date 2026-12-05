@@ -6,6 +6,7 @@ use App\Enums\GameAnswerOutcome;
 use App\Enums\GameAttemptStatus;
 use App\Enums\GameFlowStepType;
 use App\Enums\GamePageDestination;
+use App\Enums\GameResultOffer;
 use App\Enums\GameRoundMode;
 use App\Enums\GameStatus;
 use App\Enums\ImageOrientation;
@@ -76,8 +77,9 @@ final readonly class GamePlayView
      * @param  array<string, mixed>|null  $reveal
      * @param  ImageOrientation|null  $shape  every pair's frames in one shape, for a preview of how pictures of that shape sit
      * @param  array<string, array{src: string, width: int|null, height: int|null}>  $pictures  pictures a preview shows in options' places, by "round index:option position" — chosen in the editor, not stored yet
+     * @param  bool  $revealed  a preview's guest chose to see a result its Full Result hides (a play's attempt keeps that itself)
      */
-    public static function of(Game $game, int $versionId, GameVersionSnapshot $snapshot, string $stepKey, ?GameAttempt $attempt, ?array $reveal, GameVisitor $visitor, string $locale, ?Game $nextGame, bool $hasNext, bool $preview = false, ?ImageOrientation $shape = null, array $pictures = [], ?int $gateAfter = null): self
+    public static function of(Game $game, int $versionId, GameVersionSnapshot $snapshot, string $stepKey, ?GameAttempt $attempt, ?array $reveal, GameVisitor $visitor, string $locale, ?Game $nextGame, bool $hasNext, bool $preview = false, ?ImageOrientation $shape = null, array $pictures = [], ?int $gateAfter = null, bool $revealed = false): self
     {
         $title = $snapshot->title->in($locale);
         $gameData = self::gameData($game, $versionId, $snapshot, $locale);
@@ -111,7 +113,20 @@ final readonly class GamePlayView
             $result['betterThan'] = $betterThan();
         }
 
-        $shown = self::texts($step, $locale, $result, $title);
+        // Kept from a guest, the result is drawn nowhere from its Full Result on, nor named in any text: the numbers alone stay.
+        $kept = self::resultKept($snapshot, $step, $visitor, $attempt, $revealed);
+        $shown = self::texts($step, $locale, $kept && $result !== null ? [...$result, 'profile' => null] : $result, $title);
+        $signup = self::signup($game, $step, $visitor, $snapshot);
+        $duel = self::duel($game, $versionId, $snapshot, $step, $attempt, $visitor, $locale, $reveal, $gateAfter, $preview, $betterThan);
+        $canReplay = $preview || $game->status === GameStatus::Live;
+        // A guest who has not chosen to see it meets the lock: the result itself is not drawn.
+        $locked = $kept && $step->type === GameFlowStepType::FullResult && $step->draft()->hidesResult()
+            ? self::locked($game, $step, $shown, $snapshot, $attempt, $visitor, $preview, $result, $duel, $canReplay)
+            : null;
+
+        if ($locked !== null && $signup !== null) {
+            $signup['folded'] = true;
+        }
 
         return new self('step', $title, [
             'game' => $gameData,
@@ -121,15 +136,16 @@ final readonly class GamePlayView
             'shown' => $shown,
             'settings' => $step->settings,
             'round' => $step->type === GameFlowStepType::Game ? self::round($snapshot, $attempt, $reveal, $locale, $shape, $pictures) : null,
-            'result' => $result,
-            'signup' => self::signup($game, $step, $visitor, $snapshot),
-            'duel' => self::duel($game, $versionId, $snapshot, $step, $attempt, $visitor, $locale, $reveal, $gateAfter, $preview, $betterThan),
+            'result' => $kept ? null : $result,
+            'locked' => $locked,
+            'signup' => $signup,
+            'duel' => $duel,
             'onward' => self::onward($game, $step, $shown, $snapshot, $attempt, $visitor, $preview),
             'preview' => $preview,
             'authenticated' => ! $visitor->isAnonymous(),
             // The other game's own title, as it stands, in the player's language where it is translated.
             'nextGame' => $nextGame === null ? null : ['title' => TranslatableField::resolve($nextGame->title_translations, (string) $nextGame->title, $locale), 'slug' => $nextGame->slug],
-            'canReplay' => $preview || $game->status === GameStatus::Live,
+            'canReplay' => $canReplay,
             'stepKey' => $step->key,
             'hasNext' => $hasNext,
         ]);
@@ -148,10 +164,17 @@ final readonly class GamePlayView
      * @param  array<string, StepText>  $texts  the step's texts in the visitor's language, the player's numbers put in
      * @return array{kind: string, title: StepText, text: StepText, button: StepText, post: array{title: string, image: ResponsiveImage|null, author: string|null, votes: int|null, likes: int|null, comments: int|null}|null, autoOpen: bool, newTab: bool, href: string|null}|null
      */
-    private static function onward(Game $game, SnapshotStep $step, array $texts, GameVersionSnapshot $snapshot, ?GameAttempt $attempt, GameVisitor $visitor, bool $preview): ?array
+    private static function onward(Game $game, SnapshotStep $step, array $texts, GameVersionSnapshot $snapshot, ?GameAttempt $attempt, GameVisitor $visitor, bool $preview, ?string $offered = null): ?array
     {
         $draft = $step->draft();
-        $kind = match (true) {
+
+        // A post a hidden result offers a guest is drawn as the way on to a post is, and never opens by itself;
+        // in the site's own words unless the step's way on is that post, whose words it then has.
+        if ($offered !== null && $draft->onward()->value !== $offered) {
+            $texts = [];
+        }
+
+        $kind = $offered ?? match (true) {
             $draft->sendsToPage() => 'page',
             $draft->sendsToPost() => 'post',
             $draft->sendsToFeed() => 'feed',
@@ -203,23 +226,82 @@ final readonly class GamePlayView
             'text' => $body,
             'button' => $button,
             'post' => $post,
-            'autoOpen' => $kind === 'post' && $post !== null && ! $preview && (bool) $draft->setting('auto_open') && $attempt?->onward_at === null,
+            'autoOpen' => $offered === null && $kind === 'post' && $post !== null && ! $preview && (bool) $draft->setting('auto_open') && $attempt?->onward_at === null,
             'newTab' => $newTab,
             'href' => $newTab ? app(GameOnwardQuery::class)->externalAddress((string) $draft->setting('url'), $game, $attempt) : null,
         ];
     }
 
     /**
+     * Whether the result is kept from this visitor on this step: a guest who
+     * has not chosen to see it, on or after a Full Result that hides it.
+     */
+    private static function resultKept(GameVersionSnapshot $snapshot, SnapshotStep $step, GameVisitor $visitor, ?GameAttempt $attempt, bool $revealed): bool
+    {
+        if (! $visitor->isAnonymous() || $revealed || $attempt?->result_revealed_at !== null) {
+            return false;
+        }
+
+        return GameFlowRunner::hiddenResultAt($snapshot->flowSteps(), $step->key) !== null;
+    }
+
+    /**
+     * A Full Result that keeps the result from a guest until they sign up: the
+     * headline — the player's numbers, or the step's line without them — the
+     * prompt over the sign-up, then what the step offers them meanwhile under
+     * its "Not now?", in its order and only what can be offered here (the
+     * Duel's challenge when a Duel follows, a post when there is one, a replay
+     * while the game is live), and the result without an account when the
+     * step lets them have it.
+     *
+     * @param  array<string, StepText>  $texts
+     * @param  array<string, mixed>|null  $result
+     * @param  array<string, mixed>|null  $duel
+     * @return array{headline: StepText, prompt: StepText, more: StepText, offers: list<array{kind: string, onward?: array<string, mixed>|null, button?: StepText}>, notNow: StepText|null}
+     */
+    private static function locked(Game $game, SnapshotStep $step, array $texts, GameVersionSnapshot $snapshot, ?GameAttempt $attempt, GameVisitor $visitor, bool $preview, ?array $result, ?array $duel, bool $canReplay): array
+    {
+        $draft = $step->draft();
+        $text = fn (string $key, string|HtmlString $fallback): StepText => isset($texts[$key]) && ! $texts[$key]->isEmpty() ? $texts[$key] : StepText::own($fallback);
+        $numbers = ['matches' => $result['matches'] ?? 0, 'total' => $result['scored'] ?? 0];
+        $headline = (bool) $draft->setting('show_score') && $result !== null
+            ? StepText::own(__($result['byCrowd'] ? 'games.play.matched_crowd' : 'games.play.matched_right', $numbers))
+            : $text('locked_title', __('games.play.locked_ready'));
+        $offers = [];
+
+        foreach ($draft->offers() as $offer) {
+            $offers[] = match ($offer) {
+                GameResultOffer::Duel => $duel !== null ? ['kind' => 'duel'] : null,
+                GameResultOffer::Post => ($onward = self::onward($game, $step, $texts, $snapshot, $attempt, $visitor, $preview, 'post'))['post'] !== null
+                    ? ['kind' => 'post', 'onward' => $onward]
+                    : null,
+                GameResultOffer::Feed => ['kind' => 'feed', 'button' => StepText::own(IsolatedTranslation::line('games.play.onward_feed_button', ['site' => app(ProjectSettingsManager::class)->current()->siteName()]))],
+                GameResultOffer::Replay => $canReplay ? ['kind' => 'replay'] : null,
+            };
+        }
+
+        return [
+            'headline' => $headline,
+            'prompt' => $text('locked_prompt', __('games.play.result_signup_prompt')),
+            'more' => $text('locked_more', __('games.play.locked_more')),
+            'offers' => array_values(array_filter($offers)),
+            'notNow' => $draft->offersResult() ? StepText::own(__('games.play.result_not_now')) : null,
+        ];
+    }
+
+    /**
      * The sign-up set into a step for an anonymous visitor — the Registration
-     * step's own, or Full Result's while it asks for sign-up there: the page a
-     * registration comes back to, and the providers the site signs people up
-     * with right now.
+     * step's own, Full Result's while it asks for sign-up there, or Result
+     * Preview's while it asks before the result: the page a registration
+     * comes back to, and the providers the site signs people up with right now.
      *
      * A version with a Duel asks on its result as the Duel asks on its
      * screens, with the save block (DuelSaveBlock; `screen` names where it
      * stands), and only while the Duel's save reminder includes the result.
+     * Result Preview draws it as short (`folded`): the providers, then
+     * Continue with email, which opens the email form in place.
      *
-     * @return array{returnTo: string, providers: list<SocialProvider>, screen: string|null}|null
+     * @return array{returnTo: string, providers: list<SocialProvider>, screen: string|null, folded: bool}|null
      */
     private static function signup(Game $game, SnapshotStep $step, GameVisitor $visitor, GameVersionSnapshot $snapshot): ?array
     {
@@ -235,6 +317,7 @@ final readonly class GamePlayView
             'returnTo' => route('games.play', ['slug' => $game->slug], absolute: false),
             'providers' => app(SocialProviderAvailability::class)->available(),
             'screen' => DuelSaveBlock::screenOf($draft, $steps),
+            'folded' => $draft->type === GameFlowStepType::ResultPreview,
         ];
     }
 

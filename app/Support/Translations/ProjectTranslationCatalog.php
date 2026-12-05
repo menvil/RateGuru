@@ -129,6 +129,9 @@ final class ProjectTranslationCatalog
             'gate_skip' => [60, false],
             'champion_title' => [120, false],
             'champion_text' => [300, true],
+            'locked_title' => [160, false],
+            'locked_prompt' => [160, false],
+            'locked_more' => [60, false],
         ],
     ];
 

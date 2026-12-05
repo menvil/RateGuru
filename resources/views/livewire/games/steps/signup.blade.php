@@ -15,7 +15,9 @@
     The save block — on the result of a version with a Duel, and on the
     Duel's own screens — is the same sign-up drawn shorter: the providers and
     an Email button, which opens the email form in place. Its clicks count the
-    screen it stands on (signup.screen) along with the way chosen.
+    screen it stands on (signup.screen) along with the way chosen. Result
+    Preview, asking before the result, draws it as short (signup.folded), its
+    button reading Continue with email; it counts no screen.
 --}}
 @use('App\Enums\AuthModalMode')
 @use('App\Support\Auth\AuthSurfaceContext')
@@ -30,10 +32,11 @@
     $bag = $failed ? $errors->getBag(AuthSurfaceContext::ERROR_BAG) : new MessageBag;
     $step = $failed && ! $bag->has('email') ? 'details' : 'email';
     $screen = $signup['screen'] ?? null;
-    $compact = $screen !== null;
+    $folded = (bool) ($signup['folded'] ?? false);
+    $compact = $screen !== null || $folded;
     // The save block opens the email form on its Email button; a failed sign-up comes back with it open.
     $mail = ! $compact || $failed;
-    $counted = $compact ? ', '.Js::from($screen) : '';
+    $counted = $screen !== null ? ', '.Js::from($screen) : '';
     $origin = [
         AuthSurfaceContext::SURFACE_FIELD => AuthSurfaceContext::EMBEDDED,
         AuthSurfaceContext::MODE_FIELD => AuthModalMode::Register->value,
@@ -50,7 +53,7 @@
     $onEmail = 'mail = true; $nextTick(() => $refs.email.focus())';
 @endphp
 <form method="POST" action="{{ route('register') }}" @class(['rg-game__signup', 'rg-game__signup--plain' => ! $intro]) data-testid="game-signup"
-    @if ($compact) data-signup-screen="{{ $screen }}" @endif
+    @if ($screen !== null) data-signup-screen="{{ $screen }}" @endif
     wire:ignore wire:key="game-signup-{{ $stepKey }}"
     x-data="{ step: @js($step), email: @js($failed ? (string) old('email', '') : ''), password: '', shown: false, mail: @js($mail) }"
     x-bind:data-signup-step="step"
@@ -82,11 +85,11 @@
             {{-- The third way beside the providers; the email form opens under it, in place. --}}
             <button type="button" class="rg-game__button rg-game__button--wide" x-show="! mail" @style(['display: none' => $mail]) x-on:click="{{ $onEmail }}" data-testid="game-signup-email-open">
                 <x-ui.icon name="mail" class="size-4" />
-                {{ __('auth.fields.email') }}
+                {{ $folded ? __('games.play.continue_with_email') : __('auth.fields.email') }}
             </button>
         @endif
         @if ($signup['providers'] !== [])
-            <x-auth.social-age-terms class="rg-game__consent-text" link-class="rg-game__link" testid="game-signup-social-age-terms" />
+            <x-auth.social-age-terms class="rg-game__consent-text rg-game__signup-terms" link-class="rg-game__link" testid="game-signup-social-age-terms" />
             @unless ($compact)
                 <p class="rg-game__signup-or" aria-hidden="true" data-testid="game-signup-divider">{{ __('auth.divider') }}</p>
             @endunless

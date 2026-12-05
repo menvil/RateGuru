@@ -1,3 +1,7 @@
+@if ($data['locked'] !== null)
+    {{-- The result kept from a guest until they sign up: the lock, the sign-up, and what else is offered. --}}
+    @include('livewire.games.steps.locked-result')
+@else
 @php
     /*
      * Full Result: the profile's description large above the card that goes
@@ -89,3 +93,4 @@
         @endif
     </div>
 </section>
+@endif
