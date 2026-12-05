@@ -2,8 +2,10 @@
 
 use App\Actions\Games\CreateGameAction;
 use App\Data\Games\GameGeneralData;
+use App\Enums\GameEventType;
 use App\Models\Game;
 use App\Models\GameDuel;
+use App\Models\GameEvent;
 use App\Models\GameRoundPersonaPick;
 use App\Models\ProjectSettings;
 use App\Models\User;
@@ -47,7 +49,10 @@ it('adds a Duel to the demo game, made first, with its Personas and guests\' pla
         ->and($versions[1]->read()->personas)->toHaveCount(30)
         ->and(User::query()->where('role', 'persona')->count())->toBe(40)
         ->and(GameRoundPersonaPick::query()->count())->toBeGreaterThan(0)
-        ->and(GameDuel::query()->count())->toBeGreaterThan(0);
+        ->and(GameDuel::query()->count())->toBeGreaterThan(0)
+        // Every guest who said Not now to the gate was shown it first, as on the game page.
+        ->and(GameEvent::query()->where('type', GameEventType::GateViewed)->distinct()->count('attempt_id'))
+        ->toBeGreaterThanOrEqual(GameEvent::query()->where('type', GameEventType::GateDismissed)->distinct()->count('attempt_id'));
 
     // A second run changes nothing.
     $this->seed(DuelDemoSeeder::class);

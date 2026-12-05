@@ -95,7 +95,8 @@ It then:
 - gives that version all the traffic;
 - makes the game live and switches games on;
 - plays sixty guests through it with the game's own actions, so its
-  Analytics shows the ladder.
+  Analytics shows the ladder. A guest who reaches the gate is shown it
+  first, as on the game page; one in four leaves there.
 
 Play it at `/games/trust-your-taste`. It runs once: when the game already has
 its "With a Duel" flow, it changes nothing.

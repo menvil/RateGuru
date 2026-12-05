@@ -10,6 +10,7 @@ use App\Actions\Games\MoveGameAttemptAction;
 use App\Actions\Games\PublishGameVersionAction;
 use App\Actions\Games\RecordDuelAnswerAction;
 use App\Actions\Games\RecordGameAnswerAction;
+use App\Actions\Games\RecordGameInteractionAction;
 use App\Actions\Games\SaveContentSetAction;
 use App\Actions\Games\SaveGameFlowAction;
 use App\Actions\Games\StartDuelAction;
@@ -20,6 +21,7 @@ use App\Data\Games\GameFlowDraft;
 use App\Data\Personas\PersonaData;
 use App\Enums\GameAudience;
 use App\Enums\GameDuelPhase;
+use App\Enums\GameEventType;
 use App\Enums\GameFlowStepType;
 use App\Enums\GameOptionSource;
 use App\Enums\GameRoundMode;
@@ -61,8 +63,8 @@ use Illuminate\Support\Str;
  *   without it (published first when there is none); the game live and
  *   games switched on;
  * - sixty guests' plays of the version with the Duel through the game's own
- *   actions — some passing the Duel by, some losing, some beating the boss —
- *   for its Analytics.
+ *   actions — some passing the Duel by, some losing, some leaving at the
+ *   gate, some beating the boss — for its Analytics.
  *
  * Its pairs need posts the crowd has decided between, twenty-five pairs of
  * them, so run the large dataset and the demo accounts first:
@@ -412,7 +414,7 @@ class DuelDemoSeeder extends Seeder
         }
     }
 
-    /** Fights up the ladder until the boss falls or a loss ends it, a rematch first when there is one. */
+    /** Fights up the ladder until the boss falls, a loss ends it or the guest leaves at the gate, a rematch first when there is one. */
     private function climb(GameAttempt $attempt, GameVisitor $visitor, int $skill): void
     {
         $snapshot = $attempt->version->read();
@@ -428,6 +430,15 @@ class DuelDemoSeeder extends Seeder
 
             if ($state->phase === GameDuelPhase::Champion || ($state->phase === GameDuelPhase::Lost && ! $rematch)) {
                 return;
+            }
+
+            if ($state->gated && ! $rematch) {
+                // As the game page does: the gate shown first; one guest in four leaves there, the rest say Not now.
+                app(RecordGameInteractionAction::class)->handle(GameEventType::GateViewed, $attempt->game, $visitor, $attempt, (int) $attempt->version_id);
+
+                if (random_int(1, 4) === 1) {
+                    return;
+                }
             }
 
             $duel = app(StartDuelAction::class)->handle($attempt, $visitor, $rematch);
