@@ -41,6 +41,20 @@ return [
 
     'divider' => 'eller',
 
+    'email_first' => [
+
+        'continue' => 'Fortsett',
+
+        'change' => 'Endre',
+
+        'signs_in_with' => 'Denne e-postadressen logger inn med :provider.',
+
+        'failed' => 'Vi kunne ikke sjekke denne e-postadressen. Prøv igjen.',
+
+        'too_many' => 'For mange forsøk. Vent ett minutt og prøv igjen.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Tilbakestill passord',
         'intro' => 'Glemt passordet? Ikke noe problem. Oppgi e-postadressen din, så sender vi deg en lenke der du kan velge et nytt passord.',

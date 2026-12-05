@@ -138,6 +138,30 @@ it('shows where an exit step leads on its card, after its button', function () {
     expect(collect($page->viewData('cards'))->firstWhere('label', 'Go to Feed')['summary'])->toBe('Go to the feed → top');
 });
 
+it('asks for sign-up before the result on Result Preview, its texts following the choice, and saves it', function () {
+    $page = Livewire::test(EditGameFlow::class, ['record' => $this->draft['game']->id])
+        ->call('insertStep', 'result_preview')
+        ->assertSet('steps.2.type', 'result_preview')
+        ->assertSee('Sign-up before the result')
+        ->assertSeeInOrder(['Headline', 'Teaser message', 'Continue button'])
+        ->assertDontSee('Not now link')
+        ->assertDontSee('Sign-up prompt')
+        ->set('steps.2.settings.ask_signup', true)
+        ->assertSeeInOrder(['Not now link', 'Headline', 'Teaser message', 'Sign-up prompt', 'Not now link'])
+        ->assertSee('Left empty, players read “Not now — show my result” in their language.')
+        ->assertDontSee('Continue button')
+        ->set('steps.2.settings.not_now', false)
+        ->assertSee('No Not now: the result waits for an account.')
+        ->assertDontSeeHtml('id="rg-admin-step-secondary_label"');
+
+    expect(collect($page->viewData('cards'))->firstWhere('label', 'Result Preview')['summary'])->toBe('Sign-up before the result · no Not now');
+
+    $page->call('save')->assertDispatched('rg-admin-toast', message: 'Flow saved', tone: 'success');
+
+    expect(GameFlowStep::query()->where('flow_id', $this->draft['flow']->id)->where('type', 'result_preview')->sole()->settings)
+        ->toMatchArray(['ask_signup' => true, 'not_now' => false]);
+});
+
 it('lists the flow\'s problems as it stands, and keeps the game', function () {
     Livewire::test(EditGameFlow::class, ['record' => $this->draft['game']->id])
         ->call('removeStep', 2)

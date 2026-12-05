@@ -234,9 +234,10 @@ for. The snapshot always carries the goal in force, and so does
 next version published.
 
 `FlowGoalRules::stepFor()` names the step that reaches a goal. An account is
-reached where the flow asks for one — Registration, or sign-up on Full Result —
-or on the site after a step that sends the visitor there, where voting or
-commenting asks for an account. `GameFlowValidator` refuses a goal the flow
+reached where the flow asks for one — first a Result Preview asking before the
+result, then Registration, or sign-up on Full Result — or on the site after a
+step that sends the visitor there, where voting or commenting asks for an
+account. `GameFlowValidator` refuses a goal the flow
 cannot reach (“The goal “…” needs …”), and the editor offers the step that
 would.
 
@@ -403,10 +404,24 @@ pages say so.
 
 Full Result can carry the sign-up itself for an anonymous visitor: the email
 first, or a provider, or logging in instead; then a name and one password,
-shown on request and sent as its own confirmation. It is the site's own
+shown on request and sent as its own confirmation. The email is asked about
+first, as on the site's sign-in screen (`POST /sign-in/email`): an address
+with an account and a password goes on to that password instead, posted to
+`POST /login` with the same `embedded` surface and back to the game, and an
+account made through Google or Facebook to that provider, or the way to set
+a password. It is the site's own
 registration — `POST /register` with the `embedded` surface of
 `AuthSurfaceContext`, which comes back to the game like the modal does but
 with the modal shut and a failure's errors in the form on the page.
+
+Result Preview can carry the same sign-up before the result (`ask_signup`),
+drawn short — Google, Facebook, then Continue with email opening the form in
+place — under a prompt, with Not now to the result while the step offers it
+(`not_now`). `GameFlowRunner` skips such a preview for a signed-in visitor, so a
+guest who signs up or in on it comes back to the page past it, on the result;
+`MoveGameAttemptAction` lets no anonymous visitor past one without it
+(`account_needed`). It holds the flow, not the result: the result's own page
+(`/games/{slug}/r/{attempt}`) is as it always was.
 
 Signing up or signing in claims the guest's attempts of the last day
 (`Registered` and `Login` listeners, `ClaimGuestGameAttemptsAction`): under a
@@ -467,7 +482,7 @@ whose result it is — for a provider only once the provider's address has been
 built, for a copied link only once the clipboard took it (where it refuses,
 the page shows the link to copy by hand); `registration_cta_clicked` names
 how signing up began: `email` or a provider on the sign-up set into Full
-Result, or `register` / `login` for the site's dialog; `exit` names where the
+Result or Result Preview, or `register` / `login` for the site's dialog; `exit` names where the
 visitor was actually sent.
 
 A version with a Duel asks a guest for an account on its result as it will

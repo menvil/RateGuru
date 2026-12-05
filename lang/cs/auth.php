@@ -41,6 +41,20 @@ return [
 
     'divider' => 'nebo',
 
+    'email_first' => [
+
+        'continue' => 'Pokračovat',
+
+        'change' => 'Změnit',
+
+        'signs_in_with' => 'Tento e-mail se přihlašuje přes :provider.',
+
+        'failed' => 'Tento e-mail se nepodařilo ověřit. Zkus to znovu.',
+
+        'too_many' => 'Příliš mnoho pokusů. Počkej minutu a zkus to znovu.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Obnovení hesla',
         'intro' => 'Zapomenuté heslo? Žádný problém. Zadej svou e-mailovou adresu a pošleme ti odkaz pro obnovení hesla, pomocí kterého si nastavíš nové.',

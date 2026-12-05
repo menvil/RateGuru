@@ -2,13 +2,15 @@
 
 namespace App\Support\Games\Flow;
 
+use App\Enums\GameAudience;
 use App\Enums\GameFlowStepType;
 
 /**
  * Which steps of a flow a visitor sees, and in what order. A step is skipped
  * when its audience is not theirs; an Email Capture when their email is known
- * and the step skips known emails; a Next Game step when its game is not live,
- * or gives the visitor's audience no version.
+ * and the step skips known emails; a Result Preview asking for an account
+ * when they have one — the result is theirs at once; a Next Game step when
+ * its game is not live, or gives the visitor's audience no version.
  * A skipped step is passed over, never shown empty.
  */
 final class GameFlowRunner
@@ -30,6 +32,7 @@ final class GameFlowRunner
 
         return match ($step->type) {
             GameFlowStepType::EmailCapture => ! ($visitor->emailKnown && (bool) $step->setting('skip_known')),
+            GameFlowStepType::ResultPreview => ! ($visitor->audience === GameAudience::Authenticated && $step->asksForAccount()),
             GameFlowStepType::NextGame => $visitor->nextGameAvailable,
             default => true,
         };

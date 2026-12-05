@@ -4,10 +4,13 @@
 
         $dispatch('open-auth-modal', { mode: 'login' | 'register' | 'forgot-password' })
 
-    and knows nothing else about it. Login, registration and the reset-link
-    request are states of this dialog, switched by its own links — not tabs,
-    and not a second dialog. /login, /register and /forgot-password stay the
-    no-JavaScript fallback.
+    and knows nothing else about it. Login and registration are one screen
+    of this dialog — the email first, then what it needs (x-auth.email-first)
+    — named by the state it is in: Log in, or Create account once the email
+    turns out to have no account. The reset-link request is its other screen,
+    switched to by its own links — not tabs, and not a second dialog. /login,
+    /register and /forgot-password are the same screens on a page of their
+    own.
 --}}
 @use('App\Enums\AuthModalMode')
 @use('App\Support\Auth\AuthModalState')
@@ -35,6 +38,7 @@
 <div
     x-data="rgAuthModal({ open: @js($state->open), mode: @js($state->mode->value) })"
     x-on:open-auth-modal.window="show($event.detail)"
+    x-on:auth-email-step="stepped($event.detail.step)"
     data-auth-modal
     data-auth-modal-open="{{ $state->open ? 'true' : 'false' }}"
     data-auth-modal-mode="{{ $state->mode->value }}"
@@ -51,22 +55,36 @@
             @endforeach
         </x-slot:title>
 
-        @foreach (AuthModalMode::cases() as $mode)
-            <div
-                x-show="mode === '{{ $mode->value }}'"
-                data-auth-panel="{{ $mode->value }}"
-                data-testid="auth-modal-{{ $mode->value }}-panel"
-                @style(['display: none' => $state->mode !== $mode])
-            >
-                <x-auth.panel
-                    :mode="$mode->value"
-                    :surface="AuthSurfaceContext::MODAL"
-                    :return-to="$returnTo"
-                    :active="$state->isActive($mode)"
-                    :notice="$state->isActive($mode) ? $state->notice : null"
-                />
-            </div>
-        @endforeach
+        {{-- Log in and Create account: the one sign-in screen. --}}
+        @php($signingIn = $state->open && $state->mode !== AuthModalMode::ForgotPassword)
+        <div
+            x-show="mode !== '{{ AuthModalMode::ForgotPassword->value }}'"
+            data-auth-panel="sign-in"
+            data-testid="auth-modal-sign-in-panel"
+            @style(['display: none' => $state->mode === AuthModalMode::ForgotPassword])
+        >
+            <x-auth.panel
+                :mode="AuthModalMode::Login->value"
+                :surface="AuthSurfaceContext::MODAL"
+                :return-to="$returnTo"
+                :active="$signingIn"
+                :notice="$signingIn ? $state->notice : null"
+            />
+        </div>
+        <div
+            x-show="mode === '{{ AuthModalMode::ForgotPassword->value }}'"
+            data-auth-panel="{{ AuthModalMode::ForgotPassword->value }}"
+            data-testid="auth-modal-{{ AuthModalMode::ForgotPassword->value }}-panel"
+            @style(['display: none' => $state->mode !== AuthModalMode::ForgotPassword])
+        >
+            <x-auth.panel
+                :mode="AuthModalMode::ForgotPassword->value"
+                :surface="AuthSurfaceContext::MODAL"
+                :return-to="$returnTo"
+                :active="$state->isActive(AuthModalMode::ForgotPassword)"
+                :notice="$state->isActive(AuthModalMode::ForgotPassword) ? $state->notice : null"
+            />
+        </div>
     </x-ui.modal>
 </div>
 @endif

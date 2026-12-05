@@ -41,6 +41,20 @@ return [
 
     'divider' => 'ou',
 
+    'email_first' => [
+
+        'continue' => 'Continuar',
+
+        'change' => 'Alterar',
+
+        'signs_in_with' => 'Este e-mail entra com :provider.',
+
+        'failed' => 'Não foi possível verificar este e-mail. Tente novamente.',
+
+        'too_many' => 'Tentativas demais. Aguarde um minuto e tente novamente.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Redefinir senha',
         'intro' => 'Esqueceu sua senha? Sem problemas. Informe seu endereço de e-mail e enviaremos um link de redefinição de senha para você escolher uma nova.',

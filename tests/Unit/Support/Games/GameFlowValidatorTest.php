@@ -105,6 +105,19 @@ it('asks for the teaser only while it stands in for the player\'s numbers', func
         ->and($teaserless(false)->missingTexts())->toBe(['Teaser message']);
 });
 
+it('asks for the Continue button only while no sign-up stands in its place', function () {
+    $buttonless = function (bool $asks): FlowStepDraft {
+        $preview = GameFlowValidator::fresh(GameFlowStepType::ResultPreview, 'p');
+
+        return new FlowStepDraft($preview->key, $preview->type, $preview->audience, [...$preview->settings, 'ask_signup' => $asks], [...$preview->texts, 'button_label' => '']);
+    };
+
+    expect($buttonless(false)->missingTexts())->toBe(['Continue button'])
+        // The prompt and Not now have the site's own words when left empty.
+        ->and($buttonless(true)->requiredTexts())->toBe(['title'])
+        ->and($buttonless(true)->missingTexts())->toBe([]);
+});
+
 it('never shows an email or sign-up step to signed-in players', function () {
     $steps = flowOf([GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::Registration], ['full_result' => ['signup' => 'step']]);
     $registration = $steps[2];
@@ -194,6 +207,19 @@ it('skips the steps a visitor should not see', function () {
         ->and($types(GameFlowRunner::visible($steps, new FlowVisitor(GameAudience::Authenticated, emailKnown: true))))
         ->toBe(['landing', 'game', 'full_result', 'next_game']);
 });
+
+it('passes a signed-in player by a Result Preview that asks for an account, and only that one', function (bool $asks, array $authenticated) {
+    $steps = flowOf([GameFlowStepType::Game, GameFlowStepType::ResultPreview, GameFlowStepType::FullResult], ['result_preview' => ['ask_signup' => $asks, 'not_now' => false]]);
+    $types = fn (array $visible): array => array_map(fn (FlowStepDraft $step): string => $step->type->value, $visible);
+
+    expect($types(GameFlowRunner::visible($steps, new FlowVisitor(GameAudience::Anonymous))))->toBe(['game', 'result_preview', 'full_result'])
+        ->and($types(GameFlowRunner::visible($steps, new FlowVisitor(GameAudience::Authenticated))))->toBe($authenticated)
+        // A guest who signed up on it goes on to the result.
+        ->and(GameFlowRunner::after($steps, new FlowVisitor(GameAudience::Authenticated), 's1')?->type)->toBe(GameFlowStepType::FullResult);
+})->with([
+    'asking' => [true, ['game', 'full_result']],
+    'not asking' => [false, ['game', 'result_preview', 'full_result']],
+]);
 
 it('moves on from a step that has just become invisible', function () {
     $steps = flowOf([GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::Registration, GameFlowStepType::Feed], ['full_result' => ['signup' => 'step']]);

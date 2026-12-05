@@ -41,6 +41,20 @@ return [
 
     'divider' => 'veya',
 
+    'email_first' => [
+
+        'continue' => 'Devam et',
+
+        'change' => 'Değiştir',
+
+        'signs_in_with' => 'Bu e-posta :provider ile giriş yapıyor.',
+
+        'failed' => 'Bu e-postayı kontrol edemedik. Tekrar deneyin.',
+
+        'too_many' => 'Çok fazla deneme. Bir dakika bekleyip tekrar deneyin.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Şifre sıfırlama',
         'intro' => 'Şifrenizi mi unuttunuz? Sorun değil. E-posta adresinizi bize bildirin, size yeni bir şifre seçmenizi sağlayacak bir şifre sıfırlama bağlantısı gönderelim.',

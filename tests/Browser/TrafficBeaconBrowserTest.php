@@ -103,17 +103,24 @@ it('puts the sign-up form a page shows on the visit that page makes, its signal 
     eventually(fn () => expect(TrafficVisit::query()->sole())->game_id->toBeNull()->signup_form_at->not->toBeNull());
 });
 
-it('tells the tracker what opened the sign-in dialog, and that it showed the registration form', function () {
+it('tells the tracker what opened the sign-in dialog, and that it showed the registration form once the email needed it', function () {
     $page = visit('/')->withUserAgent(DESKTOP_CHROME_USER_AGENT);
     waitForScript($page, "document.querySelector('meta[name=\"rg-arrival\"]')?.dataset.sent === '1'");
     eventually(fn () => expect(TrafficVisit::query()->sole()->opened_at)->not->toBeNull());
 
+    // Sign up opens the email first: a sign-in form, not yet the registration form.
     $page->click('[data-testid="header-register-link"]');
 
     eventually(fn () => expect(TrafficVisit::query()->sole())
         ->auth_trigger->toBe(AuthTrigger::HeaderSignup)
-        ->register_form_at->not->toBeNull()
         ->signup_form_at->not->toBeNull());
+    expect(TrafficVisit::query()->sole()->register_form_at)->toBeNull();
+
+    continueWithEmail($page, 'beacon.newcomer@example.test', 'register');
+
+    eventually(fn () => expect(TrafficVisit::query()->sole())
+        ->register_form_at->not->toBeNull()
+        ->auth_trigger->toBe(AuthTrigger::HeaderSignup));
     $page->assertNoJavaScriptErrors();
 });
 

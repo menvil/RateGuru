@@ -50,14 +50,15 @@ it('sends a failed modal login back to its page and reopens the modal in login m
 
     expect($modal->getAttribute('data-auth-modal-open'))->toBe('true')
         ->and($modal->getAttribute('data-auth-modal-mode'))->toBe('login')
-        ->and($xpath->evaluate('string(.//*[@data-testid="auth-modal-login-panel"])', $modal))->toContain(trans('auth.failed'))
-        // The entered email is kept, the password never is.
-        ->and($xpath->evaluate('string(.//input[@id="modal-login-email"]/@value)', $modal))->toBe('ivan@example.com')
+        ->and($xpath->evaluate('string(.//*[@data-testid="auth-modal-login-form"])', $modal))->toContain(trans('auth.failed'))
+        // The sign-in screen comes back on the password: the entered email is kept, the password never is.
+        ->and($xpath->evaluate('string(.//*[@data-testid="modal-email-first"]/@data-email-first-step)', $modal))->toBe('password')
+        ->and($xpath->evaluate('string(.//input[@data-testid="auth-modal-login-email"]/@value)', $modal))->toBe('ivan@example.com')
         ->and($xpath->evaluate('string(.//input[@id="modal-login-password"]/@value)', $modal))->toBe('')
         ->and($html)->not->toContain('wrong-password')
-        // The other form of the same dialog is not the one that failed.
-        ->and($xpath->evaluate('string(.//*[@data-testid="auth-modal-register-panel"])', $modal))->not->toContain(trans('auth.failed'))
-        ->and($xpath->evaluate('string(.//input[@id="modal-register-email"]/@value)', $modal))->toBe('');
+        // The other form of the same screen is not the one that failed.
+        ->and($xpath->evaluate('string(.//*[@data-testid="auth-modal-register-form"])', $modal))->not->toContain(trans('auth.failed'))
+        ->and($xpath->evaluate('string(.//input[@data-testid="auth-modal-register-email"]/@value)', $modal))->toBe('');
 });
 
 it('keeps the errors of a failed modal login in the bag of the modal', function () {

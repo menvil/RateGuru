@@ -2,6 +2,7 @@
 import './share.js';
 import './turnstile.js';
 import './auth-modal.js';
+import './email-first.js';
 import './modal.js';
 import './feed-links.js';
 import './games.js';

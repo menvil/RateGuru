@@ -446,8 +446,11 @@ final class PlayGame extends Component
     {
         try {
             $this->stepKey = (string) app(MoveGameAttemptAction::class)->handle($attempt, $visitor, $this->stepKey);
-        } catch (CannotPlayGameException) {
-            $this->addError('email', __('games.play.email_required'));
+        } catch (CannotPlayGameException $exception) {
+            // The result waiting for an account offers no way past it: nothing to say to a request that went round it.
+            if ($exception->reason === 'email_required') {
+                $this->addError('email', __('games.play.email_required'));
+            }
         }
     }
 

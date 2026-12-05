@@ -41,6 +41,20 @@ return [
 
     'divider' => 'ili',
 
+    'email_first' => [
+
+        'continue' => 'Nastavi',
+
+        'change' => 'Promijeni',
+
+        'signs_in_with' => 'Ovaj e-mail se prijavljuje preko :provider.',
+
+        'failed' => 'Nijesmo mogli da provjerimo ovaj e-mail. Pokušaj ponovo.',
+
+        'too_many' => 'Previše pokušaja. Sačekaj minut pa pokušaj ponovo.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Obnova lozinke',
         'intro' => 'Zaboravljena lozinka? Nema problema. Unesi svoju e-mail adresu i poslaćemo ti link za resetovanje lozinke pomoću kojeg ćeš izabrati novu.',

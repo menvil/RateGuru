@@ -231,6 +231,69 @@ it('brings a failed sign-up back on the step its error belongs to, what was type
     'a short password, on the name and password' => [['password' => 'short', 'password_confirmation' => 'short', 'age_terms' => '1'], 'details', ['validation.min.string', ['attribute' => 'password', 'min' => 8]]],
 ]);
 
+it('asks about the email first, and posts the password of an account to the site\'s login instead', function () {
+    liveGame($this->draft);
+
+    playToResult($this->draft['game']->slug)
+        ->assertSeeHtml('data-email-step-url="'.route('auth.email').'"')
+        ->assertSeeHtml('x-bind:action="step === \'password\' ? \''.str_replace('/', '\/', route('login')).'\' : \''.str_replace('/', '\/', route('register')).'\'"')
+        ->assertSeeHtml('x-on:submit="if (step === &#039;email&#039;) { $event.preventDefault(); ask($el) }"')
+        ->assertSeeHtmlInOrder([
+            'data-testid="game-signup-email"',
+            'data-testid="game-signup-name"',
+            'data-testid="game-signin"',
+            'Welcome back',
+            'autocomplete="current-password"',
+            'data-testid="game-signin-forgot"',
+            'data-testid="game-signin-submit"',
+            'data-testid="game-signin-provider"',
+        ]);
+});
+
+it('brings a failed login from the game back on the password, the email kept and the error shown', function () {
+    User::factory()->create(['email' => 'player@example.test']);
+    $page = route('games.preview', ['game' => $this->draft['game']->id, 'start' => 'result:1', 'visitor' => 'anonymous'], absolute: false);
+
+    $this->post('/login', [
+        'email' => 'player@example.test',
+        'password' => 'not-the-password',
+        '_auth_surface' => 'embedded',
+        '_auth_mode' => 'login',
+        '_auth_return_to' => $page,
+    ])->assertRedirect($page);
+
+    $html = $this->actingAs($this->draft['admin'])->get($page)->assertOk()->getContent();
+
+    expect($html)->toContain("x-data=\"{ step: 'password', email: 'player@example.test'")
+        ->toContain('action="'.route('login').'"')
+        ->toContain('name="_auth_mode" value="login"')
+        ->toContain(e(trans('auth.failed')))
+        ->not->toContain('not-the-password')
+        ->not->toContain('data-auth-modal-open="true"');
+});
+
+it('logs a player in from the game and back on their result, theirs', function () {
+    liveGame($this->draft);
+    $slug = $this->draft['game']->slug;
+    $user = User::factory()->create(['email' => 'returning@example.test', 'username' => 'returning']);
+
+    playToResult($slug);
+
+    $this->post('/login', [
+        'email' => 'returning@example.test',
+        'password' => 'password',
+        '_auth_surface' => 'embedded',
+        '_auth_mode' => 'login',
+        '_auth_return_to' => '/games/'.$slug,
+    ])->assertRedirect('/games/'.$slug);
+
+    $this->assertAuthenticatedAs($user);
+
+    Livewire::test(PlayGame::class, ['slug' => $slug])
+        ->assertSeeHtml('data-testid="game-byline">@returning<')
+        ->assertDontSeeHtml('data-testid="game-signup"');
+});
+
 it('names the refusal as the unticked box’s description in a game', function () {
     $page = route('games.preview', ['game' => $this->draft['game']->id, 'start' => 'result:1', 'visitor' => 'anonymous'], absolute: false);
 
@@ -256,7 +319,7 @@ it('signs nobody up in a preview', function () {
 
     Livewire::withQueryParams(['start' => 'result:1', 'visitor' => 'anonymous'])->test(PreviewGame::class, ['game' => $this->draft['game']->id])
         ->assertSee('data-testid="game-signup"', false)
-        ->assertSee('else { $event.preventDefault(); $wire.signUp(&#039;register&#039;) }', false)
+        ->assertSee('else { $event.preventDefault(); $wire.signUp(step === &#039;password&#039; ? &#039;login&#039; : &#039;register&#039;) }', false)
         ->call('signUpStarted', 'email')
         ->call('signUp', 'register')
         ->assertDispatched('toast');

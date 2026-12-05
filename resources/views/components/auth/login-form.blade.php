@@ -1,9 +1,15 @@
 {{--
-    The one login form. The standalone /login page and the authentication
-    modal both render this component; only the surface differs, and with it
-    the element ids (every modal form lives in the DOM at once), the error
-    bag, the marker fields that bring a modal submission back to its page,
-    and whether "Forgot your password?" is a page or a state of the dialog.
+    The one login form: the password step of the sign-in screen
+    (x-auth.email-first), on the standalone pages and in the authentication
+    modal alike; only the surface differs, and with it the element ids
+    (every modal form lives in the DOM at once), the error bag, the marker
+    fields that bring a modal submission back to its page, and whether
+    "Forgot your password?" is a page or a state of the dialog.
+
+    The email was typed on the screen's first step: the form carries the one
+    the screen holds, shows what was wrong with it — the credentials, or too
+    many tries — and starts at the password. Its marker field names it as
+    the login, so a failed one comes back on that step.
 --}}
 @use('App\Enums\AuthModalMode')
 @use('App\Support\Auth\AuthSurfaceContext')
@@ -30,30 +36,21 @@
         <input type="hidden" name="{{ AuthSurfaceContext::SURFACE_FIELD }}" value="{{ AuthSurfaceContext::MODAL }}">
         <input type="hidden" name="{{ AuthSurfaceContext::MODE_FIELD }}" value="{{ AuthModalMode::Login->value }}">
         <input type="hidden" name="{{ AuthSurfaceContext::RETURN_FIELD }}" value="{{ $returnTo }}" data-auth-return-input>
+    @else
+        <input type="hidden" name="{{ AuthSurfaceContext::MODE_FIELD }}" value="{{ AuthModalMode::Login->value }}">
     @endif
 
-    <div>
-        <x-input-label :for="$idPrefix.'-email'" :value="__('auth.fields.email')" />
-        <x-text-input
-            :id="$idPrefix.'-email'"
-            data-testid="{{ $testId }}-email"
-            data-auth-initial-focus
-            class="mt-1 block w-full"
-            type="email"
-            name="email"
-            :value="$active ? old('email') : null"
-            required
-            :autofocus="! $isModal"
-            autocomplete="username"
-        />
-        <x-input-error :messages="$active ? $bag->get('email') : []" class="mt-2" />
-    </div>
+    {{-- The email typed on the first step, as the account's username: a real field a password manager saves the
+         password under, out of sight and out of reach — the screen shows the email above the step. --}}
+    <input type="email" name="email" value="{{ $active ? old('email') : '' }}" x-bind:value="email" autocomplete="username" class="sr-only" tabindex="-1" aria-hidden="true" readonly data-testid="{{ $testId }}-email">
+    <x-input-error :messages="$active ? $bag->get('email') : []" class="mb-4" data-testid="{{ $testId }}-email-error" />
 
-    <div class="mt-4">
+    <div>
         <x-input-label :for="$idPrefix.'-password'" :value="__('auth.fields.password')" />
         <x-text-input
             :id="$idPrefix.'-password'"
             data-testid="{{ $testId }}-password"
+            data-auth-initial-focus
             class="mt-1 block w-full"
             type="password"
             name="password"

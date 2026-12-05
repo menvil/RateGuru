@@ -41,6 +41,20 @@ return [
 
     'divider' => 'o',
 
+    'email_first' => [
+
+        'continue' => 'Continuar',
+
+        'change' => 'Cambiar',
+
+        'signs_in_with' => 'Este correo inicia sesión con :provider.',
+
+        'failed' => 'No pudimos comprobar este correo. Inténtalo de nuevo.',
+
+        'too_many' => 'Demasiados intentos. Espera un minuto y vuelve a intentarlo.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Restablecer contraseña',
         'intro' => '¿Olvidaste tu contraseña? No hay problema. Indícanos tu dirección de correo electrónico y te enviaremos un enlace para restablecerla y elegir una nueva.',

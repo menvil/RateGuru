@@ -41,6 +41,20 @@ return [
 
     'divider' => 'eller',
 
+    'email_first' => [
+
+        'continue' => 'Fortsätt',
+
+        'change' => 'Ändra',
+
+        'signs_in_with' => 'Den här e-postadressen loggar in med :provider.',
+
+        'failed' => 'Vi kunde inte kontrollera den här e-postadressen. Försök igen.',
+
+        'too_many' => 'För många försök. Vänta en minut och försök igen.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Återställ lösenord',
         'intro' => 'Glömt ditt lösenord? Inga problem. Ange din e-postadress så skickar vi en länk där du kan välja ett nytt lösenord.',

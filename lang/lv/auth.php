@@ -41,6 +41,20 @@ return [
 
     'divider' => 'vai',
 
+    'email_first' => [
+
+        'continue' => 'Turpināt',
+
+        'change' => 'Mainīt',
+
+        'signs_in_with' => 'Šis e-pasts piesakās ar :provider.',
+
+        'failed' => 'Neizdevās pārbaudīt šo e-pastu. Mēģiniet vēlreiz.',
+
+        'too_many' => 'Pārāk daudz mēģinājumu. Uzgaidiet minūti un mēģiniet vēlreiz.',
+
+    ],
+
     'forgot_password' => [
         'title' => 'Paroles atiestatīšana',
         'intro' => 'Aizmirsāt paroli? Nekas. Norādiet savu e-pasta adresi, un mēs nosūtīsim paroles atiestatīšanas saiti, ar kuru varēsiet izvēlēties jaunu paroli.',
