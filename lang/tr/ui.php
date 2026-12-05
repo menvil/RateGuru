@@ -46,6 +46,15 @@ return [
         'profile' => 'Profil',
         'log_out' => 'Çıkış yap',
     ],
+    'page_titles' => [
+        'about' => 'Hakkımızda',
+        'privacy' => 'Gizlilik Politikası',
+        'cookies' => 'Çerezler',
+        'terms' => 'Kullanım Koşulları',
+        'guidelines' => 'Topluluk Kuralları',
+        'copyright' => 'Telif Hakkı',
+        'contact' => 'İletişim',
+    ],
     'contact' => [
         'name' => 'Ad',
         'email' => 'E-posta',

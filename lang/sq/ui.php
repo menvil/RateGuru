@@ -46,6 +46,15 @@ return [
         'profile' => 'Profili',
         'log_out' => 'Dil',
     ],
+    'page_titles' => [
+        'about' => 'Rreth nesh',
+        'privacy' => 'Politika e privatësisë',
+        'cookies' => 'Cookies',
+        'terms' => 'Kushtet e përdorimit',
+        'guidelines' => 'Udhëzimet e komunitetit',
+        'copyright' => 'Të drejtat e autorit',
+        'contact' => 'Kontakt',
+    ],
     'contact' => [
         'name' => 'Emri',
         'email' => 'Email-i',

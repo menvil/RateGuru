@@ -13,6 +13,7 @@ it('finds the step that reaches each goal', function (array $types, array $setti
     'account on Full Result sign-up' => [[GameFlowStepType::Game, GameFlowStepType::FullResult], [], GameFlowGoal::Account, 1],
     'account before the result, ahead of Registration' => [[GameFlowStepType::Game, GameFlowStepType::ResultPreview, GameFlowStepType::FullResult, GameFlowStepType::Registration], ['result_preview' => ['ask_signup' => true], 'full_result' => ['signup' => GameSignupMode::Step->value]], GameFlowGoal::NewAccount, 1],
     'account before the result, though Full Result sends on' => [[GameFlowStepType::Game, GameFlowStepType::ResultPreview, GameFlowStepType::FullResult], ['result_preview' => ['ask_signup' => true], 'full_result' => ['onward' => 'feed']], GameFlowGoal::Account, 1],
+    'account on a result hidden from guests, though it sends on' => [[GameFlowStepType::Game, GameFlowStepType::FullResult], ['full_result' => ['guest_result' => 'hidden', 'onward' => 'feed']], GameFlowGoal::Account, 1],
     'no account on a preview that asks for none' => [[GameFlowStepType::Game, GameFlowStepType::ResultPreview, GameFlowStepType::FullResult], ['full_result' => ['signup' => GameSignupMode::None->value]], GameFlowGoal::Account, null],
     'account on Registration' => [[GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::Registration], ['full_result' => ['signup' => GameSignupMode::Step->value]], GameFlowGoal::NewAccount, 2],
     'account on the site after a post' => [[GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::GoToPost], ['full_result' => ['signup' => GameSignupMode::None->value]], GameFlowGoal::Account, 2],
@@ -34,6 +35,11 @@ it('finds the step that reaches each goal', function (array $types, array $setti
     'post rated with a group' => [[GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::GoToPost], ['go_to_post' => ['ask_groups' => 'cuteness']], GameFlowGoal::PostRated, 2],
     'feed via Full Result' => [[GameFlowStepType::Game, GameFlowStepType::FullResult], ['full_result' => ['onward' => 'feed']], GameFlowGoal::Feed, 1],
     'feed voted on Go to Feed' => [[GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::Feed], [], GameFlowGoal::FeedVoted, 2],
+    'post opened by a hidden result\'s offer' => [[GameFlowStepType::Game, GameFlowStepType::FullResult], ['full_result' => ['guest_result' => 'hidden', 'offer_post' => true]], GameFlowGoal::PostOpened, 1],
+    'post rated by a hidden result\'s offer with a group' => [[GameFlowStepType::Game, GameFlowStepType::FullResult], ['full_result' => ['guest_result' => 'hidden', 'offer_post' => true, 'ask_groups' => 'cuteness']], GameFlowGoal::PostRated, 1],
+    'feed voted by a hidden result\'s offer' => [[GameFlowStepType::Game, GameFlowStepType::FullResult], ['full_result' => ['guest_result' => 'hidden', 'offer_feed' => true]], GameFlowGoal::FeedVoted, 1],
+    'no post by a shown result\'s left-over offer' => [[GameFlowStepType::Game, GameFlowStepType::FullResult], ['full_result' => ['offer_post' => true]], GameFlowGoal::PostVoted, null],
+    'no feed by a shown result\'s left-over offer' => [[GameFlowStepType::Game, GameFlowStepType::FullResult], ['full_result' => ['offer_feed' => true]], GameFlowGoal::Feed, null],
     'page' => [[GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::GoToPage], [], GameFlowGoal::Page, 2],
     'next game' => [[GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::NextGame], [], GameFlowGoal::NextGame, 2],
     'completed on the game' => [[GameFlowStepType::Landing, GameFlowStepType::Game, GameFlowStepType::FullResult], [], GameFlowGoal::Completed, 1],
@@ -52,6 +58,7 @@ it('tells an account reached on the site from one asked for in the flow', functi
 
     expect(FlowGoalRules::viaSite($onSite, GameFlowGoal::Account))->toBeTrue()
         ->and(FlowGoalRules::viaSite($inFlow, GameFlowGoal::Account))->toBeFalse()
+        ->and(FlowGoalRules::viaSite(flowOf([GameFlowStepType::Game, GameFlowStepType::FullResult], ['full_result' => ['guest_result' => 'hidden', 'onward' => 'post']]), GameFlowGoal::Account))->toBeFalse()
         ->and(FlowGoalRules::viaSite(flowOf([GameFlowStepType::Game, GameFlowStepType::ResultPreview, GameFlowStepType::FullResult], ['result_preview' => ['ask_signup' => true], 'full_result' => ['onward' => 'feed']]), GameFlowGoal::Account))->toBeFalse()
         ->and(FlowGoalRules::viaSite($onSite, GameFlowGoal::PostVoted))->toBeFalse();
 });
@@ -67,4 +74,5 @@ it('gives a flow with no goal the goal its steps are there for', function (array
     'a page' => [[GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::GoToPage], [], GameFlowGoal::Page],
     'a Duel that asks for an account: an account' => [[GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::Duel], ['full_result' => ['signup' => GameSignupMode::None->value, 'share_enabled' => false], 'duel' => ['rungs' => '1:2']], GameFlowGoal::Account],
     'nothing after the result' => [[GameFlowStepType::Game, GameFlowStepType::FullResult], ['full_result' => ['signup' => GameSignupMode::None->value, 'share_enabled' => false]], GameFlowGoal::Completed],
+    'a result hidden until sign-up, offering the feed meanwhile: an account' => [[GameFlowStepType::Game, GameFlowStepType::FullResult], ['full_result' => ['guest_result' => 'hidden', 'offer_feed' => true, 'signup' => GameSignupMode::None->value, 'share_enabled' => false]], GameFlowGoal::Account],
 ]);

@@ -4,6 +4,7 @@ namespace App\Actions\Games;
 
 use App\Enums\GameEventType;
 use App\Enums\GameFlowStepType;
+use App\Enums\GameResultOffer;
 use App\Exceptions\Games\CannotPlayGameException;
 use App\Models\GameAttempt;
 use App\Queries\Games\GameFlowVisitorQuery;
@@ -16,8 +17,9 @@ use Illuminate\Support\Facades\DB;
  * visitor sees. A move from any other step — an older tab — moves nothing: the
  * attempt stays where it is. A required email step lets nobody who still sees
  * it past without the email. A Result Preview that needs an account lets no
- * guest past at all. A step the visitor no longer sees — they signed in on
- * it — is passed over like any other. A Duel is entered only by accepting its
+ * guest past at all, and a Full Result hiding the result no guest who has
+ * not seen it: what it offers them is their way on. A step the visitor no
+ * longer sees — they signed in on it — is passed over like any other. A Duel is entered only by accepting its
  * challenge on the result; going on from the result without it passes the
  * Duel by.
  */
@@ -60,6 +62,12 @@ final class MoveGameAttemptAction
             }
 
             $next = GameFlowRunner::after($steps, $flowVisitor, $fromKey, intoDuel: $acceptDuel);
+
+            // Past a result kept from a guest only into the Duel it offers: its challenge is one of its ways on.
+            if ($current !== null && $current->hidesResult() && $visitor->isAnonymous() && $locked->result_revealed_at === null
+                && ! ($acceptDuel && in_array(GameResultOffer::Duel, $current->offers(), true) && $next?->type === GameFlowStepType::Duel)) {
+                throw CannotPlayGameException::becauseAccountIsNeeded();
+            }
 
             $locked->forceFill(['current_step_key' => $next?->key, 'last_activity_at' => now()])->save();
 

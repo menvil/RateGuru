@@ -198,10 +198,14 @@ it('holds a translation of a game’s content to the limits its English editor e
             'description' => [ContentSetDraftRules::PROFILE_DESCRIPTION_MAX, true],
             'share_text' => [ContentSetDraftRules::SHARE_TEXT_MAX, true],
         ])
-        // Every text a step can have — a column, or a Duel's text of its own key — each as long as its editor allows; the step editor draws the bodies and the Duel's texts as text areas.
+        // Every text a step can have — a column, or a text of its own key (a Duel's, a hidden result's) — each as long as its editor allows; the step editor draws the bodies and the Duel's texts as text areas.
         ->and(array_map(fn (array $limits): int => $limits[0], $fields['game_flow_steps']))->toBe(SaveGameFlowAction::TEXT_MAX)
         ->and(array_keys(array_filter($fields['game_flow_steps'], fn (array $limits): bool => $limits[1])))->toBe(['body', 'notice', 'consent_label', 'challenge_text', 'save_text', 'gate_text', 'champion_text'])
-        ->and(array_keys($fields['game_flow_steps']))->toBe([...GameFlowStepType::TEXT_COLUMNS, ...array_keys(GameFlowStepType::Duel->texts())]);
+        ->and(array_keys($fields['game_flow_steps']))->toBe([
+            ...GameFlowStepType::TEXT_COLUMNS,
+            ...array_keys(GameFlowStepType::Duel->texts()),
+            ...array_values(array_diff(array_keys(GameFlowStepType::FullResult->texts()), GameFlowStepType::TEXT_COLUMNS)),
+        ]);
 });
 
 it('keeps a share text’s placeholders in every translation of it', function () {

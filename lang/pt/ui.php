@@ -46,6 +46,15 @@ return [
         'profile' => 'Perfil',
         'log_out' => 'Sair',
     ],
+    'page_titles' => [
+        'about' => 'Sobre nós',
+        'privacy' => 'Política de privacidade',
+        'cookies' => 'Cookies',
+        'terms' => 'Termos de uso',
+        'guidelines' => 'Diretrizes da comunidade',
+        'copyright' => 'Direitos autorais',
+        'contact' => 'Contato',
+    ],
     'contact' => [
         'name' => 'Nome',
         'email' => 'E-mail',

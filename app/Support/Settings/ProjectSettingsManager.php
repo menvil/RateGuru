@@ -110,8 +110,9 @@ class ProjectSettingsManager
      * The bootstrap: what an installation without a settings row runs on, as
      * the columns of that row. Every writer that has to create the row starts
      * from it, so a new project gets one set of initial values — including a
-     * copy of every static page in every language the repository ships, which
-     * the project owns from then on.
+     * copy of every static page's content in every language the repository
+     * ships, which the project owns from then on. A page's title is not among
+     * them: it is application text (`ui.page_titles`).
      *
      * @return array<string, mixed>
      */

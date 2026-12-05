@@ -46,6 +46,15 @@ return [
         'profile' => 'Profils',
         'log_out' => 'Iziet',
     ],
+    'page_titles' => [
+        'about' => 'Par mums',
+        'privacy' => 'Privātuma politika',
+        'cookies' => 'Sīkdatnes',
+        'terms' => 'Lietošanas noteikumi',
+        'guidelines' => 'Kopienas vadlīnijas',
+        'copyright' => 'Autortiesības',
+        'contact' => 'Kontakti',
+    ],
     'contact' => [
         'name' => 'Vārds',
         'email' => 'E-pasts',

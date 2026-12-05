@@ -632,11 +632,12 @@ the Localization section, after Languages, with the `languages` icon. It opens t
 settings (`manage-project-settings`), the boundary Languages uses.
 
 - **One list of what is translatable.** `App\Support\Translations\ProjectTranslationCatalog` lists every
-  translatable field of the project as a `ProjectTranslationUnit`: the translatable project settings, the title
-  and content of every built-in static page, active categories, active rating groups, active unarchived options of
-  active groups, and every tag — what a visitor can see. A unit carries a stable id built from the record id, not
-  from anything an administrator can rename (`project_settings:site_tagline`, `static_pages:about:title`,
-  `categories:17:name`, `rating_options:18:description`), its section, record and parent, its business key (slug,
+  translatable field of the project as a `ProjectTranslationUnit`: the translatable project settings, the content
+  of every built-in static page (its title is application text, `ui.page_titles`, translated with the release),
+  active categories, active rating groups, active unarchived options of active groups, and every tag — what a
+  visitor can see. A unit carries a stable id built from the record id, not from anything an administrator can
+  rename (`project_settings:site_tagline`, `static_pages:about:content`, `categories:17:name`,
+  `rating_options:18:description`), its section, record and parent, its business key (slug,
   key, `group.option`, setting or page), the English reference, what each language stores, the maximum length and
   single line or multiline its editor enforces, the placeholders of the English text, and where it appears.
   `ProjectTranslationCompleteness` counts over the same units, so Languages counts exactly what Translation Center
@@ -1016,7 +1017,7 @@ through `SaveProjectSettingsAction`. Static pages are its last tab; they have no
   Translate into Translation Center on the first missing one and Update on the first to update. One line however
   many languages are offered: past three, the languages missing a text or with one to update are named three at most
   and the rest counted (“missing in Русский, Deutsch, Français and 17 more”), and the complete ones only counted
-  (“5 languages complete”). Static pages say the same of each page's title and content, and the list of pages says
+  (“5 languages complete”). Static pages say the same of each page's content, and the list of pages says
   “n to update” of a page with nothing missing and a translation to update. Beside the card, “Where visitors
   see it”: the site header, the feed's title and count and a post's links drawn from the draft as it is typed.
 - **Defaults:** Default theme (System, Light, Dark) and Default sort (Hot, New, Top), each a segmented control
@@ -1035,9 +1036,10 @@ through `SaveProjectSettingsAction`. Static pages are its last tab; they have no
   OpenAI checks per day — each a number stepper (FRM-05) with its range and what it means, as many to a row as fit,
   held to its range on Save; under them how the languages look now — the published posts by language, where the
   checks of texts stand, how often the readings agreed (`docs/architecture/language-ranking.md`).
-- **Static pages:** the list — each page's title, “n translations missing” or “Translated”, “· edited” while its
-  draft differs — and the open page: its path, View page, the English Title and Content (FRM-03, “Plain text.
-  Line breaks are kept.”), and its translations in the footer with Translate.
+- **Static pages:** the list — each page's name, “n translations missing” or “Translated”, “· edited” while its
+  draft differs — and the open page: its path, View page, the English Content (FRM-03, “Plain text. Line breaks
+  are kept.”), and its translations in the footer with Translate. There is no title field: a page's title is
+  application text (`ui.page_titles`), the same standard name in every project, translated with the release.
 - **Access:** project settings are an administrator's (`manage-project-settings`); every write goes through
   `SaveProjectSettingsAction`, which refuses translations and the offered languages.
 

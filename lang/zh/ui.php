@@ -46,6 +46,15 @@ return [
         'profile' => '个人资料',
         'log_out' => '退出登录',
     ],
+    'page_titles' => [
+        'about' => '关于我们',
+        'privacy' => '隐私政策',
+        'cookies' => 'Cookie',
+        'terms' => '使用条款',
+        'guidelines' => '社区准则',
+        'copyright' => '版权',
+        'contact' => '联系我们',
+    ],
     'contact' => [
         'name' => '姓名',
         'email' => '电子邮箱',

@@ -46,6 +46,15 @@ return [
         'profile' => 'Profil',
         'log_out' => 'Logg ut',
     ],
+    'page_titles' => [
+        'about' => 'Om oss',
+        'privacy' => 'Personvernerklæring',
+        'cookies' => 'Informasjonskapsler',
+        'terms' => 'Bruksvilkår',
+        'guidelines' => 'Retningslinjer for fellesskapet',
+        'copyright' => 'Opphavsrett',
+        'contact' => 'Kontakt',
+    ],
     'contact' => [
         'name' => 'Navn',
         'email' => 'E-post',

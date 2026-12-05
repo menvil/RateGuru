@@ -46,6 +46,15 @@ return [
         'profile' => 'Profiil',
         'log_out' => 'Logi välja',
     ],
+    'page_titles' => [
+        'about' => 'Meist',
+        'privacy' => 'Privaatsuspoliitika',
+        'cookies' => 'Küpsised',
+        'terms' => 'Kasutustingimused',
+        'guidelines' => 'Kogukonna juhised',
+        'copyright' => 'Autoriõigus',
+        'contact' => 'Kontakt',
+    ],
     'contact' => [
         'name' => 'Nimi',
         'email' => 'E-post',

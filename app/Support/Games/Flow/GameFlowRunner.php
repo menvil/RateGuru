@@ -77,6 +77,26 @@ final class GameFlowRunner
         return $position === null ? null : $steps[$position];
     }
 
+    /**
+     * The Full Result that keeps the result from guests, when the step with
+     * this key is it or comes after it: from there on, a guest who has not
+     * chosen to see the result goes only where that step offers.
+     *
+     * @param  list<FlowStepDraft>  $steps
+     */
+    public static function hiddenResultAt(array $steps, string $key): ?FlowStepDraft
+    {
+        $at = self::positionOf($steps, $key);
+
+        foreach ($steps as $index => $step) {
+            if ($step->type === GameFlowStepType::FullResult && $step->hidesResult()) {
+                return $at !== null && $at >= $index ? $step : null;
+            }
+        }
+
+        return null;
+    }
+
     /** @param  list<FlowStepDraft>  $steps */
     public static function ofType(array $steps, GameFlowStepType $type): ?FlowStepDraft
     {

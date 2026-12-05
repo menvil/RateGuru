@@ -49,6 +49,15 @@ return [
         'profile' => 'פרופיל',
         'log_out' => 'התנתקות',
     ],
+    'page_titles' => [
+        'about' => 'אודותינו',
+        'privacy' => 'מדיניות הפרטיות',
+        'cookies' => 'עוגיות',
+        'terms' => 'תנאי השימוש',
+        'guidelines' => 'הנחיות הקהילה',
+        'copyright' => 'זכויות יוצרים',
+        'contact' => 'יצירת קשר',
+    ],
     'contact' => [
         'name' => 'שם',
         'email' => 'אימייל',

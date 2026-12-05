@@ -1022,17 +1022,20 @@ it('keeps the sections in their own order', function () {
         ->and($sections)->toBe(array_values(array_intersect($order, $sections)));
 });
 
-it('lists a static page field the project stores no text for in that language', function () {
+it('lists a static page the project stores no content for in that language, and never its title', function () {
+    // A page's title is application text (ui.page_titles): the release
+    // translates it, and nothing here counts it, a title stored before included.
     [$target] = twoTranslatedLocales();
     $pages = config('static-pages.defaults');
     unset($pages['about'][$target]);
+    $pages['about']['en']['title'] = 'A title stored before';
     ProjectSettings::query()->firstOrFail()->update(['static_pages' => $pages]);
 
     $drawer = languagesDrawer(languagesPage()->call('showMissing', $target));
 
     expect($drawer)->toContain('Static Pages')
-        ->toContain('About<span class="rg-admin-languages__item-field">· Title</span>')
-        ->toContain('About<span class="rg-admin-languages__item-field">· Content</span>');
+        ->toContain('About<span class="rg-admin-languages__item-field">· Content</span>')
+        ->not->toContain('<span class="rg-admin-languages__item-field">· Title</span>');
 });
 
 it('lists the catalog issues of a broken release, the first fifty of them', function () {

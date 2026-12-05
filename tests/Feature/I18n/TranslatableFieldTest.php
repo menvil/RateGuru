@@ -33,7 +33,7 @@ function visitorText(string $content, string $locale, mixed $translation): strin
         'tag' => Tag::factory()->create(['name' => 'Reference text', 'name_translations' => $translations])->fresh()->translatedName($locale),
         'rating group' => RatingGroup::factory()->create(['label' => 'Reference text', 'label_translations' => $translations])->fresh()->translatedLabel($locale),
         'rating option' => RatingOption::factory()->for(RatingGroup::factory(), 'group')->create(['label' => 'Reference text', 'label_translations' => $translations])->fresh()->translatedLabel($locale),
-        'static page' => visitorStaticPageTitle($locale, $translation),
+        'static page' => visitorStaticPageContent($locale, $translation),
         default => visitorProjectSetting($content, $locale, $translations),
     };
 }
@@ -47,20 +47,20 @@ function visitorProjectSetting(string $field, string $locale, array $translation
     return (string) app(ProjectSettingsManager::class)->current()->{Str::camel($field)}();
 }
 
-function visitorStaticPageTitle(string $locale, mixed $translation): string
+function visitorStaticPageContent(string $locale, mixed $translation): string
 {
     // Stored English and configured text of this language both out of the
     // way, so the stored value is all that stands between the visitor and the
-    // English fallback.
+    // English fallback. A page's title is application text, not stored content.
     config(["static-pages.defaults.about.{$locale}" => []]);
     ProjectSettings::factory()->create(['static_pages' => ['about' => [
-        'en' => ['title' => 'Reference text', 'content' => 'Reference content'],
-        $locale => ['title' => $translation, 'content' => 'Translated content'],
+        'en' => ['content' => 'Reference text'],
+        $locale => ['content' => $translation],
     ]]]);
     app(ProjectSettingsManager::class)->flush();
     app()->setLocale($locale);
 
-    return app(ProjectSettingsManager::class)->current()->staticPage('about')['title'];
+    return app(ProjectSettingsManager::class)->current()->staticPage('about')['content'];
 }
 
 dataset('visitor-facing content', [
@@ -68,7 +68,7 @@ dataset('visitor-facing content', [
     'tag name' => ['tag'],
     'rating group label' => ['rating group'],
     'rating option label' => ['rating option'],
-    'static page title' => ['static page'],
+    'static page content' => ['static page'],
     ...array_combine(
         array_map(fn (string $field): string => "project setting {$field}", PresetSettingsBuilder::TRANSLATABLE),
         array_map(fn (string $field): array => [$field], PresetSettingsBuilder::TRANSLATABLE),
@@ -155,7 +155,7 @@ it('serves visitors the database text, never what the repository ships now', fun
             'rating group' => RatingGroup::query()->where('key', 'photographer_type')->sole()->translatedLabel($target),
             'rating option' => RatingOption::query()->where('key', 'professional')->sole()->translatedLabel($target),
             'project setting' => $settings->siteName(),
-            'static page' => $settings->staticPage('about')['title'],
+            'static page' => $settings->staticPage('about')['content'],
         ];
     };
     $before = $read();
@@ -163,13 +163,13 @@ it('serves visitors the database text, never what the repository ships now', fun
     config([
         'project_presets' => [],
         'static-pages.defaults.about' => [
-            'en' => ['title' => 'Rewritten in a later release', 'content' => 'Rewritten.'],
-            $target => ['title' => 'Translated anew in a later release', 'content' => 'Translated anew.'],
+            'en' => ['content' => 'Rewritten in a later release.'],
+            $target => ['content' => 'Translated anew in a later release.'],
         ],
     ]);
 
     expect($read())->toBe($before)
-        ->and($before['static page'])->not->toBe('Translated anew in a later release');
+        ->and($before['static page'])->not->toBe('Translated anew in a later release.');
 });
 
 it('shows an English visitor the base column, whatever English copy sits among the translations', function (string $content) {

@@ -6,6 +6,7 @@ use App\Enums\GameAnswerOutcome;
 use App\Enums\GameAttemptStatus;
 use App\Enums\GameFlowStepType;
 use App\Enums\GamePageDestination;
+use App\Enums\GameResultOffer;
 use App\Enums\GameRoundMode;
 use App\Enums\GameStatus;
 use App\Enums\ImageOrientation;
@@ -15,13 +16,17 @@ use App\Enums\ShareProvider;
 use App\Enums\SocialProvider;
 use App\Models\Game;
 use App\Models\GameAttempt;
+use App\Models\GameVersion;
 use App\Models\MediaAsset;
 use App\Models\MediaVariant;
 use App\Models\User;
 use App\Queries\Games\GameOnwardQuery;
+use App\Queries\Games\GameResultPercentileQuery;
 use App\Queries\Games\GameTrafficQuery;
 use App\Support\Auth\SocialProviderAvailability;
+use App\Support\Games\Duel\DuelPlayView;
 use App\Support\Games\Duel\DuelSaveBlock;
+use App\Support\Games\Flow\GameFlowRunner;
 use App\Support\Games\Scoring\GameScorer;
 use App\Support\Games\Snapshot\GameVersionSnapshot;
 use App\Support\Games\Snapshot\SnapshotRound;
@@ -32,9 +37,9 @@ use App\Support\Media\PostImagePresenter;
 use App\Support\Media\ResponsiveImage;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Sharing\ShareMetadata;
-use App\Support\Sharing\ShareUrlBuilder;
 use App\Support\Translations\TranslatableField;
 use App\Support\Urls\DisplayHost;
+use Closure;
 use Illuminate\Support\HtmlString;
 
 /**
@@ -72,8 +77,9 @@ final readonly class GamePlayView
      * @param  array<string, mixed>|null  $reveal
      * @param  ImageOrientation|null  $shape  every pair's frames in one shape, for a preview of how pictures of that shape sit
      * @param  array<string, array{src: string, width: int|null, height: int|null}>  $pictures  pictures a preview shows in options' places, by "round index:option position" — chosen in the editor, not stored yet
+     * @param  bool  $revealed  a preview's guest chose to see a result its Full Result hides (a play's attempt keeps that itself)
      */
-    public static function of(Game $game, int $versionId, GameVersionSnapshot $snapshot, string $stepKey, ?GameAttempt $attempt, ?array $reveal, GameVisitor $visitor, string $locale, ?Game $nextGame, bool $hasNext, bool $preview = false, ?ImageOrientation $shape = null, array $pictures = []): self
+    public static function of(Game $game, int $versionId, GameVersionSnapshot $snapshot, string $stepKey, ?GameAttempt $attempt, ?array $reveal, GameVisitor $visitor, string $locale, ?Game $nextGame, bool $hasNext, bool $preview = false, ?ImageOrientation $shape = null, array $pictures = [], ?int $gateAfter = null, bool $revealed = false): self
     {
         $title = $snapshot->title->in($locale);
         $gameData = self::gameData($game, $versionId, $snapshot, $locale);
@@ -92,7 +98,35 @@ final readonly class GamePlayView
         }
 
         $result = $attempt !== null && $attempt->status === GameAttemptStatus::Completed ? self::result($game, $versionId, $snapshot, $attempt, $visitor, $locale, $preview) : null;
-        $shown = self::texts($step, $locale, $result, $title);
+        // The share of players the result beats: read only where it is said — the result card, or a Duel text with {percent} — and once, however many texts say it.
+        $share = false;
+        $betterThan = function () use (&$share, $result, $versionId, $snapshot): ?int {
+            if ($share === false) {
+                $share = $result !== null ? self::betterThan($versionId, $snapshot, $result['matches']) : null;
+            }
+
+            return $share;
+        };
+
+        // A ranking says what the score would: not read where the card hides the score.
+        if ($result !== null && $step->type === GameFlowStepType::FullResult && (bool) ($step->settings['show_score'] ?? true)) {
+            $result['betterThan'] = $betterThan();
+        }
+
+        // Kept from a guest, the result is drawn nowhere from its Full Result on, nor named in any text: the numbers alone stay.
+        $kept = self::resultKept($snapshot, $step, $visitor, $attempt, $revealed);
+        $shown = self::texts($step, $locale, $kept && $result !== null ? [...$result, 'profile' => null] : $result, $title);
+        $signup = self::signup($game, $step, $visitor, $snapshot);
+        $duel = self::duel($game, $versionId, $snapshot, $step, $attempt, $visitor, $locale, $reveal, $gateAfter, $preview, $betterThan);
+        $canReplay = $preview || $game->status === GameStatus::Live;
+        // A guest who has not chosen to see it meets the lock: the result itself is not drawn.
+        $locked = $kept && $step->type === GameFlowStepType::FullResult && $step->draft()->hidesResult()
+            ? self::locked($game, $step, $shown, $snapshot, $attempt, $visitor, $preview, $result, $duel, $canReplay)
+            : null;
+
+        if ($locked !== null && $signup !== null) {
+            $signup['folded'] = true;
+        }
 
         return new self('step', $title, [
             'game' => $gameData,
@@ -102,14 +136,16 @@ final readonly class GamePlayView
             'shown' => $shown,
             'settings' => $step->settings,
             'round' => $step->type === GameFlowStepType::Game ? self::round($snapshot, $attempt, $reveal, $locale, $shape, $pictures) : null,
-            'result' => $result,
-            'signup' => self::signup($game, $step, $visitor, $snapshot),
+            'result' => $kept ? null : $result,
+            'locked' => $locked,
+            'signup' => $signup,
+            'duel' => $duel,
             'onward' => self::onward($game, $step, $shown, $snapshot, $attempt, $visitor, $preview),
             'preview' => $preview,
             'authenticated' => ! $visitor->isAnonymous(),
             // The other game's own title, as it stands, in the player's language where it is translated.
             'nextGame' => $nextGame === null ? null : ['title' => TranslatableField::resolve($nextGame->title_translations, (string) $nextGame->title, $locale), 'slug' => $nextGame->slug],
-            'canReplay' => $preview || $game->status === GameStatus::Live,
+            'canReplay' => $canReplay,
             'stepKey' => $step->key,
             'hasNext' => $hasNext,
         ]);
@@ -128,10 +164,17 @@ final readonly class GamePlayView
      * @param  array<string, StepText>  $texts  the step's texts in the visitor's language, the player's numbers put in
      * @return array{kind: string, title: StepText, text: StepText, button: StepText, post: array{title: string, image: ResponsiveImage|null, author: string|null, votes: int|null, likes: int|null, comments: int|null}|null, autoOpen: bool, newTab: bool, href: string|null}|null
      */
-    private static function onward(Game $game, SnapshotStep $step, array $texts, GameVersionSnapshot $snapshot, ?GameAttempt $attempt, GameVisitor $visitor, bool $preview): ?array
+    private static function onward(Game $game, SnapshotStep $step, array $texts, GameVersionSnapshot $snapshot, ?GameAttempt $attempt, GameVisitor $visitor, bool $preview, ?string $offered = null): ?array
     {
         $draft = $step->draft();
-        $kind = match (true) {
+
+        // A post a hidden result offers a guest is drawn as the way on to a post is, and never opens by itself;
+        // in the site's own words unless the step's way on is that post, whose words it then has.
+        if ($offered !== null && $draft->onward()->value !== $offered) {
+            $texts = [];
+        }
+
+        $kind = $offered ?? match (true) {
             $draft->sendsToPage() => 'page',
             $draft->sendsToPost() => 'post',
             $draft->sendsToFeed() => 'feed',
@@ -183,9 +226,66 @@ final readonly class GamePlayView
             'text' => $body,
             'button' => $button,
             'post' => $post,
-            'autoOpen' => $kind === 'post' && $post !== null && ! $preview && (bool) $draft->setting('auto_open') && $attempt?->onward_at === null,
+            'autoOpen' => $offered === null && $kind === 'post' && $post !== null && ! $preview && (bool) $draft->setting('auto_open') && $attempt?->onward_at === null,
             'newTab' => $newTab,
             'href' => $newTab ? app(GameOnwardQuery::class)->externalAddress((string) $draft->setting('url'), $game, $attempt) : null,
+        ];
+    }
+
+    /**
+     * Whether the result is kept from this visitor on this step: a guest who
+     * has not chosen to see it, on or after a Full Result that hides it.
+     */
+    private static function resultKept(GameVersionSnapshot $snapshot, SnapshotStep $step, GameVisitor $visitor, ?GameAttempt $attempt, bool $revealed): bool
+    {
+        if (! $visitor->isAnonymous() || $revealed || $attempt?->result_revealed_at !== null) {
+            return false;
+        }
+
+        return GameFlowRunner::hiddenResultAt($snapshot->flowSteps(), $step->key) !== null;
+    }
+
+    /**
+     * A Full Result that keeps the result from a guest until they sign up: the
+     * headline — the player's numbers, or the step's line without them — the
+     * prompt over the sign-up, then what the step offers them meanwhile under
+     * its "Not now?", in its order and only what can be offered here (the
+     * Duel's challenge when a Duel follows, a post when there is one, a replay
+     * while the game is live), and the result without an account when the
+     * step lets them have it.
+     *
+     * @param  array<string, StepText>  $texts
+     * @param  array<string, mixed>|null  $result
+     * @param  array<string, mixed>|null  $duel
+     * @return array{headline: StepText, prompt: StepText, more: StepText, offers: list<array{kind: string, onward?: array<string, mixed>|null, button?: StepText}>, notNow: StepText|null}
+     */
+    private static function locked(Game $game, SnapshotStep $step, array $texts, GameVersionSnapshot $snapshot, ?GameAttempt $attempt, GameVisitor $visitor, bool $preview, ?array $result, ?array $duel, bool $canReplay): array
+    {
+        $draft = $step->draft();
+        $text = fn (string $key, string|HtmlString $fallback): StepText => isset($texts[$key]) && ! $texts[$key]->isEmpty() ? $texts[$key] : StepText::own($fallback);
+        $numbers = ['matches' => $result['matches'] ?? 0, 'total' => $result['scored'] ?? 0];
+        $headline = (bool) $draft->setting('show_score') && $result !== null
+            ? StepText::own(__($result['byCrowd'] ? 'games.play.matched_crowd' : 'games.play.matched_right', $numbers))
+            : $text('locked_title', __('games.play.locked_ready'));
+        $offers = [];
+
+        foreach ($draft->offers() as $offer) {
+            $offers[] = match ($offer) {
+                GameResultOffer::Duel => $duel !== null ? ['kind' => 'duel'] : null,
+                GameResultOffer::Post => ($onward = self::onward($game, $step, $texts, $snapshot, $attempt, $visitor, $preview, 'post'))['post'] !== null
+                    ? ['kind' => 'post', 'onward' => $onward]
+                    : null,
+                GameResultOffer::Feed => ['kind' => 'feed', 'button' => StepText::own(IsolatedTranslation::line('games.play.onward_feed_button', ['site' => app(ProjectSettingsManager::class)->current()->siteName()]))],
+                GameResultOffer::Replay => $canReplay ? ['kind' => 'replay'] : null,
+            };
+        }
+
+        return [
+            'headline' => $headline,
+            'prompt' => $text('locked_prompt', __('games.play.result_signup_prompt')),
+            'more' => $text('locked_more', __('games.play.locked_more')),
+            'offers' => array_values(array_filter($offers)),
+            'notNow' => $draft->offersResult() ? StepText::own(__('games.play.result_not_now')) : null,
         ];
     }
 
@@ -219,6 +319,58 @@ final readonly class GamePlayView
             'screen' => DuelSaveBlock::screenOf($draft, $steps),
             'folded' => $draft->type === GameFlowStepType::ResultPreview,
         ];
+    }
+
+    /** The share of players a result beats, once a version has players to compare with (GameResultPercentileQuery). */
+    private static function betterThan(int $versionId, GameVersionSnapshot $snapshot, int $matches): ?int
+    {
+        $version = $versionId > 0 ? GameVersion::query()->find($versionId) : null;
+
+        return $version === null ? null : app(GameResultPercentileQuery::class)->betterThan($version, $snapshot, $matches);
+    }
+
+    /**
+     * A Duel's part of the step: its challenge on the result while the
+     * player can take it up, or the Duel's own screen — a preview's from the
+     * fights it keeps in memory.
+     *
+     * @param  array<string, mixed>|null  $reveal
+     * @return array<string, mixed>|null
+     */
+    /**
+     * @param  Closure(): ?int  $betterThan
+     */
+    private static function duel(Game $game, int $versionId, GameVersionSnapshot $snapshot, SnapshotStep $step, ?GameAttempt $attempt, GameVisitor $visitor, string $locale, ?array $reveal, ?int $gateAfter, bool $preview, Closure $betterThan): ?array
+    {
+        if ($attempt === null || ! $attempt->isCompleted() || $snapshot->duel === null) {
+            return null;
+        }
+
+        if ($step->type === GameFlowStepType::Duel) {
+            $signup = [
+                'returnTo' => route('games.play', ['slug' => $game->slug], absolute: false),
+                'providers' => app(SocialProviderAvailability::class)->available(),
+            ];
+            $gameStep = GameFlowRunner::ofType($snapshot->flowSteps(), GameFlowStepType::Game);
+            // Read only when a title is shown, not on every pick of a fight.
+            $sharing = fn (): array => [
+                'slug' => $game->slug,
+                'version' => (int) $game->versions()->whereKey($versionId)->value('number'),
+                'title' => $snapshot->title->in($locale),
+                'site' => app(ProjectSettingsManager::class)->current()->siteName(),
+                'preview' => $preview,
+            ];
+
+            return DuelPlayView::screen($snapshot, $step, $attempt, $visitor, $locale, $reveal, $gateAfter, $signup, $gameStep !== null ? $gameStep->settings : [], $sharing, $betterThan);
+        }
+
+        // The Duel stands right after the result (GameFlowValidator), shown by audience alone.
+        $at = array_search($step, $snapshot->steps, true);
+        $duelStep = $step->type === GameFlowStepType::FullResult && is_int($at) ? ($snapshot->steps[$at + 1] ?? null) : null;
+
+        return $duelStep?->type === GameFlowStepType::Duel && $duelStep->audience->includes($visitor->audience)
+            ? DuelPlayView::challenge($snapshot, $duelStep, $locale, $betterThan)
+            : null;
     }
 
     /** @return array<string, mixed> */
@@ -276,11 +428,28 @@ final readonly class GamePlayView
      */
     private static function round(GameVersionSnapshot $snapshot, ?GameAttempt $attempt, ?array $reveal, string $locale, ?ImageOrientation $shape, array $pictures): array
     {
-        $answers = $attempt === null ? collect() : $attempt->answers->keyBy('round_index');
+        $outcomes = $attempt === null ? [] : $attempt->answers->mapWithKeys(fn ($answer): array => [(int) $answer->round_index => $answer->outcome->value])->all();
         $index = $reveal !== null ? (int) $reveal['round'] : ($attempt === null ? 0 : $attempt->rounds_answered);
-        $index = min($index, max(0, $snapshot->roundCount() - 1));
-        $round = $snapshot->round($index);
-        $next = $snapshot->round($index + 1);
+
+        return self::roundOf($snapshot->rounds, $outcomes, $index, $reveal, $locale, $shape, $pictures);
+    }
+
+    /**
+     * A round on screen among its rounds — the game's, or a Duel fight's set:
+     * its pair, the picks so far by outcome, and the reveal of the pick just
+     * made.
+     *
+     * @param  list<SnapshotRound>  $rounds
+     * @param  array<int, string>  $outcomes  the outcome of each round answered, by its index
+     * @param  array<string, mixed>|null  $reveal
+     * @param  array<string, array{src: string, width: int|null, height: int|null}>  $pictures
+     * @return array<string, mixed>
+     */
+    public static function roundOf(array $rounds, array $outcomes, int $index, ?array $reveal, string $locale, ?ImageOrientation $shape = null, array $pictures = []): array
+    {
+        $index = min($index, max(0, count($rounds) - 1));
+        $round = $rounds[$index] ?? null;
+        $next = $rounds[$index + 1] ?? null;
         $assetIds = array_values(array_filter([
             ...array_map(fn ($option) => $option->assetId, $round === null ? [] : $round->options),
             ...array_map(fn ($option) => $option->assetId, $next === null ? [] : $next->options),
@@ -288,10 +457,9 @@ final readonly class GamePlayView
         $assets = MediaAsset::query()->with('variants')->whereIn('id', $assetIds)->get()->keyBy('id');
         $progress = [];
 
-        foreach ($snapshot->rounds as $position => $item) {
-            $answer = $answers->get($position);
+        foreach (array_keys($rounds) as $position) {
             $progress[] = match (true) {
-                $answer !== null => $answer->outcome->value,
+                isset($outcomes[$position]) => $outcomes[$position],
                 $position === $index => 'current',
                 default => 'todo',
             };
@@ -301,7 +469,7 @@ final readonly class GamePlayView
 
         return [
             'index' => $index,
-            'total' => $snapshot->roundCount(),
+            'total' => count($rounds),
             'question' => $round?->question->in($locale) ?? '',
             'description' => $round?->description->in($locale) ?? '',
             'scored' => $round === null || $round->scored,
@@ -385,7 +553,7 @@ final readonly class GamePlayView
             default => route('games.play', ['slug' => $game->slug]),
         };
         $shareText = $profile !== null
-            ? strtr($profile->shareText->in($locale) !== '' ? $profile->shareText->in($locale) : __('games.play.share_default'), ['{profile}' => $profile->name->in($locale), '{game}' => $title])
+            ? GameShare::text($profile, $locale, $title)
             : $title;
         $shareImage = $profile?->shareAssetId !== null ? MediaAsset::query()->with('variants')->find($profile->shareAssetId) : null;
 
@@ -424,27 +592,15 @@ final readonly class GamePlayView
      */
     private static function shareLinks(Game $game, int $versionNumber, ?string $profileKey, ?string $attemptId, string $url, string $text, string $title, string $site, bool $preview): array
     {
-        $links = [];
-        $metadata = new ShareMetadata(title: $title, shareText: $text, description: $text, url: $url, imageUrl: null, siteName: $site);
-
-        foreach ([ShareProvider::X, ShareProvider::Facebook, ShareProvider::WhatsApp, ShareProvider::Telegram, ShareProvider::Email] as $provider) {
-            if (! config("share.providers.{$provider->value}.enabled", true)) {
-                continue;
-            }
-
-            $links[] = [
-                'provider' => $provider->value,
-                'label' => __('games.play.share_'.$provider->value),
-                'url' => match (true) {
-                    $preview || ! $provider->sharesThroughRedirect() => app(ShareUrlBuilder::class)->build($provider, $metadata),
-                    $attemptId !== null => route('games.player-share', ['slug' => $game->slug, 'attempt' => $attemptId, 'provider' => $provider->value]),
-                    $profileKey !== null && $versionNumber > 0 => route('games.share', ['slug' => $game->slug, 'version' => $versionNumber, 'profile' => $profileKey, 'provider' => $provider->value]),
-                    default => app(ShareUrlBuilder::class)->build($provider, $metadata),
-                },
-            ];
-        }
-
-        return $links;
+        return GameShare::links(
+            new ShareMetadata(title: $title, shareText: $text, description: $text, url: $url, imageUrl: null, siteName: $site),
+            $preview,
+            fn (ShareProvider $provider): ?string => match (true) {
+                $attemptId !== null => route('games.player-share', ['slug' => $game->slug, 'attempt' => $attemptId, 'provider' => $provider->value]),
+                $profileKey !== null && $versionNumber > 0 => route('games.share', ['slug' => $game->slug, 'version' => $versionNumber, 'profile' => $profileKey, 'provider' => $provider->value]),
+                default => null,
+            },
+        );
     }
 
     /**

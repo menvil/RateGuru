@@ -8,6 +8,7 @@ use App\Enums\GameMilestone;
 use App\Enums\GameOnward;
 use App\Enums\GameOnwardKind;
 use App\Enums\GamePageDestination;
+use App\Enums\GameResultOffer;
 use App\Models\Game;
 use App\Models\GameAttempt;
 use App\Queries\Games\GameFlowFactsQuery;
@@ -26,6 +27,9 @@ use Illuminate\Support\Facades\DB;
  * or in the feed within 30 minutes is credited by), and the play's moment of
  * going (docs/architecture/games.md, "Ways on"). A post that is not
  * published sends the visitor to the feed instead, and counts for nothing.
+ * A guest on a Full Result that hides the result may take one of the ways it
+ * offers instead — the post or the feed, as the step sets them — only one
+ * the step does offer.
  */
 final class LeaveGameAction
 {
@@ -36,13 +40,13 @@ final class LeaveGameAction
         private readonly GameMilestoneRecorder $milestones,
     ) {}
 
-    public function handle(Game $game, GameVisitor $visitor, ?GameAttempt $attempt): GameExit
+    public function handle(Game $game, GameVisitor $visitor, ?GameAttempt $attempt, ?GameResultOffer $offer = null): GameExit
     {
         if ($attempt === null) {
             return GameExit::feed();
         }
 
-        return DB::transaction(function () use ($game, $visitor, $attempt): GameExit {
+        return DB::transaction(function () use ($game, $visitor, $attempt, $offer): GameExit {
             $locked = GameAttempt::query()->whereKey($attempt->id)->lockForUpdate()->first();
             $snapshot = $locked?->version->read();
             $step = $locked !== null && $locked->current_step_key !== null ? GameFlowRunner::find($snapshot->flowSteps(), $locked->current_step_key) : null;
@@ -51,7 +55,17 @@ final class LeaveGameAction
                 return GameExit::feed();
             }
 
-            [$exit, $kind, $postId, $milestone] = $this->destination($game, $step, $snapshot, $locked, $visitor);
+            // Only a way the step offers, and only the post or the feed: anything else follows the step's own way on —
+            // though a guest the result is kept from goes nowhere it has not been offered: to the feed, crediting nothing.
+            $offer = in_array($offer, [GameResultOffer::Post, GameResultOffer::Feed], true) && in_array($offer, $step->offers(), true) ? $offer : null;
+
+            if ($offer === null && $step->hidesResult() && $visitor->isAnonymous() && $locked->result_revealed_at === null) {
+                $this->events->record(GameEventType::Exit, (int) $game->id, $visitor, attempt: $locked, detail: ['step_type' => 'feed']);
+
+                return GameExit::feed();
+            }
+
+            [$exit, $kind, $postId, $milestone] = $this->destination($game, $step, $snapshot, $locked, $visitor, $offer);
             $first = $locked->onward_at === null;
 
             if ($kind !== null && $first) {
@@ -101,10 +115,10 @@ final class LeaveGameAction
     }
 
     /** @return array{0: GameExit, 1: GameOnwardKind|null, 2: int|null, 3: GameMilestone|null} */
-    private function destination(Game $game, FlowStepDraft $step, GameVersionSnapshot $snapshot, GameAttempt $attempt, GameVisitor $visitor): array
+    private function destination(Game $game, FlowStepDraft $step, GameVersionSnapshot $snapshot, GameAttempt $attempt, GameVisitor $visitor, ?GameResultOffer $offer): array
     {
-        $toPost = $step->type === GameFlowStepType::GoToPost || ($step->type === GameFlowStepType::FullResult && $step->onward() === GameOnward::Post);
-        $toFeed = $step->type === GameFlowStepType::Feed || ($step->type === GameFlowStepType::FullResult && $step->onward() === GameOnward::Feed);
+        $toPost = $offer === GameResultOffer::Post || ($offer === null && ($step->type === GameFlowStepType::GoToPost || ($step->type === GameFlowStepType::FullResult && $step->onward() === GameOnward::Post)));
+        $toFeed = $offer === GameResultOffer::Feed || ($offer === null && ($step->type === GameFlowStepType::Feed || ($step->type === GameFlowStepType::FullResult && $step->onward() === GameOnward::Feed)));
 
         if ($toPost) {
             $post = $this->onward->post($step, $snapshot, $attempt, $visitor->userId);

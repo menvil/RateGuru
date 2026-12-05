@@ -8,6 +8,7 @@ use App\Actions\Games\LeaveGameAction;
 use App\Actions\Games\MoveGameAttemptAction;
 use App\Actions\Games\RecordGameAnswerAction;
 use App\Actions\Games\RecordGameInteractionAction;
+use App\Actions\Games\RevealGameResultAction;
 use App\Actions\Games\StartGameAttemptAction;
 use App\Actions\Traffic\OpenTrafficVisitAction;
 use App\Enums\AuthModalMode;
@@ -15,18 +16,19 @@ use App\Enums\AuthTrigger;
 use App\Enums\GameAttemptStatus;
 use App\Enums\GameEventType;
 use App\Enums\GameFlowStepType;
+use App\Enums\GameResultOffer;
 use App\Enums\GameStatus;
 use App\Enums\SocialProvider;
 use App\Exceptions\Abuse\RateLimitExceededException;
 use App\Exceptions\Games\CannotPlayGameException;
 use App\Livewire\Concerns\OpensAuthModal;
+use App\Livewire\Concerns\PlaysDuel;
 use App\Models\Game;
 use App\Models\GameAttempt;
 use App\Models\GameVersion;
 use App\Queries\Games\GameFlowVisitorQuery;
 use App\Queries\Games\GameTrafficQuery;
 use App\Services\Traffic\RequestSignals;
-use App\Support\Games\Duel\DuelSaveBlock;
 use App\Support\Games\Flow\FlowVisitor;
 use App\Support\Games\Flow\GameFlowRunner;
 use App\Support\Games\Play\GamePlayView;
@@ -60,6 +62,7 @@ use Throwable;
 final class PlayGame extends Component
 {
     use OpensAuthModal;
+    use PlaysDuel;
 
     #[Locked]
     public int $gameId = 0;
@@ -216,6 +219,12 @@ final class PlayGame extends Component
      */
     public function choose(mixed $position, mixed $round = null): void
     {
+        if (is_numeric($position) && $this->reveal === null && $this->currentType() === GameFlowStepType::Duel) {
+            $this->chooseInFight((int) $position, $round);
+
+            return;
+        }
+
         if (! is_numeric($position) || $this->currentType() !== GameFlowStepType::Game || $this->reveal !== null) {
             return;
         }
@@ -334,13 +343,22 @@ final class PlayGame extends Component
 
         app(RecordGameInteractionAction::class)->handle(GameEventType::RegistrationCtaClicked, $game, $this->visitor(), $this->attempt(), $this->versionId, $method);
 
-        $steps = $this->snapshot()->flowSteps();
-        $step = GameFlowRunner::find($steps, $this->stepKey);
         $visitor = $this->visitor();
 
-        // The block is drawn for a guest only: a signed-in visitor's click is on no block.
-        if ($visitor->isAnonymous() && is_string($screen) && $step !== null && $screen === DuelSaveBlock::screenOf($step, $steps)) {
+        // The block is drawn for a guest only: a signed-in visitor's click is on no block, whatever page it came from.
+        if ($visitor->isAnonymous() && is_string($screen) && $screen === $this->saveScreen) {
             app(RecordGameInteractionAction::class)->handle(GameEventType::SavePromptClicked, $game, $visitor, $this->attempt(), $this->versionId, $screen);
+        }
+    }
+
+    /** A title a Duel's fight won, shared in the browser — the link copied, the device's own sheet — counted as such. */
+    #[Renderless]
+    public function sharedTitle(mixed $provider): void
+    {
+        $game = $this->game();
+
+        if ($game !== null && is_string($provider) && in_array($provider, ['copy_link', 'native'], true)) {
+            app(RecordGameInteractionAction::class)->handle(GameEventType::TitleShared, $game, $this->visitor(), $this->attempt(), $this->versionId, $provider);
         }
     }
 
@@ -364,6 +382,29 @@ final class PlayGame extends Component
             $this->stepKey = (string) $attempt->current_step_key;
             $this->reveal = null;
         }
+    }
+
+    /** A guest's Not now on a result hidden until they sign up: the result is theirs on this attempt from now on. */
+    public function revealResult(): void
+    {
+        $attempt = $this->attempt();
+
+        if ($attempt !== null) {
+            app(RevealGameResultAction::class)->handle($attempt, $this->visitor());
+        }
+    }
+
+    /** A way on a hidden result offers a guest — the post or the feed — taken as the step sets it. */
+    public function takeOffer(mixed $offer): void
+    {
+        $game = $this->game();
+        $offer = is_string($offer) ? GameResultOffer::tryFrom($offer) : null;
+
+        if ($game === null || $offer === null) {
+            return;
+        }
+
+        $this->redirect(app(LeaveGameAction::class)->handle($game, $this->visitor(), $this->attempt(), $offer)->url);
     }
 
     /** Leaves the game for the feed or the next game, counted as an exit. */
@@ -410,7 +451,11 @@ final class PlayGame extends Component
 
         $view = $this->unavailable !== null || $this->versionId === 0
             ? GamePlayView::unavailable($game, $this->unavailable ?? 'unavailable')
-            : GamePlayView::of($game, $this->versionId, $this->snapshot(), $this->stepKey, $this->attempt(), $this->reveal, $this->visitor(), app()->getLocale(), $this->nextGame(), $this->hasNextStep());
+            : GamePlayView::of($game, $this->versionId, $this->snapshot(), $this->stepKey, $this->attempt(), $this->reveal, $this->visitor(), app()->getLocale(), $this->nextGame(), $this->hasNextStep(), gateAfter: $this->gateAfter);
+        // The save block's screen as drawn: a click counts it only then.
+        $this->saveScreen = $view->data['duel']['save']['screen'] ?? $view->data['signup']['screen'] ?? null;
+        // The fight as drawn: a pick counts in it only then.
+        $this->fightOnScreen = $view->data['duel']['fight']['id'] ?? null;
 
         return view('livewire.games.play-game', ['play' => $view])
             ->layout('layouts.app', [...app(AppLayoutData::class)->toArray(), 'focused' => true]);
@@ -459,7 +504,10 @@ final class PlayGame extends Component
         try {
             $attempt = app(StartGameAttemptAction::class)->handle($game, $this->visitor(), app()->getLocale(), $replay, $this->visitId, $from);
         } catch (CannotPlayGameException $exception) {
-            $this->unavailable = $exception->reason === 'not_live' ? ($game->status === GameStatus::Archived ? 'ended' : 'paused') : 'unavailable';
+            // A replay the result kept from a guest does not offer: nothing starts, and the page stays as it is.
+            if ($exception->reason !== 'account_needed') {
+                $this->unavailable = $exception->reason === 'not_live' ? ($game->status === GameStatus::Archived ? 'ended' : 'paused') : 'unavailable';
+            }
 
             return null;
         } catch (RateLimitExceededException $exception) {

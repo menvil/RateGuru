@@ -49,9 +49,21 @@ return new class extends Migration
     ];
 
     /**
+     * The title each of those got, as it was shipped with this migration:
+     * written here, because config/static-pages.php no longer ships titles —
+     * a page's title became application text (`ui.page_titles`) and the
+     * stored one is no longer read.
+     *
+     * @var array<string, string>
+     */
+    private const array SHIPPED_TITLES = [
+        'about' => 'About us',
+    ];
+
+    /**
      * A page whose English content is still one of the placeholders gets the
      * content the repository ships now (config/static-pages.php). The same
-     * page's seeded brand title gets the shipped title.
+     * page's seeded brand title gets the title shipped with this migration.
      *
      * Each replaced field's translations go with it, and Translation Center
      * then shows them as missing. A language left with nothing is removed.
@@ -103,7 +115,7 @@ return new class extends Migration
                         }
                     }
 
-                    $pages[$page]['en'][$field] = $written[$field];
+                    $pages[$page]['en'][$field] = $field === 'title' ? self::SHIPPED_TITLES[$page] : $written[$field];
                 }
 
                 $pages[$page] = array_filter($pages[$page], fn (mixed $values): bool => ! is_array($values) || $values !== []);

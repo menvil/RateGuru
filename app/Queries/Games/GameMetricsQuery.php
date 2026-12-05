@@ -8,6 +8,7 @@ use App\Enums\GameAccountOutcome;
 use App\Enums\GameAttemptStatus;
 use App\Enums\GameAudience;
 use App\Enums\GameEventType;
+use App\Enums\GameFlowStepType;
 use App\Enums\GameOnwardKind;
 use App\Enums\TrafficDimension;
 use App\Models\AccountAttribution;
@@ -744,6 +745,69 @@ final class GameMetricsQuery implements RawSqlPersistenceBoundary
         }
 
         return $methods;
+    }
+
+    /**
+     * A version's Duel step by step, from its attempts' events: the people
+     * the result was shown to, who took the challenge (the attempt entering
+     * the Duel), fought each rival by its place on the ladder, met the gate,
+     * went on past it with Not now, beat the boss and clicked the save block,
+     * by screen; the fights lost and the rematches played; and the accounts
+     * signed up after a play took the challenge, and confirmed.
+     *
+     * @return array{result: int, accepted: int, fought: array<int, int>, gate: int, dismissed: int, losses: int, rematches: int, champions: int, saves: array<string, int>, confirmed: int}
+     */
+    public function ladder(GameMetricsScope $scope, int $versionId): array
+    {
+        $person = self::person($scope);
+        $rows = $this->attemptEvents($scope)
+            ->where('game_attempts.version_id', $versionId)
+            ->where(fn (Builder $events) => $events
+                ->whereIn('game_events.type', array_map(fn (GameEventType $type): string => $type->value, [
+                    GameEventType::ResultViewed, GameEventType::DuelStarted, GameEventType::DuelFinished, GameEventType::GateViewed,
+                    GameEventType::GateDismissed, GameEventType::LadderCompleted, GameEventType::SavePromptClicked,
+                ]))
+                ->orWhere(fn (Builder $entered) => $entered->where('game_events.type', GameEventType::StepViewed->value)->where('game_events.step_type', GameFlowStepType::Duel->value)))
+            ->groupBy('game_events.type', 'game_events.round_index', 'game_events.provider')
+            ->select('game_events.type', 'game_events.round_index', 'game_events.provider')
+            ->selectRaw("COUNT(DISTINCT {$person}) AS people, COUNT(*) AS times", [])
+            ->toBase()
+            ->get();
+        $ladder = ['result' => 0, 'accepted' => 0, 'fought' => [], 'gate' => 0, 'dismissed' => 0, 'losses' => 0, 'rematches' => 0, 'champions' => 0, 'saves' => [], 'confirmed' => 0];
+
+        // Each step's people from its one row; losses and rematches are fights, summed over the ladder's places.
+        foreach ($rows as $row) {
+            $people = (int) $row->people;
+            $type = GameEventType::from((string) $row->type);
+
+            match (true) {
+                $type === GameEventType::ResultViewed => $ladder['result'] = $people,
+                $type === GameEventType::StepViewed => $ladder['accepted'] = $people,
+                $type === GameEventType::DuelStarted && $row->provider === 'rematch' => $ladder['rematches'] += (int) $row->times,
+                $type === GameEventType::DuelStarted && $row->round_index !== null => $ladder['fought'][(int) $row->round_index] = $people,
+                $type === GameEventType::DuelFinished && $row->provider === 'lost' => $ladder['losses'] += (int) $row->times,
+                $type === GameEventType::GateViewed => $ladder['gate'] = $people,
+                $type === GameEventType::GateDismissed => $ladder['dismissed'] = $people,
+                $type === GameEventType::LadderCompleted => $ladder['champions'] = $people,
+                $type === GameEventType::SavePromptClicked => $ladder['saves'][(string) $row->provider] = $people,
+                default => null,
+            };
+        }
+
+        ksort($ladder['fought']);
+        // An account the Duel can claim: signed up once its play had entered the Duel, and confirmed.
+        $ladder['confirmed'] = AccountAttribution::query()
+            ->whereNotNull('account_attributions.confirmed_at')
+            ->whereIn('account_attributions.credited_attempt_id', $this->attempts($scope)->where('game_attempts.version_id', $versionId)->select('game_attempts.id'))
+            ->whereExists(GameEvent::query()
+                ->whereColumn('game_events.attempt_id', 'account_attributions.credited_attempt_id')
+                ->where('game_events.type', GameEventType::StepViewed->value)
+                ->where('game_events.step_type', GameFlowStepType::Duel->value)
+                ->whereColumn('game_events.occurred_at', '<=', 'account_attributions.signed_up_at'))
+            ->distinct()
+            ->count('account_attributions.user_id');
+
+        return $ladder;
     }
 
     /** The column a person of the scope's audience is told apart by: an anonymous visitor's cookie hash, a player's account. */

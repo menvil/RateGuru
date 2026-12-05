@@ -9,8 +9,8 @@ Three kinds of localized text, kept apart on purpose:
 
 | | runtime source | changed by | examples |
 |---|---|---|---|
-| **Application** | `lang/{locale}/*.php` | a release | UI, auth, buttons, forms, validation, errors, mail wording, password reset, email verification, notification wording |
-| **Project content** | the database | an administrator | project settings, categories, tags, rating groups and options, static pages, games |
+| **Application** | `lang/{locale}/*.php` | a release | UI, auth, buttons, forms, validation, errors, mail wording, password reset, email verification, notification wording, the standard titles of the static pages |
+| **Project content** | the database | an administrator | project settings, categories, tags, rating groups and options, static page content, games |
 | **Bootstrap donors** | — (not read at runtime) | a release | `config/project_presets.php`, `config/static-pages.php` — English alone |
 
 **Application text** is the release's. It is never copied into the database
@@ -20,9 +20,9 @@ parameters, not a rendered sentence, and are rendered with the catalog of the
 running release in the reader's language.
 
 **Project content** is the database's. Visitors are served from it and from
-nothing else: a category name is its `name` and `name_translations`, a static
-page is `project_settings.static_pages`. Content an administrator creates
-needs no counterpart anywhere in the repository.
+nothing else: a category name is its `name` and `name_translations`, what a
+static page says is `project_settings.static_pages`. Content an administrator
+creates needs no counterpart anywhere in the repository.
 
 **Bootstrap donors** seed a new project, in English alone. They ship no other
 language: a project translates its own content in Translation Center — what a
@@ -93,7 +93,7 @@ database as it is now (`ProjectTranslationCompleteness`):
 | content | counted | translated when |
 |---|---|---|
 | project settings | site name, tagline, description, singular/plural object name, upload label, feed title | `*_translations[code]` |
-| static pages | every built-in page, title and content | `static_pages[page][code][field]` |
+| static pages | every built-in page's content — never its title, which is application text | `static_pages[page][code][content]` |
 | categories | active | `name_translations[code]` |
 | rating groups | active — label and description | `label_translations` / `description_translations` |
 | rating options | active, not archived, in an active group — label and description | as groups |
@@ -137,20 +137,36 @@ it.
 
 Which pages exist is the application's: `about`, `privacy`, `terms`,
 `cookies`, `guidelines`, `copyright` and `contact` are routes, and the keys of
-`config/static-pages.php` name them. Their text is Markdown — headings,
-lists, links, tables — shown with any HTML stripped (`PageMarkdown`), so a
-translation keeps the Markdown as it is.
-What they say is the project's:
+`config/static-pages.php` name them.
+
+So is what each page is called. Its title is the standard name of that page —
+"About us", "Privacy Policy", "Cookies", "Terms of Use", "Community
+guidelines", "Copyright", "Contact" — and is application text:
+`lang/{locale}/ui.php` `page_titles`, translated once in the repository into
+every installed language, beside the links that lead to the pages
+(`ui.nav`). A project neither edits nor translates it: the Project Settings
+form has no title field, and Translation Center and Languages neither list nor
+count one.
+
+What a page says is the project's. Its content is Markdown — headings, lists,
+links, tables — shown with any HTML stripped (`PageMarkdown`), so a
+translation keeps the Markdown as it is:
 
 ```text
 config/static-pages.php  →  copied into project_settings.static_pages  →  what visitors read
    (bootstrap / donor)          (once, or by the backfill when missing)       (the only source)
 ```
 
-A visitor gets, field by field, the stored text of their language, otherwise
-the stored English. The Project Settings form shows exactly what is stored — a
-language with no text shows empty — and requires the English title and
-content of every page, since nothing falls back for English.
+A visitor gets the page's title in their language from the release, and its
+content as stored in their language, otherwise the stored English. The
+Project Settings form shows exactly what is stored — a language with no text
+shows empty — and requires the English content of every page, since nothing
+falls back for English.
+
+Titles a project stored while they were still project content stay in
+`static_pages[page][code][title]`: no migration removes them, and nothing
+reads them any more — not the pages, not Project Settings, not Translation
+Center, not the backfill.
 
 ## The safe backfill
 
@@ -188,10 +204,11 @@ identity for — categories, tags, groups and options an administrator created
 — is the project's alone: the backfill neither reads, fills nor counts it, so
 its cost does not grow with what administrators create. No category, tag,
 group or option is ever created. Static pages have one
-addition: a built-in page — or a field of one — with no English in the
-database at all (a page a later release adds, or a row saved before pages had
-content) gets the repository's English, and with it the translations. That
-fills a gap and replaces nothing; from then on the page is the project's.
+addition: a built-in page with no English content in the database at all (a
+page a later release adds, or a row saved before pages had content) gets the
+repository's English, and with it the translations. That fills a gap and
+replaces nothing; from then on the page is the project's. A page's title is
+never filled: it is application text.
 
 Settings and content come from the preset the project was set up with
 (`active_preset_key`); a project on no known preset gets static pages only.

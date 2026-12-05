@@ -33,6 +33,15 @@ class GameResultController extends Controller
         return $this->show($found, null, $presenter, $settings);
     }
 
+    /** A title won in a Duel's fight, as its page shows it to whoever the link reaches. */
+    public function duel(string $slug, string $version, string $set, string $profile, GameResultQuery $results, PostImagePresenter $presenter, ProjectSettingsManager $settings): View
+    {
+        $found = $results->findDuel($slug, (int) $version, (int) $set, $profile);
+        abort_if($found === null, 404);
+
+        return $this->show($found, null, $presenter, $settings);
+    }
+
     public function player(string $slug, string $attempt, GameResultQuery $results, PostImagePresenter $presenter, ProjectSettingsManager $settings): View|RedirectResponse
     {
         $found = $results->findPlayed($slug, $attempt);

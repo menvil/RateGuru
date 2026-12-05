@@ -11,7 +11,6 @@ use App\Models\GameAttempt;
 use App\Models\GameDuel;
 use App\Support\AbuseGuards\ActionRateLimiter;
 use App\Support\AbuseGuards\RateLimitKey;
-use App\Support\Games\Duel\DuelFight;
 use App\Support\Games\Duel\DuelLadderState;
 use App\Support\Games\Flow\DuelStepSettings;
 use App\Support\Games\Play\GameVisitor;
@@ -45,38 +44,23 @@ final class StartDuelAction
             [$locked, , $ladder, $step] = $this->lockAttemptOnDuel($attempt);
             $settings = DuelStepSettings::of($step->settings);
             $fights = $locked->duels()->get();
-            // Signed-in players are never gated: whoever asks, or whoever the attempt went to.
-            $hasAccount = $visitor->userId !== null || $locked->user_id !== null;
-            $state = DuelLadderState::of($ladder, $settings, $fights->map(fn (GameDuel $fight): DuelFight => $fight->fight())->values()->all(), $hasAccount);
+            $state = DuelLadderState::ofAttempt($ladder, $settings, $fights, $locked, $visitor);
 
             if ($state->phase === GameDuelPhase::Round) {
                 return $fights->last();
             }
 
-            if ($rematch) {
-                if ($state->phase !== GameDuelPhase::Lost || $state->rematch === null || $state->current === null) {
-                    throw CannotPlayGameException::becauseAttemptIsOver();
-                }
-
-                $rung = $state->current->rung;
-                $persona = $state->current->persona;
-                $set = $state->rematch;
-                $target = $ladder->set($set)?->matchesOf($persona) ?? 0;
-            } else {
-                if ($state->next === null) {
-                    throw CannotPlayGameException::becauseAttemptIsOver();
-                }
-
-                if (! DuelLadderState::mayStart($state, $settings)) {
-                    throw CannotPlayGameException::becauseAccountIsNeeded();
-                }
-
-                $rival = $ladder->rungs[$state->next];
-                $rung = $state->next;
-                $persona = $rival['persona'];
-                $set = $rival['set'];
-                $target = $rival['target'];
+            if (! $rematch && $state->next !== null && ! DuelLadderState::mayStart($state, $settings)) {
+                throw CannotPlayGameException::becauseAccountIsNeeded();
             }
+
+            $next = $state->nextFight($ladder, $rematch);
+
+            if ($next === null) {
+                throw CannotPlayGameException::becauseAttemptIsOver();
+            }
+
+            ['rung' => $rung, 'persona' => $persona, 'set' => $set, 'target' => $target] = $next;
 
             $duel = new GameDuel;
             $duel->forceFill([

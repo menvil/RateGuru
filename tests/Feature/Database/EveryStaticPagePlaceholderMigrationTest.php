@@ -40,7 +40,8 @@ it('replaces the placeholders that named the generic brand and the brand title a
 
     $pages = ProjectSettings::query()->sole()->static_pages;
 
-    expect($pages['about'])->toEqual(['en' => writtenStaticPageText('about')])
+    // The brand title gets the title the migration shipped, written into it rather than read from config.
+    expect($pages['about'])->toEqual(['en' => ['title' => 'About us', 'content' => writtenStaticPageText('about')['content']]])
         ->and($pages['privacy'])->toBe(['en' => ['title' => 'Privacy Policy', 'content' => writtenStaticPageText('privacy')['content']], 'de' => ['title' => 'Datenschutzerklärung']])
         ->and($pages['terms']['en']['content'])->toBe(writtenStaticPageText('terms')['content'])
         ->and($pages['contact']['en']['content'])->toBe(writtenStaticPageText('contact')['content'])
@@ -105,6 +106,6 @@ it('shows the written pages once a deploy has run the migration and the backfill
     $this->artisan('rateguru:translations:backfill')->assertSuccessful();
 
     $this->get('/privacy')->assertOk()->assertDontSee('is being prepared')->assertSee('Content rating');
-    $this->get('/guidelines')->assertOk()->assertSee(writtenStaticPageText('guidelines')['title']);
+    $this->get('/guidelines')->assertOk()->assertSee('Community guidelines')->assertSee('Adults only, and only with consent');
     $this->get('/cookies')->assertOk()->assertSee('rg_content_mode');
 });

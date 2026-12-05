@@ -75,22 +75,34 @@ it('lists every translatable project setting, with the limits of its editor', fu
         ->and($tagline->qualifiedKey())->toBe('project_settings.site_tagline');
 });
 
-it('lists the title and content of every built-in static page, as the project stores them', function () {
+it('lists the content of every built-in static page, as the project stores it', function () {
     [$target] = twoTranslatedLocales();
     ProjectSettings::factory()->create(['static_pages' => staticPagesTranslatedInto([$target])]);
 
     $units = catalogUnitsOf(ProjectContentSection::StaticPages);
     $expected = collect(array_keys(config('static-pages.defaults')))
-        ->flatMap(fn (string $page): array => ["static_pages:{$page}:title", "static_pages:{$page}:content"])
+        ->map(fn (string $page): string => "static_pages:{$page}:content")
         ->all();
 
     expect(array_keys($units))->toBe($expected)
-        ->and(unitLimits($units['static_pages:about:title']))->toBe([160, false])
         ->and(unitLimits($units['static_pages:about:content']))->toBe([20000, true])
-        ->and($units['static_pages:about:title']->reference)->toBe(config('static-pages.defaults.about.en.title'))
-        ->and($units['static_pages:about:title']->translation($target))->toBe("[{$target}] ".config('static-pages.defaults.about.en.title'))
+        ->and($units['static_pages:about:content']->reference)->toBe(config('static-pages.defaults.about.en.content'))
+        ->and($units['static_pages:about:content']->translation($target))->toBe("[{$target}] ".config('static-pages.defaults.about.en.content'))
         ->and([$units['static_pages:about:content']->key, $units['static_pages:about:content']->label, $units['static_pages:about:content']->fieldLabel()])
         ->toBe(['about', 'About', 'Content']);
+});
+
+it('lists no static page title, not even one a project stored before titles were application text', function () {
+    [$target] = twoTranslatedLocales();
+    $pages = config('static-pages.defaults');
+    $pages['about']['en']['title'] = 'About us';
+    $pages['about'][$target] = ['title' => 'A translated title the project stored'];
+    ProjectSettings::factory()->create(['static_pages' => $pages]);
+
+    $ids = array_keys(catalogUnits());
+
+    expect(array_filter($ids, fn (string $id): bool => str_ends_with($id, ':title') && str_starts_with($id, 'static_pages:')))->toBe([])
+        ->and(translationCatalog()->find('static_pages:about:title'))->toBeNull();
 });
 
 it('takes static page text from the project only, never from the repository', function () {
@@ -98,12 +110,12 @@ it('takes static page text from the project only, never from the repository', fu
     shipRepositoryContentTranslatedInto([$target]);
     $pages = config('static-pages.defaults');
     unset($pages['about'][$target]);
-    $pages['about']['en']['title'] = 'About us, rewritten';
+    $pages['about']['en']['content'] = 'About us, rewritten';
     ProjectSettings::factory()->create(['static_pages' => $pages]);
 
-    $unit = catalogUnits()['static_pages:about:title'];
+    $unit = catalogUnits()['static_pages:about:content'];
 
-    expect(config("static-pages.defaults.about.{$target}.title"))->not->toBeNull()
+    expect(config("static-pages.defaults.about.{$target}.content"))->not->toBeNull()
         ->and($unit->reference)->toBe('About us, rewritten')
         ->and($unit->translation($target))->toBeNull();
 });
@@ -273,7 +285,8 @@ it('finds nothing for an id that names nothing the catalog lists', function (Clo
     'a deleted record' => [fn (): string => 'categories:'.(Category::query()->max('id') + 1).':name'],
     'an inactive record' => [fn (): string => 'categories:'.Category::factory()->create(['is_active' => false])->id.':name'],
     'one part too many' => [fn (): string => 'categories:'.Category::query()->value('id').':name:extra'],
-    'a static page that is not built in' => [fn (): string => 'static_pages:imprint:title'],
+    'a static page that is not built in' => [fn (): string => 'static_pages:imprint:content'],
+    'a static page title, which is application text' => [fn (): string => 'static_pages:about:title'],
     'a setting that is not translated' => [fn (): string => 'project_settings:enabled_locales'],
     'a setting with a record id' => [fn (): string => 'project_settings:1:site_name'],
 ]);
@@ -350,7 +363,7 @@ it('runs on the bootstrap until the project has a settings row', function () {
     $units = catalogUnits();
 
     expect($units['project_settings:site_name']->reference)->toBe('RateGuru')
-        ->and($units['static_pages:about:title']->reference)->toBe(config('static-pages.defaults.about.en.title'));
+        ->and($units['static_pages:about:content']->reference)->toBe(config('static-pages.defaults.about.en.content'));
 });
 
 it('reads all content with one query per section, however much of it there is', function () {

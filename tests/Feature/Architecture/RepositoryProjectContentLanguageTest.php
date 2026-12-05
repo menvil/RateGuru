@@ -36,7 +36,14 @@ it('reads every kind of content the presets and static pages ship', function () 
 
     expect($sections)->toEqualCanonicalizing(ProjectContentSection::shippedByRepository())
         ->and(array_keys(repositoryTranslations()->presets()))->toBe(array_keys(config('project_presets')))
-        ->and(count(repositoryTranslations()->staticPages()))->toBe(count(config('static-pages.defaults')) * 2);
+        ->and(count(repositoryTranslations()->staticPages()))->toBe(count(config('static-pages.defaults')));
+});
+
+it('ships the content of each static page and no title, which is application text', function () {
+    foreach (config('static-pages.defaults') as $page => $languages) {
+        expect(array_keys($languages['en']))->toBe(['content'], "config/static-pages.php ships more than the content of the {$page} page")
+            ->and(trans("ui.page_titles.{$page}", [], 'en'))->not->toBe("ui.page_titles.{$page}", "lang/en/ui.php has no title for the {$page} page");
+    }
 });
 
 it('names each value shipped in another language', function () {

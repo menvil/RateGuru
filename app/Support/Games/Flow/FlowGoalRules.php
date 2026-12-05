@@ -6,6 +6,7 @@ use App\Enums\GameFlowGoal;
 use App\Enums\GameFlowStepType;
 use App\Enums\GameOnward;
 use App\Enums\GamePageDestination;
+use App\Enums\GameResultOffer;
 use App\Enums\GameSignupMode;
 use App\Enums\GameStepAudience;
 
@@ -39,7 +40,8 @@ final class FlowGoalRules
                 ?? ($result !== null && (bool) $steps[$result]->setting('share_enabled') ? $result : null),
             GameFlowGoal::PostOpened, GameFlowGoal::PostVoted => self::postStep($steps, $result, $onward),
             GameFlowGoal::PostRated => self::ratedStep($steps, $result, $onward),
-            GameFlowGoal::FeedVoted, GameFlowGoal::Feed => self::indexOf($steps, GameFlowStepType::Feed) ?? ($onward === GameOnward::Feed ? $result : null),
+            GameFlowGoal::FeedVoted, GameFlowGoal::Feed => self::indexOf($steps, GameFlowStepType::Feed)
+                ?? ($onward === GameOnward::Feed || self::offered($steps, $result, GameResultOffer::Feed) ? $result : null),
             GameFlowGoal::NextGame => self::indexOf($steps, GameFlowStepType::NextGame),
             GameFlowGoal::Page => self::indexOf($steps, GameFlowStepType::GoToPage) ?? ($onward === GameOnward::Page ? $result : null),
             GameFlowGoal::Replayed => $result,
@@ -74,7 +76,7 @@ final class FlowGoalRules
         $step = $steps[$index];
 
         return in_array($step->type, [GameFlowStepType::GoToPost, GameFlowStepType::GoToPage, GameFlowStepType::Feed], true)
-            || ($step->type === GameFlowStepType::FullResult && $step->onward() !== GameOnward::Next);
+            || ($step->type === GameFlowStepType::FullResult && $step->onward() !== GameOnward::Next && ! $step->hidesResult());
     }
 
     /**
@@ -102,7 +104,8 @@ final class FlowGoalRules
         }
 
         return match (true) {
-            self::askingPreview($steps) !== null, self::indexOf($steps, GameFlowStepType::Registration) !== null => GameFlowGoal::Account,
+            // A result hidden until sign-up is there for the account, whatever it offers meanwhile.
+            self::askingPreview($steps) !== null, self::indexOf($steps, GameFlowStepType::Registration) !== null, self::hidingResult($steps) => GameFlowGoal::Account,
             self::indexOf($steps, GameFlowStepType::NextGame) !== null => GameFlowGoal::NextGame,
             self::indexOf($steps, GameFlowStepType::EmailCapture) !== null => GameFlowGoal::Email,
             self::indexOf($steps, GameFlowStepType::Share) !== null => GameFlowGoal::Shared,
@@ -120,6 +123,11 @@ final class FlowGoalRules
 
         if ($preview !== null) {
             return $preview;
+        }
+
+        // A result hidden until the guest signs up asks there, whatever way on it sends them by.
+        if ($result !== null && $steps[$result]->hidesResult()) {
+            return $result;
         }
 
         // Sent on into the site, the visitor signs up there; sent to another site, nowhere this flow can count.
@@ -177,9 +185,34 @@ final class FlowGoalRules
     }
 
     /** @param  list<FlowStepDraft>  $steps */
+    private static function hidingResult(array $steps): bool
+    {
+        foreach ($steps as $step) {
+            if ($step->type === GameFlowStepType::FullResult && $step->hidesResult()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @param  list<FlowStepDraft>  $steps */
     private static function postStep(array $steps, ?int $result, GameOnward $onward): ?int
     {
-        return self::indexOf($steps, GameFlowStepType::GoToPost) ?? ($onward === GameOnward::Post ? $result : null);
+        return self::indexOf($steps, GameFlowStepType::GoToPost)
+            ?? ($onward === GameOnward::Post || self::offered($steps, $result, GameResultOffer::Post) ? $result : null);
+    }
+
+    /**
+     * Whether the Full Result offers this way on to the guests it keeps the
+     * result from — only while it does keep it: a shown result's offer
+     * settings are left over, and offer nothing.
+     *
+     * @param  list<FlowStepDraft>  $steps
+     */
+    private static function offered(array $steps, ?int $result, GameResultOffer $offer): bool
+    {
+        return $result !== null && in_array($offer, $steps[$result]->offers(), true);
     }
 
     /** @param  list<FlowStepDraft>  $steps */

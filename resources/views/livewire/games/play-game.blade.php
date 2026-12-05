@@ -7,7 +7,7 @@
     counted.
 --}}
 @php($game = $play->data['game'])
-<div @class(['rg-game', 'rg-game--fit' => ($play->data['type'] ?? null) === 'game']) wire:init="init" data-testid="game-page" data-game-state="{{ $play->state }}" data-step="{{ $play->data['stepKey'] ?? '' }}">
+<div @class(['rg-game', 'rg-game--fit' => ($play->data['type'] ?? null) === 'game' || ($play->data['duel']['phase'] ?? null) === 'round']) wire:init="init" data-testid="game-page" data-game-state="{{ $play->state }}" data-step="{{ $play->data['stepKey'] ?? '' }}">
     {{-- Inside the root element: Livewire roots the component on the first element of this view. --}}
     @section('title', (empty($preview) ? '' : 'Preview · ').$play->pageTitle.' · '.$play->data['game']['site'])
     @if (empty($preview))

@@ -18,7 +18,12 @@ Prepare and preview a game first; switch games on when it is live.
    to 240 characters) and a cover picture; beside them an example round shows
    what the mechanic asks of a player. The address is locked once the game is
    first published.
-3. **Content → Rounds.** Each round is a question with two options:
+3. **Content → Rounds.** The game's content sets run down the left, with a
+   search over their names; click one to open it. Under the list are the
+   open set's name, Copy set, New set, and Delete or Archive. A bar across the
+   top switches between the set's four parts: Rounds, Results, Personas and
+   Usage. On Rounds, the set's rounds stand in a column beside the sets. Each
+   round is a question with two options:
    - from a **post** — the round's point goes to the post the site's voters
      liked more. Both posts need at least 10 votes, and their upvote shares
      must differ — by any amount, or by at least the gap you set for the
@@ -47,8 +52,11 @@ Prepare and preview a game first; switch games on when it is live.
    again to match that many rounds. A round added later gets a choice for
    every Persona at random, a copied round the choices of the round it copies.
    Up to 60 Personas per set; they are saved with the set and copied with it.
-   Players don't meet them yet: they will once a flow's Duel and the result's
-   comparison with other players are published.
+   Players meet them as rivals once a version with a Duel is published, and
+   the main set's Personas count among the players a result is compared
+   with: the result card says "Better than N% of players" once a version has
+   ten results to compare with — its Personas and everyone who played the
+   game on the same main set — and the player is ahead of more than half.
    **Content → Usage** says, read only, where the set plays — each version
    that froze it and as what: the main game, a rival on its Duel's ladder, or
    a rematch — and whether that version takes traffic, then where it could
@@ -69,7 +77,21 @@ Prepare and preview a game first; switch games on when it is live.
    and see their result at once. Two versions, one with the result waiting
    and one without, can share the traffic to see which brings more accounts.
    The wait is a step of the flow, not a lock on the result: a player who
-   looks for their result's own page still finds the profile there. With "Show profile" off,
+   looks for their result's own page still finds the profile there.
+
+   Full Result itself can keep the result from anonymous visitors: **Result
+   for anonymous visitors → Hidden until they sign up**. They see the score
+   (or, with Show score off, the step's own line), a lock where the card
+   would be, the sign-up drawn short, and under **Not now?** what you offer
+   meanwhile — the Duel's challenge (only while a Duel follows the step), a
+   post to rate, the feed, Play again — each switched on or off, moved up or
+   down, with its own settings under it (which post and what is asked there
+   under the post, which feed under the feed; a Way on to a post or the feed
+   uses the same and points there), and last **Not now — show my
+   result**, which shows them the result and keeps it theirs on that play.
+   Without it, and with nothing offered, the result waits for an account.
+   Signing up or logging in opens the card in place, their name on it;
+   logged-in players always see their result. With "Show profile" off,
    the result card shows neither the profile's picture nor its icon. Next Game
    is skipped for visitors the chosen game gives no version to. A flow may end
    on Share, which then offers the way to the feed.
@@ -84,15 +106,32 @@ Prepare and preview a game first; switch games on when it is live.
    guest is asked for an account (before the boss, before the second rival,
    or never) and what Not now does (fight on without saving, or go on only
    with an account), the screens a guest is reminded to save on, the share
-   buttons, and the texts — each left empty shows players the site's own
-   words. In a version with a Duel, the result's sign-up becomes the same save
+   buttons a fight's title is shared with — after each fight the player sees
+   the title they won on its set, from that set's result profiles — and the
+   texts. A new Duel step starts with the site's own words in English, and in
+   every other language in Translation Center, where any of them can be fixed.
+   While a text is still in those words, players read the site's line, its
+   number in the right plural form ("1 rival", "3 rivals"). A text you change
+   is shown as you wrote it. Its translations then show as outdated in
+   Translation Center, ready for Translation AI. A text left empty also shows
+   the site's own words. A text may say {percent}, the share of players the
+   game's result beats; where that can't be said yet, players read the site's
+   own words instead. In a version with a Duel, the result's sign-up becomes the same save
    block the Duel shows — Google, Facebook, and Email, which opens the email
    form — and the result shows it only while Result is among the screens a
-   guest is reminded to save on. A version with a Duel can't be published yet: players have no
-   screens for it until they arrive with a later release.
+   guest is reminded to save on. Players take the Duel up from the result's
+   challenge card — the first rival, its target and **Accept the
+   challenge** — and climb the ladder fight by fight: each fight is a round
+   of pairs like the game's, the rival's pick shown with each reveal; a win
+   leads on to the next rival, a loss shows each pair as both played it and
+   offers a rematch while one is left, and beating the boss ends the
+   ladder. **Continue** on any of these screens goes on to the flow's next
+   step.
 7. **Preview.** Play the draft or any version as an anonymous visitor or a
    logged-in player, in any language, from the landing, from a given round,
-   or straight to a result. Nothing is recorded. With a published version
+   or straight to a result — and on through a Duel: its challenge, each
+   fight, the gate and the boss, the Duel's sets as saved. Nothing is
+   recorded. With a published version
    still active chosen, **Copy test link** copies a link to the game's page
    that plays that version for whoever opens it, signed in or not, for seven
    days while the game is live or paused — never while it is a draft — and
@@ -179,7 +218,11 @@ the period picker's calendar (click the first day, then the last) — the same
 presets as Traffic sources and Growth → Analytics: visitors, starts,
 completion, emails, new accounts and sign-ins (or, for logged-in players,
 shares and repeat players), the funnel, how many attempts reached each round,
-which results players got, the figures broken down by version, flow, content
+which results players got — and, for a version with a Duel, its ladder step by
+step: of the people shown the result, how many took the challenge, fought
+each rival, met the gate and went on without saving (where the gate allows it), confirmed an account
+from the Duel and beat the boss, with the rematches after losses and the save
+block's clicks by screen — the figures broken down by version, flow, content
 set, device, country or country group, and the traffic periods. Each figure is
 compared with as many days right before the period — yesterday with the day
 before, this month with last month as far into it as this month has gone,

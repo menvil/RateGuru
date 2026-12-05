@@ -11,7 +11,7 @@
 - `object_plural_name` — plural form (e.g. "posts", "photos", "animals")
 - `upload_cta_label` — text of the upload button (e.g. "Upload post")
 - `feed_title` — heading above the main feed (e.g. "Latest posts")
-- `static_pages` — the title and content of each built-in page (about, privacy, terms, contact) per language; the only source visitors read them from
+- `static_pages` — the content of each built-in page (about, privacy, cookies, terms, guidelines, copyright, contact) per language; the only source visitors read it from. A page's title is application text (`lang/{locale}/ui.php` `page_titles`), never stored or edited here; a title stored before then stays in the row, unread
 - `enabled_locales` — the languages offered to visitors, English always among them; written only from Admin → System → Languages
 - `default_theme` — one of `system`, `light`, `dark`
 - `default_sort` — one of `hot`, `new`, `top`
@@ -40,11 +40,11 @@ system policy (`config/locales.php`).
 `ProjectSettingsManager::defaults()` is the one bootstrap: every writer that
 creates the row — `rateguru:setup`, the default settings seeder, the Project
 Settings and Languages pages on an installation without a row — starts from
-it, and an installation with no row runs on it. It includes a copy of every
-page of `config/static-pages.php` in every language the repository ships;
-once stored, the pages are the project's, and a later change to that file
-does not reach them (the deploy's translation backfill only fills what is
-missing — see `docs/i18n/project-translation-lifecycle.md`).
+it, and an installation with no row runs on it. It includes a copy of the
+content of every page of `config/static-pages.php` in every language the
+repository ships; once stored, the pages are the project's, and a later change
+to that file does not reach them (the deploy's translation backfill only fills
+what is missing — see `docs/i18n/project-translation-lifecycle.md`).
 
 ```text
 site_name = RateGuru
