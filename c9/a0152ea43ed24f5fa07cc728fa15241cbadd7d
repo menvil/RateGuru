@@ -1,0 +1,25 @@
+app/Support/Games/Play/GamePlayView.php
+  s_b888557d4d545d::t_c2d2bb0559e754 99
+  s_b888557d4d545d::t_0b708a8914d173 100-107
+tests/Feature/Games/PlayDuelTest.php
+  s_b888557d4d545d::t_03e87bb32a2477 240-250
+  s_b888557d4d545d::t_2e5f05b30d9edc 12
+app/Support/Games/Duel/DuelPlayView.php
+  s_b888557d4d545d::t_79c9e93d44fb93 96-97
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "c9a0152ea43ed24f5fa07cc728fa15241cbadd7d",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

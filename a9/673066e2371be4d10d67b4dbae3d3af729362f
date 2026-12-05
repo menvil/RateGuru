@@ -1,0 +1,24 @@
+tests/Feature/Seeders/DuelDemoSeederTest.php
+  s_b888557d4d545d::t_50417c1a3df912 14-15,28-29,31,54-65,101-109
+database/seeders/DuelDemoSeeder.php
+  s_b888557d4d545d::t_0874bd79f68f92 35,48
+  s_b888557d4d545d::t_d9d2ede4de4a88 146,153-169,181,185,235,285-286,291,296,437-439,447-448
+  s_b888557d4d545d::t_5fa71e4c966c17 147-152,230
+  s_b888557d4d545d::t_c8fc66af1488bc 440-446
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "a9673066e2371be4d10d67b4dbae3d3af729362f",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
