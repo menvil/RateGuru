@@ -15687,6 +15687,20 @@ function liveDuelGame(array $draft): GameVersion
     return playableVersion($draft, frozenDuelVersion($draft));
 }
 
+/** The version's Duel step, its settings changed as given. */
+function changeDuelSettings(GameVersion $version, array $settings): void
+{
+    $snapshot = $version->read()->toArray();
+
+    foreach ($snapshot['flow']['steps'] as $index => $step) {
+        if ($step['type'] === 'duel') {
+            $snapshot['flow']['steps'][$index] = [...$step, ...$settings];
+        }
+    }
+
+    GameVersion::query()->whereKey($version->id)->toBase()->update(['snapshot' => json_encode($snapshot)]);
+}
+
 /**
  * A live game visitors can play: the draft published as its first version,
  * given every visitor of both audiences, the game live and games allowed in

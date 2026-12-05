@@ -197,7 +197,7 @@ completion, emails, new accounts and sign-ins (or, for logged-in players,
 shares and repeat players), the funnel, how many attempts reached each round,
 which results players got — and, for a version with a Duel, its ladder step by
 step: of the people shown the result, how many took the challenge, fought
-each rival, met the gate and went on without saving, confirmed an account
+each rival, met the gate and went on without saving (where the gate allows it), confirmed an account
 from the Duel and beat the boss, with the rematches after losses and the save
 block's clicks by screen — the figures broken down by version, flow, content
 set, device, country or country group, and the traffic periods. Each figure is

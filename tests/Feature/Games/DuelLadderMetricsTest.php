@@ -1,7 +1,10 @@
 <?php
 
 use App\Enums\GameAudience;
+use App\Enums\GameDuelGateMode;
 use App\Filament\Resources\Games\Pages\GameAnalytics;
+use App\Models\AccountAttribution;
+use App\Models\GameAttempt;
 use App\Models\ProjectSettings;
 use App\Models\User;
 use App\Queries\Games\GameMetricsQuery;
@@ -65,6 +68,36 @@ it('counts the people at each step of the ladder', function () {
         'saves' => ['win' => 1],
         'confirmed' => 0,
     ]);
+});
+
+it('credits the Duel only with confirmed accounts signed up after the play entered it', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-11-05 12:00:00'));
+    ladderGuest($this->draft['game']->slug, str_repeat('e', 40))->call('acceptDuel');
+    $attempt = GameAttempt::query()->latest('id')->firstOrFail();
+    $credited = ['credited_attempt_id' => $attempt->id];
+
+    // Confirmed, signed up after the Duel: counted.
+    AccountAttribution::factory()->confirmed()->create([...$credited, 'signed_up_at' => '2026-11-05 12:10:00']);
+    // Signed up before the play entered the Duel: not the Duel's.
+    AccountAttribution::factory()->confirmed()->create([...$credited, 'signed_up_at' => '2026-11-05 11:50:00']);
+    // Never confirmed: not counted.
+    AccountAttribution::factory()->create([...$credited, 'signed_up_at' => '2026-11-05 12:20:00']);
+
+    $ladder = app(GameMetricsQuery::class)->ladder(new GameMetricsScope((int) $this->version->game_id, GameAudience::Anonymous, CarbonImmutable::parse('2026-11-01'), CarbonImmutable::parse('2026-11-09')), (int) $this->version->id);
+
+    expect($ladder['confirmed'])->toBe(1);
+});
+
+it('shows no Not now where the gate lets a guest go on only with an account', function () {
+    $duel = collect($this->version->read()->toArray()['flow']['steps'])->firstWhere('type', 'duel');
+    changeDuelSettings($this->version, ['settings' => [...$duel['settings'], 'gate_mode' => GameDuelGateMode::AccountOnly->value]]);
+    ladderGuest($this->draft['game']->slug, str_repeat('f', 40))->call('acceptDuel')->call('fight')->call('choose', 0, 0)->call('next');
+    session()->flush();
+    $this->actingAs($this->draft['admin']);
+
+    Livewire::test(GameAnalytics::class, ['record' => $this->draft['game']->id])
+        ->assertSeeInOrder(['Met the gate', 'Beat the boss'])
+        ->assertDontSee('fought on without saving');
 });
 
 it('draws the ladder on the version\'s analytics', function () {

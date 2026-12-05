@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Games\Analytics;
 
 use App\Enums\GameAudience;
+use App\Enums\GameDuelGateMode;
 use App\Enums\GameFlowStepType;
 use App\Enums\GameOnwardKind;
 use App\Enums\TrafficDevice;
@@ -775,8 +776,9 @@ final class GameAnalyticsView
     /**
      * The version's Duel, step by step, as a share of the people its result
      * was shown to: the challenge taken, each rival fought — the last one the
-     * boss — and, for guests where the version has them, the gate shown and
-     * Not now and the accounts confirmed from the Duel; the boss beaten; then
+     * boss — and, for guests where the version has them, the gate shown,
+     * Not now where the gate lets them fight on unsaved, and the accounts
+     * confirmed from the Duel; the boss beaten; then
      * the rematches after losses, and the save block's clicks on the screens
      * it is shown on.
      *
@@ -808,7 +810,11 @@ final class GameAnalyticsView
 
         if ($guests && $settings->gateAt(count($rungs)) !== null) {
             $rows[] = $row('Met the gate', $ladder['gate'], 'asked for an account');
-            $rows[] = $row('Not now', $ladder['dismissed'], 'fought on without saving');
+
+            // A gate that lets a guest go on only with an account has no Not now to count.
+            if ($settings->gateMode === GameDuelGateMode::PlayUnsaved) {
+                $rows[] = $row('Not now', $ladder['dismissed'], 'fought on without saving');
+            }
         }
 
         if ($guests) {
