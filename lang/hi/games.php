@@ -24,6 +24,7 @@ return [
         'score' => ':max में से :score अंक',
         'matched_crowd' => ':total में से :matches बार आपकी पसंद सबकी पसंद से मिली',
         'matched_right' => 'आपके :total में से :matches जवाब सही रहे',
+        'better_than' => ':percent% खिलाड़ियों से बेहतर',
         'share_title' => 'अपना नतीजा शेयर करें',
         'share_default' => '{game} में मेरा नतीजा: {profile}।',
         'copy_link' => 'लिंक कॉपी करें',

@@ -24,6 +24,7 @@ return [
         'score' => ':score trên :max điểm',
         'matched_crowd' => 'Bạn chọn giống số đông :matches trên :total lần',
         'matched_right' => 'Bạn trả lời đúng :matches trên :total câu',
+        'better_than' => 'Tốt hơn :percent% người chơi',
         'share_title' => 'Chia sẻ kết quả của bạn',
         'share_default' => 'Tôi nhận được {profile} trong {game}.',
         'copy_link' => 'Sao chép liên kết',

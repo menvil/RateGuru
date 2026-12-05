@@ -52,8 +52,11 @@ Prepare and preview a game first; switch games on when it is live.
    again to match that many rounds. A round added later gets a choice for
    every Persona at random, a copied round the choices of the round it copies.
    Up to 60 Personas per set; they are saved with the set and copied with it.
-   Players meet them as rivals once a version with a Duel is published; the
-   result's comparison with other players comes later.
+   Players meet them as rivals once a version with a Duel is published, and
+   the main set's Personas count among the players a result is compared
+   with: the result card says "Better than N% of players" once a version has
+   ten results to compare with — its Personas and everyone who played the
+   game on the same main set — and the player is ahead of more than half.
    **Content → Usage** says, read only, where the set plays — each version
    that froze it and as what: the main game, a rival on its Duel's ladder, or
    a rematch — and whether that version takes traffic, then where it could
@@ -88,7 +91,9 @@ Prepare and preview a game first; switch games on when it is live.
    number in the right plural form ("1 rival", "3 rivals"). A text you change
    is shown as you wrote it. Its translations then show as outdated in
    Translation Center, ready for Translation AI. A text left empty also shows
-   the site's own words. In a version with a Duel, the result's sign-up becomes the same save
+   the site's own words. A text may say {percent}, the share of players the
+   game's result beats; where that can't be said yet, players read the site's
+   own words instead. In a version with a Duel, the result's sign-up becomes the same save
    block the Duel shows — Google, Facebook, and Email, which opens the email
    form — and the result shows it only while Result is among the screens a
    guest is reminded to save on. Players take the Duel up from the result's

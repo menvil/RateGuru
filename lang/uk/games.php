@@ -24,6 +24,7 @@ return [
         'score' => ':score з :max балів',
         'matched_crowd' => 'Ваш вибір збігся з більшістю в :matches з :total випадків',
         'matched_right' => 'Правильних відповідей: :matches з :total',
+        'better_than' => 'Краще, ніж у :percent% гравців',
         'share_title' => 'Поділитися результатом',
         'share_default' => 'Мій результат у грі {game}: {profile}.',
         'copy_link' => 'Копіювати посилання',

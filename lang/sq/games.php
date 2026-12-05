@@ -24,6 +24,7 @@ return [
         'score' => ':score nga :max pikë',
         'matched_crowd' => 'Përputhe me shumicën në :matches nga :total zgjedhje',
         'matched_right' => 'I qëllove :matches nga :total',
+        'better_than' => 'Më mirë se :percent% e lojtarëve',
         'share_title' => 'Shpërndaje rezultatin tënd',
         'share_default' => 'Më doli {profile} në {game}.',
         'copy_link' => 'Kopjo lidhjen',

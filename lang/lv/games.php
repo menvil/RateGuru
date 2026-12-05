@@ -24,6 +24,7 @@ return [
         'score' => ':score no :max punktiem',
         'matched_crowd' => 'Sakritība ar vairākumu: :matches no :total izvēlēm',
         'matched_right' => 'Pareizas atbildes: :matches no :total',
+        'better_than' => 'Labāk nekā :percent% spēlētāju',
         'share_title' => 'Kopīgojiet savu rezultātu',
         'share_default' => 'Spēlē {game} es ieguvu {profile}.',
         'copy_link' => 'Kopēt saiti',

@@ -24,6 +24,7 @@ return [
         'score' => ':score จาก :max คะแนน',
         'matched_crowd' => 'คุณเลือกตรงกับคนส่วนใหญ่ :matches จาก :total ครั้ง',
         'matched_right' => 'คุณตอบถูก :matches จาก :total ข้อ',
+        'better_than' => 'ดีกว่าผู้เล่น :percent%',
         'share_title' => 'แชร์ผลลัพธ์ของคุณ',
         'share_default' => 'ฉันได้ {profile} ในเกม {game}',
         'copy_link' => 'คัดลอกลิงก์',

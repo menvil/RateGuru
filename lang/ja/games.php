@@ -24,6 +24,7 @@ return [
         'score' => ':max 点中 :score 点',
         'matched_crowd' => ':total 回中 :matches 回、みんなと同じ選択をしました',
         'matched_right' => ':total 問中 :matches 問正解しました',
+        'better_than' => 'プレイヤーの :percent% を上回りました',
         'share_title' => '結果を共有',
         'share_default' => '{game} の結果は {profile} でした。',
         'copy_link' => 'リンクをコピー',

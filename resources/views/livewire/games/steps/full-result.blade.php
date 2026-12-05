@@ -42,6 +42,10 @@
                     <h1 class="sr-only">{{ __('games.play.your_result') }}</h1>
                 @endif
                 <span class="rg-game__share-card-line" @if ((bool) ($settings['show_score'] ?? true)) data-testid="game-score" @endif>{{ (bool) ($settings['show_score'] ?? true) ? $score.' · ' : '' }}<span class="rg-game__share-card-host" dir="auto" data-testid="game-byline">{{ $result['share']['byline'] }}</span></span>
+                {{-- A ranking says what the score would: hidden with it. --}}
+                @if (($result['betterThan'] ?? null) !== null && (bool) ($settings['show_score'] ?? true))
+                    <span class="rg-game__share-card-line" data-testid="game-better-than">{{ __('games.play.better_than', ['percent' => $result['betterThan']]) }}</span>
+                @endif
             </div>
         </div>
 

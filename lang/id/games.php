@@ -24,6 +24,7 @@ return [
         'score' => ':score dari :max poin',
         'matched_crowd' => 'Pilihanmu sama dengan mayoritas di :matches dari :total pilihan',
         'matched_right' => 'Kamu menjawab benar :matches dari :total',
+        'better_than' => 'Lebih baik dari :percent% pemain',
         'share_title' => 'Bagikan hasilmu',
         'share_default' => 'Aku dapat {profile} di {game}.',
         'copy_link' => 'Salin tautan',

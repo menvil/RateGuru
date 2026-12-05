@@ -3,11 +3,13 @@
 use App\Enums\GameDuelGateMode;
 use App\Enums\GameEventType;
 use App\Livewire\Games\PlayGame;
+use App\Models\GameAttempt;
 use App\Models\GameDuel;
 use App\Models\GameEvent;
 use App\Models\GameVersion;
 use App\Models\ProjectSettings;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
@@ -210,6 +212,52 @@ it('describes the rival\'s pick on the picture it chose, for a screen reader', f
         ->call('choose', 0, 0)
         ->assertSeeHtml('id="game-option-0-rival"')
         ->assertSeeHtml('aria-describedby="game-option-0-overlay game-option-0-badge game-option-0-rival"');
+});
+
+it('puts the share of players beaten in the gate\'s own title, and gives way to the site\'s words without one', function () {
+    $settings = $this->version->read()->toArray()['flow']['steps'][3];
+    changeDuelSettings($this->version, ['texts' => [...$settings['texts'], 'gate_title' => ['en' => 'Better than {percent}%: save before {rival}']]]);
+
+    // Too few players yet to say a share: the site's own words.
+    fightOnPage(playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight'), 2)
+        ->call('fight')
+        ->assertSeeHtml('Save your run before <bdi>@jessica</bdi>')
+        ->assertDontSeeHtml('{percent}');
+});
+
+it('puts the share of players beaten into any of the Duel\'s texts once there is one', function () {
+    $settings = $this->version->read()->toArray()['flow']['steps'][3];
+    changeDuelSettings($this->version, ['texts' => [...$settings['texts'], 'win_title' => ['en' => 'Better than {percent}% of players']]]);
+
+    foreach (range(1, 10) as $player) {
+        GameAttempt::factory()->completed(0)->create(['version_id' => $this->version->id]);
+    }
+
+    fightOnPage(playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight'), 2)
+        ->assertSeeHtml('Better than 90% of players');
+});
+
+it('does not read the share of players during a fight, where no text says it', function () {
+    $settings = $this->version->read()->toArray()['flow']['steps'][3];
+    changeDuelSettings($this->version, ['texts' => [...$settings['texts'], 'win_title' => ['en' => 'Better than {percent}% of players']]]);
+    $fight = playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight');
+    Cache::flush();
+
+    $fight->call('choose', 0, 0)->assertSeeHtml('data-duel-phase="round"');
+
+    expect(Cache::has("games:better-than:{$this->version->id}:2"))->toBeFalse();
+});
+
+it('puts the share of players beaten into the challenge on the result', function () {
+    $settings = $this->version->read()->toArray()['flow']['steps'][3];
+    changeDuelSettings($this->version, ['texts' => [...$settings['texts'], 'challenge_text' => ['en' => 'You beat {percent}% of players. Now beat {rival}.']]]);
+
+    foreach (range(1, 10) as $player) {
+        GameAttempt::factory()->completed(0)->create(['version_id' => $this->version->id]);
+    }
+
+    playToResult($this->draft['game']->slug, 2)
+        ->assertSeeHtml('You beat 90% of players. Now beat <bdi>@alex</bdi>.');
 });
 
 it('passes the Duel by when the result goes on without its challenge', function () {

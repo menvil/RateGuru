@@ -24,6 +24,7 @@ return [
         'score' => ':score מתוך :max נקודות',
         'matched_crowd' => 'הסכמת עם הקהל ב-:matches מתוך :total בחירות',
         'matched_right' => 'צדקת ב-:matches מתוך :total',
+        'better_than' => 'טוב יותר מ-:percent% מהשחקנים',
         'share_title' => 'שתפו את התוצאה',
         'share_default' => 'יצא לי {profile} במשחק {game}.',
         'copy_link' => 'העתקת קישור',

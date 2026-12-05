@@ -580,6 +580,18 @@ and the pictures shrink, keeping their shape, into what the question leaves.
 Every other step is one column, up to 480 wide, the result a share card beside
 what to do with it.
 
+The result card says "Better than N% of players" where it is worth saying
+(`GameResultPercentileQuery`): against the version's Personas on its main
+set, as frozen with it, and every player who completed the game on that same
+main set in any version with the same number of scoring rounds — an account with the
+player role, or a guest's browser no account has signed in on — each once at
+their best, the player among them; with ten results or more, and the player
+ahead of more than half, never all. It is counted without reading each
+person's attempts — the beaten are everyone less those who reached the
+result — read only where it is said, kept for ten minutes per version and
+result, and hidden where the result hides its score. A Duel's texts can say
+it as `{percent}`; without a share to say, they show the site's own words.
+
 The share card names the player by their @username while their account is in
 good standing (`PlayerHandle`), and the site by its domain otherwise. A
 player's result is shared as their own page, `/games/{slug}/r/{attempt}` —
