@@ -1,0 +1,53 @@
+docs/architecture/games.md
+  s_4b9dc6ab6b25d3::t_c70b53debeed89 428-430,441-446
+tests/Feature/Games/Admin/GameFlowPageTest.php
+  s_4b9dc6ab6b25d3::t_a8e9c53eeee129 194-195,197-198,200-201,203
+resources/views/livewire/games/steps/locked-result.blade.php
+  s_4b9dc6ab6b25d3::t_bb13d6a65fa3ea 5,20-28
+docs/admin/games.md
+  s_4b9dc6ab6b25d3::t_c70b53debeed89 83-90,106-108
+resources/views/livewire/games/steps/full-result.blade.php
+  s_4b9dc6ab6b25d3::t_a8e9c53eeee129 9,11-13,22,49-50
+app/Support/Games/Play/GamePlayView.php
+  s_4b9dc6ab6b25d3::t_3262c7258e657f 253-255,265,272,294-295
+  s_4b9dc6ab6b25d3::t_a8e9c53eeee129 115-116,139
+app/Support/Games/Flow/FlowStepDraft.php
+  s_4b9dc6ab6b25d3::t_3262c7258e657f 122-136
+app/Support/Games/Flow/GameFlowStepSettings.php
+  s_4b9dc6ab6b25d3::t_3262c7258e657f 56-57
+tests/Feature/Games/GameResultPercentileTest.php
+  s_4b9dc6ab6b25d3::t_a8e9c53eeee129 113,116-117,119
+app/Enums/GameFlowStepType.php
+  s_4b9dc6ab6b25d3::t_3262c7258e657f 339-343
+tests/Feature/Games/PlayGameHiddenResultTest.php
+  s_4b9dc6ab6b25d3::t_a8e9c53eeee129 270,277-278,281-294,297
+  s_4b9dc6ab6b25d3::t_053da69ef44140 39-46,121-122,247,295-296
+resources/css/app.css
+  s_4b9dc6ab6b25d3::t_bb13d6a65fa3ea 1227-1238
+resources/views/filament/pages/games/flow/settings.blade.php
+  s_4b9dc6ab6b25d3::t_24d5b82080baf9 141
+tests/Feature/Games/PreviewGameTest.php
+  s_4b9dc6ab6b25d3::t_a8e9c53eeee129 163,167-168,171,173,175
+app/Filament/Resources/Games/Pages/EditGameFlow.php
+  s_4b9dc6ab6b25d3::t_24d5b82080baf9 1138-1139,1143,1172-1180
+app/Support/Games/Publishing/VersionChanges.php
+  s_4b9dc6ab6b25d3::t_24d5b82080baf9 72-73,364,465
+resources/views/filament/pages/games/flow/hidden-result.blade.php
+  s_4b9dc6ab6b25d3::t_24d5b82080baf9 2-4,26-29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "92fb4036825acd328d85b46e1905626bb3ee989c",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
