@@ -78,6 +78,20 @@ it('draws Google’s button in place of the site’s link and signs in over the 
     $page->assertNoJavaScriptErrors();
 })->with([1440, 390]);
 
+it('keeps the site’s link when Google’s button never draws', function () {
+    // Google's script loads, and its button draws nothing — as a client this site is not listed for can.
+    config(['services.google.sign_in_script' => 'data:text/javascript,'.rawurlencode('window.google = { accounts: { id: { initialize() {}, renderButton() {}, prompt() {} } } };')]);
+    $page = visit('/login')->resize(390, 900);
+
+    waitForScript($page, "!! document.querySelector('[data-testid=\"google-sign-in\"]')?.dataset.googleSignInWatched !== undefined", true, 10.0);
+    // Five seconds for the button; then the empty place goes and the link is all there is.
+    waitForScript($page, "! document.querySelector('[data-testid=\"google-sign-in-button\"]')", true, 10.0);
+
+    expect($page->script("document.querySelector('[data-testid=\"social-google\"]').hidden"))->toBeFalse();
+
+    $page->assertNoJavaScriptErrors();
+});
+
 it('keeps the site’s link when Google’s script cannot load', function () {
     // A script that loads and gives the page nothing, as a blocked one does.
     config(['services.google.sign_in_script' => 'data:text/javascript,'.rawurlencode('void 0;')]);

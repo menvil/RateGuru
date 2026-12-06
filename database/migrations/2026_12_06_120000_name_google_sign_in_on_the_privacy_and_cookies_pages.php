@@ -34,35 +34,38 @@ return new class extends Migration
      */
     public function up(): void
     {
-        $row = DB::table('project_settings')->find(1);
-        $pages = is_string($row->static_pages ?? null) ? json_decode($row->static_pages, true) : null;
+        // Under the row's lock, as Project settings saves it: an administrator's save during the deploy waits, and is never undone.
+        DB::transaction(function (): void {
+            $row = DB::table('project_settings')->where('id', 1)->lockForUpdate()->first();
+            $pages = is_string($row->static_pages ?? null) ? json_decode($row->static_pages, true) : null;
 
-        if (! is_array($pages)) {
-            return;
-        }
-
-        $changed = false;
-
-        foreach (self::LINES as $page => [$before, $after]) {
-            $english = $pages[$page]['en']['content'] ?? null;
-
-            if (! is_string($english) || str_contains($english, $after) || ! str_contains($english, $before)) {
-                continue;
+            if (! is_array($pages)) {
+                return;
             }
 
-            foreach ($pages[$page] as $locale => $fields) {
-                if (is_array($fields)) {
-                    unset($pages[$page][$locale]['content']);
+            $changed = false;
+
+            foreach (self::LINES as $page => [$before, $after]) {
+                $english = $pages[$page]['en']['content'] ?? null;
+
+                if (! is_string($english) || str_contains($english, $after) || ! str_contains($english, $before)) {
+                    continue;
                 }
+
+                foreach ($pages[$page] as $locale => $fields) {
+                    if (is_array($fields)) {
+                        unset($pages[$page][$locale]['content']);
+                    }
+                }
+
+                $pages[$page]['en']['content'] = str_replace($before, $after, $english);
+                $changed = true;
             }
 
-            $pages[$page]['en']['content'] = str_replace($before, $after, $english);
-            $changed = true;
-        }
-
-        if ($changed) {
-            DB::table('project_settings')->where('id', 1)->update(['static_pages' => json_encode($pages, JSON_UNESCAPED_UNICODE)]);
-        }
+            if ($changed) {
+                DB::table('project_settings')->where('id', 1)->update(['static_pages' => json_encode($pages, JSON_UNESCAPED_UNICODE)]);
+            }
+        });
     }
 
     public function down(): void

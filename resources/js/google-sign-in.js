@@ -9,7 +9,8 @@
  * link and what it was pressed on (the modal, a form set into a page, a
  * page). Once a wrapper is on screen, Google's script is loaded — once, and
  * only then — and Google's button drawn into the wrapper; the link is hidden
- * only after that, so a script that never loads leaves the link working.
+ * only once that button is there, so a script that never loads, or a button
+ * that never draws, leaves the link working.
  * [data-google-sign-in-card] asks Google to offer its sign-in card by itself.
  *
  * Google hands back an ID token, posted on as a form with the surface it
@@ -172,6 +173,29 @@ function initialize(id, settings) {
     });
 }
 
+/** Whether Google's button appeared in its holder, within five seconds. */
+function whenDrawn(holder) {
+    if (holder.childElementCount > 0) {
+        return Promise.resolve(true);
+    }
+
+    return new Promise((resolve) => {
+        const watch = new MutationObserver(() => {
+            if (holder.childElementCount > 0) {
+                watch.disconnect();
+                clearTimeout(timer);
+                resolve(true);
+            }
+        });
+        const timer = setTimeout(() => {
+            watch.disconnect();
+            resolve(holder.childElementCount > 0);
+        }, 5000);
+
+        watch.observe(holder, { childList: true });
+    });
+}
+
 function drawButton(wrapper, settings) {
     if (wrapper.dataset.googleSignInDrawn !== undefined) {
         return;
@@ -205,9 +229,16 @@ function drawButton(wrapper, settings) {
                 },
             });
 
-            if (link) {
-                link.hidden = true;
-            }
+            // Google says nothing when its button fails to draw: the link is hidden only once the button is there, and stays if
+            // nothing comes within a few seconds.
+            whenDrawn(holder).then((drawn) => {
+                if (drawn && link) {
+                    link.hidden = true;
+                } else if (!drawn) {
+                    holder.remove();
+                    delete wrapper.dataset.googleSignInDrawn;
+                }
+            });
         })
         .catch(() => {
             // Google's script is blocked or unreachable: the site's own link stays, going to Google and back.
@@ -224,6 +255,11 @@ function offerCard(card, settings) {
 
     loadGoogle(settings)
         .then((id) => {
+            // The lock may have gone while the script loaded — Not now chosen, say: nothing left to offer the card for.
+            if (!card.isConnected) {
+                return;
+            }
+
             initialize(id, settings);
             offered = card;
             id.prompt();

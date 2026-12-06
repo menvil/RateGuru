@@ -162,6 +162,20 @@ it('asks for sign-up before the result on Result Preview, its texts following th
         ->toMatchArray(['ask_signup' => true, 'not_now' => false]);
 });
 
+it('shows a Full Result saved before its lock had its own switches as the lock reads it, unchanged until edited', function (bool $score) {
+    $step = GameFlowStep::query()->where('flow_id', $this->draft['flow']->id)->where('type', 'full_result')->sole();
+    $settings = [...$step->settings, 'guest_result' => 'hidden', 'show_score' => $score];
+    unset($settings['lock_shows_score'], $settings['lock_shows_profile']);
+    $step->forceFill(['settings' => $settings])->save();
+
+    Livewire::test(EditGameFlow::class, ['record' => $this->draft['game']->id])
+        ->call('selectStep', 2)
+        ->assertSet('steps.2.settings.lock_shows_score', $score)
+        ->assertSet('steps.2.settings.lock_shows_profile', false)
+        // Read as it is, nothing is changed: the switches match what was saved.
+        ->assertSet('saved.2.settings.lock_shows_score', $score);
+})->with([true, false]);
+
 it('hides Full Result from guests with its offers below it, each with its own settings, in an order it moves, and saves them', function () {
     $page = Livewire::test(EditGameFlow::class, ['record' => $this->draft['game']->id])
         ->call('selectStep', 2)

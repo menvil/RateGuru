@@ -285,10 +285,13 @@ Google account in Google's window over the page and never leaves it.
   link going to Google and back, as before.
 - Google hands the page an ID token; the page posts it as a form to
   `POST /auth/google/one-tap` (`SocialAuthController::oneTap`). A form, not a
-  fetch: it navigates, so the signed-in session's cookie is the last the
-  browser takes. A fetch could lose to a request the page still had in flight,
-  such as the press being counted, which would come back with the guest's
-  cookie and undo the sign-in.
+  fetch: it navigates, and the old page's requests end when the new page
+  arrives. A request the page still had in flight could otherwise come back
+  with the guest's cookie and undo the sign-in. The one a game sends on
+  purpose — the press counted as its own Continue with Google — is awaited
+  before the form goes. That holds as long as it answers within three
+  seconds; after that the form goes anyway, and a count still on its way
+  could, in that one case, still undo the sign-in.
 - `GoogleIdTokenVerifier` trusts the token only when all of these hold:
   - Google signed it with a key it publishes now. The keys are kept as long
     as Google's cache header says, at most a day, and fetched again once a
