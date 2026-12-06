@@ -80,10 +80,13 @@ it('draws Google’s button in place of the site’s link and signs in over the 
 
 it('keeps the site’s link when Google’s button never draws', function () {
     // Google's script loads, and its button draws nothing — as a client this site is not listed for can.
-    config(['services.google.sign_in_script' => 'data:text/javascript,'.rawurlencode('window.google = { accounts: { id: { initialize() {}, renderButton() {}, prompt() {} } } };')]);
+    config(['services.google.sign_in_script' => 'data:text/javascript,'.rawurlencode('window.__rendered = 0; window.google = { accounts: { id: { initialize() {}, renderButton() { window.__rendered++; }, prompt() {} } } };')]);
     $page = visit('/login')->resize(390, 900);
 
-    waitForScript($page, "!! document.querySelector('[data-testid=\"google-sign-in\"]')?.dataset.googleSignInWatched !== undefined", true, 10.0);
+    // Google was asked for its button, and its place stands empty, the link still there under it.
+    waitForScript($page, "window.__rendered === 1 && !! document.querySelector('[data-testid=\"google-sign-in-button\"]')", true, 10.0);
+    expect($page->script("document.querySelector('[data-testid=\"social-google\"]').hidden"))->toBeFalse();
+
     // Five seconds for the button; then the empty place goes and the link is all there is.
     waitForScript($page, "! document.querySelector('[data-testid=\"google-sign-in-button\"]')", true, 10.0);
 
