@@ -23,6 +23,9 @@ const CARD = '[data-google-sign-in-card]';
 let loading = null;
 let initialized = false;
 let surface = {};
+// Where the last sign-in was offered from — a button pressed, or the card — and its press being counted, if it is.
+let source = null;
+let counting = null;
 
 function config() {
     const meta = document.querySelector('meta[name="rg-google-sign-in"]');
@@ -83,7 +86,38 @@ function surfaceOf(element) {
  * cookie and undo it. The server answers with where to go, as a round trip's
  * callback does, a refusal flashed there.
  */
-function signIn(settings, credential) {
+/*
+ * A press in a game counts as its own Continue with Google does: the game's
+ * component is told (signUpStarted, with what [data-google-sign-in-count]
+ * names) before the sign-in goes on, never alongside it — that request carries
+ * the guest's session, and coming back after the sign-in would undo it. Never
+ * longer than a moment and a half: the sign-in goes on whatever the count.
+ */
+function count(element) {
+    let args = null;
+
+    try {
+        args = JSON.parse(element?.dataset.googleSignInCount ?? 'null');
+    } catch {
+        args = null;
+    }
+
+    const id = element?.closest('[wire\\:id]')?.getAttribute('wire:id');
+    const component = id ? window.Livewire?.find(id) : null;
+
+    if (!Array.isArray(args) || !component) {
+        return Promise.resolve();
+    }
+
+    return Promise.race([Promise.resolve(component.call('signUpStarted', ...args)).catch(() => {}), new Promise((resolve) => setTimeout(resolve, 1500))]);
+}
+
+async function signIn(settings, credential) {
+    // The card was tapped, nothing pressed: its count goes first.
+    counting ??= count(source);
+    await counting;
+    counting = null;
+
     const form = document.createElement('form');
     const fields = { _token: document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '', credential, ...surface };
 
@@ -156,7 +190,8 @@ function drawButton(wrapper, settings) {
                 locale: document.documentElement.lang || 'en',
                 click_listener: () => {
                     surface = surfaceOf(wrapper);
-                    wrapper.dispatchEvent(new CustomEvent('rg-google-sign-in-click', { bubbles: true }));
+                    source = wrapper;
+                    counting = count(wrapper);
                 },
             });
 
@@ -181,6 +216,8 @@ function offerCard(card, settings) {
         .then((id) => {
             initialize(id, settings);
             surface = surfaceOf(card);
+            source = card;
+            counting = null;
             id.prompt();
         })
         .catch(() => {});
@@ -212,7 +249,9 @@ function start() {
     };
 
     scan();
-    new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
+    // The whole document, not its body: moving to another page in place (wire:navigate) puts a new body in.
+    new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
+    document.addEventListener('livewire:navigated', scan);
 }
 
 if (document.readyState === 'loading') {

@@ -1,7 +1,9 @@
 <?php
 
+use App\Enums\GameEventType;
 use App\Enums\GameFlowStepType;
 use App\Models\GameAttempt;
+use App\Models\GameEvent;
 use App\Models\GameFlowStep;
 use App\Models\ProjectSettings;
 use App\Models\User;
@@ -111,7 +113,43 @@ it('offers Google’s card on a game’s lock and its button there, and opens th
     $page->click('[data-testid="game-signup-google-sign-in"] [data-testid="gis-stub"]');
     waitForScript($page, "!! document.querySelector('[data-testid=\"game-score\"]') && ! document.querySelector('[data-result-locked]')", true, 10.0);
 
-    expect(GameAttempt::query()->sole()->user_id)->toBe(User::query()->where('email', 'tapper@gmail.com')->sole()->id);
+    expect(GameAttempt::query()->sole()->user_id)->toBe(User::query()->where('email', 'tapper@gmail.com')->sole()->id)
+        // The press counted as the link's click does, before the sign-in went on.
+        ->and(GameEvent::query()->where('type', GameEventType::RegistrationCtaClicked)->pluck('provider')->all())->toBe(['google']);
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('signs in through Google’s card on a game’s lock, the tap counted as a press', function () {
+    $draft = publishableGameDraft(1);
+    buttonPacedGame($draft);
+    GameFlowStep::query()->where('flow_id', $draft['flow']->id)->where('type', GameFlowStepType::FullResult->value)->get()
+        ->each(fn (GameFlowStep $step) => $step->forceFill(['settings' => [...$step->settings, 'guest_result' => 'hidden', 'offer_result' => false, 'google_card' => true]])->save());
+    liveGame($draft);
+    $page = visitGame($draft['game']->slug, 390);
+
+    $page->click('[data-testid="game-start"]');
+    waitForScript($page, "document.querySelector('[data-testid=\"game-step-game\"]')?.dataset.round", '0', 10.0);
+    pickInGame($page, 0);
+    nextInGame($page, "!! document.querySelector('[data-result-locked]')");
+    waitForScript($page, 'window.__gis?.prompted === 1', true, 10.0);
+
+    // A tap on the card: Google hands back the token with no button pressed.
+    $nonce = $page->script("JSON.parse(document.querySelector('meta[name=\"rg-google-sign-in\"]').content).nonce");
+    $page->script('window.__gis.options.callback({ credential: '.json_encode(googleIdToken($nonce)).' })');
+    waitForScript($page, "!! document.querySelector('[data-testid=\"game-score\"]') && ! document.querySelector('[data-result-locked]')", true, 10.0);
+
+    expect(GameEvent::query()->where('type', GameEventType::RegistrationCtaClicked)->pluck('provider')->all())->toBe(['google']);
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('draws Google’s button on a page reached in place, the body swapped by wire:navigate', function () {
+    $page = visit('/')->resize(1280, 900);
+
+    waitForScript($page, '!! window.Livewire', true, 10.0);
+    $page->script("window.Livewire.navigate('/register')");
+    waitForScript($page, "window.location.pathname === '/register' && !! document.querySelector('[data-testid=\"google-sign-in\"] [data-testid=\"gis-stub\"]')", true, 10.0);
 
     $page->assertNoJavaScriptErrors();
 });

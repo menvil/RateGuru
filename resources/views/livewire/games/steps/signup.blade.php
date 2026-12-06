@@ -29,7 +29,8 @@
     While Google's own button is on (GoogleSignInButton), each Google link
     stands in a wrapper google-sign-in.js draws Google's button into: the
     person signs up over the page, and a press counts as the link's click
-    does. The link stays for when Google's script cannot load.
+    does, before the sign-in goes on. The link stays for when Google's script
+    cannot load.
 --}}
 @use('App\Enums\AuthModalMode')
 @use('App\Enums\SocialProvider')
@@ -80,7 +81,9 @@
     // Opening the email form counts nothing: sending the email does, as everywhere.
     $onEmail = 'mail = true; $nextTick(() => $refs.email.focus())';
     // Google's own button in place of its link while it is on (GoogleSignInButton) — never in a preview, which signs no one up here.
+    // A press counts as the link's click does (signUpStarted, with the screen), before the sign-in goes on.
     $googleButton = ! $preview && app(\App\Support\Auth\GoogleSignInButton::class)->enabled();
+    $googleCount = json_encode(['google', ...($screen !== null ? [$screen] : [])]);
 @endphp
 <form method="POST" action="{{ route($failedLogin ? 'login' : 'register') }}" @class(['rg-game__signup', 'rg-game__signup--plain' => ! $intro]) data-testid="game-signup"
     @if ($screen !== null) data-signup-screen="{{ $screen }}" @endif
@@ -93,7 +96,6 @@
     @if ($failed) x-init="$nextTick(() => $el.scrollIntoView({ block: 'start' }))" @endif
     x-on:submit="{{ $onSubmit }}"
     x-on:click="const link = $event.target.closest('a[data-provider]'); if (link) { $event.preventDefault(); {{ $onProvider }} }"
-    @if ($googleButton) x-on:rg-google-sign-in-click="$wire.signUpStarted('google'{{ $counted }})" @endif
 >
     @csrf
     {{-- The account's username for a password manager, whichever step asks for the password: the email, out of
@@ -118,7 +120,7 @@
         {{-- The providers lead, as on the site's own sign-up: most people make their account with one. --}}
         @foreach ($signup['providers'] as $provider)
             @if ($googleButton && $provider === SocialProvider::Google)
-                <div class="rg-google-sign-in" data-google-sign-in="{{ json_encode($origin) }}" data-testid="game-signup-google-sign-in">
+                <div class="rg-google-sign-in" data-google-sign-in="{{ json_encode($origin) }}" data-google-sign-in-count="{{ $googleCount }}" data-testid="game-signup-google-sign-in">
             @endif
             <a href="{{ route('auth.social.redirect', ['provider' => $provider->value] + $origin) }}" class="rg-game__button rg-game__button--wide" data-provider="{{ $provider->value }}" data-testid="game-signup-{{ $provider->value }}">
                 <x-auth.social-provider-icon :provider="$provider" />
@@ -239,7 +241,7 @@
         @foreach ($signup['providers'] as $provider)
             @if ($googleButton && $provider === SocialProvider::Google)
                 {{-- Shown as the link would be: Google's button drawn into it once it is on screen. --}}
-                <div class="rg-google-sign-in" data-google-sign-in="{{ json_encode($origin) }}" x-show="offers(@js($provider->value))" style="display: none" data-testid="game-signin-google-sign-in">
+                <div class="rg-google-sign-in" data-google-sign-in="{{ json_encode($origin) }}" data-google-sign-in-count="{{ $googleCount }}" x-show="offers(@js($provider->value))" style="display: none" data-testid="game-signin-google-sign-in">
                     <a href="{{ route('auth.social.redirect', ['provider' => $provider->value] + $origin) }}" class="rg-game__button rg-game__button--wide" data-provider="{{ $provider->value }}" data-testid="game-signin-{{ $provider->value }}">
                         <x-auth.social-provider-icon :provider="$provider" />
                         {{ __('games.play.continue_with', ['provider' => $provider->label()]) }}

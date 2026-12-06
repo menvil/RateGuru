@@ -113,7 +113,7 @@ it('heads the lock with the step’s own headline, the numbers under it while th
     'the score' => [[], [], '1 of 1', null],
     'the site’s line' => [['show_score' => false], [], 'Your result is ready', null],
     'the step’s own line' => [['show_score' => false], ['locked_title' => 'Your taste, decoded'], 'Your taste, decoded', null],
-    'the step’s own line over the score' => [[], ['locked_title' => 'Your result is ready'], 'Your result is ready', '1 of 1'],
+    'the step’s own line over the score' => [[], ['locked_title' => 'Your eye, measured'], 'Your eye, measured', '1 of 1'],
 ]);
 
 it('takes a guest on to the feed or the post it offers, as a way on, and nowhere it does not offer', function () {

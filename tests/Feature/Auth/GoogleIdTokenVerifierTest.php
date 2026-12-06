@@ -53,21 +53,33 @@ it('allows a minute of clock difference', function () {
 });
 
 it('keeps Google’s keys as long as Google says, and fetches them again once for a key rotated in since', function () {
-    $keys = fn (string ...$kids) => ['keys' => array_map(fn (string $kid): array => googleSigningKey($kid)['jwk'], $kids)];
-    Http::fake([GoogleIdTokenVerifier::KEYS_URL => Http::sequence()->push($keys('test-key-1'), 200, ['Cache-Control' => 'max-age=19000'])->push($keys('test-key-1', 'rotated'))]);
+    $fetches = 0;
+    Http::fake([GoogleIdTokenVerifier::KEYS_URL => function () use (&$fetches) {
+        $fetches++;
+        $kids = $fetches === 1 ? ['test-key-1'] : ['test-key-1', 'rotated'];
+
+        return Http::response(['keys' => array_map(fn (string $kid): array => googleSigningKey($kid)['jwk'], $kids)], 200, ['Cache-Control' => 'max-age=19000']);
+    }]);
 
     $this->verifier->verify(googleIdToken('n'), 'n');
     $this->verifier->verify(googleIdToken('n'), 'n');
 
-    Http::assertSentCount(1);
+    expect($fetches)->toBe(1);
 
     // Google rotated a key in: the kept keys lack it, so they are fetched once more.
-    expect($this->verifier->verify(googleIdToken('n', kid: 'rotated'), 'n')->getId())->toBe('google-subject-1');
-    Http::assertSentCount(2);
+    expect($this->verifier->verify(googleIdToken('n', kid: 'rotated'), 'n')->getId())->toBe('google-subject-1')
+        ->and($fetches)->toBe(2);
 
     // A key no fetch knows asks Google no more than once a minute, however many tokens name one.
-    expect(fn () => $this->verifier->verify(googleIdToken('n', kid: 'stranger'), 'n'))->toThrow(SocialAuthenticationException::class);
-    Http::assertSentCount(2);
+    expect(fn () => $this->verifier->verify(googleIdToken('n', kid: 'stranger'), 'n'))->toThrow(SocialAuthenticationException::class)
+        ->and(fn () => $this->verifier->verify(googleIdToken('n', kid: 'another-stranger'), 'n'))->toThrow(SocialAuthenticationException::class)
+        ->and($fetches)->toBe(2);
+
+    // A minute on, a key rotated in since is fetched again.
+    $this->travel(61)->seconds();
+
+    expect(fn () => $this->verifier->verify(googleIdToken('n', kid: 'stranger'), 'n'))->toThrow(SocialAuthenticationException::class)
+        ->and($fetches)->toBe(3);
 });
 
 it('says Google could not be reached when its keys cannot be read', function (Closure $answer) {

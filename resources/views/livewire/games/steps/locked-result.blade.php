@@ -24,8 +24,8 @@
     </div>
     @if ($data['signup'] !== null)
         @if ($locked['googleCard'])
-            {{-- Google's sign-in card, offered by itself (google-sign-in.js); signing in comes back to this page. --}}
-            <div hidden wire:ignore data-google-sign-in-card="{{ json_encode([\App\Support\Auth\AuthSurfaceContext::SURFACE_FIELD => \App\Support\Auth\AuthSurfaceContext::EMBEDDED, \App\Support\Auth\AuthSurfaceContext::MODE_FIELD => \App\Enums\AuthModalMode::Register->value, \App\Support\Auth\AuthSurfaceContext::RETURN_FIELD => $data['signup']['returnTo']]) }}" data-testid="game-locked-google-card"></div>
+            {{-- Google's sign-in card, offered by itself (google-sign-in.js): a sign-in through it counts as a press on the sign-up's Google does, and comes back to this page. --}}
+            <div hidden wire:ignore data-google-sign-in-card="{{ json_encode([\App\Support\Auth\AuthSurfaceContext::SURFACE_FIELD => \App\Support\Auth\AuthSurfaceContext::EMBEDDED, \App\Support\Auth\AuthSurfaceContext::MODE_FIELD => \App\Enums\AuthModalMode::Register->value, \App\Support\Auth\AuthSurfaceContext::RETURN_FIELD => $data['signup']['returnTo']]) }}" data-google-sign-in-count="{{ json_encode(['google', ...(($data['signup']['screen'] ?? null) !== null ? [$data['signup']['screen']] : [])]) }}" data-testid="game-locked-google-card"></div>
         @endif
         <p class="rg-game__signup-title" {{ $locked['prompt']->dir() }} data-testid="game-locked-prompt">{{ $locked['prompt'] }}</p>
         @include('livewire.games.steps.signup', [
