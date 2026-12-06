@@ -133,6 +133,7 @@ use App\Support\Analytics\AnalyticsFilter;
 use App\Support\Analytics\AnalyticsPeriod;
 use App\Support\Analytics\AnalyticsSource;
 use App\Support\Analytics\CampaignKey;
+use App\Support\Auth\GoogleIdTokenVerifier;
 use App\Support\Auth\RecentConfirmation;
 use App\Support\Auth\RegistrationFormStamp;
 use App\Support\Games\Drafts\ContentSetReport;
@@ -173,6 +174,7 @@ use Carbon\CarbonImmutable;
 use Database\Factories\StudioPlanImageAnalysisFactory;
 use Database\Factories\StudioPlanTextGenerationFactory;
 use Database\Seeders\GamesDemoSeeder;
+use Firebase\JWT\JWT;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -8519,6 +8521,63 @@ function fakeSocialiteUser(array $attributes = []): SocialiteUser
         'email' => 'ivan@example.com',
         'avatar' => null,
     ], $attributes));
+}
+
+/**
+ * The RSA key pair Google's sign-in tokens are signed with in tests, made once
+ * a process (making one takes a moment), with the public half as Google
+ * publishes its keys — a JWK under a key ID.
+ *
+ * @return array{private: OpenSSLAsymmetricKey, jwk: array<string, string>}
+ */
+function googleSigningKey(string $kid = 'test-key-1'): array
+{
+    static $keys = [];
+
+    if (! isset($keys[$kid])) {
+        $private = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+        $details = openssl_pkey_get_details($private);
+        $encode = fn (string $bytes): string => rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=');
+
+        $keys[$kid] = ['private' => $private, 'jwk' => ['kty' => 'RSA', 'alg' => 'RS256', 'use' => 'sig', 'kid' => $kid, 'n' => $encode($details['rsa']['n']), 'e' => $encode($details['rsa']['e'])]];
+    }
+
+    return $keys[$kid];
+}
+
+/**
+ * An ID token as Google's own sign-in button hands the page: signed with the
+ * test key, for the test client, about a Gmail address, carrying the nonce
+ * given — each claim overridable, null leaving it out.
+ *
+ * @param  array<string, mixed>  $claims
+ */
+function googleIdToken(string $nonce, array $claims = [], string $kid = 'test-key-1'): string
+{
+    $claims = array_filter([
+        'iss' => 'https://accounts.google.com',
+        'aud' => 'testing-google-client-id',
+        'azp' => 'testing-google-client-id',
+        'sub' => 'google-subject-1',
+        'email' => 'tapper@gmail.com',
+        'email_verified' => true,
+        'name' => 'Tap Per',
+        'nonce' => $nonce,
+        'iat' => now()->getTimestamp(),
+        'exp' => now()->addHour()->getTimestamp(),
+        ...$claims,
+    ], fn (mixed $value): bool => $value !== null);
+
+    return JWT::encode($claims, googleSigningKey($kid)['private'], 'RS256', $kid);
+}
+
+/** Google's published signing keys, answered by the faked HTTP client: the test key, or those named. */
+function fakeGoogleSigningKeys(string ...$kids): void
+{
+    Http::fake([
+        // A fresh answer each time: a response's body is read once.
+        GoogleIdTokenVerifier::KEYS_URL => fn () => Http::response(['keys' => array_map(fn (string $kid): array => googleSigningKey($kid)['jwk'], $kids === [] ? ['test-key-1'] : $kids)], 200, ['Cache-Control' => 'public, max-age=19000']),
+    ]);
 }
 
 /** Where every connect and disconnect lands: the profile's Connected accounts card. */

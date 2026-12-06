@@ -49,12 +49,20 @@ final readonly class GameFlowDraft
             $texts[$key] = (string) $step->text($key);
         }
 
+        $settings = $step->settings ?? [];
+
+        // A Full Result saved before its lock had its own switches shows them as the lock reads it: the score as Show score said, no title.
+        if ($step->type === GameFlowStepType::FullResult) {
+            $settings['lock_shows_score'] ??= (bool) ($settings['show_score'] ?? true);
+            $settings['lock_shows_profile'] ??= false;
+        }
+
         return [
             'id' => (int) $step->id,
             'key' => $step->key(),
             'type' => $step->type->value,
             'audience' => $step->audience->value,
-            'settings' => $step->settings ?? [],
+            'settings' => $settings,
             'texts' => $texts,
         ];
     }

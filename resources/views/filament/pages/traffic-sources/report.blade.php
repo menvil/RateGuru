@@ -60,7 +60,7 @@
     ];
     $columns = [
         'visits' => 'Visits', 'opened' => 'Opened', 'started' => 'Started', 'finished' => 'Finished', 'accounts' => 'Accounts', 'spend' => 'Spend',
-        'value' => 'Value', 'profit' => 'Profit', 'roi' => 'ROI', 'cpv' => 'Cost / visit', 'vpv' => 'Value / visit', 'cpa' => 'Cost / account',
+        'value' => 'Value', 'profit' => 'Profit', 'roi' => 'ROI', 'cpv' => 'Cost / visit', 'cps' => 'Cost / start', 'cpf' => 'Cost / finish', 'cpa' => 'Cost / account', 'vpv' => 'Value / visit',
     ];
 @endphp
 

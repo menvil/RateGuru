@@ -230,7 +230,7 @@ it('compares a share as the column shows it, says when the filters left every ro
     TrafficVisit::query()->whereIn('site_ref', ['73001', '73002'])->get()->groupBy('site_ref')->each(fn ($visits) => $visits->first()->forceFill(['started_at' => now()])->save());
 
     $page = Livewire::withQueryParams(['view' => 'sites', 'list' => 'site', 'share' => 'started', 'than' => 'below', 'pct' => '2'])->test(TrafficSourcesPage::class)->call('load')
-        ->assertSee('None clear the clicks threshold, the search and the share above it: 2 are left out.')
+        ->assertSee('None clear the clicks threshold, the search and the share or cost above it: 2 are left out.')
         ->assertDontSee('No ad network sent a click');
 
     $page->set('shareSide', 'above')->assertDontSee('site 73001')->assertDontSee('site 73002')
@@ -239,6 +239,82 @@ it('compares a share as the column shows it, says when the filters left every ro
         ->assertSet('sharePercent', '')
         ->assertSee('site 73001')
         ->assertSee('2.00%');
+});
+
+it('shows what a start and a finished game cost in the tree and in Sites & zones, a dash that says what was spent where none came', function () {
+    siteClicks($this->source, '74001', 40, 40);
+    siteClicks($this->source, '74002', 20, 20);
+    // 74001: 40 clicks at a cent, 8 started and 4 finished — $0.05 a start, $0.10 a finish; 74002 started none for $0.20.
+    TrafficVisit::query()->where('site_ref', '74001')->orderBy('id')->limit(8)->get()->each(fn (TrafficVisit $visit, int $i) => $visit->forceFill(['started_at' => now(), 'completed_at' => $i < 4 ? now() : null])->save());
+
+    $headings = fn ($page): string => preg_replace('/\s+/', ' ', strip_tags($page->html()));
+    $cell = fn (string $step, string $text): string => '/data-testid="traffic-cost-per-'.$step.'"\s*>'.preg_quote($text, '/').'<\/span>/';
+    $tree = Livewire::test(TrafficSourcesPage::class)->call('load');
+    $list = Livewire::withQueryParams(['view' => 'sites', 'list' => 'site'])->test(TrafficSourcesPage::class)->call('load')
+        ->call('sortBy', 'cps')
+        // Dearest first: the one that spent with no start.
+        ->assertSeeInOrder(['site 74002', 'site 74001']);
+
+    expect($headings($tree))->toContain('Cost / visit Cost / start Cost / finish Cost / account Value / visit')
+        ->and($headings($list))->toContain('Cost / visit Cost / start ↓ Cost / finish Cost / account Value / visit')
+        ->and($list->html())->toMatch('/data-testid="traffic-cost-per-start"\s+title="No game started for \$0\.20"\s*>—<\/span>/')
+        ->toMatch($cell('start', '$0.0500'))
+        ->toMatch($cell('finish', '$0.1000'))
+        // The total: $0.60 over 8 starts.
+        ->toMatch($cell('start', '$0.0750'))
+        ->and($tree->html())->toMatch($cell('start', '$0.0750'));
+});
+
+it('keeps the sites whose cost of a start or a finish is above or below an amount in dollars, against the list’s average', function () {
+    siteClicks($this->source, '75001', 40, 40);
+    siteClicks($this->source, '75002', 40, 40);
+    siteClicks($this->source, '75003', 40, 40);
+    // 75001: 2 starts — $0.20 a start; 75002: 20 starts — $0.02; 75003: none for $0.40.
+    foreach (['75001' => 2, '75002' => 20] as $site => $starts) {
+        TrafficVisit::query()->where('site_ref', $site)->orderBy('id')->limit($starts)->update(['started_at' => now()]);
+    }
+
+    $page = Livewire::withQueryParams(['view' => 'sites', 'list' => 'site'])->test(TrafficSourcesPage::class)->call('load')
+        ->set('shareColumn', 'opened')->set('sharePercent', '50')
+        // A percent means nothing as dollars: choosing a cost empties the field.
+        ->set('shareColumn', 'cps')->assertSet('sharePercent', '')
+        ->assertSeeHtml('aria-label="Dollars"')
+        // $1.20 over 22 starts.
+        ->assertSeeHtml('data-testid="traffic-share-average">average $0.0545</span>')
+        ->set('shareSide', 'above')->set('sharePercent', '0.05');
+
+    expect(collect($page->viewData('list')['rows'])->pluck('ref')->all())->toBe(['75001', '75003']);
+
+    $page->set('shareSide', 'below')->assertSee('site 75002')->assertDontSee('site 75001')->assertDontSee('site 75003')
+        // Dollars to a hundredth of a cent, never below nothing.
+        ->set('sharePercent', '0.123456')->assertSet('sharePercent', '0.1235')
+        ->set('sharePercent', '-3')->assertSet('sharePercent', '0')
+        // Back to a share: the dollars mean nothing as a percent.
+        ->set('shareColumn', 'started')->assertSet('sharePercent', '')->assertSeeHtml('aria-label="Percent"');
+
+    Livewire::withQueryParams(['view' => 'sites', 'list' => 'site', 'share' => 'cpf', 'than' => 'above', 'pct' => '250'])->test(TrafficSourcesPage::class)->call('load')
+        // A cost may be more than 100 dollars: it is no percent.
+        ->assertSet('sharePercent', '250')
+        // No site finished: each that spent is above any amount.
+        ->assertSee('site 75001')->assertSee('site 75003');
+});
+
+it('clears every filter of Sites & zones at once, keeping the ticks', function () {
+    siteClicks($this->source, '76001', 40, 10);
+    siteClicks($this->source, '76002', 5, 5);
+
+    $page = Livewire::withQueryParams(['view' => 'sites', 'list' => 'site'])->test(TrafficSourcesPage::class)->call('load')
+        ->assertDontSeeHtml('data-testid="traffic-clear-filters"')
+        ->call('toggleSelected', $this->source->id.':site:76001')
+        ->set('minClicks', 10)->set('q', '7600')->set('shareColumn', 'opened')->set('shareSide', 'above')->set('sharePercent', '50')->set('segment', 'block')
+        ->assertSeeHtml('data-testid="traffic-clear-filters"')
+        ->assertDontSee('site 76002');
+
+    $page->call('clearFilters')
+        ->assertSet('q', '')->assertSet('minClicks', 0)->assertSet('shareColumn', '')->assertSet('shareSide', 'below')->assertSet('sharePercent', '')->assertSet('segment', 'all')
+        ->assertSet('selected', [$this->source->id.':site:76001'])
+        ->assertSee('site 76001')->assertSee('site 76002')
+        ->assertDontSeeHtml('data-testid="traffic-clear-filters"');
 });
 
 it('calls a site that has cost past the money’s gate a weak start while the worth isn’t measured, saying how often its visitors started the game against the source', function () {

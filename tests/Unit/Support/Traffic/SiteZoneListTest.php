@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Traffic\Money\TrafficMoney;
 use App\Support\Traffic\Reports\ReachFigures;
 use App\Support\Traffic\Reports\ReportFigures;
 use App\Support\Traffic\Reports\SiteZoneList;
@@ -102,6 +103,53 @@ it('sorts and keeps rows by the shares of their visits their landing pages measu
         ->and($keys('human', 'asc'))->toBe(['1:site:3', '1:site:1', '1:site:4', '1:site:2'])
         ->and($keys('seen', 'desc'))->toBe(['1:site:2', '1:site:1', '1:site:4', '1:site:3'])
         // Where people are few: those below 20 % human-like; a row with no visits has no share to be below.
-        ->and($keys('human', 'asc', ['column' => 'human', 'side' => 'below', 'percent' => 20.0]))->toBe(['1:site:1', '1:site:4'])
+        ->and($keys('human', 'asc', ['column' => 'human', 'side' => 'below', 'threshold' => 20.0]))->toBe(['1:site:1', '1:site:4'])
         ->and(SiteZoneList::share($rows[1], 'engaged'))->toBe(0.8);
+});
+
+it('costs a start and a finished game as spend over them, a row that spent and never got there dearest, one that spent nothing nowhere', function () {
+    $row = fn (string $ref, string $spend, int $started, int $finished) => [...siteRow($ref, 'early', 100, $spend), 'figures' => new ReportFigures(visits: 100, opened: 100, started: $started, completed: $finished, spend: $spend)];
+    // 1: $0.02 a start, $0.05 a finish; 2: $0.005 and $0.01; 3: spent with no start; 4: nothing spent, no start; 5: spent less with no start than 3.
+    $rows = [$row('1', '0.10', 5, 2), $row('2', '0.05', 10, 5), $row('3', '0.30', 0, 0), $row('4', '0', 0, 0), $row('5', '0.02', 0, 0)];
+    $keys = fn (string $sort, string $direction, ?array $share = null): array => SiteZoneList::of($rows, 'all', '', 0, $sort, $direction, 1, $share)['matching'];
+
+    expect(SiteZoneList::cost($rows[0]['figures'], 'cps'))->toBe(0.02)
+        ->and(SiteZoneList::cost($rows[0]['figures'], 'cpf'))->toBe(0.05)
+        ->and(SiteZoneList::cost($rows[2]['figures'], 'cps'))->toBe(INF)
+        ->and(SiteZoneList::cost($rows[3]['figures'], 'cps'))->toBeNull()
+        // Dearest first: the ones that spent and never started, the more spent the dearer; nothing spent and nothing started last either way.
+        ->and($keys('cps', 'desc'))->toBe(['1:site:3', '1:site:5', '1:site:1', '1:site:2', '1:site:4'])
+        ->and($keys('cps', 'asc'))->toBe(['1:site:2', '1:site:1', '1:site:5', '1:site:3', '1:site:4'])
+        ->and($keys('cpf', 'desc'))->toBe(['1:site:3', '1:site:5', '1:site:1', '1:site:2', '1:site:4'])
+        // Above $0.01 a start: the dear one and both that spent with no start; below it: the cheap one alone.
+        ->and($keys('spend', 'desc', ['column' => 'cps', 'side' => 'above', 'threshold' => 0.01]))->toBe(['1:site:3', '1:site:1', '1:site:5'])
+        ->and($keys('spend', 'desc', ['column' => 'cps', 'side' => 'below', 'threshold' => 0.01]))->toBe(['1:site:2'])
+        // $0.05 a finish exactly is on neither side of 0.05.
+        ->and($keys('spend', 'desc', ['column' => 'cpf', 'side' => 'below', 'threshold' => 0.05]))->toBe(['1:site:2'])
+        ->and($keys('spend', 'desc', ['column' => 'cpf', 'side' => 'above', 'threshold' => 0.05]))->toBe(['1:site:3', '1:site:5']);
+});
+
+it('compares a cost as the column shows it, to a hundredth of a cent', function () {
+    // $0.10 over 3 starts: $0.0333 on screen, on neither side of 0.0333.
+    $row = [...siteRow('1', 'early', 100, '0.10'), 'figures' => new ReportFigures(visits: 100, opened: 100, started: 3, spend: '0.10')];
+
+    // $1.24999 over 1,000 starts: the column works out $0.001250 and shows $0.0013 — the filter reads the same, not $0.0012.
+    $edge = [...siteRow('2', 'early', 1000, '1.24999'), 'figures' => new ReportFigures(visits: 1000, opened: 1000, started: 1000, spend: '1.24999')];
+
+    expect(SiteZoneList::sharePasses($row, ['column' => 'cps', 'side' => 'above', 'threshold' => 0.0333]))->toBeFalse()
+        ->and(SiteZoneList::sharePasses($row, ['column' => 'cps', 'side' => 'below', 'threshold' => 0.0333]))->toBeFalse()
+        ->and(SiteZoneList::sharePasses($row, ['column' => 'cps', 'side' => 'below', 'threshold' => 0.0334]))->toBeTrue()
+        ->and(TrafficMoney::format($edge['figures']->costPerStart(), 4))->toBe('$0.0013')
+        ->and(SiteZoneList::sharePasses($edge, ['column' => 'cps', 'side' => 'above', 'threshold' => 0.0012]))->toBeTrue()
+        ->and(SiteZoneList::sharePasses($edge, ['column' => 'cps', 'side' => 'below', 'threshold' => 0.0013]))->toBeFalse()
+        ->and(SiteZoneList::averageCost([$edge], 'cps'))->toBe(0.0013);
+});
+
+it('averages a cost over every row: their spend over their starts or finished games, none without one', function () {
+    $row = fn (string $spend, int $started, int $finished) => [...siteRow('1', 'early', 100, $spend), 'figures' => new ReportFigures(visits: 100, opened: 100, started: $started, completed: $finished, spend: $spend)];
+
+    expect(SiteZoneList::averageCost([$row('0.10', 5, 2), $row('0.30', 0, 0), $row('0.05', 10, 5)], 'cps'))->toBe(0.03)
+        ->and(SiteZoneList::averageCost([$row('0.10', 5, 2), $row('0.05', 10, 5)], 'cpf'))->toBe(0.0214)
+        ->and(SiteZoneList::averageCost([$row('0.10', 0, 0)], 'cps'))->toBeNull()
+        ->and(SiteZoneList::averageCost([], 'cpf'))->toBeNull();
 });

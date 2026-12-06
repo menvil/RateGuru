@@ -73,6 +73,13 @@ Route::get('auth/{provider}/callback', [SocialAuthController::class, 'callback']
     ->middleware('throttle:20,1')
     ->name('auth.social.callback');
 
+// Google's own sign-in button hands the page an ID token; the page posts it
+// here (GoogleSignInButton). Outside the `guest` group for the same reason as
+// the callback, and refusing a signed-in session itself.
+Route::post('auth/google/one-tap', [SocialAuthController::class, 'oneTap'])
+    ->middleware('throttle:20,1')
+    ->name('auth.google.one-tap');
+
 Route::middleware('auth')->group(function () {
     Route::get('verify-email', EmailVerificationPromptController::class)
         ->name('verification.notice');

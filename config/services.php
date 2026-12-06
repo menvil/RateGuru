@@ -58,6 +58,8 @@ return [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
         'redirect' => '/auth/google/callback',
+        // Google's own sign-in button and card (GoogleSignInButton) come from this script, loaded only where they are shown.
+        'sign_in_script' => 'https://accounts.google.com/gsi/client',
         // The token exchange and profile fetch happen inside a web request:
         // a provider that hangs must not hold the worker for the whole
         // PHP execution limit.

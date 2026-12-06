@@ -147,7 +147,7 @@
         <div class="rg-admin-traffic__perf rg-admin-table__scroll">
             <div class="rg-admin-traffic__perf-grid rg-admin-traffic__perf-grid--campaigns" role="table" aria-label="Ad network campaigns">
                 <div class="rg-admin-traffic__camp-row rg-admin-traffic__perf-row--head" role="row">
-                    @foreach (['Campaign', 'Targeting', 'Stage', 'Price · budget', 'Lists', 'Visits', 'Spend', 'Value', 'Cost / account', 'ROI', ''] as $heading)
+                    @foreach (['Campaign', 'Targeting', 'Stage', 'Price · budget', 'Lists', 'Visits', 'Spend', 'Value', 'Cost / start', 'Cost / finish', 'Cost / account', 'ROI', ''] as $heading)
                         <span role="columnheader">{{ $heading }}</span>
                     @endforeach
                 </div>
@@ -182,6 +182,9 @@
                             <span role="cell" class="rg-admin-traffic__fig"><strong>{{ number_format($f->visits) }}</strong></span>
                             <span role="cell" class="rg-admin-traffic__fig"><strong>{{ $money($f->spend) }}</strong></span>
                             <span role="cell" class="rg-admin-traffic__fig"><strong>{{ $money($f->value()) }}</strong>@if (\App\Support\Traffic\Money\TrafficMoney::of($f->valueExpected)->isPositive())<small>{{ $money($f->valueExpected) }} expected</small>@endif</span>
+                            @foreach ([[$f->costPerStart(), $f->started, 'started'], [$f->costPerFinish(), $f->completed, 'finished']] as [$cost, $reached, $verb])
+                                <span role="cell" class="rg-admin-traffic__fig"><strong>{{ $cost === null ? '—' : $money($cost, 4) }}</strong><small>{{ number_format($reached) }} {{ $verb }}</small></span>
+                            @endforeach
                             @php($over = $row['target'] !== null && $f->costPerAccount() !== null && (float) $f->costPerAccount() > (float) $row['target'])
                             <span role="cell" @class(['rg-admin-traffic__fig', 'rg-admin-traffic__bad' => $over, 'rg-admin-traffic__good' => ! $over && $f->costPerAccount() !== null && $row['target'] !== null])><strong>{{ $f->costPerAccount() === null ? '—' : $money($f->costPerAccount()) }}</strong><small>{{ $row['target'] === null ? 'no target' : 'target '.$money($row['target']).' · '.$row['targetFrom'] }}</small></span>
                             <span role="cell" @class(['rg-admin-traffic__fig', 'rg-admin-traffic__good' => ($f->roi() ?? 0) > 0, 'rg-admin-traffic__bad' => ($f->roi() ?? 0) < 0])><strong>{{ $f->roi() === null ? '—' : ($f->roi() > 0 ? '+' : '').number_format($f->roi(), 0).'%' }}</strong></span>

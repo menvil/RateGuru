@@ -47,6 +47,9 @@ class ProjectSettingsManager
             // A guest's vote, rating or comment vote opens sign-up instead of sign-in for a browser no account has used,
             // for the owner to try which brings more accounts (OpensAuthModal::askGuestToAuthenticate).
             'guest_actions_open_sign_up' => false,
+            // Google's own sign-in button in place of the site's link, signing in over the page (GoogleSignInButton): off
+            // until an administrator, the site listed in the Google client's JavaScript origins, switches it on.
+            'google_one_tap' => false,
             // Content Studio's executor: off on every installation until it
             // is switched on deliberately, by an administrator, from the
             // Action queue (SwitchStudioExecutionAction).

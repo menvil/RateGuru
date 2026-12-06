@@ -6,16 +6,21 @@ use App\Actions\Auth\CompletePendingSocialLinkAction;
 use App\Actions\Auth\ConfirmIdentityWithProviderAction;
 use App\Actions\Auth\ResolveSocialLoginAction;
 use App\Actions\Traffic\RecordRegistrationStepAction;
+use App\Data\Auth\SocialIdentity;
 use App\Enums\SocialCallbackIntent;
 use App\Enums\SocialLoginOutcome;
 use App\Enums\SocialProvider;
 use App\Exceptions\Auth\SocialAuthenticationException;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Auth\GoogleOneTapRequest;
 use App\Http\Requests\Auth\SocialCallbackRequest;
 use App\Http\Requests\Auth\SocialRedirectRequest;
 use App\Models\User;
 use App\Support\Auth\AuthSurfaceContext;
+use App\Support\Auth\GoogleIdTokenVerifier;
+use App\Support\Auth\GoogleSignInButton;
 use App\Support\Auth\RecentConfirmation;
+use App\Support\Auth\SocialIdentityNormalizer;
 use App\Support\Auth\SocialLinkContext;
 use App\Support\Auth\SocialProviderGateway;
 use App\Support\Games\Play\GameVisitorResolver;
@@ -134,6 +139,81 @@ class SocialAuthController extends Controller
 
         try {
             $identity = $gateway->identityFromCallback($provider, $validated);
+        } catch (SocialAuthenticationException $exception) {
+            return $surface->redirectAfterSocialFailure($exception->userMessage());
+        }
+
+        return $this->signIn($identity, $provider, $surface, $session, $resolveSocialLogin, $completePendingSocialLink);
+    }
+
+    /**
+     * Google's own sign-in button, pressed on a page (GoogleSignInButton):
+     * the ID token it handed the page, posted on as a form — a navigation of
+     * its own, so the signed-in session's cookie is the last the browser
+     * takes, whatever the page still had in flight — checked
+     * (GoogleIdTokenVerifier) and signed in exactly as a round trip's
+     * callback signs in: the same accounts made, found or parked for
+     * linking, the same way back, with what it says flashed there. A token
+     * this site cannot trust goes back the way a refused round trip does. It
+     * is a registration step of the browser's visit, as going on to the
+     * provider is. Only while the button is on; a session already signed in
+     * is sent on, nothing signed in.
+     */
+    public function oneTap(
+        GoogleOneTapRequest $request,
+        GoogleSignInButton $button,
+        GoogleIdTokenVerifier $verifier,
+        SocialIdentityNormalizer $normalizer,
+        ResolveSocialLoginAction $resolveSocialLogin,
+        CompletePendingSocialLinkAction $completePendingSocialLink,
+        RecordRegistrationStepAction $steps,
+        GameVisitorResolver $visitors,
+    ): RedirectResponse {
+        abort_unless($button->enabled(), 404);
+
+        $provider = SocialProvider::Google;
+        $session = $request->session();
+        /** @var array{credential: string} $validated */
+        $validated = $request->validated();
+        $surface = AuthSurfaceContext::fromInput($validated);
+
+        if ($request->user() !== null) {
+            return $surface->redirectAfterLogin(route('dashboard', absolute: false));
+        }
+
+        app(SignupOrigin::class)->remember($surface);
+
+        try {
+            $steps->socialStarted($visitors->browserHash(), $provider->value, CarbonImmutable::now());
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+
+        try {
+            $identity = $normalizer->normalize($provider, $verifier->verify($validated['credential'], $button->heldNonce($session)));
+        } catch (SocialAuthenticationException $exception) {
+            return $surface->redirectAfterSocialFailure($exception->userMessage());
+        }
+
+        $button->spendNonce($session);
+
+        return $this->signIn($identity, $provider, $surface, $session, $resolveSocialLogin, $completePendingSocialLink);
+    }
+
+    /**
+     * An identity a provider vouched for, signed in: the account it names,
+     * made or found — or parked until the person proves the account its
+     * email belongs to is theirs — and the page they go to next.
+     */
+    private function signIn(
+        SocialIdentity $identity,
+        SocialProvider $provider,
+        AuthSurfaceContext $surface,
+        Session $session,
+        ResolveSocialLoginAction $resolveSocialLogin,
+        CompletePendingSocialLinkAction $completePendingSocialLink,
+    ): RedirectResponse {
+        try {
             $result = $resolveSocialLogin->execute($identity, null, $session);
         } catch (SocialAuthenticationException $exception) {
             return $surface->redirectAfterSocialFailure($exception->userMessage());
