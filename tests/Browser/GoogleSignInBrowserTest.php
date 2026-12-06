@@ -211,9 +211,11 @@ it('draws Google’s button on a page reached in place, the body swapped by wire
 
     $page->script("window.Livewire.navigate('/')");
     waitForScript($page, "window.location.pathname === '/'", true, 10.0);
+    // However often the column made it draw before, the page brought back must ask Google again.
+    $before = $page->script('window.__gis.buttons');
     $page->script('history.back()');
     // Brought back from Livewire's history, the button is drawn once more — one button, the link hidden under it.
-    waitForScript($page, "window.location.pathname === '/register' && {$drawn} === 1 && window.__gis.buttons >= 2", true, 10.0);
+    waitForScript($page, "window.location.pathname === '/register' && {$drawn} === 1 && window.__gis.buttons > {$before}", true, 10.0);
 
     expect($page->script("document.querySelector('[data-testid=\"social-google\"]').hidden"))->toBeTrue();
 
