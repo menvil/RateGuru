@@ -393,6 +393,25 @@ row it opens always shows. The filter is kept in the page's address, like the
 rest, and when it leaves nothing the list says so rather than that no network
 sent a click.
 
+**Cost / start** and **Cost / finish** — the spend over the games started and
+over those finished — stand beside Cost / visit and Cost / account in the tree,
+in Sites & zones and in Campaigns. A start and a finish come far more often
+than an account, so they rank places and campaigns by live, interested traffic
+long before accounts can: a finish is five deliberate answers, which an
+accidental tap on a popunder never gives. A place that spent and never got a
+start shows “—”, and pointing at it says what it spent; it sorts as the
+dearest, the more it spent the dearer, and one that spent nothing and started
+nothing sorts last. **Where** takes them too, in dollars: pick *Cost / start*
+or *Cost / finish*, above or below, and an amount — the field shows the
+average of the list (every row past the clicks threshold) to measure against.
+With **Hide under 1,000 clicks** and *Cost / finish above* twice the average,
+the list is the big places to block; *below* half of it, the ones to keep. A
+place that spent and never got there is above every amount and below none;
+amounts compare to a hundredth of a cent, as the columns show them. Switching
+between a share and a cost empties the field. **Clear filters**, beside the
+filters while any is set, drops the search, the clicks threshold, the share or
+cost and the segment at once; ticked rows stay ticked.
+
 ## Networks
 
 RateGuru names the network every click comes from — its ASN, never the

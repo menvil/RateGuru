@@ -41,6 +41,17 @@ one, the line says so.
   email`, Facebook `email` (name and email). Kept: provider, provider user ID
   and email, whether the provider vouched for it; no tokens, avatar or raw
   profile. Until unlinked or the account is deleted.
+- **Google's own sign-in button and card** (`google_one_tap`, off by default;
+  `resources/js/google-sign-in.js`, `app/Support/Auth/GoogleIdTokenVerifier.php`):
+  while on, Google's script (`accounts.google.com/gsi/client`) loads on a page
+  only once a Google sign-in button is on screen for a guest — the sign-in
+  dialog and pages, a game's sign-up — or a game's lock offers Google's card.
+  Google then sees the page was opened (its address, the browser, the
+  network address) and shows the visitor their own Google account's name,
+  email address and picture, to them alone. Signing in hands the site an ID
+  token with the Google account's ID, name, email address, whether it is
+  verified and the Workspace domain; it is checked and read as the sign-in
+  round trip's profile is, and kept as that is. The token itself is not kept.
 - **Verification and password reset** (`config/auth.php`): signed links valid
   a day; reset tokens hashed, valid 60 minutes, cleared once expired
   (`auth:clear-resets`, daily) and deleted on anonymisation.
@@ -192,8 +203,12 @@ one, the line says so.
 | localStorage `rateguru.theme.preference` | light, dark or system theme | persistent | first |
 | localStorage `filament:*` | the admin panel's own layout (staff) | persistent | first |
 | Cloudflare Turnstile | on the sign-up forms, when configured | Cloudflare's | third |
+| `g_state` | Google's sign-in script: its card was closed, so it waits before offering it again | up to about 4 weeks | first, written by Google's script, only with Google's own button on |
+| Google's cookies | Google's sign-in script, to know whether the browser is signed in to Google | Google's | third, only with Google's own button on |
 
-No analytics or advertising scripts, social SDKs or embeds; fonts are bundled.
+No analytics or advertising scripts, social SDKs or embeds — Google's sign-in
+script aside, while Google's own button is on and only where it is shown;
+fonts are bundled.
 Measurement is on by default with a way out, not asked for first: a small
 note on the home page only — never on a game — says the site measures
 visits, and the Cookies page has the switch.
@@ -211,8 +226,9 @@ visits, and the Cookies page has the switch.
   (on by default once the key is set, up to 3,000 a day); the project's own
   texts for translation; and, only when an admin asks, Content Studio drafts
   and photos.
-- **Google, Facebook** (sign-in), **Cloudflare** (Turnstile), **ad networks**
-  (postbacks, APIs) as above.
+- **Google, Facebook** (sign-in; Google's sign-in script while its own button
+  is on), **Cloudflare** (Turnstile), **ad networks** (postbacks, APIs) as
+  above.
 - **Downloads only**, no visitor data sent: the IP databases (npm, jsDelivr,
   DB-IP), the network lists (GitHub, Apple), the disposable-domain list.
 - **Backblaze B2** (backups): the database, uploaded media and `.env`; 30 days

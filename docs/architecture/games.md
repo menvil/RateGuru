@@ -424,8 +424,10 @@ guest who signs up or in on it comes back to the page past it, on the result;
 (`/games/{slug}/r/{attempt}`) is as it always was.
 
 Full Result can keep the result from a guest itself (`guest_result` hidden).
-`GamePlayView` then draws no result for them (`locked`): the score, or the
-step's `locked_title`, a lock, the `locked_prompt` over the sign-up drawn
+`GamePlayView` then draws no result for them (`locked`): the step's
+`locked_title` with the score under it while `lock_shows_score` is on —
+without one, the score, or the site's "Your result is ready" — a lock, naming
+the profile while `lock_shows_profile` is on, the `locked_prompt` over the sign-up drawn
 short, and under `locked_more` what the step offers (`GameResultOffer`:
 `offer_duel`, `offer_post`, `offer_feed`, `offer_replay`, in `offer_order`) —
 only what can be offered there: the Duel's challenge while a Duel follows,
@@ -436,7 +438,16 @@ the challenge is accepted as on the result. `offer_result` adds Not now:
 `RevealGameResultAction` sets `game_attempts.result_revealed_at` and records
 `result_revealed`, and the attempt's result is the guest's from then on.
 `MoveGameAttemptAction` lets no guest past the lock otherwise. A signed-in
-visitor, the guest who signs up on it included, sees the result as always.
+visitor, the guest who signs up on it included, sees the result as always:
+the card shows the score and the profile whenever it is drawn. A step saved
+before the lock had its own switches reads `lock_shows_score` from its
+`show_score` (`FlowStepDraft::lockShowsScore()`, `GameFlowStepSettings`), so
+its lock stays as it was; `show_score` and `show_profile` are read nowhere
+else any more.
+`google_card` marks the lock for Google's sign-in card (`locked.googleCard`,
+only for a guest and while `GoogleSignInButton` is on): google-sign-in.js asks
+Google to offer it, and a sign-in through it comes back to the game page as
+any sign-up on the lock does.
 
 Signing up or signing in claims the guest's attempts of the last day
 (`Registered` and `Login` listeners, `ClaimGuestGameAttemptsAction`): under a

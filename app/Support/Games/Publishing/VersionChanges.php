@@ -58,8 +58,6 @@ final class VersionChanges
         'required' => 'Required to continue',
         'skip_known' => 'Don’t ask again on a replay',
         'consent_enabled' => 'Marketing consent checkbox',
-        'show_score' => 'Show score',
-        'show_profile' => 'Show profile',
         'share_enabled' => 'Share buttons',
         'onward' => 'Way on',
         'signup' => 'Sign-up for anonymous visitors',
@@ -70,6 +68,9 @@ final class VersionChanges
         'offer_replay' => 'Offered under “Not now?”',
         'offer_order' => 'Offered under “Not now?”',
         'offer_result' => 'Not now — show my result',
+        'google_card' => 'Google’s sign-in card',
+        'lock_shows_score' => 'Score before sign-up',
+        'lock_shows_profile' => 'Title before sign-up',
         'feed_sort' => 'Which feed',
         'post_target' => 'Which post',
         'post_id' => 'Post',
@@ -360,7 +361,7 @@ final class VersionChanges
             GameFlowStepType::Game => ['advance', ...($settings['advance'] === GameAdvanceMode::Auto->value ? ['advance_seconds'] : [])],
             GameFlowStepType::ResultPreview => ['show_partial', 'ask_signup', ...((bool) ($settings['ask_signup'] ?? false) ? ['not_now'] : [])],
             GameFlowStepType::EmailCapture => ['required', 'skip_known', 'consent_enabled'],
-            GameFlowStepType::FullResult => ['show_score', 'show_profile', 'share_enabled', 'guest_result', ...self::hiddenResultSettings($settings), 'onward', ...match ($settings['onward']) {
+            GameFlowStepType::FullResult => ['share_enabled', 'guest_result', ...self::hiddenResultSettings($settings), 'onward', ...match ($settings['onward']) {
                 GameOnward::Post->value => [...self::postSettings($settings), 'auto_open'],
                 GameOnward::Page->value => self::pageSettings($settings),
                 GameOnward::Feed->value => ['feed_sort'],
@@ -461,7 +462,7 @@ final class VersionChanges
             }
         }
 
-        return [...$offered, 'offer_order', 'offer_result'];
+        return ['lock_shows_score', 'lock_shows_profile', ...$offered, 'offer_order', 'offer_result', 'google_card'];
     }
 
     /**

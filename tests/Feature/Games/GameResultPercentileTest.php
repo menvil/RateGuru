@@ -8,7 +8,6 @@ use App\Models\GameVersion;
 use App\Models\ProjectSettings;
 use App\Models\User;
 use App\Queries\Games\GameResultPercentileQuery;
-use Illuminate\Support\Facades\Cache;
 
 /*
  * "Better than N% of players": the version's Personas on its main set and
@@ -111,14 +110,11 @@ it('compares only versions with the same number of scoring rounds, and never say
     expect(betterThan($this->version, 2))->toBe(99);
 });
 
-it('hides the share where the result hides its score', function () {
+it('shows the share on the card whatever the step once said about the score: the card shows it whenever it is drawn', function () {
     playedBy($this->version, array_fill(0, 10, 0));
     $this->draft['flow']->steps()->where('type', 'full_result')->first()->forceFill(['settings' => [...$this->draft['flow']->steps()->where('type', 'full_result')->first()->settings, 'show_score' => false]])->save();
-    $hidden = liveGame($this->draft);
-    playedBy($hidden, array_fill(0, 10, 0));
-    playToResult($this->draft['game']->slug, 2)
-        ->assertDontSeeHtml('data-testid="game-better-than"');
+    $shown = liveGame($this->draft);
+    playedBy($shown, array_fill(0, 10, 0));
 
-    // Not even counted: nothing would show it.
-    expect(Cache::has("games:better-than:{$hidden->id}:2"))->toBeFalse();
+    playToResult($this->draft['game']->slug, 2)->assertSeeHtml('data-testid="game-better-than"');
 });

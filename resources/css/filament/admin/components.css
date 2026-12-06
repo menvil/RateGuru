@@ -16651,13 +16651,13 @@
     .rg-admin-traffic__perf-grid {
         display: flex;
         flex-direction: column;
-        min-width: 1440px;
+        min-width: 1600px;
     }
 
     /* Accounts, spend and value carry the longest lines under their figures ("73.1% of finished", "$2.26 expected"), so their columns are wider. */
     .rg-admin-traffic__perf-row {
         display: grid;
-        grid-template-columns: minmax(280px, 2.4fr) repeat(4, minmax(74px, 1fr)) repeat(3, minmax(112px, 1.5fr)) repeat(5, minmax(74px, 1fr));
+        grid-template-columns: minmax(280px, 2.4fr) repeat(4, minmax(74px, 1fr)) repeat(3, minmax(112px, 1.5fr)) repeat(7, minmax(74px, 1fr));
         gap: 8px;
         align-items: center;
         padding: 7px 16px;
@@ -16840,11 +16840,11 @@
 
     /* Sites & zones: the impressions a network billed and the share that reached RateGuru come before the visits. */
     .rg-admin-traffic__perf-grid--list {
-        min-width: 1760px;
+        min-width: 1920px;
     }
 
     .rg-admin-traffic__perf-grid--list > .rg-admin-traffic__perf-row {
-        grid-template-columns: minmax(280px, 2.4fr) repeat(6, minmax(74px, 1fr)) repeat(3, minmax(112px, 1.5fr)) repeat(7, minmax(74px, 1fr));
+        grid-template-columns: minmax(280px, 2.4fr) repeat(6, minmax(74px, 1fr)) repeat(3, minmax(112px, 1.5fr)) repeat(9, minmax(74px, 1fr));
     }
 
     /* Sites & zones, Quality: the steps a landing page measures and the signs against a person, the money left out. */
@@ -16933,8 +16933,10 @@
         gap: 10px;
     }
 
+    /* A control wraps its own parts on a phone: Where, in dollars, carries the average after its field. */
     .rg-admin-traffic__list-control {
         display: inline-flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 6px;
     }
@@ -17365,12 +17367,12 @@
     }
 
     .rg-admin-traffic__perf-grid--campaigns {
-        min-width: 1250px;
+        min-width: 1440px;
     }
 
     .rg-admin-traffic__camp-row {
         display: grid;
-        grid-template-columns: minmax(200px, 1.6fr) minmax(150px, 1.2fr) 100px minmax(140px, 1fr) 110px 70px 80px 100px 110px 64px 90px;
+        grid-template-columns: minmax(200px, 1.6fr) minmax(150px, 1.2fr) 100px minmax(140px, 1fr) 110px 70px 80px 100px 90px 90px 110px 64px 90px;
         gap: 8px;
         align-items: center;
         width: 100%;
@@ -17420,7 +17422,7 @@
         text-align: left;
     }
 
-    .rg-admin-traffic__camp-row.rg-admin-traffic__perf-row--head > :nth-child(n + 6):nth-child(-n + 10) {
+    .rg-admin-traffic__camp-row.rg-admin-traffic__perf-row--head > :nth-child(n + 6):nth-child(-n + 12) {
         text-align: right;
     }
 

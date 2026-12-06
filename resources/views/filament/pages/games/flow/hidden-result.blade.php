@@ -1,10 +1,12 @@
 {{--
-    A Full Result hiding the result from guests until they sign up: the words
-    of its lock, then what it offers them meanwhile under "Not now?" — each
+    A Full Result hiding the result from guests until they sign up: what its
+    lock shows of the result — the score, the profile's name — and its words,
+    then what it offers them meanwhile under "Not now?" — each
     switched on or off, moved up or down, its own settings under it while it
     is on: Rate a post holds which post and what is asked there, Go to the
     feed which feed — the same ones Way on uses, so Way on points here
-    while they are on — and last the result without an account.
+    while they are on — then the result without an account, and last
+    Google's sign-in card offered by itself.
 --}}
 @use('App\Enums\GameFlowStepType')
 @use('App\Enums\GameResultOffer')
@@ -21,7 +23,10 @@
     ];
 @endphp
 <div class="rg-admin-field rg-admin-games__hidden-result" data-testid="game-flow-hidden-result">
-    <span class="rg-admin-games__note">The headline shows the player’s numbers while Show score is on; the line below while it is off.</span>
+    <span class="rg-admin-games__note">What a guest sees before signing up. Once the result is theirs — signed up, logged in or Not now chosen — the card shows it all: the score and the profile.</span>
+    <x-admin.ui.switch label="Score before sign-up" id="rg-admin-step-lock-score" :checked="(bool) $settings['lock_shows_score']" on-hint="The player’s numbers: the headline, or under your own headline." off-hint="No numbers before signing up." wire:model.live="{{ $path }}.settings.lock_shows_score" data-testid="game-flow-lock-score" />
+    <x-admin.ui.switch label="Title before sign-up" id="rg-admin-step-lock-profile" :checked="(bool) $settings['lock_shows_profile']" on-hint="The profile the player earned, named in the locked card; its picture and description wait for the account." off-hint="The locked card names nothing." wire:model.live="{{ $path }}.settings.lock_shows_profile" data-testid="game-flow-lock-profile" />
+    <span class="rg-admin-games__note">Your headline leads, the numbers under it while Score before sign-up is on. Left empty, the numbers are the headline — or “Your result is ready” while it is off.</span>
     @include('filament.pages.games.flow.texts', ['columns' => ['locked_title', 'locked_prompt', 'locked_more']])
 
     <fieldset class="rg-admin-field rg-admin-games__offers">
@@ -49,5 +54,6 @@
     </fieldset>
 
     <x-admin.ui.switch label="Not now — show my result" id="rg-admin-step-offer-result" :checked="(bool) $settings['offer_result']" on-hint="Last, under the rest: the result without an account, kept theirs on this attempt." off-hint="The result waits for an account. Visitors can still take what is offered above, or leave." wire:model.live="{{ $path }}.settings.offer_result" />
+    <x-admin.ui.switch label="Google’s sign-in card" id="rg-admin-step-google-card" :checked="(bool) $settings['google_card']" on-hint="Google offers its sign-in card by itself as the lock shows — at the foot of a phone’s screen, at the top right of a computer’s — to a visitor signed in to Google in their browser; one tap makes the account and opens the result. Closing it holds it back for that visitor a while, longer each time. Only while Project settings → Sign in with Google without leaving the page is on." off-hint="Only the sign-up below the headline, Google’s button among it." wire:model.live="{{ $path }}.settings.google_card" data-testid="game-flow-google-card" />
     <span class="rg-admin-games__note">Nothing offered and no Not now: the sign-up alone. Two versions that differ here can share the traffic, to see which brings more accounts.</span>
 </div>

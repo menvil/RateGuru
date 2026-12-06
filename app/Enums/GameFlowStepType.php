@@ -160,7 +160,7 @@ enum GameFlowStepType: string
                 'notice' => ['label' => 'Way-on text', 'required' => false],
                 'button_label' => ['label' => 'Way-on button', 'required' => false],
                 // While the result waits for a guest's account (guest_result hidden): its own words, by key.
-                'locked_title' => ['label' => 'Headline without the score', 'required' => false],
+                'locked_title' => ['label' => 'Headline', 'required' => false],
                 'locked_prompt' => ['label' => 'Sign-up prompt', 'required' => false],
                 'locked_more' => ['label' => '“Not now?” heading', 'required' => false],
             ],
@@ -334,6 +334,13 @@ enum GameFlowStepType: string
                 'offer_replay' => false,
                 'offer_result' => true,
                 'offer_order' => implode(',', GameResultOffer::values()),
+                // While the result waits for a guest's account: Google's sign-in card offered by itself, as the lock shows (GoogleSignInButton).
+                'google_card' => false,
+                // What the lock shows of the result before the guest signs up: the score, and the profile's name. The card
+                // shows both, always, once the result is theirs. A step saved before these were asked keeps its lock as it
+                // was: its show_score for the score (GameFlowStepSettings, FlowStepDraft::lockShowsScore()), no profile.
+                'lock_shows_score' => true,
+                'lock_shows_profile' => false,
                 'onward' => GameOnward::Next->value,
                 'post_target' => GamePostTarget::LastPick->value,
                 'post_id' => null,

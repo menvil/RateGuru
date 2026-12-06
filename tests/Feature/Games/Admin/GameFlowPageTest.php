@@ -162,6 +162,20 @@ it('asks for sign-up before the result on Result Preview, its texts following th
         ->toMatchArray(['ask_signup' => true, 'not_now' => false]);
 });
 
+it('shows a Full Result saved before its lock had its own switches as the lock reads it, unchanged until edited', function (bool $score) {
+    $step = GameFlowStep::query()->where('flow_id', $this->draft['flow']->id)->where('type', 'full_result')->sole();
+    $settings = [...$step->settings, 'guest_result' => 'hidden', 'show_score' => $score];
+    unset($settings['lock_shows_score'], $settings['lock_shows_profile']);
+    $step->forceFill(['settings' => $settings])->save();
+
+    Livewire::test(EditGameFlow::class, ['record' => $this->draft['game']->id])
+        ->call('selectStep', 2)
+        ->assertSet('steps.2.settings.lock_shows_score', $score)
+        ->assertSet('steps.2.settings.lock_shows_profile', false)
+        // Read as it is, nothing is changed: the switches match what was saved.
+        ->assertSet('saved.2.settings.lock_shows_score', $score);
+})->with([true, false]);
+
 it('hides Full Result from guests with its offers below it, each with its own settings, in an order it moves, and saves them', function () {
     $page = Livewire::test(EditGameFlow::class, ['record' => $this->draft['game']->id])
         ->call('selectStep', 2)
@@ -170,7 +184,7 @@ it('hides Full Result from guests with its offers below it, each with its own se
         ->assertDontSee('data-testid="game-flow-hidden-result"', false)
         ->set('steps.2.settings.guest_result', 'hidden')
         // Updated, the page comes back as JSON, its curly quotes and dashes escaped: only plain words are looked for.
-        ->assertSeeInOrder(['Headline without the score', 'Sign-up prompt', 'rg-admin-step-locked_more', 'in this order', 'game-flow-offer-duel', 'game-flow-offer-post', 'game-flow-offer-feed', 'game-flow-offer-replay', 'show my result'])
+        ->assertSeeInOrder(['Headline', 'Sign-up prompt', 'rg-admin-step-locked_more', 'in this order', 'game-flow-offer-duel', 'game-flow-offer-post', 'game-flow-offer-feed', 'game-flow-offer-replay', 'show my result'])
         // No Duel follows this step: its challenge says how it could be offered.
         ->assertSee('No Duel follows this step: add one right after it to offer its challenge.')
         // The post's own settings open under it once it is offered.
@@ -191,7 +205,16 @@ it('hides Full Result from guests with its offers below it, each with its own se
         ->set('steps.2.settings.offer_post', true)
         ->set('steps.2.settings.onward', 'next');
 
+    // Hidden: what the lock shows before sign-up; the card shows the result whole once it is theirs.
+    expect(collect($page->viewData('cards'))->firstWhere('label', 'Full Result')['summary'])->toStartWith('Hidden from guests until sign-up, the score before it · ');
+
+    $page->set('steps.2.settings.lock_shows_profile', true);
+    expect(collect($page->viewData('cards'))->firstWhere('label', 'Full Result')['summary'])->toStartWith('Hidden from guests until sign-up, the score and the title before it · ');
+
+    $page->set('steps.2.settings.lock_shows_score', false)->set('steps.2.settings.lock_shows_profile', false);
     expect(collect($page->viewData('cards'))->firstWhere('label', 'Full Result')['summary'])->toStartWith('Hidden from guests until sign-up · ');
+
+    $page->set('steps.2.settings.lock_shows_score', true);
 
     $page->call('save')->assertDispatched('rg-admin-toast', message: 'Flow saved', tone: 'success');
 

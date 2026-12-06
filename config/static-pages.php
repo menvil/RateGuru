@@ -68,7 +68,7 @@ We do not sell your personal data and we do not use it for automated decisions t
 
 - **Hosting and backups.** The site runs on its own server; backups of the database and uploaded files are stored with Backblaze.
 - **Error monitoring.** When something breaks, Sentry receives a technical report with the page's address (without its query), our internal number for your account and the error — never your name, email address, password or what you typed.
-- **Sign-in providers.** Google and Facebook, when you choose to sign in with them.
+- **Sign-in providers.** Google and Facebook, when you choose to sign in with them. Where the site shows Google's own sign-in button or card, Google's sign-in script runs on that page: Google sees that the page was opened and shows you — only you — the name, email address and picture of your Google account; when you choose to continue, it tells us what a sign-in with Google does.
 - **Bot protection.** Cloudflare, through Turnstile on the email sign-up form.
 - **Content rating.** To tell whether a picture or video is safe for work, the site first checks it on its own server. One that check does not find explicit may then be sent to OpenAI's moderation service — the picture, or a few frames of a video, without your name, account or anything you wrote — which only rates it, and does not keep it to train its models.
 - **AI services.** We use AI service providers, such as OpenAI, to detect the language of posts and comments (their text, with links, addresses and names removed) and to translate the site's own pages. They process the text for us and do not keep it to train their models.
@@ -137,7 +137,7 @@ The site remembers whether you chose a light or dark theme in your browser's loc
 
 ## Other sites' cookies
 
-On the email sign-up form, Cloudflare's bot check (Turnstile) may set or read its own cookies to tell people from bots. The site has no advertising, analytics or social-network scripts that set cookies.
+On the email sign-up form, Cloudflare's bot check (Turnstile) may set or read its own cookies to tell people from bots. Where the site shows Google's own sign-in button or card, Google's sign-in script may read Google's cookies to know whether you are signed in to Google, and sets a cookie named g_state on this site to remember that you closed its sign-in card, for up to about four weeks. Apart from these, the site has no advertising, analytics or social-network scripts that set cookies.
 
 ## Your choices
 

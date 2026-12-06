@@ -23,6 +23,7 @@ use App\Models\User;
 use App\Queries\Games\GameOnwardQuery;
 use App\Queries\Games\GameResultPercentileQuery;
 use App\Queries\Games\GameTrafficQuery;
+use App\Support\Auth\GoogleSignInButton;
 use App\Support\Auth\SocialProviderAvailability;
 use App\Support\Games\Duel\DuelPlayView;
 use App\Support\Games\Duel\DuelSaveBlock;
@@ -108,13 +109,14 @@ final readonly class GamePlayView
             return $share;
         };
 
-        // A ranking says what the score would: not read where the card hides the score.
-        if ($result !== null && $step->type === GameFlowStepType::FullResult && (bool) ($step->settings['show_score'] ?? true)) {
+        // Kept from a guest, the result is drawn nowhere from its Full Result on, nor named in any text: the numbers alone stay.
+        $kept = self::resultKept($snapshot, $step, $visitor, $attempt, $revealed);
+
+        // A ranking says what the score would: read only where the card is drawn, which shows the score whenever it is.
+        if ($result !== null && ! $kept && $step->type === GameFlowStepType::FullResult) {
             $result['betterThan'] = $betterThan();
         }
 
-        // Kept from a guest, the result is drawn nowhere from its Full Result on, nor named in any text: the numbers alone stay.
-        $kept = self::resultKept($snapshot, $step, $visitor, $attempt, $revealed);
         $shown = self::texts($step, $locale, $kept && $result !== null ? [...$result, 'profile' => null] : $result, $title);
         $signup = self::signup($game, $step, $visitor, $snapshot);
         $duel = self::duel($game, $versionId, $snapshot, $step, $attempt, $visitor, $locale, $reveal, $gateAfter, $preview, $betterThan);
@@ -247,26 +249,32 @@ final readonly class GamePlayView
 
     /**
      * A Full Result that keeps the result from a guest until they sign up: the
-     * headline — the player's numbers, or the step's line without them — the
-     * prompt over the sign-up, then what the step offers them meanwhile under
+     * headline — the step's own line when it has one, with the player's
+     * numbers under it while the lock shows the score; without one, the
+     * numbers, or the site's line while it does not — the profile's name in
+     * the lock where the step shows it, the prompt over the sign-up, then what the step offers them meanwhile under
      * its "Not now?", in its order and only what can be offered here (the
      * Duel's challenge when a Duel follows, a post when there is one, a replay
      * while the game is live), and the result without an account when the
-     * step lets them have it.
+     * step lets them have it; and whether Google's sign-in card is offered by
+     * itself.
      *
      * @param  array<string, StepText>  $texts
      * @param  array<string, mixed>|null  $result
      * @param  array<string, mixed>|null  $duel
-     * @return array{headline: StepText, prompt: StepText, more: StepText, offers: list<array{kind: string, onward?: array<string, mixed>|null, button?: StepText}>, notNow: StepText|null}
+     * @return array{headline: StepText, score: StepText|null, profile: string|null, prompt: StepText, more: StepText, offers: list<array{kind: string, onward?: array<string, mixed>|null, button?: StepText}>, notNow: StepText|null, googleCard: bool}
      */
     private static function locked(Game $game, SnapshotStep $step, array $texts, GameVersionSnapshot $snapshot, ?GameAttempt $attempt, GameVisitor $visitor, bool $preview, ?array $result, ?array $duel, bool $canReplay): array
     {
         $draft = $step->draft();
         $text = fn (string $key, string|HtmlString $fallback): StepText => isset($texts[$key]) && ! $texts[$key]->isEmpty() ? $texts[$key] : StepText::own($fallback);
         $numbers = ['matches' => $result['matches'] ?? 0, 'total' => $result['scored'] ?? 0];
-        $headline = (bool) $draft->setting('show_score') && $result !== null
+        $score = $draft->lockShowsScore() && $result !== null
             ? StepText::own(__($result['byCrowd'] ? 'games.play.matched_crowd' : 'games.play.matched_right', $numbers))
-            : $text('locked_title', __('games.play.locked_ready'));
+            : null;
+        // The step's own headline leads whenever it has one, the numbers under it; without one, the numbers lead, or the site's line.
+        $own = isset($texts['locked_title']) && ! $texts['locked_title']->isEmpty() ? $texts['locked_title'] : null;
+        $headline = $own ?? $score ?? StepText::own(__('games.play.locked_ready'));
         $offers = [];
 
         foreach ($draft->offers() as $offer) {
@@ -282,10 +290,15 @@ final readonly class GamePlayView
 
         return [
             'headline' => $headline,
+            'score' => $own !== null ? $score : null,
+            // The profile's name in the lock, where the step shows it before the guest signs up: the rest stays locked.
+            'profile' => $draft->lockShowsProfile() && is_string($result['profile']['name'] ?? null) ? $result['profile']['name'] : null,
             'prompt' => $text('locked_prompt', __('games.play.result_signup_prompt')),
             'more' => $text('locked_more', __('games.play.locked_more')),
             'offers' => array_values(array_filter($offers)),
             'notNow' => $draft->offersResult() ? StepText::own(__('games.play.result_not_now')) : null,
+            // Google's sign-in card offered by itself as the lock shows, where the step asks for it and the button is on.
+            'googleCard' => ! $preview && $visitor->isAnonymous() && (bool) $draft->setting('google_card') && app(GoogleSignInButton::class)->enabled(),
         ];
     }
 

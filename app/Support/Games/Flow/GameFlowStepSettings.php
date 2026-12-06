@@ -53,7 +53,8 @@ final class GameFlowStepSettings
         $settings = [];
 
         foreach ($type->defaultSettings() as $key => $default) {
-            $value = $input[$key] ?? $default;
+            // A step saved before the lock's own switch asked it whether to show the score through Show score.
+            $value = $key === 'lock_shows_score' && ! array_key_exists($key, $input) ? ($input['show_score'] ?? $default) : ($input[$key] ?? $default);
 
             $settings[$key] = match ($key) {
                 'advance' => (GameAdvanceMode::tryFrom((string) $value) ?? GameAdvanceMode::Auto)->value,

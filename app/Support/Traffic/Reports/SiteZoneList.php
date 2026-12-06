@@ -12,7 +12,8 @@ use App\Support\Traffic\Money\TrafficMoney;
  * every one not blocked counted as active;
  * searched by its ID, its network or its campaign; those under so many
  * clicks left out, but for Low reach, which the paid impressions judge
- * (clears()); sorted by a column, its key last so two equal rows never
+ * (clears()); kept by a share above or below a percent, or by what a start or
+ * a finished game cost above or below an amount; sorted by a column, its key last so two equal rows never
  * trade places — a row the network reported no impressions for after every
  * one it did, by those columns; and cut into pages, with the total of every
  * page, its impressions those of the rows that have them.
@@ -36,7 +37,6 @@ final class SiteZoneList
     /** @var list<string> the states Worth blocking takes: the block rule's verdicts, and the hint that paid impressions mostly never arrive */
     public const array WORTH_BLOCKING = ['bots', 'losing', 'weak_start', 'low_reach'];
 
-    /** @var list<string> */
     /** @var array<string, string> a share a row can be kept by, as the filter names it: what of what the column's share is */
     public const array SHARES = [
         'reach' => 'Reached (of paid impressions)',
@@ -54,7 +54,13 @@ final class SiteZoneList
         'human' => 'Human-like (of measured visits)',
     ];
 
-    public const array SORTS = ['impressions', 'reach', 'visits', 'opened', 'started', 'finished', 'accounts', 'spend', 'value', 'profit', 'roi', 'cpv', 'vpv', 'cpa', 'flagged', 'repeat', ...self::PRESENCE_SHARES];
+    /** @var array<string, string> what a step cost, a row can be kept by above or below an amount in dollars, as the filter names it */
+    public const array COSTS = [
+        'cps' => 'Cost / start',
+        'cpf' => 'Cost / finish',
+    ];
+
+    public const array SORTS = ['impressions', 'reach', 'visits', 'opened', 'started', 'finished', 'accounts', 'spend', 'value', 'profit', 'roi', 'cpv', 'cps', 'cpf', 'cpa', 'vpv', 'flagged', 'repeat', ...self::PRESENCE_SHARES];
 
     /** @var list<'seen'|'engaged'|'automated'|'mismatched'|'datacenter'|'human'> the shares of the visits their landing pages measured, the Quality columns show (ReportFigures::presenceRate()) */
     public const array PRESENCE_SHARES = ['seen', 'engaged', 'datacenter', 'automated', 'mismatched', 'human'];
@@ -63,7 +69,7 @@ final class SiteZoneList
      * @template TRow of array{key: string, ref: string, source: string, campaign: string|null, state: string, blocked: bool, figures: ReportFigures, reach?: ReachFigures|null}
      *
      * @param  list<TRow>  $rows
-     * @param  array{column: string, side: 'above'|'below', percent: float}|null  $share  keep only rows whose share in a column (SHARES) is above or below so many percent; a row with no share there is left out
+     * @param  array{column: string, side: 'above'|'below', threshold: float}|null  $share  keep only rows whose share in a column (SHARES) is above or below so many percent, or whose cost of a step (COSTS) is above or below so many dollars; a row with no share or no cost there is left out
      * @return array{rows: list<TRow>, counts: array<string, int>, matching: list<string>, total: ReportFigures, reach: ReachFigures|null, pages: int, page: int, hidden: int}
      */
     public static function of(array $rows, string $segment, string $search, int $minVisits, string $sort, string $direction, int $page, ?array $share = null): array
@@ -146,13 +152,34 @@ final class SiteZoneList
      * Whether a row's share in a column is above or below the percent: the
      * share the column shows under its figure, rounded to a hundredth of a
      * percent as it shows, so a row reading 2.00% is on neither side of 2. A
-     * row with nothing to take a share of there is on neither side.
+     * row with nothing to take a share of there is on neither side. By a
+     * cost (COSTS), whether what a step cost is above or below the amount,
+     * rounded to a hundredth of a cent as it shows: a row that spent and
+     * never reached the step cost more than any amount, so it is above every
+     * one and below none; one that spent nothing and never reached it has no
+     * cost, on neither side.
      *
      * @param  array{figures: ReportFigures, reach?: ReachFigures|null}  $row
-     * @param  array{column: string, side: 'above'|'below', percent: float}  $share
+     * @param  array{column: string, side: 'above'|'below', threshold: float}  $share
      */
     public static function sharePasses(array $row, array $share): bool
     {
+        if (array_key_exists($share['column'], self::COSTS)) {
+            $cost = self::cost($row['figures'], $share['column']);
+
+            if ($cost === null) {
+                return false;
+            }
+
+            if (is_infinite($cost)) {
+                return $share['side'] === 'above';
+            }
+
+            $amount = round($cost, 4);
+
+            return $share['side'] === 'above' ? $amount > $share['threshold'] : $amount < $share['threshold'];
+        }
+
         $rate = self::share($row, $share['column']);
 
         if ($rate === null) {
@@ -161,7 +188,40 @@ final class SiteZoneList
 
         $percent = round($rate * 100, 2);
 
-        return $share['side'] === 'above' ? $percent > $share['percent'] : $percent < $share['percent'];
+        return $share['side'] === 'above' ? $percent > $share['threshold'] : $percent < $share['threshold'];
+    }
+
+    /**
+     * What a step (COSTS) cost a row, as its column works it out
+     * (ReportFigures::costPerStart(), costPerFinish()) — so the filter and
+     * the average round what the column shows, not a figure of their own;
+     * infinite where it spent and never got there, null where it spent
+     * nothing and never got there either.
+     */
+    public static function cost(ReportFigures $figures, string $column): ?float
+    {
+        $cost = $column === 'cpf' ? $figures->costPerFinish() : $figures->costPerStart();
+
+        return match (true) {
+            $cost !== null => (float) $cost,
+            TrafficMoney::of($figures->spend)->isPositive() => INF,
+            default => null,
+        };
+    }
+
+    /**
+     * What a step cost over all of the rows: their spend over their starts
+     * or finished games, rounded to a hundredth of a cent as the filter
+     * reads it; null without one.
+     *
+     * @param  list<array{figures: ReportFigures}>  $rows
+     */
+    public static function averageCost(array $rows, string $column): ?float
+    {
+        $total = array_reduce($rows, fn (ReportFigures $sum, array $row): ReportFigures => $sum->plus($row['figures']), new ReportFigures);
+        $cost = self::cost($total, $column);
+
+        return $cost === null || is_infinite($cost) ? null : round($cost, 4);
     }
 
     /**
@@ -189,7 +249,9 @@ final class SiteZoneList
 
     /**
      * A row's value in a column; null for impressions where the network
-     * reported none for it.
+     * reported none for it, and for a cost of a step where it spent nothing
+     * and never got there — last either way. One that spent and never got
+     * there is dearer than any that did, the more it spent the dearer.
      *
      * @param  array{figures: ReportFigures, reach?: ReachFigures|null}  $row
      */
@@ -212,6 +274,7 @@ final class SiteZoneList
             'profit' => $value - $spend,
             'roi' => $figures->roi() ?? -1e9,
             'cpv' => $figures->visits === 0 ? -1.0 : $spend / $figures->visits,
+            'cps', 'cpf' => self::sortCost($figures, $sort),
             'vpv' => $figures->visits === 0 ? -1.0 : $value / $figures->visits,
             'cpa' => $figures->costPerAccount() === null ? -1e8 : (float) $figures->costPerAccount(),
             'flagged' => $figures->flaggedRate() ?? -1.0,
@@ -219,5 +282,13 @@ final class SiteZoneList
             'seen', 'engaged', 'datacenter', 'automated', 'mismatched', 'human' => $figures->presenceRate($sort) ?? -1.0,
             default => $spend,
         };
+    }
+
+    /** What a step cost a row to sort by: past every finite cost where it spent and never got there, by its spend. */
+    private static function sortCost(ReportFigures $figures, string $column): ?float
+    {
+        $cost = self::cost($figures, $column);
+
+        return $cost !== null && is_infinite($cost) ? 1e6 + (float) (string) TrafficMoney::of($figures->spend) : $cost;
     }
 }

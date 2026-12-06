@@ -1028,7 +1028,7 @@ final class TrafficSourcesView
     private function siteList(TrafficSourcesPage $page, TrafficReportFilter $filter, $sources, ?array $rows = null): array
     {
         $rows ??= $this->siteRows($page, $filter, $sources);
-        $share = $page->shareColumn !== '' && $page->sharePercent !== '' ? ['column' => (string) $page->shareColumn, 'side' => $page->shareSide === 'above' ? 'above' : 'below', 'percent' => (float) $page->sharePercent] : null;
+        $share = $page->shareColumn !== '' && $page->sharePercent !== '' ? ['column' => (string) $page->shareColumn, 'side' => $page->shareSide === 'above' ? 'above' : 'below', 'threshold' => (float) $page->sharePercent] : null;
         $list = SiteZoneList::of($rows, (string) $page->segment, (string) $page->q, (int) $page->minClicks, (string) $page->sort, (string) $page->dir, (int) $page->pageNumber, $share);
         $all = collect($rows)->filter(fn (array $row): bool => SiteZoneList::clears($row, (int) $page->minClicks));
         $spend = $all->sum(fn (array $row): float => (float) $row['figures']->spend);
@@ -1069,6 +1069,8 @@ final class TrafficSourcesView
             'selected' => count($page->selected),
             'selectedBlocked' => $ticked->where('blocked', true)->count(),
             'copyIds' => $ticked->pluck('ref')->implode("\n"),
+            // What the cost filter is measured against: the cost of a step over every row past the clicks threshold, before the filter.
+            'averageCost' => array_key_exists((string) $page->shareColumn, SiteZoneList::COSTS) ? SiteZoneList::averageCost($all->values()->all(), (string) $page->shareColumn) : null,
             'from' => count($list['matching']) === 0 ? 0 : ($list['page'] - 1) * SiteZoneList::PER_PAGE + 1,
             'to' => min(count($list['matching']), $list['page'] * SiteZoneList::PER_PAGE),
         ];

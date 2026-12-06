@@ -80,9 +80,14 @@ Prepare and preview a game first; switch games on when it is live.
    looks for their result's own page still finds the profile there.
 
    Full Result itself can keep the result from anonymous visitors: **Result
-   for anonymous visitors → Hidden until they sign up**. They see the score
-   (or, with Show score off, the step's own line), a lock where the card
-   would be, the sign-up drawn short, and under **Not now?** what you offer
+   for anonymous visitors → Hidden until they sign up**. What they see
+   before signing up is yours to choose: **Score before sign-up** shows their
+   numbers, **Title before sign-up** names the profile they earned in the
+   locked card — its picture and description wait for the account — and your
+   **Headline** ("Your result is ready", say) leads, the numbers under it;
+   left empty, the numbers are the headline, or "Your result is ready" with no
+   score before sign-up. Once the result is theirs — signed up, logged in or
+   Not now chosen — the card shows it all. Then a lock where the card would be, the sign-up drawn short, and under **Not now?** what you offer
    meanwhile — the Duel's challenge (only while a Duel follows the step), a
    post to rate, the feed, Play again — each switched on or off, moved up or
    down, with its own settings under it (which post and what is asked there
@@ -90,9 +95,17 @@ Prepare and preview a game first; switch games on when it is live.
    uses the same and points there), and last **Not now — show my
    result**, which shows them the result and keeps it theirs on that play.
    Without it, and with nothing offered, the result waits for an account.
+   **Google's sign-in card** lets Google offer its card by itself as the
+   lock shows, at the foot of a phone's screen or the top right of a
+   computer's, to a visitor signed in to Google: one tap makes the account and
+   opens the result. A visitor who closes it is not offered it again for a
+   while, and longer each time. It works only while Project settings → Sign
+   in with Google without leaving the page is on, which also puts Google's
+   own button in the sign-up.
    Signing up or logging in opens the card in place, their name on it;
-   logged-in players always see their result. With "Show profile" off,
-   the result card shows neither the profile's picture nor its icon. Next Game
+   logged-in players always see their result. The result card shows the
+   score and the profile whenever it is drawn — to everyone where the result
+   is shown to all — its headline and texts yours to word. Next Game
    is skipped for visitors the chosen game gives no version to. A flow may end
    on Share, which then offers the way to the feed.
 
