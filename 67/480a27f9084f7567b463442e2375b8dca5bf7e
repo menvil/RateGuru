@@ -1,0 +1,27 @@
+app/Support/Games/Play/GamePlayView.php
+  s_4b9dc6ab6b25d3::t_91d6b3c2b4bb09 112-115,117,140,238-253
+docs/architecture/games.md
+  ai_agent 440-443
+resources/views/filament/pages/games/flow/settings.blade.php
+  s_4b9dc6ab6b25d3::t_038e586e43cd8c 141-143
+tests/Feature/Games/PlayGameHiddenResultTest.php
+  ai_agent 239-273
+docs/admin/games.md
+  ai_agent 86-89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "67480a27f9084f7567b463442e2375b8dca5bf7e",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
