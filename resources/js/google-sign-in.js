@@ -348,7 +348,14 @@ function start() {
     scan();
     // The whole document, not its body: moving to another page in place (wire:navigate) puts a new body in.
     new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
-    document.addEventListener('livewire:navigated', redraw);
+    // Livewire says it navigated on the first load too: only a page it put in place — a new body — is drawn afresh.
+    let body = document.body;
+    document.addEventListener('livewire:navigated', () => {
+        if (document.body !== body) {
+            body = document.body;
+            redraw();
+        }
+    });
 }
 
 if (document.readyState === 'loading') {
