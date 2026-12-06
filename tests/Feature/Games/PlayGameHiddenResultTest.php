@@ -12,6 +12,7 @@ use App\Models\GameFlowStep;
 use App\Models\ProjectSettings;
 use App\Models\User;
 use App\Support\Games\Play\GameSessionAttempts;
+use Laravel\Socialite\Facades\Socialite;
 use Livewire\Livewire;
 
 /*
@@ -99,15 +100,20 @@ it('offers no Not now when the step leaves it out, and lets no guest past the lo
     expect(GameAttempt::query()->sole()->result_revealed_at)->toBeNull();
 });
 
-it('heads the lock with the player’s numbers, or with the step’s line while the score is off', function (array $settings, array $texts, string $headline) {
+it('heads the lock with the step’s own headline, the numbers under it while the score shows; without one, the numbers or the site’s line', function (array $settings, array $texts, string $headline, ?string $score) {
     hideResultFromGuests($this->draft, $settings, $texts);
     liveGame($this->draft);
 
-    playToResult($this->draft['game']->slug)->assertSeeHtmlInOrder(['data-testid="game-locked-headline"', $headline]);
+    $play = playToResult($this->draft['game']->slug)->assertSeeHtmlInOrder(['data-testid="game-locked-headline"', $headline]);
+
+    $score === null
+        ? $play->assertDontSeeHtml('data-testid="game-locked-score"')
+        : $play->assertSeeHtmlInOrder(['data-testid="game-locked-headline"', $headline, 'data-testid="game-locked-score"', $score]);
 })->with([
-    'the score' => [[], [], '1 of 1'],
-    'the site’s line' => [['show_score' => false], [], 'Your result is ready'],
-    'the step’s own line' => [['show_score' => false], ['locked_title' => 'Your taste, decoded'], 'Your taste, decoded'],
+    'the score' => [[], [], '1 of 1', null],
+    'the site’s line' => [['show_score' => false], [], 'Your result is ready', null],
+    'the step’s own line' => [['show_score' => false], ['locked_title' => 'Your taste, decoded'], 'Your taste, decoded', null],
+    'the step’s own line over the score' => [[], ['locked_title' => 'Your result is ready'], 'Your result is ready', '1 of 1'],
 ]);
 
 it('takes a guest on to the feed or the post it offers, as a way on, and nowhere it does not offer', function () {
@@ -229,6 +235,35 @@ it('opens the result for a guest who signed up on the lock, their name on the ca
         ->assertDontSee('data-result-locked', false)
         ->assertSeeHtml('data-testid="game-byline">@unlocked<');
 });
+
+it('shows the result on the game page a guest comes back to after signing up on the lock, by email or through Google', function (string $way) {
+    hideResultFromGuests($this->draft, ['offer_result' => false]);
+    liveGame($this->draft);
+    $slug = $this->draft['game']->slug;
+    $back = ['_auth_surface' => 'embedded', '_auth_mode' => 'register', '_auth_return_to' => '/games/'.$slug];
+
+    playToResult($slug)->assertSee('data-result-locked', false);
+
+    if ($way === 'email') {
+        $this->post('/register', ['name' => 'Locked Out', 'email' => 'locked@example.com', 'password' => 'password', 'password_confirmation' => 'password', 'age_terms' => '1', ...$back])
+            ->assertRedirect('/games/'.$slug);
+    } else {
+        Socialite::fake('google');
+        $this->get('/auth/google?'.http_build_query($back))->assertRedirect();
+        Socialite::fake('google', fakeSocialiteUser(['id' => 'subject-77', 'email' => 'locked@example.com']));
+        $this->get(socialCallbackUrl('google'))->assertRedirect('/games/'.$slug);
+    }
+
+    // The browser's next request reads the account afresh, as a request of its own does.
+    app('auth')->forgetGuards();
+
+    expect(GameAttempt::query()->sole()->user_id)->toBe(User::query()->where('email', 'locked@example.com')->sole()->id);
+
+    $this->get('/games/'.$slug)->assertOk()
+        ->assertSee('data-testid="game-step-full_result"', false)
+        ->assertSee('data-testid="game-score"', false)
+        ->assertDontSee('data-result-locked', false);
+})->with(['email', 'google']);
 
 it('offers the Duel’s challenge among what it offers when a Duel follows, accepting it a way on', function () {
     $persona = User::factory()->persona()->create();

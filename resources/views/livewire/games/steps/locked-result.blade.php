@@ -1,6 +1,7 @@
 {{--
     Full Result keeping the result from a guest until they sign up: the
-    player's numbers or the step's own line as the headline, the result's
+    step's own headline with the player's numbers under it, or the numbers
+    alone, or the site's line, as the headline; the result's
     place locked, the prompt and the sign-up drawn short — Google, Facebook,
     then Continue with email — and then what the step offers meanwhile under
     its "Not now?", in its order: the Duel's challenge, a post to rate, the
@@ -12,6 +13,9 @@
 @php($locked = $data['locked'])
 <section class="rg-game__card" data-testid="game-step-full_result" data-result-locked>
     <x-games.headline :text="$locked['headline']" data-testid="game-locked-headline" />
+    @if ($locked['score'] !== null)
+        <p class="rg-game__lead" {{ $locked['score']->dir() }} data-testid="game-locked-score">{{ $locked['score'] }}</p>
+    @endif
     <div class="rg-game__locked" aria-hidden="true">
         <x-ui.icon name="lock" class="size-7" />
         <span class="rg-game__locked-line"></span>

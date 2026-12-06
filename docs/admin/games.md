@@ -80,9 +80,10 @@ Prepare and preview a game first; switch games on when it is live.
    looks for their result's own page still finds the profile there.
 
    Full Result itself can keep the result from anonymous visitors: **Result
-   for anonymous visitors → Hidden until they sign up**. They see the score
-   (or, with Show score off, the step's own line), a lock where the card
-   would be, the sign-up drawn short, and under **Not now?** what you offer
+   for anonymous visitors → Hidden until they sign up**. They see your
+   **Headline** — "Your result is ready", say — with their score under it
+   while Show score is on; left empty, the score is the headline, or "Your
+   result is ready" with Show score off. Then a lock where the card would be, the sign-up drawn short, and under **Not now?** what you offer
    meanwhile — the Duel's challenge (only while a Duel follows the step), a
    post to rate, the feed, Play again — each switched on or off, moved up or
    down, with its own settings under it (which post and what is asked there

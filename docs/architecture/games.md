@@ -424,8 +424,9 @@ guest who signs up or in on it comes back to the page past it, on the result;
 (`/games/{slug}/r/{attempt}`) is as it always was.
 
 Full Result can keep the result from a guest itself (`guest_result` hidden).
-`GamePlayView` then draws no result for them (`locked`): the score, or the
-step's `locked_title`, a lock, the `locked_prompt` over the sign-up drawn
+`GamePlayView` then draws no result for them (`locked`): the step's
+`locked_title` with the score under it while `show_score` is on — without
+one, the score, or the site's "Your result is ready" — a lock, the `locked_prompt` over the sign-up drawn
 short, and under `locked_more` what the step offers (`GameResultOffer`:
 `offer_duel`, `offer_post`, `offer_feed`, `offer_replay`, in `offer_order`) —
 only what can be offered there: the Duel's challenge while a Duel follows,

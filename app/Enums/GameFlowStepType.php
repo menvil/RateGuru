@@ -160,7 +160,7 @@ enum GameFlowStepType: string
                 'notice' => ['label' => 'Way-on text', 'required' => false],
                 'button_label' => ['label' => 'Way-on button', 'required' => false],
                 // While the result waits for a guest's account (guest_result hidden): its own words, by key.
-                'locked_title' => ['label' => 'Headline without the score', 'required' => false],
+                'locked_title' => ['label' => 'Headline', 'required' => false],
                 'locked_prompt' => ['label' => 'Sign-up prompt', 'required' => false],
                 'locked_more' => ['label' => '“Not now?” heading', 'required' => false],
             ],

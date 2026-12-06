@@ -170,7 +170,7 @@ it('hides Full Result from guests with its offers below it, each with its own se
         ->assertDontSee('data-testid="game-flow-hidden-result"', false)
         ->set('steps.2.settings.guest_result', 'hidden')
         // Updated, the page comes back as JSON, its curly quotes and dashes escaped: only plain words are looked for.
-        ->assertSeeInOrder(['Headline without the score', 'Sign-up prompt', 'rg-admin-step-locked_more', 'in this order', 'game-flow-offer-duel', 'game-flow-offer-post', 'game-flow-offer-feed', 'game-flow-offer-replay', 'show my result'])
+        ->assertSeeInOrder(['Headline', 'Sign-up prompt', 'rg-admin-step-locked_more', 'in this order', 'game-flow-offer-duel', 'game-flow-offer-post', 'game-flow-offer-feed', 'game-flow-offer-replay', 'show my result'])
         // No Duel follows this step: its challenge says how it could be offered.
         ->assertSee('No Duel follows this step: add one right after it to offer its challenge.')
         // The post's own settings open under it once it is offered.

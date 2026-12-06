@@ -21,7 +21,7 @@
     ];
 @endphp
 <div class="rg-admin-field rg-admin-games__hidden-result" data-testid="game-flow-hidden-result">
-    <span class="rg-admin-games__note">The headline shows the player’s numbers while Show score is on; the line below while it is off.</span>
+    <span class="rg-admin-games__note">Your headline leads, the player’s numbers under it while Show score is on. Left empty, the numbers are the headline — or “Your result is ready” while Show score is off.</span>
     @include('filament.pages.games.flow.texts', ['columns' => ['locked_title', 'locked_prompt', 'locked_more']])
 
     <fieldset class="rg-admin-field rg-admin-games__offers">
