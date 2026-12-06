@@ -44,7 +44,7 @@ class GamesDemoSeeder extends Seeder
 {
     public const SLUG = 'trust-your-taste';
 
-    private const ROUNDS = 5;
+    public const ROUNDS = 5;
 
     public function run(): void
     {
@@ -85,7 +85,7 @@ class GamesDemoSeeder extends Seeder
             $set = $game->contentSets()->sole();
             $flow = $game->flows()->sole();
 
-            app(SaveContentSetAction::class)->handle($admin, $set, $this->draft($set->crowd_min_votes, $set->crowd_min_gap, $pairs), (int) $set->lock_version);
+            app(SaveContentSetAction::class)->handle($admin, $set, self::contentSet($set->crowd_min_votes, $set->crowd_min_gap, $pairs), (int) $set->lock_version);
             $version = app(PublishGameVersionAction::class)->handle($admin, $game->fresh(), (int) $set->id, (int) $flow->id);
 
             foreach (GameAudience::cases() as $audience) {
@@ -105,8 +105,13 @@ class GamesDemoSeeder extends Seeder
         $this->command?->info('Trust Your Taste is live at /games/'.self::SLUG.'.');
     }
 
-    /** @param  list<array{0: Post, 1: Post}>  $pairs */
-    private function draft(int $minVotes, int $minGap, array $pairs): ContentSetDraft
+    /**
+     * The demo's five crowd rounds of decided pairs and the suggested profiles,
+     * as an administrator would fill the content set in.
+     *
+     * @param  list<array{0: Post, 1: Post}>  $pairs
+     */
+    public static function contentSet(int $minVotes, int $minGap, array $pairs): ContentSetDraft
     {
         $rounds = [];
 
