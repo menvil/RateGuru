@@ -1,0 +1,21 @@
+resources/views/livewire/games/steps/locked-result.blade.php
+  s_4b9dc6ab6b25d3::t_94889a1d1ec1a4 22
+tests/Unit/Support/Games/HiddenResultLockSettingsTest.php
+  s_4b9dc6ab6b25d3::t_94889a1d1ec1a4 1-33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "58afb17f2ab2fa5935183b7d67dc31ddffe7fffa",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
