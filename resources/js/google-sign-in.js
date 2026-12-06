@@ -22,10 +22,10 @@ const CARD = '[data-google-sign-in-card]';
 
 let loading = null;
 let initialized = false;
-let surface = {};
-// Where the last sign-in was offered from — a button pressed, or the card — and its press being counted, if it is.
-let source = null;
-let counting = null;
+// The Google button last pressed, the card last offered, and each press's count while it runs.
+let pressed = null;
+let offered = null;
+const counts = new WeakMap();
 
 function config() {
     const meta = document.querySelector('meta[name="rg-google-sign-in"]');
@@ -89,9 +89,9 @@ function surfaceOf(element) {
 /*
  * A press in a game counts as its own Continue with Google does: the game's
  * component is told (signUpStarted, with what [data-google-sign-in-count]
- * names) before the sign-in goes on, never alongside it — that request carries
- * the guest's session, and coming back after the sign-in would undo it. Never
- * longer than a moment and a half: the sign-in goes on whatever the count.
+ * names) before the sign-in goes on — that request carries the guest's
+ * session, and coming back after the sign-in would undo it. It answers in a
+ * moment (it draws nothing); after three seconds the sign-in goes on anyway.
  */
 function count(element) {
     let args = null;
@@ -109,17 +109,28 @@ function count(element) {
         return Promise.resolve();
     }
 
-    return Promise.race([Promise.resolve(component.call('signUpStarted', ...args)).catch(() => {}), new Promise((resolve) => setTimeout(resolve, 1500))]);
+    return Promise.race([Promise.resolve(component.call('signUpStarted', ...args)).catch(() => {}), new Promise((resolve) => setTimeout(resolve, 3000))]);
 }
 
-async function signIn(settings, credential) {
-    // The card was tapped, nothing pressed: its count goes first.
-    counting ??= count(source);
-    await counting;
-    counting = null;
+/*
+ * Google names what the token came from: a button (select_by "btn…") or its
+ * card. The sign-in goes on with that one's surface, once that one's count is
+ * done — a press counted already, or the card's tap counted now.
+ */
+async function signIn(settings, response) {
+    const live = (element) => (element?.isConnected ? element : null);
+    const fromButton = String(response.select_by ?? '').startsWith('btn');
+    const origin = fromButton ? live(pressed) ?? live(offered) : live(offered) ?? live(pressed);
+    const surface = origin ? surfaceOf(origin) : {};
+
+    await (origin && counts.has(origin) ? counts.get(origin) : count(origin));
+
+    if (origin) {
+        counts.delete(origin);
+    }
 
     const form = document.createElement('form');
-    const fields = { _token: document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '', credential, ...surface };
+    const fields = { _token: document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '', credential: response.credential, ...surface };
 
     form.method = 'POST';
     form.action = settings.endpoint;
@@ -151,7 +162,7 @@ function initialize(id, settings) {
     id.initialize({
         client_id: settings.client,
         nonce: settings.nonce,
-        callback: (response) => signIn(settings, response.credential),
+        callback: (response) => signIn(settings, response),
         auto_select: false,
         cancel_on_tap_outside: true,
         context: 'signin',
@@ -189,9 +200,8 @@ function drawButton(wrapper, settings) {
                 width: Math.min(400, Math.max(200, width)),
                 locale: document.documentElement.lang || 'en',
                 click_listener: () => {
-                    surface = surfaceOf(wrapper);
-                    source = wrapper;
-                    counting = count(wrapper);
+                    pressed = wrapper;
+                    counts.set(wrapper, count(wrapper));
                 },
             });
 
@@ -215,9 +225,7 @@ function offerCard(card, settings) {
     loadGoogle(settings)
         .then((id) => {
             initialize(id, settings);
-            surface = surfaceOf(card);
-            source = card;
-            counting = null;
+            offered = card;
             id.prompt();
         })
         .catch(() => {});
@@ -248,10 +256,23 @@ function start() {
         document.querySelectorAll(CARD).forEach((card) => offerCard(card, settings));
     };
 
+    // A page Livewire brings back from its history comes with the button as it was drawn, which Google's script no longer
+    // answers for: each is put back to the site's link and drawn afresh, the card offered again.
+    const redraw = () => {
+        document.querySelectorAll(WRAPPER).forEach((wrapper) => {
+            wrapper.querySelectorAll('.rg-google-sign-in__button').forEach((holder) => holder.remove());
+            wrapper.querySelectorAll('a[hidden]').forEach((link) => (link.hidden = false));
+            delete wrapper.dataset.googleSignInWatched;
+            delete wrapper.dataset.googleSignInDrawn;
+        });
+        document.querySelectorAll(CARD).forEach((card) => delete card.dataset.googleSignInOffered);
+        scan();
+    };
+
     scan();
     // The whole document, not its body: moving to another page in place (wire:navigate) puts a new body in.
     new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
-    document.addEventListener('livewire:navigated', scan);
+    document.addEventListener('livewire:navigated', redraw);
 }
 
 if (document.readyState === 'loading') {

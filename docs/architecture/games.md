@@ -438,9 +438,10 @@ the challenge is accepted as on the result. `offer_result` adds Not now:
 `result_revealed`, and the attempt's result is the guest's from then on.
 `MoveGameAttemptAction` lets no guest past the lock otherwise. A signed-in
 visitor, the guest who signs up on it included, sees the result as always —
-and, on such a step, the card whole: `show_score` and `show_profile` ask about
-the lock alone, so once the result is the visitor's (`cardSettings()`) the card
-shows the score and the profile whatever they say.
+and, on such a step, the card whole: `show_score` asks about the lock alone
+and `show_profile` about nothing (the lock never names the profile), so once
+the result is the visitor's (`cardSettings()`) the card shows the score and
+the profile whatever they say.
 `google_card` marks the lock for Google's sign-in card (`locked.googleCard`,
 only for a guest and while `GoogleSignInButton` is on): google-sign-in.js asks
 Google to offer it, and a sign-in through it comes back to the game page as

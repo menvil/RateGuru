@@ -1135,11 +1135,12 @@ final class EditGameFlow extends Page
                 GameFlowStepType::ResultPreview => ($settings['ask_signup'] ?? false)
                     ? 'Sign-up before the result · '.(($settings['not_now'] ?? true) ? 'Not now link' : 'no Not now')
                     : ($line !== '' ? '“'.Str::limit($line, 60).'”' : $type->description()),
-                GameFlowStepType::FullResult => (($settings['guest_result'] ?? 'shown') === 'hidden' ? 'Hidden from guests until sign-up · ' : '').match ($settings['onward'] ?? GameOnward::Next->value) {
+                // Hidden from guests, the card shows the score and the profile once the result is theirs: Show score says only whether the lock shows the numbers.
+                GameFlowStepType::FullResult => (($settings['guest_result'] ?? 'shown') === 'hidden' ? 'Hidden from guests until sign-up'.(($settings['show_score'] ?? true) ? ', the score shown' : '').' · ' : '').match ($settings['onward'] ?? GameOnward::Next->value) {
                     GameOnward::Post->value => (($settings['share_enabled'] ?? true) ? 'Share · ' : '').'Go to a post: '.$this->postTarget($settings, $postTitles).(($settings['auto_open'] ?? false) ? ', opens by itself' : ''),
                     GameOnward::Feed->value => (($settings['share_enabled'] ?? true) ? 'Share · ' : '').'Go to the feed',
                     GameOnward::Page->value => (($settings['share_enabled'] ?? true) ? 'Share · ' : '').'Go to a page: '.self::pageTarget($settings),
-                    default => collect(['show_score' => 'Score', 'show_profile' => 'Profile', 'share_enabled' => 'Share'])->filter(fn ($label, $key) => (bool) ($settings[$key] ?? true))->values()->implode(' · ').' · '.(GameSignupMode::tryFrom((string) ($settings['signup'] ?? 'inline')) ?? GameSignupMode::Inline)->label(),
+                    default => collect(['show_score' => 'Score', 'show_profile' => 'Profile', 'share_enabled' => 'Share'])->filter(fn ($label, $key) => (bool) ($settings[$key] ?? true) || ($key !== 'share_enabled' && ($settings['guest_result'] ?? 'shown') === 'hidden'))->values()->implode(' · ').' · '.(GameSignupMode::tryFrom((string) ($settings['signup'] ?? 'inline')) ?? GameSignupMode::Inline)->label(),
                 },
                 GameFlowStepType::Feed => trim((string) ($texts['button_label'] ?? '')).' → '.mb_strtolower(['newest' => 'Newest', 'top' => 'Top', 'hot' => 'Hot'][$settings['feed_sort'] ?? ''] ?? 'the feed'),
                 GameFlowStepType::GoToPost => trim((string) ($texts['button_label'] ?? '')).' → '.$this->postTarget($settings, $postTitles).(($settings['auto_open'] ?? false) ? ' · opens by itself' : ''),

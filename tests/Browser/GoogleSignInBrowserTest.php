@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Event;
  * on a game's lock, back to the result, Google's card offered there by itself.
  */
 
-/** Google's script, stood in for: a button each renderButton draws, pressing it hands back window.__gis.credential. */
+/** Google's script, stood in for: a button each renderButton draws, pressing it hands back window.__gis.credential as Google names a button's. */
 function googleSignInStub(): string
 {
     return 'data:text/javascript,'.rawurlencode(<<<'JS'
@@ -32,7 +32,7 @@ function googleSignInStub(): string
                 button.type = 'button';
                 button.textContent = 'Google stub';
                 button.dataset.testid = 'gis-stub';
-                button.addEventListener('click', () => { options.click_listener?.(); window.__gis.options.callback({ credential: window.__gis.credential }); });
+                button.addEventListener('click', () => { options.click_listener?.(); window.__gis.options.callback({ credential: window.__gis.credential, select_by: 'btn' }); });
                 holder.appendChild(button);
             },
             prompt() { window.__gis.prompted++; },
@@ -136,7 +136,7 @@ it('signs in through Google’s card on a game’s lock, the tap counted as a pr
 
     // A tap on the card: Google hands back the token with no button pressed.
     $nonce = $page->script("JSON.parse(document.querySelector('meta[name=\"rg-google-sign-in\"]').content).nonce");
-    $page->script('window.__gis.options.callback({ credential: '.json_encode(googleIdToken($nonce)).' })');
+    $page->script('window.__gis.options.callback({ credential: '.json_encode(googleIdToken($nonce)).", select_by: 'user_1tap' })");
     waitForScript($page, "!! document.querySelector('[data-testid=\"game-score\"]') && ! document.querySelector('[data-result-locked]')", true, 10.0);
 
     expect(GameEvent::query()->where('type', GameEventType::RegistrationCtaClicked)->pluck('provider')->all())->toBe(['google']);
@@ -144,12 +144,21 @@ it('signs in through Google’s card on a game’s lock, the tap counted as a pr
     $page->assertNoJavaScriptErrors();
 });
 
-it('draws Google’s button on a page reached in place, the body swapped by wire:navigate', function () {
+it('draws Google’s button on a page reached in place, the body swapped by wire:navigate, and afresh on one brought back', function () {
     $page = visit('/')->resize(1280, 900);
+    $drawn = "document.querySelectorAll('[data-testid=\"google-sign-in\"] [data-testid=\"gis-stub\"]').length";
 
     waitForScript($page, '!! window.Livewire', true, 10.0);
     $page->script("window.Livewire.navigate('/register')");
-    waitForScript($page, "window.location.pathname === '/register' && !! document.querySelector('[data-testid=\"google-sign-in\"] [data-testid=\"gis-stub\"]')", true, 10.0);
+    waitForScript($page, "window.location.pathname === '/register' && {$drawn} === 1", true, 10.0);
+
+    $page->script("window.Livewire.navigate('/')");
+    waitForScript($page, "window.location.pathname === '/'", true, 10.0);
+    $page->script('history.back()');
+    // Brought back from Livewire's history, the button is drawn once more — one button, the link hidden under it.
+    waitForScript($page, "window.location.pathname === '/register' && {$drawn} === 1 && window.__gis.buttons === 2", true, 10.0);
+
+    expect($page->script("document.querySelector('[data-testid=\"social-google\"]').hidden"))->toBeTrue();
 
     $page->assertNoJavaScriptErrors();
 });

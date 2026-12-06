@@ -84,8 +84,9 @@ Prepare and preview a game first; switch games on when it is live.
    **Headline** — "Your result is ready", say — with their score under it
    while Show score is on; left empty, the score is the headline, or "Your
    result is ready" with Show score off. While the result is hidden, Show
-   score and Show profile decide only what the lock shows: once the result is
-   the visitor's — signed up, logged in or Not now chosen — the card shows the
+   score decides only whether the lock shows the numbers, and Show profile
+   changes nothing — the lock never names the profile: once the result is the
+   visitor's — signed up, logged in or Not now chosen — the card shows the
    score and the profile, whatever they say. Then a lock where the card would be, the sign-up drawn short, and under **Not now?** what you offer
    meanwhile — the Duel's challenge (only while a Duel follows the step), a
    post to rate, the feed, Play again — each switched on or off, moved up or
@@ -103,7 +104,8 @@ Prepare and preview a game first; switch games on when it is live.
    own button in the sign-up.
    Signing up or logging in opens the card in place, their name on it;
    logged-in players always see their result. With "Show profile" off,
-   the result card shows neither the profile's picture nor its icon. Next Game
+   the result card shows neither the profile's picture nor its icon — unless
+   the result was hidden until sign-up, when the card shows it all. Next Game
    is skipped for visitors the chosen game gives no version to. A flow may end
    on Share, which then offers the way to the feed.
 
