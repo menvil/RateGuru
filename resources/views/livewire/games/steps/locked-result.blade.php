@@ -2,7 +2,7 @@
     Full Result keeping the result from a guest until they sign up: the
     step's own headline with the player's numbers under it, or the numbers
     alone, or the site's line, as the headline; the result's
-    place locked, the prompt and the sign-up drawn short — Google, Facebook,
+    place locked, the profile's name in it where the step shows that, the prompt and the sign-up drawn short — Google, Facebook,
     then Continue with email — and then what the step offers meanwhile under
     its "Not now?", in its order: the Duel's challenge, a post to rate, the
     feed, playing again, each drawn as the result draws it. Last, when the
@@ -17,10 +17,15 @@
     @if ($locked['score'] !== null)
         <p class="rg-game__lead" {{ $locked['score']->dir() }} data-testid="game-locked-score">{{ $locked['score'] }}</p>
     @endif
-    <div class="rg-game__locked" aria-hidden="true">
-        <x-ui.icon name="lock" class="size-7" />
-        <span class="rg-game__locked-line"></span>
-        <span class="rg-game__locked-line rg-game__locked-line--short"></span>
+    {{-- The card's place, locked: the profile's name in it where the step shows that before sign-up, the rest still hidden. --}}
+    <div class="rg-game__locked" @if ($locked['profile'] === null) aria-hidden="true" @endif>
+        <x-ui.icon name="lock" class="size-7" aria-hidden="true" />
+        @if ($locked['profile'] !== null)
+            <p class="rg-game__locked-profile" {{ \App\Support\Locale\WrittenText::dir($locked['profile']) }} data-testid="game-locked-profile">{{ $locked['profile'] }}</p>
+        @else
+            <span class="rg-game__locked-line"></span>
+        @endif
+        <span class="rg-game__locked-line rg-game__locked-line--short" aria-hidden="true"></span>
     </div>
     @if ($data['signup'] !== null)
         @if ($locked['googleCard'])

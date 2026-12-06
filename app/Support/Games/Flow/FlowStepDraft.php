@@ -119,6 +119,21 @@ final readonly class FlowStepDraft
         return $offers;
     }
 
+    /**
+     * Whether the lock shows the player's numbers before they sign up: its
+     * own switch, or — for a step saved before it was asked — Show score.
+     */
+    public function lockShowsScore(): bool
+    {
+        return (bool) (array_key_exists('lock_shows_score', $this->settings) ? $this->settings['lock_shows_score'] : $this->setting('show_score'));
+    }
+
+    /** Whether the lock names the profile the player earned before they sign up. */
+    public function lockShowsProfile(): bool
+    {
+        return (bool) $this->setting('lock_shows_profile');
+    }
+
     /** Whether a hidden result lets a guest see it without an account: its Not now. */
     public function offersResult(): bool
     {

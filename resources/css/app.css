@@ -1224,6 +1224,18 @@ select:disabled {
         height: 8px;
     }
 
+    /* The profile's name in the locked card, where the step shows it before sign-up: the result's own word, the rest hidden. */
+    .rg-game__locked-profile {
+        max-width: calc(100% - 32px);
+        margin: 0;
+        font-size: 22px;
+        font-weight: 800;
+        line-height: 1.2;
+        text-align: center;
+        color: #f4f4f7;
+        overflow-wrap: anywhere;
+    }
+
     .rg-game__form {
         display: flex;
         flex-direction: column;

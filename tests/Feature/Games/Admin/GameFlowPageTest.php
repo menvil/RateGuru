@@ -191,14 +191,16 @@ it('hides Full Result from guests with its offers below it, each with its own se
         ->set('steps.2.settings.offer_post', true)
         ->set('steps.2.settings.onward', 'next');
 
-    // Hidden, the card shows the score and the profile once the result is theirs; Show score says only whether the lock shows the numbers.
-    expect(collect($page->viewData('cards'))->firstWhere('label', 'Full Result')['summary'])->toStartWith('Hidden from guests until sign-up, the score shown · Score · Profile · ');
+    // Hidden: what the lock shows before sign-up; the card shows the result whole once it is theirs.
+    expect(collect($page->viewData('cards'))->firstWhere('label', 'Full Result')['summary'])->toStartWith('Hidden from guests until sign-up, the score before it · ');
 
-    $page->set('steps.2.settings.show_score', false)->set('steps.2.settings.show_profile', false);
+    $page->set('steps.2.settings.lock_shows_profile', true);
+    expect(collect($page->viewData('cards'))->firstWhere('label', 'Full Result')['summary'])->toStartWith('Hidden from guests until sign-up, the score and the title before it · ');
 
-    expect(collect($page->viewData('cards'))->firstWhere('label', 'Full Result')['summary'])->toStartWith('Hidden from guests until sign-up · Score · Profile · ');
+    $page->set('steps.2.settings.lock_shows_score', false)->set('steps.2.settings.lock_shows_profile', false);
+    expect(collect($page->viewData('cards'))->firstWhere('label', 'Full Result')['summary'])->toStartWith('Hidden from guests until sign-up · ');
 
-    $page->set('steps.2.settings.show_score', true)->set('steps.2.settings.show_profile', true);
+    $page->set('steps.2.settings.lock_shows_score', true);
 
     $page->call('save')->assertDispatched('rg-admin-toast', message: 'Flow saved', tone: 'success');
 

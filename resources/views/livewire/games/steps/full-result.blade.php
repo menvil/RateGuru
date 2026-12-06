@@ -6,10 +6,11 @@
     /*
      * Full Result: the profile's description large above the card that goes
      * out when the result is shared — the profile's own picture, or the
-     * game's cover, or its sign in the accent's light, though a profile the
-     * step hides shows neither its picture nor its sign; the game, the profile,
+     * game's cover, or its sign in the accent's light; the game, the profile,
      * the score and the player's @name on it, or the site's address while they
-     * have no account. Beside it, for an anonymous visitor, sign-up first when
+     * have no account — the whole result, whenever the card is drawn: what a
+     * guest sees before signing up, where it waits for an account, is the
+     * lock's to say. Beside it, for an anonymous visitor, sign-up first when
      * the step asks for it here — the quickest way to an account is the point
      * of the screen; once they signed up or in, word that their name is on the
      * card; then the way on, with Play again. Sharing sits right under the
@@ -18,7 +19,7 @@
     $result = $data['result'];
     $settings = $data['settings'];
     $profile = $result['profile'] ?? null;
-    $showProfile = $profile !== null && (bool) ($settings['show_profile'] ?? true);
+    $showProfile = $profile !== null;
     $picture = ($showProfile ? ($profile['image'] ?? null) : null) ?: $game['cover'];
     $score = $result['byCrowd']
         ? __('games.play.matched_crowd', ['matches' => $result['matches'], 'total' => $result['scored']])
@@ -45,9 +46,8 @@
                 @else
                     <h1 class="sr-only">{{ __('games.play.your_result') }}</h1>
                 @endif
-                <span class="rg-game__share-card-line" @if ((bool) ($settings['show_score'] ?? true)) data-testid="game-score" @endif>{{ (bool) ($settings['show_score'] ?? true) ? $score.' · ' : '' }}<span class="rg-game__share-card-host" dir="auto" data-testid="game-byline">{{ $result['share']['byline'] }}</span></span>
-                {{-- A ranking says what the score would: hidden with it. --}}
-                @if (($result['betterThan'] ?? null) !== null && (bool) ($settings['show_score'] ?? true))
+                <span class="rg-game__share-card-line" data-testid="game-score">{{ $score }} · <span class="rg-game__share-card-host" dir="auto" data-testid="game-byline">{{ $result['share']['byline'] }}</span></span>
+                @if (($result['betterThan'] ?? null) !== null)
                     <span class="rg-game__share-card-line" data-testid="game-better-than">{{ __('games.play.better_than', ['percent' => $result['betterThan']]) }}</span>
                 @endif
             </div>

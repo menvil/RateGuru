@@ -36,7 +36,14 @@ beforeEach(function () {
 function hideResultFromGuests(array $draft, array $settings = [], array $texts = []): GameFlowStep
 {
     $step = GameFlowStep::query()->where('flow_id', $draft['flow']->id)->where('type', GameFlowStepType::FullResult->value)->sole();
-    $step->forceFill(['settings' => [...$step->settings, 'guest_result' => 'hidden', ...$settings], ...($texts === [] ? [] : ['texts' => $texts])])->save();
+    $merged = [...$step->settings, 'guest_result' => 'hidden', ...$settings];
+
+    // A setting given as null is left out, as a step saved before it was asked has none.
+    foreach (array_keys(array_filter($settings, fn (mixed $value): bool => $value === null)) as $key) {
+        unset($merged[$key]);
+    }
+
+    $step->forceFill(['settings' => $merged, ...($texts === [] ? [] : ['texts' => $texts])])->save();
 
     return $step;
 }
@@ -111,8 +118,8 @@ it('heads the lock with the step’s own headline, the numbers under it while th
         : $play->assertSeeHtmlInOrder(['data-testid="game-locked-headline"', $headline, 'data-testid="game-locked-score"', $score]);
 })->with([
     'the score' => [[], [], '1 of 1', null],
-    'the site’s line' => [['show_score' => false], [], 'Your result is ready', null],
-    'the step’s own line' => [['show_score' => false], ['locked_title' => 'Your taste, decoded'], 'Your taste, decoded', null],
+    'the site’s line' => [['lock_shows_score' => false], [], 'Your result is ready', null],
+    'the step’s own line' => [['lock_shows_score' => false], ['locked_title' => 'Your taste, decoded'], 'Your taste, decoded', null],
     'the step’s own line over the score' => [[], ['locked_title' => 'Your eye, measured'], 'Your eye, measured', '1 of 1'],
 ]);
 
@@ -237,7 +244,7 @@ it('opens the result for a guest who signed up on the lock, their name on the ca
 });
 
 it('shows the score and the profile on the card once a hidden result is the visitor’s, whatever the lock kept back', function (string $how) {
-    hideResultFromGuests($this->draft, ['show_score' => false, 'show_profile' => false, 'offer_result' => true]);
+    hideResultFromGuests($this->draft, ['lock_shows_score' => false, 'lock_shows_profile' => false, 'offer_result' => true]);
     liveGame($this->draft);
     $slug = $this->draft['game']->slug;
 
@@ -260,16 +267,34 @@ it('shows the score and the profile on the card once a hidden result is the visi
         ->assertSeeHtml('data-testid="game-score"');
 })->with(['signed up', 'not now']);
 
-it('keeps the score and the profile off the card for everyone while the result is not hidden and the step leaves them out', function () {
+it('shows the score and the profile on a card shown to everyone, whatever the step once said about them', function () {
     $step = GameFlowStep::query()->where('flow_id', $this->draft['flow']->id)->where('type', GameFlowStepType::FullResult->value)->sole();
     $step->forceFill(['settings' => [...$step->settings, 'show_score' => false, 'show_profile' => false]])->save();
     liveGame($this->draft);
 
     playToResult($this->draft['game']->slug)
         ->assertDontSeeHtml('data-result-locked')
-        ->assertDontSeeHtml('data-testid="game-profile"')
-        ->assertDontSeeHtml('data-testid="game-score"');
+        ->assertSeeHtml('data-testid="game-profile"')
+        ->assertSeeHtml('data-testid="game-score"');
 });
+
+it('names the profile in the lock before sign-up only where the step shows the title, and the score only where it shows the score', function (array $settings, bool $profile, bool $score) {
+    hideResultFromGuests($this->draft, $settings, ['locked_title' => 'Your eye, measured']);
+    liveGame($this->draft);
+
+    $play = playToResult($this->draft['game']->slug)->assertSeeHtml('data-result-locked')->assertDontSeeHtml('data-testid="game-profile-description"');
+
+    $profile ? $play->assertSeeHtml('data-testid="game-locked-profile"') : $play->assertDontSeeHtml('data-testid="game-locked-profile"');
+    $score ? $play->assertSeeHtml('data-testid="game-locked-score"') : $play->assertDontSeeHtml('data-testid="game-locked-score"');
+})->with([
+    'nothing' => [['lock_shows_score' => false, 'lock_shows_profile' => false], false, false],
+    'the score' => [['lock_shows_score' => true, 'lock_shows_profile' => false], false, true],
+    'the title' => [['lock_shows_score' => false, 'lock_shows_profile' => true], true, false],
+    'both' => [['lock_shows_score' => true, 'lock_shows_profile' => true], true, true],
+    // A step saved before the lock had its own switches: the score as Show score said, no title.
+    'saved before, the score off' => [['lock_shows_score' => null, 'lock_shows_profile' => null, 'show_score' => false], false, false],
+    'saved before, the score on' => [['lock_shows_score' => null, 'lock_shows_profile' => null, 'show_score' => true], false, true],
+]);
 
 it('shows the result on the game page a guest comes back to after signing up on the lock, by email or through Google', function (string $way) {
     hideResultFromGuests($this->draft, ['offer_result' => false]);

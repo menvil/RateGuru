@@ -111,10 +111,9 @@ final readonly class GamePlayView
 
         // Kept from a guest, the result is drawn nowhere from its Full Result on, nor named in any text: the numbers alone stay.
         $kept = self::resultKept($snapshot, $step, $visitor, $attempt, $revealed);
-        $settings = self::cardSettings($step, $kept);
 
-        // A ranking says what the score would: not read where the card hides the score.
-        if ($result !== null && $step->type === GameFlowStepType::FullResult && (bool) ($settings['show_score'] ?? true)) {
+        // A ranking says what the score would: read only where the card is drawn, which shows the score whenever it is.
+        if ($result !== null && ! $kept && $step->type === GameFlowStepType::FullResult) {
             $result['betterThan'] = $betterThan();
         }
 
@@ -137,7 +136,7 @@ final readonly class GamePlayView
             // Plain, as they are shared and checked; drawn as shown.
             'texts' => array_map(fn (StepText $text): string => $text->text, $shown),
             'shown' => $shown,
-            'settings' => $settings,
+            'settings' => $step->settings,
             'round' => $step->type === GameFlowStepType::Game ? self::round($snapshot, $attempt, $reveal, $locale, $shape, $pictures) : null,
             'result' => $kept ? null : $result,
             'locked' => $locked,
@@ -236,24 +235,6 @@ final readonly class GamePlayView
     }
 
     /**
-     * A step's settings as its card reads them. A Full Result that keeps the
-     * result from guests until they sign up asks Show score and Show profile
-     * about the lock alone: once the result is the visitor's — signed up or
-     * in, or Not now chosen — the card shows the score and the profile, which
-     * is what they signed up to see.
-     *
-     * @return array<string, mixed>
-     */
-    private static function cardSettings(SnapshotStep $step, bool $kept): array
-    {
-        if ($kept || $step->type !== GameFlowStepType::FullResult || ! $step->draft()->hidesResult()) {
-            return $step->settings;
-        }
-
-        return [...$step->settings, 'show_score' => true, 'show_profile' => true];
-    }
-
-    /**
      * Whether the result is kept from this visitor on this step: a guest who
      * has not chosen to see it, on or after a Full Result that hides it.
      */
@@ -269,9 +250,9 @@ final readonly class GamePlayView
     /**
      * A Full Result that keeps the result from a guest until they sign up: the
      * headline — the step's own line when it has one, with the player's
-     * numbers under it while the step shows the score; without one, the
-     * numbers, or the site's line while the score is off — the prompt over
-     * the sign-up, then what the step offers them meanwhile under
+     * numbers under it while the lock shows the score; without one, the
+     * numbers, or the site's line while it does not — the profile's name in
+     * the lock where the step shows it, the prompt over the sign-up, then what the step offers them meanwhile under
      * its "Not now?", in its order and only what can be offered here (the
      * Duel's challenge when a Duel follows, a post when there is one, a replay
      * while the game is live), and the result without an account when the
@@ -281,14 +262,14 @@ final readonly class GamePlayView
      * @param  array<string, StepText>  $texts
      * @param  array<string, mixed>|null  $result
      * @param  array<string, mixed>|null  $duel
-     * @return array{headline: StepText, score: StepText|null, prompt: StepText, more: StepText, offers: list<array{kind: string, onward?: array<string, mixed>|null, button?: StepText}>, notNow: StepText|null, googleCard: bool}
+     * @return array{headline: StepText, score: StepText|null, profile: string|null, prompt: StepText, more: StepText, offers: list<array{kind: string, onward?: array<string, mixed>|null, button?: StepText}>, notNow: StepText|null, googleCard: bool}
      */
     private static function locked(Game $game, SnapshotStep $step, array $texts, GameVersionSnapshot $snapshot, ?GameAttempt $attempt, GameVisitor $visitor, bool $preview, ?array $result, ?array $duel, bool $canReplay): array
     {
         $draft = $step->draft();
         $text = fn (string $key, string|HtmlString $fallback): StepText => isset($texts[$key]) && ! $texts[$key]->isEmpty() ? $texts[$key] : StepText::own($fallback);
         $numbers = ['matches' => $result['matches'] ?? 0, 'total' => $result['scored'] ?? 0];
-        $score = (bool) $draft->setting('show_score') && $result !== null
+        $score = $draft->lockShowsScore() && $result !== null
             ? StepText::own(__($result['byCrowd'] ? 'games.play.matched_crowd' : 'games.play.matched_right', $numbers))
             : null;
         // The step's own headline leads whenever it has one, the numbers under it; without one, the numbers lead, or the site's line.
@@ -310,6 +291,8 @@ final readonly class GamePlayView
         return [
             'headline' => $headline,
             'score' => $own !== null ? $score : null,
+            // The profile's name in the lock, where the step shows it before the guest signs up: the rest stays locked.
+            'profile' => $draft->lockShowsProfile() && is_string($result['profile']['name'] ?? null) ? $result['profile']['name'] : null,
             'prompt' => $text('locked_prompt', __('games.play.result_signup_prompt')),
             'more' => $text('locked_more', __('games.play.locked_more')),
             'offers' => array_values(array_filter($offers)),

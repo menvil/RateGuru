@@ -138,9 +138,7 @@
                     @php($hidden = ($step['settings']['guest_result'] ?? 'shown') === 'hidden')
                     @php($postOffered = $hidden && (bool) ($step['settings']['offer_post'] ?? false))
                     @php($feedOffered = $hidden && (bool) ($step['settings']['offer_feed'] ?? false))
-                    {{-- While the result is hidden from guests, Show score asks about the lock alone and Show profile about nothing: once it is theirs, the card shows both. --}}
-                    <x-admin.ui.switch label="Show score" id="rg-admin-step-score" :checked="(bool) ($step['settings']['show_score'] ?? true)" :on-hint="$hidden ? 'Before signing up, the lock shows the player’s numbers. Once the result is theirs, the card shows them whatever this says.' : null" :off-hint="$hidden ? 'Before signing up, the lock keeps the numbers back too. Once the result is theirs, the card shows them whatever this says.' : null" wire:model.live="{{ $path }}.settings.show_score" />
-                    <x-admin.ui.switch label="Show profile" id="rg-admin-step-profile" :checked="(bool) ($step['settings']['show_profile'] ?? true)" :on-hint="$hidden ? 'Changes nothing while the result is hidden: the lock never names the profile, and once the result is theirs — signed up, or Not now chosen — the card shows it.' : null" :off-hint="$hidden ? 'Changes nothing while the result is hidden: the lock never names the profile, and once the result is theirs — signed up, or Not now chosen — the card shows it.' : null" wire:model.live="{{ $path }}.settings.show_profile" />
+                    {{-- The card shows the score and the profile whenever it is drawn: what a guest sees before signing up is set under the hidden result. --}}
                     <x-admin.ui.switch label="Share buttons" id="rg-admin-step-share" :checked="(bool) ($step['settings']['share_enabled'] ?? true)" on-hint="A row of ways to share the result, whichever way on." wire:model.live="{{ $path }}.settings.share_enabled" />
                     @include('filament.pages.games.flow.choice', [
                         'label' => 'Result for anonymous visitors',

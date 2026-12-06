@@ -1135,12 +1135,12 @@ final class EditGameFlow extends Page
                 GameFlowStepType::ResultPreview => ($settings['ask_signup'] ?? false)
                     ? 'Sign-up before the result · '.(($settings['not_now'] ?? true) ? 'Not now link' : 'no Not now')
                     : ($line !== '' ? '“'.Str::limit($line, 60).'”' : $type->description()),
-                // Hidden from guests, the card shows the score and the profile once the result is theirs: Show score says only whether the lock shows the numbers.
-                GameFlowStepType::FullResult => (($settings['guest_result'] ?? 'shown') === 'hidden' ? 'Hidden from guests until sign-up'.(($settings['show_score'] ?? true) ? ', the score shown' : '').' · ' : '').match ($settings['onward'] ?? GameOnward::Next->value) {
+                // The card shows the score and the profile whenever it is drawn; hidden from guests, the lock may show them before sign-up.
+                GameFlowStepType::FullResult => (($settings['guest_result'] ?? 'shown') === 'hidden' ? 'Hidden from guests until sign-up'.self::lockTeaser($settings).' · ' : '').match ($settings['onward'] ?? GameOnward::Next->value) {
                     GameOnward::Post->value => (($settings['share_enabled'] ?? true) ? 'Share · ' : '').'Go to a post: '.$this->postTarget($settings, $postTitles).(($settings['auto_open'] ?? false) ? ', opens by itself' : ''),
                     GameOnward::Feed->value => (($settings['share_enabled'] ?? true) ? 'Share · ' : '').'Go to the feed',
                     GameOnward::Page->value => (($settings['share_enabled'] ?? true) ? 'Share · ' : '').'Go to a page: '.self::pageTarget($settings),
-                    default => collect(['show_score' => 'Score', 'show_profile' => 'Profile', 'share_enabled' => 'Share'])->filter(fn ($label, $key) => (bool) ($settings[$key] ?? true) || ($key !== 'share_enabled' && ($settings['guest_result'] ?? 'shown') === 'hidden'))->values()->implode(' · ').' · '.(GameSignupMode::tryFrom((string) ($settings['signup'] ?? 'inline')) ?? GameSignupMode::Inline)->label(),
+                    default => (($settings['share_enabled'] ?? true) ? 'Share · ' : '').(GameSignupMode::tryFrom((string) ($settings['signup'] ?? 'inline')) ?? GameSignupMode::Inline)->label(),
                 },
                 GameFlowStepType::Feed => trim((string) ($texts['button_label'] ?? '')).' → '.mb_strtolower(['newest' => 'Newest', 'top' => 'Top', 'hot' => 'Hot'][$settings['feed_sort'] ?? ''] ?? 'the feed'),
                 GameFlowStepType::GoToPost => trim((string) ($texts['button_label'] ?? '')).' → '.$this->postTarget($settings, $postTitles).(($settings['auto_open'] ?? false) ? ' · opens by itself' : ''),
@@ -1167,6 +1167,17 @@ final class EditGameFlow extends Page
             $duel->rematches === 0 ? 'no rematch' : $duel->rematches.' '.Str::plural('rematch', $duel->rematches),
             $duel->gate === GameDuelGate::Never ? null : 'account '.mb_strtolower($duel->gate->label()),
         ]));
+    }
+
+    /** What a hidden result's lock shows before sign-up, for the step's summary: the score, the title, both, or nothing. */
+    private static function lockTeaser(array $settings): string
+    {
+        $shown = array_keys(array_filter([
+            'the score' => (bool) (array_key_exists('lock_shows_score', $settings) ? $settings['lock_shows_score'] : ($settings['show_score'] ?? true)),
+            'the title' => (bool) ($settings['lock_shows_profile'] ?? false),
+        ]));
+
+        return $shown === [] ? '' : ', '.implode(' and ', $shown).' before it';
     }
 
     /**
