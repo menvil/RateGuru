@@ -236,6 +236,41 @@ it('opens the result for a guest who signed up on the lock, their name on the ca
         ->assertSeeHtml('data-testid="game-byline">@unlocked<');
 });
 
+it('shows the score and the profile on the card once a hidden result is the visitor’s, whatever the lock kept back', function (string $how) {
+    hideResultFromGuests($this->draft, ['show_score' => false, 'show_profile' => false, 'offer_result' => true]);
+    liveGame($this->draft);
+    $slug = $this->draft['game']->slug;
+
+    $play = playToResult($slug)
+        ->assertSeeHtml('data-result-locked')
+        ->assertDontSeeHtml('data-testid="game-locked-score"')
+        ->assertSeeHtmlInOrder(['data-testid="game-locked-headline"', 'Your result is ready']);
+
+    if ($how === 'not now') {
+        $play = $play->call('revealResult');
+    } else {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        app(ClaimGuestGameAttemptsAction::class)->handle($user, GameSessionAttempts::all(session()->driver()), GameAccountOutcome::Registered);
+        $play = Livewire::test(PlayGame::class, ['slug' => $slug]);
+    }
+
+    $play->assertDontSeeHtml('data-result-locked')
+        ->assertSeeHtml('data-testid="game-profile"')
+        ->assertSeeHtml('data-testid="game-score"');
+})->with(['signed up', 'not now']);
+
+it('keeps the score and the profile off the card for everyone while the result is not hidden and the step leaves them out', function () {
+    $step = GameFlowStep::query()->where('flow_id', $this->draft['flow']->id)->where('type', GameFlowStepType::FullResult->value)->sole();
+    $step->forceFill(['settings' => [...$step->settings, 'show_score' => false, 'show_profile' => false]])->save();
+    liveGame($this->draft);
+
+    playToResult($this->draft['game']->slug)
+        ->assertDontSeeHtml('data-result-locked')
+        ->assertDontSeeHtml('data-testid="game-profile"')
+        ->assertDontSeeHtml('data-testid="game-score"');
+});
+
 it('shows the result on the game page a guest comes back to after signing up on the lock, by email or through Google', function (string $way) {
     hideResultFromGuests($this->draft, ['offer_result' => false]);
     liveGame($this->draft);

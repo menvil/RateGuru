@@ -109,13 +109,15 @@ final readonly class GamePlayView
             return $share;
         };
 
+        // Kept from a guest, the result is drawn nowhere from its Full Result on, nor named in any text: the numbers alone stay.
+        $kept = self::resultKept($snapshot, $step, $visitor, $attempt, $revealed);
+        $settings = self::cardSettings($step, $kept);
+
         // A ranking says what the score would: not read where the card hides the score.
-        if ($result !== null && $step->type === GameFlowStepType::FullResult && (bool) ($step->settings['show_score'] ?? true)) {
+        if ($result !== null && $step->type === GameFlowStepType::FullResult && (bool) ($settings['show_score'] ?? true)) {
             $result['betterThan'] = $betterThan();
         }
 
-        // Kept from a guest, the result is drawn nowhere from its Full Result on, nor named in any text: the numbers alone stay.
-        $kept = self::resultKept($snapshot, $step, $visitor, $attempt, $revealed);
         $shown = self::texts($step, $locale, $kept && $result !== null ? [...$result, 'profile' => null] : $result, $title);
         $signup = self::signup($game, $step, $visitor, $snapshot);
         $duel = self::duel($game, $versionId, $snapshot, $step, $attempt, $visitor, $locale, $reveal, $gateAfter, $preview, $betterThan);
@@ -135,7 +137,7 @@ final readonly class GamePlayView
             // Plain, as they are shared and checked; drawn as shown.
             'texts' => array_map(fn (StepText $text): string => $text->text, $shown),
             'shown' => $shown,
-            'settings' => $step->settings,
+            'settings' => $settings,
             'round' => $step->type === GameFlowStepType::Game ? self::round($snapshot, $attempt, $reveal, $locale, $shape, $pictures) : null,
             'result' => $kept ? null : $result,
             'locked' => $locked,
@@ -231,6 +233,24 @@ final readonly class GamePlayView
             'newTab' => $newTab,
             'href' => $newTab ? app(GameOnwardQuery::class)->externalAddress((string) $draft->setting('url'), $game, $attempt) : null,
         ];
+    }
+
+    /**
+     * A step's settings as its card reads them. A Full Result that keeps the
+     * result from guests until they sign up asks Show score and Show profile
+     * about the lock alone: once the result is the visitor's — signed up or
+     * in, or Not now chosen — the card shows the score and the profile, which
+     * is what they signed up to see.
+     *
+     * @return array<string, mixed>
+     */
+    private static function cardSettings(SnapshotStep $step, bool $kept): array
+    {
+        if ($kept || $step->type !== GameFlowStepType::FullResult || ! $step->draft()->hidesResult()) {
+            return $step->settings;
+        }
+
+        return [...$step->settings, 'show_score' => true, 'show_profile' => true];
     }
 
     /**

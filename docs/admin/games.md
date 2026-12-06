@@ -83,7 +83,10 @@ Prepare and preview a game first; switch games on when it is live.
    for anonymous visitors → Hidden until they sign up**. They see your
    **Headline** — "Your result is ready", say — with their score under it
    while Show score is on; left empty, the score is the headline, or "Your
-   result is ready" with Show score off. Then a lock where the card would be, the sign-up drawn short, and under **Not now?** what you offer
+   result is ready" with Show score off. While the result is hidden, Show
+   score and Show profile decide only what the lock shows: once the result is
+   the visitor's — signed up, logged in or Not now chosen — the card shows the
+   score and the profile, whatever they say. Then a lock where the card would be, the sign-up drawn short, and under **Not now?** what you offer
    meanwhile — the Duel's challenge (only while a Duel follows the step), a
    post to rate, the feed, Play again — each switched on or off, moved up or
    down, with its own settings under it (which post and what is asked there
