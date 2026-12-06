@@ -32,6 +32,9 @@ function googleSignInStub(): string
                 button.type = 'button';
                 button.textContent = 'Google stub';
                 button.dataset.testid = 'gis-stub';
+                // As Google draws its button: the width asked for, in pixels, which no column shrinks.
+                button.style.width = options.width + 'px';
+                button.style.flex = 'none';
                 button.addEventListener('click', () => { options.click_listener?.(); window.__gis.options.callback({ credential: window.__gis.credential, select_by: 'btn' }); });
                 holder.appendChild(button);
             },
@@ -78,13 +81,46 @@ it('draws Google’s button in place of the site’s link and signs in over the 
     $page->assertNoJavaScriptErrors();
 })->with([1440, 390]);
 
+it('draws Google’s button as wide as the buttons beside it, and again when the window changes width', function () {
+    $page = visit('/register')->resize(1280, 900);
+    $widths = "[document.querySelector('[data-testid=\"google-sign-in\"] [data-testid=\"gis-stub\"]')?.offsetWidth, document.querySelector('[data-testid=\"social-facebook\"]').offsetWidth]";
+
+    waitForScript($page, "!! document.querySelector('[data-testid=\"google-sign-in\"] [data-testid=\"gis-stub\"]')", true, 10.0);
+    [$google, $facebook] = $page->script($widths);
+
+    expect($google)->toBe(min(400, $facebook));
+
+    // A phone's width, or one turned: the button is drawn again to the new width, never past the screen's edge.
+    $drawn = $page->script('window.__gis.buttons');
+    $page->resize(360, 800);
+    waitForScript($page, "window.__gis.buttons > {$drawn} && (() => { const [g, f] = {$widths}; return g === Math.min(400, f); })()", true, 10.0);
+
+    expect($page->script('document.documentElement.scrollWidth > window.innerWidth'))->toBeFalse();
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('brings the site’s link back when Google’s button, drawn again for a new width, does not come', function () {
+    // Google's first button draws; asked again, it gives nothing.
+    config(['services.google.sign_in_script' => 'data:text/javascript,'.rawurlencode('window.__rendered = 0; window.google = { accounts: { id: { initialize() {}, renderButton(holder, options) { window.__rendered++; if (window.__rendered === 1) { const b = document.createElement("button"); b.style.width = options.width + "px"; b.style.flex = "none"; b.dataset.testid = "gis-stub"; holder.appendChild(b); } }, prompt() {} } } };')]);
+    $page = visit('/register')->resize(1280, 900);
+
+    waitForScript($page, "!! document.querySelector('[data-testid=\"gis-stub\"]') && document.querySelector('[data-testid=\"social-google\"]').hidden", true, 10.0);
+
+    $page->resize(360, 800);
+    // Five seconds for the button drawn again; then the empty place goes and the link is back.
+    waitForScript($page, "window.__rendered >= 2 && ! document.querySelector('[data-testid=\"google-sign-in-button\"]') && ! document.querySelector('[data-testid=\"social-google\"]').hidden", true, 10.0);
+
+    $page->assertNoJavaScriptErrors();
+});
+
 it('keeps the site’s link when Google’s button never draws', function () {
     // Google's script loads, and its button draws nothing — as a client this site is not listed for can.
     config(['services.google.sign_in_script' => 'data:text/javascript,'.rawurlencode('window.__rendered = 0; window.google = { accounts: { id: { initialize() {}, renderButton() { window.__rendered++; }, prompt() {} } } };')]);
     $page = visit('/login')->resize(390, 900);
 
-    // Google was asked for its button, and its place stands empty, the link still there under it.
-    waitForScript($page, "window.__rendered === 1 && !! document.querySelector('[data-testid=\"google-sign-in-button\"]')", true, 10.0);
+    // Google was asked for its button — again, if the column settled to another width — and gave none: the link is still there.
+    waitForScript($page, 'window.__rendered >= 1', true, 10.0);
     expect($page->script("document.querySelector('[data-testid=\"social-google\"]').hidden"))->toBeFalse();
 
     // Five seconds for the button; then the empty place goes and the link is all there is.
@@ -125,7 +161,10 @@ it('offers Google’s card on a game’s lock and its button there, and opens th
 
     waitForScript($page, "window.__gis?.prompted === 1 && !! document.querySelector('[data-testid=\"game-signup-google-sign-in\"] [data-testid=\"gis-stub\"]')", true, 10.0);
 
-    expect($page->script("document.querySelector('[data-testid=\"game-signup-google\"]').hidden"))->toBeTrue();
+    // As wide as the sign-up's own buttons beside it.
+    expect($page->script("document.querySelector('[data-testid=\"game-signup-google\"]').hidden"))->toBeTrue()
+        ->and($page->script("document.querySelector('[data-testid=\"game-signup-google-sign-in\"] [data-testid=\"gis-stub\"]').offsetWidth"))
+        ->toBe($page->script("document.querySelector('[data-testid=\"game-signup-email-open\"]').offsetWidth"));
 
     giveGoogleToken($page);
     $page->click('[data-testid="game-signup-google-sign-in"] [data-testid="gis-stub"]');
@@ -172,9 +211,11 @@ it('draws Google’s button on a page reached in place, the body swapped by wire
 
     $page->script("window.Livewire.navigate('/')");
     waitForScript($page, "window.location.pathname === '/'", true, 10.0);
+    // However often the column made it draw before, the page brought back must ask Google again.
+    $before = $page->script('window.__gis.buttons');
     $page->script('history.back()');
     // Brought back from Livewire's history, the button is drawn once more — one button, the link hidden under it.
-    waitForScript($page, "window.location.pathname === '/register' && {$drawn} === 1 && window.__gis.buttons === 2", true, 10.0);
+    waitForScript($page, "window.location.pathname === '/register' && {$drawn} === 1 && window.__gis.buttons > {$before}", true, 10.0);
 
     expect($page->script("document.querySelector('[data-testid=\"social-google\"]').hidden"))->toBeTrue();
 

@@ -196,6 +196,60 @@ function whenDrawn(holder) {
     });
 }
 
+/*
+ * Google's button takes its width in pixels, once, where the site's own
+ * buttons fill their column: it is drawn at the wrapper's laid-out width —
+ * not its width on screen, which an animation may be scaling — and drawn
+ * again whenever that width changes, a phone turned or a dialog sized, so it
+ * stays as wide as the buttons beside it (Google allows 200 to 400 pixels).
+ */
+function render(id, wrapper, holder) {
+    const width = Math.min(400, Math.max(200, wrapper.clientWidth || 320));
+
+    if (holder.dataset.width === String(width)) {
+        return;
+    }
+
+    holder.dataset.width = String(width);
+    holder.replaceChildren();
+    id.renderButton(holder, {
+        type: 'standard',
+        theme: 'outline',
+        size: 'large',
+        shape: 'rectangular',
+        text: wrapper.dataset.googleSignInText || 'continue_with',
+        logo_alignment: 'center',
+        width,
+        locale: document.documentElement.lang || 'en',
+        click_listener: () => {
+            pressed = wrapper;
+            counts.set(wrapper, count(wrapper));
+        },
+    });
+
+    if (!holder.dataset.watched) {
+        holder.dataset.watched = '1';
+        const resized = new ResizeObserver(() => {
+            if (!holder.isConnected || wrapper.clientWidth === 0 || holder.dataset.width === String(Math.min(400, Math.max(200, wrapper.clientWidth)))) {
+                return;
+            }
+
+            render(id, wrapper, holder);
+
+            // Drawn again, Google may give nothing this time: the site's link comes back, and no more is asked of Google here.
+            whenDrawn(holder).then((drawn) => {
+                if (!drawn) {
+                    resized.disconnect();
+                    holder.remove();
+                    wrapper.querySelectorAll('a[hidden]').forEach((link) => (link.hidden = false));
+                }
+            });
+        });
+
+        resized.observe(wrapper);
+    }
+}
+
 function drawButton(wrapper, settings) {
     if (wrapper.dataset.googleSignInDrawn !== undefined) {
         return;
@@ -209,25 +263,11 @@ function drawButton(wrapper, settings) {
 
             const link = wrapper.querySelector('a');
             const holder = document.createElement('div');
-            const width = Math.round(wrapper.getBoundingClientRect().width) || 320;
 
             holder.className = 'rg-google-sign-in__button';
             holder.dataset.testid = 'google-sign-in-button';
             wrapper.prepend(holder);
-            id.renderButton(holder, {
-                type: 'standard',
-                theme: 'outline',
-                size: 'large',
-                shape: 'rectangular',
-                text: wrapper.dataset.googleSignInText || 'continue_with',
-                logo_alignment: 'center',
-                width: Math.min(400, Math.max(200, width)),
-                locale: document.documentElement.lang || 'en',
-                click_listener: () => {
-                    pressed = wrapper;
-                    counts.set(wrapper, count(wrapper));
-                },
-            });
+            render(id, wrapper, holder);
 
             // Google says nothing when its button fails to draw: the link is hidden only once the button is there, and stays if
             // nothing comes within a few seconds.
@@ -308,7 +348,14 @@ function start() {
     scan();
     // The whole document, not its body: moving to another page in place (wire:navigate) puts a new body in.
     new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
-    document.addEventListener('livewire:navigated', redraw);
+    // Livewire says it navigated on the first load too: only a page it put in place — a new body — is drawn afresh.
+    let body = document.body;
+    document.addEventListener('livewire:navigated', () => {
+        if (document.body !== body) {
+            body = document.body;
+            redraw();
+        }
+    });
 }
 
 if (document.readyState === 'loading') {
