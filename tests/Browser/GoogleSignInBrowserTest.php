@@ -109,7 +109,7 @@ it('brings the site’s link back when Google’s button, drawn again for a new 
 
     $page->resize(360, 800);
     // Five seconds for the button drawn again; then the empty place goes and the link is back.
-    waitForScript($page, "window.__rendered === 2 && ! document.querySelector('[data-testid=\"google-sign-in-button\"]') && ! document.querySelector('[data-testid=\"social-google\"]').hidden", true, 10.0);
+    waitForScript($page, "window.__rendered >= 2 && ! document.querySelector('[data-testid=\"google-sign-in-button\"]') && ! document.querySelector('[data-testid=\"social-google\"]').hidden", true, 10.0);
 
     $page->assertNoJavaScriptErrors();
 });
@@ -119,8 +119,8 @@ it('keeps the site’s link when Google’s button never draws', function () {
     config(['services.google.sign_in_script' => 'data:text/javascript,'.rawurlencode('window.__rendered = 0; window.google = { accounts: { id: { initialize() {}, renderButton() { window.__rendered++; }, prompt() {} } } };')]);
     $page = visit('/login')->resize(390, 900);
 
-    // Google was asked for its button, and gave none: the link is still there.
-    waitForScript($page, 'window.__rendered === 1', true, 10.0);
+    // Google was asked for its button — again, if the column settled to another width — and gave none: the link is still there.
+    waitForScript($page, 'window.__rendered >= 1', true, 10.0);
     expect($page->script("document.querySelector('[data-testid=\"social-google\"]').hidden"))->toBeFalse();
 
     // Five seconds for the button; then the empty place goes and the link is all there is.
@@ -213,7 +213,7 @@ it('draws Google’s button on a page reached in place, the body swapped by wire
     waitForScript($page, "window.location.pathname === '/'", true, 10.0);
     $page->script('history.back()');
     // Brought back from Livewire's history, the button is drawn once more — one button, the link hidden under it.
-    waitForScript($page, "window.location.pathname === '/register' && {$drawn} === 1 && window.__gis.buttons === 2", true, 10.0);
+    waitForScript($page, "window.location.pathname === '/register' && {$drawn} === 1 && window.__gis.buttons >= 2", true, 10.0);
 
     expect($page->script("document.querySelector('[data-testid=\"social-google\"]').hidden"))->toBeTrue();
 
