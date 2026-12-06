@@ -862,6 +862,18 @@ only the list reads `repeatAddresses()` — `places()` skips it for the rule's
 counts (`withAddresses`). The page keeps the column, the side and the percent in its
 address (`share`, `than`, `pct`).
 
+The same filter takes what a step cost (`SiteZoneList::COSTS`: `cps`, `cpf` —
+spend over `started`, over `completed`; `ReportFigures::costPerStart()`,
+`costPerFinish()`), its threshold in dollars rounded to four decimals
+(`pct` keeps it; the page clamps it to 0–10,000 rather than 0–100, and empties
+it when the column changes kind, `updatingShareColumn()`). `SiteZoneList::cost()`
+is infinite for a row that spent and never reached the step — above every
+amount, below none, sorted past every finite cost by its spend — and null for
+one that spent nothing and never reached it, on neither side and sorted last.
+The field's placeholder and note give `averageCost()` over the rows past the
+clicks threshold, before the filter. `clearFilters()` resets the search, the
+threshold, the share or cost and the segment, and keeps the ticks.
+
 `block_start_clicks` defaults to 1,000 (a migration moved a settings row still
 on the first default of 60): a few hundred pop clicks bring a start or two,
 too few for a share of the source's.

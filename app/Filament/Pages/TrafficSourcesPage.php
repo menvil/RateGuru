@@ -149,14 +149,14 @@ final class TrafficSourcesPage extends Page
     #[Url(as: 'min', except: 0)]
     public mixed $minClicks = 0;
 
-    /** Sites & zones keeps only those whose share in one column is above or below so many percent: the column, '' for none. */
+    /** Sites & zones keeps only those whose share in one column is above or below so many percent, or whose cost of a step is above or below so many dollars: the column, '' for none. */
     #[Url(as: 'share', except: '')]
     public mixed $shareColumn = '';
 
     #[Url(as: 'than', except: 'below')]
     public mixed $shareSide = 'below';
 
-    /** The percent, '' while none is typed. */
+    /** The percent, or the dollars for a cost, '' while none is typed. */
     #[Url(as: 'pct', except: '')]
     public mixed $sharePercent = '';
 
@@ -398,6 +398,29 @@ final class TrafficSourcesPage extends Page
         $this->pageNumber = 1;
         $this->selected = [];
         $this->normalize();
+    }
+
+    /**
+     * A share's percent means nothing as a cost's dollars, nor the other
+     * way round: choosing a column of the other kind empties the field.
+     */
+    public function updatingShareColumn(mixed $column): void
+    {
+        if (array_key_exists((string) $this->shareColumn, SiteZoneList::COSTS) !== (is_string($column) && array_key_exists($column, SiteZoneList::COSTS))) {
+            $this->sharePercent = '';
+        }
+    }
+
+    /** Sites & zones shown in full again: no search, clicks threshold, share or cost, and every segment. Ticks stay. */
+    public function clearFilters(): void
+    {
+        $this->q = '';
+        $this->minClicks = 0;
+        $this->shareColumn = '';
+        $this->shareSide = 'below';
+        $this->sharePercent = '';
+        $this->segment = 'all';
+        $this->pageNumber = 1;
     }
 
     public function sortBy(mixed $column): void
@@ -1292,9 +1315,14 @@ final class TrafficSourcesPage extends Page
         $this->spendOpen = array_values(array_map('intval', array_filter($this->spendOpen, 'is_numeric')));
         $this->q = is_string($this->q) ? mb_substr($this->q, 0, 80) : '';
         $this->minClicks = is_numeric($this->minClicks) ? max(0, min(100000, (int) $this->minClicks)) : 0;
-        $this->shareColumn = is_string($this->shareColumn) && array_key_exists($this->shareColumn, SiteZoneList::SHARES) ? $this->shareColumn : '';
+        $this->shareColumn = is_string($this->shareColumn) && (array_key_exists($this->shareColumn, SiteZoneList::SHARES) || array_key_exists($this->shareColumn, SiteZoneList::COSTS)) ? $this->shareColumn : '';
         $this->shareSide = $this->shareSide === 'above' ? 'above' : 'below';
-        $this->sharePercent = is_numeric($this->sharePercent) ? (string) round(max(0.0, min(100.0, (float) $this->sharePercent)), 2) : '';
+        // A cost is in dollars to a hundredth of a cent, a share a percent to a hundredth.
+        $this->sharePercent = match (true) {
+            ! is_numeric($this->sharePercent) => '',
+            array_key_exists($this->shareColumn, SiteZoneList::COSTS) => (string) round(max(0.0, min(10000.0, (float) $this->sharePercent)), 4),
+            default => (string) round(max(0.0, min(100.0, (float) $this->sharePercent)), 2),
+        };
         $this->segment = is_string($this->segment) && array_key_exists($this->segment, SiteZoneList::SEGMENTS) ? $this->segment : 'all';
         $this->sort = is_string($this->sort) && in_array($this->sort, SiteZoneList::SORTS, true) ? $this->sort : 'spend';
         $this->dir = $this->dir === 'asc' ? 'asc' : 'desc';

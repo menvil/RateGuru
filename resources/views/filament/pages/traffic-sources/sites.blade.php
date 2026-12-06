@@ -10,7 +10,9 @@
     another from — or, with the Quality columns, how many were seen and used,
     looked like a person's, and carried each kind of sign against it;
     sorted by any column and paged; ticked across pages to block, unblock or copy the IDs
-    of.
+    of. Kept by a share in percent, or by what a start or a finished game cost
+    in dollars against the average of the list; Clear filters shows it whole
+    again.
 --}}
 @php
     $segments = [
@@ -29,10 +31,12 @@
     ] : [
         'impressions' => 'Paid impr.', 'reach' => 'Reached',
         'visits' => 'Visits', 'opened' => 'Opened', 'started' => 'Started', 'finished' => 'Finished', 'accounts' => 'Accounts', 'spend' => 'Spend',
-        'value' => 'Value', 'profit' => 'Profit', 'roi' => 'ROI', 'cpv' => 'Cost / visit', 'vpv' => 'Value / visit', 'cpa' => 'Cost / account',
+        'value' => 'Value', 'profit' => 'Profit', 'roi' => 'ROI', 'cpv' => 'Cost / visit', 'cps' => 'Cost / start', 'cpf' => 'Cost / finish', 'cpa' => 'Cost / account', 'vpv' => 'Value / visit',
         'flagged' => 'Flagged', 'repeat' => 'Repeat address',
     ];
     $sortTips = [
+        'cps' => 'Spend over the games started. One that spent and started none is dearer than any that did, the more it spent the dearer; one that spent nothing and started none comes last.',
+        'cpf' => 'Spend over the games finished. One that spent and finished none is dearer than any that did, the more it spent the dearer; one that spent nothing and finished none comes last.',
         'flagged' => 'Visits with any sign of not being a person: a crawler or link preview, a prefetch, a headless browser, no browser headers, a burst from one address, an address on a hosting, cloud or VPN network, a page not opened as one, or client hints not of its User-Agent. Point at a row\'s share for which.',
         'repeat' => 'Visits from an address this place sent another visit from too, of those whose address is still on record (90 days). Mobile networks share addresses, so compare places of one source and device.',
         'seen' => 'Of the visits whose page reported, those on screen at some point. A popunder opens behind the window, and many are closed unseen.',
@@ -46,6 +50,8 @@
     // Looked up by key on every row: Select all may have ticked tens of thousands.
     $tickedKeys = array_flip($selected);
     $noun = $list['noun'];
+    $byCost = array_key_exists($shareColumn, \App\Support\Traffic\Reports\SiteZoneList::COSTS);
+    $filtered = $q !== '' || (int) $minClicks > 0 || $shareColumn !== '' || $segment !== 'all';
 @endphp
 
 <div class="rg-admin-traffic__list-tools">
@@ -75,21 +81,37 @@
             @endforeach
         </select>
     </label>
-    <label class="rg-admin-traffic__list-control" title="Keep only the rows whose share in one column — the percent under its figure — is above or below so many percent">
+    <label class="rg-admin-traffic__list-control" title="Keep only the rows whose share in one column — the percent under its figure — is above or below so many percent, or whose cost of a start or a finished game is above or below so many dollars">
         <span class="rg-admin-traffic__note">Where</span>
-        <select class="rg-admin-traffic__select" wire:model.live="shareColumn" aria-label="Share to keep rows by" data-testid="traffic-share-column">
-            <option value="">any share</option>
-            @foreach (\App\Support\Traffic\Reports\SiteZoneList::SHARES as $value => $label)
-                <option value="{{ $value }}">{{ $label }}</option>
-            @endforeach
+        <select class="rg-admin-traffic__select" wire:model.live="shareColumn" aria-label="Share or cost to keep rows by" data-testid="traffic-share-column">
+            <option value="">any share or cost</option>
+            <optgroup label="Share, %">
+                @foreach (\App\Support\Traffic\Reports\SiteZoneList::SHARES as $value => $label)
+                    <option value="{{ $value }}">{{ $label }}</option>
+                @endforeach
+            </optgroup>
+            <optgroup label="Cost, $">
+                @foreach (\App\Support\Traffic\Reports\SiteZoneList::COSTS as $value => $label)
+                    <option value="{{ $value }}">{{ $label }}</option>
+                @endforeach
+            </optgroup>
         </select>
         <select class="rg-admin-traffic__select" wire:model.live="shareSide" aria-label="Above or below" @disabled($shareColumn === '')>
             <option value="below">below</option>
             <option value="above">above</option>
         </select>
-        <input type="number" min="0" max="100" step="0.1" inputmode="decimal" class="rg-admin-input rg-admin-traffic__share-input" wire:model.live.debounce.500ms="sharePercent" aria-label="Percent" placeholder="0" @disabled($shareColumn === '') data-testid="traffic-share-percent" />
-        <span class="rg-admin-traffic__note">%</span>
+        @if ($byCost)
+            <span class="rg-admin-traffic__note">$</span>
+            <input type="number" min="0" step="0.0001" inputmode="decimal" class="rg-admin-input rg-admin-traffic__share-input" wire:model.live.debounce.500ms="sharePercent" aria-label="Dollars" placeholder="{{ $list['averageCost'] === null ? '0' : rtrim(rtrim(number_format($list['averageCost'], 4, '.', ''), '0'), '.') }}" data-testid="traffic-share-percent" />
+            <span class="rg-admin-traffic__note" data-testid="traffic-share-average">{{ $list['averageCost'] === null ? 'no average yet' : 'average '.$money($list['averageCost'], 4) }}</span>
+        @else
+            <input type="number" min="0" max="100" step="0.1" inputmode="decimal" class="rg-admin-input rg-admin-traffic__share-input" wire:model.live.debounce.500ms="sharePercent" aria-label="Percent" placeholder="0" @disabled($shareColumn === '') data-testid="traffic-share-percent" />
+            <span class="rg-admin-traffic__note">%</span>
+        @endif
     </label>
+    @if ($filtered)
+        <x-admin.ui.button size="sm" variant="ghost" icon="x" wire:click="clearFilters" data-testid="traffic-clear-filters">Clear filters</x-admin.ui.button>
+    @endif
 </div>
 
 <div class="rg-admin-traffic__segments" role="radiogroup" aria-label="Segment">
@@ -136,9 +158,14 @@
     <x-admin.ui.empty-state icon="search-x" title="No {{ $noun }} here">
         {{ match (true) {
             ($list['counts']['all'] ?? 0) > 0 => 'None match this segment.',
-            ($list['hidden'] ?? 0) > 0 => 'None clear the clicks threshold, the search and the share above it: '.number_format($list['hidden']).' '.($list['hidden'] === 1 ? 'is' : 'are').' left out.',
+            ($list['hidden'] ?? 0) > 0 => 'None clear the clicks threshold, the search and the share or cost above it: '.number_format($list['hidden']).' '.($list['hidden'] === 1 ? 'is' : 'are').' left out.',
             default => 'No ad network sent a click with a '.($listBy === 'site' ? 'site' : 'zone or site').' ID on these filters.',
         } }}
+        @if ($filtered)
+            <x-slot:action>
+                <x-admin.ui.button size="sm" wire:click="clearFilters">Clear filters</x-admin.ui.button>
+            </x-slot:action>
+        @endif
     </x-admin.ui.empty-state>
 @else
     <div class="rg-admin-traffic__perf rg-admin-table__scroll">

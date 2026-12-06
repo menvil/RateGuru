@@ -489,7 +489,8 @@ it('shows on the way here under the tiles and each site’s paid impressions in 
     $campaign = TrafficCampaign::factory()->create(['source_id' => $source->id]);
     $yesterday = CarbonImmutable::now('UTC')->subDay()->toDateString();
     paidImpressions($source, $yesterday, 20, '0.04', ['campaign_id' => $campaign->id, 'site_ref' => '40123']);
-    reachedVisits($source, $yesterday, 15, 8, 2, ['campaign_id' => $campaign->id, 'site_ref' => '40123']);
+    // The network's API spent its $0.04 on the visits at $0.002 each — $0.03 over 2 starts.
+    reachedVisits($source, $yesterday, 15, 8, 2, ['campaign_id' => $campaign->id, 'site_ref' => '40123', 'spend' => '0.002']);
     $page = visitAdminEditor('/admin/traffic-sources', $width);
 
     waitForScript($page, "document.querySelector('[data-testid=\"traffic-reach\"]') !== null", true, 10.0);
@@ -537,6 +538,40 @@ it('shows on the way here under the tiles and each site’s paid impressions in 
         'cells' => ['20', '75.00% 15 visits', '15'],
         'aligned' => true,
     ]);
+
+    // What a start and a finish cost, each under its heading; Where in dollars against the average, and Clear filters, inside the window.
+    $page->script("document.querySelector('[data-testid=\"traffic-share-column\"]').value = 'cps'; document.querySelector('[data-testid=\"traffic-share-column\"]').dispatchEvent(new Event('change', { bubbles: true }))");
+    waitForScript($page, "document.querySelector('[data-testid=\"traffic-share-average\"]') !== null", true, 10.0);
+
+    expect($page->script(<<<'JS'
+        (() => {
+            const row = document.querySelector('[data-testid="traffic-site-row"]')
+            const head = row.parentElement.querySelector('.rg-admin-traffic__perf-row--head')
+            const at = (name) => [...head.children].findIndex((cell) => cell.textContent.trim() === name)
+            const under = (name, testid) => row.children[at(name)] === row.querySelector(`[data-testid="${testid}"]`)
+                && head.children[at(name)].getBoundingClientRect().right === row.children[at(name)].getBoundingClientRect().right
+            const inside = (element) => element !== null && element.getBoundingClientRect().left >= 0 && element.getBoundingClientRect().right <= window.innerWidth
+
+            return {
+                overflow: document.documentElement.scrollWidth > window.innerWidth,
+                start: under('Cost / start', 'traffic-cost-per-start'),
+                finish: under('Cost / finish', 'traffic-cost-per-finish'),
+                cells: [row.querySelector('[data-testid="traffic-cost-per-start"]').textContent.trim(), row.querySelector('[data-testid="traffic-cost-per-finish"]').textContent.trim()],
+                average: document.querySelector('[data-testid="traffic-share-average"]').textContent.trim(),
+                field: document.querySelector('[data-testid="traffic-share-percent"]').getAttribute('aria-label'),
+                inside: inside(document.querySelector('[data-testid="traffic-share-percent"]')) && inside(document.querySelector('[data-testid="traffic-share-average"]')) && inside(document.querySelector('[data-testid="traffic-clear-filters"]')),
+            }
+        })()
+    JS))->toBe([
+        // $0.03 over 2 starts, the only site's and so the average; none finished.
+        'overflow' => false, 'start' => true, 'finish' => true,
+        'cells' => ['$0.0150', '—'],
+        'average' => 'average $0.0150',
+        'field' => 'Dollars', 'inside' => true,
+    ]);
+
+    $page->script("document.querySelector('[data-testid=\"traffic-clear-filters\"]').click()");
+    waitForScript($page, "document.querySelector('[data-testid=\"traffic-clear-filters\"]') === null && document.querySelector('[data-testid=\"traffic-share-column\"]').value === ''", true, 10.0);
 
     $page->assertNoJavaScriptErrors();
 })->with([1440, 390]);

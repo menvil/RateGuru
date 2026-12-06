@@ -1,10 +1,11 @@
 {{--
-    A row's twelve figures in Performance, each with the line under it the
+    A row's fourteen figures in Performance, each with the line under it the
     reference gives: visits; opened, started and finished, each with its
     share of the step before; accounts with how many posted, or their share
     of the finished; spend with what is still an estimate; value with what is
-    still expected; profit, ROI, and spend, value and cost per visit and per
-    account.
+    still expected; profit, ROI; what a visit, a start, a finished game and an
+    account cost — a row that spent and never got to a step says so on
+    pointing at its dash — and value per visit.
 --}}
 @php
     $share = fn (int $part, int $whole): string => $whole === 0 ? '—' : number_format($part * 100 / $whole, 2).'%';
@@ -23,5 +24,8 @@
 <span @class(['rg-admin-traffic__fig', 'rg-admin-traffic__good' => $spendNow->isPositive() && $profit->isPositive(), 'rg-admin-traffic__bad' => $profit->isNegative()]) role="gridcell"><strong>{{ $spendNow->isZero() ? '—' : ($profit->isNegative() ? '−' : '').$money($profit->abs()) }}</strong></span>
 <span @class(['rg-admin-traffic__fig', 'rg-admin-traffic__good' => ($roi ?? 0) > 0, 'rg-admin-traffic__bad' => ($roi ?? 0) < 0]) role="gridcell"><strong>{{ $roi === null ? '—' : ($roi > 0 ? '+' : '').number_format($roi, 0).'%' }}</strong></span>
 <span class="rg-admin-traffic__fig" role="gridcell">{{ $f->visits === 0 ? '—' : $money((float) (string) $spendNow / $f->visits, 4) }}</span>
-<span class="rg-admin-traffic__fig" role="gridcell">{{ $f->visits === 0 ? '—' : $money((float) (string) $f->value() / $f->visits, 4) }}</span>
+@foreach (['start' => [$f->costPerStart(), 'No game started for '], 'finish' => [$f->costPerFinish(), 'No game finished for ']] as $step => [$cost, $none])
+    <span class="rg-admin-traffic__fig" role="gridcell" data-testid="traffic-cost-per-{{ $step }}" @if ($cost === null && $spendNow->isPositive()) title="{{ $none.$money($spendNow) }}" @endif>{{ $cost === null ? '—' : $money($cost, 4) }}</span>
+@endforeach
 <span class="rg-admin-traffic__fig" role="gridcell">{{ $f->costPerAccount() === null ? '—' : $money($f->costPerAccount()) }}</span>
+<span class="rg-admin-traffic__fig" role="gridcell">{{ $f->visits === 0 ? '—' : $money((float) (string) $f->value() / $f->visits, 4) }}</span>

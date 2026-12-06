@@ -235,6 +235,18 @@ final readonly class ReportFigures
         return $this->accounts === 0 ? null : (string) TrafficMoney::of($this->spend)->dividedBy($this->accounts, 4, RoundingMode::HalfUp);
     }
 
+    /** What a started game cost; null without a start. A start costs cents of a cent on pop traffic, so six decimals. */
+    public function costPerStart(): ?string
+    {
+        return $this->started === 0 ? null : (string) TrafficMoney::of($this->spend)->dividedBy($this->started, 6, RoundingMode::HalfUp);
+    }
+
+    /** What a finished game cost; null without one. */
+    public function costPerFinish(): ?string
+    {
+        return $this->completed === 0 ? null : (string) TrafficMoney::of($this->spend)->dividedBy($this->completed, 6, RoundingMode::HalfUp);
+    }
+
     public function openRate(): ?float
     {
         return $this->visits === 0 ? null : $this->opened / $this->visits;
