@@ -32,6 +32,8 @@ function googleSignInStub(): string
                 button.type = 'button';
                 button.textContent = 'Google stub';
                 button.dataset.testid = 'gis-stub';
+                // As Google draws its button: the width asked for, in pixels.
+                button.style.width = options.width + 'px';
                 button.addEventListener('click', () => { options.click_listener?.(); window.__gis.options.callback({ credential: window.__gis.credential, select_by: 'btn' }); });
                 holder.appendChild(button);
             },
@@ -77,6 +79,24 @@ it('draws Google’s button in place of the site’s link and signs in over the 
 
     $page->assertNoJavaScriptErrors();
 })->with([1440, 390]);
+
+it('draws Google’s button as wide as the buttons beside it, and again when the window changes width', function () {
+    $page = visit('/register')->resize(1280, 900);
+    $widths = "[document.querySelector('[data-testid=\"google-sign-in\"] [data-testid=\"gis-stub\"]')?.offsetWidth, document.querySelector('[data-testid=\"social-facebook\"]').offsetWidth]";
+
+    waitForScript($page, "!! document.querySelector('[data-testid=\"google-sign-in\"] [data-testid=\"gis-stub\"]')", true, 10.0);
+    [$google, $facebook] = $page->script($widths);
+
+    expect($google)->toBe(min(400, $facebook));
+
+    // A phone's width, or one turned: the button is drawn again to the new width, never past the screen's edge.
+    $page->resize(360, 800);
+    waitForScript($page, "(() => { const [g, f] = {$widths}; return g === Math.min(400, f); })()", true, 10.0);
+
+    expect($page->script('document.documentElement.scrollWidth > window.innerWidth'))->toBeFalse();
+
+    $page->assertNoJavaScriptErrors();
+});
 
 it('keeps the site’s link when Google’s button never draws', function () {
     // Google's script loads, and its button draws nothing — as a client this site is not listed for can.
@@ -125,7 +145,10 @@ it('offers Google’s card on a game’s lock and its button there, and opens th
 
     waitForScript($page, "window.__gis?.prompted === 1 && !! document.querySelector('[data-testid=\"game-signup-google-sign-in\"] [data-testid=\"gis-stub\"]')", true, 10.0);
 
-    expect($page->script("document.querySelector('[data-testid=\"game-signup-google\"]').hidden"))->toBeTrue();
+    // As wide as the sign-up's own buttons beside it.
+    expect($page->script("document.querySelector('[data-testid=\"game-signup-google\"]').hidden"))->toBeTrue()
+        ->and($page->script("document.querySelector('[data-testid=\"game-signup-google-sign-in\"] [data-testid=\"gis-stub\"]').offsetWidth"))
+        ->toBe($page->script("document.querySelector('[data-testid=\"game-signup-email-open\"]').offsetWidth"));
 
     giveGoogleToken($page);
     $page->click('[data-testid="game-signup-google-sign-in"] [data-testid="gis-stub"]');

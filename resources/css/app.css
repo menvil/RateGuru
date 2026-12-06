@@ -623,8 +623,8 @@ select:disabled {
     }
 
     /*
-     * Google's own sign-in button in place of the site's link (google-sign-in.js): centred in the width the link had,
-     * as tall as Google draws it, so nothing moves when it replaces the link.
+     * Google's own sign-in button in place of the site's link (google-sign-in.js): as wide as the link, drawn again
+     * when that width changes, centred, and never wider than its column, so nothing moves when it replaces the link.
      */
     .rg-google-sign-in {
         width: 100%;
@@ -634,6 +634,8 @@ select:disabled {
         display: flex;
         justify-content: center;
         min-height: 44px;
+        max-width: 100%;
+        overflow: hidden;
     }
 
     /* The reference's buttons: 52 high, radius 12 — the primary in the accent with its glow, the other an outline. */
