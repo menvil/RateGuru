@@ -19,7 +19,7 @@
     @endif
     {{-- The card's place, locked: the profile's name in it where the step shows that before sign-up, the rest still hidden. --}}
     <div class="rg-game__locked" @if ($locked['profile'] === null) aria-hidden="true" @endif>
-        <x-ui.icon name="lock" class="size-7" aria-hidden="true" />
+        <x-ui.icon name="lock" class="size-7" />
         @if ($locked['profile'] !== null)
             <p class="rg-game__locked-profile" {{ \App\Support\Locale\WrittenText::dir($locked['profile']) }} data-testid="game-locked-profile">{{ $locked['profile'] }}</p>
         @else
