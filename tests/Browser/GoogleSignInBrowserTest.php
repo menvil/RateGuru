@@ -98,7 +98,8 @@ it('keeps the site’s link when Google’s script cannot load', function () {
     $page = visit('/login')->resize(390, 900);
 
     waitForScript($page, "!! document.querySelector('[data-testid=\"social-google\"]')", true, 10.0);
-    browserTestPause(0.5);
+    // Half a second: the script loads at once from its data address, and a link hidden for it would be hidden by then.
+    proveNothingHappensFor($page, 0.5, 'the site’s link hidden for a button that never came');
 
     expect($page->script("document.querySelector('[data-testid=\"social-google\"]').hidden"))->toBeFalse()
         ->and($page->script("document.querySelector('[data-testid=\"gis-stub\"]')"))->toBeNull();
