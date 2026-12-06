@@ -622,6 +622,20 @@ select:disabled {
         gap: 8px;
     }
 
+    /*
+     * Google's own sign-in button in place of the site's link (google-sign-in.js): centred in the width the link had,
+     * as tall as Google draws it, so nothing moves when it replaces the link.
+     */
+    .rg-google-sign-in {
+        width: 100%;
+    }
+
+    .rg-google-sign-in__button {
+        display: flex;
+        justify-content: center;
+        min-height: 44px;
+    }
+
     /* The reference's buttons: 52 high, radius 12 — the primary in the accent with its glow, the other an outline. */
     .rg-game__button {
         position: relative;

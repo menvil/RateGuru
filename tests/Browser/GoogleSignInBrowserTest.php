@@ -1,0 +1,117 @@
+<?php
+
+use App\Enums\GameFlowStepType;
+use App\Models\GameAttempt;
+use App\Models\GameFlowStep;
+use App\Models\ProjectSettings;
+use App\Models\User;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Event;
+
+/*
+ * Google's own sign-in button in a real browser, Google's script stood in for
+ * by one that draws a plain button and hands back the token the test signs:
+ * the button drawn in place of the site's link, the link hidden only then;
+ * a press signs in over the page and the page goes where the server says —
+ * on a game's lock, back to the result, Google's card offered there by itself.
+ */
+
+/** Google's script, stood in for: a button each renderButton draws, pressing it hands back window.__gis.credential. */
+function googleSignInStub(): string
+{
+    return 'data:text/javascript,'.rawurlencode(<<<'JS'
+        window.__gis = { buttons: 0, prompted: 0, credential: '' };
+        window.google = { accounts: { id: {
+            initialize(options) { window.__gis.options = options; },
+            renderButton(holder, options) {
+                window.__gis.buttons++;
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.textContent = 'Google stub';
+                button.dataset.testid = 'gis-stub';
+                button.addEventListener('click', () => { options.click_listener?.(); window.__gis.options.callback({ credential: window.__gis.credential }); });
+                holder.appendChild(button);
+            },
+            prompt() { window.__gis.prompted++; },
+        } } };
+    JS);
+}
+
+beforeEach(function () {
+    // The browser's server answers every request in this one process, keeping the signed-in account as it was made — without
+    // the status the database gave it, which the next request's guard reads as a closed account. Read back as a request of its
+    // own reads it.
+    Event::listen(Login::class, fn (Login $login) => $login->user instanceof User && $login->user->refresh());
+    Cache::flush();
+    fakeGoogleSigningKeys();
+    config(['services.google.sign_in_script' => googleSignInStub()]);
+    ProjectSettings::factory()->create(['feature_flags' => ['google_one_tap' => true, 'allow_games' => true]]);
+});
+
+/** The token for the nonce the page handed Google, given to the stand-in to hand back. */
+function giveGoogleToken(mixed $page): void
+{
+    $nonce = $page->script("JSON.parse(document.querySelector('meta[name=\"rg-google-sign-in\"]').content).nonce");
+    $page->script('window.__gis.credential = '.json_encode(googleIdToken($nonce)));
+}
+
+it('draws Google’s button in place of the site’s link and signs in over the page', function (int $width) {
+    $page = visit('/login')->resize($width, 900);
+
+    waitForScript($page, "!! document.querySelector('[data-testid=\"google-sign-in\"] [data-testid=\"gis-stub\"]')", true, 10.0);
+
+    expect($page->script("document.querySelector('[data-testid=\"social-google\"]').hidden"))->toBeTrue()
+        ->and($page->script('window.__gis.options.client_id'))->toBe('testing-google-client-id')
+        ->and($page->script('document.documentElement.scrollWidth > window.innerWidth'))->toBeFalse();
+
+    giveGoogleToken($page);
+    $page->click('[data-testid="gis-stub"]');
+    waitForScript($page, "window.location.pathname !== '/login'", true, 10.0);
+
+    // Signed in: the page no longer hands Google anything, a guest's alone.
+    waitForScript($page, "! document.querySelector('meta[name=\"rg-google-sign-in\"]')", true, 10.0);
+    expect(User::query()->where('email', 'tapper@gmail.com')->exists())->toBeTrue();
+
+    $page->assertNoJavaScriptErrors();
+})->with([1440, 390]);
+
+it('keeps the site’s link when Google’s script cannot load', function () {
+    // A script that loads and gives the page nothing, as a blocked one does.
+    config(['services.google.sign_in_script' => 'data:text/javascript,'.rawurlencode('void 0;')]);
+    $page = visit('/login')->resize(390, 900);
+
+    waitForScript($page, "!! document.querySelector('[data-testid=\"social-google\"]')", true, 10.0);
+    browserTestPause(0.5);
+
+    expect($page->script("document.querySelector('[data-testid=\"social-google\"]').hidden"))->toBeFalse()
+        ->and($page->script("document.querySelector('[data-testid=\"gis-stub\"]')"))->toBeNull();
+});
+
+it('offers Google’s card on a game’s lock and its button there, and opens the result once signed in', function () {
+    $draft = publishableGameDraft(2);
+    buttonPacedGame($draft);
+    GameFlowStep::query()->where('flow_id', $draft['flow']->id)->where('type', GameFlowStepType::FullResult->value)->get()
+        ->each(fn (GameFlowStep $step) => $step->forceFill(['settings' => [...$step->settings, 'guest_result' => 'hidden', 'offer_result' => false, 'google_card' => true]])->save());
+    liveGame($draft);
+    $page = visitGame($draft['game']->slug, 390);
+
+    $page->click('[data-testid="game-start"]');
+    waitForScript($page, "document.querySelector('[data-testid=\"game-step-game\"]')?.dataset.round", '0', 10.0);
+    pickInGame($page, 0);
+    nextInGame($page, "document.querySelector('[data-testid=\"game-step-game\"]')?.dataset.round === '1'");
+    pickInGame($page, 0);
+    nextInGame($page, "!! document.querySelector('[data-result-locked]')");
+
+    waitForScript($page, "window.__gis?.prompted === 1 && !! document.querySelector('[data-testid=\"game-signup-google-sign-in\"] [data-testid=\"gis-stub\"]')", true, 10.0);
+
+    expect($page->script("document.querySelector('[data-testid=\"game-signup-google\"]').hidden"))->toBeTrue();
+
+    giveGoogleToken($page);
+    $page->click('[data-testid="game-signup-google-sign-in"] [data-testid="gis-stub"]');
+    waitForScript($page, "!! document.querySelector('[data-testid=\"game-score\"]') && ! document.querySelector('[data-result-locked]')", true, 10.0);
+
+    expect(GameAttempt::query()->sole()->user_id)->toBe(User::query()->where('email', 'tapper@gmail.com')->sole()->id);
+
+    $page->assertNoJavaScriptErrors();
+});

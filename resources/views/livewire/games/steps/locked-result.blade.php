@@ -8,7 +8,8 @@
     feed, playing again, each drawn as the result draws it. Last, when the
     step lets them, the result without an account: Not now, which shows it
     here and keeps it theirs on this attempt. Signing up or logging in
-    brings the page back with the card open, their name on it.
+    brings the page back with the card open, their name on it. Where the
+    step asks for it, Google offers its sign-in card by itself, too.
 --}}
 @php($locked = $data['locked'])
 <section class="rg-game__card" data-testid="game-step-full_result" data-result-locked>
@@ -22,6 +23,10 @@
         <span class="rg-game__locked-line rg-game__locked-line--short"></span>
     </div>
     @if ($data['signup'] !== null)
+        @if ($locked['googleCard'])
+            {{-- Google's sign-in card, offered by itself (google-sign-in.js); signing in comes back to this page. --}}
+            <div hidden wire:ignore data-google-sign-in-card="{{ json_encode([\App\Support\Auth\AuthSurfaceContext::SURFACE_FIELD => \App\Support\Auth\AuthSurfaceContext::EMBEDDED, \App\Support\Auth\AuthSurfaceContext::MODE_FIELD => \App\Enums\AuthModalMode::Register->value, \App\Support\Auth\AuthSurfaceContext::RETURN_FIELD => $data['signup']['returnTo']]) }}" data-testid="game-locked-google-card"></div>
+        @endif
         <p class="rg-game__signup-title" {{ $locked['prompt']->dir() }} data-testid="game-locked-prompt">{{ $locked['prompt'] }}</p>
         @include('livewire.games.steps.signup', [
             'signup' => $data['signup'],

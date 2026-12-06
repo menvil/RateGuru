@@ -70,6 +70,7 @@ final class VersionChanges
         'offer_replay' => 'Offered under “Not now?”',
         'offer_order' => 'Offered under “Not now?”',
         'offer_result' => 'Not now — show my result',
+        'google_card' => 'Google’s sign-in card',
         'feed_sort' => 'Which feed',
         'post_target' => 'Which post',
         'post_id' => 'Post',
@@ -461,7 +462,7 @@ final class VersionChanges
             }
         }
 
-        return [...$offered, 'offer_order', 'offer_result'];
+        return [...$offered, 'offer_order', 'offer_result', 'google_card'];
     }
 
     /**

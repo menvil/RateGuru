@@ -91,6 +91,13 @@ Prepare and preview a game first; switch games on when it is live.
    uses the same and points there), and last **Not now — show my
    result**, which shows them the result and keeps it theirs on that play.
    Without it, and with nothing offered, the result waits for an account.
+   **Google's sign-in card** lets Google offer its card by itself as the
+   lock shows, at the foot of a phone's screen or the top right of a
+   computer's, to a visitor signed in to Google: one tap makes the account and
+   opens the result. A visitor who closes it is not offered it again for a
+   while, and longer each time. It works only while Project settings → Sign
+   in with Google without leaving the page is on, which also puts Google's
+   own button in the sign-up.
    Signing up or logging in opens the card in place, their name on it;
    logged-in players always see their result. With "Show profile" off,
    the result card shows neither the profile's picture nor its icon. Next Game

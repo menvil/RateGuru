@@ -334,6 +334,8 @@ enum GameFlowStepType: string
                 'offer_replay' => false,
                 'offer_result' => true,
                 'offer_order' => implode(',', GameResultOffer::values()),
+                // While the result waits for a guest's account: Google's sign-in card offered by itself, as the lock shows (GoogleSignInButton).
+                'google_card' => false,
                 'onward' => GameOnward::Next->value,
                 'post_target' => GamePostTarget::LastPick->value,
                 'post_id' => null,

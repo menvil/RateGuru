@@ -264,6 +264,57 @@ reaches the person who proved they read it — with the new address masked
 (`iv•••@example.com`: a mailbox can change hands), the way back to the
 profile and the contact page.
 
+## Google's own button, over the page
+
+With **Project settings → Sign in with Google without leaving the page**
+(`google_one_tap`) on, Google's own sign-in button takes the place of
+Continue with Google — in the authentication modal, on `/login` and
+`/register`, and in a game's sign-up — and a Full Result that hides the
+result from guests may also let Google offer its sign-in card by itself
+(**Google's sign-in card**, the step's `google_card`). The person picks their
+Google account in Google's window over the page and never leaves it.
+
+- The layout hands the page what Google's script needs only for a guest and
+  only while it is on: `<meta name="rg-google-sign-in">` with the client ID,
+  the script (`services.google.sign_in_script`), this session's nonce and the
+  endpoint. Without it, every Google button stays the site's own link.
+- Each Google link stands in a wrapper (`[data-google-sign-in]`, carrying the
+  surface it is on). `resources/js/google-sign-in.js` loads Google's script
+  once a wrapper is on screen, and only then, draws Google's button into it
+  and hides the link only after that. A script that never loads leaves the
+  link going to Google and back, as before.
+- Google hands the page an ID token; the page posts it as a form to
+  `POST /auth/google/one-tap` (`SocialAuthController::oneTap`). A form, not a
+  fetch: it navigates, so the signed-in session's cookie is the last the
+  browser takes. A fetch could lose to a request the page still had in flight,
+  such as the press being counted, which would come back with the guest's
+  cookie and undo the sign-in.
+- `GoogleIdTokenVerifier` trusts the token only when all of these hold:
+  - Google signed it with a key it publishes now. The keys are kept as long
+    as Google's cache header says, at most a day, and fetched again once a
+    minute at most for a key rotated in.
+  - The issuer is Google's.
+  - The audience and the authorized party are this client.
+  - It is in time, with a minute of clock leeway.
+  - It carries the session's nonce (`GoogleSignInButton`). The nonce is spent
+    once a token signs someone in, so a token never signs in twice.
+- The claims then go through `SocialIdentityNormalizer` as a round trip's
+  profile would, so Google vouches for an address only where it runs the
+  mailbox. From there the sign-in is the callback's own
+  (`SocialAuthController::signIn`): the same accounts are made, found or
+  parked for linking, with the same way back and what it says flashed there.
+  A token it cannot trust goes back the way a refused round trip does.
+- The Google client needs this site in **Authorized JavaScript origins**,
+  beside the redirect URI. The privacy page should name Google sign-in:
+  Google's script runs on the page and keeps its own cookie (`g_state`) for
+  the card's pauses.
+
+Google's card is Google's to show. It appears only for a browser signed in to
+Google. A person who closes it does not see it again for a while, and the
+pause gets longer each time (about two hours, then a day, a week, four
+weeks). That is per browser and per site, not for everyone. The button is
+not held back that way.
+
 ## Where the code lives
 
 - `App\Enums\SocialProvider` — the closed provider list; routes and the
@@ -298,6 +349,9 @@ profile and the contact page.
 - `resources/views/components/auth/social-buttons.blade.php` — the two
   provider buttons, shown above the email/password form on `/login`,
   `/register` and in both states of the [authentication modal](auth-modal.md).
+- `App\Support\Auth\GoogleSignInButton`, `GoogleIdTokenVerifier`,
+  `resources/views/layouts/partials/google-sign-in.blade.php` and
+  `resources/js/google-sign-in.js` — Google's own button and card, above.
 
 Tests: `tests/Feature/Auth/Social*Test.php`,
 `tests/Feature/Auth/SignInProviderSwitchesTest.php`,

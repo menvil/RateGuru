@@ -23,6 +23,7 @@ use App\Models\User;
 use App\Queries\Games\GameOnwardQuery;
 use App\Queries\Games\GameResultPercentileQuery;
 use App\Queries\Games\GameTrafficQuery;
+use App\Support\Auth\GoogleSignInButton;
 use App\Support\Auth\SocialProviderAvailability;
 use App\Support\Games\Duel\DuelPlayView;
 use App\Support\Games\Duel\DuelSaveBlock;
@@ -254,12 +255,13 @@ final readonly class GamePlayView
      * its "Not now?", in its order and only what can be offered here (the
      * Duel's challenge when a Duel follows, a post when there is one, a replay
      * while the game is live), and the result without an account when the
-     * step lets them have it.
+     * step lets them have it; and whether Google's sign-in card is offered by
+     * itself.
      *
      * @param  array<string, StepText>  $texts
      * @param  array<string, mixed>|null  $result
      * @param  array<string, mixed>|null  $duel
-     * @return array{headline: StepText, score: StepText|null, prompt: StepText, more: StepText, offers: list<array{kind: string, onward?: array<string, mixed>|null, button?: StepText}>, notNow: StepText|null}
+     * @return array{headline: StepText, score: StepText|null, prompt: StepText, more: StepText, offers: list<array{kind: string, onward?: array<string, mixed>|null, button?: StepText}>, notNow: StepText|null, googleCard: bool}
      */
     private static function locked(Game $game, SnapshotStep $step, array $texts, GameVersionSnapshot $snapshot, ?GameAttempt $attempt, GameVisitor $visitor, bool $preview, ?array $result, ?array $duel, bool $canReplay): array
     {
@@ -292,6 +294,8 @@ final readonly class GamePlayView
             'more' => $text('locked_more', __('games.play.locked_more')),
             'offers' => array_values(array_filter($offers)),
             'notNow' => $draft->offersResult() ? StepText::own(__('games.play.result_not_now')) : null,
+            // Google's sign-in card offered by itself as the lock shows, where the step asks for it and the button is on.
+            'googleCard' => ! $preview && $visitor->isAnonymous() && (bool) $draft->setting('google_card') && app(GoogleSignInButton::class)->enabled(),
         ];
     }
 

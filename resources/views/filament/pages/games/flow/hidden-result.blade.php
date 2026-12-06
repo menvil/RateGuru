@@ -4,7 +4,8 @@
     switched on or off, moved up or down, its own settings under it while it
     is on: Rate a post holds which post and what is asked there, Go to the
     feed which feed — the same ones Way on uses, so Way on points here
-    while they are on — and last the result without an account.
+    while they are on — then the result without an account, and last
+    Google's sign-in card offered by itself.
 --}}
 @use('App\Enums\GameFlowStepType')
 @use('App\Enums\GameResultOffer')
@@ -49,5 +50,6 @@
     </fieldset>
 
     <x-admin.ui.switch label="Not now — show my result" id="rg-admin-step-offer-result" :checked="(bool) $settings['offer_result']" on-hint="Last, under the rest: the result without an account, kept theirs on this attempt." off-hint="The result waits for an account. Visitors can still take what is offered above, or leave." wire:model.live="{{ $path }}.settings.offer_result" />
+    <x-admin.ui.switch label="Google’s sign-in card" id="rg-admin-step-google-card" :checked="(bool) $settings['google_card']" on-hint="Google offers its sign-in card by itself as the lock shows — at the foot of a phone’s screen, at the top right of a computer’s — to a visitor signed in to Google in their browser; one tap makes the account and opens the result. Closing it holds it back for that visitor a while, longer each time. Only while Project settings → Sign in with Google without leaving the page is on." off-hint="Only the sign-up below the headline, Google’s button among it." wire:model.live="{{ $path }}.settings.google_card" data-testid="game-flow-google-card" />
     <span class="rg-admin-games__note">Nothing offered and no Not now: the sign-up alone. Two versions that differ here can share the traffic, to see which brings more accounts.</span>
 </div>
