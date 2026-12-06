@@ -1,0 +1,33 @@
+app/Filament/Resources/Games/Pages/EditGameFlow.php
+  s_4b9dc6ab6b25d3::t_fbfaa43e210f27 1138-1139,1143
+docs/architecture/games.md
+  s_4b9dc6ab6b25d3::t_fbfaa43e210f27 441-444
+resources/js/google-sign-in.js
+  s_4b9dc6ab6b25d3::t_d5b21bae6156a3 121,123,133
+  s_4b9dc6ab6b25d3::t_f183583c193e67 25-28,92-94,112,115-120,122,124-130,165,203-204,228,259-271,275
+docs/admin/games.md
+  s_4b9dc6ab6b25d3::t_fbfaa43e210f27 87-89,107-108
+resources/views/filament/pages/games/flow/settings.blade.php
+  s_4b9dc6ab6b25d3::t_fbfaa43e210f27 141,143
+tests/Feature/Games/Admin/GameFlowPageTest.php
+  s_4b9dc6ab6b25d3::t_a986c20e418c94 194-201
+tests/Browser/GoogleSignInBrowserTest.php
+  s_4b9dc6ab6b25d3::t_d5b21bae6156a3 22,35,139
+  s_4b9dc6ab6b25d3::t_647906d1903e8b 147,149,153-161
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "f7c428efd8483522f21e1d8799d68f9cf6b1ab39",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": null
+    }
+  }
+}
