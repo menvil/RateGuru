@@ -32,8 +32,9 @@ function googleSignInStub(): string
                 button.type = 'button';
                 button.textContent = 'Google stub';
                 button.dataset.testid = 'gis-stub';
-                // As Google draws its button: the width asked for, in pixels.
+                // As Google draws its button: the width asked for, in pixels, which no column shrinks.
                 button.style.width = options.width + 'px';
+                button.style.flex = 'none';
                 button.addEventListener('click', () => { options.click_listener?.(); window.__gis.options.callback({ credential: window.__gis.credential, select_by: 'btn' }); });
                 holder.appendChild(button);
             },
@@ -90,10 +91,25 @@ it('draws Google’s button as wide as the buttons beside it, and again when the
     expect($google)->toBe(min(400, $facebook));
 
     // A phone's width, or one turned: the button is drawn again to the new width, never past the screen's edge.
+    $drawn = $page->script('window.__gis.buttons');
     $page->resize(360, 800);
-    waitForScript($page, "(() => { const [g, f] = {$widths}; return g === Math.min(400, f); })()", true, 10.0);
+    waitForScript($page, "window.__gis.buttons > {$drawn} && (() => { const [g, f] = {$widths}; return g === Math.min(400, f); })()", true, 10.0);
 
     expect($page->script('document.documentElement.scrollWidth > window.innerWidth'))->toBeFalse();
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('brings the site’s link back when Google’s button, drawn again for a new width, does not come', function () {
+    // Google's first button draws; asked again, it gives nothing.
+    config(['services.google.sign_in_script' => 'data:text/javascript,'.rawurlencode('window.__rendered = 0; window.google = { accounts: { id: { initialize() {}, renderButton(holder, options) { window.__rendered++; if (window.__rendered === 1) { const b = document.createElement("button"); b.style.width = options.width + "px"; b.style.flex = "none"; b.dataset.testid = "gis-stub"; holder.appendChild(b); } }, prompt() {} } } };')]);
+    $page = visit('/register')->resize(1280, 900);
+
+    waitForScript($page, "!! document.querySelector('[data-testid=\"gis-stub\"]') && document.querySelector('[data-testid=\"social-google\"]').hidden", true, 10.0);
+
+    $page->resize(360, 800);
+    // Five seconds for the button drawn again; then the empty place goes and the link is back.
+    waitForScript($page, "window.__rendered === 2 && ! document.querySelector('[data-testid=\"google-sign-in-button\"]') && ! document.querySelector('[data-testid=\"social-google\"]').hidden", true, 10.0);
 
     $page->assertNoJavaScriptErrors();
 });

@@ -229,11 +229,24 @@ function render(id, wrapper, holder) {
 
     if (!holder.dataset.watched) {
         holder.dataset.watched = '1';
-        new ResizeObserver(() => {
-            if (holder.isConnected && wrapper.clientWidth > 0) {
-                render(id, wrapper, holder);
+        const resized = new ResizeObserver(() => {
+            if (!holder.isConnected || wrapper.clientWidth === 0 || holder.dataset.width === String(Math.min(400, Math.max(200, wrapper.clientWidth)))) {
+                return;
             }
-        }).observe(wrapper);
+
+            render(id, wrapper, holder);
+
+            // Drawn again, Google may give nothing this time: the site's link comes back, and no more is asked of Google here.
+            whenDrawn(holder).then((drawn) => {
+                if (!drawn) {
+                    resized.disconnect();
+                    holder.remove();
+                    wrapper.querySelectorAll('a[hidden]').forEach((link) => (link.hidden = false));
+                }
+            });
+        });
+
+        resized.observe(wrapper);
     }
 }
 
