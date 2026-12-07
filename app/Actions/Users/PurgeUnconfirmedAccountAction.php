@@ -30,6 +30,7 @@ use App\Models\TrafficConversion;
 use App\Models\TrafficVisit;
 use App\Models\User;
 use App\Models\UserActivityDay;
+use App\Models\WaitingVote;
 use App\Queries\Users\UnconfirmedAccountsQuery;
 use App\Services\Comments\CommentPhysicalDeletionService;
 use App\Services\Posts\PostGraphDeletionService;
@@ -141,10 +142,12 @@ final class PurgeUnconfirmedAccountAction
         // What the account was credited to, the browsers it was known by and
         // the days it did something on the site: an account that was never
         // confirmed was never counted, nor its activation. The visit it signed
-        // up on keeps its sign-up, as one that never confirmed.
+        // up on keeps its sign-up, as one that never confirmed. Its votes
+        // that waited for the confirmation never counted either.
         AccountAttribution::query()->where('user_id', $id)->delete();
         AccountBrowser::query()->where('user_id', $id)->delete();
         UserActivityDay::query()->where('user_id', $id)->delete();
+        WaitingVote::query()->where('user_id', $id)->delete();
     }
 
     /**

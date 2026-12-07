@@ -19,6 +19,7 @@ use App\Models\PostSave;
 use App\Models\Session;
 use App\Models\SocialAccount;
 use App\Models\User;
+use App\Models\WaitingVote;
 use App\Services\Media\MediaLifecycleService;
 use App\Support\Observability\DomainLogger;
 use Illuminate\Notifications\DatabaseNotification;
@@ -153,6 +154,8 @@ final class AnonymizeUserAccountAction
             $this->forgetBrowsers->execute((int) $locked->id);
             AccountBrowser::query()->where('user_id', $locked->id)->delete();
             AccountAttribution::query()->where('user_id', $locked->id)->update(['visitor_hash' => null]);
+            // Votes still waiting for the account never counted, and name the browser they were cast in.
+            WaitingVote::query()->where('user_id', $locked->id)->delete();
 
             // What Content Studio kept about a Persona — its character, how it
             // speaks, what it never writes about — is internal to the account

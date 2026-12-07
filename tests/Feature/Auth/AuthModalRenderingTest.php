@@ -214,6 +214,17 @@ it('brings a failed submission on a standalone page back on its own step of the 
     'a short password, from Log in' => ['/login', ['_auth_mode' => 'register', 'name' => 'Ivan', 'email' => 'new@example.test', 'password' => 'short', 'password_confirmation' => 'short', 'age_terms' => '1'], 'register', 'The password field must be at least 8 characters.'],
 ]);
 
+it('says what was wrong with a failed sign-in under the password, where the person types again', function () {
+    User::factory()->create(['email' => 'known@example.test']);
+
+    $this->from('/login')->post('/login', ['_auth_mode' => 'login', 'email' => 'known@example.test', 'password' => 'wrong'])->assertRedirect('/login');
+
+    $ids = testIdsIn(pageDocument($this->get('/login')->assertOk()->getContent())->documentElement);
+
+    expect(array_values(array_intersect($ids, ['login-email', 'login-password', 'login-email-error', 'login-submit'])))
+        ->toBe(['login-email', 'login-password', 'login-email-error', 'login-submit']);
+});
+
 it('puts a provider failure and a switched-off provider with the buttons, before the form', function (array $switches, array $expected) {
     SocialAccount::factory()->facebook()->create();
 
