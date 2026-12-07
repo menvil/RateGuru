@@ -1,0 +1,21 @@
+tests/Feature/Games/Admin/GameAnalyticsPageTest.php
+  s_4b9dc6ab6b25d3::t_e4b92d68abffba 312-315,328
+tests/Feature/Queries/AnalyticsContentQueryTest.php
+  s_4b9dc6ab6b25d3::t_e4b92d68abffba 60-61,87-93,107,113,130-135
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "538acf8c06674d09f68aa898e6bb36c04b73f0dc",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
