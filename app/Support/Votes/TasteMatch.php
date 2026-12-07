@@ -1,0 +1,55 @@
+<?php
+
+namespace App\Support\Votes;
+
+/**
+ * How often somebody's waiting votes agree with most voters
+ * (docs/architecture/guest-votes.md): a vote agrees when nothing else on the
+ * post, or in the question, has more votes than what it chose — a tie agrees.
+ * Read from the counts as they are now, the voter's own vote not among them.
+ */
+final readonly class TasteMatch
+{
+    /** Below this many votes there is no match to tell yet. */
+    public const FROM_VOTES = 3;
+
+    public function __construct(
+        public int $agreed,
+        public int $votes,
+    ) {}
+
+    /**
+     * @param  list<array{chosen: int|string, counts: array<int|string, int>}>  $votes  each vote's choice, and the
+     *                                                                                  counts of every choice there
+     */
+    public static function of(array $votes): self
+    {
+        $agreed = 0;
+
+        foreach ($votes as $vote) {
+            $mine = (int) ($vote['counts'][$vote['chosen']] ?? 0);
+
+            if ($vote['counts'] === [] || $mine >= max($vote['counts'])) {
+                $agreed++;
+            }
+        }
+
+        return new self($agreed, count($votes));
+    }
+
+    public function known(): bool
+    {
+        return $this->votes >= self::FROM_VOTES;
+    }
+
+    public function percent(): int
+    {
+        return $this->votes === 0 ? 0 : (int) round($this->agreed * 100 / $this->votes);
+    }
+
+    /** How many more votes before the match is told. */
+    public function votesToGo(): int
+    {
+        return max(0, self::FROM_VOTES - $this->votes);
+    }
+}

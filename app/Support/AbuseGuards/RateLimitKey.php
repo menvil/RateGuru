@@ -48,6 +48,15 @@ final class RateLimitKey
     }
 
     /**
+     * A guest's action, by the hash of their browser's visitor cookie: a vote that waits for an account
+     * (CastWaitingVoteAction).
+     */
+    public static function browserAction(string $action, string $browserHash): string
+    {
+        return "rate-limit:{$action}:browser:{$browserHash}";
+    }
+
+    /**
      * A games visitor's action: a signed-in person by their account, an
      * anonymous browser by the hash of its games cookie (GameVisitor).
      */
