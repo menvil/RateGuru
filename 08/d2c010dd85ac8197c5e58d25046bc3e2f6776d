@@ -1,0 +1,11 @@
+app/Livewire/Votes/WaitingVotesSummary.php
+  ai_agent 54-55,58
+resources/views/livewire/votes/waiting-votes-summary.blade.php
+  ai_agent 44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "08d2c010dd85ac8197c5e58d25046bc3e2f6776d",
+  "prompts": {}
+}
