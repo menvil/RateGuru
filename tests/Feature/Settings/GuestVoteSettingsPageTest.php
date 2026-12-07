@@ -103,4 +103,11 @@ it('refuses a number the dialog cannot open at, and more numbers than it keeps, 
         ->dispatch('save-project-settings')
         ->assertHasNoErrors()
         ->assertSet('data.guest_votes.open_after', '3, 10');
+
+    // Five different numbers at most, however often one is typed.
+    Livewire::test(ProjectSettingsPage::class, ['tab' => 'guest_votes'])
+        ->set('data.guest_votes.open_after', '3, 3, 3, 3, 3, 4, 03')
+        ->dispatch('save-project-settings')
+        ->assertHasNoErrors()
+        ->assertSet('data.guest_votes.open_after', '3, 4');
 });

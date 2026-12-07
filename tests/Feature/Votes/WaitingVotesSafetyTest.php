@@ -89,6 +89,27 @@ it('counts this browser votes too when a provider is linked, and says so on the 
         ->and($this->session->get(CountWaitingVotesOnSignIn::TOAST)['message'])->toBe('Your 2 votes are counted.');
 });
 
+it('leaves the browser votes to the sign-in when a provider links an account nobody is signed in to here', function () {
+    $browser = asGuestBrowser();
+    $account = User::factory()->unverified()->create(['email' => 'ivan@example.com']);
+    $post = Post::factory()->published()->create();
+    makeWaitingVote(WaitingVoter::ownerOfBrowser($browser), $post);
+
+    app(LinkSocialAccountAction::class)->execute($account, app(SocialIdentityNormalizer::class)->normalize(
+        SocialProvider::Google,
+        fakeSocialiteUser(['id' => 'g-4', 'email' => 'ivan@example.com', 'email_verified' => true, 'hd' => 'example.com']),
+    ));
+
+    expect(WaitingVote::query()->count())->toBe(1)
+        ->and($this->session->has(CountWaitingVotesOnSignIn::TOAST))->toBeFalse();
+
+    $this->actingAs($account->fresh());
+    event(new Login('web', $account->fresh(), false));
+
+    expect(PostVote::query()->where('user_id', $account->id)->sole()->post_id)->toBe($post->id)
+        ->and($this->session->get(CountWaitingVotesOnSignIn::TOAST)['message'])->toBe('Your vote is counted.');
+});
+
 it('keeps a guest browser votes taken over at sign-up for the account whole week', function () {
     $account = User::factory()->unverified()->create();
     $vote = makeWaitingVote(WaitingVoter::ownerOfBrowser(str_repeat('e', 64)), Post::factory()->published()->create(), ['created_at' => now()->subDays(6)]);

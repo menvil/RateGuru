@@ -158,8 +158,14 @@ final class LinkSocialAccountAction
             $confirmed = User::query()->find($user->id);
 
             if ($confirmed instanceof User) {
-                // Its own votes and this browser's, told on the next page as a sign-in tells them.
-                $counted = app(CountWaitingVotesAction::class)->handle($confirmed, app(GameVisitorResolver::class)->browserHash());
+                // Its own votes, and this browser's when the account is the one signed in here — linking from its
+                // settings. A sign-in through the provider links before it signs in: its Login counts the browser's
+                // votes then, and tells them.
+                $signedIn = auth()->id();
+                $browser = $signedIn !== null && (string) $signedIn === (string) $confirmed->getAuthIdentifier()
+                    ? app(GameVisitorResolver::class)->browserHash()
+                    : null;
+                $counted = app(CountWaitingVotesAction::class)->handle($confirmed, $browser);
                 app(CountWaitingVotesOnSignIn::class)->tell($confirmed, $counted);
             }
         } catch (Throwable $exception) {

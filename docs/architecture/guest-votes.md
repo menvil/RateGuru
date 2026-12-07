@@ -71,8 +71,10 @@ none.
 - **Linking Google or Facebook** to an unconfirmed account from its own
   settings, which needs the provider to prove its address, counts its waiting
   votes and the browser's then, and says so on the next page
-  (`LinkSocialAccountAction`). Taking the account back by such a provider
-  deletes the votes first (below), so that link counts only the browser's.
+  (`LinkSocialAccountAction`). A sign-in through such a provider links before
+  it signs in: the link counts the account's votes, if any are left, and the
+  sign-in's Login the browser's, telling them; taking the account back deletes
+  the account's first (below).
 - **An account taken back** by the owner of its address — a provider that
   proves it (`ClaimAccountWithVerifiedEmailAction`) or a password reset by
   someone not signed in to it (`ResetPasswordAction`) — has the votes waiting
