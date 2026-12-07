@@ -62,7 +62,7 @@ it('keeps the member own vote and answer, and lets the waiting ones go', functio
 it('lets go a waiting vote on the member own post, on a post gone and for a retired option', function () {
     $member = User::factory()->create();
     $own = Post::factory()->published()->for($member)->create();
-    $gone = Post::factory()->published()->create();
+    $gone = Post::factory()->authorDeleted()->create();
     $post = Post::factory()->published()->create();
     $retired = RatingOption::factory()->create(['archived_at' => now()]);
     $counts = Post::factory()->published()->create();
@@ -71,7 +71,6 @@ it('lets go a waiting vote on the member own post, on a post gone and for a reti
     makeWaitingVote($owner, $gone);
     makeWaitingVote($owner, $post, ['target' => WaitingVote::ratingTarget($retired->rating_group_id), 'vote_type' => null, 'rating_group_id' => $retired->rating_group_id, 'rating_option_id' => $retired->id]);
     makeWaitingVote($owner, $counts);
-    $gone->delete();
 
     $counted = app(CountWaitingVotesAction::class)->handle($member);
 

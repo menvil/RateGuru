@@ -74,7 +74,7 @@ window.rgSheetSwipe = function (panel, close) {
         panel.style.transform = `translateY(${moved}px)`;
     });
 
-    const release = (event) => {
+    const release = (event, closing) => {
         if (start === null || event.pointerId !== pointer) {
             return;
         }
@@ -84,11 +84,12 @@ window.rgSheetSwipe = function (panel, close) {
         panel.style.transition = '';
         panel.style.transform = '';
 
-        if (moved > 90) {
+        if (closing && moved > 90) {
             close();
         }
     };
 
-    panel.addEventListener('pointerup', release);
-    panel.addEventListener('pointercancel', release);
+    panel.addEventListener('pointerup', (event) => release(event, true));
+    // A pull the browser took over — a scroll, a system gesture — was never let go: the sheet goes back.
+    panel.addEventListener('pointercancel', (event) => release(event, false));
 };

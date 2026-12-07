@@ -46,7 +46,7 @@ final class WaitingVotesBar extends Component
 
         if ($voters->settings()->opensAt($count) && ! in_array($count, $opened, true)) {
             session()->put(self::OPENED, [...$opened, $count]);
-            $this->openAuthModal(AuthModalMode::Login, AuthTrigger::WaitingVotes);
+            $this->askGuestToAuthenticate(AuthTrigger::WaitingVotes);
         }
     }
 
@@ -67,6 +67,8 @@ final class WaitingVotesBar extends Component
 
         return view('livewire.votes.waiting-votes-bar', [
             'count' => $count,
+            // Sign-up instead of sign-in for a browser no account has used, when the project offers it.
+            'mode' => $user === null && $count > 0 ? $this->guestAuthMode()->value : AuthModalMode::Login->value,
             'confirming' => $user !== null,
             'email' => (string) $user?->email,
             'thumbnails' => $thumbnails,

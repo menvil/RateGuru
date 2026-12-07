@@ -254,7 +254,7 @@ work.
 | `close-on-escape` | Escape closes the dialog |
 | `fit-viewport` | the dialog never exceeds the viewport: the header stays put, the body scrolls |
 | `below-header` | a page-level dialog is laid out between the app header and the bottom of the screen, with equal gaps; used by the image viewers, not by the authentication modal (which lives inside the header and covers it) |
-| `sheet-on-phones` | on a phone — narrower than 640 pixels, or lower than 500 (one held on its side) — the dialog comes up from the bottom as a sheet: the whole width upright, 560 pixels in the middle on its side, a handle on top; pulled down by the handle or the title row past 90 pixels, it closes (`rgSheetSwipe` in `resources/js/modal.js`; the rules are in `resources/css/app.css`). Tablets and computers keep the dialog in the middle. Used by the authentication modal, whatever opened it |
+| `sheet-on-phones` | on a screen narrower than 640 pixels or lower than 500 — a phone held upright or on its side, or a browser window that short, which has no room for a dialog in the middle either — the dialog comes up from the bottom as a sheet: the whole width upright, 560 pixels in the middle on its side, a handle on top; pulled down by the handle or the title row past 90 pixels, it closes (`rgSheetSwipe` in `resources/js/modal.js`; the rules are in `resources/css/app.css`). Tablets and computers keep the dialog in the middle. Used by the authentication modal, whatever opened it |
 
 Tests: `tests/Feature/Auth/AuthModal*Test.php`,
 `tests/Unit/Support/Auth/AuthReturnUrlTest.php`,

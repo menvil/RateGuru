@@ -281,7 +281,7 @@ return [
     ],
     'waiting_votes' => [
         'not_counted' => 'Dit valg tæller ikke endnu',
-        'mark' => 'Din stemme, tæller ikke endnu',
+        'mark' => 'Din stemme tæller ikke endnu',
         'bar_waiting' => 'Ventende stemmer: :count',
         'bar_sign_in' => 'Log ind, så det tæller',
         'bar_count' => 'Få det talt med',

@@ -46,7 +46,9 @@ final class MoveWaitingVotesToAccountAction
                     ->lockForUpdate()
                     ->first();
 
-                if ($theirs !== null && $theirs->updated_at !== null && $vote->updated_at !== null && $theirs->updated_at->greaterThan($vote->updated_at)) {
+                // The later of the two stays; cast in the same second, the later written.
+                if ($theirs !== null && $theirs->updated_at !== null && $vote->updated_at !== null
+                    && ($theirs->updated_at->greaterThan($vote->updated_at) || ($theirs->updated_at->equalTo($vote->updated_at) && $theirs->id > $vote->id))) {
                     $vote->delete();
 
                     continue;

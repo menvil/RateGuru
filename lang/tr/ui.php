@@ -281,7 +281,7 @@ return [
     ],
     'waiting_votes' => [
         'not_counted' => 'Seçiminiz henüz sayılmadı',
-        'mark' => 'Oyunuz, henüz sayılmadı',
+        'mark' => 'Oyunuz henüz sayılmadı',
         'bar_waiting' => ':count oy bekliyor',
         'bar_sign_in' => 'Sayılması için giriş yapın',
         'bar_count' => 'Sayılsın',

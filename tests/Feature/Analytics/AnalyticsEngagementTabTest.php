@@ -479,7 +479,7 @@ it('shows the registration funnel of the new visitors: each step among the peopl
 
     expect(collect($card['steps'])->map(fn (array $step): array => [$step['name'], $step['count'], $step['sub']])->all())->toBe([
         ['Landed', '4', false],
-        ['Voted on a post', '2', true],
+        ['Voted', '2', true],
         ['Opened sign-in or sign-up', '3', false],
         ['A vote on a post', '1', true],
         ['Log in in the header', '1', true],
@@ -489,7 +489,7 @@ it('shows the registration funnel of the new visitors: each step among the peopl
         ['Sent the email form', '2', true],
         ['Went on to Google or Facebook', '1', true],
         ['Signed up', '2', false],
-        ['Had voted on a post', '1', true],
+        ['Had voted', '1', true],
         ['Confirmed the account', '2', false],
         ['Activated', '0', false],
     ])

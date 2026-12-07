@@ -281,7 +281,7 @@ return [
     ],
     'waiting_votes' => [
         'not_counted' => 'Tu elección aún no cuenta',
-        'mark' => 'Tu voto, aún no cuenta',
+        'mark' => 'Tu voto aún no cuenta',
         'bar_waiting' => 'Votos en espera: :count',
         'bar_sign_in' => 'Inicia sesión para sumar al total',
         'bar_count' => 'Contabilizar',

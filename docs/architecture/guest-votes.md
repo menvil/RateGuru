@@ -68,9 +68,11 @@ none.
 - What fails for one vote is reported and never stops the others, nor the
   sign-in that counts them; a failure that may pass — a deadlock, a lost
   connection — leaves the vote waiting for the next sign-in.
-- **Linking Google or Facebook** to an unconfirmed account, which needs the
-  provider to prove its address, counts its waiting votes then
-  (`LinkSocialAccountAction`).
+- **Linking Google or Facebook** to an unconfirmed account from its own
+  settings, which needs the provider to prove its address, counts its waiting
+  votes and the browser's then, and says so on the next page
+  (`LinkSocialAccountAction`). Taking the account back by such a provider
+  deletes the votes first (below), so that link counts only the browser's.
 - **An account taken back** by the owner of its address — a provider that
   proves it (`ClaimAccountWithVerifiedEmailAction`) or a password reset by
   someone not signed in to it (`ResetPasswordAction`) — has the votes waiting
@@ -91,7 +93,9 @@ none.
   would ("Sign in so it counts"), so no message is shown over it. While the
   bar shows, the page's messages rise above it.
 - **The dialog** opens by itself at the numbers of waiting votes Settings
-  names (3 and 10 by default), once each a session, or only from the bar.
+  names (3 and 10 by default), once each a session, or only from the bar —
+  in sign-up instead of sign-in for a browser no account has used while the
+  project offers that (`guest_actions_open_sign_up`), as for any guest action.
   Above its usual sign-in it lists the latest votes (`WaitingVotesSummary`) and
   — when Settings keeps it on — the taste match: how often the waiting votes
   agree with most voters, from the third vote on (`TasteMatch`: a vote agrees
@@ -110,8 +114,8 @@ none.
   `AuthTrigger::WaitingVotes`, "The votes waiting for an account", in the
   registration funnel's openers.
 - The registration funnel (Analytics → Site engagement) shows, beside its
-  steps, the people who voted on a post and the people who signed up having
-  voted.
+  steps, the people who voted — on a post or a rating question — and the
+  people who signed up having voted ("Voted", "Had voted").
 
 ## Retention
 

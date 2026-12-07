@@ -281,7 +281,7 @@ return [
     ],
     'waiting_votes' => [
         'not_counted' => 'A választásod még nem számít bele',
-        'mark' => 'A szavazatod, még nem számít bele',
+        'mark' => 'A szavazatod még nem számít bele',
         'bar_waiting' => ':count szavazat vár',
         'bar_sign_in' => 'Jelentkezz be, hogy beszámítsuk',
         'bar_count' => 'Beszámítás',

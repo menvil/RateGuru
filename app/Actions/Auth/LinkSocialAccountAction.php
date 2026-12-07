@@ -10,6 +10,8 @@ use App\Models\Concerns\LocksActorForWrite;
 use App\Models\SocialAccount;
 use App\Models\User;
 use App\Notifications\SocialAccountConnectedNotification;
+use App\Support\Games\Play\GameVisitorResolver;
+use App\Support\Votes\CountWaitingVotesOnSignIn;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -156,7 +158,9 @@ final class LinkSocialAccountAction
             $confirmed = User::query()->find($user->id);
 
             if ($confirmed instanceof User) {
-                app(CountWaitingVotesAction::class)->handle($confirmed);
+                // Its own votes and this browser's, told on the next page as a sign-in tells them.
+                $counted = app(CountWaitingVotesAction::class)->handle($confirmed, app(GameVisitorResolver::class)->browserHash());
+                app(CountWaitingVotesOnSignIn::class)->tell($confirmed, $counted);
             }
         } catch (Throwable $exception) {
             report($exception);

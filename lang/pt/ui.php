@@ -276,7 +276,7 @@ return [
             'own_comment' => 'Você não pode votar no seu próprio comentário.',
             'option_inactive' => 'Esta opção de avaliação está inativa.',
             'group_inactive' => 'Este grupo de avaliação está inativo.',
-            'too_many_waiting' => 'Você tem muitos votos aguardando. Entre para que eles sejam contados.',
+            'too_many_waiting' => 'Há votos demais aguardando. Entre para que eles sejam contados.',
         ],
     ],
     'waiting_votes' => [
