@@ -72,11 +72,12 @@ final class VoteRatingOptionAction
     /**
      * An answer that waited for the account (CountWaitingVotesAction), now that it may vote: given only where
      * the member has not answered the question on the post yet — never replacing their answer — and outside
-     * the voting limit, as each was limited when it was given. Refused as a member's would be.
+     * the voting limit, as each was limited when it was given, and dated when it was given (`$givenAt`).
+     * Refused as a member's would be.
      *
      * @return bool true when the answer was given, false when the member had answered already
      */
-    public function answerUnlessAnswered(User $user, Post $post, RatingOption $option): bool
+    public function answerUnlessAnswered(User $user, Post $post, RatingOption $option, ?CarbonImmutable $givenAt = null): bool
     {
         if (! $user->canVote()) {
             throw CannotVoteForRatingOptionException::becauseUserIsNotAllowed();
@@ -90,7 +91,7 @@ final class VoteRatingOptionAction
             throw CannotVoteForRatingOptionException::becauseOwnPost();
         }
 
-        $given = $this->apply($user, $post, $option, null, replace: false) === true;
+        $given = $this->apply($user, $post, $option, $givenAt, replace: false) === true;
 
         if ($given) {
             $this->postListCache->invalidateForPost($post);

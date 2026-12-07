@@ -116,13 +116,24 @@ none.
   `AuthTrigger::WaitingVotes`, "The votes waiting for an account", in the
   registration funnel's openers.
 - A game that sent a guest, or an unconfirmed account, on to a post or the
-  feed counts their waiting vote or answer as a member's (`CreditGameSiteActivityAction::waitingPostVoteChanged()`,
-  `waitingRatingAnswered()`): Voted on the post, Rated the post and Voted in the
-  feed, the flow's goal, and on the play's visit the milestone's worth and its
-  postback — the person did the same; whether the vote ever counts on the post
-  is the sign-up's to say, counted on its own. The feed's three votes are read
-  by when each was cast (`updated_at`): a vote taken over by an account waits
-  from then on, but was not cast then.
+  feed credits nothing when they vote: a click is no proof of a person, as a
+  bot clicks too. Their waiting vote or answer is credited when it counts —
+  the account confirmed, or a confirmed member signed in in that browser
+  (`CreditGameSiteActivityAction::waitingVotesCounted()`, called by
+  `CountWaitingVotesAction`) — by when it was cast, as a member's would have
+  been then: Voted on the post, Rated the post and Voted in the feed, the
+  flow's goal, and on the play's visit the milestone's worth and its postback,
+  all marked at the counting. When a vote was cast is its `updated_at`: a vote
+  taken over by an account waits from then on (`created_at`), but was not cast
+  then. The post vote it becomes is dated then too, so a member's later votes
+  in the feed never count it as cast after the game. A vote goes to the
+  person's latest play that sent them on within the 30 minutes before it was
+  cast, and with none gets no credit. That play may be the account's own, from
+  any device, or a guest play of any browser whose votes count in the same
+  batch: each vote keeps the browser it was cast in, so an address confirmed
+  on another device still credits it. Votes from two browsers merged into one
+  account go to one play, as a member's would. An answer to a rating is dated
+  when it was given too.
 - The registration funnel (Analytics → Site engagement) shows, beside its
   steps, the people who voted — on a post or a rating question — and the
   people who signed up having voted ("Voted", "Had voted").

@@ -304,9 +304,11 @@ shown sends to a post without asking, of the people the versions that ask sent
 there); **Went on to the feed**, then
 **Voted in the feed** (three votes); **Went on to a page**; **Went on to the
 next game**. Each way on is of the people who completed. A vote or a rating
-counts when it comes within 30 minutes of leaving the game — a guest's vote
-waiting for an account too, while Settings → Guest votes is on, with the worth
-and the postback of a member's. Only the flow's own way on counts, never the link to the feed at the
+counts when it comes within 30 minutes of leaving the game. A guest's vote
+waiting for an account (Settings → Guest votes) counts only later, once they
+have a confirmed account — the new one confirmed, or one they sign in to in
+that browser: a click alone may be a bot's. It counts then, with its worth
+and postback, but the 30 minutes are judged by when the vote was cast. Only the flow's own way on counts, never the link to the feed at the
 top of every screen. A guest who signs in on the way still counts with the
 guests, so a way on shown only to logged-in players also gets a row for
 anonymous visitors.
