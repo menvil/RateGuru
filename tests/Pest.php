@@ -53,6 +53,7 @@ use App\Enums\StudioPostTextTone;
 use App\Enums\TrafficChannel;
 use App\Enums\TrafficDevice;
 use App\Enums\TrafficSpendOrigin;
+use App\Enums\VoteType;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
 use App\Exceptions\Translations\CannotGenerateTranslationsException;
 use App\Filament\Support\ReportPeriodMemory;
@@ -115,6 +116,7 @@ use App\Models\TrafficVisitPost;
 use App\Models\TranslationAiProviderCall;
 use App\Models\User;
 use App\Models\UserActivityDay;
+use App\Models\WaitingVote;
 use App\Queries\Analytics\AnalyticsRollupGate;
 use App\Queries\Games\GameDraftQuery;
 use App\Queries\Games\GameTrafficQuery;
@@ -16712,4 +16714,44 @@ function standInClassifier(array $scores = [], ?Throwable $failure = null, strin
             return new ClassificationResult($this->scores, [['at_ms' => 2000, 'scores' => $this->scores]], ['label' => 'Explicit'], 85, 1000);
         }
     };
+}
+
+/**
+ * Settings → Guest votes switched on, with any of its other settings: guests and unconfirmed accounts then vote,
+ * and their votes wait for an account (docs/architecture/guest-votes.md).
+ *
+ * @param  array<string, mixed>  $settings
+ */
+function turnGuestVotesOn(array $settings = []): void
+{
+    $row = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
+    $row->update(['guest_votes' => array_merge(['enabled' => true], $settings)]);
+    app(ProjectSettingsManager::class)->flush();
+}
+
+/** A guest's browser for the waiting votes: its visitor cookie on the next requests, and the hash it is kept by. */
+function asGuestBrowser(string $token = 'GuestBrowserToken00000000000000000000001'): string
+{
+    test()->withCookie((string) config('games.visitor_cookie.name'), $token);
+    request()->cookies->set((string) config('games.visitor_cookie.name'), $token);
+
+    return hash('sha256', $token);
+}
+
+/**
+ * A vote waiting for an account, kept under this owner (WaitingVoter): a vote up on the post unless the attributes
+ * say otherwise.
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function makeWaitingVote(string $owner, Post $post, array $attributes = []): WaitingVote
+{
+    return WaitingVote::query()->forceCreate([
+        'owner' => $owner,
+        'browser_hash' => str_repeat('c', 64),
+        'post_id' => $post->id,
+        'target' => WaitingVote::TARGET_POST,
+        'vote_type' => VoteType::Up,
+        ...$attributes,
+    ]);
 }

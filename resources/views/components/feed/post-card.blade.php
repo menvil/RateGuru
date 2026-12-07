@@ -39,6 +39,7 @@
                 :preloaded-downvotes="(int) $post->downvotes_count"
                 :preloaded-vote="$viewerState['vote'] ?? null"
                 :preloaded-can-vote="$viewerState['canVote'] ?? false"
+                :preloaded-waiting="$viewerState['waiting'] ?? false"
                 :key="'post-card-vote-rail-'.$post->id"
             />
         @else
@@ -131,6 +132,7 @@
                             :has-preloaded-state="isset($ratingVotingState[$ratingGroup->key])"
                             :preloaded-distribution="$ratingVotingState[$ratingGroup->key]['distribution'] ?? []"
                             :preloaded-selected-option-id="$ratingVotingState[$ratingGroup->key]['selected_option_id'] ?? null"
+                            :preloaded-waiting="$ratingVotingState[$ratingGroup->key]['waiting'] ?? false"
                             :key="'post-card-rating-'.$ratingGroup->key.'-'.$post->id"
                         />
                     </div>

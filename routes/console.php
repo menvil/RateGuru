@@ -72,6 +72,11 @@ Schedule::command('translations:baseline-sources')->daily()->withoutOverlapping(
 // Attempts, answers and results are kept.
 Schedule::command('games:purge-expired')->daily()->withoutOverlapping();
 
+// Votes that waited for an account (docs/architecture/guest-votes.md): a
+// guest's after the days Settings → Guest votes keeps them, an unconfirmed
+// account's after the week such an account itself is kept.
+Schedule::command('votes:purge-waiting')->daily()->withoutOverlapping();
+
 // What the tracker recorded (docs/architecture/traffic.md, "Retention"):
 // visits after traffic.retention_days.visits (400) with their conversions,
 // click details and postbacks after 90, spend figures and the block log after

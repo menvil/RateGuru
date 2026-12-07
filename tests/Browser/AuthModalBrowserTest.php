@@ -566,8 +566,10 @@ it('fits a phone screen on every step, with every control reachable', function (
 
     $panel = SIGN_IN_PANEL;
 
-    // Settled: the panel's first field has the focus, so nothing will scroll any more.
+    // Settled: the panel's first field has the focus, so nothing will scroll any more, and on a phone the sheet
+    // has come all the way up from the bottom.
     waitForScript($page, 'document.activeElement.matches(\''.$panel.' [data-auth-initial-focus]\')');
+    waitForScript($page, 'document.querySelector(\''.AUTH_MODAL.' [data-modal-panel]\').getAnimations().length === 0');
 
     expect($page->script('document.documentElement.scrollWidth - window.innerWidth'))->toBeLessThanOrEqual(1);
 

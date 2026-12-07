@@ -65,7 +65,52 @@ final class VotePostAction
             throw CannotVoteException::becauseRateLimited($e->getMessage(), $e->retryAfterSeconds());
         }
 
-        $cast = DB::transaction(function () use ($user, $post, $type, $createdAt): bool {
+        $cast = $this->apply($user, $post, $type, $createdAt, toggle: true);
+
+        $this->postListCache->invalidateForPost($post);
+
+        return $cast === true;
+    }
+
+    /**
+     * A vote that waited for the account (CountWaitingVotesAction), now that it may vote: cast only where the
+     * member has no vote on the post yet — never taking one back — and outside the voting limit, as each was
+     * limited when it was cast. Refused as a member's would be: not allowed, the post gone, their own post.
+     *
+     * @return bool true when the vote was cast, false when the member had voted on the post already
+     */
+    public function castUnlessVoted(User $user, Post $post, VoteType $type): bool
+    {
+        if (! $user->canVote()) {
+            throw CannotVoteException::becauseUserIsNotAllowed();
+        }
+
+        if (! $post->canReceiveVotes()) {
+            throw CannotVoteException::becausePostIsNotPublic();
+        }
+
+        if (! $user->can('vote', $post)) {
+            throw CannotVoteException::becauseOwnPost();
+        }
+
+        $cast = $this->apply($user, $post, $type, null, toggle: false);
+
+        if ($cast === true) {
+            $this->postListCache->invalidateForPost($post);
+        }
+
+        return $cast === true;
+    }
+
+    /**
+     * The vote under the locks: cast where there is none; one already there taken back when toggling, left as
+     * it is otherwise.
+     *
+     * @return bool|null true when cast, false when taken back, null when left as it was
+     */
+    private function apply(User $user, Post $post, VoteType $type, ?CarbonImmutable $createdAt, bool $toggle): ?bool
+    {
+        return DB::transaction(function () use ($user, $post, $type, $createdAt, $toggle): ?bool {
             // Lock order: Actor User -> Post -> child rows
             // (docs/architecture/user-lifecycle.md). The pre-checks above
             // ran on possibly stale instances — an admin sanction, author
@@ -91,6 +136,10 @@ final class VotePostAction
                 ->where('user_id', $user->id)
                 ->lockForUpdate()
                 ->first();
+
+            if ($existingVote !== null && ! $toggle) {
+                return null;
+            }
 
             if ($existingVote !== null) {
                 $existingVote->delete();
@@ -119,9 +168,5 @@ final class VotePostAction
 
             return $existingVote === null;
         });
-
-        $this->postListCache->invalidateForPost($post);
-
-        return $cast;
     }
 }

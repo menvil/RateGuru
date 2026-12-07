@@ -6,6 +6,7 @@
                 :options="$group->options"
                 :selected-option-id="$selectedOptionId"
                 :guest="! auth()->check()"
+                :waiting="$waiting"
                 :disabled="$votingDisabled"
                 :is-own-post="$isOwnPost"
                 :error="$error"

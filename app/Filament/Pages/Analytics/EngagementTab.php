@@ -268,6 +268,8 @@ final class EngagementTab implements AnalyticsTab
             'note' => 'New visitors who landed here in the period, and what they did on any visit of it. A step counts the people of the steps before it, but Google or Facebook, which the sign-in form offers too. These steps are counted since they began to be recorded: an older period shows them empty.',
             'steps' => [
                 $row('Landed', $landed, null),
+                // A guest votes too while Settings → Guest votes is on: their votes wait for an account.
+                $row('Voted on a post', $funnel->voted, $landed, sub: true),
                 $row('Opened sign-in or sign-up', $people['opened'], $landed),
                 ...array_map(fn (string $trigger, int $count): array => $row(AuthTrigger::fromSignal($trigger)->label(), $count, $people['opened'], sub: true), array_keys($triggers), $triggers),
                 $row('Saw the registration form', $people['register_form'], $people['opened']),
@@ -275,6 +277,7 @@ final class EngagementTab implements AnalyticsTab
                 $row('Sent the email form', $people['sent_email'], $people['started'], sub: true),
                 $row('Went on to Google or Facebook', $people['started_social'], $people['started'], sub: true),
                 $row('Signed up', $people['signed_up'], $people['started'], strong: true),
+                $row('Had voted on a post', $funnel->signedUpVoted, $people['signed_up'], sub: true),
                 $row('Confirmed the account', $people['confirmed'], $people['signed_up'], strong: true),
                 $row('Activated', $people['activated'], $people['confirmed'], strong: true),
             ],

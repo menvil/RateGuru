@@ -40,3 +40,55 @@ window.rgPlaceModalBelowHeader = function (dialog) {
     dialog.style.setProperty('--rg-modal-height', `${frame.height - top}px`);
     dialog.style.setProperty('--rg-modal-chrome', `${chrome}px`);
 };
+
+// A dialog that comes up from the bottom on a phone (`sheet-on-phones` on
+// <x-ui.modal>) is pulled down to close: by its handle or its title row, never
+// from a field or a button, and only while it is a sheet — the same media query
+// the stylesheet makes it one by. Let go before it has moved 90 pixels, it goes
+// back.
+window.rgSheetSwipe = function (panel, close) {
+    const sheet = window.matchMedia('(max-width: 639px), (max-height: 499px)');
+    let start = null;
+    let moved = 0;
+    // The one finger or pointer pulling the sheet: a second one touching meanwhile moves nothing.
+    let pointer = null;
+
+    panel.addEventListener('pointerdown', (event) => {
+        if (start !== null || ! sheet.matches || event.button !== 0 || ! event.target.closest('[data-modal-grab]') || event.target.closest('button, a, input, select, textarea')) {
+            return;
+        }
+
+        start = event.clientY;
+        moved = 0;
+        pointer = event.pointerId;
+        panel.style.transition = 'none';
+        panel.setPointerCapture?.(event.pointerId);
+    });
+
+    panel.addEventListener('pointermove', (event) => {
+        if (start === null || event.pointerId !== pointer) {
+            return;
+        }
+
+        moved = Math.max(0, event.clientY - start);
+        panel.style.transform = `translateY(${moved}px)`;
+    });
+
+    const release = (event) => {
+        if (start === null || event.pointerId !== pointer) {
+            return;
+        }
+
+        start = null;
+        pointer = null;
+        panel.style.transition = '';
+        panel.style.transform = '';
+
+        if (moved > 90) {
+            close();
+        }
+    };
+
+    panel.addEventListener('pointerup', release);
+    panel.addEventListener('pointercancel', release);
+};

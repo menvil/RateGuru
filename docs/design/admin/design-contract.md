@@ -990,8 +990,8 @@ navigation item, the policy and global search, whose results open a group's edit
 
 ### Project settings
 
-Project settings (`ProjectSettingsPage`) is drawn entirely in Admin v2: one draft over seven tabs — Site identity,
-Object labels, Defaults, Feature flags, Sign-in providers, Language ranking and Static pages — saved together from the top bar
+Project settings (`ProjectSettingsPage`) is drawn entirely in Admin v2: one draft over eight tabs — Site identity,
+Object labels, Defaults, Feature flags, Sign-in providers, Language ranking, Guest votes and Static pages — saved together from the top bar
 through `SaveProjectSettingsAction`. Static pages are its last tab; they have no screen of their own.
 
 - **Header band:** “Project settings”, the saved site name and host, and “English is the reference language”;
@@ -1036,6 +1036,11 @@ through `SaveProjectSettingsAction`. Static pages are its last tab; they have no
   OpenAI checks per day — each a number stepper (FRM-05) with its range and what it means, as many to a row as fit,
   held to its range on Save; under them how the languages look now — the published posts by language, where the
   checks of texts stand, how often the readings agreed (`docs/architecture/language-ranking.md`).
+- **Guest votes:** the switch for the whole feature, the dashed +1 of a waiting vote and the taste match, one
+  settings row each (FRM-06) in a flush card; under it when the sign-in dialog opens by itself — radio cards
+  (FRM-09), After some votes or Only when the bar is tapped — with the numbers of waiting votes it opens at, typed
+  as “3, 10”; under them how many days a guest's waiting votes are kept, a number stepper (FRM-05)
+  (`docs/architecture/guest-votes.md`).
 - **Static pages:** the list — each page's name, “n translations missing” or “Translated”, “· edited” while its
   draft differs — and the open page: its path, View page, the English Content (FRM-03, “Plain text. Line breaks
   are kept.”), and its translations in the footer with Translate. There is no title field: a page's title is
