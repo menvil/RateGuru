@@ -57,8 +57,8 @@ it('counts the views, each browser that opened a post once, those who voted on o
 
 it('lists the posts opened most by the visits the filter admits — of a source or a campaign when it names one — a post never opened left out', function () {
     $reddit = analyticsVisit('ann', ['source_key' => 'reddit:organic']);
-    $google = analyticsVisit('bob', ['source_key' => 'paid:7', 'campaign_key' => 'paid:7:spring']);
-    $google2 = analyticsVisit('cat', ['source_key' => 'paid:7', 'campaign_key' => 'paid:7:autumn']);
+    $google = analyticsVisit('bob', ['source_key' => 'paid:7', 'campaign_key' => 'paid:31']);
+    $google2 = analyticsVisit('cat', ['source_key' => 'paid:7', 'campaign_key' => 'paid:32']);
     $desktop = analyticsVisit('dan', ['device' => TrafficDevice::Desktop]);
 
     analyticsVisitPost($reddit, 7, ['views' => 2, 'voted' => true, 'commented' => true]);
@@ -84,7 +84,13 @@ it('lists the posts opened most by the visits the filter admits — of a source 
             ['postId' => 5, 'views' => 3, 'viewers' => 1, 'engaged' => 1, 'votes' => 0, 'voters' => 0, 'comments' => 1],
             ['postId' => 7, 'views' => 1, 'viewers' => 1, 'engaged' => 0, 'votes' => 1, 'voters' => 1, 'comments' => 0],
         ])
-        ->and(contentQuery()->topPosts(analyticsFilter(campaign: 'paid:7:autumn'), 10))->toBe([]);
+        // The campaign of bob's visit: what bob did alone, cat's vote on #7 in the other campaign left out.
+        ->and(contentQuery()->topPosts(analyticsFilter(source: 'paid:7', campaign: 'paid:31'), 10))->toBe([
+            ['postId' => 5, 'views' => 3, 'viewers' => 1, 'engaged' => 1, 'votes' => 0, 'voters' => 0, 'comments' => 1],
+            ['postId' => 7, 'views' => 1, 'viewers' => 1, 'engaged' => 0, 'votes' => 0, 'voters' => 0, 'comments' => 0],
+        ])
+        // A campaign whose visits only voted from the feed opened no post.
+        ->and(contentQuery()->topPosts(analyticsFilter(campaign: 'paid:32'), 10))->toBe([]);
 });
 
 it('credits an account to the post its session opened first, across every visit of the session, and counts those whose session opened none', function () {
@@ -98,13 +104,13 @@ it('credits an account to the post its session opened first, across every visit 
     analyticsVisitPost($feed, 13, ['views' => 0, 'voted' => true, 'first_at' => '2026-11-15 10:01:00']);
 
     // Two posts first opened at the same moment: the lower id.
-    $bob = analyticsVisit('bob', ['account_at' => '2026-11-15 10:20:00', 'device' => TrafficDevice::Desktop]);
+    $bob = analyticsVisit('bob', ['account_at' => '2026-11-15 10:20:00', 'device' => TrafficDevice::Desktop, 'source_key' => 'paid:7', 'campaign_key' => 'paid:31']);
     analyticsSession($bob);
     analyticsVisitPost($bob, 14, ['first_at' => '2026-11-15 10:05:00']);
     analyticsVisitPost($bob, 12, ['first_at' => '2026-11-15 10:05:00']);
 
     // An account whose session opened nothing, one whose session began before sessions were recorded, and one before the period.
-    $cat = analyticsVisit('cat', ['account_at' => '2026-11-15 10:20:00']);
+    $cat = analyticsVisit('cat', ['account_at' => '2026-11-15 10:20:00', 'source_key' => 'paid:7', 'campaign_key' => 'paid:32']);
     analyticsSession($cat);
     analyticsVisit('dan', ['account_at' => '2026-11-15 10:20:00']);
     $old = analyticsVisit('eve', ['network_day' => '2026-10-01', 'arrived_at' => '2026-10-01 10:00:00', 'account_at' => '2026-10-01 10:20:00']);
@@ -121,9 +127,12 @@ it('credits an account to the post its session opened first, across every visit 
         ->and(contentQuery()->firstPostAccounts(analyticsFilter(), []))->toBe([])
         ->and(contentQuery()->unattributedAccounts(analyticsFilter()))->toBe(2)
         ->and(contentQuery()->unattributedAccounts(analyticsFilter(device: TrafficDevice::Desktop)))->toBe(0)
-        // Accounts of another source's visits are none of a source's.
-        ->and(contentQuery()->firstPostAccounts(analyticsFilter(source: 'paid:7'), [11, 12]))->toBe([])
-        ->and(contentQuery()->unattributedAccounts(analyticsFilter(source: 'paid:7')))->toBe(0);
+        // A source's accounts alone, then one campaign's: another source's or campaign's are none of theirs.
+        ->and(contentQuery()->firstPostAccounts(analyticsFilter(source: 'paid:7'), [11, 12]))->toBe([12 => 1])
+        ->and(contentQuery()->unattributedAccounts(analyticsFilter(source: 'paid:7')))->toBe(1)
+        ->and(contentQuery()->firstPostAccounts(analyticsFilter(campaign: 'paid:32'), [11, 12]))->toBe([])
+        ->and(contentQuery()->unattributedAccounts(analyticsFilter(campaign: 'paid:32')))->toBe(1)
+        ->and(contentQuery()->unattributedAccounts(analyticsFilter(campaign: 'paid:31')))->toBe(0);
 });
 
 it('credits an account to the post its session opened first, though another was voted on before it was opened', function () {
