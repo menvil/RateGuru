@@ -41,7 +41,7 @@
                                     <x-ui.icon :name="$vote['up'] ? 'arrow-up' : 'arrow-down'" class="size-3" />{{ $vote['up'] ? __('ui.voting.up') : __('ui.voting.down') }}
                                 </span>
                             @elseif ($vote['answer'] !== null)
-                                <span {{ \App\Support\Locale\WrittenText::dir($vote['answer']) }} class="block truncate text-xs text-rg-text2">{{ $vote['answer'] }}</span>
+                                <span class="block truncate text-xs text-rg-text2"><bdi>{{ $vote['answer']['group'] }}</bdi>: <bdi>{{ $vote['answer']['option'] }}</bdi></span>
                             @endif
                         </span>
                         <span class="inline-flex shrink-0 items-center gap-1 text-xs text-rg-muted">

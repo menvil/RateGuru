@@ -51,10 +51,11 @@ final class WaitingVotesSummary extends Component
                 'title' => (string) $vote->post?->title,
                 'thumbnail' => $vote->post === null ? null : $images->thumbnailUrl($vote->post),
                 'up' => $vote->isPostVote() ? $vote->vote_type?->value === 'up' : null,
-                'answer' => $vote->isPostVote() ? null : (function () use ($options, $vote): ?string {
+                // The question and the answer, each reading its own way.
+                'answer' => $vote->isPostVote() ? null : (function () use ($options, $vote): ?array {
                     $option = $options->get($vote->rating_option_id);
 
-                    return $option === null ? null : $option->group?->translatedLabel().': '.$option->translatedLabel();
+                    return $option === null ? null : ['group' => (string) $option->group?->translatedLabel(), 'option' => $option->translatedLabel()];
                 })(),
             ])->all(),
         ]);
