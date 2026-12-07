@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Games\CreditGameSiteActivityAction;
 use App\Actions\Votes\CountWaitingVotesAction;
 use App\Actions\Votes\MoveWaitingVotesToAccountAction;
 use App\Enums\GameAudience;
@@ -18,6 +19,7 @@ use App\Models\PostVote;
 use App\Models\ProjectSettings;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
+use App\Models\RatingVote;
 use App\Models\TrafficVisit;
 use App\Models\User;
 use App\Support\Votes\WaitingVoter;
@@ -183,10 +185,25 @@ it('credits a guest answer to a rating group the post asked for once a member si
 
     expect(GameEvent::query()->where('type', GameEventType::PostRated)->exists())->toBeFalse();
 
+    // The member signs in an hour later: the answer counts, dated when it was given.
+    $this->travel(1)->hours();
     app(CountWaitingVotesAction::class)->handle(User::factory()->create(), browserHashOf($this->token));
 
     expect(GameEvent::query()->where('type', GameEventType::PostRated)->sole()->audience)->toBe(GameAudience::Anonymous)
-        ->and(GameAttempt::query()->sole()->goal_reached_at)->not->toBeNull();
+        ->and(GameAttempt::query()->sole()->goal_reached_at)->not->toBeNull()
+        ->and(RatingVote::query()->sole()->created_at->lt(now()->subMinutes(30)))->toBeTrue();
+});
+
+it('credits no counted vote taken back before the game hears of it, read back as a member vote is', function () {
+    turnGuestVotesOn();
+    $post = playOnToPost($this->draft, $this->token, 'post_voted');
+    $member = User::factory()->create();
+    // Counted a moment ago, and taken back since: the waiting row is all that says it was ever cast.
+    $vote = makeWaitingVote(WaitingVoter::ownerOfAccount($member->id), $post, ['browser_hash' => browserHashOf($this->token), 'user_id' => $member->id]);
+
+    app(CreditGameSiteActivityAction::class)->waitingVotesCounted($member, [$vote]);
+
+    expect(GameEvent::query()->where('type', GameEventType::PostVoted)->exists())->toBeFalse();
 });
 
 it('credits three guest votes in the feed after the game sent the guest there once a member signs in in that browser', function () {

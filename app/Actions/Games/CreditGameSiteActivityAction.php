@@ -173,7 +173,8 @@ final class CreditGameSiteActivityAction
             $sentHere = $locked->onward_kind === GameOnwardKind::Post && (int) $locked->onward_post_id === (int) $vote->post_id;
 
             if ($vote->isPostVote()) {
-                if ($sentHere) {
+                // Read back, as a member's vote is: one taken back since it was counted is no vote.
+                if ($sentHere && PostVote::query()->where('post_id', $vote->post_id)->where('user_id', $user->id)->exists()) {
                     $this->credit($locked, $visitor, GameEventType::PostVoted, GameMilestone::PostVoted);
                 }
 
@@ -184,7 +185,8 @@ final class CreditGameSiteActivityAction
                 return;
             }
 
-            if ($sentHere && $vote->rating_group_id !== null && $this->asks($locked, (int) $vote->rating_group_id)) {
+            if ($sentHere && $vote->rating_group_id !== null && $this->asks($locked, (int) $vote->rating_group_id)
+                && RatingVote::query()->where('post_id', $vote->post_id)->where('user_id', $user->id)->where('rating_group_id', $vote->rating_group_id)->exists()) {
                 $this->credit($locked, $visitor, GameEventType::PostRated, GameMilestone::PostRated);
             }
         });

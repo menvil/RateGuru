@@ -99,16 +99,17 @@ final class CountWaitingVotesAction
                 return self::LET_GO;
             }
 
-            if ($vote->isPostVote()) {
-                $castAt = $vote->updated_at === null ? null : CarbonImmutable::instance($vote->updated_at);
+            // Dated when it was cast, as what came after a game reads it by then.
+            $castAt = $vote->updated_at === null ? null : CarbonImmutable::instance($vote->updated_at);
 
+            if ($vote->isPostVote()) {
                 if ($vote->vote_type === null || ! $this->votes->castUnlessVoted($user, $post, $vote->vote_type, $castAt)) {
                     return self::LET_GO;
                 }
             } else {
                 $option = RatingOption::query()->with('group')->find($vote->rating_option_id);
 
-                if ($option === null || ! $this->answers->answerUnlessAnswered($user, $post, $option)) {
+                if ($option === null || ! $this->answers->answerUnlessAnswered($user, $post, $option, $castAt)) {
                     return self::LET_GO;
                 }
             }

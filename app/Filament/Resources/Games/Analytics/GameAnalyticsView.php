@@ -637,7 +637,7 @@ final class GameAnalyticsView
                         ['Signed up there', $total->signedUpOnPost, $total->sawSignInOnPost, 'Saw the sign-in form there', 'Made a new account starting from that post within 30 minutes'],
                         ['Confirmed that account', $total->confirmedOnPost, $total->signedUpOnPost, 'Signed up there', 'Confirmed the email, or signed up with Google or Facebook, within 7 days'],
                     ] : []),
-                    ['Voted on the post', $total->votedOnPost, $total->wentToPost, 'Went on to the post', 'Voted up or down on that post within 30 minutes'.($anonymous ? '; a guest’s vote counts once their account is confirmed' : '')],
+                    ['Voted on the post', $total->votedOnPost, $total->wentToPost, 'Went on to the post', 'Voted up or down on that post within 30 minutes'.($anonymous ? '; a guest’s vote counts once they have a confirmed account' : '')],
                     ...($asksForRatings ? [[
                         'Rated the post',
                         $total->ratedPost,
