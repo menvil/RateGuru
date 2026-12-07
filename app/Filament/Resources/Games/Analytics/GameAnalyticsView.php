@@ -633,11 +633,11 @@ final class GameAnalyticsView
                     ['Went on to the post', $total->wentToPost, $total->finishers, 'Completed', 'Followed the result’s way on, or a Go to Post step, to the post'],
                     // A guest's way to an account on the post: a vote asks for one first.
                     ...($anonymous ? [
-                        ['Saw the sign-in form there', $total->sawSignInOnPost, $total->wentToPost, 'Went on to the post', 'The sign-in or sign-up dialog opened on that post within 30 minutes, usually on trying to vote'],
+                        ['Saw the sign-in form there', $total->sawSignInOnPost, $total->wentToPost, 'Went on to the post', 'The sign-in or sign-up dialog opened on that post within 30 minutes: on a vote, or for the votes waiting for an account'],
                         ['Signed up there', $total->signedUpOnPost, $total->sawSignInOnPost, 'Saw the sign-in form there', 'Made a new account starting from that post within 30 minutes'],
                         ['Confirmed that account', $total->confirmedOnPost, $total->signedUpOnPost, 'Signed up there', 'Confirmed the email, or signed up with Google or Facebook, within 7 days'],
                     ] : []),
-                    ['Voted on the post', $total->votedOnPost, $total->wentToPost, 'Went on to the post', 'Voted up or down on that post within 30 minutes'.($anonymous ? '; a vote needs an account' : '')],
+                    ['Voted on the post', $total->votedOnPost, $total->wentToPost, 'Went on to the post', 'Voted up or down on that post within 30 minutes'.($anonymous ? ', a guest’s vote waiting for an account too' : '')],
                     ...($asksForRatings ? [[
                         'Rated the post',
                         $total->ratedPost,

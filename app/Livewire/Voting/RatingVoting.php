@@ -215,6 +215,9 @@ class RatingVoting extends Component
             return;
         }
 
+        // A game that sent the voter here and asked this rating counts it as a member's answer.
+        $this->creditGame(fn (CreditGameSiteActivityAction $credit) => $credit->waitingRatingAnswered($voter, $postId, $this->groupKey));
+
         // A new answer, not one changed, counts on the browser's visit as a member's does.
         if ($answer === CastWaitingVoteAction::ANSWER_NEW) {
             app(RecordUserActivityAction::class)->waitingVoteQuietly($postId, $voter->browserHash, CarbonImmutable::now());
