@@ -341,8 +341,13 @@ final class ProjectSettingsPage extends Page
         $rules['data.guest_votes.open_window'] = ['required', 'in:'.implode(',', array_keys(self::GUEST_VOTE_WINDOWS))];
         // Only while the dialog opens after some votes: on a tap the field is hidden, and what it holds stays as stored.
         $rules['data.guest_votes.open_after'] = ['exclude_unless:data.guest_votes.open_window,'.GuestVoteSettings::OPEN_AFTER_VOTES, 'required', 'string', 'max:100', function (string $attribute, mixed $value, \Closure $fail): void {
-            if (($this->data['guest_votes']['open_window'] ?? null) === GuestVoteSettings::OPEN_AFTER_VOTES && GuestVoteSettings::openings($value) === []) {
-                $fail('Enter the numbers of waiting votes the dialog opens at, as 3, 10: whole numbers from 1 to '.GuestVoteSettings::HIGHEST_OPENING.'.');
+            $parts = is_string($value) ? (preg_split('/[\s,;]+/', $value, -1, PREG_SPLIT_NO_EMPTY) ?: []) : [];
+            $valid = array_filter($parts, fn (string $part): bool => preg_match('/\A[0-9]+\z/', $part) === 1 && (int) $part >= 1 && (int) $part <= GuestVoteSettings::HIGHEST_OPENING);
+            $distinct = array_unique(array_map(intval(...), $valid));
+
+            // Every part a number the dialog can open at, and no more different ones than it keeps: nothing dropped unsaid.
+            if ($parts === [] || count($valid) !== count($parts) || count($distinct) > GuestVoteSettings::MOST_OPENINGS) {
+                $fail('Enter up to '.GuestVoteSettings::MOST_OPENINGS.' numbers of waiting votes the dialog opens at, as 3, 10: whole numbers from 1 to '.GuestVoteSettings::HIGHEST_OPENING.'.');
             }
         }];
         $messages['data.guest_votes.open_after.required'] = 'Enter the numbers of waiting votes the dialog opens at, as 3, 10: whole numbers from 1 to '.GuestVoteSettings::HIGHEST_OPENING.'.';

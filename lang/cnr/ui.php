@@ -281,7 +281,7 @@ return [
     ],
     'waiting_votes' => [
         'not_counted' => 'Tvoj izbor još nije uračunat',
-        'mark' => 'Tvoj glas, još nije uračunat',
+        'mark' => 'Tvoj glas još nije uračunat',
         'bar_waiting' => 'Glasovi na čekanju: :count',
         'bar_sign_in' => 'Prijavi se da bi se glasanje uračunalo',
         'bar_count' => 'Uračunaj',
