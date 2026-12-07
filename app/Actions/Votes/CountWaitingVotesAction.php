@@ -68,26 +68,31 @@ final class CountWaitingVotesAction
             ->keyBy(fn (WaitingVote $vote): string => $vote->post_id.'|'.$vote->target)
             ->sortBy('id');
 
-        $counted = 0;
+        $counted = [];
         $kept = [];
 
         foreach ($latest as $key => $vote) {
-            match ($this->count($user, $vote, $browserHash)) {
-                self::COUNTED => $counted++,
+            match ($this->count($user, $vote)) {
+                self::COUNTED => $counted[] = $vote,
                 self::KEPT => $kept[$key] = true,
                 default => null,
             };
+        }
+
+        // A game that sent this person on credits each vote by when it was cast, now that an account stands behind it.
+        if ($counted !== []) {
+            $this->afterwards(fn () => $this->games->waitingVotesCounted($user, $counted));
         }
 
         // A vote kept for a failure that may pass waits on, with any older one of the same post or question.
         $settled = $waiting->reject(fn (WaitingVote $vote): bool => isset($kept[$vote->post_id.'|'.$vote->target]));
         WaitingVote::query()->whereKey($settled->modelKeys())->delete();
 
-        return new WaitingVotesCounted($counted, $latest->count() - $counted - count($kept));
+        return new WaitingVotesCounted(count($counted), $latest->count() - count($counted) - count($kept));
     }
 
     /** @return self::COUNTED|self::LET_GO|self::KEPT */
-    private function count(User $user, WaitingVote $vote, ?string $browserHash): string
+    private function count(User $user, WaitingVote $vote): string
     {
         try {
             $post = Post::query()->find($vote->post_id);
@@ -100,17 +105,12 @@ final class CountWaitingVotesAction
                 if ($vote->vote_type === null || ! $this->votes->castUnlessVoted($user, $post, $vote->vote_type)) {
                     return self::LET_GO;
                 }
-
-                $this->afterwards(fn () => $this->games->postVoteChanged($user, (int) $post->id, $browserHash));
             } else {
                 $option = RatingOption::query()->with('group')->find($vote->rating_option_id);
 
                 if ($option === null || ! $this->answers->answerUnlessAnswered($user, $post, $option)) {
                     return self::LET_GO;
                 }
-
-                $groupKey = (string) $option->group?->key;
-                $this->afterwards(fn () => $this->games->ratingAnswered($user, (int) $post->id, $groupKey, $browserHash));
             }
         } catch (CannotVoteException|CannotVoteForRatingOptionException) {
             return self::LET_GO;

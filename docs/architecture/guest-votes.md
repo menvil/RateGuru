@@ -116,13 +116,17 @@ none.
   `AuthTrigger::WaitingVotes`, "The votes waiting for an account", in the
   registration funnel's openers.
 - A game that sent a guest, or an unconfirmed account, on to a post or the
-  feed counts their waiting vote or answer as a member's (`CreditGameSiteActivityAction::waitingPostVoteChanged()`,
-  `waitingRatingAnswered()`): Voted on the post, Rated the post and Voted in the
-  feed, the flow's goal, and on the play's visit the milestone's worth and its
-  postback — the person did the same; whether the vote ever counts on the post
-  is the sign-up's to say, counted on its own. The feed's three votes are read
-  by when each was cast (`updated_at`): a vote taken over by an account waits
-  from then on, but was not cast then.
+  feed credits nothing when they vote: a click is no proof of a person, as a
+  bot clicks too. Their waiting vote or answer is credited when it counts —
+  the account confirmed, or a confirmed member signed in in that browser
+  (`CreditGameSiteActivityAction::waitingVotesCounted()`, called by
+  `CountWaitingVotesAction`) — by when it was cast, as a member's would have
+  been then: Voted on the post, Rated the post and Voted in the feed, the
+  flow's goal, and on the play's visit the milestone's worth and its postback,
+  all marked at the counting. When a vote was cast is its `updated_at`: a vote
+  taken over by an account waits from then on (`created_at`), but was not cast
+  then; and the play is found by the browser the vote was cast in, so an
+  address confirmed on another device still credits it.
 - The registration funnel (Analytics → Site engagement) shows, beside its
   steps, the people who voted — on a post or a rating question — and the
   people who signed up having voted ("Voted", "Had voted").

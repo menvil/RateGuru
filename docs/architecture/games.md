@@ -280,8 +280,9 @@ vote and the rating groups. What the visitor does there is credited by
 in, to the play that sent them within 30 minutes — theirs, or their browser's
 before they signed in — read back from the votes themselves: `post_voted` (a
 vote on that post), `post_rated` (an answer to a group the step asked for),
-`feed_voted` (three votes after leaving for the feed), each once — a guest's
-vote or answer waiting for an account too, read back from `waiting_votes`
+`feed_voted` (three votes after leaving for the feed), each once. A guest's
+vote or answer waiting for an account credits nothing when cast; it is
+credited when it counts, the account confirmed, by when it was cast
 (docs/architecture/guest-votes.md). A failure is reported and never spoils the
 vote.
 

@@ -187,9 +187,6 @@ final class PostVoting extends Component
             return;
         }
 
-        // A game that sent the voter here counts it as a member's vote.
-        $this->creditGame(fn (CreditGameSiteActivityAction $credit) => $credit->waitingPostVoteChanged($voter, $this->postId));
-
         // A new vote, not one taken back, counts on the browser's visit as a member's does.
         if ($waits) {
             app(RecordUserActivityAction::class)->waitingVoteQuietly($this->postId, $voter->browserHash, CarbonImmutable::now());
