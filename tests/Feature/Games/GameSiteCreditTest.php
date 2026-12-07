@@ -269,6 +269,33 @@ it('counts a waiting vote in the feed only for the latest play it came after, as
         ->and(GameEvent::query()->where('type', GameEventType::FeedVoted)->exists())->toBeFalse();
 });
 
+it('counts the votes of an account’s two browsers for its latest play before each, as a member’s, once', function () {
+    turnGuestVotesOn();
+    $this->draft['flow']->forceFill(['goal' => 'feed_voted'])->save();
+    replaceFlowSteps($this->draft['flow'], [GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::Feed]);
+    liveGame($this->draft);
+    $account = User::factory()->unverified()->create();
+    [$phone, $laptop] = [browserHashOf($this->token), browserHashOf(str_repeat('l', 40))];
+
+    // The phone's play goes to the feed, then the laptop's a minute later.
+    Livewire::withCookie((string) config('games.visitor_cookie.name'), $this->token)
+        ->test(PlayGame::class, ['slug' => $this->draft['game']->slug])
+        ->call('init')->call('choose', 0)->call('next')->call('continue')
+        ->call('leave', 'step');
+    $first = GameAttempt::query()->sole();
+    $latest = GameAttempt::factory()->completed()->create(['version_id' => $first->version_id, 'visitor_hash' => $laptop, 'onward_kind' => GameOnwardKind::Feed, 'onward_at' => now()->addMinute()]);
+    // Three votes on the laptop, then one on the phone, all waiting for the account.
+    foreach ([[$laptop, 2], [$laptop, 3], [$laptop, 4], [$phone, 5]] as [$browser, $minutes]) {
+        makeWaitingVote(WaitingVoter::ownerOfAccount($account->id), Post::factory()->published()->create(), ['browser_hash' => $browser, 'user_id' => $account->id, 'updated_at' => now()->addMinutes($minutes)]);
+    }
+
+    $this->travel(10)->minutes();
+    $account->markEmailAsVerified();
+    app(CountWaitingVotesAction::class)->handle($account->fresh());
+
+    expect(GameEvent::query()->where('type', GameEventType::FeedVoted)->pluck('attempt_id')->all())->toBe([$latest->id]);
+});
+
 it('credits the guest play an unconfirmed account its browser played votes for once it is confirmed, with the guests', function () {
     turnGuestVotesOn();
     $post = playOnToPost($this->draft, $this->token, 'post_voted');

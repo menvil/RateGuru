@@ -59,6 +59,21 @@ it('replaces a waiting answer to the same question', function () {
         ->rating_option_id->toBe($glam->id);
 });
 
+it('keeps a changed answer with the browser it was changed in, as when it was cast', function () {
+    $account = User::factory()->unverified()->create();
+    $post = Post::factory()->published()->create();
+    [$natural, $glam] = RatingOption::factory()->count(2)->for(RatingGroup::factory()->create(), 'group')->create();
+
+    $this->cast->onRating(WaitingVoter::account($account, str_repeat('b', 64)), $post, $natural);
+    $this->travel(5)->minutes();
+    $this->cast->onRating(WaitingVoter::account($account, str_repeat('c', 64)), $post, $glam);
+
+    expect(WaitingVote::query()->sole())
+        ->rating_option_id->toBe($glam->id)
+        ->browser_hash->toBe(str_repeat('c', 64))
+        ->and(WaitingVote::query()->sole()->updated_at->isSameSecond(now()))->toBeTrue();
+});
+
 it('keeps an unconfirmed account vote waiting for the account', function () {
     $account = User::factory()->unverified()->create();
     $post = Post::factory()->published()->create();

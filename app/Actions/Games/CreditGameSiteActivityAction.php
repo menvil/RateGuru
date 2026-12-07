@@ -44,7 +44,7 @@ final class CreditGameSiteActivityAction
 
     public function postVoteChanged(User $user, int $postId, ?string $browserHash): void
     {
-        $attempt = $this->sender($user, $browserHash);
+        $attempt = $this->sender($user, array_filter([$browserHash]));
 
         if ($attempt === null) {
             return;
@@ -72,7 +72,7 @@ final class CreditGameSiteActivityAction
 
     public function ratingAnswered(User $user, int $postId, string $groupKey, ?string $browserHash): void
     {
-        $attempt = $this->sender($user, $browserHash);
+        $attempt = $this->sender($user, array_filter([$browserHash]));
 
         if ($attempt === null || $attempt->onward_kind !== GameOnwardKind::Post || (int) $attempt->onward_post_id !== $postId) {
             return;
@@ -104,9 +104,12 @@ final class CreditGameSiteActivityAction
      */
     public function waitingVotesCounted(User $user, array $counted): void
     {
+        // The person's browsers: a vote goes to their latest play before it in any of them, as a member's does.
+        $browsers = array_values(array_unique(array_filter(array_map(fn (WaitingVote $vote): string => (string) $vote->browser_hash, $counted))));
+
         foreach ($counted as $vote) {
             try {
-                $this->waitingVoteCounted($user, $vote);
+                $this->waitingVoteCounted($user, $vote, $browsers);
             } catch (Throwable $exception) {
                 report($exception);
             }
@@ -149,10 +152,11 @@ final class CreditGameSiteActivityAction
         });
     }
 
-    private function waitingVoteCounted(User $user, WaitingVote $vote): void
+    /** @param  list<string>  $browsers */
+    private function waitingVoteCounted(User $user, WaitingVote $vote, array $browsers): void
     {
         $castAt = $vote->updated_at === null ? null : CarbonImmutable::instance($vote->updated_at);
-        $attempt = $castAt === null ? null : $this->sender($user, $vote->browser_hash, $castAt);
+        $attempt = $castAt === null ? null : $this->sender($user, $browsers, $castAt);
 
         if ($castAt === null || $attempt === null) {
             return;
@@ -188,9 +192,11 @@ final class CreditGameSiteActivityAction
 
     /**
      * The play that sent this visitor onto the site within the window before the moment given — now, unless a
-     * vote that waited says when it was cast: theirs, or their browser's before they signed in.
+     * vote that waited says when it was cast: theirs, or one of their browsers' before they signed in.
+     *
+     * @param  array<int, string>  $browsers
      */
-    private function sender(User $user, ?string $browserHash, ?CarbonImmutable $at = null): ?GameAttempt
+    private function sender(User $user, array $browsers, ?CarbonImmutable $at = null): ?GameAttempt
     {
         $at ??= CarbonImmutable::now();
 
@@ -200,7 +206,7 @@ final class CreditGameSiteActivityAction
             ->where('onward_at', '<=', $at)
             ->where(fn ($query) => $query
                 ->where('user_id', $user->id)
-                ->when($browserHash !== null && $browserHash !== '', fn ($query) => $query->orWhere(fn ($guest) => $guest->where('visitor_hash', $browserHash)->whereNull('user_id'))))
+                ->when($browsers !== [], fn ($query) => $query->orWhere(fn ($guest) => $guest->whereIn('visitor_hash', array_values($browsers))->whereNull('user_id'))))
             ->orderByDesc('onward_at')
             ->first();
     }
