@@ -1,0 +1,9 @@
+docs/admin/games.md
+  ai_agent 308-311
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "f211907c3b34e135f671b0ddabbb6d6dcdaef5e0",
+  "prompts": {}
+}
