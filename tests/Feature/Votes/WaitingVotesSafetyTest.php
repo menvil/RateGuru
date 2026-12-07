@@ -20,6 +20,7 @@ use App\Support\Votes\CountWaitingVotesOnSignIn;
 use App\Support\Votes\WaitingVoter;
 use App\Support\Votes\WaitingVoters;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Support\Facades\Password;
 
@@ -146,4 +147,18 @@ it('limits a guest votes by their network too, so a browser dropping its cookie 
 
     expect(fn () => $cast->onPost(WaitingVoter::guest(str_repeat('3', 64), '203.0.113.7'), $posts[2], VoteType::Up))
         ->toThrow(CannotVoteException::class);
+});
+
+it('counts the browser votes of an account confirmed while its sign-in waited to take them over', function () {
+    $browser = asGuestBrowser();
+    $account = User::factory()->unverified()->create();
+    $stale = User::query()->findOrFail($account->id);
+    $account->markEmailAsVerified();
+    $post = Post::factory()->published()->create();
+    makeWaitingVote(WaitingVoter::ownerOfBrowser($browser), $post);
+
+    event(new Login('web', $stale, false));
+
+    expect(PostVote::query()->where('user_id', $account->id)->sole()->post_id)->toBe($post->id)
+        ->and(WaitingVote::query()->exists())->toBeFalse();
 });

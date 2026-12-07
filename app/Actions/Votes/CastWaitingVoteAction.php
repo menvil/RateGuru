@@ -19,6 +19,7 @@ use App\Support\Votes\WaitingVoter;
 use App\Support\Votes\WaitingVoters;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * A vote that waits for an account (docs/architecture/guest-votes.md): a
@@ -81,7 +82,7 @@ final class CastWaitingVoteAction
         }
 
         return DB::transaction(function () use ($voter, $post, $type): bool {
-            if (! $this->accountStillWaits($voter)) {
+            if (! $this->accountStillWaits($voter, $post)) {
                 throw CannotVoteException::becauseUserIsNotAllowed();
             }
 
@@ -168,7 +169,7 @@ final class CastWaitingVoteAction
         $target = WaitingVote::ratingTarget((int) $group->id);
 
         return DB::transaction(function () use ($voter, $post, $group, $current, $target): string {
-            if (! $this->accountStillWaits($voter)) {
+            if (! $this->accountStillWaits($voter, $post)) {
                 throw CannotVoteForRatingOptionException::becauseUserIsNotAllowed();
             }
 
@@ -201,8 +202,21 @@ final class CastWaitingVoteAction
                     'rating_option_id' => $current->id,
                 ]));
             } catch (UniqueConstraintViolationException) {
-                // The same answer from another tab, a moment before: given by that call.
-                return self::ANSWER_SAME;
+                // An answer from another tab, a moment before: this one, the later, takes its place.
+                $winner = WaitingVote::query()
+                    ->where('owner', $voter->owner)
+                    ->where('post_id', $post->id)
+                    ->where('target', $target)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($winner === null || (int) $winner->rating_option_id === (int) $current->id) {
+                    return self::ANSWER_SAME;
+                }
+
+                $winner->update(['rating_option_id' => $current->id]);
+
+                return self::ANSWER_CHANGED;
             }
 
             return self::ANSWER_NEW;
@@ -211,10 +225,11 @@ final class CastWaitingVoteAction
 
     /**
      * An account's vote, under the lock on its row taken first, as every write about an account takes it
-     * (docs/architecture/user-lifecycle.md): an account confirmed, claimed, anonymised or removed meanwhile has
-     * none to cast, and none is left behind the deletion of its waiting votes. A guest has no row to lock.
+     * (docs/architecture/user-lifecycle.md), and allowed by PostPolicy::voteWhileWaiting on that row: an account
+     * confirmed, claimed, anonymised or removed meanwhile has none to cast, and none is left behind the deletion
+     * of its waiting votes. A guest has no row to lock.
      */
-    private function accountStillWaits(WaitingVoter $voter): bool
+    private function accountStillWaits(WaitingVoter $voter, Post $post): bool
     {
         if ($voter->user === null) {
             return true;
@@ -222,7 +237,7 @@ final class CastWaitingVoteAction
 
         $locked = $this->lockActor($voter->user);
 
-        return $locked !== null && WaitingVoters::accountWaits($locked);
+        return $locked !== null && Gate::forUser($locked)->allows('voteWhileWaiting', $post);
     }
 
     /** @return array{owner: string, browser_hash: string, user_id: int|null, post_id: int} */
