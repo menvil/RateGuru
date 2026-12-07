@@ -6,6 +6,7 @@ use App\Enums\VoteType;
 use App\Exceptions\Abuse\RateLimitExceededException;
 use App\Exceptions\Rating\CannotVoteForRatingOptionException;
 use App\Exceptions\Votes\CannotVoteException;
+use App\Models\Concerns\LocksActorForWrite;
 use App\Models\Post;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
@@ -29,6 +30,17 @@ use Illuminate\Support\Facades\DB;
  */
 final class CastWaitingVoteAction
 {
+    use LocksActorForWrite;
+
+    /** A rating answer that waits now where there was none. */
+    public const string ANSWER_NEW = 'new';
+
+    /** A rating answer waiting already, replaced by another. */
+    public const string ANSWER_CHANGED = 'changed';
+
+    /** The same answer, waiting already. */
+    public const string ANSWER_SAME = 'same';
+
     public function __construct(
         private readonly ActionRateLimiter $rateLimiter,
         private readonly WaitingVoters $voters,
@@ -39,7 +51,8 @@ final class CastWaitingVoteAction
      * A waiting vote on a post, toggled: one already waiting is taken back, whichever way it went, and
      * otherwise one waits.
      *
-     * @return bool true when a vote now waits, false when one was taken back
+     * @return bool true when this call made a vote wait; false when it took one back, or the same vote from
+     *              another tab was a moment earlier
      */
     public function onPost(WaitingVoter $voter, Post $post, VoteType $type): bool
     {
@@ -68,6 +81,10 @@ final class CastWaitingVoteAction
         }
 
         return DB::transaction(function () use ($voter, $post, $type): bool {
+            if (! $this->accountStillWaits($voter)) {
+                throw CannotVoteException::becauseUserIsNotAllowed();
+            }
+
             $waiting = WaitingVote::query()
                 ->where('owner', $voter->owner)
                 ->where('post_id', $post->id)
@@ -82,7 +99,7 @@ final class CastWaitingVoteAction
             }
 
             if ($this->waitingCount($voter) >= GuestVoteSettings::MOST_WAITING) {
-                throw CannotVoteException::becauseTooManyWaiting();
+                throw $voter->user === null ? CannotVoteException::becauseTooManyWaiting() : CannotVoteException::becauseTooManyWaitingForConfirmation();
             }
 
             try {
@@ -93,7 +110,8 @@ final class CastWaitingVoteAction
                     'vote_type' => $type,
                 ]));
             } catch (UniqueConstraintViolationException) {
-                // The same vote from another tab, a moment before: it waits already.
+                // The same vote from another tab, a moment before: it waits already, made by that call.
+                return false;
             }
 
             return true;
@@ -103,9 +121,9 @@ final class CastWaitingVoteAction
     /**
      * A waiting answer to a rating question, in place of one given before.
      *
-     * @return bool true when the answer waiting changed, false when it was this one already
+     * @return self::ANSWER_* whether this call gave a new answer, replaced one, or found this one waiting already
      */
-    public function onRating(WaitingVoter $voter, Post $post, RatingOption $option): bool
+    public function onRating(WaitingVoter $voter, Post $post, RatingOption $option): string
     {
         if (! $this->voters->enabled()) {
             throw CannotVoteForRatingOptionException::becauseGuest();
@@ -149,7 +167,11 @@ final class CastWaitingVoteAction
 
         $target = WaitingVote::ratingTarget((int) $group->id);
 
-        return DB::transaction(function () use ($voter, $post, $group, $current, $target): bool {
+        return DB::transaction(function () use ($voter, $post, $group, $current, $target): string {
+            if (! $this->accountStillWaits($voter)) {
+                throw CannotVoteForRatingOptionException::becauseUserIsNotAllowed();
+            }
+
             $waiting = WaitingVote::query()
                 ->where('owner', $voter->owner)
                 ->where('post_id', $post->id)
@@ -159,16 +181,16 @@ final class CastWaitingVoteAction
 
             if ($waiting !== null) {
                 if ((int) $waiting->rating_option_id === (int) $current->id) {
-                    return false;
+                    return self::ANSWER_SAME;
                 }
 
                 $waiting->update(['rating_option_id' => $current->id]);
 
-                return true;
+                return self::ANSWER_CHANGED;
             }
 
             if ($this->waitingCount($voter) >= GuestVoteSettings::MOST_WAITING) {
-                throw CannotVoteForRatingOptionException::becauseTooManyWaiting();
+                throw $voter->user === null ? CannotVoteForRatingOptionException::becauseTooManyWaiting() : CannotVoteForRatingOptionException::becauseTooManyWaitingForConfirmation();
             }
 
             try {
@@ -179,11 +201,28 @@ final class CastWaitingVoteAction
                     'rating_option_id' => $current->id,
                 ]));
             } catch (UniqueConstraintViolationException) {
-                // The same answer from another tab, a moment before.
+                // The same answer from another tab, a moment before: given by that call.
+                return self::ANSWER_SAME;
             }
 
-            return true;
+            return self::ANSWER_NEW;
         });
+    }
+
+    /**
+     * An account's vote, under the lock on its row taken first, as every write about an account takes it
+     * (docs/architecture/user-lifecycle.md): an account confirmed, claimed, anonymised or removed meanwhile has
+     * none to cast, and none is left behind the deletion of its waiting votes. A guest has no row to lock.
+     */
+    private function accountStillWaits(WaitingVoter $voter): bool
+    {
+        if ($voter->user === null) {
+            return true;
+        }
+
+        $locked = $this->lockActor($voter->user);
+
+        return $locked !== null && WaitingVoters::accountWaits($locked);
     }
 
     /** @return array{owner: string, browser_hash: string, user_id: int|null, post_id: int} */

@@ -2,9 +2,11 @@
 
 namespace App\Actions\Votes;
 
+use App\Models\Concerns\LocksActorForWrite;
 use App\Models\User;
 use App\Models\WaitingVote;
 use App\Support\Votes\WaitingVoter;
+use App\Support\Votes\WaitingVoters;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -16,6 +18,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class MoveWaitingVotesToAccountAction
 {
+    use LocksActorForWrite;
+
     /** @return int the votes the account has waiting now that were the browser's */
     public function handle(User $user, string $browserHash): int
     {
@@ -23,6 +27,14 @@ final class MoveWaitingVotesToAccountAction
         $browser = WaitingVoter::ownerOfBrowser($browserHash);
 
         return DB::transaction(function () use ($user, $account, $browser): int {
+            // The account's row first, as every write about an account locks it: one confirmed, claimed or removed
+            // meanwhile takes nothing over.
+            $locked = $this->lockActor($user);
+
+            if ($locked === null || ! WaitingVoters::accountWaits($locked)) {
+                return 0;
+            }
+
             $moved = 0;
             $guests = WaitingVote::query()->where('owner', $browser)->orderBy('id')->lockForUpdate()->get();
 
@@ -41,7 +53,9 @@ final class MoveWaitingVotesToAccountAction
                 }
 
                 $theirs?->delete();
-                // Waiting for the account from now: an account is kept a week from its sign-up, and so are its votes.
+                // Waiting for the account from now — an account is kept a week from its sign-up, and so are its votes —
+                // and still cast when it was: `updated_at` says which of two votes is the later.
+                $vote->timestamps = false;
                 $vote->forceFill(['owner' => $account, 'user_id' => $user->id, 'created_at' => now()])->save();
                 $moved++;
             }

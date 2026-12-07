@@ -10,6 +10,7 @@ use App\Queries\Votes\WaitingVotesQuery;
 use App\Support\SavedPosts\SavedPostState;
 use App\Support\Votes\WaitingVoters;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * What a page of post cards shows the viewer about each post — their vote,
@@ -54,7 +55,7 @@ final class PostCardViewerState
         return $posts->mapWithKeys(fn (Post $post): array => [(int) $post->id => [
             'vote' => $votes[$post->id] ?? null,
             'saved' => $saved->isSaved($post),
-            'canVote' => $viewer === null || $viewer->can('vote', $post) || ($waits && (int) $post->user_id !== (int) $viewer->id),
+            'canVote' => $waits ? Gate::forUser($viewer)->allows('voteWhileWaiting', $post) : ($viewer === null || $viewer->can('vote', $post)),
             'waiting' => $waits && isset($votes[$post->id]),
         ]])->all();
     }

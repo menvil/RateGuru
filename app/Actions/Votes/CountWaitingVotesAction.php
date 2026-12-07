@@ -89,13 +89,13 @@ final class CountWaitingVotesAction
     /** @return self::COUNTED|self::LET_GO|self::KEPT */
     private function count(User $user, WaitingVote $vote, ?string $browserHash): string
     {
-        $post = Post::query()->find($vote->post_id);
-
-        if ($post === null) {
-            return self::LET_GO;
-        }
-
         try {
+            $post = Post::query()->find($vote->post_id);
+
+            if ($post === null) {
+                return self::LET_GO;
+            }
+
             if ($vote->isPostVote()) {
                 if ($vote->vote_type === null || ! $this->votes->castUnlessVoted($user, $post, $vote->vote_type)) {
                     return self::LET_GO;

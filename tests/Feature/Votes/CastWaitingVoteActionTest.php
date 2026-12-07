@@ -49,9 +49,9 @@ it('replaces a waiting answer to the same question', function () {
     $group = RatingGroup::factory()->create();
     [$natural, $glam] = RatingOption::factory()->count(2)->for($group, 'group')->create();
 
-    expect($this->cast->onRating($this->guest, $post, $natural))->toBeTrue()
-        ->and($this->cast->onRating($this->guest, $post, $natural))->toBeFalse()
-        ->and($this->cast->onRating($this->guest, $post, $glam))->toBeTrue();
+    expect($this->cast->onRating($this->guest, $post, $natural))->toBe(CastWaitingVoteAction::ANSWER_NEW)
+        ->and($this->cast->onRating($this->guest, $post, $natural))->toBe(CastWaitingVoteAction::ANSWER_SAME)
+        ->and($this->cast->onRating($this->guest, $post, $glam))->toBe(CastWaitingVoteAction::ANSWER_CHANGED);
 
     expect(WaitingVote::query()->sole())
         ->target->toBe('rating:'.$group->id)
@@ -118,4 +118,26 @@ it('keeps no more waiting votes on published posts than one voter may hold, a po
     expect($this->cast->onPost($this->guest, $last, VoteType::Up))->toBeTrue()
         ->and(fn () => $this->cast->onPost($this->guest, $over, VoteType::Up))->toThrow(CannotVoteException::class)
         ->and(WaitingVote::query()->where('post_id', $over->id)->exists())->toBeFalse();
+});
+
+it('casts no vote for an account confirmed since its instance was read, the account row deciding', function () {
+    $account = User::factory()->unverified()->create();
+    $stale = User::query()->findOrFail($account->id);
+    $account->markEmailAsVerified();
+
+    expect(fn () => $this->cast->onPost(WaitingVoter::account($stale, ''), Post::factory()->published()->create(), VoteType::Up))
+        ->toThrow(CannotVoteException::class);
+    expect(WaitingVote::query()->exists())->toBeFalse();
+});
+
+it('asks an unconfirmed account at its limit to confirm its address, not to sign in', function () {
+    $account = User::factory()->unverified()->create();
+    $posts = Post::factory()->published()->for(User::factory()->create())->count(GuestVoteSettings::MOST_WAITING + 1)->create();
+    WaitingVote::query()->insert($posts->take(GuestVoteSettings::MOST_WAITING)->map(fn (Post $post): array => [
+        'owner' => 'u:'.$account->id, 'browser_hash' => '', 'user_id' => $account->id, 'post_id' => $post->id,
+        'target' => WaitingVote::TARGET_POST, 'vote_type' => 'up', 'created_at' => now(), 'updated_at' => now(),
+    ])->all());
+
+    expect(fn () => $this->cast->onPost(WaitingVoter::account($account, ''), $posts->last(), VoteType::Up))
+        ->toThrow(CannotVoteException::class, __('ui.account_confirmation.required'));
 });
