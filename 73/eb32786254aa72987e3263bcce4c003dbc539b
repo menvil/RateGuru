@@ -1,0 +1,25 @@
+app/Livewire/Votes/WaitingVotesBar.php
+  s_4b9dc6ab6b25d3::t_39fd14c90cd464 19-23
+  s_4b9dc6ab6b25d3::t_ea2794066ae8a4 32-33,40,45,47-48
+resources/views/layouts/app.blade.php
+  s_4b9dc6ab6b25d3::t_39fd14c90cd464 575-576
+resources/views/livewire/votes/waiting-votes-bar.blade.php
+  s_4b9dc6ab6b25d3::t_5374d138055b2f 25,27-29,35
+  s_4b9dc6ab6b25d3::t_39fd14c90cd464 12-13,22-24,26,30-32,36,39,54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "73eb32786254aa72987e3263bcce4c003dbc539b",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
