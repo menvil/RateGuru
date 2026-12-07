@@ -98,18 +98,24 @@ it('refuses a waiting vote on a post that takes no votes, and an answer an optio
         ->and(fn () => $this->cast->onRating($this->guest, $post, $retired))->toThrow(CannotVoteForRatingOptionException::class);
 });
 
-it('keeps no more waiting votes than one voter may hold', function () {
-    $posts = Post::factory()->published()->count(2)->create();
-    WaitingVote::query()->insert(collect(range(1, GuestVoteSettings::MOST_WAITING))->map(fn (int $i): array => [
+it('keeps no more waiting votes on published posts than one voter may hold, a post hidden since taking no place', function () {
+    $author = User::factory()->create();
+    $posts = Post::factory()->published()->for($author)->count(GuestVoteSettings::MOST_WAITING + 1)->create();
+    $hidden = Post::factory()->hidden()->for($author)->create();
+    $vote = fn (Post $post): array => [
         'owner' => $this->guest->owner,
         'browser_hash' => $this->guest->browserHash,
-        'post_id' => 1_000_000 + $i,
+        'post_id' => $post->id,
         'target' => WaitingVote::TARGET_POST,
         'vote_type' => 'up',
         'created_at' => now(),
         'updated_at' => now(),
-    ])->all());
+    ];
+    WaitingVote::query()->insert([...$posts->take(GuestVoteSettings::MOST_WAITING - 1)->map($vote)->all(), $vote($hidden)]);
+    $last = $posts[GuestVoteSettings::MOST_WAITING - 1];
+    $over = $posts[GuestVoteSettings::MOST_WAITING];
 
-    expect(fn () => $this->cast->onPost($this->guest, $posts[0], VoteType::Up))->toThrow(CannotVoteException::class);
-    expect(WaitingVote::query()->where('post_id', $posts[0]->id)->exists())->toBeFalse();
+    expect($this->cast->onPost($this->guest, $last, VoteType::Up))->toBeTrue()
+        ->and(fn () => $this->cast->onPost($this->guest, $over, VoteType::Up))->toThrow(CannotVoteException::class)
+        ->and(WaitingVote::query()->where('post_id', $over->id)->exists())->toBeFalse();
 });

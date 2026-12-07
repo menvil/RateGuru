@@ -10,6 +10,7 @@ use App\Models\Post;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
 use App\Models\WaitingVote;
+use App\Queries\Votes\WaitingVotesQuery;
 use App\Support\AbuseGuards\ActionRateLimiter;
 use App\Support\AbuseGuards\RateLimitKey;
 use App\Support\Votes\GuestVoteSettings;
@@ -31,6 +32,7 @@ final class CastWaitingVoteAction
     public function __construct(
         private readonly ActionRateLimiter $rateLimiter,
         private readonly WaitingVoters $voters,
+        private readonly WaitingVotesQuery $waiting,
     ) {}
 
     /**
@@ -195,9 +197,10 @@ final class CastWaitingVoteAction
         ];
     }
 
+    /** Counted as the bar counts them: a vote on a post hidden since takes no place in the voter's limit. */
     private function waitingCount(WaitingVoter $voter): int
     {
-        return WaitingVote::query()->where('owner', $voter->owner)->count();
+        return $this->waiting->count($voter->owner);
     }
 
     private function hitLimit(WaitingVoter $voter): void

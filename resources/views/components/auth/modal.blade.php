@@ -65,8 +65,7 @@
         >
             {{-- The votes a guest has waiting, above the sign-in that counts them (docs/architecture/guest-votes.md). --}}
             @if (app(\App\Support\Votes\WaitingVoters::class)->waits(null))
-                {{-- Open already when the page comes back with the dialog open, after a refused sign-up or sign-in. --}}
-                <livewire:votes.waiting-votes-summary :open="$state->open" />
+                <livewire:votes.waiting-votes-summary />
             @endif
             <x-auth.panel
                 :mode="AuthModalMode::Login->value"

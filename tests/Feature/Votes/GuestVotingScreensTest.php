@@ -149,8 +149,6 @@ it('lists the waiting votes above the sign-in with the taste match', function ()
 
     Livewire::withCookie((string) config('games.visitor_cookie.name'), GUEST_SCREEN_TOKEN)
         ->test(WaitingVotesSummary::class)
-        ->assertDontSeeHtml('data-testid="waiting-votes-summary"')
-        ->dispatch('open-auth-modal', mode: 'login', trigger: 'waiting_votes')
         ->assertSee('Your 3 votes are waiting')
         ->assertSee('67%')
         ->assertSee('You agreed with most people on 2 of 3 votes.')

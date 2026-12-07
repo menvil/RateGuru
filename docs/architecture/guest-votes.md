@@ -24,7 +24,8 @@ the voter to sign in.
   again changes nothing, the other arrow takes the vote back; a second answer
   to a question replaces the first. The voting limit is the members' one, a
   guest's kept by their browser (`RateLimitKey::browserAction`), and one voter
-  keeps at most `GuestVoteSettings::MOST_WAITING` (200) waiting votes.
+  keeps at most `GuestVoteSettings::MOST_WAITING` (200) waiting votes on
+  posts still published.
 
 ## Whose it is
 
