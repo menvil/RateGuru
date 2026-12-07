@@ -1,0 +1,52 @@
+app/Actions/Votes/PurgeWaitingVotesAction.php
+  s_4b9dc6ab6b25d3::t_cef8663bbbfa0a 35,38-43,46-47
+app/Livewire/Posts/PostVoting.php
+  s_4b9dc6ab6b25d3::t_237cc80cfd83dc 23,231
+app/Exceptions/Votes/CannotVoteException.php
+  s_4b9dc6ab6b25d3::t_70fc6c368b09ca 64,70-73
+tests/Feature/Votes/CastWaitingVoteActionTest.php
+  s_4b9dc6ab6b25d3::t_7190f92cb79f91 52-54,122-142
+app/Filament/Pages/ProjectSettingsPage.php
+  s_4b9dc6ab6b25d3::t_cef8663bbbfa0a 342,347
+resources/views/filament/pages/project-settings/guest-votes.blade.php
+  s_4b9dc6ab6b25d3::t_cef8663bbbfa0a 52
+resources/views/livewire/votes/waiting-votes-bar.blade.php
+  s_4b9dc6ab6b25d3::t_cef8663bbbfa0a 97
+app/Exceptions/Rating/CannotVoteForRatingOptionException.php
+  s_4b9dc6ab6b25d3::t_70fc6c368b09ca 88,94-97
+app/Policies/PostPolicy.php
+  s_4b9dc6ab6b25d3::t_237cc80cfd83dc 8,86-95
+resources/js/modal.js
+  s_4b9dc6ab6b25d3::t_cef8663bbbfa0a 53-54,57,63,69,77-78,83
+app/Livewire/Voting/RatingVoting.php
+  s_4b9dc6ab6b25d3::t_70fc6c368b09ca 211,218-219
+  s_4b9dc6ab6b25d3::t_237cc80cfd83dc 27,253
+tests/Feature/Settings/GuestVoteSettingsPageTest.php
+  s_4b9dc6ab6b25d3::t_7190f92cb79f91 68-71
+tests/Feature/Votes/WaitingVotesSafetyTest.php
+  s_4b9dc6ab6b25d3::t_7190f92cb79f91 128-136
+app/Actions/Votes/CastWaitingVoteAction.php
+  s_4b9dc6ab6b25d3::t_70fc6c368b09ca 9,33-43,54-55,84-87,102,113-114,124,126,170-174,184,189,193,204-205,208,212-225
+app/Actions/Votes/CountWaitingVotesAction.php
+  s_4b9dc6ab6b25d3::t_cef8663bbbfa0a 92-93,95-97
+app/Support/Feed/PostCardViewerState.php
+  s_4b9dc6ab6b25d3::t_237cc80cfd83dc 13,58
+app/Actions/Votes/MoveWaitingVotesToAccountAction.php
+  s_4b9dc6ab6b25d3::t_cef8663bbbfa0a 5,9,21-22,30-37,56-58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "c5a3ee1a5d2633e572f383ec8dac6919a5823ebe",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
