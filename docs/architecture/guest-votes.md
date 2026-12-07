@@ -115,6 +115,14 @@ none.
 - The dialog opened from the bar or by itself is opened by
   `AuthTrigger::WaitingVotes`, "The votes waiting for an account", in the
   registration funnel's openers.
+- A game that sent a guest, or an unconfirmed account, on to a post or the
+  feed counts their waiting vote or answer as a member's (`CreditGameSiteActivityAction::waitingPostVoteChanged()`,
+  `waitingRatingAnswered()`): Voted on the post, Rated the post and Voted in the
+  feed, the flow's goal, and on the play's visit the milestone's worth and its
+  postback — the person did the same; whether the vote ever counts on the post
+  is the sign-up's to say, counted on its own. The feed's three votes are read
+  by when each was cast (`updated_at`): a vote taken over by an account waits
+  from then on, but was not cast then.
 - The registration funnel (Analytics → Site engagement) shows, beside its
   steps, the people who voted — on a post or a rating question — and the
   people who signed up having voted ("Voted", "Had voted").

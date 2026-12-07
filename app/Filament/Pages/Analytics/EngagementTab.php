@@ -409,7 +409,7 @@ final class EngagementTab implements AnalyticsTab
     }
 
     /**
-     * The posts opened most, of the period and the device alone: each with
+     * The posts opened most by the visits the filter admits: each with
      * its views, its viewers, the votes and voters, the comments, the share
      * of its viewers who voted or commented — "—" below the viewers a row
      * needs — and the accounts whose session opened it first; with the
@@ -421,18 +421,17 @@ final class EngagementTab implements AnalyticsTab
     private function content(AnalyticsFilter $filter, bool $kept): array
     {
         $period = $filter->period;
-        $note = 'Top posts by views · '.implode(' · ', array_filter([$period->isCustom() ? $period->range() : $period->label(), $filter->device?->label()]))
-            .($filter->narrowsSource() ? '. Post-level numbers cover all sources; the source and campaign filters apply to the cards and funnel above.' : '.');
+        $note = 'Top posts by views · '.implode(' · ', array_filter([$period->isCustom() ? $period->range() : $period->label(), $filter->device?->label()])).'.';
 
         if (! $kept) {
             return ['note' => $note, 'kept' => false, 'rows' => [], 'foot' => ''];
         }
 
         $minimum = (int) config('analytics.row_min_denominator');
-        $top = $this->content->topPosts($period, $filter->device, self::POSTS);
+        $top = $this->content->topPosts($filter, self::POSTS);
         $ids = array_column($top, 'postId');
-        $accounts = $this->content->firstPostAccounts($period, $filter->device, $ids);
-        $unattributed = $this->content->unattributedAccounts($period, $filter->device);
+        $accounts = $this->content->firstPostAccounts($filter, $ids);
+        $unattributed = $this->content->unattributedAccounts($filter);
         $posts = $this->content->posts($ids);
 
         $rows = array_map(function (array $row) use ($posts, $accounts, $minimum): array {

@@ -304,8 +304,9 @@ shown sends to a post without asking, of the people the versions that ask sent
 there); **Went on to the feed**, then
 **Voted in the feed** (three votes); **Went on to a page**; **Went on to the
 next game**. Each way on is of the people who completed. A vote or a rating
-counts when it comes within 30 minutes of leaving the game, and a vote needs an
-account. Only the flow's own way on counts, never the link to the feed at the
+counts when it comes within 30 minutes of leaving the game — a guest's vote
+waiting for an account too, while Settings → Guest votes is on, with the worth
+and the postback of a member's. Only the flow's own way on counts, never the link to the feed at the
 top of every screen. A guest who signs in on the way still counts with the
 guests, so a way on shown only to logged-in players also gets a row for
 anonymous visitors.
@@ -315,7 +316,8 @@ post** and **Voted on the post** follow the way from the post to an account,
 each a share of the row above it:
 
 * **Saw the sign-in form there** — the sign-in or sign-up dialog opened on
-  that post within 30 minutes of going on to it, usually on trying to vote. It
+  that post within 30 minutes of going on to it: on a vote, or for the votes
+  waiting for an account. It
   counts for the latest play of that browser that went on to that post within
   those 30 minutes; a dialog opened on the feed or on another post, and the
   sign-in and sign-up pages, count for none. It's counted whether or not

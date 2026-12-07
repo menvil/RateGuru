@@ -12,11 +12,13 @@ use App\Models\GameAttempt;
 use App\Models\GameEvent;
 use App\Models\GameRoundOption;
 use App\Models\Post;
+use App\Models\PostVote;
 use App\Models\ProjectSettings;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
 use App\Models\TrafficVisit;
 use App\Models\User;
+use App\Support\Votes\WaitingVoter;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
@@ -118,6 +120,109 @@ it('credits three votes in the feed after the game sent the visitor there', func
     }
 
     expect(GameAttempt::query()->sole()->goal_reached_at)->not->toBeNull();
+});
+
+it('credits a guest vote waiting for an account as a member vote, once, with the visit it is worth to', function () {
+    turnGuestVotesOn();
+    recordTraffic();
+    $post = playOnToPost($this->draft, $this->token, 'post_voted');
+    // The visit the play was made on, which the milestone is worth to.
+    $visit = TrafficVisit::factory()->create(['visitor_hash' => browserHashOf($this->token)]);
+    GameAttempt::query()->update(['traffic_visit_id' => $visit->id]);
+    $other = Post::factory()->published()->create();
+    $guest = fn (int $postId) => Livewire::withCookie((string) config('games.visitor_cookie.name'), $this->token)->test(PostVoting::class, ['postId' => $postId]);
+
+    // Another post, then the one the game sent the guest to — taken back, cast again.
+    $guest($other->id)->call('vote', 'up');
+
+    expect(GameEvent::query()->where('type', GameEventType::PostVoted)->exists())->toBeFalse();
+
+    $guest($post->id)->call('vote', 'up')->call('vote', 'down')->call('vote', 'up');
+
+    expect(GameEvent::query()->where('type', GameEventType::PostVoted)->sole()->audience)->toBe(GameAudience::Anonymous)
+        ->and(GameAttempt::query()->sole()->goal_reached_at)->not->toBeNull()
+        ->and($visit->fresh()->post_voted_at)->not->toBeNull()
+        // Waiting, never a vote on the post yet.
+        ->and(PostVote::query()->exists())->toBeFalse();
+});
+
+it('credits no guest vote cast 30 minutes after leaving the game', function () {
+    turnGuestVotesOn();
+    $post = playOnToPost($this->draft, $this->token, 'post_voted');
+
+    $this->travel(31)->minutes();
+    Livewire::withCookie((string) config('games.visitor_cookie.name'), $this->token)
+        ->test(PostVoting::class, ['postId' => $post->id])
+        ->call('vote', 'up');
+
+    expect(GameEvent::query()->where('type', GameEventType::PostVoted)->exists())->toBeFalse();
+});
+
+it('credits a guest answer waiting for an account to a rating group the post asked for', function () {
+    turnGuestVotesOn();
+    $post = playOnToPost($this->draft, $this->token, 'post_rated', ['ask_groups' => 'cuteness']);
+
+    Livewire::withCookie((string) config('games.visitor_cookie.name'), $this->token)
+        ->test(RatingVoting::class, ['post' => $post, 'groupKey' => 'cuteness'])
+        ->call('vote', $this->option->id);
+
+    expect(GameEvent::query()->where('type', GameEventType::PostRated)->sole()->audience)->toBe(GameAudience::Anonymous)
+        ->and(GameAttempt::query()->sole()->goal_reached_at)->not->toBeNull();
+});
+
+it('credits three guest votes waiting for an account in the feed after the game sent the guest there', function () {
+    turnGuestVotesOn();
+    $this->draft['flow']->forceFill(['goal' => 'feed_voted'])->save();
+    replaceFlowSteps($this->draft['flow'], [GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::Feed]);
+    liveGame($this->draft);
+    $guest = fn () => Livewire::withCookie((string) config('games.visitor_cookie.name'), $this->token);
+
+    $guest()->test(PlayGame::class, ['slug' => $this->draft['game']->slug])
+        ->call('init')->call('choose', 0)->call('next')->call('continue')
+        ->call('leave', 'step');
+
+    foreach (Post::factory()->published()->count(3)->create() as $index => $post) {
+        $guest()->test(PostVoting::class, ['postId' => $post->id])->call('vote', 'up');
+
+        expect(GameEvent::query()->where('type', GameEventType::FeedVoted)->count())->toBe($index === 2 ? 1 : 0);
+    }
+
+    expect(GameAttempt::query()->sole()->goal_reached_at)->not->toBeNull();
+});
+
+it('counts in the feed only the waiting votes cast after leaving the game, not those taken over by an account since', function () {
+    turnGuestVotesOn();
+    $this->draft['flow']->forceFill(['goal' => 'feed_voted'])->save();
+    replaceFlowSteps($this->draft['flow'], [GameFlowStepType::Game, GameFlowStepType::FullResult, GameFlowStepType::Feed]);
+    liveGame($this->draft);
+    $account = User::factory()->unverified()->create();
+    $guest = fn () => Livewire::withCookie((string) config('games.visitor_cookie.name'), $this->token);
+
+    $guest()->test(PlayGame::class, ['slug' => $this->draft['game']->slug])
+        ->call('init')->call('choose', 0)->call('next')->call('continue')
+        ->call('leave', 'step');
+    // Two votes cast before the game, waiting for the account from its sign-up a moment later.
+    foreach (Post::factory()->published()->count(2)->create() as $earlier) {
+        makeWaitingVote(WaitingVoter::ownerOfAccount($account->id), $earlier, ['user_id' => $account->id, 'created_at' => now()->addSecond(), 'updated_at' => now()->subMinutes(20)]);
+    }
+
+    $guest()->actingAs($account)->test(PostVoting::class, ['postId' => Post::factory()->published()->create()->id])->call('vote', 'up');
+
+    expect(GameEvent::query()->where('type', GameEventType::FeedVoted)->exists())->toBeFalse();
+});
+
+it('credits the guest play an unconfirmed account its browser played votes for while it waits, with the guests', function () {
+    turnGuestVotesOn();
+    $post = playOnToPost($this->draft, $this->token, 'post_voted');
+
+    Livewire::withCookie((string) config('games.visitor_cookie.name'), $this->token)->actingAs(User::factory()->unverified()->create())
+        ->test(PostVoting::class, ['postId' => $post->id])
+        ->call('vote', 'up');
+
+    // The play's audience, as for a guest who signs in on the way.
+    expect(GameEvent::query()->where('type', GameEventType::PostVoted)->sole()->audience)->toBe(GameAudience::Anonymous)
+        ->and(GameAttempt::query()->sole()->goal_reached_at)->not->toBeNull()
+        ->and(PostVote::query()->exists())->toBeFalse();
 });
 
 it('credits a sign-in form opened on the post the game sent the browser to, to the latest play that went there, once, with visits not recorded', function () {
