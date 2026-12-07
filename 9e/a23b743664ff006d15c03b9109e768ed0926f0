@@ -1,0 +1,9 @@
+tests/Unit/Enums/AuthTriggerTest.php
+  ai_agent 12,16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "9ea23b743664ff006d15c03b9109e768ed0926f0",
+  "prompts": {}
+}
