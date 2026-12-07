@@ -80,9 +80,7 @@ final class CountWaitingVotesAction
         }
 
         // A game that sent this person on credits each vote by when it was cast, now that an account stands behind it.
-        if ($counted !== []) {
-            $this->afterwards(fn () => $this->games->waitingVotesCounted($user, $counted));
-        }
+        $this->games->waitingVotesCounted($user, $counted);
 
         // A vote kept for a failure that may pass waits on, with any older one of the same post or question.
         $settled = $waiting->reject(fn (WaitingVote $vote): bool => isset($kept[$vote->post_id.'|'.$vote->target]));
@@ -102,7 +100,9 @@ final class CountWaitingVotesAction
             }
 
             if ($vote->isPostVote()) {
-                if ($vote->vote_type === null || ! $this->votes->castUnlessVoted($user, $post, $vote->vote_type)) {
+                $castAt = $vote->updated_at === null ? null : CarbonImmutable::instance($vote->updated_at);
+
+                if ($vote->vote_type === null || ! $this->votes->castUnlessVoted($user, $post, $vote->vote_type, $castAt)) {
                     return self::LET_GO;
                 }
             } else {
@@ -125,15 +125,5 @@ final class CountWaitingVotesAction
         $this->activity->quietly($user, UserActivity::Voted, (int) $post->id, null, CarbonImmutable::now());
 
         return self::COUNTED;
-    }
-
-    /** What follows a vote counted, never in its way. */
-    private function afterwards(callable $step): void
-    {
-        try {
-            $step();
-        } catch (Throwable $exception) {
-            report($exception);
-        }
     }
 }

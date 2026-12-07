@@ -125,8 +125,10 @@ none.
   flow's goal, and on the play's visit the milestone's worth and its postback,
   all marked at the counting. When a vote was cast is its `updated_at`: a vote
   taken over by an account waits from then on (`created_at`), but was not cast
-  then; and the play is found by the browser the vote was cast in, so an
-  address confirmed on another device still credits it.
+  then. The post vote it becomes is dated then too, so a member's later votes
+  in the feed never count it as cast after the game. Each vote goes to the
+  latest play before it, and the play is found by the browser the vote was
+  cast in, so an address confirmed on another device still credits it.
 - The registration funnel (Analytics → Site engagement) shows, beside its
   steps, the people who voted — on a post or a rating question — and the
   people who signed up having voted ("Voted", "Had voted").

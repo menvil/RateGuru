@@ -17,6 +17,7 @@ use App\Support\Games\Flow\FlowStepDraft;
 use App\Support\Games\Play\GameVisitor;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * What a visitor does on the site after a game sent them there, credited to
@@ -63,8 +64,7 @@ final class CreditGameSiteActivityAction
                 $this->credit($locked, $visitor, GameEventType::PostVoted, GameMilestone::PostVoted);
             }
 
-            if ($locked->onward_kind === GameOnwardKind::Feed
-                && PostVote::query()->where('user_id', $user->id)->where('created_at', '>=', $locked->onward_at)->count() >= self::FEED_VOTES) {
+            if ($locked->onward_kind === GameOnwardKind::Feed && $this->feedVotes($user, $locked, CarbonImmutable::now()) >= self::FEED_VOTES) {
                 $this->credit($locked, $visitor, GameEventType::FeedVoted, GameMilestone::FeedVoted);
             }
         });
@@ -97,46 +97,19 @@ final class CreditGameSiteActivityAction
      * when it was cast, to the play that sent this person on within the 30
      * minutes before — now that an account stands behind it. When it was cast
      * is its `updated_at`: a vote taken over by an account waits from then on
-     * (`created_at`), but was not cast then.
+     * (`created_at`), but was not cast then; the post vote it became is dated
+     * then too. One that fails is reported and keeps none of the others back.
      *
      * @param  list<WaitingVote>  $counted  the votes and answers that became the account's, the latest of each
      */
     public function waitingVotesCounted(User $user, array $counted): void
     {
         foreach ($counted as $vote) {
-            $castAt = $vote->updated_at === null ? null : CarbonImmutable::instance($vote->updated_at);
-            $attempt = $castAt === null ? null : $this->sender($user, $vote->browser_hash, $castAt);
-
-            if ($attempt === null) {
-                continue;
+            try {
+                $this->waitingVoteCounted($user, $vote);
+            } catch (Throwable $exception) {
+                report($exception);
             }
-
-            DB::transaction(function () use ($user, $vote, $attempt, $counted): void {
-                $locked = GameAttempt::query()->whereKey($attempt->id)->lockForUpdate()->first();
-
-                if ($locked === null) {
-                    return;
-                }
-
-                $visitor = $this->visitorOf($locked, $user);
-                $sentHere = $locked->onward_kind === GameOnwardKind::Post && (int) $locked->onward_post_id === (int) $vote->post_id;
-
-                if ($vote->isPostVote()) {
-                    if ($sentHere) {
-                        $this->credit($locked, $visitor, GameEventType::PostVoted, GameMilestone::PostVoted);
-                    }
-
-                    if ($locked->onward_kind === GameOnwardKind::Feed && $this->feedVotes($user, $locked, $counted) >= self::FEED_VOTES) {
-                        $this->credit($locked, $visitor, GameEventType::FeedVoted, GameMilestone::FeedVoted);
-                    }
-
-                    return;
-                }
-
-                if ($sentHere && $vote->rating_group_id !== null && $this->asks($locked, (int) $vote->rating_group_id)) {
-                    $this->credit($locked, $visitor, GameEventType::PostRated, GameMilestone::PostRated);
-                }
-            });
         }
     }
 
@@ -176,6 +149,43 @@ final class CreditGameSiteActivityAction
         });
     }
 
+    private function waitingVoteCounted(User $user, WaitingVote $vote): void
+    {
+        $castAt = $vote->updated_at === null ? null : CarbonImmutable::instance($vote->updated_at);
+        $attempt = $castAt === null ? null : $this->sender($user, $vote->browser_hash, $castAt);
+
+        if ($castAt === null || $attempt === null) {
+            return;
+        }
+
+        DB::transaction(function () use ($user, $vote, $attempt, $castAt): void {
+            $locked = GameAttempt::query()->whereKey($attempt->id)->lockForUpdate()->first();
+
+            if ($locked === null) {
+                return;
+            }
+
+            $visitor = $this->visitorOf($locked, $user);
+            $sentHere = $locked->onward_kind === GameOnwardKind::Post && (int) $locked->onward_post_id === (int) $vote->post_id;
+
+            if ($vote->isPostVote()) {
+                if ($sentHere) {
+                    $this->credit($locked, $visitor, GameEventType::PostVoted, GameMilestone::PostVoted);
+                }
+
+                if ($locked->onward_kind === GameOnwardKind::Feed && $this->feedVotes($user, $locked, $castAt) >= self::FEED_VOTES) {
+                    $this->credit($locked, $visitor, GameEventType::FeedVoted, GameMilestone::FeedVoted);
+                }
+
+                return;
+            }
+
+            if ($sentHere && $vote->rating_group_id !== null && $this->asks($locked, (int) $vote->rating_group_id)) {
+                $this->credit($locked, $visitor, GameEventType::PostRated, GameMilestone::PostRated);
+            }
+        });
+    }
+
     /**
      * The play that sent this visitor onto the site within the window before the moment given — now, unless a
      * vote that waited says when it was cast: theirs, or their browser's before they signed in.
@@ -196,37 +206,16 @@ final class CreditGameSiteActivityAction
     }
 
     /**
-     * The posts voted on within the window after the play sent this person to the feed: as a member, and among
-     * the votes that waited, by when each was cast — the post vote one became a moment ago was not cast then.
-     *
-     * @param  list<WaitingVote>  $counted
+     * The posts voted on since the play sent this person to the feed, up to the moment given: a vote's own
+     * moment, as a member's vote was counted when it was cast. A vote that waited is dated when it was cast.
      */
-    private function feedVotes(User $user, GameAttempt $attempt, array $counted): int
+    private function feedVotes(User $user, GameAttempt $attempt, CarbonImmutable $at): int
     {
-        $from = $attempt->onward_at;
-
-        if ($from === null) {
-            return 0;
-        }
-
-        $until = $from->addMinutes(self::WINDOW_MINUTES);
-        $waited = array_values(array_filter($counted, fn (WaitingVote $vote): bool => $vote->isPostVote()));
-        $posts = PostVote::query()
+        return $attempt->onward_at === null ? 0 : PostVote::query()
             ->where('user_id', $user->id)
-            ->where('created_at', '>=', $from)
-            ->where('created_at', '<=', $until)
-            ->whereNotIn('post_id', array_map(fn (WaitingVote $vote): int => (int) $vote->post_id, $waited))
-            ->pluck('post_id')
-            ->map(fn ($id): int => (int) $id)
-            ->all();
-
-        foreach ($waited as $vote) {
-            if ($vote->updated_at !== null && $vote->updated_at->betweenIncluded($from, $until)) {
-                $posts[] = (int) $vote->post_id;
-            }
-        }
-
-        return count(array_unique($posts));
+            ->where('created_at', '>=', $attempt->onward_at)
+            ->where('created_at', '<=', $at)
+            ->count();
     }
 
     /** The id of the rating group of this key, when a step of the play's version that sends to a post asks it; null otherwise. */
