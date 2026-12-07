@@ -1,0 +1,34 @@
+app/Queries/Analytics/AnalyticsContentQuery.php
+  s_4b9dc6ab6b25d3::t_1967faeea155bd 39,115-116,124,126,128,182,193,201,204,224,242-243,246,249,260,310-311,315,337-339,343,345,349-350,356-364
+app/Filament/Pages/Analytics/EngagementTab.php
+  s_4b9dc6ab6b25d3::t_1967faeea155bd 412,424,431,433-434
+tests/Feature/Analytics/AnalyticsEngagementTabTest.php
+  s_4b9dc6ab6b25d3::t_76f25035d8ca35 302,328-331
+tests/Feature/Queries/AnalyticsContentQueryTest.php
+  s_4b9dc6ab6b25d3::t_b3eb517b8b0ed0 15,58,60-61,72,80-87,119-126,190,194-197
+  s_4b9dc6ab6b25d3::t_7b5fd8192a3a56 138,199-200
+docs/admin/analytics.md
+  s_4b9dc6ab6b25d3::t_2104d0be26e366 100,162-163
+tests/Feature/Analytics/AnalyticsCellsTest.php
+  s_4b9dc6ab6b25d3::t_1967faeea155bd 295,300,373-374,383-384
+  s_4b9dc6ab6b25d3::t_97c46faed80caa 22
+docs/architecture/analytics.md
+  s_4b9dc6ab6b25d3::t_542aebeacbf329 324-325,385-386
+  s_4b9dc6ab6b25d3::t_2104d0be26e366 631
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "88bcdf42597d8767539ec6ab353f867d80c8780d",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
