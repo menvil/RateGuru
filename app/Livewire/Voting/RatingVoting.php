@@ -5,19 +5,23 @@ namespace App\Livewire\Voting;
 use App\Actions\Analytics\RecordUserActivityAction;
 use App\Actions\Games\CreditGameSiteActivityAction;
 use App\Actions\Rating\VoteRatingOptionAction;
+use App\Actions\Votes\CastWaitingVoteAction;
 use App\Enums\AuthTrigger;
 use App\Enums\UserActivity;
 use App\Exceptions\Rating\CannotVoteForRatingOptionException;
 use App\Livewire\Concerns\CreditsGameSiteActivity;
 use App\Livewire\Concerns\OpensAuthModal;
+use App\Livewire\Votes\WaitingVotesBar;
 use App\Models\Post;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
 use App\Models\RatingVote;
+use App\Queries\Votes\WaitingVotesQuery;
 use App\Support\Games\Play\GameVisitorResolver;
 use App\Support\Observability\GuestVoteAttemptLog;
 use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Rating\RatingVoteDistribution;
+use App\Support\Votes\WaitingVoters;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\On;
@@ -44,6 +48,9 @@ class RatingVoting extends Component
     public array $preloadedDistribution = [];
 
     public ?int $preloadedSelectedOptionId = null;
+
+    /** Whether the answer preloaded is one waiting for an account (docs/architecture/guest-votes.md). */
+    public bool $preloadedWaiting = false;
 
     /**
      * The group as the list that drew this card loaded it, active options
@@ -78,10 +85,26 @@ class RatingVoting extends Component
         RatingConfigurationManager $configuration,
         VoteRatingOptionAction $voteRatingOption,
         GuestVoteAttemptLog $guestVoteAttempts,
+        WaitingVoters $voters,
+        CastWaitingVoteAction $castWaiting,
     ): void {
         $this->error = '';
 
         $user = auth()->user();
+
+        if ($voters->waits($user)) {
+            if ($user === null) {
+                $guestVoteAttempts->record('rating', [
+                    'post_id' => $this->post?->id,
+                    'rating_group' => $this->groupKey,
+                    'rating_option_id' => $optionId,
+                ]);
+            }
+
+            $this->answerAndWait($optionId, $configuration, $voters, $castWaiting);
+
+            return;
+        }
 
         if ($user === null) {
             $guestVoteAttempts->record('rating', [
@@ -154,6 +177,53 @@ class RatingVoting extends Component
     }
 
     /**
+     * A guest's answer, or an unconfirmed account's, while guest votes are on: it waits for the account, shown
+     * as the viewer's beside the answers so far, never among them (docs/architecture/guest-votes.md).
+     */
+    private function answerAndWait(int $optionId, RatingConfigurationManager $configuration, WaitingVoters $voters, CastWaitingVoteAction $cast): void
+    {
+        if ($this->post === null || ! $this->post->canReceiveRatingVotes()) {
+            $this->error = __('ui.post.unavailable');
+
+            return;
+        }
+
+        $option = $this->activeOption($configuration, $optionId);
+
+        if ($option === null) {
+            $this->error = __('ui.voting.option_unavailable');
+
+            return;
+        }
+
+        $voter = $voters->casting(auth()->user());
+
+        if ($voter === null) {
+            return;
+        }
+
+        // Whether the question had an answer waiting already: a changed answer is no new vote.
+        $postId = (int) $this->post->id;
+        $answered = array_key_exists($postId.':'.$option->rating_group_id, app(WaitingVotesQuery::class)->ratingAnswers($voter->owner, [$postId]));
+
+        try {
+            $cast->onRating($voter, $this->post, $option);
+        } catch (CannotVoteForRatingOptionException $e) {
+            $this->error = $e->getMessage();
+
+            return;
+        }
+
+        if (! $answered) {
+            app(RecordUserActivityAction::class)->waitingVoteQuietly($postId, $voter->browserHash, CarbonImmutable::now());
+        }
+
+        $this->hasPreloadedState = false;
+        $this->dispatch($this->votedEventName, postId: $this->post->id, groupKey: $this->groupKey);
+        $this->dispatch(WaitingVotesBar::CAST);
+    }
+
+    /**
      * The option asked for, while it is still one of this group's active
      * options; archived counts as inactive whatever its flag says, as
      * VoteRatingOptionAction counts it.
@@ -168,13 +238,17 @@ class RatingVoting extends Component
     public function render(
         RatingConfigurationManager $configuration,
         RatingVoteDistribution $voteDistribution,
+        WaitingVoters $voters,
+        WaitingVotesQuery $waitingVotes,
     ): View {
         $group = $this->drawnGroup?->key === $this->groupKey
             ? $this->drawnGroup
             : $configuration->activeGroupByKey($this->groupKey);
         $selectedOptionId = $this->hasPreloadedState ? $this->preloadedSelectedOptionId : null;
+        $waiting = $this->hasPreloadedState && $this->preloadedWaiting;
         $user = auth()->user();
-        $canVote = $this->post !== null && ($user === null || $user->can('vote', $this->post));
+        $waits = $voters->waits($user);
+        $canVote = $this->post !== null && ($user === null || $user->can('vote', $this->post) || ($waits && (int) $this->post->user_id !== (int) $user->id));
         // Ownership must be derived from the post itself: since the vote
         // policy also fails for restricted lifecycle states, "! $canVote"
         // no longer implies "own post".
@@ -186,7 +260,12 @@ class RatingVoting extends Component
             ? []
             : $voteDistribution->forPostAndGroup($this->post, $group));
 
-        if (! $this->hasPreloadedState && $group !== null && $this->post !== null && auth()->check()) {
+        $waiter = $waits && ! $this->hasPreloadedState && $group !== null && $this->post !== null ? $voters->current($user) : null;
+
+        if ($waiter !== null) {
+            $selectedOptionId = $waitingVotes->ratingAnswers($waiter->owner, [(int) $this->post->id])[$this->post->id.':'.$group->id] ?? null;
+            $waiting = $selectedOptionId !== null;
+        } elseif (! $waits && ! $this->hasPreloadedState && $group !== null && $this->post !== null && auth()->check()) {
             $selectedOptionId = RatingVote::query()
                 ->where('user_id', auth()->id())
                 ->where('post_id', $this->post->id)
@@ -200,6 +279,8 @@ class RatingVoting extends Component
             'isOwnPost' => $isOwnPost,
             'selectedOptionId' => $selectedOptionId,
             'votingDisabled' => ! $canVote,
+            // The viewer's answer waits for an account: shown as theirs, never among the counts.
+            'waiting' => $waiting,
         ]);
     }
 }

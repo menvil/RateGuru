@@ -44,7 +44,7 @@
     data-auth-modal-mode="{{ $state->mode->value }}"
     data-testid="auth-modal-root"
 >
-    <x-ui.modal state="open" size="md" trap-focus close-on-escape fit-viewport data-testid="auth-modal">
+    <x-ui.modal state="open" size="md" trap-focus close-on-escape fit-viewport sheet-on-phones data-testid="auth-modal">
         <x-slot:title>
             @foreach (AuthModalMode::cases() as $mode)
                 <span
@@ -63,6 +63,10 @@
             data-testid="auth-modal-sign-in-panel"
             @style(['display: none' => $state->mode === AuthModalMode::ForgotPassword])
         >
+            {{-- The votes a guest has waiting, above the sign-in that counts them (docs/architecture/guest-votes.md). --}}
+            @if (app(\App\Support\Votes\WaitingVoters::class)->waits(null))
+                <livewire:votes.waiting-votes-summary />
+            @endif
             <x-auth.panel
                 :mode="AuthModalMode::Login->value"
                 :surface="AuthSurfaceContext::MODAL"

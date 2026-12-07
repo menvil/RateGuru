@@ -544,11 +544,23 @@
             </div>
         </div>
 
+        {{-- The votes waiting for an account, counted at the bottom of the page (docs/architecture/guest-votes.md);
+             a game's own page has its own steps instead. --}}
+        @if (! $focused && app(\App\Support\Votes\WaitingVoters::class)->waits(auth()->user()))
+            <livewire:votes.waiting-votes-bar />
+        @endif
+
         @if ($cookieNoticeDue)
             <x-cookie-notice />
         @endif
 
         {{-- Global toast notifications --}}
+        @php
+            $leftToasts = array_values(array_filter(
+                [session('toast'), session(\App\Support\Votes\CountWaitingVotesOnSignIn::TOAST)],
+                fn ($toast) => is_array($toast) && filled($toast['message'] ?? null),
+            ));
+        @endphp
         <div
             x-data="{ toasts: [] }"
             x-on:toast.window="
@@ -556,9 +568,9 @@
                 toasts.push(toast);
                 setTimeout(() => toasts = toasts.filter(t => t.id !== toast.id), $event.detail.duration ?? 5000);
             "
-            @if (is_array(session('toast')) && filled(session('toast.message')))
-                {{-- A message the previous request left for this page. --}}
-                x-init="$nextTick(() => $dispatch('toast', {{ \Illuminate\Support\Js::from(session('toast')) }}))"
+            @if ($leftToasts !== [])
+                {{-- The messages the previous request left for this page: its own, and what became of the votes that waited for the account. --}}
+                x-init="$nextTick(() => {{ \Illuminate\Support\Js::from($leftToasts) }}.forEach((toast) => $dispatch('toast', toast)))"
             @endif
             class="pointer-events-none fixed inset-x-0 bottom-4 z-[70] flex flex-col items-center gap-2 px-4"
             data-testid="toast-container"
