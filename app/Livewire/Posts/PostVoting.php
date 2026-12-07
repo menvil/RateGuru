@@ -4,6 +4,7 @@ namespace App\Livewire\Posts;
 
 use App\Actions\Analytics\RecordUserActivityAction;
 use App\Actions\Games\CreditGameSiteActivityAction;
+use App\Actions\Votes\CastWaitingVoteAction;
 use App\Actions\Votes\VotePostAction;
 use App\Enums\AuthTrigger;
 use App\Enums\UserActivity;
@@ -11,9 +12,12 @@ use App\Enums\VoteType;
 use App\Exceptions\Votes\CannotVoteException;
 use App\Livewire\Concerns\CreditsGameSiteActivity;
 use App\Livewire\Concerns\OpensAuthModal;
+use App\Livewire\Votes\WaitingVotesBar;
 use App\Models\Post;
+use App\Queries\Votes\WaitingVotesQuery;
 use App\Support\Games\Play\GameVisitorResolver;
 use App\Support\Observability\GuestVoteAttemptLog;
+use App\Support\Votes\WaitingVoters;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
@@ -51,6 +55,10 @@ final class PostVoting extends Component
     #[Locked]
     public bool $preloadedCanVote = false;
 
+    /** Whether the viewer's vote preloaded is one waiting for an account (docs/architecture/guest-votes.md). */
+    #[Locked]
+    public bool $preloadedWaiting = false;
+
     public function getPostProperty(): ?Post
     {
         return Post::query()
@@ -58,8 +66,13 @@ final class PostVoting extends Component
             ->find($this->postId);
     }
 
-    public function vote(string $type, VotePostAction $votePostAction, GuestVoteAttemptLog $guestVoteAttempts): void
-    {
+    public function vote(
+        string $type,
+        VotePostAction $votePostAction,
+        GuestVoteAttemptLog $guestVoteAttempts,
+        WaitingVoters $voters,
+        CastWaitingVoteAction $castWaiting,
+    ): void {
         $this->error = '';
         // From here on the post as it is: a refusal below — the post gone, a vote
         // no longer allowed — is drawn beside the buttons it now has.
@@ -72,6 +85,16 @@ final class PostVoting extends Component
         }
 
         $user = auth()->user();
+
+        if ($voters->waits($user)) {
+            if ($user === null) {
+                $guestVoteAttempts->record('post', ['post_id' => $this->postId, 'vote' => $voteType->value]);
+            }
+
+            $this->voteAndWait($voteType, $voters, $castWaiting);
+
+            return;
+        }
 
         if ($user === null) {
             $guestVoteAttempts->record('post', ['post_id' => $this->postId, 'vote' => $voteType->value]);
@@ -133,6 +156,45 @@ final class PostVoting extends Component
         $this->dispatch('post-voted', postId: $this->postId);
     }
 
+    /**
+     * A guest's vote, or an unconfirmed account's, while guest votes are on: it waits for the account, shown as
+     * the viewer's, never in the post's counts (docs/architecture/guest-votes.md). The same arrow again changes
+     * nothing, as for a member; the other takes the vote back.
+     */
+    private function voteAndWait(VoteType $type, WaitingVoters $voters, CastWaitingVoteAction $cast): void
+    {
+        $post = $this->post;
+
+        if ($post === null) {
+            $this->error = __('ui.post.unavailable');
+
+            return;
+        }
+
+        $voter = $voters->casting(auth()->user());
+
+        if ($voter === null || $this->waitingVoteFor($voter->owner) === $type) {
+            return;
+        }
+
+        try {
+            $waits = $cast->onPost($voter, $post, $type);
+        } catch (CannotVoteException $e) {
+            $this->error = $e->getMessage();
+            $this->dispatch('post-vote-error', postId: $this->postId, message: $this->error);
+
+            return;
+        }
+
+        // A new vote, not one taken back, counts on the browser's visit as a member's does.
+        if ($waits) {
+            app(RecordUserActivityAction::class)->waitingVoteQuietly($this->postId, $voter->browserHash, CarbonImmutable::now());
+        }
+
+        $this->dispatch('post-voted', postId: $this->postId);
+        $this->dispatch(WaitingVotesBar::CAST);
+    }
+
     #[On('post-voted')]
     public function refreshAfterPostVote(int $postId): void
     {
@@ -142,25 +204,36 @@ final class PostVoting extends Component
         }
     }
 
-    public function render(): View
+    public function render(WaitingVoters $voters): View
     {
+        $markWaiting = $voters->settings()->markWaiting;
+
         if ($this->hasPreloadedState) {
-            return $this->voting(true, $this->preloadedUpvotes, $this->preloadedDownvotes, $this->preloadedVote, $this->preloadedCanVote);
+            return $this->voting(true, $this->preloadedUpvotes, $this->preloadedDownvotes, $this->preloadedVote, $this->preloadedCanVote, $this->preloadedWaiting, $markWaiting);
         }
 
         $post = $this->post;
         $user = auth()->user();
+        $waits = $voters->waits($user);
+        $waiter = $waits ? $voters->current($user) : null;
+        $vote = match (true) {
+            $post === null => null,
+            $waits => $waiter === null ? null : $this->waitingVoteFor($waiter->owner)?->value,
+            default => $this->currentVoteFor($post)?->value,
+        };
 
         return $this->voting(
             $post !== null,
             (int) $post?->upvotes_count,
             (int) $post?->downvotes_count,
-            $post !== null ? $this->currentVoteFor($post)?->value : null,
-            $post !== null && ($user === null || $user->can('vote', $post)),
+            $vote,
+            $post !== null && ($user === null || $user->can('vote', $post) || ($waits && (int) $post->user_id !== (int) $user->id)),
+            $waits && $vote !== null,
+            $markWaiting,
         );
     }
 
-    private function voting(bool $available, int $upvotes, int $downvotes, ?string $currentVote, bool $canVote): View
+    private function voting(bool $available, int $upvotes, int $downvotes, ?string $currentVote, bool $canVote, bool $waiting = false, bool $markWaiting = true): View
     {
         return view('livewire.posts.post-voting', [
             'available' => $available,
@@ -171,7 +244,18 @@ final class PostVoting extends Component
             'downActive' => $currentVote === VoteType::Down->value,
             'votingDisabled' => ! $canVote,
             'score' => $upvotes - $downvotes,
+            // The viewer's vote waits for an account: drawn as theirs, never in the counts.
+            'waiting' => $waiting,
+            'markWaiting' => $markWaiting,
         ]);
+    }
+
+    /** The viewer's vote on this post waiting for an account, under their owner key. */
+    private function waitingVoteFor(string $owner): ?VoteType
+    {
+        $vote = app(WaitingVotesQuery::class)->postVotes($owner, [$this->postId])[$this->postId] ?? null;
+
+        return $vote === null ? null : VoteType::tryFrom($vote);
     }
 
     private function currentVoteFor(Post $post): ?VoteType

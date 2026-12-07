@@ -7,8 +7,8 @@
     "Forgot your password?" is a page or a state of the dialog.
 
     The email was typed on the screen's first step: the form carries the one
-    the screen holds, shows what was wrong with it — the credentials, or too
-    many tries — and starts at the password. Its marker field names it as
+    the screen holds, shows what was wrong — the credentials, or too many
+    tries — under the password, and starts at it. Its marker field names it as
     the login, so a failed one comes back on that step.
 --}}
 @use('App\Enums\AuthModalMode')
@@ -43,7 +43,6 @@
     {{-- The email typed on the first step, as the account's username: a real field a password manager saves the
          password under, out of sight and out of reach — the screen shows the email above the step. --}}
     <input type="email" name="email" value="{{ $active ? old('email') : '' }}" x-bind:value="email" autocomplete="username" class="sr-only" tabindex="-1" aria-hidden="true" readonly data-testid="{{ $testId }}-email">
-    <x-input-error :messages="$active ? $bag->get('email') : []" class="mb-4" data-testid="{{ $testId }}-email-error" />
 
     <div>
         <x-input-label :for="$idPrefix.'-password'" :value="__('auth.fields.password')" />
@@ -57,6 +56,9 @@
             required
             autocomplete="current-password"
         />
+        {{-- What was wrong — the credentials, or too many tries, both said of the email the screen shows — under
+             the field the person types again, where every form of the site says what is wrong with a field. --}}
+        <x-input-error :messages="$active ? $bag->get('email') : []" class="mt-2" data-testid="{{ $testId }}-email-error" />
         <x-input-error :messages="$active ? $bag->get('password') : []" class="mt-2" />
     </div>
 

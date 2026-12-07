@@ -86,6 +86,22 @@ final class RecordUserActivityAction
         }
     }
 
+    /**
+     * A vote that waits for an account (docs/architecture/guest-votes.md) — a guest's, or an unconfirmed
+     * account's — on the visit of the browser it was cast from, counted as a member's is, so the visit shows what
+     * its visitor did. No day of an account: there is none yet, and when the account counts the vote
+     * (CountWaitingVotesAction) its day is recorded without counting the vote on a visit again. In a transaction of
+     * its own; a failure is reported, never in the way of the vote.
+     */
+    public function waitingVoteQuietly(?int $postId, string $browserHash, CarbonImmutable $at): void
+    {
+        try {
+            DB::transaction(fn () => $this->countOnVisit(UserActivity::Voted, $postId, $browserHash, $at));
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+    }
+
     private function recordDay(User $user, UserActivity $activity, CarbonImmutable $at): void
     {
         $day = ActivityDay::of($at);

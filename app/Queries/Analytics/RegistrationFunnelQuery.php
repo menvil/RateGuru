@@ -40,10 +40,14 @@ final class RegistrationFunnelQuery implements RawSqlPersistenceBoundary
             ->whereIn('visitor_key', $people)
             ->groupBy('visitor_key')
             ->select('visitor_key')
-            ->selectRaw(implode(', ', array_map(
-                fn (string $flag): string => "MAX(CASE WHEN {$flag} THEN 1 ELSE 0 END) AS {$flag}",
-                ['auth_opened', 'register_form', 'signup_submitted', 'social_started', 'signed_up', 'account', 'activated', 'post_viewed'],
-            )), []);
+            ->selectRaw(implode(', ', [
+                ...array_map(
+                    fn (string $flag): string => "MAX(CASE WHEN {$flag} THEN 1 ELSE 0 END) AS {$flag}",
+                    ['auth_opened', 'register_form', 'signup_submitted', 'social_started', 'signed_up', 'account', 'activated', 'post_viewed'],
+                ),
+                // A vote on any visit: a guest's waiting for an account counts as a member's does (docs/architecture/guest-votes.md).
+                'MAX(CASE WHEN votes > 0 THEN 1 ELSE 0 END) AS voted',
+            ]), []);
 
         $steps = [
             'opened' => 'auth_opened = 1',
@@ -57,7 +61,7 @@ final class RegistrationFunnelQuery implements RawSqlPersistenceBoundary
         $steps['activated'] = $steps['confirmed'].' AND activated = 1';
         $main = ['landed' => '1 = 1', ...array_intersect_key($steps, array_flip(RegistrationFunnel::MAIN_STEPS))];
 
-        $sums = ['COUNT(*) AS landed', 'SUM(CASE WHEN signed_up = 1 THEN 1 ELSE 0 END) AS signed_up_any'];
+        $sums = ['COUNT(*) AS landed', 'SUM(CASE WHEN signed_up = 1 THEN 1 ELSE 0 END) AS signed_up_any', 'SUM(CASE WHEN voted = 1 THEN 1 ELSE 0 END) AS voted'];
 
         foreach ($steps as $step => $condition) {
             $sums[] = "SUM(CASE WHEN {$condition} THEN 1 ELSE 0 END) AS {$step}";
@@ -67,6 +71,8 @@ final class RegistrationFunnelQuery implements RawSqlPersistenceBoundary
             $sums[] = "SUM(CASE WHEN ({$condition}) AND post_viewed = 1 THEN 1 ELSE 0 END) AS viewed_{$step}";
         }
 
+        $sums[] = "SUM(CASE WHEN ({$steps['signed_up']}) AND voted = 1 THEN 1 ELSE 0 END) AS signed_up_voted";
+
         $row = (array) AnalyticsVisit::query()->fromSub($persons, 'persons')->selectRaw(implode(', ', $sums), [])->toBase()->first();
 
         return new RegistrationFunnel(
@@ -75,6 +81,8 @@ final class RegistrationFunnelQuery implements RawSqlPersistenceBoundary
             (int) ($row['signed_up_any'] ?? 0),
             $this->triggers($filter, $people),
             $this->refusals($filter, $people),
+            voted: (int) ($row['voted'] ?? 0),
+            signedUpVoted: (int) ($row['signed_up_voted'] ?? 0),
         );
     }
 

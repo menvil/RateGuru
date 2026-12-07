@@ -4,6 +4,7 @@ namespace App\Actions\Auth;
 
 use App\Models\Concerns\LocksActorForWrite;
 use App\Models\User;
+use App\Models\WaitingVote;
 use App\Support\Auth\SessionGeneration;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Verified;
@@ -84,6 +85,8 @@ final class ResetPasswordAction
 
                     if ($confirmed && $neverProved && ! $resetByHolder) {
                         $this->revokeUnprovenIdentities->execute($locked, Str::lower(trim((string) $locked->email)));
+                        // Nor are the votes its creator left waiting: the confirmation that follows would count them.
+                        WaitingVote::query()->where('user_id', $locked->id)->delete();
                     }
 
                     $locked->forceFill([

@@ -463,8 +463,8 @@ it('reads the tab in a bounded number of queries, however many sources, posts an
 /** Visitors through the registration steps, for the funnel card: four new ones and a member, one landed on the post given. */
 function registrationVisitors(int $postId): void
 {
-    analyticsVisit('ann', ['landing_key' => 'feed', 'auth_opened_at' => '2026-11-15 10:01:00', 'auth_trigger' => 'header_signup', 'register_form_at' => '2026-11-15 10:01:00', 'signup_submitted_at' => '2026-11-15 10:02:00', 'signup_at' => '2026-11-15 10:02:00', 'account_at' => '2026-11-15 11:00:00']);
-    analyticsVisit('bob', ['landing_key' => 'posts.show', 'landing_post_id' => $postId, 'auth_opened_at' => '2026-11-15 10:01:00', 'auth_trigger' => 'vote', 'register_form_at' => '2026-11-15 10:01:00', 'signup_submitted_at' => '2026-11-15 10:02:00', 'signup_refused_at' => '2026-11-15 10:02:00', 'signup_refusals' => 1]);
+    analyticsVisit('ann', ['landing_key' => 'feed', 'votes' => 1, 'auth_opened_at' => '2026-11-15 10:01:00', 'auth_trigger' => 'header_signup', 'register_form_at' => '2026-11-15 10:01:00', 'signup_submitted_at' => '2026-11-15 10:02:00', 'signup_at' => '2026-11-15 10:02:00', 'account_at' => '2026-11-15 11:00:00']);
+    analyticsVisit('bob', ['landing_key' => 'posts.show', 'landing_post_id' => $postId, 'votes' => 2, 'auth_opened_at' => '2026-11-15 10:01:00', 'auth_trigger' => 'vote', 'register_form_at' => '2026-11-15 10:01:00', 'signup_submitted_at' => '2026-11-15 10:02:00', 'signup_refused_at' => '2026-11-15 10:02:00', 'signup_refusals' => 1]);
     analyticsVisit('cat', ['landing_key' => 'feed', 'auth_opened_at' => '2026-11-15 10:01:00', 'auth_trigger' => 'header_login', 'social_started_at' => '2026-11-15 10:01:30', 'social_provider' => 'google', 'signup_at' => '2026-11-15 10:02:00', 'account_at' => '2026-11-15 10:02:00']);
     analyticsVisit('dan', ['landing_key' => 'feed']);
     analyticsVisit('eve', ['landing_key' => 'feed', 'known' => true, 'known_reason' => 'browser']);
@@ -479,6 +479,7 @@ it('shows the registration funnel of the new visitors: each step among the peopl
 
     expect(collect($card['steps'])->map(fn (array $step): array => [$step['name'], $step['count'], $step['sub']])->all())->toBe([
         ['Landed', '4', false],
+        ['Voted on a post', '2', true],
         ['Opened sign-in or sign-up', '3', false],
         ['A vote on a post', '1', true],
         ['Log in in the header', '1', true],
@@ -488,6 +489,7 @@ it('shows the registration funnel of the new visitors: each step among the peopl
         ['Sent the email form', '2', true],
         ['Went on to Google or Facebook', '1', true],
         ['Signed up', '2', false],
+        ['Had voted on a post', '1', true],
         ['Confirmed the account', '2', false],
         ['Activated', '0', false],
     ])
@@ -516,8 +518,8 @@ it('names each figure of the registration funnel for a screen reader, the legend
     $html = Livewire::withQueryParams(['tab' => 'engagement', 'period' => '7d'])->test(GrowthAnalyticsPage::class)->call('load')->html();
     $card = substr($html, (int) strpos($html, 'data-testid="analytics-registration-funnel"'));
 
-    expect(substr_count($card, '<span class="rg-admin-sr-only">Of the step before: </span>'))->toBe(12)
-        ->and(substr_count($card, '<span class="rg-admin-sr-only">Of landed: </span>'))->toBe(12);
+    expect(substr_count($card, '<span class="rg-admin-sr-only">Of the step before: </span>'))->toBe(14)
+        ->and(substr_count($card, '<span class="rg-admin-sr-only">Of landed: </span>'))->toBe(14);
 });
 
 it('says the registration funnel waits for Analytics’ own rows', function () {

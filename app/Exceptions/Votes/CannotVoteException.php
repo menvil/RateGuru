@@ -61,6 +61,12 @@ final class CannotVoteException extends DomainException
         return new self(__('ui.voting.cannot_vote_own_post'), self::REASON_OWN_POST);
     }
 
+    /** As many votes wait for an account as one guest or account may keep (GuestVoteSettings::MOST_WAITING). */
+    public static function becauseTooManyWaiting(): self
+    {
+        return new self(__('ui.voting.errors.too_many_waiting'), self::REASON_RATE_LIMITED);
+    }
+
     public static function becauseRateLimited(string $message, ?int $retryAfterSeconds = null): self
     {
         return new self($message, self::REASON_RATE_LIMITED, $retryAfterSeconds);
