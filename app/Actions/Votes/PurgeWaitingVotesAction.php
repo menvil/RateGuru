@@ -32,13 +32,19 @@ final class PurgeWaitingVotesAction
     {
         $deleted = 0;
 
-        do {
+        $expired = function () use ($whose, $before) {
             $query = WaitingVote::query()->where('created_at', '<', $before);
             $whose($query);
-            $ids = $query->orderBy('id')->limit(self::CHUNK)->pluck('id')->all();
+
+            return $query;
+        };
+
+        do {
+            $ids = $expired()->orderBy('id')->limit(self::CHUNK)->pluck('id')->all();
 
             if ($ids !== []) {
-                $deleted += WaitingVote::query()->whereKey($ids)->delete();
+                // Asked again as it is deleted: a guest's vote taken over by an account since it was read waits on.
+                $deleted += $expired()->whereKey($ids)->delete();
             }
         } while (count($ids) === self::CHUNK);
 

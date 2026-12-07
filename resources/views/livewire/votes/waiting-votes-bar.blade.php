@@ -94,7 +94,7 @@
             </div>
 
             @if ($confirming)
-                <x-ui.modal state="confirm" size="sm" trap-focus close-on-escape :title="__('ui.waiting_votes.confirm_title')" data-testid="waiting-votes-confirm">
+                <x-ui.modal state="confirm" size="sm" trap-focus autofocus close-on-escape :title="__('ui.waiting_votes.confirm_title')" data-testid="waiting-votes-confirm">
                     <p class="leading-relaxed">{{ trans_choice('ui.waiting_votes.confirm_text', $count, ['count' => $count, 'email' => $email]) }}</p>
 
                     <x-slot:footer>

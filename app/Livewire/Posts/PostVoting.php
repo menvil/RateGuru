@@ -20,6 +20,7 @@ use App\Support\Observability\GuestVoteAttemptLog;
 use App\Support\Votes\WaitingVoters;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -227,7 +228,7 @@ final class PostVoting extends Component
             (int) $post?->upvotes_count,
             (int) $post?->downvotes_count,
             $vote,
-            $post !== null && ($user === null || $user->can('vote', $post) || ($waits && (int) $post->user_id !== (int) $user->id)),
+            $post !== null && ($waits ? Gate::allows('voteWhileWaiting', $post) : ($user === null || $user->can('vote', $post))),
             $waits && $vote !== null,
             $markWaiting,
         );

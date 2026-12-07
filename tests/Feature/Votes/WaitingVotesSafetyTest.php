@@ -125,7 +125,15 @@ it('leaves a vote to wait when a failure that may pass stops it from counting', 
     $failing = false;
 
     expect([$counted->counted, $counted->skipped])->toBe([0, 0])
-        ->and($vote->fresh())->not->toBeNull();
+        ->and($vote->fresh())->not->toBeNull()
+        ->and(PostVote::query()->exists())->toBeFalse();
+
+    $retried = app(CountWaitingVotesAction::class)->handle($member);
+
+    expect([$retried->counted, $retried->skipped])->toBe([1, 0])
+        ->and(PostVote::query()->where('user_id', $member->id)->sole()->post_id)->toBe($post->id)
+        ->and($post->fresh()->upvotes_count)->toBe(1)
+        ->and(WaitingVote::query()->exists())->toBeFalse();
 });
 
 it('limits a guest votes by their network too, so a browser dropping its cookie meets a limit', function () {

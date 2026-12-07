@@ -339,11 +339,12 @@ final class ProjectSettingsPage extends Page
         }
 
         $rules['data.guest_votes.open_window'] = ['required', 'in:'.implode(',', array_keys(self::GUEST_VOTE_WINDOWS))];
-        $rules['data.guest_votes.open_after'] = ['nullable', 'string', 'max:100', function (string $attribute, mixed $value, \Closure $fail): void {
+        $rules['data.guest_votes.open_after'] = ['required_if:data.guest_votes.open_window,'.GuestVoteSettings::OPEN_AFTER_VOTES, 'nullable', 'string', 'max:100', function (string $attribute, mixed $value, \Closure $fail): void {
             if (($this->data['guest_votes']['open_window'] ?? null) === GuestVoteSettings::OPEN_AFTER_VOTES && GuestVoteSettings::openings($value) === []) {
                 $fail('Enter the numbers of waiting votes the dialog opens at, as 3, 10: whole numbers from 1 to '.GuestVoteSettings::HIGHEST_OPENING.'.');
             }
         }];
+        $messages['data.guest_votes.open_after.required_if'] = 'Enter the numbers of waiting votes the dialog opens at, as 3, 10: whole numbers from 1 to '.GuestVoteSettings::HIGHEST_OPENING.'.';
         $rules['data.guest_votes.keep_days'] = ['required', 'integer', 'between:1,'.GuestVoteSettings::LONGEST_KEEP_DAYS];
         $messages['data.guest_votes.keep_days.required'] = 'Enter a whole number from 1 to '.GuestVoteSettings::LONGEST_KEEP_DAYS.'.';
         $messages['data.guest_votes.keep_days.integer'] = 'Enter a whole number from 1 to '.GuestVoteSettings::LONGEST_KEEP_DAYS.'.';

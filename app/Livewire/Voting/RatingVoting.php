@@ -24,6 +24,7 @@ use App\Support\Rating\RatingVoteDistribution;
 use App\Support\Votes\WaitingVoters;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -204,19 +205,18 @@ class RatingVoting extends Component
             return;
         }
 
-        // Whether the question had an answer waiting already: a changed answer is no new vote.
         $postId = (int) $this->post->id;
-        $answered = array_key_exists($postId.':'.$option->rating_group_id, app(WaitingVotesQuery::class)->ratingAnswers($voter->owner, [$postId]));
 
         try {
-            $cast->onRating($voter, $this->post, $option);
+            $answer = $cast->onRating($voter, $this->post, $option);
         } catch (CannotVoteForRatingOptionException $e) {
             $this->error = $e->getMessage();
 
             return;
         }
 
-        if (! $answered) {
+        // A new answer, not one changed, counts on the browser's visit as a member's does.
+        if ($answer === CastWaitingVoteAction::ANSWER_NEW) {
             app(RecordUserActivityAction::class)->waitingVoteQuietly($postId, $voter->browserHash, CarbonImmutable::now());
         }
 
@@ -250,7 +250,7 @@ class RatingVoting extends Component
         $waiting = $this->hasPreloadedState && $this->preloadedWaiting;
         $user = auth()->user();
         $waits = $voters->waits($user);
-        $canVote = $this->post !== null && ($user === null || $user->can('vote', $this->post) || ($waits && (int) $this->post->user_id !== (int) $user->id));
+        $canVote = $this->post !== null && ($waits ? Gate::allows('voteWhileWaiting', $this->post) : ($user === null || $user->can('vote', $this->post)));
         // Ownership must be derived from the post itself: since the vote
         // policy also fails for restricted lifecycle states, "! $canVote"
         // no longer implies "own post".

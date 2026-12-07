@@ -65,6 +65,11 @@ it('refuses no numbers to open at while the dialog opens after some votes, and k
         ->assertHasErrors(['data.guest_votes.open_after']);
 
     Livewire::test(ProjectSettingsPage::class, ['tab' => 'guest_votes'])
+        ->set('data.guest_votes.open_after', '')
+        ->dispatch('save-project-settings')
+        ->assertHasErrors(['data.guest_votes.open_after' => 'required_if']);
+
+    Livewire::test(ProjectSettingsPage::class, ['tab' => 'guest_votes'])
         ->set('data.guest_votes.open_window', GuestVoteSettings::OPEN_ON_TAP)
         ->set('data.guest_votes.open_after', '')
         ->dispatch('save-project-settings')

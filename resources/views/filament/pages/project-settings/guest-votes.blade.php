@@ -49,7 +49,7 @@
             :max="\App\Support\Votes\GuestVoteSettings::LONGEST_KEEP_DAYS"
             unit="days"
             :range="'1–'.\App\Support\Votes\GuestVoteSettings::LONGEST_KEEP_DAYS"
-            hint="Then they are deleted, never counted. An account’s waiting votes stay until it confirms its email, or goes."
+            hint="Then they are deleted, never counted. An account’s waiting votes wait for it to confirm its email: eight days at most, as long as an account that never confirms is kept."
             :error="$errors->first('data.guest_votes.keep_days') ?: null"
             wire:model="data.guest_votes.keep_days"
         />

@@ -50,20 +50,23 @@ window.rgSheetSwipe = function (panel, close) {
     const sheet = window.matchMedia('(max-width: 639px), (max-height: 499px)');
     let start = null;
     let moved = 0;
+    // The one finger or pointer pulling the sheet: a second one touching meanwhile moves nothing.
+    let pointer = null;
 
     panel.addEventListener('pointerdown', (event) => {
-        if (! sheet.matches || event.button !== 0 || ! event.target.closest('[data-modal-grab]') || event.target.closest('button, a, input, select, textarea')) {
+        if (start !== null || ! sheet.matches || event.button !== 0 || ! event.target.closest('[data-modal-grab]') || event.target.closest('button, a, input, select, textarea')) {
             return;
         }
 
         start = event.clientY;
         moved = 0;
+        pointer = event.pointerId;
         panel.style.transition = 'none';
         panel.setPointerCapture?.(event.pointerId);
     });
 
     panel.addEventListener('pointermove', (event) => {
-        if (start === null) {
+        if (start === null || event.pointerId !== pointer) {
             return;
         }
 
@@ -71,12 +74,13 @@ window.rgSheetSwipe = function (panel, close) {
         panel.style.transform = `translateY(${moved}px)`;
     });
 
-    const release = () => {
-        if (start === null) {
+    const release = (event) => {
+        if (start === null || event.pointerId !== pointer) {
             return;
         }
 
         start = null;
+        pointer = null;
         panel.style.transition = '';
         panel.style.transform = '';
 
