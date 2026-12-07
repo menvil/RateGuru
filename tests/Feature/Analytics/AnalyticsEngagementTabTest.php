@@ -299,7 +299,7 @@ it('says when there is only one source to compare', function () {
     expect(analyticsEngagement()['compare']['answer'])->toBe('Only Reddit brought visitors in these days, so there is nothing to compare it with yet.');
 });
 
-it('lists the posts opened most of the period and the device, whatever source is chosen, a deleted post removed', function () {
+it('lists the posts opened most by the visits the filters admit, a source chosen narrowing them, a deleted post removed', function () {
     $glacier = Post::factory()->published()->create(['title' => 'Glacier Blue Water']);
     $foggy = Post::factory()->published()->create(['title' => 'Foggy Hilltop Town']);
     $gone = Post::factory()->published()->create(['title' => 'Coral Reef Dive']);
@@ -325,9 +325,10 @@ it('lists the posts opened most of the period and the device, whatever source is
         ->and(array_column($content['rows'], 'url'))->toBe([route('posts.show', $glacier->id), route('posts.show', $foggy->id), null, null])
         ->and($content['rows'][0]['engagementTitle'])->toBe('4 of 30')
         ->and($content['note'])->toBe('Top posts by views · Last 30 days.')
-        // The source chosen narrows the tiles and the funnel, never the posts.
-        ->and($reddit['rows'])->toBe($content['rows'])
-        ->and($reddit['note'])->toBe('Top posts by views · Last 30 days. Post-level numbers cover all sources; the source and campaign filters apply to the cards and funnel above.');
+        // The source chosen narrows the posts as it narrows the tiles and the funnel: its visits' posts alone.
+        ->and(array_column($reddit['rows'], 'id'))->toBe([$glacier->id])
+        ->and($reddit['rows'][0])->toBe($content['rows'][0])
+        ->and($reddit['note'])->toBe('Top posts by views · Last 30 days.');
 
     // Nobody of the device: one state, no table.
     Livewire::withQueryParams(['tab' => 'engagement', 'device' => 'desktop'])->test(GrowthAnalyticsPage::class)->call('load')
