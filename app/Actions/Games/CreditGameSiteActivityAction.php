@@ -115,8 +115,9 @@ final class CreditGameSiteActivityAction
                 $this->credit($locked, $visitor, GameEventType::PostVoted, GameMilestone::PostVoted);
             }
 
+            // When each vote was cast: taken over by an account, a vote waits from then on (`created_at`) but keeps its moment.
             if ($locked->onward_kind === GameOnwardKind::Feed
-                && $votes()->where('created_at', '>=', $locked->onward_at)->count() >= self::FEED_VOTES) {
+                && $votes()->where('updated_at', '>=', $locked->onward_at)->count() >= self::FEED_VOTES) {
                 $this->credit($locked, $visitor, GameEventType::FeedVoted, GameMilestone::FeedVoted);
             }
         });
