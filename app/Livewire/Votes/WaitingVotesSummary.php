@@ -13,14 +13,23 @@ use Livewire\Component;
 /**
  * The votes a guest has waiting, at the top of the sign-in dialog
  * (docs/architecture/guest-votes.md): the latest of them, how often they agree
- * with most voters, and how long this device keeps them. Read again whenever a
- * vote starts waiting or is taken back, so the dialog shows them as they are
- * when it opens. Nothing while none waits.
+ * with most voters, and how long this device keeps them. Read once the
+ * dialog opens — the dialog is on every page, hidden — and again whenever a
+ * vote starts waiting or is taken back. Nothing while none waits.
  */
 final class WaitingVotesSummary extends Component
 {
     /** The latest votes listed; the rest are counted. */
     private const LISTED = 3;
+
+    /** Whether the dialog has opened on this page — or the page came with it open: until then, nothing is read. */
+    public bool $open = false;
+
+    #[On('open-auth-modal')]
+    public function opened(): void
+    {
+        $this->open = true;
+    }
 
     #[On(WaitingVotesBar::CAST)]
     public function refresh(): void
@@ -30,6 +39,10 @@ final class WaitingVotesSummary extends Component
 
     public function render(WaitingVoters $voters, WaitingVotesQuery $waiting, PostImagePresenter $images): View
     {
+        if (! $this->open) {
+            return view('livewire.votes.waiting-votes-summary', ['count' => 0]);
+        }
+
         $voter = $voters->current(auth()->user());
         $count = $voter === null ? 0 : $waiting->count($voter->owner);
 

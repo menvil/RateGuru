@@ -5,6 +5,7 @@ namespace App\Support\Votes;
 use App\Models\User;
 use App\Support\Games\Play\GameVisitorResolver;
 use App\Support\Settings\ProjectSettingsManager;
+use Illuminate\Http\Request;
 
 /**
  * Who votes on this request and has their vote wait, while Settings → Guest
@@ -17,6 +18,7 @@ final class WaitingVoters
     public function __construct(
         private readonly ProjectSettingsManager $settings,
         private readonly GameVisitorResolver $visitors,
+        private readonly Request $request,
     ) {}
 
     public function enabled(): bool
@@ -70,12 +72,16 @@ final class WaitingVoters
 
         $browser = $this->visitors->ensureBrowserHash();
 
-        return $viewer === null ? WaitingVoter::guest($browser) : WaitingVoter::account($viewer, $browser);
+        return $viewer === null ? WaitingVoter::guest($browser, $this->request->ip()) : WaitingVoter::account($viewer, $browser);
     }
 
-    /** Whether an account's votes would wait: it may vote, all but its address confirmed. */
+    /**
+     * Whether an account's votes would wait: it may vote, all but its address confirmed — never confirmed at all.
+     * A member who changed their address and has not confirmed the new one keeps the votes they cast, and votes
+     * again once it is confirmed, as before.
+     */
     public static function accountWaits(User $user): bool
     {
-        return ($user->status?->canVote() ?? false) && ! $user->hasConfirmedIdentity();
+        return ($user->status?->canVote() ?? false) && ! $user->hasConfirmedIdentity() && $user->email_first_verified_at === null;
     }
 }

@@ -6,6 +6,7 @@ use App\Actions\Votes\CountWaitingVotesAction;
 use App\Actions\Votes\MoveWaitingVotesToAccountAction;
 use App\Models\User;
 use App\Support\Games\Play\GameVisitorResolver;
+use Illuminate\Auth\AuthManager;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Events\Verified;
@@ -27,6 +28,7 @@ final class CountWaitingVotesOnSignIn
 
     public function __construct(
         private readonly Request $request,
+        private readonly AuthManager $auth,
         private readonly GameVisitorResolver $visitors,
         private readonly CountWaitingVotesAction $count,
         private readonly MoveWaitingVotesToAccountAction $move,
@@ -42,9 +44,9 @@ final class CountWaitingVotesOnSignIn
 
         try {
             // The browser counts only on its own sign-in: a link confirming an address may be opened anywhere.
-            $browser = $event instanceof Verified && $this->request->user()?->getAuthIdentifier() !== $user->getAuthIdentifier()
-                ? null
-                : $this->visitors->browserHash();
+            $signedIn = $this->auth->guard()->id();
+            $theirs = $signedIn !== null && (string) $signedIn === (string) $user->getAuthIdentifier();
+            $browser = $event instanceof Verified && ! $theirs ? null : $this->visitors->browserHash();
 
             if (! $user->canVote()) {
                 if ($browser !== null && WaitingVoters::accountWaits($user)) {
@@ -56,7 +58,8 @@ final class CountWaitingVotesOnSignIn
 
             $message = $this->count->handle($user, $browser)->message();
 
-            if ($message !== null && $this->request->hasSession()) {
+            // Told on the next page of whoever signed in or confirmed: never an administrator who confirmed someone else.
+            if ($message !== null && ($theirs || ! $event instanceof Verified) && $this->request->hasSession()) {
                 $this->request->session()->flash(self::TOAST, ['message' => $message, 'duration' => 7000]);
             }
         } catch (Throwable $exception) {

@@ -23,11 +23,20 @@ use Throwable;
  * signed in from. Each becomes a post vote or a rating answer as the member's
  * own would — unless the member has one there already, which stays, or it is
  * no longer possible: their own post, a post gone, an option retired. Every
- * one of them is deleted then, counted or not; one that fails is reported and
- * never stops the others, nor the sign-in that counts them.
+ * one of them is deleted then, counted or not — but for one a failure that
+ * may pass stopped, which is reported and left to wait; it never stops the
+ * others, nor the sign-in that counts them.
  */
 final class CountWaitingVotesAction
 {
+    private const string COUNTED = 'counted';
+
+    /** No longer possible, or the member's own vote is there: deleted. */
+    private const string LET_GO = 'let_go';
+
+    /** A failure that may pass: left to wait. */
+    private const string KEPT = 'kept';
+
     public function __construct(
         private readonly VotePostAction $votes,
         private readonly VoteRatingOptionAction $answers,
@@ -60,30 +69,36 @@ final class CountWaitingVotesAction
             ->sortBy('id');
 
         $counted = 0;
+        $kept = [];
 
-        foreach ($latest as $vote) {
-            if ($this->count($user, $vote, $browserHash)) {
-                $counted++;
-            }
+        foreach ($latest as $key => $vote) {
+            match ($this->count($user, $vote, $browserHash)) {
+                self::COUNTED => $counted++,
+                self::KEPT => $kept[$key] = true,
+                default => null,
+            };
         }
 
-        WaitingVote::query()->whereKey($waiting->modelKeys())->delete();
+        // A vote kept for a failure that may pass waits on, with any older one of the same post or question.
+        $settled = $waiting->reject(fn (WaitingVote $vote): bool => isset($kept[$vote->post_id.'|'.$vote->target]));
+        WaitingVote::query()->whereKey($settled->modelKeys())->delete();
 
-        return new WaitingVotesCounted($counted, $latest->count() - $counted);
+        return new WaitingVotesCounted($counted, $latest->count() - $counted - count($kept));
     }
 
-    private function count(User $user, WaitingVote $vote, ?string $browserHash): bool
+    /** @return self::COUNTED|self::LET_GO|self::KEPT */
+    private function count(User $user, WaitingVote $vote, ?string $browserHash): string
     {
         $post = Post::query()->find($vote->post_id);
 
         if ($post === null) {
-            return false;
+            return self::LET_GO;
         }
 
         try {
             if ($vote->isPostVote()) {
                 if ($vote->vote_type === null || ! $this->votes->castUnlessVoted($user, $post, $vote->vote_type)) {
-                    return false;
+                    return self::LET_GO;
                 }
 
                 $this->afterwards(fn () => $this->games->postVoteChanged($user, (int) $post->id, $browserHash));
@@ -91,24 +106,25 @@ final class CountWaitingVotesAction
                 $option = RatingOption::query()->with('group')->find($vote->rating_option_id);
 
                 if ($option === null || ! $this->answers->answerUnlessAnswered($user, $post, $option)) {
-                    return false;
+                    return self::LET_GO;
                 }
 
                 $groupKey = (string) $option->group?->key;
                 $this->afterwards(fn () => $this->games->ratingAnswered($user, (int) $post->id, $groupKey, $browserHash));
             }
         } catch (CannotVoteException|CannotVoteForRatingOptionException) {
-            return false;
+            return self::LET_GO;
         } catch (Throwable $exception) {
+            // A deadlock or a lost connection says nothing of the vote: it waits for the next sign-in, or its days.
             report($exception);
 
-            return false;
+            return self::KEPT;
         }
 
         // The member's day; the vote counted on its visit already, when it started to wait.
         $this->activity->quietly($user, UserActivity::Voted, (int) $post->id, null, CarbonImmutable::now());
 
-        return true;
+        return self::COUNTED;
     }
 
     /** What follows a vote counted, never in its way. */

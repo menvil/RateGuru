@@ -38,6 +38,11 @@ none.
   the browser when it has none — anywhere on the site, not only in a game.
 - An account's are kept under `u:` and its id, with `user_id` set.
 - The person is told "saved on this device": the votes are the browser's.
+- Besides the browser's own limit, a guest's votes meet a generous limit for
+  their network (`rate_limits.guest_vote_network`), so a script that drops
+  its cookie to start afresh still meets one.
+- The bar, the dialog and the taste match count only votes on posts still
+  published.
 
 ## Counting them
 
@@ -60,7 +65,20 @@ none.
   post gone and a retired option are let go too. Every waiting vote is deleted
   once counted or let go.
 - What fails for one vote is reported and never stops the others, nor the
-  sign-in that counts them.
+  sign-in that counts them; a failure that may pass — a deadlock, a lost
+  connection — leaves the vote waiting for the next sign-in.
+- **Linking Google or Facebook** to an unconfirmed account, which needs the
+  provider to prove its address, counts its waiting votes then
+  (`LinkSocialAccountAction`).
+- **An account taken back** by the owner of its address — a provider that
+  proves it (`ClaimAccountWithVerifiedEmailAction`) or a password reset by
+  someone not signed in to it (`ResetPasswordAction`) — has the votes waiting
+  for it deleted first: whoever registered the address cast them.
+- Only an account that never confirmed an address waits. A member who changed
+  their address and has not confirmed the new one keeps their votes as they
+  are, and cannot vote until they confirm it, as before.
+- The message about what came of the votes is shown to the person who signed
+  in or confirmed: never to an administrator who confirmed someone's address.
 
 ## The bar and the dialog
 
@@ -98,6 +116,8 @@ none.
 
 `votes:purge-waiting` (daily) deletes a guest's waiting votes after the days
 Settings keeps them (7 by default, 1 to 30), and an account's a day after an
-account that never confirmed would have gone itself. The purge of an
+account that never confirmed would have gone itself — counted from when they
+began to wait for the account, so a guest's votes taken over at sign-up wait
+the account's whole week. The purge of an
 unconfirmed account, and the anonymisation of an account, delete its waiting
 votes explicitly (`docs/architecture/user-lifecycle.md`).

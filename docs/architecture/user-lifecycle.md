@@ -126,7 +126,9 @@ provider that confirms the address (`ClaimAccountWithVerifiedEmailAction`) or
 by following a password-reset link (`ResetPasswordAction`): either confirms
 the address, and — for an account registered with a password that never
 confirmed one — revokes every identity that cannot prove it
-(`RevokeUnprovenSignInIdentitiesAction`).
+(`RevokeUnprovenSignInIdentitiesAction`) and deletes the votes left waiting
+for the account (`docs/architecture/guest-votes.md`): its creator cast them,
+and the confirmation would count them as the owner's.
 
 A week after signing up (`UnconfirmedAccountsQuery::GRACE_DAYS`) an account
 still unconfirmed is removed by the daily `users:purge-unconfirmed`

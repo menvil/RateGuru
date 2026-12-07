@@ -3,6 +3,7 @@
 namespace App\Actions\Auth;
 
 use App\Actions\Traffic\ConfirmAccountAttributionAction;
+use App\Actions\Votes\CountWaitingVotesAction;
 use App\Data\Auth\SocialIdentity;
 use App\Exceptions\Auth\SocialAuthenticationException;
 use App\Models\Concerns\LocksActorForWrite;
@@ -138,11 +139,25 @@ final class LinkSocialAccountAction
             && $identity->email === Str::lower(trim((string) $account->email));
     }
 
-    /** A provider linked confirms a new account, as signing up through it does. Reported, never thrown. */
+    /**
+     * A provider linked confirms a new account, as signing up through it does: its attribution, and the votes
+     * that waited for it count now (docs/architecture/guest-votes.md). Reported, never thrown.
+     */
     private function confirmNewAccount(User $user): void
     {
         try {
             app(ConfirmAccountAttributionAction::class)->handle((int) $user->id, CarbonImmutable::now());
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+
+        try {
+            // Read again: whether it signs in with a provider is asked once per instance, before this link.
+            $confirmed = User::query()->find($user->id);
+
+            if ($confirmed instanceof User) {
+                app(CountWaitingVotesAction::class)->handle($confirmed);
+            }
         } catch (Throwable $exception) {
             report($exception);
         }

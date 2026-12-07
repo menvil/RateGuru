@@ -12,6 +12,7 @@ use App\Models\RatingOption;
 use App\Models\TrafficVisit;
 use App\Models\User;
 use App\Models\WaitingVote;
+use App\Support\Auth\AuthSurfaceContext;
 use App\Support\Votes\WaitingVoter;
 use Livewire\Livewire;
 
@@ -148,11 +149,40 @@ it('lists the waiting votes above the sign-in with the taste match', function ()
 
     Livewire::withCookie((string) config('games.visitor_cookie.name'), GUEST_SCREEN_TOKEN)
         ->test(WaitingVotesSummary::class)
+        ->assertDontSeeHtml('data-testid="waiting-votes-summary"')
+        ->dispatch('open-auth-modal', mode: 'login', trigger: 'waiting_votes')
         ->assertSee('Your 3 votes are waiting')
         ->assertSee('67%')
         ->assertSee('You agreed with most people on 2 of 3 votes.')
         ->assertSee('Golden hour')
         ->assertSee('Kept on this device for 7 days.');
+});
+
+it('keeps the waiting votes above a sign-up the dialog comes back with, refused', function () {
+    $browser = asGuestOnScreen();
+    makeWaitingVote(WaitingVoter::ownerOfBrowser($browser), Post::factory()->published()->create(['title' => 'Golden hour']));
+
+    $this->withCookie((string) config('games.visitor_cookie.name'), GUEST_SCREEN_TOKEN)
+        ->from('/')
+        ->post('/register', [
+            AuthSurfaceContext::SURFACE_FIELD => AuthSurfaceContext::MODAL,
+            AuthSurfaceContext::MODE_FIELD => 'register',
+            AuthSurfaceContext::RETURN_FIELD => '/',
+            'name' => 'Sam',
+            'email' => 'sam@example.com',
+            'password' => 'short',
+            'password_confirmation' => 'short',
+            'age_terms' => '1',
+        ])
+        ->assertRedirect('/');
+
+    $this->withCookie((string) config('games.visitor_cookie.name'), GUEST_SCREEN_TOKEN)
+        ->get('/')
+        ->assertOk()
+        ->assertSee('data-auth-modal-open="true"', false)
+        ->assertSee('data-testid="waiting-votes-summary"', false)
+        ->assertSee('Your vote is waiting')
+        ->assertSee('Golden hour');
 });
 
 it('says nothing above the sign-in while no vote waits', function () {

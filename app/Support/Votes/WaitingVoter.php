@@ -15,11 +15,13 @@ final readonly class WaitingVoter
         public string $owner,
         public string $browserHash,
         public ?User $user,
+        // The address a guest votes from, for the limit on a network as well as on a browser; null when unknown.
+        public ?string $ip = null,
     ) {}
 
-    public static function guest(string $browserHash): self
+    public static function guest(string $browserHash, ?string $ip = null): self
     {
-        return new self(self::ownerOfBrowser($browserHash), $browserHash, null);
+        return new self(self::ownerOfBrowser($browserHash), $browserHash, null, $ip);
     }
 
     /** An account's waiting votes, cast in the browser of this hash ('' when it has no visitor cookie). */

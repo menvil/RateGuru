@@ -7,6 +7,7 @@ use App\Models\Post;
 use App\Models\WaitingVote;
 use App\Queries\Rating\RatingVoteCountsQuery;
 use App\Support\Votes\TasteMatch;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -60,9 +61,10 @@ final class WaitingVotesQuery
             ->all();
     }
 
+    /** The owner's waiting votes on posts still published: one on a post hidden or removed since is not shown. */
     public function count(string $owner): int
     {
-        return WaitingVote::query()->where('owner', $owner)->count();
+        return $this->onPublished(WaitingVote::query()->where('owner', $owner))->count();
     }
 
     /**
@@ -72,8 +74,7 @@ final class WaitingVotesQuery
      */
     public function latest(string $owner, int $limit): Collection
     {
-        return WaitingVote::query()
-            ->where('owner', $owner)
+        return $this->onPublished(WaitingVote::query()->where('owner', $owner))
             ->with('post.imageAsset.variants')
             ->orderByDesc('updated_at')
             ->orderByDesc('id')
@@ -93,7 +94,7 @@ final class WaitingVotesQuery
             return new TasteMatch(0, 0);
         }
 
-        $posts = Post::query()->whereKey($votes->pluck('post_id')->unique()->values()->all())
+        $posts = Post::query()->published()->whereKey($votes->pluck('post_id')->unique()->values()->all())
             ->get(['id', 'upvotes_count', 'downvotes_count'])
             ->keyBy('id');
         $answers = $votes->reject(fn (WaitingVote $vote): bool => $vote->isPostVote());
@@ -128,6 +129,15 @@ final class WaitingVotesQuery
         }
 
         return TasteMatch::of($entries);
+    }
+
+    /**
+     * @param  Builder<WaitingVote>  $query
+     * @return Builder<WaitingVote>
+     */
+    private function onPublished(Builder $query): Builder
+    {
+        return $query->whereIn('post_id', Post::query()->published()->select('id'));
     }
 
     /**

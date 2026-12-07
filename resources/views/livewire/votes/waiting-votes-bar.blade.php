@@ -28,11 +28,22 @@
                     const bottom = parseFloat(getComputedStyle(bar).bottom) || 0;
                     document.documentElement.style.setProperty('--rg-toast-bottom', Math.ceil(bottom + bar.offsetHeight + 8) + 'px');
                 },
+                start() {
+                    this.onResize = () => this.measure();
+                    window.addEventListener('resize', this.onResize);
+                    if (window.ResizeObserver && this.$refs.bar) {
+                        this.observer = new ResizeObserver(() => this.room());
+                        this.observer.observe(this.$refs.bar);
+                    }
+                    this.measure();
+                },
                 destroy() {
+                    window.removeEventListener('resize', this.onResize);
+                    this.observer?.disconnect();
                     document.documentElement.style.removeProperty('--rg-toast-bottom');
                 },
             }"
-            x-init="measure(); window.addEventListener('resize', () => measure()); if (window.ResizeObserver && $refs.bar) { new ResizeObserver(() => room()).observe($refs.bar) }"
+            x-init="start()"
             x-on:rg-cookie-notice-closed.window="lift = 0; $nextTick(() => room())"
         >
             <div

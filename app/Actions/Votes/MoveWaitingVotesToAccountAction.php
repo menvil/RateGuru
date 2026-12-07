@@ -41,7 +41,8 @@ final class MoveWaitingVotesToAccountAction
                 }
 
                 $theirs?->delete();
-                $vote->update(['owner' => $account, 'user_id' => $user->id]);
+                // Waiting for the account from now: an account is kept a week from its sign-up, and so are its votes.
+                $vote->forceFill(['owner' => $account, 'user_id' => $user->id, 'created_at' => now()])->save();
                 $moved++;
             }
 

@@ -24,6 +24,7 @@ use App\Support\Rating\RatingVoteDistribution;
 use App\Support\Votes\WaitingVoters;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -50,6 +51,7 @@ class RatingVoting extends Component
     public ?int $preloadedSelectedOptionId = null;
 
     /** Whether the answer preloaded is one waiting for an account (docs/architecture/guest-votes.md). */
+    #[Locked]
     public bool $preloadedWaiting = false;
 
     /**

@@ -208,5 +208,15 @@ final class CastWaitingVoteAction
             decaySeconds: (int) config('rate_limits.vote.decay_seconds'),
             message: __('ui.rate_limit.voting'),
         );
+
+        // A browser that drops its cookie gets a new one, and a new limit with it: its network's limit stays.
+        if ($voter->user === null && $voter->ip !== null) {
+            $this->rateLimiter->hitOrFail(
+                key: RateLimitKey::networkAction('waiting-vote', $voter->ip),
+                maxAttempts: (int) config('rate_limits.guest_vote_network.max_attempts'),
+                decaySeconds: (int) config('rate_limits.guest_vote_network.decay_seconds'),
+                message: __('ui.rate_limit.voting'),
+            );
+        }
     }
 }
