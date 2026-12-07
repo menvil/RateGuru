@@ -56,7 +56,7 @@ it('saves the guest votes, the numbers as a list in order', function () {
     ]);
 });
 
-it('refuses no numbers to open at while the dialog opens after some votes, and keeps any while it opens on a tap', function () {
+it('refuses no numbers to open at while the dialog opens after some votes, and on a tap neither checks nor changes them', function () {
     ProjectSettings::factory()->create();
 
     Livewire::test(ProjectSettingsPage::class, ['tab' => 'guest_votes'])
@@ -67,15 +67,16 @@ it('refuses no numbers to open at while the dialog opens after some votes, and k
     Livewire::test(ProjectSettingsPage::class, ['tab' => 'guest_votes'])
         ->set('data.guest_votes.open_after', '')
         ->dispatch('save-project-settings')
-        ->assertHasErrors(['data.guest_votes.open_after' => 'required_if']);
+        ->assertHasErrors(['data.guest_votes.open_after' => 'required']);
 
     Livewire::test(ProjectSettingsPage::class, ['tab' => 'guest_votes'])
         ->set('data.guest_votes.open_window', GuestVoteSettings::OPEN_ON_TAP)
-        ->set('data.guest_votes.open_after', '')
+        ->set('data.guest_votes.open_after', str_repeat('soon ', 30))
         ->dispatch('save-project-settings')
         ->assertHasNoErrors();
 
-    expect(ProjectSettings::query()->sole()->guest_votes['open_window'])->toBe(GuestVoteSettings::OPEN_ON_TAP);
+    expect(ProjectSettings::query()->sole()->guest_votes['open_window'])->toBe(GuestVoteSettings::OPEN_ON_TAP)
+        ->and(app(ProjectSettingsManager::class)->current()->guestVotes()->openAfter)->toBe([3, 10]);
 });
 
 it('refuses days to keep outside their range', function () {

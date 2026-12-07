@@ -53,7 +53,13 @@ final class CountWaitingVotesOnSignIn
                     $this->move->handle($user, $browser);
                 }
 
-                return;
+                // Confirmed meanwhile — while the take-over waited for the account's lock — it may vote now: its
+                // votes and the browser's count below, as for any account that may vote.
+                $user = $user->fresh();
+
+                if (! $user instanceof User || ! $user->canVote()) {
+                    return;
+                }
             }
 
             $message = $this->count->handle($user, $browser)->message();
