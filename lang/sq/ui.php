@@ -280,7 +280,6 @@ return [
         ],
     ],
     'waiting_votes' => [
-        'first_vote' => 'Vota u ruajt në këtë pajisje. Hyr që të numërohet.',
         'not_counted' => 'Zgjedhja jote ende nuk është numëruar',
         'mark' => 'Vota jote, ende e panumëruar',
         'bar_waiting' => 'Vota në pritje: :count',

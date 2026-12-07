@@ -280,7 +280,6 @@ return [
         ],
     ],
     'waiting_votes' => [
-        'first_vote' => 'Stem opgeslagen op dit apparaat. Log in zodat je stem telt.',
         'not_counted' => 'Je keuze telt nog niet mee',
         'mark' => 'Je stem, telt nog niet mee',
         'bar_waiting' => 'Wachtende stemmen: :count',

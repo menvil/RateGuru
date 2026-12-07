@@ -280,7 +280,6 @@ return [
         ],
     ],
     'waiting_votes' => [
-        'first_vote' => 'Na-save ang boto sa device na ito. Mag-sign in para mabilang ito.',
         'not_counted' => 'Hindi pa nabibilang ang pinili mo',
         'mark' => 'Ang boto mo, hindi pa nabibilang',
         'bar_waiting' => ':count boto ang naghihintay',

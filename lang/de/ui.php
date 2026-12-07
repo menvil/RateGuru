@@ -280,7 +280,6 @@ return [
         ],
     ],
     'waiting_votes' => [
-        'first_vote' => 'Stimme auf diesem Gerät gespeichert. Melde dich an, damit sie zählt.',
         'not_counted' => 'Deine Wahl zählt noch nicht',
         'mark' => 'Deine Stimme, zählt noch nicht',
         'bar_waiting' => 'Wartende Stimmen: :count',

@@ -280,7 +280,6 @@ return [
         ],
     ],
     'waiting_votes' => [
-        'first_vote' => 'Głos zapisany na tym urządzeniu. Zaloguj się, aby został policzony.',
         'not_counted' => 'Twój wybór nie jest jeszcze policzony',
         'mark' => 'Twój głos, jeszcze niepoliczony',
         'bar_waiting' => 'Głosy czekające: :count',

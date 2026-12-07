@@ -280,7 +280,6 @@ return [
         ],
     ],
     'waiting_votes' => [
-        'first_vote' => 'Atkvæðið er vistað á þessu tæki. Skráðu þig inn til að það verði talið.',
         'not_counted' => 'Valið þitt hefur ekki verið talið enn',
         'mark' => 'Atkvæðið þitt, ekki talið enn',
         'bar_waiting' => 'Atkvæði í bið: :count',

@@ -280,7 +280,6 @@ return [
         ],
     ],
     'waiting_votes' => [
-        'first_vote' => '投票已保存在此设备上。登录后即可计入。',
         'not_counted' => '您的选择尚未计入',
         'mark' => '您的投票，尚未计入',
         'bar_waiting' => ':count 票待计入',

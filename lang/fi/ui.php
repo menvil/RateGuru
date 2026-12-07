@@ -280,7 +280,6 @@ return [
         ],
     ],
     'waiting_votes' => [
-        'first_vote' => 'Ääni tallennettiin tälle laitteelle. Kirjaudu sisään, niin se lasketaan.',
         'not_counted' => 'Valintaasi ei ole vielä laskettu',
         'mark' => 'Äänesi, ei vielä laskettu',
         'bar_waiting' => 'Odottavat äänet: :count',

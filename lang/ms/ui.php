@@ -280,7 +280,6 @@ return [
         ],
     ],
     'waiting_votes' => [
-        'first_vote' => 'Undian disimpan pada peranti ini. Log masuk supaya ia dikira.',
         'not_counted' => 'Pilihan anda belum dikira',
         'mark' => 'Undian anda, belum dikira',
         'bar_waiting' => ':count undian menunggu',

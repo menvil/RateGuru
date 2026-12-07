@@ -68,8 +68,9 @@ none.
   the page — across it on a phone, centred under the feed on wider screens —
   on every page but a game's own. A guest's opens the sign-in dialog; an
   unconfirmed account's says where the link went, and resends it.
-- **The first vote** of a session is acknowledged once: "Vote saved on this
-  device. Sign in so it counts."
+- **The first vote** brings the bar up from the bottom; it says what a message
+  would ("Sign in so it counts"), so no message is shown over it. While the
+  bar shows, the page's messages rise above it.
 - **The dialog** opens by itself at the numbers of waiting votes Settings
   names (3 and 10 by default), once each a session, or only from the bar.
   Above its usual sign-in it lists the latest votes (`WaitingVotesSummary`) and

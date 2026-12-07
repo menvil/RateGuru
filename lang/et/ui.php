@@ -280,7 +280,6 @@ return [
         ],
     ],
     'waiting_votes' => [
-        'first_vote' => 'Hääl salvestati sellesse seadmesse. Logi sisse, et see arvesse läheks.',
         'not_counted' => 'Sinu valik ei lähe veel arvesse',
         'mark' => 'Sinu hääl, veel arvestamata',
         'bar_waiting' => 'Ootel hääled: :count',

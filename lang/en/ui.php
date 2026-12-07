@@ -280,7 +280,6 @@ return [
         ],
     ],
     'waiting_votes' => [
-        'first_vote' => 'Vote saved on this device. Sign in so it counts.',
         'not_counted' => 'Your pick isn’t counted yet',
         'mark' => 'Your vote, not counted yet',
         'bar_waiting' => '{1} :count vote waiting|[2,*] :count votes waiting',

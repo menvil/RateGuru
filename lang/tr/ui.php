@@ -280,7 +280,6 @@ return [
         ],
     ],
     'waiting_votes' => [
-        'first_vote' => 'Oyunuz bu cihaza kaydedildi. Sayılması için giriş yapın.',
         'not_counted' => 'Seçiminiz henüz sayılmadı',
         'mark' => 'Oyunuz, henüz sayılmadı',
         'bar_waiting' => ':count oy bekliyor',

@@ -280,7 +280,6 @@ return [
         ],
     ],
     'waiting_votes' => [
-        'first_vote' => 'Rösten är sparad på den här enheten. Logga in så att den räknas.',
         'not_counted' => 'Ditt val räknas inte än',
         'mark' => 'Din röst, som inte räknas än',
         'bar_waiting' => 'Väntande röster: :count',

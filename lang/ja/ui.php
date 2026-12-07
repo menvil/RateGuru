@@ -280,7 +280,6 @@ return [
         ],
     ],
     'waiting_votes' => [
-        'first_vote' => 'この端末に投票を保存しました。集計に反映するにはログインしてください。',
         'not_counted' => 'この選択はまだ集計されていません',
         'mark' => 'まだ集計されていない投票',
         'bar_waiting' => ':count 票が保留中',

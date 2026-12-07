@@ -105,7 +105,7 @@ it('counts a guest vote on the browser visit, as a member vote is counted', func
     expect($visit->fresh()->votes)->toBe(1);
 });
 
-it('counts the waiting votes in the bar, thanks for the first once and opens the dialog at the numbers set, once each', function () {
+it('counts the waiting votes in the bar, saying itself what a message would, and opens the dialog at the numbers set, once each', function () {
     turnGuestVotesOn(['open_after' => [2]]);
     $browser = asGuestOnScreen();
     makeWaitingVote(WaitingVoter::ownerOfBrowser($browser), Post::factory()->published()->create());
@@ -113,8 +113,9 @@ it('counts the waiting votes in the bar, thanks for the first once and opens the
     $bar = Livewire::withCookie((string) config('games.visitor_cookie.name'), GUEST_SCREEN_TOKEN)
         ->test(WaitingVotesBar::class)
         ->assertSee('1 vote waiting')
+        ->assertSee('Sign in so it counts')
         ->dispatch(WaitingVotesBar::CAST)
-        ->assertDispatched('toast')
+        ->assertNotDispatched('toast')
         ->assertNotDispatched('open-auth-modal');
 
     makeWaitingVote(WaitingVoter::ownerOfBrowser($browser), Post::factory()->published()->create());

@@ -9,6 +9,8 @@
 <div data-testid="waiting-votes-bar-root">
     @if ($count > 0)
         {{-- Above the cookie notice while it lies at the bottom of the screen too: lifted by its height until it is closed. --}}
+        {{-- And the page's messages above the bar while it shows, so neither covers the other: the room it takes
+             at the bottom of the screen is told to the toast list (`--rg-toast-bottom` in layouts.app). --}}
         <div
             x-data="{
                 confirm: false,
@@ -17,12 +19,24 @@
                     const notice = document.querySelector('[data-testid=cookie-notice]');
                     const box = notice ? notice.getBoundingClientRect() : null;
                     this.lift = box && box.height > 0 ? Math.ceil(window.innerHeight - box.top) : 0;
+                    this.$nextTick(() => this.room());
+                },
+                room() {
+                    {{-- From the bar's own box, not where it is drawn: it is still coming up from the bottom when it first shows. --}}
+                    const bar = this.$refs.bar;
+                    if (! bar) return;
+                    const bottom = parseFloat(getComputedStyle(bar).bottom) || 0;
+                    document.documentElement.style.setProperty('--rg-toast-bottom', Math.ceil(bottom + bar.offsetHeight + 8) + 'px');
+                },
+                destroy() {
+                    document.documentElement.style.removeProperty('--rg-toast-bottom');
                 },
             }"
-            x-init="measure(); window.addEventListener('resize', () => measure())"
-            x-on:rg-cookie-notice-closed.window="lift = 0"
+            x-init="measure(); window.addEventListener('resize', () => measure()); if (window.ResizeObserver && $refs.bar) { new ResizeObserver(() => room()).observe($refs.bar) }"
+            x-on:rg-cookie-notice-closed.window="lift = 0; $nextTick(() => room())"
         >
             <div
+                x-ref="bar"
                 role="button"
                 tabindex="0"
                 data-testid="waiting-votes-bar"
@@ -37,7 +51,7 @@
                     x-on:keydown.enter.prevent="$dispatch('open-auth-modal', { mode: 'login', trigger: 'waiting_votes' })"
                     x-on:keydown.space.prevent="$dispatch('open-auth-modal', { mode: 'login', trigger: 'waiting_votes' })"
                 @endif
-                class="fixed inset-x-2.5 bottom-[calc(12px+env(safe-area-inset-bottom,0px))] z-40 flex cursor-pointer items-center gap-2.5 rounded-rgCard border bg-rg-card py-2 ps-3 pe-2 text-rg-text shadow-rgPopover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent sm:inset-x-auto sm:start-1/2 sm:w-max sm:min-w-[420px] sm:max-w-[min(720px,calc(100vw-2rem))] ltr:sm:-translate-x-1/2 rtl:sm:translate-x-1/2 lg:start-[calc(50%+120px)] lg:max-w-[min(720px,calc(100vw-240px-2rem))] {{ $confirming ? 'border-rg-warn/60' : 'border-rg-accentBorder' }}"
+                class="fixed inset-x-2.5 bottom-[calc(12px+env(safe-area-inset-bottom,0px))] z-40 flex cursor-pointer motion-safe:animate-[rg-sheet-up_0.3s_ease-out] items-center gap-2.5 rounded-rgCard border bg-rg-card py-2 ps-3 pe-2 text-rg-text shadow-rgPopover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent sm:inset-x-auto sm:start-1/2 sm:w-max sm:min-w-[420px] sm:max-w-[min(720px,calc(100vw-2rem))] ltr:sm:-translate-x-1/2 rtl:sm:translate-x-1/2 lg:start-[calc(50%+120px)] lg:max-w-[min(720px,calc(100vw-240px-2rem))] {{ $confirming ? 'border-rg-warn/60' : 'border-rg-accentBorder' }}"
             >
                 @if ($thumbnails !== [])
                     <span class="flex shrink-0" aria-hidden="true">

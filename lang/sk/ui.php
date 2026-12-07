@@ -280,7 +280,6 @@ return [
         ],
     ],
     'waiting_votes' => [
-        'first_vote' => 'Hlas je uložený v tomto zariadení. Prihlás sa, aby sa započítal.',
         'not_counted' => 'Tvoja voľba sa zatiaľ nezapočítala',
         'mark' => 'Tvoj hlas, zatiaľ nezapočítaný',
         'bar_waiting' => 'Čakajúce hlasy: :count',

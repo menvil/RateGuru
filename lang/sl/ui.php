@@ -280,7 +280,6 @@ return [
         ],
     ],
     'waiting_votes' => [
-        'first_vote' => 'Glas je shranjen v tej napravi. Prijavi se, da bo upoštevan.',
         'not_counted' => 'Tvoja izbira še ni upoštevana',
         'mark' => 'Tvoj glas, ki še ni upoštevan',
         'bar_waiting' => 'Glasovi na čakanju: :count',

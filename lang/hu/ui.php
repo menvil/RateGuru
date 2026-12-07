@@ -280,7 +280,6 @@ return [
         ],
     ],
     'waiting_votes' => [
-        'first_vote' => 'A szavazatot elmentettük ezen az eszközön. Jelentkezz be, hogy beszámítsuk.',
         'not_counted' => 'A választásod még nem számít bele',
         'mark' => 'A szavazatod, még nem számít bele',
         'bar_waiting' => ':count szavazat vár',

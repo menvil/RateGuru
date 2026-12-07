@@ -283,7 +283,6 @@ return [
         ],
     ],
     'waiting_votes' => [
-        'first_vote' => 'Balss saglabāta šajā ierīcē. Piesakieties, lai tā tiktu ieskaitīta.',
         'not_counted' => 'Jūsu izvēle vēl nav ieskaitīta',
         'mark' => 'Jūsu balss, vēl nav ieskaitīta',
         'bar_waiting' => 'Gaidošās balsis: :count',

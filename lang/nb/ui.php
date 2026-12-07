@@ -280,7 +280,6 @@ return [
         ],
     ],
     'waiting_votes' => [
-        'first_vote' => 'Stemmen er lagret på denne enheten. Logg inn så den teller.',
         'not_counted' => 'Valget ditt teller ikke ennå',
         'mark' => 'Stemmen din, teller ikke ennå',
         'bar_waiting' => 'Ventende stemmer: :count',

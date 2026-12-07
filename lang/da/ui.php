@@ -280,7 +280,6 @@ return [
         ],
     ],
     'waiting_votes' => [
-        'first_vote' => 'Stemmen er gemt på denne enhed. Log ind, så den tæller.',
         'not_counted' => 'Dit valg tæller ikke endnu',
         'mark' => 'Din stemme, tæller ikke endnu',
         'bar_waiting' => 'Ventende stemmer: :count',

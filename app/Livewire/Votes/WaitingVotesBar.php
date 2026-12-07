@@ -16,10 +16,11 @@ use Livewire\Component;
  * The bar at the bottom of the page that counts the votes waiting for an
  * account (docs/architecture/guest-votes.md): a guest's, which signing in
  * counts — pressed, it opens the sign-in dialog with the votes above it — or
- * an unconfirmed account's, which wait for its address. It hears every vote
- * that starts waiting: the first one is acknowledged once a session, and at
- * the numbers Settings → Guest votes names the dialog opens by itself, once
- * each a session.
+ * an unconfirmed account's, which wait for its address. It comes up from the
+ * bottom with the first vote, and says itself what a message would. It hears
+ * every vote that starts waiting: at the numbers Settings → Guest votes names
+ * the dialog opens by itself, once each a session. While it shows, the page's
+ * messages rise above it (`--rg-toast-bottom`).
  */
 final class WaitingVotesBar extends Component
 {
@@ -28,32 +29,25 @@ final class WaitingVotesBar extends Component
     /** Dispatched by a voting component when a vote starts waiting, or is taken back. */
     public const CAST = 'waiting-vote-cast';
 
-    /** The session's record of what it was told already: the first vote, and the numbers the dialog opened at. */
-    private const SEEN = 'waiting_votes.seen';
+    /** The numbers of waiting votes the dialog opened at by itself this session. */
+    private const OPENED = 'waiting_votes.opened';
 
     #[On(self::CAST)]
     public function voted(WaitingVoters $voters, WaitingVotesQuery $waiting): void
     {
         $voter = $voters->current(auth()->user());
 
-        if ($voter === null) {
+        if ($voter === null || ! $voter->isGuest()) {
             return;
         }
 
         $count = $waiting->count($voter->owner);
-        $seen = session()->get(self::SEEN, ['first' => false, 'opened' => []]);
+        $opened = session()->get(self::OPENED, []);
 
-        if ($count > 0 && ! $seen['first'] && $voter->isGuest()) {
-            $seen['first'] = true;
-            $this->dispatch('toast', message: __('ui.waiting_votes.first_vote'), duration: 6000);
-        }
-
-        if ($voter->isGuest() && $voters->settings()->opensAt($count) && ! in_array($count, $seen['opened'], true)) {
-            $seen['opened'][] = $count;
+        if ($voters->settings()->opensAt($count) && ! in_array($count, $opened, true)) {
+            session()->put(self::OPENED, [...$opened, $count]);
             $this->openAuthModal(AuthModalMode::Login, AuthTrigger::WaitingVotes);
         }
-
-        session()->put(self::SEEN, $seen);
     }
 
     public function render(WaitingVoters $voters, WaitingVotesQuery $waiting, PostImagePresenter $images): View

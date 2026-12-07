@@ -282,7 +282,6 @@ return [
         ],
     ],
     'waiting_votes' => [
-        'first_vote' => 'Balsas išsaugotas šiame įrenginyje. Prisijunkite, kad jis būtų įskaitytas.',
         'not_counted' => 'Jūsų pasirinkimas dar neįskaitytas',
         'mark' => 'Jūsų balsas, dar neįskaitytas',
         'bar_waiting' => 'Laukiantys balsai: :count',

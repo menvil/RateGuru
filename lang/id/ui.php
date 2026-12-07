@@ -280,7 +280,6 @@ return [
         ],
     ],
     'waiting_votes' => [
-        'first_vote' => 'Suara disimpan di perangkat ini. Masuk agar suaramu dihitung.',
         'not_counted' => 'Pilihanmu belum dihitung',
         'mark' => 'Suaramu, belum dihitung',
         'bar_waiting' => ':count suara menunggu',

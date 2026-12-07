@@ -280,7 +280,6 @@ return [
         ],
     ],
     'waiting_votes' => [
-        'first_vote' => 'Đã lưu lượt bình chọn trên thiết bị này. Hãy đăng nhập để lượt này được tính.',
         'not_counted' => 'Lựa chọn của bạn chưa được tính',
         'mark' => 'Lượt bình chọn của bạn, chưa được tính',
         'bar_waiting' => ':count lượt bình chọn đang chờ',

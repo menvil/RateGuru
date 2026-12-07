@@ -280,7 +280,6 @@ return [
         ],
     ],
     'waiting_votes' => [
-        'first_vote' => 'Glas je spremljen na ovom uređaju. Prijavi se da se uračuna.',
         'not_counted' => 'Tvoj odabir još nije uračunat',
         'mark' => 'Tvoj glas, još nije uračunat',
         'bar_waiting' => 'Glasovi na čekanju: :count',

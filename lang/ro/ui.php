@@ -280,7 +280,6 @@ return [
         ],
     ],
     'waiting_votes' => [
-        'first_vote' => 'Vot salvat pe acest dispozitiv. Autentifică-te ca să conteze.',
         'not_counted' => 'Alegerea ta nu este încă numărată',
         'mark' => 'Votul tău, încă nenumărat',
         'bar_waiting' => 'Voturi în așteptare: :count',
