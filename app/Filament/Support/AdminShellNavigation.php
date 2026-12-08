@@ -9,6 +9,7 @@ use App\Filament\Pages\LanguagesPage;
 use App\Filament\Pages\MediaDiagnosticsPage;
 use App\Filament\Pages\ProjectSettingsPage;
 use App\Filament\Pages\StudioActionQueue;
+use App\Filament\Pages\StudioSampleLibrary;
 use App\Filament\Pages\TrafficSourcesPage;
 use App\Filament\Pages\TranslationAiPage;
 use App\Filament\Pages\TranslationCenterPage;
@@ -57,6 +58,7 @@ final class AdminShellNavigation
         RatingGroupResource::class => 'star',
         StudioPlanResource::class => 'newspaper',
         StudioActionQueue::class => 'list-checks',
+        StudioSampleLibrary::class => 'files',
         PersonaResource::class => 'bot',
         GameResource::class => 'gamepad-2',
         ExperimentsPage::class => 'flask-conical',

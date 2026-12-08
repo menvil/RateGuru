@@ -189,7 +189,7 @@ This section is the target design from the prototype. Production builds it as de
   | Overview | Dashboard |
   | Moderation | Posts (pending count, warning) · Comments (reported count, warning) · Reports (open count, warning) · Users |
   | Content | Categories · Tags · Rating groups |
-  | Content Studio | Publications & plans · Action queue · Personas |
+  | Content Studio | Publications & plans · Action queue · Sample library · Personas |
   | Growth | Games · Experiments (comparisons running, neutral) · Analytics · Traffic sources |
   | Localization | Languages · Translation Center (missing count, neutral) · Translation AI |
   | Configuration | Project settings |
@@ -262,8 +262,8 @@ Experiments, Analytics and Traffic sources.
   step through reports (J, K); Media diagnostics when it was read, Refresh and Run full audit; Publications & plans
   Create publication, a link; a new publication's page and a publication's editor their count of unsaved changes,
   Discard, and Create draft — which runs with nothing changed, since a draft may be saved empty, and becomes Save
-  draft once the draft exists — or Save draft; Personas Create persona, which asks the page by a browser event to
-  open its drawer. The editors share one top bar (`filament.pages.editor.topbar`), which reads what is
+  draft once the draft exists — or Save draft; Personas Create persona, and the Sample library Add samples, each of
+  which asks the page by a browser event to open its drawer. The editors share one top bar (`filament.pages.editor.topbar`), which reads what is
   unsaved from the page through the `adminEditor` Alpine store. A page without a permanent action, such as
   Languages, leaves it empty.
 - **Toasts (FBK-01):** the sidebar component carries the one toast stack of every admin page
@@ -1054,6 +1054,7 @@ through `SaveProjectSettingsAction`. Static pages are its last tab; they have no
 Content Studio
 ├── Publications & plans
 ├── Action queue
+├── Sample library
 └── Personas
 ```
 
@@ -1259,6 +1260,51 @@ queue itself (`studio_plan_actions`), never Laravel's jobs: every action approve
   waiting; nothing already published is taken back — Keep it and Cancel action (`CancelStudioActionAction`).
 - **Reading itself again:** every five seconds while the executor is on and anything waits or runs.
 - **Access:** an active administrator's (`manage-studio-plans`); the switch also asks `manage-project-settings`.
+
+### Sample library
+
+The Sample library (`StudioSampleLibrary`, `/admin/studio-samples`) is drawn in Admin v2 over Content Studio's own
+library of real writing (`studio_samples`, `docs/architecture/studio-sample-library.md`): the titles, descriptions,
+comments and replies the generation imitates, collected by an administrator from any source and kept only once
+reviewed.
+
+- **Header band:** “Real titles, descriptions, comments and replies that Content Studio imitates. Upload them from any
+  source; nothing joins the library until you review and save it.” Stats: In the library, Languages and Waiting for
+  review. While reading is not configured, a warning notice says so; the library itself works as before.
+- **Add samples (OVL-02, 480):** opened from the top bar. A drop zone takes several files at once — picked, or dropped
+  on it — JSON, HTML, CSV, text, Markdown and JPEG, PNG or WebP screenshots, up to the configured size each, twenty at
+  a time; the files chosen, each with Remove; then “Or paste text”, a textarea read as one more import. Read queues
+  one import a file and one for the text (`RequestStudioSampleImportAction`); a file not taken — of a kind the
+  library does not read, empty or too large — is named by the drop zone with why (FBK-02 warning), and the drawer
+  stays open on it; once everything is read, it closes with a toast.
+- **Imports (LAY-02 with TBL-01):** every import still open — Queued (neutral), Reading (info, with its dot),
+  Ready to review (warning) and Failed (danger) — newest first, then the five decided last, Saved (success) and
+  Discarded (outline). Each with its file and type, its state with how many pieces are read, how many samples it
+  gave, how many were kept, or why it failed in its own words; when it was added and by whom; Review for one ready,
+  and Discard for one ready, failed, or Stalled (warning) — waiting or reading with nothing moving for longer than
+  any piece could. The page reads itself again every five seconds while an import is being read, and only then.
+- **Review (OVL-02, 480):** “Review comments.json”, how many were found; every sample in the order read, each with a
+  box (FRM-07) — all ticked, but one whose text the library already has, marked “Already in the library” on a
+  sunken row — its kind and place (“Comment 3”), its language, the sample a reply answers (“↳ answers Comment 1”),
+  its text exactly as written and its labels axis by axis; Tick all and Tick none over the list. The footer has
+  Discard on the left, Cancel, and Save to library with how many are ticked. Save asks “Save n samples to the
+  library?” (OVL-01) — those the library already has are left out, the rest of the import dropped — with Keep
+  reviewing and Save to library (`SaveStudioSampleImportAction`); Discard asks “Discard this import?” (OVL-01,
+  warning) with Keep it and Discard import (`DiscardStudioSampleImportAction`). Each opens over the drawer.
+- **Statistics (LAY-02):** for the samples the filters show, kind by kind — chosen beside the title (FRM-08) when
+  there are several: the samples, the median and 90th-percentile words of one, the share with an emoji, and, for
+  Intent, About, Form and Tone, the share of samples carrying each label, the most common first (STS-03, the figure
+  beside each bar).
+- **Toolbar (TBL-02):** the search over the text; Kind, Language (each with its count), Intent and Show (In the
+  library, Removed) as filter dropdowns, with chips for the first three, in the URL, a value the list does not offer
+  dropped; 25 a page, newest first (`StudioSamplesQuery`, a registered stable pagination boundary).
+- **Table (TBL-01):** the text — three lines at most — with the file it came from; Kind; Language (mono); its labels
+  axis by axis; Words, with Emoji under them when it has one; Remove from library, with Undo in its toast
+  (`ExcludeStudioSampleAction`), or, among the removed, Restore (`RestoreStudioSampleAction`).
+- **Empty states (TBL-05):** “The library is empty” with Add samples; “No samples removed”; “No samples match” with
+  Clear filters; and in the imports card “No imports yet”.
+- **Access:** an active administrator's (`manage-studio-plans`): the navigation item, the page, every Livewire request
+  and the actions ask.
 
 ### Personas
 
@@ -1973,6 +2019,7 @@ checks the files of the one asset it shows. The page keeps its route, its naviga
 | Votes tab and Discussion | post votes, voters, timing; Comment votes and Comment voters cards, Comment votes and Voters tabs, priorities Normal, High and Main with a total, a positive share and distribution modes, a reply to a reply | post votes, voters and timing on Post · Votes, saved as each setting moves, every active rating question on, each voter voting and answering in one visit, and every vote listed on its Timing tab with its moment changed in place; the Comment voters and Comment votes cards beside the Discussion settings, each comment of the tree with its up and down votes as set, "Not saved" while a change to them can't be saved, and See breakdown opening the comment's votes, priority, timing and voters beside the tree; the tree's Comments, Voters and Timing tabs, Timing listing every comment, reply and vote in one list by its time, each moment changed in place, a comment moved taking its votes along; the comment votes said in the Generate strip, with "Not saved" while a change can't be; priorities Low, Normal and High, Total up and Total down always what the comments' votes add up to, a total changed giving or taking only the difference by priority, one timing after each comment or one of a comment's own; the votes made and saved at once, as the post's are, and the step left with a change that can't be saved only after asking, what keeps it listed; a reply answers a comment on the post; Generate writes from saved texts only | a vote is one Persona's on one target, so up and down are set as counts of Personas and saved exactly as shown; a discussion has two levels |
 | Publication step | overdue actions with Run overdue now, Spread from now and Skip overdue, an action plan, and a note that real timestamps are never backdated | the mode, the date, what is overdue said as a count with no choice, Ready to approve?, the final card and the action plan — a preview of what approval writes, then the plan's own actions as they run | every action whose moment has passed runs as soon as the plan is approved, keeping its planned date — the post, its comments and votes take the plan's dates as their own (H1); spreading or skipping them would contradict that, and the note would not be true |
 | Action queue | demo states Pending, Running, Done, Error, Cancelled; Cancel and Retry; Open post on site | the business queue's own states — Pending, Dispatched, Running, Done, Held, Failed, Cancelled — with Retry, Resume, Cancel asked first, Details in place, Pending, Running, Held and Errors counted, and the executor's switch, asked first | the states are the queue's own, a held action needs Resume, and the executor stays off until an administrator switches it on |
+| Sample library | none: the prototype has no such screen | built from the contract's own parts — the header band, a card of imports and one of statistics over the TBL-01 list, OVL-02 drawers to add and review samples, OVL-01 to save or discard | Content Studio's generation needed a library of real writing before a delivery drew one; nothing on it is new except its arrangement |
 | Publication date field | a calendar stepping a month at a time, any date | the same, with its title opening the months of a year, and only the dates a post's timestamps hold, 1970 to 2038 | a past date is as much an editorial choice as a future one, and decades away is too many months to step through |
 | Persona editor fields | City, Country, Active from and until, Generate avatar, Use initials and Try it with Another reply | none of them | geography and an hourly schedule are not part of a persona; generated avatars and sample replies wait for AI, and no button is drawn that does nothing |
 | Personas figures and columns | Inactive, Replies a day, Replies · 7 days; Plans, 7 days and Now a day columns | Total, Active, Restricted and Replies on; no plan or reply columns | nothing records plans or replies yet, and no figure is drawn that cannot be counted |

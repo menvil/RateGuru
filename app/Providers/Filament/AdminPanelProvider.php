@@ -7,6 +7,7 @@ use App\Filament\Pages\ExperimentsPage;
 use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Filament\Pages\MediaDiagnosticsPage;
 use App\Filament\Pages\ProjectSettingsPage;
+use App\Filament\Pages\StudioSampleLibrary;
 use App\Filament\Pages\TrafficSourcesPage;
 use App\Filament\Resources\Categories\CategoryResource;
 use App\Filament\Resources\Categories\Pages\ManageCategories;
@@ -119,6 +120,12 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::TOPBAR_END,
                 fn (): string => StudioPlanResource::canCreate() ? view('filament.pages.studio-plans.topbar')->render() : '',
                 scopes: ListStudioPlans::class,
+            )
+            // Samples are added in the drawer over the sample library.
+            ->renderHook(
+                PanelsRenderHook::TOPBAR_END,
+                fn (): string => self::createAction(StudioSampleLibrary::canAccess(), 'Add samples', 'add-studio-samples'),
+                scopes: StudioSampleLibrary::class,
             )
             // A new publication may be created empty, so Create draft does
             // not wait for a change the way Save does on other editors.

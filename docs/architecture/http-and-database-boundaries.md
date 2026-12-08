@@ -167,6 +167,9 @@ The reviewed boundaries are:
   over their authors' usernames, display names and names.
 - `StudioActionsQuery` for literal LIKE searches over the Action queue: the
   publication's title and its Persona's username, display name and name.
+- `StudioSamplesQuery` for literal LIKE searches over the text of Content
+  Studio's writing samples, and for how many samples the sample library holds
+  in each language: a `COUNT` aggregate grouped by language.
 - `TrackingLinksQuery` for literal LIKE searches over tracking links' names,
   sources, campaigns, contents and terms.
 - `TrafficChanceSampleQuery` for the chances of an account: conditional counts
