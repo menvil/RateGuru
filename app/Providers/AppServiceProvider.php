@@ -71,6 +71,7 @@ use App\Support\Translations\TranslatableField;
 use App\Support\View\AppLayoutData;
 use App\Support\VisualRegression\PestVisualScreenshotRunner;
 use App\Support\VisualRegression\VisualScreenshotRunner;
+use App\Support\Votes\CountWaitingVotesOnSignIn;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Events\Verified;
@@ -174,6 +175,9 @@ class AppServiceProvider extends ServiceProvider
         // generation; EnsureSessionGenerationIsCurrent ends older ones.
         Event::listen(Login::class, RememberSessionGenerationOnLogin::class);
         Event::listen([Registered::class, Login::class], ClaimGameAttemptsOnSignIn::class);
+        // The votes that waited for an account: counted once it may vote, taken over to wait for its confirmation
+        // until then (docs/architecture/guest-votes.md).
+        Event::listen([Registered::class, Login::class, Verified::class], CountWaitingVotesOnSignIn::class);
         // After the claim: a new account is credited to the play the claim
         // has just made its own (docs/architecture/traffic.md, "Accounts").
         Event::listen([Registered::class, Login::class], AttributeAccountOnSignIn::class);

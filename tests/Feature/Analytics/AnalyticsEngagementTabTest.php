@@ -299,7 +299,7 @@ it('says when there is only one source to compare', function () {
     expect(analyticsEngagement()['compare']['answer'])->toBe('Only Reddit brought visitors in these days, so there is nothing to compare it with yet.');
 });
 
-it('lists the posts opened most of the period and the device, whatever source is chosen, a deleted post removed', function () {
+it('lists the posts opened most by the visits the filters admit, a source chosen narrowing them, a deleted post removed', function () {
     $glacier = Post::factory()->published()->create(['title' => 'Glacier Blue Water']);
     $foggy = Post::factory()->published()->create(['title' => 'Foggy Hilltop Town']);
     $gone = Post::factory()->published()->create(['title' => 'Coral Reef Dive']);
@@ -325,9 +325,10 @@ it('lists the posts opened most of the period and the device, whatever source is
         ->and(array_column($content['rows'], 'url'))->toBe([route('posts.show', $glacier->id), route('posts.show', $foggy->id), null, null])
         ->and($content['rows'][0]['engagementTitle'])->toBe('4 of 30')
         ->and($content['note'])->toBe('Top posts by views · Last 30 days.')
-        // The source chosen narrows the tiles and the funnel, never the posts.
-        ->and($reddit['rows'])->toBe($content['rows'])
-        ->and($reddit['note'])->toBe('Top posts by views · Last 30 days. Post-level numbers cover all sources; the source and campaign filters apply to the cards and funnel above.');
+        // The source chosen narrows the posts as it narrows the tiles and the funnel: its visits' posts alone.
+        ->and(array_column($reddit['rows'], 'id'))->toBe([$glacier->id])
+        ->and($reddit['rows'][0])->toBe($content['rows'][0])
+        ->and($reddit['note'])->toBe('Top posts by views · Last 30 days.');
 
     // Nobody of the device: one state, no table.
     Livewire::withQueryParams(['tab' => 'engagement', 'device' => 'desktop'])->test(GrowthAnalyticsPage::class)->call('load')
@@ -463,8 +464,8 @@ it('reads the tab in a bounded number of queries, however many sources, posts an
 /** Visitors through the registration steps, for the funnel card: four new ones and a member, one landed on the post given. */
 function registrationVisitors(int $postId): void
 {
-    analyticsVisit('ann', ['landing_key' => 'feed', 'auth_opened_at' => '2026-11-15 10:01:00', 'auth_trigger' => 'header_signup', 'register_form_at' => '2026-11-15 10:01:00', 'signup_submitted_at' => '2026-11-15 10:02:00', 'signup_at' => '2026-11-15 10:02:00', 'account_at' => '2026-11-15 11:00:00']);
-    analyticsVisit('bob', ['landing_key' => 'posts.show', 'landing_post_id' => $postId, 'auth_opened_at' => '2026-11-15 10:01:00', 'auth_trigger' => 'vote', 'register_form_at' => '2026-11-15 10:01:00', 'signup_submitted_at' => '2026-11-15 10:02:00', 'signup_refused_at' => '2026-11-15 10:02:00', 'signup_refusals' => 1]);
+    analyticsVisit('ann', ['landing_key' => 'feed', 'votes' => 1, 'auth_opened_at' => '2026-11-15 10:01:00', 'auth_trigger' => 'header_signup', 'register_form_at' => '2026-11-15 10:01:00', 'signup_submitted_at' => '2026-11-15 10:02:00', 'signup_at' => '2026-11-15 10:02:00', 'account_at' => '2026-11-15 11:00:00']);
+    analyticsVisit('bob', ['landing_key' => 'posts.show', 'landing_post_id' => $postId, 'votes' => 2, 'auth_opened_at' => '2026-11-15 10:01:00', 'auth_trigger' => 'vote', 'register_form_at' => '2026-11-15 10:01:00', 'signup_submitted_at' => '2026-11-15 10:02:00', 'signup_refused_at' => '2026-11-15 10:02:00', 'signup_refusals' => 1]);
     analyticsVisit('cat', ['landing_key' => 'feed', 'auth_opened_at' => '2026-11-15 10:01:00', 'auth_trigger' => 'header_login', 'social_started_at' => '2026-11-15 10:01:30', 'social_provider' => 'google', 'signup_at' => '2026-11-15 10:02:00', 'account_at' => '2026-11-15 10:02:00']);
     analyticsVisit('dan', ['landing_key' => 'feed']);
     analyticsVisit('eve', ['landing_key' => 'feed', 'known' => true, 'known_reason' => 'browser']);
@@ -479,6 +480,7 @@ it('shows the registration funnel of the new visitors: each step among the peopl
 
     expect(collect($card['steps'])->map(fn (array $step): array => [$step['name'], $step['count'], $step['sub']])->all())->toBe([
         ['Landed', '4', false],
+        ['Voted', '2', true],
         ['Opened sign-in or sign-up', '3', false],
         ['A vote on a post', '1', true],
         ['Log in in the header', '1', true],
@@ -488,6 +490,7 @@ it('shows the registration funnel of the new visitors: each step among the peopl
         ['Sent the email form', '2', true],
         ['Went on to Google or Facebook', '1', true],
         ['Signed up', '2', false],
+        ['Had voted', '1', true],
         ['Confirmed the account', '2', false],
         ['Activated', '0', false],
     ])
@@ -516,8 +519,8 @@ it('names each figure of the registration funnel for a screen reader, the legend
     $html = Livewire::withQueryParams(['tab' => 'engagement', 'period' => '7d'])->test(GrowthAnalyticsPage::class)->call('load')->html();
     $card = substr($html, (int) strpos($html, 'data-testid="analytics-registration-funnel"'));
 
-    expect(substr_count($card, '<span class="rg-admin-sr-only">Of the step before: </span>'))->toBe(12)
-        ->and(substr_count($card, '<span class="rg-admin-sr-only">Of landed: </span>'))->toBe(12);
+    expect(substr_count($card, '<span class="rg-admin-sr-only">Of the step before: </span>'))->toBe(14)
+        ->and(substr_count($card, '<span class="rg-admin-sr-only">Of landed: </span>'))->toBe(14);
 });
 
 it('says the registration funnel waits for Analytics’ own rows', function () {

@@ -33,6 +33,7 @@ class ProjectSettings extends Model
         'feature_flags',
         'sign_in_providers',
         'language_ranking',
+        'guest_votes',
         'blocked_import_domains',
     ];
 
@@ -40,6 +41,7 @@ class ProjectSettings extends Model
         'feature_flags' => 'array',
         'sign_in_providers' => 'array',
         'language_ranking' => 'array',
+        'guest_votes' => 'array',
         'blocked_import_domains' => 'array',
         'site_name_translations' => 'array',
         'site_tagline_translations' => 'array',

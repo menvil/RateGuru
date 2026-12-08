@@ -3,6 +3,8 @@
     'options',
     'selectedOptionId' => null,
     'guest' => false,
+    // The answer chosen waits for an account (docs/architecture/guest-votes.md): marked as not counted yet.
+    'waiting' => false,
     'disabled' => true,
     'isOwnPost' => false,
     'error' => '',
@@ -115,6 +117,12 @@
                 </div>
             @endforeach
         </div>
+    @endif
+
+    @if($voted && $waiting)
+        <p class="inline-flex w-fit items-center gap-1.5 rounded-rgPill border border-dashed border-rg-border2 py-0.5 ps-2 pe-2.5 text-xs text-rg-muted" data-testid="{{ $testIdPrefix }}-waiting">
+            <x-ui.icon name="clock" class="size-3.5 shrink-0" />{{ __('ui.waiting_votes.not_counted') }}
+        </p>
     @endif
 
     @if($error !== '')

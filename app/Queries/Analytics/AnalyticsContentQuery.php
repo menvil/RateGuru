@@ -3,7 +3,6 @@
 namespace App\Queries\Analytics;
 
 use App\Contracts\Persistence\RawSqlPersistenceBoundary;
-use App\Enums\TrafficDevice;
 use App\Models\AnalyticsFirstPostCell;
 use App\Models\AnalyticsPostCell;
 use App\Models\AnalyticsVisit;
@@ -11,7 +10,6 @@ use App\Models\Post;
 use App\Models\TrafficVisit;
 use App\Models\TrafficVisitPost;
 use App\Support\Analytics\AnalyticsFilter;
-use App\Support\Analytics\AnalyticsPeriod;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -38,8 +36,7 @@ use Illuminate\Database\Eloquent\Collection;
  *                    browsers that opened one, of them those who voted on
  *                    one they opened, and the posts they shared;
  *  - bySource()      the same for each of the sources given;
- *  - topPosts()      the posts opened most in the days and on the device
- *                    given, whatever source or campaign brought the visits;
+ *  - topPosts()      the posts opened most on the visits the filter admits;
  *  - firstPostAccounts() the accounts each of the posts given was the first
  *                    post opened in the session of — the visit an account is
  *                    credited to and every visit sharing its entry;
@@ -115,8 +112,8 @@ final class AnalyticsContentQuery implements RawSqlPersistenceBoundary
     }
 
     /**
-     * The posts opened most on the visits of the days and the device given —
-     * every source and campaign — the most views first, then by id, at most
+     * The posts opened most on the visits the filter admits — of a source or
+     * a campaign when it names one — the most views first, then by id, at most
      * the limit given: each with its views, the browsers that opened it, of
      * them those who voted on it or commented on it, and the visits that
      * voted on it, the browsers among them, and the visits that commented
@@ -124,11 +121,11 @@ final class AnalyticsContentQuery implements RawSqlPersistenceBoundary
      *
      * @return list<array{postId: int, views: int, viewers: int, engaged: int, votes: int, voters: int, comments: int}>
      */
-    public function topPosts(AnalyticsPeriod $period, ?TrafficDevice $device, int $limit): array
+    public function topPosts(AnalyticsFilter $filter, int $limit): array
     {
-        $filter = new AnalyticsFilter($period, $device);
+        $device = $filter->device;
         // Each post's people a day and device, over whole days: the union of their sets, the sums summed.
-        $read = $this->gate->readsCells() && $filter->countsWholeDays()
+        $read = $this->postCellsFit($filter)
             ? AnalyticsPostCell::query()
                 ->whereBetween('network_day', [$filter->fromDay(), $filter->toDay()])
                 ->when($device !== null, fn (Builder $query) => $query->where('device', $device))
@@ -182,7 +179,7 @@ final class AnalyticsContentQuery implements RawSqlPersistenceBoundary
     }
 
     /**
-     * The accounts credited to a visit of the days and the device given
+     * The accounts credited to a visit the filter admits
      * whose session — that visit and every other with the same entry — first
      * opened one of the posts given, by the post: different browsers, as an
      * account is counted. The first post is the one the session opened first
@@ -193,7 +190,7 @@ final class AnalyticsContentQuery implements RawSqlPersistenceBoundary
      * @param  list<int>  $postIds
      * @return array<int, int>
      */
-    public function firstPostAccounts(AnalyticsPeriod $period, ?TrafficDevice $device, array $postIds): array
+    public function firstPostAccounts(AnalyticsFilter $filter, array $postIds): array
     {
         if ($postIds === []) {
             return [];
@@ -201,10 +198,10 @@ final class AnalyticsContentQuery implements RawSqlPersistenceBoundary
 
         // Each credited visit's row keeps the post its session opened first: counted from the cells, else from those rows.
         if ($this->gate->reads()) {
-            $cells = $this->firstPostCells($period, $device);
+            $cells = $this->firstPostCells($filter);
             $read = $cells !== null
                 ? $cells->whereIn('post_id', $postIds)->groupBy('post_id')->select('post_id')->selectRaw(self::CELL_ACCOUNTS, [])
-                : $this->credited($period, $device)
+                : $this->credited($filter)
                     ->whereIn('credited.session_post_id', $postIds)
                     ->groupBy('credited.session_post_id')
                     ->select('credited.session_post_id as post_id')
@@ -224,7 +221,7 @@ final class AnalyticsContentQuery implements RawSqlPersistenceBoundary
 
         $accounts = [];
 
-        foreach ($this->credited($period, $device)
+        foreach ($this->credited($filter)
             ->join($this->table().' as session_visit', 'session_visit.entry_visit_id', '=', 'credited.entry_visit_id')
             ->join('traffic_visit_posts as seen', 'seen.visit_id', '=', 'session_visit.id')
             ->where('seen.views', '>', 0)
@@ -242,14 +239,14 @@ final class AnalyticsContentQuery implements RawSqlPersistenceBoundary
         return $accounts;
     }
 
-    /** The accounts credited to a visit of the days and the device given whose session opened no post at all: different browsers. */
-    public function unattributedAccounts(AnalyticsPeriod $period, ?TrafficDevice $device): int
+    /** The accounts credited to a visit the filter admits whose session opened no post at all: different browsers. */
+    public function unattributedAccounts(AnalyticsFilter $filter): int
     {
         if ($this->gate->reads()) {
-            $cells = $this->firstPostCells($period, $device);
+            $cells = $this->firstPostCells($filter);
             $read = $cells !== null
                 ? $cells->whereNull('post_id')->selectRaw(self::CELL_ACCOUNTS, [])
-                : $this->credited($period, $device)->whereNull('credited.session_post_id')->selectRaw('COUNT(DISTINCT '.$this->person('credited').') AS accounts', []);
+                : $this->credited($filter)->whereNull('credited.session_post_id')->selectRaw('COUNT(DISTINCT '.$this->person('credited').') AS accounts', []);
 
             return (int) ($read->toBase()->value('accounts') ?? 0);
         }
@@ -260,7 +257,7 @@ final class AnalyticsContentQuery implements RawSqlPersistenceBoundary
             ->whereColumn('session_visit.entry_visit_id', 'credited.entry_visit_id')
             ->where('seen.views', '>', 0);
 
-        $row = (array) $this->credited($period, $device)
+        $row = (array) $this->credited($filter)
             ->whereNotExists($opened)
             ->selectRaw('COUNT(DISTINCT '.$this->person('credited').') AS accounts', [])
             ->toBase()
@@ -310,14 +307,13 @@ final class AnalyticsContentQuery implements RawSqlPersistenceBoundary
     }
 
     /**
-     * The visits of the days and the device given credited with a new
-     * account, their pages run, as `credited`.
+     * The visits the filter admits credited with a new account, their pages
+     * run, as `credited`.
      *
      * @return Builder<TrafficVisit>|Builder<AnalyticsVisit>
      */
-    private function credited(AnalyticsPeriod $period, ?TrafficDevice $device): Builder
+    private function credited(AnalyticsFilter $filter): Builder
     {
-        $filter = new AnalyticsFilter($period, $device);
         $query = ($this->gate->reads() ? AnalyticsVisit::query() : TrafficVisit::query())
             ->from($this->table().' as credited')
             ->whereBetween('credited.network_day', [$filter->fromDay(), $filter->toDay()])
@@ -338,23 +334,34 @@ final class AnalyticsContentQuery implements RawSqlPersistenceBoundary
     }
 
     /**
-     * The cells of the accounts of the days and the device given by the post
-     * their session opened first, over whole days where the gate allows the
-     * cells; none when the accounts are read from the rows.
+     * The cells of the accounts the filter admits by the post their session
+     * opened first, where those cells can answer it (postCellsFit()); none
+     * when the accounts are read from the rows.
      *
      * @return Builder<AnalyticsFirstPostCell>|null
      */
-    private function firstPostCells(AnalyticsPeriod $period, ?TrafficDevice $device): ?Builder
+    private function firstPostCells(AnalyticsFilter $filter): ?Builder
     {
-        $filter = new AnalyticsFilter($period, $device);
-
-        if (! $this->gate->readsCells() || ! $filter->countsWholeDays()) {
+        if (! $this->postCellsFit($filter)) {
             return null;
         }
+
+        $device = $filter->device;
 
         return AnalyticsFirstPostCell::query()
             ->whereBetween('network_day', [$filter->fromDay(), $filter->toDay()])
             ->when($device !== null, fn (Builder $query) => $query->where('device', $device));
+    }
+
+    /**
+     * Whether the cells kept by post answer the filter: they hold a day and a
+     * device alone, so a source, a campaign or any other condition is read
+     * from the rows of the visits — over whole days where the gate allows them.
+     */
+    private function postCellsFit(AnalyticsFilter $filter): bool
+    {
+        return $this->gate->readsCells() && $filter->countsWholeDays()
+            && ! $filter->narrowsSource() && $filter->where === [];
     }
 
     /**

@@ -15,6 +15,7 @@ enum AuthTrigger: string
     case Vote = 'vote';
     case Rating = 'rating';
     case CommentVote = 'comment_vote';
+    case WaitingVotes = 'waiting_votes';
     case Game = 'game';
     case GameForm = 'game_form';
     case Page = 'page';
@@ -29,6 +30,7 @@ enum AuthTrigger: string
             self::Vote => 'A vote on a post',
             self::Rating => 'A rating on a post',
             self::CommentVote => 'A vote on a comment',
+            self::WaitingVotes => 'The votes waiting for an account',
             self::Game => 'A game',
             self::GameForm => 'A game’s own sign-up form',
             self::Page => 'The sign-in or sign-up page',
