@@ -21,10 +21,7 @@
     $profile = $result['profile'] ?? null;
     $showProfile = $profile !== null;
     $picture = ($showProfile ? ($profile['image'] ?? null) : null) ?: $game['cover'];
-    $score = $result['byCrowd']
-        ? __('games.play.matched_crowd', ['matches' => $result['matches'], 'total' => $result['scored']])
-        : __('games.play.matched_right', ['matches' => $result['matches'], 'total' => $result['scored']]);
-    $score .= $result['points'] > 1 ? ' · '.__('games.play.score', ['score' => $result['score'], 'max' => $result['max']]) : '';
+    $score = \App\Support\Games\Play\ResultScore::line($result['matches'], $result['scored'], $result['byCrowd'], $result['points'], $result['score'], $result['max']);
     $description = $showProfile ? $profile['description'] : '';
 @endphp
 <section class="rg-game__result" data-testid="game-step-full_result">

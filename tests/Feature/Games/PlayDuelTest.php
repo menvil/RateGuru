@@ -150,6 +150,19 @@ it('draws the title a fight won as a game\'s result is drawn: its description la
         ]);
 });
 
+it('gives the title\'s card the points too where a round on its set is worth more than one, as a game\'s result does', function () {
+    $snapshot = $this->version->read()->toArray();
+
+    foreach (array_keys($snapshot['duel']['sets']) as $set) {
+        $snapshot['duel']['sets'][$set]['scoring']['points_per_round'] = 3;
+    }
+
+    GameVersion::query()->whereKey($this->version->id)->toBase()->update(['snapshot' => json_encode($snapshot)]);
+
+    fightOnPage(playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight'), 2)
+        ->assertSeeHtml('data-testid="game-duel-title-score">You matched the crowd in 2 of 2 picks · 6 of 6 points · ');
+});
+
 it('puts the title\'s own picture on its card, as the version froze it', function () {
     $picture = MediaAsset::factory()->create();
     $snapshot = $this->version->read()->toArray();

@@ -14,6 +14,7 @@ use App\Support\Games\Flow\DuelStepSettings;
 use App\Support\Games\Play\GamePlayView;
 use App\Support\Games\Play\GameShare;
 use App\Support\Games\Play\GameVisitor;
+use App\Support\Games\Play\ResultScore;
 use App\Support\Games\Snapshot\GameVersionSnapshot;
 use App\Support\Games\Snapshot\SnapshotDuel;
 use App\Support\Games\Snapshot\SnapshotDuelSet;
@@ -258,9 +259,14 @@ final class DuelPlayView
     private static function title(SnapshotDuel $ladder, GameDuel $fight, DuelStepSettings $settings, string $locale, Closure $sharing): ?array
     {
         $set = $ladder->set($fight->set_key);
-        $profile = $set?->profileFor($fight->player_matches);
 
-        if ($set === null || $profile === null) {
+        if ($set === null) {
+            return null;
+        }
+
+        $profile = $set->profileFor($fight->player_matches);
+
+        if ($profile === null) {
             return null;
         }
 
@@ -276,14 +282,16 @@ final class DuelPlayView
         );
         $providers = array_column($links, 'provider');
         $shareImage = $profile->shareAssetId !== null ? MediaAsset::query()->with('variants')->find($profile->shareAssetId) : null;
+        $scored = $set->scoredRoundCount();
 
         return [
             'name' => $profile->name->in($locale),
             'description' => $profile->description->in($locale),
             'icon' => $profile->icon,
             // The profile's share image on the card; the view puts the game's cover, or the profile's sign, where it has none.
-            'image' => GamePlayView::image($shareImage, '(max-width: 767px) 100vw, 640px'),
-            'score' => __($set->scoresByCrowdOnly() ? 'games.play.matched_crowd' : 'games.play.matched_right', ['matches' => $fight->player_matches, 'total' => $set->scoredRoundCount()], $locale),
+            'image' => GamePlayView::image($shareImage, GamePlayView::RESULT_CARD_SIZES),
+            // Read as a game's result is: each match worth the set's points.
+            'score' => ResultScore::line($fight->player_matches, $scored, $set->scoresByCrowdOnly(), $set->pointsPerRound, $fight->player_matches * $set->pointsPerRound, $scored * $set->pointsPerRound, $locale),
             // The title's page names nobody: the card names the address it goes out from.
             'byline' => DisplayHost::of($url),
             // The ways there are to show: the copy and the device's sheet, and the providers left on.
