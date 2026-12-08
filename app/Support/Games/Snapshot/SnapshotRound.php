@@ -24,6 +24,34 @@ final readonly class SnapshotRound
         public array $options,
     ) {}
 
+    /**
+     * The rounds a player's matches are counted out of: a game's, or a
+     * Duel's set's.
+     *
+     * @param  list<self>  $rounds
+     */
+    public static function scoredCount(array $rounds): int
+    {
+        return count(array_filter($rounds, fn (self $round): bool => $round->scored));
+    }
+
+    /**
+     * Whether every round that scores is decided by the crowd, so a result is
+     * told as matching the crowd rather than as being right.
+     *
+     * @param  list<self>  $rounds
+     */
+    public static function scoreByCrowdOnly(array $rounds): bool
+    {
+        foreach ($rounds as $round) {
+            if ($round->scored && $round->mode !== GameRoundMode::Crowd) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /** @param  array<string, mixed>  $data */
     public static function fromArray(array $data): self
     {

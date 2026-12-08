@@ -21,10 +21,7 @@
     $profile = $result['profile'] ?? null;
     $showProfile = $profile !== null;
     $picture = ($showProfile ? ($profile['image'] ?? null) : null) ?: $game['cover'];
-    $score = $result['byCrowd']
-        ? __('games.play.matched_crowd', ['matches' => $result['matches'], 'total' => $result['scored']])
-        : __('games.play.matched_right', ['matches' => $result['matches'], 'total' => $result['scored']]);
-    $score .= $result['points'] > 1 ? ' · '.__('games.play.score', ['score' => $result['score'], 'max' => $result['max']]) : '';
+    $score = \App\Support\Games\Play\ResultScore::line($result['matches'], $result['scored'], $result['byCrowd'], $result['points'], $result['score'], $result['max']);
     $description = $showProfile ? $profile['description'] : '';
 @endphp
 <section class="rg-game__result" data-testid="game-step-full_result">
@@ -32,26 +29,12 @@
         @if ($description !== '')
             <x-games.headline :text="$description" as="p" size="result" data-testid="game-profile-description" />
         @endif
-        <div class="rg-game__share-card">
-            @if ($picture)
-                <img class="rg-game__share-card-image" src="{{ $picture->src }}" @if ($picture->srcset) srcset="{{ $picture->srcset }}" sizes="{{ $picture->sizes }}" @endif alt="">
-            @else
-                <span class="rg-game__share-card-glow" aria-hidden="true"><x-ui.icon :name="$showProfile ? ($profile['icon'] ?? 'award') : 'award'" class="size-16" /></span>
+        <x-games.result-card :game="$game['title']" :name="$showProfile ? $profile['name'] : null" :icon="$showProfile ? ($profile['icon'] ?? '') : ''" :picture="$picture" name-testid="game-profile">
+            <span class="rg-game__share-card-line" data-testid="game-score">{{ $score }} · <span class="rg-game__share-card-host" dir="auto" data-testid="game-byline">{{ $result['share']['byline'] }}</span></span>
+            @if (($result['betterThan'] ?? null) !== null)
+                <span class="rg-game__share-card-line" data-testid="game-better-than">{{ __('games.play.better_than', ['percent' => $result['betterThan']]) }}</span>
             @endif
-            <span class="rg-game__share-card-shade" aria-hidden="true"></span>
-            <div class="rg-game__share-card-text">
-                <span class="rg-game__share-card-game" {{ \App\Support\Locale\WrittenText::dir($game['title']) }}>{{ $game['title'] }}</span>
-                @if ($showProfile)
-                    <h1 class="rg-game__share-card-profile" {{ \App\Support\Locale\WrittenText::dir($profile['name']) }} data-testid="game-profile">{{ $profile['name'] }}</h1>
-                @else
-                    <h1 class="sr-only">{{ __('games.play.your_result') }}</h1>
-                @endif
-                <span class="rg-game__share-card-line" data-testid="game-score">{{ $score }} · <span class="rg-game__share-card-host" dir="auto" data-testid="game-byline">{{ $result['share']['byline'] }}</span></span>
-                @if (($result['betterThan'] ?? null) !== null)
-                    <span class="rg-game__share-card-line" data-testid="game-better-than">{{ __('games.play.better_than', ['percent' => $result['betterThan']]) }}</span>
-                @endif
-            </div>
-        </div>
+        </x-games.result-card>
 
         @if ((bool) ($settings['share_enabled'] ?? true))
             @include('livewire.games.steps.share-buttons', ['share' => $result['share']])

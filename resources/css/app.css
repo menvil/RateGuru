@@ -1774,11 +1774,22 @@ select:disabled {
         gap: 8px;
     }
 
+    /*
+     * Each way at least as wide as the longest word of its name, never cut: a name of two words takes two lines, as
+     * on a phone's share sheet ("Скопировать / ссылку"). The row fills the width where they all fit and scrolls
+     * sideways where even that is too wide, on the narrowest phones, with a thin scrollbar to say more is there. The
+     * padding keeps a focused way's ring inside the scrolling row.
+     */
     .rg-game__share-row {
         display: grid;
-        grid-auto-columns: minmax(0, 1fr);
+        grid-auto-columns: minmax(min-content, 1fr);
         grid-auto-flow: column;
         gap: 4px;
+        margin-inline: -4px;
+        padding: 4px;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scrollbar-width: thin;
     }
 
     .rg-game__share-way {
@@ -1825,19 +1836,29 @@ select:disabled {
     }
 
     .rg-game__share-name {
-        max-width: 100%;
-        overflow: hidden;
         font-size: 11px;
         font-weight: 500;
         line-height: 1.3;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        text-align: center;
+        text-wrap: balance;
     }
 
-    /* Seven ways on a phone: the chips a little smaller and the names tighter, so each name is whole. */
+    /*
+     * A name that changes for a moment (Copy link, then Link copied) holds both names' words, unseen, under the one shown:
+     * its way is as wide whichever name it shows, so the row stays still.
+     */
+    .rg-game__share-name[data-names]::after {
+        content: attr(data-names);
+        display: block;
+        height: 0;
+        overflow: hidden;
+        visibility: hidden;
+    }
+
+    /* Seven ways on a phone: the chips a little smaller and the names tighter, so more of them fit at once. */
     @media (max-width: 439.98px) {
         .rg-game__share-row {
-            gap: 0;
+            gap: 2px;
         }
 
         .rg-game__share-chip {
