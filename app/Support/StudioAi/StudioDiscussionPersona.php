@@ -11,9 +11,7 @@ use App\Models\User;
  * and the parts of its PersonaProfile that say how it writes — its short
  * description, character, speech style, topics, what it never writes about
  * and how often it uses emoji. Nothing else of the account: no email,
- * username, id, password, sign-in or security setting, and not its
- * engagement or daily reply limit, which govern replies it would write on
- * its own and play no part in a discussion an administrator prepares.
+ * username, id, password, sign-in or security setting.
  */
 final readonly class StudioDiscussionPersona
 {

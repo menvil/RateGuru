@@ -103,12 +103,12 @@ it('draws the list in Admin v2, every column read on the server', function () {
     $this->actingAs(User::factory()->admin()->create());
     [$first, $second] = supportedLocales();
     $persona = studioPersona(
-        ['username' => 'night_owl', 'name' => 'Night Owl', 'display_name' => 'Night Owl', 'status' => UserStatus::Limited, 'last_seen_at' => '2026-12-07 21:15:00'],
+        ['username' => 'night_owl', 'name' => 'Night Owl', 'display_name' => 'Night Owl', 'status' => UserStatus::Limited],
         ['languages' => [$second, $first], 'short_description' => 'Insomniac with opinions', 'temperament' => PersonaTemperament::Horny],
     );
-    Post::factory()->count(2)->for($persona)->create();
-    Comment::factory()->count(3)->for($persona)->create();
-    PostVote::factory()->count(4)->create(['user_id' => $persona->id]);
+    Post::factory()->count(2)->for($persona)->create(['created_at' => '2026-12-05 10:00:00']);
+    Comment::factory()->count(3)->for($persona)->create(['created_at' => '2026-12-07 21:15:00']);
+    PostVote::factory()->count(4)->create(['user_id' => $persona->id, 'created_at' => '2026-12-06 08:00:00']);
 
     expect($this->get(PersonaResource::getUrl('index'))->assertOk()->getContent())
         ->toContain('<h1 id="rg-admin-personas-title" class="rg-admin-page-header__title">Personas</h1>')
@@ -142,8 +142,10 @@ it('shows only figures it can count now: the personas, the languages they cover 
     Carbon::setTestNow('2026-12-08 12:00:00');
     $this->actingAs(User::factory()->admin()->create());
     [$first, $second] = supportedLocales();
-    studioPersona(['last_seen_at' => now()->subHour()], ['languages' => [$second, $first]]);
-    studioPersona(['status' => UserStatus::Banned, 'last_seen_at' => now()->subDay()], ['languages' => [$first]]);
+    $today = studioPersona([], ['languages' => [$second, $first]]);
+    $yesterday = studioPersona(['status' => UserStatus::Banned], ['languages' => [$first]]);
+    Post::factory()->for($today)->create(['created_at' => now()->subHour()]);
+    Comment::factory()->for($yesterday)->create(['created_at' => now()->subDay()]);
 
     Livewire::test(ListPersonas::class)
         ->assertViewHas('stats', ['total' => '2', 'languages' => '2', 'activeToday' => '1'])

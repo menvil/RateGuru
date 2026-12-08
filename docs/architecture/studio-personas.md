@@ -103,10 +103,11 @@ and no file gives all its Personas the same value of one.
 The migration that gave Personas their languages and habits
 (`2026_12_08_100000_add_languages_and_habits_to_persona_profiles_table`)
 deletes and recreates nothing: every Persona keeps its id, name, username,
-avatar, bio, posts, comments and votes. Each is given `languages = ["en"]` —
-every one so far was written in English — and the ones `tits-guru/en.json`
-describes take its emoji, favourite emoji, casing, typos, temperament and
-activity, so importing that file again finds them here already. The reply
+avatar, bio, how often it uses emoji, posts, comments and votes. Each is given
+`languages = ["en"]` — every one so far was written in English — and the
+Personas whose usernames `tits-guru/en.json` has take its favourite emoji,
+casing, typos, temperament and activity; their emoji frequency is already
+the file's, so importing it again finds them here already. The reply
 settings (`engagement`, `max_replies_per_day`) went with it: nothing but the
 admin ever used them.
 
@@ -131,6 +132,18 @@ for file in resources/studio/personas/tits-guru/*.json; do
     php artisan studio:personas:import "$file" --admin=<id> || break
 done
 ```
+
+### English only, for now
+
+With this release, import `tits-guru/en.json` alone — on staging and on
+production — and not the other 44 files. Discussion generation still picks a
+random team, and offers the team to check, from every active Persona whatever
+its language, and still writes in English from the character texts only the
+English hundred have. Imported now, the other languages would make nearly
+every team Personas that write another language and have no character to
+write from. They are imported once generation picks commenters by language
+and writes with their habits; the release that ships that says so, and its
+loop is the one above.
 
 | Option | Does |
 | --- | --- |
@@ -181,17 +194,21 @@ administrator's decision, made on each environment.
 
 ### On staging
 
-Find an administrator's id, check the file against staging, then import:
+Find an administrator's id, check the English file against staging, then
+import it — this release imports no other language (“English only, for
+now”):
 
 ```bash
 sudo -u rateguru-staging bash -c 'cd /home/www/rateguru/staging/current && php8.5 artisan tinker --execute="App\Models\User::query()->where(\"role\", \"admin\")->get([\"id\", \"username\"])->each(fn (\$u) => print(\$u->id.\" \".\$u->username.PHP_EOL));"'
-sudo -u rateguru-staging bash -c 'cd /home/www/rateguru/staging/current && for file in resources/studio/personas/tits-guru/*.json; do php8.5 artisan studio:personas:import "$file" --admin=<id> --dry-run || break; done'
-sudo -u rateguru-staging bash -c 'cd /home/www/rateguru/staging/current && for file in resources/studio/personas/tits-guru/*.json; do php8.5 artisan studio:personas:import "$file" --admin=<id> || break; done'
+sudo -u rateguru-staging bash -c 'cd /home/www/rateguru/staging/current && php8.5 artisan studio:personas:import resources/studio/personas/tits-guru/en.json --admin=<id> --dry-run'
+sudo -u rateguru-staging bash -c 'cd /home/www/rateguru/staging/current && php8.5 artisan studio:personas:import resources/studio/personas/tits-guru/en.json --admin=<id>'
 ```
 
-Open Moderation › Personas: every Persona of the set is listed, its languages
-under the Language filter, and opens and saves in the persona editor like any
-other.
+On an environment that had the English hundred before, every one of them is
+here already — the migration gave them the file's languages and habits — and
+nothing is created. Open Moderation › Personas: every Persona of the file is
+listed, English under the Language filter, and opens and saves in the persona
+editor like any other.
 
 ### Again, safely
 
@@ -203,6 +220,12 @@ import is reported as a conflict and left as edited: the file never wins over
 an administrator's edit. To import the rest anyway, add `--skip-conflicts`.
 
 ### Replacing a set
+
+This release replaces no set, so nothing is retired: the migration keeps the
+hundred English Personas every environment had, and `tits-guru/en.json`
+describes exactly them. The commands below select every username of the
+set's files — on an environment that imported English only, exactly those
+hundred — and are for a release that does replace a set.
 
 An import never removes a Persona, so a set replaced by one with other
 usernames leaves the old set's Personas behind. Retire them before importing
@@ -245,11 +268,12 @@ sudo -u rateguru-tits-guru bash -c 'cd /home/www/rateguru/production/tits-guru/c
 sudo -u rateguru-tits-guru bash -c 'cd /home/www/rateguru/production/tits-guru/current && php8.5 artisan tinker --execute="\$left = fn () => App\Models\User::query()->where(\"role\", \"persona\")->whereIn(\"username\", collect(glob(\"resources/studio/personas/tits-guru/*.json\"))->flatMap(fn (\$f) => json_decode(file_get_contents(\$f), true))->pluck(\"username\")); \$left()->get()->each(fn (\$u) => app(App\Actions\Profile\AnonymizeUserAccountAction::class)->execute(\$u)); echo \$left()->count().PHP_EOL;"'
 ```
 
-Then deploy the release, and import the new set, checked first:
+Then deploy the release, and import — with this release the English file
+alone (“English only, for now”), checked first:
 
 ```bash
-sudo -u rateguru-tits-guru bash -c 'cd /home/www/rateguru/production/tits-guru/current && for file in resources/studio/personas/tits-guru/*.json; do php8.5 artisan studio:personas:import "$file" --admin=<id> --dry-run || break; done'
-sudo -u rateguru-tits-guru bash -c 'cd /home/www/rateguru/production/tits-guru/current && for file in resources/studio/personas/tits-guru/*.json; do php8.5 artisan studio:personas:import "$file" --admin=<id> || break; done'
+sudo -u rateguru-tits-guru bash -c 'cd /home/www/rateguru/production/tits-guru/current && php8.5 artisan studio:personas:import resources/studio/personas/tits-guru/en.json --admin=<id> --dry-run'
+sudo -u rateguru-tits-guru bash -c 'cd /home/www/rateguru/production/tits-guru/current && php8.5 artisan studio:personas:import resources/studio/personas/tits-guru/en.json --admin=<id>'
 ```
 
 The administrator's id is production's own, found as on staging. Production
