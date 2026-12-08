@@ -1,0 +1,24 @@
+app/Support/StudioAi/StudioDiscussionProposal.php
+  s_7f3b20ddfe5511::t_6414715b1b564b 218-226,245
+  s_7f3b20ddfe5511::t_6b2b68d7a5a704 27-28,227-230,233-238,241-244,247
+docs/architecture/studio-plans.md
+  s_7f3b20ddfe5511::t_6b2b68d7a5a704 2026-2028
+tests/Feature/StudioAi/StudioDiscussionProposalTest.php
+  s_7f3b20ddfe5511::t_4dfe11675dc7f8 200-201
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "868227ef68f3631921a0acc42ad540f94f22ecdc",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
