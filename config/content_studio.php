@@ -32,7 +32,7 @@ return [
         // true, 1, yes or on; anything else, or nothing, leaves it off.
         'enabled' => filter_var(env('CONTENT_STUDIO_OPENAI_ENABLED', false), FILTER_VALIDATE_BOOL),
         'api_key' => env('CONTENT_STUDIO_OPENAI_API_KEY'),
-        'model' => env('CONTENT_STUDIO_OPENAI_MODEL', 'gpt-4.1-mini'),
+        'model' => env('CONTENT_STUDIO_OPENAI_MODEL', 'gpt-6.2-sol'),
         'base_url' => env('CONTENT_STUDIO_OPENAI_BASE_URL', 'https://api.openai.com/v1'),
 
         // Seconds. The request's timeout sits inside the job's (75 s), which

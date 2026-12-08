@@ -6,8 +6,11 @@ use App\Livewire\Games\PlayGame;
 use App\Models\GameAttempt;
 use App\Models\GameDuel;
 use App\Models\GameEvent;
+use App\Models\GameVersion;
+use App\Models\MediaAsset;
 use App\Models\ProjectSettings;
 use App\Models\User;
+use App\Support\Urls\DisplayHost;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -131,6 +134,50 @@ it('shows the title a fight won on its set, shared through the buttons the step 
     // A title shared is not the play's share: no Shared milestone, no share of the result.
     expect(GameEvent::query()->where('type', GameEventType::TitleShared)->value('provider'))->toBe('copy_link')
         ->and(GameEvent::query()->where('type', GameEventType::ShareClicked)->exists())->toBeFalse();
+});
+
+it('draws the title a fight won as a game\'s result is drawn: its description large over the card it goes out as', function () {
+    fightOnPage(playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight'), 2)
+        ->assertSeeHtmlInOrder([
+            'data-testid="game-duel-title-card"',
+            'data-testid="game-duel-title-description"',
+            'You matched every choice.',
+            'rg-game__share-card-glow',
+            $this->draft['game']->title,
+            '<h2 class="rg-game__share-card-profile"',
+            'data-testid="game-duel-title-name">Oracle</h2>',
+            'data-testid="game-duel-title-score">You matched the crowd in 2 of 2 picks · <span class="rg-game__share-card-host" dir="auto">'.DisplayHost::of(url('/')).'</span>',
+        ]);
+});
+
+it('gives the title\'s card the points too where a round on its set is worth more than one, as a game\'s result does', function () {
+    $snapshot = $this->version->read()->toArray();
+
+    foreach (array_keys($snapshot['duel']['sets']) as $set) {
+        $snapshot['duel']['sets'][$set]['scoring']['points_per_round'] = 3;
+    }
+
+    GameVersion::query()->whereKey($this->version->id)->toBase()->update(['snapshot' => json_encode($snapshot)]);
+
+    fightOnPage(playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight'), 2)
+        ->assertSeeHtml('data-testid="game-duel-title-score">You matched the crowd in 2 of 2 picks · 6 of 6 points · ');
+});
+
+it('puts the title\'s own picture on its card, as the version froze it', function () {
+    $picture = MediaAsset::factory()->create();
+    $snapshot = $this->version->read()->toArray();
+
+    foreach ($snapshot['duel']['sets'] as $set => $frozen) {
+        foreach ($frozen['profiles'] as $index => $profile) {
+            $snapshot['duel']['sets'][$set]['profiles'][$index]['share_asset_id'] = $profile['key'] === 'oracle' ? $picture->id : null;
+        }
+    }
+
+    GameVersion::query()->whereKey($this->version->id)->toBase()->update(['snapshot' => json_encode($snapshot)]);
+
+    fightOnPage(playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight'), 2)
+        ->assertSeeHtmlInOrder(['data-testid="game-duel-title-card"', 'class="rg-game__share-card-image"', $picture->path, 'Oracle'])
+        ->assertDontSeeHtml('rg-game__share-card-glow');
 });
 
 it('ends the ladder when the boss falls, and goes on from it', function () {

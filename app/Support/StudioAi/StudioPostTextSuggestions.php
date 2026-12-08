@@ -18,9 +18,6 @@ use App\Support\Posts\PostContentRules;
  */
 final readonly class StudioPostTextSuggestions
 {
-    /** The length a description is asked to keep to; the post's own limit is the hard one. */
-    public const DESCRIPTION_TARGET_CHARS = 160;
-
     /**
      * How alike two texts in a list may be before they count as one: the
      * share of their words they have in common. The same words in any order,

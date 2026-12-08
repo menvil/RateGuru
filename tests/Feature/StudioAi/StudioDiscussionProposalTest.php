@@ -149,13 +149,24 @@ it('refuses a whole discussion that is not exactly a valid one', function (Closu
 
         return $a;
     }, 'invalid_provider_response'],
-    'the same text twice' => [function (array $a) {
-        $a['comments'][2]['text'] = 'one.';
+    'one Persona saying the same thing twice' => [function (array $a) {
+        $a['comments'][2]['text'] = 'two.';
 
         return $a;
     }, 'invalid_provider_response'],
     'no comments at all' => [fn () => ['comments' => []], 'invalid_provider_response'],
 ]);
+
+it('keeps two Personas saying the same plain compliment, the way real threads repeat', function () {
+    $answer = validWholeAnswer();
+    $answer['comments'][0]['text'] = 'Beautiful!';
+    $answer['comments'][2]['text'] = 'beautiful!';
+
+    $proposal = proposalOf(wholeDiscussionPrompt($this), $answer);
+
+    expect($proposal)->toBeInstanceOf(StudioDiscussionProposal::class)
+        ->and(array_column($proposal->toArray()['nodes'], 'body'))->toBe(['Beautiful!', 'Two.', 'beautiful!']);
+});
 
 it('refuses a comment later than the post\'s date leaves', function () {
     expect(proposalOf(wholeDiscussionPrompt($this, latest: 100), validWholeAnswer()))->toBe('invalid_provider_response')
@@ -186,6 +197,8 @@ it('takes a part written again only as exactly its own comments, named as the re
     'a comment' => [StudioDiscussionGenerationMode::RegenerateComment, 'a', ['text' => 'Such light.'], [['a', 'Such light.']]],
     'a comment, with a field too many' => [StudioDiscussionGenerationMode::RegenerateComment, 'a', ['text' => 'Such light.', 'id' => 4], null],
     'a comment, its text too long' => [StudioDiscussionGenerationMode::RegenerateComment, 'a', ['text' => str_repeat('a', 1001)], null],
+    'a comment, repeating what its own Persona says elsewhere in the plan' => [StudioDiscussionGenerationMode::RegenerateComment, 'a', ['text' => 'thank you.'], null],
+    'a comment, saying what another Persona already says' => [StudioDiscussionGenerationMode::RegenerateComment, 'a', ['text' => 'Agreed.'], [['a', 'Agreed.']]],
     'a reply' => [StudioDiscussionGenerationMode::RegenerateReply, 'a1', ['text' => 'Indeed.'], [['a1', 'Indeed.']]],
     'a branch' => [StudioDiscussionGenerationMode::RegenerateBranch, 'a', ['comment' => 'What light.', 'replies' => [['reply' => 'existing_2', 'text' => 'Yes.'], ['reply' => 'existing_3', 'text' => 'Thanks.']]], [['a', 'What light.'], ['a1', 'Yes.'], ['a2', 'Thanks.']]],
     'a branch, a reply left out' => [StudioDiscussionGenerationMode::RegenerateBranch, 'a', ['comment' => 'What light.', 'replies' => [['reply' => 'existing_2', 'text' => 'Yes.']]], null],

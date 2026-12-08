@@ -66,13 +66,14 @@ final class GameResultQuery
             return null;
         }
 
-        $imageId = $profile->shareAssetId ?? $snapshot->coverAssetId;
+        // The cover stands in for a share image gone to the bin too, as on the game's own result.
+        $find = fn (?int $id): ?MediaAsset => $id !== null ? MediaAsset::query()->with('variants')->find($id) : null;
 
         return [
             'game' => $game,
             'version' => $version,
             'profile' => $profile,
-            'image' => $imageId !== null ? MediaAsset::query()->with('variants')->find($imageId) : null,
+            'image' => $find($profile->shareAssetId) ?? $find($snapshot->coverAssetId),
         ];
     }
 

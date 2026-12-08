@@ -64,7 +64,12 @@ it('renders the dev ui kit in local and testing environments', function () {
         ->assertSee('Configurable rating')
         ->assertSee('data-testid="rating-option-1"', false)
         ->assertSee('Comment Item')
-        ->assertSee('Great example.');
+        ->assertSee('Great example.')
+        // A game's result card, with its title and without.
+        ->assertSee('Game Components')
+        ->assertSee('data-ui="game-components"', false)
+        ->assertSee('<h3 class="rg-game__share-card-profile" dir="auto">The Oracle</h3>', false)
+        ->assertSee('<h3 class="sr-only">Your result</h3>', false);
 
     // Both checkbox states, the checked one by its attribute, not its label.
     $dom = livewireDom($response->getContent());

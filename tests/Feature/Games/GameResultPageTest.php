@@ -8,6 +8,7 @@ use App\Enums\UserStatus;
 use App\Models\GameAttempt;
 use App\Models\GameEvent;
 use App\Models\GameVersion;
+use App\Models\MediaAsset;
 use App\Models\ProjectSettings;
 use App\Models\User;
 use App\Support\Urls\DisplayHost;
@@ -37,6 +38,25 @@ it('never previews a shared result with a post\'s picture', function () {
     }
 
     expect($html)->toContain(config('share.open_graph.fallback_path'));
+});
+
+it('shows the game\'s cover in place of a share image gone to the bin, as the game\'s own result does', function () {
+    $picture = MediaAsset::factory()->create();
+    $cover = MediaAsset::factory()->create();
+    $snapshot = $this->version->read()->toArray();
+    $snapshot['game']['cover_asset_id'] = $cover->id;
+
+    foreach ($snapshot['profiles'] as $index => $profile) {
+        $snapshot['profiles'][$index]['share_asset_id'] = $picture->id;
+    }
+
+    GameVersion::query()->whereKey($this->version->id)->toBase()->update(['snapshot' => json_encode($snapshot)]);
+
+    $this->get("/games/{$this->slug}/v1/oracle")->assertSee($picture->path)->assertDontSee($cover->path);
+
+    $picture->delete();
+
+    $this->get("/games/{$this->slug}/v1/oracle")->assertSee($cover->path)->assertDontSee('rg-game__share-card-glow');
 });
 
 it('finds no result for a version or profile that does not exist', function () {

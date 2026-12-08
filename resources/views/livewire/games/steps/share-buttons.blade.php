@@ -57,7 +57,7 @@
         @if ($shows('link'))
         <button type="button" class="rg-game__share-way" x-on:click="copy()" data-testid="game-share-copy">
             <span class="rg-game__share-chip rg-game__share-chip--copy" aria-hidden="true"><x-ui.icon name="copy" class="size-5" /></span>
-            <span class="rg-game__share-name" x-text="copied ? @js(__('games.play.link_copied')) : @js(__('games.play.copy_link'))">{{ __('games.play.copy_link') }}</span>
+            <span class="rg-game__share-name" data-names="{{ __('games.play.copy_link') }} {{ __('games.play.link_copied') }}" x-text="copied ? @js(__('games.play.link_copied')) : @js(__('games.play.copy_link'))">{{ __('games.play.copy_link') }}</span>
         </button>
         @endif
         @foreach ($share['links'] as $link)

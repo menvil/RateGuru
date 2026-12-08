@@ -76,14 +76,14 @@
                     @endif
                 </div>
                 @if ($duel['title'] !== null)
-                    {{-- The title the fight won on its set, to share. --}}
-                    <section class="rg-game__card rg-game__card--center" data-testid="game-duel-title-card">
-                        <span class="rg-game__tile" aria-hidden="true"><x-ui.icon :name="$duel['title']['icon'] !== '' ? $duel['title']['icon'] : 'award'" class="size-6" /></span>
-                        <p class="rg-game__eyebrow">{{ __('games.play.your_result') }}</p>
-                        <p class="rg-game__title rg-game__title--sm" {{ \App\Support\Locale\WrittenText::dir($duel['title']['name']) }} data-testid="game-duel-title-name">{{ $duel['title']['name'] }}</p>
+                    {{-- The title the fight won on its set, drawn as a game's result is: its description large, the card it goes out as, the ways to share it. --}}
+                    <section class="rg-game__result-card" data-testid="game-duel-title-card">
                         @if ($duel['title']['description'] !== '')
-                            <p class="rg-game__note" {{ \App\Support\Locale\WrittenText::dir($duel['title']['description']) }}>{{ $duel['title']['description'] }}</p>
+                            <x-games.headline :text="$duel['title']['description']" as="p" size="result" data-testid="game-duel-title-description" />
                         @endif
+                        <x-games.result-card :game="$game['title']" :name="$duel['title']['name']" :icon="$duel['title']['icon']" :picture="$duel['title']['image'] ?? $game['cover']" as="h2" name-testid="game-duel-title-name">
+                            <span class="rg-game__share-card-line" data-testid="game-duel-title-score">{{ $duel['title']['score'] }} · <span class="rg-game__share-card-host" dir="auto">{{ $duel['title']['byline'] }}</span></span>
+                        </x-games.result-card>
                         @if ($duel['title']['ways'] !== [])
                             @include('livewire.games.steps.share-buttons', ['share' => $duel['title']['share'], 'ways' => $duel['title']['ways'], 'counter' => 'sharedTitle'])
                         @endif

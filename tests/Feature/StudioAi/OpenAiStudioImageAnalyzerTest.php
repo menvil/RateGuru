@@ -224,7 +224,7 @@ it('reads a connection that timed out as a timeout, and one that failed otherwis
     $failure = studioAnalysisFailure();
 
     expect($failure->error)->toBe($error)
-        ->and($failure->call?->model)->toBe('gpt-4.1-mini')
+        ->and($failure->call?->model)->toBe(config('content_studio.image_analysis.model'))
         ->and($failure->call?->httpStatus)->toBeNull()
         ->and($failure->getPrevious())->toBeNull();
 })->with([

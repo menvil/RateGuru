@@ -44,7 +44,7 @@ enum StudioPostTextTone: string
             self::Playful => 'Light and playful.',
             self::Humour => 'Openly funny.',
             self::Cheeky => 'Bold, with double meanings — never explicit.',
-            self::Spicy => 'Horny, crude and funny, like an adult forum — never graphic.',
+            self::Spicy => 'Horny, crude and funny, like an adult forum.',
             self::Irony => 'Dry, ironic, deadpan.',
             self::Neutral => 'Plain editorial.',
         };
@@ -56,8 +56,8 @@ enum StudioPostTextTone: string
         return match ($this) {
             self::Playful => 'Playful: light, warm and cheerful. Gentle wordplay and a friendly wink; no sarcasm, no innuendo.',
             self::Humour => 'Humour: openly funny. Punchlines, comic exaggeration and absurd observations about what is visible; aim for a laugh.',
-            self::Cheeky => 'Cheeky: bold and saucy, with flirtatious double meanings and innuendo where the photo invites them — suggestive, never explicit, and never about anyone who may be a minor.',
-            self::Spicy => 'Spicy (adult humour): the boldest tone — horny, crude and funny, the way regulars talk on an adult forum: open flirting, dirty jokes and innuendo that is not subtle, swearing and crude words, teasing and roasting each other, and self-irony about being horny. It is a mood, never a fact about anyone\'s age: what may be said about the people shown is up to the rules, the same in every tone. Never graphic: no description of sexual acts, and nothing that humiliates or degrades anyone.',
+            self::Cheeky => 'Cheeky: bold and saucy, with flirtatious double meanings and innuendo where the photo invites them — suggestive, never explicit.',
+            self::Spicy => 'Spicy (adult humour): the boldest tone — horny, crude and funny, the way regulars talk on an adult forum: open flirting, dirty jokes and innuendo that is not subtle, swearing and crude words, teasing and roasting each other, and self-irony about being horny. It is a mood, never a fact about anyone\'s age: what may be said about the people shown is up to the rules, the same in every tone.',
             self::Irony => 'Irony: dry irony and deadpan sarcasm. Understatement, mock seriousness and knowing remarks, aimed at the situation, never at a person.',
             self::Neutral => 'Neutral: plain editorial. Clear, descriptive and engaging; no jokes, no innuendo, no sarcasm.',
         };
