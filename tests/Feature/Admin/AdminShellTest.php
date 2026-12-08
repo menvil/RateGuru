@@ -8,6 +8,7 @@ use App\Filament\Pages\LanguagesPage;
 use App\Filament\Pages\MediaDiagnosticsPage;
 use App\Filament\Pages\ProjectSettingsPage;
 use App\Filament\Pages\StudioActionQueue;
+use App\Filament\Pages\StudioSampleLibrary;
 use App\Filament\Pages\TrafficSourcesPage;
 use App\Filament\Pages\TranslationAiPage;
 use App\Filament\Pages\TranslationCenterPage;
@@ -49,7 +50,7 @@ const ADMIN_SHELL_DESTINATIONS = [
     'Overview' => ['Dashboard'],
     'Moderation' => ['Posts', 'Comments', 'Reports', 'Users', 'Personas'],
     'Content' => ['Categories', 'Tags', 'Rating groups'],
-    'Content Studio' => ['Publications & plans', 'Action queue'],
+    'Content Studio' => ['Publications & plans', 'Action queue', 'Sample library'],
     'Growth' => ['Games', 'Experiments', 'Analytics', 'Traffic sources'],
     'Localization' => ['Languages', 'Translation Center', 'Translation AI'],
     'Configuration' => ['Project settings'],
@@ -165,6 +166,7 @@ it('marks the destination of the current page', function (string $path, string $
     'personas' => ['/admin/personas', 'Personas'],
     'publications and plans' => ['/admin/studio-plans', 'Publications & plans'],
     'action queue' => ['/admin/studio-actions', 'Action queue'],
+    'sample library' => ['/admin/studio-samples', 'Sample library'],
     'analytics' => ['/admin/analytics', 'Analytics'],
 ]);
 
@@ -250,6 +252,7 @@ it('shows a moderator only the destinations Filament lets a moderator open', fun
         'Rating groups' => RatingGroupResource::canAccess(),
         'Publications & plans' => StudioPlanResource::canAccess(),
         'Action queue' => StudioActionQueue::canAccess(),
+        'Sample library' => StudioSampleLibrary::canAccess(),
         'Personas' => PersonaResource::canAccess(),
         'Experiments' => ExperimentsPage::canAccess(),
         'Analytics' => GrowthAnalyticsPage::canAccess(),
@@ -272,6 +275,7 @@ it('shows a moderator only the destinations Filament lets a moderator open', fun
     $this->get(PersonaResource::getUrl('index'))->assertForbidden();
     $this->get(StudioPlanResource::getUrl('index'))->assertForbidden();
     $this->get(StudioActionQueue::getUrl())->assertForbidden();
+    $this->get(StudioSampleLibrary::getUrl())->assertForbidden();
     $this->get(ExperimentsPage::getUrl())->assertForbidden();
     $this->get(GrowthAnalyticsPage::getUrl())->assertForbidden();
 });
@@ -302,7 +306,7 @@ it('has an Admin v2 icon for every production destination', function () {
 
     $keys = collect(AdminShellNavigation::sections())->flatMap(fn (array $section): array => $section['items'])->pluck('key');
 
-    expect($keys)->toHaveCount(20);
+    expect($keys)->toHaveCount(21);
 
     foreach ($keys as $key) {
         expect(array_key_exists($key, AdminShellNavigation::ICONS))->toBeTrue("{$key} has no Admin v2 icon");
@@ -319,6 +323,7 @@ it('has an Admin v2 icon for every production destination', function () {
         RatingGroupResource::class => 'star',
         StudioPlanResource::class => 'newspaper',
         StudioActionQueue::class => 'list-checks',
+        StudioSampleLibrary::class => 'files',
         PersonaResource::class => 'bot',
         GameResource::class => 'gamepad-2',
         ExperimentsPage::class => 'flask-conical',

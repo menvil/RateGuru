@@ -13,7 +13,8 @@
 | set — the local, CI and freshly provisioned state is off — and while it is
 | off the application, its queues and the admin run exactly as they do with
 | it on; a photo is stored without an analysis, the editor's photo analysis
-| and text suggestion cards say they are not configured, and nothing is sent.
+| and text suggestion cards say they are not configured, the sample library
+| reads no file, and nothing is sent.
 |
 */
 
@@ -113,6 +114,43 @@ return [
         // the most Personas taking part in one.
         'max_nodes' => 40,
         'max_personas' => 8,
+    ],
+
+    // The sample library: files of real writing — a forum's JSON, a page's
+    // HTML, a CSV, plain text or a screenshot — an administrator uploads, read
+    // by OpenAI's Responses API into labelled samples that wait for the
+    // administrator's review before anything is kept
+    // (docs/architecture/studio-sample-library.md). A file is cut into pieces,
+    // and each piece is one request made by a queued job of its own
+    // (ReadStudioSampleImportPieceJob), never retried by itself.
+    //
+    // The key, the model, the base URL and whether it is on at all are photo
+    // analysis's above: one Content Studio integration, switched on and off
+    // as one. Only what is particular to reading samples is here.
+    'sample_library' => [
+        // Seconds, nested inside the job's 80 s timeout and the Redis queue's
+        // 90 s retry_after. A piece is the longest input Content Studio sends.
+        'connect_timeout' => 5,
+        'timeout' => 70,
+
+        // Some two hundred samples with their labels and the JSON around
+        // them; a piece that would need more comes back incomplete, and its
+        // import fails as such.
+        'max_output_tokens' => 16000,
+
+        // The most of a file one request carries, in bytes: a JSON list is
+        // cut between its items, anything else between its lines.
+        'piece_bytes' => 120000,
+
+        // The largest file taken, in bytes; a larger one, or an empty one, is
+        // refused by the drop zone and stores nothing.
+        'max_file_bytes' => 4 * 1024 * 1024,
+
+        // An import still waiting or reading this long after it was asked
+        // for, or after its last piece was read, is taken as lost — its worker
+        // died, or no worker took it — and may be discarded. Well past a
+        // piece's own timeout.
+        'stale_after_seconds' => 300,
     ],
 
     // Running approved plans: the actions `studio:dispatch-due` hands to the

@@ -27,10 +27,10 @@ it('sits first in Content Studio, before the Action queue, with a list, a new pu
     $this->actingAs(User::factory()->admin()->create());
     $html = $this->get('/admin')->assertOk()->getContent();
 
-    // The section holds the two screens that work, in this order, each a real page; Personas are in the Users area.
+    // The section holds the three screens that work, in this order, each a real page; Personas are in the Users area.
     $section = adminShellNavigation($html)['Content Studio'];
 
-    expect(array_keys($section))->toBe(['Publications & plans', 'Action queue'])
+    expect(array_keys($section))->toBe(['Publications & plans', 'Action queue', 'Sample library'])
         ->and($html)->not->toContain('Reply rules')
         ->not->toContain('Reply log');
 

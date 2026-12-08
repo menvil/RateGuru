@@ -57,9 +57,11 @@ use App\Support\Settings\ProjectSettingsManager;
 use App\Support\StudioAi\OpenAiStudioDiscussionGenerator;
 use App\Support\StudioAi\OpenAiStudioImageAnalyzer;
 use App\Support\StudioAi\OpenAiStudioPostTextGenerator;
+use App\Support\StudioAi\OpenAiStudioSampleReader;
 use App\Support\StudioAi\StudioDiscussionGenerator;
 use App\Support\StudioAi\StudioImageAnalyzer;
 use App\Support\StudioAi\StudioPostTextGenerator;
+use App\Support\StudioAi\StudioSampleReader;
 use App\Support\Theme\ThemeManager;
 use App\Support\Traffic\Attribution\AttributeAccountOnSignIn;
 use App\Support\Traffic\Attribution\ConfirmAttributionOnVerified;
@@ -164,6 +166,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(StudioImageAnalyzer::class, OpenAiStudioImageAnalyzer::class);
         $this->app->bind(StudioPostTextGenerator::class, OpenAiStudioPostTextGenerator::class);
         $this->app->bind(StudioDiscussionGenerator::class, OpenAiStudioDiscussionGenerator::class);
+        $this->app->bind(StudioSampleReader::class, OpenAiStudioSampleReader::class);
     }
 
     /**
