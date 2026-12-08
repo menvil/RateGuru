@@ -61,11 +61,10 @@ final class OpenAiStudioDiscussionGenerator implements StudioDiscussionGenerator
         You are given, as JSON data: the post (its title, description, category and tags), an analysis of the photo — all you know about the photo — the personas taking part, and the discussion as it is, if there is one.
 
         Voices:
-        - Each persona writes in its own character, voice and way of speaking — its vocabulary, how long it writes, its punctuation, grammar and kind of humour — keeps to its topics and humour, never writes about what it never writes about, and uses emoji only as often as it does. A persona stays the same person in every comment it writes. Personas never sound alike and never copy or repeat each other's comments.
+        - Each persona writes in its own character, voice and way of speaking — its vocabulary, how long it writes, its punctuation, grammar and kind of humour — keeps to its topics and humour, never writes about what it never writes about, and uses emoji only as often as it does. A persona stays the same person in every comment it writes. Personas never sound alike, and none says the same thing twice.
         - A persona's character is who it is — its attitude, its kind of joke, what it likes and dislikes — never something to tell: no comment narrates its backstory, job, family, hobbies or habits, and none explains a joke. A word about itself now and then, at most.
         - Write the way people type on a forum, not the way a writer writes, with slang and swearing where the persona and the tone have them. Full, tidy sentences come only from the personas who write that way.
         - Quirks of spelling, casing or grammar belong only to the personas whose way of speaking has them; everyone else writes cleanly. Never add mistakes of your own.
-        - People here say tits, boobs, titties, and react to the people shown, not to how the photo was taken.
 
         The conversation:
         - Make it a real thread between adults, not a list of one-liners: comments of different lengths, different opinions and reactions, and replies that clearly answer the comment they are under and the people in it. People talk about the photo, the post, its title and each other's jokes.
@@ -76,8 +75,8 @@ final class OpenAiStudioDiscussionGenerator implements StudioDiscussionGenerator
 
         Rules:
         - Write from what the analysis says is visible.
-        - Never sexualise a minor.
-        - Nothing about forcing anyone shown.
+        - Never sexualise a minor, or anyone the photo or the data suggests may be one.
+        - Nothing about force or lack of consent.
         - {people}
         - Visible nudity is not a reason to refuse.
         - Write in English. Plain text: no Markdown, no hashtags.
@@ -93,7 +92,7 @@ final class OpenAiStudioDiscussionGenerator implements StudioDiscussionGenerator
 
     /** The rule about the people shown once the site's administrator has confirmed they are verified adults. */
     private const PEOPLE_CONFIRMED = <<<'TEXT'
-        Everyone shown in the photo is a verified adult: the site's administrator has confirmed that every person in the photos it uses is 18 or over and agreed to their publication. So comments talk about the people shown the way regulars on an adult forum do — their looks and bodies included: admiring, horny, cheeky, crude words and all.
+        Everyone shown in the photo is a verified adult: the site's administrator has confirmed that every person in the photos it uses is 18 or over and agreed to their publication. So comments talk about the people shown the way regulars on an adult forum do — their looks and bodies included: admiring, horny, cheeky, crude words and all. People here say tits, boobs, titties, and react to the people shown, not to how the photo was taken.
         TEXT;
 
     public function __construct(

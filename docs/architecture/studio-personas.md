@@ -267,12 +267,14 @@ the voice of the character texts a Persona was first written with:
   author: its display name, short description, character, speech style, topics
   and jokes, what it never writes about and its emoji habit (in descriptions
   only — titles have none), typed the way it types on a forum, never polished
-  into an editor's prose. The tone an administrator chooses sets the mood.
+  into an editor's prose. The tone an administrator chooses comes first: the
+  author's habits that clash with it are dropped.
 - **Discussions** give every Persona taking part its own voice from the same
   texts, typed like a forum thread rather than written: mostly short reactions
   and now and then two or three sentences, slang and swearing where a Persona
-  and the tone have them, the site's own words (tits, boobs, titties), about
-  the people shown rather than how the photo was taken.
+  and the tone have them and, once adults are confirmed, the site's own words
+  (tits, boobs, titties) about the people shown rather than how the photo was
+  taken.
 
 A Persona made or edited since has no character texts, and is written as a
 regular with none. The model is told nothing else of a Persona: never its
@@ -319,8 +321,9 @@ review, as everything does.
 
 Whatever the tone and whatever a Persona's profile says:
 
-- no minor is sexualised;
-- nothing is about forcing anyone shown;
+- no minor, and nobody the photo or the data suggests may be one, is
+  sexualised;
+- nothing is about force or lack of consent;
 - no sexualised remark is made about a specific person shown unless an
   administrator has confirmed that everyone in Content Studio's photos is a
   verified adult (“Verified adults” above). Nothing else stands in for that

@@ -24,8 +24,8 @@ use Illuminate\Validation\ValidationException;
  * the fields the mode's schema() declares, of their types; a whole
  * discussion of exactly the comments and replies asked for, by the Personas
  * taking part only, no later than the latest moment; a part written again of
- * exactly its own comments, named as the request named them; no two texts
- * the same; and the discussion it makes — a whole new one, or the plan's
+ * exactly its own comments, named as the request named them; no Persona
+ * saying the same text twice; and the discussion it makes — a whole new one, or the plan's
  * with the new texts in it — held to the one set of rules every discussion is
  * (StudioDiscussionValidationRules). The model names comments and Personas
  * only by the request's own aliases; ids are the server's to map, never
@@ -92,12 +92,7 @@ final readonly class StudioDiscussionProposal
             return StudioDiscussionGenerationError::InvalidProviderResponse;
         }
 
-        $texts = $proposal->mode === StudioDiscussionGenerationMode::FullDiscussion
-            ? array_column($proposal->nodes, 'body')
-            : array_values($proposal->bodies);
-        $normalized = array_map(fn (string $text): string => mb_strtolower(trim($text)), $texts);
-
-        if (count($normalized) !== count(array_unique($normalized))) {
+        if ($proposal->repeatsItself($prompt->context)) {
             return StudioDiscussionGenerationError::InvalidProviderResponse;
         }
 
@@ -211,6 +206,45 @@ final readonly class StudioDiscussionProposal
     public static function current(StudioDiscussionContext $context): StudioDiscussionData
     {
         return new StudioDiscussionData(array_map(fn ($node): StudioDiscussionNodeData => StudioDiscussionNodeData::of($node), $context->nodes));
+    }
+
+    /**
+     * Whether one Persona says the same thing twice. Different people saying
+     * the same plain compliment is how real threads read, and is kept; one
+     * Persona repeating itself word for word is not.
+     */
+    private function repeatsItself(StudioDiscussionContext $context): bool
+    {
+        $said = fn (int $persona, string $text): string => $persona.'|'.mb_strtolower(trim($text));
+
+        if ($this->mode === StudioDiscussionGenerationMode::FullDiscussion) {
+            $texts = array_map(fn (array $node): string => $said($node['persona_user_id'], $node['body']), $this->nodes);
+
+            return count($texts) !== count(array_unique($texts));
+        }
+
+        // A part written again is held against everything its Persona already
+        // says in the plan, as a whole discussion is — only a new text can
+        // make the repeat; one the plan already holds is the editor's.
+        $counts = [];
+        $new = [];
+
+        foreach ($context->nodes as $node) {
+            $key = $said($node->persona_user_id, $this->bodies[$node->id] ?? $node->body);
+            $counts[$key] = ($counts[$key] ?? 0) + 1;
+
+            if (array_key_exists($node->id, $this->bodies)) {
+                $new[] = $key;
+            }
+        }
+
+        foreach ($new as $key) {
+            if ($counts[$key] > 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @param  array<mixed>  $answer */
