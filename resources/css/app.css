@@ -1777,8 +1777,8 @@ select:disabled {
     /*
      * Each way at least as wide as the longest word of its name, never cut: a name of two words takes two lines, as
      * on a phone's share sheet ("Скопировать / ссылку"). The row fills the width where they all fit and scrolls
-     * sideways where even that is too wide, on the narrowest phones. The padding keeps a focused way's ring inside
-     * the scrolling row.
+     * sideways where even that is too wide, on the narrowest phones, with a thin scrollbar to say more is there. The
+     * padding keeps a focused way's ring inside the scrolling row.
      */
     .rg-game__share-row {
         display: grid;
@@ -1789,11 +1789,7 @@ select:disabled {
         padding: 4px;
         overflow-x: auto;
         overscroll-behavior-x: contain;
-        scrollbar-width: none;
-    }
-
-    .rg-game__share-row::-webkit-scrollbar {
-        display: none;
+        scrollbar-width: thin;
     }
 
     .rg-game__share-way {
@@ -1845,6 +1841,15 @@ select:disabled {
         line-height: 1.3;
         text-align: center;
         text-wrap: balance;
+    }
+
+    /* A name that changes for a moment (Copy link, then Link copied) keeps the width of the wider one, so the row stays still. */
+    .rg-game__share-name[data-other]::after {
+        content: attr(data-other);
+        display: block;
+        height: 0;
+        overflow: hidden;
+        visibility: hidden;
     }
 
     /* Seven ways on a phone: the chips a little smaller and the names tighter, so more of them fit at once. */
