@@ -1,0 +1,64 @@
+tests/Feature/Votes/GuestVotingScreensTest.php
+  s_4b9dc6ab6b25d3::t_25a7a62dbd9f16 152-153
+  s_4b9dc6ab6b25d3::t_44f74153357e1e 15,161-185
+app/Support/Votes/CountWaitingVotesOnSignIn.php
+  s_4b9dc6ab6b25d3::t_853f264dac10b9 48-49,62
+  s_4b9dc6ab6b25d3::t_77b2c747cf5d08 61
+  s_4b9dc6ab6b25d3::t_c00f26a9a6322a 9,31,47
+app/Support/Votes/WaitingVoters.php
+  s_4b9dc6ab6b25d3::t_e4133aae1e2b15 78-82,85
+  s_4b9dc6ab6b25d3::t_74efa2cda0b738 8,21,75
+app/Actions/Votes/MoveWaitingVotesToAccountAction.php
+  s_4b9dc6ab6b25d3::t_e4133aae1e2b15 44-45
+app/Queries/Votes/WaitingVotesQuery.php
+  s_4b9dc6ab6b25d3::t_e4133aae1e2b15 10,64,67,77,97,134-140
+docs/architecture/user-lifecycle.md
+  s_4b9dc6ab6b25d3::t_0865cd95818178 129-131
+app/Support/Votes/WaitingVoter.php
+  s_4b9dc6ab6b25d3::t_e4133aae1e2b15 18-19,22,24
+resources/views/livewire/votes/waiting-votes-bar.blade.php
+  s_4b9dc6ab6b25d3::t_74efa2cda0b738 31-39,41-42,46
+app/Actions/Auth/LinkSocialAccountAction.php
+  s_4b9dc6ab6b25d3::t_da9f958ad0c3ab 142-145,153-160
+  s_4b9dc6ab6b25d3::t_0e96b3aad40279 6
+app/Actions/Auth/ResetPasswordAction.php
+  s_4b9dc6ab6b25d3::t_0e96b3aad40279 7,88-89
+tests/Feature/Votes/WaitingVotesSafetyTest.php
+  s_4b9dc6ab6b25d3::t_92084ce076ae1c 1-115,123-124,126-141
+  s_4b9dc6ab6b25d3::t_c00f26a9a6322a 116-122,125
+resources/views/components/auth/modal.blade.php
+  s_4b9dc6ab6b25d3::t_a950c1276c545a 68-69
+app/Actions/Auth/ClaimAccountWithVerifiedEmailAction.php
+  s_4b9dc6ab6b25d3::t_0e96b3aad40279 12,104-105
+app/Actions/Votes/CountWaitingVotesAction.php
+  s_4b9dc6ab6b25d3::t_74efa2cda0b738 26-28,32-39,72-79,82-84,86,89-90,95,101,109,116,118,121,127
+app/Livewire/Votes/WaitingVotesSummary.php
+  s_4b9dc6ab6b25d3::t_25a7a62dbd9f16 16-18,26-33,42-45
+  s_4b9dc6ab6b25d3::t_a950c1276c545a 25
+app/Support/AbuseGuards/RateLimitKey.php
+  s_4b9dc6ab6b25d3::t_e4133aae1e2b15 34-42
+docs/architecture/guest-votes.md
+  s_4b9dc6ab6b25d3::t_0865cd95818178 41-45,68-81,119-121
+config/rate_limits.php
+  s_4b9dc6ab6b25d3::t_e4133aae1e2b15 48-55
+app/Actions/Votes/CastWaitingVoteAction.php
+  s_4b9dc6ab6b25d3::t_e4133aae1e2b15 211-220
+app/Livewire/Voting/RatingVoting.php
+  s_4b9dc6ab6b25d3::t_74efa2cda0b738 27,54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "671708174a5de64289759fd0df4b368d56cfb28e",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

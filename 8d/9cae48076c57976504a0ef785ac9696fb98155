@@ -1,0 +1,95 @@
+tests/Feature/Analytics/AnalyticsEngagementTabTest.php
+  s_4b9dc6ab6b25d3::t_5f67b0793004a2 482,492
+lang/ar/ui.php
+  s_4b9dc6ab6b25d3::t_2dfd03bdb7f23e 294
+app/Livewire/Votes/WaitingVotesBar.php
+  s_4b9dc6ab6b25d3::t_5f67b0793004a2 49,70-71
+lang/ka/ui.php
+  s_4b9dc6ab6b25d3::t_2dfd03bdb7f23e 284
+lang/sr/ui.php
+  s_4b9dc6ab6b25d3::t_2dfd03bdb7f23e 284
+app/Actions/Votes/MoveWaitingVotesToAccountAction.php
+  s_4b9dc6ab6b25d3::t_5f67b0793004a2 49-51
+tests/Feature/Auth/AuthModalRenderingTest.php
+  s_4b9dc6ab6b25d3::t_6c66b61f82b8dc 225-227
+app/View/Components/AccountConfirmationNotice.php
+  s_4b9dc6ab6b25d3::t_5f67b0793004a2 46-47
+resources/js/modal.js
+  s_4b9dc6ab6b25d3::t_5f67b0793004a2 77,87,92-94
+lang/pt/ui.php
+  s_4b9dc6ab6b25d3::t_2dfd03bdb7f23e 279
+lang/bg/ui.php
+  s_4b9dc6ab6b25d3::t_2dfd03bdb7f23e 284
+lang/tr/ui.php
+  s_4b9dc6ab6b25d3::t_2dfd03bdb7f23e 284
+resources/views/livewire/votes/waiting-votes-bar.blade.php
+  s_4b9dc6ab6b25d3::t_5f67b0793004a2 61-63
+app/Support/Votes/CountWaitingVotesOnSignIn.php
+  s_4b9dc6ab6b25d3::t_6c66b61f82b8dc 65,68-69,75-91
+tests/Feature/Votes/CountWaitingVotesTest.php
+  s_4b9dc6ab6b25d3::t_6c66b61f82b8dc 65
+lang/nl/ui.php
+  s_4b9dc6ab6b25d3::t_2dfd03bdb7f23e 284,297
+app/Filament/Pages/ProjectSettingsPage.php
+  s_4b9dc6ab6b25d3::t_5f67b0793004a2 344-349
+lang/da/ui.php
+  s_4b9dc6ab6b25d3::t_2dfd03bdb7f23e 284
+lang/hu/ui.php
+  s_4b9dc6ab6b25d3::t_2dfd03bdb7f23e 284
+lang/nb/ui.php
+  s_4b9dc6ab6b25d3::t_2dfd03bdb7f23e 284
+lang/es/ui.php
+  s_4b9dc6ab6b25d3::t_2dfd03bdb7f23e 284
+lang/de/ui.php
+  s_4b9dc6ab6b25d3::t_2dfd03bdb7f23e 284
+lang/lv/ui.php
+  s_4b9dc6ab6b25d3::t_2dfd03bdb7f23e 287
+lang/el/ui.php
+  s_4b9dc6ab6b25d3::t_2dfd03bdb7f23e 284
+lang/hi/ui.php
+  s_4b9dc6ab6b25d3::t_2dfd03bdb7f23e 284
+lang/bs/ui.php
+  s_4b9dc6ab6b25d3::t_2dfd03bdb7f23e 284
+tests/Feature/Votes/WaitingVotesSafetyTest.php
+  s_4b9dc6ab6b25d3::t_6c66b61f82b8dc 74-91
+lang/bn/ui.php
+  s_4b9dc6ab6b25d3::t_2dfd03bdb7f23e 284,292
+app/Actions/Auth/LinkSocialAccountAction.php
+  s_4b9dc6ab6b25d3::t_6c66b61f82b8dc 13-14,161-163
+tests/Feature/Settings/GuestVoteSettingsPageTest.php
+  s_4b9dc6ab6b25d3::t_6c66b61f82b8dc 90-106
+lang/cnr/ui.php
+  s_4b9dc6ab6b25d3::t_2dfd03bdb7f23e 284
+resources/views/livewire/votes/waiting-votes-summary.blade.php
+  s_4b9dc6ab6b25d3::t_5f67b0793004a2 44
+docs/architecture/guest-votes.md
+  s_4b9dc6ab6b25d3::t_35305ebe430580 71-75,96-98,117-118
+lang/he/ui.php
+  s_4b9dc6ab6b25d3::t_2dfd03bdb7f23e 291
+lang/hr/ui.php
+  s_4b9dc6ab6b25d3::t_2dfd03bdb7f23e 284
+lang/ru/ui.php
+  s_4b9dc6ab6b25d3::t_2dfd03bdb7f23e 288-289,292
+docs/dev/auth-modal.md
+  s_4b9dc6ab6b25d3::t_35305ebe430580 257
+app/Livewire/Concerns/OpensAuthModal.php
+  s_4b9dc6ab6b25d3::t_5f67b0793004a2 31-35,41
+app/Filament/Pages/Analytics/EngagementTab.php
+  s_4b9dc6ab6b25d3::t_5f67b0793004a2 271-272,280
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "8d9cae48076c57976504a0ef785ac9696fb98155",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

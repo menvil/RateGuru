@@ -1,0 +1,27 @@
+app/Filament/Pages/ProjectSettingsPage.php
+  s_4b9dc6ab6b25d3::t_ed71120430d74c 342-343,348,390-393
+tests/Feature/Settings/GuestVoteSettingsPageTest.php
+  s_4b9dc6ab6b25d3::t_ed71120430d74c 59,70,74,78-79
+tests/Feature/Votes/WaitingVotesSafetyTest.php
+  s_4b9dc6ab6b25d3::t_7a3e0d9ebf4697 23,151-163
+app/Actions/Votes/CastWaitingVoteAction.php
+  s_4b9dc6ab6b25d3::t_ed71120430d74c 22,85,172,205-219,228-230,232,240
+app/Support/Votes/CountWaitingVotesOnSignIn.php
+  s_4b9dc6ab6b25d3::t_ed71120430d74c 56-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "165a59a443b05a17070861b7aabcc03568846d12",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

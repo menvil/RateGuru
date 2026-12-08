@@ -1,0 +1,106 @@
+app/Support/Votes/GuestVoteSettings.php
+  s_4b9dc6ab6b25d3::t_53d7486e59d2c0 1-102,104-106,108-116
+  s_4b9dc6ab6b25d3::t_7afb6e6d53a03a 103,107
+app/Support/Votes/WaitingVoter.php
+  s_4b9dc6ab6b25d3::t_10c3eeb3889458 1-45
+app/Console/Commands/VotesPurgeWaitingCommand.php
+  s_4b9dc6ab6b25d3::t_53e2273e9d1ea7 1-28
+app/Providers/AppServiceProvider.php
+  s_4b9dc6ab6b25d3::t_0b4b55ea12bf11 74
+  s_4b9dc6ab6b25d3::t_0e166991389399 178-180
+lang/en/ui.php
+  s_4b9dc6ab6b25d3::t_ad1e04d2a95fd4 302
+  s_4b9dc6ab6b25d3::t_eb29ca21f646e0 100,279,282-295,297-301,303-306
+  s_4b9dc6ab6b25d3::t_9d0badfdceed8e 296
+tests/Feature/Votes/CountWaitingVotesTest.php
+  s_4b9dc6ab6b25d3::t_b20a6b7d3b20ce 28,37,49
+  s_4b9dc6ab6b25d3::t_2ee3547aaa27dc 31-32,50-51,70-73,87-88,100,119,133-136
+  s_4b9dc6ab6b25d3::t_dc60962dc83281 1-27,29-30,33-36,38-48,52-69,74-86,89-99,101-118,120-132,137-141
+app/Actions/Analytics/RecordUserActivityAction.php
+  s_4b9dc6ab6b25d3::t_eb68ad566a4917 89-104
+app/Actions/Rating/VoteRatingOptionAction.php
+  s_4b9dc6ab6b25d3::t_9df1c5b8a356bd 65-110,164-166
+app/Actions/Votes/VotePostAction.php
+  s_4b9dc6ab6b25d3::t_ef99e5b121c9f7 68-113,140-142
+app/Models/ProjectSettings.php
+  s_4b9dc6ab6b25d3::t_4c27b2abecbc5e 36,44
+app/Support/Settings/ProjectSettingsManager.php
+  s_4b9dc6ab6b25d3::t_4c27b2abecbc5e 7,77-78,105-107
+app/Support/Votes/TasteMatch.php
+  s_4b9dc6ab6b25d3::t_40ac1a78569468 1-22,24-55
+  s_4b9dc6ab6b25d3::t_0b4b55ea12bf11 23
+app/Actions/Votes/CastWaitingVoteAction.php
+  s_4b9dc6ab6b25d3::t_617795cdf0e88c 163
+  s_4b9dc6ab6b25d3::t_97ba589c5f8d2c 1-162,164-212
+database/migrations/2026_12_07_100000_create_waiting_votes_table.php
+  s_4b9dc6ab6b25d3::t_6363f7ac0c4a83 1-43
+app/Support/Votes/CountWaitingVotesOnSignIn.php
+  s_4b9dc6ab6b25d3::t_0b4c44278b6b98 1-66
+app/Support/Settings/ResolvedProjectSettings.php
+  s_4b9dc6ab6b25d3::t_4c27b2abecbc5e 8,154-159
+app/Queries/Votes/WaitingVotesQuery.php
+  s_4b9dc6ab6b25d3::t_ccf00ebe08165d 6,8-9,19-20,82-130
+  s_4b9dc6ab6b25d3::t_d7c3306d82075a 1-5,7,10-18,21-81,131-145
+docs/architecture/user-lifecycle.md
+  s_4b9dc6ab6b25d3::t_98238b3c103060 162,305
+tests/Pest.php
+  s_4b9dc6ab6b25d3::t_4c646e50657777 16733
+  s_4b9dc6ab6b25d3::t_75df942c950c34 16727,16729
+  s_4b9dc6ab6b25d3::t_1bb9a318a6e1fe 56,119
+  s_4b9dc6ab6b25d3::t_2ee3547aaa27dc 16740-16757
+  s_4b9dc6ab6b25d3::t_c18eb0d88d214b 16718-16726,16728,16730-16732,16734-16739
+database/migrations/2026_12_07_100100_add_guest_votes_to_project_settings_table.php
+  s_4b9dc6ab6b25d3::t_84e002f0e16f52 1-25
+app/Support/AbuseGuards/RateLimitKey.php
+  s_4b9dc6ab6b25d3::t_547f05beeeb13f 51-58
+app/Actions/Votes/PurgeWaitingVotesAction.php
+  s_4b9dc6ab6b25d3::t_babe9574a5f739 1-7,10-29,32-47
+  s_4b9dc6ab6b25d3::t_ef99e5b121c9f7 8-9,30-31
+app/Exceptions/Votes/CannotVoteException.php
+  s_4b9dc6ab6b25d3::t_547f05beeeb13f 64-69
+app/Support/Votes/WaitingVotesCounted.php
+  s_4b9dc6ab6b25d3::t_f34f5ef1d7df76 1-39
+tests/Unit/Votes/GuestVoteSettingsTest.php
+  s_4b9dc6ab6b25d3::t_4119e690ff86b2 1-33
+app/Exceptions/Rating/CannotVoteForRatingOptionException.php
+  s_4b9dc6ab6b25d3::t_547f05beeeb13f 88-93
+docs/architecture/guest-votes.md
+  s_4b9dc6ab6b25d3::t_5e19e74eef34c6 1-102
+app/Actions/Votes/CountWaitingVotesAction.php
+  s_4b9dc6ab6b25d3::t_eb68ad566a4917 108-109
+  s_4b9dc6ab6b25d3::t_b1978f3b1438a5 1-107,110-123
+routes/console.php
+  s_4b9dc6ab6b25d3::t_30a02c2979e446 75-79
+tests/Feature/Votes/CastWaitingVoteActionTest.php
+  s_4b9dc6ab6b25d3::t_d0bf2f738a250d 1-92,94-115
+  s_4b9dc6ab6b25d3::t_662285ec6dc536 93
+app/Actions/Users/PurgeUnconfirmedAccountAction.php
+  s_4b9dc6ab6b25d3::t_529d3605500db3 33,145-146,150
+app/Actions/Votes/MoveWaitingVotesToAccountAction.php
+  s_4b9dc6ab6b25d3::t_d21f1beb774c26 1-51
+app/Models/WaitingVote.php
+  s_4b9dc6ab6b25d3::t_2fd4071abeed14 1-73
+docs/architecture/community-fk-safety.md
+  s_4b9dc6ab6b25d3::t_ae9e722100dfa8 80-81
+app/Actions/Profile/AnonymizeUserAccountAction.php
+  s_4b9dc6ab6b25d3::t_547f05beeeb13f 22,157-158
+app/Support/Votes/WaitingVoters.php
+  s_4b9dc6ab6b25d3::t_23fb9567e0ea74 1-37,40-81
+  s_4b9dc6ab6b25d3::t_7f5c163386c285 38-39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "b61287e5437acdf0bba1a5c23e0bbf814a40c6a2",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,35 @@
+docs/architecture/games.md
+  s_4b9dc6ab6b25d3::t_6cc4e37bf05af0 285-286
+docs/architecture/guest-votes.md
+  s_4b9dc6ab6b25d3::t_6cc4e37bf05af0 129-136
+tests/Feature/Games/GameSiteCreditTest.php
+  s_4b9dc6ab6b25d3::t_bfe5734e899219 3,22,188-189,193-206
+app/Actions/Votes/CountWaitingVotesAction.php
+  s_4b9dc6ab6b25d3::t_6cc4e37bf05af0 102-103,105,112
+docs/admin/games.md
+  s_4b9dc6ab6b25d3::t_6cc4e37bf05af0 308-311
+app/Filament/Resources/Games/Analytics/GameAnalyticsView.php
+  s_4b9dc6ab6b25d3::t_6cc4e37bf05af0 640
+app/Actions/Games/CreditGameSiteActivityAction.php
+  s_4b9dc6ab6b25d3::t_6cc4e37bf05af0 176-177,188-189
+app/Actions/Rating/VoteRatingOptionAction.php
+  s_4b9dc6ab6b25d3::t_6cc4e37bf05af0 75-76,80,94
+tests/Feature/Games/Admin/GameAnalyticsPageTest.php
+  s_4b9dc6ab6b25d3::t_6cc4e37bf05af0 328,367
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "0b3703e0503a87f7c43ac4fc4099aced6548e28c",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

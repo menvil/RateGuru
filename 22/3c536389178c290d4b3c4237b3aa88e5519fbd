@@ -1,0 +1,24 @@
+docs/architecture/guest-votes.md
+  s_4b9dc6ab6b25d3::t_1ee78435fc4395 118-119,123-125
+tests/Feature/Games/GameSiteCreditTest.php
+  s_4b9dc6ab6b25d3::t_1ee78435fc4395 21,149,193-213,215-221,225
+  s_4b9dc6ab6b25d3::t_3f4f821df3d7c3 214,222-224
+app/Actions/Games/CreditGameSiteActivityAction.php
+  s_4b9dc6ab6b25d3::t_1ee78435fc4395 118,120
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "223c536389178c290d4b3c4237b3aa88e5519fbd",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

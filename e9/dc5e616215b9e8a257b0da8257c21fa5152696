@@ -1,0 +1,9 @@
+tests/Feature/Architecture/SentryReleaseWorkflowTest.php
+  ai_agent 106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "e9dc5e616215b9e8a257b0da8257c21fa5152696",
+  "prompts": {}
+}

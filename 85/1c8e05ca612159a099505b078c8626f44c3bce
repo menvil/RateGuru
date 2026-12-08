@@ -1,0 +1,19 @@
+tests/Feature/Seeders/LockedResultGameDemoSeederTest.php
+  s_4b9dc6ab6b25d3::t_25753d36332d5d 32-35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "851c8e05ca612159a099505b078c8626f44c3bce",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

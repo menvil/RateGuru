@@ -1,0 +1,27 @@
+tests/Feature/Games/GameSiteCreditTest.php
+  s_4b9dc6ab6b25d3::t_22a51ac5149709 157-158,237-268
+app/Actions/Votes/CountWaitingVotesAction.php
+  s_4b9dc6ab6b25d3::t_e5f1784d72b93d 83,103-105
+app/Actions/Games/CreditGameSiteActivityAction.php
+  s_4b9dc6ab6b25d3::t_e5f1784d72b93d 20,67,100-101,108-111,152-188,209-210,212,214,216-218
+app/Actions/Votes/VotePostAction.php
+  s_4b9dc6ab6b25d3::t_e5f1784d72b93d 78-79,83,97
+docs/architecture/guest-votes.md
+  ai_agent 128-131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "f7815311a62cea504cbf51f7546f1e2bfce61817",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "unknown"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

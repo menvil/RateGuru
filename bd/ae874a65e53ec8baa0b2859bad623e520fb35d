@@ -1,0 +1,29 @@
+tests/Feature/Auth/GoogleIdTokenVerifierTest.php
+  s_4b9dc6ab6b25d3::t_ea8fab66a6700c 56-62,67,70-71,74-82
+tests/Feature/Games/PlayGameHiddenResultTest.php
+  s_4b9dc6ab6b25d3::t_ea8fab66a6700c 116
+resources/views/livewire/games/steps/signup.blade.php
+  s_4b9dc6ab6b25d3::t_ea8fab66a6700c 32-33,84,86,123,244
+resources/views/livewire/games/steps/locked-result.blade.php
+  s_4b9dc6ab6b25d3::t_ea8fab66a6700c 27-28
+resources/js/google-sign-in.js
+  s_4b9dc6ab6b25d3::t_5355d106c2c65b 26-28,89-120,193-194,219-220,252-254
+tests/Browser/GoogleSignInBrowserTest.php
+  s_4b9dc6ab6b25d3::t_a8b4244399ea14 3,6,116-152
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "bdae874a65e53ec8baa0b2859bad623e520fb35d",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

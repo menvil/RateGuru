@@ -1,0 +1,35 @@
+app/Support/Games/Play/GamePlayView.php
+  s_4b9dc6ab6b25d3::t_2a7ffe801db19a 250-253,262
+  s_4b9dc6ab6b25d3::t_d901586c7e9a7f 269,271-274,290
+app/Enums/GameFlowStepType.php
+  s_4b9dc6ab6b25d3::t_2a7ffe801db19a 163
+resources/views/livewire/games/steps/locked-result.blade.php
+  s_4b9dc6ab6b25d3::t_2a7ffe801db19a 3-4,16-18
+tests/Feature/Games/Admin/GameFlowPageTest.php
+  s_4b9dc6ab6b25d3::t_6a2b92bd5c2fb4 173
+docs/architecture/games.md
+  s_4b9dc6ab6b25d3::t_5d2e1ad17af6c0 427-429
+docs/admin/games.md
+  s_4b9dc6ab6b25d3::t_5d2e1ad17af6c0 83-86
+tests/Feature/Games/PlayGameHiddenResultTest.php
+  s_4b9dc6ab6b25d3::t_d1b3e95f395280 15,239-266
+  s_4b9dc6ab6b25d3::t_2a7ffe801db19a 103,107-111,113-116
+resources/views/filament/pages/games/flow/hidden-result.blade.php
+  s_4b9dc6ab6b25d3::t_2a7ffe801db19a 24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "2031d8a4de325f400da86e3fd2b3e0cb692f9a86",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

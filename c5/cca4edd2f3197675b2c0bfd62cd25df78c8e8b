@@ -1,0 +1,23 @@
+config/static-pages.php
+  ai_agent 71,140
+database/migrations/2026_12_06_120000_name_google_sign_in_on_the_privacy_and_cookies_pages.php
+  s_4b9dc6ab6b25d3::t_675f1d66348be9 1-72
+docs/legal/data-inventory.md
+  s_4b9dc6ab6b25d3::t_4044d78fffe25a 44-54,206-207,209-211,229-231
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "c5cca4edd2f3197675b2c0bfd62cd25df78c8e8b",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
