@@ -28,10 +28,16 @@ trait OpensAuthModal
      */
     protected function askGuestToAuthenticate(AuthTrigger $trigger): void
     {
+        $this->openAuthModal($this->guestAuthMode(), $trigger);
+    }
+
+    /** The state the dialog opens in for a guest: sign-up for a browser no account has used, when the project offers it. */
+    protected function guestAuthMode(): AuthModalMode
+    {
         $browser = app(GameVisitorResolver::class)->browserHash();
         $offersSignUp = app(ProjectSettingsManager::class)->featureEnabled('guest_actions_open_sign_up')
             && ($browser === null || ! app(VisitorVisitQuery::class)->isKnownBrowser($browser));
 
-        $this->openAuthModal($offersSignUp ? AuthModalMode::Register : AuthModalMode::Login, $trigger);
+        return $offersSignUp ? AuthModalMode::Register : AuthModalMode::Login;
     }
 }

@@ -2011,3 +2011,65 @@ select:disabled {
         overflow-wrap: anywhere;
     }
 }
+
+/*
+ * A dialog that comes up from the bottom on a phone (`sheet-on-phones` on <x-ui.modal>: the sign-in dialog):
+ * narrower than 640 pixels, a phone held upright, or lower than 500, one on its side — never a tablet or a
+ * computer, which keep the dialog in the middle. Upright it takes the whole width; on its side, 560 pixels in the
+ * middle. Pulled down by its handle or its title row to close (rgSheetSwipe in modal.js).
+ *
+ * Outside any layer on purpose, as the language rules above: an unlayered rule outranks the panel's own utilities.
+ */
+[data-modal-handle] {
+    display: none;
+}
+
+@media (max-width: 639px), (max-height: 499px) {
+    .rg-modal-sheet {
+        padding: 0;
+    }
+
+    .rg-modal-sheet [data-modal-frame] {
+        align-items: flex-end;
+    }
+
+    .rg-modal-sheet [data-modal-panel] {
+        width: 100%;
+        max-width: 560px;
+        max-height: calc(100dvh - 16px);
+        margin-inline: auto;
+        border-bottom-width: 0;
+        border-radius: 22px 22px 0 0;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        animation: rg-sheet-up 0.26s ease-out;
+        transition: transform 0.2s ease;
+    }
+
+    .rg-modal-sheet [data-modal-grab] {
+        touch-action: none;
+        cursor: grab;
+    }
+
+    .rg-modal-sheet [data-modal-handle] {
+        display: block;
+        width: 38px;
+        height: 4px;
+        margin: 8px auto 0;
+        border-radius: 9999px;
+        background: var(--rg-border-2, #d4d4e0);
+    }
+}
+
+@keyframes rg-sheet-up {
+    from {
+        transform: translateY(40px);
+        opacity: 0.6;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rg-modal-sheet [data-modal-panel] {
+        animation: none;
+        transition: none;
+    }
+}

@@ -31,6 +31,15 @@ final class RateLimitKey
         return "rate-limit:registration-{$window}:network:".hash_hmac('sha256', self::network((string) $ip), (string) config('app.key'));
     }
 
+    /**
+     * A guest's action from one network, keyed as the sign-ups are: votes from browsers that keep dropping their
+     * cookie still meet a limit (CastWaitingVoteAction).
+     */
+    public static function networkAction(string $action, ?string $ip): string
+    {
+        return "rate-limit:{$action}:network:".hash_hmac('sha256', self::network((string) $ip), (string) config('app.key'));
+    }
+
     private static function network(string $ip): string
     {
         $packed = @inet_pton($ip);
@@ -45,6 +54,15 @@ final class RateLimitKey
         }
 
         return (string) inet_ntop(substr($packed, 0, 8).str_repeat("\0", 8));
+    }
+
+    /**
+     * A guest's action, by the hash of their browser's visitor cookie: a vote that waits for an account
+     * (CastWaitingVoteAction).
+     */
+    public static function browserAction(string $action, string $browserHash): string
+    {
+        return "rate-limit:{$action}:browser:{$browserHash}";
     }
 
     /**

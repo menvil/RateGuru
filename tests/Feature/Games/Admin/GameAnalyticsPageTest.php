@@ -309,6 +309,10 @@ it('follows the guests the result sends on to a post: who went, voted on it and 
     Livewire::withCookie($cookie, str_repeat('a', 40))->actingAs($memberA)->test(PostVoting::class, ['postId' => $post->id])->call('vote', 'up');
     Livewire::withCookie($cookie, str_repeat('a', 40))->actingAs($memberA)->test(RatingVoting::class, ['post' => $post, 'groupKey' => 'cuteness'])->call('vote', $option->id);
     Livewire::withCookie($cookie, str_repeat('b', 40))->actingAs($memberB)->test(PostVoting::class, ['postId' => $post->id])->call('vote', 'up');
+    // Guest c votes as a guest, the vote waiting for an account: nothing yet, until an account confirms it.
+    turnGuestVotesOn();
+    $this->app['auth']->forgetGuards();
+    Livewire::withCookie($cookie, str_repeat('c', 40))->test(PostVoting::class, ['postId' => $post->id])->call('vote', 'up');
     $this->actingAs($this->draft['admin']);
 
     $funnel = collect(Livewire::test(GameAnalytics::class, ['record' => $this->draft['game']->id])->viewData('funnel'))->keyBy('label');
@@ -318,10 +322,10 @@ it('follows the guests the result sends on to a post: who went, voted on it and 
         // Going on is of the people who finished; what came of it, of the people it sent there.
         ->and($funnel['Went on to the post'])->toMatchArray(['count' => '3', 'rate' => '75.0%', 'rateOf' => 'of Completed', 'hint' => 'Followed the result’s way on, or a Go to Post step, to the post'])
         // The way to an account there, each step of the one before it.
-        ->and($funnel['Saw the sign-in form there'])->toMatchArray(['count' => '2', 'rate' => '66.7%', 'rateOf' => 'of Went on to the post', 'hint' => 'The sign-in or sign-up dialog opened on that post within 30 minutes, usually on trying to vote'])
+        ->and($funnel['Saw the sign-in form there'])->toMatchArray(['count' => '2', 'rate' => '66.7%', 'rateOf' => 'of Went on to the post', 'hint' => 'The sign-in or sign-up dialog opened on that post within 30 minutes: on a vote, or for the votes waiting for an account'])
         ->and($funnel['Signed up there'])->toMatchArray(['count' => '1', 'rate' => '50.0%', 'rateOf' => 'of Saw the sign-in form there', 'hint' => 'Made a new account starting from that post within 30 minutes'])
         ->and($funnel['Confirmed that account'])->toMatchArray(['count' => '1', 'rate' => '100.0%', 'rateOf' => 'of Signed up there', 'hint' => 'Confirmed the email, or signed up with Google or Facebook, within 7 days'])
-        ->and($funnel['Voted on the post'])->toMatchArray(['count' => '2', 'rate' => '66.7%', 'rateOf' => 'of Went on to the post', 'hint' => 'Voted up or down on that post within 30 minutes; a vote needs an account'])
+        ->and($funnel['Voted on the post'])->toMatchArray(['count' => '2', 'rate' => '66.7%', 'rateOf' => 'of Went on to the post', 'hint' => 'Voted up or down on that post within 30 minutes; a guest’s vote counts once they have a confirmed account'])
         ->and($funnel['Rated the post'])->toMatchArray(['count' => '1', 'rate' => '33.3%', 'rateOf' => 'of Went on to the post', 'hint' => 'Answered the rating the step asked for, within 30 minutes'])
         // Three went on, against the one of the 30 days before, who saw no form.
         ->and($funnel['Went on to the post']['change'])->toBe(['text' => '▲ 200% vs previous period', 'tone' => 'good'])
@@ -360,7 +364,7 @@ it('shows a row only for the ways on the versions in view offer the audience', f
         ->and($funnel($page)['Completed']['count'])->toBe('2')
         // Nobody went on to the post; both went on to the feed, and one voted three times there.
         ->and($funnel($page)['Went on to the post'])->toMatchArray(['count' => '0', 'rate' => '0.0%', 'rateOf' => 'of Completed', 'hint' => 'Followed the result’s way on, or a Go to Post step, to the post'])
-        ->and($funnel($page)['Voted on the post'])->toMatchArray(['count' => '0', 'rate' => '—', 'rateOf' => 'of Went on to the post', 'hint' => 'Voted up or down on that post within 30 minutes; a vote needs an account'])
+        ->and($funnel($page)['Voted on the post'])->toMatchArray(['count' => '0', 'rate' => '—', 'rateOf' => 'of Went on to the post', 'hint' => 'Voted up or down on that post within 30 minutes; a guest’s vote counts once they have a confirmed account'])
         ->and($funnel($page)['Went on to the feed'])->toMatchArray(['count' => '2', 'rate' => '100.0%', 'rateOf' => 'of Completed', 'hint' => 'Followed the result’s way on, or a Go to Feed step, to the feed'])
         ->and($funnel($page)['Voted in the feed'])->toMatchArray(['count' => '1', 'rate' => '50.0%', 'rateOf' => 'of Went on to the feed', 'hint' => 'Three votes in the feed within 30 minutes']);
 

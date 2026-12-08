@@ -5,6 +5,7 @@ namespace App\Support\Settings;
 use App\Enums\SocialProvider;
 use App\Support\Languages\LanguageRankingSettings;
 use App\Support\Translations\TranslatableField;
+use App\Support\Votes\GuestVoteSettings;
 
 class ResolvedProjectSettings
 {
@@ -148,6 +149,14 @@ class ResolvedProjectSettings
     public function languageRanking(): LanguageRankingSettings
     {
         return LanguageRankingSettings::fromArray(is_array($this->data['language_ranking'] ?? null) ? $this->data['language_ranking'] : []);
+    }
+
+    /**
+     * Whether guests vote, and how their waiting votes are shown.
+     */
+    public function guestVotes(): GuestVoteSettings
+    {
+        return GuestVoteSettings::fromArray(is_array($this->data['guest_votes'] ?? null) ? $this->data['guest_votes'] : []);
     }
 
     /**

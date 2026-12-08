@@ -12,7 +12,7 @@ use Carbon\CarbonImmutable;
  * keeps of the posts it opened beside the visits the filter admits: the
  * views, the browsers that opened a post once each, of them those who voted
  * on one they opened, and the shares; the same per source; the posts opened
- * most of the days and the device alone, a post only voted on from the feed
+ * most by the visits the filter admits, a post only voted on from the feed
  * left out; the accounts whose session — every visit sharing the entry of
  * the visit an account is credited to — opened each post first, and those
  * whose session opened none; and the posts themselves, a deleted one too.
@@ -55,10 +55,10 @@ it('counts the views, each browser that opened a post once, those who voted on o
         ->and(contentQuery()->bySource(analyticsFilter(), []))->toBe([]);
 });
 
-it('lists the posts opened most of the days and the device, whatever source brought the visits, a post never opened left out', function () {
+it('lists the posts opened most by the visits the filter admits — of a source or a campaign when it names one — a post never opened left out', function () {
     $reddit = analyticsVisit('ann', ['source_key' => 'reddit:organic']);
-    $google = analyticsVisit('bob', ['source_key' => 'google:organic']);
-    $google2 = analyticsVisit('cat', ['source_key' => 'google:organic']);
+    $google = analyticsVisit('bob', ['source_key' => 'paid:7', 'campaign_key' => 'paid:31']);
+    $google2 = analyticsVisit('cat', ['source_key' => 'paid:7', 'campaign_key' => 'paid:32']);
     $desktop = analyticsVisit('dan', ['device' => TrafficDevice::Desktop]);
 
     analyticsVisitPost($reddit, 7, ['views' => 2, 'voted' => true, 'commented' => true]);
@@ -69,9 +69,7 @@ it('lists the posts opened most of the days and the device, whatever source brou
     analyticsVisitPost($desktop, 4, ['views' => 9]);
     analyticsVisitPost($google2, 8, ['views' => 0, 'voted' => true]);
 
-    $period = analyticsFilter()->period;
-
-    expect(contentQuery()->topPosts($period, null, 10))->toBe([
+    expect(contentQuery()->topPosts(analyticsFilter(), 10))->toBe([
         ['postId' => 4, 'views' => 9, 'viewers' => 1, 'engaged' => 0, 'votes' => 0, 'voters' => 0, 'comments' => 0],
         // The same views, the lower id first.
         ['postId' => 5, 'views' => 3, 'viewers' => 1, 'engaged' => 1, 'votes' => 0, 'voters' => 0, 'comments' => 1],
@@ -79,8 +77,20 @@ it('lists the posts opened most of the days and the device, whatever source brou
         ['postId' => 7, 'views' => 3, 'viewers' => 2, 'engaged' => 1, 'votes' => 2, 'voters' => 2, 'comments' => 1],
         ['postId' => 9, 'views' => 3, 'viewers' => 1, 'engaged' => 0, 'votes' => 0, 'voters' => 0, 'comments' => 0],
     ])
-        ->and(array_column(contentQuery()->topPosts($period, TrafficDevice::Mobile, 2), 'postId'))->toBe([5, 7])
-        ->and(array_column(contentQuery()->topPosts($period, TrafficDevice::Desktop, 10), 'postId'))->toBe([4]);
+        ->and(array_column(contentQuery()->topPosts(analyticsFilter(device: TrafficDevice::Mobile), 2), 'postId'))->toBe([5, 7])
+        ->and(array_column(contentQuery()->topPosts(analyticsFilter(device: TrafficDevice::Desktop), 10), 'postId'))->toBe([4])
+        // One source, then one of its campaigns: only the posts their visits opened, counted from those visits alone.
+        ->and(contentQuery()->topPosts(analyticsFilter(source: 'paid:7'), 10))->toBe([
+            ['postId' => 5, 'views' => 3, 'viewers' => 1, 'engaged' => 1, 'votes' => 0, 'voters' => 0, 'comments' => 1],
+            ['postId' => 7, 'views' => 1, 'viewers' => 1, 'engaged' => 0, 'votes' => 1, 'voters' => 1, 'comments' => 0],
+        ])
+        // The campaign of bob's visit: what bob did alone, cat's vote on #7 in the other campaign left out.
+        ->and(contentQuery()->topPosts(analyticsFilter(source: 'paid:7', campaign: 'paid:31'), 10))->toBe([
+            ['postId' => 5, 'views' => 3, 'viewers' => 1, 'engaged' => 1, 'votes' => 0, 'voters' => 0, 'comments' => 1],
+            ['postId' => 7, 'views' => 1, 'viewers' => 1, 'engaged' => 0, 'votes' => 0, 'voters' => 0, 'comments' => 0],
+        ])
+        // A campaign whose visits only voted from the feed opened no post.
+        ->and(contentQuery()->topPosts(analyticsFilter(campaign: 'paid:32'), 10))->toBe([]);
 });
 
 it('credits an account to the post its session opened first, across every visit of the session, and counts those whose session opened none', function () {
@@ -94,13 +104,13 @@ it('credits an account to the post its session opened first, across every visit 
     analyticsVisitPost($feed, 13, ['views' => 0, 'voted' => true, 'first_at' => '2026-11-15 10:01:00']);
 
     // Two posts first opened at the same moment: the lower id.
-    $bob = analyticsVisit('bob', ['account_at' => '2026-11-15 10:20:00', 'device' => TrafficDevice::Desktop]);
+    $bob = analyticsVisit('bob', ['account_at' => '2026-11-15 10:20:00', 'device' => TrafficDevice::Desktop, 'source_key' => 'paid:7', 'campaign_key' => 'paid:31']);
     analyticsSession($bob);
     analyticsVisitPost($bob, 14, ['first_at' => '2026-11-15 10:05:00']);
     analyticsVisitPost($bob, 12, ['first_at' => '2026-11-15 10:05:00']);
 
     // An account whose session opened nothing, one whose session began before sessions were recorded, and one before the period.
-    $cat = analyticsVisit('cat', ['account_at' => '2026-11-15 10:20:00']);
+    $cat = analyticsVisit('cat', ['account_at' => '2026-11-15 10:20:00', 'source_key' => 'paid:7', 'campaign_key' => 'paid:32']);
     analyticsSession($cat);
     analyticsVisit('dan', ['account_at' => '2026-11-15 10:20:00']);
     $old = analyticsVisit('eve', ['network_day' => '2026-10-01', 'arrived_at' => '2026-10-01 10:00:00', 'account_at' => '2026-10-01 10:20:00']);
@@ -112,13 +122,17 @@ it('credits an account to the post its session opened first, across every visit 
     analyticsSession($fay);
     analyticsVisitPost($fay, 15);
 
-    $period = analyticsFilter()->period;
-
-    expect(contentQuery()->firstPostAccounts($period, null, [11, 12, 13, 14, 15]))->toBe([11 => 1, 12 => 1])
-        ->and(contentQuery()->firstPostAccounts($period, TrafficDevice::Desktop, [11, 12]))->toBe([12 => 1])
-        ->and(contentQuery()->firstPostAccounts($period, null, []))->toBe([])
-        ->and(contentQuery()->unattributedAccounts($period, null))->toBe(2)
-        ->and(contentQuery()->unattributedAccounts($period, TrafficDevice::Desktop))->toBe(0);
+    expect(contentQuery()->firstPostAccounts(analyticsFilter(), [11, 12, 13, 14, 15]))->toBe([11 => 1, 12 => 1])
+        ->and(contentQuery()->firstPostAccounts(analyticsFilter(device: TrafficDevice::Desktop), [11, 12]))->toBe([12 => 1])
+        ->and(contentQuery()->firstPostAccounts(analyticsFilter(), []))->toBe([])
+        ->and(contentQuery()->unattributedAccounts(analyticsFilter()))->toBe(2)
+        ->and(contentQuery()->unattributedAccounts(analyticsFilter(device: TrafficDevice::Desktop)))->toBe(0)
+        // A source's accounts alone, then one campaign's: another source's or campaign's are none of theirs.
+        ->and(contentQuery()->firstPostAccounts(analyticsFilter(source: 'paid:7'), [11, 12]))->toBe([12 => 1])
+        ->and(contentQuery()->unattributedAccounts(analyticsFilter(source: 'paid:7')))->toBe(1)
+        ->and(contentQuery()->firstPostAccounts(analyticsFilter(campaign: 'paid:32'), [11, 12]))->toBe([])
+        ->and(contentQuery()->unattributedAccounts(analyticsFilter(campaign: 'paid:32')))->toBe(1)
+        ->and(contentQuery()->unattributedAccounts(analyticsFilter(campaign: 'paid:31')))->toBe(0);
 });
 
 it('credits an account to the post its session opened first, though another was voted on before it was opened', function () {
@@ -130,7 +144,7 @@ it('credits an account to the post its session opened first, though another was 
     $posts->viewedOn($visit->id, 11, CarbonImmutable::parse('2026-11-15 10:02:00'));
     $posts->viewedOn($visit->id, 13, CarbonImmutable::parse('2026-11-15 10:03:00'));
 
-    expect(contentQuery()->firstPostAccounts(analyticsFilter()->period, null, [11, 13]))->toBe([11 => 1]);
+    expect(contentQuery()->firstPostAccounts(analyticsFilter(), [11, 13]))->toBe([11 => 1]);
 });
 
 it('reads the posts given, a deleted one too', function () {
@@ -182,16 +196,15 @@ it('credits an account to the post its session opened first on a visit of anothe
     analyticsSession($old);
     analyticsVisitPost($old, 21, ['first_at' => '2026-11-11 10:02:00']);
 
-    $period = analyticsFilter()->period;
-    $accounts = contentQuery()->firstPostAccounts($period, null, [21, 22, 23, 24]);
+    $accounts = contentQuery()->firstPostAccounts(analyticsFilter(), [21, 22, 23, 24]);
     ksort($accounts);
 
     expect($accounts)->toBe([21 => 1, 22 => 2])
-        ->and(contentQuery()->firstPostAccounts($period, TrafficDevice::Desktop, [21, 22, 23]))->toBe([22 => 1])
-        ->and(contentQuery()->firstPostAccounts($period, TrafficDevice::Mobile, [23]))->toBe([])
-        ->and(contentQuery()->unattributedAccounts($period, null))->toBe(1)
-        ->and(contentQuery()->unattributedAccounts($period, TrafficDevice::Desktop))->toBe(0)
+        ->and(contentQuery()->firstPostAccounts(analyticsFilter(device: TrafficDevice::Desktop), [21, 22, 23]))->toBe([22 => 1])
+        ->and(contentQuery()->firstPostAccounts(analyticsFilter(device: TrafficDevice::Mobile), [23]))->toBe([])
+        ->and(contentQuery()->unattributedAccounts(analyticsFilter()))->toBe(1)
+        ->and(contentQuery()->unattributedAccounts(analyticsFilter(device: TrafficDevice::Desktop)))->toBe(0)
         // Only the days of the 16th on: ann's account is the 17th's, cat's the 16th's.
-        ->and(contentQuery()->firstPostAccounts(analyticsFilter('custom', from: '2026-11-16', to: '2026-11-18')->period, null, [21, 22]))->toEqualCanonicalizing([21 => 1, 22 => 1])
-        ->and(contentQuery()->unattributedAccounts(analyticsFilter('custom', from: '2026-11-16', to: '2026-11-18')->period, null))->toBe(0);
+        ->and(contentQuery()->firstPostAccounts(analyticsFilter('custom', from: '2026-11-16', to: '2026-11-18'), [21, 22]))->toEqualCanonicalizing([21 => 1, 22 => 1])
+        ->and(contentQuery()->unattributedAccounts(analyticsFilter('custom', from: '2026-11-16', to: '2026-11-18')))->toBe(0);
 });

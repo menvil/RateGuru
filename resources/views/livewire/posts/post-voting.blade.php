@@ -17,6 +17,10 @@
         $downClass = $downActive
             ? 'border-rg-dangerBorder bg-rg-dangerSoft text-rg-dangerText'
             : $idleClass;
+        // A vote that waits for an account (docs/architecture/guest-votes.md): the viewer's arrow, in a dashed ring.
+        $waitingRing = 'outline-1 -outline-offset-1 outline-dashed outline-current';
+        $upRing = $waiting && $upActive ? $waitingRing : '';
+        $downRing = $waiting && $downActive ? $waitingRing : '';
     @endphp
 
     @if($variant === 'rail')
@@ -31,7 +35,7 @@
                 aria-pressed="{{ $upActive ? 'true' : 'false' }}"
                 data-state="{{ $upActive ? 'active' : 'idle' }}"
                 data-testid="post-upvote-button-{{ $postId }}"
-                class="{{ $upActive ? 'text-rg-good' : 'text-rg-muted' }} cursor-pointer rounded-rgSm p-1 transition hover:bg-rg-card2 hover:text-rg-good focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent disabled:cursor-not-allowed disabled:opacity-60"
+                class="{{ $upActive ? 'text-rg-good' : 'text-rg-muted' }} {{ $upRing }} cursor-pointer rounded-rgSm p-1 transition hover:bg-rg-card2 hover:text-rg-good focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent disabled:cursor-not-allowed disabled:opacity-60"
             >
                 <x-ui.icon name="arrow-up" class="size-4" />
             </button>
@@ -44,6 +48,7 @@
             >
                 {{ $score }}
             </span>
+            @include('livewire.posts.partials.waiting-vote-mark')
 
             <button
                 type="button"
@@ -55,7 +60,7 @@
                 aria-pressed="{{ $downActive ? 'true' : 'false' }}"
                 data-state="{{ $downActive ? 'active' : 'idle' }}"
                 data-testid="post-downvote-button-{{ $postId }}"
-                class="{{ $downActive ? 'text-rg-accent2' : 'text-rg-muted' }} cursor-pointer rounded-rgSm p-1 transition hover:bg-rg-card2 hover:text-rg-accent2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent disabled:cursor-not-allowed disabled:opacity-60"
+                class="{{ $downActive ? 'text-rg-accent2' : 'text-rg-muted' }} {{ $downRing }} cursor-pointer rounded-rgSm p-1 transition hover:bg-rg-card2 hover:text-rg-accent2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent disabled:cursor-not-allowed disabled:opacity-60"
             >
                 <x-ui.icon name="arrow-down" class="size-4" />
             </button>
@@ -72,7 +77,7 @@
                 aria-pressed="{{ $upActive ? 'true' : 'false' }}"
                 data-state="{{ $upActive ? 'active' : 'idle' }}"
                 data-testid="post-upvote-button-{{ $postId }}"
-                class="{{ $upActive ? 'text-rg-good' : 'text-rg-muted' }} cursor-pointer rounded-rgSm p-0.5 transition hover:text-rg-good focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent disabled:cursor-not-allowed disabled:opacity-60"
+                class="{{ $upActive ? 'text-rg-good' : 'text-rg-muted' }} {{ $upRing }} cursor-pointer rounded-rgSm p-0.5 transition hover:text-rg-good focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent disabled:cursor-not-allowed disabled:opacity-60"
             >
                 <x-ui.icon name="arrow-up" class="size-4" />
             </button>
@@ -85,6 +90,7 @@
             >
                 {{ $score }}
             </span>
+            @include('livewire.posts.partials.waiting-vote-mark')
 
             <button
                 type="button"
@@ -96,7 +102,7 @@
                 aria-pressed="{{ $downActive ? 'true' : 'false' }}"
                 data-state="{{ $downActive ? 'active' : 'idle' }}"
                 data-testid="post-downvote-button-{{ $postId }}"
-                class="{{ $downActive ? 'text-rg-accent2' : 'text-rg-muted' }} cursor-pointer rounded-rgSm p-0.5 transition hover:text-rg-accent2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent disabled:cursor-not-allowed disabled:opacity-60"
+                class="{{ $downActive ? 'text-rg-accent2' : 'text-rg-muted' }} {{ $downRing }} cursor-pointer rounded-rgSm p-0.5 transition hover:text-rg-accent2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent disabled:cursor-not-allowed disabled:opacity-60"
             >
                 <x-ui.icon name="arrow-down" class="size-4" />
             </button>
@@ -112,13 +118,15 @@
         aria-pressed="{{ $upActive ? 'true' : 'false' }}"
         data-state="{{ $upActive ? 'active' : 'idle' }}"
         data-testid="post-upvote-button-{{ $postId }}"
-        class="{{ $baseClass }} {{ $upClass }}"
+        class="{{ $baseClass }} {{ $upClass }} {{ $upRing !== '' ? 'border-dashed' : '' }}"
     >
         <span wire:loading.remove wire:target="vote">▲ {{ __('ui.voting.up') }} {{ $upvotes }}</span>
         <span wire:loading wire:target="vote">…</span>
     </button>
 
     <span class="sr-only" data-testid="post-upvote-count-{{ $postId }}">{{ $upvotes }}</span>
+
+    @include('livewire.posts.partials.waiting-vote-mark')
 
     <button
         type="button"
@@ -130,7 +138,7 @@
         aria-pressed="{{ $downActive ? 'true' : 'false' }}"
         data-state="{{ $downActive ? 'active' : 'idle' }}"
         data-testid="post-downvote-button-{{ $postId }}"
-        class="{{ $baseClass }} {{ $downClass }}"
+        class="{{ $baseClass }} {{ $downClass }} {{ $downRing !== '' ? 'border-dashed' : '' }}"
     >
         <span wire:loading.remove wire:target="vote">▼ {{ __('ui.voting.down') }} {{ $downvotes }}</span>
         <span wire:loading wire:target="vote">…</span>
