@@ -119,7 +119,7 @@ it('writes each tone with its own instruction, keeping the same rules about mino
     foreach (StudioPostTextTone::cases() as $index => $tone) {
         expect($instructions[$index])->toContain('Tone of the conversation: '.$tone->instruction())
             ->toContain('each persona\'s own way of speaking comes first')
-            ->toContain('never sound alike and never copy or repeat each other\'s comments')
+            ->toContain('Personas never sound alike, and none says the same thing twice.')
             ->toContain('replies that clearly answer the comment they are under')
             ->toContain('Do not repeat the post\'s title in comments')
             ->toContain('- Never sexualise a minor, or anyone the photo or the data suggests may be one.')

@@ -92,12 +92,7 @@ final readonly class StudioDiscussionProposal
             return StudioDiscussionGenerationError::InvalidProviderResponse;
         }
 
-        $texts = $proposal->mode === StudioDiscussionGenerationMode::FullDiscussion
-            ? array_column($proposal->nodes, 'body')
-            : array_values($proposal->bodies);
-        $normalized = array_map(fn (string $text): string => mb_strtolower(trim($text)), $texts);
-
-        if (count($normalized) !== count(array_unique($normalized))) {
+        if ($proposal->repeatsItself($prompt->context)) {
             return StudioDiscussionGenerationError::InvalidProviderResponse;
         }
 
@@ -211,6 +206,26 @@ final readonly class StudioDiscussionProposal
     public static function current(StudioDiscussionContext $context): StudioDiscussionData
     {
         return new StudioDiscussionData(array_map(fn ($node): StudioDiscussionNodeData => StudioDiscussionNodeData::of($node), $context->nodes));
+    }
+
+    /**
+     * Whether one Persona says the same thing twice. Different people saying
+     * the same plain compliment is how real threads read, and is kept; one
+     * Persona repeating itself word for word is not.
+     */
+    private function repeatsItself(StudioDiscussionContext $context): bool
+    {
+        $authors = [];
+
+        foreach ($context->nodes as $node) {
+            $authors[$node->id] = $node->persona_user_id;
+        }
+
+        $said = $this->mode === StudioDiscussionGenerationMode::FullDiscussion
+            ? array_map(fn (array $node): string => $node['persona_user_id'].'|'.mb_strtolower(trim($node['body'])), $this->nodes)
+            : array_map(fn (int $id): string => ($authors[$id] ?? 0).'|'.mb_strtolower(trim($this->bodies[$id])), array_keys($this->bodies));
+
+        return count($said) !== count(array_unique($said));
     }
 
     /** @param  array<mixed>  $answer */

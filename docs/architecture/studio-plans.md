@@ -1235,7 +1235,8 @@ passes every check (`StudioDiscussionProposal::from()`): exactly the mode's
 fields, of their types; a whole discussion of exactly the comments and replies
 asked for, by the Personas taking part only, keys of its own, no later than
 the plan's date leaves; a part of exactly its own comments, named as the
-request named them, in order; no two texts the same; and the discussion it
+request named them, in order; no Persona saying the same text twice (two
+Personas may say the same plain compliment, as real threads do); and the discussion it
 makes — the new one, or the plan's with the new texts in it, built in memory —
 held to `StudioDiscussionValidationRules`, the one set every discussion is.
 Anything else fails the generation whole; nothing is trimmed into shape.
@@ -2022,6 +2023,11 @@ The four variables are declared in `infrastructure/config/environment-contract.j
 target's environment template, and the deploy's contract check asks each
 target's `shared/.env` to declare them — the key may stay blank. The key lives
 only in that file: never in the repository, a workflow or a GitHub secret.
+The default model is a template value only: a target that already has a
+`shared/.env` keeps the `CONTENT_STUDIO_OPENAI_MODEL` written there. An
+operator sets it to `gpt-6.2-sol` (or another model the account offers) by hand
+on every existing target before 2027-01-14, when `gpt-4.1-mini` retires — the
+same variable drives photo analysis, post texts and discussions.
 Analysis is off until a target sets `CONTENT_STUDIO_OPENAI_ENABLED=true` and a
 key; while it is off, or the key is blank, the application, its workers and
 the admin run as before, nothing is sent, and the editor says “Photo analysis

@@ -149,13 +149,24 @@ it('refuses a whole discussion that is not exactly a valid one', function (Closu
 
         return $a;
     }, 'invalid_provider_response'],
-    'the same text twice' => [function (array $a) {
-        $a['comments'][2]['text'] = 'one.';
+    'one Persona saying the same thing twice' => [function (array $a) {
+        $a['comments'][2]['text'] = 'two.';
 
         return $a;
     }, 'invalid_provider_response'],
     'no comments at all' => [fn () => ['comments' => []], 'invalid_provider_response'],
 ]);
+
+it('keeps two Personas saying the same plain compliment, the way real threads repeat', function () {
+    $answer = validWholeAnswer();
+    $answer['comments'][0]['text'] = 'Beautiful!';
+    $answer['comments'][2]['text'] = 'beautiful!';
+
+    $proposal = proposalOf(wholeDiscussionPrompt($this), $answer);
+
+    expect($proposal)->toBeInstanceOf(StudioDiscussionProposal::class)
+        ->and(array_column($proposal->toArray()['nodes'], 'body'))->toBe(['Beautiful!', 'Two.', 'beautiful!']);
+});
 
 it('refuses a comment later than the post\'s date leaves', function () {
     expect(proposalOf(wholeDiscussionPrompt($this, latest: 100), validWholeAnswer()))->toBe('invalid_provider_response')
