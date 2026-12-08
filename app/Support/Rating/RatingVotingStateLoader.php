@@ -7,6 +7,8 @@ use App\Models\RatingGroup;
 use App\Models\RatingVote;
 use App\Models\User;
 use App\Queries\Rating\RatingVoteCountsQuery;
+use App\Queries\Votes\WaitingVotesQuery;
+use App\Support\Votes\WaitingVoters;
 use Illuminate\Database\Eloquent\Collection;
 
 final class RatingVotingStateLoader
@@ -15,6 +17,8 @@ final class RatingVotingStateLoader
         private readonly RatingConfigurationManager $configuration,
         private readonly RatingVoteDistribution $distribution,
         private readonly RatingVoteCountsQuery $voteCounts,
+        private readonly WaitingVoters $voters,
+        private readonly WaitingVotesQuery $waitingVotes,
     ) {}
 
     /**
@@ -22,7 +26,8 @@ final class RatingVotingStateLoader
      * @param  Collection<int, RatingGroup>|null  $groups
      * @return array<int, array<string, array{
      *     distribution: array<int, array{count: int, percent: float, label: string}>,
-     *     selected_option_id: int|null
+     *     selected_option_id: int|null,
+     *     waiting: bool
      * }>>
      */
     public function forPosts(Collection $posts, ?User $user, ?Collection $groups = null): array
@@ -35,7 +40,10 @@ final class RatingVotingStateLoader
         $postIds = $posts->modelKeys();
         $groupIds = $groups->modelKeys();
         $counts = $this->voteCounts->forPostsAndGroups($postIds, $groupIds);
-        $selected = $user === null
+        // The viewer's answers are the ones waiting for an account while theirs wait (docs/architecture/guest-votes.md).
+        $waiter = $this->voters->waits($user) ? $this->voters->current($user) : null;
+        $waiting = $waiter === null ? [] : $this->waitingVotes->ratingAnswers($waiter->owner, $postIds);
+        $selected = $user === null || $this->voters->waits($user)
             ? collect()
             : RatingVote::query()
                 ->where('user_id', $user->id)
@@ -64,7 +72,8 @@ final class RatingVotingStateLoader
 
                 $states[$post->id][$group->key] = [
                     'distribution' => $distribution,
-                    'selected_option_id' => $selected->get("{$post->id}:{$group->id}")?->rating_option_id,
+                    'selected_option_id' => $waiting["{$post->id}:{$group->id}"] ?? $selected->get("{$post->id}:{$group->id}")?->rating_option_id,
+                    'waiting' => isset($waiting["{$post->id}:{$group->id}"]),
                 ];
             }
         }

@@ -97,7 +97,7 @@ row has accounts old enough.
 
 Some parts read only the period and the device, and say so: the Overview's
 sources table, Referral performance and Data notes, Site engagement's Compare
-sources and Content engagement, and the paid sources and segments on
+sources, and the paid sources and segments on
 Campaigns. Games and Retention ignore the source and campaign, and say so while
 one is chosen. Experiments and Journeys ignore every filter: an experiment
 reads the visitors each version was given.
@@ -159,7 +159,8 @@ Everyone who came to any page of the site, games or not:
   by side — visitors, who viewed a post and who of them voted, votes per voter,
   comments per 100 viewers, returning visitors, and registered and activated of
   new visitors.
-- **Content engagement**: the ten posts opened most, with views, viewers,
+- **Content engagement**: the ten posts opened most by the visits the filters
+  admit — a source or a campaign chosen narrows them too — with views, viewers,
   votes, comments, engagement (viewers who voted or commented) and the
   registrations of sessions whose first opened post it was; "Not attributed"
   counts the accounts whose session opened no post.

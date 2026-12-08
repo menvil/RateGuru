@@ -62,7 +62,53 @@ final class VoteRatingOptionAction
             throw CannotVoteForRatingOptionException::becauseRateLimited($e->getMessage(), $e->retryAfterSeconds());
         }
 
-        $changed = DB::transaction(function () use ($user, $post, $option, $createdAt): bool {
+        $changed = $this->apply($user, $post, $option, $createdAt, replace: true) === true;
+
+        if ($changed) {
+            $this->postListCache->invalidateForPost($post);
+        }
+    }
+
+    /**
+     * An answer that waited for the account (CountWaitingVotesAction), now that it may vote: given only where
+     * the member has not answered the question on the post yet — never replacing their answer — and outside
+     * the voting limit, as each was limited when it was given, and dated when it was given (`$givenAt`).
+     * Refused as a member's would be.
+     *
+     * @return bool true when the answer was given, false when the member had answered already
+     */
+    public function answerUnlessAnswered(User $user, Post $post, RatingOption $option, ?CarbonImmutable $givenAt = null): bool
+    {
+        if (! $user->canVote()) {
+            throw CannotVoteForRatingOptionException::becauseUserIsNotAllowed();
+        }
+
+        if (! $post->canReceiveRatingVotes()) {
+            throw CannotVoteForRatingOptionException::becausePostIsNotPublic();
+        }
+
+        if (! $user->can('vote', $post)) {
+            throw CannotVoteForRatingOptionException::becauseOwnPost();
+        }
+
+        $given = $this->apply($user, $post, $option, $givenAt, replace: false) === true;
+
+        if ($given) {
+            $this->postListCache->invalidateForPost($post);
+        }
+
+        return $given;
+    }
+
+    /**
+     * The answer under the locks: given where there is none; one already there replaced when replacing, left
+     * as it is otherwise.
+     *
+     * @return bool|null true when the answer changed, false when it was this one already, null when left as it was
+     */
+    private function apply(User $user, Post $post, RatingOption $option, ?CarbonImmutable $createdAt, bool $replace): ?bool
+    {
+        return DB::transaction(function () use ($user, $post, $option, $createdAt, $replace): ?bool {
             // Lock order: Actor User -> Post -> rating group -> option
             // (docs/architecture/user-lifecycle.md). Pre-checks ran on
             // possibly stale instances; the locked rows decide.
@@ -116,6 +162,10 @@ final class VoteRatingOptionAction
                 ->where('rating_group_id', $group->id)
                 ->value('rating_option_id');
 
+            if ($existingOptionId !== null && ! $replace) {
+                return null;
+            }
+
             RatingVote::query()->upsert(
                 [[
                     'user_id' => $user->id,
@@ -131,9 +181,5 @@ final class VoteRatingOptionAction
 
             return (int) $existingOptionId !== (int) $lockedOption->id;
         });
-
-        if ($changed) {
-            $this->postListCache->invalidateForPost($post);
-        }
     }
 }
