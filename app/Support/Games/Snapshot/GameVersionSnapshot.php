@@ -4,7 +4,6 @@ namespace App\Support\Games\Snapshot;
 
 use App\Enums\GameFlowGoal;
 use App\Enums\GameMechanic;
-use App\Enums\GameRoundMode;
 use App\Support\Games\Flow\FlowStepDraft;
 use App\Support\Games\Results\ResultProfileCoverage;
 use App\Support\Games\Results\ResultProfileRange;
@@ -131,7 +130,7 @@ final readonly class GameVersionSnapshot
 
     public function scoredRoundCount(): int
     {
-        return count(array_filter($this->rounds, fn (SnapshotRound $round): bool => $round->scored));
+        return SnapshotRound::scoredCount($this->rounds);
     }
 
     public function maxScore(): int
@@ -182,13 +181,7 @@ final readonly class GameVersionSnapshot
      */
     public function scoresByCrowdOnly(): bool
     {
-        foreach ($this->rounds as $round) {
-            if ($round->scored && $round->mode !== GameRoundMode::Crowd) {
-                return false;
-            }
-        }
-
-        return true;
+        return SnapshotRound::scoreByCrowdOnly($this->rounds);
     }
 
     /** @return list<int> the posts the version shows, a Duel's sets' included */

@@ -56,6 +56,9 @@ final readonly class GamePlayView
     // A pair's pictures take half the round on a phone and up to about half the screen above it.
     private const PAIR_SIZES = '(max-width: 639px) 50vw, 45vw';
 
+    /** The result's card (x-games.result-card) takes the screen's width on a phone and its column above it. */
+    public const RESULT_CARD_SIZES = '(max-width: 767px) 100vw, 640px';
+
     /**
      * @param  array<string, mixed>  $data
      */
@@ -268,9 +271,8 @@ final readonly class GamePlayView
     {
         $draft = $step->draft();
         $text = fn (string $key, string|HtmlString $fallback): StepText => isset($texts[$key]) && ! $texts[$key]->isEmpty() ? $texts[$key] : StepText::own($fallback);
-        $numbers = ['matches' => $result['matches'] ?? 0, 'total' => $result['scored'] ?? 0];
         $score = $draft->lockShowsScore() && $result !== null
-            ? StepText::own(__($result['byCrowd'] ? 'games.play.matched_crowd' : 'games.play.matched_right', $numbers))
+            ? StepText::own(ResultScore::matches((int) $result['matches'], (int) $result['scored'], (bool) $result['byCrowd']))
             : null;
         // The step's own headline leads whenever it has one, the numbers under it; without one, the numbers lead, or the site's line.
         $own = isset($texts['locked_title']) && ! $texts['locked_title']->isEmpty() ? $texts['locked_title'] : null;
@@ -582,7 +584,7 @@ final readonly class GamePlayView
                 'name' => $profile->name->in($locale),
                 'description' => $profile->description->in($locale),
                 'icon' => $profile->icon,
-                'image' => self::image($shareImage, '(max-width: 767px) 100vw, 640px'),
+                'image' => self::image($shareImage, self::RESULT_CARD_SIZES),
             ],
             'share' => [
                 'url' => $shareUrl,
@@ -706,7 +708,12 @@ final readonly class GamePlayView
         return $width > 0 && $height > 0 ? [$width, $height] : null;
     }
 
-    private static function image(?MediaAsset $asset, string $sizes): ?ResponsiveImage
+    /**
+     * A picture an administrator chose for a game's screen — a cover, a
+     * pair's option, a profile's share image — at the sizes it is drawn at:
+     * none for an asset gone or put in the bin.
+     */
+    public static function image(?MediaAsset $asset, string $sizes): ?ResponsiveImage
     {
         if ($asset === null || $asset->trashed()) {
             return null;

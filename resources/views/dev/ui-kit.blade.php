@@ -85,6 +85,28 @@
             </div>
         </section>
 
+        <section class="space-y-4" data-ui="game-components">
+            <div>
+                <h2 class="text-xl font-bold text-rg-text">Game Components</h2>
+                <p class="mt-1 text-sm text-rg-muted">A game's result, as its Full Result, a shared result's page and a Duel's title draw it.</p>
+            </div>
+
+            <div class="grid gap-4 md:grid-cols-2">
+                <div class="rg-game__result-card">
+                    <x-games.headline text="You trust the crowd more than your own eyes." as="p" size="result" />
+                    <x-games.result-card game="Trust Your Taste" name="The Oracle" icon="award" as="h3">
+                        <span class="rg-game__share-card-line">You matched the crowd in 7 of 10 picks · <span class="rg-game__share-card-host" dir="auto">rateguru.test</span></span>
+                    </x-games.result-card>
+                </div>
+
+                <div class="rg-game__result-card">
+                    <x-games.result-card game="Trust Your Taste" as="h3">
+                        <span class="rg-game__share-card-line">You matched the crowd in 7 of 10 picks · 21 of 30 points</span>
+                    </x-games.result-card>
+                </div>
+            </div>
+        </section>
+
         <section class="space-y-4">
             <div>
                 <h2 class="text-xl font-bold text-rg-text">Primitive Components</h2>

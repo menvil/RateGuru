@@ -91,6 +91,18 @@ final readonly class SnapshotDuelSet
         return SnapshotProfile::find($this->profiles, $key);
     }
 
+    /** The rounds a player's matches on the set are counted out of. */
+    public function scoredRoundCount(): int
+    {
+        return SnapshotRound::scoredCount($this->rounds);
+    }
+
+    /** Whether every round that scores on the set is matched against the crowd. */
+    public function scoresByCrowdOnly(): bool
+    {
+        return SnapshotRound::scoreByCrowdOnly($this->rounds);
+    }
+
     /** The title a player with this many matches wins on the set. */
     public function profileFor(int $matches): ?SnapshotProfile
     {
