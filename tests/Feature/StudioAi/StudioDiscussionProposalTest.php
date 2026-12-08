@@ -197,6 +197,8 @@ it('takes a part written again only as exactly its own comments, named as the re
     'a comment' => [StudioDiscussionGenerationMode::RegenerateComment, 'a', ['text' => 'Such light.'], [['a', 'Such light.']]],
     'a comment, with a field too many' => [StudioDiscussionGenerationMode::RegenerateComment, 'a', ['text' => 'Such light.', 'id' => 4], null],
     'a comment, its text too long' => [StudioDiscussionGenerationMode::RegenerateComment, 'a', ['text' => str_repeat('a', 1001)], null],
+    'a comment, repeating what its own Persona says elsewhere in the plan' => [StudioDiscussionGenerationMode::RegenerateComment, 'a', ['text' => 'thank you.'], null],
+    'a comment, saying what another Persona already says' => [StudioDiscussionGenerationMode::RegenerateComment, 'a', ['text' => 'Agreed.'], [['a', 'Agreed.']]],
     'a reply' => [StudioDiscussionGenerationMode::RegenerateReply, 'a1', ['text' => 'Indeed.'], [['a1', 'Indeed.']]],
     'a branch' => [StudioDiscussionGenerationMode::RegenerateBranch, 'a', ['comment' => 'What light.', 'replies' => [['reply' => 'existing_2', 'text' => 'Yes.'], ['reply' => 'existing_3', 'text' => 'Thanks.']]], [['a', 'What light.'], ['a1', 'Yes.'], ['a2', 'Thanks.']]],
     'a branch, a reply left out' => [StudioDiscussionGenerationMode::RegenerateBranch, 'a', ['comment' => 'What light.', 'replies' => [['reply' => 'existing_2', 'text' => 'Yes.']]], null],

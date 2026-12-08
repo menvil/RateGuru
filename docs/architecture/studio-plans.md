@@ -2023,8 +2023,9 @@ The four variables are declared in `infrastructure/config/environment-contract.j
 target's environment template, and the deploy's contract check asks each
 target's `shared/.env` to declare them — the key may stay blank. The key lives
 only in that file: never in the repository, a workflow or a GitHub secret.
-The default model is a template value only: a target that already has a
-`shared/.env` keeps the `CONTENT_STUDIO_OPENAI_MODEL` written there. An
+`gpt-6.2-sol` is what new targets' templates — and the config fallback, when
+the variable is unset — give; a target that already has a `shared/.env` keeps
+the `CONTENT_STUDIO_OPENAI_MODEL` written there. An
 operator sets it to `gpt-6.2-sol` (or another model the account offers) by hand
 on every existing target before 2027-01-14, when `gpt-4.1-mini` retires — the
 same variable drives photo analysis, post texts and discussions.

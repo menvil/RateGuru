@@ -24,8 +24,8 @@ use Illuminate\Validation\ValidationException;
  * the fields the mode's schema() declares, of their types; a whole
  * discussion of exactly the comments and replies asked for, by the Personas
  * taking part only, no later than the latest moment; a part written again of
- * exactly its own comments, named as the request named them; no two texts
- * the same; and the discussion it makes — a whole new one, or the plan's
+ * exactly its own comments, named as the request named them; no Persona
+ * saying the same text twice; and the discussion it makes — a whole new one, or the plan's
  * with the new texts in it — held to the one set of rules every discussion is
  * (StudioDiscussionValidationRules). The model names comments and Personas
  * only by the request's own aliases; ids are the server's to map, never
@@ -215,17 +215,36 @@ final readonly class StudioDiscussionProposal
      */
     private function repeatsItself(StudioDiscussionContext $context): bool
     {
-        $authors = [];
+        $said = fn (int $persona, string $text): string => $persona.'|'.mb_strtolower(trim($text));
 
-        foreach ($context->nodes as $node) {
-            $authors[$node->id] = $node->persona_user_id;
+        if ($this->mode === StudioDiscussionGenerationMode::FullDiscussion) {
+            $texts = array_map(fn (array $node): string => $said($node['persona_user_id'], $node['body']), $this->nodes);
+
+            return count($texts) !== count(array_unique($texts));
         }
 
-        $said = $this->mode === StudioDiscussionGenerationMode::FullDiscussion
-            ? array_map(fn (array $node): string => $node['persona_user_id'].'|'.mb_strtolower(trim($node['body'])), $this->nodes)
-            : array_map(fn (int $id): string => ($authors[$id] ?? 0).'|'.mb_strtolower(trim($this->bodies[$id])), array_keys($this->bodies));
+        // A part written again is held against everything its Persona already
+        // says in the plan, as a whole discussion is — only a new text can
+        // make the repeat; one the plan already holds is the editor's.
+        $counts = [];
+        $new = [];
 
-        return count($said) !== count(array_unique($said));
+        foreach ($context->nodes as $node) {
+            $key = $said($node->persona_user_id, $this->bodies[$node->id] ?? $node->body);
+            $counts[$key] = ($counts[$key] ?? 0) + 1;
+
+            if (array_key_exists($node->id, $this->bodies)) {
+                $new[] = $key;
+            }
+        }
+
+        foreach ($new as $key) {
+            if ($counts[$key] > 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @param  array<mixed>  $answer */
