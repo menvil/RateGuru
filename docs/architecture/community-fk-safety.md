@@ -77,6 +77,8 @@ services only decide HOW to delete an already-approved target safely.
 | traffic_visit_posts.post_id | posts | — | no FK | history only: the posts a visit opened, shared, voted on or commented on, kept 90 days (`traffic:purge-expired`); a post leaves by its own deletion rules |
 | traffic_* children (api connection, postback rules, campaign stages, events and prices, visit details, the posts of a visit, conversions, postbacks and their attempts, chances, spend days of an import) | their traffic parent | — | CASCADE | implementation-owned rows that mean nothing without their parent |
 | content_language_checks.post_id / comment_id | posts / comments | — | CASCADE | implementation-owned rows: the check of a text's language means nothing without the text and goes with the post or comment it checked, whichever service deletes it. Indexed by `content_language_checks_post_unique` and `content_language_checks_comment_unique` |
+| waiting_votes.user_id | users | — | **RESTRICT** | an unconfirmed account's votes waiting for it: its purge and the anonymisation of an account delete them; indexed by `waiting_votes_user_index` (`docs/architecture/guest-votes.md`) |
+| waiting_votes.post_id / rating_group_id / rating_option_id | posts / rating_groups / rating_options | — | no FK | pointers only: a vote for a post or an option gone is let go when the votes count, and every waiting vote is deleted within days (`votes:purge-waiting`) |
 | sessions.user_id | — | no FK | no FK | framework table, cleaned explicitly by PR-B |
 | notifications.notifiable | — | morph, no FK | morph, no FK | cleaned explicitly by PR-B |
 

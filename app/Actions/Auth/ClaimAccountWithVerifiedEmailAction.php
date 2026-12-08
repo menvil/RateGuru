@@ -9,6 +9,7 @@ use App\Models\Concerns\LocksActorForWrite;
 use App\Models\PasswordResetToken;
 use App\Models\Session;
 use App\Models\User;
+use App\Models\WaitingVote;
 use App\Support\Auth\SessionGeneration;
 use App\Support\Auth\SocialIdentityNormalizer;
 use App\Support\Observability\DomainLogger;
@@ -100,6 +101,8 @@ final class ClaimAccountWithVerifiedEmailAction
             // against an account with nothing in its way.
             if ($secured) {
                 $this->revokeUnprovenIdentities->execute($locked, (string) $this->normalizer->normalizeEmail($identity->email), $identity);
+                // The votes its creator left waiting are not the owner's, and the link below would count them as theirs.
+                WaitingVote::query()->where('user_id', $locked->id)->delete();
             }
 
             // Every linking rule still applies to what is left: the identity is

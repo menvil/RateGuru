@@ -4,6 +4,7 @@ namespace App\Support\Settings;
 
 use App\Models\ProjectSettings;
 use App\Support\Languages\LanguageRankingSettings;
+use App\Support\Votes\GuestVoteSettings;
 
 /**
  * The project settings as the database holds them — the one source a running
@@ -73,6 +74,8 @@ class ProjectSettingsManager
         // How the feed and the threads put the viewer's language first: LanguageRankingSettings::DEFAULTS, read
         // under what the row holds as the flags are, so a key added later reaches every installation.
         'language_ranking' => LanguageRankingSettings::DEFAULTS,
+        // Whether guests vote and how their waiting votes are shown: GuestVoteSettings::DEFAULTS, read the same way.
+        'guest_votes' => GuestVoteSettings::DEFAULTS,
         // The sites a link may not be imported from (BlockedImportDomains): none until an administrator names one.
         'blocked_import_domains' => [],
     ];
@@ -98,6 +101,10 @@ class ProjectSettingsManager
                 'language_ranking' => array_merge(
                     self::DEFAULTS['language_ranking'],
                     is_array($row->language_ranking) ? $row->language_ranking : []
+                ),
+                'guest_votes' => array_merge(
+                    self::DEFAULTS['guest_votes'],
+                    is_array($row->guest_votes) ? $row->guest_votes : []
                 ),
                 // The row's pages only: a page or a language the row does not
                 // have is not borrowed from config.

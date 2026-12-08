@@ -19,6 +19,7 @@ use App\Support\Translations\ProjectContentSection;
 use App\Support\Translations\ProjectTranslationCatalog;
 use App\Support\Translations\ProjectTranslationUnit;
 use App\Support\Translations\TranslatableField;
+use App\Support\Votes\GuestVoteSettings;
 use Filament\Pages\Page;
 use Filament\Support\Enums\Width;
 use Illuminate\Support\Facades\Gate;
@@ -57,7 +58,21 @@ final class ProjectSettingsPage extends Page
         'features' => 'Feature flags',
         'providers' => 'Sign-in providers',
         'languages' => 'Language ranking',
+        'guest_votes' => 'Guest votes',
         'pages' => 'Static pages',
+    ];
+
+    /** The guest votes' switches, in the order the tab shows them, and what each does. */
+    public const GUEST_VOTE_SWITCHES = [
+        'enabled' => ['Guests can vote', 'A guest votes and rates without an account, and sees the results at once. Their votes wait on the server for an account, kept by their browser, and count when they sign up or sign in; an account that has not confirmed its email votes the same way until it does. Waiting votes never change a post’s counts. Off, a guest’s vote asks them to sign in, as before.'],
+        'mark_waiting' => ['Mark a waiting vote with +1', 'A dashed +1 or −1 beside the post’s score while the visitor’s vote on it waits. A waiting rating answer is always marked “not counted yet”.'],
+        'taste_match' => ['Show the taste match', 'Above the sign-in, how often the waiting votes agree with most voters — “You agreed with most people on 2 of 3 votes” — from the third vote on.'],
+    ];
+
+    /** When the sign-in dialog opens by itself for a guest's waiting votes. */
+    public const GUEST_VOTE_WINDOWS = [
+        GuestVoteSettings::OPEN_AFTER_VOTES => ['label' => 'After some votes', 'help' => 'At the numbers of waiting votes below, once each a visit; the bar opens it any time.'],
+        GuestVoteSettings::OPEN_ON_TAP => ['label' => 'Only when the bar is tapped', 'help' => 'Never by itself: only from the bar that counts the waiting votes.'],
     ];
 
     /** The language ranking's switches, in the order the tab shows them, and what each does. */
@@ -206,6 +221,10 @@ final class ProjectSettingsPage extends Page
 
         $data['language_ranking'] = LanguageRankingSettings::fromArray(is_array($stored['language_ranking'] ?? null) ? $stored['language_ranking'] : [])->toArray();
 
+        // The numbers the dialog opens at as the field shows them, "3, 10"; saved as the list GuestVoteSettings reads.
+        $guestVotes = GuestVoteSettings::fromArray(is_array($stored['guest_votes'] ?? null) ? $stored['guest_votes'] : [])->toArray();
+        $data['guest_votes'] = [...$guestVotes, 'open_after' => implode(', ', $guestVotes['open_after'])];
+
         foreach (self::pageKeys() as $key) {
             $english = is_array($stored['static_pages'][$key][TranslatableField::REFERENCE_LOCALE] ?? null) ? $stored['static_pages'][$key][TranslatableField::REFERENCE_LOCALE] : [];
             $data['static_pages'][$key][TranslatableField::REFERENCE_LOCALE] = ['content' => $english['content'] ?? null];
@@ -315,6 +334,28 @@ final class ProjectSettingsPage extends Page
             $messages["data.language_ranking.{$number}.between"] = "Enter a whole number from {$least} to ".number_format($most).'.';
         }
 
+        foreach (array_keys(self::GUEST_VOTE_SWITCHES) as $switch) {
+            $rules["data.guest_votes.{$switch}"] = ['required', 'boolean'];
+        }
+
+        $rules['data.guest_votes.open_window'] = ['required', 'in:'.implode(',', array_keys(self::GUEST_VOTE_WINDOWS))];
+        // Only while the dialog opens after some votes: on a tap the field is hidden, and what it holds stays as stored.
+        $rules['data.guest_votes.open_after'] = ['exclude_unless:data.guest_votes.open_window,'.GuestVoteSettings::OPEN_AFTER_VOTES, 'required', 'string', 'max:100', function (string $attribute, mixed $value, \Closure $fail): void {
+            $parts = is_string($value) ? (preg_split('/[\s,;]+/', $value, -1, PREG_SPLIT_NO_EMPTY) ?: []) : [];
+            $valid = array_filter($parts, fn (string $part): bool => preg_match('/\A[0-9]+\z/', $part) === 1 && (int) $part >= 1 && (int) $part <= GuestVoteSettings::HIGHEST_OPENING);
+            $distinct = array_unique(array_map(intval(...), $valid));
+
+            // Every part a number the dialog can open at, and no more different ones than it keeps: nothing dropped unsaid.
+            if ($parts === [] || count($valid) !== count($parts) || count($distinct) > GuestVoteSettings::MOST_OPENINGS) {
+                $fail('Enter up to '.GuestVoteSettings::MOST_OPENINGS.' numbers of waiting votes the dialog opens at, as 3, 10: whole numbers from 1 to '.GuestVoteSettings::HIGHEST_OPENING.'.');
+            }
+        }];
+        $messages['data.guest_votes.open_after.required'] = 'Enter the numbers of waiting votes the dialog opens at, as 3, 10: whole numbers from 1 to '.GuestVoteSettings::HIGHEST_OPENING.'.';
+        $rules['data.guest_votes.keep_days'] = ['required', 'integer', 'between:1,'.GuestVoteSettings::LONGEST_KEEP_DAYS];
+        $messages['data.guest_votes.keep_days.required'] = 'Enter a whole number from 1 to '.GuestVoteSettings::LONGEST_KEEP_DAYS.'.';
+        $messages['data.guest_votes.keep_days.integer'] = 'Enter a whole number from 1 to '.GuestVoteSettings::LONGEST_KEEP_DAYS.'.';
+        $messages['data.guest_votes.keep_days.between'] = 'Enter a whole number from 1 to '.GuestVoteSettings::LONGEST_KEEP_DAYS.'.';
+
         $rules['data.blocked_import_domains'] = ['nullable', 'string', 'max:50000', function (string $attribute, mixed $value, \Closure $fail): void {
             ['domains' => $domains, 'invalid' => $invalid] = BlockedImportDomains::parse((string) $value);
 
@@ -346,6 +387,16 @@ final class ProjectSettingsPage extends Page
             $validated['language_ranking'][$key] = array_key_exists($key, self::LANGUAGE_SWITCHES) ? (bool) $value : (int) $value;
         }
 
+        foreach (array_keys(self::GUEST_VOTE_SWITCHES) as $switch) {
+            $validated['guest_votes'][$switch] = (bool) $validated['guest_votes'][$switch];
+        }
+
+        $validated['guest_votes']['keep_days'] = (int) $validated['guest_votes']['keep_days'];
+        // Compared as the field shows them, so numbers typed the same way are no change; on a tap, as stored.
+        $validated['guest_votes']['open_after'] = array_key_exists('open_after', $validated['guest_votes'])
+            ? implode(', ', GuestVoteSettings::openings((string) $validated['guest_votes']['open_after']))
+            : (string) ($this->saved['guest_votes']['open_after'] ?? '');
+
         foreach ([...array_keys(self::TEXT_FIELDS['identity']), ...array_keys(self::TEXT_FIELDS['labels'])] as $field) {
             $validated[$field] = is_string($validated[$field] ?? null) ? trim($validated[$field]) : null;
         }
@@ -361,6 +412,10 @@ final class ProjectSettingsPage extends Page
 
         if (array_key_exists('blocked_import_domains', $changed)) {
             $changed['blocked_import_domains'] = BlockedImportDomains::parse($changed['blocked_import_domains'])['domains'];
+        }
+
+        if (array_key_exists('open_after', $changed['guest_votes'] ?? [])) {
+            $changed['guest_votes']['open_after'] = GuestVoteSettings::openings($changed['guest_votes']['open_after']);
         }
 
         app(SaveProjectSettingsAction::class)->handle($changed);

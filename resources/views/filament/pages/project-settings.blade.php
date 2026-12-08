@@ -25,6 +25,7 @@
         $key === 'data.blocked_import_domains' => 'features',
         str_starts_with($key, 'data.sign_in_providers.') => 'providers',
         str_starts_with($key, 'data.language_ranking.') => 'languages',
+        str_starts_with($key, 'data.guest_votes.') => 'guest_votes',
         default => 'defaults',
     })->unique()->values()->all();
 @endphp
@@ -97,6 +98,9 @@
                 @break
             @case('languages')
                 @include('filament.pages.project-settings.languages')
+                @break
+            @case('guest_votes')
+                @include('filament.pages.project-settings.guest-votes')
                 @break
             @default
                 @include('filament.pages.project-settings.pages')

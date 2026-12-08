@@ -10,6 +10,7 @@
     'fitViewport' => false,   // never taller than the viewport: header stays put, body scrolls
     'belowHeader' => false,   // laid out between the app header and the bottom of the screen, with equal gaps
     'autofocus' => false,     // with trap-focus: on open, focus the [autofocus] field inside, else the first control
+    'sheetOnPhones' => false, // on a phone, upright or on its side, a sheet that comes up from the bottom and is pulled down to close
     // "auto" for a title people wrote (a post's, passed as :title so it is
     // escaped once, here): it reads its own way, or keeps the page's
     // direction when it has no letter (WrittenText). The site's own titles
@@ -56,7 +57,7 @@
         data-modal-below-header
         class="fixed inset-x-0 bottom-0 top-[var(--rg-modal-top,0px)] z-50 overflow-y-auto px-4 py-6 sm:px-6"
     @else
-    class="fixed inset-0 z-50 overflow-y-auto px-4 py-6 sm:px-6"
+    class="fixed inset-0 z-50 overflow-y-auto px-4 py-6 sm:px-6{{ $sheetOnPhones ? ' rg-modal-sheet' : '' }}"
     @endif
     role="dialog"
     aria-modal="true"
@@ -74,6 +75,7 @@
          the panel is a selection, not a dismissal. --}}
     <div
         class="relative mx-auto flex min-h-full items-center justify-center"
+        data-modal-frame
         x-data="{ pressedOutside: false }"
         x-on:pointerdown="pressedOutside = $event.target === $el"
         x-on:click.self="if (pressedOutside) { {{ $state }} = false }"
@@ -83,8 +85,13 @@
             class="relative w-full {{ $maxWidthClass }} {{ $allowOverflow ? 'overflow-visible' : 'overflow-hidden' }} rounded-rgCard border border-rg-border2 bg-rg-card text-rg-text shadow-rgPopover{{ $fitViewport ? ' flex max-h-[calc(100dvh-3rem)] flex-col' : '' }}"
             x-on:click.stop
             @if ($trapFocus && $autofocus) x-trap.noscroll="{{ $state }}" @elseif ($trapFocus) x-trap.noscroll.noautofocus="{{ $state }}" @endif
+            @if ($sheetOnPhones) x-init="rgSheetSwipe($el, () => { {{ $state }} = false })" @endif
         >
-            <div class="flex items-start justify-between gap-4 border-b border-rg-border px-5 py-4{{ $fitViewport ? ' shrink-0' : '' }}">
+            @if ($sheetOnPhones)
+                {{-- Shown only while the dialog is a sheet: what it is pulled down by. --}}
+                <div data-modal-handle data-modal-grab aria-hidden="true" class="shrink-0"></div>
+            @endif
+            <div @if ($sheetOnPhones) data-modal-grab @endif class="flex items-start justify-between gap-4 border-b border-rg-border px-5 py-4{{ $fitViewport ? ' shrink-0' : '' }}">
                 <h2 id="{{ $titleId }}" @if ($titleDir === 'auto') {{ \App\Support\Locale\WrittenText::dir((string) $title) }} @elseif ($titleDir) dir="{{ $titleDir }}" @endif class="text-base font-semibold text-rg-text">
                     {{ $title }}
                 </h2>
