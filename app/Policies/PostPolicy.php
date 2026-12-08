@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Enums\PostStatus;
 use App\Models\Post;
 use App\Models\User;
+use App\Support\Votes\WaitingVoters;
 
 class PostPolicy
 {
@@ -80,6 +81,18 @@ class PostPolicy
     {
         return $user->canVote()
             && (int) $post->user_id !== (int) $user->id;
+    }
+
+    /**
+     * A vote that waits for an account (docs/architecture/guest-votes.md): a
+     * guest's, or an account's that never confirmed an address and may vote
+     * once it does — never on its own post. Whether guest votes are on at all
+     * is Settings', asked by WaitingVoters; the vote counts later under `vote`.
+     */
+    public function voteWhileWaiting(?User $user, Post $post): bool
+    {
+        return $user === null
+            || (WaitingVoters::accountWaits($user) && (int) $post->user_id !== (int) $user->id);
     }
 
     /**

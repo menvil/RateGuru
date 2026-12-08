@@ -268,6 +268,8 @@ final class EngagementTab implements AnalyticsTab
             'note' => 'New visitors who landed here in the period, and what they did on any visit of it. A step counts the people of the steps before it, but Google or Facebook, which the sign-in form offers too. These steps are counted since they began to be recorded: an older period shows them empty.',
             'steps' => [
                 $row('Landed', $landed, null),
+                // A vote on a post or an answer to a rating; a guest's too while Settings → Guest votes is on.
+                $row('Voted', $funnel->voted, $landed, sub: true),
                 $row('Opened sign-in or sign-up', $people['opened'], $landed),
                 ...array_map(fn (string $trigger, int $count): array => $row(AuthTrigger::fromSignal($trigger)->label(), $count, $people['opened'], sub: true), array_keys($triggers), $triggers),
                 $row('Saw the registration form', $people['register_form'], $people['opened']),
@@ -275,6 +277,7 @@ final class EngagementTab implements AnalyticsTab
                 $row('Sent the email form', $people['sent_email'], $people['started'], sub: true),
                 $row('Went on to Google or Facebook', $people['started_social'], $people['started'], sub: true),
                 $row('Signed up', $people['signed_up'], $people['started'], strong: true),
+                $row('Had voted', $funnel->signedUpVoted, $people['signed_up'], sub: true),
                 $row('Confirmed the account', $people['confirmed'], $people['signed_up'], strong: true),
                 $row('Activated', $people['activated'], $people['confirmed'], strong: true),
             ],
@@ -406,7 +409,7 @@ final class EngagementTab implements AnalyticsTab
     }
 
     /**
-     * The posts opened most, of the period and the device alone: each with
+     * The posts opened most by the visits the filter admits: each with
      * its views, its viewers, the votes and voters, the comments, the share
      * of its viewers who voted or commented — "—" below the viewers a row
      * needs — and the accounts whose session opened it first; with the
@@ -418,18 +421,17 @@ final class EngagementTab implements AnalyticsTab
     private function content(AnalyticsFilter $filter, bool $kept): array
     {
         $period = $filter->period;
-        $note = 'Top posts by views · '.implode(' · ', array_filter([$period->isCustom() ? $period->range() : $period->label(), $filter->device?->label()]))
-            .($filter->narrowsSource() ? '. Post-level numbers cover all sources; the source and campaign filters apply to the cards and funnel above.' : '.');
+        $note = 'Top posts by views · '.implode(' · ', array_filter([$period->isCustom() ? $period->range() : $period->label(), $filter->device?->label()])).'.';
 
         if (! $kept) {
             return ['note' => $note, 'kept' => false, 'rows' => [], 'foot' => ''];
         }
 
         $minimum = (int) config('analytics.row_min_denominator');
-        $top = $this->content->topPosts($period, $filter->device, self::POSTS);
+        $top = $this->content->topPosts($filter, self::POSTS);
         $ids = array_column($top, 'postId');
-        $accounts = $this->content->firstPostAccounts($period, $filter->device, $ids);
-        $unattributed = $this->content->unattributedAccounts($period, $filter->device);
+        $accounts = $this->content->firstPostAccounts($filter, $ids);
+        $unattributed = $this->content->unattributedAccounts($filter);
         $posts = $this->content->posts($ids);
 
         $rows = array_map(function (array $row) use ($posts, $accounts, $minimum): array {

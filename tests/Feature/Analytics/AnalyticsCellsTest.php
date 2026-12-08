@@ -19,6 +19,7 @@ use App\Queries\Analytics\AnalyticsContentQuery;
 use App\Queries\Analytics\AnalyticsRollupGate;
 use App\Queries\Analytics\AnalyticsVisitsQuery;
 use App\Support\Analytics\AnalyticsCellLevel;
+use App\Support\Analytics\AnalyticsFilter;
 use App\Support\Analytics\AnalyticsSource;
 use App\Support\Traffic\Capture\BotSignals;
 use Carbon\CarbonImmutable;
@@ -291,12 +292,12 @@ it('reads the posts of Site engagement from the cells and each post’s own cell
 
     expect(readBothWays(AnalyticsContentQuery::class)->figures($week))->toBe(['views' => 3, 'viewers' => 2, 'voters' => 1, 'shares' => 1])
         ->and(readBothWays(AnalyticsContentQuery::class)->bySource(analyticsFilter('7d', TrafficDevice::Mobile), ['paid:7', AnalyticsSource::DIRECT]))->toHaveKey('paid:7')
-        ->and(readBothWays(AnalyticsContentQuery::class)->topPosts($week->period, TrafficDevice::Mobile, 10))->toHaveCount(1);
+        ->and(readBothWays(AnalyticsContentQuery::class)->topPosts(new AnalyticsFilter($week->period, TrafficDevice::Mobile), 10))->toHaveCount(1);
 
     fillAnalyticsRollup();
     $content = app(AnalyticsContentQuery::class);
 
-    foreach ([fn () => $content->figures($week), fn () => $content->bySource($week, ['paid:7']), fn () => $content->topPosts($week->period, null, 10)] as $read) {
+    foreach ([fn () => $content->figures($week), fn () => $content->bySource($week, ['paid:7']), fn () => $content->topPosts(new AnalyticsFilter($week->period, null), 10)] as $read) {
         DB::flushQueryLog();
         DB::enableQueryLog();
         $read();
@@ -369,8 +370,8 @@ it('reads the attempts, the result shares and the accounts each first post broug
 
     expect(readBothWays(AnalyticsVisitsQuery::class)->attempts($week))->toBe(2)
         ->and(readBothWays(AnalyticsVisitsQuery::class)->resultShares(analyticsFilter('7d', TrafficDevice::Mobile, 'paid:7')))->toBe(['clicks' => 1, 'results' => 1])
-        ->and(readBothWays(AnalyticsContentQuery::class)->firstPostAccounts($week->period, TrafficDevice::Mobile, [7]))->toBe([7 => 1])
-        ->and(readBothWays(AnalyticsContentQuery::class)->unattributedAccounts($week->period, null))->toBe(1);
+        ->and(readBothWays(AnalyticsContentQuery::class)->firstPostAccounts(new AnalyticsFilter($week->period, TrafficDevice::Mobile), [7]))->toBe([7 => 1])
+        ->and(readBothWays(AnalyticsContentQuery::class)->unattributedAccounts(new AnalyticsFilter($week->period, null)))->toBe(1);
 
     fillAnalyticsRollup();
     $visits = app(AnalyticsVisitsQuery::class);
@@ -379,8 +380,8 @@ it('reads the attempts, the result shares and the accounts each first post broug
     foreach ([
         fn () => $visits->attempts($week),
         fn () => $visits->resultShares($week),
-        fn () => $content->firstPostAccounts($week->period, null, [7]),
-        fn () => $content->unattributedAccounts($week->period, null),
+        fn () => $content->firstPostAccounts(new AnalyticsFilter($week->period, null), [7]),
+        fn () => $content->unattributedAccounts(new AnalyticsFilter($week->period, null)),
     ] as $read) {
         DB::flushQueryLog();
         DB::enableQueryLog();

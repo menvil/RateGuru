@@ -17,6 +17,10 @@
       desktop narrower than that: it takes the sidebar's empty room and,
       being in the flow, never lies over a link.
 
+    Floating, it lies over a post open over the feed (z-50) but under the
+    header's z-[60], where the sign-in dialog is: on a phone that dialog comes
+    up from the bottom, and the notice must not cover its buttons.
+
     OK in either closes both; OK, or Settings — which opens the switch on the
     Cookies page — remembers it for a year. Never on a game: nothing comes
     between a visitor and the game.
@@ -54,7 +58,7 @@
     @class([
         'border border-rg-border bg-rg-card',
         'mb-3 hidden rounded-[9px] py-1.5 ps-2.5 pe-1.5 lg:block min-[120rem]:hidden' => $inSidebar,
-        'fixed start-1.5 bottom-1.5 z-[60] max-w-[calc(100%-0.75rem)] rounded-[9px] bg-rg-card/95 py-1.5 ps-2 pe-1 sm:bottom-4 sm:start-4 sm:max-w-[440px] sm:rounded-[10px] sm:ps-3 sm:pe-2 lg:hidden min-[120rem]:block min-[120rem]:max-w-[min(440px,calc(50vw-752px))]' => ! $inSidebar,
+        'fixed start-1.5 bottom-1.5 z-[59] max-w-[calc(100%-0.75rem)] rounded-[9px] bg-rg-card/95 py-1.5 ps-2 pe-1 sm:bottom-4 sm:start-4 sm:max-w-[440px] sm:rounded-[10px] sm:ps-3 sm:pe-2 lg:hidden min-[120rem]:block min-[120rem]:max-w-[min(440px,calc(50vw-752px))]' => ! $inSidebar,
     ])
     role="region"
     aria-label="{{ __('ui.nav.cookies') }}"

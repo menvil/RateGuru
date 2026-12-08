@@ -76,6 +76,11 @@ final class SaveProjectSettingsAction
                 $settings['language_ranking'] = array_merge(is_array($row->language_ranking) ? $row->language_ranking : [], $settings['language_ranking']);
             }
 
+            if (is_array($settings['guest_votes'] ?? null)) {
+                // And a guest votes setting, the same way.
+                $settings['guest_votes'] = array_merge(is_array($row->guest_votes) ? $row->guest_votes : [], $settings['guest_votes']);
+            }
+
             $row->fill($settings)->save();
             $this->forgetIpAddresses->ifSwitchedOff($keptIpAddresses, $row);
 
