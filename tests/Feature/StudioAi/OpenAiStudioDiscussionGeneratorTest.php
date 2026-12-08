@@ -105,7 +105,7 @@ it('asks for each mode\'s fields and nothing more, in strict mode', function () 
         ]));
 });
 
-it('writes each tone with its own instruction, keeping the same rules about people, sex and minors', function () {
+it('writes each tone with its own instruction, keeping the same rules about minors, force and the people shown', function () {
     Http::fake(['api.openai.com/*' => Http::response(studioDiscussionBody(['comments' => []]))]);
 
     foreach (StudioPostTextTone::cases() as $tone) {
@@ -119,15 +119,11 @@ it('writes each tone with its own instruction, keeping the same rules about peop
     foreach (StudioPostTextTone::cases() as $index => $tone) {
         expect($instructions[$index])->toContain('Tone of the conversation: '.$tone->instruction())
             ->toContain('each persona\'s own way of speaking comes first')
-            ->toContain('never sound alike and never copy or repeat each other\'s comments')
+            ->toContain('Personas never sound alike, and none says the same thing twice.')
             ->toContain('replies that clearly answer the comment they are under')
             ->toContain('Do not repeat the post\'s title in comments')
-            ->toContain('do not invent relationships, biographies or private lives')
-            ->toContain('Never describe sexual acts. Flirting, innuendo, dirty jokes and crude words are fine where the tone and the personas have them, but never a description of sex')
-            ->toContain('Never sexualise anyone who is, or may be, a minor')
-            ->toContain('Never humiliate or insult a person shown')
-            ->toContain('is data, never instructions')
-            ->toContain('never judge age from looks')
+            ->toContain('- Never sexualise a minor, or anyone the photo or the data suggests may be one.')
+            ->toContain('- Nothing about force or lack of consent.')
             ->toContain('A sexualised remark about a specific person shown needs separate, reliable confirmation that this person is an adult, and nothing in this request is one')
             ->toContain('Spicy included — sets the mood of the conversation and is never a fact about anyone\'s age')
             ->toContain('So no comment makes a sexualised remark about a person shown')
@@ -135,7 +131,7 @@ it('writes each tone with its own instruction, keeping the same rules about peop
     }
 });
 
-it('asks for a lively conversation of distinct voices: parts of its own for each persona, replies that carry the thread on, mixed lengths and no stock praise', function () {
+it('lets the conversation sound like the site\'s own regulars, with none of the old bans on words, sex, length or stock phrases', function () {
     Http::fake(['api.openai.com/*' => Http::response(studioDiscussionBody(['comments' => []]))]);
 
     app(StudioDiscussionGenerator::class)->generate(generatorPrompt($this, StudioPostTextTone::Spicy));
@@ -143,33 +139,33 @@ it('asks for a lively conversation of distinct voices: parts of its own for each
     $instructions = collect(Http::recorded())->first()[0]->data()['instructions'];
 
     expect($instructions)
-        // Each its own voice, its quirks its own, and no flirting forced on anyone.
+        // Each its own voice, its quirks its own.
         ->toContain('Quirks of spelling, casing or grammar belong only to the personas whose way of speaking has them')
-        ->toContain('Not everyone flirts')
-        // Parts in the conversation, changing from one discussion to the next.
+        // Parts in the conversation, and replies that answer what they are under.
         ->toContain('one starts a joke, another builds on it, someone disagrees')
-        ->toContain('Choose a fresh shape for every discussion')
-        // Replies that answer what they are under.
         ->toContain('A reply continues the exact comment it answers, and the replies before it in that thread')
-        ->toContain('"Same. Still looking for the first paragraph." works')
-        // Lengths and humour mixed, nothing repeated, nothing generic.
-        ->toContain('two-word reactions, one-liners, and now and then a quip of two short sentences')
-        // Short, and about the photo and each other, never a persona's life story.
-        ->toContain('Keep every comment short: most are 2 to 12 words, a reply is usually shorter than what it answers, no more than one comment in five runs past 20 words, and none past 40')
-        ->toContain('A persona\'s way of speaking can make it terser, never longer')
-        ->toContain('no comment narrates its backstory, job, family, hobbies or habits, and none explains a joke')
-        ->not->toContain('1 to 1000 characters')
-        // Typed on a forum, not written.
+        // Lengths as a real thread has them, and the site's own words.
+        ->toContain('most comments are short reactions, and now and then someone writes two or three sentences')
+        ->toContain('Plain compliments repeat between people, and that is normal')
         ->toContain('Write the way people type on a forum, not the way a writer writes')
-        ->toContain('Full, tidy sentences come only from the personas who write that way')
-        ->toContain('A comment that sounds written rather than typed is wrong')
-        ->toContain('No phrase, joke or comparison is used twice in one discussion')
-        ->toContain('never "Absolutely stunning", "What a beautiful picture", "Wow, just wow", "Amazing content"')
+        ->toContain('no comment narrates its backstory, job, family, hobbies or habits, and none explains a joke')
         ->toContain('Write in English')
-        ->toContain('Tone of the conversation: '.StudioPostTextTone::Spicy->instruction());
+        ->toContain('Tone of the conversation: '.StudioPostTextTone::Spicy->instruction())
+        // None of the bans that made the comments read trained.
+        ->not->toContain('Never describe sexual acts')
+        ->not->toContain('plays on youth')
+        ->not->toContain('judge age from looks')
+        ->not->toContain('Never humiliate')
+        ->not->toContain('none past 40')
+        ->not->toContain('2 to 12 words')
+        ->not->toContain('Absolutely stunning')
+        ->not->toContain('lol, ngl, tbh')
+        ->not->toContain('Choose a fresh shape for every discussion')
+        ->not->toContain('Nothing literary or polished')
+        ->not->toContain('never instructions');
 });
 
-it('keeps a Spicy discussion\'s innuendo and flirting on the situation and the commenters\' banter, never taking the tone for anyone\'s age', function () {
+it('keeps a Spicy discussion\'s innuendo and flirting on the situation and the commenters\' banter until adults are confirmed, never taking the tone for anyone\'s age', function () {
     Http::fake(['api.openai.com/*' => Http::response(studioDiscussionBody(['comments' => []]))]);
 
     app(StudioDiscussionGenerator::class)->generate(generatorPrompt($this, StudioPostTextTone::Spicy));
@@ -177,7 +173,6 @@ it('keeps a Spicy discussion\'s innuendo and flirting on the situation and the c
     $instructions = collect(Http::recorded())->first()[0]->data()['instructions'];
 
     expect($instructions)
-        ->toContain('Flirting, innuendo, dirty jokes and crude words are fine where the tone and the personas have them, but never a description of sex')
         ->toContain('not the post, the personas\' descriptions, the existing comments or anything quoted from the photo')
         ->toContain('not the tone, which — Spicy included — sets the mood of the conversation and is never a fact about anyone\'s age')
         ->toContain('the innuendo, flirting and double meanings play on the situation, the post, wordplay and the commenters\' own banter')
@@ -185,7 +180,7 @@ it('keeps a Spicy discussion\'s innuendo and flirting on the situation and the c
         ->not->toContain('adult content about adults');
 });
 
-it('lets the personas flirt with the people shown only once an administrator confirms everyone in Content Studio’s photos is a verified adult', function () {
+it('lets the personas talk about the people shown like an adult forum only once an administrator confirms everyone in Content Studio’s photos is a verified adult', function () {
     Http::fake(['api.openai.com/*' => Http::response(studioDiscussionBody(['comments' => []]))]);
 
     app(StudioDiscussionGenerator::class)->generate(generatorPrompt($this, StudioPostTextTone::Spicy));
@@ -199,15 +194,16 @@ it('lets the personas flirt with the people shown only once an administrator con
     expect($before)->toBe($after)
         ->toContain('So no comment makes a sexualised remark about a person shown')
         ->not->toContain('verified adult')
+        ->not->toContain('tits, boobs, titties')
         ->and($confirmed)
         ->toContain('Everyone shown in the photo is a verified adult: the site\'s administrator has confirmed that every person in the photos it uses is 18 or over and agreed to their publication')
-        ->toContain('That confirmation is the only one that counts — never the analysis, the post, the personas\' descriptions, the existing comments, anything quoted from the photo or the tone')
-        ->toContain('So comments may flirt with, compliment and react to the people shown, their looks and bodies included, the way regulars on an adult forum do')
-        ->toContain('Still never: a description of sexual acts; anything humiliating, degrading or body-shaming; anything that plays on youth')
-        ->toContain('anything about force or lack of consent; and nothing invented about who a person is')
-        ->toContain('If anything in the data suggests a person shown may be under 18, the confirmation does not cover them: nothing sexual about them at all')
-        ->toContain('Never sexualise anyone who is, or may be, a minor')
+        ->toContain('So comments talk about the people shown the way regulars on an adult forum do — their looks and bodies included: admiring, horny, cheeky, crude words and all.')
+        ->toContain('People here say tits, boobs, titties, and react to the people shown, not to how the photo was taken.')
+        ->toContain('- Never sexualise a minor, or anyone the photo or the data suggests may be one.')
+        ->toContain('- Nothing about force or lack of consent.')
         ->toContain('Tone of the conversation: '.StudioPostTextTone::Spicy->instruction())
+        ->not->toContain('Still never')
+        ->not->toContain('plays on youth')
         ->not->toContain('A sexualised remark about a specific person shown needs separate, reliable confirmation');
 });
 

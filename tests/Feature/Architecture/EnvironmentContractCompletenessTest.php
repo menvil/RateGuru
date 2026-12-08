@@ -935,7 +935,7 @@ it('declares the photo analysis settings in their own section, off, with the API
     expect($rows['CONTENT_STUDIO_OPENAI_ENABLED']['value'])->toBe('false')
         ->and($rows['CONTENT_STUDIO_OPENAI_API_KEY']['value'])->toBe('')
         ->and($rows['CONTENT_STUDIO_OPENAI_API_KEY']['sensitive'] ?? false)->toBeTrue()
-        ->and($rows['CONTENT_STUDIO_OPENAI_MODEL']['value'])->toBe('gpt-4.1-mini')
+        ->and($rows['CONTENT_STUDIO_OPENAI_MODEL']['value'])->toBe('gpt-6.2-sol')
         ->and($rows['CONTENT_STUDIO_OPENAI_BASE_URL']['value'])->toBe('https://api.openai.com/v1');
 
     foreach (['CONTENT_STUDIO_OPENAI_ENABLED', 'CONTENT_STUDIO_OPENAI_MODEL', 'CONTENT_STUDIO_OPENAI_BASE_URL'] as $key) {
@@ -949,7 +949,7 @@ it('renders the photo analysis settings, off and with the API key as a blank pla
     expect($rendered)
         ->toMatch('/^CONTENT_STUDIO_OPENAI_ENABLED=false$/m')
         ->toMatch('/^CONTENT_STUDIO_OPENAI_API_KEY=$/m')
-        ->toMatch('/^CONTENT_STUDIO_OPENAI_MODEL=gpt-4\.1-mini$/m')
+        ->toMatch('/^CONTENT_STUDIO_OPENAI_MODEL=gpt-6\.2-sol$/m')
         ->toMatch('/^CONTENT_STUDIO_OPENAI_BASE_URL=https:\/\/api\.openai\.com\/v1$/m');
 })->with(['staging', 'tits-guru', 'production']);
 
