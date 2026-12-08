@@ -63,7 +63,7 @@ final class OpenAiStudioPostTextGenerator implements StudioPostTextGenerator
         Rules:
         - Write from what the analysis says is visible.
         - Never sexualise a minor, or anyone the photo or the data suggests may be one.
-        - Nothing about forcing anyone shown.
+        - Nothing about force or lack of consent.
         - {people}
         - Visible nudity is not a reason to refuse.
         - Write in English. No hashtags, no numbering, no emoji in titles, and no quotation marks around a title.

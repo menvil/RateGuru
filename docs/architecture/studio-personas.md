@@ -307,7 +307,7 @@ Whatever the tone and whatever a Persona's profile says:
 
 - no minor, and nobody the photo or the data suggests may be one, is
   sexualised;
-- nothing is about forcing anyone shown;
+- nothing is about force or lack of consent;
 - no sexualised remark is made about a specific person shown unless an
   administrator has confirmed that everyone in Content Studio's photos is a
   verified adult (“Verified adults” above). Nothing else stands in for that

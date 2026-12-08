@@ -76,7 +76,7 @@ final class OpenAiStudioDiscussionGenerator implements StudioDiscussionGenerator
         Rules:
         - Write from what the analysis says is visible.
         - Never sexualise a minor, or anyone the photo or the data suggests may be one.
-        - Nothing about forcing anyone shown.
+        - Nothing about force or lack of consent.
         - {people}
         - Visible nudity is not a reason to refuse.
         - Write in English. Plain text: no Markdown, no hashtags.

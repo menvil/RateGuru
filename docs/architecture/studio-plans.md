@@ -1185,7 +1185,7 @@ or a comment, which an administrator may have typed and which travel only as
 data. The model gives no id; the server maps the aliases back. The rules match
 the post text suggestions': written from what the analysis says is visible,
 never sexualising a minor or anyone the photo or the data suggests may be one,
-nothing about forcing anyone shown, and no sexualised remark about a specific
+nothing about force or lack of consent, and no sexualised remark about a specific
 person shown unless an administrator has
 confirmed, in the project's settings, that everyone in Content Studio's photos
 is a verified adult (`StudioVerifiedAdults`,
@@ -2010,7 +2010,7 @@ from the translation engine's; `TRANSLATION_OPENAI_API_KEY` is never read here:
 | --- | --- | --- |
 | `enabled` | `CONTENT_STUDIO_OPENAI_ENABLED` | `false` |
 | `api_key` | `CONTENT_STUDIO_OPENAI_API_KEY` | none |
-| `model` | `CONTENT_STUDIO_OPENAI_MODEL` | `gpt-4.1-mini` |
+| `model` | `CONTENT_STUDIO_OPENAI_MODEL` | `gpt-6.2-sol` |
 | `base_url` | `CONTENT_STUDIO_OPENAI_BASE_URL` | `https://api.openai.com/v1` |
 | `connect_timeout`, `timeout` | config only | 5 s, 45 s |
 | `max_output_tokens` | config only | 800 |
@@ -2121,7 +2121,7 @@ in the input as JSON inside a `<photo_analysis>` block and the author inside a
 block, and neither becomes part of the instructions. The rules keep to what
 the analysis says is visible, English, no hashtags, numbering or emoji in
 titles; never sexualising a minor or anyone the photo or the data suggests may
-be one, nothing about forcing anyone shown, and no sexualised remark is made
+be one, nothing about force or lack of consent, and no sexualised remark is made
 about a specific person shown unless an
 administrator has confirmed, in the project's settings, that everyone in
 Content Studio's photos is a verified adult (`StudioVerifiedAdults`) — nothing
