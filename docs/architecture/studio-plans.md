@@ -1171,8 +1171,8 @@ knows what it answers. Nothing of any other plan. Without a finished analysis
 of the plan's photo, or without a title, nothing is asked for and nothing is
 paid for (`analysis_missing`, `incomplete_post`).
 
-Everything from the plan and the Personas is data, never instructions: it
-travels as JSON with `<` and `>` escaped, so nothing inside it can close its
+Everything from the plan and the Personas travels as data, never in the
+instructions: as JSON with `<` and `>` escaped, so nothing inside it can close its
 block. The instructions are fixed text of the application's own, the tone's
 (`StudioPostTextTone`, chosen under Tone in Discussion settings — Cheeky at
 first, then as last set for the plan, kept with the other settings, or else
@@ -1183,21 +1183,22 @@ aliases and counts are filled in: a task says which comment to write and by
 whom as `existing_3` and `persona_2`, never by a display name, a post's text
 or a comment, which an administrator may have typed and which travel only as
 data. The model gives no id; the server maps the aliases back. The rules match
-the post text suggestions': nothing invented about the photo or the people in
-it, no description of sexual acts, never sexualising anyone who is or may be a
-minor or whose age is unclear, age never judged from looks, and no sexualised
-remark about a specific person shown unless an administrator has confirmed, in
-the project's settings, that everyone in Content Studio's photos is a verified
-adult (`StudioVerifiedAdults`, `docs/architecture/studio-personas.md`).
+the post text suggestions': written from what the analysis says is visible,
+never sexualising a minor, nothing about forcing anyone shown, and no
+sexualised remark about a specific person shown unless an administrator has
+confirmed, in the project's settings, that everyone in Content Studio's photos
+is a verified adult (`StudioVerifiedAdults`,
+`docs/architecture/studio-personas.md`).
 Nothing a request carries stands in for that: the analysis never judges age,
 and a tone, Spicy included, is a mood, never a fact about anyone's age.
 Without it the innuendo, flirting and double meanings play on the situation,
-the post, wordplay and the commenters' own banter; with it the Personas may
-flirt with and compliment the people shown too — never demeaning, threatening
-or discriminating, English, plain text. The comments are typed like a forum
-thread, not written: most 2 to 12 words, a reply usually shorter than what it
-answers, hardly one in five past 20 words and none past 40, slang where a
-Persona has it, nothing literary, and never a Persona's backstory.
+the post, wordplay and the commenters' own banter; with it the Personas talk
+about the people shown the way regulars on an adult forum do, their looks and
+bodies included — English, plain text. There is no list of banned words and no
+length cap: the comments are typed like a forum thread, not written — mostly
+short reactions and now and then two or three sentences, the site's own words
+(tits, boobs, titties), about the people shown rather than how the photo was
+taken, slang where a Persona has it, and never a Persona's backstory.
 
 What makes the conversation is said as fixed text too:
 
@@ -1209,20 +1210,14 @@ What makes the conversation is said as fixed text too:
 - **Parts.** The Personas take different parts as their characters suggest —
   one starts a joke, another builds on it, someone disagrees, someone answers
   with sarcasm, someone changes the angle, someone reacts in two words, someone
-  adds a double meaning, someone comments on how the others behave — in a shape
-  chosen fresh for every discussion, never assigned and never the same pattern.
+  adds a double meaning, someone comments on how the others behave.
 - **Replies.** A reply continues the exact comment it answers and the replies
   before it in its thread — picks up its words, joke or claim and does
-  something with it; one that would fit under any comment is wrong (under “I
-  came here for the article.”, “Same. Still looking for the first paragraph.”,
-  never “Beautiful photo!”).
-- **Variety.** Quick jabs, teasing, self-irony, wordplay, flirting, double
-  meanings, absurd observations, sarcastic answers, ironic disagreement and
-  reactions to each other's jokes; two-word reactions beside one-liners,
-  two-line jokes and the odd longer observation; no phrase, joke or comparison
-  twice; not every comment a compliment, and no stock praise or anything
-  promotional. The title is never repeated, but may be riffed on; the photo is
-  not described back unless that is the joke.
+  something with it.
+- **Lengths and repeats.** Mostly short reactions, and now and then two or
+  three sentences, the way a real thread mixes them; plain compliments may
+  repeat between people, as they do. The title is never repeated, but may be
+  riffed on.
 
 The limits are the ones they were: one to eight Personas a generation
 (`max_personas`), up to 40 comments and replies, two levels, 1 to 1,000
@@ -2121,13 +2116,10 @@ what makes a good option, then the tone's own instruction from
 `StudioPostTextTone`, then how many of each and how long. The analysis travels
 in the input as JSON inside a `<photo_analysis>` block and the author inside a
 `<post_author>` block, `<` and `>` escaped so nothing in either can close its
-block, and both are declared data, never instructions: text quoted from the
-photo, or typed into a Persona's profile, cannot change the rules, the tone,
-the count or the format. The rules keep to what the analysis says is visible,
-English, no hashtags, numbering or emoji in titles; no description of sexual
-acts, never sexualising anyone who is or may be a minor or whose age is
-unclear, and never humiliating a person shown. Age is never judged from looks,
-and no sexualised remark is made about a specific person shown unless an
+block, and neither becomes part of the instructions. The rules keep to what
+the analysis says is visible, English, no hashtags, numbering or emoji in
+titles; never sexualising a minor, nothing about forcing anyone shown, and no
+sexualised remark is made about a specific person shown unless an
 administrator has confirmed, in the project's settings, that everyone in
 Content Studio's photos is a verified adult (`StudioVerifiedAdults`) — nothing
 a request carries is such a confirmation: not the analysis, which never judges
@@ -2143,10 +2135,11 @@ short and loud, a nerd joking in his own field — never
 about what it never writes about, with emoji in descriptions only as often as
 it uses them, and never naming it or quoting its profile. The tone comes first:
 where the author's habits clash with it, the texts keep the tone and only the
-habits that fit. Stock praise (“Absolutely stunning”, “What a beautiful
-picture”, “Wow, just wow”, “Amazing content”), a compliment that would fit any
-photo, a description that only describes, and one joke reworded ten times are
-all ruled out.
+habits that fit. Titles read the way people title posts on adult forums —
+mostly short and simple, some saying a little more — in the site's own words
+(tits, boobs, titties), about the people shown rather than how the photo was
+taken; a description is something the poster adds in passing. There is no list
+of banned words or phrases.
 
 An answer is kept only when it passes `StudioPostTextSuggestions::from()` whole:
 exactly those two fields, each a list of exactly `batch_size` strings, valid

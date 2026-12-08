@@ -773,7 +773,7 @@
             "key": "CONTENT_STUDIO_OPENAI_MODEL",
             "section": "Content Studio AI",
             "classification": "target",
-            "value": "gpt-4.1-mini"
+            "value": "gpt-6.2-sol"
         },
         {
             "key": "CONTENT_STUDIO_OPENAI_BASE_URL",
