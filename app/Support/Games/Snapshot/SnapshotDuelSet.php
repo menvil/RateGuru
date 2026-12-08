@@ -2,6 +2,7 @@
 
 namespace App\Support\Games\Snapshot;
 
+use App\Enums\GameRoundMode;
 use App\Support\Games\Results\ResultProfileCoverage;
 use App\Support\Games\Results\ResultProfileRange;
 
@@ -89,6 +90,24 @@ final readonly class SnapshotDuelSet
     public function profile(string $key): ?SnapshotProfile
     {
         return SnapshotProfile::find($this->profiles, $key);
+    }
+
+    /** The rounds a player's matches on the set are counted out of. */
+    public function scoredRoundCount(): int
+    {
+        return count(array_filter($this->rounds, fn (SnapshotRound $round): bool => $round->scored));
+    }
+
+    /** Whether every round that scores on the set is matched against the crowd. */
+    public function scoresByCrowdOnly(): bool
+    {
+        foreach ($this->rounds as $round) {
+            if ($round->scored && $round->mode !== GameRoundMode::Crowd) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** The title a player with this many matches wins on the set. */

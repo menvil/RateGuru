@@ -706,7 +706,12 @@ final readonly class GamePlayView
         return $width > 0 && $height > 0 ? [$width, $height] : null;
     }
 
-    private static function image(?MediaAsset $asset, string $sizes): ?ResponsiveImage
+    /**
+     * A picture an administrator chose for a game's screen — a cover, a
+     * pair's option, a profile's share image — at the sizes it is drawn at:
+     * none for an asset gone or put in the bin.
+     */
+    public static function image(?MediaAsset $asset, string $sizes): ?ResponsiveImage
     {
         if ($asset === null || $asset->trashed()) {
             return null;
