@@ -1275,14 +1275,17 @@ reviewed.
   on it — JSON, HTML, CSV, text, Markdown and JPEG, PNG or WebP screenshots, up to the configured size each, twenty at
   a time; the files chosen, each with Remove; then “Or paste text”, a textarea read as one more import. Read queues
   one import a file and one for the text (`RequestStudioSampleImportAction`); a file not taken — of a kind the
-  library does not read, empty or too large — is named by the drop zone with why (FBK-02 warning), and the drawer
-  stays open on it; once everything is read, it closes with a toast.
+  library does not read, empty or too large, or one whose job the queue would not take — is named by the drop zone
+  with why (FBK-02 warning), and the drawer stays open on it, those refused as they were picked included; once
+  everything is read, it closes with a toast. Read waits while any file is on its way; closing the drawer cancels
+  the uploads still on their way, and one finishing after it is dropped.
 - **Imports (LAY-02 with TBL-01):** every import still open — Queued (neutral), Reading (info, with its dot),
   Ready to review (warning) and Failed (danger) — newest first, then the five decided last, Saved (success) and
   Discarded (outline). Each with its file and type, its state with how many pieces are read, how many samples it
-  gave, how many were kept, or why it failed in its own words; when it was added and by whom; Review for one ready,
-  and Discard for one ready, failed, or Stalled (warning) — waiting or reading with nothing moving for longer than
-  any piece could. The page reads itself again every five seconds while an import is being read, and only then.
+  gave, how many were kept, or why it failed in its own words; Stalled (warning) for one waiting or reading with
+  nothing moving for longer than any part could; when it was added and by whom; Review for one ready, and Discard
+  for any not decided yet — one still being read stops there, the dialog saying so. The page reads itself again
+  every five seconds while an import is being read, and only then.
 - **Review (OVL-02, 480):** “Review comments.json”, how many were found; every sample in the order read, each with a
   box (FRM-07) — all ticked, but one whose text the library already has, marked “Already in the library” on a
   sunken row — its kind and place (“Comment 3”), its language, the sample a reply answers (“↳ answers Comment 1”),
@@ -1291,10 +1294,10 @@ reviewed.
   library?” (OVL-01) — those the library already has are left out, the rest of the import dropped — with Keep
   reviewing and Save to library (`SaveStudioSampleImportAction`); Discard asks “Discard this import?” (OVL-01,
   warning) with Keep it and Discard import (`DiscardStudioSampleImportAction`). Each opens over the drawer.
-- **Statistics (LAY-02):** for the samples the filters show, kind by kind — chosen beside the title (FRM-08) when
+- **Statistics (LAY-02):** for the samples the table shows — its search, filters and Show included — kind by kind — chosen beside the title (FRM-08) when
   there are several: the samples, the median and 90th-percentile words of one, the share with an emoji, and, for
   Intent, About, Form and Tone, the share of samples carrying each label, the most common first (STS-03, the figure
-  beside each bar).
+  beside each bar). Kept for a minute for the same filters, and read afresh once the library changes.
 - **Toolbar (TBL-02):** the search over the text; Kind, Language (each with its count), Intent and Show (In the
   library, Removed) as filter dropdowns, with chips for the first three, in the URL, a value the list does not offer
   dropped; 25 a page, newest first (`StudioSamplesQuery`, a registered stable pagination boundary).

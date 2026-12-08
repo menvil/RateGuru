@@ -163,7 +163,6 @@ use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Studio\StudioExecutionSwitch;
 use App\Support\Studio\StudioVerifiedAdults;
 use App\Support\StudioAi\StudioSampleFile;
-use App\Support\StudioAi\StudioSamplePieces;
 use App\Support\Traffic\Capture\ArrivalToken;
 use App\Support\Traffic\Capture\TrafficArrival;
 use App\Support\TranslationEngine\Contracts\TranslationProvider;
@@ -15244,10 +15243,10 @@ function requestStudioSampleImport(User $admin, string $name, string $bytes): St
     return app(RequestStudioSampleImportAction::class)->handle($admin, $file);
 }
 
-/** Runs the job of one piece of an import, as a worker would, the file cut as it was queued. */
-function runStudioSampleImportPieceJob(StudioSampleImport $import, int $piece = 0, ?int $pieceBytes = null): void
+/** Runs the job of one part of an import — a piece, or a half of one (`3.1`) — as a worker would. */
+function runStudioSampleImportPieceJob(StudioSampleImport $import, string $part = '0'): void
 {
-    app()->call([new ReadStudioSampleImportPieceJob($import->id, $import->attempt_id, $piece, $pieceBytes ?? StudioSamplePieces::pieceBytes()), 'handle']);
+    app()->call([new ReadStudioSampleImportPieceJob($import->id, $import->attempt_id, $part), 'handle']);
 }
 
 // =============================================================================

@@ -1,6 +1,7 @@
 @php
     /*
-     * What the library holds, for the filters on the table below (LAY-02):
+     * What the table below shows — the library, or the samples removed from
+     * it, searched and filtered as the table is — kind by kind (LAY-02):
      * one panel a kind with samples — chosen beside the title (FRM-08) when
      * there are several — with its samples, the median and 90th-percentile
      * words of one, the share with an emoji, and, axis by axis, the share of
@@ -14,7 +15,7 @@
 
 <x-admin.ui.card
     title="Statistics"
-    description="For the samples the filters below show, kind by kind."
+    :description="$removed ? 'For the removed samples the search and filters below show, kind by kind.' : 'For the samples the search and filters below show, kind by kind.'"
     x-data="{ kind: {{ \Illuminate\Support\Js::from($panels->first()['kind']) }} }"
     wire:key="studio-samples-statistics-{{ implode('-', array_keys($choices)) }}"
     data-testid="studio-samples-statistics"

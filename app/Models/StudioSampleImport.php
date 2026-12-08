@@ -35,6 +35,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property StudioSampleImportError|null $error_code
  * @property int $pieces_total
  * @property int $pieces_done
+ * @property int $piece_bytes
+ * @property string|null $current_part
  * @property int $found_count
  * @property int $kept_count
  * @property string|null $model
@@ -69,6 +71,7 @@ class StudioSampleImport extends Model
             'error_code' => StudioSampleImportError::class,
             'pieces_total' => 'integer',
             'pieces_done' => 'integer',
+            'piece_bytes' => 'integer',
             'found_count' => 'integer',
             'kept_count' => 'integer',
             'input_tokens' => 'integer',
@@ -121,11 +124,14 @@ class StudioSampleImport extends Model
         return $this->status->isInProgress() && ! $this->isStale($now);
     }
 
-    /** Whether the administrator may discard it: ready to review, failed, or lost on its way. */
-    public function isDiscardable(CarbonInterface $now): bool
+    /**
+     * Whether the administrator may discard it: anything not decided yet. One
+     * still being read stops there — its next part claims nothing, and a part
+     * read meanwhile keeps nothing.
+     */
+    public function isDiscardable(): bool
     {
-        return in_array($this->status, [StudioSampleImportStatus::Review, StudioSampleImportStatus::Failed], true)
-            || $this->isStale($now);
+        return ! $this->status->isDecided();
     }
 
     private static function staleAfterSeconds(): int

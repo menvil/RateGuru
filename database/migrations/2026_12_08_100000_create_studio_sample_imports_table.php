@@ -39,10 +39,15 @@ return new class extends Migration
             $table->uuid('attempt_id')->unique();
             $table->string('error_code', 64)->nullable();
 
-            // The pieces it was cut into, each one request, and how many of
-            // them are read.
+            // The pieces it was cut into and how many of them are read; the
+            // size it was cut with, so every job cuts it the same way; and the
+            // part being read now — a piece (`3`), or a half of one too dense
+            // to read whole (`3.1`, `3.1.0`) — the only one a job may claim.
+            // Its parts are read one after another, never side by side.
             $table->unsignedInteger('pieces_total');
             $table->unsignedInteger('pieces_done')->default(0);
+            $table->unsignedInteger('piece_bytes');
+            $table->string('current_part', 32)->nullable();
 
             // The samples the model found in it, and how many the
             // administrator kept.

@@ -402,6 +402,8 @@ it('describes Content Studio’s Sample library: uploads read by the model, revi
         ->toContain('Discard asks “Discard this import?” (OVL-01, warning)')
         ->toContain('`StudioSamplesQuery`, a registered stable pagination boundary')
         ->toContain('Remove from library, with Undo in its toast (`ExcludeStudioSampleAction`)')
+        ->toContain('Discard for any not decided yet — one still being read stops there')
+        ->toContain('Kept for a minute for the same filters, and read afresh once the library changes.')
         ->toContain('Personas Create persona, and the Sample library Add samples, each of which asks the page by a browser event to open its drawer.');
 });
 

@@ -2,6 +2,7 @@
 
 use App\Actions\Studio\DiscardStudioSampleImportAction;
 use App\Actions\Studio\ExcludeStudioSampleAction;
+use App\Actions\Studio\FailStudioSampleImportAction;
 use App\Actions\Studio\RequestStudioSampleImportAction;
 use App\Actions\Studio\RestoreStudioSampleAction;
 use App\Actions\Studio\SaveStudioSampleImportAction;
@@ -15,6 +16,7 @@ use App\Models\StudioSampleImport;
 use App\Models\User;
 use App\Support\StudioAi\StudioSampleFile;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -102,6 +104,7 @@ it('stores and queues nothing when reading is off, the file holds nothing, or th
         requestStudioSampleImport(test()->admin, 'a.txt', 'hello');
     }, CannotRequestStudioSampleImportException::class],
     'a page with only a script' => [fn () => requestStudioSampleImport(test()->admin, 'a.html', '<script>var a = 1;</script>'), CannotRequestStudioSampleImportException::class],
+    'UTF-16 with nothing in it' => [fn () => requestStudioSampleImport(test()->admin, 'a.txt', "\xFF\xFE\x20\x00\x0A\x00"), CannotRequestStudioSampleImportException::class],
     'a moderator' => [fn () => requestStudioSampleImport(User::factory()->moderator()->create(), 'a.txt', 'hello'), CannotManageStudioSamplesException::class],
 ]);
 
@@ -168,12 +171,38 @@ it('saves only an import ready to review, for an administrator who may', functio
     'a banned administrator' => [fn () => reviewedImport('a'), fn () => User::factory()->admin()->banned()->create(), 'not_allowed'],
 ]);
 
+it('takes its turn behind any other save: it locks every import waiting for review, in id order, before reading what the library keeps', function () {
+    $first = reviewedImport('one');
+    $import = reviewedImport('two');
+    $last = reviewedImport('three');
+    $ticked = pendingIdsOf($import);
+    DB::enableQueryLog();
+
+    app(SaveStudioSampleImportAction::class)->handle($this->admin, $import->id, $ticked);
+
+    $locks = [];
+    $read = null;
+
+    foreach (DB::getQueryLog() as $at => $query) {
+        $sql = strtolower($query['query']);
+
+        if (str_contains($sql, 'studio_sample_imports') && str_contains($sql, 'for update')) {
+            $locks[$at] = (int) $query['bindings'][0];
+        }
+
+        $read ??= str_contains($sql, 'from "studio_samples"') || str_contains($sql, 'from `studio_samples`') ? $at : null;
+    }
+
+    expect(array_slice(array_values($locks), 0, 3))->toBe([$first->id, $import->id, $last->id])
+        ->and($read)->toBeGreaterThan(array_key_last($locks));
+})->skip(fn (): bool => DB::getDriverName() === 'sqlite', 'SQLite takes no row locks: it lets one writer at a time.');
+
 it('refuses to save an import that is gone', function () {
     expect(fn () => app(SaveStudioSampleImportAction::class)->handle($this->admin, 999999, []))
         ->toThrow(CannotManageStudioSamplesException::class, 'The sample import no longer exists.');
 });
 
-it('discards an import ready to review, failed or stalled, keeping none of its samples', function (Closure $import) {
+it('discards any import not decided yet, keeping none of its samples — one still being read stopping there', function (Closure $import) {
     $import = $import();
     StudioSample::factory()->pending($import)->create();
 
@@ -186,7 +215,26 @@ it('discards an import ready to review, failed or stalled, keeping none of its s
     'ready to review' => [fn () => StudioSampleImport::factory()->review()->create()],
     'failed' => [fn () => StudioSampleImport::factory()->failed()->create()],
     'stalled' => [fn () => StudioSampleImport::factory()->reading()->create(['requested_at' => now()->subHour(), 'started_at' => now()->subHour(), 'updated_at' => now()->subHour()])],
+    'still queued' => [fn () => StudioSampleImport::factory()->create()],
+    'being read now' => [fn () => StudioSampleImport::factory()->reading()->create()],
 ]);
+
+it('stops an import being read: its next part claims nothing, and a part read meanwhile keeps nothing', function () {
+    Queue::fake();
+    Http::fake();
+    $import = requestStudioSampleImport($this->admin, 'huge.txt', 'a file uploaded by mistake');
+    $queuedPart = $import->current_part;
+
+    app(DiscardStudioSampleImportAction::class)->handle($this->admin, $import->id);
+    runStudioSampleImportPieceJob($import, $queuedPart);
+
+    expect($import->fresh()->status)->toBe(StudioSampleImportStatus::Discarded)
+        ->and($import->fresh()->current_part)->toBeNull()
+        ->and(app(FailStudioSampleImportAction::class)->handle($import->id, $import->attempt_id, StudioSampleImportError::UnexpectedFailure))->toBeFalse()
+        ->and($import->fresh()->status)->toBe(StudioSampleImportStatus::Discarded);
+    Http::assertNothingSent();
+    Storage::disk('local')->assertMissing($import->file_path);
+});
 
 it('deletes the stored file of an import discarded while it waited', function () {
     Queue::fake();
@@ -200,13 +248,12 @@ it('deletes the stored file of an import discarded while it waited', function ()
     expect($import->fresh()->file_path)->toBeNull();
 });
 
-it('does not discard an import still being read, or one decided', function (Closure $import) {
+it('does not discard an import decided already', function (Closure $import) {
     $import = $import();
 
     expect(fn () => app(DiscardStudioSampleImportAction::class)->handle($this->admin, $import->id))
         ->toThrow(CannotManageStudioSamplesException::class);
 })->with([
-    'reading' => [fn () => StudioSampleImport::factory()->reading()->create()],
     'saved' => [fn () => StudioSampleImport::factory()->saved()->create()],
     'discarded' => [fn () => StudioSampleImport::factory()->discarded()->create()],
 ]);

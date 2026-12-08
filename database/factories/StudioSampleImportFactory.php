@@ -32,6 +32,8 @@ class StudioSampleImportFactory extends Factory
             'attempt_id' => (string) Str::uuid(),
             'pieces_total' => 1,
             'pieces_done' => 0,
+            'piece_bytes' => 120000,
+            'current_part' => '0',
             'requested_at' => now(),
         ];
     }
@@ -53,6 +55,7 @@ class StudioSampleImportFactory extends Factory
             'started_at' => now(),
             'finished_at' => now(),
             'pieces_done' => $attributes['pieces_total'] ?? 1,
+            'current_part' => null,
             'found_count' => $found,
             'model' => 'gpt-4.1-mini-2025-04-14',
             'request_id' => 'resp_'.Str::random(12),
@@ -85,6 +88,7 @@ class StudioSampleImportFactory extends Factory
         return $this->state(fn (): array => [
             'status' => StudioSampleImportStatus::Failed,
             'error_code' => $error,
+            'current_part' => null,
             'started_at' => now(),
             'finished_at' => now(),
         ]);

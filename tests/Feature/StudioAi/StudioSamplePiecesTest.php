@@ -9,8 +9,9 @@ use App\Support\StudioAi\StudioSamplePieces;
  * How a file given to the sample library is cut into the pieces the model
  * reads, with no reading of its meaning: a JSON list between its items,
  * anything else between its lines, a page without its scripts and styles,
- * and a screenshot whole — every piece within the size, and the same file
- * always cut the same way.
+ * and a screenshot whole — every piece within its format's size, the same
+ * file always cut the same way — and how a piece too dense to read whole is
+ * halved, and its parts named and followed.
  */
 function sampleFile(string $name, string $bytes): StudioSampleFile
 {
@@ -153,4 +154,130 @@ it('tells a file’s kind and size apart before it is read', function () {
 it('keeps a file’s name on one line, without its path', function () {
     expect(sampleFile("C:\\exports\\re\nddit.json", '[1]')->name)->toBe('re ddit.json')
         ->and(StudioSampleFile::pasted('hello')->name)->toBe('Pasted text');
+});
+
+it('sizes a piece by how much writing its format holds: far less text than JSON', function () {
+    config(['content_studio.sample_library.piece_bytes' => 120000, 'content_studio.sample_library.text_piece_bytes' => 12000]);
+    $lines = implode("\n", array_map(fn (int $i): string => "lol same {$i}", range(1, 3000)));
+
+    expect(StudioSamplePieces::budgetFor(sampleFile('a.json', '[1]')))->toBe(120000)
+        ->and(StudioSamplePieces::budgetFor(sampleFile('a.csv', 'a')))->toBe(12000)
+        ->and(StudioSamplePieces::budgetFor(sampleFile('a.html', 'a')))->toBe(12000)
+        ->and(StudioSamplePieces::budgetFor(StudioSampleFile::pasted('a')))->toBe(12000)
+        ->and(count(StudioSamplePieces::cut(sampleFile('comments.txt', $lines))))->toBe((int) ceil(strlen($lines) / 12000))
+        ->and(count(StudioSamplePieces::cut(sampleFile('comments.json', json_encode(explode("\n", $lines))))))->toBe(1);
+});
+
+it('halves a run of JSON items between its items, and a single item by the lines of its indented form', function () {
+    $items = new StudioSamplePiece('c.json', 'application/json', 0, 1, '[{"a":1},{"b":2},{"c":3}]', '0', StudioSamplePiece::ITEMS);
+    $single = new StudioSamplePiece('c.json', 'application/json', 0, 1, '[{"body":"'.str_repeat('w', 150).'","replies":["one","two"]}]', '2', StudioSamplePiece::ITEMS);
+
+    [$first, $second] = StudioSamplePieces::halves($items);
+    [$top, $bottom] = StudioSamplePieces::halves($single);
+
+    expect([$first->content, $first->part, $first->shape])->toBe(['[{"a":1}]', '0.0', StudioSamplePiece::ITEMS])
+        ->and([$second->content, $second->part])->toBe(['[{"b":2},{"c":3}]', '0.1'])
+        ->and($top->part)->toBe('2.0')
+        ->and($top->shape)->toBe(StudioSamplePiece::LINES)
+        ->and($top->content."\n".$bottom->content)->toBe("{\n \"body\": \"".str_repeat('w', 150)."\",\n \"replies\": [\n  \"one\",\n  \"two\"\n ]\n}");
+});
+
+it('halves lines at the line nearest the middle, one long line where it breaks best, and never a screenshot or a scrap', function () {
+    $lines = new StudioSamplePiece('t.txt', 'text/plain', 0, 1, "aaaa\nbbbb\ncccc\ndddd");
+    $long = new StudioSamplePiece('t.txt', 'text/plain', 0, 1, str_repeat('word ', 100));
+
+    [$first, $second] = StudioSamplePieces::halves($lines);
+    [$start, $end] = StudioSamplePieces::halves($long);
+
+    expect([$first->content, $second->content])->toBe(["aaaa\nbbbb", "cccc\ndddd"])
+        ->and($start->content.$end->content)->toBe(str_repeat('word ', 100))
+        ->and(strlen($start->content))->toBeLessThanOrEqual(250)
+        ->and($start->content)->toEndWith(' ')
+        ->and(StudioSamplePieces::halves(new StudioSamplePiece('t.txt', 'text/plain', 0, 1, 'too short to halve')))->toBeNull()
+        ->and(StudioSamplePieces::halves(new StudioSamplePiece('s.png', 'image/png', 0, 1, 'bytes', '0', StudioSamplePiece::IMAGE)))->toBeNull();
+});
+
+it('finds a part by its piece and the halves taken, and none it has not', function () {
+    $file = sampleFile('notes.txt', implode("\n", array_map(fn (int $i): string => "line {$i} ".str_repeat('z', 40), range(1, 60))));
+    $pieces = StudioSamplePieces::cut($file, 1000);
+
+    expect(StudioSamplePieces::part($file, '1', 1000)?->content)->toBe($pieces[1]->content)
+        ->and(StudioSamplePieces::part($file, '1.1', 1000)?->content)->toBe(StudioSamplePieces::halves($pieces[1])[1]->content)
+        ->and(StudioSamplePieces::part($file, '1.1.0', 1000)?->part)->toBe('1.1.0')
+        ->and(StudioSamplePieces::part($file, '99', 1000))->toBeNull();
+
+    foreach (['', 'a', '01', '1.2', '1.', '1.0.0.0.0', '-1'] as $part) {
+        expect(StudioSamplePieces::isPart($part))->toBeFalse("{$part} names no part")
+            ->and(StudioSamplePieces::part($file, $part, 1000))->toBeNull();
+    }
+});
+
+it('names the part read after each one, in the file’s order', function (string $part, int $total, ?string $next) {
+    expect(StudioSamplePieces::nextPart($part, $total))->toBe($next);
+})->with([
+    'the next piece' => ['0', 3, '1'],
+    'after the last piece' => ['2', 3, null],
+    'the second half' => ['1.0', 3, '1.1'],
+    'after a second half' => ['1.1', 3, '2'],
+    'after the last piece’s second half' => ['2.1', 3, null],
+    'a quarter' => ['0.1.0', 3, '0.1.1'],
+    'after the last eighth' => ['0.1.1.1', 3, '1'],
+    'after a first quarter’s second eighth' => ['0.0.0.1', 3, '0.0.1'],
+]);
+
+it('takes a script of any size out of a page whole, in one pass', function () {
+    $html = '<p>before</p><script>'.str_repeat("var x = '<p>not text</p>';\n", 60000).'</script><p>after</p>';
+
+    expect(strlen($html))->toBeGreaterThan(1_000_000)
+        ->and(StudioSamplePieces::withoutScriptsAndStyles($html))->toBe('<p>before</p> <p>after</p>');
+});
+
+it('takes out only script and style blocks, and drops the rest of a page after one never closed', function () {
+    expect(StudioSamplePieces::withoutScriptsAndStyles('<scripts-list>kept</scripts-list><styled>kept too</styled><STYLE media="x">gone</Style >!'))
+        ->toBe('<scripts-list>kept</scripts-list><styled>kept too</styled> !')
+        ->and(StudioSamplePieces::withoutScriptsAndStyles("<p>kept</p>\n<script>never closed\n<p>gone</p>"))->toBe('<p>kept</p>');
+});
+
+it('reads UTF-16 by its byte-order mark, and drops NUL from any text', function () {
+    $text = "Nice smile 😍\nagreed";
+
+    expect(sampleFile('le.txt', "\xFF\xFE".mb_convert_encoding($text, 'UTF-16LE', 'UTF-8'))->text())->toBe($text)
+        ->and(sampleFile('be.csv', "\xFE\xFF".mb_convert_encoding($text, 'UTF-16BE', 'UTF-8'))->text())->toBe($text)
+        ->and(sampleFile('nul.txt', "a\0b")->text())->toBe('ab');
+});
+
+it('writes JSON indented in one pass, strings untouched, however its structure characters fall inside them', function () {
+    $value = ['say' => 'a "quoted" {brace}, [bracket]: \\ back', 'empty' => [], 'none' => new stdClass, 'list' => [1, 2.5, true, null]];
+    $pieces = pieceContents(sampleFile('odd.json', json_encode(['top' => $value])), 120000);
+
+    expect($pieces)->toBe([implode("\n", [
+        '{',
+        ' "top": {',
+        '  "say": "a \"quoted\" {brace}, [bracket]: \\\\ back",',
+        '  "empty": [],',
+        '  "none": {},',
+        '  "list": [',
+        '   1,',
+        '   2.5,',
+        '   true,',
+        '   null',
+        '  ]',
+        ' }',
+        '}',
+    ])])
+        ->and(json_decode($pieces[0], true))->toBe(['top' => ['say' => 'a "quoted" {brace}, [bracket]: \\ back', 'empty' => [], 'none' => [], 'list' => [1, 2.5, true, null]]]);
+});
+
+it('never indents deeper than its cap, so a deeply nested file stays within a few times its size', function () {
+    $value = ['leaf' => array_map(fn (int $i): string => "s{$i}", range(1, 2000))];
+
+    for ($level = 0; $level < 200; $level++) {
+        $value = ['n' => $value];
+    }
+
+    $json = json_encode($value, depth: 1024);
+    $written = implode("\n", pieceContents(sampleFile('deep.json', $json), 4_000_000));
+
+    expect(strlen($written))->toBeLessThan(strlen($json) * 20)
+        ->and(max(array_map(fn (string $line): int => strlen($line) - strlen(ltrim($line, ' ')), explode("\n", $written))))->toBe(StudioSamplePieces::MOST_INDENT);
 });
