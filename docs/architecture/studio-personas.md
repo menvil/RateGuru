@@ -248,15 +248,15 @@ gets exactly what staging was checked with: the file is the release's.
   sarcastic author's texts are dry, a flirt's flirt, a hype man's hype, a meme
   lover's reach for absurd comparisons, a blunt one's are short and loud, and
   a nerd's joke in his own field — never its life story. Descriptions are
-  something the author adds in passing. The tone an administrator chooses sets
-  the mood.
+  something the author adds in passing. The tone an administrator chooses comes
+  first: the author's habits that clash with it are dropped.
 - **Discussions** give every Persona taking part its own voice — length,
   vocabulary, punctuation, kind of humour, topics, limits, emoji — and its own
   part in the conversation, as its character suggests, typed like a forum
   thread rather than written: mostly short reactions and now and then two or
   three sentences, slang and swearing where a Persona and the tone have them,
-  the site's own words (tits, boobs, titties), about the people shown rather
-  than how the photo was taken. A Persona's character is its attitude and kind
+  once adults are confirmed, the site's own words (tits, boobs, titties) about
+  the people shown rather than how the photo was taken. A Persona's character is its attitude and kind
   of joke, never material: no comment tells its backstory, job, family or
   habits. Quirks of grammar are only the Personas' whose speech style has
   them.
@@ -305,7 +305,8 @@ review, as everything does.
 
 Whatever the tone and whatever a Persona's profile says:
 
-- no minor is sexualised;
+- no minor, and nobody the photo or the data suggests may be one, is
+  sexualised;
 - nothing is about forcing anyone shown;
 - no sexualised remark is made about a specific person shown unless an
   administrator has confirmed that everyone in Content Studio's photos is a

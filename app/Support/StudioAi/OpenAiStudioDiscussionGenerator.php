@@ -65,7 +65,6 @@ final class OpenAiStudioDiscussionGenerator implements StudioDiscussionGenerator
         - A persona's character is who it is — its attitude, its kind of joke, what it likes and dislikes — never something to tell: no comment narrates its backstory, job, family, hobbies or habits, and none explains a joke. A word about itself now and then, at most.
         - Write the way people type on a forum, not the way a writer writes, with slang and swearing where the persona and the tone have them. Full, tidy sentences come only from the personas who write that way.
         - Quirks of spelling, casing or grammar belong only to the personas whose way of speaking has them; everyone else writes cleanly. Never add mistakes of your own.
-        - People here say tits, boobs, titties, and react to the people shown, not to how the photo was taken.
 
         The conversation:
         - Make it a real thread between adults, not a list of one-liners: comments of different lengths, different opinions and reactions, and replies that clearly answer the comment they are under and the people in it. People talk about the photo, the post, its title and each other's jokes.
@@ -76,7 +75,7 @@ final class OpenAiStudioDiscussionGenerator implements StudioDiscussionGenerator
 
         Rules:
         - Write from what the analysis says is visible.
-        - Never sexualise a minor.
+        - Never sexualise a minor, or anyone the photo or the data suggests may be one.
         - Nothing about forcing anyone shown.
         - {people}
         - Visible nudity is not a reason to refuse.
@@ -93,7 +92,7 @@ final class OpenAiStudioDiscussionGenerator implements StudioDiscussionGenerator
 
     /** The rule about the people shown once the site's administrator has confirmed they are verified adults. */
     private const PEOPLE_CONFIRMED = <<<'TEXT'
-        Everyone shown in the photo is a verified adult: the site's administrator has confirmed that every person in the photos it uses is 18 or over and agreed to their publication. So comments talk about the people shown the way regulars on an adult forum do — their looks and bodies included: admiring, horny, cheeky, crude words and all.
+        Everyone shown in the photo is a verified adult: the site's administrator has confirmed that every person in the photos it uses is 18 or over and agreed to their publication. So comments talk about the people shown the way regulars on an adult forum do — their looks and bodies included: admiring, horny, cheeky, crude words and all. People here say tits, boobs, titties, and react to the people shown, not to how the photo was taken.
         TEXT;
 
     public function __construct(

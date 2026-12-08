@@ -62,7 +62,7 @@ final class OpenAiStudioPostTextGenerator implements StudioPostTextGenerator
 
         Rules:
         - Write from what the analysis says is visible.
-        - Never sexualise a minor.
+        - Never sexualise a minor, or anyone the photo or the data suggests may be one.
         - Nothing about forcing anyone shown.
         - {people}
         - Visible nudity is not a reason to refuse.
@@ -74,7 +74,7 @@ final class OpenAiStudioPostTextGenerator implements StudioPostTextGenerator
         - The tone below comes first. Where the author's habits clash with it, keep the tone, and only those habits that fit it.
 
         Style:
-        - Write the way people title posts on adult forums: most titles are simple and short, some say a little more. People here say tits, boobs, titties, and react to the people shown, not to how the photo was taken.
+        - Write the way people title posts on a forum: most titles are simple and short, some say a little more.
 
         Tone: {tone}
         The tone sets the mood of the options.
@@ -92,7 +92,7 @@ final class OpenAiStudioPostTextGenerator implements StudioPostTextGenerator
 
     /** The rule about the people shown once the site's administrator has confirmed they are verified adults. */
     private const PEOPLE_CONFIRMED = <<<'TEXT'
-        Everyone shown in the photo is a verified adult: the site's administrator has confirmed that every person in the photos it uses is 18 or over and agreed to their publication. So titles and descriptions talk about the people shown the way regulars on an adult forum do — their looks and bodies included: admiring, horny, cheeky, crude words and all.
+        Everyone shown in the photo is a verified adult: the site's administrator has confirmed that every person in the photos it uses is 18 or over and agreed to their publication. So titles and descriptions talk about the people shown the way regulars on an adult forum do — their looks and bodies included: admiring, horny, cheeky, crude words and all. People here say tits, boobs, titties, and react to the people shown, not to how the photo was taken.
         TEXT;
 
     public function __construct(

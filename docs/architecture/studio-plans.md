@@ -1184,8 +1184,9 @@ whom as `existing_3` and `persona_2`, never by a display name, a post's text
 or a comment, which an administrator may have typed and which travel only as
 data. The model gives no id; the server maps the aliases back. The rules match
 the post text suggestions': written from what the analysis says is visible,
-never sexualising a minor, nothing about forcing anyone shown, and no
-sexualised remark about a specific person shown unless an administrator has
+never sexualising a minor or anyone the photo or the data suggests may be one,
+nothing about forcing anyone shown, and no sexualised remark about a specific
+person shown unless an administrator has
 confirmed, in the project's settings, that everyone in Content Studio's photos
 is a verified adult (`StudioVerifiedAdults`,
 `docs/architecture/studio-personas.md`).
@@ -1194,11 +1195,12 @@ and a tone, Spicy included, is a mood, never a fact about anyone's age.
 Without it the innuendo, flirting and double meanings play on the situation,
 the post, wordplay and the commenters' own banter; with it the Personas talk
 about the people shown the way regulars on an adult forum do, their looks and
-bodies included — English, plain text. There is no list of banned words and no
-length cap: the comments are typed like a forum thread, not written — mostly
-short reactions and now and then two or three sentences, the site's own words
-(tits, boobs, titties), about the people shown rather than how the photo was
-taken, slang where a Persona has it, and never a Persona's backstory.
+bodies included, in the site's own words (tits, boobs, titties) and about the
+people shown rather than how the photo was taken — English, plain text. There is
+no list of banned words and no length rule in the instructions (a comment is
+still at most 1,000 characters): the comments are typed like a forum thread, not
+written — mostly short reactions and now and then two or three sentences, slang
+where a Persona has it, and never a Persona's backstory.
 
 What makes the conversation is said as fixed text too:
 
@@ -2118,8 +2120,9 @@ in the input as JSON inside a `<photo_analysis>` block and the author inside a
 `<post_author>` block, `<` and `>` escaped so nothing in either can close its
 block, and neither becomes part of the instructions. The rules keep to what
 the analysis says is visible, English, no hashtags, numbering or emoji in
-titles; never sexualising a minor, nothing about forcing anyone shown, and no
-sexualised remark is made about a specific person shown unless an
+titles; never sexualising a minor or anyone the photo or the data suggests may
+be one, nothing about forcing anyone shown, and no sexualised remark is made
+about a specific person shown unless an
 administrator has confirmed, in the project's settings, that everyone in
 Content Studio's photos is a verified adult (`StudioVerifiedAdults`) — nothing
 a request carries is such a confirmation: not the analysis, which never judges
@@ -2135,11 +2138,11 @@ short and loud, a nerd joking in his own field — never
 about what it never writes about, with emoji in descriptions only as often as
 it uses them, and never naming it or quoting its profile. The tone comes first:
 where the author's habits clash with it, the texts keep the tone and only the
-habits that fit. Titles read the way people title posts on adult forums —
-mostly short and simple, some saying a little more — in the site's own words
-(tits, boobs, titties), about the people shown rather than how the photo was
-taken; a description is something the poster adds in passing. There is no list
-of banned words or phrases.
+habits that fit. Titles read the way people title posts on a forum — mostly
+short and simple, some saying a little more — and, once adults are confirmed,
+in the site's own words (tits, boobs, titties), about the people shown rather
+than how the photo was taken; a description is something the poster adds in
+passing. There is no list of banned words or phrases.
 
 An answer is kept only when it passes `StudioPostTextSuggestions::from()` whole:
 exactly those two fields, each a list of exactly `batch_size` strings, valid
