@@ -185,7 +185,8 @@ final class CastWaitingVoteAction
                     return self::ANSWER_SAME;
                 }
 
-                $waiting->update(['rating_option_id' => $current->id]);
+                // Answered again now, in this browser: when and where it was cast go together.
+                $waiting->update(['rating_option_id' => $current->id, 'browser_hash' => $voter->browserHash]);
 
                 return self::ANSWER_CHANGED;
             }
@@ -214,7 +215,7 @@ final class CastWaitingVoteAction
                     return self::ANSWER_SAME;
                 }
 
-                $winner->update(['rating_option_id' => $current->id]);
+                $winner->update(['rating_option_id' => $current->id, 'browser_hash' => $voter->browserHash]);
 
                 return self::ANSWER_CHANGED;
             }

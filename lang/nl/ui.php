@@ -281,7 +281,7 @@ return [
     ],
     'waiting_votes' => [
         'not_counted' => 'Je keuze telt nog niet mee',
-        'mark' => 'Je stem, telt nog niet mee',
+        'mark' => 'Je stem telt nog niet mee',
         'bar_waiting' => 'Wachtende stemmen: :count',
         'bar_sign_in' => 'Log in zodat je stemmen meetellen',
         'bar_count' => 'Laten meetellen',
@@ -294,7 +294,7 @@ return [
         'taste' => 'Je stemde als de meeste mensen: :agree van :count.',
         'taste_more' => 'Stem nog :count keer om te zien hoe je smaak past bij die van anderen.',
         'your_votes' => 'Je stemmen',
-        'waiting' => 'wacht',
+        'waiting' => 'in afwachting',
         'and_more' => 'en nog :count',
         'kept_for' => 'Bewaartermijn op dit apparaat, in dagen: :count.',
         'confirm_title' => 'Bevestig je e-mail',

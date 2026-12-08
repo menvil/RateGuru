@@ -58,9 +58,9 @@
                     x-on:keydown.enter.prevent="confirm = true"
                     x-on:keydown.space.prevent="confirm = true"
                 @else
-                    x-on:click="$dispatch('open-auth-modal', { mode: 'login', trigger: 'waiting_votes' })"
-                    x-on:keydown.enter.prevent="$dispatch('open-auth-modal', { mode: 'login', trigger: 'waiting_votes' })"
-                    x-on:keydown.space.prevent="$dispatch('open-auth-modal', { mode: 'login', trigger: 'waiting_votes' })"
+                    x-on:click="$dispatch('open-auth-modal', { mode: @js($mode), trigger: 'waiting_votes' })"
+                    x-on:keydown.enter.prevent="$dispatch('open-auth-modal', { mode: @js($mode), trigger: 'waiting_votes' })"
+                    x-on:keydown.space.prevent="$dispatch('open-auth-modal', { mode: @js($mode), trigger: 'waiting_votes' })"
                 @endif
                 class="fixed inset-x-2.5 bottom-[calc(12px+env(safe-area-inset-bottom,0px))] z-40 flex cursor-pointer motion-safe:animate-[rg-sheet-up_0.3s_ease-out] items-center gap-2.5 rounded-rgCard border bg-rg-card py-2 ps-3 pe-2 text-rg-text shadow-rgPopover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent sm:inset-x-auto sm:start-1/2 sm:w-max sm:min-w-[420px] sm:max-w-[min(720px,calc(100vw-2rem))] ltr:sm:-translate-x-1/2 rtl:sm:translate-x-1/2 lg:start-[calc(50%+120px)] lg:max-w-[min(720px,calc(100vw-240px-2rem))] {{ $confirming ? 'border-rg-warn/60' : 'border-rg-accentBorder' }}"
             >

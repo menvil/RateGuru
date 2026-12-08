@@ -284,7 +284,7 @@ return [
     ],
     'waiting_votes' => [
         'not_counted' => 'Jūsu izvēle vēl nav ieskaitīta',
-        'mark' => 'Jūsu balss, vēl nav ieskaitīta',
+        'mark' => 'Jūsu balss vēl nav ieskaitīta',
         'bar_waiting' => 'Gaidošās balsis: :count',
         'bar_sign_in' => 'Piesakieties, lai balsis tiktu ieskaitītas',
         'bar_count' => 'Ieskaitīt',

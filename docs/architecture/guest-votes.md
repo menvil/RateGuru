@@ -68,9 +68,13 @@ none.
 - What fails for one vote is reported and never stops the others, nor the
   sign-in that counts them; a failure that may pass — a deadlock, a lost
   connection — leaves the vote waiting for the next sign-in.
-- **Linking Google or Facebook** to an unconfirmed account, which needs the
-  provider to prove its address, counts its waiting votes then
-  (`LinkSocialAccountAction`).
+- **Linking Google or Facebook** to an unconfirmed account from its own
+  settings, which needs the provider to prove its address, counts its waiting
+  votes and the browser's then, and says so on the next page
+  (`LinkSocialAccountAction`). A sign-in through such a provider links before
+  it signs in: the link counts the account's votes, if any are left, and the
+  sign-in's Login the browser's, telling them; taking the account back deletes
+  the account's first (below).
 - **An account taken back** by the owner of its address — a provider that
   proves it (`ClaimAccountWithVerifiedEmailAction`) or a password reset by
   someone not signed in to it (`ResetPasswordAction`) — has the votes waiting
@@ -91,7 +95,9 @@ none.
   would ("Sign in so it counts"), so no message is shown over it. While the
   bar shows, the page's messages rise above it.
 - **The dialog** opens by itself at the numbers of waiting votes Settings
-  names (3 and 10 by default), once each a session, or only from the bar.
+  names (3 and 10 by default), once each a session, or only from the bar —
+  in sign-up instead of sign-in for a browser no account has used while the
+  project offers that (`guest_actions_open_sign_up`), as for any guest action.
   Above its usual sign-in it lists the latest votes (`WaitingVotesSummary`) and
   — when Settings keeps it on — the taste match: how often the waiting votes
   agree with most voters, from the third vote on (`TasteMatch`: a vote agrees
@@ -109,9 +115,28 @@ none.
 - The dialog opened from the bar or by itself is opened by
   `AuthTrigger::WaitingVotes`, "The votes waiting for an account", in the
   registration funnel's openers.
+- A game that sent a guest, or an unconfirmed account, on to a post or the
+  feed credits nothing when they vote: a click is no proof of a person, as a
+  bot clicks too. Their waiting vote or answer is credited when it counts —
+  the account confirmed, or a confirmed member signed in in that browser
+  (`CreditGameSiteActivityAction::waitingVotesCounted()`, called by
+  `CountWaitingVotesAction`) — by when it was cast, as a member's would have
+  been then: Voted on the post, Rated the post and Voted in the feed, the
+  flow's goal, and on the play's visit the milestone's worth and its postback,
+  all marked at the counting. When a vote was cast is its `updated_at`: a vote
+  taken over by an account waits from then on (`created_at`), but was not cast
+  then. The post vote it becomes is dated then too, so a member's later votes
+  in the feed never count it as cast after the game. A vote goes to the
+  person's latest play that sent them on within the 30 minutes before it was
+  cast, and with none gets no credit. That play may be the account's own, from
+  any device, or a guest play of any browser whose votes count in the same
+  batch: each vote keeps the browser it was cast in, so an address confirmed
+  on another device still credits it. Votes from two browsers merged into one
+  account go to one play, as a member's would. An answer to a rating is dated
+  when it was given too.
 - The registration funnel (Analytics → Site engagement) shows, beside its
-  steps, the people who voted on a post and the people who signed up having
-  voted.
+  steps, the people who voted — on a post or a rating question — and the
+  people who signed up having voted ("Voted", "Had voted").
 
 ## Retention
 

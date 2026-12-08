@@ -281,7 +281,7 @@ return [
     ],
     'waiting_votes' => [
         'not_counted' => 'Deine Wahl zählt noch nicht',
-        'mark' => 'Deine Stimme, zählt noch nicht',
+        'mark' => 'Deine Stimme zählt noch nicht',
         'bar_waiting' => 'Wartende Stimmen: :count',
         'bar_sign_in' => 'Melde dich an, damit es zählt',
         'bar_count' => 'Zählen lassen',

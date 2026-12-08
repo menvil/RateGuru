@@ -75,11 +75,12 @@ final class VotePostAction
     /**
      * A vote that waited for the account (CountWaitingVotesAction), now that it may vote: cast only where the
      * member has no vote on the post yet — never taking one back — and outside the voting limit, as each was
-     * limited when it was cast. Refused as a member's would be: not allowed, the post gone, their own post.
+     * limited when it was cast, and dated when it was cast (`$castAt`): what came after a game reads votes by
+     * then. Refused as a member's would be: not allowed, the post gone, their own post.
      *
      * @return bool true when the vote was cast, false when the member had voted on the post already
      */
-    public function castUnlessVoted(User $user, Post $post, VoteType $type): bool
+    public function castUnlessVoted(User $user, Post $post, VoteType $type, ?CarbonImmutable $castAt = null): bool
     {
         if (! $user->canVote()) {
             throw CannotVoteException::becauseUserIsNotAllowed();
@@ -93,7 +94,7 @@ final class VotePostAction
             throw CannotVoteException::becauseOwnPost();
         }
 
-        $cast = $this->apply($user, $post, $type, null, toggle: false);
+        $cast = $this->apply($user, $post, $type, $castAt, toggle: false);
 
         if ($cast === true) {
             $this->postListCache->invalidateForPost($post);

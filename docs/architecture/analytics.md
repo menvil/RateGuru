@@ -321,7 +321,8 @@ cells the refresh fills them in turn after the rows (`cells_through`,
 kept on its row (`post_rows`, `post_views`, `post_viewed`, `post_voted`,
 `post_shares`, read again whenever a visit's row of a post changes, the day
 marked when the visit is days old), and the posts opened most from each post's
-people a day and device (`analytics_post_cells`) — when every column the
+people a day and device (`analytics_post_cells`) while no source, campaign or
+other column narrows the read, else from the rows of the visits' posts — when every column the
 read filters or splits by is in one level and it counts whole days
 (`AnalyticsFilter::countsWholeDays()`), taking the coarsest such level. The
 people who came back are a fold of the period's days — once by the days so
@@ -381,7 +382,8 @@ from every visit sharing its entry; none when the session opened none), and
 the cells keep each day's accounts by device and that post
 (`analytics_first_post_cells`), so Site engagement's accounts per first post
 and those whose session opened no post (`firstPostAccounts()`,
-`unattributedAccounts()`) read no session while the rows are read: a post
+`unattributedAccounts()`) read no session while the rows are read — a source
+or a campaign chosen reads them from the credited visits' rows instead: a post
 first opened on any visit of a session marks the days of the session's
 credited visits (`RecordVisitPostAction`), and so does the purge of posts after
 90 days. Measured on the same 5.2 million visits, nothing kept from an earlier
@@ -626,7 +628,7 @@ campaign. Some parts of the page read fewer of the filters, and each says so:
 
 | Part | Reads |
 | --- | --- |
-| Overview's sources table, Referral performance and Data notes; Site engagement's Compare sources and Content engagement; Campaigns' Paid sources and a paid source's segments | the period and the device |
+| Overview's sources table, Referral performance and Data notes; Site engagement's Compare sources; Campaigns' Paid sources and a paid source's segments | the period and the device |
 | Games, Retention | the period and the device; "The source and campaign filters don’t apply on this tab." while one is chosen |
 | Experiments, Landings' comparison | none: a comparison reads the visitors each version was assigned |
 | Journeys | none: a journey is one visitor's or member's, whatever the period |

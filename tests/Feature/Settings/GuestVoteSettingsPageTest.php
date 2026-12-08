@@ -87,3 +87,27 @@ it('refuses days to keep outside their range', function () {
         ->dispatch('save-project-settings')
         ->assertHasErrors(['data.guest_votes.keep_days']);
 });
+
+it('refuses a number the dialog cannot open at, and more numbers than it keeps, rather than dropping them unsaid', function () {
+    ProjectSettings::factory()->create();
+
+    foreach (['3, abc, 10', '3, 0', '3, 500', '1, 2, 3, 4, 5, 6'] as $typed) {
+        Livewire::test(ProjectSettingsPage::class, ['tab' => 'guest_votes'])
+            ->set('data.guest_votes.open_after', $typed)
+            ->dispatch('save-project-settings')
+            ->assertHasErrors(['data.guest_votes.open_after']);
+    }
+
+    Livewire::test(ProjectSettingsPage::class, ['tab' => 'guest_votes'])
+        ->set('data.guest_votes.open_after', '10; 3 3')
+        ->dispatch('save-project-settings')
+        ->assertHasNoErrors()
+        ->assertSet('data.guest_votes.open_after', '3, 10');
+
+    // Five different numbers at most, however often one is typed.
+    Livewire::test(ProjectSettingsPage::class, ['tab' => 'guest_votes'])
+        ->set('data.guest_votes.open_after', '3, 3, 3, 3, 3, 4, 03')
+        ->dispatch('save-project-settings')
+        ->assertHasNoErrors()
+        ->assertSet('data.guest_votes.open_after', '3, 4');
+});

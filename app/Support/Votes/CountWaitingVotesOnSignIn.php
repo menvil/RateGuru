@@ -62,14 +62,33 @@ final class CountWaitingVotesOnSignIn
                 }
             }
 
-            $message = $this->count->handle($user, $browser)->message();
+            $counted = $this->count->handle($user, $browser);
 
             // Told on the next page of whoever signed in or confirmed: never an administrator who confirmed someone else.
-            if ($message !== null && ($theirs || ! $event instanceof Verified) && $this->request->hasSession()) {
-                $this->request->session()->flash(self::TOAST, ['message' => $message, 'duration' => 7000]);
+            if ($theirs || ! $event instanceof Verified) {
+                $this->flash($counted);
             }
         } catch (Throwable $exception) {
             report($exception);
+        }
+    }
+
+    /** What became of the votes, told on the next page of the account signed in in this request, if it is this one. */
+    public function tell(User $user, WaitingVotesCounted $counted): void
+    {
+        $signedIn = $this->auth->guard()->id();
+
+        if ($signedIn !== null && (string) $signedIn === (string) $user->getAuthIdentifier()) {
+            $this->flash($counted);
+        }
+    }
+
+    private function flash(WaitingVotesCounted $counted): void
+    {
+        $message = $counted->message();
+
+        if ($message !== null && $this->request->hasSession()) {
+            $this->request->session()->flash(self::TOAST, ['message' => $message, 'duration' => 7000]);
         }
     }
 }

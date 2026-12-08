@@ -222,7 +222,9 @@ it('says what was wrong with a failed sign-in under the password, where the pers
     $ids = testIdsIn(pageDocument($this->get('/login')->assertOk()->getContent())->documentElement);
 
     expect(array_values(array_intersect($ids, ['login-email', 'login-password', 'login-email-error', 'login-submit'])))
-        ->toBe(['login-email', 'login-password', 'login-email-error', 'login-submit']);
+        ->toBe(['login-email', 'login-password', 'login-email-error', 'login-submit'])
+        // Right under the password: the next named element after the field.
+        ->and($ids[array_search('login-password', $ids, true) + 1])->toBe('login-email-error');
 });
 
 it('puts a provider failure and a switched-off provider with the buttons, before the form', function (array $switches, array $expected) {

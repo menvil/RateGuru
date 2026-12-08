@@ -43,7 +43,8 @@ final class AccountConfirmationNotice extends Component
     /** Whether votes wait for this account's confirmation (docs/architecture/guest-votes.md). */
     private function hasWaitingVotes(User $user): bool
     {
-        return app(WaitingVoters::class)->waits($user)
+        // Whatever Settings says now: votes cast while guest votes were on still count on the confirmation.
+        return WaitingVoters::accountWaits($user)
             && app(WaitingVotesQuery::class)->count(WaitingVoter::ownerOfAccount((int) $user->id)) > 0;
     }
 }
