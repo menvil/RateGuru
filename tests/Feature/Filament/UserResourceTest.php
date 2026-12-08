@@ -7,6 +7,7 @@ use App\Enums\ReportStatus;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Enums\VoteType;
+use App\Filament\Resources\Personas\PersonaResource;
 use App\Filament\Resources\Posts\Pages\ListPosts;
 use App\Filament\Resources\Users\Pages\EditUser;
 use App\Filament\Resources\Users\Pages\ListUsers;
@@ -482,72 +483,66 @@ it('opens a person found by global search in their drawer, or the list where the
 });
 
 /*
- * A Persona among the people: listed and found by its role, never counted
- * as staff, its page open to show its account but never to edit it — while
- * the moderation actions treat it as they treat a member.
+ * A Persona is no member: the list, its tabs and its figures leave it out,
+ * and Personas have a tab of their own at the end of the strip for whoever
+ * may manage them — while a Persona's drawer still opens here, to show its
+ * account and for the moderation actions, which treat it as a member.
  */
-it('lists a persona with its role, never as staff', function () {
-    $this->actingAs(User::factory()->admin()->create());
-    $persona = User::factory()->persona()->create(['username' => 'chef_persona']);
-    User::factory()->moderator()->create();
-
-    $page = Livewire::test(ListUsers::class);
-
-    expect(listedRow($page, $persona))->toMatchArray([
-        'username' => 'chef_persona',
-        'role' => 'Persona',
-        'staff' => false,
-        'editUrl' => ListUsers::getUrl(['user' => $persona->id]),
-    ])
-        ->and($page->viewData('stats')['staff'])->toBe('2');
-});
-
-it('narrows the list to personas, from the role filter or a link', function () {
-    $this->actingAs(User::factory()->admin()->create());
-    $persona = User::factory()->persona()->create();
-    User::factory()->create();
-
-    $page = Livewire::test(ListUsers::class);
-
-    expect($page->viewData('roles'))->toContain(['value' => 'persona', 'label' => 'Persona'])
-        ->and(array_column($page->set('role', 'persona')->viewData('rows'), 'id'))->toBe([$persona->id])
-        ->and($page->viewData('roleName'))->toBe('Persona');
-
-    Livewire::withQueryParams(['role' => 'persona'])->test(ListUsers::class)
-        ->assertSet('role', 'persona')
-        ->assertSeeHtml('Role: Persona');
-});
-
-it('draws personas in every state, the deleted one included', function () {
-    $this->actingAs(User::factory()->admin()->create());
-
-    foreach (['active', 'limited', 'banned', 'shadowbanned'] as $state) {
-        User::factory()->persona()->create(['username' => 'persona_'.$state, 'status' => UserStatus::from($state)]);
-    }
-
+it('lists and counts members only: no persona in a row, a tab or a figure', function () {
+    $this->actingAs(User::factory()->admin()->create(['trust_level' => 0]));
+    $member = User::factory()->create(['username' => 'chef_member', 'trust_level' => 0]);
+    User::factory()->persona()->create(['username' => 'chef_persona']);
+    User::factory()->persona()->create(['status' => UserStatus::Limited]);
     User::factory()->persona()->tombstoned()->create();
 
-    expect($this->get(UserResource::getUrl('index', ['role' => 'persona']))->assertOk()->getContent())
-        ->toContain('persona_active')
-        ->toContain('persona_limited')
-        ->toContain('persona_banned')
-        ->toContain('persona_shadowbanned')
-        ->toContain('Removed on deletion');
+    $page = Livewire::test(ListUsers::class);
+
+    expect(array_column($page->viewData('rows'), 'username'))->not->toContain('chef_persona')
+        ->and(array_column($page->viewData('rows'), 'id'))->toContain($member->id)
+        ->and(array_column($page->viewData('tabs'), 'count', 'id'))->toMatchArray(['all' => '2', 'active' => '2', 'limited' => '0', 'deleted' => '0', 'personas' => '2'])
+        ->and($page->viewData('stats'))->toBe(['total' => '2', 'restricted' => '0', 'staff' => '1']);
+
+    $page->set('q', 'chef');
+    expect(array_column($page->viewData('rows'), 'id'))->toBe([$member->id]);
 });
 
-it('reads each persona row by its state, the deleted one read-only', function () {
+it('offers no Persona role to narrow by, and drops one a link carries', function () {
     $this->actingAs(User::factory()->admin()->create());
-    $personas = collect(['Active', 'Limited', 'Banned', 'Shadowbanned'])
-        ->mapWithKeys(fn (string $label): array => [$label => User::factory()->persona()->create(['status' => UserStatus::from(strtolower($label))])]);
-    $deleted = User::factory()->persona()->tombstoned()->create();
+    User::factory()->persona()->create();
 
-    $page = Livewire::test(ListUsers::class)->set('role', 'persona');
+    $page = Livewire::test(ListUsers::class);
 
-    foreach ($personas as $label => $persona) {
-        expect(listedRow($page, $persona))->status->label->toBe($label)->staff->toBeFalse();
-    }
+    expect(array_column($page->viewData('roles'), 'value'))->toBe(['', 'user', 'moderator', 'admin'])
+        ->and($page->viewData('roles'))->not->toContain(['value' => 'persona', 'label' => 'Persona']);
 
-    expect(listedRow($page, $deleted))->toMatchArray(['deleted' => true, 'email' => 'Removed on deletion', 'editUrl' => null]);
+    Livewire::withQueryParams(['role' => 'persona'])->test(ListUsers::class)
+        ->assertSet('role', '')
+        ->assertDontSeeHtml('Role: Persona');
+});
+
+it('ends the tabs with Personas for an administrator, counting them and leading to their list', function () {
+    $this->actingAs(User::factory()->admin()->create());
+    User::factory()->persona()->count(3)->create();
+
+    $tabs = collect(Livewire::test(ListUsers::class)->viewData('tabs'))->keyBy('id');
+
+    expect($tabs->keys()->last())->toBe('personas')
+        ->and($tabs['personas'])->toBe(['id' => 'personas', 'label' => 'Personas', 'count' => '3', 'href' => PersonaResource::getUrl('index')])
+        // The members' tabs switch the list in place; Personas is a page of its own.
+        ->and($tabs['banned']['attributes'])->toBe(['wire:click.prevent' => "\$set('status', 'banned')"]);
+
+    expect($this->get(UserResource::getUrl('index'))->assertOk()->getContent())
+        ->toContain('href="'.PersonaResource::getUrl('index').'" class="rg-admin-tab"');
+});
+
+it('shows a moderator no Personas tab', function () {
+    $this->actingAs(User::factory()->moderator()->create());
+    User::factory()->persona()->create();
+
+    expect(array_column(Livewire::test(ListUsers::class)->viewData('tabs'), 'id'))->toBe(['all', 'active', 'limited', 'banned', 'shadowbanned', 'deleted', 'trusted']);
+
+    expect($this->get(UserResource::getUrl('index'))->assertOk()->getContent())
+        ->not->toContain('href="'.PersonaResource::getUrl('index').'"');
 });
 
 it('opens a persona\'s drawer, showing its account and role with nothing to edit', function () {
@@ -729,14 +724,12 @@ it('shows when each person joined to the minute, and whose address nobody confir
     $this->actingAs(User::factory()->admin()->create());
     $confirmed = User::factory()->create(['created_at' => now()->subDays(3)]);
     $unconfirmed = User::factory()->unverified()->create(['created_at' => now()->subDays(3)]);
-    $persona = User::factory()->persona()->create();
 
     $page = Livewire::test(ListUsers::class);
 
     expect(listedRow($page, $confirmed)['meta'])->toEndWith(' · joined 09 Nov 2026, 15:31')
         ->and(listedRow($page, $confirmed)['unconfirmed'])->toBeFalse()
-        ->and(listedRow($page, $unconfirmed)['unconfirmed'])->toBeTrue()
-        ->and(listedRow($page, $persona)['unconfirmed'])->toBeFalse();
+        ->and(listedRow($page, $unconfirmed)['unconfirmed'])->toBeTrue();
 });
 
 it('tells in a person\'s editor when they confirmed their address, or when they are removed for not doing it', function () {

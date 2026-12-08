@@ -148,7 +148,7 @@ it('writes no proposal, and sends nothing, when a Persona taking part is changed
 
         ['results' => $results, 'report' => $report] = finishedRace([
             lockRaceCompetitor($directory, 'a', ['action' => 'discussion-job', 'sync' => 'lead', 'hold' => 'claim', 'admin' => $admin->id, 'generation' => $generation->id, 'attempt' => $generation->attempt_id, 'response' => oneCommentResponse(), 'disk' => $directory.'/disk']),
-            // Her character rewritten by another administrator meanwhile.
+            // Her profile edited by another administrator meanwhile.
             lockRaceCompetitor($directory, 'b', ['action' => 'edit', 'sync' => 'follow', 'admin' => $admin->id, 'persona' => $anna->id, 'disk' => $directory.'/disk']),
         ]);
 
@@ -245,7 +245,7 @@ it('lets taking a proposal in and an edit of a Persona it was written for — th
     try {
         $generationId = committedCompletedGeneration($directory, $first, $plan, [$anna->id, $boris->id]);
         $apply = ['action' => 'discussion-apply', 'admin' => $first->id, 'plan' => $plan->id, 'generation' => $generationId, 'version' => 1, 'disk' => $directory.'/disk'];
-        // Another administrator rewrites Boris's character: his row, then his profile.
+        // Another administrator edits Boris: his row, then his profile.
         $edit = ['action' => 'edit', 'admin' => $second->id, 'persona' => $boris->id, 'disk' => $directory.'/disk'];
 
         ['results' => $results, 'report' => $report] = finishedRace($leader === 'apply'
@@ -258,7 +258,7 @@ it('lets taking a proposal in and an edit of a Persona it was written for — th
 
         // The edit always goes through: after the proposal is in, or before it is refused.
         expect($editResult['status'])->toBe(0, $report)
-            ->and($db->table('persona_profiles')->where('user_id', $boris->id)->value('character'))->toBe('Raced')
+            ->and($db->table('users')->where('id', $boris->id)->value('bio'))->toBe('Raced')
             ->and($applyResult['status'])->toBe($leader === 'apply' ? 0 : 1, $report)
             ->and($applied)->toBe($leader === 'apply')
             // Taken in once, with the tree, or not at all.

@@ -8,6 +8,7 @@ use App\Enums\StudioPostTextGenerationStatus;
 use App\Enums\StudioPostTextTone;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
 use App\Exceptions\Studio\CannotRequestStudioPostTextGenerationException;
+use App\Models\PersonaProfile;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanTextGeneration;
 use App\Models\User;
@@ -238,7 +239,7 @@ final class StudioPlanTextSuggestionsCard extends Component
             'draft' => $plan?->isDraft() === true,
             'photo' => $plan?->imageAsset !== null && $plan->image_asset_id === $this->imageAssetId ? app(PostImagePresenter::class)->assetPreviewUrl($plan->imageAsset) : null,
             'summary' => $state === 'ready' ? $context->description->summary : null,
-            'voice' => $state === 'ready' && $context->author !== null ? ['name' => $context->author->name, 'about' => $context->author->shortDescription] : null,
+            'voice' => $state === 'ready' && $context->author !== null ? ['name' => $context->author->name, 'about' => self::about($context->author->userId)] : null,
             'tones' => array_map(fn (StudioPostTextTone $tone): array => ['value' => $tone->value, 'label' => $tone->label(), 'hint' => $tone->hint()], StudioPostTextTone::cases()),
             'chosenTone' => $this->chosenTone(),
             'batch' => $batch === null ? null : [
@@ -251,6 +252,14 @@ final class StudioPlanTextSuggestionsCard extends Component
             'polling' => $phase === 'queued' || $phase === 'running' || ($state === 'analysis_pending' && $analysisOnItsWay),
             'analysisStalled' => $state === 'analysis_pending' && $analysisStalled,
         ]);
+    }
+
+    /** The author told apart as the Persona pickers tell it: its languages and temperament; none when its profile says nothing. */
+    private static function about(int $authorId): ?string
+    {
+        $summary = PersonaProfile::summaryOf(PersonaProfile::query()->where('user_id', $authorId)->first());
+
+        return $summary !== '' ? $summary : null;
     }
 
     /**

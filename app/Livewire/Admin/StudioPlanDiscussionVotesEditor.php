@@ -12,6 +12,7 @@ use App\Enums\StudioActionType;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
 use App\Filament\Resources\StudioPlans\Pages\EditStudioPlan;
 use App\Filament\Resources\StudioPlans\StudioPlanFormat;
+use App\Models\PersonaProfile;
 use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
 use App\Models\User;
@@ -723,7 +724,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
             'marked' => $marked,
             'listed' => $this->voterMode === 'manual' ? $this->personaList()->map(fn (User $persona): array => [
                 ...(StudioPlanFormat::author($persona) ?? []),
-                'short' => Str::limit((string) ($persona->personaProfile->short_description ?? ''), 90),
+                'short' => PersonaProfile::summaryOf($persona->personaProfile),
                 'on' => in_array((int) $persona->id, $this->voterIds, true),
                 'writes' => $wrote[(int) $persona->id] ?? [],
             ])->values()->all() : [],

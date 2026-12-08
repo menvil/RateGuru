@@ -6220,11 +6220,9 @@
         font-size: var(--rg-admin-text-stat);
     }
 
-    .rg-admin-personas__short {
-        display: -webkit-box;
-        overflow: hidden;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
+    /* The codes of the languages a Persona writes in, its own first. */
+    .rg-admin-personas__languages {
+        font-family: var(--rg-admin-font-mono);
         font-size: var(--rg-admin-text-caption);
         line-height: var(--rg-admin-leading-caption);
     }
@@ -6387,6 +6385,46 @@
         color: var(--rg-admin-text-tertiary);
         font-size: var(--rg-admin-text-micro);
         line-height: var(--rg-admin-leading-micro);
+    }
+
+    /* A language it writes in: a removable chip, its code beside its name, the first one marked Primary. */
+    .rg-admin-persona__language-code {
+        color: var(--rg-admin-text-tertiary);
+        font-family: var(--rg-admin-font-mono);
+        font-size: var(--rg-admin-text-micro);
+    }
+
+    .rg-admin-persona__language-primary,
+    .rg-admin-persona__language-action {
+        color: var(--rg-admin-text-tertiary);
+        font-size: var(--rg-admin-text-micro);
+    }
+
+    .rg-admin-persona__language-action {
+        padding: 0;
+        border: 0;
+        background: transparent;
+        font-family: inherit;
+        text-decoration: underline;
+        text-decoration-color: var(--rg-admin-border-strong);
+        text-underline-offset: 3px;
+        cursor: pointer;
+    }
+
+    .rg-admin-persona__language-action:hover {
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-persona__language-action:focus-visible {
+        outline: 2px solid var(--rg-admin-focus-ring);
+        outline-offset: 2px;
+    }
+
+    /* Its habits, two to a row where the drawer has the room. */
+    .rg-admin-persona__habits {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+        gap: 18px var(--rg-admin-space-4);
     }
 
     /* Publications & plans (ListStudioPlans) and the publication editor (CreateStudioPlan, EditStudioPlan) */

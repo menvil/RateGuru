@@ -1,14 +1,29 @@
 # Content Studio Personas
 
 A Persona is an account the site runs: the Persona role, an ordinary `users`
-row with a public name, username, bio and avatar, and a `PersonaProfile` that
-Content Studio keeps for itself — a short description, character, speech
-style, topics, what it never writes about, how often it uses emoji, and how
-readily it would reply on its own. Administrators make and edit them in
-Content Studio › Personas; a project's starting set is imported from a file
-(`studio:personas:import`). Publication plans publish posts as a Persona, and
-discussion generation writes comments in Personas' voices
-(`docs/architecture/studio-plans.md`).
+row with a public name, username, bio and avatar, the languages it writes in —
+its own first — and its typing habits, which Content Studio keeps for itself in
+a `PersonaProfile`: how often it uses emoji and its favourite ones, how it
+capitalises (`casing`: normal, lower, caps), how many typos it leaves (`typos`:
+none, some, many), how forward it is (`temperament`: reserved, mixed, horny)
+and how often it turns up (`activity`: regular, occasional). It has no written
+character: characters were overacted and the comments read fake, so a Persona
+is an account that writes like one of the site's own regulars, in its own
+languages, with its own habits.
+
+Administrators make and edit them in the Users area — Moderation › Personas,
+the last tab of Users (`docs/design/admin/design-contract.md`, “Personas”); a
+project's set is imported from files (`studio:personas:import`). Publication
+plans publish posts as a Persona, and discussion generation writes comments as
+Personas (`docs/architecture/studio-plans.md`). A Persona is not a member: the
+Users list and its counts leave Personas out.
+
+The profile still holds the short description, character, speech style,
+topics and what it never writes about each Persona was first written with:
+the generators that write in a Persona's voice (`StudioDiscussionPersona`,
+`StudioPostTextAuthor`) read them until generation picks commenters by
+language and applies the habits itself, when the columns go. Nothing edits,
+imports or lists them any more.
 
 ## Like any account in public
 
@@ -17,7 +32,7 @@ author line of its posts in the feed, the drawer and the post's page, and its
 comments are drawn exactly as a member's, and nothing on any page — no badge,
 no label, no hint — says it is a Persona. Its profile stays internal, hidden
 from every serialisation of the account. Only administrators know which
-accounts are Personas, in Content Studio › Personas.
+accounts are Personas, in Moderation › Personas.
 `tests/Feature/Personas/PersonaPublicPresenceTest.php` keeps it so.
 
 ## Closed accounts
@@ -26,99 +41,100 @@ However they are made — the persona editor, or an import, which goes through
 the same `CreatePersonaAction` — Personas have no password, no remember token,
 no sign-in identity and an unconfirmed synthetic address
 (`persona-{uuid}@persona.invalid`): nobody can sign in as one. They are
-created Active, with engagement Off and a daily reply limit of 0 unless an
-administrator says otherwise; engagement governs only the replies a Persona
-would write of its own accord, never what an approved plan has it do.
+created Active; a Persona's standing is its account's status alone.
 
 ## Persona sets
 
-A project's Personas live in the repository as a JSON file under
-`resources/studio/personas/`, one file per project — `tits-guru.json` for Tits
-Guru. Nothing of any project is in the import command: a set is its file's.
+A project's Personas live in the repository, one folder per project and one
+file per language: `resources/studio/personas/<project>/<code>.json`, where
+`<code>` is one of the site's languages (`config/locales.php`). Tits Guru's are
+in `resources/studio/personas/tits-guru/`. Nothing of any project is in the
+import command: a set is its files'.
 
-A set is a JSON list. Each entry has exactly `PersonaData`'s fields, every one
-present (a text may be `null`), and no others:
+A file is a JSON list. Each entry has exactly `PersonaData`'s fields, every one
+present (`bio` may be `null`), and no others:
 
 ```json
 {
-    "displayName": "Tom",
-    "username": "tomontheroof",
-    "bio": "fixes roofs, rates pics. both with care",
-    "shortDescription": "A roofer who comments from ladders and rates everything like a quote for a job.",
-    "character": "He is cheerful, practical and a little too proud of his trade…",
-    "speechStyle": "Lowercase, five to ten words, the odd typo from cold fingers…",
-    "topics": "weather, ladders, quotes for jobs, tea breaks",
-    "neverWritesAbout": "his old boss, the van's MOT",
-    "emojiFrequency": "none",
-    "engagement": "off",
-    "maxRepliesPerDay": 0
+    "displayName": "Саня К.",
+    "username": "sanya_k",
+    "bio": "Катаюсь на велике, пока погода позволяет.",
+    "languages": ["ru", "en"],
+    "emojiFrequency": "occasional",
+    "favouriteEmoji": ["👀", "😏"],
+    "casing": "normal",
+    "typos": "some",
+    "temperament": "mixed",
+    "activity": "occasional"
 }
 ```
 
 The values are held to `PersonaValidationRules` — the editor's own: a display
-name up to 80 characters, a username of lowercase letters, digits and
-underscores up to 32, a bio up to 500, a short description up to 500, each
-note up to 2,000, `emojiFrequency` one of `none`, `occasional`, `frequent`,
-`engagement` one of `off`, `low`, `normal`, `high`, and a daily reply limit
-from 0 to 50. Every username appears once.
+name up to 80 characters, a username of lowercase Latin letters, digits and
+underscores up to 32, a bio up to 500; `languages` one to five of the site's
+language codes, each once, the one it writes in first; `emojiFrequency` one of
+`none`, `occasional`, `frequent`; `favouriteEmoji` up to six, each a single
+emoji; `casing`, `typos`, `temperament` and `activity` one of their values
+above. Every username appears once in a file, and once in all of a project's
+files.
 
 ### The Tits Guru set
 
-`tits-guru.json` holds 100 Personas, in English, for an English-speaking
-adult-humour community: forum regulars, written to sound like the people who
-comment on an NSFW forum rather than characters from a book — short, casual,
-mostly lowercase, with slang, the odd typo, crude words where they fit, and
-banter with each other. They differ in what they do, not only in what they are
-called, and are ordered by the kind of regular each was written as — a guide
-for writing them, never a role or a column:
+Tits Guru has a file for every language the site has — 45 — each with 90 to
+100 Personas who write that language first, about 4,500 in all, for an adult
+forum's regulars: a first name, a nickname or a handle, a short bio or none,
+and habits as mixed as such a forum's — some never use emoji and some always
+reach for the same two, some type in lowercase or shout in capitals, some make
+typos, some are reserved and some openly horny, some turn up every day and
+most now and then. A few write a second language too. `en.json` is the set's
+first hundred, the English regulars every Tits Guru environment had: their
+names, usernames and bios are as they were, so an environment that imported
+them keeps them (“Existing Personas” below).
 
-| Entries | Kind | Count |
-| --- | --- | ---: |
-| 1–20 | flirts and simps | 20 |
-| 21–30 | admirers and hype men | 10 |
-| 31–50 | sarcastic regulars | 20 |
-| 51–60 | meme lovers and absurdists | 10 |
-| 61–75 | blunt and loud | 15 |
-| 76–90 | nerdy jokers | 15 |
-| 91–100 | contrarians and arguers | 10 |
+`tests/Feature/Personas/PersonaSetFilesTest.php` checks every set: each
+project's files are in its own folder, one per language the site has; the
+import reads each whole; each holds 90 to 100 Personas; no username is in two
+files and no display name twice in one; every Persona is in the file of the
+language it writes first; the English file uses every value of every habit,
+and no file gives all its Personas the same value of one.
 
-Each has a recognisable strength and flaw, likes and dislikes, its own limits
-in `neverWritesAbout`, and a speech style that says how long it writes, its
-punctuation and casing, its slang, how readily it replies and to whom, its
-emoji — the one to three of its own, when it uses any — and one signature
-habit of its own. As on the forum it is written for, they are men but for two
-women. Nine in ten usernames are one word, as a regular picks one
-(`hiyeshello`, `romeo1989`); the rest are the odd handle with an underscore
-(`mike_t87`, `throwaway_8812`). Display names are what such a regular calls
-himself: a first name, a nickname, or the username again. 39 never use emoji,
-38 sometimes and 23 often. None is a real person or plays on one, none claims
-a real identity or credentials, and none sounds like a generic assistant.
-However a Persona's profile reads, what is generated in its voice keeps to the
-rules below (“What stays ruled out”).
+### Existing Personas
 
-Every Persona of the set has engagement Off and a daily reply limit of 0: none
-replies on its own, and every one can still take part in an approved plan.
-
-`tests/Feature/Personas/PersonaSetFilesTest.php` checks every set: the import
-reads it whole; Tits Guru's holds 100; nobody replies on its own; no two
-Personas share a display name, bio, description, character, speech style,
-topics or limits, nor come close to it (no two of those texts share more than
-four words in ten); Tits Guru's are men but for two women, and nine in ten of
-its usernames are one word; every emoji frequency is used by at least a tenth
-of the set; each Persona that uses emoji names its own, no set shared; and no
-entry uses stock praise (“Absolutely stunning”, “What a beautiful picture”,
-“Wow, just wow”, “Amazing content”, “Love this”).
+The migration that gave Personas their languages and habits
+(`2026_12_08_100000_add_languages_and_habits_to_persona_profiles_table`)
+deletes and recreates nothing: every Persona keeps its id, name, username,
+avatar, bio, posts, comments and votes. Each is given `languages = ["en"]` —
+every one so far was written in English — and the ones `tits-guru/en.json`
+describes take its emoji, favourite emoji, casing, typos, temperament and
+activity, so importing that file again finds them here already. The reply
+settings (`engagement`, `max_replies_per_day`) went with it: nothing but the
+admin ever used them.
 
 ## Importing
 
+The command takes one file at a time:
+
 ```bash
-php artisan studio:personas:import resources/studio/personas/tits-guru.json --admin=<id> --dry-run
-php artisan studio:personas:import resources/studio/personas/tits-guru.json --admin=<id>
+php artisan studio:personas:import resources/studio/personas/tits-guru/ru.json --admin=<id> --dry-run
+php artisan studio:personas:import resources/studio/personas/tits-guru/ru.json --admin=<id>
+```
+
+A whole project's set is imported file by file, in a loop that stops at the
+first file with a problem or a conflict — check it all first with `--dry-run`,
+then import:
+
+```bash
+for file in resources/studio/personas/tits-guru/*.json; do
+    php artisan studio:personas:import "$file" --admin=<id> --dry-run || break
+done
+for file in resources/studio/personas/tits-guru/*.json; do
+    php artisan studio:personas:import "$file" --admin=<id> || break
+done
 ```
 
 | Option | Does |
 | --- | --- |
-| `file` | the set, relative to the application's root, or absolute |
+| `file` | one language file of a set, relative to the application's root, or absolute |
 | `--admin=<id>` | the administrator who creates them: an active administrator who may manage Personas (`manage-personas`), asked again by `CreatePersonaAction` for every Persona |
 | `--dry-run` | checks the file and says what an import would do; writes nothing |
 | `--skip-conflicts` | imports the others when some usernames are in conflict |
@@ -169,12 +185,13 @@ Find an administrator's id, check the file against staging, then import:
 
 ```bash
 sudo -u rateguru-staging bash -c 'cd /home/www/rateguru/staging/current && php8.5 artisan tinker --execute="App\Models\User::query()->where(\"role\", \"admin\")->get([\"id\", \"username\"])->each(fn (\$u) => print(\$u->id.\" \".\$u->username.PHP_EOL));"'
-sudo -u rateguru-staging bash -c 'cd /home/www/rateguru/staging/current && php8.5 artisan studio:personas:import resources/studio/personas/tits-guru.json --admin=<id> --dry-run'
-sudo -u rateguru-staging bash -c 'cd /home/www/rateguru/staging/current && php8.5 artisan studio:personas:import resources/studio/personas/tits-guru.json --admin=<id>'
+sudo -u rateguru-staging bash -c 'cd /home/www/rateguru/staging/current && for file in resources/studio/personas/tits-guru/*.json; do php8.5 artisan studio:personas:import "$file" --admin=<id> --dry-run || break; done'
+sudo -u rateguru-staging bash -c 'cd /home/www/rateguru/staging/current && for file in resources/studio/personas/tits-guru/*.json; do php8.5 artisan studio:personas:import "$file" --admin=<id> || break; done'
 ```
 
-Open Content Studio › Personas: every Persona of the set is listed, and opens
-and saves in the persona editor like any other.
+Open Moderation › Personas: every Persona of the set is listed, its languages
+under the Language filter, and opens and saves in the persona editor like any
+other.
 
 ### Again, safely
 
@@ -199,8 +216,8 @@ retired. The first counts that set's Personas; the second retires them and
 prints how many are left — 0 once done. On staging:
 
 ```bash
-sudo -u rateguru-staging bash -c 'cd /home/www/rateguru/staging/current && php8.5 artisan tinker --execute="echo App\Models\User::query()->where(\"role\", \"persona\")->whereIn(\"username\", collect(json_decode(file_get_contents(\"resources/studio/personas/tits-guru.json\"), true))->pluck(\"username\"))->count().PHP_EOL;"'
-sudo -u rateguru-staging bash -c 'cd /home/www/rateguru/staging/current && php8.5 artisan tinker --execute="\$left = fn () => App\Models\User::query()->where(\"role\", \"persona\")->whereIn(\"username\", collect(json_decode(file_get_contents(\"resources/studio/personas/tits-guru.json\"), true))->pluck(\"username\")); \$left()->get()->each(fn (\$u) => app(App\Actions\Profile\AnonymizeUserAccountAction::class)->execute(\$u)); echo \$left()->count().PHP_EOL;"'
+sudo -u rateguru-staging bash -c 'cd /home/www/rateguru/staging/current && php8.5 artisan tinker --execute="echo App\Models\User::query()->where(\"role\", \"persona\")->whereIn(\"username\", collect(glob(\"resources/studio/personas/tits-guru/*.json\"))->flatMap(fn (\$f) => json_decode(file_get_contents(\$f), true))->pluck(\"username\"))->count().PHP_EOL;"'
+sudo -u rateguru-staging bash -c 'cd /home/www/rateguru/staging/current && php8.5 artisan tinker --execute="\$left = fn () => App\Models\User::query()->where(\"role\", \"persona\")->whereIn(\"username\", collect(glob(\"resources/studio/personas/tits-guru/*.json\"))->flatMap(fn (\$f) => json_decode(file_get_contents(\$f), true))->pluck(\"username\")); \$left()->get()->each(fn (\$u) => app(App\Actions\Profile\AnonymizeUserAccountAction::class)->execute(\$u)); echo \$left()->count().PHP_EOL;"'
 ```
 
 Then deploy the release with the new set and import it as above. Production
@@ -208,9 +225,9 @@ retires its own the same way (“On production”).
 
 ### On production
 
-The same file, the same command, run from a terminal (`ssh -t`): production
-asks “Create n personas in production?” before it writes, and with no terminal
-to answer it stops unless `--force` says not to ask.
+The same files, the same command, run from a terminal (`ssh -t`): production
+asks “Create n personas in production?” before it writes each file's, and with
+no terminal to answer it stops unless `--force` says not to ask.
 
 Each production target runs as its own user from its own application root,
 both named in `infrastructure/config/deployment-targets.json`
@@ -224,49 +241,46 @@ the same selection, the same account deletion, as production's own user and
 from its current release:
 
 ```bash
-sudo -u rateguru-tits-guru bash -c 'cd /home/www/rateguru/production/tits-guru/current && php8.5 artisan tinker --execute="echo App\Models\User::query()->where(\"role\", \"persona\")->whereIn(\"username\", collect(json_decode(file_get_contents(\"resources/studio/personas/tits-guru.json\"), true))->pluck(\"username\"))->count().PHP_EOL;"'
-sudo -u rateguru-tits-guru bash -c 'cd /home/www/rateguru/production/tits-guru/current && php8.5 artisan tinker --execute="\$left = fn () => App\Models\User::query()->where(\"role\", \"persona\")->whereIn(\"username\", collect(json_decode(file_get_contents(\"resources/studio/personas/tits-guru.json\"), true))->pluck(\"username\")); \$left()->get()->each(fn (\$u) => app(App\Actions\Profile\AnonymizeUserAccountAction::class)->execute(\$u)); echo \$left()->count().PHP_EOL;"'
+sudo -u rateguru-tits-guru bash -c 'cd /home/www/rateguru/production/tits-guru/current && php8.5 artisan tinker --execute="echo App\Models\User::query()->where(\"role\", \"persona\")->whereIn(\"username\", collect(glob(\"resources/studio/personas/tits-guru/*.json\"))->flatMap(fn (\$f) => json_decode(file_get_contents(\$f), true))->pluck(\"username\"))->count().PHP_EOL;"'
+sudo -u rateguru-tits-guru bash -c 'cd /home/www/rateguru/production/tits-guru/current && php8.5 artisan tinker --execute="\$left = fn () => App\Models\User::query()->where(\"role\", \"persona\")->whereIn(\"username\", collect(glob(\"resources/studio/personas/tits-guru/*.json\"))->flatMap(fn (\$f) => json_decode(file_get_contents(\$f), true))->pluck(\"username\")); \$left()->get()->each(fn (\$u) => app(App\Actions\Profile\AnonymizeUserAccountAction::class)->execute(\$u)); echo \$left()->count().PHP_EOL;"'
 ```
 
 Then deploy the release, and import the new set, checked first:
 
 ```bash
-sudo -u rateguru-tits-guru bash -c 'cd /home/www/rateguru/production/tits-guru/current && php8.5 artisan studio:personas:import resources/studio/personas/tits-guru.json --admin=<id> --dry-run'
-sudo -u rateguru-tits-guru bash -c 'cd /home/www/rateguru/production/tits-guru/current && php8.5 artisan studio:personas:import resources/studio/personas/tits-guru.json --admin=<id>'
+sudo -u rateguru-tits-guru bash -c 'cd /home/www/rateguru/production/tits-guru/current && for file in resources/studio/personas/tits-guru/*.json; do php8.5 artisan studio:personas:import "$file" --admin=<id> --dry-run || break; done'
+sudo -u rateguru-tits-guru bash -c 'cd /home/www/rateguru/production/tits-guru/current && for file in resources/studio/personas/tits-guru/*.json; do php8.5 artisan studio:personas:import "$file" --admin=<id> || break; done'
 ```
 
 The administrator's id is production's own, found as on staging. Production
 gets exactly what staging was checked with: the file is the release's.
 
-## How a Persona's character is used
+## How a Persona is used
+
+Content Studio picks a Persona to write by the languages it writes in, and
+writes as it with its habits — its emoji and favourite ones, its casing, its
+typos, how forward it is and how often it turns up — never from a written
+character. Until generation does that itself, the generators still write in
+the voice of the character texts a Persona was first written with:
 
 - **Post titles and descriptions** are written in the voice of the post's
   author: its display name, short description, character, speech style, topics
   and jokes, what it never writes about and its emoji habit (in descriptions
-  only — titles have none), typed the way it types on a forum — lowercase and
-  all, if that is how it writes — never polished into an editor's prose. A
-  sarcastic author's texts are dry, a flirt's flirt, a hype man's hype, a meme
-  lover's reach for absurd comparisons, a blunt one's are short and loud, and
-  a nerd's joke in his own field — never its life story. Descriptions are
-  something the author adds in passing. The tone an administrator chooses sets
-  the mood.
-- **Discussions** give every Persona taking part its own voice — length,
-  vocabulary, punctuation, kind of humour, topics, limits, emoji — and its own
-  part in the conversation, as its character suggests, typed like a forum
-  thread rather than written: mostly short reactions and now and then two or
-  three sentences, slang and swearing where a Persona and the tone have them,
-  the site's own words (tits, boobs, titties), about the people shown rather
-  than how the photo was taken. A Persona's character is its attitude and kind
-  of joke, never material: no comment tells its backstory, job, family or
-  habits. Quirks of grammar are only the Personas' whose speech style has
-  them.
+  only — titles have none), typed the way it types on a forum, never polished
+  into an editor's prose. The tone an administrator chooses sets the mood.
+- **Discussions** give every Persona taking part its own voice from the same
+  texts, typed like a forum thread rather than written: mostly short reactions
+  and now and then two or three sentences, slang and swearing where a Persona
+  and the tone have them, the site's own words (tits, boobs, titties), about
+  the people shown rather than how the photo was taken.
 
-The model is told nothing else of a Persona: never its email, username, id,
-password, sign-in or security setting, and not its engagement or daily reply
-limit. A Persona's profile travels as data, in a block nothing in it can
-close, and is never taken as an instruction. A batch of suggestions, or a
-discussion, written for a Persona whose profile has changed since is no longer
-used (`docs/architecture/studio-plans.md`).
+A Persona made or edited since has no character texts, and is written as a
+regular with none. The model is told nothing else of a Persona: never its
+email, username, id, password, sign-in or security setting. A Persona's profile
+travels as data, in a block nothing in it can close, and is never taken as an
+instruction. A batch of suggestions, or a discussion, written for a Persona
+whose profile, as the model is told it, has changed since is no longer used
+(`docs/architecture/studio-plans.md`).
 
 ## Spicy
 

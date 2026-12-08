@@ -3,8 +3,11 @@
 use App\Actions\Personas\CreatePersonaAction;
 use App\Actions\Users\GenerateUniqueUsernameAction;
 use App\Data\Personas\PersonaData;
+use App\Enums\PersonaActivity;
+use App\Enums\PersonaCasing;
 use App\Enums\PersonaEmojiFrequency;
-use App\Enums\PersonaEngagement;
+use App\Enums\PersonaTemperament;
+use App\Enums\PersonaTypos;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Exceptions\Auth\CannotGenerateUsernameException;
@@ -28,24 +31,25 @@ function createPersona(User $admin, array $data = []): User
 {
     return app(CreatePersonaAction::class)->handle($admin, new PersonaData(...[
         'displayName' => 'Max Power',
+        'languages' => ['en'],
         ...$data,
     ]));
 }
 
 it('makes an active persona and its profile for an active administrator', function () {
     $admin = User::factory()->admin()->create();
+    [$first, $second] = supportedLocales();
 
     $persona = createPersona($admin, [
         'username' => 'max_power',
         'bio' => 'Dogs, mostly.',
-        'shortDescription' => 'Sarcastic one-liners',
-        'character' => 'Grumpy but kind.',
-        'speechStyle' => 'Short sentences.',
-        'topics' => 'Lazy pets',
-        'neverWritesAbout' => 'Politics',
+        'languages' => [$second, $first],
         'emojiFrequency' => PersonaEmojiFrequency::Occasional,
-        'engagement' => PersonaEngagement::Low,
-        'maxRepliesPerDay' => 7,
+        'favouriteEmoji' => ['🙈', '👀'],
+        'casing' => PersonaCasing::Lower,
+        'typos' => PersonaTypos::Some,
+        'temperament' => PersonaTemperament::Horny,
+        'activity' => PersonaActivity::Regular,
     ])->fresh();
 
     expect($persona)
@@ -56,14 +60,15 @@ it('makes an active persona and its profile for an active administrator', functi
         ->username->toBe('max_power')
         ->bio->toBe('Dogs, mostly.')
         ->and($persona->personaProfile)
-        ->short_description->toBe('Sarcastic one-liners')
-        ->character->toBe('Grumpy but kind.')
-        ->speech_style->toBe('Short sentences.')
-        ->topics->toBe('Lazy pets')
-        ->never_writes_about->toBe('Politics')
+        ->languages->toBe([$second, $first])
         ->emoji_frequency->toBe(PersonaEmojiFrequency::Occasional)
-        ->engagement->toBe(PersonaEngagement::Low)
-        ->max_replies_per_day->toBe(7)
+        ->favourite_emoji->toBe(['🙈', '👀'])
+        ->casing->toBe(PersonaCasing::Lower)
+        ->typos->toBe(PersonaTypos::Some)
+        ->temperament->toBe(PersonaTemperament::Horny)
+        ->activity->toBe(PersonaActivity::Regular)
+        ->short_description->toBeNull()
+        ->character->toBeNull()
         ->created_by_user_id->toBe($admin->id);
 });
 
@@ -88,14 +93,18 @@ it('closes every way in: no password, token, identity or confirmed address, and 
         ->and($first->email)->not->toContain((string) $first->username);
 });
 
-it('gives a new persona a new account\'s trust and starts it replying to nobody', function () {
+it('gives a new persona a new account\'s trust and an unremarkable regular\'s habits', function () {
     $persona = createPersona(User::factory()->admin()->create())->fresh();
 
     expect($persona->trust_level)->toBe(10)
         ->and($persona->personaProfile)
-        ->engagement->toBe(PersonaEngagement::Off)
-        ->max_replies_per_day->toBe(0)
-        ->emoji_frequency->toBe(PersonaEmojiFrequency::None);
+        ->languages->toBe(['en'])
+        ->emoji_frequency->toBe(PersonaEmojiFrequency::None)
+        ->favourite_emoji->toBe([])
+        ->casing->toBe(PersonaCasing::Normal)
+        ->typos->toBe(PersonaTypos::None)
+        ->temperament->toBe(PersonaTemperament::Mixed)
+        ->activity->toBe(PersonaActivity::Occasional);
 });
 
 it('announces nothing: no Registered event, no mail and no session', function () {
@@ -243,27 +252,30 @@ it('holds every field to its limits, whatever reaches it', function (array $data
     'a username with a space' => [['username' => 'max power'], 'username'],
     'a username too long' => [['username' => str_repeat('a', 33)], 'username'],
     'a bio too long' => [['bio' => str_repeat('a', 501)], 'bio'],
-    'a short description too long' => [['shortDescription' => str_repeat('a', 501)], 'shortDescription'],
-    'a character too long' => [['character' => str_repeat('a', 2001)], 'character'],
-    'a speech style too long' => [['speechStyle' => str_repeat('a', 2001)], 'speechStyle'],
-    'topics too long' => [['topics' => str_repeat('a', 2001)], 'topics'],
-    'limits too long' => [['neverWritesAbout' => str_repeat('a', 2001)], 'neverWritesAbout'],
-    'a negative daily limit' => [['maxRepliesPerDay' => -1], 'maxRepliesPerDay'],
-    'a daily limit over 50' => [['maxRepliesPerDay' => 51], 'maxRepliesPerDay'],
+    'no language' => [['languages' => []], 'languages'],
+    'a language the site does not have' => [['languages' => ['xx']], 'languages.0'],
+    'an uppercase language code' => [['languages' => ['EN']], 'languages.0'],
+    'too many languages' => [['languages' => array_slice(supportedLocales(), 0, PersonaProfile::MOST_LANGUAGES + 1)], 'languages'],
+    'a favourite emoji that is a word' => [['favouriteEmoji' => ['lol']], 'favouriteEmoji.0'],
+    'two emoji as one' => [['favouriteEmoji' => ['🙈👀']], 'favouriteEmoji.0'],
+    'too many favourite emoji' => [['favouriteEmoji' => ['🙈', '👀', '🔥', '😏', '💀', '🥵', '😍']], 'favouriteEmoji'],
 ]);
 
-it('stores the texts as typed at their limits, trimmed, and an empty one as none', function () {
+it('stores the texts as typed, trimmed, an empty one as none, and each language and emoji once', function () {
+    [$first, $second] = supportedLocales();
+    $others = array_slice(supportedLocales(), 2, PersonaProfile::MOST_LANGUAGES - 2);
+
     $persona = createPersona(User::factory()->admin()->create(), [
         'displayName' => '  Max   Power ',
         'bio' => '   ',
-        'character' => '  '.str_repeat('c', 2000).'  ',
-        'maxRepliesPerDay' => 50,
+        'languages' => [" {$second} ", $first, $second, ...$others],
+        'favouriteEmoji' => ['🙈', ' 🙈 ', '😮‍💨', '', '👍🏽', '🇬🇧', '❤️'],
     ])->fresh();
 
     expect($persona->display_name)->toBe('Max Power')
         ->and($persona->bio)->toBeNull()
-        ->and($persona->personaProfile->character)->toBe(str_repeat('c', 2000))
-        ->and($persona->personaProfile->max_replies_per_day)->toBe(50);
+        ->and($persona->personaProfile->languages)->toBe([$second, $first, ...$others])
+        ->and($persona->personaProfile->favourite_emoji)->toBe(['🙈', '😮‍💨', '👍🏽', '🇬🇧', '❤️']);
 });
 
 it('logs the persona under its own key, leaving user_id to the signed-in administrator', function () {

@@ -5,6 +5,7 @@ use App\Actions\Personas\UpdatePersonaAction;
 use App\Actions\Profile\AnonymizeUserAccountAction;
 use App\Data\Personas\PersonaData;
 use App\Enums\MediaKind;
+use App\Enums\PersonaCasing;
 use App\Exceptions\Personas\CannotManagePersonaException;
 use App\Jobs\GenerateMediaVariantsJob;
 use App\Models\MediaAsset;
@@ -214,7 +215,7 @@ it('stores nothing for anyone but an active administrator, nor for an account th
 it('refuses a photo chosen before somebody else saved the persona, keeping the avatar and no file', function (Closure $meanwhile) {
     Queue::fake();
     $admin = User::factory()->admin()->create();
-    $persona = PersonaProfile::factory()->for(User::factory()->persona()->state(['display_name' => 'Night Owl']), 'user')->create(['character' => 'Dry'])->user;
+    $persona = PersonaProfile::factory()->for(User::factory()->persona()->state(['display_name' => 'Night Owl']), 'user')->create(['casing' => PersonaCasing::Lower])->user;
     setPersonaAvatar($admin, $persona);
     $persona->refresh()->load('personaProfile');
 
@@ -239,7 +240,7 @@ it('refuses a photo chosen before somebody else saved the persona, keeping the a
 })->with([
     'its profile' => [function (User $persona): void {
         $other = User::factory()->admin()->create();
-        app(UpdatePersonaAction::class)->handle($other, $persona, new PersonaData(displayName: 'Night Owl', username: $persona->username, character: 'Warmer'), PersonaData::of($persona, $persona->personaProfile)->fingerprint());
+        app(UpdatePersonaAction::class)->handle($other, $persona, new PersonaData(displayName: 'Night Owl', username: $persona->username, languages: ['en'], casing: PersonaCasing::Caps), PersonaData::of($persona, $persona->personaProfile)->fingerprint());
     }],
     'its photo' => [fn (User $persona) => setPersonaAvatar(User::factory()->admin()->create(), $persona)],
 ]);

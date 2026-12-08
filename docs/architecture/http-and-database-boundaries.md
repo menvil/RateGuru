@@ -151,8 +151,9 @@ The reviewed boundaries are:
 - `ModerationUsersQuery` for literal LIKE searches over usernames, names and
   email addresses, and for the reports on each listed person's posts and
   comments: a correlated `COUNT` subquery.
-- `PersonasQuery` for literal LIKE searches over Persona usernames, names, short
-  descriptions and characters.
+- `PersonasQuery` for literal LIKE searches over Persona usernames and names;
+  the languages a Persona writes in are matched with `whereJsonContains`, which
+  every engine supports, never raw SQL.
 - `RatingVoteCountsQuery` for grouped rating counts.
 - `RetentionQuery` for Analytics → Retention, which follows new accounts in
   weekly cohorts: per source and game, conditional sums of the confirmed

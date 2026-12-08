@@ -4,9 +4,9 @@ namespace App\Queries\Personas;
 
 use App\Contracts\Persistence\RawSqlPersistenceBoundary;
 use App\Contracts\Persistence\StablePaginationBoundary;
-use App\Enums\PersonaEngagement;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
+use App\Models\PersonaProfile;
 use App\Models\User;
 use App\Support\Database\LikePattern;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -14,11 +14,11 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
- * Content Studio's Personas, as its list reads them: every account with the
+ * The Personas Content Studio runs, as their list reads them: every account with the
  * Persona role that is not deleted, newest first, narrowed by its status and
- * its engagement and searched over its username, its names, its short
- * description and its character. A Persona without a profile yet reads as one
- * whose engagement is Off, which is what its first save would give it.
+ * by a language it writes in, and searched over its username, its names and
+ * the codes of its languages (`ru` finds every Persona that writes Russian).
+ * A Persona without a profile yet writes in no language until its first save.
  */
 final class PersonasQuery implements RawSqlPersistenceBoundary, StablePaginationBoundary
 {
@@ -27,15 +27,21 @@ final class PersonasQuery implements RawSqlPersistenceBoundary, StablePagination
     /** The statuses a Persona can be listed by: every living one. */
     public const STATUSES = [UserStatus::Active, UserStatus::Limited, UserStatus::Banned, UserStatus::Shadowbanned];
 
+    /** What a language code looks like, as the site's locales name them. */
+    private const LANGUAGE_CODE = '/\A[a-z]{2,3}\z/';
+
     /**
-     * A page of Personas, each with its profile and its avatar.
+     * A page of Personas, each with its profile, its avatar, and what it has
+     * done on the site: its posts and comments, and the votes it cast on
+     * each.
      *
      * @return LengthAwarePaginator<int, User>
      */
-    public function paginate(string $search, ?UserStatus $status, ?PersonaEngagement $engagement, int $page): LengthAwarePaginator
+    public function paginate(string $search, ?UserStatus $status, ?string $language, int $page): LengthAwarePaginator
     {
-        return $this->narrowed($search, $status, $engagement)
+        return $this->narrowed($search, $status, $language)
             ->with(['personaProfile', 'avatarAsset.variants'])
+            ->withCount(['posts', 'comments', 'postVotes', 'commentVotes'])
             // Personas made at the same moment keep their place across pages.
             ->orderByDesc('users.created_at')
             ->orderByDesc('users.id')
@@ -169,22 +175,50 @@ final class PersonasQuery implements RawSqlPersistenceBoundary, StablePagination
         return $this->personas()->whereKey($id)->first();
     }
 
+    /** How many Personas there are, whatever their status: what the Users area's Personas tab counts. */
+    public function count(): int
+    {
+        return $this->personas()->count();
+    }
+
     /**
-     * The figures the list's header shows: every Persona, the active ones,
-     * the ones under a sanction, and the ones that would reply on their own.
+     * The figures the list's header shows besides the languages covered:
+     * every Persona, and the ones seen on the site since today began.
      *
-     * @return array{total: int, active: int, restricted: int, replying: int}
+     * @return array{total: int, activeToday: int}
      */
     public function stats(): array
     {
         return [
             'total' => $this->personas()->count(),
-            'active' => $this->personas()->where('users.status', UserStatus::Active)->count(),
-            'restricted' => $this->personas()->whereIn('users.status', [UserStatus::Limited, UserStatus::Banned, UserStatus::Shadowbanned])->count(),
-            'replying' => $this->personas()
-                ->whereHas('personaProfile', fn (Builder $profile) => $profile->where('engagement', '!=', PersonaEngagement::Off))
-                ->count(),
+            'activeToday' => $this->personas()->where('users.last_seen_at', '>=', now()->startOfDay())->count(),
         ];
+    }
+
+    /**
+     * How many Personas write in each language, a Persona counted in each of
+     * its own: only the languages some Persona writes in, in the order the
+     * site lists its languages (config/locales.php), any other code after.
+     *
+     * @return array<string, int>
+     */
+    public function languages(): array
+    {
+        $counts = [];
+
+        PersonaProfile::query()
+            ->whereIn('persona_profiles.user_id', $this->personas()->select('users.id'))
+            ->pluck('languages')
+            ->each(function (mixed $languages) use (&$counts): void {
+                foreach (array_unique(array_filter((array) $languages, is_string(...))) as $code) {
+                    $counts[$code] = ($counts[$code] ?? 0) + 1;
+                }
+            });
+
+        $order = array_flip(array_map(strval(...), array_keys((array) config('locales.supported'))));
+        uksort($counts, fn (string $a, string $b): int => [$order[$a] ?? PHP_INT_MAX, $a] <=> [$order[$b] ?? PHP_INT_MAX, $b]);
+
+        return $counts;
     }
 
     /** @return Builder<User> */
@@ -196,7 +230,7 @@ final class PersonasQuery implements RawSqlPersistenceBoundary, StablePagination
     }
 
     /** @return Builder<User> */
-    private function narrowed(string $search, ?UserStatus $status, ?PersonaEngagement $engagement): Builder
+    private function narrowed(string $search, ?UserStatus $status, ?string $language): Builder
     {
         $query = $this->personas();
         $search = trim($search);
@@ -205,24 +239,21 @@ final class PersonasQuery implements RawSqlPersistenceBoundary, StablePagination
             $query->where('users.status', $status);
         }
 
-        if ($engagement === PersonaEngagement::Off) {
-            $query->where(fn (Builder $off) => $off
-                ->whereDoesntHave('personaProfile')
-                ->orWhereHas('personaProfile', fn (Builder $profile) => $profile->where('engagement', PersonaEngagement::Off)));
-        } elseif ($engagement !== null) {
-            $query->whereHas('personaProfile', fn (Builder $profile) => $profile->where('engagement', $engagement));
+        if ($language !== null) {
+            $query->whereHas('personaProfile', fn (Builder $profile) => $profile->whereJsonContains('persona_profiles.languages', $language));
         }
 
         if ($search !== '') {
-            $pattern = LikePattern::containing(ltrim($search, '@'));
+            $term = ltrim($search, '@');
+            $pattern = LikePattern::containing($term);
+            $code = mb_strtolower($term);
 
             $query->where(fn (Builder $matching) => $matching
                 ->whereRaw("LOWER(users.username) LIKE LOWER(?) ESCAPE '!'", [$pattern])
                 ->orWhereRaw("LOWER(users.name) LIKE LOWER(?) ESCAPE '!'", [$pattern])
                 ->orWhereRaw("LOWER(users.display_name) LIKE LOWER(?) ESCAPE '!'", [$pattern])
-                ->orWhereHas('personaProfile', fn (Builder $profile) => $profile
-                    ->whereRaw("LOWER(persona_profiles.short_description) LIKE LOWER(?) ESCAPE '!'", [$pattern])
-                    ->orWhereRaw("LOWER(persona_profiles.character) LIKE LOWER(?) ESCAPE '!'", [$pattern])));
+                ->when(preg_match(self::LANGUAGE_CODE, $code) === 1, fn (Builder $languages) => $languages
+                    ->orWhereHas('personaProfile', fn (Builder $profile) => $profile->whereJsonContains('persona_profiles.languages', $code))));
         }
 
         return $query;

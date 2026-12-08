@@ -77,3 +77,21 @@ it('keeps accounts made at the same moment in their place across pages', functio
     expect(array_intersect($first, $second))->toBe([])
         ->and([...$first, ...$second])->toBe($expected);
 });
+
+it('lists and counts members only: a persona is in no tab, count, search or suspicious list', function () {
+    $member = User::factory()->create(['username' => 'owl_member', 'trust_level' => 0]);
+    User::factory()->persona()->create(['username' => 'owl_persona', 'trust_level' => 10]);
+    User::factory()->persona()->create(['status' => UserStatus::Limited]);
+    User::factory()->persona()->shadowbanned()->create();
+    Post::factory()->published()->for(User::factory()->persona()->create())->create(['reports_count' => 3]);
+    User::factory()->persona()->create(['status' => UserStatus::Deleted]);
+    $query = app(ModerationUsersQuery::class);
+
+    expect(moderationUsersPage())->toBe([$member->id])
+        ->and(moderationUsersPage(search: 'owl'))->toBe([$member->id])
+        ->and(moderationUsersPage(role: UserRole::Persona))->toBe([])
+        ->and(moderationUsersPage(suspicious: true))->toBe([])
+        ->and($query->counts())->toBe(['all' => 1, 'active' => 1, 'limited' => 0, 'banned' => 0, 'shadowbanned' => 0, 'deleted' => 0, 'trusted' => 0])
+        ->and($query->restricted())->toBe(0)
+        ->and($query->suspicious())->toBe(0);
+});

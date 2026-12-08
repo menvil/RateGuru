@@ -1,6 +1,7 @@
 <?php
 
-use App\Enums\PersonaEngagement;
+use App\Enums\PersonaTemperament;
+use App\Enums\PersonaTypos;
 use App\Enums\UserRole;
 use App\Models\PersonaProfile;
 use App\Models\User;
@@ -8,7 +9,7 @@ use App\Models\User;
 use function Pest\Laravel\actingAs;
 
 /**
- * Content Studio's Personas in a real browser: the list, and the editor in
+ * The Personas in a real browser: the list, and the editor in
  * the drawer over it, at each width; creating a persona from the top bar; the
  * drawer's unsaved count, Cancel and Save.
  *
@@ -25,7 +26,7 @@ beforeEach(function () {
 
     $this->persona = PersonaProfile::factory()
         ->for(User::factory()->persona()->state(['username' => 'night_owl', 'name' => 'Night Owl', 'display_name' => 'Night Owl']), 'user')
-        ->create(['short_description' => 'Insomniac with opinions about cats and the people who keep them', 'character' => 'Dry and patient'])
+        ->create(['languages' => ['en'], 'typos' => PersonaTypos::None])
         ->user;
 });
 
@@ -46,7 +47,7 @@ it('draws the list in Admin v2 at every width, the table scrolling inside its ca
         })()
     JS))->toBe([
         'headings' => ['Personas'],
-        'columns' => ['Persona', 'Character', 'Status', 'Engagement', 'Max a day', 'Actions'],
+        'columns' => ['Persona', 'Languages', 'Status', 'Posts', 'Comments', 'Votes', 'Last active', 'Actions'],
         'scrollsWhenNarrower' => true,
         'overflow' => false,
     ]);
@@ -75,7 +76,7 @@ it('draws the editor in the drawer over the list at every width, never wider tha
         })()
     JS))->toBe([
         'title' => 'Edit Night Owl',
-        'sections' => ['Profile', 'Character', 'Activity', 'Account'],
+        'sections' => ['Profile', 'Languages', 'Habits', 'Account'],
         'width' => true,
         'atTheRight' => true,
         'fieldsFit' => true,
@@ -92,7 +93,8 @@ it('creates a persona in the drawer from the top bar, its username made from its
     waitForScript($page, 'location.search', '?persona=new');
 
     $page->type('#rg-admin-persona-display-name', 'Grumpy Max');
-    $page->type('#rg-admin-persona-character', 'Complains, then helps.');
+    // Temperament: Horny, the last of three.
+    $page->click('.rg-admin-persona__segmented[aria-label="Temperament"] [role="radio"]:last-child');
     $page->click('#rg-admin-persona-editor .rg-admin-drawer__footer .rg-admin-button--primary');
 
     $persona = null;
@@ -107,7 +109,8 @@ it('creates a persona in the drawer from the top bar, its username made from its
 
     expect($page->script('location.pathname + location.search'))->toBe('/admin/personas')
         ->and($persona->role)->toBe(UserRole::Persona)
-        ->and($persona->personaProfile->character)->toBe('Complains, then helps.');
+        ->and($persona->personaProfile->languages)->toBe(['en'])
+        ->and($persona->personaProfile->temperament)->toBe(PersonaTemperament::Horny);
 });
 
 it('leaves a click with a modifier key on an editor link to the browser, to open it in a new tab', function () {
@@ -133,23 +136,24 @@ it('counts the unsaved changes in the drawer, keeps nothing on Cancel, and saves
     waitForScript($page, "document.querySelector('#rg-admin-persona-editor .rg-admin-drawer__title')?.textContent.trim()", 'Edit Night Owl', 10.0);
     waitForScript($page, "document.querySelector('#rg-admin-persona-editor .rg-admin-drawer__footer .rg-admin-button--primary').disabled");
 
-    $page->type('#rg-admin-persona-character', 'Warmer now');
+    // Typos: Many, the last of three.
+    $page->click('.rg-admin-persona__segmented[aria-label="Typos"] [role="radio"]:last-child');
     waitForScript($page, "document.querySelector('.rg-admin-editor-drawer__unsaved')?.textContent.trim()", '1 unsaved change');
 
     // Cancel: closed, nothing kept.
     $page->click('#rg-admin-persona-editor .rg-admin-drawer__footer .rg-admin-button--secondary');
     waitForScript($page, "document.getElementById('rg-admin-persona-editor') === null");
-    expect($this->persona->fresh()->personaProfile->character)->toBe('Dry and patient');
+    expect($this->persona->fresh()->personaProfile->typos)->toBe(PersonaTypos::None);
 
     $page->click("#rg-admin-persona-{$this->persona->id} .rg-admin-table__name");
-    waitForScript($page, "document.getElementById('rg-admin-persona-character')?.value", 'Dry and patient');
+    waitForScript($page, "document.querySelector('.rg-admin-persona__segmented[aria-label=\"Typos\"] [aria-checked=\"true\"]')?.textContent.trim()", 'None');
 
-    // Engagement: High, the last of four.
-    $page->click('.rg-admin-persona__segmented[aria-label="Engagement"] [role="radio"]:last-child');
+    // Temperament: Horny, the last of three.
+    $page->click('.rg-admin-persona__segmented[aria-label="Temperament"] [role="radio"]:last-child');
     waitForScript($page, "document.querySelector('.rg-admin-editor-drawer__unsaved')?.textContent.trim()", '1 unsaved change');
     $page->click('#rg-admin-persona-editor .rg-admin-drawer__footer .rg-admin-button--primary');
     waitForScript($page, "[...document.querySelectorAll('.rg-admin-toast .rg-admin-toast__text')].at(-1)?.textContent.trim() ?? ''", 'Changes to Night Owl saved');
     waitForScript($page, "document.getElementById('rg-admin-persona-editor') === null");
 
-    expect($this->persona->fresh()->personaProfile->engagement)->toBe(PersonaEngagement::High);
+    expect($this->persona->fresh()->personaProfile->temperament)->toBe(PersonaTemperament::Horny);
 });

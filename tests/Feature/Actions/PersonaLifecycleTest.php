@@ -5,6 +5,7 @@ use App\Actions\Personas\UpdatePersonaAction;
 use App\Actions\Profile\AnonymizeUserAccountAction;
 use App\Data\Personas\PersonaData;
 use App\Enums\CommentStatus;
+use App\Enums\PersonaTemperament;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Exceptions\Personas\CannotManagePersonaException;
@@ -31,7 +32,7 @@ function describedPersona(): User
 {
     return PersonaProfile::factory()
         ->for(User::factory()->persona()->state(['display_name' => 'Max', 'bio' => 'Dogs, mostly.']), 'user')
-        ->create(['character' => 'Grumpy but kind.', 'never_writes_about' => 'Politics'])
+        ->create(['languages' => array_slice(supportedLocales(), 0, 2), 'temperament' => PersonaTemperament::Horny, 'character' => 'Grumpy but kind.'])
         ->user;
 }
 
@@ -88,7 +89,7 @@ it('writes nothing back into a persona deleted while its editor was open', funct
     expect(fn () => app(UpdatePersonaAction::class)->handle(
         User::factory()->admin()->create(),
         $persona,
-        new PersonaData(...[...get_object_vars($drawn), 'character' => 'Back from the dead']),
+        new PersonaData(...[...get_object_vars($drawn), 'bio' => 'Back from the dead']),
         $drawn->fingerprint(),
     ))->toThrow(fn (CannotManagePersonaException $exception) => expect($exception->isGone())->toBeTrue());
 
@@ -103,7 +104,7 @@ it('leaves nothing of a save that landed just before the deletion', function () 
     app(UpdatePersonaAction::class)->handle(
         User::factory()->admin()->create(),
         $persona,
-        new PersonaData(...[...get_object_vars($drawn), 'character' => 'Saved first']),
+        new PersonaData(...[...get_object_vars($drawn), 'bio' => 'Saved first']),
         $drawn->fingerprint(),
     );
     app(AnonymizeUserAccountAction::class)->execute(User::query()->findOrFail($persona->id));

@@ -1,7 +1,10 @@
 <?php
 
+use App\Enums\PersonaActivity;
+use App\Enums\PersonaCasing;
 use App\Enums\PersonaEmojiFrequency;
-use App\Enums\PersonaEngagement;
+use App\Enums\PersonaTemperament;
+use App\Enums\PersonaTypos;
 use App\Enums\UserRole;
 use App\Models\PersonaProfile;
 use App\Models\User;
@@ -10,9 +13,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * What Content Studio keeps about a Persona: one row per account, closed sets
- * the database itself holds to, defaults that reply to nobody, and nothing of
- * it ever serialized with the account.
+ * What Content Studio keeps about a Persona: one row per account, the
+ * languages it writes in and its habits, closed sets the database itself
+ * holds to, and nothing of it ever serialized with the account.
  */
 it('belongs to one account, and an account has at most one', function () {
     $profile = PersonaProfile::factory()->create();
@@ -32,19 +35,43 @@ it('does not make an account a persona by being there', function () {
         ->and($member->fresh()->isPersona())->toBeFalse();
 });
 
-it('replies to nobody by default', function () {
+it('starts a new profile with the habits of an unremarkable regular', function () {
     $persona = User::factory()->persona()->create();
     DB::table('persona_profiles')->insert(['user_id' => $persona->id, 'created_at' => now(), 'updated_at' => now()]);
 
     expect(PersonaProfile::query()->where('user_id', $persona->id)->firstOrFail())
-        ->engagement->toBe(PersonaEngagement::Off)
-        ->max_replies_per_day->toBe(0)
         ->emoji_frequency->toBe(PersonaEmojiFrequency::None)
+        ->casing->toBe(PersonaCasing::Normal)
+        ->typos->toBe(PersonaTypos::None)
+        ->temperament->toBe(PersonaTemperament::Mixed)
+        ->activity->toBe(PersonaActivity::Occasional)
+        ->languages->toBeNull()
+        ->favourite_emoji->toBeNull()
         ->short_description->toBeNull()
         ->character->toBeNull()
         ->and(new PersonaProfile)
-        ->engagement->toBe(PersonaEngagement::Off)
-        ->max_replies_per_day->toBe(0);
+        ->casing->toBe(PersonaCasing::Normal)
+        ->temperament->toBe(PersonaTemperament::Mixed)
+        ->activity->toBe(PersonaActivity::Occasional);
+});
+
+it('keeps its languages in order and its favourite emoji as given', function () {
+    [$first, $second] = supportedLocales();
+    $profile = PersonaProfile::factory()->create(['languages' => [$second, $first], 'favourite_emoji' => ['🙈', '😮‍💨']]);
+
+    expect($profile->fresh())
+        ->languages->toBe([$second, $first])
+        ->favourite_emoji->toBe(['🙈', '😮‍💨'])
+        ->and($profile->fresh()->languageCodes())->toBe([$second, $first]);
+});
+
+it('tells a persona apart by its languages and temperament', function () {
+    [$first, $second] = supportedLocales();
+    $profile = PersonaProfile::factory()->create(['languages' => [$second, $first], 'temperament' => PersonaTemperament::Horny]);
+
+    expect(PersonaProfile::summaryOf($profile))->toBe("{$second}, {$first} · Horny")
+        ->and(PersonaProfile::summaryOf(new PersonaProfile))->toBe('Mixed')
+        ->and(PersonaProfile::summaryOf(null))->toBe('');
 });
 
 it('lets the database itself refuse a level outside the closed sets', function (string $column, string $value) {
@@ -57,8 +84,11 @@ it('lets the database itself refuse a level outside the closed sets', function (
         'updated_at' => now(),
     ]))->toThrow(QueryException::class);
 })->with([
-    'an engagement level' => ['engagement', 'always'],
     'an emoji frequency' => ['emoji_frequency', 'constant'],
+    'a casing' => ['casing', 'Lower'],
+    'typos' => ['typos', 'few'],
+    'a temperament' => ['temperament', 'shy'],
+    'an activity' => ['activity', 'daily'],
 ]);
 
 it('remembers its creator through an edit of the creator, and lets go only if the row itself goes', function () {
@@ -81,11 +111,14 @@ it('serializes none of its instructions with the account', function () {
         'speech_style' => 'SECRET-STYLE',
         'topics' => 'SECRET-TOPICS',
         'never_writes_about' => 'SECRET-LIMITS',
+        'languages' => ['zh'],
+        'favourite_emoji' => ['🦘'],
+        'temperament' => PersonaTemperament::Horny,
     ])->user->load('personaProfile');
 
     $json = $persona->toJson().json_encode($persona->personaProfile->toArray());
 
-    foreach (['SECRET-SHORT', 'SECRET-CHARACTER', 'SECRET-STYLE', 'SECRET-TOPICS', 'SECRET-LIMITS', 'engagement', 'max_replies_per_day', 'emoji_frequency', 'created_by_user_id'] as $internal) {
+    foreach (['SECRET-SHORT', 'SECRET-CHARACTER', 'SECRET-STYLE', 'SECRET-TOPICS', 'SECRET-LIMITS', 'languages', 'zh', 'favourite_emoji', '\\ud83e\\udd98', 'horny', 'casing', 'typos', 'temperament', 'emoji_frequency', 'created_by_user_id'] as $internal) {
         expect($json)->not->toContain($internal);
     }
 });
@@ -93,6 +126,7 @@ it('serializes none of its instructions with the account', function () {
 it('has the columns its contract names, with no geography, addresses or schedule', function () {
     expect(Schema::getColumnListing('persona_profiles'))->toEqualCanonicalizing([
         'id', 'user_id', 'short_description', 'character', 'speech_style', 'topics', 'never_writes_about',
-        'emoji_frequency', 'engagement', 'max_replies_per_day', 'created_by_user_id', 'created_at', 'updated_at',
+        'languages', 'emoji_frequency', 'favourite_emoji', 'casing', 'typos', 'temperament', 'activity',
+        'created_by_user_id', 'created_at', 'updated_at',
     ]);
 });

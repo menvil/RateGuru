@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Studio\RequestStudioPostTextGenerationAction;
+use App\Enums\PersonaTemperament;
 use App\Enums\StudioPlanStatus;
 use App\Enums\StudioPostTextGenerationError;
 use App\Enums\StudioPostTextGenerationStatus;
@@ -428,10 +429,11 @@ it('offers Spicy among the tones, never chosen first', function () {
 });
 
 it('says whose voice the texts are written in: the saved author’s, or the site’s own', function () {
-    $author = studioPersonaWithProfile(['short_description' => 'A dry-witted observer of the obvious.'], ['display_name' => 'Deadpan Dora']);
+    $author = studioPersonaWithProfile(['short_description' => 'A dry-witted observer of the obvious.', 'languages' => ['de', config('locales.default')], 'temperament' => PersonaTemperament::Reserved], ['display_name' => 'Deadpan Dora']);
 
     suggestionsCard(studioPlanWithFinishedAnalysis(['author_user_id' => $author->id]))
-        ->assertSeeInOrder(['Author’s voice', 'Deadpan Dora — A dry-witted observer of the obvious.'])
+        ->assertSeeInOrder(['Author’s voice', 'Deadpan Dora — de, '.config('locales.default').' · Reserved'])
+        ->assertDontSee('A dry-witted observer of the obvious.')
         ->assertSet('savedAuthorId', (string) $author->id)
         ->assertSee('Another author is chosen: generating saves the draft first, so the texts are written in the new author’s voice.')
         ->assertSeeHtml('x-on:click="ask()"');

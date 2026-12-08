@@ -44,9 +44,8 @@ use Throwable;
  * its photo analysis, then its generations on their way. On the locked rows
  * everything is asked again: the administrator may still manage plans; every
  * Persona is still one and not deleted — a Limited, Shadowbanned or Banned
- * one may take part in a draft, as in a discussion saved by hand, and its
- * engagement and daily reply limit, which govern replies of its own, play no
- * part; the part is still in the plan's discussion at the level asked; and
+ * one may take part in a draft, as in a discussion saved by hand; the part is
+ * still in the plan's discussion at the level asked; and
  * the post has a finished analysis of its photo and a final title to write
  * from (StudioDiscussionContext). What it is written from is kept as hashes,
  * so a proposal is used only while the plan still has the same; a whole one

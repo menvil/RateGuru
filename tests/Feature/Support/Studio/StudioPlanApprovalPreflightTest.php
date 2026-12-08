@@ -91,11 +91,11 @@ it('wants an author who is an active Persona able to publish', function (Closure
     'a shadowbanned persona' => [fn () => User::factory()->persona()->create(['status' => UserStatus::Shadowbanned]), 'author_restricted'],
 ]);
 
-it('lets a Persona whose replies are switched off publish what an administrator approves', function () {
+it('lets a Persona publish what an administrator approves whatever its languages and habits', function () {
     $plan = approvableStudioPlan();
-    PersonaProfile::factory()->create(['user_id' => $plan->author_user_id]);
+    PersonaProfile::factory()->create(['user_id' => $plan->author_user_id, 'languages' => ['ja'], 'temperament' => 'reserved', 'activity' => 'occasional']);
 
-    expect($plan->author->personaProfile->engagement->value)->toBe('off')
+    expect($plan->author->personaProfile->languages)->toBe(['ja'])
         ->and(approvalProblemsOf($plan))->toBe([]);
 });
 
