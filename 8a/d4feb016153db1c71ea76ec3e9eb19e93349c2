@@ -1,0 +1,39 @@
+resources/css/filament/admin/components.css
+  s_7f3b20ddfe5511::t_930427f16c8f50 6390-6429
+app/Filament/Support/UsersAreaTabs.php
+  s_7f3b20ddfe5511::t_aa4db73b0814a4 1-66
+database/migrations/2026_12_08_100000_add_languages_and_habits_to_persona_profiles_table.php
+  s_7f3b20ddfe5511::t_5d5dd2f1bffb37 86-88
+  s_7f3b20ddfe5511::t_285599c27bf557 1-85,89-139
+app/Filament/Resources/Personas/Concerns/EditsPersona.php
+  s_7f3b20ddfe5511::t_240388f1bc8f16 7-8,10-11,20,28-31,35-37,47-52,54-55,57,59-60,62,64,66,68,85-105,108-110,118-149,156-157,159-163,168-170,178-179,191,193-197,203,214-229,240-243,281-283,292-294,299-300,305-306,330-379
+tests/Feature/Database/PersonaLanguagesAndHabitsMigrationTest.php
+  s_7f3b20ddfe5511::t_62a742b4ff6d4e 1-110,112
+tests/Feature/Personas/PersonaSetFilesTest.php
+  s_7f3b20ddfe5511::t_a3c4c878f80a46 4-5,7-8,12-15,18,23,26,28-29,32,34-38,40,43-45,47-48,52-53,56-60,65-70,75-80,82,84-85,87,89-90,92-93,95-101,104,108-112,114
+app/Models/PersonaProfile.php
+  s_7f3b20ddfe5511::t_509c40690b178c 120-122,125-126
+  s_7f3b20ddfe5511::t_7224b5ea60b8e0 5-6,8-9,18-27,38-39,41-44,46-47,53-54,56-57,60,66-69,76-77,79-82,102-119,123-124,127
+database/factories/PersonaProfileFactory.php
+  s_7f3b20ddfe5511::t_6fe0430949c3d3 5-6,8-9,21-26,34,36-40
+app/Data/Personas/PersonaData.php
+  s_7f3b20ddfe5511::t_271cf3edf5fddd 5-6,8-9,16-19,25-28,33,35-39,54,56-60,66-67,75,77-81,88,96,98-102,134,139,141-145,162-201
+app/Actions/Studio/RequestStudioDiscussionGenerationAction.php
+  s_7f3b20ddfe5511::t_787cdd393f6bdc 47-48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "8ad4feb016153db1c71ea76ec3e9eb19e93349c2",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
