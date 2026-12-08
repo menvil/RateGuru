@@ -1843,9 +1843,12 @@ select:disabled {
         text-wrap: balance;
     }
 
-    /* A name that changes for a moment (Copy link, then Link copied) keeps the width of the wider one, so the row stays still. */
-    .rg-game__share-name[data-other]::after {
-        content: attr(data-other);
+    /*
+     * A name that changes for a moment (Copy link, then Link copied) holds both names' words, unseen, under the one shown:
+     * its way is as wide whichever name it shows, so the row stays still.
+     */
+    .rg-game__share-name[data-names]::after {
+        content: attr(data-names);
         display: block;
         height: 0;
         overflow: hidden;

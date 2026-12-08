@@ -246,6 +246,38 @@ it('counts a copied link only once the clipboard took it, and offers the link to
     $page->assertNoJavaScriptErrors();
 });
 
+it('keeps every share way’s name whole on a phone, in Russian’s long names, the copy button as wide once it says copied', function (int $width) {
+    buttonPacedGame($this->draft);
+    liveGame($this->draft);
+    $page = visitGame($this->draft['game']->slug, $width, 'ru');
+
+    $page->click('[data-testid="game-start"]');
+    waitForScript($page, "!! document.querySelector('[data-testid=\"game-option-0\"]')", true, 10.0);
+    pickInGame($page, 0);
+    nextInGame($page, "document.querySelector('[data-testid=\"game-step-game\"]')?.dataset.round === '1'");
+    pickInGame($page, 0);
+    nextInGame($page, "!! document.querySelector('[data-testid=\"game-share-copy\"]')");
+
+    // A name wider than its way would be cut: none is, the two-word ones on two lines.
+    $cut = "[...document.querySelectorAll('[data-testid=\"game-share\"] .rg-game__share-name')].filter(name => name.offsetParent && name.scrollWidth > name.clientWidth + 1).map(name => name.textContent.trim())";
+    $copyName = "document.querySelector('[data-testid=\"game-share-copy\"] .rg-game__share-name').textContent.trim()";
+    $copyWidth = "document.querySelector('[data-testid=\"game-share-copy\"]').getBoundingClientRect().width";
+
+    expect($page->script($copyName))->toBe('Скопировать ссылку')
+        ->and($page->script($cut))->toBe([])
+        ->and($page->script('document.documentElement.scrollWidth > window.innerWidth'))->toBeFalse();
+
+    $before = $page->script($copyWidth);
+    $page->script('(() => { navigator.clipboard.writeText = () => Promise.resolve() })()');
+    $page->click('[data-testid="game-share-copy"]');
+    waitForScript($page, $copyName, 'Ссылка скопирована', 10.0);
+
+    // The copy button keeps the width of the wider of its two names, so the row doesn't shift.
+    expect($page->script($copyWidth))->toBe($before)
+        ->and($page->script($cut))->toBe([]);
+    $page->assertNoJavaScriptErrors();
+})->with([390, 360]);
+
 it('opens the site’s log-in dialog from the result instead', function () {
     buttonPacedGame($this->draft);
     liveGame($this->draft);
