@@ -1,0 +1,23 @@
+resources/css/app.css
+  s_b888557d4d545d::t_fcee23af024ef3 1850
+  s_b888557d4d545d::t_80fb9f962ef715 1853
+  s_b888557d4d545d::t_29d6137b192edb 1846-1847
+  s_b888557d4d545d::t_ec3379378d32c9 1777,1782,1788-1796
+  s_b888557d4d545d::t_e928859a5a89c5 1778-1781,1785
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "663800598f93941e665e1838dd3762177805ba9c",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": null
+    }
+  }
+}
