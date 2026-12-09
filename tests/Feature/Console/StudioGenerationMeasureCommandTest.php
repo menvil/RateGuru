@@ -101,6 +101,8 @@ it('asks for the plans by id or the latest ones, and for counts and moods it can
 
 it('writes each plan\'s post and thread, prints them with the totals and the model names, and writes nothing to the database', function () {
     measuredOpenAi();
+    // No rates for the model that answered: its cost is said to be unknown, never guessed at.
+    config(['content_studio.pricing' => []]);
     [$first, $second] = [studioPlanWithStoredPhoto(['language' => 'en']), studioPlanWithStoredPhoto(['language' => 'en'])];
     $rows = fn (): array => collect(['studio_plans', 'studio_plan_image_analyses', 'studio_plan_text_generations', 'studio_plan_discussion_generations', 'studio_plan_discussion_nodes', 'studio_plan_votes', 'studio_plan_actions', 'posts', 'comments'])
         ->mapWithKeys(fn (string $table): array => [$table => DB::table($table)->count()])->all();
