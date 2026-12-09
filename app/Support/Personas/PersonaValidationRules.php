@@ -11,6 +11,7 @@ use App\Enums\PersonaTypos;
 use App\Models\PersonaProfile;
 use App\Models\User;
 use App\Support\Profile\ProfileValidationRules;
+use Closure;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -35,16 +36,6 @@ final class PersonaValidationRules
 
     /** The longest username, in characters. */
     public const USERNAME_LIMIT = 32;
-
-    /**
-     * One emoji, a single character as the eye reads it (a grapheme
-     * cluster): a keycap (1️⃣, #️⃣), a flag (two regional indicators), or a
-     * pictograph shown as an emoji by default (🙈) or asked to be one with
-     * U+FE0F or a skin tone (❤️, 👍🏽) — and whatever joins it into one (😮‍💨).
-     * A symbol that reads as text unless asked otherwise (©, ™, ✔), a digit,
-     * a letter or a space is none.
-     */
-    public const EMOJI_PATTERN = '/\A(?=\X\z)(?:[0-9#*]\x{FE0F}?\x{20E3}|\p{Regional_Indicator}{2}|(?!\p{Regional_Indicator})(?:\p{Emoji_Presentation}|\p{Extended_Pictographic}(?:\x{FE0F}|\p{Emoji_Modifier}))[^\p{L}\p{N}\p{Z}\p{Cc}]*)\z/u';
 
     /**
      * @param  User|null  $persona  the Persona being edited, or null for a new one — which may leave its username to be made from its display name
@@ -72,7 +63,7 @@ final class PersonaValidationRules
             'languages.*' => ['required', 'string', 'distinct', Rule::in(self::languageCodes())],
             'emojiFrequency' => ['required', Rule::enum(PersonaEmojiFrequency::class)],
             'favouriteEmoji' => ['present', 'array', 'list', 'max:'.PersonaProfile::MOST_FAVOURITE_EMOJI],
-            'favouriteEmoji.*' => ['required', 'string', 'distinct', 'regex:'.self::EMOJI_PATTERN],
+            'favouriteEmoji.*' => ['required', 'string', 'distinct', self::oneEmoji(...)],
             'casing' => ['required', Rule::enum(PersonaCasing::class)],
             'typos' => ['required', Rule::enum(PersonaTypos::class)],
             'temperament' => ['required', Rule::enum(PersonaTemperament::class)],
@@ -130,6 +121,14 @@ final class PersonaValidationRules
             'temperament.*' => 'Choose its temperament.',
             'activity.*' => 'Choose how often it turns up.',
         ];
+    }
+
+    /** Each favourite emoji is one emoji (OneEmoji), said as the other favourite-emoji messages are. */
+    private static function oneEmoji(string $attribute, mixed $value, Closure $fail): void
+    {
+        if (! OneEmoji::is($value)) {
+            $fail('Enter emoji only, with a space between them.');
+        }
     }
 
     /**
