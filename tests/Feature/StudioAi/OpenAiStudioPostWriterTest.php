@@ -28,9 +28,10 @@ use Illuminate\Support\Facades\Storage;
  * The post's one request with its photo, against OpenAI's Responses API,
  * every request faked: the agreed instructions with the site's name, its
  * profile and the post's language filled in — the adults' sentence and the
- * site's register only once verified adults are confirmed, the two Always
- * lines whatever — the slots as data, the photo inline, a strict schema; and
- * every failure a fixed reason with the call's safe metadata.
+ * site's register for a photo of verified adults, as Content Studio's own
+ * always are, the two Always lines whatever — the slots as data, the photo
+ * inline, a strict schema; and every failure a fixed reason with the call's
+ * safe metadata.
  */
 beforeEach(function () {
     Storage::fake('public');
@@ -122,13 +123,16 @@ it('asks for the analysis with what a visitor notices, and one text for each slo
         ->and($clip['properties']['viewer_notes']['properties']['motion'])->toBe(['type' => 'string']);
 });
 
-it('sends the agreed instructions with the site, its profile and the post\'s language — the adults\' sentence, the register and adult forums only once confirmed, nothing sexual until then', function (bool $adults) {
+it('sends the agreed instructions with the site, its profile and the post\'s language — the adults\' sentence, the register and adult forums for verified adults, nothing sexual otherwise, the two closing lines whatever', function (?bool $confirmed, bool $adults) {
     ProjectSettings::factory()->create(['site_name' => 'Tits Guru', 'content_studio_profile' => '{site} is an adult photo-rating site.']);
     $this->plan->forceFill(['language' => 'ru'])->save();
-    confirmStudioVerifiedAdults($adults);
     Http::fake(['api.openai.com/*' => Http::response(studioImageDescriptionBody())]);
+    $brief = postBrief($this->plan);
 
-    app(StudioPostWriter::class)->write(postBrief($this->plan));
+    // A Studio plan's own brief, or one written with the answer an administrator gave about a member's post.
+    app(StudioPostWriter::class)->write($confirmed === null ? $brief : new StudioPostBrief(
+        $brief->media, StudioProjectProfile::current($confirmed), $brief->language, $brief->titleSlots, $brief->descriptionSlots, $brief->realTitles, $brief->memory,
+    ));
 
     Http::assertSent(function (HttpClientRequest $request) use ($adults): bool {
         $instructions = $request->data()['instructions'];
@@ -148,7 +152,11 @@ it('sends the agreed instructions with the site, its profile and the post\'s lan
 
         return true;
     });
-})->with(['verified adults confirmed' => [true], 'not confirmed' => [false]]);
+})->with([
+    'Content Studio\'s own media, with no setting at all' => [null, true],
+    'a member\'s post, checked' => [true, true],
+    'a member\'s post, not checked' => [false, false],
+]);
 
 it('opens with a neutral line about a photo-rating site while no profile is written', function () {
     ProjectSettings::factory()->create(['site_name' => 'Pawrank']);
@@ -156,7 +164,7 @@ it('opens with a neutral line about a photo-rating site while no profile is writ
 
     app(StudioPostWriter::class)->write(postBrief($this->plan));
 
-    Http::assertSent(fn (HttpClientRequest $request): bool => str_contains($request->data()['instructions'], "posted on Pawrank.\nPawrank is a photo-rating site where people post photos, rate them and comment.\n"));
+    Http::assertSent(fn (HttpClientRequest $request): bool => str_contains($request->data()['instructions'], "posted on Pawrank.\nPawrank is a photo-rating site where people post photos, rate them and comment. ".StudioProjectProfile::VERIFIED_ADULTS."\n"));
 });
 
 it('lists no words to avoid and no number of words in its instructions', function () {

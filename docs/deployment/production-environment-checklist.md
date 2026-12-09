@@ -61,10 +61,12 @@
   ```
 
   The profile itself stays neutral, since it is said whether or not the
-  verified adults switch is on. The adult register comes only with that
-  switch: while it is on, the sentence about verified adults is added to the
-  profile and the instructions carry the site's register by themselves;
-  while it is off, they say that nothing about the person shown is sexual.
+  photo is known to show verified adults. There is nothing to switch on for
+  the adult register: Content Studio's own media are always of verified
+  adults, so for them the sentence about verified adults is added to the
+  profile and the instructions carry the site's register by themselves. For a
+  member's post, they do so only once an administrator checked it for that
+  request; unchecked, they say that nothing about the person shown is sexual.
 
   Left empty, a neutral line stands in: “{site} is a photo-rating site where
   people post photos, rate them and comment.”

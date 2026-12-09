@@ -22,8 +22,10 @@ use App\Queries\Studio\StudioSiteMemoryQuery;
  * For a boost, the comments already under its post come first, each by the
  * name the generation kept for it, its writer by an alias
  * (StudioBoostThread::forRequest()); a whole thread is written beside them,
- * never in their place. The site's register is the one confirmed for the
- * request, when one was (StudioDiscussionPrompt::$adultsConfirmed).
+ * never in their place. The site's register is the one confirmed for a
+ * member's post's request (StudioDiscussionPrompt::$adultsConfirmed);
+ * Content Studio's own media, always of verified adults, carry it on every
+ * request.
  */
 final class StudioThreadBriefs
 {

@@ -1028,7 +1028,9 @@ through `SaveProjectSettingsAction`. Static pages are its last tab; they have no
   applies when the settings are saved, as the dialogs' footnote says. Under them, Blocked sites for links, then
   Content Studio: Site profile, a textarea of what the site is, in a few sentences — the head of every instruction
   Content Studio's generation sends, `{site}` filled with the site's name — the neutral line as its placeholder,
-  saved as none when left empty.
+  saved as none when left empty. Its description says that Content Studio's own photos are always of verified
+  adults, so the sentence saying so is added by itself, and for a member's post only once it was checked; there is no
+  switch for it.
 - **Sign-in providers:** “Email and password sign-in is always on.” and one row per provider — Configured or Not
   configured (with the server keys it needs), how many accounts sign in with it, Enabled or Off. Switching one off
   asks first: its buttons are hidden and its sign-ins refused, the accounts stay linked, and people who only ever
@@ -1204,9 +1206,9 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     none, “Some of them come as replies, as real threads have them.” from two, nothing more at one), Mood — Random,
     Admiring, Horny, Playful and Mixed as toggle buttons, Random chosen at first, then the one last set for the plan, or
     else the one the last whole tree was asked with; “Drawn at random for each tree.” or “Every tree leans this way until
-    you pick another.” Horny leans a tree to horny comments and proposals only once an administrator has confirmed that
-    everyone in the photos is a verified adult (`content_studio_verified_adults`); until then no comment is horny, a
-    proposal or about her body, whatever the mood, so a Horny tree is drawn as a mixed one — and Personas, never chosen here: “Picked
+    you pick another.” Horny leans a tree to horny comments and proposals: Content Studio’s own photos are always of
+    verified adults, with no setting to say so. On a member’s post left unchecked in Generate tree’s question no comment
+    is horny, a proposal or about her body, whatever the mood, so a Horny tree is drawn as a mixed one — and Personas, never chosen here: “Picked
     when the tree is generated: n active, those who write the post’s language first.”, then the ones picked for the
     current tree as chips, “Picked for the current tree, by the post’s language. Generate again to reshuffle.” Then a strip of its own, “Generate from the settings above”, with what they ask for (“15 comments · random mood · a
     persona each”, or “No discussion · the post publishes without automated comments”), a hint — why generation waits, “The tree has comments. You’ll be asked before it’s replaced.”, or “One

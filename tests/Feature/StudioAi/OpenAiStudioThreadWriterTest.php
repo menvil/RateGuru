@@ -18,21 +18,22 @@ use Illuminate\Support\Facades\Http;
 /**
  * The thread's words against OpenAI's Responses API, every request faked:
  * the agreed instructions with the site and its profile filled in — the
- * register only once verified adults are confirmed, the two Always lines
- * whatever — the post, the analysis, the comments already there, the slots,
- * real comments and what the site already says as data; a strict schema of
- * one text a slot; nothing of a Persona and no time; and every failure a
- * fixed reason with the call's safe metadata.
+ * register for a photo of verified adults, as Content Studio's own always
+ * are, the two Always lines whatever — the post, the analysis, the comments
+ * already there, the slots, real comments and what the site already says as
+ * data; a strict schema of one text a slot; nothing of a Persona and no
+ * time; and every failure a fixed reason with the call's safe metadata.
  */
 beforeEach(function () {
     Http::preventStrayRequests();
     configureStudioDiscussionGeneration();
 });
 
-function threadBrief(array $slots = ['c1', 'c2'], array $existing = [], array $turnedDown = []): StudioThreadBrief
+/** @param  bool|null  $adults  the answer an administrator gave about a member's post; none for Content Studio's own media */
+function threadBrief(array $slots = ['c1', 'c2'], array $existing = [], array $turnedDown = [], ?bool $adults = null): StudioThreadBrief
 {
     return new StudioThreadBrief(
-        profile: StudioProjectProfile::current(),
+        profile: StudioProjectProfile::current($adults),
         title: 'A quiet harbour at dawn',
         description: null,
         language: 'ru',
@@ -103,12 +104,11 @@ it('says what it says of a clip with no number and no quoted word', function () 
         ->not->toMatch('/["“”«»\']/u');
 });
 
-it('sends the agreed instructions, the register only once verified adults are confirmed and nothing sexual until then', function (bool $adults) {
+it('sends the agreed instructions, the register for verified adults and nothing sexual otherwise, the two closing lines whatever', function (?bool $confirmed, bool $adults) {
     ProjectSettings::factory()->create(['site_name' => 'Tits Guru', 'content_studio_profile' => '{site} is an adult photo-rating site.']);
-    confirmStudioVerifiedAdults($adults);
     Http::fake(['api.openai.com/*' => Http::response(studioThreadBody(['c1' => 'One', 'c2' => 'Two']))]);
 
-    app(StudioThreadWriter::class)->write(threadBrief());
+    app(StudioThreadWriter::class)->write(threadBrief(adults: $confirmed));
 
     Http::assertSent(function (HttpClientRequest $request) use ($adults): bool {
         $instructions = $request->data()['instructions'];
@@ -127,7 +127,11 @@ it('sends the agreed instructions, the register only once verified adults are co
 
         return true;
     });
-})->with(['verified adults confirmed' => [true], 'not confirmed' => [false]]);
+})->with([
+    'Content Studio\'s own media, with no setting at all' => [null, true],
+    'a member\'s post, checked' => [true, true],
+    'a member\'s post, not checked' => [false, false],
+]);
 
 it('lists no words to avoid and no number of words in its instructions', function () {
     expect(OpenAiStudioThreadWriter::INSTRUCTIONS)->not->toMatch('/\b\d+\s*(to|-|–)\s*\d+\b/')

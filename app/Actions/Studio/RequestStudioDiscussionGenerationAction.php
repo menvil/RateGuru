@@ -72,8 +72,10 @@ use Throwable;
  * member's post, the administrator's word that everyone shown is an adult —
  * given or not, for this request alone — is kept (`adults_confirmed`,
  * `adults_basis`: `admin_checked`, `not_checked`) and logged; a comment
- * written again takes the word its tree was written with (`kept_from_tree`);
- * for any other plan it is the project's own setting (`project_setting`).
+ * written again takes the word its tree was written with (`kept_from_tree`).
+ * Any other plan is about Content Studio's own media, always of verified
+ * adults: nothing is asked, no word is kept, and the basis says so
+ * (`studio_media`).
  *
  * A paid request is never asked for twice by accident: while a generation of
  * the plan is waiting or running, asking again — a double click, a second tab
@@ -216,9 +218,9 @@ final class RequestStudioDiscussionGenerationAction
 
         $language = $current->language;
         $posted = $post !== null ? StudioBoostThread::forPlan($post, $current) : null;
-        // The administrator's word about a member's post counts for this request alone; anything else is the project's setting.
+        // The administrator's word about a member's post counts for this request alone; Content Studio's own media are always of verified adults.
         $adults = match (true) {
-            ! $current->targetsMemberPost() => [null, 'project_setting'],
+            ! $current->targetsMemberPost() => [null, 'studio_media'],
             // A comment written again is written as the tree it belongs to was, whatever the page says.
             $data->mode->isTargeted() => self::adultsOfTree((int) $current->id),
             default => [$data->adultsConfirmed === true, $data->adultsConfirmed === true ? 'admin_checked' : 'not_checked'],

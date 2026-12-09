@@ -146,8 +146,8 @@ class StudioPlanDiscussionGeneration extends Model
     /**
      * Whether the thread is to be written with the site's adult register:
      * what an administrator confirmed for this one request, when it is about
-     * a member's post (`adults_confirmed`); none — the project's own
-     * setting, read afresh — for anything else.
+     * a member's post (`adults_confirmed`); none for anything else — Content
+     * Studio's own media, always of verified adults.
      */
     public function adultsConfirmed(): ?bool
     {

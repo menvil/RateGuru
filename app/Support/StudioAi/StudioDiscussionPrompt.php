@@ -14,8 +14,8 @@ use App\Support\Studio\StudioDiscussionValidationRules;
  * its Persona and its time (StudioThreadPlanner) — the latest moment a
  * comment may come, and, for a comment written again, that comment
  * (StudioDiscussionContext::scope()). For a boost, besides, the comments
- * already under the post its slots answer, and whether the adult register
- * was confirmed for this one request.
+ * already under the post its slots answer, and — a member's post — whether
+ * the adult register was confirmed for this one request.
  */
 final readonly class StudioDiscussionPrompt
 {
@@ -77,7 +77,7 @@ final readonly class StudioDiscussionPrompt
      * @param  list<StudioThreadSlot>  $slots
      * @param  list<int>  $scope  the comment written again, by id
      * @param  array<string, int>  $posted  the comments already under a boost's post its slots answer, by name
-     * @param  bool|null  $adultsConfirmed  the adult register as confirmed for this request alone; none for the project's own setting
+     * @param  bool|null  $adultsConfirmed  the adult register as confirmed for this request alone — a member's post; none for Content Studio's own media, always of verified adults
      */
     public function __construct(
         public StudioDiscussionGenerationMode $mode,

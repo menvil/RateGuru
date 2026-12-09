@@ -520,7 +520,7 @@
     @endif
 
     @if ($confirmingGenerate && ($boost['member'] ?? false))
-        {{-- A member's post: the project's confirmation of adults covers Content Studio's own media only, so this request is asked about every time. --}}
+        {{-- A member's post: only Content Studio's own media are always of verified adults, so this request is asked about every time. --}}
         <x-admin.ui.confirm-dialog title="Write comments for a member’s post?" tone="warning" icon="sparkles" id="rg-admin-discussion-member" x-on:dismiss="$wire.closeConfirmation()">
             The comments are written for a post a member published. Check that everyone shown is an adult before letting them talk about how she looks; unchecked, they keep to the photo and the situation.
             <x-slot:details>
