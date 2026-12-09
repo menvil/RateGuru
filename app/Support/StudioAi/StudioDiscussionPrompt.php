@@ -18,7 +18,8 @@ final readonly class StudioDiscussionPrompt
 {
     /**
      * What a generation asks, from the context the plan has now: its slots as
-     * they were decided, every one given to a Persona the context has; the
+     * they were decided, every one given to a Persona the context has, in a
+     * language that Persona writes; the
      * comment it writes again, as the discussion holds it; and the latest
      * moment the plan's date leaves. None when the discussion no longer holds
      * that comment, or what the generation keeps is no thread.
@@ -33,7 +34,10 @@ final readonly class StudioDiscussionPrompt
         }
 
         foreach ($slots as $slot) {
-            if ($context->persona($slot->personaUserId) === null) {
+            $persona = $context->persona($slot->personaUserId);
+
+            // A slot is in a language its Persona writes, whenever it says any.
+            if ($persona === null || ($persona->languages !== [] && ! $persona->writes($slot->language))) {
                 return null;
             }
         }

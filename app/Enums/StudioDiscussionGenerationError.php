@@ -35,7 +35,7 @@ enum StudioDiscussionGenerationError: string
             self::NotConfigured => 'Discussion generation is not configured.',
             self::AnalysisMissing => 'A discussion can be written once photo analysis is complete.',
             self::IncompletePost => 'Choose the post’s final title before writing a discussion.',
-            self::NoPersonas => 'There are no active personas to write the comments.',
+            self::NoPersonas => 'No persona is free to write the comments.',
             self::InvalidPersona => 'A persona given a comment is no longer one who can take part. Generate again.',
             self::InvalidTarget => 'That comment is not part of this plan’s discussion. Reload the plan.',
             self::StaleVersion => 'The draft was changed by another administrator. Reload it and try again.',

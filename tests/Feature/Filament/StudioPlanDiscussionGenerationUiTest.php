@@ -69,7 +69,10 @@ it('keeps the settings within bounds: up to forty comments, fifteen at first, th
         ->assertSet('totalCount', 15)
         ->assertSet('mood', '')
         ->assertSee('15 comments · random mood · a persona each')
+        ->assertSee('Some of them come as replies, as real threads have them.')
         ->set('totalCount', 99)->assertSet('totalCount', 40)
+        // One comment answers nothing: no word of replies.
+        ->set('totalCount', 1)->assertDontSee('Some of them come as replies')
         ->set('totalCount', 0)->assertSee('No discussion · the post publishes without automated comments')
         ->set('mood', 'shouty')->assertSet('mood', '');
 });

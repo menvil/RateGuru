@@ -219,6 +219,18 @@ it('says why the first request failed in place of the lists, and offers Try agai
         ->assertSee('Waiting for the post’s texts…');
 });
 
+it('waits over as many placeholders as the request writes titles and descriptions', function () {
+    config(['content_studio.post_generation.title_options' => 4, 'content_studio.post_generation.description_options' => 2]);
+    $plan = StudioPlan::factory()->withImage()->create();
+    StudioPlanImageAnalysis::factory()->forPlan($plan)->running()->create();
+
+    $html = suggestionsCard($plan)->assertSee('Writing the post’s texts…')->html();
+    $placeholders = fn (string $kind): int => preg_match('~data-suggestion-list="'.$kind.'".*?</section>~s', $html, $section) === 1 ? substr_count($section[0], 'rg-admin-skeleton--box') : -1;
+
+    expect($placeholders('titles'))->toBe(4)
+        ->and($placeholders('descriptions'))->toBe(2);
+});
+
 it('says when a request wrote no description at all: most posts have none', function () {
     $plan = studioPlanWithFinishedAnalysis();
     StudioPlanTextGeneration::factory()->forPlan($plan)->completed(null, [])->create();

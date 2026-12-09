@@ -136,7 +136,7 @@ final readonly class StudioImageDescription
     /**
      * The JSON schema the provider's answer must follow, in strict mode:
      * exactly these fields, viewer_notes among them, every one required,
-     * nothing more. The lengths are checked by from().
+     * nothing more. The lengths are kept to their limits by from().
      *
      * @return array<string, mixed>
      */

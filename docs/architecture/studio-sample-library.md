@@ -280,8 +280,10 @@ an integer, `has_emoji` as a boolean, `excluded_at` as an immutable datetime.
   another — and fewer than `$limit` may come back. Never `ORDER BY RANDOM()`. The generation picks with it the
   titles its title slots are made of and the real titles it shows (`StudioPostBriefs`), the comments and replies a
   thread's slots and their examples are made of (`StudioThreadPlanner`), and the real comments a thread's request
-  shows (`StudioThreadBriefs`) — the post's language first, any language when it has too few, the built-in profiles
-  while the library has none (docs/architecture/studio-plans.md).
+  shows (`StudioThreadBriefs`) — the post's language first, then any language: the title slots when it has too few,
+  the built-in profiles filling what the library still lacks; the real titles only when it has none, and never
+  built-in ones; the thread's slots when it has fewer than the thread has comments, the built-in profiles while the
+  library has none (docs/architecture/studio-plans.md).
 - `languages(): array<string, int>` — the library's samples per language, the most first.
 - `stats(StudioSampleKind $kind, ?string $language, array $intents = [])` — for that kind **alone** (replies apart
   from comments, unlike `pick()`): `total`; `median_words` and `p90_words` (nearest rank, null with no samples);

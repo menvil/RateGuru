@@ -3,6 +3,7 @@
 namespace App\Support\StudioAi;
 
 use IntlBreakIterator;
+use IntlChar;
 use IntlRuleBasedBreakIterator;
 
 /**
@@ -104,27 +105,26 @@ final class StudioRepetition
 
     /**
      * Whether a text is a rating: a score out of something (“9/10”,
-     * “8 out of 10”, “10 из 10”), or a short text that is little more than
-     * a number (“solid 8”, “11!”).
+     * “8 out of 10”, “10 из 10”), or a number alone or after one word
+     * (“11!”, “solid 8”) — never a text that merely has a number in it, such
+     * as “Top 10 moment” or “2 people here”. Digits of every script count as
+     * their numbers (“١٠/١٠”).
      */
     public static function isRating(string $text): bool
     {
+        $text = preg_replace_callback('/\p{Nd}/u', fn (array $digit): string => (string) IntlChar::charDigitValue($digit[0]), $text) ?? $text;
+
         if (preg_match('~(?<![\p{L}\p{N}])\d{1,3}(?:[.,]\d)?\s*(?:/|out\s+of|of|из|von|sur|su|de|na|z|от|з)\s*(?:5|10|100)(?![\p{N}])~iu', $text) === 1) {
             return true;
         }
 
         $words = self::words($text);
+        $last = match (count($words)) {
+            1 => $words[0],
+            2 => $words[1],
+            default => null,
+        };
 
-        if (count($words) > 3) {
-            return false;
-        }
-
-        foreach ($words as $word) {
-            if (preg_match('/^(?:[1-9]|1[01]|100)$/', $word) === 1) {
-                return true;
-            }
-        }
-
-        return false;
+        return $last !== null && preg_match('/^(?:[1-9]|1[01]|100)(?:[.,]\d)?$/', $last) === 1;
     }
 }

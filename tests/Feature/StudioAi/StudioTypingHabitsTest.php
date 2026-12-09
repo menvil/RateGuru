@@ -103,6 +103,7 @@ it('makes the slips people make', function (string $text, string $pattern) {
     'an apostrophe left out' => ["she's gorgeous", '/shes gorgeous/'],
     'your for you\'re' => ["you're stunning", '/your stunning/'],
     'a stretched word' => ['so hot', '/so{3,}|ho{3,}t/'],
+    'a stretched word in Cyrillic, past its punctuation' => ['супер…', '/суп(е){3,}р|супер{3,}/u'],
     'no space after a comma' => ['wow, just wow', '/wow,just wow/'],
     'a lowercase i' => ['I need this', '/i need this/'],
 ]);

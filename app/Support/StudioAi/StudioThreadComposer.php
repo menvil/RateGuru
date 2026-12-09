@@ -11,8 +11,9 @@ use App\Enums\StudioDiscussionGenerationError;
  * 1. the model writes the words of every slot but those of emoji alone, in
  *    one request (StudioThreadWriter), given no longer than the job has left;
  * 2. the code checks each, in the thread's order (StudioRepetition): a text
- *    that shares a run of three words with a comment the site already has —
- *    one the model was told of — that opens with the same word as another
+ *    that shares a run of three words with a comment the model was told is
+ *    already used — the site's, or one turned down for this thread — that
+ *    opens with the same word as another
  *    comment of the thread, or that is a second rating, is turned down — as
  *    is a slot left without a text. Within the thread, words may repeat:
  *    plain compliments repeat between people, and a reply picks up the words
@@ -95,9 +96,12 @@ final class StudioThreadComposer
     /**
      * The second request, for the slots turned down and the replies to a
      * comment among them: what it writes takes their place — kept, or
-     * flagged when it fails too. A failed request, or a slot it leaves out,
-     * leaves the first text — flagged when it was turned down, kept as it was
-     * when it was asked for again only for answering one that was.
+     * flagged when it fails too — checked with the texts it leaves as they
+     * were as part of the thread. A failed request, or a slot it leaves out,
+     * leaves the first text — flagged when it was turned down, or when it is
+     * a reply to a comment the request did write again; kept as it was when
+     * it was asked for again only for answering one that was, and that one
+     * is as it was too.
      *
      * @param  array<string, array{0: string|null, 1: bool}>  $texts
      * @param  list<StudioThreadSlot>  $turnedDown
@@ -135,13 +139,29 @@ final class StudioThreadComposer
             return [$texts, $exception->call !== null ? $call->and($exception->call) : $call];
         }
 
-        [$rechecked] = $this->checked($asked, $second->texts, $retry, array_column($kept, 'text'));
+        // A slot the second answer leaves out keeps its first text, part of the thread the others are held against.
+        $leftAsTheyWere = [];
+
+        foreach ($asked as $slot) {
+            [$text] = $texts[$slot->key] ?? [null, false];
+
+            if ($text !== null && trim($second->texts[$slot->key] ?? '') === '') {
+                $leftAsTheyWere[] = $text;
+            }
+        }
+
+        [$rechecked] = $this->checked($asked, $second->texts, $retry, [...array_column($kept, 'text'), ...$leftAsTheyWere]);
+        $rewritten = [];
 
         foreach ($asked as $slot) {
             [$text, $passed] = $rechecked[$slot->key] ?? [null, false];
 
             if ($text !== null) {
                 $texts[$slot->key] = [$text, $passed];
+                $rewritten[] = $slot->key;
+            } elseif ($slot->replyTo !== null && in_array($slot->replyTo, $rewritten, true) && isset($texts[$slot->key])) {
+                // A reply left as it was under a comment written again answers words that are gone.
+                $texts[$slot->key][1] = false;
             }
         }
 
@@ -172,6 +192,8 @@ final class StudioThreadComposer
             $ratings += StudioRepetition::isRating($text) ? 1 : 0;
         }
 
+        // The texts the request told as already used are held against as the site's are.
+        $turnedDownRuns = StudioRepetition::runsOf($brief->turnedDown);
         $texts = [];
         $turnedDown = [];
 
@@ -188,6 +210,7 @@ final class StudioThreadComposer
             $word = StudioRepetition::firstWord($text);
             $rating = StudioRepetition::isRating($text);
             $passes = ! $brief->memory->repeatsComment($text)
+                && ! StudioRepetition::sharesRun($text, $turnedDownRuns)
                 && ($word === null || ! isset($openings[$word]))
                 && ! ($rating && $ratings > 0);
 

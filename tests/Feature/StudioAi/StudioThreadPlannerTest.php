@@ -248,6 +248,9 @@ it('spreads the comments over minutes to hours, each reply after the comment it 
 it('writes a comment again on the slot the thread taken in gave its Persona, answering what it answers now', function () {
     $plan = discussionReadyStudioPlan();
     $persona = $this->personas[3];
+    $persona->personaProfile->forceFill(['languages' => [...$persona->personaProfile->languageCodes(), 'de']])->save();
+    // Its examples kept as they were decided: until then they are drawn afresh, neutral.
+    confirmStudioVerifiedAdults();
     $kept = new StudioThreadSlot('c4', 'c1', 'tease', 'de', ['joke'], ['title'], ['sentence'], ['funny'], 7, null, ['An example'], $persona->id, 900);
     StudioPlanDiscussionGeneration::factory()->completed()->create([
         'studio_plan_id' => $plan->id,
@@ -270,6 +273,84 @@ it('writes a comment again on the slot the thread taken in gave its Persona, ans
         ->and($fresh->replyTo)->toBe('existing_2')
         ->and($fresh->language)->toBe('en')
         ->and($fresh->personaUserId)->toBe($this->personas[5]->id);
+});
+
+it('writes a reply again in the language of the comment it answers now, and never in one its Persona no longer writes', function () {
+    $plan = discussionReadyStudioPlan();
+    [$replier, $answered, $commenter] = [$this->personas[3], $this->personas[1], $this->personas[4]];
+    // It writes German, and Russian besides.
+    $replier->personaProfile->forceFill(['languages' => [...$replier->personaProfile->languageCodes(), 'de']])->save();
+    $replier->personaProfile->forceFill(['languages' => [...$replier->personaProfile->languageCodes(), 'ru']])->save();
+    StudioPlanDiscussionGeneration::factory()->completed()->create([
+        'studio_plan_id' => $plan->id,
+        'parameters' => ['slots' => [
+            (new StudioThreadSlot('c1', null, null, 'ru', ['compliment'], ['smile'], ['sentence'], ['tender'], 5, null, [], $answered->id, 300))->toArray(),
+            (new StudioThreadSlot('c2', 'c1', 'tease', 'de', ['joke'], ['title'], ['sentence'], ['funny'], 7, null, [], $replier->id, 900))->toArray(),
+            (new StudioThreadSlot('c3', null, null, 'de', ['joke'], ['title'], ['sentence'], ['funny'], 6, null, [], $commenter->id, 600))->toArray(),
+        ]],
+        'applied_at' => now(),
+    ]);
+
+    // It answers the Russian comment now: in Russian, which its Persona writes.
+    expect(planner()->again($plan->id, 'en', analysedPhoto(), $replier->id, 'existing_1', $answered->id, 1200)->language)->toBe('ru');
+
+    // Its Persona writes no German any more: the comment on the post is in the post's language.
+    expect(planner()->again($plan->id, 'en', analysedPhoto(), $commenter->id, null, null, 600)->language)->toBe('en');
+});
+
+it('keeps every slot neutral until verified adults are confirmed, and draws the library as it is once they are', function (bool $adults) {
+    confirmStudioVerifiedAdults($adults);
+    keptStudioSamples([
+        ...array_map(fn (int $i): array => ['text' => "Horny comment {$i} here", 'intents' => ['horny'], 'abouts' => ['nothing_specific']], range(1, 4)),
+        ...array_map(fn (int $i): array => ['text' => "Proposal comment {$i} here", 'intents' => ['proposal'], 'abouts' => ['smile']], range(1, 4)),
+        ...array_map(fn (int $i): array => ['text' => "Body comment {$i} here", 'intents' => ['compliment'], 'abouts' => ['butt']], range(1, 4)),
+        ...array_map(fn (int $i): array => ['text' => "Plain comment {$i} here", 'intents' => ['compliment'], 'abouts' => ['smile']], range(1, 4)),
+    ]);
+
+    $slots = collect(range(1, 5))->flatMap(fn (int $seed): array => plannedSlots(10, StudioThreadMood::Horny, seed: $seed));
+    $needsAdults = fn (StudioThreadSlot $slot): bool => array_intersect($slot->intents, ['horny', 'proposal']) !== [] || array_intersect($slot->abouts, ['breasts', 'butt', 'legs', 'figure']) !== [];
+
+    expect($slots)->toHaveCount(50);
+
+    if ($adults) {
+        expect($slots->contains($needsAdults))->toBeTrue();
+
+        return;
+    }
+
+    expect($slots->contains($needsAdults))->toBeFalse()
+        // No text of such a sample reaches the model as an example either.
+        ->and($slots->flatMap(fn (StudioThreadSlot $slot): array => $slot->examples)->every(fn (string $text): bool => str_starts_with($text, 'Plain')))->toBeTrue();
+})->with(['verified adults confirmed' => [true], 'not confirmed' => [false]]);
+
+it('writes a comment again on a new slot, not one decided while verified adults were confirmed, once they are not', function () {
+    $plan = discussionReadyStudioPlan();
+    $persona = $this->personas[3];
+    keptStudioSamples([['text' => 'Plain comment here', 'intents' => ['compliment'], 'abouts' => ['smile']]]);
+    StudioPlanDiscussionGeneration::factory()->completed()->create([
+        'studio_plan_id' => $plan->id,
+        'parameters' => ['slots' => [(new StudioThreadSlot('c1', null, null, 'en', ['horny'], ['breasts'], ['sentence'], ['crude'], 6, null, ['A horny example'], $persona->id, 600))->toArray()]],
+        'applied_at' => now(),
+    ]);
+
+    confirmStudioVerifiedAdults(true);
+    expect(planner()->again($plan->id, 'en', analysedPhoto(), $persona->id, null, null, 600)->intents)->toBe(['horny']);
+
+    confirmStudioVerifiedAdults(false);
+    $again = planner()->again($plan->id, 'en', analysedPhoto(), $persona->id, null, null, 600);
+
+    expect($again->intents)->toBe(['compliment'])
+        ->and($again->abouts)->toBe(['smile'])
+        ->and($again->examples)->not->toContain('A horny example');
+});
+
+it('carries a thread on with the built-in profiles once nothing is left to draw but a second rating', function () {
+    keptStudioSamples(array_map(fn (int $i): array => ['text' => "Easy {$i} out of ten", 'intents' => ['rating']], range(1, 3)));
+
+    $slots = plannedSlots(5);
+
+    expect($slots)->toHaveCount(5)
+        ->and(collect($slots)->filter(fn (StudioThreadSlot $slot): bool => in_array('rating', $slot->intents, true)))->toHaveCount(1);
 });
 
 it('keeps a slot as a generation keeps it, and reads back nothing that is not one', function () {

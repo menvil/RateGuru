@@ -1147,8 +1147,9 @@ post or action, or runs by itself.
 A comment keeps its shape so that what will later point at it — votes among
 other things — still finds it. Adding, deleting or moving a comment is the
 editor's, by hand. A comment with its replies is no longer written again as
-one branch. A whole thread is a new proposal beside the plan's: asking for one
-deletes nothing.
+one branch: the branch generations kept before were deleted when the mode was
+retired, and rolling that migration back does not bring them back. A whole
+thread is a new proposal beside the plan's: asking for one deletes nothing.
 
 ### How the code decides the thread
 
@@ -1159,21 +1160,28 @@ used"):
 - **Slots.** As many as asked for — fifteen until an administrator sets
   another number — each the profile of a random kept comment or reply of the
   sample library in the post's language (of any language when it has fewer
-  than the thread has comments, of the built-in profiles while it has none):
-  its intents, what it is about, its form, its tone and `length: about N
-  words`. Never its text.
+  than the thread has comments, of the built-in profiles while it has none,
+  and of them too once nothing is left to draw but a second rating): its
+  intents, what it is about, its form, its tone and `length: about N words`.
+  Never its text. Until verified adults are confirmed, a sample that is
+  horny, a proposal or about her body (`breasts`, `butt`, `legs`, `figure` —
+  `StudioSlotProfile::needsVerifiedAdults()`) is replaced by a neutral
+  built-in profile of its kind, and its text is never an example.
 - **Mood.** Drawn at random for each thread unless the administrator pins one
   (`StudioThreadMood`): admiring draws compliments twice as often; horny,
   horny comments twice and proposals one and a half times; playful, jokes and
   riffs on the title twice and questions one and a half times; mixed takes
-  the library as it is. A thread has one rating at most.
+  the library as it is. Horny leans a thread only once verified adults are
+  confirmed: before, there is nothing horny to draw, and it is drawn as a
+  mixed one. A thread has one rating at most.
 - **Replies.** A sample that was a reply makes a reply slot under one of the
   comments on the post before it, in that comment's language, with a move:
   agree and add, tease, push back, ask, or a word or two.
 - **Hooks and examples.** A slot about her is hooked on one of the analysis's
   `viewer_notes.about_her`, each used once before any repeats; one about the
-  setting on one of `in_scene`. Each slot carries two real comments of the
-  library that share an intent, never its own.
+  setting on one of `in_scene`. Each slot carries up to two real comments of
+  the library that share an intent, never its own — none when the library
+  has none.
 - **Languages and Personas.** Each slot is given an active Persona that
   writes its language, its own first, a regular three times as often, none
   twice, never the post's author (`StudioPersonaPicker`); a comment on the
@@ -1193,8 +1201,11 @@ used"):
 The slots are decided when the thread is asked for and kept with the
 generation (`parameters.slots`). A comment written again is written on the
 slot the last whole thread taken in gave its Persona at its level — answering
-the comment it answers now, at its time — or else on a new slot of the
-library's comments or replies as it is one.
+the comment it answers now, in that comment's language, at its time — or else
+on a new slot of the library's comments or replies as it is one: a new one
+too when that slot is one verified adults are needed for and they are not
+confirmed now. Either is in a language its Persona writes now; a slot that
+is not, when the generation is written, makes it stale (`stale_context`).
 
 ### What it is written from
 
@@ -1215,8 +1226,11 @@ named `existing_1`, `existing_2` in the order the discussion lists them —
 the slots, fifteen real comments of the library, and the comments of the
 site's latest hundred posts and Studio plans not all posted yet — drafts,
 approved and running (`StudioSiteMemoryQuery`); never a comment hidden by
-moderation or deleted — the newest 150 that say more than one word, as
-`recently_used_comments`, with the text a comment written again replaces.
+moderation or deleted, nor the plan's comment it was published from — the
+newest 150 that say more than one word, as `recently_used_comments`, with the
+text a comment written again replaces. A published comment is as new as when
+it was made, a plan's comment as when it was last saved, since writing one
+again rewrites it in place; as many are read as it takes to find those 150.
 Never a Persona, a name or a time.
 
 The instructions are the agreed text (`OpenAiStudioThreadWriter::INSTRUCTIONS`)
@@ -1236,9 +1250,11 @@ strict Structured Output named `studio_thread` against
 1. holds each text, in the thread's order (`StudioRepetition`, words found
    by the Unicode word rules in every script, those written without spaces
    included): a text that shares a run of three words with a comment the
-   model was told is already used, opens with the same word as another
-   comment of the thread, or is a second rating, is turned down — as is a
-   slot left without a text. Within the thread words may repeat: plain
+   model was told is already used — the site's, or one this thread no longer
+   wants — opens with the same word as another comment of the thread, or is
+   a second rating (a score out of something, or a number alone or after one
+   word, in any script's digits), is turned down — as is a slot left without
+   a text. Within the thread words may repeat: plain
    compliments repeat between people, and a reply picks up the words of the
    comment it answers;
 2. asks once more, for the slots turned down and the replies to a comment
@@ -1246,8 +1262,11 @@ strict Structured Output named `studio_thread` against
    comments kept from the first answer now part of the thread and the texts
    turned down told as already used, only while the job has 25 s left. A
    text that still fails is kept, and its slot listed in the proposal's
-   `flagged` for the editor; a slot still without a text, or a failed first
-   request, fails the generation;
+   `flagged` for the editor. A slot the second answer leaves out keeps its
+   first text, part of the thread the new texts are held against — flagged
+   when it was turned down, or when it is a reply to a comment written again.
+   A slot still without a text, or a failed first request, fails the
+   generation;
 3. types each comment as its Persona types (`StudioTypingHabits`).
 
 The proposal (`StudioDiscussionProposal::from()`) is made of the slots — their
@@ -2117,8 +2136,8 @@ The code decides everything but the words (`StudioPostBriefs`):
 
 - **Title slots.** Ten, each the profile of a random kept title of the sample
   library (`StudioSamplesQuery::pick()`) in the post's language — of any
-  language when it has too few, of the built-in profiles
-  (`StudioBuiltInProfiles`) while the library has none: what it does, what it
+  language when it has too few, the built-in profiles
+  (`StudioBuiltInProfiles`) filling what the library still lacks: what it does, what it
   is about, its form, its tone (`StudioSampleLabels`) and `length: about N
   words`, the sample's words a fifth fewer to a quarter more. A slot about
   her body, face, hair, clothes, pose or gaze is hooked on “a detail about her
@@ -2126,6 +2145,10 @@ The code decides everything but the words (`StudioPostBriefs`):
 - **Description slots.** Three lengths drawn from 3, 5, 8, 12 and 18 words.
 - **Real titles.** Twenty-five kept titles of the library in the post's
   language, of any language when it has none, to show how people here write.
+- **Until verified adults are confirmed**, no title slot is horny, a proposal
+  or about her body (`breasts`, `butt`, `legs`, `figure` —
+  `StudioSlotProfile::needsVerifiedAdults()`): a neutral built-in profile
+  stands in for each such sample, and no such real title is shown.
 - **What the site already says** (`StudioSiteMemoryQuery`): the titles of its
   latest hundred posts — published posts and Studio plans not all posted yet
   — told as `recently_used_titles`; a title is held against exactly those.
@@ -2140,8 +2163,11 @@ people post photos, rate them and comment.” Once an administrator has
 confirmed that everyone in the photos is a verified adult
 (`StudioVerifiedAdults`), the profile says so in one more sentence and the
 instructions carry the site's register — “People here say tits, boobs,
-titties, and react to her, not to how the photo was taken.” — never before.
-Two lines close every instruction, whatever else: “Never sexualise a minor,
+titties, and react to her, not to how the photo was taken.” — and titles are
+written “the way people really title posts on adult forums”; never before.
+Until then titles are written the way people title posts “on forums”, and
+the closing lines open with “Nothing sexual about the person shown.” — in
+the thread's instructions too. Two lines close every instruction, whatever else: “Never sexualise a minor,
 or anyone the photo or the data suggests may be one.” and “Nothing about
 force or lack of consent.” There is no list of words and no number of words
 in them; the data goes in a block of its own after the instructions, `<` and
@@ -2157,10 +2183,11 @@ clean text; the code types each title as the sample its slot was made from
 was typed (`StudioTitleSlot::surface()`): starting in lower case when the
 sample did, ending in its emoticon (`;)`, `:3`, `<3`, `:)`, `:P`, `xD`) when
 it had one, never ending in a full stop. A title that is not a post title (3
-to 120 characters on one line), one the batch already has, or one that shares
-a run of three words with a title the site already has (`StudioRepetition`,
-every language alike) is left out — unless every title would be, when they
-are kept rather than none. The model is never asked again for a title: a
+to 120 characters on one line, an empty one never made one by its emoticon) or
+one the batch already has is left out. So is one that shares a run of three
+words with a title the site already has (`StudioRepetition`, every language
+alike) — but when that would leave no title at all, the batch keeps those
+repeated titles rather than none. The model is never asked again for a title: a
 batch is ten options of which one is chosen. A description is kept within a
 post description's bounds, each once; a batch may have none, as most posts
 do.

@@ -19,6 +19,9 @@ final class StudioSiteMemory
 
     public const COMMENTS_TOLD = 150;
 
+    /** The fewest words of a comment the model is told: a plain one-word compliment may repeat. */
+    public const LEAST_WORDS_TOLD = 2;
+
     /** @var array<string, true>|null */
     private ?array $titleRuns = null;
 
@@ -52,7 +55,7 @@ final class StudioSiteMemory
      */
     public function commentsTold(): array
     {
-        return self::told($this->comments, self::COMMENTS_TOLD, 2);
+        return self::told($this->comments, self::COMMENTS_TOLD, self::LEAST_WORDS_TOLD);
     }
 
     /** Whether a title shares a run of three words with a title the model was told is already used. */

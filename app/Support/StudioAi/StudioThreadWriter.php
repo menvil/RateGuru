@@ -16,7 +16,7 @@ interface StudioThreadWriter
     public function maxNodes(): int;
 
     /**
-     * @param  float|null  $timeout  seconds the request may take, when less than configured
+     * @param  float|null  $timeout  seconds the request may take, when less than configured; never below one second
      *
      * @throws StudioDiscussionGenerationFailedException when nothing usable came back, with the reason and, once a request was made, the call's metadata
      */

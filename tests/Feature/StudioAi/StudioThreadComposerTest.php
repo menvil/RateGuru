@@ -12,6 +12,8 @@ use App\Support\StudioAi\StudioThreadComposer;
 use App\Support\StudioAi\StudioThreadSlot;
 use App\Support\StudioAi\StudioThreadWriter;
 use App\Support\StudioAi\StudioTypingHabits;
+use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Psr7\Request as PsrRequest;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -134,6 +136,63 @@ it('asks again for the replies to a comment written again, so they do not answer
         ->and(array_column($again['existing_comments'], 'text'))->toBe(['Lovely light here'])
         ->and($again['recently_used_comments'])->toContain('Lovely boats too')->not->toContain('Agreed, the boats')
         ->and($result->texts)->toMatchArray(['c1' => 'Lovely light here', 'c2' => 'Stunning mist too', 'c3' => 'Right, the mist'])
+        ->and($result->flagged)->toBe([]);
+});
+
+it('reports the last request\'s HTTP status — none when it got no answer', function () {
+    $prompt = composerPrompt($this, [composerSlot('c1', $this->anna->id), composerSlot('c2', $this->boris->id)]);
+    $sent = 0;
+    Http::fake(function () use (&$sent) {
+        if (++$sent === 1) {
+            return Http::response(studioThreadBody(['c1' => 'Gorgeous smile there', 'c2' => 'Gorgeous eyes too']));
+        }
+
+        throw new ConnectException('Timed out', new PsrRequest('POST', 'https://api.openai.com/v1/responses'));
+    });
+
+    $result = composer()->compose($prompt, app(StudioThreadBriefs::class)->for($prompt, $this->plan->id), 70);
+
+    expect($sent)->toBe(2)
+        ->and($result->flagged)->toBe(['c2'])
+        ->and($result->call->httpStatus)->toBeNull();
+});
+
+it('rechecks what the second request writes with the texts it leaves as they were, and flags a reply left under a comment written again', function (array $second, array $flagged) {
+    $clara = studioPersonaWithProfile();
+    $context = StudioDiscussionContext::of($this->plan, StudioPlanImageAnalysis::query()->where('studio_plan_id', $this->plan->id)->first(), [$this->anna->id, $this->boris->id, $clara->id]);
+    $prompt = new StudioDiscussionPrompt(StudioDiscussionGenerationMode::FullDiscussion, $context, [
+        composerSlot('c1', $this->anna->id),
+        composerSlot('c2', $this->boris->id),
+        composerSlot('c3', $clara->id, replyTo: 'c2'),
+    ], 2_592_000);
+    Http::fakeSequence('api.openai.com/*')
+        ->push(studioThreadBody(['c1' => 'Lovely light here', 'c2' => 'Lovely boats too', 'c3' => 'Agreed, the boats']))
+        // Only c2 comes back: c3 keeps its first text.
+        ->push(studioThreadBody($second));
+
+    $result = composer()->compose($prompt, app(StudioThreadBriefs::class)->for($prompt, $this->plan->id), 70);
+
+    expect($result->texts['c3'])->toBe('Agreed, the boats')
+        ->and($result->texts['c2'])->toBe($second['c2'])
+        ->and($result->flagged)->toBe($flagged);
+})->with([
+    'opening as the reply left as it was does' => [['c2' => 'Agreed, the mist'], ['c2', 'c3']],
+    'a fresh opening' => [['c2' => 'Stunning mist too'], ['c3']],
+]);
+
+it('holds a text against the texts the request told as already used, as it does the site\'s', function () {
+    $prompt = composerPrompt($this, [composerSlot('c1', $this->anna->id)]);
+    $brief = app(StudioThreadBriefs::class)->for($prompt, $this->plan->id);
+    // As a comment written again is told: its old words are no longer wanted.
+    $brief = $brief->again($brief->slots, [], ['Love that red dress on her']);
+    Http::fakeSequence('api.openai.com/*')
+        ->push(studioThreadBody(['c1' => 'Love that red dress']))
+        ->push(studioThreadBody(['c1' => 'Such a warm smile']));
+
+    $result = composer()->compose($prompt, $brief, 70);
+
+    Http::assertSentCount(2);
+    expect($result->texts['c1'])->toBe('Such a warm smile')
         ->and($result->flagged)->toBe([]);
 });
 

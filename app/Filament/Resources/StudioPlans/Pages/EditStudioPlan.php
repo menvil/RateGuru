@@ -170,10 +170,11 @@ final class EditStudioPlan extends Page
 
     /**
      * Save draft — or Generate tree, clicked with the post changed (`then`
-     * `generate`), or a Generate of the suggestions' card that asked for the
-     * draft saved first (`then` `suggest`): the discussion's editor, or the
-     * suggestions' card, is told to generate once the post is saved, or
-     * found saved already.
+     * `generate`): the discussion's editor is told to generate once the post
+     * is saved, or found saved already. `then` `suggest` tells the
+     * suggestions' card the same way; only a direct dispatch of this event
+     * sends it, since the card's own Generate asks for its request without
+     * saving the draft.
      */
     #[On('save-studio-plan')]
     public function save(mixed $then = null): void

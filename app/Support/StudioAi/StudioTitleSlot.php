@@ -43,7 +43,8 @@ final readonly class StudioTitleSlot
     /**
      * The title as the sample it was made from was typed: starting in lower
      * case when the sample did, ending in the sample's emoticon when it had
-     * one, never ending in a full stop, and one space between words.
+     * one, never ending in a full stop, and one space between words. A text
+     * with nothing left in it stays empty.
      */
     public function surface(string $text): string
     {
@@ -51,6 +52,11 @@ final readonly class StudioTitleSlot
 
         if (str_ends_with($text, '.') && ! str_ends_with($text, '..')) {
             $text = rtrim(mb_substr($text, 0, -1));
+        }
+
+        // No title is an emoticon alone.
+        if ($text === '') {
+            return '';
         }
 
         $sample = trim((string) $this->profile->text);

@@ -8,7 +8,7 @@ namespace App\Support\StudioAi;
  * analysis of its photo; the comments already under it, with their times,
  * each named as the request names it (`existing_2`); the slots to write;
  * real comments of the library; and what the site already says — with the
- * texts the checks turned down, when it is the second request.
+ * texts the thread no longer wants.
  */
 final readonly class StudioThreadBrief
 {
@@ -17,7 +17,7 @@ final readonly class StudioThreadBrief
      * @param  list<array{comment: string, reply_to?: string, seconds_after_post: int, text: string}>  $existing
      * @param  list<StudioThreadSlot>  $slots  those the model writes: never one of emoji alone
      * @param  list<string>  $realComments
-     * @param  list<string>  $turnedDown  texts written for this thread and turned down, told as already used
+     * @param  list<string>  $turnedDown  texts the thread no longer wants, told as already used: those of the comments written again, and those the checks turned down
      */
     public function __construct(
         public StudioProjectProfile $profile,

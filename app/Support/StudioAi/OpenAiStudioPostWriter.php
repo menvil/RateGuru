@@ -14,11 +14,14 @@ use App\Enums\StudioImageAnalysisError;
  * text for each title and description slot.
  *
  * The instructions are the agreed text (INSTRUCTIONS) with the site's name,
- * its profile (StudioProjectProfile) and the post's language filled in, the
- * site's register said only once an administrator has confirmed that
- * everyone in the photos is a verified adult. There is no list of words and
- * no number of words in them: a title's length is its slot's, and the code
- * types it as its sample was (StudioTitleSlot::surface()).
+ * its profile (StudioProjectProfile) and the post's language filled in. Only
+ * once an administrator has confirmed that everyone in the photos is a
+ * verified adult do they say the site's register and title posts as adult
+ * forums do; until then they title them as forums do and say plainly that
+ * nothing about the person shown is sexual — the brief's slots are neutral
+ * then too (StudioPostBriefs). There is no list of words and no number of
+ * words in them: a title's length is its slot's, and the code types it as its
+ * sample was (StudioTitleSlot::surface()).
  *
  * An answer whose analysis is not a valid description, or with no usable
  * title, is refused whole; a title the site already has a phrase of is left
@@ -37,14 +40,14 @@ final class OpenAiStudioPostWriter implements StudioPostWriter
         - viewer_notes: what a visitor of this site notices — how the person presents, body and figure, face, expression and where she looks, hair, makeup, clothes and accessories, pose and mood; about_her: the things about her a visitor notices first; in_scene: the things around her that stand out.
 
         Then write the post's texts as its poster. The poster is a regular of the site who found this photo and shares it — not the person in it — so a title talks about her, to the visitors, or just labels the photo.
-        {register}- Titles: one for each of title_slots, in {language}, the way people really title posts on adult forums. Each slot says its kind, what it is about, its form, its tone and its length; a slot with a hook is built on that detail.
+        {register}- Titles: one for each of title_slots, in {language}, the way people really title posts on {forums}. Each slot says its kind, what it is about, its form, its tone and its length; a slot with a hook is built on that detail.
         - Descriptions: one for each of description_slots, at its length — most posts on such sites have none, so they read as something the poster added in passing.
         - real_titles come from this site's library and show how people here write: write new ones in that spirit, natively in {language}, never a copy or a translation of one.
         - recently_used_titles are already on the site: do not reuse one or open the same way.
         - Clean text only: no emoji, emoticons, hashtags or quotation marks — they are added afterwards.
 
         Always:
-        - Never sexualise a minor, or anyone the photo or the data suggests may be one.
+        {nothing_sexual}- Never sexualise a minor, or anyone the photo or the data suggests may be one.
         - Nothing about force or lack of consent.
         TEXT;
 
@@ -109,6 +112,8 @@ final class OpenAiStudioPostWriter implements StudioPostWriter
             '{project_profile}' => $brief->profile->text,
             '{language}' => StudioLanguage::name($brief->language),
             '{register}' => $brief->profile->adultsConfirmed ? StudioProjectProfile::REGISTER."\n" : '',
+            '{forums}' => $brief->profile->adultsConfirmed ? 'adult forums' : 'forums',
+            '{nothing_sexual}' => $brief->profile->adultsConfirmed ? '' : '- '.StudioProjectProfile::NOTHING_SEXUAL."\n",
         ]);
     }
 

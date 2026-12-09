@@ -54,12 +54,17 @@
   Site profile (`project_settings.content_studio_profile`); presets carry no
   Studio settings, so it is set by hand on each target. On tits.guru, set it
   to — `{site}` stays as written, filled with the site's name on every
-  request, and the sentence about verified adults is added by itself while
-  the verified adults switch is on:
+  request:
 
   ```
-  {site} is an adult photo-rating site. People post nude and sexy photos, rate them and comment the way regulars on NSFW subreddits do — horny, crude, funny, flirty, admiring — each in their own words.
+  {site} is a photo-rating site where people post photos, rate them and comment, each in their own words.
   ```
+
+  The profile itself stays neutral, since it is said whether or not the
+  verified adults switch is on. The adult register comes only with that
+  switch: while it is on, the sentence about verified adults is added to the
+  profile and the instructions carry the site's register by themselves;
+  while it is off, they say that nothing about the person shown is sexual.
 
   Left empty, a neutral line stands in: “{site} is a photo-rating site where
   people post photos, rate them and comment.”

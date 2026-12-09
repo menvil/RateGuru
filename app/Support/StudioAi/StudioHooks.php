@@ -3,7 +3,7 @@
 namespace App\Support\StudioAi;
 
 /**
- * The details of her a thread's slots are hooked on, in turn: each of the
+ * The details of her that a thread's slots are hooked on, in turn: each of the
  * things the analysis says a visitor notices first is used once, in a
  * random order, before any is used again.
  */

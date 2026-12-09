@@ -61,11 +61,21 @@ final class StudioPersonaPicker
         return $index !== null ? $pool[$index] : null;
     }
 
-    /** @return list<StudioDiscussionPersona> */
+    /**
+     * The active Personas that write a language — or any, when none is
+     * given — in the order of their ids, so the draw is the generation's
+     * alone and a seeded one repeats.
+     *
+     * @return list<StudioDiscussionPersona>
+     */
     private function read(?string $language): array
     {
-        return array_values($this->personas->activeWriting($language)
+        $personas = array_values($this->personas->activeWriting($language)
             ->map(fn (User $persona): StudioDiscussionPersona => StudioDiscussionPersona::of($persona))
             ->all());
+
+        usort($personas, fn (StudioDiscussionPersona $a, StudioDiscussionPersona $b): int => $a->userId <=> $b->userId);
+
+        return $personas;
     }
 }

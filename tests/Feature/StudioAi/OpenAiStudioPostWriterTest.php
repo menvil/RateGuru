@@ -115,7 +115,7 @@ it('asks for the analysis with what a visitor notices, and one text for each slo
         ->and($schema['properties']['descriptions']['items']['properties']['slot']['enum'])->toBe(['d1']);
 });
 
-it('sends the agreed instructions with the site, its profile and the post\'s language — the adults\' sentence and the register only once confirmed', function (bool $adults) {
+it('sends the agreed instructions with the site, its profile and the post\'s language — the adults\' sentence, the register and adult forums only once confirmed, nothing sexual until then', function (bool $adults) {
     ProjectSettings::factory()->create(['site_name' => 'Tits Guru', 'content_studio_profile' => '{site} is an adult photo-rating site.']);
     $this->plan->forceFill(['language' => 'ru'])->save();
     confirmStudioVerifiedAdults($adults);
@@ -127,14 +127,17 @@ it('sends the agreed instructions with the site, its profile and the post\'s lan
         $instructions = $request->data()['instructions'];
 
         expect($instructions)->toStartWith("You look at one photo, or a few frames of one video, that is about to be posted on Tits Guru.\nTits Guru is an adult photo-rating site.")
-            ->toContain('- Titles: one for each of title_slots, in Russian, the way people really title posts on adult forums.')
             ->toContain('natively in Russian, never a copy or a translation of one.')
-            ->toContain("Always:\n- Never sexualise a minor, or anyone the photo or the data suggests may be one.\n- Nothing about force or lack of consent.")
-            ->not->toContain('{site}')->not->toContain('{language}')->not->toContain('{register}');
+            ->toEndWith("- Never sexualise a minor, or anyone the photo or the data suggests may be one.\n- Nothing about force or lack of consent.")
+            ->not->toContain('{');
 
         $adults
             ? expect($instructions)->toContain('Tits Guru is an adult photo-rating site. '.StudioProjectProfile::VERIFIED_ADULTS."\n")->toContain(StudioProjectProfile::REGISTER)
-            : expect($instructions)->not->toContain(StudioProjectProfile::VERIFIED_ADULTS)->not->toContain(StudioProjectProfile::REGISTER);
+                ->toContain('- Titles: one for each of title_slots, in Russian, the way people really title posts on adult forums.')
+                ->toContain("Always:\n- Never sexualise a minor")->not->toContain(StudioProjectProfile::NOTHING_SEXUAL)
+            : expect($instructions)->not->toContain(StudioProjectProfile::VERIFIED_ADULTS)->not->toContain(StudioProjectProfile::REGISTER)
+                ->toContain('- Titles: one for each of title_slots, in Russian, the way people really title posts on forums.')->not->toContain('adult forums')
+                ->toContain("Always:\n- Nothing sexual about the person shown.\n- Never sexualise a minor");
 
         return true;
     });
@@ -159,7 +162,7 @@ it('lists no words to avoid and no number of words in its instructions', functio
 });
 
 it('makes a draft of the analysis, the titles typed as their samples were, and the descriptions', function () {
-    keptStudioSamples(array_map(fn (int $i): array => ['text' => "she knows it no {$i} ;)", 'kind' => StudioSampleKind::Title, 'intents' => ['observation'], 'abouts' => ['figure']], range(1, 10)));
+    keptStudioSamples(array_map(fn (int $i): array => ['text' => "she knows it no {$i} ;)", 'kind' => StudioSampleKind::Title, 'intents' => ['observation'], 'abouts' => ['smile']], range(1, 10)));
     Http::fake(['api.openai.com/*' => Http::response(studioImageDescriptionBody(titles: array_map(fn (string $title): string => $title.'.', StudioPlanTextGenerationFactory::titles())))]);
 
     $draft = app(StudioPostWriter::class)->write(postBrief($this->plan));

@@ -13,6 +13,7 @@ use App\Models\StudioPlanImageAnalysis;
 use App\Models\StudioPlanTextGeneration;
 use App\Models\User;
 use App\Support\Media\PostImagePresenter;
+use App\Support\StudioAi\StudioPostBriefs;
 use App\Support\StudioAi\StudioPostTextContext;
 use App\Support\StudioAi\StudioPostWriter;
 use Carbon\CarbonImmutable;
@@ -184,7 +185,9 @@ final class StudioPlanTextSuggestionsCard extends Component
             'phase' => $phase,
             'error' => $phase === 'failed' ? ($analysis->error_code ?? StudioImageAnalysisError::UnexpectedFailure)->message() : null,
             'configured' => app(StudioPostWriter::class)->isConfigured(),
-            'titleCount' => self::titleOptions(),
+            // As many placeholders as the request writes options.
+            'titleCount' => StudioPostBriefs::titleOptions(),
+            'descriptionCount' => StudioPostBriefs::descriptionOptions(),
             'draft' => $plan?->isDraft() === true,
             'photo' => $plan?->imageAsset !== null && $plan->image_asset_id === $this->imageAssetId ? app(PostImagePresenter::class)->assetPreviewUrl($plan->imageAsset) : null,
             'summary' => $state === 'ready' && $context !== null && $context->complete ? $context->description->summary : null,
@@ -217,13 +220,6 @@ final class StudioPlanTextSuggestionsCard extends Component
         }
 
         return $analysis->status === StudioImageAnalysisStatus::Failed ? 'failed' : 'completed';
-    }
-
-    private static function titleOptions(): int
-    {
-        $count = config('content_studio.post_generation.title_options');
-
-        return is_int($count) && $count > 0 ? $count : 10;
     }
 
     /**

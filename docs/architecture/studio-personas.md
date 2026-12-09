@@ -203,7 +203,7 @@ staging and import them, the imports running only if every check passed
 
 ```bash
 sudo -u rateguru-staging bash -c 'cd /home/www/rateguru/staging/current && php8.5 artisan tinker --execute="App\Models\User::query()->where(\"role\", \"admin\")->get([\"id\", \"username\"])->each(fn (\$u) => print(\$u->id.\" \".\$u->username.PHP_EOL));"'
-sudo -u rateguru-staging bash -c 'cd /home/www/rateguru/staging/current && set -e && for f in resources/studio/personas/tits-guru/*.json; do php8.5 artisan studio:personas:import "$f" --admin=<id> --dry-run; done && for f in resources/studio/personas/tits-guru/*.json; do php8.5 artisan studio:personas:import "$f" --admin=<id>; done'
+sudo -u rateguru-staging bash -c 'cd /home/www/rateguru/staging/current && ( set -e; for f in resources/studio/personas/tits-guru/*.json; do php8.5 artisan studio:personas:import "$f" --admin=<id> --dry-run; done; for f in resources/studio/personas/tits-guru/*.json; do php8.5 artisan studio:personas:import "$f" --admin=<id>; done )'
 ```
 
 On an environment that had the English hundred before, every one of them is
@@ -274,7 +274,7 @@ Then deploy the release, and import the whole set (“Every language”), every
 file checked first and imported only if every check passed:
 
 ```bash
-sudo -u rateguru-tits-guru bash -c 'cd /home/www/rateguru/production/tits-guru/current && set -e && for f in resources/studio/personas/tits-guru/*.json; do php8.5 artisan studio:personas:import "$f" --admin=<id> --dry-run; done && for f in resources/studio/personas/tits-guru/*.json; do php8.5 artisan studio:personas:import "$f" --admin=<id>; done'
+sudo -u rateguru-tits-guru bash -c 'cd /home/www/rateguru/production/tits-guru/current && ( set -e; for f in resources/studio/personas/tits-guru/*.json; do php8.5 artisan studio:personas:import "$f" --admin=<id> --dry-run; done; for f in resources/studio/personas/tits-guru/*.json; do php8.5 artisan studio:personas:import "$f" --admin=<id>; done )'
 ```
 
 The administrator's id is production's own, found as on staging. Production

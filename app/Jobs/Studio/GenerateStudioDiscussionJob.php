@@ -20,9 +20,9 @@ use Throwable;
 
 /**
  * Writes one thread generation's comments through StudioThreadComposer: one
- * request to OpenAI for the words of every slot, and — only for the slots
- * the code's checks turned down, and only while this job has time left for
- * it — one more.
+ * request to OpenAI for the words of every slot but those of emoji alone,
+ * and — only for the slots the code's checks turned down, and only while
+ * this job has time left for it — one more.
  *
  * It carries only the generation's id and attempt id — no Persona, no
  * analysis, no discussion and no key — and its timings nest as the post's

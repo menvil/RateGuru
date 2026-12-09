@@ -194,6 +194,20 @@ it('sends nothing, and ends the generation with the reason, when what it is writ
     'the integration switched off' => [fn () => config(['content_studio.image_analysis.enabled' => false]), StudioDiscussionGenerationError::NotConfigured],
 ]);
 
+it('sends nothing, and ends the generation as stale, for a slot in a language its Persona does not write', function () {
+    Http::fake();
+    $generation = requestThreeComments($this);
+    $parameters = $generation->parameters;
+    $persona = User::query()->with('personaProfile')->findOrFail($parameters['slots'][0]['persona_user_id']);
+    $parameters['slots'][0]['language'] = collect(supportedLocales())->first(fn (string $code): bool => ! in_array($code, $persona->personaProfile->languageCodes(), true));
+    $generation->forceFill(['parameters' => $parameters])->save();
+
+    runStudioDiscussionJob($generation);
+
+    Http::assertNothingSent();
+    expect($generation->fresh())->status->toBe(StudioDiscussionGenerationStatus::Failed)->error_code->toBe(StudioDiscussionGenerationError::StaleContext);
+});
+
 it('sends nothing for a plan deleted before the job ran, and leaves nothing behind', function () {
     Http::fake();
     $generation = requestThreeComments($this);

@@ -1130,10 +1130,12 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     author's voice. Then Titles and Descriptions, each card the newest batch for the photo and its analysis as they are
     now under “Set n”, numbered; choosing one puts it in Final title or Final description as typing would — unsaved,
     counted in the top bar, editable, saved only by Save draft — and marks it in use. A batch with no description says
-    “No descriptions this time: most posts have none.” A new batch takes the place of the one before: while the request
-    is on its way both cards wait for it (“Waiting for the post’s texts…” or “Writing the post’s texts…” over
-    placeholders, the button disabled, read again every few seconds, and only then), and a failure is said in their
-    place (“Generation failed”, its own words, “The final title and description are unchanged.”, Try again). Nothing is
+    “No descriptions this time: most posts have none.” A new batch takes the place of the one before once it is written.
+    With no batch yet, while the request is on its way both cards wait for it (“Waiting for the post’s texts…” or
+    “Writing the post’s texts…” over placeholders, the button disabled, read again every few seconds, and only then),
+    and a failure is said in their place (“Generation failed”, its own words, “The final title and description are
+    unchanged.”, Try again). With a batch already there, its options stay shown and usable while a new one is on its
+    way (“Set n · new options on their way”) and after it failed, the failure said above them. Nothing is
     generated or saved by itself. With no photo, “Add a photo on the Image step first: the post’s texts are written
     from it.”; unconfigured, “Text suggestions are not configured.”, the step working as before. Batches written for an
     earlier photo or analysis are neither shown nor used. Under them, Final texts: Final title (3 to 120, with its
@@ -1144,11 +1146,15 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     rating group. The steps take the whole width, as the prototype's do.
   - **Discussion:** laid out and working as the prototype's Discussion step, in a component of its own drawn once with
     the page and hidden on the other steps; a new publication says “Save the draft first to prepare its discussion.”
-    until its Draft exists. First, Discussion settings, in the first of three columns: Total comments (0–40, fifteen at first, with
-    “No discussion: the post publishes without automated comments.” at none, “Some of them come as replies, as real
-    threads have them.” otherwise), Mood — Random, Admiring, Horny, Playful and Mixed as toggle buttons, Random chosen
-    at first, then the one last set for the plan, or else the one the last whole tree was asked with; “Drawn at random
-    for each tree.” or “Every tree leans this way until you pick another.” — and Personas, never chosen here: “Picked
+    until its Draft exists. First, Discussion settings — “Comments are mostly written in the post’s language, each by a
+    persona who writes it, on the shape of a real comment from the sample library.” — in the first of three columns:
+    Total comments (0–40, fifteen at first, with “No discussion: the post publishes without automated comments.” at
+    none, “Some of them come as replies, as real threads have them.” from two, nothing more at one), Mood — Random,
+    Admiring, Horny, Playful and Mixed as toggle buttons, Random chosen at first, then the one last set for the plan, or
+    else the one the last whole tree was asked with; “Drawn at random for each tree.” or “Every tree leans this way until
+    you pick another.” Horny leans a tree to horny comments and proposals only once an administrator has confirmed that
+    everyone in the photos is a verified adult (`content_studio_verified_adults`); until then no comment is horny, a
+    proposal or about her body, whatever the mood, so a Horny tree is drawn as a mixed one — and Personas, never chosen here: “Picked
     when the tree is generated: n active, those who write the post’s language first.”, then the ones picked for the
     current tree as chips, “Picked for the current tree, by the post’s language. Generate again to reshuffle.” Then a strip of its own, “Generate from the settings above”, with what they ask for (“15 comments · random mood · a
     persona each”, or “No discussion · the post publishes without automated comments”), a hint — why generation waits, “The tree has comments. You’ll be asked before it’s replaced.”, or “One

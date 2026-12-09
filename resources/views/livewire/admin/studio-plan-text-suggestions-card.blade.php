@@ -110,7 +110,7 @@
 
             @if ($lists === 'loading')
                 <div class="rg-admin-studio__suggestion-waiting" role="status" aria-label="{{ $meta }}">
-                    @foreach (range(1, $kind === 'titles' ? $titleCount : 3) as $placeholder)
+                    @foreach ($kind === 'titles' ? range(1, $titleCount) : ($descriptionCount > 0 ? range(1, $descriptionCount) : []) as $placeholder)
                         <x-admin.ui.skeleton shape="box" tone="soft" :height="$placeholderHeight" />
                     @endforeach
                 </div>
