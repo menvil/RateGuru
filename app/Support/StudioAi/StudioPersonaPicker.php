@@ -9,14 +9,16 @@ use App\Queries\Personas\PersonasQuery;
 /**
  * Gives a thread's comments their Personas, in code: for a comment in a
  * language, an active Persona — never a deleted, limited or banned one —
- * that writes it, one whose own language it is first, then one that writes
- * it besides; a regular three times as often as one who turns up now and
+ * that writes it, in the language's tiers as every Studio draw takes them
+ * (PersonasQuery::activeCohort()): one whose own — first-listed — language
+ * it is, then one that writes it besides only once none of those is left;
+ * within a tier a regular three times as often as one who turns up now and
  * then; and none the thread has given a comment already. When nobody left
  * writes the language, any active Persona the thread has not had yet, whose
  * comment is in that language all the same (StudioThreadPlanner): the
  * language is the post's, never the Persona's. A boost's reply to a comment
- * in another language than the post's tries the post language's writers
- * before anyone else.
+ * in another language than the post's tries the post language's tiers, in
+ * the same order, before anyone else.
  *
  * One picker for one thread: what it read of a language it keeps.
  */

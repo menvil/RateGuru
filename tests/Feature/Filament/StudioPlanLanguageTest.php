@@ -147,6 +147,76 @@ it('draws a new author who writes the language from those with no vote saved on 
         ->toContain(Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->set('postLanguage', $post)->get('authorUserId'));
 });
 
+it('draws a new author whose own language it is before one who writes it besides — even one with a vote on the post — and only then the others', function () {
+    [$post, $other] = array_values(array_diff(supportedLocales(), [config('locales.default')]));
+    $plan = StudioPlan::factory()->authoredBy(studioPersonaWithProfile(['languages' => [config('locales.default')]]))->create();
+    $nativeVoter = studioPersonaWithProfile(['languages' => [$post, $other]]);
+    StudioPlanVote::factory()->create(['studio_plan_id' => $plan->id, 'persona_user_id' => $nativeVoter->id]);
+    $besides = collect(range(1, 4))->map(fn () => studioPersonaWithProfile(['languages' => [$other, $post]])->id)->all();
+    $drawn = fn (): int => (int) Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->set('postLanguage', $post)->get('authorUserId');
+
+    // The only one whose own language it is votes on the post: drawn all the same, before anyone who writes it besides.
+    foreach (range(1, 4) as $ignored) {
+        expect($drawn())->toBe($nativeVoter->id);
+    }
+
+    // One of its own with no vote: drawn before the one who has one.
+    $nativeFree = studioPersonaWithProfile(['languages' => [$post]]);
+
+    foreach (range(1, 4) as $ignored) {
+        expect($drawn())->toBe($nativeFree->id);
+    }
+
+    // None of its own left: one who writes it besides.
+    $nativeFree->forceFill(['status' => UserStatus::Limited])->save();
+    $nativeVoter->forceFill(['status' => UserStatus::Limited])->save();
+
+    expect($besides)->toContain($drawn());
+});
+
+it('gives the post a new author when its language is only a second one of the author drawn or saved, keeping one chosen by hand that writes it', function () {
+    $english = config('locales.default');
+    $russian = collect(supportedLocales())->first(fn (string $code): bool => $code !== $english);
+    // Saved with a Russian post: one whose own language is Russian, who also writes English.
+    $dima = studioPersonaWithProfile(['languages' => [$russian, $english]], ['username' => 'dim_iz_kalugi']);
+    $plan = StudioPlan::factory()->authoredBy($dima)->create(['language' => $russian]);
+    $anna = studioPersonaWithProfile(['languages' => [$english]], ['username' => 'anna_english']);
+    $boris = studioPersonaWithProfile(['languages' => [$russian]], ['username' => 'boris_russian']);
+
+    // The saved author, never chosen by hand here: an English post takes one whose own language it is.
+    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
+        ->set('postLanguage', $english)->assertSet('authorUserId', (string) $anna->id)
+        ->assertDispatched('rg-admin-toast', message: 'Author changed to @anna_english, who writes '.StudioLanguage::name($english).'.', tone: 'info')
+        // Back to Russian: the saved author, whose own language it is, comes back.
+        ->set('postLanguage', $russian)->assertSet('authorUserId', (string) $dima->id);
+
+    // Chosen by hand on the page and writing English besides: kept, and nothing said.
+    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
+        ->call('chooseAuthor', $boris->id)->call('chooseAuthor', $dima->id)->assertSet('authorChosenByHand', true)
+        ->set('postLanguage', $english)->assertSet('authorUserId', (string) $dima->id)->assertNotDispatched('rg-admin-toast');
+
+    // Chosen by hand but writing no English: replaced all the same, and no longer one chosen by hand.
+    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
+        ->call('chooseAuthor', $boris->id)
+        ->set('postLanguage', $english)->assertSet('authorUserId', (string) $anna->id)->assertSet('authorChosenByHand', false);
+
+    // Drawn at random, it is no choice by hand either.
+    $anna->forceFill(['status' => UserStatus::Limited])->save();
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->call('pickRandomAuthor')->assertSet('authorUserId', (string) $boris->id)
+        ->assertSet('authorChosenByHand', false);
+    $anna->forceFill(['status' => UserStatus::Active])->save();
+    $page->set('postLanguage', $english)->assertSet('authorUserId', (string) $anna->id);
+
+    // Nobody left whose own language English is: an author who writes it besides stays, never swapped for another who does.
+    $anna->forceFill(['status' => UserStatus::Limited])->save();
+    studioPersonaWithProfile(['languages' => [$russian, $english]]);
+
+    foreach (range(1, 3) as $ignored) {
+        Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
+            ->set('postLanguage', $english)->assertSet('authorUserId', (string) $dima->id)->assertNotDispatched('rg-admin-toast');
+    }
+});
+
 it('refuses a language the site is not installed with, by its field, on the Post step', function () {
     $plan = StudioPlan::factory()->create(['language' => 'ru']);
 

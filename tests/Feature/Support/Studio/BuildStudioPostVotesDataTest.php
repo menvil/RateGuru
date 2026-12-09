@@ -10,7 +10,6 @@ use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanVote;
 use App\Models\User;
-use App\Queries\Personas\PersonasQuery;
 use App\Support\Studio\BuildStudioPostVotesData;
 use App\Support\Studio\StudioPlanValidationRules;
 use Carbon\CarbonImmutable;
@@ -123,12 +122,42 @@ it('draws the voters from the Personas who write the post\'s language first, the
 
     // Each part in the seed's own order: different seeds, different picks from the cohort.
     expect(collect(range(1, 20))->map(fn (int $seed): string => implode(',', $draw(2, $seed)))->unique())->not->toHaveCount(1);
+});
 
-    // A language nobody writes: drawn from every active Persona in the seed's order, as ever.
-    $this->plan->forceFill(['language' => collect(supportedLocales())->first(fn (string $code): bool => ! in_array($code, [config('locales.default'), $language], true))])->save();
-    $pool = array_values(array_diff(app(PersonasQuery::class)->activeIds(), [$this->author->id, $toBe]));
+it('draws every active Persona in the seed\'s order, as ever, when nobody writes the post\'s language', function () {
+    // Only these, of fixed ids, are active: the order a seed draws them in is known before the draw.
+    User::query()->whereKey($this->personas->pluck('id'))->update(['status' => UserStatus::Limited]);
+    collect([9_300_001, 9_300_002, 9_300_003, 9_300_004, 9_300_005])->each(fn (int $id) => User::factory()->persona()->create(['id' => $id]));
+    $draw = fn (int $count, int $seed): array => buildPostVotes($this->plan, ['voterCount' => $count, 'up' => $count, 'seed' => $seed])->voters;
 
-    expect($draw(3, 4))->toBe(array_slice((new ReflectionMethod(BuildStudioPostVotesData::class, 'drawn'))->invoke(null, $pool, 4, 'voters'), 0, 3));
+    expect($draw(3, 4))->toBe([9_300_003, 9_300_005, 9_300_004])
+        ->and($draw(5, 4))->toBe([9_300_003, 9_300_005, 9_300_004, 9_300_001, 9_300_002])
+        ->and($draw(3, 9))->toBe([9_300_005, 9_300_003, 9_300_004]);
+});
+
+it('draws the post language\'s own Personas before those who write it besides, and those before anyone else, each tier in the seed\'s order', function () {
+    [$language, $other] = array_values(array_diff(supportedLocales(), [config('locales.default')]));
+    $this->plan->forceFill(['language' => $language])->save();
+    // Fixed ids, so each tier's order for a seed is known before the draw.
+    $natives = [9_100_001, 9_100_002];
+    $besides = [9_100_003, 9_100_004, 9_100_005];
+    collect($natives)->each(fn (int $id) => studioPersonaWithProfile(['languages' => [$language, $other]], ['id' => $id]));
+    collect($besides)->each(fn (int $id) => studioPersonaWithProfile(['languages' => [$other, $language]], ['id' => $id]));
+    $draw = fn (int $count, int $seed): array => buildPostVotes($this->plan, ['voterCount' => $count, 'up' => $count, 'seed' => $seed])->voters;
+
+    foreach (range(1, 8) as $seed) {
+        expect($draw(2, $seed))->toEqualCanonicalizing($natives)
+            ->and(array_slice($draw(4, $seed), 0, 2))->toEqualCanonicalizing($natives)
+            ->and(array_diff(array_slice($draw(4, $seed), 2), $besides))->toBe([])
+            ->and(array_slice($draw(7, $seed), 2, 3))->toEqualCanonicalizing($besides)
+            ->and(array_diff(array_slice($draw(7, $seed), 5), $this->personas->pluck('id')->all()))->toBe([])
+            ->and($draw(7, $seed))->toBe($draw(7, $seed));
+    }
+
+    // Each tier in the order its seed draws, the same for the same settings.
+    expect(array_slice($draw(7, 6), 0, 5))->toBe([9_100_002, 9_100_001, 9_100_004, 9_100_005, 9_100_003])
+        ->and(array_slice($draw(7, 12), 0, 5))->toBe([9_100_002, 9_100_001, 9_100_005, 9_100_003, 9_100_004])
+        ->and(array_slice($draw(7, 1), 0, 5))->toBe([9_100_001, 9_100_002, 9_100_005, 9_100_003, 9_100_004]);
 });
 
 it('gives the votes among Personas chosen by hand to those who write the post\'s language first', function () {

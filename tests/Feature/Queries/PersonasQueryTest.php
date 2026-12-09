@@ -161,56 +161,66 @@ it('offers living personas as a plan\'s author, searched as the list is, a few a
         ->and($query->choices('', 10)->first()->relationLoaded('avatarAsset'))->toBeTrue();
 });
 
-it('offers a plan\'s author those who write its language first, newest first, then the others, a few at a time, each with its profile', function () {
+it('offers a plan\'s author in its language\'s tiers — its own first, then who write it besides, then the others — each newest first, with its profile', function () {
     [$post, $other] = array_values(array_diff(supportedLocales(), [config('locales.default')]));
-    $older = listedPersona(['username' => 'older_writer', 'created_at' => now()->subDays(3)], ['languages' => [$other, $post]]);
-    $writer = listedPersona(['username' => 'newer_writer', 'created_at' => now()->subDays(2)], ['languages' => [$post]]);
+    // Newest first alone would put the second-language writer and the others before the one whose own language it is.
+    $native = listedPersona(['username' => 'native_writer', 'created_at' => now()->subDays(4)], ['languages' => [$post, $other]]);
+    $besides = listedPersona(['username' => 'second_writer', 'created_at' => now()->subDays(3)], ['languages' => [$other, $post]]);
+    $alsoNative = listedPersona(['username' => 'newer_native', 'created_at' => now()->subDays(2)], ['languages' => [$post]]);
     $newest = listedPersona(['username' => 'newest_other', 'created_at' => now()->subDay()], ['languages' => [$other]]);
     $restricted = listedPersona(['username' => 'restricted_other', 'status' => UserStatus::Limited], ['languages' => [config('locales.default')]]);
     $query = app(PersonasQuery::class);
 
-    expect($query->choices('', 10, $post)->pluck('id')->all())->toBe([$writer->id, $older->id, $restricted->id, $newest->id])
-        ->and($query->choices('', 3, $post)->pluck('id')->all())->toBe([$writer->id, $older->id, $restricted->id])
-        ->and($query->choices('', 1, $post)->pluck('id')->all())->toBe([$writer->id])
-        // The search narrows both parts.
-        ->and($query->choices('newe', 10, $post)->pluck('id')->all())->toBe([$writer->id, $newest->id])
+    expect($query->choices('', 10, $post)->pluck('id')->all())->toBe([$alsoNative->id, $native->id, $besides->id, $restricted->id, $newest->id])
+        ->and($query->choices('', 3, $post)->pluck('id')->all())->toBe([$alsoNative->id, $native->id, $besides->id])
+        ->and($query->choices('', 1, $post)->pluck('id')->all())->toBe([$alsoNative->id])
+        // The search narrows every tier.
+        ->and($query->choices('_writer', 10, $post)->pluck('id')->all())->toBe([$native->id, $besides->id])
         // Of no language, newest first as ever.
-        ->and($query->choices('', 10)->pluck('id')->all())->toBe([$restricted->id, $newest->id, $writer->id, $older->id])
+        ->and($query->choices('', 10)->pluck('id')->all())->toBe([$restricted->id, $newest->id, $alsoNative->id, $besides->id, $native->id])
         ->and($query->choices('', 10, $post)->every(fn (User $persona): bool => $persona->relationLoaded('personaProfile')))->toBeTrue();
 });
 
-it('lists the active personas that write a language, and every active one with those first — in an order of the caller\'s or at random', function () {
+it('splits a language\'s cohort into those whose own language it is and those who write it besides, and lists every active persona tier by tier', function () {
     [$post, $other] = array_values(array_diff(supportedLocales(), [config('locales.default')]));
-    $writers = collect([[$post], [$other, $post], [$post]])->map(fn (array $languages): int => listedPersona([], ['languages' => $languages])->id)->sort()->values()->all();
+    $natives = collect([[$post], [$post, $other]])->map(fn (array $languages): int => listedPersona([], ['languages' => $languages])->id)->sort()->values()->all();
+    $besides = collect([[$other, $post], [config('locales.default'), $other, $post]])->map(fn (array $languages): int => listedPersona([], ['languages' => $languages])->id)->sort()->values()->all();
     $others = collect([[$other], [config('locales.default')]])->map(fn (array $languages): int => listedPersona([], ['languages' => $languages])->id)->sort()->values()->all();
     listedPersona(['status' => UserStatus::Banned], ['languages' => [$post]]);
     $profileless = User::factory()->persona()->create()->id;
     $others = [...$others, $profileless];
     $query = app(PersonasQuery::class);
     $descending = fn (array $ids): array => collect($ids)->sortDesc()->values()->all();
+    $random = $query->activeIdsWritingFirst($post);
 
-    expect($query->activeIdsWriting($post))->toBe($writers)
-        ->and($query->activeIdsWritingFirst($post, $descending))->toBe([...array_reverse($writers), ...array_reverse($others)])
-        ->and(array_slice($query->activeIdsWritingFirst($post), 0, 3))->toEqualCanonicalizing($writers)
-        ->and(array_slice($query->activeIdsWritingFirst($post), 3))->toEqualCanonicalizing($others)
+    expect($query->activeCohort($post))->toBe([$natives, $besides])
+        ->and($query->activeIdsWritingFirst($post, $descending))->toBe([...array_reverse($natives), ...array_reverse($besides), ...array_reverse($others)])
+        ->and(array_slice($random, 0, 2))->toEqualCanonicalizing($natives)
+        ->and(array_slice($random, 2, 2))->toEqualCanonicalizing($besides)
+        ->and(array_slice($random, 4))->toEqualCanonicalizing($others)
         // Of a language nobody writes, or none at all, every active one.
-        ->and($query->activeIdsWritingFirst('xx', $descending))->toBe($descending([...$writers, ...$others]))
-        ->and($query->activeIdsWritingFirst(null))->toEqualCanonicalizing([...$writers, ...$others])
-        ->and($query->writes($writers[1], $post))->toBeTrue()
+        ->and($query->activeCohort('xx'))->toBe([[], []])
+        ->and($query->activeIdsWritingFirst('xx', $descending))->toBe($descending([...$natives, ...$besides, ...$others]))
+        ->and($query->activeIdsWritingFirst(null))->toEqualCanonicalizing([...$natives, ...$besides, ...$others])
+        ->and($query->writes($besides[1], $post))->toBeTrue()
         ->and($query->writes($others[0], $post))->toBeFalse()
-        ->and($query->writes($profileless, $post))->toBeFalse();
+        ->and($query->writes($profileless, $post))->toBeFalse()
+        ->and($query->writesAsOwn($natives[1], $post))->toBeTrue()
+        ->and($query->writesAsOwn($besides[1], $post))->toBeFalse()
+        ->and($query->writesAsOwn($profileless, $post))->toBeFalse();
 });
 
-it('offers the active personas who write a plan\'s language first for a new choice, then the others, a few at a time', function () {
-    $language = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default'));
-    $writer = listedPersona(['username' => 'older_writer', 'created_at' => now()->subDays(2)], ['languages' => [$language]]);
-    $other = listedPersona(['username' => 'newer_other', 'created_at' => now()->subDay()], ['languages' => [config('locales.default')]]);
-    listedPersona(['username' => 'limited_writer', 'status' => UserStatus::Limited], ['languages' => [$language]]);
+it('offers the active personas of a plan\'s language for a new choice tier by tier, then the others, a few at a time', function () {
+    [$language, $other] = array_values(array_diff(supportedLocales(), [config('locales.default')]));
+    $native = listedPersona(['username' => 'older_native', 'created_at' => now()->subDays(3)], ['languages' => [$language]]);
+    $besides = listedPersona(['username' => 'newer_second', 'created_at' => now()->subDays(2)], ['languages' => [$other, $language]]);
+    $stranger = listedPersona(['username' => 'newest_other', 'created_at' => now()->subDay()], ['languages' => [config('locales.default')]]);
+    listedPersona(['username' => 'limited_native', 'status' => UserStatus::Limited], ['languages' => [$language]]);
     $query = app(PersonasQuery::class);
 
-    expect($query->activeChoices('', 10, $language)->pluck('id')->all())->toBe([$writer->id, $other->id])
-        ->and($query->activeChoices('', 1, $language)->pluck('id')->all())->toBe([$writer->id])
-        ->and($query->activeChoices('', 10)->pluck('id')->all())->toBe([$other->id, $writer->id])
+    expect($query->activeChoices('', 10, $language)->pluck('id')->all())->toBe([$native->id, $besides->id, $stranger->id])
+        ->and($query->activeChoices('', 1, $language)->pluck('id')->all())->toBe([$native->id])
+        ->and($query->activeChoices('', 10)->pluck('id')->all())->toBe([$stranger->id, $besides->id, $native->id])
         ->and($query->activeChoices('', 10, $language)->every(fn (User $persona): bool => $persona->relationLoaded('personaProfile')))->toBeTrue();
 });
 
@@ -231,19 +241,26 @@ it('puts the persona searched for by its exact username first, whatever it write
         ->and($query->{$method}("{$code}_other", 10, $code)->pluck('id')->all())->toBe([$other->id]);
 })->with(['choices', 'activeChoices']);
 
-it('draws one active persona at random, of those who write a language when given one, none of those left out', function () {
+it('draws one active persona at random, of a language its own first and who write it besides only then, none of those left out', function () {
     $language = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default'));
-    $writers = collect(range(1, 3))->map(fn (): int => listedPersona([], ['languages' => [config('locales.default'), $language]])->id)->all();
+    $natives = collect(range(1, 3))->map(fn (): int => listedPersona([], ['languages' => [$language, config('locales.default')]])->id)->all();
+    $besides = collect(range(1, 3))->map(fn (): int => listedPersona([], ['languages' => [config('locales.default'), $language]])->id)->all();
     $other = listedPersona([], ['languages' => [config('locales.default')]])->id;
     listedPersona(['status' => UserStatus::Banned], ['languages' => [$language]]);
     $query = app(PersonasQuery::class);
-    $drawn = collect(range(1, 30))->map(fn (): ?int => $query->randomActiveId($language, [$writers[0]]));
+    $draw = fn (array $leftOut, array $spared = []): array => collect(range(1, 30))->map(fn (): ?int => $query->randomActiveId($language, $leftOut, $spared))->unique()->values()->all();
 
-    expect(array_diff($drawn->unique()->all(), array_slice($writers, 1)))->toBe([])
-        ->and($drawn->unique())->toHaveCount(2)
-        ->and($query->randomActiveId($language, $writers))->toBeNull()
-        ->and($query->randomActiveId(null, $writers))->toBe($other)
-        ->and($query->randomActiveId(null, [...$writers, $other]))->toBeNull();
+    // Its own Personas while one is left, never one who writes it besides.
+    expect($draw([$natives[0]]))->toEqualCanonicalizing(array_slice($natives, 1))
+        // Within the tier, one spared only once nobody else is.
+        ->and($draw([], [$natives[0], $natives[1]]))->toBe([$natives[2]])
+        ->and($draw([$natives[2]], [$natives[0], $natives[1]]))->toEqualCanonicalizing([$natives[0], $natives[1]])
+        // None of its own left: who write it besides, the spared again last.
+        ->and($draw([...$natives, $besides[0]]))->toEqualCanonicalizing(array_slice($besides, 1))
+        ->and($draw($natives, [$besides[0], $besides[1]]))->toBe([$besides[2]])
+        ->and($query->randomActiveId($language, [...$natives, ...$besides]))->toBeNull()
+        ->and($query->randomActiveId(null, [...$natives, ...$besides]))->toBe($other)
+        ->and($query->randomActiveId(null, [...$natives, ...$besides, $other]))->toBeNull();
 });
 
 it('offers only active personas to a discussion\'s team, counted', function () {

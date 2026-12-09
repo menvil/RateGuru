@@ -24,8 +24,9 @@ use Illuminate\Validation\ValidationException;
  * written, and the votes on the discussion's comments are not its to make.
  *
  * Who votes: the Personas chosen by hand, or as many as asked for drawn from
- * the active ones — those that write the plan's language, as it is saved,
- * first, and the others only once all of those are drawn, so the post's
+ * the active ones in the tiers of the plan's language, as it is saved —
+ * those whose own language it is, then those that write it besides, then
+ * the others, each only once those before are all drawn — so the post's
  * voters are its language's own. Never the post's author — the plan's saved one, nor the
  * one picked and not saved yet (`authorToBe`) — and a new
  * vote only for an active Persona, able to vote. A Persona chosen earlier and
@@ -43,7 +44,7 @@ use Illuminate\Validation\ValidationException;
  * to change, and nothing is cut to fit.
  *
  * Which Persona casts which: drawn in an order fixed by the settings' seed —
- * the language's writers first, each part in the seed's order — so the same
+ * tier by tier, each in the seed's order — so the same
  * settings give the same votes and nothing is drawn again when
  * they are saved. While the saved votes are preferred (`keepSaved`), a
  * Persona keeps its saved vote on a target as far as the counts allow, and its
@@ -87,7 +88,7 @@ final class BuildStudioPostVotesData
             ->get();
         $errors = [];
 
-        [$voters, $keepers] = $this->voters($settings, $authorId, $this->personas->activeIdsWriting($plan->language), $saved->pluck('persona_user_id')->map(intval(...))->unique()->values()->all(), $errors);
+        [$voters, $keepers] = $this->voters($settings, $authorId, $this->personas->activeCohort($plan->language), $saved->pluck('persona_user_id')->map(intval(...))->unique()->values()->all(), $errors);
         $blocks = [$this->postBlock($settings, $saved, $errors), ...$this->ratingBlocks($settings, $saved, $errors)];
 
         foreach ($blocks as $index => $block) {
@@ -125,11 +126,11 @@ final class BuildStudioPostVotesData
 
     /**
      * Who may take a new vote — active Personas able to vote, never the
-     * post's author — in the order the seed draws them, the cohort first,
+     * post's author — in the order the seed draws them, the cohort's tiers first,
      * those voting already first while their votes are preferred, and who
      * chosen by hand may only keep the votes it has.
      *
-     * @param  list<int>  $cohort  the active Personas that write the post's language
+     * @param  list<list<int>>  $cohort  the post language's tiers: whose own language it is, then who write it besides
      * @param  list<int>  $saved  the Personas with a saved vote on the post or a question
      * @param  array<string, string>  $errors
      * @return array{0: list<int>, 1: list<int>}

@@ -30,10 +30,11 @@ decisions behind it are recorded in `docs/architecture/content-studio-phase-0.md
 The `language` column is the post's language, a site locale code — the
 project's default (`config('locales.default')`) for every plan until it is
 given another: its titles, its description and its comments are written in
-it, and its author, commenters and prepared voters are drawn from the
-Personas who write it first — its cohort — and from the others only once the
-cohort is exhausted (`docs/architecture/studio-personas.md`, "How a Persona
-is used"). The photo's analysis and the title and description options
+it, and its author, commenters and prepared voters are drawn from its
+cohort in tiers — the Personas whose own, first-listed language it is, then
+those that write it besides — and from the others only once the cohort is
+exhausted (`docs/architecture/studio-personas.md`, "How a Persona is
+used"). The photo's analysis and the title and description options
 written with it are kept beside the plan, each in a table of its own (see
 "Photo analysis" and "Post text suggestions" below), never in a column of the
 plan, and so are the discussion
@@ -456,9 +457,10 @@ anything back over a later change.
 
 New choices are of active Personas only (`UserStatus::Active`, through
 `PersonasQuery`): the Personas a generated thread is given — picked by the
-code, the writers of the post's language first ("Discussion generation"),
-never checked by hand — and those a comment's dialog offers, the writers of
-the post's language listed first, newest first, then the others — a new
+code, the post language's tiers first ("Discussion generation"), never
+checked by hand — and those a comment's dialog offers, the Personas whose
+own language the post's is listed first, then those that write it besides,
+each newest first, then the others — a new
 comment starting with one of them before there is a tree. A comment already written by a
 Limited, Shadowbanned or Banned Persona still shows it, its dialog keeps it
 as the author, and Regenerate writes it again by that author. What a Draft
@@ -781,13 +783,14 @@ What is on it, as the prototype lays it out:
   own post"); **Random**, a number of the active Personas who can vote, of how
   many there are, with Pick others; or **Choose**, Personas found on the
   server (`PersonasQuery`, never every account sent to the browser) by name,
-  username or language code, the writers of the post's language listed first,
-  each with its languages and temperament
+  username or language code, the post language's tiers listed first (its own
+  Personas, then those that write it besides), each with its languages and
+  temperament
   ("ru, en · Horny"), and checked one by one, Select all or shown, and Clear —
   the author listed but never chosen ("Author of this post · can’t vote on
-  it"). Drawn at random, the voters are the Personas who write the post's
-  language first, the others only once all of those are drawn ("Making the
-  votes"), and
+  it"). Drawn at random, the voters are the post language's own Personas
+  first, then those that write it besides, the others only once all of those
+  are drawn ("Making the votes"), and
   the voters grow with the votes and answers asked for, as far as there are
   Personas to draw; chosen by hand, too few voters for what is asked is said
   exactly ("…need 5 personas; 3 are chosen — 2 short"), and nothing is
@@ -855,9 +858,10 @@ split puts them on the open ones.
 votes on the post and its rating questions and only reads:
 
 - **Who:** the Personas chosen by hand, or as many as asked for drawn from the
-  active ones — the post's cohort first: the Personas who write the plan's
-  language, as it is saved (`PersonasQuery::activeIdsWriting()`), and the
-  others only once all of those are drawn; while the saved votes are
+  active ones — the post's cohort first, in its tiers: the Personas whose
+  own, first-listed language the plan's is, as it is saved, then those that
+  write it besides (`PersonasQuery::activeCohort()`), and the others only
+  once all of those are drawn; while the saved votes are
   preferred, the Personas casting them first in the draw
   (`DrawsPersonaVotes::randomVoters()`), so a draw made again with a seed of
   its own keeps them. Never the plan's saved author. A new vote only for an
@@ -867,8 +871,8 @@ votes on the post and its rating questions and only reads:
   question once, with one option — so the votes on the post, and the answers
   to each question, each need that many Personas. A Persona may vote on the
   post and answer every question.
-- **Which Persona casts which:** in an order a seed draws — the cohort's
-  part, then the others', each in the seed's own order
+- **Which Persona casts which:** in an order a seed draws — tier by tier,
+  then the others, each in the seed's own order
   (`DrawsPersonaVotes::drawnCohortFirst()`); with no cohort, the order the
   seed draws every voter in — so the same settings give the same votes; Personas
   chosen by hand are drawn the same way. While the saved votes are preferred, a
@@ -987,10 +991,10 @@ long as the page does.
 What is on it:
 
 - **Comment voters** — **Random**, a number of the active Personas who can
-  vote, of how many there are — those who write the post's language drawn
-  first — with Pick others; or **Choose**, Personas found
-  on the server (`PersonasQuery`), the writers of the post's language listed
-  first, each with its languages and
+  vote, of how many there are — drawn in the post language's tiers, its own
+  Personas first, then those that write it besides — with Pick others; or
+  **Choose**, Personas found on the server (`PersonasQuery`), the same tiers
+  listed first, each with its languages and
   temperament, and checked one by one, Select all or shown, and Clear. A
   Persona who writes a comment is listed with it instead ("Writes C3 ·
   can’t vote on it") and may still be chosen: it never votes on its own
@@ -1103,9 +1107,10 @@ reads; it shares its draw with the post votes' builder
 (`DrawsPersonaVotes`):
 
 - **Who:** the Personas chosen by hand, or as many as asked for drawn from the
-  active ones: the post's cohort first — the Personas who write the plan's
-  language as it is saved — and the others only once all of those are
-  drawn, those with a saved vote first while it is preferred. On each
+  active ones: the post's cohort first, in its tiers — the Personas whose
+  own language the plan's is, as it is saved, then those that write it
+  besides — and the others only once all of those are drawn, those with a
+  saved vote first while it is preferred. On each
   comment, all of them but the comment's own Persona. A new vote only for an
   active Persona able to vote; one chosen earlier and restricted since keeps
   the vote it has, and a deleted one keeps none.
@@ -1114,8 +1119,8 @@ reads; it shares its draw with the post votes' builder
   it is given.
 - **Which Persona casts which:** in an order a seed draws, one of its own
   for each comment, so the votes are shared among the voters rather than cast
-  by the same few on every comment — the cohort's voters first in each, the
-  others casting only what they can't. While the saved votes are preferred, a
+  by the same few on every comment — tier by tier in each, the others
+  casting only what the cohort can't. While the saved votes are preferred, a
   Persona keeps its saved vote on a comment as far as the counts allow, and
   its place among the comment's votes in time; a new draw prefers nothing.
 - **When:** a comment's votes come one after another from its own moment:
@@ -1235,12 +1240,13 @@ used"):
   to one, is in the post's language — never in another its Persona happens
   to write — so the thread reads as its language's own. Only a boost's reply
   to a comment already under its post is in that comment's language, when the
-  site knows it. Each slot is given an active Persona that writes its
-  language, its own first, a regular three times as often, none twice, never
-  the post's author (`StudioPersonaPicker`); once none who writes it is left,
-  another active Persona, who writes it in the slot's language all the same —
-  for a boost's reply in another language than the post's, a writer of the
-  post's language before anyone else.
+  site knows it. Each slot is given an active Persona of its language's tiers
+  — one whose own language it is, then one that writes it besides only once
+  none of those is left — within a tier a regular three times as often, none
+  twice, never the post's author (`StudioPersonaPicker`); once nobody who
+  writes it is left, another active Persona, who writes it in the slot's
+  language all the same — for a boost's reply in another language than the
+  post's, one of the post language's tiers before anyone else.
 - **Times.** Comments on the post come minutes to hours after it, closer
   together at first; a reply after the comment it answers and the replies
   before it in its branch, with a live gap; none past the latest moment the
@@ -2613,11 +2619,12 @@ which the With image and Without image filters read — loaded once for the page
 
 - A new publication exists once Create draft runs `CreateStudioPlanAction`, which an untouched editor may do too —
   or once its first photo arrives, which makes one Draft, empty but for its author, to keep the photo on. The page
-  starts with an active Persona drawn at random as the author (`startAuthorId`) — one who writes the project's
-  default language, the post's until another is chosen, any active one only when none does — the page's starting
-  value rather than a change, which Discard comes back to; Pick at random in the author picker draws another, from
-  the writers of the post's language first. The author picker lists those writers first, each with the languages it
-  writes in its line, and anyone after them, who may still be chosen by hand. The page
+  starts with an active Persona drawn at random as the author (`startAuthorId`) — one whose own language is the
+  project's default, the post's until another is chosen; one who writes it besides only when none is, and any
+  active one only when nobody writes it — the page's starting value rather than a change, which Discard comes back
+  to; Pick at random in the author picker draws another the same way, in the post language's tiers. The author
+  picker lists the Persona whose username the search is exactly first, then the tiers, each newest first and each
+  with the languages it writes in its line, and anyone after them, who may still be chosen by hand. The page
   remembers the plan it has (`planId`): later photos replace that plan's photo, and Save draft writes the texts to
   it through `UpdateStudioPlanAction` rather than making another, then opens the plan's editor on the step the page
   was on, going on there with what asked for the save (`CreateStudioPlan::RESUME`: Generate tree, the thread of
@@ -2702,10 +2709,15 @@ which the With image and Without image filters read — loaded once for the page
   says so, with Write again.
 - The post's language is chosen on the Post step from the languages the site offers (`LocaleManager::enabled()`),
   the project's default first, and the plan's own when the site no longer offers it, marked; it is saved with the
-  draft. Chosen, it is taken at once (`updatedPostLanguage()`): an author — saved or chosen and not saved yet — who
-  does not write it gives way to the plan's saved author when that one writes it, or else to an active Persona drawn
-  from those who do — one with no vote saved on the post first, so the post votes need not be made again for an
-  author among their voters — a change like any other until Save draft, and a toast says who ("Author changed to
+  draft. Chosen, it is taken at once (`updatedPostLanguage()`, which asks `StudioAuthorForLanguage` — it only reads —
+  who the author is to be, and keeps the choice by hand, the field and the toast its own): an author — saved or chosen and not saved yet — whose
+  own, first-listed language it is not gives way, unless the administrator chose it by hand on the page
+  (`authorChosenByHand`; never the saved author, nor one drawn at the start, at random or by an earlier change) and
+  it writes the language at all. It gives way to the plan's saved author when the language is that one's own, or
+  else to an active Persona drawn from those whose own language it is, those that write it besides only when none
+  is left — within each, one with no vote saved on the post first, so the post votes need not be made again for an
+  author among their voters; an author that writes it besides is never swapped for another that only writes it
+  besides — a change like any other until Save draft, and a toast says who ("Author changed to
   @…, who writes …"); when no active Persona writes it, the author stays. Once a thread was taken in and the post's title, description or language changed since — as saved
   (`writtenForOtherTexts()`, `writtenInOtherLanguage()`), or as typed — Post text offers Write the thread
   again, which saves what is typed first and asks before it replaces comments; nothing is written again by

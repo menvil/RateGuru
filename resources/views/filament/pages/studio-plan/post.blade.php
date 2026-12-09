@@ -181,7 +181,7 @@
                 </div>
             </div>
         </div>
-        <p class="rg-admin-hint rg-admin-studio__post-meta-hint" data-testid="studio-language-hint">The post is written in {{ $postLanguageName }}, and its author, commenters and voters are drawn from the personas who write it — others only when none is left.</p>
+        <p class="rg-admin-hint rg-admin-studio__post-meta-hint" data-testid="studio-language-hint">The post is written in {{ $postLanguageName }}, and its author, commenters and voters are drawn from the personas whose own language it is, then from those who write it besides — others only when none is left.</p>
     </x-admin.ui.card>
 
     @include('filament.pages.studio-plan.media')

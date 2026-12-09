@@ -56,7 +56,7 @@ it('puts the language and the author first, then the media with its analysis fol
             'id="rg-admin-studio-author-label"',
             'Pick at random',
             'data-testid="studio-language-hint"',
-            "The post is written in {$language}, and its author, commenters and voters are drawn from the personas who write it",
+            "The post is written in {$language}, and its author, commenters and voters are drawn from the personas whose own language it is, then from those who write it besides",
             // The media, and what the model sees of it at the card's foot.
             'class="rg-admin-studio__media"',
             'Photo or video for the publication',

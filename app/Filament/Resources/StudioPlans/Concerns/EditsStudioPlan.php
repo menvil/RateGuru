@@ -18,7 +18,6 @@ use App\Enums\ImageInputSource;
 use App\Enums\MediaStatus;
 use App\Enums\MediaType;
 use App\Enums\PostImageContext;
-use App\Enums\StudioActionType;
 use App\Enums\StudioPlanApprovalProblem;
 use App\Enums\StudioPlanApprovalWarning;
 use App\Enums\StudioPlanPublicationMode;
@@ -47,7 +46,6 @@ use App\Models\RatingOption;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanImageAnalysis;
 use App\Models\StudioPlanTextGeneration;
-use App\Models\StudioPlanVote;
 use App\Models\Tag;
 use App\Models\User;
 use App\Queries\Categories\ActiveCategoriesQuery;
@@ -62,6 +60,7 @@ use App\Support\Locale\LocaleManager;
 use App\Support\Media\PostImagePresenter;
 use App\Support\Posts\PostContentRules;
 use App\Support\Rating\RatingConfigurationManager;
+use App\Support\Studio\StudioAuthorForLanguage;
 use App\Support\Studio\StudioExecutionSwitch;
 use App\Support\Studio\StudioPlanApprovalPreflight;
 use App\Support\Studio\StudioPlanValidationRules;
@@ -192,6 +191,16 @@ trait EditsStudioPlan
 
     /** The chosen Persona's id, or '' for none. */
     public string $authorUserId = '';
+
+    /**
+     * Whether the administrator chose the author by hand on this page
+     * (chooseAuthor()): one so chosen stays the author when the post is
+     * given a language it writes besides its own (updatedPostLanguage()).
+     * Not for the author as saved, nor one drawn at the start, at random or
+     * by a change of language. Changed only on the server.
+     */
+    #[Locked]
+    public bool $authorChosenByHand = false;
 
     public string $categoryId = '';
 
@@ -882,7 +891,7 @@ trait EditsStudioPlan
      */
     abstract public function save(mixed $then = null): void;
 
-    /** Chooses a living Persona as the author. */
+    /** Chooses a living Persona as the author, by hand (`authorChosenByHand`). */
     public function chooseAuthor(mixed $id): void
     {
         $author = is_numeric($id) ? app(PersonasQuery::class)->choosable((int) $id) : null;
@@ -894,13 +903,15 @@ trait EditsStudioPlan
         }
 
         $this->authorUserId = (string) $author->id;
+        $this->authorChosenByHand = true;
         $this->authorSearch = '';
         $this->resetErrorBag('authorUserId');
     }
 
     /**
-     * Pick at random: an active Persona that writes the post's language as
-     * the author — any other active one only once none that does is left —
+     * Pick at random: an active Persona whose own language the post's is as
+     * the author, one that writes it besides only once none of those is left,
+     * and any other active one only once nobody writes it (randomActiveId()) —
      * never the one chosen now.
      */
     public function pickRandomAuthor(): void
@@ -916,69 +927,49 @@ trait EditsStudioPlan
         }
 
         $this->chooseAuthor($id);
+        $this->authorChosenByHand = false;
     }
 
     /**
-     * Another language for the post: an author — saved or chosen and not
-     * saved yet — that does not write it gives way to one that does, and the
-     * page says who, so the post is its language's own from its author on.
-     * The plan's saved author comes back when it writes the language, so
-     * going back to the language changes nothing; otherwise an active
-     * Persona that writes it is drawn at random, one with no vote saved on
-     * the post first, so the votes already prepared need not be made again
-     * for an author among them. With nobody writing it the author stays. A
-     * boost has no author here: its post has its own.
+     * Another language for the post: the author — saved or chosen and not
+     * saved yet — gives way when StudioAuthorForLanguage says so, so the post
+     * is its language's own from its author on — a Persona drawn for a
+     * Russian post who also writes English never stays the author of an
+     * English one — and the page says who. An author chosen by hand on this
+     * page (`authorChosenByHand`) stays while it writes the language; the
+     * one put in here is no choice by hand. A boost has no author here: its
+     * post has its own.
      */
     public function updatedPostLanguage(): void
     {
         $language = $this->postLanguage;
-        $personas = app(PersonasQuery::class);
 
-        if ($this->boost || $language === '' || ! is_numeric($this->authorUserId) || $personas->writes((int) $this->authorUserId, $language)) {
+        if ($this->boost || $language === '' || ! is_numeric($this->authorUserId)) {
             return;
         }
 
         $saved = $this->saved['authorUserId'] ?? '';
-        $current = [(int) $this->authorUserId];
-        $id = is_numeric($saved) && $personas->writes((int) $saved, $language)
-            ? (int) $saved
-            : $personas->randomActiveId($language, [...$current, ...$this->postVoters()]) ?? $personas->randomActiveId($language, $current);
-        $author = $id !== null ? $personas->choosable($id) : null;
+        $author = app(StudioAuthorForLanguage::class)->replacement(
+            (int) $this->authorUserId,
+            $language,
+            $this->authorChosenByHand,
+            is_numeric($saved) ? (int) $saved : null,
+            $this->planId !== 0 ? $this->planId : null,
+        );
 
         if ($author === null) {
             return;
         }
 
         $this->chooseAuthor($author->id);
+        $this->authorChosenByHand = false;
         $this->toast('Author changed to @'.$author->username.', who writes '.StudioLanguage::name($language).'.', 'info');
-    }
-
-    /**
-     * The Personas with a vote saved on the plan's post or its rating
-     * questions: an author among them has its votes made again
-     * (StudioPlanPostVotesEditor::followAuthor()).
-     *
-     * @return list<int>
-     */
-    private function postVoters(): array
-    {
-        if ($this->planId === 0) {
-            return [];
-        }
-
-        return StudioPlanVote::query()
-            ->where('studio_plan_id', $this->planId)
-            ->whereIn('type', [StudioActionType::VotePost, StudioActionType::VoteRating])
-            ->distinct()
-            ->pluck('persona_user_id')
-            ->map(fn (mixed $id): int => (int) $id)
-            ->values()
-            ->all();
     }
 
     public function clearAuthor(): void
     {
         $this->authorUserId = '';
+        $this->authorChosenByHand = false;
         $this->resetErrorBag('authorUserId');
     }
 
@@ -999,9 +990,10 @@ trait EditsStudioPlan
         $this->tagIds = array_values(array_filter($this->chosenTagIds(), fn (int $chosen): bool => $chosen !== (int) $id));
     }
 
-    /** Puts every value of the draft back as saved. */
+    /** Puts every value of the draft back as saved; the author as saved is no choice made by hand on this page. */
     protected function fillDraft(StudioPlanData $data): void
     {
+        $this->authorChosenByHand = false;
         $this->postTitle = (string) $data->title;
         $this->postDescription = (string) $data->description;
         $this->postLanguage = $data->normalized()->language ?? StudioLanguage::default();
@@ -1896,9 +1888,10 @@ trait EditsStudioPlan
 
     /**
      * The Personas offered as the author: those matching the search, at most
-     * a handful, never the one already chosen — those that write the post's
-     * language first, each with the languages it writes, so the post's own
-     * cohort is offered before anyone else, who may still be chosen.
+     * a handful, never the one already chosen — in the post language's tiers
+     * (PersonasQuery::choices()): those whose own language it is, then those
+     * that write it besides, each with the languages it writes, so the post's
+     * own people are offered before anyone else, who may still be chosen.
      *
      * @return list<array<string, mixed>>
      */

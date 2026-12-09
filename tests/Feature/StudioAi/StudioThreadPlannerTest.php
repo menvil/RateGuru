@@ -399,6 +399,27 @@ it('makes a reply drawn before there is a comment to answer a comment on the pos
         ->and($first->abouts)->toBe(['smile']);
 });
 
+it('gives a comment to a Persona whose own language it is, then to one who writes it besides, then to anyone — a boost\'s reply through the post language\'s tiers before anyone', function () {
+    [$post, $answered, $other] = array_values(array_diff(supportedLocales(), [$this->personas[0]->personaProfile->languageCodes()[0]]));
+    $tier = fn (array $languages, int $count): array => collect(range(1, $count))->map(fn (): int => studioPersonaWithProfile(['languages' => $languages])->id)->all();
+    [$postOwn, $postBesides] = [$tier([$post, $other], 2), $tier([$other, $post], 2)];
+    [$answeredOwn, $answeredBesides] = [$tier([$answered], 1), $tier([$other, $answered], 1)];
+    $anyone = collect($this->personas)->pluck('id')->all();
+    $picked = fn (int $seed, string $language, array $taken, ?string $postLanguage = null): ?int => (new StudioPersonaPicker(app(PersonasQuery::class), StudioRandom::seeded($seed)))->pick($language, $taken, $postLanguage)?->userId;
+
+    foreach (range(1, 6) as $seed) {
+        expect($postOwn)->toContain($picked($seed, $post, []))
+            ->and($postBesides)->toContain($picked($seed, $post, $postOwn))
+            ->and($picked($seed, $post, [...$postOwn, ...$postBesides]))->not->toBeIn([...$postOwn, ...$postBesides])
+            // A boost's reply in the answered comment's language: its tiers, then the post's, then anyone.
+            ->and($picked($seed, $answered, [], $post))->toBe($answeredOwn[0])
+            ->and($picked($seed, $answered, $answeredOwn, $post))->toBe($answeredBesides[0])
+            ->and($postOwn)->toContain($picked($seed, $answered, [...$answeredOwn, ...$answeredBesides], $post))
+            ->and($postBesides)->toContain($picked($seed, $answered, [...$answeredOwn, ...$answeredBesides, ...$postOwn], $post))
+            ->and($anyone)->toContain($picked($seed, $answered, [...$answeredOwn, ...$answeredBesides, ...$postOwn, ...$postBesides], $post));
+    }
+});
+
 it('gives a boost\'s reply in another language to its writers, then to the post language\'s before anyone else', function () {
     // The twelve Personas write the post's language; one writes the answered comment's, one only a third.
     $post = $this->personas[0]->personaProfile->languageCodes()[0];

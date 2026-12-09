@@ -1109,13 +1109,14 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
   - **Post · language and author:** first on Media & texts, the Post card: Language — the languages the site offers,
     its default first, each with its flag (FRM-11), and the plan's own when the site no longer offers it, marked “not
     offered to visitors” — beside Post author — the persona chosen on a trigger, the living personas found on the
-    server in a panel under it, those who write the post's language first, each with its language codes after its
-    username (a restricted one with “This persona cannot publish while restricted.”), Pick at random and Clear
-    author at its foot; a language chosen that the author does not write gives the post an author who does, said
-    in a toast (“Author changed to @…, who writes …”) — one over the other on a phone, and under both one hint
-    naming the language: “The post is written in English, and its author, commenters and voters are drawn from the
-    personas who write it — others only when none is left.” Generate post writes the post in the language chosen
-    here, above it.
+    server in a panel under it, those whose own language is the post's first, then those who write it besides, each
+    with its language codes after its username (a restricted one with “This persona cannot publish while
+    restricted.”), Pick at random and Clear author at its foot; a language chosen that is not the author's own gives
+    the post an author whose own it is — unless the author was chosen by hand on the page and writes it — said in a
+    toast (“Author changed to @…, who writes …”) — one over the other on a phone, and under both one hint naming the
+    language: “The post is written in English, and its author, commenters and voters are drawn from the personas
+    whose own language it is, then from those who write it besides — others only when none is left.” Generate post
+    writes the post in the language chosen here, above it.
   - **Post · media:** under the Post card, nothing waits for Save. While there is no photo, one block takes it, as the site's own upload form
     does, with no source to switch to first (FRM-08): the drop zone — Upload image, or a file dropped on it, the
     limit read from `uploads.images.max_kilobytes` — and under it, after “or paste a link”, one field for any link:
@@ -1126,7 +1127,8 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     the photo never blinks out; a link is imported (“Importing
     photo…”) once it is a whole address and typing has paused, never twice running. On a new publication the
     first photo makes its Draft, with the author the page started with — an active Persona drawn at random among
-    those who write the post's language, to change, clear or Pick at random again — and the top bar's Create draft
+    those whose own language is the post's, then those who write it besides, to change, clear or Pick at random
+    again — and the top bar's Create draft
     becomes Save draft, which then opens the
     publication's editor on the same step. Once there is a photo, the
     sources give way to it: the photo, its file name, dimensions, size and type, a Saved or Replaced badge, Replace
@@ -1234,7 +1236,8 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     you pick another.” Horny leans a tree to horny comments and proposals: Content Studio’s own photos are always of
     verified adults, with no setting to say so. On a member’s post left unchecked in Generate tree’s question no comment
     is horny, a proposal or about her body, whatever the mood, so a Horny tree is drawn as a mixed one — and Personas, never chosen here: “Picked
-    when the tree is generated: n active, those who write the post’s language first.”, then the ones picked for the
+    when the tree is generated: n active, those whose own language is the post’s first, then those who write it
+    besides.”, then the ones picked for the
     current tree as chips, “Picked for the current tree, by the post’s language. Generate again to reshuffle.” Then a strip of its own, “Generate from the settings above”, with what they ask for (“15 comments · random mood · a
     persona each”, or “No discussion · the post publishes without automated comments”), a hint — why generation waits, “The tree has comments. You’ll be asked before it’s replaced.”, or “One
     request to OpenAI — a paid call.” — and Generate tree, or Regenerate tree once there is one. It waits while the
