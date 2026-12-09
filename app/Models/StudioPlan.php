@@ -255,9 +255,9 @@ class StudioPlan extends Model
     /**
      * Whether a boost comments on a member's post rather than one Content
      * Studio published: its media is no running or completed publication's
-     * photo. The project's confirmation that everyone in Content Studio's
-     * photos is a verified adult covers Studio's own media only; a member's
-     * post is confirmed by an administrator for each request, or not at all.
+     * photo. Content Studio's own media are always of verified adults who
+     * agreed to their publication; a member's post is confirmed by an
+     * administrator for each request, or not at all.
      */
     public function targetsMemberPost(): bool
     {

@@ -118,8 +118,8 @@ it('ships no catalog string or page text that names the generic brand', function
 
 it('asks Content Studio for texts that name no site of their own, only the project\'s', function (string $writer) {
     expect((new ReflectionClassConstant($writer, 'INSTRUCTIONS'))->getValue())->not->toContain('RateGuru')->toContain('{site}')
-        ->and(StudioProjectProfile::current()->site)->toBe('Pawrank')
-        ->and(StudioProjectProfile::current()->text)->toStartWith('Pawrank is a photo-rating site');
+        ->and(StudioProjectProfile::current(true)->site)->toBe('Pawrank')
+        ->and(StudioProjectProfile::current(true)->text)->toStartWith('Pawrank is a photo-rating site');
 })->with([
     OpenAiStudioPostWriter::class,
     OpenAiStudioThreadWriter::class,

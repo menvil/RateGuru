@@ -81,20 +81,23 @@ it('hooks a slot about her on a detail the model noticed itself, a different one
     }
 });
 
-it('keeps every title slot and real title neutral until verified adults are confirmed, and takes the library as it is once they are', function (bool $adults) {
-    confirmStudioVerifiedAdults($adults);
+it('takes the library as it is for Content Studio\'s own media with no setting at all, and keeps every title slot and real title of a member\'s post neutral', function (bool $member) {
     keptTitles(6, ['intents' => ['horny'], 'abouts' => ['nothing_specific']], 'horny');
     keptTitles(4, ['intents' => ['observation'], 'abouts' => ['breasts']], 'body');
     keptTitles(4, ['intents' => ['proposal'], 'abouts' => ['smile']], 'proposal');
     keptTitles(6, ['intents' => ['observation'], 'abouts' => ['smile']], 'plain');
+    $plan = $member ? studioBoostOf(memberPublishedPost()) : $this->plan;
+    // The Studio plan's stored photo stands in for what is shown: the brief is decided by whose post it is.
+    $media = app(StudioAnalysisImageReader::class)->media((int) $this->plan->image_asset_id);
 
-    $briefs = collect(range(1, 5))->map(fn (int $seed): StudioPostBrief => briefOf($this->plan, $seed));
+    $briefs = collect(range(1, 5))->map(fn (int $seed): StudioPostBrief => (new StudioPostBriefs(app(StudioSamplesQuery::class), app(StudioSiteMemoryQuery::class), StudioRandom::seeded($seed)))->for($plan->fresh(), $media));
     $slots = $briefs->flatMap(fn (StudioPostBrief $brief): array => $brief->titleSlots);
     $real = $briefs->flatMap(fn (StudioPostBrief $brief): array => $brief->realTitles);
 
-    expect($slots)->toHaveCount(50);
+    expect($slots)->toHaveCount(50)
+        ->and($briefs->every(fn (StudioPostBrief $brief): bool => $brief->profile->adultsConfirmed === ! $member))->toBeTrue();
 
-    if ($adults) {
+    if (! $member) {
         expect($slots->contains(fn (StudioTitleSlot $slot): bool => $slot->profile->needsVerifiedAdults()))->toBeTrue()
             ->and($real->contains(fn (string $title): bool => str_contains($title, 'horny')))->toBeTrue();
 
@@ -107,7 +110,7 @@ it('keeps every title slot and real title neutral until verified adults are conf
         ->and($slots->pluck('profile.text')->filter()->every(fn (string $text): bool => str_contains($text, 'plain')))->toBeTrue()
         ->and($real->every(fn (string $title): bool => str_contains($title, 'plain')))->toBeTrue()
         ->and($real)->not->toBeEmpty();
-})->with(['verified adults confirmed' => [true], 'not confirmed' => [false]]);
+})->with(['Content Studio\'s own media' => [false], 'a member\'s post' => [true]]);
 
 it('makes no title of an empty text: its sample\'s emoticon is never one alone', function () {
     $slot = new StudioTitleSlot('t1', new StudioSlotProfile(StudioSampleKind::Title, ['observation'], ['nothing_specific'], ['fragment'], ['dry'], 4, 'just look at her ;)'), 4);

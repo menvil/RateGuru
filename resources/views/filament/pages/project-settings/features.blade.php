@@ -43,7 +43,7 @@
 
 <x-admin.ui.card
     title="Content Studio"
-    description="What the site is, in a few sentences: the head of every instruction Content Studio’s post and comment generation sends to OpenAI. {site} is filled with the site’s name. Once everyone in the photos is confirmed a verified adult (above), a sentence saying so is added by itself."
+    description="What the site is, in a few sentences: the head of every instruction Content Studio’s post and comment generation sends to OpenAI. {site} is filled with the site’s name. Content Studio’s own photos are always of verified adults who agreed to their publication, so a sentence saying so is added by itself — for a member’s post, only once you checked it."
 >
     <x-admin.ui.textarea
         label="Site profile"
