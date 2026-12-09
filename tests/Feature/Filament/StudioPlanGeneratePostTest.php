@@ -8,6 +8,7 @@ use App\Jobs\Studio\AnalyzeStudioPlanImageJob;
 use App\Jobs\Studio\GenerateStudioDiscussionJob;
 use App\Livewire\Admin\StudioPlanDiscussionEditor;
 use App\Livewire\Admin\StudioPlanTextSuggestionsCard;
+use App\Models\MediaAsset;
 use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanDiscussionGeneration;
@@ -16,11 +17,13 @@ use App\Models\StudioPlanTextGeneration;
 use App\Models\User;
 use App\Support\StudioAi\StudioDiscussionContext;
 use App\Support\StudioAi\StudioRandom;
+use Database\Factories\StudioPlanImageAnalysisFactory;
 use Database\Factories\StudioPlanTextGenerationFactory;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 
 /**
@@ -126,6 +129,8 @@ it('saves a new publication\'s draft with the first option in place, and asks fo
     $page = Livewire::test(CreateStudioPlan::class)->upload('photo', [UploadedFile::fake()->image('harbour.jpg', 64, 64)]);
     $plan = StudioPlan::query()->sole();
     $analysis = StudioPlanImageAnalysis::query()->sole();
+    // Its request wrote the analysis and the options.
+    $analysis->forceFill(['status' => StudioImageAnalysisStatus::Completed, 'result' => StudioPlanImageAnalysisFactory::description()])->save();
     StudioPlanTextGeneration::factory()->forPlan($plan)->completed()->create(['attempt_id' => $analysis->attempt_id]);
 
     // Kept on the page: the card about it goes on to the thread.
@@ -367,24 +372,47 @@ it('writes no thread for options written in another language than the post\'s no
     expect($plan->fresh()->lock_version)->toBe(1);
 });
 
-it('replaces a title an earlier Generate post put in with the new first option, never one typed or chosen otherwise', function () {
+it('replaces a title an earlier Generate post put in with the new first option, never one typed or chosen', function () {
     [$plan, $attempt] = postWrittenPlan();
-    $earlier = StudioPlanTextGenerationFactory::titles('Earlier: ');
-    StudioPlanTextGeneration::factory()->forPlan($plan)->completed($earlier)->create(['language' => 'en']);
-    $plan->forceFill(['title' => $earlier[0]])->save();
-
-    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
         ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $attempt)
-        ->assertSet('postTitle', StudioPlanTextGenerationFactory::titles()[0])
-        ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, threadAskedConfirmed($plan->id));
+        ->assertSet('postTitle', StudioPlanTextGenerationFactory::titles()[0]);
 
-    // Another option of it, chosen: it stays.
-    $plan->forceFill(['title' => $earlier[2]])->save();
+    // Written again: a new batch of the photo, whose analysis is the plan's.
+    $again = (string) Str::uuid();
+    StudioPlanImageAnalysis::query()->where('studio_plan_id', $plan->id)->update(['attempt_id' => $again]);
+    StudioPlanTextGeneration::factory()->forPlan($plan)->completed(StudioPlanTextGenerationFactory::titles('Again: '))->create(['attempt_id' => $again, 'language' => 'en']);
 
-    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
-        ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $attempt)
-        ->assertSet('postTitle', $earlier[2]);
+    // The title it put in, as it put it: the new first option takes its place.
+    $page->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $again)
+        ->assertSet('postTitle', 'Again: '.StudioPlanTextGenerationFactory::titles()[0]);
+
+    // Typed over, or chosen — even the first option itself: it stays.
+    $page->set('postTitle', 'Typed by hand')
+        ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $again)
+        ->assertSet('postTitle', 'Typed by hand');
+
+    $page->dispatch('use-studio-suggestion', field: 'title', text: 'Again: '.StudioPlanTextGenerationFactory::titles()[0])
+        ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $again)
+        ->assertSet('postTitle', 'Again: '.StudioPlanTextGenerationFactory::titles()[0]);
+
+    expect(session(EditStudioPlan::FILLED_TITLE_SESSION.'.'.$plan->id))->toBeNull();
 });
+
+it('writes nothing into the draft for a request of media, or of an analysis, the plan no longer has', function (Closure $since) {
+    [$plan, $attempt] = postWrittenPlan();
+    $since($plan);
+
+    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
+        ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $attempt)
+        ->assertSet('postTitle', '')
+        ->assertNotDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT);
+
+    expect($plan->fresh()->lock_version)->toBe(1);
+})->with([
+    'a new photo' => [fn (StudioPlan $plan) => $plan->forceFill(['image_asset_id' => MediaAsset::factory()->postImage()->create()->id])->save()],
+    'the analysis written again, differently' => [fn () => StudioPlanImageAnalysis::query()->update(['result' => json_encode(StudioPlanImageAnalysisFactory::description(['summary' => 'Another reading of it.']))])],
+]);
 
 it('writes no thread for a title chosen from options written in another language', function () {
     [$plan, $attempt] = postWrittenPlan(['language' => 'de']);
@@ -412,6 +440,12 @@ it('says nothing of the thread\'s language once it was kept as is for the post\'
 
     $tree->forceFill(['parameters' => [...$tree->parameters, 'kept_language' => 'de']])->save();
 
-    expect(Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->viewData('thread'))->toMatchArray(['has' => true, 'writtenIn' => 'de'])
+    expect(Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->viewData('thread'))->toMatchArray(['has' => true, 'languages' => ['en', 'de']])
         ->and(Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->html())->toMatch('/x-cloak[^>]*data-testid="studio-thread-stale"/');
+
+    // Back in the language it was written in: nothing to say either, as the Discussion step says nothing.
+    $plan->forceFill(['language' => 'en'])->save();
+
+    expect(Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->html())->toMatch('/x-cloak[^>]*data-testid="studio-thread-stale"/')
+        ->and($tree->fresh()->writtenInOtherLanguage('en'))->toBeFalse();
 });

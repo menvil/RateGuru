@@ -93,8 +93,9 @@ write goes through one of the actions in `app/Actions/Studio` and nothing else:
 
 `StudioPlanData` holds what an editor may set and nothing more: the author,
 texts, language, category, tags, author answers, mode and date. The language is
-one the site is installed with (`config/locales.php`), the project's default for
-a draft that names none (`StudioPlanValidationRules::languages()`). The status, the creator,
+one the site is installed with (`StudioPlanValidationRules::languages()`,
+`config/locales.php`), and the project's default for a draft that names none
+(`StudioLanguage::default()`, which is `LocaleManager::default()`). The status, the creator,
 the photo and the version are the server's to write; the model leaves them out
 of mass assignment too.
 
@@ -495,11 +496,13 @@ names both languages, and Keep as is records the language too
 A comment whose text the generation's checks still turned down after asking
 again (“The answer” in "Discussion generation") is marked Needs a look, found
 by `StudioFlaggedCommentsQuery` from what was taken in — never kept apart: the
-slots the whole tree taken in last flagged (`result.flagged`), found in the
-discussion by their Persona and text, a proposal never having one Persona say
-the same text twice; and each comment written again since, by its id, flagged
-or not by its own generation. A comment whose text changed since — edited by
-hand, or written again and passing — is no longer marked.
+slots the whole tree taken in last flagged (`result.flagged`), found by the
+comment each slot became (`node_ids`, kept with the generation when it is taken
+in) — or, for a tree taken in before that was kept, by their Persona and text, a
+proposal never having one Persona say the same text twice; and each comment
+written again since, by its id, flagged or not by its own generation. A comment
+whose text changed since — edited by hand, or written again and passing — is no
+longer marked.
 
 A generation on its way is read again every few seconds also while the step is
 hidden: the thread Generate post asks for from the Post step (see "The
@@ -1438,8 +1441,12 @@ titles, and how many comments, share a run of three words with another post's (`
 own check, every language alike), the words titles and comments open with most often, ratings and flagged
 comments a thread, refusals and other failures by step, and each step's calls, latency and tokens, with a rough
 cost where `content_studio.pricing` prices the model that answered (USD per million tokens, the model or the one a
-dated snapshot is of; none until set, and an unknown cost is never guessed). Every plan is two paid requests, sent
-at once; nothing is sent while Content Studio AI is not configured, and the command says so and fails.
+dated snapshot is of; none until set, a rate below zero none either, and an unknown cost is never guessed); tokens
+are totalled over the calls that reported them, and how many did not is said beside them. Each plan makes one paid
+request for the post and one or two for its thread — the second for the comments the checks turned down — with the
+time budgets the two jobs give them; a step that fails makes fewer. Plans named by id are written for once each
+(`7` and `07` are one), and `--latest` takes the newest by when they were made. Nothing is sent while Content
+Studio AI is not configured, and the command says so and fails.
 
 ## Running a plan
 
@@ -2402,8 +2409,9 @@ votes. The pages hold no rule of their own:
   `RequestStudioImageAnalysisAction` for that media — replacing the attempt on screen, or waiting for one already
   on its way, so no paid request is made twice — and waits for it (`awaiting`, locked); once the request has
   written the options, the card says so to the plan's editor (`WRITTEN_EVENT`, with the attempt), which puts the
-  first title the request wrote in the draft's Final title when none is typed or chosen — or in place of one an
-  earlier Generate post put there, the first option of an earlier batch still as it was — as choosing it would,
+  first title the request wrote in the draft's Final title when none is typed or chosen — or in place of the one an
+  earlier Generate post put there, still as it put it (kept on the server, `FILLED_TITLE_SESSION`, forgotten once a
+  title is chosen) — as choosing it would, only from a batch of the media and the analysis the plan has now,
   and has the thread asked for: the draft saved first when it has changes (`save('thread')`, the way Generate tree
   saves it; on a new publication in place, the page staying where it is, nothing left for an editor that may never
   open), then the discussion's editor told to generate without asking again

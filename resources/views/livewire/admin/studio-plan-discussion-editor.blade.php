@@ -222,7 +222,7 @@
                                     @endif
                                     @if ($row['flagged'])
                                         {{-- The generation's checks still turned this text down: a phrase the site already has, an opening the thread has, or a second rating. --}}
-                                        <span title="It still repeats what the site or this thread already says. Edit it, or regenerate it." data-flagged="{{ $row['label'] }}">
+                                        <span title="It repeats a phrase the site already has, starts like another comment of this thread, or is a second rating. Edit it, or regenerate it." data-flagged="{{ $row['label'] }}">
                                             <x-admin.ui.badge tone="warning">Needs a look</x-admin.ui.badge>
                                         </span>
                                     @endif

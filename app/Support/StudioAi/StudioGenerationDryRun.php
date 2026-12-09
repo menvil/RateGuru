@@ -6,6 +6,8 @@ use App\Enums\StudioDiscussionGenerationError;
 use App\Enums\StudioDiscussionGenerationMode;
 use App\Enums\StudioImageAnalysisStatus;
 use App\Enums\StudioThreadMood;
+use App\Jobs\Studio\AnalyzeStudioPlanImageJob;
+use App\Jobs\Studio\GenerateStudioDiscussionJob;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanImageAnalysis;
 use App\Queries\Studio\StudioSiteMemoryQuery;
@@ -31,8 +33,11 @@ use App\Support\Studio\StudioDiscussionValidationRules;
  */
 final class StudioGenerationDryRun
 {
+    /** Seconds the post's request is given at most: its job's, less what it keeps back for keeping the answer. */
+    public const POST_SECONDS = 80.0 - AnalyzeStudioPlanImageJob::MARGIN_SECONDS;
+
     /** Seconds the thread is written in: the thread job's, less what it keeps back for keeping the result. */
-    public const THREAD_SECONDS = 75.0;
+    public const THREAD_SECONDS = 80.0 - GenerateStudioDiscussionJob::MARGIN_SECONDS;
 
     public function __construct(
         private readonly StudioSiteMemoryQuery $memory,
@@ -59,7 +64,7 @@ final class StudioGenerationDryRun
         $memory = $this->memory->recall((int) $plan->id)->withNewer($writtenTitles, $writtenComments);
 
         try {
-            $draft = $this->postWriter->write($this->postBriefs->for($plan, $this->reader->media((int) $plan->image_asset_id), $memory));
+            $draft = $this->postWriter->write($this->postBriefs->for($plan, $this->reader->media((int) $plan->image_asset_id), $memory), self::POST_SECONDS);
         } catch (StudioImageAnalysisFailedException $exception) {
             return new StudioGenerationSample((int) $plan->id, $language, postCall: $exception->call, postError: $exception->error->value);
         }

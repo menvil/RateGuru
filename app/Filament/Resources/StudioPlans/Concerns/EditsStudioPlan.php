@@ -42,6 +42,7 @@ use App\Models\MediaAsset;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
 use App\Models\StudioPlan;
+use App\Models\StudioPlanImageAnalysis;
 use App\Models\StudioPlanTextGeneration;
 use App\Models\Tag;
 use App\Models\User;
@@ -61,6 +62,7 @@ use App\Support\Studio\StudioExecutionSwitch;
 use App\Support\Studio\StudioPlanApprovalPreflight;
 use App\Support\Studio\StudioPlanValidationRules;
 use App\Support\StudioAi\StudioLanguage;
+use App\Support\StudioAi\StudioPostTextContext;
 use App\Support\StudioAi\StudioPostWriter;
 use Carbon\CarbonImmutable;
 use Carbon\Exceptions\InvalidFormatException;
@@ -119,6 +121,13 @@ trait EditsStudioPlan
         'discussion' => ['Discussion', 'Comments & their votes'],
         'publication' => ['Publication', 'Plan & timeline'],
     ];
+
+    /**
+     * Where the page keeps, by plan, the title Generate post put in the
+     * draft, so a later Generate post replaces that one — and never a title
+     * typed or chosen.
+     */
+    public const FILLED_TITLE_SESSION = 'rg-admin-studio-filled-title';
 
     /** The most Personas, and tags, offered at once to choose from. */
     private const CHOICES = 8;
@@ -598,6 +607,11 @@ trait EditsStudioPlan
             'description' => $this->postDescription = $text,
             default => null,
         };
+
+        // A title chosen is the administrator's: Generate post leaves it, as one typed.
+        if ($field === 'title' && $this->planId !== 0) {
+            session()->forget(self::FILLED_TITLE_SESSION.'.'.$this->planId);
+        }
     }
 
     /**
@@ -605,9 +619,10 @@ trait EditsStudioPlan
      * the title options (StudioPlanTextSuggestionsCard::WRITTEN_EVENT): the
      * thread is asked for now — written for the title typed or chosen, or
      * else for the first option this request wrote, put in the draft as
-     * choosing it would; a title an earlier Generate post put in — the first
-     * option of an earlier batch, still as it was — gives way to the new
-     * first option. A discussion with comments is replaced only when Generate
+     * choosing it would; a title an earlier Generate post put in, still as
+     * it put it — kept on the server (FILLED_TITLE_SESSION), forgotten once
+     * a title is chosen — gives way to the new first option. Only a batch of
+     * the media and the analysis the plan has now is taken. A discussion with comments is replaced only when Generate
      * post asked first: its word is the card's, kept on the server for this
      * attempt (StudioPlanTextSuggestionsCard::REPLACES_SESSION), never taken
      * from the browser. Nothing goes on when the options were written in
@@ -632,8 +647,12 @@ trait EditsStudioPlan
             return;
         }
 
+        // Only for the media and the analysis the plan has now: a request of media replaced, or of an
+        // analysis written again since, writes nothing into the draft.
+        $context = StudioPostTextContext::of($plan->image_asset_id, StudioPlanImageAnalysis::query()->where('studio_plan_id', $plan->id)->first());
         $batches = StudioPlanTextGeneration::query()
             ->where('studio_plan_id', $plan->id)
+            ->where('source_image_asset_id', $plan->image_asset_id)
             ->where('status', StudioPostTextGenerationStatus::Completed)
             ->orderByDesc('id')
             ->get();
@@ -641,7 +660,8 @@ trait EditsStudioPlan
         $first = is_array($batch?->titles) ? ($batch->titles[0] ?? null) : null;
         $language = $this->postLanguage !== '' ? $this->postLanguage : $plan->language;
 
-        if ($batch === null || ! is_string($first) || trim($first) === '') {
+        if ($batch === null || $context === null || ! $batch->isFor($context->imageAssetId, $context->analysisHash)
+            || ! is_string($first) || trim($first) === '') {
             return;
         }
 
@@ -653,7 +673,8 @@ trait EditsStudioPlan
 
         $title = trim($this->postTitle);
         $earlier = $batches->reject(fn (StudioPlanTextGeneration $other): bool => $other->is($batch));
-        $filledIn = $title !== '' && $earlier->contains(fn (StudioPlanTextGeneration $other): bool => is_array($other->titles) && trim((string) ($other->titles[0] ?? '')) === $title);
+        // The title an earlier Generate post put in, still as it put it: neither typed over nor chosen since.
+        $filledIn = $title !== '' && session(self::FILLED_TITLE_SESSION.'.'.$plan->id) === $title;
 
         if ($title !== '' && ! $filledIn && $earlier->contains(fn (StudioPlanTextGeneration $other): bool => $other->writtenInOtherLanguage($language)
             && is_array($other->titles) && in_array($title, array_map(trim(...), array_filter($other->titles, is_string(...))), true))) {
@@ -664,6 +685,7 @@ trait EditsStudioPlan
 
         if ($title === '' || $filledIn) {
             $this->postTitle = $first;
+            session()->put(self::FILLED_TITLE_SESSION.'.'.$plan->id, $first);
         }
 
         $this->askForThread();

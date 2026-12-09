@@ -358,7 +358,7 @@
                         x-ref="photo"
                         x-on:change="send($event.target.files[0]); $event.target.value = ''"
                     />
-                    <p id="rg-admin-studio-photo-note" class="rg-admin-hint">Saved to this draft as soon as it is uploaded. A photo’s post is written at once — its analysis, titles and descriptions, then its thread; a video’s once it is processed.</p>
+                    <p id="rg-admin-studio-photo-note" class="rg-admin-hint">Saved to this draft as soon as it is uploaded. With Content Studio AI on, its post is written at once — a video’s once it is processed: its analysis, titles and descriptions, then its thread, unless the discussion already has comments, which are never replaced unasked.</p>
                 </div>
                 <div x-show="refusal" x-cloak data-testid="studio-plan-media-refusal">
                     <x-admin.ui.inline-notice tone="warning" role="alert">

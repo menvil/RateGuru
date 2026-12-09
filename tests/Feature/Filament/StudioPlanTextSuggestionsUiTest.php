@@ -284,7 +284,7 @@ it('waits for a video kept on the page to be processed and its poster written fo
     $card->call('check')->assertSet('awaiting', '');
 
     MediaAsset::query()->whereKey($plan->image_asset_id)->update(['status' => MediaStatus::Ready->value, 'updated_at' => now()]);
-    $card->call('check')->assertSet('awaiting', '')->assertSee('The video is ready. Its post is written from its poster in a moment.');
+    $card->call('check')->assertSet('awaiting', '')->assertSee('The video is ready. Its post is written from it in a moment.');
 
     $analysis = StudioPlanImageAnalysis::factory()->forPlan($plan)->completed()->create();
     $card->call('check')->assertDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $analysis->attempt_id);
@@ -560,6 +560,19 @@ it('draws every text escaped', function () {
     suggestionsCard($plan)
         ->assertSeeHtml('&lt;script&gt;alert(1)&lt;/script&gt;')
         ->assertDontSeeHtml('<script>alert(1)</script>');
+});
+
+it('says a plan closed since is no longer a draft, never asking first whether to replace its comments', function () {
+    [$plan] = writtenStudioPlan();
+    StudioDiscussionNode::factory()->count(2)->create(['studio_plan_id' => $plan->id]);
+    $card = suggestionsCard($plan);
+    $plan->forceFill(['status' => StudioPlanStatus::Approved])->save();
+
+    $card->call('generatePost')
+        ->assertSet('confirmingPost', false)
+        ->assertDispatched('rg-admin-toast', message: 'This plan is no longer a draft, so nothing was sent.', tone: 'error');
+
+    Queue::assertNothingPushed();
 });
 
 it('offers nothing to send for a plan past its Draft, showing its batches', function () {

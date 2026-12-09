@@ -16,11 +16,13 @@ use App\Support\StudioAi\StudioDiscussionProposal;
  * administrator looks at them before the plan is approved.
  *
  * Read from what was taken in, never kept apart: the slots the whole tree
- * taken in last flagged (`result.flagged`), found in the discussion by their
- * Persona and text — a proposal never has one Persona say the same text
- * twice — and each comment written again since, by its id, flagged or not
- * by its own generation. A comment whose text changed since — edited by
- * hand, or written again and passing — is no longer marked.
+ * taken in last flagged (`result.flagged`), found by the comment each slot
+ * became (`node_ids`, kept when it was taken in) — or, for a tree taken in
+ * before that was kept, by their Persona and text, a proposal never having
+ * one Persona say the same text twice — and each comment written again
+ * since, by its id, flagged or not by its own generation. A comment whose
+ * text changed since — edited by hand, or written again and passing — is no
+ * longer marked.
  */
 final class StudioFlaggedCommentsQuery
 {
@@ -29,13 +31,22 @@ final class StudioFlaggedCommentsQuery
     {
         $tree = StudioPlanDiscussionGeneration::lastTreeTakenIn((int) $plan->id);
         $byPersona = [];
+        // By id: the flagged text, or null for a comment that is not to be marked whatever its text.
         $byNode = [];
 
         if ($tree !== null) {
             $proposal = StudioDiscussionProposal::fromStored($tree->mode, $tree->result);
+            $nodeIds = is_array($tree->parameters['node_ids'] ?? null) ? $tree->parameters['node_ids'] : null;
 
             foreach ($proposal->nodes ?? [] as $node) {
-                if (in_array($node['key'], $proposal->flagged ?? [], true)) {
+                $flagged = in_array($node['key'], $proposal->flagged ?? [], true);
+                $id = $nodeIds[$node['key']] ?? null;
+
+                if ($nodeIds !== null) {
+                    if (is_int($id)) {
+                        $byNode[$id] = $flagged ? $node['body'] : null;
+                    }
+                } elseif ($flagged) {
                     $byPersona[self::said($node['persona_user_id'], $node['body'])] = true;
                 }
             }
@@ -55,15 +66,12 @@ final class StudioFlaggedCommentsQuery
             $proposal = StudioDiscussionProposal::fromStored($generation->mode, $generation->result);
 
             foreach ($proposal->bodies ?? [] as $nodeId => $body) {
-                unset($byNode[$nodeId]);
-
-                if ($proposal->flagged !== []) {
-                    $byNode[$nodeId] = $body;
-                }
+                // Kept for one written again and passing too, so its old text is never found by Persona.
+                $byNode[$nodeId] = $proposal->flagged !== [] ? $body : null;
             }
         }
 
-        if ($byPersona === [] && $byNode === []) {
+        if ($byPersona === [] && array_filter($byNode, is_string(...)) === []) {
             return [];
         }
 

@@ -161,7 +161,8 @@ final class StudioPlanTextSuggestionsCard extends Component
             return;
         }
 
-        if ($plan->discussionNodes()->exists()) {
+        // A plan past its Draft is said to be by the request, never asked about first.
+        if ($plan->isDraft() && $plan->discussionNodes()->exists()) {
             $this->confirmingPost = true;
 
             return;

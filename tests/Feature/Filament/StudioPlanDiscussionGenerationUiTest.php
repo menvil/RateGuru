@@ -698,7 +698,10 @@ it('marks a comment whose text the checks still turned down, until it is written
     $generation = StudioPlanDiscussionGeneration::query()->sole();
     $flagged = collect($generation->result['nodes'])->whereIn('key', $generation->result['flagged']);
 
-    expect($flagged)->not->toBeEmpty();
+    // Taken in, each slot kept with the comment it became.
+    expect($flagged)->not->toBeEmpty()
+        ->and(array_keys($generation->parameters['node_ids']))->toEqualCanonicalizing(array_column($generation->result['nodes'], 'key'))
+        ->and(StudioDiscussionNode::query()->whereKey($generation->parameters['node_ids'])->count())->toBe(3);
 
     $editor->assertSee('Needs a look')->assertSee('to look at')->assertSeeHtml('data-flagged=');
     $node = StudioDiscussionNode::query()->where('body', $flagged->first()['body'])->where('persona_user_id', $flagged->first()['persona_user_id'])->sole();

@@ -31,7 +31,9 @@ use Illuminate\Support\Collection;
  * commonest openings, ratings and flagged comments a thread, refusals and
  * failures, and latency, tokens and a rough cost of each step.
  *
- * Every plan is two paid requests, sent now. Nothing is sent while Content
+ * Every plan is one paid request for the post and one or two for its thread
+ * — the second for the comments the checks turned down — sent now; a step
+ * that fails sends fewer. Nothing is sent while Content
  * Studio AI is not configured.
  */
 final class StudioGenerationMeasureCommand extends Command
@@ -72,7 +74,7 @@ final class StudioGenerationMeasureCommand extends Command
         $this->info('Content Studio generation, measured without saving anything');
         $this->line('Post model: '.config('content_studio.post_generation.model').' · Thread model: '.config('content_studio.discussion_generation.model'));
         $this->line('Plans: '.$plans->map(fn (StudioPlan $plan): string => '#'.$plan->id)->implode(', ').' · '.$comments.' comments a thread · mood: '.($mood->value ?? 'drawn for each thread'));
-        $this->line('Each plan is two paid requests to OpenAI.');
+        $this->line('Each plan is one paid request to OpenAI for the post, and one or two for its thread; a step that fails sends fewer.');
 
         $samples = [];
 
@@ -138,26 +140,35 @@ final class StudioGenerationMeasureCommand extends Command
                 return null;
             }
 
-            return [$ready()->orderByDesc('id')->limit((int) $latest)->get(), (int) $comments, StudioThreadMood::tryFrom((string) $mood)];
+            return [$ready()->orderByDesc('created_at')->orderByDesc('id')->limit((int) $latest)->get(), (int) $comments, StudioThreadMood::tryFrom((string) $mood)];
         }
 
-        $wanted = array_values(array_unique(array_filter(array_map('trim', explode(',', (string) $ids)), fn (string $id): bool => $id !== '')));
+        $given = array_values(array_filter(array_map('trim', explode(',', (string) $ids)), fn (string $id): bool => $id !== ''));
 
-        if ($wanted === [] || count($wanted) > self::MOST_PLANS || array_filter($wanted, fn (string $id): bool => ! ctype_digit($id)) !== []) {
+        if ($given === [] || array_filter($given, fn (string $id): bool => ! ctype_digit($id) || strlen(ltrim($id, '0')) > 18) !== []) {
             $this->error('Name 1 to '.self::MOST_PLANS.' plans by id, comma separated: --plans=1,2,3.');
 
             return null;
         }
 
-        $found = $ready()->whereKey(array_map('intval', $wanted))->get()->keyBy('id');
+        // As numbers, each once: 7 and 07 are one plan, written for once.
+        $wanted = array_values(array_unique(array_map('intval', $given)));
+
+        if (count($wanted) > self::MOST_PLANS) {
+            $this->error('Name 1 to '.self::MOST_PLANS.' plans by id, comma separated: --plans=1,2,3.');
+
+            return null;
+        }
+
+        $found = $ready()->whereKey($wanted)->get()->keyBy('id');
 
         foreach ($wanted as $id) {
-            if (! $found->has((int) $id)) {
+            if (! $found->has($id)) {
                 $this->warn("Skipped #{$id}: no such plan, or its media is not ready.");
             }
         }
 
-        $plans = collect($wanted)->map(fn (string $id): ?StudioPlan => $found->get((int) $id))->filter()->values();
+        $plans = collect($wanted)->map(fn (int $id): ?StudioPlan => $found->get($id))->filter()->values();
 
         return [$plans, (int) $comments, StudioThreadMood::tryFrom((string) $mood)];
     }
@@ -245,8 +256,9 @@ final class StudioGenerationMeasureCommand extends Command
                 $figures['calls'],
                 round($figures['latency_ms'] / 1000, 1).' s',
                 round($figures['average_ms'] / 1000, 1).' s',
-                $figures['input_tokens'],
-                $figures['output_tokens'],
+                // A total of the calls that reported their tokens, said to be one when some did not.
+                $figures['input_tokens'].($figures['unreported'] > 0 ? " ({$figures['unreported']} reported none)" : ''),
+                $figures['output_tokens'].($figures['unreported'] > 0 ? " ({$figures['unreported']} reported none)" : ''),
                 $figures['cost'] !== null ? '$'.$figures['cost'] : 'unknown (content_studio.pricing)',
             ];
         }, ['post', 'thread']));

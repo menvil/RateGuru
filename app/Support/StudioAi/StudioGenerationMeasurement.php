@@ -114,10 +114,12 @@ final class StudioGenerationMeasurement
 
     /**
      * What each step's requests took: how many answered, their latency in
-     * total and on average, their tokens, and a rough cost — none where a
-     * model is not priced or a call reported no tokens.
+     * total and on average, their tokens — of the calls that reported them,
+     * with how many did not, so a partial total is never read as a whole
+     * one — and a rough cost: none where a model is not priced or a call
+     * reported no tokens.
      *
-     * @return array{calls: int, latency_ms: int, average_ms: int, input_tokens: int, output_tokens: int, cost: string|null}
+     * @return array{calls: int, latency_ms: int, average_ms: int, input_tokens: int, output_tokens: int, unreported: int, cost: string|null}
      */
     public function step(string $step): array
     {
@@ -141,6 +143,7 @@ final class StudioGenerationMeasurement
             'average_ms' => $calls === [] ? 0 : intdiv($latency, count($calls)),
             'input_tokens' => array_sum(array_map(fn (StudioImageAnalysisCall|StudioDiscussionGenerationCall $call): int => (int) $call->inputTokens, $calls)),
             'output_tokens' => array_sum(array_map(fn (StudioImageAnalysisCall|StudioDiscussionGenerationCall $call): int => (int) $call->outputTokens, $calls)),
+            'unreported' => count(array_filter($calls, fn (StudioImageAnalysisCall|StudioDiscussionGenerationCall $call): bool => $call->inputTokens === null || $call->outputTokens === null)),
             'cost' => $priced ? (string) $cost->toScale(4, RoundingMode::HalfUp) : null,
         ];
     }
@@ -149,8 +152,9 @@ final class StudioGenerationMeasurement
      * A rough cost of one call in USD: its tokens at the rates
      * `content_studio.pricing` gives the model that answered — listed as it
      * is, or as the model a dated snapshot is of. None for a model not
-     * priced, or a call that reported no tokens: an unknown cost is not a
-     * free call.
+     * priced, a rate that is not a number of zero or more, or a call that
+     * reported no tokens, or fewer than none: an unknown cost is not a free
+     * call, and no spend is ever negative.
      */
     public static function cost(string $model, ?int $inputTokens, ?int $outputTokens): ?BigDecimal
     {
@@ -159,16 +163,23 @@ final class StudioGenerationMeasurement
         $models = is_array($pricing) ? $pricing : [];
         $rates = $models[$model] ?? $models[TranslationAiPricing::snapshotOf($model) ?? ''] ?? null;
 
-        if (! is_array($rates) || $inputTokens === null || $outputTokens === null) {
+        if (! is_array($rates) || $inputTokens === null || $outputTokens === null || $inputTokens < 0 || $outputTokens < 0) {
             return null;
         }
 
         try {
-            return BigDecimal::of($inputTokens)->multipliedBy(BigDecimal::of((string) ($rates['input'] ?? '')))
-                ->plus(BigDecimal::of($outputTokens)->multipliedBy(BigDecimal::of((string) ($rates['output'] ?? ''))))
-                ->dividedBy(1_000_000, 12, RoundingMode::HalfUp);
+            $input = BigDecimal::of((string) ($rates['input'] ?? ''));
+            $output = BigDecimal::of((string) ($rates['output'] ?? ''));
         } catch (MathException) {
             return null;
         }
+
+        if ($input->isNegative() || $output->isNegative()) {
+            return null;
+        }
+
+        return BigDecimal::of($inputTokens)->multipliedBy($input)
+            ->plus(BigDecimal::of($outputTokens)->multipliedBy($output))
+            ->dividedBy(1_000_000, 12, RoundingMode::HalfUp);
     }
 }

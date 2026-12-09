@@ -3,6 +3,9 @@
 use App\Enums\MediaStatus;
 use App\Models\MediaAsset;
 use App\Models\StudioPlan;
+use App\Support\StudioAi\StudioGenerationMeasurement;
+use App\Support\StudioAi\StudioGenerationSample;
+use App\Support\StudioAi\StudioImageAnalysisCall;
 use App\Support\StudioAi\StudioRandom;
 use Database\Factories\StudioPlanTextGenerationFactory;
 use Illuminate\Database\Events\QueryExecuted;
@@ -179,4 +182,46 @@ it('sends nothing when no plan has ready media', function () {
         ->assertSuccessful();
 
     Http::assertNothingSent();
+});
+
+it('writes for a plan named twice once, however its id is written', function () {
+    measuredOpenAi();
+    $plan = studioPlanWithStoredPhoto();
+
+    $this->artisan('studio:generation:measure', ['--plans' => "{$plan->id},0{$plan->id}, {$plan->id}", '--comments' => 1])
+        ->expectsOutputToContain("Plans: #{$plan->id} · 1 comments a thread")
+        ->assertSuccessful();
+
+    Http::assertSentCount(2);
+});
+
+it('takes the newest plans by when they were made', function () {
+    measuredOpenAi();
+    $older = studioPlanWithStoredPhoto(['created_at' => now()->subDay()]);
+    $newer = studioPlanWithStoredPhoto(['created_at' => now()->subDays(3)]);
+    $newer->forceFill(['created_at' => now()])->save();
+
+    $this->artisan('studio:generation:measure', ['--latest' => 1, '--comments' => 1])
+        ->expectsOutputToContain("Plans: #{$newer->id} ·")
+        ->assertSuccessful();
+
+    expect($older->id)->toBeLessThan($newer->id);
+});
+
+it('prices no call at a rate below zero, and says when a call reported no tokens', function () {
+    config(['content_studio.pricing' => ['gpt-4.1-mini' => ['input' => '-1.00', 'output' => '2.00']]]);
+
+    expect(StudioGenerationMeasurement::cost('gpt-4.1-mini-2025-04-14', 1000, 1000))->toBeNull()
+        ->and(StudioGenerationMeasurement::cost('gpt-4.1-mini-2025-04-14', -5, 1000))->toBeNull();
+
+    config(['content_studio.pricing' => ['gpt-4.1-mini' => ['input' => '1.00', 'output' => '2.00']]]);
+
+    expect((string) StudioGenerationMeasurement::cost('gpt-4.1-mini-2025-04-14', 1_000_000, 500_000))->toBe('2.000000000000');
+
+    $measurement = new StudioGenerationMeasurement([
+        new StudioGenerationSample(1, 'en', ['A title'], [], new StudioImageAnalysisCall('gpt-4.1-mini', 900, inputTokens: 100, outputTokens: 50)),
+        new StudioGenerationSample(2, 'en', ['B title'], [], new StudioImageAnalysisCall('gpt-4.1-mini', 800)),
+    ]);
+
+    expect($measurement->step('post'))->toMatchArray(['calls' => 2, 'input_tokens' => 100, 'output_tokens' => 50, 'unreported' => 1, 'cost' => null]);
 });

@@ -1113,7 +1113,15 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     sources give way to it: the photo, its file name, dimensions, size and type, a Saved or Replaced badge, Replace
     — the sources again, with Cancel — a file dropped on the photo to replace it, and Remove from draft, taken off
     at once. A failed upload or import is said by its source (FBK-02 warning, “Upload failed.”) with Try again,
-    apart from the analysis. Beside it, Photo analysis of the saved photo, its own component, with a badge (Not
+    apart from the analysis. A video or animated GIF — MP4, MOV, WebM or GIF, uploaded or from a link to a file or a
+    post, within the upload form's size and length (`uploads.videos`), a clip refused in the browser before a byte
+    is sent when it is too long or too large — goes through the media queue a member's video takes: its chosen
+    frame, or its link's still, is shown with “Processing the video. It plays here once it is ready.” — read again
+    every few seconds while on screen, and only then — until it plays with its poster, or “The video couldn’t be
+    processed. Replace it with another file or link.”; its analysis, and its post, are written from frames of it
+    once it is processed, the analysis card saying “The video is being processed. It is analysed as soon as it is
+    ready.” and then “The video is ready. Its analysis starts in a moment.” meanwhile; it is replaced and removed as
+    a photo is. Beside it, Photo analysis of the saved photo, its own component, with a badge (Not
     started, Analysing, Done, Failed, Not configured): “The analysis starts as soon as a photo is added.”;
     “Uploading photo…”, “Processing photo…” or “Importing photo…” while a new one is on its way, nothing of the
     old one shown; “Waiting for analysis…” and “Analysing photo…” (FBK-02 info, read again every few seconds, and
@@ -1128,7 +1136,8 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
   - **Post · Generate post and the options:** under the media, a component of its own about the saved media, in three
     cards side by side until they no longer fit. Generate post: The post — “Not written yet.”, “Writing the post from
     its media: the analysis, the titles and the descriptions.” (FBK-02 info), “10 titles and 3 descriptions in
-    English, with the analysis above.”, or why not (FBK-02 warning) — and The thread — “Written once the post is, for
+    English, with the analysis above.” — the language the options were written in, the post's when they were —, or
+    why not (FBK-02 warning) — and The thread — “Written once the post is, for
     its first title unless you type or choose another, as the Discussion step’s settings ask.”, “Writing the thread
     for the post as it is saved. It replaces the discussion once it is ready — unless the post, its photo’s analysis
     or a persona changes first, which leaves it out of date.”, “The thread is written. It is taken in on the

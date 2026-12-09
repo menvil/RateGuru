@@ -8511,9 +8511,12 @@
         flex: 1 1 100%;
     }
 
-    /* The post's language, first: a line of its own above the texts it is written in. */
+    /* The post's language, first: a line of its own above the texts it is written in, the field no wider than a combobox needs. */
     .rg-admin-studio__final-language {
         flex: 1 1 100%;
+    }
+
+    .rg-admin-studio__final-language > .rg-admin-field {
         max-width: 420px;
     }
 

@@ -76,7 +76,7 @@
                     @if ($media === 'processing')
                         <x-admin.ui.inline-notice tone="info" icon="clock" role="status">The video is being processed. The post can be written once it is ready.</x-admin.ui.inline-notice>
                     @elseif ($media === 'awaiting')
-                        <x-admin.ui.inline-notice tone="info" icon="clock" role="status">The video is ready. Its post is written from its poster in a moment.</x-admin.ui.inline-notice>
+                        <x-admin.ui.inline-notice tone="info" icon="clock" role="status">The video is ready. Its post is written from it in a moment.</x-admin.ui.inline-notice>
                     @elseif ($media === 'failed')
                         <x-admin.ui.inline-notice tone="warning" role="status">The video couldn’t be processed, so there is nothing to write from. Replace it with another file or link.</x-admin.ui.inline-notice>
                     @elseif ($writing)
