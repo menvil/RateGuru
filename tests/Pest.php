@@ -14,6 +14,7 @@ use App\Actions\Studio\DispatchDueStudioActionsAction;
 use App\Actions\Studio\RequestStudioDiscussionGenerationAction;
 use App\Actions\Studio\RequestStudioImageAnalysisAction;
 use App\Actions\Studio\RequestStudioPostTextGenerationAction;
+use App\Actions\Studio\RequestStudioSampleImportAction;
 use App\Actions\Studio\SaveStudioDiscussionTreeAction;
 use App\Actions\Studio\SaveStudioVotesAction;
 use App\Actions\Studio\UpdateStudioPlanAction;
@@ -61,6 +62,7 @@ use App\Jobs\Studio\AnalyzeStudioPlanImageJob;
 use App\Jobs\Studio\ExecuteStudioActionJob;
 use App\Jobs\Studio\GenerateStudioDiscussionJob;
 use App\Jobs\Studio\GenerateStudioPostTextsJob;
+use App\Jobs\Studio\ReadStudioSampleImportPieceJob;
 use App\Jobs\Translations\GenerateProjectTranslationChunkJob;
 use App\Livewire\Admin\StudioPlanDiscussionEditor;
 use App\Livewire\Admin\StudioPlanDiscussionVotesEditor;
@@ -102,6 +104,7 @@ use App\Models\StudioPlan;
 use App\Models\StudioPlanDiscussionGeneration;
 use App\Models\StudioPlanImageAnalysis;
 use App\Models\StudioPlanTextGeneration;
+use App\Models\StudioSampleImport;
 use App\Models\Tag;
 use App\Models\TrafficCampaign;
 use App\Models\TrafficChanceRun;
@@ -159,6 +162,7 @@ use App\Support\Settings\PresetSettingsBuilder;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Studio\StudioExecutionSwitch;
 use App\Support\Studio\StudioVerifiedAdults;
+use App\Support\StudioAi\StudioSampleFile;
 use App\Support\Traffic\Capture\ArrivalToken;
 use App\Support\Traffic\Capture\TrafficArrival;
 use App\Support\TranslationEngine\Contracts\TranslationProvider;
@@ -15187,6 +15191,68 @@ function studioDiscussionBody(array $answer, array $overrides = []): array
 function answeredComment(string $key, ?string $parent, string $persona, int $offsetSeconds, string $text): array
 {
     return ['key' => $key, 'parent' => $parent, 'persona' => $persona, 'offset_seconds' => $offsetSeconds, 'text' => $text];
+}
+
+// =============================================================================
+// Content Studio sample library
+// =============================================================================
+
+/**
+ * One sample as the model lists it for a piece: a comment in English with
+ * these labels unless told otherwise, answering nothing.
+ *
+ * @param  array<string, mixed>  $fields  fields of the answer's entry replaced
+ * @return array{kind: string, text: string, reply_to: int, language: string, intent: list<string>, about: list<string>, form: list<string>, tone: list<string>}
+ */
+function answeredSample(string $text, string $kind = 'comment', array $fields = []): array
+{
+    return array_replace([
+        'kind' => $kind,
+        'text' => $text,
+        'reply_to' => -1,
+        'language' => 'en',
+        'intent' => ['compliment'],
+        'about' => ['smile'],
+        'form' => ['sentence'],
+        'tone' => ['tender'],
+    ], $fields);
+}
+
+/**
+ * A completed Responses API body whose structured output lists these samples.
+ *
+ * @param  list<array<string, mixed>>  $samples
+ * @param  array<string, mixed>  $overrides  top-level response keys replaced or added
+ * @return array<string, mixed>
+ */
+function studioSamplesBody(array $samples, array $overrides = []): array
+{
+    return openAiResponseBody(
+        json_encode(['samples' => $samples], JSON_THROW_ON_ERROR),
+        array_replace(['id' => 'resp_studio_samples_test', 'model' => 'gpt-4.1-mini-2025-04-14'], $overrides),
+    );
+}
+
+/**
+ * A file given to the sample library by an administrator, as the page gives
+ * it: read by its name and bytes, then queued — on the faked local disk, its
+ * jobs on whatever queue the test runs.
+ */
+function requestStudioSampleImport(User $admin, string $name, string $bytes): StudioSampleImport
+{
+    $file = StudioSampleFile::named($name, $bytes);
+
+    if (! $file instanceof StudioSampleFile) {
+        throw new RuntimeException("The file was refused: {$file->value}.");
+    }
+
+    return app(RequestStudioSampleImportAction::class)->handle($admin, $file);
+}
+
+/** Runs the job of one part of an import — a piece, or a half of one (`3.1`) — as a worker would. */
+function runStudioSampleImportPieceJob(StudioSampleImport $import, string $part = '0'): void
+{
+    app()->call([new ReadStudioSampleImportPieceJob($import->id, $import->attempt_id, $part), 'handle']);
 }
 
 // =============================================================================
