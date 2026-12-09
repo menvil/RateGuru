@@ -140,9 +140,10 @@ file's failure, whether it fails its check or its import:
 ### Every language
 
 Generation picks commenters by language and types with their habits
-(“How a Persona is used”, below): a post's comments go to Personas who write
-its language, and only once none is left to another Persona, in its own
-language. So the whole set is imported — all 45 files, English and the 44
+(“How a Persona is used”, below): a post's author, its comments and its
+prepared votes go to Personas who write its language, and only once none is
+left to another Persona — whose comment is still in the post's language. So
+the whole set is imported — all 45 files, English and the 44
 others, with the loop above — on staging and on production, once the release
 that ships language-aware generation is deployed. An environment that
 imported English alone before imports the rest the same way: the English
@@ -283,9 +284,41 @@ gets exactly what staging was checked with: the file is the release's.
 ## How a Persona is used
 
 A Persona is an account, the languages it writes — its own first — and its
-typing habits; it has no written character. The thread's code, never the
-model, decides who writes what (`docs/architecture/studio-plans.md`, "The
-thread"):
+typing habits; it has no written character. The site ranks posts by
+language, so a post must look like it lives among its language's own
+people: every Persona Content Studio gives a part in it — its author, its
+commenters and its voters — is drawn from the post's **cohort** first, the
+active Personas whose profile lists the post's language, its own or
+another, and from the other active Personas, at random, only once the
+cohort is exhausted (`PersonasQuery::activeIdsWriting()`,
+`activeIdsWritingFirst()`):
+
+- **The author.** A new publication starts with an author drawn from the
+  writers of the project's default language, the post's until another is
+  chosen; Pick at random draws from the writers of the post's language.
+  Either takes any other active Persona only when none writes it. When the
+  post's language is changed and its author — saved or not yet — does not
+  write the new one, the plan's saved author comes back if it writes it (so
+  going back to a language restores the author); otherwise a Persona who
+  writes it is drawn, one with no vote saved on the post first, and the page
+  says who ("Author changed to @…, who writes Russian"); when nobody writes
+  it, the author stays. The author picker lists the writers of the post's
+  language first, each with the languages it writes; anyone may still be
+  chosen by hand.
+- **Choices by hand.** A comment's dialog, the Persona a new comment starts
+  with before there is a tree, and the voters listed to choose by hand list
+  the writers of the post's language first, newest first, then the others;
+  anyone listed may be chosen.
+- **The voters.** The post's voters and its comments' voters are drawn from
+  the cohort of the plan's language as it is saved first, then from the
+  others, each part in the order the draw's seed fixes, so the same settings
+  still draw the same voters (`DrawsPersonaVotes`;
+  `docs/architecture/studio-plans.md`, "Making the votes"). Votes already
+  saved keep their voters while they are preferred: a language changed
+  afterwards draws from its cohort on the next new draw (Pick others).
+
+The thread's code, never the model, decides who writes what
+(`docs/architecture/studio-plans.md`, "The thread"):
 
 - **Who.** Each comment of a generated thread is given to an active Persona
   — never a deleted, limited, shadowbanned or banned one, and never the
@@ -293,11 +326,15 @@ thread"):
   it is first, then one that writes it besides. A regular is picked three
   times as often as one who turns up now and then. No Persona writes two
   comments of one thread. When nobody left writes the post's language, a
-  comment goes to another active Persona, in its own language
-  (`StudioPersonaPicker`).
-- **In which language.** A comment on the post is in the post's language, or
-  — about one in seven — in another language its Persona writes, English
-  more often than not. A reply is in the language of the comment it answers.
+  comment goes to another active Persona, who writes it in the post's
+  language all the same (`StudioPersonaPicker`).
+- **In which language.** Every new comment on the post, and every reply to
+  one, is in the post's language — never in another its Persona happens to
+  write. Only a reply to a comment already under a published post (a boost)
+  answers in that comment's language, when the site knows it, given to a
+  Persona who writes that one first, then to one who writes the post's, and
+  only then to anyone. A comment written again follows the same rule,
+  whatever language its slot was decided in.
 - **How it is typed.** The model writes clean words only; the code types them
   as the Persona types (`StudioTypingHabits`): a typo in a fifth of the
   comments of a Persona with some and nearly half of one with many — one

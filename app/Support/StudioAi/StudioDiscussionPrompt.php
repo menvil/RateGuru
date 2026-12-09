@@ -21,11 +21,13 @@ final readonly class StudioDiscussionPrompt
 {
     /**
      * What a generation asks, from the context the plan has now: its slots as
-     * they were decided, every one given to a Persona the context has, in a
-     * language that Persona writes; the
-     * comment it writes again, as the discussion holds it; and the latest
-     * moment the plan's date leaves. None when the discussion no longer holds
-     * that comment, or what the generation keeps is no thread.
+     * they were decided, every one given to a Persona the context has and
+     * in the post's language — a reply to a comment already under a boost's
+     * post in that comment's instead, when it was decided so — whatever
+     * languages its Persona writes; the comment it writes again, as the
+     * discussion holds it; and the latest moment the plan's date leaves. None
+     * when the discussion no longer holds that comment, or what the
+     * generation keeps is no thread.
      */
     public static function for(StudioPlanDiscussionGeneration $generation, StudioDiscussionContext $context, StudioPlan $plan): ?self
     {
@@ -39,24 +41,24 @@ final readonly class StudioDiscussionPrompt
         $posted = [];
 
         foreach ($slots as $slot) {
-            $persona = $context->persona($slot->personaUserId);
-
-            // A slot is in a language its Persona writes, whenever it says any.
-            if ($persona === null || ($persona->languages !== [] && ! $persona->writes($slot->language))) {
-                return null;
-            }
+            $answersPosted = $slot->replyTo !== null && str_starts_with($slot->replyTo, StudioBoostThread::ALIAS);
+            $comment = $answersPosted ? $context->thread?->named((string) $slot->replyTo) : null;
 
             // A reply to a comment already under the post answers one the
             // post still shows, on the post itself: gone, hidden or a reply
             // now, the thread was written for what is no longer there.
-            if ($slot->replyTo !== null && str_starts_with($slot->replyTo, StudioBoostThread::ALIAS)) {
-                $comment = $context->thread?->named($slot->replyTo);
+            if ($answersPosted && ($comment === null || ! $comment['repliable'])) {
+                return null;
+            }
 
-                if ($comment === null || ! $comment['repliable']) {
-                    return null;
-                }
+            if ($comment !== null) {
+                $posted[(string) $slot->replyTo] = $comment['id'];
+            }
 
-                $posted[$slot->replyTo] = $comment['id'];
+            // Every comment is in the post's language — a reply to a comment already there may be in that one's —
+            // never in another its Persona happens to write.
+            if ($context->persona($slot->personaUserId) === null || ! in_array($slot->language, [$context->language, $comment['language'] ?? null], true)) {
+                return null;
             }
         }
 

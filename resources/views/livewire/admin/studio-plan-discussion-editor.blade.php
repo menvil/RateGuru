@@ -84,7 +84,7 @@
     @endif
 
     <div class="rg-admin-studio__discussion-cards">
-        <x-admin.ui.card title="Discussion settings" :description="'Comments are mostly written in the post’s language'.($language !== null ? ', '.$language.',' : '').' each by a persona who writes it, on the shape of a real comment from the sample library.'.($boost !== null ? ' The comments already under the post are part of the thread: new ones may answer them, and come after '.$boost['start'].'.' : '')">
+        <x-admin.ui.card title="Discussion settings" :description="'Comments are written in the post’s language'.($language !== null ? ', '.$language.',' : '').' each by a persona who writes it while any is left, on the shape of a real comment from the sample library.'.($boost !== null ? ' The comments already under the post are part of the thread: new ones may answer them, in their language when it is known, and come after '.$boost['start'].'.' : '')">
             <div class="rg-admin-studio__discussion-fields">
                 <x-admin.ui.number-stepper
                     label="Total comments"

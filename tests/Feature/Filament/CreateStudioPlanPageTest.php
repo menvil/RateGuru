@@ -388,6 +388,39 @@ it('starts with an active persona drawn as the author: no change, Discard back t
     Livewire::test(CreateStudioPlan::class)->assertSet('startAuthorId', null)->assertSet('authorUserId', '');
 });
 
+it('starts with an author drawn from the personas who write the project\'s default language, any active one only when none does', function () {
+    $other = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default'));
+    $elsewhere = collect(range(1, 4))->map(fn () => studioPersonaWithProfile(['languages' => [$other]])->id)->all();
+    $writer = studioPersonaWithProfile(['languages' => [$other, config('locales.default')]]);
+    studioPersonaWithProfile(['languages' => [config('locales.default')]], ['status' => UserStatus::Limited]);
+
+    foreach (range(1, 5) as $ignored) {
+        Livewire::test(CreateStudioPlan::class)->assertSet('startAuthorId', $writer->id)->assertSet('postLanguage', config('locales.default'));
+    }
+
+    $writer->forceFill(['status' => UserStatus::Banned])->save();
+
+    expect($elsewhere)->toContain(Livewire::test(CreateStudioPlan::class)->get('startAuthorId'));
+});
+
+it('picks an author at random among the personas who write the post\'s language, another active one only once none is left', function () {
+    $language = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default'));
+    [$anna, $boris] = collect(['anna_writes', 'boris_writes'])->map(fn (string $username): User => studioPersonaWithProfile(['languages' => [$language]], ['username' => $username]))->all();
+    $elsewhere = collect(range(1, 4))->map(fn () => studioPersonaWithProfile(['languages' => [config('locales.default')]])->id)->all();
+
+    $page = Livewire::test(CreateStudioPlan::class)->set('postLanguage', $language)->call('chooseAuthor', $anna->id);
+
+    foreach (range(1, 4) as $ignored) {
+        $page->call('pickRandomAuthor')->assertHasNoErrors()->assertSet('authorUserId', (string) $boris->id)
+            ->call('pickRandomAuthor')->assertSet('authorUserId', (string) $anna->id);
+    }
+
+    // Anna the only one left who writes it, and the author already: another active persona.
+    $boris->forceFill(['status' => UserStatus::Limited])->save();
+
+    expect($elsewhere)->toContain((int) $page->call('pickRandomAuthor')->assertHasNoErrors()->get('authorUserId'));
+});
+
 it('picks another active persona at random as the author, and says when there is none', function () {
     [$anna, $boris] = User::factory()->persona()->count(2)->create()->all();
     $page = Livewire::test(CreateStudioPlan::class)->call('goToStep', 'post')->call('chooseAuthor', $anna->id)

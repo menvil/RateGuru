@@ -12,7 +12,11 @@ use App\Queries\Personas\PersonasQuery;
  * that writes it, one whose own language it is first, then one that writes
  * it besides; a regular three times as often as one who turns up now and
  * then; and none the thread has given a comment already. When nobody left
- * writes the language, any active Persona the thread has not had yet.
+ * writes the language, any active Persona the thread has not had yet, whose
+ * comment is in that language all the same (StudioThreadPlanner): the
+ * language is the post's, never the Persona's. A boost's reply to a comment
+ * in another language than the post's tries the post language's writers
+ * before anyone else.
  *
  * One picker for one thread: what it read of a language it keeps.
  */
@@ -34,20 +38,31 @@ final class StudioPersonaPicker
 
     /**
      * A Persona for a comment in this language, none of those taken; none
-     * when there is no active Persona left at all.
+     * when there is no active Persona left at all. A reply to a comment
+     * already under a boost's post, in that comment's language, falls back on
+     * the writers of the post's language (`$postLanguage`) before anyone
+     * else, so the thread stays the post cohort's.
      *
      * @param  list<int>  $taken  the Personas the thread has given comments, and any it must leave out
      */
-    public function pick(string $language, array $taken): ?StudioDiscussionPersona
+    public function pick(string $language, array $taken, ?string $postLanguage = null): ?StudioDiscussionPersona
     {
         $free = fn (array $personas): array => array_values(array_filter(
             $personas,
             fn (StudioDiscussionPersona $persona): bool => ! in_array($persona->userId, $taken, true),
         ));
+        $writersOf = function (string $language) use ($free): array {
+            $writers = $free($this->writers[$language] ??= $this->read($language));
+            $own = array_values(array_filter($writers, fn (StudioDiscussionPersona $persona): bool => $persona->isOwn($language)));
 
-        $writers = $free($this->writers[$language] ??= $this->read($language));
-        $own = array_values(array_filter($writers, fn (StudioDiscussionPersona $persona): bool => $persona->isOwn($language)));
-        $pool = $own !== [] ? $own : $writers;
+            return $own !== [] ? $own : $writers;
+        };
+
+        $pool = $writersOf($language);
+
+        if ($pool === [] && $postLanguage !== null && $postLanguage !== $language) {
+            $pool = $writersOf($postLanguage);
+        }
 
         if ($pool === []) {
             $pool = $free($this->anyone ??= $this->read(null));

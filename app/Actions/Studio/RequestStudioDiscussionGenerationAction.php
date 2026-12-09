@@ -287,7 +287,6 @@ final class RequestStudioDiscussionGenerationAction
                 $photo->description,
                 $node->persona_user_id,
                 $parent !== null ? ($labels[$parent->id] ?? null) : $answered['alias'] ?? null,
-                $parent !== null ? $parent->persona_user_id : ($answered['user_id'] ?? null),
                 $node->offset_seconds,
                 $adults[0],
                 $answered['language'] ?? null,

@@ -32,7 +32,8 @@ use Livewire\Component;
 /**
  * The Discussion step's votes on its comments (docs/architecture/studio-plans.md,
  * "The Comment votes editor"): the Comment voters — drawn at random from the
- * active Personas or chosen one by one — and the Comment votes: how many vote
+ * active Personas, those that write the post's language first, or chosen one
+ * by one — and the Comment votes: how many vote
  * each prepared comment and reply up and down, shared out automatically by
  * priority or set by hand, who casts which, and when, after each comment.
  * A comment's own Persona never votes on it, and votes on the others all the
@@ -1881,10 +1882,12 @@ final class StudioPlanDiscussionVotesEditor extends Component
         return array_map(fn (int $seconds, string $label): array => ['seconds' => $seconds, 'label' => $label, 'on' => $values === [$seconds]], array_keys($offered), $offered);
     }
 
-    /** @return Collection<int, User> the active Personas listed to choose, matching the search */
+    /** @return Collection<int, User> the active Personas listed to choose, matching the search, those that write the post's language first */
     private function personaList(): Collection
     {
-        return app(PersonasQuery::class)->activeChoices(mb_substr(trim($this->voterSearch), 0, 100), self::PERSONA_LIST)->load('personaProfile');
+        $language = $this->planId !== 0 ? StudioPlan::query()->whereKey($this->planId)->value('language') : null;
+
+        return app(PersonasQuery::class)->activeChoices(mb_substr(trim($this->voterSearch), 0, 100), self::PERSONA_LIST, is_string($language) ? $language : null);
     }
 
     /** A count as a field holds it: a whole number, none at least, never more than a plan may prepare. */

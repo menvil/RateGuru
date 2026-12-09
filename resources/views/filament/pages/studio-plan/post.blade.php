@@ -40,9 +40,9 @@
                         :value="$postLanguage"
                         search-placeholder="Search languages"
                         empty="No language matches."
-                        wire:model="postLanguage"
+                        wire:model.live="postLanguage"
                     />
-                    <p class="rg-admin-hint">The post’s titles, description and most of its comments are written in it, by personas who write it.</p>
+                    <p class="rg-admin-hint">The post’s titles, description and comments are written in it. Its author, commenters and voters are personas who write it, others only when none is left.</p>
                     @error('language')
                         <p class="rg-admin-error"><x-admin.ui.icon name="circle-alert" :size="12" />{{ $message }}</p>
                     @enderror
@@ -176,7 +176,7 @@
                                                 </span>
                                                 <span class="rg-admin-table__stack">
                                                     <span class="rg-admin-table__name rg-admin-table__ellipsis">{{ $choice['name'] }}</span>
-                                                    <span class="rg-admin-table__meta rg-admin-table__meta--small rg-admin-table__ellipsis">{{ '@'.$choice['username'] }}@if ($choice['problem'] === 'restricted') · can’t publish while restricted @endif</span>
+                                                    <span class="rg-admin-table__meta rg-admin-table__meta--small rg-admin-table__ellipsis">{{ '@'.$choice['username'] }}@if ($choice['languages'] !== []) · {{ implode(', ', $choice['languages']) }}@endif @if ($choice['problem'] === 'restricted') · can’t publish while restricted @endif</span>
                                                 </span>
                                                 <x-admin.ui.badge :tone="$choice['status']['tone']" :dot="$choice['status']['dot']">{{ $choice['status']['label'] }}</x-admin.ui.badge>
                                                 <span class="rg-admin-sr-only">— choose as the author</span>

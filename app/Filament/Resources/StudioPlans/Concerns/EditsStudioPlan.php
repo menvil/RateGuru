@@ -18,6 +18,7 @@ use App\Enums\ImageInputSource;
 use App\Enums\MediaStatus;
 use App\Enums\MediaType;
 use App\Enums\PostImageContext;
+use App\Enums\StudioActionType;
 use App\Enums\StudioPlanApprovalProblem;
 use App\Enums\StudioPlanApprovalWarning;
 use App\Enums\StudioPlanPublicationMode;
@@ -46,6 +47,7 @@ use App\Models\RatingOption;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanImageAnalysis;
 use App\Models\StudioPlanTextGeneration;
+use App\Models\StudioPlanVote;
 use App\Models\Tag;
 use App\Models\User;
 use App\Queries\Categories\ActiveCategoriesQuery;
@@ -896,18 +898,82 @@ trait EditsStudioPlan
         $this->resetErrorBag('authorUserId');
     }
 
-    /** Pick at random: an active Persona as the author, never the one chosen now. */
+    /**
+     * Pick at random: an active Persona that writes the post's language as
+     * the author — any other active one only once none that does is left —
+     * never the one chosen now.
+     */
     public function pickRandomAuthor(): void
     {
-        $ids = array_values(array_diff(app(PersonasQuery::class)->activeIds(), $this->authorUserId !== '' ? [(int) $this->authorUserId] : []));
+        $personas = app(PersonasQuery::class);
+        $current = $this->authorUserId !== '' ? [(int) $this->authorUserId] : [];
+        $id = $personas->randomActiveId($this->postLanguage, $current) ?? $personas->randomActiveId(null, $current);
 
-        if ($ids === []) {
+        if ($id === null) {
             $this->addError('authorUserId', 'There is no other active persona to pick.');
 
             return;
         }
 
-        $this->chooseAuthor($ids[array_rand($ids)]);
+        $this->chooseAuthor($id);
+    }
+
+    /**
+     * Another language for the post: an author — saved or chosen and not
+     * saved yet — that does not write it gives way to one that does, and the
+     * page says who, so the post is its language's own from its author on.
+     * The plan's saved author comes back when it writes the language, so
+     * going back to the language changes nothing; otherwise an active
+     * Persona that writes it is drawn at random, one with no vote saved on
+     * the post first, so the votes already prepared need not be made again
+     * for an author among them. With nobody writing it the author stays. A
+     * boost has no author here: its post has its own.
+     */
+    public function updatedPostLanguage(): void
+    {
+        $language = $this->postLanguage;
+        $personas = app(PersonasQuery::class);
+
+        if ($this->boost || $language === '' || ! is_numeric($this->authorUserId) || $personas->writes((int) $this->authorUserId, $language)) {
+            return;
+        }
+
+        $saved = $this->saved['authorUserId'] ?? '';
+        $current = [(int) $this->authorUserId];
+        $id = is_numeric($saved) && $personas->writes((int) $saved, $language)
+            ? (int) $saved
+            : $personas->randomActiveId($language, [...$current, ...$this->postVoters()]) ?? $personas->randomActiveId($language, $current);
+        $author = $id !== null ? $personas->choosable($id) : null;
+
+        if ($author === null) {
+            return;
+        }
+
+        $this->chooseAuthor($author->id);
+        $this->toast('Author changed to @'.$author->username.', who writes '.StudioLanguage::name($language).'.', 'info');
+    }
+
+    /**
+     * The Personas with a vote saved on the plan's post or its rating
+     * questions: an author among them has its votes made again
+     * (StudioPlanPostVotesEditor::followAuthor()).
+     *
+     * @return list<int>
+     */
+    private function postVoters(): array
+    {
+        if ($this->planId === 0) {
+            return [];
+        }
+
+        return StudioPlanVote::query()
+            ->where('studio_plan_id', $this->planId)
+            ->whereIn('type', [StudioActionType::VotePost, StudioActionType::VoteRating])
+            ->distinct()
+            ->pluck('persona_user_id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->values()
+            ->all();
     }
 
     public function clearAuthor(): void
@@ -1828,17 +1894,23 @@ trait EditsStudioPlan
 
     /**
      * The Personas offered as the author: those matching the search, at most
-     * a handful, never the one already chosen.
+     * a handful, never the one already chosen — those that write the post's
+     * language first, each with the languages it writes, so the post's own
+     * cohort is offered before anyone else, who may still be chosen.
      *
      * @return list<array<string, mixed>>
      */
     private function authorChoices(): array
     {
         return app(PersonasQuery::class)
-            ->choices(mb_substr(trim($this->authorSearch), 0, 100), self::CHOICES + 1)
+            ->choices(mb_substr(trim($this->authorSearch), 0, 100), self::CHOICES + 1, $this->postLanguage)
             ->reject(fn (User $persona): bool => (string) $persona->id === $this->authorUserId)
             ->take(self::CHOICES)
-            ->map(fn (User $persona): ?array => StudioPlanFormat::author($persona))
+            ->map(function (User $persona): ?array {
+                $shown = StudioPlanFormat::author($persona);
+
+                return $shown !== null ? [...$shown, 'languages' => $persona->personaProfile?->languageCodes() ?? []] : null;
+            })
             ->filter()
             ->values()
             ->all();

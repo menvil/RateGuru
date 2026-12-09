@@ -1109,8 +1109,9 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     stored (“Processing photo…”) and analysed, its preview kept until the saved photo has loaded in its place so
     the photo never blinks out; a link is imported (“Importing
     photo…”) once it is a whole address and typing has paused, never twice running. On a new publication the
-    first photo makes its Draft, with the author the page started with — an active Persona drawn at random, to
-    change, clear or Pick at random again — and the top bar's Create draft becomes Save draft, which then opens the
+    first photo makes its Draft, with the author the page started with — an active Persona drawn at random among
+    those who write the post's language, to change, clear or Pick at random again — and the top bar's Create draft
+    becomes Save draft, which then opens the
     publication's editor on the same step. Once there is a photo, the
     sources give way to it: the photo, its file name, dimensions, size and type, a Saved or Replaced badge, Replace
     — the sources again, with Cancel — a file dropped on the photo to replace it, and Remove from draft, taken off
@@ -1185,8 +1186,10 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
   - **Post · final texts:** Final texts: Language first — the languages the site offers, its default first, each with
     its flag (FRM-11), and the plan's own when the site no longer offers it, marked “not offered to visitors” — then
     Final title (3 to 120, with its counter), Final description (up to 2,000) and Post author side by side — the
-    persona chosen on a trigger, the living personas found on the server in a panel under it (a restricted one with
-    “This persona cannot publish while restricted.”) —; once a thread was taken in and the title, description or
+    persona chosen on a trigger, the living personas found on the server in a panel under it, those who write the
+    post's language first, each with its language codes after its username (a restricted one with “This persona
+    cannot publish while restricted.”); a language chosen that the author does not write gives the post an author
+    who does, said in a toast (“Author changed to @…, who writes …”) —; once a thread was taken in and the title, description or
     language changed since — as saved, or as typed — “The thread was written for an earlier title, description or
     language. It isn’t written again by itself.” (FBK-02 info) with Write the thread again, which saves what is typed
     first and asks “Write the thread again?” (OVL-01, warning) before it replaces comments; then Source URL, never the
@@ -1195,8 +1198,8 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     prototype's do.
   - **Discussion:** laid out and working as the prototype's Discussion step, in a component of its own drawn once with
     the page and hidden on the other steps; a new publication says “Save the draft first to prepare its discussion.”
-    until its Draft exists. First, Discussion settings — “Comments are mostly written in the post’s language, each by a
-    persona who writes it, on the shape of a real comment from the sample library.” — in the first of three columns:
+    until its Draft exists. First, Discussion settings — “Comments are written in the post’s language, each by a
+    persona who writes it while any is left, on the shape of a real comment from the sample library.” — in the first of three columns:
     Total comments (0–40, fifteen at first, with “No discussion: the post publishes without automated comments.” at
     none, “Some of them come as replies, as real threads have them.” from two, nothing more at one), Mood — Random,
     Admiring, Horny, Playful and Mixed as toggle buttons, Random chosen at first, then the one last set for the plan, or

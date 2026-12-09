@@ -12,6 +12,7 @@ use App\Filament\Resources\StudioPlans\StudioPlanResource;
 use App\Filament\Support\AdminTimeZone;
 use App\Models\StudioPlan;
 use App\Queries\Personas\PersonasQuery;
+use App\Support\StudioAi\StudioLanguage;
 use Filament\Resources\Pages\Page;
 use Filament\Support\Enums\Width;
 use Illuminate\Validation\ValidationException;
@@ -25,8 +26,10 @@ use Livewire\Attributes\On;
  * CreateStudioPlanAction, and its editor opens.
  *
  * The page starts with an active Persona drawn at random as the author
- * (`startAuthorId`), to change or clear; it is where the page starts from,
- * not a change, and Discard comes back to it.
+ * (`startAuthorId`) — one that writes the project's default language, the
+ * post's until another is chosen, or any active one when none does — to
+ * change or clear; it is where the page starts from, not a change, and
+ * Discard comes back to it.
  *
  * A photo needs a plan to be kept on, so the first one chosen here makes a
  * Draft first — empty but for that author — once, and is stored on it
@@ -48,7 +51,7 @@ final class CreateStudioPlan extends Page
      */
     public const RESUME = 'rg-admin-studio-resume';
 
-    /** The author the page started with, drawn at random: what it comes back to and what a photo's Draft is made with. */
+    /** The author the page started with, drawn at random among the default language's writers: what it comes back to and what a photo's Draft is made with. */
     #[Locked]
     public ?int $startAuthorId = null;
 
@@ -63,7 +66,9 @@ final class CreateStudioPlan extends Page
 
     public function mount(): void
     {
-        $this->startAuthorId = app(PersonasQuery::class)->randomActive(1)->first()?->id;
+        // The post starts in the project's default language: its author is drawn from those who write it.
+        $personas = app(PersonasQuery::class);
+        $this->startAuthorId = $personas->randomActiveId(StudioLanguage::default()) ?? $personas->randomActiveId(null);
         $start = new StudioPlanData(authorUserId: $this->startAuthorId);
         $this->timeZone = AdminTimeZone::current();
 

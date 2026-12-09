@@ -235,6 +235,27 @@ it('changes the author without touching the photo', function () {
     Queue::assertNothingPushed();
 });
 
+it('offers the personas who write the post\'s language first as the author, each with the languages it writes, and anyone after them', function () {
+    $language = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default'));
+    $plan = StudioPlan::factory()->create(['language' => $language]);
+    studioPersonaWithProfile(['languages' => [config('locales.default')]], ['username' => 'newest_other']);
+    studioPersonaWithProfile(['languages' => [config('locales.default'), $language]], ['username' => 'writes_both', 'created_at' => now()->subDays(2)]);
+    studioPersonaWithProfile(['languages' => [$language]], ['username' => 'writes_it', 'created_at' => now()->subDay()]);
+
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->call('goToStep', 'post');
+    $choices = collect($page->viewData('authorChoices'))->keyBy('username');
+
+    expect($choices->keys()->take(3)->all())->toBe(['writes_it', 'writes_both', 'newest_other'])
+        ->and($choices['writes_both']['languages'])->toBe([config('locales.default'), $language])
+        ->and($choices['writes_it']['languages'])->toBe([$language]);
+    // Its meta line says them after its username.
+    $page->assertSee('· '.config('locales.default').', '.$language);
+
+    // Anyone may still be chosen by hand.
+    $page->call('chooseAuthor', User::query()->where('username', 'newest_other')->value('id'))->assertHasNoErrors()
+        ->assertSet('authorUserId', (string) User::query()->where('username', 'newest_other')->value('id'));
+});
+
 it('offers living personas only as the author, found on the server', function () {
     $owl = User::factory()->persona()->create(['username' => 'night_owl']);
     $limited = User::factory()->persona()->create(['username' => 'grumpy_max', 'status' => UserStatus::Limited]);
