@@ -14,12 +14,13 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Ends an import a piece of which could not be read, with the reason — only
+ * Ends an import a part of which could not be read, with the reason — only
  * that import, under that attempt id, and only while it is still waiting or
- * reading. What its other pieces gave is deleted with it: a failed import
- * keeps nothing, shows why, and the administrator uploads the file again. The
- * stored file is deleted after the commit; the call that failed, when one was
- * made, is added to the import's.
+ * reading; one discarded meanwhile is left as it is. What its other parts
+ * gave is deleted with it: a failed import keeps nothing, shows why, and the
+ * administrator uploads the file again — split first, when a part was too
+ * dense. The stored file is deleted after the commit; the call that failed,
+ * when one was made, is added to the import's.
  */
 final class FailStudioSampleImportAction
 {
@@ -53,6 +54,7 @@ final class FailStudioSampleImportAction
                 'error_code' => $error,
                 'finished_at' => CarbonImmutable::now(),
                 'file_path' => null,
+                'current_part' => null,
                 'found_count' => 0,
                 ...($call !== null ? self::withCall([
                     'input_tokens' => $import->input_tokens,

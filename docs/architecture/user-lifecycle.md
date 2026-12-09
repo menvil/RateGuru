@@ -80,9 +80,8 @@ apart:
   its editor, and `UpdateUserAccountAction` refuses to make one, to turn one
   back into anyone else, or to change one.
 - What Content Studio keeps about it — the languages it writes in and its
-  typing habits (emoji, casing, typos, temperament, how often it turns up),
-  and, until generation stops reading them, the character texts it was
-  first written with — is its `persona_profiles` row: internal, hidden from
+  typing habits (emoji, casing, typos, temperament, how often it turns up);
+  it has no written character — is its `persona_profiles` row: internal, hidden from
   every serialization, never on its public profile, and deleted by
   anonymization in the same transaction.
 - A Persona is not a member: the Users list, its tab counts, header figures

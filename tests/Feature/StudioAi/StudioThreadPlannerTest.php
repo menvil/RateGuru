@@ -88,13 +88,16 @@ it('leans each thread to its mood', function () {
         ...array_map(fn (int $i): array => ['text' => "Joke number {$i} here", 'intents' => ['joke']], range(1, 10)),
     ]);
     $share = function (StudioThreadMood $mood): float {
-        $intents = collect(range(1, 30))->flatMap(fn (int $seed) => collect(plannedSlots(6, $mood, seed: $seed))->pluck('intents')->flatten());
+        $intents = collect(range(1, 100))->flatMap(fn (int $seed) => collect(plannedSlots(6, $mood, seed: $seed))->pluck('intents')->flatten());
 
         return $intents->filter(fn (string $intent): bool => $intent === 'compliment')->count() / $intents->count();
     };
+    [$admiring, $playful] = [$share(StudioThreadMood::Admiring), $share(StudioThreadMood::Playful)];
 
-    expect($share(StudioThreadMood::Admiring))->toBeGreaterThan(0.55)
-        ->and($share(StudioThreadMood::Playful))->toBeLessThan(0.45);
+    // Drawn twice as often, six of twenty without putting back: about three in five, against two in five.
+    expect($admiring)->toBeGreaterThan(0.5)
+        ->and($playful)->toBeLessThan(0.5)
+        ->and($admiring - $playful)->toBeGreaterThan(0.1);
 });
 
 it('gives a thread one rating at most', function () {

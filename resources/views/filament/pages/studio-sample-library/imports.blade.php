@@ -4,8 +4,8 @@
      * import still open — queued, reading, ready to review or failed — and
      * the few decided last. Each with its file, where it stands (STS-01, with
      * how far it has been read, how many samples it gave, or why it failed),
-     * when it was asked for and by whom; Review for one ready, Discard for one
-     * ready, failed or stalled.
+     * when it was asked for and by whom; Review for one ready, and Discard for
+     * any not decided yet — one still being read stops there.
      */
     $importColumns = '--rg-admin-table-columns: minmax(240px, 1.3fr) minmax(240px, 1.3fr) 190px 200px; --rg-admin-table-min-width: 880px';
 @endphp

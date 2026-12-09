@@ -197,9 +197,15 @@ final class OpenAiStudioSampleReader implements StudioSampleReader
             return "Extract the writing samples from this screenshot ({$piece->mimeType}), named \"{$piece->sourceName}\".";
         }
 
-        $part = $piece->total > 1 ? ', part '.($piece->index + 1).' of '.$piece->total : '';
+        $part = $piece->total > 1 ? 'part '.($piece->index + 1).' of '.$piece->total : null;
 
-        return "Extract the writing samples from this file ({$piece->mimeType}{$part}), named \"{$piece->sourceName}\". Its content follows.";
+        if ($piece->isSection()) {
+            $part = 'a section of '.($part ?? 'it');
+        }
+
+        $about = $part !== null ? "{$piece->mimeType}, {$part}" : $piece->mimeType;
+
+        return "Extract the writing samples from this file ({$about}), named \"{$piece->sourceName}\". Its content follows.";
     }
 
     /**
@@ -209,13 +215,19 @@ final class OpenAiStudioSampleReader implements StudioSampleReader
      * message, for instance — and a message several content parts, so the
      * one `output_text` is looked for rather than assumed to come first. No
      * text, more than one, or a refusal is not a usable answer; neither is a
-     * response that is incomplete or failed.
+     * response that failed, nor one cut short, which is said apart.
      *
      * @param  array<mixed>  $document
      * @return list<StudioSampleFound>|StudioSampleImportError
      */
     private function samplesFrom(array $document): array|StudioSampleImportError
     {
+        // Cut short — its output ceiling reached: the part holds more writing
+        // than one answer can, and is read in halves instead.
+        if (($document['status'] ?? null) === 'incomplete') {
+            return StudioSampleImportError::ProviderIncomplete;
+        }
+
         if (($document['status'] ?? null) !== 'completed') {
             return StudioSampleImportError::InvalidProviderResponse;
         }

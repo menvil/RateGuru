@@ -96,6 +96,64 @@ it('says by the drop zone which files it did not take and why, and takes the res
     expect(StudioSampleImport::query()->pluck('source_name')->all())->toBe(['fine.txt']);
 });
 
+it('keeps a file refused as it was picked said after Read, the drawer open on it, the rest read', function () {
+    Livewire::test(StudioSampleLibrary::class)
+        ->call('addSamples')
+        ->set('incoming', [
+            UploadedFile::fake()->createWithContent('archive.zip', 'PK'),
+            UploadedFile::fake()->createWithContent('fine.txt', 'fine'),
+        ])
+        ->call('read')
+        ->assertSet('adding', true)
+        ->assertSee('archive.zip')
+        ->assertSee(StudioSampleImportError::UnsupportedFile->message())
+        ->assertDispatched('rg-admin-toast', message: '1 import queued for reading', tone: 'success');
+
+    expect(StudioSampleImport::query()->pluck('source_name')->all())->toBe(['fine.txt']);
+});
+
+it('takes nothing of an upload that finishes after the drawer was closed', function () {
+    Livewire::test(StudioSampleLibrary::class)
+        ->call('addSamples')
+        ->call('closeAdding')
+        ->set('incoming', [UploadedFile::fake()->createWithContent('late.txt', 'late')])
+        ->assertSet('files', [])
+        ->call('addSamples')
+        ->assertDontSee('late.txt');
+});
+
+it('says when Livewire refused a batch of files before the page saw them', function () {
+    Livewire::test(StudioSampleLibrary::class)
+        ->call('addSamples')
+        ->set('incoming', [UploadedFile::fake()->create('huge.txt', 102401)])
+        ->assertSet('files', [])
+        ->assertSee('None of the files dropped or picked together were taken');
+});
+
+it('keeps Read waiting while a dropped or picked file is on its way, and cancels uploads when the drawer closes', function () {
+    Livewire::test(StudioSampleLibrary::class)
+        ->call('addSamples')
+        ->assertSeeHtml('x-on:studio-samples-uploading.window="uploading = $event.detail.uploading"')
+        ->assertSeeHtml("x-on:dismiss=\"\$wire.cancelUpload('incoming'); \$wire.closeAdding()\"");
+});
+
+it('says a file was not taken when the queue would not take its job, rather than counting it queued', function () {
+    // The queue as configured for tests — run at once — instead of the fake: the read fails, and the import with it.
+    app()->forgetInstance('queue');
+    Queue::clearResolvedInstance('queue');
+    Http::fake(['api.openai.com/*' => Http::response(['error' => ['message' => 'bad key']], 401)]);
+
+    Livewire::test(StudioSampleLibrary::class)
+        ->call('addSamples')
+        ->set('pasted', 'some text')
+        ->call('read')
+        ->assertSet('adding', true)
+        ->assertSee(StudioSampleImportError::AuthenticationFailed->message())
+        ->assertNotDispatched('rg-admin-toast');
+
+    expect(StudioSampleImport::query()->value('status'))->toBe(StudioSampleImportStatus::Failed);
+});
+
 it('asks for a file or text before reading, and reads nothing while reading is not configured', function () {
     Livewire::test(StudioSampleLibrary::class)
         ->call('addSamples')
@@ -130,7 +188,21 @@ it('reads itself again only while an import is being read', function () {
     expect($page())->not->toContain('wire:poll')
         ->and($page())->toContain('Stalled');
 
-    expect($reading->fresh()->isDiscardable(now()))->toBeTrue();
+    expect($reading->fresh()->isDiscardable())->toBeTrue();
+});
+
+it('stops an import being read once asked, from its row', function () {
+    $reading = StudioSampleImport::factory()->reading()->create(['source_name' => 'huge.json', 'pieces_total' => 30]);
+
+    Livewire::test(StudioSampleLibrary::class)
+        ->assertSeeHtml('wire:click="askToDiscard('.$reading->id.')"')
+        ->call('askToDiscard', $reading->id)
+        ->assertSee('Discard this import?')
+        ->assertSee('Reading stops: the parts still to read are never sent')
+        ->call('discard')
+        ->assertDispatched('rg-admin-toast', message: 'Import discarded. Nothing of it was added to the library.', tone: 'success');
+
+    expect($reading->fresh()->status)->toBe(StudioSampleImportStatus::Discarded);
 });
 
 it('lists each import with where it stands, why one failed, and Review and Discard as they apply', function () {
@@ -279,6 +351,19 @@ it('shows the statistics of the samples the filters show, kind by kind', functio
         ->assertSeeHtml('studio-samples-statistics')
         ->assertSee('Rating')
         ->assertSee('100%');
+});
+
+it('counts in its statistics only the samples the table shows: searched, or removed', function () {
+    StudioSample::factory()->text('alpha one')->create();
+    StudioSample::factory()->text('beta two words')->create();
+    StudioSample::factory()->text('gamma removed here now')->excluded()->create();
+
+    Livewire::withQueryParams(['q' => 'alpha'])->test(StudioSampleLibrary::class)
+        ->assertSeeInOrder(['Statistics', 'Comments', '1', 'Median words', '2']);
+
+    Livewire::withQueryParams(['show' => 'removed'])->test(StudioSampleLibrary::class)
+        ->assertSee('For the removed samples the search and filters below show, kind by kind.')
+        ->assertSeeInOrder(['Statistics', 'Comments', '1', 'Median words', '4']);
 });
 
 it('says the library is empty, and offers Add samples', function () {

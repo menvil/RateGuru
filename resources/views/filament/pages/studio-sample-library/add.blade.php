@@ -4,8 +4,10 @@
      * picked, or dropped on it — the files chosen, each with Remove, and
      * under “or paste text” a field for text copied from anywhere. Read
      * queues one import for each file and one for the text; a file not taken
-     * is said by the drop zone with why, and stays out of the list. Cancel,
-     * Escape and the scrim close it; files chosen and not read are dropped.
+     * is said by the drop zone with why, and stays out of the list; Read
+     * waits while any file is on its way. Cancel, Escape and the scrim close
+     * it: uploads still on their way are cancelled, and files chosen and not
+     * read are dropped.
      */
 @endphp
 
@@ -14,7 +16,7 @@
     wide
     title="Add samples"
     subtitle="The model finds the titles, descriptions, comments and replies in them"
-    x-on:dismiss="$wire.closeAdding()"
+    x-on:dismiss="$wire.cancelUpload('incoming'); $wire.closeAdding()"
 >
     <x-slot:leading>
         <x-admin.ui.icon name="upload" :size="18" />
@@ -32,14 +34,23 @@
 
             <div
                 class="rg-admin-studio__dropzone"
-                x-data="{ dragging: false, uploading: false }"
+                x-data="{
+                    dragging: false,
+                    uploading: false,
+                    {{-- Read waits for every upload, picked or dropped: it is told by a window event, being in the footer. --}}
+                    busy(uploading) {
+                        this.uploading = uploading
+                        this.$dispatch('studio-samples-uploading', { uploading })
+                    },
+                }"
                 x-bind:class="{ 'rg-admin-studio__dropzone--dragging': dragging }"
                 x-on:dragover.prevent="dragging = true"
                 x-on:dragleave.prevent="dragging = false"
-                x-on:drop.prevent="dragging = false; if ($event.dataTransfer?.files?.length) { uploading = true; $wire.uploadMultiple('incoming', Array.from($event.dataTransfer.files), () => uploading = false, () => uploading = false) }"
-                x-on:livewire-upload-start="uploading = true"
-                x-on:livewire-upload-finish="uploading = false"
-                x-on:livewire-upload-error="uploading = false"
+                x-on:drop.prevent="dragging = false; if ($event.dataTransfer?.files?.length) { busy(true); $wire.uploadMultiple('incoming', Array.from($event.dataTransfer.files), () => busy(false), () => busy(false)) }"
+                x-on:livewire-upload-start="busy(true)"
+                x-on:livewire-upload-finish="busy(false)"
+                x-on:livewire-upload-error="busy(false)"
+                x-on:livewire-upload-cancel="busy(false)"
                 data-testid="studio-samples-dropzone"
             >
                 <span class="rg-admin-studio__dropzone-icon" aria-hidden="true"><x-admin.ui.icon name="files" :size="22" /></span>
@@ -61,11 +72,18 @@
                 <p class="rg-admin-hint" x-show="uploading" x-cloak>Uploading…</p>
             </div>
 
-            @if ($refused !== [] || $errors->has('files'))
+            @php
+                // What Livewire refused before the page saw the files — the whole batch, past its own upload limit.
+                $uploadErrors = collect($errors->getMessages())->filter(fn (array $messages, string $key): bool => $key === 'incoming' || str_starts_with($key, 'incoming.'))->flatten()->unique()->values()->all();
+            @endphp
+            @if ($refused !== [] || $errors->has('files') || $uploadErrors !== [])
                 <x-admin.ui.inline-notice tone="warning" role="alert" data-testid="studio-samples-refused">
                     @error('files')
                         {{ $message }}
                     @enderror
+                    @foreach ($uploadErrors as $uploadError)
+                        <p>None of the files dropped or picked together were taken: {{ $uploadError }}</p>
+                    @endforeach
                     @if ($refused !== [])
                         <ul class="rg-admin-samples__refusals">
                             @foreach ($refused as $refusal)
@@ -107,8 +125,18 @@
     </div>
 
     <x-slot:footer>
-        <p class="rg-admin-editor-drawer__note">Each file is one import, read by the model: a paid request for every {{ \Illuminate\Support\Number::fileSize(\App\Support\StudioAi\StudioSamplePieces::pieceBytes()) }} or so.</p>
+        <p class="rg-admin-editor-drawer__note">Each file is one import, read by the model a part at a time: a paid request for every part — about {{ $budgets['json'] }} of JSON, or {{ $budgets['text'] }} of text.</p>
         <x-admin.ui.button x-on:click="dismiss()">Cancel</x-admin.ui.button>
-        <x-admin.ui.button variant="primary" icon="sparkles" wire:click="read" wire:loading.attr="disabled" wire:target="read,incoming" :disabled="! $configured">Read</x-admin.ui.button>
+        <x-admin.ui.button
+            variant="primary"
+            icon="sparkles"
+            wire:click="read"
+            wire:loading.attr="disabled"
+            wire:target="read,incoming"
+            :disabled="! $configured"
+            x-data="{ uploading: false }"
+            x-on:studio-samples-uploading.window="uploading = $event.detail.uploading"
+            x-bind:disabled="uploading || {{ $configured ? 'false' : 'true' }}"
+        >Read</x-admin.ui.button>
     </x-slot:footer>
 </x-admin.ui.drawer>

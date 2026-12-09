@@ -17,10 +17,12 @@ use Illuminate\Support\Facades\DB;
  * Discard on an import: nothing of it joins the library. Its samples are
  * deleted, and it becomes Discarded, with when it was decided.
  *
- * An import ready to review may be discarded, and so may one that failed —
- * to clear it from the list — or one waiting or reading far longer than any
- * live one could (StudioSampleImport::isStale()); a piece of it read late
- * then keeps nothing. One still being read, or already decided, may not.
+ * Any import not yet decided may be discarded: one ready to review, one that
+ * failed — to clear it from the list — and one still waiting or being read,
+ * which stops there — a file uploaded by mistake, or one far larger than
+ * meant: its next part claims nothing (StartStudioSampleImportPieceAction), a
+ * part read meanwhile keeps nothing, and its failure changes nothing. One
+ * saved or discarded already may not.
  *
  * In one transaction, in the project's locking order: the administrator's
  * row — who may still manage Content Studio — then the import. Its stored
@@ -35,7 +37,7 @@ final class DiscardStudioSampleImportAction
         private readonly DomainLogger $logger,
     ) {}
 
-    /** @throws CannotManageStudioSamplesException when the administrator may not, or the import is gone, being read or decided */
+    /** @throws CannotManageStudioSamplesException when the administrator may not, or the import is gone or decided */
     public function handle(User $admin, int $importId): void
     {
         /** @var array{0: StudioSampleImport, 1: StudioSampleImportStatus, 2: int, 3: string|null} $outcome */
@@ -50,7 +52,7 @@ final class DiscardStudioSampleImportAction
 
             $now = CarbonImmutable::now();
 
-            if (! $import->isDiscardable($now)) {
+            if (! $import->isDiscardable()) {
                 throw CannotManageStudioSamplesException::becauseOfItsStatus($import->status);
             }
 
@@ -62,6 +64,7 @@ final class DiscardStudioSampleImportAction
                 'status' => StudioSampleImportStatus::Discarded,
                 'decided_at' => $now,
                 'file_path' => null,
+                'current_part' => null,
             ])->save();
 
             return [$import, $before, $deleted, $path];

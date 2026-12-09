@@ -162,17 +162,34 @@ final readonly class PersonaData
 
     /**
      * A list of languages or emoji as it is stored: each one trimmed, none
-     * left empty, and each once, where it first comes.
+     * left empty, and each once, where it first comes. Whatever is no text —
+     * a request may carry anything — is left where it is, for the rules to
+     * refuse by its place (PersonaValidationRules), never read as text here.
      *
-     * @param  list<string>  $values
-     * @return list<string>
+     * @param  array<mixed>  $values
+     * @return list<mixed>
      */
     public static function normalizedList(array $values): array
     {
-        return array_values(array_unique(array_filter(
-            array_map(fn (string $value): string => trim($value), $values),
-            fn (string $value): bool => $value !== '',
-        )));
+        $kept = [];
+        $seen = [];
+
+        foreach ($values as $value) {
+            if (! is_string($value)) {
+                $kept[] = $value;
+
+                continue;
+            }
+
+            $value = trim($value);
+
+            if ($value !== '' && ! isset($seen[$value])) {
+                $seen[$value] = true;
+                $kept[] = $value;
+            }
+        }
+
+        return $kept;
     }
 
     /**

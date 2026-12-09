@@ -101,34 +101,52 @@ and no file gives all its Personas the same value of one.
 The migration that gave Personas their languages and habits
 (`2026_12_08_100000_add_languages_and_habits_to_persona_profiles_table`)
 deletes and recreates nothing: every Persona keeps its id, name, username,
-avatar, bio, posts, comments and votes. Each is given `languages = ["en"]` —
-every one so far was written in English — and the ones `tits-guru/en.json`
-describes take its emoji, favourite emoji, casing, typos, temperament and
-activity, so importing that file again finds them here already. The reply
+avatar, bio, how often it uses emoji, posts, comments and votes. Each is given
+`languages = ["en"]` — every one so far was written in English — and the
+Personas whose usernames `tits-guru/en.json` has take its favourite emoji,
+casing, typos, temperament and activity; their emoji frequency is already
+the file's, so importing it again finds them here already. The reply
 settings (`engagement`, `max_replies_per_day`) went with it: nothing but the
 admin ever used them.
 
 ## Importing
 
-The command takes one file at a time:
+The command takes one file at a time, checked first and imported only if the
+check passed — `&&` runs the import only then, and the whole command fails as
+the step that failed does:
 
 ```bash
-php artisan studio:personas:import resources/studio/personas/tits-guru/ru.json --admin=<id> --dry-run
-php artisan studio:personas:import resources/studio/personas/tits-guru/ru.json --admin=<id>
+php artisan studio:personas:import resources/studio/personas/tits-guru/en.json --admin=<id> --dry-run \
+    && php artisan studio:personas:import resources/studio/personas/tits-guru/en.json --admin=<id>
 ```
 
-A whole project's set is imported file by file, in a loop that stops at the
-first file with a problem or a conflict — check it all first with `--dry-run`,
-then import:
+A whole project's set is imported file by file (“Every language”, below):
+every file checked first, and nothing imported unless every check passed. In
+a subshell with `set -e`, the first file that fails stops it all with that
+file's failure, whether it fails its check or its import:
 
 ```bash
-for file in resources/studio/personas/tits-guru/*.json; do
-    php artisan studio:personas:import "$file" --admin=<id> --dry-run || break
-done
-for file in resources/studio/personas/tits-guru/*.json; do
-    php artisan studio:personas:import "$file" --admin=<id> || break
-done
+(
+    set -e
+    for file in resources/studio/personas/tits-guru/*.json; do
+        php artisan studio:personas:import "$file" --admin=<id> --dry-run
+    done
+    for file in resources/studio/personas/tits-guru/*.json; do
+        php artisan studio:personas:import "$file" --admin=<id>
+    done
+)
 ```
+
+### Every language
+
+Generation picks commenters by language and types with their habits
+(“How a Persona is used”, below): a post's comments go to Personas who write
+its language, and only once none is left to another Persona, in its own
+language. So the whole set is imported — all 45 files, English and the 44
+others, with the loop above — on staging and on production, once the release
+that ships language-aware generation is deployed. An environment that
+imported English alone before imports the rest the same way: the English
+hundred are found here already and skipped.
 
 | Option | Does |
 | --- | --- |
@@ -179,17 +197,20 @@ administrator's decision, made on each environment.
 
 ### On staging
 
-Find an administrator's id, check the file against staging, then import:
+Find an administrator's id, then check every file of the set against
+staging and import them, the imports running only if every check passed
+(“Every language”):
 
 ```bash
 sudo -u rateguru-staging bash -c 'cd /home/www/rateguru/staging/current && php8.5 artisan tinker --execute="App\Models\User::query()->where(\"role\", \"admin\")->get([\"id\", \"username\"])->each(fn (\$u) => print(\$u->id.\" \".\$u->username.PHP_EOL));"'
-sudo -u rateguru-staging bash -c 'cd /home/www/rateguru/staging/current && for file in resources/studio/personas/tits-guru/*.json; do php8.5 artisan studio:personas:import "$file" --admin=<id> --dry-run || break; done'
-sudo -u rateguru-staging bash -c 'cd /home/www/rateguru/staging/current && for file in resources/studio/personas/tits-guru/*.json; do php8.5 artisan studio:personas:import "$file" --admin=<id> || break; done'
+sudo -u rateguru-staging bash -c 'cd /home/www/rateguru/staging/current && set -e && for f in resources/studio/personas/tits-guru/*.json; do php8.5 artisan studio:personas:import "$f" --admin=<id> --dry-run; done && for f in resources/studio/personas/tits-guru/*.json; do php8.5 artisan studio:personas:import "$f" --admin=<id>; done'
 ```
 
-Open Moderation › Personas: every Persona of the set is listed, its languages
-under the Language filter, and opens and saves in the persona editor like any
-other.
+On an environment that had the English hundred before, every one of them is
+here already — the migration gave them the file's languages and habits — and
+only the other languages' Personas are created. Open Moderation › Personas:
+every Persona of the set is listed, each under its languages in the Language
+filter, and opens and saves in the persona editor like any other.
 
 ### Again, safely
 
@@ -201,6 +222,12 @@ import is reported as a conflict and left as edited: the file never wins over
 an administrator's edit. To import the rest anyway, add `--skip-conflicts`.
 
 ### Replacing a set
+
+This release replaces no set, so nothing is retired: the migration keeps the
+hundred English Personas every environment had, and `tits-guru/en.json`
+describes exactly them. The commands below select every username of the
+set's files — on an environment that imported English alone, exactly those
+hundred — and are for a release that does replace a set.
 
 An import never removes a Persona, so a set replaced by one with other
 usernames leaves the old set's Personas behind. Retire them before importing
@@ -243,11 +270,11 @@ sudo -u rateguru-tits-guru bash -c 'cd /home/www/rateguru/production/tits-guru/c
 sudo -u rateguru-tits-guru bash -c 'cd /home/www/rateguru/production/tits-guru/current && php8.5 artisan tinker --execute="\$left = fn () => App\Models\User::query()->where(\"role\", \"persona\")->whereIn(\"username\", collect(glob(\"resources/studio/personas/tits-guru/*.json\"))->flatMap(fn (\$f) => json_decode(file_get_contents(\$f), true))->pluck(\"username\")); \$left()->get()->each(fn (\$u) => app(App\Actions\Profile\AnonymizeUserAccountAction::class)->execute(\$u)); echo \$left()->count().PHP_EOL;"'
 ```
 
-Then deploy the release, and import the new set, checked first:
+Then deploy the release, and import the whole set (“Every language”), every
+file checked first and imported only if every check passed:
 
 ```bash
-sudo -u rateguru-tits-guru bash -c 'cd /home/www/rateguru/production/tits-guru/current && for file in resources/studio/personas/tits-guru/*.json; do php8.5 artisan studio:personas:import "$file" --admin=<id> --dry-run || break; done'
-sudo -u rateguru-tits-guru bash -c 'cd /home/www/rateguru/production/tits-guru/current && for file in resources/studio/personas/tits-guru/*.json; do php8.5 artisan studio:personas:import "$file" --admin=<id> || break; done'
+sudo -u rateguru-tits-guru bash -c 'cd /home/www/rateguru/production/tits-guru/current && set -e && for f in resources/studio/personas/tits-guru/*.json; do php8.5 artisan studio:personas:import "$f" --admin=<id> --dry-run; done && for f in resources/studio/personas/tits-guru/*.json; do php8.5 artisan studio:personas:import "$f" --admin=<id>; done'
 ```
 
 The administrator's id is production's own, found as on staging. Production

@@ -23,7 +23,7 @@ contract's “Sample library” section (`docs/design/admin/design-contract.md`)
    paste text”. **Read** creates one import a file, and one for the pasted text, and queues it.
 2. The page lists the imports with their state — Queued, Reading, Ready to review, Saved, Discarded, Failed, or
    Stalled for one nothing has moved on for too long — and reads itself again every five seconds while one is being
-   read.
+   read. Any import not saved yet can be discarded; one still being read stops there.
 3. **Review** opens a ready import's samples in a drawer: each with its kind, text, language and labels, and a box —
    all ticked, but those whose text the library already has, marked “Already in the library”. **Save** keeps the
    ticked ones; **Discard** drops the whole import. Both are asked first.
@@ -31,7 +31,11 @@ contract's “Sample library” section (`docs/design/admin/design-contract.md`)
    from library** (with Undo) and, among the removed, **Restore**.
 5. The header counts the samples in the library, their languages and the imports waiting for review; a
    **Statistics** card shows, for the current filters and kind by kind, the share of each label on each axis, the
-   median and 90th-percentile words of a sample, and the share with an emoji.
+   median and 90th-percentile words of a sample, and the share with an emoji — of the samples the table shows, its
+   search and its Show (in the library, or removed) included. Being a read of the whole library, it is kept for a
+   minute for the same filters (`StudioSamplesQuery::cachedStatsByKind()`,
+   `StudioSampleLibraryCache`) — not read again on every one of the page's requests and polls — and read afresh the
+   moment a Save, a removal or a restore changes the library.
 
 ## Reading a file — always by the model
 
@@ -39,54 +43,91 @@ There is no code of any site's own. Reddit's JSON, any other JSON, HTML, a CSV w
 screenshots all go to the model as they are. The code only:
 
 - tells a file's format by its extension — `.json`; `.html`, `.htm`; `.csv`; `.txt`; `.md`, `.markdown`; `.jpg`,
-  `.jpeg`, `.png`, `.webp` — and a screenshot's by its own bytes too (`StudioSampleFile`); reads text as UTF-8, or
-  Windows-1252 when it is not valid UTF-8, without a byte-order mark;
+  `.jpeg`, `.png`, `.webp` — and a screenshot's by its own bytes too (`StudioSampleFile`); reads text as UTF-16 when
+  it starts with a UTF-16 byte-order mark, as UTF-8 otherwise, or Windows-1252 when it is not valid UTF-8 — without
+  a byte-order mark, and without NUL, which no text needs and no database column takes;
 - refuses a file of another kind, an empty one, or one over `max_file_bytes`, by the drop zone, storing nothing;
 - stores the file on the private `local` disk (`storage/app/private/studio-samples/<uuid>.<ext>`,
   `StudioSampleFileStore`) for the jobs to read, and deletes it the moment its import is read, saved, discarded or
-  fails; pasted text is stored the same way, as a `.txt`;
-- cuts the file into **pieces** of at most `piece_bytes` (`StudioSamplePieces`):
-  - a JSON list between its items, each item whole and written compactly — an item larger than a piece is cut by
-    the lines of its indented form;
-  - any other JSON (an object, or anything that does not decode) by lines, an object written indented one space a
-    level so its nesting shows at little cost;
-  - HTML with its `<script>` and `<style>` blocks taken out and its whitespace collapsed, then by lines;
-  - CSV, text and Markdown by lines;
+  fails; pasted text is stored the same way, as a `.txt`. Those deletions follow the commit that lets go of the file,
+  so a worker that dies in between — or a disk that refuses, which is logged as
+  `studio.sample_import.file_not_deleted` — leaves a file no import points at: `studio:prune-sample-files`, hourly,
+  deletes every file of the directory no import points at once it is an hour old;
+- cuts the file into **pieces** (`StudioSamplePieces`). What limits one request is what the model writes back —
+  some 60 to 75 tokens a sample, against a 16,000-token ceiling and a 70-second timeout, so 100 to 200 samples — not
+  what it reads. A piece is therefore sized by how much writing its format holds for its bytes:
+  - **JSON**, mostly keys and metadata around a little writing, at most `piece_bytes` (120 KB): a list between its
+    items, each item whole and written compactly — an item larger than a piece cut by the lines of its indented
+    form; any other JSON (an object, or anything that does not decode) by lines, an object written indented one
+    space a level so its nesting shows at little cost — at most 32, written from its compact form in one pass, so
+    a deeply nested file is never blown up many times over as PHP's own pretty print would;
+  - **text, CSV, Markdown, pasted text and HTML**, nearly all writing, at most `text_piece_bytes` (12 KB), by lines —
+    HTML with its `<script>` and `<style>` blocks taken out first (found by plain string search in one pass, so a
+    script of any size goes whole, and one never closed takes the rest of the page with it) and its whitespace
+    collapsed;
   - a line longer than a piece is cut after its last space, `>` or comma in the piece's second half, never inside a
     character;
   - a screenshot is one piece, sent as an `input_image` data URL.
 
-The same file and the same size always give the same pieces, so each job cuts the stored file again and reads its
-own.
+  A regular expression that gives up on a file's text (pcre's limits) refuses the file as unreadable; nothing is
+  sent cut wrongly.
 
-## Pieces and jobs
+The same file and the same size always give the same pieces; the import keeps the size it was cut with
+(`piece_bytes` on the import), so each job cuts the stored file again and reads its own part.
 
-`RequestStudioSampleImportAction` stores the file, writes the import — Queued, with `pieces_total` and a new
-`attempt_id` — and dispatches, after the commit, one `ReadStudioSampleImportPieceJob` a piece, each carrying only the
-import's id, its attempt id, the piece's place and the size the file was cut with. A 780 KB listing is seven
-pieces, seven jobs, so no job runs past the worker's window.
+## Parts and jobs
+
+An import's file is read a **part** at a time, one after another. A part is a piece (`3`), or — for a piece the
+model could not read whole — a half of one (`3.0`, `3.1`), a half of that (`3.1.0`), at most three halvings deep:
+eight parts of one piece. Parts are read in the file's order (`StudioSamplePieces::nextPart()`): a piece's first
+half, its second, then the next piece.
+
+`RequestStudioSampleImportAction` stores the file, writes the import — Queued, with `pieces_total`, the
+`piece_bytes` it was cut with, `current_part` `0` and a new `attempt_id` — and dispatches, after the commit, one
+`ReadStudioSampleImportPieceJob` for that first part. Each part kept queues the next, so an import has **one job on
+the queue at a time**: the application's one `default` worker goes on with whatever else waits between them —
+Content Studio's actions among it — however large the file, or however many files were added at once.
 
 Each job (`$tries = 1`, `$timeout = 80`, `failOnTimeout`; the provider's 70 s timeout and 5 s connect inside it,
-inside the Redis queue's 90 s `retry_after`):
+inside the Redis queue's 90 s `retry_after`) carries only the import's id, its attempt id and the part's name, and:
 
-1. claims its import (`StartStudioSampleImportPieceAction`): the first piece claimed turns Queued into Reading, and
-   every piece goes on only while the import is Reading under that attempt id — a job of an import failed,
-   discarded or gone sends nothing;
-2. checks that reading is still configured, reads the stored file, cuts it, and sends its piece — no transaction is
-   open while it waits;
-3. keeps what came back (`CompleteStudioSampleImportPieceAction`): on the locked import, still Reading, its samples
-   are inserted as **pending**, a reply linked to the sample it answers when the model found both in the piece,
-   `pieces_done` grows by one and `found_count` by the samples; the piece that makes `pieces_done` reach
-   `pieces_total` turns the import to **Ready to review** (`review`) and deletes the file after the commit.
+1. claims its part (`StartStudioSampleImportPieceAction`): the first claimed turns Queued into Reading, and a part
+   goes on only while the import is Reading under that attempt id with that part its `current_part` — a job of an
+   import failed, discarded or gone, or of a part read already (a job delivered twice), sends nothing
+   (`studio.sample_import.piece_skipped`). Every claim is progress: it touches the import's `updated_at`, so a part
+   that waited long on the queue is not taken for stalled while it is read;
+2. checks that reading is still configured, reads the stored file, cuts it with the import's `piece_bytes`, takes
+   its part, and sends it — no transaction is open while it waits;
+3. keeps what came back (`CompleteStudioSampleImportPieceAction`): on the locked import, still Reading at that
+   part, its samples are inserted as **pending**, a reply linked to the sample it answers when the model found both
+   in the part — the sample answered written first, whatever order the model listed them in, so every link is
+   written with its reply and nothing is updated afterwards — `found_count` grows by the samples, `current_part` moves to the next part and `pieces_done` counts
+   the pieces finished; the next part's job is queued after the commit. After the last part the import turns
+   **Ready to review** (`review`) and the file is deleted after the commit.
 
-A failed piece — a provider error, a missing file, a job that died — marks the whole import **Failed** with an
-error code (`FailStudioSampleImportAction`): what its other pieces gave is deleted, and so is the file. The
+An answer **cut short** (`incomplete`: the output ceiling reached) or **too slow** (the provider's timeout) means the
+part holds more writing than one answer can: it is read in halves instead
+(`SplitStudioSampleImportPieceAction`) — `current_part` becomes its first half, whose job is queued, the tokens the
+call spent added to the import's. A part halved three times already, or one that cannot be halved — a screenshot,
+a few bytes — fails the import as **too dense** (`part_too_dense`): “split the file into smaller files”.
+
+Any other failure — a provider error, a missing file, a job that died — marks the whole import **Failed** with an
+error code (`FailStudioSampleImportAction`): what its other parts gave is deleted, and so is the file. The
 administrator uploads the file again; nothing is retried by itself.
 
-An import still Queued or Reading with nothing moving — since it was asked for, since its first piece was claimed,
-or since its last piece was read — for `stale_after_seconds` (default 300) is **stale**
-(`StudioSampleImport::isStale()`, as `StudioPlanDiscussionGeneration`'s): the page shows it as Stalled, stops reading
-itself again for it, and offers Discard. A piece read late for an import discarded meanwhile keeps nothing.
+An import still Queued or Reading with nothing moving — since it was asked for, since its first part was claimed,
+or since its last part was read — for `stale_after_seconds` (default 300) is **stale**
+(`StudioSampleImport::isStale()`, as `StudioPlanDiscussionGeneration`'s): the page shows it as Stalled and stops
+reading itself again for it. Measured from the latest progress, a large import whose next part waits behind a long
+queue is stale only while it waits; its next part read, it moves on.
+
+An import may be **discarded** at any time before it is saved — one still waiting or being read included, a file
+added by mistake, or one far larger than meant: its next part claims nothing, a part being read when it was
+discarded keeps nothing, and a failure after it changes nothing.
+
+The tokens of a part read after its import failed or was discarded are spent all the same, but they are kept only
+in that part's log line (`studio.sample_import.piece_skipped`, with the call's model, request id and tokens), never
+on the import, whose figures stop where it was failed or discarded.
 
 ## The provider
 
@@ -99,20 +140,23 @@ and on/off switch as the generation, and the model of `content_studio.image_anal
 |---|---|---|
 | `connect_timeout` | 5 | seconds |
 | `timeout` | 70 | seconds, inside the job's 80 |
-| `max_output_tokens` | 16000 | a piece that needs more comes back incomplete, and fails its import |
-| `piece_bytes` | 120000 | the most of a file one request carries |
+| `max_output_tokens` | 16000 | a part that needs more comes back incomplete, and is read in halves |
+| `piece_bytes` | 120000 | the most of a JSON file one request carries |
+| `text_piece_bytes` | 12000 | the most of text, CSV, Markdown, pasted text or HTML one request carries |
 | `max_file_bytes` | 4 MB | the largest file taken |
 | `stale_after_seconds` | 300 | |
 
 `store: false`; strict `json_schema` (`StudioSampleAnswer::schema()`); no retries; no redirects; the key only in the
 Authorization header. Failures map to `StudioSampleImportError` — `authentication_failed` (401, 403),
 `rate_limited` (429), `provider_timeout` (408, 504, cURL 28), `provider_rejected` (other 4xx),
-`provider_unavailable` (5xx, unreachable), `provider_refused`, `invalid_provider_response` — and nothing the
-provider said is kept. The call's metadata — model, request id, tokens, latency — is kept on the import: the model
+`provider_unavailable` (5xx, unreachable), `provider_refused`, `provider_incomplete` (an answer cut short),
+`invalid_provider_response` — and nothing the provider said is kept. `provider_incomplete` and `provider_timeout`
+read the part in halves rather than failing the import, until it is `part_too_dense`. The call's metadata — model, request id, tokens, latency — is kept on the import: the model
 and request id of the last piece read, the tokens and the latency of every piece **summed**.
 
-The request carries the instructions, a line about the piece (“Extract the writing samples from this file
-(application/json, part 2 of 7), named "comments.json". Its content follows.”) and the piece itself.
+The request carries the instructions, a line about the part (“Extract the writing samples from this file
+(application/json, part 2 of 7), named "comments.json". Its content follows.” — “a section of part 2 of 7” for a
+half) and the part itself.
 
 ### Instructions
 
@@ -137,9 +181,9 @@ Each `{…}` is filled with its list from `StudioSampleLabels`, comma-separated.
 
 `{samples: [{kind, text, reply_to, language, intent[], about[], form[], tone[]}]}`, strict, every label array an
 `enum` of its list. Read back (`StudioSampleAnswer::samples()`), an entry with no text, a text longer than 5,000
-characters, or a kind not on the list is dropped; a label not on its list is dropped; a language that is no ISO 639
-code reads as `und`; a reply's `reply_to` is kept only when it names another sample of the same list that was kept.
-An answer that is no list of samples fails the import.
+characters, or a kind not on the list is dropped; a label not on its list is dropped; NUL is taken out of a text; a
+language that is no ISO 639 code reads as `und`; a reply's `reply_to` is kept only when it names another sample of
+the same list that was kept. An answer that is no list of samples fails the import.
 
 ## Labels
 
@@ -164,7 +208,9 @@ An answer that is no list of samples fails the import.
 | `status` | `queued`, `reading`, `review`, `saved`, `discarded`, `failed` |
 | `attempt_id` | unique; what each job claims by |
 | `error_code` | string 64, nullable (`StudioSampleImportError`) |
-| `pieces_total`, `pieces_done` | |
+| `pieces_total`, `pieces_done` | the pieces the file was cut into, and those read whole |
+| `piece_bytes` | the size the file was cut with |
+| `current_part` | the part being read now (`3`, `3.1`), the only one a job may claim; null once read, failed or discarded |
 | `found_count`, `kept_count` | samples the model found; samples saved |
 | `model`, `request_id`, `input_tokens`, `output_tokens`, `total_tokens`, `latency_ms` | the calls (above) |
 | `requested_at`, `started_at`, `finished_at`, `decided_at` | UTC datetimes; `decided_at` is Save or Discard |
@@ -201,16 +247,20 @@ again whether it may still manage Content Studio, then the import or the sample 
   unless a kept sample with the same `text_hash` exists — a removed one included, so a removal is never undone by
   uploading the file again — or the import holds the same text twice, when the first is kept; either is counted as
   a duplicate and deleted. An unticked sample is deleted. The import becomes `saved` with its `kept_count` and
-  `decided_at`. Saves run one at a time (a cache lock of the library's own), so two imports saved together never
-  both keep one text. `studio.sample_import.saved`.
-- **Discard** (`DiscardStudioSampleImportAction`), on an import ready to review, failed or stale: its samples are
-  deleted, and it becomes `discarded` with `decided_at`. `studio.sample_import.discarded`.
+  `decided_at`. Saves run one at a time, for as long as their transactions last: each locks, after the
+  administrator's row, every import ready to review — its own among them — one at a time in ascending id order, so
+  two saved together each lock the other's import and the second waits for the first to commit, then reads what it
+  kept. Two imports never both keep one text, and no lease can lapse under a slow save.
+  `studio.sample_import.saved`.
+- **Discard** (`DiscardStudioSampleImportAction`), on any import not saved or discarded yet: its samples are deleted,
+  and it becomes `discarded` with `decided_at`; one being read stops there (above). `studio.sample_import.discarded`
+  — logged for an administrator's Discard only.
 - **Remove from library** (`ExcludeStudioSampleAction`) sets `excluded_at` on a kept sample; **Restore**
   (`RestoreStudioSampleAction`) clears it. `studio.sample.excluded`, `studio.sample.restored`.
 
-The reading itself logs `studio.sample_import.requested`, `.started`, `.piece_read`, `.read`, `.failed` and
-`.discarded` (a piece that found its import no longer being read) — the call's metadata, never a sample, the file
-or the key.
+The reading itself logs `studio.sample_import.requested`, `.started`, `.piece_read`, `.piece_split`, `.read`,
+`.failed` and `.piece_skipped` (a part whose import was no longer being read at it) — the call's metadata, never a
+sample, the file or the key.
 
 ## The API the generation uses
 
@@ -219,22 +269,26 @@ an integer, `has_emoji` as a boolean, `excluded_at` as an immutable datetime.
 
 `App\Queries\Studio\StudioSamplesQuery`:
 
-- `pick(StudioSampleKind $kind, ?string $language, array $intents = [], int $limit = 10, ?float $from = null): list<StudioSample>`
-  — samples of the library of that kind (a `comment` request also takes `reply`), in the language when one is given,
-  carrying any of the intents when some are given (an intent not on the list matches nothing). Random by
-  `random_key`: `where random_key >= ? order by random_key, id limit n`, then — when that runs short — from the
-  start (`random_key < ?`), so every sample is as likely to come first and none comes twice; never
-  `ORDER BY RANDOM()`. `$from` fixes where the walk starts (tests); it is drawn at random otherwise. The generation
-  picks with it the titles its title slots are made of and the real titles it shows (`StudioPostBriefs`), the
-  comments and replies a thread's slots and their examples are made of (`StudioThreadPlanner`), and the real
-  comments a thread's request shows (`StudioThreadBriefs`) — the post's language first, any language when it has
-  too few, the built-in profiles while the library has none (docs/architecture/studio-plans.md).
+- `pick(StudioSampleKind $kind, ?string $language, array $intents = [], int $limit = 10): list<StudioSample>` — up
+  to `$limit` different samples of the library of that kind (a `comment` request also takes `reply`), in the
+  language when one is given, carrying any of the intents when some are given (an intent not on the list matches
+  nothing). Up to `PICK_WHOLE_SET` (20,000) matching samples, their ids are read and `$limit` of them drawn
+  uniformly (a partial Fisher–Yates shuffle): every sample is as likely as any other, and any group of them may come
+  back together. Past that, each sample is the first at or after a fresh random point on `random_key` (`where
+  random_key >= ? order by random_key, id limit 1`, wrapping around), drawn again for one picked already, at most
+  four points a sample: with that many samples their keys are close to evenly spread, so none is much likelier than
+  another — and fewer than `$limit` may come back. Never `ORDER BY RANDOM()`. The generation picks with it the
+  titles its title slots are made of and the real titles it shows (`StudioPostBriefs`), the comments and replies a
+  thread's slots and their examples are made of (`StudioThreadPlanner`), and the real comments a thread's request
+  shows (`StudioThreadBriefs`) — the post's language first, any language when it has too few, the built-in profiles
+  while the library has none (docs/architecture/studio-plans.md).
 - `languages(): array<string, int>` — the library's samples per language, the most first.
 - `stats(StudioSampleKind $kind, ?string $language, array $intents = [])` — for that kind **alone** (replies apart
   from comments, unlike `pick()`): `total`; `median_words` and `p90_words` (nearest rank, null with no samples);
   `emoji_share`; and `shares[axis][value]`, the share of the samples carrying each value, every value of every axis
   in `StudioSampleLabels` order. Shares are fractions in [0, 1], rounded to four places. `statsByKind()` gives
-  several kinds in one read.
+  several kinds in one read; `cachedStatsByKind()` is the page's, kept for a minute and read afresh once the
+  library changes. The generation's own reads are never cached.
 - `paginate(string $search, ?StudioSampleKind $kind, ?string $language, ?string $intent, bool $removed, int $page)`
   — the page's list: 25 a page, the newest first, ordered by the unique `studio_samples.id` (a registered stable
   pagination boundary); the search a literal `LIKE` with its own escape (a registered raw-SQL boundary).

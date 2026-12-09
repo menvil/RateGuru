@@ -128,20 +128,29 @@ final readonly class StudioSampleFile
         return self::FORMATS[$this->mimeType][0];
     }
 
-    /** The bytes as text: UTF-8, without a byte-order mark. Empty for a screenshot. */
+    /**
+     * The bytes as text: UTF-8, without a byte-order mark and without NUL —
+     * UTF-16 by its byte-order mark, Windows-1252 when it is not valid UTF-8.
+     * Empty for a screenshot.
+     */
     public function text(): string
     {
         if ($this->isImage()) {
             return '';
         }
 
-        $text = str_starts_with($this->bytes, "\xEF\xBB\xBF") ? substr($this->bytes, 3) : $this->bytes;
+        $text = match (true) {
+            str_starts_with($this->bytes, "\xFF\xFE") => (string) mb_convert_encoding(substr($this->bytes, 2), 'UTF-8', 'UTF-16LE'),
+            str_starts_with($this->bytes, "\xFE\xFF") => (string) mb_convert_encoding(substr($this->bytes, 2), 'UTF-8', 'UTF-16BE'),
+            str_starts_with($this->bytes, "\xEF\xBB\xBF") => substr($this->bytes, 3),
+            default => $this->bytes,
+        };
 
         if (! mb_check_encoding($text, 'UTF-8')) {
-            $text = mb_convert_encoding($text, 'UTF-8', 'Windows-1252');
+            $text = (string) mb_convert_encoding($text, 'UTF-8', 'Windows-1252');
         }
 
-        return str_replace(["\r\n", "\r"], "\n", $text);
+        return str_replace(["\r\n", "\r", "\0"], ["\n", "\n", ''], $text);
     }
 
     /** The largest file the library takes, in bytes. */
