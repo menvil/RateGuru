@@ -32,7 +32,7 @@ function briefOf(StudioPlan $plan, int $seed = 1): StudioPostBrief
 {
     $briefs = new StudioPostBriefs(app(StudioSamplesQuery::class), app(StudioSiteMemoryQuery::class), StudioRandom::seeded($seed));
 
-    return $briefs->for($plan->fresh(), app(StudioAnalysisImageReader::class)->read((int) $plan->image_asset_id));
+    return $briefs->for($plan->fresh(), app(StudioAnalysisImageReader::class)->media((int) $plan->image_asset_id));
 }
 
 function keptTitles(int $count, array $fields = [], string $word = 'title'): array
@@ -92,7 +92,7 @@ it('draws three description lengths, and says what the site already has', functi
 it('makes options of what came back: typed as their samples, a title the site or the batch already has a phrase of left out', function () {
     keptStudioSamples([['text' => 'just look at her :3', 'kind' => StudioSampleKind::Title]]);
     $brief = briefOf($this->plan);
-    $brief = new StudioPostBrief($brief->image, $brief->profile, 'en', array_slice($brief->titleSlots, 0, 4), $brief->descriptionSlots, [], new StudioSiteMemory(['Okay I am blushing now']));
+    $brief = new StudioPostBrief($brief->media, $brief->profile, 'en', array_slice($brief->titleSlots, 0, 4), $brief->descriptionSlots, [], new StudioSiteMemory(['Okay I am blushing now']));
     $first = $brief->titleSlots[0]->profile->text === 'just look at her :3' ? 'look at that smile :3' : 'Look at that smile';
 
     $options = $brief->options(
@@ -106,7 +106,7 @@ it('makes options of what came back: typed as their samples, a title the site or
 
 it('keeps the titles that repeat the site rather than none at all', function () {
     $brief = briefOf($this->plan);
-    $brief = new StudioPostBrief($brief->image, $brief->profile, 'en', array_slice($brief->titleSlots, 0, 2), [], [], new StudioSiteMemory(['Okay I am blushing now', 'The usual suspects again']));
+    $brief = new StudioPostBrief($brief->media, $brief->profile, 'en', array_slice($brief->titleSlots, 0, 2), [], [], new StudioSiteMemory(['Okay I am blushing now', 'The usual suspects again']));
 
     expect($brief->options(['t1' => 'Okay I am blushing', 't2' => 'The usual suspects'], [])['titles'])->toBe(['Okay I am blushing', 'The usual suspects']);
 });

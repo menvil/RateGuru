@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Studio\DeleteStudioPlanDraftAction;
+use App\Enums\MediaType;
 use App\Enums\PersonaCasing;
 use App\Enums\StudioDiscussionGenerationError;
 use App\Enums\StudioDiscussionGenerationMode;
@@ -10,6 +11,7 @@ use App\Enums\StudioPlanStatus;
 use App\Enums\StudioThreadMood;
 use App\Jobs\Studio\GenerateStudioDiscussionJob;
 use App\Models\Comment;
+use App\Models\MediaAsset;
 use App\Models\Post;
 use App\Models\StudioAction;
 use App\Models\StudioDiscussionNode;
@@ -70,6 +72,21 @@ it('runs within the queue\'s timings, once, failing on its timeout', function ()
         ->and($job->timeout)->toBeLessThanOrEqual(config('queue.connections.redis.retry_after') - 10)
         ->and(config('content_studio.discussion_generation.timeout'))->toBe(70)
         ->and(config('content_studio.discussion_generation.connect_timeout') + config('content_studio.discussion_generation.timeout'))->toBeLessThan($job->timeout);
+});
+
+it('tells a video\'s thread what the clip is, and how comments under a clip are, as a photo\'s is not told', function () {
+    Http::fake(['api.openai.com/*' => studioThreadResponder()]);
+    MediaAsset::query()->whereKey($this->plan->image_asset_id)->update(['media_type' => MediaType::Video, 'duration_ms' => 24_400, 'has_audio' => true]);
+
+    runStudioDiscussionJob(requestThreeComments($this));
+
+    Http::assertSent(function (HttpClientRequest $request): bool {
+        expect(studioRequestData($request)['post']['media'])->toBe(['kind' => 'video', 'seconds' => 24, 'sound' => true])
+            ->and($request->data()['instructions'])->toBe(OpenAiStudioThreadWriter::instructions(StudioProjectProfile::current(), clip: true))
+            ->toContain("way people comment on a shared photo.\n".OpenAiStudioThreadWriter::CLIP_NOTE."\n");
+
+        return true;
+    });
 });
 
 it('writes a whole thread on its slots and keeps it as a proposal with the call\'s metadata, the plan and its discussion untouched', function () {

@@ -21,8 +21,8 @@ use Livewire\Livewire;
 /*
  * Content Studio takes a video or an animated GIF the way the site's own
  * upload form does — uploaded or by link, through the same media queue — and
- * shows it on its way, ready to play, or failed. Its poster is analysed once
- * it is processed, never at once.
+ * shows it on its way, ready to play, or failed. It is analysed once it is
+ * processed, never at once.
  */
 
 beforeEach(function () {
@@ -124,7 +124,7 @@ it('has the analysis card wait for a video still being processed, offering nothi
     $plan = StudioPlan::factory()->create(['image_asset_id' => $video->id]);
 
     Livewire::test(StudioPlanImageAnalysisCard::class, ['planId' => $plan->id, 'imageAssetId' => $video->id])
-        ->assertSee('The video is being processed. Its poster is analysed as soon as it is ready.')
+        ->assertSee('The video is being processed. It is analysed as soon as it is ready.')
         ->assertDontSee('Re-run analysis');
 });
 
@@ -159,6 +159,6 @@ it('keeps the analysis card looking while a video just made ready has its analys
     $plan = StudioPlan::factory()->create(['image_asset_id' => $video->id]);
 
     Livewire::test(StudioPlanImageAnalysisCard::class, ['planId' => $plan->id, 'imageAssetId' => $video->id])
-        ->assertSee('The video is ready. Its poster’s analysis starts in a moment.')
+        ->assertSee('The video is ready. Its analysis starts in a moment.')
         ->assertSeeHtml('wire:poll');
 });

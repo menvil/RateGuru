@@ -4,29 +4,69 @@ use App\Actions\Posts\FinalizePostMediaAction;
 use App\Actions\Studio\AnalyseReadyStudioMediaAction;
 use App\Enums\MediaStatus;
 use App\Enums\MediaType;
+use App\Enums\StudioImageAnalysisError;
 use App\Enums\StudioImageAnalysisStatus;
 use App\Enums\StudioPlanStatus;
+use App\Enums\StudioPostTextGenerationStatus;
 use App\Jobs\ProcessVideoAssetJob;
 use App\Jobs\Studio\AnalyzeStudioPlanImageJob;
 use App\Models\MediaAsset;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanImageAnalysis;
+use App\Models\StudioPlanTextGeneration;
 use App\Models\User;
+use App\Support\StudioAi\OpenAiStudioPostWriter;
+use App\Support\StudioAi\StudioImageDescription;
+use Database\Factories\StudioPlanImageAnalysisFactory;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Http\Client\Request as HttpClientRequest;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /*
- * A Content Studio draft's video has its poster analysed once the media queue
- * has made it Ready — never sooner, since only processing makes the poster —
- * as the administrator who gave it, of every draft still holding it.
+ * A Content Studio draft's video is analysed once the media queue has made it
+ * Ready — never sooner, since only processing makes its master and poster —
+ * as the administrator who gave it, of every draft still holding it. The
+ * post's request is shown its frames, in the order they play, with what the
+ * clip is; its poster when they cannot be taken; and it keeps to the job's
+ * time whatever the frames took.
  */
 
 beforeEach(function () {
     Queue::fake();
+    Storage::fake('public');
+    Http::preventStrayRequests();
     configureStudioImageAnalysis();
 });
+
+/** The answer of a clip's request: the factory's, with what moves. */
+function studioClipAnswerBody(): array
+{
+    return studioImageDescriptionBody(['viewer_notes' => StudioPlanImageAnalysisFactory::viewerNotes(['motion' => 'she turns slowly towards the camera and laughs'])]);
+}
+
+/** Runs the post's job for the plan, as the editor or the media queue asks for it. */
+function analyseStudioPlanMedia(StudioPlan $plan): StudioPlanImageAnalysis
+{
+    $analysis = requestStudioImageAnalysis(User::factory()->admin()->create(), $plan);
+    runStudioImageAnalysisJob($analysis);
+
+    return $analysis->refresh();
+}
+
+/** The widths of the images a request carried, in its order: the faked frames are each one wider. */
+function imageWidthsSent(HttpClientRequest $request): array
+{
+    $images = array_values(array_filter($request->data()['input'][0]['content'], fn (array $part): bool => $part['type'] === 'input_image'));
+
+    return array_map(fn (array $part): int => getimagesizefromstring(base64_decode(Str::after($part['image_url'], 'base64,')))[0], $images);
+}
 
 /** A draft holding a video of its administrator's, at the given status. */
 function studioDraftWithVideo(MediaStatus $status, array $plan = []): array
@@ -99,4 +139,144 @@ it('never lets a failure here keep the video from being Ready', function () {
 
     expect($video->fresh()->status)->toBe(MediaStatus::Ready);
     Exceptions::assertReported(RuntimeException::class);
+});
+
+it('shows the post\'s request a video\'s frames in the order they play, after a line saying what they are, with the clip as data', function () {
+    $runner = bindFrameTakingFfmpeg();
+    Http::fake(['api.openai.com/*' => Http::response(studioClipAnswerBody())]);
+    $plan = studioPlanWithStoredVideo(['duration_ms' => 24_000, 'has_audio' => true]);
+
+    $analysis = analyseStudioPlanMedia($plan);
+
+    Http::assertSentCount(1);
+    Http::assertSent(function (HttpClientRequest $request): bool {
+        $body = $request->data();
+        $content = $body['input'][0]['content'];
+
+        expect(array_column($content, 'type'))->toBe(['input_text', 'input_text', 'input_image', 'input_image', 'input_image', 'input_image', 'input_image'])
+            ->and($content[1]['text'])->toBe('The next 5 images are frames of one 24-second video, in the order they play.')
+            ->and(imageWidthsSent($request))->toBe([64, 65, 66, 67, 68])
+            ->and(studioRequestData($request)['media'])->toBe(['kind' => 'video', 'seconds' => 24, 'frames' => 5, 'sound' => true])
+            ->and(array_key_first(studioRequestData($request)))->toBe('media')
+            ->and($body['text']['format']['schema']['properties']['analysis']['properties']['viewer_notes']['required'])->toContain('motion')
+            ->and($body['instructions'])->toContain(OpenAiStudioPostWriter::MOTION_NOTE.'.')->toContain(OpenAiStudioPostWriter::CLIP_NOTE."\n");
+
+        return true;
+    });
+
+    // Taken in the order they play, a twentieth of the way in to as far from the end.
+    expect(array_map(fn (array $call): string => $call['arguments'][array_search('-ss', $call['arguments'], true) + 1], $runner->calls))->toBe(['1.200', '6.600', '12.000', '17.400', '22.800'])
+        ->and($analysis->status)->toBe(StudioImageAnalysisStatus::Completed)
+        ->and(StudioImageDescription::from($analysis->result)->motion())->toBe('she turns slowly towards the camera and laughs')
+        ->and(StudioPlanTextGeneration::query()->sole()->status)->toBe(StudioPostTextGenerationStatus::Completed);
+});
+
+it('shows an animated GIF as its frames too, saying it is one, with no sound', function () {
+    bindFrameTakingFfmpeg();
+    Http::fake(['api.openai.com/*' => Http::response(studioClipAnswerBody())]);
+
+    analyseStudioPlanMedia(studioPlanWithStoredVideo(['media_type' => MediaType::Animation, 'has_audio' => false, 'duration_ms' => 3_000]));
+
+    Http::assertSent(function (HttpClientRequest $request): bool {
+        expect($request->data()['input'][0]['content'][1]['text'])->toBe('The next 4 images are frames of one 3-second animated GIF, in the order they play.')
+            ->and(imageWidthsSent($request))->toBe([64, 65, 66, 67])
+            ->and(studioRequestData($request)['media'])->toBe(['kind' => 'gif', 'seconds' => 3, 'frames' => 4, 'sound' => false]);
+
+        return true;
+    });
+});
+
+it('still shows a photo as its one picture, asking nothing of motion and running no ffmpeg', function () {
+    $runner = bindFrameTakingFfmpeg();
+    Http::fake(['api.openai.com/*' => Http::response(studioImageDescriptionBody())]);
+
+    analyseStudioPlanMedia(studioPlanWithStoredPhoto());
+
+    Http::assertSent(function (HttpClientRequest $request): bool {
+        $body = $request->data();
+
+        expect(array_column($body['input'][0]['content'], 'type'))->toBe(['input_text', 'input_image'])
+            ->and(studioRequestData($request))->not->toHaveKey('media')
+            ->and($body['text']['format']['schema']['properties']['analysis']['properties']['viewer_notes']['properties'])->not->toHaveKey('motion')
+            ->and($body['instructions'])->not->toContain(OpenAiStudioPostWriter::MOTION_NOTE)->not->toContain(OpenAiStudioPostWriter::CLIP_NOTE)
+            ->and($body['instructions'])->toContain('in_scene: the things around her that stand out.')
+            ->and($body['instructions'])->toContain("open the same way.\n- Clean text only");
+
+        return true;
+    });
+    expect($runner->calls)->toBe([]);
+});
+
+it('falls back to the poster, as a photo is shown, with a logged warning, when the frames cannot be taken', function () {
+    $logged = [];
+    Log::listen(function (MessageLogged $event) use (&$logged): void {
+        $logged[] = ['level' => $event->level, 'message' => $event->message, 'context' => $event->context];
+    });
+    bindFrameTakingFfmpeg(failing: range(0, 7));
+    Http::fake(['api.openai.com/*' => Http::response(studioImageDescriptionBody())]);
+    $plan = studioPlanWithStoredVideo();
+    $poster = MediaAsset::query()->findOrFail($plan->image_asset_id)->variants()->sole();
+
+    $analysis = analyseStudioPlanMedia($plan);
+
+    Http::assertSent(function (HttpClientRequest $request) use ($poster): bool {
+        $content = $request->data()['input'][0]['content'];
+
+        expect(array_column($content, 'type'))->toBe(['input_text', 'input_image'])
+            ->and($content[1]['image_url'])->toBe('data:image/jpeg;base64,'.base64_encode(Storage::disk('public')->get($poster->path)))
+            ->and(studioRequestData($request))->not->toHaveKey('media');
+
+        return true;
+    });
+    $warning = collect($logged)->firstWhere('message', 'studio.image_analysis.frames_unavailable');
+    expect($analysis->status)->toBe(StudioImageAnalysisStatus::Completed)
+        ->and($warning['level'])->toBe('warning')
+        ->and($warning['context'])->toMatchArray(['media_asset_id' => $plan->image_asset_id, 'media_type' => 'video', 'frames_taken' => 0, 'exception_class' => null]);
+});
+
+it('leaves none of the files the frames were taken into, whatever the request then does', function (Closure $response) {
+    $runner = bindFrameTakingFfmpeg();
+    Http::fake(['api.openai.com/*' => $response]);
+
+    analyseStudioPlanMedia(studioPlanWithStoredVideo());
+
+    expect(framePathsAskedOf($runner))->toHaveCount(5);
+
+    foreach (framePathsAskedOf($runner) as $path) {
+        expect(file_exists($path))->toBeFalse()
+            ->and(is_dir(dirname($path)))->toBeFalse();
+    }
+})->with([
+    'answered' => [fn () => Http::response(studioClipAnswerBody())],
+    'refused' => [fn () => Http::response([], 500)],
+]);
+
+it('keeps to the job\'s time: the request is given what is left of it after the frames, never more than its own timeout', function (int $millisecondsEach, float $timeout) {
+    $this->freezeTime();
+    bindFrameTakingFfmpeg(millisecondsEach: $millisecondsEach);
+    $timeouts = [];
+    Http::fake(function (HttpClientRequest $request, array $options) use (&$timeouts) {
+        $timeouts[] = $options['timeout'];
+
+        return Http::response(studioClipAnswerBody());
+    });
+
+    analyseStudioPlanMedia(studioPlanWithStoredVideo(['duration_ms' => 90_000]));
+
+    expect($timeouts)->toBe([$timeout]);
+})->with([
+    // Frames as quick as they are on a host: the request has its whole 70 s.
+    'frames at once' => [0, 70.0],
+    // Two seconds a frame: three in the budget, six seconds gone; 80 - 5 - 6 left.
+    'slow frames' => [2000, 69.0],
+]);
+
+it('refuses a clip\'s answer that does not say what moves', function () {
+    bindFrameTakingFfmpeg();
+    Http::fake(['api.openai.com/*' => Http::response(studioImageDescriptionBody())]);
+
+    $analysis = analyseStudioPlanMedia(studioPlanWithStoredVideo());
+
+    expect($analysis->status)->toBe(StudioImageAnalysisStatus::Failed)
+        ->and($analysis->error_code)->toBe(StudioImageAnalysisError::InvalidProviderResponse);
 });

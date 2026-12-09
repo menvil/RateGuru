@@ -98,6 +98,10 @@ it('sends one stateless request — never the photo — with the brief as data a
     });
 });
 
+it('lists no words to avoid and no number of words in what it says of a clip', function () {
+    expect(OpenAiStudioThreadWriter::CLIP_NOTE)->not->toMatch('/\\b\\d+\\s*(to|-|–)\\s*\\d+\\b/')->not->toContain('"');
+});
+
 it('sends the agreed instructions, the register only once verified adults are confirmed', function (bool $adults) {
     ProjectSettings::factory()->create(['site_name' => 'Tits Guru', 'content_studio_profile' => '{site} is an adult photo-rating site.']);
     confirmStudioVerifiedAdults($adults);

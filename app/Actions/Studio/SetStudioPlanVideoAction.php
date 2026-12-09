@@ -39,9 +39,10 @@ use Throwable;
  *    previous photo or video is released through the media lifecycle;
  * 5. after the commit the media queue takes it: processed into its master,
  *    renditions and poster, then rated SFW or NSFW by the classifiers, and —
- *    once Ready — its poster analysed for the draft
- *    (AnalyseReadyStudioMediaAction, from FinalizePostMediaAction). The draft can be approved only once it
- *    is Ready (StudioPlanApprovalPreflight).
+ *    once Ready — analysed for the draft from its frames
+ *    (AnalyseReadyStudioMediaAction, from FinalizePostMediaAction). The
+ *    draft can be approved only once it is Ready
+ *    (StudioPlanApprovalPreflight).
  *
  * A failure or a refusal past the store removes the file it wrote, unless an
  * asset row claims it.

@@ -12,6 +12,7 @@ use App\Models\StudioPlan;
 use App\Models\StudioPlanImageAnalysis;
 use App\Models\StudioPlanTextGeneration;
 use App\Models\User;
+use App\Support\StudioAi\StudioAnalysisFrameReader;
 use App\Support\StudioAi\StudioImageDescription;
 use Database\Factories\StudioPlanImageAnalysisFactory;
 use Database\Factories\StudioPlanTextGenerationFactory;
@@ -49,6 +50,8 @@ it('runs within the queue\'s timings, once, failing on its timeout', function ()
         ->and($job->timeout)->toBe(80)
         ->and(config('content_studio.post_generation.timeout'))->toBe(70)
         ->and(config('content_studio.post_generation.connect_timeout') + config('content_studio.post_generation.timeout'))->toBeLessThan($job->timeout)
+        // A clip's frames have their own budget ahead of the request, and the answer its time to be kept.
+        ->and(StudioAnalysisFrameReader::BUDGET_SECONDS + config('content_studio.post_generation.timeout') + AnalyzeStudioPlanImageJob::KEPT_BACK_SECONDS)->toBeLessThanOrEqual($job->timeout)
         ->and($job->timeout)->toBeLessThan(config('queue.connections.redis.retry_after'));
 });
 

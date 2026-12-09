@@ -13,8 +13,9 @@ use Throwable;
 /**
  * A video or GIF a Content Studio draft holds has become Ready: its analysis
  * is asked for now, as a photo's is the moment it is stored. The analysis
- * reads the poster's feed-sized picture (StudioAnalysisImageReader), which
- * only processing makes, so it could not be asked for any sooner.
+ * shows frames taken from the processed master — the poster's feed-sized
+ * picture when they cannot be taken (StudioAnalysisImageReader::media()) —
+ * and only processing makes either, so it could not be asked for any sooner.
  *
  * Asked as the administrator who gave the draft the video — its owner — of
  * every draft that still holds it. Safe to run again: a second request for

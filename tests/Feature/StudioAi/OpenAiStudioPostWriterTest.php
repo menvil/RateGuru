@@ -43,7 +43,7 @@ beforeEach(function () {
 /** The brief of the plan's post, as the job makes it. */
 function postBrief(StudioPlan $plan): StudioPostBrief
 {
-    return app(StudioPostBriefs::class)->for($plan->fresh(), app(StudioAnalysisImageReader::class)->read((int) $plan->image_asset_id));
+    return app(StudioPostBriefs::class)->for($plan->fresh(), app(StudioAnalysisImageReader::class)->media((int) $plan->image_asset_id));
 }
 
 function postWriterFailure(Closure $write): StudioImageAnalysisFailedException
@@ -113,6 +113,13 @@ it('asks for the analysis with what a visitor notices, and one text for each slo
         ->and($schema['properties']['analysis']['properties']['viewer_notes']['required'])->toBe(['presentation', 'body', 'face', 'hair_and_style', 'pose_and_mood', 'about_her', 'in_scene'])
         ->and($schema['properties']['titles']['items']['properties']['slot']['enum'])->toBe(['t1', 't2'])
         ->and($schema['properties']['descriptions']['items']['properties']['slot']['enum'])->toBe(['d1']);
+
+    // A clip's frames are asked what moves, too.
+    $clip = OpenAiStudioPostWriter::schema(['t1'], [], motion: true)['properties']['analysis'];
+
+    expect($clip)->toBe(StudioImageDescription::schema(true))
+        ->and($clip['properties']['viewer_notes']['required'])->toBe(['presentation', 'body', 'face', 'hair_and_style', 'pose_and_mood', 'about_her', 'in_scene', 'motion'])
+        ->and($clip['properties']['viewer_notes']['properties']['motion'])->toBe(['type' => 'string']);
 });
 
 it('sends the agreed instructions with the site, its profile and the post\'s language — the adults\' sentence and the register only once confirmed', function (bool $adults) {
@@ -150,7 +157,7 @@ it('opens with a neutral line about a photo-rating site while no profile is writ
 });
 
 it('lists no words to avoid and no number of words in its instructions', function () {
-    $instructions = OpenAiStudioPostWriter::INSTRUCTIONS;
+    $instructions = OpenAiStudioPostWriter::INSTRUCTIONS.OpenAiStudioPostWriter::MOTION_NOTE.OpenAiStudioPostWriter::CLIP_NOTE;
 
     expect($instructions)->not->toMatch('/\b\d+\s*(to|-|–)\s*\d+\b/')
         ->not->toContain('teen')->not->toContain('schoolgirl')->not->toContain('barely legal')
@@ -188,6 +195,7 @@ it('ends with the provider\'s reason, keeping the call\'s metadata and nothing i
     'a refusal' => [fn () => Http::response(openAiResponseBody('', ['output' => [['type' => 'message', 'content' => [['type' => 'refusal', 'refusal' => 'No.']]]]])), StudioImageAnalysisError::ProviderRefused],
     'an analysis without what a visitor notices' => [fn () => Http::response(openAiResponseBody(json_encode([...studioPostAnswer(), 'analysis' => StudioPlanImageAnalysisFactory::description()]))), StudioImageAnalysisError::InvalidProviderResponse],
     'an analysis that is not one' => [fn () => Http::response(studioImageDescriptionBody(['summary' => ''])), StudioImageAnalysisError::InvalidProviderResponse],
+    'a photo\'s analysis that says what moves' => [fn () => Http::response(studioImageDescriptionBody(['viewer_notes' => StudioPlanImageAnalysisFactory::viewerNotes(['motion' => 'she waves'])])), StudioImageAnalysisError::InvalidProviderResponse],
     'no usable title' => [fn () => Http::response(studioImageDescriptionBody(titles: ['', 'ab'])), StudioImageAnalysisError::InvalidProviderResponse],
 ]);
 

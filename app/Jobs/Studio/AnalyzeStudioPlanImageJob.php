@@ -16,21 +16,24 @@ use Illuminate\Foundation\Queue\Queueable;
 use Throwable;
 
 /**
- * Writes one attempt's post from its photo: one request to OpenAI, at most,
- * through StudioPostWriter — the analysis of the photo and the post's title
- * and description options, on the slots StudioPostBriefs makes from the
- * sample library, in the plan's language.
+ * Writes one attempt's post from its photo — or a video's frames: one
+ * request to OpenAI, at most, through StudioPostWriter — the analysis of the
+ * media and the post's title and description options, on the slots
+ * StudioPostBriefs makes from the sample library, in the plan's language.
  *
  * It carries only the analysis row's id and the attempt id — no model, no
  * image and no key. The timings nest, as Translation AI's jobs' do:
  *
- *   provider request timeout   70 s
+ *   a clip's frames             5 s   in all (StudioAnalysisFrameReader)
+ *   provider request timeout   70 s   at most
  *   this job's timeout         80 s   its own, ahead of the worker's
  *   Redis queue retry_after    90 s
  *   queue worker timeout      120 s
  *
  * so the job is stopped well before Redis would hand it to another worker as
- * if it had been lost. Exactly once, at most: the job claims its attempt
+ * if it had been lost. The request is given what is left of the job's time,
+ * KEPT_BACK_SECONDS kept back for keeping its answer, and never more than
+ * its configured timeout. Exactly once, at most: the job claims its attempt
  * before anything else (StartStudioImageAnalysisAction), and only a queued
  * attempt with that id can be claimed, so a job delivered twice — or one of
  * an attempt replaced since — sends nothing. It is never retried: a retry
@@ -38,11 +41,12 @@ use Throwable;
  *
  * Once claimed it checks, on the plan as it is now, that the plan is still a
  * Draft whose photo is the one the attempt is for, and that analysis is still
- * configured; then it reads the photo, makes the brief and sends them. No
- * transaction is open while it waits for the provider. What comes back is
- * kept through CompleteStudioImageAnalysisAction, which checks the plan
- * again; a failure ends the attempt with its reason
- * (FailStudioImageAnalysisAction).
+ * configured; then it reads the photo — a video's or a GIF's frames, its
+ * poster when they cannot be taken (StudioAnalysisImageReader::media()) —
+ * makes the brief and sends them. No transaction is open while it waits for
+ * the provider. What comes back is kept through
+ * CompleteStudioImageAnalysisAction, which checks the plan again; a failure
+ * ends the attempt with its reason (FailStudioImageAnalysisAction).
  */
 final class AnalyzeStudioPlanImageJob implements ShouldQueue
 {
@@ -53,6 +57,9 @@ final class AnalyzeStudioPlanImageJob implements ShouldQueue
     public int $timeout = 80;
 
     public bool $failOnTimeout = true;
+
+    /** Of the job's own time, what the request is never given: the answer is still to be kept. */
+    public const int KEPT_BACK_SECONDS = 5;
 
     public function __construct(
         public readonly int $analysisId,
@@ -67,6 +74,7 @@ final class AnalyzeStudioPlanImageJob implements ShouldQueue
         CompleteStudioImageAnalysisAction $complete,
         FailStudioImageAnalysisAction $fail,
     ): void {
+        $started = now();
         $analysis = $start->handle($this->analysisId, $this->attemptId);
 
         if ($analysis === null) {
@@ -94,7 +102,9 @@ final class AnalyzeStudioPlanImageJob implements ShouldQueue
         }
 
         try {
-            $draft = $writer->write($briefs->for($plan, $reader->read($analysis->source_image_asset_id)));
+            $brief = $briefs->for($plan, $reader->media($analysis->source_image_asset_id));
+            $secondsLeft = $this->timeout - self::KEPT_BACK_SECONDS - $started->diffInMilliseconds(now()) / 1000;
+            $draft = $writer->write($brief, $secondsLeft);
         } catch (StudioImageAnalysisFailedException $exception) {
             $fail->handle($this->analysisId, $this->attemptId, $exception->error, $exception->call);
 

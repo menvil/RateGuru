@@ -6,10 +6,11 @@ use App\Support\Posts\PostContentRules;
 
 /**
  * Everything the post's one request carries, as the code decided it
- * (StudioPostBriefs): the photo, the site and its profile, the post's
- * language, the title slots — each on the profile of a real title of the
- * library — the description slots and their lengths, real titles of the
- * library to show how people here write, and what the site already says
+ * (StudioPostBriefs): the photo — or a video's frames, with what the clip
+ * is (StudioAnalysisMedia) — the site and its profile, the post's language,
+ * the title slots — each on the profile of a real title of the library —
+ * the description slots and their lengths, real titles of the library to
+ * show how people here write, and what the site already says
  * (StudioSiteMemory).
  *
  * What comes back is made into options here (options()): each title typed
@@ -25,7 +26,7 @@ final readonly class StudioPostBrief
      * @param  list<string>  $realTitles
      */
     public function __construct(
-        public StudioAnalysisImage $image,
+        public StudioAnalysisMedia $media,
         public StudioProjectProfile $profile,
         public string $language,
         public array $titleSlots,
@@ -35,13 +36,17 @@ final readonly class StudioPostBrief
     ) {}
 
     /**
-     * What the model reads as data besides the photo.
+     * What the model reads as data besides the photo or the frames — for a
+     * clip, first what it is (`media`).
      *
      * @return array<string, mixed>
      */
     public function data(): array
     {
+        $media = $this->media->data();
+
         return [
+            ...($media !== null ? ['media' => $media] : []),
             'title_slots' => array_map(fn (StudioTitleSlot $slot): array => $slot->toPrompt(), $this->titleSlots),
             'description_slots' => array_map(fn (array $slot): array => ['slot' => $slot['slot'], 'length' => StudioTitleSlot::length($slot['words'])], $this->descriptionSlots),
             'real_titles' => $this->realTitles,

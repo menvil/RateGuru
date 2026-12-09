@@ -30,7 +30,7 @@ final class StudioPostBriefs
         private readonly StudioRandom $random,
     ) {}
 
-    public function for(StudioPlan $plan, StudioAnalysisImage $image): StudioPostBrief
+    public function for(StudioPlan $plan, StudioAnalysisMedia $media): StudioPostBrief
     {
         $language = $plan->language !== '' ? $plan->language : StudioLanguage::default();
         $titles = [];
@@ -52,7 +52,7 @@ final class StudioPostBriefs
         }
 
         return new StudioPostBrief(
-            image: $image,
+            media: $media,
             profile: StudioProjectProfile::current(),
             language: $language,
             titleSlots: $titles,

@@ -1205,8 +1205,8 @@ nothing is asked for and nothing is paid for (`analysis_missing`,
 `incomplete_post`).
 
 The request (`StudioThreadBriefs`) carries, as data in a block of its own,
-`<` and `>` escaped: the post (title, description, language), the photo
-analysis, the comments already under the post with their times — none for a
+`<` and `>` escaped: the post (title, description, language and, for a video
+or GIF, `media` — its kind, length and sound), the photo analysis, the comments already under the post with their times — none for a
 whole thread, which replaces them; every other comment for one written again,
 named `existing_1`, `existing_2` in the order the discussion lists them —
 the slots, fifteen real comments of the library, and the comments of the
@@ -1216,7 +1216,8 @@ text a comment written again replaces. Never a Persona, a name or a time.
 
 The instructions are the agreed text (`OpenAiStudioThreadWriter::INSTRUCTIONS`)
 with the site's name and its profile filled in, the register said only once
-verified adults are confirmed, and the same two closing lines as the post's
+verified adults are confirmed, under a video or GIF a line describing how
+comments under a clip are, and the same two closing lines as the post's
 (“Post text suggestions”). There is no list of words and no number of words
 in them.
 
@@ -1877,11 +1878,13 @@ the ordinary media lifecycle. See "A publication plan's photo" in
 
 A Draft's saved photo is described by OpenAI in the same request that writes
 the post's title and description options ("Post text suggestions"): one
-request with the photo, written for the editors and the thread — never shown
-to visitors. A photo's first request is made by the editor's Image step the
-moment the photo is stored on the Draft; a video's, of its poster, the moment
-the media queue has made it Ready (`AnalyseReadyStudioMediaAction`), since
-only processing makes the poster; any other is asked for by an administrator,
+request with the photo — a video or an animated GIF shown as frames of
+itself ("A video or GIF" below) — written for the editors and the thread,
+never shown to visitors. A photo's first request is made by the editor's
+Image step the moment the photo is stored on the Draft; a video's or a GIF's,
+the moment the media queue has made it Ready (`AnalyseReadyStudioMediaAction`),
+since only processing makes the master its frames are taken from, and the
+poster; any other is asked for by an administrator,
 through Re-run analysis or Try again on the Image step, or Generate on the
 Post step. Every request is a separate, paid call, and nothing is sent while
 generation is not configured.
@@ -1955,15 +1958,20 @@ in the photo, as written; `uncertainties`, what the photo leaves unclear.
 body and figure, face, expression and where she looks, hair, makeup, clothes
 and accessories, pose and mood; `about_her`, the things about her a visitor
 notices first, and `in_scene`, the things around her that stand out. The
-thread's slots are hooked on those two lists ("Discussion generation").
+thread's slots are hooked on those two lists ("Discussion generation"). The
+request for a video or GIF also asks, and requires, `viewer_notes.motion`:
+what moves across its frames, and how (`StudioImageDescription::schema(true)`,
+`motion()`); a photo's request has no such field.
 
 An answer is kept only when its analysis passes `StudioImageDescription::from()`
 whole: exactly those fields and types, a summary that says something and is
 at most 600 characters, every other text at most 400, lists of at most 12
 entries of at most 200 characters on one line, no control characters — and,
-from the post's request, viewer notes. A description stored before the post
-and its photo were one request has no viewer notes, keeps its hash, and is
-still a description: a thread written from it has no hooks. Nothing is
+from the post's request, viewer notes, with `motion` exactly when the request
+showed a clip's frames. A description stored before the post and its photo
+were one request has no viewer notes, keeps its hash, and is still a
+description: a thread written from it has no hooks. A photo's description has
+no `motion` and keeps the hash it always had; a clip's hashes with it. Nothing is
 recovered from prose or a Markdown fence.
 
 ### Requests, the job and the result
@@ -1977,7 +1985,9 @@ recovered from prose or a Markdown fence.
 | `FailStudioImageAnalysisAction` | ends an unfinished attempt with its reason |
 | `StudioPostBriefs`, `StudioPostBrief` | what the request carries, decided in code ("Post text suggestions") |
 | `OpenAiStudioPostWriter` (`StudioPostWriter`) | the Responses API call and the reading of its answer |
-| `StudioAnalysisImageReader` | reads the stored photo to be sent |
+| `StudioAnalysisImageReader` | reads what is sent: the stored photo, or a clip's frames — its poster when they cannot be taken (`media()`) |
+| `StudioAnalysisFrameReader` | takes a video's or a GIF's frames, within their time budget |
+| `StudioAnalysisMedia` | the photo or the frames, and what the request says of a clip |
 
 A request asks `manage-studio-plans`, then locks the administrator's row and the
 plan (`LocksStudioPlanDraft`) and its analysis row, and checks on them that the
@@ -2005,11 +2015,14 @@ now: still a Draft, still that photo, generation still configured. It reads the
 photo — the `post_feed_1280` variant when there is one that can be read, the
 normalized master otherwise, through `MediaStorage` by the asset's disk and
 path, at most `max_image_bytes`, JPEG, PNG or WebP by its own signature, the
-stream closed whatever happens — makes the brief, and sends the photo inline
-as a base64 data URL, never a link to it. No transaction is open while it
-waits. Its timings nest inside the queue's: request 70 s, job 80 s
-(`tries = 1`, `failOnTimeout`), Redis `retry_after` 90 s. It is never retried:
-whether to try again is the administrator's choice.
+stream closed whatever happens; a video's or a GIF's frames ("A video or
+GIF") — makes the brief, and sends the photo or the frames inline as base64
+data URLs, never a link to them. No transaction is open while it waits. Its
+timings nest inside the queue's: a clip's frames 5 s at most, the request 70 s
+at most — given what is left of the job's time, 5 s kept back for keeping its
+answer — the job 80 s (`tries = 1`, `failOnTimeout`), Redis `retry_after`
+90 s. It is never retried: whether to try again is the administrator's
+choice.
 
 `CompleteStudioImageAnalysisAction` locks the plan, then the analysis row, and
 keeps the analysis — and writes the batch of options, completed, with the same
@@ -2019,6 +2032,53 @@ replaced or taken off meanwhile, or a plan past its Draft, ends the attempt
 (`stale_image`, `plan_closed`) and drops both; a plan deleted meanwhile leaves
 nothing to write. The plan itself is never written.
 
+### A video or GIF
+
+A video or an animated GIF is shown to the request as frames of itself, so the
+analysis and the texts see it move (`StudioAnalysisImageReader::media()`,
+`StudioAnalysisFrameReader`):
+
+- **Which frames.** Four to six: one for every five seconds of the clip — four
+  for twenty seconds or less, five up to twenty-five, six for a longer one —
+  spread evenly from a twentieth of the way in to as far from the end, past a
+  fade in, a title card or a fade out. A 24-second video gives five, at 1.2, 6.6, 12, 17.4 and
+  22.8 s.
+- **How.** From the processed master, by the very ffmpeg run that takes a
+  content classifier's frames (`VideoTranscoder::frame()`, through
+  `FfmpegInput`'s whitelists), as JPEGs no larger than 1280 on either side —
+  the feed's own size — each kept only within `max_image_bytes`. The master is
+  copied, and the frames written, into a directory of the run's own inside the
+  worker's (`WorkerTemporaryDirectory`, `studio-frames`), removed in a
+  `finally` however the run ends; one a killed job left behind is cleared by a
+  later run after ten minutes. The frames live in memory for the one request:
+  never stored, never variants.
+- **Time.** The frames have 5 s in all, the copy counted in: each ffmpeg run
+  is bounded by what is left of them, none starts with less than a second
+  left, and a frame ffmpeg cannot take, or takes too long over, is left out. The
+  request is then given what is left of the job's 80 s, 5 s kept back, and
+  never more than its own 70 s — frames that ran long shorten the request
+  rather than the job running past its timeout.
+- **What the request carries.** After the data block, a line saying what the
+  frames are — “The next 5 images are frames of one 24-second video, in the
+  order they play.”, or “… animated GIF …” — then the frames in that order.
+  The data opens with `media: {kind: "video" | "gif", seconds, frames,
+  sound}` (a GIF never has sound). For a clip only, the instructions say what
+  `viewer_notes.motion` is (`OpenAiStudioPostWriter::MOTION_NOTE`) and
+  describe how people title a clip — now and then by how she moves or how it
+  plays (`CLIP_NOTE`) — a description, never a rule, and no list of words.
+  The analysis card lists the motion as Motion.
+- **The poster instead.** With fewer than two frames — ffmpeg missing or
+  failing, the master unreadable, no length known, the time up — the poster's
+  feed-sized picture is sent as a photo is, with no `media` and no motion, and
+  `studio.image_analysis.frames_unavailable` is logged as a warning.
+- **The thread.** A clip's thread request carries what the clip is in its
+  post (`media: {kind, seconds, sound}`) and, in its instructions, a line
+  describing how comments under a clip are (`OpenAiStudioThreadWriter::CLIP_NOTE`);
+  the analysis it is written from has the motion.
+
+The sample library cannot tell which samples came from posts of videos, so a
+clip's title and comment slots are drawn as a photo's are.
+
 ### Errors
 
 `StudioImageAnalysisError`, each with the sentence the editor shows:
@@ -2027,7 +2087,8 @@ nothing to write. The plan itself is never written.
 connection), `provider_rejected` (another 4xx), `provider_unavailable` (5xx, no
 connection), `provider_refused` (a refusal), `invalid_provider_response` (a
 response that is not `completed`, has no single `output_text`, whose analysis
-is not a valid description with viewer notes, or that has no usable title),
+is not a valid description with viewer notes — with motion exactly when the
+request showed a clip's frames — or that has no usable title),
 `stale_image`, `plan_closed` and `unexpected_failure` (the job itself failed or
 timed out, or the queue could not take it). A failure changes nothing of the
 plan or its photo, and keeps the last result for the photo.
@@ -2076,9 +2137,11 @@ configured.”
 `.completed` (with how many titles and descriptions it kept), `.failed` and
 `.discarded` (a job that claimed nothing, or a result dropped because the plan
 changed), with the plan id, the attempt id, the status, the error code, and
-the call's model, latency, HTTP status, tokens and `provider_request_id`.
-Never the key, the image, the prompt, the description, the texts or the
-provider's answer.
+the call's model, latency, HTTP status, tokens and `provider_request_id`; and
+the warning `.frames_unavailable` (a clip shown by its poster), with the
+asset id, its type, the frames taken and the class of what failed. Never the
+key, the image, the prompt, the description, the texts or the provider's
+answer.
 
 ## Post text suggestions
 
@@ -2111,6 +2174,8 @@ The code decides everything but the words (`StudioPostBriefs`):
 - **What the site already says** (`StudioSiteMemoryQuery`): the titles of its
   latest hundred posts — published posts and Studio plans not run yet — told
   as `recently_used_titles`.
+- **The clip.** For a video or GIF shown as its frames, `media` — its kind,
+  length, frames and sound — first in the data ("A video or GIF").
 
 The instructions are the agreed text (`OpenAiStudioPostWriter::INSTRUCTIONS`)
 with the site's name, its profile (`StudioProjectProfile`) and the post's

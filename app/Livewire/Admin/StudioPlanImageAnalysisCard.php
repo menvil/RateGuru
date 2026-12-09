@@ -128,7 +128,7 @@ final class StudioPlanImageAnalysisCard extends Component
         $phase = $analysis === null ? null : self::phaseOf($analysis, $now);
         $description = $analysis?->result !== null ? StudioImageDescription::from($analysis->result) : null;
         $photo = $state === 'current' && $this->imageAssetId !== null ? MediaAsset::query()->find($this->imageAssetId) : null;
-        // A video still on its way has no poster to analyse yet; the card waits for it.
+        // A video still on its way has nothing to analyse yet; the card waits for it.
         $media = match ($photo?->status) {
             MediaStatus::Processing => 'processing',
             MediaStatus::Failed => 'failed',
@@ -227,6 +227,8 @@ final class StudioPlanImageAnalysisCard extends Component
                 ['label' => 'Noticed about her', 'items' => $description->aboutHer()],
                 ['label' => 'Around her', 'items' => $description->inScene()],
             ] : []),
+            // A video's or a GIF's, seen as frames: what moves, and how.
+            ...($description->motion() !== null ? [['label' => 'Motion', 'text' => $description->motion()]] : []),
         ];
     }
 

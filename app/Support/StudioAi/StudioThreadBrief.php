@@ -4,7 +4,8 @@ namespace App\Support\StudioAi;
 
 /**
  * Everything a thread's request carries (StudioThreadBriefs): the site and
- * its profile; the post — its title, its description, its language; the
+ * its profile; the post — its title, its description, its language and, for
+ * a video or GIF, what the clip is (StudioAnalysisMedia::clipOf()); the
  * analysis of its photo; the comments already under it, with their times,
  * each named as the request names it (`existing_2`); the slots to write;
  * real comments of the library; and what the site already says — with the
@@ -18,6 +19,7 @@ final readonly class StudioThreadBrief
      * @param  list<StudioThreadSlot>  $slots  those the model writes: never one of emoji alone
      * @param  list<string>  $realComments
      * @param  list<string>  $turnedDown  texts written for this thread and turned down, told as already used
+     * @param  array{kind: string, seconds: int|null, sound: bool}|null  $media  what the post's video or GIF is; none for a photo
      */
     public function __construct(
         public StudioProjectProfile $profile,
@@ -30,6 +32,7 @@ final readonly class StudioThreadBrief
         public array $realComments,
         public StudioSiteMemory $memory,
         public array $turnedDown = [],
+        public ?array $media = null,
     ) {}
 
     /**
@@ -44,6 +47,7 @@ final readonly class StudioThreadBrief
                 'title' => $this->title,
                 'description' => $this->description,
                 'language' => StudioLanguage::name($this->language),
+                ...($this->media !== null ? ['media' => $this->media] : []),
             ],
             'photo_analysis' => $this->analysis,
             'existing_comments' => $this->existing,
@@ -80,6 +84,7 @@ final readonly class StudioThreadBrief
             $this->realComments,
             $this->memory,
             array_values(array_unique([...$this->turnedDown, ...$turnedDown])),
+            $this->media,
         );
     }
 }
