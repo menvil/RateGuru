@@ -128,8 +128,10 @@ final class StudioGenerationDryRun
                 'language' => $slot->language,
                 'text' => $result->texts[$slot->key] ?? '',
                 'flagged' => in_array($slot->key, $result->flagged, true),
+                'offset_seconds' => $slot->offsetSeconds,
             ], $thread['slots']),
-            'threadCall' => $result->call,
+            // A thread of emoji alone is typed by the code: no request was sent, none is counted.
+            'threadCall' => array_filter($thread['slots'], fn (StudioThreadSlot $slot): bool => ! $slot->emojiOnly) === [] ? null : $result->call,
         ]);
     }
 }

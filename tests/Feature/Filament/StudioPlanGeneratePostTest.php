@@ -308,13 +308,21 @@ it('has the discussion\'s editor ask for the thread Generate post asked for with
     StudioDiscussionNode::factory()->create(['studio_plan_id' => $other->id, 'persona_user_id' => studioPersonaWithProfile()->id]);
     discussionEditor($other)->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $other->id)->assertSet('confirmingGenerate', true);
 
-    // Nor does the browser's word skip the question: only the one the page kept, and only once.
+    // Nor does the browser's word skip the question — and a word it makes up never takes the page's own.
     $kept = StudioPlanDiscussionEditor::confirmFor($other->id);
     discussionEditor($other)->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $other->id, confirmed: true)->assertSet('confirmingGenerate', true);
     discussionEditor($other)->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $other->id, confirmed: 'forged')->assertSet('confirmingGenerate', true);
-    discussionEditor($other)->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $other->id, confirmed: $kept)->assertSet('confirmingGenerate', true);
 
-    expect(StudioPlanDiscussionGeneration::query()->count())->toBe(1);
+    expect(StudioPlanDiscussionEditor::confirmationFor($other->id))->toBe($kept);
+
+    // The page's own, for a discussion with a comment the word was given with: taken, once.
+    discussionEditor($other)->set('totalCount', 3)->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $other->id, confirmed: $kept)->assertSet('confirmingGenerate', false);
+    discussionEditor($other)->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $other->id, confirmed: $kept);
+
+    expect(StudioPlanDiscussionEditor::confirmationFor($other->id))->toBeNull()
+        ->and(StudioPlanDiscussionGeneration::query()->where('studio_plan_id', $other->id)->count())->toBe(1);
+
+    expect(StudioPlanDiscussionGeneration::query()->count())->toBe(2);
 });
 
 it('asks for no thread unasked from a save the browser says is the thread\'s', function () {

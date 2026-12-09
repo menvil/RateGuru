@@ -340,6 +340,14 @@ it('says where the thread is: on its way, written, or why not', function () {
         ->assertSeeHtml('data-testid="studio-generate-post"')
         ->assertSeeHtml('x-bind:disabled="true"');
 
+    // Lost on its way: said as a thread that did not finish — nothing written, to ask for again.
+    Carbon::setTestNow(now()->addMinutes(10));
+    suggestionsCard($plan)
+        ->assertSee('The thread wasn’t written: it did not finish, so no thread was written. It can be asked for again.')
+        ->assertDontSee(StudioDiscussionGenerationError::UnexpectedFailure->message())
+        ->assertDontSeeHtml('wire:poll');
+    Carbon::setTestNow();
+
     $generation->forceFill(['status' => 'failed', 'error_code' => StudioDiscussionGenerationError::NoPersonas->value])->save();
     suggestionsCard($plan)->assertSee('The thread wasn’t written: '.StudioDiscussionGenerationError::NoPersonas->message())->assertDontSeeHtml('wire:poll');
 
@@ -479,13 +487,22 @@ it('offers No description alone when a request wrote none: most posts have none'
 });
 
 it('marks No description in use while the draft has none, and empties the draft\'s description when chosen', function () {
-    [$plan] = writtenStudioPlan(['title' => 'A title', 'description' => 'Saved description']);
+    [$plan, $batch] = writtenStudioPlan(['title' => 'A title', 'description' => 'Saved description']);
 
     suggestionsCard($plan)
         ->assertSeeHtml('data-testid="studio-no-description"')
+        ->assertSeeHtml('wire:click="useNoDescription('.$batch->id.')"')
         ->assertSeeHtml('String($wire.$parent?.postDescription ?? \'\').trim() === \'\'')
-        ->call('useNoDescription')
+        ->call('useNoDescription', $batch->id)
         ->assertDispatched('use-studio-suggestion', field: 'description', text: '');
+
+    // Chosen from no batch, or one written for an earlier analysis: it empties nothing.
+    suggestionsCard($plan)->call('useNoDescription')->assertNotDispatched('use-studio-suggestion');
+    $card = suggestionsCard($plan);
+    StudioPlanImageAnalysis::query()->update(['result' => json_encode(StudioPlanImageAnalysisFactory::description(['summary' => 'Another reading of it.']))]);
+    $card->call('useNoDescription', $batch->id)
+        ->assertNotDispatched('use-studio-suggestion')
+        ->assertDispatched('rg-admin-toast', message: 'These options were written for an earlier photo or analysis, so nothing was used.', tone: 'error');
 
     $editor = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
         ->dispatch('use-studio-suggestion', field: 'description', text: '')

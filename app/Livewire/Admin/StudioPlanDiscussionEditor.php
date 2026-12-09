@@ -392,11 +392,17 @@ final class StudioPlanDiscussionEditor extends Component
             return;
         }
 
-        $kept = is_string($confirmed) && $confirmed !== '' ? session()->pull(self::CONFIRMED_SESSION.'.'.$this->planId) : null;
+        $key = self::CONFIRMED_SESSION.'.'.$this->planId;
+        $kept = session($key);
+        $sent = is_string($confirmed) && $confirmed !== '' && is_array($kept) && is_string($kept['token'] ?? null) && hash_equals($kept['token'], $confirmed);
+
+        // Taken by the request it was given to alone: a word the browser makes up leaves it be.
+        if ($sent) {
+            session()->forget($key);
+        }
 
         // The word given, for the discussion as it is still: a comment saved since asks again.
-        if (! is_array($kept) || ! is_string($kept['token'] ?? null) || ! hash_equals($kept['token'], (string) $confirmed)
-            || ! is_string($kept['discussion'] ?? null) || ! hash_equals($kept['discussion'], self::discussionFingerprint($this->planId))) {
+        if (! $sent || ! is_string($kept['discussion'] ?? null) || ! hash_equals($kept['discussion'], self::discussionFingerprint($this->planId))) {
             $this->generateTree(0);
 
             return;

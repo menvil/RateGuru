@@ -1,9 +1,12 @@
 <?php
 
 use App\Enums\MediaStatus;
+use App\Enums\PersonaEmojiFrequency;
 use App\Models\MediaAsset;
+use App\Models\PersonaProfile;
 use App\Models\StudioPlan;
 use App\Support\StudioAi\StudioDiscussionGenerationCall;
+use App\Support\StudioAi\StudioGenerationDryRun;
 use App\Support\StudioAi\StudioGenerationMeasurement;
 use App\Support\StudioAi\StudioGenerationSample;
 use App\Support\StudioAi\StudioImageAnalysisCall;
@@ -116,7 +119,9 @@ it('writes each plan\'s post and thread, prints them with the totals and the mod
         // and every other title repeats the other post's; no comment of three words does.
         ->expectsOutputToContain('18 of 19 (95%)')
         ->expectsOutputToContain('0 of 6 (0%)')
-        ->expectsOutputToContain('Titles open with: ')
+        // Both posts open their titles alike, and their threads' comments the same three ways.
+        ->expectsOutputToContain('Titles open with: a ×2, footprints ×2')
+        ->expectsOutputToContain('Comments open with: gorgeous ×2, lovely ×2, stunning ×2')
         ->expectsOutputToContain('Failures: none')
         ->expectsOutputToContain('unknown (content_studio.pricing)')
         ->assertSuccessful());
@@ -238,4 +243,30 @@ it('prices no call at a rate below zero, and says when a call reported no tokens
     $priced = new StudioGenerationMeasurement([new StudioGenerationSample(1, 'en', threadCall: $first->and($first))]);
     expect($priced->step('thread'))->toMatchArray(['calls' => 2, 'unreported' => 0])
         ->and($priced->step('thread')['cost'])->not->toBeNull();
+});
+
+it('holds the run\'s comments newest first by when they come, a reply after a later comment included', function () {
+    $sample = new StudioGenerationSample(1, 'en', comments: [
+        ['key' => 'c1', 'reply_to' => null, 'persona_user_id' => 1, 'language' => 'en', 'text' => 'First on the post', 'flagged' => false, 'offset_seconds' => 60],
+        ['key' => 'c2', 'reply_to' => null, 'persona_user_id' => 2, 'language' => 'en', 'text' => 'Second on the post', 'flagged' => false, 'offset_seconds' => 600],
+        ['key' => 'c3', 'reply_to' => 'c1', 'persona_user_id' => 3, 'language' => 'en', 'text' => 'A late reply to the first', 'flagged' => false, 'offset_seconds' => 3600],
+    ]);
+
+    expect($sample->commentTextsNewestFirst())->toBe(['A late reply to the first', 'Second on the post', 'First on the post']);
+});
+
+it('counts no request for a thread of emoji alone, which the code types', function () {
+    // A library of emoji alone, and a Persona who types emoji: every slot is the code's to type.
+    keptStudioSamples([['text' => '🔥🔥🔥', 'intents' => ['emoji_only', 'compliment'], 'abouts' => ['nothing_specific'], 'forms' => ['emoji']]]);
+    PersonaProfile::query()->update(['emoji_frequency' => PersonaEmojiFrequency::Frequent->value]);
+    Http::fake(['api.openai.com/*' => Http::response(studioImageDescriptionBody())]);
+
+    $sample = app(StudioGenerationDryRun::class)->run(studioPlanWithStoredPhoto(), 1);
+
+    expect($sample->threadError)->toBeNull()
+        ->and($sample->comments)->toHaveCount(1)
+        ->and($sample->threadCall)->toBeNull()
+        ->and((new StudioGenerationMeasurement([$sample]))->step('thread'))->toMatchArray(['calls' => 0]);
+    // The post's request alone.
+    Http::assertSentCount(1);
 });

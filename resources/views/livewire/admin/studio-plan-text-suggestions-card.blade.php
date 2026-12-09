@@ -202,7 +202,7 @@
                                     class="rg-admin-studio__suggestion rg-admin-studio__suggestion--choosable rg-admin-studio__suggestion--none"
                                     x-data
                                     x-bind:class="{ 'rg-admin-studio__suggestion--used': String($wire.$parent?.postDescription ?? '').trim() === '' }"
-                                    wire:click="useNoDescription"
+                                    wire:click="useNoDescription({{ $batch['id'] }})"
                                     data-testid="studio-no-description"
                                 >
                             @else

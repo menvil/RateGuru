@@ -326,10 +326,17 @@ final class StudioPlanTextSuggestionsCard extends Component
         $this->use('description', $generationId, $index);
     }
 
-    /** No description: the draft's description emptied, as clearing it would — what most posts have. */
-    public function useNoDescription(): void
+    /**
+     * No description: the draft's description emptied, as clearing it would
+     * — what most posts have. An option of the batch shown, held to the same
+     * checks as its texts: chosen from a batch written for an earlier photo
+     * or analysis, it empties nothing.
+     */
+    public function useNoDescription(mixed $generationId = null): void
     {
-        $this->dispatch('use-studio-suggestion', field: 'description', text: '');
+        if ($this->freshBatch($generationId) !== null) {
+            $this->dispatch('use-studio-suggestion', field: 'description', text: '');
+        }
     }
 
     public function render(): View
@@ -528,6 +535,26 @@ final class StudioPlanTextSuggestionsCard extends Component
      */
     private function use(string $field, mixed $generationId, mixed $index): void
     {
+        $generation = $this->freshBatch($generationId);
+
+        if ($generation === null) {
+            return;
+        }
+
+        $texts = $field === 'title' ? $generation->titles : $generation->descriptions;
+        $text = is_numeric($index) && is_array($texts) ? ($texts[(int) $index] ?? null) : null;
+
+        if (is_string($text)) {
+            $this->dispatch('use-studio-suggestion', field: $field, text: $text);
+        }
+    }
+
+    /**
+     * The batch an option was chosen from, while it is still one of the
+     * photo and the analysis the plan has now; none — said — otherwise.
+     */
+    private function freshBatch(mixed $generationId): ?StudioPlanTextGeneration
+    {
         $plan = $this->planId !== 0 ? StudioPlan::query()->with('imageAnalysis')->find($this->planId) : null;
         $context = $plan !== null ? StudioPostTextContext::of($plan->image_asset_id, $plan->imageAnalysis) : null;
         $generation = $plan !== null && is_numeric($generationId)
@@ -539,15 +566,10 @@ final class StudioPlanTextSuggestionsCard extends Component
             || ! $generation->isFor($context->imageAssetId, $context->analysisHash)) {
             $this->toast('These options were written for an earlier photo or analysis, so nothing was used.');
 
-            return;
+            return null;
         }
 
-        $texts = $field === 'title' ? $generation->titles : $generation->descriptions;
-        $text = is_numeric($index) && is_array($texts) ? ($texts[(int) $index] ?? null) : null;
-
-        if (is_string($text)) {
-            $this->dispatch('use-studio-suggestion', field: $field, text: $text);
-        }
+        return $generation;
     }
 
     private function admin(): User

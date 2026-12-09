@@ -88,7 +88,7 @@ final class StudioGenerationMeasureCommand extends Command
 
             // The title a post would keep — the first, its thread's — and every comment of its thread.
             $writtenTitles = [...array_slice($sample->titles, 0, 1), ...$writtenTitles];
-            $writtenComments = [...array_reverse($sample->commentTexts()), ...$writtenComments];
+            $writtenComments = [...$sample->commentTextsNewestFirst(), ...$writtenComments];
         }
 
         $this->printTotals(new StudioGenerationMeasurement($samples), $samples);
