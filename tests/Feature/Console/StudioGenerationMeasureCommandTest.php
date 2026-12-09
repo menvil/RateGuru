@@ -1,8 +1,12 @@
 <?php
 
 use App\Enums\MediaStatus;
+use App\Enums\PersonaEmojiFrequency;
 use App\Models\MediaAsset;
+use App\Models\PersonaProfile;
 use App\Models\StudioPlan;
+use App\Support\StudioAi\StudioDiscussionGenerationCall;
+use App\Support\StudioAi\StudioGenerationDryRun;
 use App\Support\StudioAi\StudioGenerationMeasurement;
 use App\Support\StudioAi\StudioGenerationSample;
 use App\Support\StudioAi\StudioImageAnalysisCall;
@@ -115,7 +119,9 @@ it('writes each plan\'s post and thread, prints them with the totals and the mod
         // and every other title repeats the other post's; no comment of three words does.
         ->expectsOutputToContain('18 of 19 (95%)')
         ->expectsOutputToContain('0 of 6 (0%)')
-        ->expectsOutputToContain('Titles open with: ')
+        // Both posts open their titles alike, and their threads' comments the same three ways.
+        ->expectsOutputToContain('Titles open with: a ×2, footprints ×2')
+        ->expectsOutputToContain('Comments open with: gorgeous ×2, lovely ×2, stunning ×2')
         ->expectsOutputToContain('Failures: none')
         ->expectsOutputToContain('unknown (content_studio.pricing)')
         ->assertSuccessful());
@@ -197,15 +203,15 @@ it('writes for a plan named twice once, however its id is written', function () 
 
 it('takes the newest plans by when they were made', function () {
     measuredOpenAi();
+    // Made later, yet given the lower id — an id is no date.
+    $newer = studioPlanWithStoredPhoto(['created_at' => now()]);
     $older = studioPlanWithStoredPhoto(['created_at' => now()->subDay()]);
-    $newer = studioPlanWithStoredPhoto(['created_at' => now()->subDays(3)]);
-    $newer->forceFill(['created_at' => now()])->save();
 
     $this->artisan('studio:generation:measure', ['--latest' => 1, '--comments' => 1])
         ->expectsOutputToContain("Plans: #{$newer->id} ·")
         ->assertSuccessful();
 
-    expect($older->id)->toBeLessThan($newer->id);
+    expect($newer->id)->toBeLessThan($older->id);
 });
 
 it('prices no call at a rate below zero, and says when a call reported no tokens', function () {
@@ -224,4 +230,43 @@ it('prices no call at a rate below zero, and says when a call reported no tokens
     ]);
 
     expect($measurement->step('post'))->toMatchArray(['calls' => 2, 'input_tokens' => 100, 'output_tokens' => 50, 'unreported' => 1, 'cost' => null]);
+
+    // A thread asked again is two requests; the second one's missing usage is not hidden by the first one's.
+    $first = new StudioDiscussionGenerationCall('gpt-4.1-mini', 4000, inputTokens: 100, outputTokens: 50);
+    $again = $first->and(new StudioDiscussionGenerationCall('gpt-4.1-mini', 2000));
+    $thread = new StudioGenerationMeasurement([new StudioGenerationSample(1, 'en', threadCall: $again), new StudioGenerationSample(2, 'en', threadCall: $first)]);
+
+    expect($thread->step('thread'))->toMatchArray(['calls' => 3, 'latency_ms' => 10000, 'average_ms' => 3333, 'input_tokens' => 200, 'unreported' => 1, 'cost' => null])
+        ->and($again->requests)->toBe(2)
+        ->and($again->requestsWithoutUsage())->toBe(1);
+
+    $priced = new StudioGenerationMeasurement([new StudioGenerationSample(1, 'en', threadCall: $first->and($first))]);
+    expect($priced->step('thread'))->toMatchArray(['calls' => 2, 'unreported' => 0])
+        ->and($priced->step('thread')['cost'])->not->toBeNull();
+});
+
+it('holds the run\'s comments newest first by when they come, a reply after a later comment included', function () {
+    $sample = new StudioGenerationSample(1, 'en', comments: [
+        ['key' => 'c1', 'reply_to' => null, 'persona_user_id' => 1, 'language' => 'en', 'text' => 'First on the post', 'flagged' => false, 'offset_seconds' => 60],
+        ['key' => 'c2', 'reply_to' => null, 'persona_user_id' => 2, 'language' => 'en', 'text' => 'Second on the post', 'flagged' => false, 'offset_seconds' => 600],
+        ['key' => 'c3', 'reply_to' => 'c1', 'persona_user_id' => 3, 'language' => 'en', 'text' => 'A late reply to the first', 'flagged' => false, 'offset_seconds' => 3600],
+    ]);
+
+    expect($sample->commentTextsNewestFirst())->toBe(['A late reply to the first', 'Second on the post', 'First on the post']);
+});
+
+it('counts no request for a thread of emoji alone, which the code types', function () {
+    // A library of emoji alone, and a Persona who types emoji: every slot is the code's to type.
+    keptStudioSamples([['text' => '🔥🔥🔥', 'intents' => ['emoji_only', 'compliment'], 'abouts' => ['nothing_specific'], 'forms' => ['emoji']]]);
+    PersonaProfile::query()->update(['emoji_frequency' => PersonaEmojiFrequency::Frequent->value]);
+    Http::fake(['api.openai.com/*' => Http::response(studioImageDescriptionBody())]);
+
+    $sample = app(StudioGenerationDryRun::class)->run(studioPlanWithStoredPhoto(), 1);
+
+    expect($sample->threadError)->toBeNull()
+        ->and($sample->comments)->toHaveCount(1)
+        ->and($sample->threadCall)->toBeNull()
+        ->and((new StudioGenerationMeasurement([$sample]))->step('thread'))->toMatchArray(['calls' => 0]);
+    // The post's request alone.
+    Http::assertSentCount(1);
 });

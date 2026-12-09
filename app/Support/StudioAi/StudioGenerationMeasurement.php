@@ -113,8 +113,9 @@ final class StudioGenerationMeasurement
     }
 
     /**
-     * What each step's requests took: how many answered, their latency in
-     * total and on average, their tokens — of the calls that reported them,
+     * What each step's requests took: how many were made — a thread asked
+     * again for the comments the checks turned down is two — their latency
+     * in total and on average for one, their tokens — of the calls that reported them,
      * with how many did not, so a partial total is never read as a whole
      * one — and a rough cost: none where a model is not priced or a call
      * reported no tokens.
@@ -127,9 +128,15 @@ final class StudioGenerationMeasurement
             fn (StudioGenerationSample $sample): StudioImageAnalysisCall|StudioDiscussionGenerationCall|null => $step === 'post' ? $sample->postCall : $sample->threadCall,
             $this->samples,
         )));
+        // A thread asked again for the comments the checks turned down is two requests in one call.
+        $requests = array_sum(array_map(fn (StudioImageAnalysisCall|StudioDiscussionGenerationCall $call): int => $call instanceof StudioDiscussionGenerationCall ? $call->requests : 1, $calls));
+        $unreported = array_sum(array_map(fn (StudioImageAnalysisCall|StudioDiscussionGenerationCall $call): int => $call instanceof StudioDiscussionGenerationCall
+            ? $call->requestsWithoutUsage()
+            : ($call->inputTokens === null || $call->outputTokens === null ? 1 : 0), $calls));
         $latency = array_sum(array_map(fn (StudioImageAnalysisCall|StudioDiscussionGenerationCall $call): int => $call->latencyMs, $calls));
         $cost = BigDecimal::zero();
-        $priced = $calls !== [];
+        // Priced only whole: every request reported its tokens, at a rate the model has.
+        $priced = $calls !== [] && $unreported === 0;
 
         foreach ($calls as $call) {
             $price = self::cost($call->model, $call->inputTokens, $call->outputTokens);
@@ -138,12 +145,12 @@ final class StudioGenerationMeasurement
         }
 
         return [
-            'calls' => count($calls),
+            'calls' => $requests,
             'latency_ms' => $latency,
-            'average_ms' => $calls === [] ? 0 : intdiv($latency, count($calls)),
+            'average_ms' => $requests === 0 ? 0 : intdiv($latency, $requests),
             'input_tokens' => array_sum(array_map(fn (StudioImageAnalysisCall|StudioDiscussionGenerationCall $call): int => (int) $call->inputTokens, $calls)),
             'output_tokens' => array_sum(array_map(fn (StudioImageAnalysisCall|StudioDiscussionGenerationCall $call): int => (int) $call->outputTokens, $calls)),
-            'unreported' => count(array_filter($calls, fn (StudioImageAnalysisCall|StudioDiscussionGenerationCall $call): bool => $call->inputTokens === null || $call->outputTokens === null)),
+            'unreported' => $unreported,
             'cost' => $priced ? (string) $cost->toScale(4, RoundingMode::HalfUp) : null,
         ];
     }

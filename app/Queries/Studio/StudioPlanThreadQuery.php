@@ -29,7 +29,8 @@ final class StudioPlanThreadQuery
      * to be taken in; out of date — written for the post, photo or Personas
      * as they were before a save, a re-run analysis or a change of a
      * Persona, so the plan can no longer take it in and the paid thread
-     * would be lost unseen; failed for another reason; or taken in, or none
+     * would be lost unseen; failed for another reason, or lost on its way —
+     * which may be asked for again, nothing written; or taken in, or none
      * asked for.
      *
      * @return array{phase: 'writing'|'ready'|'stale'|'failed'|'written'|'none', comments: int, error: string|null}
@@ -54,6 +55,11 @@ final class StudioPlanThreadQuery
 
         if ($last->status === StudioDiscussionGenerationStatus::Completed) {
             return $state($this->apply->fits($plan, $last) ? 'ready' : 'stale');
+        }
+
+        // Waiting or running far longer than a live one could: its worker died, or none took it. Nothing was written.
+        if ($last->status->isInProgress()) {
+            return $state('failed', 'it did not finish, so no thread was written. It can be asked for again.');
         }
 
         $error = $last->error_code ?? StudioDiscussionGenerationError::UnexpectedFailure;

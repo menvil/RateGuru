@@ -1434,8 +1434,8 @@ comments as `--comments` asks, the Discussion step's default otherwise, in the m
 each thread. The plan's copy with that title and the analysis are held in memory only: nothing is written to the
 database — no analysis, option, generation, comment or field of the plan — and nothing is queued. Each post is
 held against what the site already says with, in front of it, what the run wrote before — the title each post
-would keep, its first, and its thread's comments, newest first (`StudioSiteMemory::withNewer()`, handed to the
-briefs) — as the site would hold them once kept, so the posts of one run are measured against each other as
+would keep, its first, and its thread's comments, newest first by when they come, a reply after a later comment
+included (`StudioSiteMemory::withNewer()`, handed to the briefs) — as the site would hold them once kept, so the posts of one run are measured against each other as
 posts written one after another are.
 
 It prints the models of both steps, then each post — its titles, descriptions and thread, every comment with its
@@ -1445,9 +1445,11 @@ own check, every language alike), the words titles and comments open with most o
 comments a thread, refusals and other failures by step, and each step's calls, latency and tokens, with a rough
 cost where `content_studio.pricing` prices the model that answered (USD per million tokens, the model or the one a
 dated snapshot is of; none until set, a rate below zero none either, and an unknown cost is never guessed); tokens
-are totalled over the calls that reported them, and how many did not is said beside them. Each plan makes one paid
-request for the post and one or two for its thread — the second for the comments the checks turned down — with the
-time budgets the two jobs give them; a step that fails makes fewer. Plans named by id are written for once each
+are totalled over the requests that reported them — a thread asked again counted as its two requests, each with
+its own usage — and how many did not is said beside them, a cost then unknown. Each plan makes one paid request for
+the post and one or two for its thread — the second for the comments the checks turned down — with the time
+budgets the two jobs give them, the thread's time counted from when its context and brief are made, as in its job;
+a step that fails makes fewer, and a thread of emoji alone, which the code types, makes none. Plans named by id are written for once each
 (`7` and `07` are one), and `--latest` takes the newest by when they were made. Nothing is sent while Content
 Studio AI is not configured, and the command says so and fails.
 
@@ -2594,10 +2596,13 @@ votes. The pages hold no rule of their own:
   open), then the discussion's editor told to generate without asking again
   (`StudioPlanDiscussionEditor::GENERATE_EVENT`), as many comments in the mood its settings ask. Not asking again
   is never the browser's to say: the page keeps its word for the plan on the server
-  (`StudioPlanDiscussionEditor::confirmFor()`, taken once), and without it the discussion's editor asks as Generate
-  tree does. The thread replaces the discussion's comments only when Generate post asked first (“Write the post
-  again?”) — the card keeps the attempt it was answered for on the server too
-  (`StudioPlanTextSuggestionsCard::REPLACES_SESSION`); media just kept on the page goes the same way once its own
+  (`StudioPlanDiscussionEditor::confirmFor()`, taken once), for the discussion as it was then
+  (`discussionFingerprint()`) — a comment saved before the thread is asked for makes it no word — and without it the
+  discussion's editor asks as Generate tree does. The thread replaces the discussion's comments only when Generate
+  post asked first (“Write the post again?”) — the card keeps on the server the attempt it was answered for and the
+  comments the question showed (`StudioPlanTextSuggestionsCard::REPLACES_SESSION`), taken by that attempt alone,
+  never moved to a newer one, and no word once a comment changed; Write the thread again's answer is for the
+  comments its question showed too; media just kept on the page goes the same way once its own
   request — asked the moment it was kept, or by the media queue for a video, once processed — has written
   (`keptMediaId`, the card's `afterMedia`), and replaces no comment: with comments, the post stays written and a
   toast says to write the thread on the Discussion step. Media found on the plan when the page opens goes on to
@@ -2610,12 +2615,16 @@ votes. The pages hold no rule of their own:
   or the thread is on its way, whichever step is on screen, and only then; a request failed or replaced by another
   media goes on to nothing. A language chosen and not saved yet is saved first (`save('post')`): the post is
   written in the language it is saved with; media kept on the page saves it alone — the rest of the plan as it is
-  saved, what is typed staying unsaved — before its post's request is asked for. Write again writes the options alone — the analysis with them, a paid
+  saved, what is typed staying unsaved — before its post's request is asked for, the two writes said to the page's
+  other editors as one move (`VERSION_EVENT` with `writes`, `StudioPlanDiscussionEditor::isOneMove()`, two at
+  most) so they stay with the plan. A request of the options alone on its way is joined by Generate post, never
+  paid for twice; with the thread's request not configured, Generate post is off and Write again still writes the
+  options. Write again writes the options alone — the analysis with them, a paid
   request, no thread — and Try again does after a failure. The card shows the newest batch written for the media
   and the analysis the plan has now, alone; a new one takes its place, the earlier ones staying stored. No
   description comes first among the descriptions, in use while the draft has none, so a post's description may
-  stay empty, as most posts' are. Choosing a title, a description or No description checks on the server that the
-  batch is still the photo's and its analysis's and hands the text to the editor (`use-studio-suggestion`), which
+  stay empty, as most posts' are. Choosing a title, a description or No description — each with the batch shown —
+  checks on the server that the batch is still the photo's and its analysis's and hands the text to the editor (`use-studio-suggestion`), which
   sets its final field as typing would: unsaved, counted among the unsaved changes, editable, and saved only by
   Save draft. A batch written in another language than the post's — as saved, or as chosen and not saved yet —
   says so, with Write again.
@@ -2625,7 +2634,9 @@ votes. The pages hold no rule of their own:
   (`writtenForOtherTexts()`, `writtenInOtherLanguage()`), or as typed — the Final texts offer Write the thread
   again, which saves what is typed first and asks before it replaces comments; nothing is written again by
   itself; a thread kept as is for the post's language since (`kept_language`) is not said to be written in
-  another. What the Post step says of the thread — on its way, ready to be taken in, out of date, failed,
+  another. A thread lost on its way — waiting or running longer than a live one could — is said not to have
+  finished, nothing written, to ask for again. What the Post step says of the thread — on its way, ready to be
+  taken in, out of date, failed,
   written, taken in for other texts — is read through `StudioPlanThreadQuery`, never from the generations by the
   step's components.
 - The Publication step's Action plan is a component of its own (`StudioPlanActionPlan`), drawing a preview of what

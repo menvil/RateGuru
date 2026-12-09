@@ -17,7 +17,17 @@ final readonly class StudioDiscussionGenerationCall
         public ?int $inputTokens = null,
         public ?int $outputTokens = null,
         public ?int $totalTokens = null,
+        // Kept through and(): how many requests the call is, and how many of them reported no tokens —
+        // a total of the others is never read as a whole one. Null: this one request's own.
+        public int $requests = 1,
+        public ?int $withoutUsage = null,
     ) {}
+
+    /** How many of its requests reported no input or output tokens. */
+    public function requestsWithoutUsage(): int
+    {
+        return $this->withoutUsage ?? ($this->inputTokens === null || $this->outputTokens === null ? 1 : 0);
+    }
 
     /**
      * Two requests of one generation as one: the first's model and request
@@ -36,6 +46,8 @@ final readonly class StudioDiscussionGenerationCall
             $sum($this->inputTokens, $next->inputTokens),
             $sum($this->outputTokens, $next->outputTokens),
             $sum($this->totalTokens, $next->totalTokens),
+            $this->requests + $next->requests,
+            $this->requestsWithoutUsage() + $next->requestsWithoutUsage(),
         );
     }
 

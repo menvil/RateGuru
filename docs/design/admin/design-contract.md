@@ -1094,7 +1094,9 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
   (Comments & their votes), Publication (Plan & timeline) — with Back (disabled on the Post step's first tab),
   “Step n of 3” and Continue — on the last step Review and confirm — in a footer kept at the foot of the window;
   moving between them saves nothing and loses nothing, and none is locked by an incomplete draft. Continue waits
-  only while a photo is on its way, saying “Wait for the photo to finish uploading.” The Post step has two tabs,
+  only while media is on its way — a photo or a video being uploaded and checked, or a link being imported —
+  saying “Wait for the photo or video to finish uploading.”; a video still processed once it is stored holds
+  nothing back. The Post step has two tabs,
   Media & texts and Votes, which Continue and Back go through in turn; Media & texts is the whole post on one page —
   its media, Generate post, the options and the final texts — drawn once with the page and hidden on the other
   steps, so a photo on its way up and Generate post with the thread it waits for go on wherever the editor is.
@@ -1144,19 +1146,23 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     Discussion step.”, “n comments on the Discussion step.”, why not, or — for a thread the plan can no longer take
     in — “The last thread was written for the post as it was before a change — a save, a new analysis or a persona —
     so it wasn’t taken in.” (FBK-02 warning) with Write the thread again — then Generate
-    post, Generate post again once anything is written, “Two requests to OpenAI, each a paid request: the post from
-    its media in English, the post’s language — the analysis, up to 10 titles and a few descriptions — then its
-    thread. A title you typed or chose stays; one Generate post put in gives way to the new first option.” It writes
+    post, Generate post again once anything is written, “Paid requests to OpenAI: one for the post from its media in
+    English, the post’s language — the analysis, up to 10 titles and a few descriptions — then one for its thread,
+    and one more when the checks turn some of its comments down. A title you typed or chose stays; one Generate post
+    put in gives way to the new first option.” It writes
     the post's request, waits for it — one already on its way is waited for, never sent twice — and then has the
     thread written for the title typed or chosen, or else for the first option, put in Final title as choosing it
-    would — also in place of the first option an earlier Generate post put there — and saved with the draft, a new
+    would — also in place of the title an earlier Generate post put there, still as it put it — and saved with the draft, a new
     publication's in place, the page staying where it is; no thread for options, or a title, written in another
     language than the post's now (an info toast says so); with comments in the discussion
-    it asks “Write the post again?” (OVL-01, warning) first: how many comments are replaced, two paid requests. Media
+    it asks “Write the post again?” (OVL-01, warning) first: how many comments are replaced, two or three paid
+    requests — an answer for those comments alone: one saved since asks again. Media
     just kept on the page goes the same way once its own request has written — a video's once it is processed —
     replacing no comment unasked: with comments, the post stays written and a toast says to write the thread on the
     Discussion step. A language chosen and not saved yet is saved first — on its own when media is kept, the rest
-    typed staying unsaved. Disabled while anything is on its way, or
+    typed staying unsaved. Disabled while it waits for its own request or a thread is on its way, or — a request
+    of the options alone on its way is joined, never paid twice; with the thread's request not configured, Generate
+    post is off and Write again still writes the options —
     while a video is processed (“The video is being processed. The post can be written once it is ready.”); read
     again every few seconds while the request or the thread is on its way, on whichever step the editor is, and
     only then. There is no tone and no author's voice. Then Titles and Descriptions, each card the newest batch for
@@ -2080,7 +2086,7 @@ checks the files of the one asset it shows. The page keeps its route, its naviga
 | Translation AI background generations and configuration | not in the prototype | a Background generations card and a folded Configuration and guardrails card | the technical monitoring the page is for, from the store and configuration that already exist |
 | Publications & plans figures | Total publications, Drafts, Scheduled, Published | Total plans, Drafts, With image, With author | the figures a plan's own row counts; what ran is the Action queue's |
 | Publications & plans columns and states | Date · launch, Comments; Scheduled, Publishing, Published, Plan running, Error; Open plan, Unschedule, View errors, View post | Image, Publication date and Last updated; the plan's own status — Draft, Approved, Running, Completed, Cancelled; Edit draft and Delete draft, or Open | how a plan runs is shown on its Publication step and in the Action queue; Unschedule is Stop remaining actions there, never back to a draft |
-| Publication editor footer | Back, Step n of 4, Continue, and Review and confirm on the last step | Back, Step n of 3 — the Image and Post steps are one, Post — Continue, and Review and confirm, disabled while the approval preflight finds anything and held back with anything unsaved on the page, each said in the footer; Continue waits only for a photo on its way | approval publishes the plan as it is saved, and only once nothing stops it; no step is locked by an incomplete draft |
+| Publication editor footer | Back, Step n of 4, Continue, and Review and confirm on the last step | Back, Step n of 3 — the Image and Post steps are one, Post — Continue, and Review and confirm, disabled while the approval preflight finds anything and held back with anything unsaved on the page, each said in the footer; Continue waits only for a photo or video on its way up | approval publishes the plan as it is saved, and only once nothing stops it; no step is locked by an incomplete draft |
 | Image sources | Upload, From link and From social post, “up to 20 MB”, Re-run analysis | the prototype's three sources as one block — the drop zone and, after “or paste a link”, one field that tells a file from a post itself, no source switch — the limit `uploads.images.max_kilobytes` sets, a link imported once it is complete instead of Load image or Import image, and the sites the importer reads directly marked; Re-run analysis or Try again after the first analysis, which starts by itself | the upload limit is the site's; a social post's image is found by the site's own import (`ImportFromUrlAction`), which reads four sites directly and any other public page by its preview image |
 | Post texts | Tone of new variants, 10 titles, 10 descriptions, Generate 10 more and a Generate of its own on each column, the first set written on entering the step; Final description up to 500 | the media, its analysis and the texts on one step; one Generate post in place of the Context card — the media's request, which writes the analysis, ten titles and three descriptions together, then the thread for the first title — also once media is kept; Write again of the options alone on the Titles card; No description first and in use by default; the post's language; the newest batch shown, each earlier one kept on the server but no longer in view; Final description up to 2,000 | the owner's one button: a batch is one paid request with the photo, kept on the server so reopening the draft shows it again without another; most posts have no description; a post's description takes 2,000 characters |
 | Tones, the author's voice and the discussion's team | five tones, on the Post step only; suggestions with no author; Discussion settings with Top-level comments and personas picked at random or checked by hand | no tone and no author's voice anywhere; Discussion settings with Total comments and a Mood (Random, Admiring, Horny, Playful, Mixed), the personas picked by the code by the post's language | the texts are written as the site's regulars write, on the shape of real samples; who writes which comment, and how it is typed, is the code's |

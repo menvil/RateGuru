@@ -179,7 +179,7 @@
         <x-admin.ui.button icon="arrow-left" :disabled="$first" x-on:click="{{ $leave('previous', 'previousStep()') }}">Back</x-admin.ui.button>
         <span class="rg-admin-studio__position">Step {{ $stepNumber }} of {{ $stepCount }} · {{ $stepLabel }}</span>
         <span class="rg-admin-studio__reason">
-            <span x-show="busy" x-cloak role="status">Wait for the photo to finish uploading.</span>
+            <span x-show="busy" x-cloak role="status">Wait for the photo or video to finish uploading.</span>
             @if ($last && ! $readOnly)
                 @if ($creating || $planId === 0)
                     <span role="status">Save the draft before approving it.</span>

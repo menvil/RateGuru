@@ -88,7 +88,7 @@ final class StudioGenerationMeasureCommand extends Command
 
             // The title a post would keep — the first, its thread's — and every comment of its thread.
             $writtenTitles = [...array_slice($sample->titles, 0, 1), ...$writtenTitles];
-            $writtenComments = [...array_reverse($sample->commentTexts()), ...$writtenComments];
+            $writtenComments = [...$sample->commentTextsNewestFirst(), ...$writtenComments];
         }
 
         $this->printTotals(new StudioGenerationMeasurement($samples), $samples);
@@ -248,7 +248,7 @@ final class StudioGenerationMeasureCommand extends Command
         $failures = $measurement->failures();
         $this->line('Failures: '.($failures === [] ? 'none' : implode(', ', array_map(fn (string $failure, int $count): string => "{$failure} ×{$count}", array_keys($failures), $failures))));
 
-        $this->table(['Step', 'Calls', 'Latency', 'Average', 'Input tokens', 'Output tokens', 'Rough cost'], array_map(function (string $step) use ($measurement): array {
+        $this->table(['Step', 'Requests', 'Latency', 'Average a request', 'Input tokens', 'Output tokens', 'Rough cost'], array_map(function (string $step) use ($measurement): array {
             $figures = $measurement->step($step);
 
             return [
