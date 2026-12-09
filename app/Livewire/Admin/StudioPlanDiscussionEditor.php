@@ -1332,7 +1332,8 @@ final class StudioPlanDiscussionEditor extends Component
 
     /**
      * The Personas a new comment is offered to first: the active ones of the
-     * current tree, or any active one.
+     * current tree, or any active one — one that writes the post's language
+     * first.
      *
      * @return list<int>
      */
@@ -1342,7 +1343,7 @@ final class StudioPlanDiscussionEditor extends Component
         $team = $plan !== null ? $this->pickedForTree($plan) : [];
         $team = array_values(array_filter($team, fn (int $id): bool => app(PersonasQuery::class)->active($id) !== null));
 
-        return $team !== [] ? $team : app(PersonasQuery::class)->activeChoices('', 2)->map(fn (User $persona): int => (int) $persona->id)->values()->all();
+        return $team !== [] ? $team : app(PersonasQuery::class)->activeChoices('', 2, $plan?->language)->map(fn (User $persona): int => (int) $persona->id)->values()->all();
     }
 
     /**
@@ -1505,8 +1506,8 @@ final class StudioPlanDiscussionEditor extends Component
         $posted = ($dialog['postedId'] ?? null) !== null ? $thread?->comment((int) $dialog['postedId']) : null;
         $start = $plan !== null && $plan->isBoost() ? self::startOf($plan) : null;
         $hasReplies = $dialog['id'] !== null && collect($rows)->contains(fn (array $row): bool => $row['parentId'] === $dialog['id']);
-        // Active Personas for a new choice; the one chosen is shown whatever its status now.
-        $offered = app(PersonasQuery::class)->activeChoices(mb_substr(trim($this->dialogSearch), 0, 100), self::DIALOG_PERSONAS);
+        // Active Personas for a new choice, those that write the post's language first; the one chosen is shown whatever its status now.
+        $offered = app(PersonasQuery::class)->activeChoices(mb_substr(trim($this->dialogSearch), 0, 100), self::DIALOG_PERSONAS, $plan?->language);
         $chosen = $this->dialogPersona !== null ? $people->get($this->dialogPersona) : null;
 
         if ($chosen !== null && ! $offered->contains('id', $chosen->id)) {

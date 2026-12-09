@@ -6,9 +6,11 @@ use App\Data\Studio\StudioPlanData;
 use App\Enums\UserStatus;
 use App\Filament\Resources\StudioPlans\Pages\EditStudioPlan;
 use App\Models\ProjectSettings;
+use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanImageAnalysis;
 use App\Models\StudioPlanTextGeneration;
+use App\Models\StudioPlanVote;
 use App\Models\User;
 use App\Support\Locale\LocaleManager;
 use App\Support\StudioAi\StudioLanguage;
@@ -100,6 +102,49 @@ it('gives the post an author who writes the language chosen, saying who, and kee
 
     $page->set('authorUserId', (string) $writer->id)->call('save')->assertHasNoErrors();
     expect($plan->fresh())->author_user_id->toBe($writer->id)->language->toBe($post);
+});
+
+it('brings the plan\'s saved author back when the post goes back to a language it writes, never a stranger drawn afresh', function () {
+    $post = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default'));
+    $author = studioPersonaWithProfile(['languages' => [config('locales.default')]], ['username' => 'saved_author']);
+    $plan = StudioPlan::factory()->authoredBy($author)->create();
+    // Others who write the default language, any of whom a fresh draw could take.
+    collect(range(1, 4))->each(fn () => studioPersonaWithProfile(['languages' => [config('locales.default')]]));
+    $writer = studioPersonaWithProfile(['languages' => [$post]]);
+
+    foreach (range(1, 3) as $ignored) {
+        Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
+            ->set('postLanguage', $post)->assertSet('authorUserId', (string) $writer->id)
+            ->set('postLanguage', config('locales.default'))->assertSet('authorUserId', (string) $author->id)
+            ->assertDispatched('rg-admin-toast', message: 'Author changed to @saved_author, who writes '.StudioLanguage::name(config('locales.default')).'.', tone: 'info');
+    }
+});
+
+it('draws a new author who writes the language from those with no vote saved on the post, while one is free', function () {
+    $post = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default'));
+    $plan = StudioPlan::factory()->authoredBy(studioPersonaWithProfile(['languages' => [config('locales.default')]]))->create();
+    $voters = collect(range(1, 3))->map(fn () => studioPersonaWithProfile(['languages' => [$post]]))->all();
+    $free = studioPersonaWithProfile(['languages' => [$post]]);
+
+    foreach ($voters as $voter) {
+        StudioPlanVote::factory()->create(['studio_plan_id' => $plan->id, 'persona_user_id' => $voter->id]);
+    }
+
+    // A vote on a comment is no vote on the post: its Persona may be drawn.
+    $commentVoter = studioPersonaWithProfile(['languages' => [$post]]);
+    $node = StudioDiscussionNode::factory()->for($plan, 'plan')->create(['persona_user_id' => $voters[0]->id]);
+    StudioPlanVote::factory()->onComment($node)->create(['persona_user_id' => $commentVoter->id]);
+
+    $drawn = collect(range(1, 12))->map(fn (): string => Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->set('postLanguage', $post)->get('authorUserId'));
+
+    expect(array_diff($drawn->unique()->all(), [(string) $free->id, (string) $commentVoter->id]))->toBe([]);
+
+    // Every writer of it votes on the post: one of them all the same.
+    $free->forceFill(['status' => UserStatus::Limited])->save();
+    $commentVoter->forceFill(['status' => UserStatus::Limited])->save();
+
+    expect(collect($voters)->pluck('id')->map(fn (int $id): string => (string) $id)->all())
+        ->toContain(Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->set('postLanguage', $post)->get('authorUserId'));
 });
 
 it('refuses a language the site is not installed with, by its field, on the Post step', function () {

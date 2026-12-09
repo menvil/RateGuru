@@ -75,38 +75,44 @@ final class PersonasQuery implements RawSqlPersistenceBoundary, StablePagination
      */
     public function choices(string $search, int $limit, ?string $language = null): Collection
     {
-        $limit = max(1, $limit);
-
-        if ($language === null || $language === '') {
-            return $this->newestChoices($this->narrowed($search, null, null), $limit);
-        }
-
-        $writing = $this->newestChoices($this->narrowed($search, null, $language), $limit);
-
-        if ($writing->count() >= $limit) {
-            return $writing;
-        }
-
-        // Fewer than the limit write it, so every one of them is in hand: the others are everyone else.
-        return $writing->concat($this->newestChoices($this->narrowed($search, null, null)->whereKeyNot($writing->modelKeys()), $limit - $writing->count()));
+        return $this->writersFirst(fn (?string $writing): Builder => $this->narrowed($search, null, $writing), $limit, $language);
     }
 
     /**
-     * The active Personas a discussion's team is checked from, matching the
-     * search as choices() does, newest first, at most $limit of them. A
-     * Limited, Shadowbanned or Banned one is not offered for a new choice,
-     * though a discussion saved by hand may still have one.
+     * The active Personas a new choice in a plan — a comment's Persona, a
+     * voter chosen by hand — or a game's set is made from, matching the
+     * search as choices() does, with their profiles, at most $limit of them:
+     * those that write the post's language first when one is given, newest
+     * first, then the others, newest first. A Limited, Shadowbanned or Banned
+     * one is not offered for a new choice, though a discussion saved by hand
+     * may still have one.
      *
      * @return Collection<int, User>
      */
-    public function activeChoices(string $search, int $limit): Collection
+    public function activeChoices(string $search, int $limit, ?string $language = null): Collection
     {
-        return $this->narrowed($search, UserStatus::Active, null)
-            ->with('avatarAsset.variants')
-            ->orderByDesc('users.created_at')
-            ->orderByDesc('users.id')
-            ->limit(max(1, $limit))
-            ->get(['users.*']);
+        return $this->writersFirst(fn (?string $writing): Builder => $this->narrowed($search, UserStatus::Active, $writing), $limit, $language);
+    }
+
+    /**
+     * One active Persona drawn at random — one that writes the language when
+     * one is given — none of those left out; none when none is left. A
+     * bounded draw, never every Persona read to pick one: what a post's
+     * author is drawn from.
+     *
+     * @param  list<int>  $leftOut
+     */
+    public function randomActiveId(?string $language, array $leftOut = []): ?int
+    {
+        $id = $this->personas()
+            ->where('users.status', UserStatus::Active)
+            ->when($language !== null && $language !== '', fn (Builder $writing) => $writing
+                ->whereHas('personaProfile', fn (Builder $profile) => $profile->whereJsonContains('persona_profiles.languages', $language)))
+            ->whereKeyNot($leftOut)
+            ->inRandomOrder()
+            ->value('users.id');
+
+        return $id !== null ? (int) $id : null;
     }
 
     /**
@@ -336,8 +342,35 @@ final class PersonasQuery implements RawSqlPersistenceBoundary, StablePagination
     }
 
     /**
+     * At most $limit of the Personas `$narrowed` gives, those that write the
+     * language first, newest first, then the others, newest first — of no
+     * language, newest first alone: the post's own cohort offered before
+     * anyone else, and anyone still to be chosen.
+     *
+     * @param  Closure(?string): Builder<User>  $narrowed  the Personas to choose among, of those that write a language when given one
+     * @return Collection<int, User>
+     */
+    private function writersFirst(Closure $narrowed, int $limit, ?string $language): Collection
+    {
+        $limit = max(1, $limit);
+
+        if ($language === null || $language === '') {
+            return $this->newestChoices($narrowed(null), $limit);
+        }
+
+        $writing = $this->newestChoices($narrowed($language), $limit);
+
+        if ($writing->count() >= $limit) {
+            return $writing;
+        }
+
+        // Fewer than the limit write it, so every one of them is in hand: the others are everyone else.
+        return $writing->concat($this->newestChoices($narrowed(null)->whereKeyNot($writing->modelKeys()), $limit - $writing->count()));
+    }
+
+    /**
      * At most $limit of these Personas, newest first, each with its avatar
-     * and its profile: a part of what choices() offers.
+     * and its profile: a part of what choices() and activeChoices() offer.
      *
      * @param  Builder<User>  $query
      * @return Collection<int, User>

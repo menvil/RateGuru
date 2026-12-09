@@ -469,6 +469,18 @@ it('leaves out at once the author picked on the page and not saved yet, saying s
         ->call('followAuthor', (string) $this->author->id)->assertSet('authorToBe', null)->assertSee('Author Ada');
 });
 
+it('lists the personas who write the post\'s language first to choose as voters, anyone else still to be chosen', function () {
+    $language = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default'));
+    $this->plan->forceFill(['language' => $language])->save();
+    $writer = studioPersonaWithProfile(['languages' => [$language]], ['created_at' => now()->subDays(3)]);
+
+    $editor = postVotesEditor($this->plan)->set('voterMode', 'manual');
+
+    expect(array_column($editor->viewData('listed'), 'id')[0])->toBe($writer->id);
+
+    $editor->call('toggleVoter', $this->carl->id)->assertSet('voterIds', fn (array $ids): bool => in_array($this->carl->id, $ids, true));
+});
+
 it('gives an author\'s place among the voters chosen to a persona who writes the post\'s language, while one is left', function () {
     $language = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default'));
     $this->plan->forceFill(['language' => $language])->save();

@@ -201,6 +201,34 @@ it('lists the active personas that write a language, and every active one with t
         ->and($query->writes($profileless, $post))->toBeFalse();
 });
 
+it('offers the active personas who write a plan\'s language first for a new choice, then the others, a few at a time', function () {
+    $language = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default'));
+    $writer = listedPersona(['username' => 'older_writer', 'created_at' => now()->subDays(2)], ['languages' => [$language]]);
+    $other = listedPersona(['username' => 'newer_other', 'created_at' => now()->subDay()], ['languages' => [config('locales.default')]]);
+    listedPersona(['username' => 'limited_writer', 'status' => UserStatus::Limited], ['languages' => [$language]]);
+    $query = app(PersonasQuery::class);
+
+    expect($query->activeChoices('', 10, $language)->pluck('id')->all())->toBe([$writer->id, $other->id])
+        ->and($query->activeChoices('', 1, $language)->pluck('id')->all())->toBe([$writer->id])
+        ->and($query->activeChoices('', 10)->pluck('id')->all())->toBe([$other->id, $writer->id])
+        ->and($query->activeChoices('', 10, $language)->every(fn (User $persona): bool => $persona->relationLoaded('personaProfile')))->toBeTrue();
+});
+
+it('draws one active persona at random, of those who write a language when given one, none of those left out', function () {
+    $language = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default'));
+    $writers = collect(range(1, 3))->map(fn (): int => listedPersona([], ['languages' => [config('locales.default'), $language]])->id)->all();
+    $other = listedPersona([], ['languages' => [config('locales.default')]])->id;
+    listedPersona(['status' => UserStatus::Banned], ['languages' => [$language]]);
+    $query = app(PersonasQuery::class);
+    $drawn = collect(range(1, 30))->map(fn (): ?int => $query->randomActiveId($language, [$writers[0]]));
+
+    expect(array_diff($drawn->unique()->all(), array_slice($writers, 1)))->toBe([])
+        ->and($drawn->unique())->toHaveCount(2)
+        ->and($query->randomActiveId($language, $writers))->toBeNull()
+        ->and($query->randomActiveId(null, $writers))->toBe($other)
+        ->and($query->randomActiveId(null, [...$writers, $other]))->toBeNull();
+});
+
 it('offers only active personas to a discussion\'s team, counted', function () {
     $owl = listedPersona(['username' => 'night_owl', 'created_at' => now()->subDay()]);
     $lark = listedPersona(['username' => 'early_lark']);

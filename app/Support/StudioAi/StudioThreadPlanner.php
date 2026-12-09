@@ -184,7 +184,7 @@ final class StudioThreadPlanner
             $parent = $profile->kind === StudioSampleKind::Reply ? $this->random->pick($parents) : null;
             // The post's language — the thread's own comments are all in it — or that of a comment already under the post.
             $slotLanguage = $parent['language'] ?? $language;
-            $persona = $picker->pick($slotLanguage, $taken);
+            $persona = $picker->pick($slotLanguage, $taken, $language);
 
             if ($persona === null) {
                 break;

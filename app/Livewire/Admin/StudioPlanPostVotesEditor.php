@@ -1295,10 +1295,10 @@ final class StudioPlanPostVotesEditor extends Component
         return is_string($language) ? $language : null;
     }
 
-    /** @return Collection<int, User> the active Personas listed to choose, matching the search */
+    /** @return Collection<int, User> the active Personas listed to choose, matching the search, those that write the post's language first */
     private function personaList(): Collection
     {
-        return app(PersonasQuery::class)->activeChoices(mb_substr(trim($this->voterSearch), 0, 100), self::PERSONA_LIST)->load('personaProfile');
+        return app(PersonasQuery::class)->activeChoices(mb_substr(trim($this->voterSearch), 0, 100), self::PERSONA_LIST, $this->planLanguage());
     }
 
     /**

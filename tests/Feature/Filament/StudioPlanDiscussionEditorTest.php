@@ -265,6 +265,19 @@ it('refuses a reply before the comment it answers, in its dialog', function () {
         ->and(StudioDiscussionNode::query()->findOrFail($saved->ids['a'])->offset_seconds)->toBe(60);
 });
 
+it('offers a new comment to a persona who writes the post\'s language first, and lists those first in its dialog, anyone still to be chosen', function () {
+    $language = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default'));
+    $this->plan->forceFill(['language' => $language])->save();
+    // Older than Anna and Boris, who write nothing: newest first alone would offer them first.
+    $writer = studioPersonaWithProfile(['languages' => [$language]], ['display_name' => 'Wanda', 'created_at' => now()->subDays(3)]);
+
+    $editor = discussionEditor($this->plan)->call('openNew')->assertSet('dialogPersona', $writer->id);
+
+    expect(array_column($editor->viewData('dialogData')['personas'], 'id'))->toBe([$writer->id, $this->boris->id, $this->anna->id]);
+
+    $editor->call('choosePersona', $this->anna->id)->assertHasNoErrors()->assertSet('dialogPersona', $this->anna->id);
+});
+
 it('chooses only an active persona in the dialog, keeping the author of a comment edited whatever its status', function (UserStatus $status) {
     $saved = savedFour($this);
     $this->anna->forceFill(['status' => $status])->save();

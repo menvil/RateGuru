@@ -18,6 +18,7 @@ use App\Enums\ImageInputSource;
 use App\Enums\MediaStatus;
 use App\Enums\MediaType;
 use App\Enums\PostImageContext;
+use App\Enums\StudioActionType;
 use App\Enums\StudioPlanApprovalProblem;
 use App\Enums\StudioPlanApprovalWarning;
 use App\Enums\StudioPlanPublicationMode;
@@ -46,6 +47,7 @@ use App\Models\RatingOption;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanImageAnalysis;
 use App\Models\StudioPlanTextGeneration;
+use App\Models\StudioPlanVote;
 use App\Models\Tag;
 use App\Models\User;
 use App\Queries\Categories\ActiveCategoriesQuery;
@@ -903,26 +905,29 @@ trait EditsStudioPlan
      */
     public function pickRandomAuthor(): void
     {
-        $ids = array_values(array_diff(
-            app(PersonasQuery::class)->activeIdsWritingFirst($this->postLanguage),
-            $this->authorUserId !== '' ? [(int) $this->authorUserId] : [],
-        ));
+        $personas = app(PersonasQuery::class);
+        $current = $this->authorUserId !== '' ? [(int) $this->authorUserId] : [];
+        $id = $personas->randomActiveId($this->postLanguage, $current) ?? $personas->randomActiveId(null, $current);
 
-        if ($ids === []) {
+        if ($id === null) {
             $this->addError('authorUserId', 'There is no other active persona to pick.');
 
             return;
         }
 
-        $this->chooseAuthor($ids[0]);
+        $this->chooseAuthor($id);
     }
 
     /**
      * Another language for the post: an author — saved or chosen and not
-     * saved yet — that does not write it gives way to an active Persona that
-     * does, drawn at random, and the page says who, so the post is its
-     * language's own from its author on. With nobody writing it the author
-     * stays. A boost has no author here: its post has its own.
+     * saved yet — that does not write it gives way to one that does, and the
+     * page says who, so the post is its language's own from its author on.
+     * The plan's saved author comes back when it writes the language, so
+     * going back to the language changes nothing; otherwise an active
+     * Persona that writes it is drawn at random, one with no vote saved on
+     * the post first, so the votes already prepared need not be made again
+     * for an author among them. With nobody writing it the author stays. A
+     * boost has no author here: its post has its own.
      */
     public function updatedPostLanguage(): void
     {
@@ -933,8 +938,12 @@ trait EditsStudioPlan
             return;
         }
 
-        $writers = $personas->activeIdsWriting($language);
-        $author = $writers !== [] ? $personas->choosable($writers[array_rand($writers)]) : null;
+        $saved = $this->saved['authorUserId'] ?? '';
+        $current = [(int) $this->authorUserId];
+        $id = is_numeric($saved) && $personas->writes((int) $saved, $language)
+            ? (int) $saved
+            : $personas->randomActiveId($language, [...$current, ...$this->postVoters()]) ?? $personas->randomActiveId($language, $current);
+        $author = $id !== null ? $personas->choosable($id) : null;
 
         if ($author === null) {
             return;
@@ -942,6 +951,29 @@ trait EditsStudioPlan
 
         $this->chooseAuthor($author->id);
         $this->toast('Author changed to @'.$author->username.', who writes '.StudioLanguage::name($language).'.', 'info');
+    }
+
+    /**
+     * The Personas with a vote saved on the plan's post or its rating
+     * questions: an author among them has its votes made again
+     * (StudioPlanPostVotesEditor::followAuthor()).
+     *
+     * @return list<int>
+     */
+    private function postVoters(): array
+    {
+        if ($this->planId === 0) {
+            return [];
+        }
+
+        return StudioPlanVote::query()
+            ->where('studio_plan_id', $this->planId)
+            ->whereIn('type', [StudioActionType::VotePost, StudioActionType::VoteRating])
+            ->distinct()
+            ->pluck('persona_user_id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->values()
+            ->all();
     }
 
     public function clearAuthor(): void
