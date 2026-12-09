@@ -300,8 +300,9 @@ the voice of the character texts a Persona was first written with:
   (tits, boobs, titties) about the people shown rather than how the photo was
   taken.
 
-A Persona made or edited since has no character texts, and is written as a
-regular with none. The model is told nothing else of a Persona: never its
+A Persona made since has no character texts, and is written as a regular with
+none; one edited since keeps the texts it was first written with — the editor
+no longer shows or changes them. The model is told nothing else of a Persona: never its
 email, username, id, password, sign-in or security setting. A Persona's profile
 travels as data, in a block nothing in it can close, and is never taken as an
 instruction. A batch of suggestions, or a discussion, written for a Persona
