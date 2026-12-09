@@ -56,14 +56,11 @@ final class StudioPostBriefs
             $descriptions[] = ['slot' => 'd'.($index + 1), 'words' => $words];
         }
 
-        $real = $this->samples->pick(StudioSampleKind::Title, $language, [], self::REAL_TITLES);
+        // A title that needs verified adults is left out by the draw itself, so the language's own others come first.
+        $real = $this->samples->pick(StudioSampleKind::Title, $language, [], self::REAL_TITLES, neutralOnly: ! $profile->adultsConfirmed);
 
         if ($real === []) {
-            $real = $this->samples->pick(StudioSampleKind::Title, null, [], self::REAL_TITLES);
-        }
-
-        if (! $profile->adultsConfirmed) {
-            $real = array_values(array_filter($real, fn (StudioSample $sample): bool => ! StudioSlotProfile::ofSample($sample)->needsVerifiedAdults()));
+            $real = $this->samples->pick(StudioSampleKind::Title, null, [], self::REAL_TITLES, neutralOnly: ! $profile->adultsConfirmed);
         }
 
         return new StudioPostBrief(

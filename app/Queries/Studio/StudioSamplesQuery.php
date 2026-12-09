@@ -12,6 +12,7 @@ use App\Models\StudioSampleImport;
 use App\Support\Database\LikePattern;
 use App\Support\StudioAi\StudioSampleLabels;
 use App\Support\StudioAi\StudioSampleLibraryCache;
+use App\Support\StudioAi\StudioSlotProfile;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -24,7 +25,8 @@ use Illuminate\Database\Eloquent\Collection;
  *
  * - pick(): samples at random, for the generation to imitate, by kind (a
  *   request for comments takes replies too), language and any of some
- *   intents — uniformly among the ids of the samples that match, or, past
+ *   intents, or only those a photo not known to show verified adults may
+ *   show — uniformly among the ids of the samples that match, or, past
  *   PICK_WHOLE_SET of them, one sample a time from random points along
  *   `random_key`; never ORDER BY RANDOM().
  * - languages() and stats(): what the library holds, per language and per
@@ -59,6 +61,10 @@ final class StudioSamplesQuery implements RawSqlPersistenceBoundary, StablePagin
      * kind — a comment's request takes replies too — in this language when
      * one is given, carrying any of these intents when some are given. An
      * intent that is not on StudioSampleLabels::INTENTS matches nothing.
+     * `$neutralOnly` leaves out, before anything is drawn, every sample only
+     * a photo of verified adults may be written on — horny or a proposal, or
+     * about her body (StudioSlotProfile::labelsNeedVerifiedAdults()) — so
+     * the draw is among the others alone, as uniform as any.
      *
      * Up to PICK_WHOLE_SET matching samples, their ids are read and $limit of
      * them drawn uniformly, every sample as likely as any other. Past that,
@@ -71,7 +77,7 @@ final class StudioSamplesQuery implements RawSqlPersistenceBoundary, StablePagin
      * @param  list<string>  $intents
      * @return list<StudioSample>
      */
-    public function pick(StudioSampleKind $kind, ?string $language, array $intents = [], int $limit = 10): array
+    public function pick(StudioSampleKind $kind, ?string $language, array $intents = [], int $limit = 10, bool $neutralOnly = false): array
     {
         $wanted = StudioSampleLabels::only('intent', $intents);
 
@@ -79,7 +85,7 @@ final class StudioSamplesQuery implements RawSqlPersistenceBoundary, StablePagin
             return [];
         }
 
-        $narrowed = fn (): Builder => $this->narrowed($kind->picked(), $language, $wanted);
+        $narrowed = fn (): Builder => $this->narrowed($kind->picked(), $language, $wanted, neutralOnly: $neutralOnly);
         $matching = $narrowed()->count();
 
         if ($matching === 0) {
@@ -346,13 +352,15 @@ final class StudioSamplesQuery implements RawSqlPersistenceBoundary, StablePagin
     /**
      * The library — or the samples removed from it — of these kinds, in a
      * language when one is given, carrying any of these intents when some
-     * are given.
+     * are given; with `$neutralOnly`, none carrying an intent or an about
+     * that needs a photo of verified adults (StudioSlotProfile's
+     * SEXUAL_INTENTS and BODY, the labels labelsNeedVerifiedAdults() reads).
      *
      * @param  list<StudioSampleKind>  $kinds
      * @param  list<string>  $intents
      * @return Builder<StudioSample>
      */
-    private function narrowed(array $kinds, ?string $language, array $intents, bool $removed = false): Builder
+    private function narrowed(array $kinds, ?string $language, array $intents, bool $removed = false, bool $neutralOnly = false): Builder
     {
         $query = $this->kept($removed)->whereIn('kind', array_map(fn (StudioSampleKind $kind): string => $kind->value, $kinds));
 
@@ -366,6 +374,16 @@ final class StudioSamplesQuery implements RawSqlPersistenceBoundary, StablePagin
                     $any->orWhereJsonContains('intents', $intent);
                 }
             });
+        }
+
+        if ($neutralOnly) {
+            foreach (StudioSlotProfile::SEXUAL_INTENTS as $intent) {
+                $query->whereJsonDoesntContain('intents', $intent);
+            }
+
+            foreach (StudioSlotProfile::BODY as $about) {
+                $query->whereJsonDoesntContain('abouts', $about);
+            }
         }
 
         return $query;

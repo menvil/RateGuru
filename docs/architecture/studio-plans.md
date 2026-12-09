@@ -1290,7 +1290,9 @@ again rewrites it in place; as many are read as it takes to find those 150.
 Never a Persona, a name or a time. For a member's post no administrator
 checked, none of the fifteen real comments is horny, a proposal or about her
 body (`StudioSlotProfile::needsVerifiedAdults()`), as none of its slots is:
-the language's are topped up from any language's that pass. The
+such comments are left out by the draw itself (`StudioSamplesQuery::pick()`,
+`neutralOnly`), so the post's language's neutral comments are drawn first
+and another language's only top them up while it has too few. The
 `recently_used_comments` are not filtered: they are a list of what not to
 repeat, never an example.
 
@@ -2518,7 +2520,9 @@ The code decides everything but the words (`StudioPostBriefs`):
   — no title slot is horny, a proposal or about her body (`breasts`, `butt`,
   `legs`, `figure` — `StudioSlotProfile::needsVerifiedAdults()`): a neutral
   built-in profile stands in for each such sample, and no such real title is
-  shown.
+  shown — left out by the draw itself (`StudioSamplesQuery::pick()`,
+  `neutralOnly`), so the real titles are the post's language's neutral ones
+  whenever it has any.
 - **What the site already says** (`StudioSiteMemoryQuery`): the titles of its
   latest hundred posts — published posts and Studio plans not all posted yet
   — told as `recently_used_titles`; a title is held against exactly those.

@@ -18,9 +18,11 @@ use App\Models\StudioAction;
 use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanDiscussionGeneration;
+use App\Models\StudioSample;
 use App\Models\User;
 use App\Support\StudioAi\StudioProjectProfile;
 use App\Support\StudioAi\StudioRandom;
+use App\Support\StudioAi\StudioThreadBriefs;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Request as HttpClientRequest;
 use Illuminate\Support\Facades\Http;
@@ -315,6 +317,27 @@ it('counts the comments of the plan a request carries from the post, as it count
 
     // The start is ten minutes after the post: twenty minutes after the start is thirty after the post.
     expect($own['seconds_after_post'])->toBe(1800);
+});
+
+it('shows an unchecked member\'s post only neutral real comments, every one of the post\'s language before any other\'s, however many horny ones the library has', function () {
+    $language = $this->boost->language;
+    $other = collect(supportedLocales())->first(fn (string $code): bool => $code !== $language);
+    StudioSample::query()->delete();
+    keptStudioSamples([
+        ...array_map(fn (int $i): array => ['text' => "Want you {$i}", 'language' => $language, 'intents' => ['horny']], range(1, 40)),
+        ...array_map(fn (int $i): array => ['text' => "Plain one {$i}", 'language' => $language, 'intents' => ['compliment'], 'abouts' => ['smile']], range(1, 5)),
+        ...array_map(fn (int $i): array => ['text' => "Other want {$i}", 'language' => $other, 'intents' => ['proposal']], range(1, 10)),
+        ...array_map(fn (int $i): array => ['text' => "Elsewhere {$i}", 'language' => $other, 'intents' => ['compliment'], 'abouts' => ['smile']], range(1, 20)),
+    ]);
+    Http::fake(['api.openai.com/*' => studioThreadResponder()]);
+
+    runStudioDiscussionJob(requestStudioDiscussion($this->admin, $this->boost, ['commentCount' => 1, 'adultsConfirmed' => false]));
+    $real = collect(studioRequestData(boostThreadRequest())['real_comments']);
+
+    // All five neutral comments of the post's language, then the other language's neutral ones to fill up: never a horny one.
+    expect($real)->toHaveCount(StudioThreadBriefs::REAL_COMMENTS)
+        ->and($real->filter(fn (string $text): bool => str_starts_with($text, 'Plain one'))->sort()->values()->all())->toBe(array_map(fn (int $i): string => "Plain one {$i}", range(1, 5)))
+        ->and($real->reject(fn (string $text): bool => str_starts_with($text, 'Plain one'))->every(fn (string $text): bool => str_starts_with($text, 'Elsewhere')))->toBeTrue();
 });
 
 it('writes a comment of a member\'s post again on the word its tree was written with, saying so', function () {

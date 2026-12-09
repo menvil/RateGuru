@@ -109,20 +109,21 @@ final class StudioThreadBriefs
     /**
      * Real comments of the library: in the post's language, then of any
      * language while it has too few — for a photo not known to show verified
-     * adults, none that is horny, a proposal or about her body.
+     * adults, none that is horny, a proposal or about her body, left out by
+     * the draw itself, so the language's own neutral comments come first.
      *
      * @return list<string>
      */
     private function realComments(string $language, bool $adults): array
     {
-        $shown = fn (StudioSample $sample): bool => $adults || ! StudioSlotProfile::ofSample($sample)->needsVerifiedAdults();
-        $samples = array_values(array_filter($this->samples->pick(StudioSampleKind::Comment, $language, [], self::REAL_COMMENTS), $shown));
+        $samples = $this->samples->pick(StudioSampleKind::Comment, $language, [], self::REAL_COMMENTS, neutralOnly: ! $adults);
 
         if (count($samples) < self::REAL_COMMENTS) {
             $taken = array_map(fn (StudioSample $sample): int => $sample->id, $samples);
 
-            foreach ($this->samples->pick(StudioSampleKind::Comment, null, [], self::REAL_COMMENTS) as $sample) {
-                if (count($samples) < self::REAL_COMMENTS && ! in_array($sample->id, $taken, true) && $shown($sample)) {
+            // As many more as were taken already: those of the language drawn again are skipped, the rest fill up.
+            foreach ($this->samples->pick(StudioSampleKind::Comment, null, [], self::REAL_COMMENTS + count($taken), neutralOnly: ! $adults) as $sample) {
+                if (count($samples) < self::REAL_COMMENTS && ! in_array($sample->id, $taken, true)) {
                     $samples[] = $sample;
                     $taken[] = $sample->id;
                 }

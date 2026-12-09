@@ -269,10 +269,13 @@ an integer, `has_emoji` as a boolean, `excluded_at` as an immutable datetime.
 
 `App\Queries\Studio\StudioSamplesQuery`:
 
-- `pick(StudioSampleKind $kind, ?string $language, array $intents = [], int $limit = 10): list<StudioSample>` — up
+- `pick(StudioSampleKind $kind, ?string $language, array $intents = [], int $limit = 10, bool $neutralOnly = false): list<StudioSample>` — up
   to `$limit` different samples of the library of that kind (a `comment` request also takes `reply`), in the
   language when one is given, carrying any of the intents when some are given (an intent not on the list matches
-  nothing). Up to `PICK_WHOLE_SET` (20,000) matching samples, their ids are read and `$limit` of them drawn
+  nothing). `$neutralOnly` leaves out, in the query itself and so before anything is drawn, every sample whose
+  `intents` hold `horny` or `proposal` or whose `abouts` hold `breasts`, `butt`, `legs` or `figure`
+  (`StudioSlotProfile::SEXUAL_INTENTS` and `BODY`, the rule of `needsVerifiedAdults()`; JSON containment as each
+  database spells it) — what a request not known to show verified adults may show. Up to `PICK_WHOLE_SET` (20,000) matching samples, their ids are read and `$limit` of them drawn
   uniformly (a partial Fisher–Yates shuffle): every sample is as likely as any other, and any group of them may come
   back together. Past that, each sample is the first at or after a fresh random point on `random_key` (`where
   random_key >= ? order by random_key, id limit 1`, wrapping around), drawn again for one picked already, at most
