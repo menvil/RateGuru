@@ -8,6 +8,7 @@ use App\Exceptions\Studio\CannotManageStudioSamplesException;
 use App\Models\StudioSample;
 use App\Models\User;
 use App\Support\Observability\DomainLogger;
+use App\Support\StudioAi\StudioSampleLibraryCache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -51,6 +52,7 @@ final class RestoreStudioSampleAction
         });
 
         if ($restored) {
+            StudioSampleLibraryCache::forget();
             $this->logger->info('studio.sample.restored', ['sample_id' => $sampleId, 'admin_id' => $admin->getKey()]);
         }
 

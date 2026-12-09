@@ -10,9 +10,12 @@ return new class extends Migration
     /** Where the English Personas of the Tits Guru set are kept: their habits are taken from it. */
     private const ENGLISH_SET = 'studio/personas/tits-guru/en.json';
 
-    /** Each habit's column, the key the set file gives it under, and the values it may hold. */
+    /**
+     * Each new habit's column, the key the set file gives it under, and the
+     * values it may hold. How often a Persona uses emoji was there before and
+     * may have been edited since: it is left as it is.
+     */
     private const HABITS = [
-        'emoji_frequency' => ['emojiFrequency', ['none', 'occasional', 'frequent']],
         'casing' => ['casing', ['normal', 'lower', 'caps']],
         'typos' => ['typos', ['none', 'some', 'many']],
         'temperament' => ['temperament', ['reserved', 'mixed', 'horny']],
@@ -59,9 +62,11 @@ return new class extends Migration
 
     /**
      * Every Persona there is writes in English, as every one so far was
-     * written; the ones the English set describes get its habits too, so the
-     * set imported again finds them unchanged. Nothing else of any account
-     * changes — no id, name, username, avatar, bio or history.
+     * written; the ones the English set describes get its new habits too —
+     * favourite emoji, casing, typos, temperament and activity — so the set
+     * imported again finds them unchanged. Nothing else of any account
+     * changes — no id, name, username, avatar, bio, emoji frequency or
+     * history.
      */
     private function describeExistingPersonas(): void
     {
@@ -80,11 +85,15 @@ return new class extends Migration
             return;
         }
 
-        $ids = DB::table('users')->whereIn('username', array_keys($entries))->pluck('id', 'username');
+        // Persona accounts only; and a username an engine matched without
+        // regard to case is no entry of the file's.
+        $ids = DB::table('users')->where('role', 'persona')->whereIn('username', array_keys($entries))->pluck('id', 'username');
 
         foreach ($ids as $username => $id) {
-            if ($entries[$username] !== []) {
-                DB::table('persona_profiles')->where('user_id', $id)->update($entries[$username]);
+            $habits = $entries[$username] ?? [];
+
+            if ($habits !== []) {
+                DB::table('persona_profiles')->where('user_id', $id)->update($habits);
             }
         }
     }

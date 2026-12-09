@@ -118,7 +118,10 @@ return [
     // administrator's review before anything is kept
     // (docs/architecture/studio-sample-library.md). A file is cut into pieces,
     // and each piece is one request made by a queued job of its own
-    // (ReadStudioSampleImportPieceJob), never retried by itself.
+    // (ReadStudioSampleImportPieceJob), one after another — the next queued
+    // only once one is read, so other work on the queue goes on between them —
+    // and never retried by itself; a piece too dense to read whole is read
+    // in halves instead.
     //
     // The key, the model, the base URL and whether it is on at all are photo
     // analysis's above: one Content Studio integration, switched on and off
@@ -130,22 +133,26 @@ return [
         'timeout' => 70,
 
         // Some two hundred samples with their labels and the JSON around
-        // them; a piece that would need more comes back incomplete, and its
-        // import fails as such.
+        // them, at 60 to 75 tokens a sample; a piece that would need more
+        // comes back incomplete, and is read in halves.
         'max_output_tokens' => 16000,
 
-        // The most of a file one request carries, in bytes: a JSON list is
-        // cut between its items, anything else between its lines.
+        // The most of a file one request carries, in bytes, by how much
+        // writing its format holds: a JSON file — mostly keys and metadata —
+        // cut between its list's items or its lines; text, CSV, Markdown,
+        // pasted text and HTML — nearly all writing, so far less of it fits
+        // what one answer can hold in time — between their lines.
         'piece_bytes' => 120000,
+        'text_piece_bytes' => 12000,
 
         // The largest file taken, in bytes; a larger one, or an empty one, is
         // refused by the drop zone and stores nothing.
         'max_file_bytes' => 4 * 1024 * 1024,
 
         // An import still waiting or reading this long after it was asked
-        // for, or after its last piece was read, is taken as lost — its worker
-        // died, or no worker took it — and may be discarded. Well past a
-        // piece's own timeout.
+        // for, or after its last part was read, is shown as stalled — its
+        // worker died, or its next part waits behind a long queue. Well past
+        // a part's own timeout. Any import not yet saved may be discarded.
         'stale_after_seconds' => 300,
     ],
 

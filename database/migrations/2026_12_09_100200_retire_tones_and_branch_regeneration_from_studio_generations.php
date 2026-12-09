@@ -23,6 +23,13 @@ return new class extends Migration
         DB::table('studio_plan_discussion_generations')->where('mode', 'regenerate_branch')->delete();
     }
 
+    /**
+     * The tone column comes back, at the default it had, so the code before
+     * this one runs again. The branch generations do not: deleting them is
+     * deliberately irreversible — `regenerate_branch` is not a mode the
+     * application can read any more, and the history was a record of
+     * requests, never part of a plan — so a rollback leaves them gone.
+     */
     public function down(): void
     {
         Schema::table('studio_plan_text_generations', function (Blueprint $table) {

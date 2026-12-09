@@ -17,6 +17,7 @@ use App\Models\StudioPlanTextGeneration;
 use App\Models\User;
 use App\Queries\Studio\StudioPlanThreadQuery;
 use App\Support\StudioAi\StudioLanguage;
+use App\Support\StudioAi\StudioPostBriefs;
 use App\Support\StudioAi\StudioPostTextContext;
 use App\Support\StudioAi\StudioPostWriter;
 use App\Support\StudioAi\StudioThreadWriter;
@@ -334,7 +335,9 @@ final class StudioPlanTextSuggestionsCard extends Component
             'phase' => $phase,
             'error' => $phase === 'failed' ? ($analysis->error_code ?? StudioImageAnalysisError::UnexpectedFailure)->message() : null,
             'configured' => $configured,
-            'titleCount' => self::titleOptions(),
+            // As many placeholders as the request writes options.
+            'titleCount' => StudioPostBriefs::titleOptions(),
+            'descriptionCount' => StudioPostBriefs::descriptionOptions(),
             'draft' => $plan?->isDraft() === true,
             'media' => $media,
             'writing' => $writing,
@@ -397,13 +400,6 @@ final class StudioPlanTextSuggestionsCard extends Component
     private function configured(): bool
     {
         return app(StudioPostWriter::class)->isConfigured() && app(StudioThreadWriter::class)->isConfigured();
-    }
-
-    private static function titleOptions(): int
-    {
-        $count = config('content_studio.post_generation.title_options');
-
-        return is_int($count) && $count > 0 ? $count : 10;
     }
 
     /**

@@ -13,10 +13,17 @@ use App\Models\StudioSample;
  * a title's casing and trailing emoticon, and which examples to leave out.
  *
  * Made from a kept sample of the library, or from the built-in profiles
- * (StudioBuiltInProfiles) while the library has none.
+ * (StudioBuiltInProfiles) for what the library does not supply: the titles it
+ * lacks, or the comments when it has none.
  */
 final readonly class StudioSlotProfile
 {
+    /** What a text does that talks about the person shown sexually. */
+    public const SEXUAL_INTENTS = ['horny', 'proposal'];
+
+    /** The parts of her body a text may be about. */
+    public const BODY = ['breasts', 'butt', 'legs', 'figure'];
+
     /**
      * @param  list<string>  $intents
      * @param  list<string>  $abouts
@@ -56,9 +63,55 @@ final readonly class StudioSlotProfile
         return new self($kind, $profile['intent'], $profile['about'], $profile['form'], $profile['tone'], $profile['words']);
     }
 
+    /**
+     * The profile as a comment on the post: a reply's labels of answering
+     * another commenter dropped, so a reply drawn before there is anything
+     * to answer reads as what it is then.
+     */
+    public function onThePost(): self
+    {
+        if ($this->kind !== StudioSampleKind::Reply) {
+            return $this;
+        }
+
+        return new self(
+            StudioSampleKind::Comment,
+            array_values(array_diff($this->intents, ['reply_to_other'])),
+            array_values(array_diff($this->abouts, ['other_commenter'])),
+            $this->forms,
+            $this->tones,
+            $this->words,
+            $this->text,
+        );
+    }
+
     public function has(string $intent): bool
     {
         return in_array($intent, $this->intents, true);
+    }
+
+    /**
+     * Whether a text is written on this profile only once an administrator
+     * has confirmed that everyone in the photos is a verified adult
+     * (StudioVerifiedAdults): one that is horny or a proposal, or about her
+     * body. Until then a neutral built-in profile stands in for it
+     * (StudioBuiltInProfiles::neutral()).
+     */
+    public function needsVerifiedAdults(): bool
+    {
+        return self::labelsNeedVerifiedAdults($this->intents, $this->abouts);
+    }
+
+    /**
+     * The same, of a slot's labels as a generation keeps them.
+     *
+     * @param  list<string>  $intents
+     * @param  list<string>  $abouts
+     */
+    public static function labelsNeedVerifiedAdults(array $intents, array $abouts): bool
+    {
+        return array_intersect($intents, self::SEXUAL_INTENTS) !== []
+            || array_intersect($abouts, self::BODY) !== [];
     }
 
     /** Whether what it is about is the person shown: her body, face, hair, clothes, pose or gaze. */

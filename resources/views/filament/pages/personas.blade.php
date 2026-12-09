@@ -40,7 +40,7 @@
     </section>
 
     <div class="rg-admin-screen__body">
-        <x-admin.ui.tabs label="Users by status" active="personas" :items="$tabs" />
+        <x-admin.ui.tabs label="Users area" active="personas" :items="$tabs" />
 
         <div class="rg-admin-table">
             <div class="rg-admin-toolbar">

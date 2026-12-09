@@ -8,6 +8,7 @@ use App\Exceptions\Studio\CannotManageStudioSamplesException;
 use App\Models\StudioSample;
 use App\Models\User;
 use App\Support\Observability\DomainLogger;
+use App\Support\StudioAi\StudioSampleLibraryCache;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -54,6 +55,7 @@ final class ExcludeStudioSampleAction
         });
 
         if ($removed) {
+            StudioSampleLibraryCache::forget();
             $this->logger->info('studio.sample.excluded', ['sample_id' => $sampleId, 'admin_id' => $admin->getKey()]);
         }
 

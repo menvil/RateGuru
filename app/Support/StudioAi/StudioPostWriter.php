@@ -14,7 +14,9 @@ interface StudioPostWriter
     public function isConfigured(): bool;
 
     /**
+     * @param  float|null  $timeout  seconds the request may take, when less than configured; never below one second
+     *
      * @throws StudioImageAnalysisFailedException when nothing usable came back, with the reason and, once a request was made, the call's metadata
      */
-    public function write(StudioPostBrief $brief): StudioPostDraft;
+    public function write(StudioPostBrief $brief, ?float $timeout = null): StudioPostDraft;
 }

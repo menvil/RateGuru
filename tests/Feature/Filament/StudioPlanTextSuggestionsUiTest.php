@@ -133,8 +133,8 @@ it('offers no tone and no author\'s voice: the post is written from its media al
         ->assertSee('the post from its media in Russian, the post’s language');
 });
 
-it('writes the options again on Write again — the analysis with them, no thread — polling while it waits and runs, the draft untouched', function () {
-    [$plan] = writtenStudioPlan(['title' => 'Saved title']);
+it('writes the options again on Write again — the analysis with them, no thread — polling while it runs, the options before still usable, the draft untouched', function () {
+    [$plan, $batch] = writtenStudioPlan(['title' => 'Saved title']);
     $attempt = $plan->imageAnalysis()->first()->attempt_id;
 
     $card = suggestionsCard($plan)
@@ -142,9 +142,11 @@ it('writes the options again on Write again — the analysis with them, no threa
         ->call('generate')
         ->assertNotDispatched('rg-admin-toast')
         ->assertSet('awaiting', null)
-        ->assertSee('Waiting for the post’s texts…')
-        ->assertDontSee('Beach zoomies, level expert')
-        ->assertSeeHtml('wire:poll.3s="check"');
+        ->assertSee('Set 1 · English · new options on their way')
+        ->assertSee('Beach zoomies, level expert')
+        ->assertSeeHtml('wire:poll.3s="check"')
+        ->call('useTitle', $batch->id, 0)
+        ->assertDispatched('use-studio-suggestion', field: 'title', text: 'Beach zoomies, level expert');
 
     $analysis = $plan->imageAnalysis()->first();
 
@@ -154,7 +156,7 @@ it('writes the options again on Write again — the analysis with them, no threa
     Http::assertNothingSent();
 
     $analysis->forceFill(['status' => StudioImageAnalysisStatus::Running, 'started_at' => now()])->save();
-    $card->call('$refresh')->assertSee('Writing the post’s texts…');
+    $card->call('$refresh')->assertSee('Set 1 · English · new options on their way');
 
     // The options alone: once they are written, nothing goes on to the thread.
     $analysis->forceFill(['status' => StudioImageAnalysisStatus::Completed, 'finished_at' => now()])->save();
@@ -343,19 +345,46 @@ it('puts the batch a new request writes in place of the one before, which stays 
     expect(StudioPlanTextGeneration::query()->where('status', 'completed')->count())->toBe(2);
 });
 
-it('says why the request failed in place of the lists, and offers Try again', function () {
-    [$plan] = writtenStudioPlan();
+it('says why a request failed above the options before, which stay usable, and offers Try again', function () {
+    [$plan, $batch] = writtenStudioPlan();
     StudioPlanImageAnalysis::query()->update(['status' => StudioImageAnalysisStatus::Failed->value, 'error_code' => StudioImageAnalysisError::RateLimited->value]);
 
     $card = suggestionsCard($plan)
+        ->assertSee('New options weren’t written: OpenAI is limiting requests right now. Try again in a few minutes. The options beside it are still the media’s.')
+        ->assertSee('Try again')
+        ->assertSee('Beach zoomies, level expert')
+        ->assertDontSeeHtml('wire:poll')
+        ->call('useTitle', $batch->id, 0)
+        ->assertDispatched('use-studio-suggestion', field: 'title', text: 'Beach zoomies, level expert');
+
+    $card->call('generate')->assertSee('Set 1 · English · new options on their way');
+    Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 1);
+});
+
+it('says why the first request failed in place of the lists, and offers Try again', function () {
+    $plan = StudioPlan::factory()->withImage()->create();
+    StudioPlanImageAnalysis::factory()->forPlan($plan)->failed(StudioImageAnalysisError::RateLimited)->create();
+
+    suggestionsCard($plan)
         ->assertSee('Generation failed')
         ->assertSee('OpenAI is limiting requests right now. Try again in a few minutes.')
         ->assertSee('The final title and description are unchanged.')
         ->assertSee('Try again')
-        ->assertDontSeeHtml('wire:poll');
+        ->assertDontSeeHtml('wire:poll')
+        ->call('generate')
+        ->assertSee('Waiting for the post’s texts…');
+});
 
-    $card->call('generate')->assertSee('Waiting for the post’s texts…');
-    Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 1);
+it('waits over as many placeholders as the request writes titles and descriptions', function () {
+    config(['content_studio.post_generation.title_options' => 4, 'content_studio.post_generation.description_options' => 2]);
+    $plan = StudioPlan::factory()->withImage()->create();
+    StudioPlanImageAnalysis::factory()->forPlan($plan)->running()->create();
+
+    $html = suggestionsCard($plan)->assertSee('Writing the post’s texts…')->html();
+    $placeholders = fn (string $kind): int => preg_match('~data-suggestion-list="'.$kind.'".*?</section>~s', $html, $section) === 1 ? substr_count($section[0], 'rg-admin-skeleton--box') : -1;
+
+    expect($placeholders('titles'))->toBe(4)
+        ->and($placeholders('descriptions'))->toBe(2);
 });
 
 it('offers No description alone when a request wrote none: most posts have none', function () {

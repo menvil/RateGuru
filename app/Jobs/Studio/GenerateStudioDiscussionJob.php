@@ -20,9 +20,9 @@ use Throwable;
 
 /**
  * Writes one thread generation's comments through StudioThreadComposer: one
- * request to OpenAI for the words of every slot, and — only for the slots
- * the code's checks turned down, and only while this job has time left for
- * it — one more.
+ * request to OpenAI for the words of every slot but those of emoji alone,
+ * and — only for the slots the code's checks turned down, and only while
+ * this job has time left for it — one more.
  *
  * It carries only the generation's id and attempt id — no Persona, no
  * analysis, no discussion and no key — and its timings nest as the post's
@@ -54,6 +54,12 @@ final class GenerateStudioDiscussionJob implements ShouldQueue
     public int $timeout = 80;
 
     public bool $failOnTimeout = true;
+
+    /** Seconds of the job's own time kept back for keeping what comes back. */
+    public const MARGIN_SECONDS = 5;
+
+    /** The least time the first request is sent with: less, and it is not paid for at all. */
+    public const LEAST_SECONDS_FOR_THE_REQUEST = 15;
 
     public function __construct(
         public readonly int $generationId,
@@ -101,10 +107,18 @@ final class GenerateStudioDiscussionJob implements ShouldQueue
             return;
         }
 
+        $brief = $briefs->for($prompt, (int) $plan->id);
+        // What is left of this job's own time once the brief is made, a few seconds kept back for keeping the result.
+        $secondsLeft = $this->timeout - self::MARGIN_SECONDS - (hrtime(true) - $started) / 1e9;
+
+        if ($secondsLeft < self::LEAST_SECONDS_FOR_THE_REQUEST) {
+            $fail->handle($this->generationId, $this->attemptId, StudioDiscussionGenerationError::UnexpectedFailure);
+
+            return;
+        }
+
         try {
-            // What is left of this job's own time, a few seconds kept back for keeping the result.
-            $secondsLeft = $this->timeout - 5 - (hrtime(true) - $started) / 1e9;
-            $result = $composer->compose($prompt, $briefs->for($prompt, (int) $plan->id), $secondsLeft);
+            $result = $composer->compose($prompt, $brief, $secondsLeft);
         } catch (StudioDiscussionGenerationFailedException $exception) {
             $fail->handle($this->generationId, $this->attemptId, $exception->error, $exception->call);
 

@@ -10,8 +10,10 @@
     the options alone, a paid request — and its descriptions in another, No
     description first: what a post has until one is chosen. A batch written in
     another language than the post's says so. A new batch takes the place of
-    the one before — while the request is on its way both lists wait for it,
-    and a failure is said in their place. Choosing a title or a description
+    the one before; while the request is on its way, or after it failed, the
+    batch before stays usable and the failure is said beside it — with no
+    batch yet, both lists wait for the first, and a failure is said in their
+    place. Choosing a title or a description
     puts it in the draft's final field, unsaved, marked here as in use;
     nothing is saved by itself. Read again every few seconds while the request
     or the thread is on its way — on whichever step the editor is — and not at
@@ -27,15 +29,15 @@
     $failed = $phase === 'failed' || $phase === 'stale';
     $lists = match (true) {
         $state !== 'ready' => 'empty',
+        $batch !== null => 'ready',
         $busy => 'loading',
         $failed => 'failed',
-        $batch !== null => 'ready',
         default => 'empty',
     };
     $meta = match ($lists) {
         'loading' => $phase === 'queued' ? 'Waiting for the post’s texts…' : 'Writing the post’s texts…',
         'failed' => 'Generation failed',
-        'ready' => "Set {$batch['set']}".($batch['languageName'] !== null ? ' · '.$batch['languageName'] : ''),
+        'ready' => "Set {$batch['set']}".($batch['languageName'] !== null ? ' · '.$batch['languageName'] : '').($busy ? ' · new options on their way' : ''),
         default => 'Nothing generated yet',
     };
     $mediaReady = $media === 'ready';
@@ -79,6 +81,9 @@
                         <x-admin.ui.inline-notice tone="warning" role="status">The video couldn’t be processed, so there is nothing to write from. Replace it with another file or link.</x-admin.ui.inline-notice>
                     @elseif ($writing)
                         <x-admin.ui.inline-notice tone="info" icon="clock" role="status">Writing the post from its media: the analysis, the titles and the descriptions.</x-admin.ui.inline-notice>
+                    @elseif ($failed && $batch !== null)
+                        {{-- The batch before stays usable beside it. --}}
+                        <x-admin.ui.inline-notice tone="warning" role="status">New options weren’t written: {{ $phase === 'stale' ? 'the texts did not arrive.' : $error }} The options beside it are still the media’s.</x-admin.ui.inline-notice>
                     @elseif ($phase === 'stale')
                         <x-admin.ui.inline-notice tone="warning" role="status">The post’s request did not finish. Try again.</x-admin.ui.inline-notice>
                     @elseif ($phase === 'failed')
@@ -157,7 +162,7 @@
 
             @if ($lists === 'loading')
                 <div class="rg-admin-studio__suggestion-waiting" role="status" aria-label="{{ $meta }}">
-                    @foreach (range(1, $kind === 'titles' ? $titleCount : 3) as $placeholder)
+                    @foreach ($kind === 'titles' ? range(1, $titleCount) : ($descriptionCount > 0 ? range(1, $descriptionCount) : []) as $placeholder)
                         <x-admin.ui.skeleton shape="box" tone="soft" :height="$placeholderHeight" />
                     @endforeach
                 </div>

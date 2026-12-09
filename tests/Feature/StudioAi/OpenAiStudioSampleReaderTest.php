@@ -83,6 +83,25 @@ it('sends one stateless Responses request with the piece, the instructions and a
     });
 });
 
+it('says when it sends a section of a piece', function (int $total, string $about) {
+    Http::fake(['api.openai.com/*' => Http::response(studioSamplesBody([]))]);
+
+    app(StudioSampleReader::class)->read(new StudioSamplePiece('notes.txt', 'text/plain', 1, $total, 'text', '1.0.1'));
+
+    Http::assertSent(fn (HttpClientRequest $request): bool => $request->data()['input'][0]['content'][0]['text'] === $about);
+})->with([
+    'of several pieces' => [3, 'Extract the writing samples from this file (text/plain, a section of part 2 of 3), named "notes.txt". Its content follows.'],
+    'of the only one' => [1, 'Extract the writing samples from this file (text/plain, a section of it), named "notes.txt". Its content follows.'],
+]);
+
+it('takes NUL out of a sample’s text, keeping none that is only NUL', function () {
+    Http::fake(['api.openai.com/*' => Http::response(studioSamplesBody([answeredSample("nice\u{0000} one"), answeredSample("\u{0000}")]))]);
+
+    $result = app(StudioSampleReader::class)->read(textSamplePiece());
+
+    expect(array_map(fn ($sample): string => $sample->text, $result->samples))->toBe(['nice one']);
+});
+
 it('sends a screenshot inline as a data URL, never a link', function () {
     Http::fake(['api.openai.com/*' => Http::response(studioSamplesBody([]))]);
     $bytes = jpegMarkerBytes(20, 10);
@@ -203,7 +222,8 @@ it('refuses an answer that is not a completed list of samples, keeping the token
     expect($failure->error)->toBe($error)
         ->and($failure->call?->totalTokens)->toBe(150);
 })->with([
-    'incomplete' => [fn (): array => studioSamplesBody([], ['status' => 'incomplete']), StudioSampleImportError::InvalidProviderResponse],
+    'cut short' => [fn (): array => studioSamplesBody([], ['status' => 'incomplete']), StudioSampleImportError::ProviderIncomplete],
+    'failed' => [fn (): array => studioSamplesBody([], ['status' => 'failed']), StudioSampleImportError::InvalidProviderResponse],
     'not JSON' => [fn (): array => openAiResponseBody('Here you go: samples'), StudioSampleImportError::InvalidProviderResponse],
     'no list' => [fn (): array => openAiResponseBody('{"samples": "none"}'), StudioSampleImportError::InvalidProviderResponse],
     'refused' => [fn (): array => array_replace(studioSamplesBody([]), ['output' => [['type' => 'message', 'content' => [['type' => 'refusal', 'refusal' => 'No.']]]]]), StudioSampleImportError::ProviderRefused],

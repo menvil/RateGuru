@@ -83,7 +83,7 @@ it('lets the database itself refuse a level outside the closed sets', function (
     ]))->toThrow(QueryException::class);
 })->with([
     'an emoji frequency' => ['emoji_frequency', 'constant'],
-    'a casing' => ['casing', 'Lower'],
+    'a casing' => ['casing', 'whisper'],
     'typos' => ['typos', 'few'],
     'a temperament' => ['temperament', 'shy'],
     'an activity' => ['activity', 'daily'],
@@ -107,11 +107,13 @@ it('serializes none of its instructions with the account', function () {
         'languages' => ['zh'],
         'favourite_emoji' => ['🦘'],
         'temperament' => PersonaTemperament::Horny,
+        'activity' => PersonaActivity::Regular,
     ])->user->load('personaProfile');
 
     $json = $persona->toJson().json_encode($persona->personaProfile->toArray());
 
-    foreach (['languages', 'zh', 'favourite_emoji', '\\ud83e\\udd98', 'horny', 'casing', 'typos', 'temperament', 'emoji_frequency', 'created_by_user_id'] as $internal) {
+    // `activity` as a key of its own: the account's rating_activity_visibility has the word in it.
+    foreach (['languages', 'zh', 'favourite_emoji', '\\ud83e\\udd98', 'horny', 'casing', 'typos', 'temperament', '"activity"', '"regular"', 'emoji_frequency', 'created_by_user_id'] as $internal) {
         expect($json)->not->toContain($internal);
     }
 });

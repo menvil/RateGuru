@@ -14,7 +14,9 @@ use App\Enums\StudioDiscussionGenerationError;
  * The instructions are the agreed text (INSTRUCTIONS) with the site's name
  * and its profile (StudioProjectProfile) filled in, the site's register said
  * only once an administrator has confirmed that everyone in the photos is a
- * verified adult. There is no list of words and no number of words in them:
+ * verified adult; until then they say plainly that nothing about the person
+ * shown is sexual, and the slots are neutral too (StudioThreadPlanner).
+ * There is no list of words and no number of words in them:
  * a comment's length is its slot's. The model is never told of a Persona or
  * a time; who writes what, when, and how it is typed are the code's
  * (StudioThreadPlanner, StudioTypingHabits).
@@ -42,7 +44,7 @@ final class OpenAiStudioThreadWriter implements StudioThreadWriter
         - Clean text only: no emoji and no hashtags — emoji, casing and typos are added afterwards.
 
         Always:
-        - Never sexualise a minor, or anyone the photo or the data suggests may be one.
+        {nothing_sexual}- Never sexualise a minor, or anyone the photo or the data suggests may be one.
         - Nothing about force or lack of consent.
         TEXT;
 
@@ -54,10 +56,10 @@ final class OpenAiStudioThreadWriter implements StudioThreadWriter
             && $this->model() !== null
             && $this->seconds('connect_timeout') !== null
             && $this->seconds('timeout') !== null
-            && $this->positive('max_output_tokens') !== null
-            && $this->positive('max_nodes') !== null;
+            && $this->positive('max_output_tokens') !== null;
     }
 
+    /** The most comments a thread has: the setting, or forty without one. */
     public function maxNodes(): int
     {
         return $this->positive('max_nodes') ?? 40;
@@ -124,6 +126,7 @@ final class OpenAiStudioThreadWriter implements StudioThreadWriter
             '{site}' => $profile->site,
             '{project_profile}' => $profile->text,
             '{register}' => $profile->adultsConfirmed ? '- '.StudioProjectProfile::REGISTER."\n" : '',
+            '{nothing_sexual}' => $profile->adultsConfirmed ? '' : '- '.StudioProjectProfile::NOTHING_SEXUAL."\n",
         ]);
     }
 

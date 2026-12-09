@@ -1,18 +1,23 @@
 <?php
 
+use App\Actions\Studio\ExcludeStudioSampleAction;
+use App\Actions\Studio\RestoreStudioSampleAction;
 use App\Enums\StudioSampleKind;
 use App\Models\StudioSample;
 use App\Models\StudioSampleImport;
+use App\Models\User;
 use App\Queries\Studio\StudioSamplesQuery;
 use App\Support\StudioAi\StudioSampleLabels;
+use App\Support\StudioAi\StudioSampleLibraryCache;
 use Illuminate\Support\Facades\DB;
 
 /**
  * The sample library as the generation and its page read it: samples picked
  * at random by kind, language and intent from the kept ones not removed —
- * along `random_key`, wrapping around, never ORDER BY RANDOM() — what the
- * library holds per language and per kind, and the page's list, searched,
- * narrowed and paged by a unique order.
+ * each as likely as any other, never by ORDER BY RANDOM() — what the library
+ * holds per language and per kind, the page's statistics kept until the
+ * library changes, and the page's list, searched, narrowed and paged by a
+ * unique order.
  */
 function sampleLibraryQuery(): StudioSamplesQuery
 {
@@ -52,36 +57,66 @@ it('narrows a pick by language and by any of the intents asked for', function ()
         ->and(sampleLibraryQuery()->pick(StudioSampleKind::Comment, null, [], 0))->toBe([]);
 });
 
-it('walks from where it starts along the random key, wrapping around, never twice the same sample', function () {
-    $samples = collect([0.1, 0.3, 0.5, 0.7, 0.9])->map(fn (float $key): StudioSample => StudioSample::factory()->create(['random_key' => $key]));
-
-    expect(pickedSampleIds(sampleLibraryQuery()->pick(StudioSampleKind::Comment, null, [], 3, 0.4)))->toBe($samples->slice(2, 3)->pluck('id')->values()->all())
-        ->and(pickedSampleIds(sampleLibraryQuery()->pick(StudioSampleKind::Comment, null, [], 3, 0.8)))->toBe([$samples[4]->id, $samples[0]->id, $samples[1]->id])
-        ->and(pickedSampleIds(sampleLibraryQuery()->pick(StudioSampleKind::Comment, null, [], 10, 0.6)))->toBe([$samples[3]->id, $samples[4]->id, $samples[0]->id, $samples[1]->id, $samples[2]->id]);
-});
-
-it('picks at random within the bounds asked for, each sample as likely to come first, and never by ORDER BY RANDOM()', function () {
-    $samples = collect([0.1, 0.3, 0.5, 0.7, 0.9])->map(fn (float $key): StudioSample => StudioSample::factory()->create(['random_key' => $key]));
+it('draws every matching sample as likely as any other, however its random key falls', function () {
+    // Keys bunched at one end: a walk from a random point would start at the first nineteen times in twenty.
+    $samples = collect([0.01, 0.02, 0.03, 0.04, 0.05])->map(fn (float $key): StudioSample => StudioSample::factory()->create(['random_key' => $key]));
     StudioSample::factory()->kind(StudioSampleKind::Title)->create();
-    $first = [];
+    $drawn = array_fill_keys($samples->pluck('id')->all(), 0);
 
     DB::enableQueryLog();
 
-    for ($draw = 0; $draw < 200; $draw++) {
-        $picked = sampleLibraryQuery()->pick(StudioSampleKind::Comment, null, [], 3);
-
-        expect($picked)->toHaveCount(3)
-            ->and(array_unique(pickedSampleIds($picked)))->toHaveCount(3)
-            ->and(array_diff(pickedSampleIds($picked), $samples->pluck('id')->all()))->toBe([]);
-
-        $first[$picked[0]->id] = true;
+    for ($draw = 0; $draw < 500; $draw++) {
+        $picked = sampleLibraryQuery()->pick(StudioSampleKind::Comment, null, [], 1);
+        $drawn[$picked[0]->id]++;
     }
 
-    expect(array_keys($first))->toEqualCanonicalizing($samples->pluck('id')->all());
+    // 100 expected each; 60 and 140 are more than four standard deviations away.
+    foreach ($drawn as $id => $times) {
+        expect($times)->toBeGreaterThan(60, "sample {$id} was drawn {$times} times")->toBeLessThan(140);
+    }
 
     foreach (DB::getQueryLog() as $logged) {
         expect(strtolower($logged['query']))->not->toContain('random(')->not->toContain('rand(');
     }
+});
+
+it('picks different samples, as many as asked for or as there are, in no fixed groups', function () {
+    $ids = StudioSample::factory()->count(6)->create()->pluck('id')->all();
+    $groups = [];
+
+    for ($draw = 0; $draw < 100; $draw++) {
+        $picked = pickedSampleIds(sampleLibraryQuery()->pick(StudioSampleKind::Comment, null, [], 3));
+
+        expect($picked)->toHaveCount(3)
+            ->and(array_unique($picked))->toHaveCount(3)
+            ->and(array_diff($picked, $ids))->toBe([]);
+
+        sort($picked);
+        $groups[implode(',', $picked)] = true;
+    }
+
+    expect(pickedSampleIds(sampleLibraryQuery()->pick(StudioSampleKind::Comment, null, [], 10)))->toEqualCanonicalizing($ids)
+        // Twenty threes can be drawn from six; a walk along the key gives only six.
+        ->and(count($groups))->toBeGreaterThan(6);
+});
+
+it('picks one sample a time from random points once more samples match than it reads the ids of', function () {
+    $ids = StudioSample::factory()->count(8)->create()->pluck('id')->all();
+    StudioSample::factory()->kind(StudioSampleKind::Title)->create();
+    $query = new StudioSamplesQuery(pickWholeSet: 3);
+    $first = [];
+
+    for ($draw = 0; $draw < 100; $draw++) {
+        $picked = pickedSampleIds($query->pick(StudioSampleKind::Comment, null, [], 3));
+
+        expect(count($picked))->toBeGreaterThanOrEqual(1)->toBeLessThanOrEqual(3)
+            ->and(array_unique($picked))->toHaveCount(count($picked))
+            ->and(array_diff($picked, $ids))->toBe([]);
+
+        $first[$picked[0]] = true;
+    }
+
+    expect(count($first))->toBeGreaterThan(1);
 });
 
 it('gives every sample written a random key in [0, 1)', function () {
@@ -135,6 +170,30 @@ it('says a kind with no samples has none, with no words to tell', function () {
         ->and($stats['emoji_share'])->toBe(0.0)
         ->and($stats['shares']['tone']['dry'])->toBe(0.0)
         ->and(sampleLibraryQuery()->stats(StudioSampleKind::Comment, null, ['made_up'])['total'])->toBe(0);
+});
+
+it('keeps the page’s statistics for the same filters until the library changes', function () {
+    $sample = StudioSample::factory()->create();
+    $admin = User::factory()->admin()->create();
+
+    expect(sampleLibraryQuery()->cachedStatsByKind(null)['comment']['total'])->toBe(1);
+
+    // Written behind the library's back: the figure kept for these filters stands.
+    StudioSample::factory()->create();
+    expect(sampleLibraryQuery()->cachedStatsByKind(null)['comment']['total'])->toBe(1)
+        ->and(sampleLibraryQuery()->cachedStatsByKind('en')['comment']['total'])->toBe(2);
+
+    // A change through the library is read at once.
+    app(ExcludeStudioSampleAction::class)->handle($admin, $sample->id);
+    expect(sampleLibraryQuery()->cachedStatsByKind(null)['comment']['total'])->toBe(1);
+
+    app(RestoreStudioSampleAction::class)->handle($admin, $sample->id);
+    expect(sampleLibraryQuery()->cachedStatsByKind(null)['comment']['total'])->toBe(2);
+
+    // And none is kept for longer than a minute.
+    StudioSample::factory()->create();
+    $this->travel(StudioSampleLibraryCache::SECONDS + 1)->seconds();
+    expect(sampleLibraryQuery()->cachedStatsByKind(null)['comment']['total'])->toBe(3);
 });
 
 it('counts the library, its languages and the imports waiting for review', function () {

@@ -15,6 +15,7 @@ use App\Support\StudioAi\StudioSampleFile;
 use App\Support\StudioAi\StudioSampleFileStore;
 use App\Support\StudioAi\StudioSamplePieces;
 use App\Support\StudioAi\StudioSampleReader;
+use App\Support\StudioAi\StudioSampleUnreadableException;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -22,9 +23,13 @@ use Throwable;
 
 /**
  * A file — or pasted text — is to be read into the sample library. Nothing
- * is sent from here: the file is cut into pieces (StudioSamplePieces), stored
- * on the private disk for the jobs to read, and one import is queued with one
- * ReadStudioSampleImportPieceJob per piece, dispatched after the commit.
+ * is sent from here: the file is cut into pieces (StudioSamplePieces) by its
+ * format's budget, stored on the private disk for the jobs to read, and one
+ * import is queued with the job of its first piece
+ * (ReadStudioSampleImportPieceJob), dispatched after the commit. Each part
+ * read queues the next (CompleteStudioSampleImportPieceAction), so an import
+ * has one job on the queue at a time, and whatever else the queue carries —
+ * Content Studio's actions among it — goes on between them.
  *
  * In one transaction, in the project's locking order: the administrator's
  * row — who may still manage Content Studio — then the new import. A file
@@ -32,9 +37,8 @@ use Throwable;
  * stored; a file stored for an import that was then not written is deleted
  * again.
  *
- * Each job carries the import's id, its attempt id, the piece's place and the
- * size it was cut with, so every job cuts the stored file again into the very
- * same pieces and reads its own.
+ * The import keeps the size the file was cut with, so every job cuts the
+ * stored file again into the very same pieces and reads its own part.
  */
 final class RequestStudioSampleImportAction
 {
@@ -49,7 +53,7 @@ final class RequestStudioSampleImportAction
 
     /**
      * @throws CannotManageStudioSamplesException when the administrator may not manage Content Studio
-     * @throws CannotRequestStudioSampleImportException when reading is not configured, or the file holds nothing to read
+     * @throws CannotRequestStudioSampleImportException when reading is not configured, or the file holds nothing that can be read
      */
     public function handle(User $admin, StudioSampleFile $file): StudioSampleImport
     {
@@ -61,8 +65,13 @@ final class RequestStudioSampleImportAction
             throw CannotRequestStudioSampleImportException::because(StudioSampleImportError::NotConfigured);
         }
 
-        $pieceBytes = StudioSamplePieces::pieceBytes();
-        $pieces = count(StudioSamplePieces::cut($file, $pieceBytes));
+        $pieceBytes = StudioSamplePieces::budgetFor($file);
+
+        try {
+            $pieces = count(StudioSamplePieces::cut($file, $pieceBytes));
+        } catch (StudioSampleUnreadableException) {
+            throw CannotRequestStudioSampleImportException::because(StudioSampleImportError::UnreadableFile);
+        }
 
         if ($pieces === 0) {
             throw CannotRequestStudioSampleImportException::because(StudioSampleImportError::EmptyFile);
@@ -75,7 +84,7 @@ final class RequestStudioSampleImportAction
         }
 
         try {
-            $import = DB::transaction(function () use ($admin, $file, $path, $pieces): StudioSampleImport {
+            $import = DB::transaction(function () use ($admin, $file, $path, $pieces, $pieceBytes): StudioSampleImport {
                 $this->lockAdministrator($admin);
 
                 $import = new StudioSampleImport;
@@ -88,6 +97,8 @@ final class RequestStudioSampleImportAction
                     'attempt_id' => (string) Str::uuid(),
                     'pieces_total' => $pieces,
                     'pieces_done' => 0,
+                    'piece_bytes' => $pieceBytes,
+                    'current_part' => '0',
                     'requested_at' => CarbonImmutable::now(),
                 ])->save();
 
@@ -105,21 +116,18 @@ final class RequestStudioSampleImportAction
             'source_mime' => $import->source_mime,
             'byte_size' => strlen($file->bytes),
             'pieces_total' => $pieces,
+            'piece_bytes' => $pieceBytes,
         ]);
 
-        for ($index = 0; $index < $pieces; $index++) {
-            try {
-                ReadStudioSampleImportPieceJob::dispatch($import->id, $import->attempt_id, $index, $pieceBytes)->afterCommit();
-            } catch (Throwable $exception) {
-                report($exception);
+        try {
+            ReadStudioSampleImportPieceJob::dispatch($import->id, $import->attempt_id, '0')->afterCommit();
+        } catch (Throwable $exception) {
+            report($exception);
 
-                // The queue could not take a job — or, run inline, it failed
-                // and has already said so. Either way the import ends here,
-                // and uploading the file again is the administrator's choice.
-                $this->fail->handle($import->id, $import->attempt_id, StudioSampleImportError::UnexpectedFailure);
-
-                break;
-            }
+            // The queue could not take the job — or, run inline, it failed
+            // and has already said so. Either way the import ends here, and
+            // uploading the file again is the administrator's choice.
+            $this->fail->handle($import->id, $import->attempt_id, StudioSampleImportError::UnexpectedFailure);
         }
 
         return $import->refresh();

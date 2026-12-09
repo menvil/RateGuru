@@ -21,6 +21,7 @@ use App\Models\User;
 use App\Queries\Studio\StudioSamplesQuery;
 use App\Support\StudioAi\StudioSampleFile;
 use App\Support\StudioAi\StudioSampleLabels;
+use App\Support\StudioAi\StudioSamplePieces;
 use App\Support\StudioAi\StudioSampleReader;
 use BackedEnum;
 use Carbon\CarbonImmutable;
@@ -49,7 +50,8 @@ use UnitEnum;
  * stands, reading itself again every few seconds while one is being read.
  * Review opens an import's samples in a drawer, each ticked unless the
  * library already has it; Save keeps the ticked ones, Discard drops the
- * import — both asked first. Nothing reaches the library before Save.
+ * import — and stops one still being read — both asked first. Nothing
+ * reaches the library before Save.
  *
  * The library itself: searched over the text, narrowed by kind, language and
  * intent, 25 a page; Remove from library takes a sample out, with Undo, and
@@ -219,6 +221,13 @@ final class StudioSampleLibrary extends Page
                 continue;
             }
 
+            // An upload that finished after the drawer was closed is no file to read.
+            if (! $this->adding) {
+                $upload->delete();
+
+                continue;
+            }
+
             $name = (string) $upload->getClientOriginalName();
             $problem = StudioSampleFile::precheck($name, (int) $upload->getSize());
 
@@ -267,7 +276,6 @@ final class StudioSampleLibrary extends Page
     {
         $admin = $this->admin();
         $this->resetErrorBag();
-        $this->refused = [];
 
         $uploads = array_values(array_filter($this->files, fn (mixed $file): bool => $file instanceof TemporaryUploadedFile));
         $pasted = mb_substr($this->pasted, 0, self::MOST_PASTED + 1);
@@ -291,7 +299,8 @@ final class StudioSampleLibrary extends Page
         }
 
         $queued = 0;
-        $refused = [];
+        // Files refused as they were picked stay said, beside any refused now.
+        $refused = $this->refused;
 
         try {
             foreach ($uploads as $upload) {
@@ -501,7 +510,8 @@ final class StudioSampleLibrary extends Page
         $imports = $query->imports();
         $languages = $query->languages();
         $stats = $query->headerStats();
-        $statistics = $query->statsByKind($language, $intent !== null ? [$intent] : [], $kind !== null ? [$kind] : null);
+        // A read of the whole library: kept for a minute, and read again once it changes — not on every poll.
+        $statistics = $query->cachedStatsByKind($language, $intent !== null ? [$intent] : [], $kind !== null ? [$kind] : null, (string) $this->q, $removed);
 
         return [
             'stats' => array_map(fn (int $count): string => number_format($count), $stats),
@@ -536,6 +546,10 @@ final class StudioSampleLibrary extends Page
             'statistics' => self::statistics($statistics),
             'maxFileSize' => Number::fileSize(StudioSampleFile::maxBytes()),
             'accept' => StudioSampleFile::accept(),
+            'budgets' => [
+                'json' => Number::fileSize(StudioSamplePieces::budgetForType('application/json')),
+                'text' => Number::fileSize(StudioSamplePieces::budgetForType('text/plain')),
+            ],
             'chosen' => array_values(array_map(
                 fn (TemporaryUploadedFile $file): array => ['name' => (string) $file->getClientOriginalName(), 'size' => Number::fileSize((int) $file->getSize())],
                 array_filter($this->files, fn (mixed $file): bool => $file instanceof TemporaryUploadedFile),
@@ -559,9 +573,14 @@ final class StudioSampleLibrary extends Page
         }
 
         try {
-            app(RequestStudioSampleImportAction::class)->handle($admin, $file);
+            $import = app(RequestStudioSampleImportAction::class)->handle($admin, $file);
         } catch (CannotRequestStudioSampleImportException $exception) {
             return $exception->error->message();
+        }
+
+        // Written, but the queue would not take its job: it failed at once, and is listed as such.
+        if ($import->status === StudioSampleImportStatus::Failed) {
+            return ($import->error_code ?? StudioSampleImportError::UnexpectedFailure)->message();
         }
 
         return null;
@@ -636,6 +655,7 @@ final class StudioSampleLibrary extends Page
             'name' => $import->source_name,
             'samples' => $samples,
             'ticked' => $ticked,
+            'reading' => $import->status->isInProgress(),
         ];
     }
 
@@ -656,7 +676,7 @@ final class StudioSampleLibrary extends Page
             'type' => self::typeName($import->source_mime),
             'state' => $stale ? ['label' => 'Stalled', 'tone' => 'warning', 'dot' => false] : self::state($import->status),
             'note' => match (true) {
-                $stale => 'Nothing has moved for a while: no worker is reading it. Discard it and upload the file again.',
+                $stale => 'Nothing has moved for a while: its next part waits behind a long queue, or no worker is reading it. Discard it to stop it.',
                 $import->status === StudioSampleImportStatus::Queued => 'Waiting for a worker · '.$import->pieces_total.' '.Str::plural('piece', $import->pieces_total),
                 $import->status === StudioSampleImportStatus::Reading => 'Read '.$import->pieces_done.' of '.$import->pieces_total.' '.Str::plural('piece', $import->pieces_total),
                 $import->status === StudioSampleImportStatus::Review => number_format($import->found_count).' '.Str::plural('sample', $import->found_count).' found',
@@ -668,7 +688,7 @@ final class StudioSampleLibrary extends Page
             'requested' => StudioActionPlan::at($import->requested_at),
             'by' => $by !== null && ! $by->isTombstoned() ? (string) ($by->display_name ?: ($by->name ?: $by->username)) : User::TOMBSTONE_DISPLAY_NAME,
             'canReview' => $import->status === StudioSampleImportStatus::Review,
-            'canDiscard' => $import->isDiscardable($now),
+            'canDiscard' => $import->isDiscardable(),
         ];
     }
 

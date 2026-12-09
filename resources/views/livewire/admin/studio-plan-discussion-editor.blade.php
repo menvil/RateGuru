@@ -72,7 +72,7 @@
     @endif
 
     <div class="rg-admin-studio__discussion-cards">
-        <x-admin.ui.card title="Discussion settings" :description="'Comments are written in the post’s language'.($language !== null ? ', '.$language.',' : '').' each by a persona who writes it, on the shape of a real comment from the sample library.'">
+        <x-admin.ui.card title="Discussion settings" :description="'Comments are mostly written in the post’s language'.($language !== null ? ', '.$language.',' : '').' each by a persona who writes it, on the shape of a real comment from the sample library.'">
             <div class="rg-admin-studio__discussion-fields">
                 <x-admin.ui.number-stepper
                     label="Total comments"
@@ -82,7 +82,7 @@
                     :max="$mostNodes"
                     :range="'0–'.$mostNodes"
                     unit="comments"
-                    :hint="$totalCount === 0 ? 'No discussion: the post publishes without automated comments.' : 'Some of them come as replies, as real threads have them.'"
+                    :hint="$totalCount === 0 ? 'No discussion: the post publishes without automated comments.' : ($totalCount > 1 ? 'Some of them come as replies, as real threads have them.' : null)"
                     wire:model.live.debounce.400ms="totalCount"
                 />
 
