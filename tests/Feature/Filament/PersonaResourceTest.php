@@ -174,7 +174,7 @@ it('offers the languages its personas write in as a filter, each with how many w
 it('narrows by search, status and language, kept in the address', function () {
     $this->actingAs(User::factory()->admin()->create());
     $owl = studioPersona(['username' => 'night_owl', 'name' => 'Night Owl', 'display_name' => 'Night Owl'], ['languages' => ['de', config('locales.default')]]);
-    $limited = studioPersona(['status' => UserStatus::Limited, 'name' => 'Grumpy Max', 'display_name' => 'Grumpy Max'], ['languages' => [config('locales.default')]]);
+    $limited = studioPersona(['status' => UserStatus::Limited, 'username' => 'grumpy_max', 'name' => 'Grumpy Max', 'display_name' => 'Grumpy Max'], ['languages' => [config('locales.default')]]);
 
     $page = Livewire::withQueryParams(['status' => 'limited'])->test(ListPersonas::class);
 
