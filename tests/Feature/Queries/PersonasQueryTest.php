@@ -79,10 +79,12 @@ it('searches the username and the names, literally and in any case, and the lang
 });
 
 it('does not search what Content Studio keeps besides, nor anyone who is no persona', function () {
-    listedPersona([], ['short_description' => 'Hidden one-liner', 'character' => 'Hidden character', 'topics' => 'Hidden topic', 'never_writes_about' => 'Hidden limit']);
+    listedPersona([], ['favourite_emoji' => ['🦘'], 'temperament' => 'horny']);
     User::factory()->create(['username' => 'hidden_member']);
 
-    expect(personasPage('hidden'))->toBe([]);
+    expect(personasPage('hidden'))->toBe([])
+        ->and(personasPage('horny'))->toBe([])
+        ->and(personasPage('🦘'))->toBe([]);
 });
 
 it('counts every persona and those that posted, commented or voted today, and how many write in each language', function () {

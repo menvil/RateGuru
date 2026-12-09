@@ -8,7 +8,7 @@ use App\Enums\StudioDiscussionGenerationError;
 use App\Enums\StudioDiscussionGenerationMode;
 use App\Enums\StudioDiscussionGenerationStatus;
 use App\Enums\StudioPlanStatus;
-use App\Enums\StudioPostTextTone;
+use App\Enums\StudioThreadMood;
 use App\Enums\UserStatus;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
 use App\Exceptions\Studio\CannotRequestStudioDiscussionGenerationException;
@@ -23,6 +23,8 @@ use App\Models\StudioPlanDiscussionGeneration;
 use App\Models\StudioPlanImageAnalysis;
 use App\Models\User;
 use App\Support\StudioAi\StudioDiscussionContext;
+use App\Support\StudioAi\StudioImageDescription;
+use App\Support\StudioAi\StudioRandom;
 use Carbon\CarbonImmutable;
 use Illuminate\Queue\QueueManager;
 use Illuminate\Support\Carbon;
@@ -33,15 +35,17 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Validation\ValidationException;
 
 /**
- * An administrator asks for a discussion to be written: one generation is
- * queued — its job carrying two ids and nothing else — written from what the
- * plan has now, and nothing of the plan changes. Nothing is sent from here,
- * nor twice by accident.
+ * An administrator asks for a thread to be written: the code decides it —
+ * its slots, the Persona of each, when each comes — and one generation is
+ * queued with them, its job carrying two ids and nothing else, written from
+ * what the plan has now; nothing of the plan changes. Nothing is sent from
+ * here, nor twice by accident.
  */
 beforeEach(function () {
     Queue::fake();
     Http::preventStrayRequests();
     configureStudioDiscussionGeneration();
+    app()->instance(StudioRandom::class, StudioRandom::seeded(5));
     $this->admin = User::factory()->admin()->create();
     $this->plan = discussionReadyStudioPlan(['created_by_user_id' => $this->admin->id]);
     [$this->anna, $this->boris] = [studioPersonaWithProfile(), studioPersonaWithProfile()];
@@ -63,29 +67,37 @@ function discussionRequestRefusal(Closure $request): Throwable
     throw new RuntimeException('The request was not refused.');
 }
 
-it('queues one whole discussion by the Personas chosen, its job carrying only two ids, the plan untouched', function () {
+it('queues one whole thread its slots decided, by active Personas writing the post\'s language first, its job carrying only two ids, the plan untouched', function () {
     Carbon::setTestNow('2026-10-20 10:00:00');
+    $author = studioPersonaWithProfile();
+    $this->plan->forceFill(['author_user_id' => $author->id])->save();
+    $russian = studioPersonaWithProfile(['languages' => ['ru']]);
     $before = DB::table('studio_plans')->where('id', $this->plan->id)->first();
 
-    $generation = requestStudioDiscussion($this->admin, $this->plan, [
-        'personaUserIds' => [$this->boris->id, $this->anna->id],
-        'rootCount' => 3,
-        'replyCount' => 4,
-        'tone' => StudioPostTextTone::Irony,
-    ]);
+    $generation = requestStudioDiscussion($this->admin, $this->plan, ['commentCount' => 4, 'mood' => StudioThreadMood::Horny]);
+    $slots = $generation->parameters['slots'];
 
     expect($generation)
         ->studio_plan_id->toBe($this->plan->id)
         ->requested_by_user_id->toBe($this->admin->id)
         ->mode->toBe(StudioDiscussionGenerationMode::FullDiscussion)
         ->target_node_id->toBeNull()
-        ->persona_user_ids->toBe(collect([$this->anna->id, $this->boris->id])->sort()->values()->all())
         ->status->toBe(StudioDiscussionGenerationStatus::Queued)
         ->source_lock_version->toBe(1)
         ->source_image_asset_id->toBe($this->plan->image_asset_id)
         ->result->toBeNull()
         ->applied_at->toBeNull()
-        ->and($generation->parameters)->toMatchArray(['root_count' => 3, 'reply_count' => 4, 'tone' => 'irony', 'expected_lock_version' => 1])
+        // Two Personas write English and are not the post's author: they come first, then one who writes
+        // Russian only, in Russian — three comments, each by another, the author writing none.
+        ->and($slots)->toHaveCount(3)
+        ->and(collect($slots)->take(2)->pluck('persona_user_id')->sort()->values()->all())->toBe(collect([$this->anna->id, $this->boris->id])->sort()->values()->all())
+        ->and($slots[2]['persona_user_id'])->toBe($russian->id)
+        ->and($slots[2]['language'])->toBe('ru')
+        ->and($generation->persona_user_ids)->toBe(collect([$this->anna->id, $this->boris->id, $russian->id])->sort()->values()->all())
+        ->and($generation->persona_user_ids)->not->toContain($author->id)
+        ->and($generation->parameters)->toMatchArray(['comments_asked' => 4, 'comment_count' => 3, 'mood' => 'horny', 'mood_asked' => 'horny', 'language' => 'en', 'expected_lock_version' => 1])
+        ->and($slots[0])->toHaveKeys(['key', 'reply_to', 'language', 'intents', 'abouts', 'forms', 'tones', 'length', 'hook', 'examples', 'persona_user_id', 'offset_seconds'])
+        ->and($slots[0]['key'])->toBe('c1')
         // The post's texts it is written for, so the editor can say once they change.
         ->and($generation->parameters['source_text_fingerprint'])->toBe(StudioDiscussionContext::textFingerprint($this->plan->title, $this->plan->description))
         ->and($generation->source_analysis_hash)->toHaveLength(64)
@@ -107,10 +119,25 @@ it('queues one whole discussion by the Personas chosen, its job carrying only tw
     Http::assertNothingSent();
 });
 
+it('draws the mood when none is pinned, and says so', function () {
+    $generation = requestStudioDiscussion($this->admin, $this->plan, ['commentCount' => 2]);
+
+    expect(StudioThreadMood::tryFrom($generation->parameters['mood']))->not->toBeNull()
+        ->and($generation->parameters['mood_asked'])->toBeNull();
+});
+
+it('asks for nothing when no active Persona is left to write a comment', function () {
+    User::query()->whereKey([$this->anna->id, $this->boris->id])->update(['status' => UserStatus::Banned]);
+
+    expect(discussionRequestRefusal(fn () => requestStudioDiscussion($this->admin, $this->plan, ['commentCount' => 2]))->error)
+        ->toBe(StudioDiscussionGenerationError::NoPersonas)
+        ->and(StudioPlanDiscussionGeneration::query()->exists())->toBeFalse();
+});
+
 it('starts no second generation while one is on its way, whoever asks and however often', function () {
-    $first = requestStudioDiscussion($this->admin, $this->plan, ['personaUserIds' => [$this->anna->id], 'rootCount' => 2]);
-    $again = requestStudioDiscussion($this->admin, $this->plan, ['personaUserIds' => [$this->anna->id], 'rootCount' => 2]);
-    $other = requestStudioDiscussion(User::factory()->admin()->create(), $this->plan, ['personaUserIds' => [$this->boris->id], 'rootCount' => 5]);
+    $first = requestStudioDiscussion($this->admin, $this->plan, ['commentCount' => 2]);
+    $again = requestStudioDiscussion($this->admin, $this->plan, ['commentCount' => 2]);
+    $other = requestStudioDiscussion(User::factory()->admin()->create(), $this->plan, ['commentCount' => 5]);
 
     expect($again->id)->toBe($first->id)
         ->and($other->id)->toBe($first->id)
@@ -119,10 +146,10 @@ it('starts no second generation while one is on its way, whoever asks and howeve
 });
 
 it('starts another once the last has finished and been taken in, keeping every earlier one', function () {
-    $first = requestStudioDiscussion($this->admin, $this->plan, ['personaUserIds' => [$this->anna->id], 'rootCount' => 2]);
+    $first = requestStudioDiscussion($this->admin, $this->plan, ['commentCount' => 2]);
     $first->forceFill(['status' => StudioDiscussionGenerationStatus::Completed, 'result' => ['nodes' => []], 'applied_at' => now()])->save();
 
-    $second = requestStudioDiscussion($this->admin, $this->plan, ['personaUserIds' => [$this->anna->id], 'rootCount' => 2]);
+    $second = requestStudioDiscussion($this->admin, $this->plan, ['commentCount' => 2]);
 
     expect($second->id)->not->toBe($first->id)
         ->and(StudioPlanDiscussionGeneration::query()->count())->toBe(2)
@@ -130,11 +157,11 @@ it('starts another once the last has finished and been taken in, keeping every e
 });
 
 it('returns the last proposal finished and not taken in while the plan could still take it, whatever is asked: nothing new is paid for', function () {
-    Http::fake(['api.openai.com/*' => Http::response(studioDiscussionBody(['comments' => [answeredComment('node_1', null, 'persona_1', 60, 'Lovely light.')]]))]);
-    $finished = requestStudioDiscussion($this->admin, $this->plan, ['personaUserIds' => [$this->anna->id], 'rootCount' => 1]);
+    Http::fake(['api.openai.com/*' => studioThreadResponder()]);
+    $finished = requestStudioDiscussion($this->admin, $this->plan, ['commentCount' => 1]);
     runStudioDiscussionJob($finished);
 
-    $again = requestStudioDiscussion($this->admin, $this->plan, ['personaUserIds' => [$this->boris->id], 'rootCount' => 3, 'replyCount' => 2]);
+    $again = requestStudioDiscussion($this->admin, $this->plan, ['commentCount' => 3]);
 
     expect($again->id)->toBe($finished->id)
         ->and($again)->status->toBe(StudioDiscussionGenerationStatus::Completed)->applied_at->toBeNull()
@@ -144,12 +171,12 @@ it('returns the last proposal finished and not taken in while the plan could sti
 });
 
 it('asks anew once the last proposal can no longer be taken in: its context changed, or it was taken in', function (Closure $since) {
-    Http::fake(['api.openai.com/*' => Http::response(studioDiscussionBody(['comments' => [answeredComment('node_1', null, 'persona_1', 60, 'Lovely light.')]]))]);
-    $finished = requestStudioDiscussion($this->admin, $this->plan, ['personaUserIds' => [$this->anna->id], 'rootCount' => 1]);
+    Http::fake(['api.openai.com/*' => studioThreadResponder()]);
+    $finished = requestStudioDiscussion($this->admin, $this->plan, ['commentCount' => 1]);
     runStudioDiscussionJob($finished);
     $since($this, $finished->fresh());
 
-    $next = requestStudioDiscussion($this->admin, $this->plan, ['personaUserIds' => [$this->boris->id], 'rootCount' => 1]);
+    $next = requestStudioDiscussion($this->admin, $this->plan, ['commentCount' => 1]);
 
     expect($next->id)->not->toBe($finished->id)
         ->and($next->status)->toBe(StudioDiscussionGenerationStatus::Queued)
@@ -158,39 +185,40 @@ it('asks anew once the last proposal can no longer be taken in: its context chan
 })->with([
     'the post retitled' => [fn ($test) => $test->plan->forceFill(['title' => 'Mist on the harbour'])->save()],
     'a comment written by hand' => [fn ($test) => saveStudioDiscussion($test->admin, $test->plan, [discussionNode(['key' => 'a', 'personaUserId' => $test->boris->id, 'body' => 'Mine.', 'offsetSeconds' => 60])])],
-    'its Persona deleted' => [fn ($test) => $test->anna->forceFill(['status' => UserStatus::Deleted])->save()],
+    'its Persona deleted' => [fn ($test, $finished) => User::query()->whereKey($finished->persona_user_ids)->update(['status' => UserStatus::Deleted])],
     'taken in' => [fn ($test, $finished) => applyStudioDiscussion($test->admin, $test->plan, $finished)],
 ]);
 
 it('takes one on its way far longer than any live one could as lost, and starts another', function () {
     Carbon::setTestNow('2026-10-20 10:00:00');
-    $lost = requestStudioDiscussion($this->admin, $this->plan, ['personaUserIds' => [$this->anna->id], 'rootCount' => 2]);
+    $lost = requestStudioDiscussion($this->admin, $this->plan, ['commentCount' => 2]);
 
     Carbon::setTestNow('2026-10-20 10:03:00');
-    $next = requestStudioDiscussion($this->admin, $this->plan, ['personaUserIds' => [$this->anna->id], 'rootCount' => 2]);
+    $next = requestStudioDiscussion($this->admin, $this->plan, ['commentCount' => 2]);
 
     expect($next->id)->not->toBe($lost->id)
         ->and($lost->fresh())->status->toBe(StudioDiscussionGenerationStatus::Failed)->error_code->toBe(StudioDiscussionGenerationError::UnexpectedFailure);
 });
 
-it('writes a part of the discussion again by its own authors, whatever Personas are named', function (StudioDiscussionGenerationMode $mode, Closure $target, Closure $authors) {
+it('writes one comment again by its own author, on a slot of its own', function (StudioDiscussionGenerationMode $mode, Closure $target, Closure $authors) {
     $saved = saveStudioDiscussion($this->admin, $this->plan, [
         discussionNode(['key' => 'a', 'personaUserId' => $this->anna->id, 'body' => 'Lovely light.', 'offsetSeconds' => 60]),
         discussionNode(['key' => 'a1', 'parentKey' => 'a', 'personaUserId' => $this->boris->id, 'body' => 'Agreed.', 'offsetSeconds' => 120]),
     ]);
 
-    $generation = requestStudioDiscussion($this->admin, $this->plan, ['mode' => $mode, 'targetNodeId' => $target($saved->ids), 'personaUserIds' => [User::factory()->persona()->create()->id]]);
+    $generation = requestStudioDiscussion($this->admin, $this->plan, ['mode' => $mode, 'targetNodeId' => $target($saved->ids)]);
 
     expect($generation)->mode->toBe($mode)->target_node_id->toBe($target($saved->ids))
         ->and($generation->persona_user_ids)->toBe($authors($this))
         ->and($generation->targetNodeId())->toBe($target($saved->ids))
         ->and($generation->source_lock_version)->toBe(2)
+        ->and($generation->parameters['slots'])->toHaveCount(1)
+        ->and($generation->parameters['slots'][0])->toMatchArray(['key' => 'c1', 'persona_user_id' => $authors($this)[0], 'offset_seconds' => $mode === StudioDiscussionGenerationMode::RegenerateReply ? 120 : 60])
         // Only a whole tree says which texts it was written for.
         ->and($generation->parameters)->not->toHaveKey('source_text_fingerprint');
 })->with([
     'a comment' => [StudioDiscussionGenerationMode::RegenerateComment, fn (array $ids) => $ids['a'], fn ($test) => [$test->anna->id]],
     'a reply' => [StudioDiscussionGenerationMode::RegenerateReply, fn (array $ids) => $ids['a1'], fn ($test) => [$test->boris->id]],
-    'a branch' => [StudioDiscussionGenerationMode::RegenerateBranch, fn (array $ids) => $ids['a'], fn ($test) => collect([$test->anna->id, $test->boris->id])->sort()->values()->all()],
 ]);
 
 it('refuses a part the discussion does not hold at that level, or another plan\'s', function (StudioDiscussionGenerationMode $mode, Closure $target) {
@@ -207,7 +235,6 @@ it('refuses a part the discussion does not hold at that level, or another plan\'
 })->with([
     'a reply named as a comment' => [StudioDiscussionGenerationMode::RegenerateComment, fn (array $ids) => $ids['a1']],
     'a comment named as a reply' => [StudioDiscussionGenerationMode::RegenerateReply, fn (array $ids) => $ids['a']],
-    'a reply named as a branch' => [StudioDiscussionGenerationMode::RegenerateBranch, fn (array $ids) => $ids['a1']],
     'a comment that is not there' => [StudioDiscussionGenerationMode::RegenerateComment, fn () => 2_000_000_000],
     'another plan\'s comment' => [StudioDiscussionGenerationMode::RegenerateComment, fn (array $ids, StudioDiscussionNode $theirs) => $theirs->id],
 ]);
@@ -215,69 +242,73 @@ it('refuses a part the discussion does not hold at that level, or another plan\'
 it('asks for nothing until the photo\'s analysis has finished with a valid description of the plan\'s photo', function (Closure $arrange) {
     $arrange($this->plan);
 
-    $refusal = discussionRequestRefusal(fn () => requestStudioDiscussion($this->admin, $this->plan, ['personaUserIds' => [$this->anna->id], 'rootCount' => 2]));
+    $refusal = discussionRequestRefusal(fn () => requestStudioDiscussion($this->admin, $this->plan, ['commentCount' => 2]));
 
     expect($refusal->error)->toBe(StudioDiscussionGenerationError::AnalysisMissing)
         ->and(StudioPlanDiscussionGeneration::query()->exists())->toBeFalse();
     Queue::assertNothingPushed();
 })->with([
     'no analysis' => [fn (StudioPlan $plan) => StudioPlanImageAnalysis::query()->where('studio_plan_id', $plan->id)->delete()],
-    'an analysis still running' => [fn (StudioPlan $plan) => StudioPlanImageAnalysis::query()->where('studio_plan_id', $plan->id)->update(['status' => 'running'])],
+    'a first analysis still running' => [fn (StudioPlan $plan) => StudioPlanImageAnalysis::query()->where('studio_plan_id', $plan->id)->update(['status' => 'running', 'result' => null, 'finished_at' => null])],
     'an analysis of another photo' => [fn (StudioPlan $plan) => StudioPlanImageAnalysis::query()->where('studio_plan_id', $plan->id)->update(['source_image_asset_id' => MediaAsset::factory()->postImage()->create()->id])],
 ]);
+
+it('writes from the last finished analysis while a re-run of it is on its way, or after it failed', function (string $status) {
+    StudioPlanImageAnalysis::query()->where('studio_plan_id', $this->plan->id)->update(['status' => $status, 'error_code' => $status === 'failed' ? 'rate_limited' : null]);
+
+    $generation = requestStudioDiscussion($this->admin, $this->plan, ['commentCount' => 2]);
+
+    expect($generation->status)->toBe(StudioDiscussionGenerationStatus::Queued)
+        ->and($generation->source_analysis_hash)->toBe(StudioImageDescription::from(StudioPlanImageAnalysis::query()->sole()->result)->hash());
+})->with(['on its way' => ['running'], 'failed' => ['failed']]);
 
 it('asks for nothing before the post has its final title, never picking one of the suggestions', function () {
     $this->plan->forceFill(['title' => null])->save();
 
-    expect(discussionRequestRefusal(fn () => requestStudioDiscussion($this->admin, $this->plan, ['personaUserIds' => [$this->anna->id], 'rootCount' => 2]))->error)
+    expect(discussionRequestRefusal(fn () => requestStudioDiscussion($this->admin, $this->plan, ['commentCount' => 2]))->error)
         ->toBe(StudioDiscussionGenerationError::IncompletePost);
 
     // A description may be missing, as a post's may.
     $this->plan->forceFill(['title' => 'A quiet harbour', 'description' => null])->save();
 
-    expect(requestStudioDiscussion($this->admin, $this->plan, ['personaUserIds' => [$this->anna->id], 'rootCount' => 2])->status)->toBe(StudioDiscussionGenerationStatus::Queued);
+    expect(requestStudioDiscussion($this->admin, $this->plan, ['commentCount' => 2])->status)->toBe(StudioDiscussionGenerationStatus::Queued);
 });
 
-it('wants one to eight Personas chosen, each once, each still one and not deleted', function (Closure $personas, string $expected) {
-    $refusal = discussionRequestRefusal(fn () => requestStudioDiscussion($this->admin, $this->plan, ['personaUserIds' => $personas($this), 'rootCount' => 2]));
+it('writes a comment again by its author whatever its status, a limited, shadowbanned or banned one included', function (UserStatus $status) {
+    $saved = saveStudioDiscussion($this->admin, $this->plan, [discussionNode(['key' => 'a', 'personaUserId' => $this->anna->id, 'body' => 'Lovely light.', 'offsetSeconds' => 60])]);
+    $this->anna->forceFill(['status' => $status])->save();
 
-    expect($refusal instanceof CannotRequestStudioDiscussionGenerationException ? $refusal->error->value : array_key_first($refusal->errors()))->toBe($expected)
-        ->and(StudioPlanDiscussionGeneration::query()->exists())->toBeFalse();
-})->with([
-    'nobody' => [fn () => [], 'no_personas'],
-    'nine' => [fn () => User::factory()->persona()->count(9)->create()->pluck('id')->all(), 'personaUserIds'],
-    'one twice' => [fn ($test) => [$test->anna->id, $test->anna->id], 'personaUserIds.0'],
-    'an ordinary member' => [fn () => [User::factory()->create()->id], 'invalid_persona'],
-    'an administrator' => [fn () => [User::factory()->admin()->create()->id], 'invalid_persona'],
-    'a deleted Persona' => [fn () => [User::factory()->persona()->create(['status' => UserStatus::Deleted])->id], 'invalid_persona'],
-    'nobody at all' => [fn () => [2_000_000_000], 'invalid_persona'],
-]);
-
-it('lets a limited, shadowbanned or banned Persona take part, and one that seldom turns up', function (Closure $persona) {
-    $generation = requestStudioDiscussion($this->admin, $this->plan, ['personaUserIds' => [$persona()->id], 'rootCount' => 2]);
+    $generation = requestStudioDiscussion($this->admin, $this->plan, ['mode' => StudioDiscussionGenerationMode::RegenerateComment, 'targetNodeId' => $saved->ids['a']]);
 
     expect($generation->status)->toBe(StudioDiscussionGenerationStatus::Queued);
 })->with([
-    'limited' => [fn () => studioPersonaWithProfile([], ['status' => UserStatus::Limited])],
-    'shadowbanned' => [fn () => studioPersonaWithProfile([], ['status' => UserStatus::Shadowbanned])],
-    'banned' => [fn () => studioPersonaWithProfile([], ['status' => UserStatus::Banned])],
-    'an occasional one' => [fn () => studioPersonaWithProfile(['activity' => PersonaActivity::Occasional])],
+    'limited' => [UserStatus::Limited],
+    'shadowbanned' => [UserStatus::Shadowbanned],
+    'banned' => [UserStatus::Banned],
 ]);
 
-it('keeps a whole discussion within forty comments and replies, with at least one comment on the post', function (int $roots, int $replies, string $field) {
-    $refusal = discussionRequestRefusal(fn () => requestStudioDiscussion($this->admin, $this->plan, ['personaUserIds' => [$this->anna->id], 'rootCount' => $roots, 'replyCount' => $replies]));
+it('gives a new thread to active Personas only, picking those who turn up often more often', function () {
+    $regular = studioPersonaWithProfile(['activity' => PersonaActivity::Regular]);
+    User::query()->whereKey([$this->anna->id, $this->boris->id])->update(['status' => UserStatus::Limited]);
 
-    expect($refusal->errors())->toHaveKey($field);
+    $generation = requestStudioDiscussion($this->admin, $this->plan, ['commentCount' => 3]);
+
+    expect($generation->persona_user_ids)->toBe([$regular->id]);
+});
+
+it('keeps a whole thread within one to forty comments', function (int $count) {
+    $refusal = discussionRequestRefusal(fn () => requestStudioDiscussion($this->admin, $this->plan, ['commentCount' => $count]));
+
+    expect($refusal->errors())->toHaveKey('commentCount');
 })->with([
-    'no comment on the post' => [0, 3, 'rootCount'],
-    'forty-one in all' => [20, 21, 'replyCount'],
-    'forty-one comments' => [41, 0, 'rootCount'],
+    'none' => [0],
+    'forty-one' => [41],
 ]);
 
 it('asks for nothing while discussion generation is not configured', function () {
     config(['content_studio.image_analysis.enabled' => false]);
 
-    expect(discussionRequestRefusal(fn () => requestStudioDiscussion($this->admin, $this->plan, ['personaUserIds' => [$this->anna->id], 'rootCount' => 2]))->error)
+    expect(discussionRequestRefusal(fn () => requestStudioDiscussion($this->admin, $this->plan, ['commentCount' => 2]))->error)
         ->toBe(StudioDiscussionGenerationError::NotConfigured);
 
     // A discussion is still saved by hand.
@@ -290,7 +321,7 @@ it('is an active administrator\'s alone, for a plan still a Draft at the version
     [$admin, $version] = $arrange($this);
 
     $refusal = discussionRequestRefusal(fn () => app(RequestStudioDiscussionGenerationAction::class)->handle($admin, $this->plan, new StudioDiscussionGenerationData(
-        mode: StudioDiscussionGenerationMode::FullDiscussion, expectedLockVersion: $version, personaUserIds: [$this->anna->id], rootCount: 2,
+        mode: StudioDiscussionGenerationMode::FullDiscussion, expectedLockVersion: $version, commentCount: 2,
     )));
 
     expect($check($refusal))->toBeTrue()
@@ -310,35 +341,34 @@ it('ends the generation when the queue cannot take its job, leaving the plan as 
     Queue::swap(new QueueManager(app()));
     config(['queue.default' => 'nowhere']);
 
-    $generation = requestStudioDiscussion($this->admin, $this->plan, ['personaUserIds' => [$this->anna->id], 'rootCount' => 2]);
+    $generation = requestStudioDiscussion($this->admin, $this->plan, ['commentCount' => 2]);
 
     expect($generation)->status->toBe(StudioDiscussionGenerationStatus::Failed)->error_code->toBe(StudioDiscussionGenerationError::UnexpectedFailure)
         ->and($this->plan->fresh()->lock_version)->toBe(1);
 });
 
-it('logs a request and a refusal with ids, the mode and codes only — never a text or a character', function () {
+it('logs a request and a refusal with ids, the mode, counts and codes only — never a text', function () {
     Log::spy();
-    $secret = studioPersonaWithProfile(['character' => 'A secret character.', 'speech_style' => 'A secret style.']);
 
-    $generation = requestStudioDiscussion($this->admin, $this->plan, ['personaUserIds' => [$secret->id], 'rootCount' => 2]);
+    $generation = requestStudioDiscussion($this->admin, $this->plan, ['commentCount' => 2]);
     $this->plan->forceFill(['title' => null])->save();
     $generation->forceFill(['status' => StudioDiscussionGenerationStatus::Failed])->save();
-    discussionRequestRefusal(fn () => requestStudioDiscussion($this->admin, $this->plan, ['personaUserIds' => [$secret->id], 'rootCount' => 2]));
+    discussionRequestRefusal(fn () => requestStudioDiscussion($this->admin, $this->plan, ['commentCount' => 2]));
 
     Log::shouldHaveReceived('info')->withArgs(fn (string $message, array $context): bool => $message === 'studio.discussion_generation.requested'
         && $context['generation_id'] === $generation->id
         && $context['studio_plan_id'] === $this->plan->id
         && $context['admin_id'] === $this->admin->id
         && $context['mode'] === 'full_discussion'
+        && $context['comments'] === 2
         && $context['status'] === 'queued');
     Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context): bool => $message === 'studio.discussion_generation.rejected'
         && $context['error_code'] === 'incomplete_post');
-    Log::shouldNotHaveReceived('info', fn (string $message, array $context): bool => str_contains(json_encode($context), 'secret') || str_contains(json_encode($context), 'harbour'));
-    Log::shouldNotHaveReceived('warning', fn (string $message, array $context): bool => str_contains(json_encode($context), 'secret'));
+    Log::shouldNotHaveReceived('info', fn (string $message, array $context): bool => str_contains(json_encode($context), 'harbour'));
 });
 
 it('deletes every generation with its Draft', function () {
-    requestStudioDiscussion($this->admin, $this->plan, ['personaUserIds' => [$this->anna->id], 'rootCount' => 2]);
+    requestStudioDiscussion($this->admin, $this->plan, ['commentCount' => 2]);
 
     app(DeleteStudioPlanDraftAction::class)->handle($this->admin, $this->plan, 1);
 
@@ -348,7 +378,7 @@ it('deletes every generation with its Draft', function () {
 it('keeps the moment it was asked as UTC', function () {
     Carbon::setTestNow(CarbonImmutable::parse('2026-10-20 10:00:00', 'UTC'));
 
-    $generation = requestStudioDiscussion($this->admin, $this->plan, ['personaUserIds' => [$this->anna->id], 'rootCount' => 2]);
+    $generation = requestStudioDiscussion($this->admin, $this->plan, ['commentCount' => 2]);
 
     expect(DB::table('studio_plan_discussion_generations')->where('id', $generation->id)->value('requested_at'))->toStartWith('2026-10-20 10:00:00');
 });

@@ -13,7 +13,6 @@ use App\Actions\Studio\ApproveStudioPlanAction;
 use App\Actions\Studio\DispatchDueStudioActionsAction;
 use App\Actions\Studio\RequestStudioDiscussionGenerationAction;
 use App\Actions\Studio\RequestStudioImageAnalysisAction;
-use App\Actions\Studio\RequestStudioPostTextGenerationAction;
 use App\Actions\Studio\RequestStudioSampleImportAction;
 use App\Actions\Studio\SaveStudioDiscussionTreeAction;
 use App\Actions\Studio\SaveStudioVotesAction;
@@ -50,7 +49,6 @@ use App\Enums\StudioActionStatus;
 use App\Enums\StudioActionType;
 use App\Enums\StudioDiscussionGenerationMode;
 use App\Enums\StudioPlanPublicationMode;
-use App\Enums\StudioPostTextTone;
 use App\Enums\TrafficChannel;
 use App\Enums\TrafficDevice;
 use App\Enums\TrafficSpendOrigin;
@@ -61,7 +59,6 @@ use App\Filament\Support\ReportPeriodMemory;
 use App\Jobs\Studio\AnalyzeStudioPlanImageJob;
 use App\Jobs\Studio\ExecuteStudioActionJob;
 use App\Jobs\Studio\GenerateStudioDiscussionJob;
-use App\Jobs\Studio\GenerateStudioPostTextsJob;
 use App\Jobs\Studio\ReadStudioSampleImportPieceJob;
 use App\Jobs\Translations\GenerateProjectTranslationChunkJob;
 use App\Livewire\Admin\StudioPlanDiscussionEditor;
@@ -103,7 +100,7 @@ use App\Models\StudioAction;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanDiscussionGeneration;
 use App\Models\StudioPlanImageAnalysis;
-use App\Models\StudioPlanTextGeneration;
+use App\Models\StudioSample;
 use App\Models\StudioSampleImport;
 use App\Models\Tag;
 use App\Models\TrafficCampaign;
@@ -14748,7 +14745,7 @@ function lockRaceCompetitor(string $barrierDir, string $label, array $job): arra
                         ...get_object_vars($drawn),
                         'bio' => 'Raced',
                         'languages' => $drawn->languages !== [] ? $drawn->languages : ['en'],
-                        // Something the model is told of it, so a proposal written for it no longer fits.
+                        // A habit its comments are typed in, so a proposal written for it no longer fits.
                         'emojiFrequency' => $drawn->emojiFrequency === App\Enums\PersonaEmojiFrequency::Frequent ? App\Enums\PersonaEmojiFrequency::None : App\Enums\PersonaEmojiFrequency::Frequent,
                     ]), $drawn->fingerprint(),
                 ),
@@ -14784,9 +14781,9 @@ function lockRaceCompetitor(string $barrierDir, string $label, array $job): arra
                 'votes-save' => fwrite(STDOUT, 'version '.app(App\Actions\Studio\SaveStudioVotesAction::class)->handle(
                     $admin, $plan, new App\Data\Studio\StudioVotesData(array_map(fn (array $vote) => new App\Data\Studio\StudioVoteData(...$vote), $job['votes'])), $job['version'],
                 )->lockVersion."\n"),
-                // A whole discussion asked for by the Personas named; says which generation it was given.
+                // A whole thread of one comment asked for, its Persona picked by the code; says which generation it was given.
                 'discussion-request' => fwrite(STDOUT, 'generation '.app(App\Actions\Studio\RequestStudioDiscussionGenerationAction::class)->handle($admin, $plan, new App\Data\Studio\StudioDiscussionGenerationData(
-                    mode: App\Enums\StudioDiscussionGenerationMode::FullDiscussion, expectedLockVersion: $job['version'], personaUserIds: $job['personas'], rootCount: 1,
+                    mode: App\Enums\StudioDiscussionGenerationMode::FullDiscussion, expectedLockVersion: $job['version'], commentCount: 1,
                 ))->id."\n"),
                 // A discussion generation's job, the provider faked: each request it sends leaves a file behind.
                 'discussion-job' => (function () use ($job, $barrierDir, $label): void {
@@ -14835,10 +14832,8 @@ function lockRaceCompetitor(string $barrierDir, string $label, array $job): arra
                 'archive-option' => app(App\Actions\Rating\ArchiveRatingOptionAction::class)->handle($admin, App\Models\RatingOption::query()->findOrFail($job['option'])),
                 // An administrator deleting a rating option.
                 'delete-option' => app(App\Actions\Rating\DeleteRatingOptionAction::class)->handle($admin, App\Models\RatingOption::query()->findOrFail($job['option'])),
-                // The analysis a stored photo asks for; says which attempt it was given.
+                // The post's request a stored photo asks for — its analysis and options; says which attempt it was given.
                 'plan-analysis' => fwrite(STDOUT, 'attempt '.app(App\Actions\Studio\RequestStudioImageAnalysisAction::class)->handle($admin, $plan, (int) $plan->image_asset_id)->attempt_id."\n"),
-                // The text suggestions an analysed photo asks for; says which attempt it was given.
-                'plan-texts' => fwrite(STDOUT, 'attempt '.app(App\Actions\Studio\RequestStudioPostTextGenerationAction::class)->handle($admin, $plan, (int) $plan->image_asset_id, $plan->author_user_id, App\Enums\StudioPostTextTone::DEFAULT)->attempt_id."\n"),
                 // What Release in Media diagnostics runs.
                 'media-release' => app(App\Services\Media\MediaLifecycleService::class)->releaseUnreferenced(collect([(int) $job['asset']])),
             };
@@ -14918,19 +14913,47 @@ function configureStudioImageAnalysis(array $overrides = []): void
 }
 
 /**
- * A completed Responses API body whose structured output is a description —
- * the factory's, with these fields replaced.
+ * A completed Responses API body whose structured output is the post written
+ * from its photo: the factory's description with what a visitor notices,
+ * these fields of it replaced, and one text for each title and description
+ * slot — the factory's ten titles and three descriptions unless others are
+ * given, slot `t1` first.
  *
  * @param  array<string, mixed>  $fields  description fields replaced
  * @param  array<string, mixed>  $overrides  top-level response keys replaced or added
+ * @param  list<string>|null  $titles
+ * @param  list<string>|null  $descriptions
  * @return array<string, mixed>
  */
-function studioImageDescriptionBody(array $fields = [], array $overrides = []): array
+function studioImageDescriptionBody(array $fields = [], array $overrides = [], ?array $titles = null, ?array $descriptions = null): array
 {
     return openAiResponseBody(
-        json_encode(StudioPlanImageAnalysisFactory::description($fields), JSON_THROW_ON_ERROR),
+        json_encode(studioPostAnswer($fields, $titles, $descriptions), JSON_THROW_ON_ERROR),
         array_replace(['id' => 'resp_studio_analysis_test', 'model' => 'gpt-4.1-mini-2025-04-14'], $overrides),
     );
+}
+
+/**
+ * The structured answer of the post's request, as studioImageDescriptionBody() sends it.
+ *
+ * @param  array<string, mixed>  $fields
+ * @param  list<string>|null  $titles
+ * @param  list<string>|null  $descriptions
+ * @return array{analysis: array<string, mixed>, titles: list<array{slot: string, text: string}>, descriptions: list<array{slot: string, text: string}>}
+ */
+function studioPostAnswer(array $fields = [], ?array $titles = null, ?array $descriptions = null): array
+{
+    $bySlot = fn (string $prefix, array $texts): array => array_map(
+        fn (int $index, string $text): array => ['slot' => $prefix.($index + 1), 'text' => $text],
+        array_keys($texts),
+        $texts,
+    );
+
+    return [
+        'analysis' => StudioPlanImageAnalysisFactory::description(['viewer_notes' => StudioPlanImageAnalysisFactory::viewerNotes(), ...$fields]),
+        'titles' => $bySlot('t', $titles ?? StudioPlanTextGenerationFactory::titles()),
+        'descriptions' => $bySlot('d', $descriptions ?? array_slice(StudioPlanTextGenerationFactory::descriptions(), 0, 3)),
+    ];
 }
 
 /**
@@ -14976,25 +14999,8 @@ function studioPlanWithStoredPhoto(array $attributes = [], bool $withFeedVariant
 }
 
 // =============================================================================
-// Content Studio post text suggestions
+// Content Studio post texts and threads
 // =============================================================================
-
-/**
- * A completed Responses API body whose structured output is a batch of post
- * texts — the factory's ten titles and ten descriptions, unless others are given.
- *
- * @param  list<string>|null  $titles
- * @param  list<string>|null  $descriptions
- * @param  array<string, mixed>  $overrides  top-level response keys replaced or added
- * @return array<string, mixed>
- */
-function studioPostTextsBody(?array $titles = null, ?array $descriptions = null, array $overrides = []): array
-{
-    return openAiResponseBody(
-        json_encode(['titles' => $titles ?? StudioPlanTextGenerationFactory::titles(), 'descriptions' => $descriptions ?? StudioPlanTextGenerationFactory::descriptions()], JSON_THROW_ON_ERROR),
-        array_replace(['id' => 'resp_studio_texts_test', 'model' => 'gpt-4.1-mini-2025-04-14'], $overrides),
-    );
-}
 
 /**
  * A Draft with a photo whose analysis has finished — the factory's
@@ -15009,18 +15015,6 @@ function studioPlanWithFinishedAnalysis(array $attributes = [], ?array $descript
     StudioPlanImageAnalysis::factory()->forPlan($plan)->completed($description)->create();
 
     return $plan;
-}
-
-/** Generate suggestions for the photo and the author the editor shows — the plan's own — in a tone. */
-function requestStudioPostTexts(User $admin, StudioPlan $plan, StudioPostTextTone $tone = StudioPostTextTone::Cheeky, ?int $imageAssetId = null): StudioPlanTextGeneration
-{
-    return app(RequestStudioPostTextGenerationAction::class)->handle($admin, $plan, $imageAssetId ?? (int) $plan->image_asset_id, $plan->author_user_id, $tone);
-}
-
-/** Runs the job of that batch, as a worker would. */
-function runStudioPostTextsJob(StudioPlanTextGeneration $generation): void
-{
-    app()->call([new GenerateStudioPostTextsJob($generation->id, $generation->attempt_id), 'handle']);
 }
 
 // =============================================================================
@@ -15184,13 +15178,74 @@ function studioDiscussionBody(array $answer, array $overrides = []): array
 }
 
 /**
- * One comment of a whole discussion as the model answers it.
+ * A completed Responses API body whose structured output writes these texts,
+ * by slot.
  *
- * @return array{key: string, parent: string|null, persona: string, offset_seconds: int, text: string}
+ * @param  array<string, string>  $texts
+ * @param  array<string, mixed>  $overrides  top-level response keys replaced or added
+ * @return array<string, mixed>
  */
-function answeredComment(string $key, ?string $parent, string $persona, int $offsetSeconds, string $text): array
+function studioThreadBody(array $texts, array $overrides = []): array
 {
-    return ['key' => $key, 'parent' => $parent, 'persona' => $persona, 'offset_seconds' => $offsetSeconds, 'text' => $text];
+    return studioDiscussionBody(
+        ['comments' => array_map(fn (string $slot, string $text): array => ['slot' => $slot, 'text' => $text], array_keys($texts), $texts)],
+        $overrides,
+    );
+}
+
+/** Words no two comments of a test thread open with, one after another. */
+const STUDIO_THREAD_OPENINGS = [
+    'Lovely', 'Gorgeous', 'Stunning', 'Beautiful', 'Wow', 'Damn', 'Perfect', 'Pretty', 'Cute', 'Hot',
+    'Nice', 'Great', 'Amazing', 'Sweet', 'Fine', 'Brilliant', 'Superb', 'Charming', 'Divine', 'Radiant',
+    'Elegant', 'Graceful', 'Dreamy', 'Sublime', 'Splendid', 'Magnificent', 'Fabulous', 'Marvellous', 'Glorious', 'Wonderful',
+    'Delightful', 'Adorable', 'Breathtaking', 'Exquisite', 'Ravishing', 'Dazzling', 'Striking', 'Lush', 'Sultry', 'Fierce',
+];
+
+/**
+ * A text for every slot a thread request asks for: each from the list, one
+ * after another, as the slots come — `Lovely indeed`, `Gorgeous indeed` and so on when
+ * none is given — so no two open with the same word.
+ *
+ * @param  list<string>  $texts
+ */
+function studioThreadResponder(array $texts = []): Closure
+{
+    return function (HttpClientRequest $request) use ($texts) {
+        $data = studioRequestData($request);
+        $written = [];
+
+        foreach ($data['slots'] as $index => $slot) {
+            $written[$slot['slot']] = $texts[$index] ?? STUDIO_THREAD_OPENINGS[$index % count(STUDIO_THREAD_OPENINGS)].' indeed';
+        }
+
+        return Http::response(studioThreadBody($written));
+    };
+}
+
+/**
+ * The data a thread request carried, decoded from its block.
+ *
+ * @return array<string, mixed>
+ */
+function studioRequestData(HttpClientRequest $request): array
+{
+    return json_decode(str_replace(["<data>\n", "\n</data>"], '', $request->data()['input'][0]['content'][0]['text']), true, 512, JSON_THROW_ON_ERROR);
+}
+
+/**
+ * Kept samples in the library: comments unless the fields say otherwise.
+ *
+ * @param  list<array<string, mixed>>  $samples  each a sample's fields, its text under `text`
+ * @return list<StudioSample>
+ */
+function keptStudioSamples(array $samples): array
+{
+    return array_map(function (array $fields): StudioSample {
+        $text = (string) ($fields['text'] ?? 'Gorgeous smile');
+        unset($fields['text']);
+
+        return StudioSample::factory()->text($text)->create($fields);
+    }, $samples);
 }
 
 // =============================================================================

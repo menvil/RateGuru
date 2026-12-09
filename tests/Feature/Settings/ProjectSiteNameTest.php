@@ -9,8 +9,9 @@ use App\Notifications\SocialAccountConnectedNotification;
 use App\Notifications\SocialAccountDisconnectedNotification;
 use App\Support\Notifications\MailAddressee;
 use App\Support\Settings\ProjectSettingsManager;
-use App\Support\StudioAi\OpenAiStudioDiscussionGenerator;
-use App\Support\StudioAi\OpenAiStudioPostTextGenerator;
+use App\Support\StudioAi\OpenAiStudioPostWriter;
+use App\Support\StudioAi\OpenAiStudioThreadWriter;
+use App\Support\StudioAi\StudioProjectProfile;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Notifications\AnonymousNotifiable;
@@ -115,9 +116,11 @@ it('ships no catalog string or page text that names the generic brand', function
         ->and(json_encode(config('static-pages.defaults')))->not->toContain('RateGuru');
 });
 
-it('asks Content Studio for texts that name no site', function (string $generator) {
-    expect((new ReflectionClassConstant($generator, 'INSTRUCTIONS'))->getValue())->not->toContain('RateGuru');
+it('asks Content Studio for texts that name no site of their own, only the project\'s', function (string $writer) {
+    expect((new ReflectionClassConstant($writer, 'INSTRUCTIONS'))->getValue())->not->toContain('RateGuru')->toContain('{site}')
+        ->and(StudioProjectProfile::current()->site)->toBe('Pawrank')
+        ->and(StudioProjectProfile::current()->text)->toStartWith('Pawrank is a photo-rating site');
 })->with([
-    OpenAiStudioPostTextGenerator::class,
-    OpenAiStudioDiscussionGenerator::class,
+    OpenAiStudioPostWriter::class,
+    OpenAiStudioThreadWriter::class,
 ]);
