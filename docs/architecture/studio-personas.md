@@ -307,13 +307,17 @@ runs on.
 - **The author.** A new publication starts with an author drawn from the
   tiers of the project's default language, the post's until another is
   chosen; Pick at random draws from the tiers of the post's language. When
-  the post's language is changed and its author — saved or not yet — does
-  not write the new one, the plan's saved author comes back if it writes it
-  (so going back to a language restores the author); otherwise a Persona
-  whose own language it is is drawn, one that writes it besides only when
-  none is left — within each tier one with no vote saved on the post first —
-  and the page says who ("Author changed to @…, who writes Russian"); when
-  nobody writes it, the author stays. The author picker lists the Persona
+  the post's language is changed and it is not its author's own — saved or
+  not yet — the author is replaced: only one the administrator chose by hand
+  on the page that writes the new language at all stays (a saved author, or
+  one drawn at the start, at random or by an earlier change, is no choice
+  by hand). The plan's saved author comes back if the new language is its
+  own (so going back to a language restores the author); otherwise a
+  Persona whose own language it is is drawn, one that writes it besides
+  only when none is left — within each tier one with no vote saved on the
+  post first — and the page says who ("Author changed to @…, who writes
+  English"). An author that writes it besides is never swapped for another
+  that only writes it besides, and when nobody writes it the author stays. The author picker lists the Persona
   whose username the search is exactly, then the tiers, each newest first,
   each with the languages it writes; anyone may still be chosen by hand.
 - **Choices by hand.** A comment's dialog, the Persona a new comment starts

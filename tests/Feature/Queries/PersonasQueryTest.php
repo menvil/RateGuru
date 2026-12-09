@@ -204,7 +204,10 @@ it('splits a language\'s cohort into those whose own language it is and those wh
         ->and($query->activeIdsWritingFirst(null))->toEqualCanonicalizing([...$natives, ...$besides, ...$others])
         ->and($query->writes($besides[1], $post))->toBeTrue()
         ->and($query->writes($others[0], $post))->toBeFalse()
-        ->and($query->writes($profileless, $post))->toBeFalse();
+        ->and($query->writes($profileless, $post))->toBeFalse()
+        ->and($query->writesAsOwn($natives[1], $post))->toBeTrue()
+        ->and($query->writesAsOwn($besides[1], $post))->toBeFalse()
+        ->and($query->writesAsOwn($profileless, $post))->toBeFalse();
 });
 
 it('offers the active personas of a plan\'s language for a new choice tier by tier, then the others, a few at a time', function () {

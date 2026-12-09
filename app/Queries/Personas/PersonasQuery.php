@@ -210,7 +210,13 @@ final class PersonasQuery implements RawSqlPersistenceBoundary, StablePagination
         return [...$order($own), ...$order($besides), ...$order(array_values(array_diff($this->activeIds(), $own, $besides)))];
     }
 
-    /** Whether this account is a living Persona that writes the language, its own or another: an author that may stay a post's in it. */
+    /** Whether this account is a living Persona whose own language — the first its profile lists — this is: an author a post in it keeps. */
+    public function writesAsOwn(int $id, string $language): bool
+    {
+        return $this->whoseOwnLanguage($this->personas()->whereKey($id), $language)->exists();
+    }
+
+    /** Whether this account is a living Persona that writes the language, its own or another: an author chosen by hand that may stay a post's in it. */
     public function writes(int $id, string $language): bool
     {
         return $this->personas()

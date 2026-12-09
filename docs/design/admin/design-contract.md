@@ -1189,10 +1189,11 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
   - **Post · final texts:** Final texts: Language first — the languages the site offers, its default first, each with
     its flag (FRM-11), and the plan's own when the site no longer offers it, marked “not offered to visitors” — then
     Final title (3 to 120, with its counter), Final description (up to 2,000) and Post author side by side — the
-    persona chosen on a trigger, the living personas found on the server in a panel under it, those who write the
-    post's language first, each with its language codes after its username (a restricted one with “This persona
-    cannot publish while restricted.”); a language chosen that the author does not write gives the post an author
-    who does, said in a toast (“Author changed to @…, who writes …”) —; once a thread was taken in and the title, description or
+    persona chosen on a trigger, the living personas found on the server in a panel under it, those whose own
+    language is the post's first, then those who write it besides, each with its language codes after its username
+    (a restricted one with “This persona cannot publish while restricted.”); a language chosen that is not the
+    author's own gives the post an author whose own it is — unless the author was chosen by hand on the page and
+    writes it — said in a toast (“Author changed to @…, who writes …”) —; once a thread was taken in and the title, description or
     language changed since — as saved, or as typed — “The thread was written for an earlier title, description or
     language. It isn’t written again by itself.” (FBK-02 info) with Write the thread again, which saves what is typed
     first and asks “Write the thread again?” (OVL-01, warning) before it replaces comments; then Source URL, never the

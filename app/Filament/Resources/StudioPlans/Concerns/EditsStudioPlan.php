@@ -193,6 +193,16 @@ trait EditsStudioPlan
     /** The chosen Persona's id, or '' for none. */
     public string $authorUserId = '';
 
+    /**
+     * Whether the administrator chose the author by hand on this page
+     * (chooseAuthor()): one so chosen stays the author when the post is
+     * given a language it writes besides its own (updatedPostLanguage()).
+     * Not for the author as saved, nor one drawn at the start, at random or
+     * by a change of language. Changed only on the server.
+     */
+    #[Locked]
+    public bool $authorChosenByHand = false;
+
     public string $categoryId = '';
 
     /** @var array<int|string, mixed> */
@@ -882,7 +892,7 @@ trait EditsStudioPlan
      */
     abstract public function save(mixed $then = null): void;
 
-    /** Chooses a living Persona as the author. */
+    /** Chooses a living Persona as the author, by hand (`authorChosenByHand`). */
     public function chooseAuthor(mixed $id): void
     {
         $author = is_numeric($id) ? app(PersonasQuery::class)->choosable((int) $id) : null;
@@ -894,6 +904,7 @@ trait EditsStudioPlan
         }
 
         $this->authorUserId = (string) $author->id;
+        $this->authorChosenByHand = true;
         $this->authorSearch = '';
         $this->resetErrorBag('authorUserId');
     }
@@ -917,33 +928,55 @@ trait EditsStudioPlan
         }
 
         $this->chooseAuthor($id);
+        $this->authorChosenByHand = false;
     }
 
     /**
      * Another language for the post: an author — saved or chosen and not
-     * saved yet — that does not write it gives way to one that does, and the
-     * page says who, so the post is its language's own from its author on.
-     * The plan's saved author comes back when it writes the language, so
+     * saved yet — whose own, first-listed language it is not gives way to
+     * one whose it is, and the page says who, so the post is its language's
+     * own from its author on: a Persona drawn for a Russian post who also
+     * writes English never stays the author of an English one. Only an
+     * author chosen by hand on this page that writes the language at all
+     * stays (`authorChosenByHand`); a saved one, drawn at the start or at
+     * random, or put in by an earlier change, is replaced.
+     *
+     * The plan's saved author comes back when the language is its own, so
      * going back to the language changes nothing; otherwise an active
      * Persona whose own language it is is drawn at random, one that writes
      * it besides only once none of those is left — within each, one with no
      * vote saved on the post first, so the votes already prepared need not
-     * be made again for an author among them. With nobody writing it the
-     * author stays. A boost has no author here: its post has its own.
+     * be made again for an author among them. An author that writes it
+     * besides is never swapped for another that only writes it besides, and
+     * with nobody writing it the author stays. A boost has no author here:
+     * its post has its own.
      */
     public function updatedPostLanguage(): void
     {
         $language = $this->postLanguage;
         $personas = app(PersonasQuery::class);
 
-        if ($this->boost || $language === '' || ! is_numeric($this->authorUserId) || $personas->writes((int) $this->authorUserId, $language)) {
+        if ($this->boost || $language === '' || ! is_numeric($this->authorUserId)) {
+            return;
+        }
+
+        $current = (int) $this->authorUserId;
+        $writes = $personas->writes($current, $language);
+
+        if ($personas->writesAsOwn($current, $language) || ($writes && $this->authorChosenByHand)) {
             return;
         }
 
         $saved = $this->saved['authorUserId'] ?? '';
-        $id = is_numeric($saved) && $personas->writes((int) $saved, $language)
+        $id = is_numeric($saved) && $personas->writesAsOwn((int) $saved, $language)
             ? (int) $saved
-            : $personas->randomActiveId($language, [(int) $this->authorUserId], $this->postVoters());
+            : $personas->randomActiveId($language, [$current], $this->postVoters());
+
+        // None whose own language it is left: an author that writes it besides is as good as any other who does.
+        if ($id !== null && $writes && ! $personas->writesAsOwn($id, $language)) {
+            return;
+        }
+
         $author = $id !== null ? $personas->choosable($id) : null;
 
         if ($author === null) {
@@ -951,6 +984,7 @@ trait EditsStudioPlan
         }
 
         $this->chooseAuthor($author->id);
+        $this->authorChosenByHand = false;
         $this->toast('Author changed to @'.$author->username.', who writes '.StudioLanguage::name($language).'.', 'info');
     }
 
@@ -980,6 +1014,7 @@ trait EditsStudioPlan
     public function clearAuthor(): void
     {
         $this->authorUserId = '';
+        $this->authorChosenByHand = false;
         $this->resetErrorBag('authorUserId');
     }
 
@@ -1000,9 +1035,10 @@ trait EditsStudioPlan
         $this->tagIds = array_values(array_filter($this->chosenTagIds(), fn (int $chosen): bool => $chosen !== (int) $id));
     }
 
-    /** Puts every value of the draft back as saved. */
+    /** Puts every value of the draft back as saved; the author as saved is no choice made by hand on this page. */
     protected function fillDraft(StudioPlanData $data): void
     {
+        $this->authorChosenByHand = false;
         $this->postTitle = (string) $data->title;
         $this->postDescription = (string) $data->description;
         $this->postLanguage = $data->normalized()->language ?? StudioLanguage::default();
