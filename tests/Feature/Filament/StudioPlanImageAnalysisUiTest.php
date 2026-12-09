@@ -173,6 +173,13 @@ it('shows what a visitor notices, once the post\'s request wrote it with the des
         ->assertSeeInOrder(['Uncertainties', 'Noticed about her', 'her smile', 'the silver necklace', 'Around her', 'a sea view behind her']);
 });
 
+it('says what moves, once a video\'s frames were analysed', function () {
+    $plan = StudioPlan::factory()->withImage()->create();
+    StudioPlanImageAnalysis::factory()->forPlan($plan)->completed(StudioPlanImageAnalysisFactory::description(['viewer_notes' => StudioPlanImageAnalysisFactory::viewerNotes(['motion' => 'she turns slowly towards the camera'])]))->create();
+
+    analysisCard($plan)->assertSeeInOrder(['Around her', 'a sea view behind her', 'Motion', 'she turns slowly towards the camera']);
+});
+
 it('says what the analysed photo is, row by row', function () {
     $plan = StudioPlan::factory()->withImage()->create();
     MediaAsset::query()->whereKey($plan->image_asset_id)->update(['original_filename' => 'harbour.jpg', 'width' => 1600, 'height' => 900, 'byte_size' => 2048, 'mime_type' => 'image/jpeg']);

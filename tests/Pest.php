@@ -123,6 +123,7 @@ use App\Queries\Games\GameTrafficQuery;
 use App\Services\Media\Classification\ClassificationInput;
 use App\Services\Media\Classification\ClassificationResult;
 use App\Services\Media\Classification\MediaContentClassifier;
+use App\Services\Media\Exceptions\MediaToolTimedOutException;
 use App\Services\Media\GeneratedMediaVariant;
 use App\Services\Media\ImageVariantProcessor;
 use App\Services\Media\MediaReferenceChecker;
@@ -159,6 +160,7 @@ use App\Support\Settings\PresetSettingsBuilder;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Studio\StudioExecutionSwitch;
 use App\Support\Studio\StudioVerifiedAdults;
+use App\Support\StudioAi\StudioClock;
 use App\Support\StudioAi\StudioSampleFile;
 use App\Support\Traffic\Capture\ArrivalToken;
 use App\Support\Traffic\Capture\TrafficArrival;
@@ -1618,7 +1620,7 @@ final class RecordingMediaToolRunner implements MediaToolRunner
     /** @var list<array{tool: MediaTool, arguments: list<string>, timeout: int}> */
     public array $calls = [];
 
-    /** @param  list<MediaToolResult|Closure(): MediaToolResult>  $results  a closure answers, after doing what happens meanwhile */
+    /** @param  list<MediaToolResult|Closure(list<string>, int): MediaToolResult>  $results  a closure answers, given the run's arguments and timeout, after doing what happens meanwhile */
     public function __construct(private array $results = []) {}
 
     public function run(MediaTool $tool, array $arguments, int $timeoutSeconds): MediaToolResult
@@ -1627,7 +1629,7 @@ final class RecordingMediaToolRunner implements MediaToolRunner
 
         $next = array_shift($this->results);
 
-        return ($next instanceof Closure ? $next() : $next) ?? new MediaToolResult(0, '', '');
+        return ($next instanceof Closure ? $next($arguments, $timeoutSeconds) : $next) ?? new MediaToolResult(0, '', '');
     }
 }
 
@@ -1635,7 +1637,7 @@ final class RecordingMediaToolRunner implements MediaToolRunner
  * Binds a RecordingMediaToolRunner answering with $results, in order, and
  * returns it so the test can read back what was run.
  *
- * @param  list<MediaToolResult|Closure(): MediaToolResult>  $results
+ * @param  list<MediaToolResult|Closure(list<string>, int): MediaToolResult>  $results
  */
 function bindRecordingMediaToolRunner(array $results = []): RecordingMediaToolRunner
 {
@@ -14895,6 +14897,73 @@ function finishedRace(array $competitors): array
 // =============================================================================
 // Content Studio photo analysis
 // =============================================================================
+
+/**
+ * ffmpeg taking frames, as a bound RecordingMediaToolRunner: each of the
+ * first $runs runs writes a small real JPEG where it is asked to — its last
+ * argument — 36 high and 64 wide, one wider for each run before it, so the
+ * frames can be told apart; but those numbered in $failing (from 0) exit as
+ * ffmpeg does on a frame it cannot take. Each takes $millisecondsEach on
+ * $clock — never longer than its timeout, past which it is stopped, as the
+ * real runner stops it, and writes nothing.
+ *
+ * @param  list<int>  $failing
+ */
+function bindFrameTakingFfmpeg(array $failing = [], int $millisecondsEach = 0, int $runs = 8, ?StudioClock $clock = null): RecordingMediaToolRunner
+{
+    return bindRecordingMediaToolRunner(array_map(fn (int $run): Closure => function (array $arguments, int $timeout) use ($run, $failing, $millisecondsEach, $clock): MediaToolResult {
+        $clock?->advance(min($millisecondsEach, $timeout * 1000) / 1000);
+
+        if ($millisecondsEach > $timeout * 1000) {
+            throw MediaToolTimedOutException::after(MediaTool::Ffmpeg, $timeout);
+        }
+
+        if (in_array($run, $failing, true)) {
+            return new MediaToolResult(1, '', 'Invalid data found when processing input');
+        }
+
+        file_put_contents((string) end($arguments), jpegMarkerBytes(64 + $run, 36));
+
+        return new MediaToolResult(0, '', '');
+    }, range(0, $runs - 1)));
+}
+
+/** A stopped StudioClock, bound for the job and the frames to count on, for the test to move. */
+function stopStudioClock(): StudioClock
+{
+    $clock = StudioClock::stopped();
+    app()->instance(StudioClock::class, $clock);
+
+    return $clock;
+}
+
+/**
+ * The files the frame runs a RecordingMediaToolRunner recorded were asked to write.
+ *
+ * @return list<string>
+ */
+function framePathsAskedOf(RecordingMediaToolRunner $runner): array
+{
+    return array_map(fn (array $call): string => (string) end($call['arguments']), $runner->calls);
+}
+
+/**
+ * A Draft whose Ready video — or animated GIF — is stored on the faked
+ * public disk, as processing leaves one: its master, and its poster's feed
+ * variant as a real JPEG, so a request that falls back to the poster can
+ * send it.
+ *
+ * @param  array<string, mixed>  $asset  the asset's attributes (media_type, duration_ms, has_audio, ...)
+ * @param  array<string, mixed>  $plan
+ */
+function studioPlanWithStoredVideo(array $asset = [], array $plan = []): StudioPlan
+{
+    $video = videoAssetWithPosterVariants($asset + ['duration_ms' => 24_000], MediaVariantName::PostFeed1280);
+    $poster = $video->variants->sole();
+    Storage::disk($poster->disk)->put($poster->path, jpegMarkerBytes(36, 64));
+
+    return StudioPlan::factory()->create(['image_asset_id' => $video->id, ...$plan]);
+}
 
 /** Never a real key: what the tests switch photo analysis on with. */
 const STUDIO_ANALYSIS_TEST_API_KEY = 'studio-analysis-test-credential-never-real-7b2e';

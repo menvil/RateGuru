@@ -36,7 +36,7 @@ final class StudioPostBriefs
     ) {}
 
     /** @param  StudioSiteMemory|null  $memory  what the site already says, when the caller read it already; the site's own otherwise */
-    public function for(StudioPlan $plan, StudioAnalysisImage $image, ?StudioSiteMemory $memory = null): StudioPostBrief
+    public function for(StudioPlan $plan, StudioAnalysisMedia $media, ?StudioSiteMemory $memory = null): StudioPostBrief
     {
         $language = $plan->language !== '' ? $plan->language : StudioLanguage::default();
         $profile = StudioProjectProfile::current();
@@ -63,7 +63,7 @@ final class StudioPostBriefs
         }
 
         return new StudioPostBrief(
-            image: $image,
+            media: $media,
             profile: $profile,
             language: $language,
             titleSlots: $titles,

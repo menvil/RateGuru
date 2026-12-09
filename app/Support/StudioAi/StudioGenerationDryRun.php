@@ -59,7 +59,7 @@ final class StudioGenerationDryRun
         $memory = $this->memory->recall((int) $plan->id)->withNewer($writtenTitles, $writtenComments);
 
         try {
-            $draft = $this->postWriter->write($this->postBriefs->for($plan, $this->reader->read((int) $plan->image_asset_id), $memory));
+            $draft = $this->postWriter->write($this->postBriefs->for($plan, $this->reader->media((int) $plan->image_asset_id), $memory));
         } catch (StudioImageAnalysisFailedException $exception) {
             return new StudioGenerationSample((int) $plan->id, $language, postCall: $exception->call, postError: $exception->error->value);
         }
