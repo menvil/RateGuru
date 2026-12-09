@@ -6795,35 +6795,186 @@
         gap: var(--rg-admin-space-4);
     }
 
-    /* Post: the suggestions over the final texts, over the category, tags and the author's answers. */
+    /*
+     * Post, top to bottom in the order it is made: the language and the author,
+     * the media with what the model sees of it folded under it, the post's text,
+     * then the category, tags and the author's answers.
+     */
     .rg-admin-studio__post {
         display: flex;
         flex-direction: column;
         gap: var(--rg-admin-space-4);
     }
 
-    /* Post: Generate post, then the titles and the descriptions, side by side until they no longer fit. */
-    .rg-admin-studio__texts {
-        display: flex;
+    /*
+     * The Post card: the language beside the author, one over the other on a
+     * phone. Measured by the window, not the card: a query container would
+     * hold the author's panel inside the card, under the media card below it.
+     */
+    .rg-admin-studio__post-meta-fields {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        align-items: start;
+        gap: var(--rg-admin-space-4) var(--rg-admin-space-6);
+    }
+
+    .rg-admin-studio__post-meta-hint {
+        margin: var(--rg-admin-space-3) 0 0;
+    }
+
+    @media (min-width: 768px) {
+        .rg-admin-studio__post-meta-fields {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        /* Side by side, the language's box lines up with the author's, under the author's label. */
+        .rg-admin-studio__post-meta-fields > .rg-admin-studio__final-language {
+            padding-top: calc(var(--rg-admin-leading-caption) + 6px);
+        }
+
+        .rg-admin-studio__post-meta .rg-admin-studio__author-trigger {
+            min-height: 52px;
+        }
+    }
+
+    /*
+     * Post text: Generate post in the header, how far it has got under it, then
+     * the titles over Final title beside the descriptions over Final
+     * description — each final field level with the other — and one pair over
+     * the other on a phone. Measured by the window, as the Post card is: the
+     * confirmation Generate post asks is drawn inside this card.
+     */
+    /* Generate post beside the heading, and under it where the heading would have too little room. */
+    .rg-admin-studio__post-text-header {
         flex-wrap: wrap;
-        align-items: flex-start;
+    }
+
+    .rg-admin-studio__post-text-header > .rg-admin-card__heading {
+        flex: 1 1 320px;
+    }
+
+    /* Nothing drawn in a place yet — or no Generate post to offer — takes no room. */
+    .rg-admin-studio__post-text-action:not(:has(.rg-admin-button)),
+    .rg-admin-studio__post-text-progress:empty {
+        display: none;
+    }
+
+    .rg-admin-studio__post-text-progress {
+        border-bottom: 1px solid var(--rg-admin-border-default);
+    }
+
+    .rg-admin-studio__post-text-columns {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        column-gap: var(--rg-admin-space-6);
+        row-gap: var(--rg-admin-space-4);
+    }
+
+    .rg-admin-studio__post-text-column {
+        display: flex;
+        flex-direction: column;
         gap: var(--rg-admin-space-4);
-    }
-
-    .rg-admin-studio__context {
-        flex: 1 1 260px;
-        min-width: min(100%, 240px);
-    }
-
-    .rg-admin-studio__suggestion-card {
-        flex: 1.8 1 380px;
         min-width: 0;
     }
 
+    /* One pair over the other: a line between the titles' field and the descriptions. */
+    .rg-admin-studio__post-text-column + .rg-admin-studio__post-text-column {
+        padding-top: var(--rg-admin-space-4);
+        border-top: 1px solid var(--rg-admin-border-default);
+    }
+
+    @media (min-width: 768px) {
+        .rg-admin-studio__post-text-columns {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .rg-admin-studio__post-text-column {
+            display: grid;
+            grid-row: span 2;
+            grid-template-rows: subgrid;
+            align-content: start;
+        }
+
+        .rg-admin-studio__post-text-column + .rg-admin-studio__post-text-column {
+            padding-top: 0;
+            border-top: 0;
+        }
+    }
+
+    .rg-admin-studio__post-text-more {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-space-4);
+        border-top: 1px solid var(--rg-admin-border-default);
+    }
+
+    /* On a phone, every control of the Post step is at least 40 high: a finger's tap. */
+    @media (max-width: 639.98px) {
+        .rg-admin-studio__post .rg-admin-button,
+        .rg-admin-studio__post .rg-admin-studio__chip-add {
+            min-height: 40px;
+        }
+
+        .rg-admin-studio__post .rg-admin-icon-button {
+            min-width: 40px;
+            min-height: 40px;
+        }
+
+        /* Generate post under the heading, the card's whole width. */
+        .rg-admin-studio__post-text-action {
+            flex: 1 1 100%;
+        }
+
+        .rg-admin-studio__post-generate > .rg-admin-button {
+            width: 100%;
+        }
+    }
+
+    /* How far the post and its thread have got: side by side where both fit, the note under them. */
     .rg-admin-studio__context-body {
         display: flex;
         flex-direction: column;
         gap: 14px;
+    }
+
+    .rg-admin-studio__context-parts {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+        gap: 14px var(--rg-admin-space-6);
+    }
+
+    /* The titles or the descriptions: how many, from which set, and Write again, over the options. */
+    .rg-admin-studio__suggestion-group {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-space-3);
+        min-width: 0;
+    }
+
+    .rg-admin-studio__suggestion-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--rg-admin-space-2) var(--rg-admin-space-3);
+    }
+
+    .rg-admin-studio__suggestion-heading {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .rg-admin-studio__suggestion-title {
+        margin: 0;
+        font-size: var(--rg-admin-text-body);
+        line-height: var(--rg-admin-leading-body);
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-studio__suggestion-meta {
+        margin: 0;
+        color: var(--rg-admin-text-tertiary);
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
     }
 
     .rg-admin-studio__context-part {
@@ -8373,7 +8524,7 @@
         flex-direction: column;
         gap: 6px;
         margin: 0;
-        padding: 12px;
+        padding: 0;
         list-style: none;
     }
 
@@ -8451,7 +8602,9 @@
 
     .rg-admin-studio__suggestion-empty {
         margin: 0;
-        padding: 36px 20px;
+        padding: 20px 12px;
+        border: 1px dashed var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-md);
         color: var(--rg-admin-text-tertiary);
         font-size: var(--rg-admin-text-caption);
         text-align: center;
@@ -8462,7 +8615,7 @@
         flex-direction: column;
         align-items: center;
         gap: var(--rg-admin-space-2);
-        padding: 40px 20px;
+        padding: 24px 12px;
         text-align: center;
     }
 
@@ -8489,46 +8642,14 @@
         font-size: var(--rg-admin-text-caption);
     }
 
-    /* Post: the final texts and the author, side by side until they no longer fit; the source address under them. */
-    .rg-admin-studio__final {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: flex-start;
-        gap: var(--rg-admin-space-4) var(--rg-admin-space-6);
-    }
-
-    .rg-admin-studio__final > * {
-        min-width: 0;
-    }
-
-    .rg-admin-studio__final-title {
-        flex: 1 1 320px;
-    }
-
-    .rg-admin-studio__final-description {
-        flex: 1.4 1 380px;
-    }
-
-    .rg-admin-studio__final-author {
-        flex: 1 1 280px;
-    }
-
-    .rg-admin-studio__final-source {
-        flex: 1 1 100%;
-    }
-
-    /* The post's language, first: a line of its own above the texts it is written in, the field no wider than a combobox needs. */
-    .rg-admin-studio__final-language {
-        flex: 1 1 100%;
-    }
-
-    .rg-admin-studio__final-language > .rg-admin-field {
-        max-width: 420px;
-    }
-
-    /* Write the thread again, offered under the texts it was written for. */
+    /* The page's own fields in the Post and Post text cards: never wider than their column. */
+    .rg-admin-studio__final-title,
+    .rg-admin-studio__final-description,
+    .rg-admin-studio__final-author,
+    .rg-admin-studio__final-source,
+    .rg-admin-studio__final-language,
     .rg-admin-studio__final-thread {
-        flex: 1 1 100%;
+        min-width: 0;
     }
 
     .rg-admin-studio__author-anchor {
@@ -8603,23 +8724,6 @@
         display: flex;
         justify-content: flex-end;
         gap: var(--rg-admin-space-2);
-    }
-
-    /* Image: the photo the wider of the two, the analysis beside it until they no longer fit. */
-    .rg-admin-studio__columns--photo {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: flex-start;
-    }
-
-    .rg-admin-studio__columns--photo > :first-child {
-        flex: 1.4 1 520px;
-        min-width: 0;
-    }
-
-    .rg-admin-studio__columns--photo > :last-child {
-        flex: 1 1 380px;
-        min-width: 0;
     }
 
     /* A photo on its way: what is happening, and how far it has got. */
@@ -8710,7 +8814,124 @@
         color: var(--rg-admin-text-tertiary);
     }
 
-    /* Photo analysis: the description, field by field, each label over its text or list. */
+    /*
+     * What the model sees: the analysis at the media card's foot, folded to one
+     * line — the button that opens it, the badge, what it says, and the action
+     * a failure or a changed photo needs — the rest under it once opened.
+     */
+    .rg-admin-studio__analysis {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-space-2);
+        padding: var(--rg-admin-space-3) var(--rg-admin-space-5);
+        border-top: 1px solid var(--rg-admin-border-default);
+    }
+
+    .rg-admin-studio__analysis-line {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--rg-admin-space-1) var(--rg-admin-space-3);
+        min-width: 0;
+    }
+
+    .rg-admin-studio__analysis-heading {
+        margin: 0;
+        font-size: var(--rg-admin-text-body);
+        line-height: var(--rg-admin-leading-body);
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-studio__analysis-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 40px;
+        margin-left: -8px;
+        padding: 0 8px;
+        border: 0;
+        border-radius: var(--rg-admin-radius-md);
+        background: transparent;
+        font: inherit;
+        color: var(--rg-admin-text-strong);
+        cursor: pointer;
+    }
+
+    .rg-admin-studio__analysis-toggle:hover {
+        background: var(--rg-admin-surface-hover);
+    }
+
+    .rg-admin-studio__analysis-toggle:focus-visible {
+        outline: 2px solid var(--rg-admin-surface-inverse);
+        outline-offset: 2px;
+    }
+
+    .rg-admin-studio__analysis-chevron {
+        flex-shrink: 0;
+        color: var(--rg-admin-text-tertiary);
+        transition: transform var(--rg-admin-transition-fast);
+    }
+
+    .rg-admin-studio__analysis-toggle[aria-expanded='true'] .rg-admin-studio__analysis-chevron {
+        transform: rotate(90deg);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .rg-admin-studio__analysis-chevron {
+            transition: none;
+        }
+    }
+
+    .rg-admin-studio__analysis-badge {
+        display: inline-flex;
+    }
+
+    .rg-admin-studio__analysis-state {
+        flex: 1 1 220px;
+        min-width: 0;
+        margin: 0;
+        overflow-wrap: anywhere;
+        color: var(--rg-admin-text-secondary);
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+    }
+
+    .rg-admin-studio__analysis-state--warning {
+        color: var(--rg-admin-status-warning-fg);
+    }
+
+    .rg-admin-studio__analysis-said {
+        display: inline-flex;
+        align-items: flex-start;
+        gap: 6px;
+    }
+
+    .rg-admin-studio__analysis-state-icon {
+        flex-shrink: 0;
+        margin-top: 2px;
+    }
+
+    .rg-admin-studio__analysis-act {
+        display: inline-flex;
+        margin-left: auto;
+    }
+
+    .rg-admin-studio__analysis-note {
+        margin: 0;
+    }
+
+    .rg-admin-studio__analysis-details {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-space-4);
+        padding: var(--rg-admin-space-2) 0 var(--rg-admin-space-2);
+    }
+
+    .rg-admin-studio__analysis-details > .rg-admin-hint {
+        margin: 0;
+    }
+
+    /* The description, field by field, each label over its text or list. */
     .rg-admin-studio__analysis-sections {
         display: flex;
         flex-direction: column;
@@ -8876,11 +9097,6 @@
         flex: 1;
         height: 1px;
         background: var(--rg-admin-border-default);
-    }
-
-    .rg-admin-studio__analysis-idle {
-        padding: 36px var(--rg-admin-space-3);
-        text-align: center;
     }
 
     .rg-admin-studio__analysis-fact {

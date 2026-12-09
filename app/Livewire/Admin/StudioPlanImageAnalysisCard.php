@@ -24,9 +24,11 @@ use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
- * Photo analysis, beside the media on the editor's Post step: whether the
- * saved photo is analysed, the description when it is, what the photo is,
- * and Re-run analysis or Try again — each an explicit, paid request
+ * What the model sees: the photo analysis, folded under the media on the
+ * editor's Post step to one line that says how far it has got — and what
+ * needs the admin, a failure with Try again among it — opened for the rest:
+ * the description when there is one, what the photo is, and Re-run analysis.
+ * Re-run analysis and Try again are each an explicit, paid request
  * (RequestStudioImageAnalysisAction), apart from Save draft and changing
  * nothing of the draft. The first analysis of a photo is asked for by the
  * editor the moment the photo is stored; while a new one is on its way up,
@@ -148,6 +150,7 @@ final class StudioPlanImageAnalysisCard extends Component
             'attemptId' => $analysis?->attempt_id,
             'error' => $phase === 'failed' ? ($analysis->error_code ?? StudioImageAnalysisError::UnexpectedFailure)->message() : null,
             'sections' => $description !== null ? self::sections($description) : null,
+            'found' => $description !== null ? self::found($description) : [],
             'analysedAt' => $analysis?->finished_at?->format('d M Y, H:i'),
             'model' => $analysis?->model,
             'configured' => $configured,
@@ -176,7 +179,7 @@ final class StudioPlanImageAnalysisCard extends Component
     }
 
     /**
-     * The badge in the card's header: how far the photo's analysis has got.
+     * The badge on the card's folded line: how far the photo's analysis has got.
      *
      * @return array{label: string, tone: string, dot: bool}
      */
@@ -231,6 +234,27 @@ final class StudioPlanImageAnalysisCard extends Component
             ] : []),
             // A video's or a GIF's, seen as frames: what moves, and how.
             ...($description->motion() !== null ? [['label' => 'Motion', 'text' => $description->motion()]] : []),
+        ];
+    }
+
+    /**
+     * What the analysis found, counted for the one line the card is folded
+     * to: its subjects, actions and notable details — none of a kind left
+     * out — and, for a video or GIF seen as frames, that it noted motion.
+     *
+     * @return list<string>
+     */
+    private static function found(StudioImageDescription $description): array
+    {
+        $counted = array_filter([
+            'subject' => count($description->subjects),
+            'action' => count($description->actions),
+            'detail' => count($description->notableDetails),
+        ]);
+
+        return [
+            ...array_map(fn (string $noun, int $count): string => $count.' '.Str::plural($noun, $count), array_keys($counted), array_values($counted)),
+            ...($description->motion() !== null ? ['motion'] : []),
         ];
     }
 

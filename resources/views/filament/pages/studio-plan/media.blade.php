@@ -1,5 +1,5 @@
 {{--
-    The Post step's media, first on its Media & texts tab. The plan's photo or video — previewed, with what it is and
+    The Post step's media, on its Media & texts tab under the post's language and author. The plan's photo or video — previewed, with what it is and
     a cross over its corner that takes it off the draft and brings the choice
     back, as the site's own upload form has one — or, while there is none,
     where one comes from: the computer, through Upload file or dropped on the drop zone, or a
@@ -28,16 +28,17 @@
     never twice running — the server says what was kept, and the browser
     forgets what it sent once a photo is kept or removed.
 
-    Beside it, Photo analysis of the saved photo (StudioPlanImageAnalysisCard),
-    drawn afresh for every photo so it is always about the one shown. Media
-    kept here goes on to its post's texts and thread once its analysis is
-    written (Generate post, StudioPlanTextSuggestionsCard, under it).
+    At the card's foot, What the model sees: the saved photo's analysis
+    (StudioPlanImageAnalysisCard), folded to one line, drawn afresh for every
+    photo so it is always about the one shown. Media kept here goes on to its
+    post's texts and thread once its analysis is written (Generate post, in
+    the Post text card under it).
 --}}
 @php
     $hasPhoto = $shownPhoto !== null;
 @endphp
 <div
-    class="rg-admin-studio__columns rg-admin-studio__columns--photo"
+    class="rg-admin-studio__media"
     x-data="{
         phase: '',
         progress: 0,
@@ -393,7 +394,7 @@
                         icon="link"
                         :value="$imageUrl"
                         placeholder="https://www.redgifs.com/watch/… or https://example.com/photo.jpg"
-                        hint="A link to a public post — on Instagram, X, RedGifs, Facebook and many other sites — or straight to an image, video or GIF file. Its video, or its picture, is copied into the site's storage as soon as it is pasted; the post's source address is set apart, under Final texts."
+                        hint="A link to a public post — on Instagram, X, RedGifs, Facebook and many other sites — or straight to an image, video or GIF file. Its video, or its picture, is copied into the site's storage as soon as it is pasted; the post's source address is set apart, under Post text."
                         :error="$errors->first('imageUrl') ?: null"
                         autocomplete="off"
                         spellcheck="false"
@@ -412,11 +413,12 @@
                 </div>
         </div>
         @endunless
-    </x-admin.ui.card>
 
-    <livewire:admin.studio-plan-image-analysis-card
-        :plan-id="$analysisPlanId"
-        :image-asset-id="$analysisImageId"
-        :wire:key="'studio-plan-image-analysis-'.$analysisPlanId.'-'.($analysisImageId ?? 'none')"
-    />
+        {{-- What the model sees: the analysis of the saved media, folded to one line at the card's foot. --}}
+        <livewire:admin.studio-plan-image-analysis-card
+            :plan-id="$analysisPlanId"
+            :image-asset-id="$analysisImageId"
+            :wire:key="'studio-plan-image-analysis-'.$analysisPlanId.'-'.($analysisImageId ?? 'none')"
+        />
+    </x-admin.ui.card>
 </div>

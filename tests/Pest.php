@@ -9317,6 +9317,16 @@ function adminEditorTopBar(mixed $page): array
 }
 
 /**
+ * A script reading what the Content Studio editor's media card says of its
+ * analysis on the one line it is folded to — what is on screen only, the
+ * words for a phase it is not in left out.
+ */
+function studioAnalysisLine(): string
+{
+    return "document.querySelector('[data-testid=\"studio-analysis-state\"]')?.innerText.trim() ?? ''";
+}
+
+/**
  * The languages the product offers, read from config/locales.php — the one
  * place a language is declared. A test reads its languages from here, or from
  * representativeLocales(), rather than spelling out a list, so declaring a

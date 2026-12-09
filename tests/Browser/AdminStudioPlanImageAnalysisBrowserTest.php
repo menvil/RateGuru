@@ -16,7 +16,8 @@ use function Pest\Laravel\actingAs;
  * imported on its own once typing pauses — no Save — the photo is shown
  * with a cross that takes it off in place of the sources, its analysis
  * is asked for at once, and the card alone reads itself again until the
- * worker's result is there and then stops; nothing typed is saved for it, and
+ * worker's result is there and then stops — folded under the media to one
+ * line that says so, and opened on request; nothing typed is saved for it, and
  * the Discussion step's Generate tree comes on once it is complete. On a new
  * publication the first photo makes the Draft, and the editor goes on with
  * it.
@@ -57,13 +58,13 @@ it('imports a pasted link without Save, analyses the photo, and polls until the 
 
     waitForScript($page, "document.querySelector('[data-analysis]')?.dataset.analysis", 'no_image');
     expect($page->script(analysisNoticeShown('Photo analysis is not configured.')))->toBeFalse()
-        ->and($page->script("document.querySelector('.rg-admin-studio__analysis-idle')?.textContent.trim()"))->toBe('The analysis starts as soon as a photo is added.');
+        ->and($page->script(studioAnalysisLine()))->toBe('The analysis starts as soon as a photo is added.');
 
     pasteImageLink($page, 'https://images.rateguru.test/harbour.jpg');
 
-    // Imported once typing paused: the photo is the plan's, and its analysis waits for a worker.
+    // Imported once typing paused: the photo is the plan's, and its analysis waits for a worker — said on the folded line.
     waitForScript($page, "document.querySelector('[data-analysis]')?.dataset.analysis", 'queued', 10.0);
-    waitForScript($page, analysisNoticeShown('Waiting for analysis…'));
+    waitForScript($page, studioAnalysisLine(), 'Waiting for analysis…');
 
     $plan->refresh();
 
@@ -79,16 +80,33 @@ it('imports a pasted link without Save, analyses the photo, and polls until the 
         ->and(adminEditorTopBar($page))->toBe(['unsaved' => false, 'discard' => false, 'save' => false])
         ->and($plan->only(['title', 'lock_version']))->toBe(['title' => 'A harbour', 'lock_version' => 2]);
 
-    // A worker takes the job meanwhile.
+    // A worker takes the job meanwhile. The line reads itself again while it is on screen, under the photo.
     Http::fake(['api.openai.com/*' => Http::response(studioImageDescriptionBody(['summary' => 'Boats rest in a quiet harbour at dawn.']))]);
     runStudioImageAnalysisJob(StudioPlanImageAnalysis::query()->sole());
+    $page->script("document.querySelector('[data-analysis]').scrollIntoView({ block: 'center' })");
 
     waitForScript($page, "document.querySelector('[data-analysis]')?.dataset.analysis", 'completed', 10.0);
 
-    expect($page->script("document.querySelector('.rg-admin-studio__analysis-sections').textContent"))->toContain('Boats rest in a quiet harbour at dawn.')
+    // Done: the line counts what it found, and the description waits, folded, until it is opened.
+    $details = "document.getElementById('rg-admin-studio-analysis-details')";
+    $toggle = "document.querySelector('[data-testid=\"studio-analysis-toggle\"]')";
+
+    expect($page->script(studioAnalysisLine()))->toBe('3 subjects · 1 action · 2 details')
+        ->and($page->script("{$details}.offsetParent === null && {$toggle}.getAttribute('aria-expanded')"))->toBe('false')
+        ->and($page->script("document.querySelector('.rg-admin-studio__analysis-sections').textContent"))->toContain('Boats rest in a quiet harbour at dawn.')
         ->and($page->script("document.querySelector('[data-analysis]').hasAttribute('wire:poll.3s.visible')"))->toBeFalse()
         ->and($page->script("[...document.querySelectorAll('.rg-admin-studio__analysis .rg-admin-button')].map((button) => button.textContent.trim())"))->toBe(['Re-run analysis'])
         ->and($page->script("document.querySelector('.rg-admin-studio__analysis .rg-admin-badge')?.textContent.trim()"))->toBe('Done');
+
+    // Opened, everything it has is there — the description and Re-run analysis — and folded again the same way.
+    $page->click('[data-testid="studio-analysis-toggle"]');
+    waitForScript($page, "{$details}.offsetParent !== null && {$toggle}.getAttribute('aria-expanded') === 'true'");
+
+    expect($page->script("[...{$details}.querySelectorAll('.rg-admin-button')].filter((button) => button.offsetParent !== null).map((button) => button.textContent.trim())"))->toBe(['Re-run analysis'])
+        ->and($page->script("{$details}.querySelector('.rg-admin-studio__analysis-sections').offsetParent !== null"))->toBeTrue();
+
+    $page->click('[data-testid="studio-analysis-toggle"]');
+    waitForScript($page, "{$details}.offsetParent === null && {$toggle}.getAttribute('aria-expanded') === 'false'");
 
     // The cross takes the photo off the draft, and the sources are back for another.
     $page->click('[data-testid="studio-plan-media-remove"]');
@@ -183,7 +201,7 @@ it('lets the photo go when the server never answers the start of its upload', fu
     $plan = StudioPlan::factory()->create(['title' => 'A harbour']);
     $page = visitAdminEditor("/admin/studio-plans/{$plan->id}/edit");
     waitForScript($page, "document.querySelector('[data-analysis]')?.dataset.analysis", 'no_image');
-    $photo = "Alpine.\$data(document.querySelector('.rg-admin-studio__columns--photo'))";
+    $photo = "Alpine.\$data(document.querySelector('.rg-admin-studio__media'))";
 
     // A dropped connection: the request asking for the upload's address fails.
     gateLivewireRequests($page);

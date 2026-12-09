@@ -289,10 +289,10 @@ it('keeps the footer at the foot of the window, and holds Continue back while a 
     $page->script("window.dispatchEvent(new CustomEvent('rg-studio-photo-phase', { detail: { phase: 'uploading' } }))");
     waitForScript($page, "document.querySelector('.rg-admin-studio__footer .rg-admin-button--primary').disabled && document.querySelector('.rg-admin-studio__reason [role=\"status\"]').offsetParent !== null");
 
-    waitForScript($page, "[...document.querySelectorAll('.rg-admin-studio__analysis .rg-admin-notice')].some((notice) => notice.offsetParent !== null)");
+    // The analysis, folded under the media, says so on its one line.
+    waitForScript($page, studioAnalysisLine(), 'Uploading photo…');
 
-    expect($footer())->toBe(['atFoot' => true, 'back' => false, 'next' => false, 'reason' => true])
-        ->and($page->script("[...document.querySelectorAll('.rg-admin-studio__analysis .rg-admin-notice')].filter((notice) => notice.offsetParent !== null).map((notice) => notice.textContent.trim())"))->toBe(['Uploading photo…']);
+    expect($footer())->toBe(['atFoot' => true, 'back' => false, 'next' => false, 'reason' => true]);
 
     $page->script("window.dispatchEvent(new CustomEvent('rg-studio-photo-phase', { detail: { phase: '' } }))");
     waitForScript($page, "! document.querySelector('.rg-admin-studio__footer .rg-admin-button--primary').disabled && document.querySelector('.rg-admin-studio__reason [role=\"status\"]').offsetParent === null");
