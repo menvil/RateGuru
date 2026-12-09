@@ -1,0 +1,1666 @@
+[
+    {
+        "displayName": "Miha",
+        "username": "miha_z_brega",
+        "bio": "Kava in dolg sprehod.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Tomaž K.",
+        "username": "tomaz_k24",
+        "bio": "Iz Kranja, večinoma na kolesu.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🍑",
+            "💯",
+            "🫦"
+        ],
+        "casing": "normal",
+        "typos": "many",
+        "temperament": "horny",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Žiga",
+        "username": "ziga_za_ovinkom",
+        "bio": null,
+        "languages": [
+            "sl",
+            "en"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Bine",
+        "username": "bine_naokrog",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Rokec",
+        "username": "rokec_kr",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Dejan M.",
+        "username": "dejan_m8",
+        "bio": "Rajši v hribe kot v gužvo.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "❤️",
+            "😋",
+            "🥵"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Črni kos",
+        "username": "crni_kos",
+        "bio": "Zgodaj pokonci, pozno na spletu.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "👏",
+            "❤️"
+        ],
+        "casing": "lower",
+        "typos": "many",
+        "temperament": "reserved",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Uroš",
+        "username": "uros_ob_savi",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🙈",
+            "😘",
+            "❤️"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Piks",
+        "username": "piks_v_kadru",
+        "bio": "Rad imam fotke brez filtrov.",
+        "languages": [
+            "sl",
+            "en"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "😏",
+            "🙈",
+            "😘",
+            "🔥"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Neža",
+        "username": "neza_brez_filtra",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "👀",
+            "💦"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Andrej P.",
+        "username": "andrej_p73",
+        "bio": "Čez teden Celje, čez vikend kjerkoli.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "😘",
+            "👌",
+            "🙌",
+            "😮‍💨"
+        ],
+        "casing": "lower",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Mato",
+        "username": "mato_s_terase",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "😏",
+            "🍑",
+            "🔥",
+            "👌"
+        ],
+        "casing": "lower",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Šrauf",
+        "username": "srauf_v_garazi",
+        "bio": "Če ropota, še ni nujno pokvarjeno.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "👌",
+            "😮‍💨",
+            "🥵",
+            "🙌"
+        ],
+        "casing": "caps",
+        "typos": "many",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Gašper",
+        "username": "gasper_na_poti",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "😮‍💨",
+            "😏",
+            "👀",
+            "🥰"
+        ],
+        "casing": "lower",
+        "typos": "many",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Črt",
+        "username": "crt_s_kave",
+        "bio": "Maribor. Za dobro kavo grem tudi čez most.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Jure B.",
+        "username": "jure_b_na_bregu",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Bruč",
+        "username": "bruc_z_roba",
+        "bio": "Kras in mir.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Nace",
+        "username": "nace_s_klopce",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "many",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Luka R.",
+        "username": "luka_r_iz_zalca",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🫦",
+            "🤤"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Tina Z.",
+        "username": "tina_z_okna",
+        "bio": "Za lepo svetlobo odprem še drugo okno.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🔥",
+            "😘",
+            "🥵",
+            "💯"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Polžek",
+        "username": "polzek_brez_hitenja",
+        "bio": "Počasi se daleč pride.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🥵",
+            "👌",
+            "🔥"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Matevž",
+        "username": "matevz_med_drevjem",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Boštjan G.",
+        "username": "bostjan_g1",
+        "bio": "Zasavje. Rad imam dober črni humor.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Klemen",
+        "username": "klemen_na_biciklu",
+        "bio": "Skoraj povsod grem z biciklom.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Štumf",
+        "username": "stumf_v_paru",
+        "bio": "Vedno manjka drugi.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Robi iz Izole",
+        "username": "robi_izola",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Vid",
+        "username": "vid_na_vrhu",
+        "bio": "Razgled je dovolj dober izgovor za klanec.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🔥",
+            "🤤",
+            "😍",
+            "👀"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Domen S.",
+        "username": "domen_s77",
+        "bio": "Največkrat samo gledam, včasih kaj napišem.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "👀",
+            "😮‍💨"
+        ],
+        "casing": "lower",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Briški burjaš",
+        "username": "burjas_iz_brd",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Nika ob morju",
+        "username": "nika_ob_morju",
+        "bio": "Ankaran, tudi pozimi grem do plaže.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "😍",
+            "💦"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Sandi",
+        "username": "sandi_pod_pohorjem",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Primož V.",
+        "username": "primoz_v_kadru",
+        "bio": "Fotkam z mobitelom, ker ga imam pri roki.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "❤️",
+            "💦"
+        ],
+        "casing": "lower",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Muc46",
+        "username": "muc46",
+        "bio": "Maček pravi, da je to njegov profil.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Aleš",
+        "username": "ales_brez_kompasa",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "👌",
+            "😋"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Davor K.",
+        "username": "davor_k_iz_kp",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🥰",
+            "🤤",
+            "😘",
+            "😈"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Sivi volk",
+        "username": "sivi_volk_kocevje",
+        "bio": "Kočevje. V gozd grem brez slušalk.",
+        "languages": [
+            "sl",
+            "en"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "😏",
+            "❤️"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Žan",
+        "username": "zan_z_vecerom",
+        "bio": "Največkrat sem tu po večerji.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🥵",
+            "🙈"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Marko s pika",
+        "username": "marko_s_pika",
+        "bio": "Novo mesto, poleti pa ob Krki.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "👏",
+            "💦",
+            "🔥",
+            "❤️"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Frenk",
+        "username": "frenk_s_plata",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "😏",
+            "🙈"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "MajaMedVrsticami",
+        "username": "maja_med_vrsticami",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "😈",
+            "🙌",
+            "🍑"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Lovro",
+        "username": "lovro_pod_streho",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "😍",
+            "🤤"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Krištof",
+        "username": "kristof_trzic",
+        "bio": "Tržič in okoliške stezice.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Pepe iz Ptuja",
+        "username": "pepe_ptuj",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "horny",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Tim K.",
+        "username": "tim_k_12",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "caps",
+        "typos": "none",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Zoki",
+        "username": "zoki_v_kotu",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Plošček",
+        "username": "ploscek_33",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "😮‍💨",
+            "🥵",
+            "🥰",
+            "😘"
+        ],
+        "casing": "caps",
+        "typos": "none",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Lojze",
+        "username": "lojze_iz_bohinja",
+        "bio": "Bohinj mi čisto zadošča.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "🫦",
+            "👌"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Nejc R.",
+        "username": "nejc_r_s_sprehoda",
+        "bio": "Na sprehodu vedno opazim kakšen dober kader.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "caps",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Ribič brez trnka",
+        "username": "ribic_brez_trnka",
+        "bio": "Ob vodi mi je fajn, tudi če nič ne prime.",
+        "languages": [
+            "sl",
+            "en"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Špela T.",
+        "username": "spela_t_6",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🫦",
+            "🙌",
+            "😮‍💨"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Aljaž",
+        "username": "aljaz_kamnik",
+        "bio": "Kamnik. Ko je lepo, me ni doma.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Martin J.",
+        "username": "martin_j_9",
+        "bio": "Mi sedejo fotke, ki niso čisto poštirkane.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🥵",
+            "😮‍💨",
+            "🥰",
+            "😍"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Beli zajc",
+        "username": "beli_zajc",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🙌",
+            "😏",
+            "😮‍💨",
+            "😋"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Rudi",
+        "username": "rudi_na_balkonu",
+        "bio": "Na balkonu gojim paradajz.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "😈",
+            "🥰"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Maks s Krasa",
+        "username": "maks_s_krasa",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "🫦",
+            "🙌",
+            "🥰",
+            "🤤"
+        ],
+        "casing": "lower",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Blaž D.",
+        "username": "blaz_d_19",
+        "bio": "Na fotki naj se vidi tudi malo nereda.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🙌",
+            "❤️"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Fazan",
+        "username": "fazan_z_njive",
+        "bio": "Prekmurje in ravnina do konca.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Erik",
+        "username": "erik_s_pomola",
+        "bio": null,
+        "languages": [
+            "sl",
+            "en"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🤤",
+            "😈",
+            "😮‍💨"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Matic L.",
+        "username": "matic_l_02",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "😮‍💨",
+            "🙌",
+            "😈"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Katja C.",
+        "username": "katja_c_iz_celja",
+        "bio": "Celje. Za dober espresso imam zmeraj čas.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "👀",
+            "🫦"
+        ],
+        "casing": "lower",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Poper",
+        "username": "poper_brez_soli",
+        "bio": "Malo heca mora bit.",
+        "languages": [
+            "sl",
+            "en"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "💦",
+            "👀",
+            "👌",
+            "🙌"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Igor",
+        "username": "igor_na_klancu",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Tilen Z.",
+        "username": "tilen_z_v_oblakih",
+        "bio": null,
+        "languages": [
+            "sl",
+            "en"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "many",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Mlinarček",
+        "username": "mlinarcek_ob_vodi",
+        "bio": "Rad imam stare mostove.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Sebastjan",
+        "username": "sebastjan_posavje",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Gregi",
+        "username": "gregi_s_sanka",
+        "bio": "Za šankom sem bolj zgovoren kot tukaj.",
+        "languages": [
+            "sl",
+            "en"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Val",
+        "username": "val_z_obale",
+        "bio": "Na obali, zmeraj bos, če se da.",
+        "languages": [
+            "sl",
+            "en"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "🥰",
+            "🤤"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Damjan H.",
+        "username": "damjan_h_55",
+        "bio": "Gledam fotke in občasno kakšno dodam.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "🥰",
+            "🤤",
+            "😋"
+        ],
+        "casing": "lower",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Žmuc",
+        "username": "zmuc_za_vogalom",
+        "bio": null,
+        "languages": [
+            "sl",
+            "en"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "👀",
+            "🔥",
+            "😏"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Iva v supergah",
+        "username": "iva_v_supergah",
+        "bio": "Po Ljubljani peš, če le ne lije.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Kavčar",
+        "username": "kavcar_z_daljincem",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "many",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Jernej",
+        "username": "jernej_s_planine",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🔥",
+            "😮‍💨"
+        ],
+        "casing": "normal",
+        "typos": "many",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "David F.",
+        "username": "david_f_trbovlje",
+        "bio": "Trbovlje. Ob petkih mali nogomet.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🔥",
+            "💦",
+            "😮‍💨"
+        ],
+        "casing": "lower",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Sinko",
+        "username": "sinko_na_obisku",
+        "bio": null,
+        "languages": [
+            "sl",
+            "en"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "many",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Miloš",
+        "username": "milos_ob_muri",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "many",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Piskr",
+        "username": "piskr_na_sporhetu",
+        "bio": "Golaž je boljši drugi dan.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "❤️",
+            "💦"
+        ],
+        "casing": "lower",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Simon N.",
+        "username": "simon_n_po_temi",
+        "bio": "Nočni sprehodi so podcenjeni.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "🙌",
+            "😮‍💨",
+            "😈"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Brin",
+        "username": "brin_v_vetrih",
+        "bio": "Vipavska dolina, veter me ne moti.",
+        "languages": [
+            "sl",
+            "en"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Lan iz Bežigrada",
+        "username": "lan_bezigrad",
+        "bio": "Bežigrad, košarka in pozna kosila.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🙌",
+            "😏"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Lara pod hribom",
+        "username": "lara_pod_hribom",
+        "bio": "Tolmin. Najraje imam poletje ob Soči.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "💯",
+            "❤️",
+            "🤤",
+            "🥵"
+        ],
+        "casing": "normal",
+        "typos": "many",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Kaktus",
+        "username": "kaktus_na_polici",
+        "bio": "Zalivam po občutku. Zaenkrat deluje.",
+        "languages": [
+            "sl",
+            "en"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "😘",
+            "🍑"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Nik O.",
+        "username": "nik_o_21",
+        "bio": "Najraje fotkam na poti domov.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "😈",
+            "🙌",
+            "🫦"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Iztok",
+        "username": "iztok_ob_kolpi",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🤤",
+            "😘",
+            "🥰",
+            "😋"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Trije piksli",
+        "username": "trije_piksli",
+        "bio": "Kdaj je tudi zmazana fotka dobra.",
+        "languages": [
+            "sl",
+            "en"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "💯",
+            "🙈",
+            "🍑",
+            "🔥"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Stane",
+        "username": "stane_s_trznice",
+        "bio": "Ob sobotah najprej na tržnico.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "🥰",
+            "🤤"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Jan Ž.",
+        "username": "jan_z_kor",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "caps",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Bert",
+        "username": "bert_na_dvoriscu",
+        "bio": "Največ veselja imam s peko pic.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "many",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Grega iz Most",
+        "username": "grega_iz_most",
+        "bio": "Moste. Dež mi je dober izgovor za kavč.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🥰",
+            "😮‍💨",
+            "🙈"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Deni",
+        "username": "deni_cist_tiho",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "💯",
+            "❤️",
+            "🙌",
+            "🥰"
+        ],
+        "casing": "lower",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Urša na kolesu",
+        "username": "ursa_na_kolesu",
+        "bio": "Radovljica, najraje se peljem kar ob Savi.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "😘",
+            "👌",
+            "❤️"
+        ],
+        "casing": "lower",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Sašo P.",
+        "username": "saso_p_od_doma",
+        "bio": null,
+        "languages": [
+            "sl",
+            "en"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Krt",
+        "username": "krt_za_ograjo",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "caps",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Anže",
+        "username": "anze_brez_bliska",
+        "bio": null,
+        "languages": [
+            "sl",
+            "en"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "👀",
+            "👌",
+            "🤤",
+            "💯"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Jani z brega",
+        "username": "jani_z_brega",
+        "bio": "Hrastnik. Noge so se navadile.",
+        "languages": [
+            "sl",
+            "en"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🥰",
+            "🫦",
+            "💯",
+            "😍"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Rene",
+        "username": "rene_za_vikend",
+        "bio": "Za vikend kakšen koncert, če je kaj pametnega.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "😮‍💨",
+            "🥵",
+            "🙈",
+            "👀"
+        ],
+        "casing": "lower",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Murn",
+        "username": "murn_pred_spanjem",
+        "bio": "Tukaj sem največkrat tik pred spanjem.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🙈",
+            "💯",
+            "😍"
+        ],
+        "casing": "lower",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Gorazd",
+        "username": "gorazd_ob_dravi",
+        "bio": "Dravograd, rad se zapeljem gor na Košenjak.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "👏",
+            "😏",
+            "💦"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Vito S.",
+        "username": "vito_s_iz_krskega",
+        "bio": "Krško. Malo športa, malo fotk.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "😮‍💨",
+            "🙌"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Cokl",
+        "username": "cokl_v_blatu",
+        "bio": "Moji gojzarji nikoli niso čisti.",
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "🥵",
+            "🤤",
+            "❤️"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Petra iz Šiške",
+        "username": "petra_iz_siske",
+        "bio": null,
+        "languages": [
+            "sl"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "😏",
+            "❤️",
+            "🙈"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    }
+]

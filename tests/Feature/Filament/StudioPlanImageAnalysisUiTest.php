@@ -23,7 +23,7 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
 /**
- * Photo analysis on the editor's Image step: what the card says in each
+ * Photo analysis on the editor's Post step: what the card says in each
  * state of the saved photo's analysis, its badge, what the photo is, the one
  * action each state offers, the polling only while an attempt is on its way
  * — and Re-run analysis and Try again as requests of their own, never part
@@ -49,13 +49,13 @@ function analysisCard(StudioPlan $plan, ?int $shownImageId = null): Testable
     return Livewire::test(StudioPlanImageAnalysisCard::class, ['planId' => $plan->id, 'imageAssetId' => $shownImageId ?? $plan->image_asset_id]);
 }
 
-it('draws the card on the Image step of a saved draft, about the photo the editor shows', function () {
+it('draws the card on the Post step of a saved draft, about the photo the editor shows', function () {
     $plan = StudioPlan::factory()->withImage()->create();
 
     $html = $this->get(StudioPlanResource::getUrl('edit', ['record' => $plan]))->assertOk()->getContent();
 
     expect($html)
-        ->toContain('Photo analysis')
+        ->toContain('What the model sees')
         ->toContain('Technical context for the text generators. Not shown to visitors.')
         ->toContain('Not started')
         ->toContain('Re-run analysis')
@@ -63,7 +63,7 @@ it('draws the card on the Image step of a saved draft, about the photo the edito
         ->not->toContain('Analyze photo')
         ->not->toContain('Save the draft first to analyse the new photo.')
         ->not->toContain('Save a photo to this draft before analysing it.')
-        // Said while a new photo is on its way, as the Image step announces.
+        // Said while a new photo is on its way, as the media announces.
         ->toContain('Uploading photo…')
         ->toContain('Processing photo…')
         ->toContain('x-on:rg-studio-photo-phase.window');
@@ -131,7 +131,8 @@ it('queues the analysis on Re-run analysis for a photo with none, then polls whi
         ->assertNotDispatched('rg-admin-toast')
         ->assertSee('Waiting for analysis…')
         ->assertSee('Analysing')
-        ->assertSeeHtml('wire:poll.'.StudioPlanImageAnalysisCard::POLL_SECONDS.'s.visible')
+        ->assertSeeHtml('wire:poll.'.StudioPlanImageAnalysisCard::POLL_SECONDS.'s')
+        ->assertDontSeeHtml('.visible')
         ->assertDontSee('Re-run analysis');
 
     Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 1);
@@ -161,8 +162,80 @@ it('shows the description once it is there, and stops polling', function () {
         ->assertSee('Re-run analysis')
         ->assertSee('Re-running sends the photo to OpenAI again — a new, paid request.')
         ->assertSee('Done')
+        ->assertDontSee('Noticed about her')
         ->assertDontSeeHtml('wire:poll');
 });
+
+it('shows what a visitor notices, once the post\'s request wrote it with the description', function () {
+    $plan = StudioPlan::factory()->withImage()->create();
+    StudioPlanImageAnalysis::factory()->forPlan($plan)->completed(StudioPlanImageAnalysisFactory::description(['viewer_notes' => StudioPlanImageAnalysisFactory::viewerNotes()]))->create();
+
+    analysisCard($plan)
+        ->assertSeeInOrder(['Uncertainties', 'Noticed about her', 'her smile', 'the silver necklace', 'Around her', 'a sea view behind her']);
+});
+
+it('says what moves, once a video\'s frames were analysed', function () {
+    $plan = StudioPlan::factory()->withImage()->create();
+    StudioPlanImageAnalysis::factory()->forPlan($plan)->completed(StudioPlanImageAnalysisFactory::description(['viewer_notes' => StudioPlanImageAnalysisFactory::viewerNotes(['motion' => 'she turns slowly towards the camera'])]))->create();
+
+    analysisCard($plan)
+        ->assertSeeInOrder(['Around her', 'a sea view behind her', 'Motion', 'she turns slowly towards the camera'])
+        // Folded, its line says it noted motion beside what it counted.
+        ->assertSeeHtmlInOrder(['data-testid="studio-analysis-state"', '3 subjects · 1 action · 2 details · motion', 'id="rg-admin-studio-analysis-details"']);
+});
+
+it('folds to one line saying how far it has got, the rest opened on request', function (Closure $arrange, string $said) {
+    Carbon::setTestNow('2026-10-19 12:00:00');
+    $plan = StudioPlan::factory()->withImage()->create();
+    $arrange($plan);
+
+    analysisCard($plan)
+        // Folded to begin with: a native fold, not open, whose own open state no redraw touches.
+        ->assertSeeHtml('<details class="rg-admin-studio__analysis-fold" wire:ignore.self data-testid="studio-analysis-fold">')
+        // The line is the fold's summary; the rest is inside the fold, after it.
+        ->assertSeeHtmlInOrder(['<summary class="rg-admin-studio__analysis-line">', 'What the model sees', 'data-testid="studio-analysis-state"', e($said), '</summary>', 'id="rg-admin-studio-analysis-details"', '</details>'])
+        // Said again as a status, for each change to be read out as it comes.
+        ->assertSeeHtmlInOrder(['</details>', '<p class="rg-admin-sr-only" role="status">', e($said)]);
+})->with([
+    'never analysed' => [fn () => null, 'This photo has not been analysed yet.'],
+    'waiting' => [fn (StudioPlan $plan) => StudioPlanImageAnalysis::factory()->forPlan($plan)->create(), 'Waiting for analysis…'],
+    'analysing' => [fn (StudioPlan $plan) => StudioPlanImageAnalysis::factory()->forPlan($plan)->running()->create(), 'Analysing photo…'],
+    'done' => [fn (StudioPlan $plan) => StudioPlanImageAnalysis::factory()->forPlan($plan)->completed()->create(), '3 subjects · 1 action · 2 details'],
+    // The scene summary, the setting and the rest are still there to open: only the three counted are none.
+    'done, none of the three counted' => [fn (StudioPlan $plan) => StudioPlanImageAnalysis::factory()->forPlan($plan)->completed(StudioPlanImageAnalysisFactory::description(['subjects' => [], 'actions' => [], 'notable_details' => []]))->create(), 'No subjects, actions or details noted'],
+    'done, none counted but motion' => [fn (StudioPlan $plan) => StudioPlanImageAnalysis::factory()->forPlan($plan)->completed(StudioPlanImageAnalysisFactory::description(['subjects' => [], 'actions' => [], 'notable_details' => [], 'viewer_notes' => StudioPlanImageAnalysisFactory::viewerNotes(['motion' => 'she turns slowly towards the camera'])]))->create(), 'No subjects, actions or details noted · motion'],
+    // A stored result that is no description: nothing of it is shown when opened either.
+    'done, no description' => [fn (StudioPlan $plan) => StudioPlanImageAnalysis::factory()->forPlan($plan)->completed(['summary' => 'Only a summary'])->create(), 'Nothing noted'],
+]);
+
+it('says on its folded line what needs the admin, with the action it needs under the fold, open or not', function (Closure $arrange, string $said, string $action) {
+    Carbon::setTestNow('2026-10-19 12:00:00');
+    $plan = StudioPlan::factory()->withImage()->create();
+    // The photo the editor shows: the plan's, unless it was changed elsewhere since.
+    $shown = $arrange($plan) ?? $plan->image_asset_id;
+    Carbon::setTestNow('2026-10-19 12:10:00');
+
+    analysisCard($plan, $shown)
+        ->assertSeeHtml('rg-admin-studio__analysis-state--warning')
+        ->assertSeeHtmlInOrder(['<summary', 'data-testid="studio-analysis-state"', e($said), '</summary>', '</details>', 'class="rg-admin-studio__analysis-attention"', $action]);
+})->with([
+    'a failed attempt' => [function (StudioPlan $plan): ?int {
+        StudioPlanImageAnalysis::factory()->forPlan($plan)->failed(StudioImageAnalysisError::RateLimited)->create();
+
+        return null;
+    }, 'OpenAI is limiting requests right now. Try again in a few minutes.', 'Try again'],
+    'an attempt that never finished' => [function (StudioPlan $plan): ?int {
+        StudioPlanImageAnalysis::factory()->forPlan($plan)->running()->create();
+
+        return null;
+    }, 'The analysis did not finish. Try again.', 'Try again'],
+    'a photo changed elsewhere' => [function (StudioPlan $plan): ?int {
+        $shown = (int) $plan->image_asset_id;
+        $plan->forceFill(['image_asset_id' => MediaAsset::factory()->postImage()->create()->id])->save();
+
+        return $shown;
+    }, 'The photo was changed after this draft was opened. Reload the draft to analyse the photo it has now.', 'Reload'],
+]);
 
 it('says what the analysed photo is, row by row', function () {
     $plan = StudioPlan::factory()->withImage()->create();
@@ -281,6 +354,23 @@ it('shows a closed plan\'s analysis without anything to send', function () {
         ->assertSee('Scene summary')
         ->assertDontSee('Re-run analysis')
         ->assertDontSee('Try again');
+});
+
+it('keeps a closed plan\'s analysis within reach, its fold no form control the read-only step disables', function () {
+    $plan = StudioPlan::factory()->withImage()->status(StudioPlanStatus::Approved)->create();
+    MediaAsset::query()->whereKey($plan->image_asset_id)->update(['original_filename' => 'harbour.jpg', 'width' => 1600, 'height' => 900]);
+    StudioPlanImageAnalysis::factory()->forPlan($plan)->completed()->create();
+
+    $html = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->assertSet('closed', true)->html();
+
+    // The step's fieldset is disabled, and opens with a summary — never a button, which it would disable too.
+    expect($html)->toMatch('/<fieldset class="rg-admin-studio__step-body" disabled/')
+        ->and(preg_match('/<details class="rg-admin-studio__analysis-fold"[^>]*>\s*<summary class="rg-admin-studio__analysis-line">(.*?)<\/summary>/s', $html, $line))->toBe(1)
+        ->and($line[1])->not->toContain('<button')
+        ->and($line[1])->toContain('3 subjects · 1 action · 2 details');
+
+    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
+        ->assertSeeHtmlInOrder(['data-testid="studio-analysis-fold"', 'Scene summary', 'A brown dog runs across a sandy beach towards the sea.', 'File', 'harbour.jpg', 'Dimensions', '1600 × 900', '</details>']);
 });
 
 it('draws the description as text, never as markup', function () {

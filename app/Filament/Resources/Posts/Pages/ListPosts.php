@@ -9,6 +9,7 @@ use App\Actions\Moderation\MarkUserTrustedAction;
 use App\Actions\Moderation\RateMediaContentAction;
 use App\Actions\Moderation\RejectPostAction;
 use App\Actions\Moderation\RestorePostAction;
+use App\Actions\Studio\OpenStudioBoostAction;
 use App\Enums\ClassificationMode;
 use App\Enums\ClassificationStatus;
 use App\Enums\ContentCategory;
@@ -21,7 +22,10 @@ use App\Enums\ReportReason;
 use App\Enums\UserRole;
 use App\Exceptions\Moderation\CannotFinalizeRemovalException;
 use App\Exceptions\Moderation\CannotModeratePostException;
+use App\Exceptions\Studio\CannotManageStudioPlanException;
+use App\Exceptions\Studio\CannotOpenStudioBoostException;
 use App\Filament\Resources\Posts\PostResource;
+use App\Filament\Resources\StudioPlans\Pages\EditStudioPlan;
 use App\Filament\Resources\Users\UserResource;
 use App\Filament\Support\ListPageNumber;
 use App\Filament\Support\ModerationListFormat;
@@ -36,6 +40,7 @@ use App\Support\Moderation\ModerationReason;
 use Filament\Resources\Pages\Page;
 use Filament\Support\Enums\Width;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Number;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
@@ -52,6 +57,11 @@ use Livewire\Attributes\Url;
  * An administrator finalizes the removal of a hidden post, which nothing
  * takes back. Every change goes through the moderation action that checks
  * the moderator, locks the post and writes the moderation log.
+ *
+ * An administrator who manages Content Studio's plans may have comments
+ * written for a published post — a Studio post or a member's — from its row:
+ * Generate comments opens the post's comments plan in the plan's editor
+ * (OpenStudioBoostAction).
  */
 final class ListPosts extends Page
 {
@@ -119,6 +129,9 @@ final class ListPosts extends Page
     /** The post whose original image is open. */
     #[Locked]
     public ?int $viewing = null;
+
+    /** Whether the viewer may have comments written for a post, asked once a drawing. */
+    private ?bool $writesComments = null;
 
     public function getTitle(): string
     {
@@ -368,6 +381,27 @@ final class ListPosts extends Page
     }
 
     /**
+     * Generate comments: the post's comments plan — the Draft it has, or a
+     * new one — opened in the plan's editor, on its Discussion step.
+     */
+    public function generateComments(int $id): void
+    {
+        try {
+            $plan = app(OpenStudioBoostAction::class)->handle($this->moderator(), $id);
+        } catch (CannotManageStudioPlanException) {
+            $this->toast('You can’t manage Content Studio plans, so no comments were prepared.', tone: 'error');
+
+            return;
+        } catch (CannotOpenStudioBoostException) {
+            $this->toast('This post is no longer published, so no comments can be written for it.', tone: 'error');
+
+            return;
+        }
+
+        $this->redirect(EditStudioPlan::getUrl(['record' => $plan->id]));
+    }
+
+    /**
      * A moderator's word on whether the post's picture is SFW or NSFW: set on
      * its media and every post showing it, and never changed by the
      * classifiers after.
@@ -498,6 +532,8 @@ final class ListPosts extends Page
             'restore' => $post->status === PostStatus::Hidden && ! $finalized && ! $post->trashed() && $this->moderator()->can('restore', $post),
             'final' => $finalized,
             'finalize' => $finalize,
+            // Comments written for it by Personas, Content Studio's: a published post only.
+            'comments' => $url !== null && $this->writesComments(),
             'menu' => $url !== null || $post->imageAsset !== null || $authorUrl !== null || $finalize !== null,
             'selected' => in_array((int) $post->id, $this->selectedIds(), true),
         ];
@@ -805,6 +841,11 @@ final class ListPosts extends Page
     private function toast(string $message, ?array $action = null, string $tone = 'success'): void
     {
         $this->dispatch('rg-admin-toast', message: $message, tone: $tone, action: $action);
+    }
+
+    private function writesComments(): bool
+    {
+        return $this->writesComments ??= Gate::allows('manage-studio-plans');
     }
 
     private function moderator(): User

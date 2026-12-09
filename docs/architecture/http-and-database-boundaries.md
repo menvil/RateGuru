@@ -151,8 +151,11 @@ The reviewed boundaries are:
 - `ModerationUsersQuery` for literal LIKE searches over usernames, names and
   email addresses, and for the reports on each listed person's posts and
   comments: a correlated `COUNT` subquery.
-- `PersonasQuery` for literal LIKE searches over Persona usernames, names, short
-  descriptions and characters.
+- `PersonasQuery` for literal LIKE searches over Persona usernames, names and
+  display names. A search that is a language code (`ru`) also finds the
+  Personas that write that language, and the Language filter narrows to them:
+  both match the languages a Persona writes in with `whereJsonContains`, which
+  every engine supports, never raw SQL.
 - `RatingVoteCountsQuery` for grouped rating counts.
 - `RetentionQuery` for Analytics → Retention, which follows new accounts in
   weekly cohorts: per source and game, conditional sums of the confirmed
@@ -167,6 +170,9 @@ The reviewed boundaries are:
   over their authors' usernames, display names and names.
 - `StudioActionsQuery` for literal LIKE searches over the Action queue: the
   publication's title and its Persona's username, display name and name.
+- `StudioSamplesQuery` for literal LIKE searches over the text of Content
+  Studio's writing samples, and for how many samples the sample library holds
+  in each language: a `COUNT` aggregate grouped by language.
 - `TrackingLinksQuery` for literal LIKE searches over tracking links' names,
   sources, campaigns, contents and terms.
 - `TrafficChanceSampleQuery` for the chances of an account: conditional counts

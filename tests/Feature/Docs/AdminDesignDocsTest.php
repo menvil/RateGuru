@@ -347,12 +347,21 @@ it('describes Users on v2: status only through the moderation actions, said as t
         ->toContain('`UpdateUserAccountAction`');
 });
 
-it('describes Content Studio with Publications & plans, the Action queue and Personas, built in Admin v2 and leaving out what does not work yet', function () {
+it('describes Content Studio with Publications & plans and the Action queue, and Personas in the Users area, built in Admin v2 and leaving out what does not work yet', function () {
     $contract = (string) preg_replace('/\s+/', ' ', (string) file_get_contents(base_path(ADMIN_DESIGN_DOCS.'/design-contract.md')));
     $plan = (string) preg_replace('/\s+/', ' ', (string) file_get_contents(base_path(ADMIN_DESIGN_DOCS.'/migration-plan.md')));
 
     expect($contract)
-        ->toContain('| Content Studio | Publications & plans · Action queue · Personas |')
+        ->toContain('| Content Studio | Publications & plans · Action queue · Sample library |')
+        ->toContain('| Moderation | Posts (pending count, warning) · Comments (reported count, warning) · Reports (open count, warning) · Users · Personas |')
+        ->toContain('The list (`ListPersonas`) is drawn in Admin v2 as the last tab of the Users area')
+        ->toContain('then Personas, chosen, with how many there are (`UsersAreaTabs`)')
+        ->toContain('Language (“Language: ru”, each language some persona writes in, with how many do)')
+        ->toContain('Languages — Writes in, the chosen languages as removable chips')
+        ->toContain('Habits — Emoji (FRM-08: None, Occasional, Frequent), Favourite emoji')
+        ->toContain('Role as a filter dropdown — every role but Persona')
+        ->not->toContain('Max replies a day')
+        ->not->toContain('Replies on (engagement other than Off)')
         ->toContain('## Content Studio')
         ->toContain('### Publications & plans')
         ->toContain('### Personas')
@@ -386,6 +395,25 @@ it('describes Content Studio with Publications & plans, the Action queue and Per
         ->toContain('**Personas. Status: done.**')
         ->toContain('**Publications & plans. Status: done.**')
         ->toContain('`PersonasQuery`, a registered stable pagination boundary');
+});
+
+it('describes Content Studio’s Sample library: uploads read by the model, reviewed before anything is kept', function () {
+    $contract = (string) preg_replace('/\s+/', ' ', (string) file_get_contents(base_path(ADMIN_DESIGN_DOCS.'/design-contract.md')));
+
+    expect($contract)
+        ->toContain('### Sample library')
+        ->toContain('The Sample library (`StudioSampleLibrary`, `/admin/studio-samples`) is drawn in Admin v2')
+        ->toContain('**Add samples (OVL-02, 480):**')
+        ->toContain('Read queues one import a file and one for the text (`RequestStudioSampleImportAction`)')
+        ->toContain('The page reads itself again every five seconds while an import is being read, and only then.')
+        ->toContain('marked “Already in the library”')
+        ->toContain('Save asks “Save n samples to the library?” (OVL-01)')
+        ->toContain('Discard asks “Discard this import?” (OVL-01, warning)')
+        ->toContain('`StudioSamplesQuery`, a registered stable pagination boundary')
+        ->toContain('Remove from library, with Undo in its toast (`ExcludeStudioSampleAction`)')
+        ->toContain('Discard for any not decided yet — one still being read stops there')
+        ->toContain('Kept for a minute for the same filters, and read afresh once the library changes.')
+        ->toContain('Personas Create persona, and the Sample library Add samples, each of which asks the page by a browser event to open its drawer.');
 });
 
 it('describes Reports on v2: the chain docked or over the list, closing apart from acting on the content', function () {

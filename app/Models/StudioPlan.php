@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Enums\StudioPlanKind;
 use App\Enums\StudioPlanPublicationMode;
 use App\Enums\StudioPlanStatus;
+use App\Support\StudioAi\StudioLanguage;
 use Carbon\CarbonImmutable;
 use Database\Factories\StudioPlanFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -28,11 +30,20 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * a post's own fields pass (StudioPlanValidationRules); whether it is complete
  * enough to publish is asked when it is approved.
  *
+ * A boost (StudioPlanKind::Boost) publishes no post of its own: it writes
+ * comments on a post already published (`target_post_id`) — a Studio post
+ * or a member's — and its date is the moment they start from. It has no
+ * author, photo, texts, category, tags or answers; its photo analysis is of
+ * the post's media (analysedImageAssetId()).
+ *
  * Written only by the Content Studio actions (app/Actions/Studio). Only the
- * fields an editor sets are fillable; the status, the creator, the photo, the
- * approval and the lock version are the server's to write.
+ * fields an editor sets are fillable; the status, the kind, the post a boost
+ * targets, the creator, the photo, the approval and the lock version are the
+ * server's to write.
  *
  * @property int $id
+ * @property StudioPlanKind $kind
+ * @property int|null $target_post_id the published post a boost comments on; none for a publication, or once that post is purged
  * @property CarbonImmutable|null $stopped_at
  * @property StudioPlanStatus $status
  * @property int|null $author_user_id
@@ -48,9 +59,10 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property list<int> $author_answer_option_ids
  * @property StudioPlanPublicationMode $publication_mode
  * @property CarbonImmutable|null $publish_at
+ * @property string $language the language its post is written in: a site locale code, the project's default until given another
  * @property int $lock_version
  */
-#[Fillable(['author_user_id', 'title', 'description', 'source_url', 'category_id', 'tag_ids', 'author_answer_option_ids', 'publication_mode', 'publish_at'])]
+#[Fillable(['author_user_id', 'title', 'description', 'source_url', 'category_id', 'tag_ids', 'author_answer_option_ids', 'publication_mode', 'publish_at', 'language'])]
 class StudioPlan extends Model
 {
     /** @use HasFactory<StudioPlanFactory> */
@@ -64,17 +76,28 @@ class StudioPlan extends Model
      */
     protected $attributes = [
         'status' => 'draft',
+        'kind' => 'publication',
         'tag_ids' => '[]',
         'author_answer_option_ids' => '[]',
         'publication_mode' => 'now',
         'lock_version' => 1,
     ];
 
+    /** A new plan is in the project's default language until it is given another. */
+    public function __construct(array $attributes = [])
+    {
+        $this->attributes['language'] ??= StudioLanguage::default();
+
+        parent::__construct($attributes);
+    }
+
     /** @return array<string, string> */
     protected function casts(): array
     {
         return [
             'status' => StudioPlanStatus::class,
+            'kind' => StudioPlanKind::class,
+            'target_post_id' => 'integer',
             'author_user_id' => 'integer',
             'created_by_user_id' => 'integer',
             'approved_by_user_id' => 'integer',
@@ -207,8 +230,67 @@ class StudioPlan extends Model
         return $this->hasMany(StudioPlanDiscussionGeneration::class);
     }
 
+    /**
+     * The published post a boost comments on. A purged post leaves it none;
+     * a boost found so is refused by its checks or cancelled when it runs.
+     *
+     * @return BelongsTo<Post, $this>
+     */
+    public function targetPost(): BelongsTo
+    {
+        return $this->belongsTo(Post::class, 'target_post_id');
+    }
+
     public function isDraft(): bool
     {
         return $this->status === StudioPlanStatus::Draft;
+    }
+
+    /** Whether it writes comments on a post already published rather than a post of its own. */
+    public function isBoost(): bool
+    {
+        return $this->kind === StudioPlanKind::Boost;
+    }
+
+    /**
+     * Whether a boost comments on a member's post rather than one Content
+     * Studio published: its media is no running or completed publication's
+     * photo. Content Studio's own media are always of verified adults who
+     * agreed to their publication; a member's post is confirmed by an
+     * administrator for each request, or not at all.
+     */
+    public function targetsMemberPost(): bool
+    {
+        if (! $this->isBoost()) {
+            return false;
+        }
+
+        $media = $this->analysedImageAssetId();
+
+        return $media === null || ! self::query()
+            ->where('kind', StudioPlanKind::Publication)
+            ->where('image_asset_id', $media)
+            ->whereIn('status', [StudioPlanStatus::Running, StudioPlanStatus::Completed])
+            ->exists();
+    }
+
+    /**
+     * The media its analysis is of, and its discussion written from: its own
+     * photo, or — for a boost — the media of the post it comments on, read
+     * as that post has it now.
+     */
+    public function analysedImageAssetId(): ?int
+    {
+        if (! $this->isBoost()) {
+            return $this->image_asset_id;
+        }
+
+        if ($this->target_post_id === null) {
+            return null;
+        }
+
+        $id = Post::withTrashed()->whereKey($this->target_post_id)->value('image_asset_id');
+
+        return $id !== null ? (int) $id : null;
     }
 }

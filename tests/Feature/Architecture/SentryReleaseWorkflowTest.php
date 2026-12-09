@@ -103,7 +103,7 @@ it('pins the official Sentry release action by immutable commit SHA, like every 
     // The same pinning convention every existing workflow already follows.
     $source = File::get(base_path('.github/actions/sentry-release/action.yml'));
 
-    expect($source)->toContain('getsentry/action-release@ff07929a6537bac57790c3451cf4d364aca38528 # v3.7.0');
+    expect($source)->toContain('getsentry/action-release@2e505a70ff06dac263413242aa3617fec90134e5 # v3.9.1');
 
     foreach ($steps as $step) {
         $stepUses = data_get($step, 'uses');

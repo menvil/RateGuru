@@ -187,9 +187,9 @@ This section is the target design from the prototype. Production builds it as de
   | Section | Items |
   |---|---|
   | Overview | Dashboard |
-  | Moderation | Posts (pending count, warning) · Comments (reported count, warning) · Reports (open count, warning) · Users |
+  | Moderation | Posts (pending count, warning) · Comments (reported count, warning) · Reports (open count, warning) · Users · Personas |
   | Content | Categories · Tags · Rating groups |
-  | Content Studio | Publications & plans · Action queue · Personas |
+  | Content Studio | Publications & plans · Action queue · Sample library |
   | Growth | Games · Experiments (comparisons running, neutral) · Analytics · Traffic sources |
   | Localization | Languages · Translation Center (missing count, neutral) · Translation AI |
   | Configuration | Project settings |
@@ -262,8 +262,8 @@ Experiments, Analytics and Traffic sources.
   step through reports (J, K); Media diagnostics when it was read, Refresh and Run full audit; Publications & plans
   Create publication, a link; a new publication's page and a publication's editor their count of unsaved changes,
   Discard, and Create draft — which runs with nothing changed, since a draft may be saved empty, and becomes Save
-  draft once the draft exists — or Save draft; Personas Create persona, which asks the page by a browser event to
-  open its drawer. The editors share one top bar (`filament.pages.editor.topbar`), which reads what is
+  draft once the draft exists — or Save draft; Personas Create persona, and the Sample library Add samples, each of
+  which asks the page by a browser event to open its drawer. The editors share one top bar (`filament.pages.editor.topbar`), which reads what is
   unsaved from the page through the `adminEditor` Alpine store. A page without a permanent action, such as
   Languages, leaves it empty.
 - **Toasts (FBK-01):** the sidebar component carries the one toast stack of every admin page
@@ -1025,7 +1025,12 @@ through `SaveProjectSettingsAction`. Static pages are its last tab; they have no
 - **Feature flags:** one settings row each (FRM-06, `layout="row"`) in a flush card: what it does, On or Off,
   “Differs from preset” while it does. Switching off Allow user uploads (“Pause all uploads?”) or Allow guest
   viewing (“Require sign-in for everyone?”) asks first (OVL-01, warning); the others switch at once. Every switch
-  applies when the settings are saved, as the dialogs' footnote says.
+  applies when the settings are saved, as the dialogs' footnote says. Under them, Blocked sites for links, then
+  Content Studio: Site profile, a textarea of what the site is, in a few sentences — the head of every instruction
+  Content Studio's generation sends, `{site}` filled with the site's name — the neutral line as its placeholder,
+  saved as none when left empty. Its description says that Content Studio's own photos are always of verified
+  adults, so the sentence saying so is added by itself, and for a member's post only once it was checked; there is no
+  switch for it.
 - **Sign-in providers:** “Email and password sign-in is always on.” and one row per provider — Configured or Not
   configured (with the server keys it needs), how many accounts sign in with it, Enabled or Off. Switching one off
   asks first: its buttons are hidden and its sign-ins refused, the accounts stay linked, and people who only ever
@@ -1054,12 +1059,13 @@ through `SaveProjectSettingsAction`. Static pages are its last tab; they have no
 Content Studio
 ├── Publications & plans
 ├── Action queue
-└── Personas
+└── Sample library
 ```
 
-Content Studio is where administrators run the accounts the site's editorial content comes from and prepare what
-they publish. Its section holds only screens that work: the prototype's Reply rules and Reply log arrive with their
-own screens, never as items before them.
+Content Studio is where administrators prepare what the site publishes. The accounts its content comes from, the
+Personas, are kept in the Users area beside the members ([Personas](#personas)), right after Users in Moderation.
+Its section holds only screens that work: the prototype's Reply rules and Reply log arrive with their own screens,
+never as items before them.
 
 ### Publications & plans
 
@@ -1086,12 +1092,38 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
   filters.
 - **The editor (NAV-02):** one Admin v2 page for a new publication and for an existing one, saved from the top bar
   with the count of unsaved changes, Discard and Create draft or Save draft, and the browser's question before a
-  page with unsaved changes is left. Four steps under the title — Image (Upload & analysis), Post (Texts, author &
-  votes), Discussion (Comments & their votes), Publication (Plan & timeline) — with Back (disabled on the first),
-  “Step n of 4” and Continue — on the last step Review and confirm — in a footer kept at the foot of the window;
+  page with unsaved changes is left. Three steps under the title — Post (Media, texts, author & votes), Discussion
+  (Comments & their votes), Publication (Plan & timeline) — with Back (disabled on the Post step's first tab),
+  “Step n of 3” and Continue — on the last step Review and confirm — in a footer kept at the foot of the window;
   moving between them saves nothing and loses nothing, and none is locked by an incomplete draft. Continue waits
-  only while a photo is on its way, saying “Wait for the photo to finish uploading.”
-  - **Image:** nothing waits for Save. While there is no photo, one block takes it, as the site's own upload form
+  only while media is on its way — a photo or a video being uploaded and checked, or a link being imported —
+  saying “Wait for the photo or video to finish uploading.”; a video still processed once it is stored holds
+  nothing back. The Post step has two tabs,
+  Media & texts and Votes, which Continue and Back go through in turn; Media & texts is the whole post on one page,
+  in the order it is made — its language and author the whole width; then, the screen halved on a desktop (from
+  1280 wide), its media with what the model sees of it folded under it on the left and Post text with Generate post,
+  the options and the final texts on the right, one over the other, the media first, on anything narrower; then its
+  category, tags and answers — the reading and keyboard order the same at every width — drawn once with the page and
+  hidden on the other steps, so a photo on its way up and Generate post with
+  the thread it waits for go on wherever the editor is. On a phone everything stands one over the other, nothing is
+  wider than the screen, and every control of the step is at least 40 high — a chosen tag's Remove included, its
+  chip as tall.
+  - **Post · language and author:** first on Media & texts, the Post card: Language — the languages the site offers,
+    its default first, each with its flag (FRM-11), and the plan's own when the site no longer offers it, marked “not
+    offered to visitors” — beside Post author — the persona chosen on a trigger, the living personas found on the
+    server in a panel under it, those whose own language is the post's first, then those who write it besides, each
+    with its language codes after its username (a restricted one with “This persona cannot publish while
+    restricted.”), Pick at random and Clear author at its foot; a language chosen that is not the author's own gives
+    the post an author whose own it is — unless the author was chosen by hand on the page and writes it — said in a
+    toast (“Author changed to @…, who writes …”) — one over the other on a phone, and under both one hint naming the
+    language: “The post is written in English, and its author, commenters and voters are drawn from the personas
+    whose own language it is, then from those who write it besides — others only when none is left.” Generate post
+    writes the post in the language chosen here, above it. A language chosen is saved at once, alone — nothing else
+    typed is saved with it, and it is no change left for Save draft — and a refused save says “Someone saved this
+    draft after you opened it, so the language wasn’t saved.” with Reload. Once it has stayed chosen for about 2.5
+    seconds — going through the list sends nothing — the post is written again in it, then its thread (see Post
+    text).
+  - **Post · media:** under the Post card — the left half beside Post text on a desktop — nothing waits for Save. While there is no photo, one block takes it, as the site's own upload form
     does, with no source to switch to first (FRM-08): the drop zone — Upload image, or a file dropped on it, the
     limit read from `uploads.images.max_kilobytes` — and under it, after “or paste a link”, one field for any link:
     a direct link to an image is taken as it is, a public post's or a page's link gives its picture, with the sites
@@ -1100,64 +1132,159 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     stored (“Processing photo…”) and analysed, its preview kept until the saved photo has loaded in its place so
     the photo never blinks out; a link is imported (“Importing
     photo…”) once it is a whole address and typing has paused, never twice running. On a new publication the
-    first photo makes its Draft, with the author the page started with — an active Persona drawn at random, to
-    change, clear or Pick at random again — and the top bar's Create draft becomes Save draft, which then opens the
+    first photo makes its Draft, with the author the page started with — an active Persona drawn at random among
+    those whose own language is the post's, then those who write it besides, to change, clear or Pick at random
+    again — and the top bar's Create draft
+    becomes Save draft, which then opens the
     publication's editor on the same step. Once there is a photo, the
-    sources give way to it: the photo, its file name, dimensions, size and type, a Saved or Replaced badge, Replace
+    sources give way to it: the photo, its file name, dimensions, size and type, one line saying whether it is rated
+    SFW or NSFW and by whom — “SFW · rated automatically”, “NSFW · set by a moderator” — or why not yet — “Checking
+    whether it is SFW…” (the line alone read again every few seconds while on screen, and only while a check can
+    still be on its way), “Not rated yet: the automatic check didn’t run — choose by hand” (warning colour) once none
+    could, “Checked for SFW once it is processed”, “Not
+    rated: the automatic check failed — choose by hand” (warning colour), “Not rated: the classifiers on this server
+    only record their answers — choose by hand”, “Not checked: no classifier is configured on this server — choose by
+    hand” — over Mark SFW and Mark NSFW, a Saved or Replaced badge, Replace
     — the sources again, with Cancel — a file dropped on the photo to replace it, and Remove from draft, taken off
     at once. A failed upload or import is said by its source (FBK-02 warning, “Upload failed.”) with Try again,
-    apart from the analysis. Beside it, Photo analysis of the saved photo, its own component, with a badge (Not
-    started, Analysing, Done, Failed, Not configured): “The analysis starts as soon as a photo is added.”;
-    “Uploading photo…”, “Processing photo…” or “Importing photo…” while a new one is on its way, nothing of the
-    old one shown; “Waiting for analysis…” and “Analysing photo…” (FBK-02 info, read again every few seconds, and
-    only then); the description under Scene summary, Subjects, Actions, Setting, Composition, Notable details,
-    Visible text and Uncertainties, with the date and the model in a hint and Re-run analysis, “a new, paid
-    request”; a re-run shown as the first run was — the result before it gone from the card at once, three
-    placeholder lines over “Waiting for analysis…” or “Analysing photo…” —, and a failure in its own words (FBK-02
-    warning) with Try again, nothing of the result before it shown; “This
-    photo has not been analysed yet.” with Re-run analysis for a photo stored before analysis was on; “Photo
-    analysis is not configured.”; and the photo's File, Dimensions, Size and Format (LAY-03). Neither is part of
-    Save draft.
-  - **Post:** laid out as the prototype's Titles & texts. First, AI text suggestions, a component of its own about
-    the saved photo, in three cards side by side until they no longer fit. Context: the photo, the analysis's
-    summary under Photo analysis, Author’s voice — the saved author's name and short description, or “No author:
-    the texts are written as the site’s own.”, and, while another author is chosen and not saved, “Another author is
-    chosen: generating saves the draft first, so the texts are written in the new author’s voice.” —, Tone of new
-    variants (Playful, Humour, Cheeky — chosen at first —, Spicy / Adult humour, Irony, Neutral; toggle buttons whose
-    choice changes nothing until the next batch, a choice other than the tone the lists were written in said in the
-    hint) and Generate suggestions, “One request to OpenAI for 10 titles and 10 descriptions — a paid call.”; then
-    Generate 10 more — Generate 10 in the tone chosen, when it is another —, or Try again after a failure. With
-    another author chosen, Generate saves the draft first and asks once it is saved. Then 10 titles and 10 descriptions, each card the newest batch for the photo and its
-    analysis as they are now under “Set n · written in tone”, numbered; choosing one puts it in Final title or
-    Final description as typing would — unsaved, counted in the top bar, editable, saved only by Save draft — and
-    marks it in use. A new batch takes the place of the one before: while it is on its way both cards wait for it
-    (“Waiting for text suggestions…” or “Generating suggestions…” over ten placeholders, the button disabled, read
-    again every few seconds, and only then), and a failure is said in their place (“Generation failed”, its own
-    words, “The final title and description are unchanged.”, Try again). Nothing is generated or saved by itself.
-    Until the photo's analysis is complete, “Text suggestions will be available when photo analysis is
-    complete.”; with no photo, “Add a photo on the Image step first: suggestions are written from its analysis.”;
-    unconfigured, “Text suggestions are not configured.”, the step working as before. Batches written for an
-    earlier photo, analysis or author's voice are neither shown nor used. Under them, Final texts: Final title (3 to 120, with its
-    counter), Final description (up to 2,000) and Post author side by side — the persona chosen on a trigger, the
-    living personas found on the server in a panel under it (a restricted one with “This persona cannot publish
-    while restricted.”) —, then Source URL, never the link a photo is imported from. Last, Category and tags — the
-    category (an inactive one kept and marked) and up to ten tags — beside the author's answer in each active
-    rating group. The steps take the whole width, as the prototype's do.
+    apart from the analysis. A video or animated GIF — MP4, MOV, WebM or GIF, uploaded or from a link to a file or a
+    post, within the upload form's size and length (`uploads.videos`), a clip refused in the browser before a byte
+    is sent when it is too long or too large — goes through the media queue a member's video takes: its chosen
+    frame, or its link's still, is shown with “Processing the video. It plays here once it is ready.” — read again
+    every few seconds while on screen, and only then — until it plays with its poster, or “The video couldn’t be
+    processed. Replace it with another file or link.”; its analysis, and its post, are written from frames of it
+    once it is processed, the analysis card saying “The video is being processed. It is analysed as soon as it is
+    ready.” and then “The video is ready. Its analysis starts in a moment.” meanwhile; it is replaced and removed as
+    a photo is. At the card's foot, What the model sees — the analysis of the saved photo, its own component,
+    technical context for the text generators rather than for the admin — folded to one line, the summary of a
+    native fold (`details`): opened by keyboard or pointer, on a plan past its draft too, whose step disables its
+    controls; open or folded as it was left through every redraw, and folded again for every new photo. The line
+    holds the title, a badge (Not started, Analysing, Done, Failed, Not configured) and what the analysis has got
+    to, each change read out as a status: “The analysis starts as soon as a photo is added.”; “Uploading photo…”,
+    “Processing photo…” or “Importing photo…” while a new one is on its way, nothing of the old one shown; “Waiting
+    for analysis…” and “Analysing photo…” (read again every few seconds while an attempt is on its way, the line on
+    screen or not, and only then); once done, a count of what it found — “3 subjects · 1 action · 2 details”,
+    with “· motion” for a video or GIF seen as frames, or “No subjects, actions or details noted” when none of the
+    three has any, the rest still there to open; “Nothing noted” only for a stored result that is no description;
+    “This photo has not been analysed yet.”;
+    “Photo analysis is not configured.”. What needs the admin is said on that line, open or not, in warning
+    colour, its action right under the fold: a failure in its own words, or “The analysis did not finish. Try
+    again.”, with Try again and “The photo is sent to OpenAI again — a new, paid request.”; a photo changed elsewhere
+    with Reload; a video that couldn't be processed. Opened, the rest: “Technical context for the text generators. Not
+    shown to visitors.”, the description under Scene summary, Subjects, Actions, Setting, Composition, Notable
+    details, Visible text and Uncertainties, with the date and the model in a hint and Re-run analysis, “a new, paid
+    request” — also for a photo stored before analysis was on —; a re-run shown as the first run was — the result
+    before it gone from the card at once, three placeholder lines while it waits and runs — and a failure shown with
+    nothing of the result before it; and the photo's File, Dimensions, Size and Format (LAY-03). Neither the media
+    nor its analysis is part of Save draft.
+  - **Post · Post text:** beside the media on a desktop, under it below that, one card: Generate post in its header — the heading “Post text”, “Pick
+    any title and any description; they don’t come in pairs. Both fields stay editable, and nothing is saved until
+    Save draft.”, and the button beside it, under it on a phone — then how far the post and its thread have got,
+    then the title options over Final title beside the description options over Final description, each final field
+    level with the other, where the card is wide enough to read both — the whole width of a tablet, a half of a
+    desktop from 1760 wide — and the titles and their field over the descriptions and theirs in a narrower desktop's
+    half and on a phone. Every post written looks as the first did — Generate post, Generate post again, Write again,
+    Try again or the post written again in a language chosen: both lists wait for it over as many placeholders as it
+    writes options (“Waiting for the post’s texts…”, “Writing the post’s texts…” or “Writing in Russian…”,
+    `aria-busy` on each list), the options already there kept aside and out of reach (refused on the server too); the
+    media's analysis line is drawn again as the request starts and ends, so it says “Waiting for analysis…” or
+    “Analysing photo…” over its own placeholders, as for a re-run, never a failure before and its Try again; and,
+    while the request is on its way — not while a language just chosen settles — Final title and Final description
+    are read-only, their box dimmed (a sunken surface, a dashed border) and their text at full contrast, since what
+    lands may replace them. What lands takes the lists'
+    place; when it fails, the options before come back, usable, under the failure; under them Write
+    the thread again when it is offered, and Source URL. Generate post and the options are a component of their own
+    about the saved media, drawn afresh for every media in the places the card keeps for them; the final fields are
+    the page's, so a new media leaves what is typed in them as it is. Generate post: The post — “Not written yet.”, “Writing the post from
+    its media: the analysis, the titles and the descriptions.” (FBK-02 info), “10 titles and 3 descriptions in
+    English, with the analysis above.” — the language the options were written in, the post's when they were —, or
+    why not (FBK-02 warning) — and The thread — “Written once the post is, for
+    its first title unless you type or choose another, as the Discussion step’s settings ask.”, “Writing the thread
+    for the post as it is saved. It replaces the discussion once it is ready — unless the post, its photo’s analysis
+    or a persona changes first, which leaves it out of date.”, “The thread is written. It is taken in on the
+    Discussion step.”, “n comments on the Discussion step.”, why not, or — for a thread the plan can no longer take
+    in — “The last thread was written for the post as it was before a change — a save, a new analysis or a persona —
+    so it wasn’t taken in.” (FBK-02 warning) with Write the thread again — then Generate
+    post, Generate post again once anything is written, “Paid requests to OpenAI: one for the post from its media in
+    English, the post’s language — the analysis, up to 10 titles and a few descriptions — then one for its thread,
+    and one more when the checks turn some of its comments down. A title you typed or chose stays; one Generate post
+    put in gives way to the new first option. The thread is written for the title, description, author and date as
+    saved, so those are saved before it is asked for — nothing else.” It writes
+    the post's request, waits for it — one already on its way is waited for, never sent twice — and then has the
+    thread written for the title typed or chosen, or else for the first option, put in Final title as choosing it
+    would — also in place of the title an earlier Generate post put there, still as it put it — and saved with the draft, a new
+    publication's in place, the page staying where it is; no thread for options, or a title, written in another
+    language than the post's now (an info toast says so); with comments in the discussion
+    it asks “Write the post again?” (OVL-01, warning) first: how many comments are replaced, two or three paid
+    requests — an answer for those comments alone: one saved since asks again. Media
+    just kept on the page goes the same way once its own request has written — a video's once it is processed —
+    replacing no comment unasked: with comments, the post stays written and a toast says to write the thread on the
+    Discussion step. A language chosen on a new publication before its first media is saved with that media, on its
+    own, the rest typed staying unsaved; one whose save was refused is saved first. Disabled while it waits for its
+    own request, the post is about to be written again in a language just chosen, or a thread is on its way, or — a request
+    of the options alone on its way is joined, never paid twice; with the thread's request not configured, Generate
+    post is off and Write again still writes the options —
+    while a video is processed (“The video is being processed. The post can be written once it is ready.”); read
+    again every few seconds while the request or the thread is on its way, on whichever step the editor is, and
+    only then. There is no tone and no author's voice. Then Titles and Descriptions, each list the newest batch for
+    the media and its analysis as they are now under “Set n · English”, numbered; Titles has Write again — the
+    options alone, the analysis with them, a paid request, no thread. Descriptions starts with No description, in
+    use while the draft has none — what a new draft has — so the description may stay empty. Choosing one puts it
+    in the final field under its list as typing would — unsaved, counted in the top bar, editable, saved only by
+    Save draft — and marks it in use. A batch with no description says “No descriptions this time: most posts have
+    none.” A batch written in another language than the post's is never shown: while the post is written again in
+    the language chosen, both lists wait over their placeholders under “Writing in Russian…”, The post says “Writing
+    the post again in Russian, its language now: the analysis, the titles and the descriptions, then its thread.”,
+    Generate post and Write the thread again wait, and nothing in the language before is offered; with nothing on
+    its way, the lists say “Written in English” and “The titles were written in English, and the post is in Russian
+    now.”, with Write in Russian. The thread taken in, in another language, is said under The thread (“The thread’s
+    12 comments are in English, and the post is in Russian now.”) with whether it is replaced with the post —
+    nobody changed it since it was taken in — or was changed since and stays; a thread written to replace it while
+    somebody changed it, voted on it or kept it as is meanwhile is not taken in: “A thread was written in Russian, but
+    the discussion was changed by hand, voted on or kept as is meanwhile, so it was kept.” (FBK-02 info). Before any
+    thread is asked for, what it is written from — title, description, author and date — is saved alone, said in a
+    toast (“The title, description, author and date were saved, as the thread is written for them. Anything else not
+    saved yet is still to save.”). A new batch takes the
+    place of the one before once it is written. With no batch yet, while the request is on its way both lists wait
+    for it (“Waiting for the post’s texts…” or “Writing the post’s texts…” over as many placeholders as the request
+    writes options), and a failure is said in their place (“Generation failed”, its own words, “The final title and
+    description are unchanged.”, Try again). With a batch already there, the lists wait just the same while a new
+    one is on its way, its options kept aside; after it failed they come back, usable (“Set n · English · new
+    options weren’t written”), the failure said in Generate post (“New options weren’t written: … The options below
+    are still the media’s.”). With no media, “Add a photo or video
+    above first: the post is written from it.”; unconfigured, “Post generation is not configured. The post can still
+    be written by hand.”, the step working as before. Batches written for an earlier photo or analysis are neither
+    shown nor used.
+  - **Post · final texts:** in Post text, Final title (3 to 120, with its counter) under the titles and Final
+    description (up to 2,000) under the descriptions. Written again in a language just chosen, the post puts its first
+    option in Final title only while it is empty or still the one Generate post put there; a title or description
+    typed or chosen stays, and says under its field, while the field holds it, “Your title was given in English, and
+    the post is in Russian now. It stays as you gave it: choose or type one in Russian.” (FBK-02 info) — and no
+    thread is written for such a title. Once a thread was taken in and the title, description or
+    language changed since — as saved, or as typed — “The thread was written for an earlier title, description or
+    language. It isn’t written again by itself.” (FBK-02 info) with Write the thread again — for a thread in another
+    language “The thread was written in English, and the post is in Russian now.” and whether nobody changed it since,
+    so the thread written with the post takes its place, or it was changed and isn’t replaced by itself, with Write
+    the thread in Russian — which waits while the post or its thread is on its way, saves the title and description
+    first and asks “Write the thread again?” (OVL-01, warning) before it replaces comments; then Source URL, never the
+    link a photo is imported from. Last, Category and tags — the category (an inactive one kept and marked) and up to
+    ten tags — beside the author's answer in each active rating group. The steps take the whole width, as the
+    prototype's do.
   - **Discussion:** laid out and working as the prototype's Discussion step, in a component of its own drawn once with
     the page and hidden on the other steps; a new publication says “Save the draft first to prepare its discussion.”
-    until its Draft exists. First, Discussion settings, in the first of three columns: Total comments (0–40, with
-    “No discussion: the post publishes without automated comments.” at none), Top-level comments (“of n”, “First-level
-    comments. The rest are replies.”), Number of personas (“of n active”) while Random is chosen, and Personas —
-    Random, picked among the active personas only when the tree is generated and then shown as chips, “Picked for the
-    current tree. Generate again to reshuffle.”, or Manual, every active persona matching “Search by login or name”
-    checked one by one, with “n of n active personas selected · up to 8 take part”, Select all (Select n shown while
-    searching, Select first 8 when more are shown than take part), Clear and the chosen ones as removable chips; a
-    persona restricted after it was checked stays checked but takes no part; and Tone — the six tones of the Post
-    step's suggestions as toggle buttons, Cheeky chosen at first, then the one last set for the plan, or else the one
-    the last whole tree was asked in, the
-    tone's hint under them — asked of every generation, a whole tree or a part written again. Then a strip of its own, “Generate from the settings above”, with what they ask for (“14 comments · 5
-    top-level · 6 personas · Cheeky”, or “No discussion · the post publishes without automated comments”), a hint — “Select at
-    least one persona.”, why generation waits, “The tree has comments. You’ll be asked before it’s replaced.”, or “One
+    until its Draft exists. First, Discussion settings — “Comments are written in the post’s language, each by a
+    persona who writes it while any is left, on the shape of a real comment from the sample library.” — in the first of three columns:
+    Total comments (0–40, fifteen at first, with “No discussion: the post publishes without automated comments.” at
+    none, “Some of them come as replies, as real threads have them.” from two, nothing more at one), Mood — Random,
+    Admiring, Horny, Playful and Mixed as toggle buttons, Random chosen at first, then the one last set for the plan, or
+    else the one the last whole tree was asked with; “Drawn at random for each tree.” or “Every tree leans this way until
+    you pick another.” Horny leans a tree to horny comments and proposals: Content Studio’s own photos are always of
+    verified adults, with no setting to say so. On a member’s post left unchecked in Generate tree’s question no comment
+    is horny, a proposal or about her body, whatever the mood, so a Horny tree is drawn as a mixed one — and Personas, never chosen here: “Picked
+    when the tree is generated: n active, those whose own language is the post’s first, then those who write it
+    besides.”, then the ones picked for the
+    current tree as chips, “Picked for the current tree, by the post’s language. Generate again to reshuffle.” Then a strip of its own, “Generate from the settings above”, with what they ask for (“15 comments · random mood · a
+    persona each”, or “No discussion · the post publishes without automated comments”), a hint — why generation waits, “The tree has comments. You’ll be asked before it’s replaced.”, or “One
     request to OpenAI — a paid call.” — and Generate tree, or Regenerate tree once there is one. It waits while the
     post has unsaved changes or a generation is on its way; a tree that would replace comments asks “Replace the
     discussion?” (OVL-01) first. One asked for earlier, in another tab or by another administrator, is waited for as
@@ -1174,7 +1301,18 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     text back — and Delete, which asks first
     (OVL-01, danger): “Delete C3?” or “Delete C1 and its 2 replies?”, “Replies can’t stay without their parent, so
     the whole branch leaves the plan.”, the comment, and “3 comments removed: C1, C2, C3”, then a toast with Undo,
-    which brings them back; the next change, or a Reload, leaves nothing to undo.
+    which brings them back; the next change, or a Reload, leaves nothing to undo. A comment whose text the
+    generation's checks still turned down after asking again — a phrase the site already has, an opening the thread
+    has, a second rating — is marked Needs a look (warning badge) beside its label, the tree's description counting
+    them (“· 2 to look at”), until it is edited or written again and passes. A tree written in another language
+    than the post's now says so in the same notice as earlier texts, in warning colour so it is never taken for the
+    post's thread — “The discussion was generated in English, and the post is in Russian now. Nobody changed it
+    since, so the thread the Post step writes in Russian takes its place once it is ready.” while that post is on its
+    way, both requests configured, otherwise “… Nobody changed it since: Regenerate writes it in Russian in its
+    place.”, or, changed by hand
+    since, “… It isn’t regenerated automatically, so nothing changed by hand is lost.” — with Regenerate and Keep as
+    is. A thread on its way in the language before, ended as the post is written again, settles as no failure. A generation on
+    its way is read again also while the step is hidden, so the thread Generate post asked for is taken in there.
     Timing, drawn by the comment votes editor: every comment, reply and vote on them in one list by its time — #,
     Action (“Comment C1”, “Reply C2”, “Vote up”), Executor, Parent, Offset from post (a number with min, h or d,
     changed in place: a comment's saved at once with its votes moving along, a vote's saved at once too), After
@@ -1260,44 +1398,53 @@ queue itself (`studio_plan_actions`), never Laravel's jobs: every action approve
 - **Reading itself again:** every five seconds while the executor is on and anything waits or runs.
 - **Access:** an active administrator's (`manage-studio-plans`); the switch also asks `manage-project-settings`.
 
-### Personas
+### Sample library
 
-The list (`ListPersonas`) is drawn in Admin v2, with a persona — new or existing — edited in the drawer over it
-(`PersonaEditor`), as the reference draws it; the old addresses of a new persona and of a persona's editor
-(`CreatePersona`, `EditPersona`) lead there. `PersonaResource` is over `User`, narrowed to the Persona role — a
-persona is a regular account, not a second kind of one — and keeps the routes, the navigation item and the access
-check; global search stays with Users, whose result for a persona opens its editor for an administrator.
+The Sample library (`StudioSampleLibrary`, `/admin/studio-samples`) is drawn in Admin v2 over Content Studio's own
+library of real writing (`studio_samples`, `docs/architecture/studio-sample-library.md`): the titles, descriptions,
+comments and replies the generation imitates, collected by an administrator from any source and kept only once
+reviewed.
 
-- **List header band:** “Regular accounts run by Content Studio. They never sign in; their status changes only
-  through moderation in Users.” Stats: Total, Active, Restricted (limited, banned, shadowbanned) and Replies on
-  (engagement other than Off) — figures that can be counted now; none about plans or replies yet.
-- **Toolbar (TBL-02):** the search over the username, the names, the short description and the character; Status
-  (Active, Limited, Banned, Shadowbanned) and Engagement (Off, Low, Normal, High) as filter dropdowns with their
-  chips, in the URL, a value the list does not offer dropped; 25 a page, newest first (`PersonasQuery`, a
-  registered stable pagination boundary).
-- **Table (TBL-01):** the avatar or initials, the display name — which opens the editor — and the username; the
-  short description with the speech style and emoji under it; the status (STS-01); the engagement; Max a day;
-  Edit and the row menu — Edit persona, View public profile, and Moderate in Users (Limit, ban or restore access).
-  Status is changed only there: Content Studio has no moderation of its own and no Deactivate.
-- **Empty states (TBL-05):** “No personas yet” with Create persona; “No personas match” with Clear filters.
-- **The editor (OVL-02, 680):** one drawer over the list for a new persona and for an existing one — opened by
-  Create persona in the top bar or a row's Edit, the address saying which (`?persona=new`, `?persona=12`) — titled
-  “New persona” or “Edit Night Owl”, “A regular account on the site, run by Content Studio”. Its footer counts the
-  unsaved changes, with Cancel and Create persona or Save persona, and the browser asks before a page with unsaved
-  changes is left. Profile — the photo (Upload photo, kept with the draft until Save), Display
-  name (required), Username (made from the display name when left empty on create; the public profile address as
-  its hint) and Public bio; Character — Short description, Character, Speech style, Topics and typical jokes,
-  Never writes about (FRM-03 with counters) and Emoji (FRM-08: None, Occasional, Frequent), internal and never
-  shown on the site; Activity — Engagement (FRM-08: Off, Low, Normal, High, with what each means) and Max replies
-  a day (FRM-05, 0–50), kept as settings that start nothing yet; Account — its status with Moderate in Users, View
-  public profile, and what it never does — sign in, receive mail, administer.
-- **Saving:** through `CreatePersonaAction`, `UpdatePersonaAction` and `SetPersonaAvatarAction`, which check
-  everything again whatever the page sent. Each error stays by its field; a draft drawn before somebody else's
-  save is refused with a toast and a warning notice whose Reload draws the persona as it is; a persona deleted
-  meanwhile can no longer be saved. Saved, the drawer closes on the list showing it; a new persona whose photo
-  could not be kept opens again on itself for the photo to be chosen again.
-- **Access:** an active administrator's (`manage-personas`): the navigation item, every page and every Livewire
-  request ask, and so do the actions. A moderator sees no Content Studio and moderates personas in Users.
+- **Header band:** “Real titles, descriptions, comments and replies that Content Studio imitates. Upload them from any
+  source; nothing joins the library until you review and save it.” Stats: In the library, Languages and Waiting for
+  review. While reading is not configured, a warning notice says so; the library itself works as before.
+- **Add samples (OVL-02, 480):** opened from the top bar. A drop zone takes several files at once — picked, or dropped
+  on it — JSON, HTML, CSV, text, Markdown and JPEG, PNG or WebP screenshots, up to the configured size each, twenty at
+  a time; the files chosen, each with Remove; then “Or paste text”, a textarea read as one more import. Read queues
+  one import a file and one for the text (`RequestStudioSampleImportAction`); a file not taken — of a kind the
+  library does not read, empty or too large, or one whose job the queue would not take — is named by the drop zone
+  with why (FBK-02 warning), and the drawer stays open on it, those refused as they were picked included; once
+  everything is read, it closes with a toast. Read waits while any file is on its way; closing the drawer cancels
+  the uploads still on their way, and one finishing after it is dropped.
+- **Imports (LAY-02 with TBL-01):** every import still open — Queued (neutral), Reading (info, with its dot),
+  Ready to review (warning) and Failed (danger) — newest first, then the five decided last, Saved (success) and
+  Discarded (outline). Each with its file and type, its state with how many pieces are read, how many samples it
+  gave, how many were kept, or why it failed in its own words; Stalled (warning) for one waiting or reading with
+  nothing moving for longer than any part could; when it was added and by whom; Review for one ready, and Discard
+  for any not decided yet — one still being read stops there, the dialog saying so. The page reads itself again
+  every five seconds while an import is being read, and only then.
+- **Review (OVL-02, 480):** “Review comments.json”, how many were found; every sample in the order read, each with a
+  box (FRM-07) — all ticked, but one whose text the library already has, marked “Already in the library” on a
+  sunken row — its kind and place (“Comment 3”), its language, the sample a reply answers (“↳ answers Comment 1”),
+  its text exactly as written and its labels axis by axis; Tick all and Tick none over the list. The footer has
+  Discard on the left, Cancel, and Save to library with how many are ticked. Save asks “Save n samples to the
+  library?” (OVL-01) — those the library already has are left out, the rest of the import dropped — with Keep
+  reviewing and Save to library (`SaveStudioSampleImportAction`); Discard asks “Discard this import?” (OVL-01,
+  warning) with Keep it and Discard import (`DiscardStudioSampleImportAction`). Each opens over the drawer.
+- **Statistics (LAY-02):** for the samples the table shows — its search, filters and Show included — kind by kind — chosen beside the title (FRM-08) when
+  there are several: the samples, the median and 90th-percentile words of one, the share with an emoji, and, for
+  Intent, About, Form and Tone, the share of samples carrying each label, the most common first (STS-03, the figure
+  beside each bar). Kept for a minute for the same filters, and read afresh once the library changes.
+- **Toolbar (TBL-02):** the search over the text; Kind, Language (each with its count), Intent and Show (In the
+  library, Removed) as filter dropdowns, with chips for the first three, in the URL, a value the list does not offer
+  dropped; 25 a page, newest first (`StudioSamplesQuery`, a registered stable pagination boundary).
+- **Table (TBL-01):** the text — three lines at most — with the file it came from; Kind; Language (mono); its labels
+  axis by axis; Words, with Emoji under them when it has one; Remove from library, with Undo in its toast
+  (`ExcludeStudioSampleAction`), or, among the removed, Restore (`RestoreStudioSampleAction`).
+- **Empty states (TBL-05):** “The library is empty” with Add samples; “No samples removed”; “No samples match” with
+  Clear filters; and in the imports card “No imports yet”.
+- **Access:** an active administrator's (`manage-studio-plans`): the navigation item, the page, every Livewire request
+  and the actions ask.
 
 ## Growth
 
@@ -1746,7 +1893,8 @@ resource keeps the route, the navigation item — with the open reports, warning
 
 Users (`ListUsers`) is drawn entirely in Admin v2, with a person edited in the drawer over the list
 (`UserEditor`) in the style of a persona's; a person's old address (`EditUser`) leads there. The list reads
-everyone with an account a tab at a time on the server (`ModerationUsersQuery`); status changes only through the
+every member with an account a tab at a time on the server (`ModerationUsersQuery`) — personas are not members, and
+no tab, count, header figure or the dashboard's Suspicious users counts them; status changes only through the
 moderation actions, which go through their actions and log themselves. The resource keeps the routes, the
 navigation item, who may edit whom (`UserPolicy::manage`) and global search, whose results open the person's
 editor — or the list on them where they are not the viewer's to edit.
@@ -1754,13 +1902,15 @@ editor — or the list on them where they are not the viewer's to edit.
 - **List header band:** “Status changes only through moderation actions. Trust decides whether a person’s posts
   skip review.” Stats: Total, Restricted (limited, banned, shadowbanned) and Staff.
 - **Tabs (NAV-03):** All · Active · Limited · Banned · Shadowbanned · Deleted · Trusted (active and at the trusted
-  level), newest accounts first.
-- **Toolbar (TBL-02):** the search over the username, the name and the email address; Role as a filter dropdown;
+  level), newest accounts first, then Personas with how many there are — for an active administrator
+  (`manage-personas`) only — leading to [Personas](#personas), whose page shows the same tabs (`UsersAreaTabs`).
+- **Toolbar (TBL-02):** the search over the username, the name and the email address; Role as a filter dropdown —
+  every role but Persona;
   the Role and Suspicious chips — Suspicious, as the dashboard's Suspicious users opens the list
   (`?suspicious=1`): shadowbanned, or with reported posts or comments.
 - **Table (TBL-01):** the avatar, the username — which opens the person's editor for whoever may edit it — the name
   and when they joined, to the minute; the email address (“Removed on deletion” for a deleted account), with “Not
-  confirmed” under an address nobody confirmed (never a persona’s); Location — the flag, city and country the
+  confirmed” under an address nobody confirmed; Location — the flag, city and country the
   account was made from, and under it “Last visit: …” with its day when the latest visit started somewhere else; the
   role, staff as an outline badge; the status (STS-01); trust as a two-step bar and its word (Trusted, Not trusted); posts,
   post votes, comments, comment votes and reports filed; the reports on their posts and comments (STS-02, “Reports
@@ -1795,6 +1945,60 @@ editor — or the list on them where they are not the viewer's to edit.
   comments, newest first, then when the account was created.
 - **Access:** moderators see the list; editing an account and every moderation action are an administrator's,
   never on their own account nor another administrator's, and never on a deleted one.
+
+### Personas
+
+The list (`ListPersonas`) is drawn in Admin v2 as the last tab of the Users area, with a persona — new or existing —
+edited in the drawer over it (`PersonaEditor`), as the reference draws it; the old addresses of a new persona and of a
+persona's editor (`CreatePersona`, `EditPersona`) lead there. `PersonaResource` is over `User`, narrowed to the Persona
+role — a persona is a regular account, not a second kind of one — and keeps the routes, the navigation item (right
+after Users, in Moderation) and the access check; global search stays with Users, whose result for a persona opens
+its editor for an administrator. A persona is an account, the languages it writes in and its typing habits; it has no
+character of its own to edit.
+
+- **List header band:** “Accounts run by Content Studio, each writing in its own languages. They never sign in, are
+  not counted as users, and their status changes only through moderation in Users.” Stats: Total, Languages covered
+  (the languages some persona writes in) and Active today (posted, commented or voted since the day began — a
+  persona never signs in, so a visit says nothing of it) — figures that can be counted now; none about plans or
+  replies yet.
+- **Tabs (NAV-03):** the Users area's — All · Active · Limited · Banned · Shadowbanned · Deleted · Trusted, each with
+  the members' count and leading back to Users on that tab — then Personas, chosen, with how many there are
+  (`UsersAreaTabs`), so the two read as one area.
+- **Toolbar (TBL-02):** the search over the username and the names, and the language codes exactly (`ru` finds every
+  persona that writes Russian, wherever it has it); Status (Active, Limited, Banned, Shadowbanned) and Language
+  (“Language: ru”, each language some persona writes in, with how many do) as filter dropdowns with their chips, in
+  the URL, a value the list does not offer dropped; 25 a page, newest first (`PersonasQuery`, a registered stable
+  pagination boundary).
+- **Table (TBL-01):** the avatar or initials, the display name — which opens the editor — and the username; the codes
+  of its languages, its own first (their names as a tooltip); the status (STS-01); its posts, its comments and the
+  votes it cast on posts and comments; Last active, to the minute — the newest of its posts, comments and votes — or
+  “—”; Edit and the row menu — Edit persona,
+  View public profile, and Moderate in Users (Limit, ban or restore access). Status is changed only there: Content
+  Studio has no moderation of its own and no Deactivate.
+- **Empty states (TBL-05):** “No personas yet” with Create persona; “No personas match” with Clear filters.
+- **The editor (OVL-02, 680):** one drawer over the list for a new persona and for an existing one — opened by
+  Create persona in the top bar or a row's Edit, the address saying which (`?persona=new`, `?persona=12`) — titled
+  “New persona” or “Edit Night Owl”, “A regular account on the site, run by Content Studio”. Its footer counts the
+  unsaved changes — a language added, taken off or put first included — with Cancel and Create persona or Save
+  persona, and the browser asks before a page with unsaved changes is left. Profile — the photo (Upload photo, kept
+  with the draft until Save), Display name (required), Username (made from the display name when left empty on
+  create; the public profile address as its hint) and Public bio; Languages — Writes in, the chosen languages as
+  removable chips (flag, name, code) in order, the first marked Primary and each other with Make primary, a counter
+  (“2 / 5”), and a search over the site's languages offering the matching ones as chips to add (FRM-03's preset chips),
+  a new persona starting with the site's default language; Habits — Emoji (FRM-08: None, Occasional, Frequent),
+  Favourite emoji (FRM-02, up to six, a space between them), Casing (Normal, Lowercase, Caps), Typos (None, Some,
+  Many), Temperament (Reserved, Mixed, Horny) and Activity (Regular, Occasional), each FRM-08 with what the choice
+  means under it, all internal and never shown on the site; Account — its status with Moderate in Users, View public
+  profile, and what it never does — sign in, receive mail, administer.
+- **Saving:** through `CreatePersonaAction`, `UpdatePersonaAction` and `SetPersonaAvatarAction`, which check
+  everything again whatever the page sent — a language the site has not installed, or something other than an emoji,
+  refused by its field. Each error stays by its field; a draft drawn before somebody else's save is refused with a
+  toast and a warning notice whose Reload draws the persona as it is; a persona deleted meanwhile can no longer be
+  saved. Saved, the drawer closes on the list showing it; a new persona whose photo could not be kept opens again on
+  itself for the photo to be chosen again.
+- **Access:** an active administrator's (`manage-personas`): the navigation item, the Personas tab in Users, every
+  page and every Livewire request ask, and so do the actions. A moderator sees neither the tab nor the page, and
+  global search finds them no persona.
 
 ## System
 
@@ -1965,19 +2169,22 @@ checks the files of the one asset it shows. The page keeps its route, its naviga
 | Translation AI background generations and configuration | not in the prototype | a Background generations card and a folded Configuration and guardrails card | the technical monitoring the page is for, from the store and configuration that already exist |
 | Publications & plans figures | Total publications, Drafts, Scheduled, Published | Total plans, Drafts, With image, With author | the figures a plan's own row counts; what ran is the Action queue's |
 | Publications & plans columns and states | Date · launch, Comments; Scheduled, Publishing, Published, Plan running, Error; Open plan, Unschedule, View errors, View post | Image, Publication date and Last updated; the plan's own status — Draft, Approved, Running, Completed, Cancelled; Edit draft and Delete draft, or Open | how a plan runs is shown on its Publication step and in the Action queue; Unschedule is Stop remaining actions there, never back to a draft |
-| Publication editor footer | Back, Step n of 4, Continue, and Review and confirm on the last step | the same, Review and confirm disabled while the approval preflight finds anything and held back with anything unsaved on the page, each said in the footer; Continue waits only for a photo on its way | approval publishes the plan as it is saved, and only once nothing stops it; no step is locked by an incomplete draft |
+| Publication editor footer | Back, Step n of 4, Continue, and Review and confirm on the last step | Back, Step n of 3 — the Image and Post steps are one, Post — Continue, and Review and confirm, disabled while the approval preflight finds anything and held back with anything unsaved on the page, each said in the footer; Continue waits only for a photo or video on its way up | approval publishes the plan as it is saved, and only once nothing stops it; no step is locked by an incomplete draft |
 | Image sources | Upload, From link and From social post, “up to 20 MB”, Re-run analysis | the prototype's three sources as one block — the drop zone and, after “or paste a link”, one field that tells a file from a post itself, no source switch — the limit `uploads.images.max_kilobytes` sets, a link imported once it is complete instead of Load image or Import image, and the sites the importer reads directly marked; Re-run analysis or Try again after the first analysis, which starts by itself | the upload limit is the site's; a social post's image is found by the site's own import (`ImportFromUrlAction`), which reads four sites directly and any other public page by its preview image |
-| Post texts | Tone of new variants, 10 titles, 10 descriptions, Generate 10 more and a Generate of its own on each column, the first set written on entering the step; Final description up to 500 | one Generate for both columns, in the Context card, and nothing written until it is pressed; the newest batch shown, each earlier one kept on the server but no longer in view; Final description up to 2,000 | a batch is one paid request for both columns, asked for only by Generate, and kept on the server so reopening the draft shows it again without another; a post's description takes 2,000 characters |
-| Tones and the author's voice | five tones, on the Post step only; suggestions with no author; Discussion settings without a tone | a sixth tone, Spicy / Adult humour, never chosen at first; the same six in Discussion settings, the tone the last whole tree was asked in chosen on opening; the suggestions written in the saved author's voice, said under Author’s voice, Generate saving the draft first while another author is chosen | adult humour is a mood an administrator chooses, never the default, and never a statement about anyone's age; a post's texts appear under its author's name, so they are written as the author writes |
+| Post texts | Tone of new variants, 10 titles, 10 descriptions, Generate 10 more and a Generate of its own on each column, the first set written on entering the step; Final description up to 500 | the post’s language and author first, then the media with its analysis folded under it to one line, then the texts, on one step; one Generate post in place of the Context card, in the header of one Post text card — the media's request, which writes the analysis, ten titles and three descriptions together, then the thread for the first title — also once media is kept; the titles over Final title beside the descriptions over Final description; Write again of the options alone on the titles; No description first and in use by default; the newest batch shown, each earlier one kept on the server but no longer in view; Final description up to 2,000 | the owner's one button: a batch is one paid request with the photo, kept on the server so reopening the draft shows it again without another; the owner's order: what the post is written in, and by whom, before what is written from it, and the analysis is the model's context rather than the admin's; most posts have no description; a post's description takes 2,000 characters |
+| Tones, the author's voice and the discussion's team | five tones, on the Post step only; suggestions with no author; Discussion settings with Top-level comments and personas picked at random or checked by hand | no tone and no author's voice anywhere; Discussion settings with Total comments and a Mood (Random, Admiring, Horny, Playful, Mixed), the personas picked by the code by the post's language | the texts are written as the site's regulars write, on the shape of real samples; who writes which comment, and how it is typed, is the code's |
 | Post author picker | Editorial accounts, Users and Personas, Pick random | living personas, searched on the server | a plan's author is a persona and nothing else |
 | Votes tab and Discussion | post votes, voters, timing; Comment votes and Comment voters cards, Comment votes and Voters tabs, priorities Normal, High and Main with a total, a positive share and distribution modes, a reply to a reply | post votes, voters and timing on Post · Votes, saved as each setting moves, every active rating question on, each voter voting and answering in one visit, and every vote listed on its Timing tab with its moment changed in place; the Comment voters and Comment votes cards beside the Discussion settings, each comment of the tree with its up and down votes as set, "Not saved" while a change to them can't be saved, and See breakdown opening the comment's votes, priority, timing and voters beside the tree; the tree's Comments, Voters and Timing tabs, Timing listing every comment, reply and vote in one list by its time, each moment changed in place, a comment moved taking its votes along; the comment votes said in the Generate strip, with "Not saved" while a change can't be; priorities Low, Normal and High, Total up and Total down always what the comments' votes add up to, a total changed giving or taking only the difference by priority, one timing after each comment or one of a comment's own; the votes made and saved at once, as the post's are, and the step left with a change that can't be saved only after asking, what keeps it listed; a reply answers a comment on the post; Generate writes from saved texts only | a vote is one Persona's on one target, so up and down are set as counts of Personas and saved exactly as shown; a discussion has two levels |
 | Publication step | overdue actions with Run overdue now, Spread from now and Skip overdue, an action plan, and a note that real timestamps are never backdated | the mode, the date, what is overdue said as a count with no choice, Ready to approve?, the final card and the action plan — a preview of what approval writes, then the plan's own actions as they run | every action whose moment has passed runs as soon as the plan is approved, keeping its planned date — the post, its comments and votes take the plan's dates as their own (H1); spreading or skipping them would contradict that, and the note would not be true |
 | Action queue | demo states Pending, Running, Done, Error, Cancelled; Cancel and Retry; Open post on site | the business queue's own states — Pending, Dispatched, Running, Done, Held, Failed, Cancelled — with Retry, Resume, Cancel asked first, Details in place, Pending, Running, Held and Errors counted, and the executor's switch, asked first | the states are the queue's own, a held action needs Resume, and the executor stays off until an administrator switches it on |
+| Sample library | none: the prototype has no such screen | built from the contract's own parts — the header band, a card of imports and one of statistics over the TBL-01 list, OVL-02 drawers to add and review samples, OVL-01 to save or discard | Content Studio's generation needed a library of real writing before a delivery drew one; nothing on it is new except its arrangement |
 | Publication date field | a calendar stepping a month at a time, any date | the same, with its title opening the months of a year, and only the dates a post's timestamps hold, 1970 to 2038 | a past date is as much an editorial choice as a future one, and decades away is too many months to step through |
 | Persona editor fields | City, Country, Active from and until, Generate avatar, Use initials and Try it with Another reply | none of them | geography and an hourly schedule are not part of a persona; generated avatars and sample replies wait for AI, and no button is drawn that does nothing |
-| Personas figures and columns | Inactive, Replies a day, Replies · 7 days; Plans, 7 days and Now a day columns | Total, Active, Restricted and Replies on; no plan or reply columns | nothing records plans or replies yet, and no figure is drawn that cannot be counted |
-| Personas status | Active or Inactive, with Deactivate and Activate in the row | the account's lifecycle status, changed in Users | engagement Off and the account's status are separate things, and there is no inactive account |
-| Personas engagement and limit in the row | segmented control and stepper editable in each row | read-only in the row, edited in the persona's editor | every change is saved from the editor, through the action that checks it |
+| Personas figures and columns | Inactive, Replies a day, Replies · 7 days; Plans, 7 days and Now a day columns | Total, Languages covered and Active today; languages, posts, comments, votes and last active in the row; no plan or reply columns | nothing records plans or replies yet, and no figure is drawn that cannot be counted |
+| Personas status | Active or Inactive, with Deactivate and Activate in the row | the account's lifecycle status, changed in Users | a persona's standing is its account's status alone, and there is no inactive account |
+| Personas engagement and limit | segmented control and stepper editable in each row, and in the editor | none: a persona is an account, its languages and its typing habits | replies of a persona's own were never built, and a setting that starts nothing is not drawn |
+| Persona character | Short description, Character, Speech style, Topics and Never writes about in the editor and the row | none: languages and habits instead | written characters were overacted and the comments read fake; a persona writes as a forum regular in its own languages |
+| Personas place | Content Studio › Personas | Moderation, right after Users, and the last tab of the Users area | a persona is an account; it is kept with the accounts, apart from the members it is never counted with |
 | Games library | a Site filter; Duplicate in the row menu; the status changed from the row's badge | no Site filter; Versions in the row menu instead of Duplicate; the status changed in the editor only | one deployment is one brand; duplicating a game needs a domain action of its own; the library is for finding a game, its editor for running it |
 | Games General | a new game made from it; a Site and a Language select; a mechanic picker over five mechanics; “Round 1 of 5” in the example; the site, round, experience and translation counts under the title | no new game; no Site or Language; the mechanic named in the Example round's badge and sentence; “Round 1”; the mechanic, address and internal name under the title | one deployment is one brand and English is the source text; only Versus is built, and a picker with one choice offers nothing; the example's count would not be the game's; the counts are on the tabs |
 | Game editor Save | “Save draft” beside the tabs, status changed in one click | Save, Discard and the unsaved count in the top bar; every status move asked first | the editor shell every Admin v2 editor uses; a status move changes what visitors see |

@@ -31,7 +31,9 @@ use RuntimeException;
  * anything a screen sent — the CreatePost, a CreateComment or CreateReply for
  * each comment of the prepared discussion and an action for each prepared
  * vote, each under the action it depends on. Either all of it is written or
- * none of it is.
+ * none of it is. A boost writes no CreatePost: its comments are on the post
+ * it targets, and a reply to a comment already there depends on no action of
+ * the plan (StudioPlanSchedule).
  *
  * Nothing is published here. Once the approval has committed, the dispatcher
  * is woken (StudioDispatchWake), so a post due at once is sent to the
@@ -116,6 +118,14 @@ final class ApproveStudioPlanAction
                 $approvedAt = CarbonImmutable::now('UTC')->startOfSecond();
                 $planned = $this->schedule->of($locked, $approvedAt);
 
+                // A boost with nothing to write is never approved: nothing could settle it. Its discussion's
+                // rows are not locked here — a post's purge deletes its comments, and their prepared replies
+                // with them, before it lets go of the boost, an order this lock would cross — so a comment
+                // purged meanwhile is found by the run instead, which cancels the reply that answers it.
+                if ($planned === []) {
+                    throw CannotApproveStudioPlanException::becauseOf([StudioPlanApprovalProblem::BoostEmpty]);
+                }
+
                 // A save a model event cancels returns false rather than
                 // throwing: either is taken as the whole approval failing, so
                 // the transaction takes both writes back together.
@@ -174,8 +184,8 @@ final class ApproveStudioPlanAction
      * one it depends on — or the whole approval taken back: a save a model
      * event cancels returns false rather than throwing.
      *
-     * @param  non-empty-list<PlannedStudioAction>  $planned  the post's first
-     * @return non-empty-list<StudioAction> the post's first
+     * @param  list<PlannedStudioAction>  $planned  a publication's post first
+     * @return list<StudioAction> a publication's post first
      */
     private static function written(int $planId, array $planned): array
     {
@@ -186,8 +196,10 @@ final class ApproveStudioPlanAction
 
             // The preflight found two levels, each reply under a comment of
             // this plan, and every vote on the post or a comment of it, whose
-            // action is written before it.
-            if ($item->key !== 'post' && $parent === null) {
+            // action is written before it. Only a publication's post, a
+            // boost's comment on its post and a reply to a comment already
+            // there depend on no action of the plan.
+            if ($item->parentKey !== null && $parent === null) {
                 throw new RuntimeException('An action of the approved plan depends on no action of it written before it.');
             }
 
@@ -215,13 +227,15 @@ final class ApproveStudioPlanAction
         return array_values($written);
     }
 
-    /** @param  non-empty-list<StudioAction>  $actions  the post's first */
+    /** @param  list<StudioAction>  $actions  a publication's post first */
     private function approved(User $admin, StudioPlan $plan, array $actions): void
     {
         $this->logger->info('studio_plan.approved', [
             'studio_plan_id' => $plan->id,
             'admin_id' => $admin->id,
-            'persona_id' => $actions[0]->actor_user_id,
+            'persona_id' => $plan->author_user_id,
+            'kind' => $plan->kind->value,
+            'target_post_id' => $plan->target_post_id,
             'actions' => count($actions),
         ]);
 

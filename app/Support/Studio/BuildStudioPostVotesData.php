@@ -24,7 +24,10 @@ use Illuminate\Validation\ValidationException;
  * written, and the votes on the discussion's comments are not its to make.
  *
  * Who votes: the Personas chosen by hand, or as many as asked for drawn from
- * the active ones. Never the post's author — the plan's saved one, nor the
+ * the active ones in the tiers of the plan's language, as it is saved —
+ * those whose own language it is, then those that write it besides, then
+ * the others, each only once those before are all drawn — so the post's
+ * voters are its language's own. Never the post's author — the plan's saved one, nor the
  * one picked and not saved yet (`authorToBe`) — and a new
  * vote only for an active Persona, able to vote. A Persona chosen earlier and
  * Limited, Shadowbanned or Banned since keeps the vote it has, as a Draft
@@ -40,8 +43,9 @@ use Illuminate\Validation\ValidationException;
  * votes than a plan may prepare: the whole request is refused, keyed by what
  * to change, and nothing is cut to fit.
  *
- * Which Persona casts which: drawn in an order fixed by the settings' seed,
- * so the same settings give the same votes and nothing is drawn again when
+ * Which Persona casts which: drawn in an order fixed by the settings' seed —
+ * tier by tier, each in the seed's order — so the same
+ * settings give the same votes and nothing is drawn again when
  * they are saved. While the saved votes are preferred (`keepSaved`), a
  * Persona keeps its saved vote on a target as far as the counts allow, and its
  * place among the target's votes in time, and a vote that must change goes
@@ -84,7 +88,7 @@ final class BuildStudioPostVotesData
             ->get();
         $errors = [];
 
-        [$voters, $keepers] = $this->voters($settings, $authorId, $saved->pluck('persona_user_id')->map(intval(...))->unique()->values()->all(), $errors);
+        [$voters, $keepers] = $this->voters($settings, $authorId, $this->personas->activeCohort($plan->language), $saved->pluck('persona_user_id')->map(intval(...))->unique()->values()->all(), $errors);
         $blocks = [$this->postBlock($settings, $saved, $errors), ...$this->ratingBlocks($settings, $saved, $errors)];
 
         foreach ($blocks as $index => $block) {
@@ -122,15 +126,16 @@ final class BuildStudioPostVotesData
 
     /**
      * Who may take a new vote — active Personas able to vote, never the
-     * post's author — in the order the seed draws them, those voting already
-     * first while their votes are preferred, and who chosen by hand may only
-     * keep the votes it has.
+     * post's author — in the order the seed draws them, the cohort's tiers first,
+     * those voting already first while their votes are preferred, and who
+     * chosen by hand may only keep the votes it has.
      *
+     * @param  list<list<int>>  $cohort  the post language's tiers: whose own language it is, then who write it besides
      * @param  list<int>  $saved  the Personas with a saved vote on the post or a question
      * @param  array<string, string>  $errors
      * @return array{0: list<int>, 1: list<int>}
      */
-    private function voters(StudioPostVotesSettings $settings, ?int $authorId, array $saved, array &$errors): array
+    private function voters(StudioPostVotesSettings $settings, ?int $authorId, array $cohort, array $saved, array &$errors): array
     {
         if (! $settings->isManual()) {
             $pool = array_values(array_filter($this->personas->activeIds(), fn (int $id): bool => $id !== $authorId && $id !== $settings->authorToBe));
@@ -139,10 +144,10 @@ final class BuildStudioPostVotesData
                 $errors['voterCount'] = 'Choose from 0 to '.count($pool).' personas: that many can vote on this post.';
             }
 
-            return [self::randomVoters($pool, $saved, $settings->voterCount, $settings->seed, $settings->keepSaved), []];
+            return [self::randomVoters($pool, $cohort, $saved, $settings->voterCount, $settings->seed, $settings->keepSaved), []];
         }
 
-        return self::chosenVoters(array_values(array_filter($settings->voterIds, fn (int $id): bool => $id !== $settings->authorToBe)), $authorId, $settings->seed);
+        return self::chosenVoters(array_values(array_filter($settings->voterIds, fn (int $id): bool => $id !== $settings->authorToBe)), $authorId, $settings->seed, $cohort);
     }
 
     /**

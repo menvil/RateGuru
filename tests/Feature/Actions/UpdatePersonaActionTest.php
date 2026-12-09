@@ -2,19 +2,19 @@
 
 use App\Actions\Personas\UpdatePersonaAction;
 use App\Data\Personas\PersonaData;
+use App\Enums\PersonaActivity;
+use App\Enums\PersonaCasing;
 use App\Enums\PersonaEmojiFrequency;
-use App\Enums\PersonaEngagement;
+use App\Enums\PersonaTemperament;
+use App\Enums\PersonaTypos;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Exceptions\Personas\CannotManagePersonaException;
-use App\Models\Comment;
 use App\Models\PersonaProfile;
 use App\Models\SocialAccount;
 use App\Models\User;
-use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Queue;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -53,19 +53,19 @@ function updatePersona(User $admin, User $persona, array $changes = [], ?string 
 it('saves the public profile and the Content Studio profile together', function () {
     $admin = User::factory()->admin()->create();
     $persona = personaWithProfile(['username' => 'old_name']);
+    [$first, $second] = supportedLocales();
 
     updatePersona($admin, $persona, [
         'displayName' => 'Night Owl',
         'username' => 'night_owl',
         'bio' => 'Up late.',
-        'shortDescription' => 'Insomniac with opinions',
-        'character' => 'Dry, patient.',
-        'speechStyle' => 'Long sentences.',
-        'topics' => 'Cats at night',
-        'neverWritesAbout' => 'Medicine',
+        'languages' => [$second, $first],
         'emojiFrequency' => PersonaEmojiFrequency::Frequent,
-        'engagement' => PersonaEngagement::High,
-        'maxRepliesPerDay' => 12,
+        'favouriteEmoji' => ['🦉'],
+        'casing' => PersonaCasing::Caps,
+        'typos' => PersonaTypos::Many,
+        'temperament' => PersonaTemperament::Reserved,
+        'activity' => PersonaActivity::Regular,
     ]);
 
     $persona = $persona->fresh(['personaProfile']);
@@ -76,14 +76,22 @@ it('saves the public profile and the Content Studio profile together', function 
         ->username->toBe('night_owl')
         ->bio->toBe('Up late.')
         ->and($persona->personaProfile)
-        ->short_description->toBe('Insomniac with opinions')
-        ->character->toBe('Dry, patient.')
-        ->speech_style->toBe('Long sentences.')
-        ->topics->toBe('Cats at night')
-        ->never_writes_about->toBe('Medicine')
+        ->languages->toBe([$second, $first])
         ->emoji_frequency->toBe(PersonaEmojiFrequency::Frequent)
-        ->engagement->toBe(PersonaEngagement::High)
-        ->max_replies_per_day->toBe(12);
+        ->favourite_emoji->toBe(['🦉'])
+        ->casing->toBe(PersonaCasing::Caps)
+        ->typos->toBe(PersonaTypos::Many)
+        ->temperament->toBe(PersonaTemperament::Reserved)
+        ->activity->toBe(PersonaActivity::Regular);
+});
+
+it('keeps no written character: a Persona is its account, its languages and its habits', function () {
+    $persona = personaWithProfile();
+
+    updatePersona(User::factory()->admin()->create(), $persona, ['displayName' => 'Renamed', 'temperament' => PersonaTemperament::Horny]);
+
+    expect($persona->fresh()->personaProfile->temperament)->toBe(PersonaTemperament::Horny)
+        ->and(array_keys($persona->fresh()->personaProfile->getAttributes()))->not->toContain('character')->not->toContain('short_description');
 });
 
 it('changes nothing the editor has no room for: role, status, trust, address, password, tokens, identities', function () {
@@ -92,7 +100,7 @@ it('changes nothing the editor has no room for: role, status, trust, address, pa
     $creator = $persona->personaProfile->created_by_user_id;
     $before = $persona->fresh()->only(['role', 'status', 'trust_level', 'email', 'email_verified_at', 'password', 'remember_token', 'session_generation', 'anonymized_at', 'avatar_asset_id']);
 
-    updatePersona($admin, $persona, ['displayName' => 'Renamed', 'engagement' => PersonaEngagement::Normal]);
+    updatePersona($admin, $persona, ['displayName' => 'Renamed', 'activity' => PersonaActivity::Regular]);
 
     expect($persona->fresh()->only(array_keys($before)))->toBe($before)
         ->and($persona->fresh()->personaProfile->created_by_user_id)->toBe($creator)
@@ -110,10 +118,10 @@ it('keeps the username when only the display name changes', function () {
 it('corrects a sanctioned persona\'s settings and leaves it as sanctioned as it was', function (UserStatus $status) {
     $persona = personaWithProfile(['status' => $status]);
 
-    updatePersona(User::factory()->admin()->create(), $persona, ['character' => 'Calmer now.']);
+    updatePersona(User::factory()->admin()->create(), $persona, ['typos' => PersonaTypos::Some]);
 
     expect($persona->fresh())->status->toBe($status)
-        ->and($persona->fresh()->personaProfile->character)->toBe('Calmer now.')
+        ->and($persona->fresh()->personaProfile->typos)->toBe(PersonaTypos::Some)
         ->and($persona->fresh()->canCreateContent())->toBeFalse();
 })->with([
     'limited' => UserStatus::Limited,
@@ -128,7 +136,7 @@ it('edits no account that is not a persona through this action', function (Closu
     expect(fn () => app(UpdatePersonaAction::class)->handle(
         User::factory()->admin()->create(),
         $target,
-        new PersonaData(displayName: 'Taken Over', username: (string) $target->username),
+        new PersonaData(displayName: 'Taken Over', username: (string) $target->username, languages: ['en']),
         PersonaData::of($target, null)->fingerprint(),
     ))->toThrow(fn (CannotManagePersonaException $exception) => expect($exception->isGone())->toBeTrue());
 
@@ -144,7 +152,7 @@ it('never edits a deleted persona', function () {
     $persona = User::factory()->persona()->tombstoned()->create();
     $before = $persona->fresh()->getAttributes();
 
-    expect(fn () => updatePersona(User::factory()->admin()->create(), $persona, ['displayName' => 'Back again']))
+    expect(fn () => updatePersona(User::factory()->admin()->create(), $persona, ['displayName' => 'Back again', 'languages' => ['en']]))
         ->toThrow(fn (CannotManagePersonaException $exception) => expect($exception->isGone())->toBeTrue());
 
     expect($persona->fresh()->getAttributes())->toBe($before);
@@ -160,7 +168,7 @@ it('reads the role and status from the locked row, not from a stale copy', funct
     expect(fn () => app(UpdatePersonaAction::class)->handle(
         User::factory()->admin()->create(),
         $stale,
-        new PersonaData(displayName: 'Stale write', username: (string) $persona->username),
+        new PersonaData(displayName: 'Stale write', username: (string) $persona->username, languages: ['en']),
         $fingerprint,
     ))->toThrow(fn (CannotManagePersonaException $exception) => expect($exception->isGone())->toBeTrue());
 
@@ -171,35 +179,36 @@ it('reads the role and status from the locked row, not from a stale copy', funct
 ]);
 
 it('refuses a draft made before somebody else\'s save, keeping what they saved', function () {
-    $persona = personaWithProfile(['name' => 'First', 'display_name' => 'First'], ['character' => 'Original']);
+    [$first, $second] = supportedLocales();
+    $persona = personaWithProfile(['name' => 'First', 'display_name' => 'First'], ['languages' => [$first]]);
     $drawn = storedPersona($persona)->fingerprint();
 
     // Another administrator saves first.
-    updatePersona(User::factory()->admin()->create(), $persona, ['character' => 'Theirs']);
+    updatePersona(User::factory()->admin()->create(), $persona, ['languages' => [$second, $first]]);
 
-    expect(fn () => updatePersona(User::factory()->admin()->create(), $persona, ['displayName' => 'Mine', 'character' => 'Mine'], $drawn))
+    expect(fn () => updatePersona(User::factory()->admin()->create(), $persona, ['displayName' => 'Mine', 'languages' => ['de']], $drawn))
         ->toThrow(fn (CannotManagePersonaException $exception) => expect($exception->isStale())->toBeTrue());
 
     expect($persona->fresh()->display_name)->toBe('First')
-        ->and($persona->fresh()->personaProfile->character)->toBe('Theirs');
+        ->and($persona->fresh()->personaProfile->languages)->toBe([$second, $first]);
 });
 
 it('writes neither row when the second one fails', function () {
-    $persona = personaWithProfile(['name' => 'Kept', 'display_name' => 'Kept'], ['character' => 'Kept']);
+    $persona = personaWithProfile(['name' => 'Kept', 'display_name' => 'Kept'], ['temperament' => PersonaTemperament::Mixed]);
 
     PersonaProfile::updating(function (): void {
         throw new RuntimeException('Simulated profile failure.');
     });
 
     try {
-        expect(fn () => updatePersona(User::factory()->admin()->create(), $persona, ['displayName' => 'Lost', 'character' => 'Lost']))
+        expect(fn () => updatePersona(User::factory()->admin()->create(), $persona, ['displayName' => 'Lost', 'temperament' => PersonaTemperament::Horny]))
             ->toThrow(RuntimeException::class, 'Simulated profile failure.');
     } finally {
         PersonaProfile::flushEventListeners();
     }
 
     expect($persona->fresh()->display_name)->toBe('Kept')
-        ->and($persona->fresh()->personaProfile->character)->toBe('Kept');
+        ->and($persona->fresh()->personaProfile->temperament)->toBe(PersonaTemperament::Mixed);
 });
 
 it('refuses a username another account has, and one taken by a concurrent write', function () {
@@ -229,11 +238,11 @@ it('refuses a username another account has, and one taken by a concurrent write'
 it('gives a persona made before profiles existed its profile on its first save', function () {
     $persona = User::factory()->persona()->create();
 
-    updatePersona(User::factory()->admin()->create(), $persona, ['shortDescription' => 'Finally described']);
+    updatePersona(User::factory()->admin()->create(), $persona, ['languages' => ['pl']]);
 
     expect($persona->fresh()->personaProfile)
-        ->short_description->toBe('Finally described')
-        ->engagement->toBe(PersonaEngagement::Off)
+        ->languages->toBe(['pl'])
+        ->temperament->toBe(PersonaTemperament::Mixed)
         ->created_by_user_id->toBeNull();
 });
 
@@ -262,18 +271,6 @@ it('asks again on the administrator\'s locked row, so a sanction meanwhile write
         ->toThrow(CannotManagePersonaException::class);
 
     expect($persona->fresh()->display_name)->toBe('Kept');
-});
-
-it('starts nothing when replies are switched on: no job, no comment', function () {
-    Queue::fake();
-    Bus::fake();
-    $persona = personaWithProfile();
-
-    updatePersona(User::factory()->admin()->create(), $persona, ['engagement' => PersonaEngagement::High, 'maxRepliesPerDay' => 50]);
-
-    Queue::assertNothingPushed();
-    Bus::assertNothingDispatched();
-    expect(Comment::query()->where('user_id', $persona->id)->exists())->toBeFalse();
 });
 
 it('does not take a password set straight into the row for a sign-in, or touch it', function () {

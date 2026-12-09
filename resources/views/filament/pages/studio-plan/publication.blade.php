@@ -1,5 +1,5 @@
 {{--
-    Step 4 · Publication. When the post is to be published — once the plan
+    Step 3 · Publication. When the post is to be published — once the plan
     is approved, or at a date it will carry as its own — what of the plan is
     already overdue, whether the plan is ready to approve, and the final
     publication card; beside them the Action plan (StudioPlanActionPlan): a
@@ -14,33 +14,37 @@
     $summary = $publication['summary'];
     $problems = $publication['problems'];
     $draftPlan = ! $creating && $planId !== 0 && ! $readOnly;
+    // Comments for a published post: their date is the start, and they have no post of their own to show.
+    $boosting = ($target ?? null) !== null;
 @endphp
 
 <div class="rg-admin-studio__columns rg-admin-studio__columns--publication">
     <div class="rg-admin-studio__stack">
         <fieldset class="rg-admin-studio__fieldset" @disabled($readOnly)>
-            <x-admin.ui.card title="Publication mode">
+            <x-admin.ui.card :title="$boosting ? 'Start' : 'Publication mode'" :description="$boosting ? 'When the new comments start. The comments already under the post never move, and a reply never comes before the comment it answers.' : null">
                 <div class="rg-admin-studio__stack">
-                    <x-admin.ui.radio-cards label="Publication mode" :options="$modes" :value="$publicationMode" wire:model.live="publicationMode" />
+                    <x-admin.ui.radio-cards :label="$boosting ? 'Start' : 'Publication mode'" :options="$modes" :value="$publicationMode" wire:model.live="publicationMode" />
                     @error('publicationMode')
                         <p class="rg-admin-error"><x-admin.ui.icon name="circle-alert" :size="12" />{{ $message }}</p>
                     @enderror
 
                     @if ($publicationMode === 'at_date')
                         <x-admin.ui.date-time-field
-                            label="Publication date and time"
+                            :label="$boosting ? 'Start date and time' : 'Publication date and time'"
                             id="rg-admin-studio-publish-at"
                             :value="$publishAt"
                             :min="$limits['earliest']"
                             :max="$limits['latest']"
                             :timezone="$timezone"
                             :required="false"
-                            :hint="'Any date from 1970 to 2038, past or future, in '.$timezone.'. Comments and votes are timed from it.'"
+                            :hint="$boosting
+                                ? 'Past or future, no earlier than the post, in '.$timezone.'. The new comments and their votes are timed from it: a past moment is written as a past date, a future one waits for it.'
+                                : 'Any date from 1970 to 2038, past or future, in '.$timezone.'. Comments and votes are timed from it.'"
                             :error="$errors->first('publishAt') ?: null"
                             wire:model.live="publishAt"
                         />
                         @if (trim($publishAt) === '' && ! $errors->has('publishAt'))
-                            <x-admin.ui.inline-notice tone="warning">Publication date not selected</x-admin.ui.inline-notice>
+                            <x-admin.ui.inline-notice tone="warning">{{ $boosting ? 'Start not selected' : 'Publication date not selected' }}</x-admin.ui.inline-notice>
                         @endif
                     @endif
                 </div>
@@ -52,7 +56,7 @@
                 <div class="rg-admin-studio__stack">
                     <x-admin.ui.inline-notice tone="warning" icon="clock-alert">
                         @if ($summary['past'])
-                            <strong>The publication date is in the past.</strong>
+                            <strong>{{ $boosting ? 'The start is in the past.' : 'The publication date is in the past.' }}</strong>
                         @endif
                         {{ $summary['overdue'] === $summary['total'] ? 'All '.number_format($summary['total']) : number_format($summary['overdue']).' of '.number_format($summary['total']) }} planned {{ \Illuminate\Support\Str::plural('action', $summary['total']) }} {{ $summary['overdue'] === 1 ? 'is' : 'are' }} already overdue.
                     </x-admin.ui.inline-notice>
@@ -82,6 +86,9 @@
                             @endforeach
                         </ul>
                     @endif
+                    @foreach ($publication['warnings'] as $warning)
+                        <x-admin.ui.inline-notice tone="info" wire:key="warning-{{ $warning['code'] }}">{{ $warning['message'] }}</x-admin.ui.inline-notice>
+                    @endforeach
                     @unless ($publication['executorOn'])
                         <p class="rg-admin-studio__muted">The executor is switched off: an approved plan waits until it is switched on in the Action queue.</p>
                     @endunless
@@ -89,6 +96,42 @@
             </x-admin.ui.card>
         @endif
 
+        @if ($boosting)
+            <x-admin.ui.card title="Final comments card" :description="$readOnly ? 'The comments as the plan was approved.' : 'The comments this draft would write, as saved.'">
+                <dl class="rg-admin-detail-list">
+                    <div class="rg-admin-detail-row">
+                        <x-admin.ui.icon name="newspaper" class="rg-admin-detail-row__icon" />
+                        <dt class="rg-admin-detail-row__label">For the post</dt>
+                        <dd class="rg-admin-detail-row__value">{{ ($target['gone'] ?? true) ? 'A deleted post' : '#'.$target['id'].' · '.$target['title'] }}</dd>
+                    </div>
+                    <div class="rg-admin-detail-row">
+                        <x-admin.ui.icon name="calendar" class="rg-admin-detail-row__icon" />
+                        <dt class="rg-admin-detail-row__label">Start</dt>
+                        <dd class="rg-admin-detail-row__value">{{ $card['when'] }}</dd>
+                    </div>
+                    @if ($summary !== null)
+                        <div class="rg-admin-detail-row">
+                            <x-admin.ui.icon name="message-square" class="rg-admin-detail-row__icon" />
+                            <dt class="rg-admin-detail-row__label">Comments</dt>
+                            <dd class="rg-admin-detail-row__value">{{ number_format($summary['comments']) }} · {{ number_format($summary['replies']) }} {{ \Illuminate\Support\Str::plural('reply', $summary['replies']) }}</dd>
+                        </div>
+                        <div class="rg-admin-detail-row">
+                            <x-admin.ui.icon name="thumbs-up" class="rg-admin-detail-row__icon" />
+                            <dt class="rg-admin-detail-row__label">Comment votes</dt>
+                            <dd class="rg-admin-detail-row__value">{{ number_format($summary['commentVotes']) }}</dd>
+                        </div>
+                        <div class="rg-admin-detail-row">
+                            <x-admin.ui.icon name="list-checks" class="rg-admin-detail-row__icon" />
+                            <dt class="rg-admin-detail-row__label">Actions in plan</dt>
+                            <dd class="rg-admin-detail-row__value">{{ number_format($summary['total']) }}</dd>
+                        </div>
+                    @endif
+                </dl>
+                @unless ($readOnly)
+                    <x-admin.ui.inline-notice tone="info">Saving the draft publishes and schedules nothing. Review and confirm approves it; the Action plan beside shows the final timeline, the comments already under the post among the new ones.</x-admin.ui.inline-notice>
+                @endunless
+            </x-admin.ui.card>
+        @else
         <x-admin.ui.card title="Final publication card" :description="$readOnly ? 'The post as the plan was approved.' : 'The post as this draft would make it, saved or not.'">
             <div class="rg-admin-studio__stack">
                 <div class="rg-admin-studio__card">
@@ -196,6 +239,7 @@
                 @endunless
             </div>
         </x-admin.ui.card>
+        @endif
     </div>
 
     <div class="rg-admin-studio__stack">

@@ -18,8 +18,8 @@ use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
- * Keeps what a running discussion generation came back with as its proposal
- * — when the answer is one, and the plan is still what it was written from.
+ * Keeps what a running thread generation came to as its proposal — when its
+ * texts make one, and the plan is still what it was written from.
  * Completed says only that: a proposal was written. The plan's discussion is
  * never touched here; an administrator takes a proposal in
  * (ApplyStudioDiscussionGenerationAction).
@@ -59,14 +59,16 @@ final class CompleteStudioDiscussionGenerationAction
                 return ['superseded', null, $generation];
             }
 
-            $context = $plan->isDraft() ? StudioDiscussionContext::of($plan, $analysis, $generation->persona_user_ids) : null;
+            $context = $plan->isDraft() ? StudioDiscussionContext::of($plan, $analysis, $generation->persona_user_ids, $generation->postedAliases()) : null;
             $prompt = $context instanceof StudioDiscussionContext ? StudioDiscussionPrompt::for($generation, $context, $plan) : null;
 
             $proposal = match (true) {
                 ! $plan->isDraft() => StudioDiscussionGenerationError::PlanClosed,
+                // A boost's post hidden, rejected or deleted since.
+                $context === StudioDiscussionGenerationError::PostUnavailable => $context,
                 ! $context instanceof StudioDiscussionContext, $prompt === null,
                 ! $generation->isFor($context->imageAssetId, $context->analysisHash, $context->discussionHash, $context->personasHash) => StudioDiscussionGenerationError::StaleContext,
-                default => StudioDiscussionProposal::from($prompt, $result->answer, $this->rules),
+                default => StudioDiscussionProposal::from($prompt, $result->texts, $this->rules, $result->flagged),
             };
 
             $call = [...$result->call->attributes(), 'finished_at' => CarbonImmutable::now()];
@@ -103,6 +105,7 @@ final class CompleteStudioDiscussionGenerationAction
                 ...$context,
                 'status' => StudioDiscussionGenerationStatus::Completed->value,
                 'nodes' => StudioDiscussionProposal::fromStored($generation->mode, $generation->result)?->count(),
+                'flagged' => count($result->flagged),
             ]),
             $error !== null => $this->logger->warning('studio.discussion_generation.failed', [
                 ...$context,

@@ -12,16 +12,18 @@ use App\Models\StudioPlan;
 use App\Models\StudioPlanImageAnalysis;
 use App\Models\User;
 use App\Support\Observability\DomainLogger;
-use App\Support\StudioAi\StudioImageAnalyzer;
+use App\Support\StudioAi\StudioPostWriter;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * A Draft's saved photo is to be analysed — asked for by the editor the
- * moment it stores the photo, or by an administrator through Re-run analysis
- * or Try again. Nothing is sent from here: an attempt is queued, and
+ * A Draft's post is to be written from its saved photo — the photo's
+ * analysis and the post's title and description options, in one request —
+ * asked for by the editor the moment it stores the photo, or by an
+ * administrator through Re-run analysis, Generate on the Post step, or Try
+ * again. Nothing is sent from here: an attempt is queued, and
  * AnalyzeStudioPlanImageJob makes the one request after the commit.
  *
  * In one transaction, in the project's locking order: the administrator's
@@ -40,6 +42,9 @@ use Throwable;
  * attempt that has been waiting or running far longer than any live one
  * could (StudioPlanImageAnalysis::isStale()) may be replaced the same way.
  *
+ * A boost's analysis is of the media of the post it comments on
+ * (StudioPlan::analysedImageAssetId()).
+ *
  * A new attempt for the same photo keeps its last result until a new one
  * replaces it; one for another photo clears it. The attempt gets a new id,
  * so a job of an earlier attempt finds nothing to claim.
@@ -49,7 +54,7 @@ final class RequestStudioImageAnalysisAction
     use LocksStudioPlanDraft;
 
     public function __construct(
-        private readonly StudioImageAnalyzer $analyzer,
+        private readonly StudioPostWriter $writer,
         private readonly FailStudioImageAnalysisAction $fail,
         private readonly DomainLogger $logger,
     ) {}
@@ -64,11 +69,28 @@ final class RequestStudioImageAnalysisAction
      */
     public function handle(User $admin, StudioPlan $plan, int $imageAssetId, ?string $replacing = null): StudioPlanImageAnalysis
     {
+        return $this->queue($admin, $plan, $imageAssetId, $replacing)['analysis'];
+    }
+
+    /**
+     * As handle(), saying besides whether the attempt returned was queued by
+     * this very call (`queued`) or stood already — one on its way, or a
+     * result the caller did not ask to replace: what a caller owns of it
+     * (StudioPlanTextSuggestionsCard's post written again) is only ever an
+     * attempt it queued itself.
+     *
+     * @return array{analysis: StudioPlanImageAnalysis, queued: bool}
+     *
+     * @throws CannotManageStudioPlanException when the administrator may not, or the plan is gone or past its Draft
+     * @throws CannotRequestStudioImageAnalysisException when analysis is not configured, the plan has no photo, or its photo changed
+     */
+    public function queue(User $admin, StudioPlan $plan, int $imageAssetId, ?string $replacing = null): array
+    {
         if (! $admin->can('manage-studio-plans')) {
             throw CannotManageStudioPlanException::becauseUserIsNotAllowed();
         }
 
-        if (! $this->analyzer->isConfigured()) {
+        if (! $this->writer->isConfigured()) {
             throw CannotRequestStudioImageAnalysisException::becauseNotConfigured();
         }
 
@@ -88,11 +110,14 @@ final class RequestStudioImageAnalysisAction
                 throw CannotManageStudioPlanException::becausePlanIsNotDraft();
             }
 
-            if ($locked->image_asset_id === null) {
+            // A boost's media is its post's, as that post has it now.
+            $media = $locked->analysedImageAssetId();
+
+            if ($media === null) {
                 throw CannotRequestStudioImageAnalysisException::becausePlanHasNoImage();
             }
 
-            if ($locked->image_asset_id !== $imageAssetId) {
+            if ($media !== $imageAssetId) {
                 throw CannotRequestStudioImageAnalysisException::becauseImageChanged();
             }
 
@@ -131,7 +156,7 @@ final class RequestStudioImageAnalysisAction
         [$analysis, $queued] = $outcome;
 
         if (! $queued) {
-            return $analysis;
+            return ['analysis' => $analysis, 'queued' => false];
         }
 
         $this->logger->info('studio.image_analysis.requested', [
@@ -151,7 +176,7 @@ final class RequestStudioImageAnalysisAction
             $this->fail->handle($analysis->id, $analysis->attempt_id, StudioImageAnalysisError::UnexpectedFailure);
         }
 
-        return $analysis->refresh();
+        return ['analysis' => $analysis->refresh(), 'queued' => true];
     }
 
     /**

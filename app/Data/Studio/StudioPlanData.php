@@ -4,16 +4,19 @@ namespace App\Data\Studio;
 
 use App\Enums\StudioPlanPublicationMode;
 use App\Models\StudioPlan;
+use App\Support\StudioAi\StudioLanguage;
 use Carbon\CarbonImmutable;
 
 /**
  * Everything an editor may set on a Draft, and nothing more: the Persona it
- * is published as, the post's texts and taxonomy, and when it is published.
+ * is published as, the post's texts, its language and taxonomy, and when it
+ * is published.
  * There is no room here for a status, a creator, a version, a post or an
  * approval — the server's to set — nor for the photo, which only
  * SetStudioPlanImageAction and RemoveStudioPlanImageAction change.
  *
- * Every field may be empty: a Draft is saved as incomplete as it is.
+ * Every field may be empty: a Draft is saved as incomplete as it is — but
+ * for the language, which is the project's default until another is given.
  */
 final readonly class StudioPlanData
 {
@@ -31,6 +34,7 @@ final readonly class StudioPlanData
         public array $authorAnswerOptionIds = [],
         public StudioPlanPublicationMode $publicationMode = StudioPlanPublicationMode::Now,
         public ?CarbonImmutable $publishAt = null,
+        public ?string $language = null,
     ) {}
 
     /** A plan as it is stored. */
@@ -46,14 +50,15 @@ final readonly class StudioPlanData
             authorAnswerOptionIds: $plan->author_answer_option_ids,
             publicationMode: $plan->publication_mode,
             publishAt: $plan->publish_at,
+            language: $plan->language,
         );
     }
 
     /**
      * As it is stored: the texts trimmed and an empty text as no text at all,
      * each list of ids as whole numbers, once each and in ascending order,
-     * and the date in the application's time zone to the second. A plan
-     * published at once has no date to keep.
+     * the date in the application's time zone to the second, and no language
+     * as the project's default. A plan published at once has no date to keep.
      */
     public function normalized(): self
     {
@@ -69,13 +74,14 @@ final readonly class StudioPlanData
             publishAt: $this->publicationMode === StudioPlanPublicationMode::Now
                 ? null
                 : $this->publishAt?->setTimezone((string) config('app.timezone'))->startOfSecond(),
+            language: self::normalizedText($this->language) ?? StudioLanguage::default(),
         );
     }
 
     /**
      * Keyed as the editor's fields and its validation are.
      *
-     * @return array{authorUserId: ?int, title: ?string, description: ?string, sourceUrl: ?string, categoryId: ?int, tagIds: array<mixed>, authorAnswerOptionIds: array<mixed>, publicationMode: string, publishAt: ?CarbonImmutable}
+     * @return array{authorUserId: ?int, title: ?string, description: ?string, sourceUrl: ?string, categoryId: ?int, tagIds: array<mixed>, authorAnswerOptionIds: array<mixed>, publicationMode: string, publishAt: ?CarbonImmutable, language: ?string}
      */
     public function toArray(): array
     {
@@ -89,13 +95,14 @@ final readonly class StudioPlanData
             'authorAnswerOptionIds' => $this->authorAnswerOptionIds,
             'publicationMode' => $this->publicationMode->value,
             'publishAt' => $this->publishAt,
+            'language' => $this->language,
         ];
     }
 
     /**
      * As `studio_plans` holds it: the columns an editor sets, and only those.
      *
-     * @return array{author_user_id: ?int, title: ?string, description: ?string, source_url: ?string, category_id: ?int, tag_ids: array<mixed>, author_answer_option_ids: array<mixed>, publication_mode: StudioPlanPublicationMode, publish_at: ?CarbonImmutable}
+     * @return array{author_user_id: ?int, title: ?string, description: ?string, source_url: ?string, category_id: ?int, tag_ids: array<mixed>, author_answer_option_ids: array<mixed>, publication_mode: StudioPlanPublicationMode, publish_at: ?CarbonImmutable, language: string}
      */
     public function attributes(): array
     {
@@ -109,6 +116,7 @@ final readonly class StudioPlanData
             'author_answer_option_ids' => $this->authorAnswerOptionIds,
             'publication_mode' => $this->publicationMode,
             'publish_at' => $this->publishAt,
+            'language' => self::normalizedText($this->language) ?? StudioLanguage::default(),
         ];
     }
 

@@ -15,6 +15,7 @@ use App\Support\Auth\SocialProviderAvailability;
 use App\Support\Import\BlockedImportDomains;
 use App\Support\Languages\LanguageRankingSettings;
 use App\Support\Settings\ProjectSettingsManager;
+use App\Support\StudioAi\StudioProjectProfile;
 use App\Support\Translations\ProjectContentSection;
 use App\Support\Translations\ProjectTranslationCatalog;
 use App\Support\Translations\ProjectTranslationUnit;
@@ -120,7 +121,6 @@ final class ProjectSettingsPage extends Page
         'google_one_tap' => 'Google’s own button takes the place of Continue with Google, in the sign-in dialog, on the sign-in pages and on a game’s sign-up: it names the visitor’s Google account and signs them in in a small Google window over the page, never sending them to Google and back. A game’s Full Result may also offer Google’s sign-in card by itself. Google’s script loads only where the button is shown. Needs this site in the Google client’s Authorized JavaScript origins; the privacy page should name Google sign-in. Off, Continue with Google goes to Google and back, as before.',
         'allow_games' => 'Live games can be played at /games/… Off, every game page answers that it does not exist; games are still edited, published and previewed here.',
         'keep_ip_addresses' => 'Keeps the IP address each member signed up from and the one their latest visit started from, for admins to see who shares an address. Update the privacy page first: it may say the site keeps no IP address. Off, only the country, the city and a one-way hash of the address are kept, which still finds the accounts that share one. Switching it off forgets the addresses kept so far.',
-        'content_studio_verified_adults' => 'Everyone shown in the photos Content Studio uses is a verified adult (18+) who agreed to their publication. On, the texts and discussions it writes may flirt with and compliment the people shown — never graphic. Off, they keep to the situation. Applying a preset switches it off.',
     ];
 
     /** The flags that lock people out when switched off, so switching them off asks first. */
@@ -215,6 +215,9 @@ final class ProjectSettingsPage extends Page
         foreach (SocialProvider::values() as $provider) {
             $data['sign_in_providers'][$provider] = (bool) ($stored['sign_in_providers'][$provider] ?? true);
         }
+
+        // What the site is, as Content Studio's generation is told it (StudioProjectProfile); empty until written.
+        $data['content_studio_profile'] = is_string($stored['content_studio_profile'] ?? null) ? $stored['content_studio_profile'] : '';
 
         // One domain a line, as the field shows them; saved as the list BlockedImportDomains reads.
         $data['blocked_import_domains'] = implode("\n", array_filter(is_array($stored['blocked_import_domains'] ?? null) ? $stored['blocked_import_domains'] : [], is_string(...)));
@@ -366,6 +369,9 @@ final class ProjectSettingsPage extends Page
             }
         }];
 
+        $rules['data.content_studio_profile'] = ['nullable', 'string', 'max:'.StudioProjectProfile::MAX_CHARS];
+        $messages['data.content_studio_profile.max'] = 'Keep it to '.number_format(StudioProjectProfile::MAX_CHARS).' characters or fewer.';
+
         // A page's title is application text (ui.page_titles): the page gives its content alone.
         [$limit] = $fields['static_pages']['content'];
 
@@ -401,6 +407,8 @@ final class ProjectSettingsPage extends Page
             $validated[$field] = is_string($validated[$field] ?? null) ? trim($validated[$field]) : null;
         }
 
+        $validated['content_studio_profile'] = trim((string) ($validated['content_studio_profile'] ?? ''));
+
         // Kept as typed until it is compared with what was read, so a list
         // that was not touched is not written back.
         $validated['blocked_import_domains'] = implode("\n", BlockedImportDomains::parse((string) ($validated['blocked_import_domains'] ?? ''))['domains']);
@@ -412,6 +420,11 @@ final class ProjectSettingsPage extends Page
 
         if (array_key_exists('blocked_import_domains', $changed)) {
             $changed['blocked_import_domains'] = BlockedImportDomains::parse($changed['blocked_import_domains'])['domains'];
+        }
+
+        if (array_key_exists('content_studio_profile', $changed)) {
+            // Saved as none when left empty: the neutral line stands in for it.
+            $changed['content_studio_profile'] = $changed['content_studio_profile'] !== '' ? $changed['content_studio_profile'] : null;
         }
 
         if (array_key_exists('open_after', $changed['guest_votes'] ?? [])) {

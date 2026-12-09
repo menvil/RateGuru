@@ -4,13 +4,9 @@ namespace Database\Factories;
 
 use App\Enums\StudioPostTextGenerationError;
 use App\Enums\StudioPostTextGenerationStatus;
-use App\Enums\StudioPostTextTone;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanTextGeneration;
-use App\Models\User;
 use App\Support\StudioAi\StudioImageDescription;
-use App\Support\StudioAi\StudioPostTextAuthor;
-use App\Support\StudioAi\StudioPostTextContext;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 use LogicException;
@@ -30,25 +26,20 @@ class StudioPlanTextGenerationFactory extends Factory
             'source_image_asset_id' => fn (array $attributes): int => (int) (StudioPlan::query()->whereKey($attributes['studio_plan_id'])->value('image_asset_id')
                 ?? throw new LogicException('A plan without a photo has nothing to write texts from: make it withImage().')),
             'source_analysis_hash' => (string) StudioImageDescription::from(StudioPlanImageAnalysisFactory::description())?->hash(),
-            'tone' => StudioPostTextTone::Cheeky,
             'status' => StudioPostTextGenerationStatus::Queued,
             'attempt_id' => (string) Str::uuid(),
             'requested_at' => now(),
         ];
     }
 
-    /** For this plan's photo as it is now, written from this analysis of it. */
+    /** For the photo of this plan, written with this analysis — the factory's unless one is given. */
     public function forPlan(StudioPlan $plan, ?array $analysis = null): static
     {
         return $this->state(fn (): array => [
             'studio_plan_id' => $plan->id,
             'source_image_asset_id' => $plan->image_asset_id
                 ?? throw new LogicException('A plan without a photo has nothing to write texts from: make it withImage().'),
-            // Written from that analysis in the voice of the author the plan has now.
-            'source_analysis_hash' => StudioPostTextContext::sourceHashOf(
-                (string) StudioImageDescription::from($analysis ?? StudioPlanImageAnalysisFactory::description())?->hash(),
-                StudioPostTextAuthor::of($plan->author_user_id !== null ? User::query()->with('personaProfile')->find($plan->author_user_id) : null),
-            ),
+            'source_analysis_hash' => (string) StudioImageDescription::from($analysis ?? StudioPlanImageAnalysisFactory::description())?->hash(),
         ]);
     }
 

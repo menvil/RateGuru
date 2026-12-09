@@ -2,8 +2,11 @@
 
 namespace Database\Factories;
 
+use App\Enums\PersonaActivity;
+use App\Enums\PersonaCasing;
 use App\Enums\PersonaEmojiFrequency;
-use App\Enums\PersonaEngagement;
+use App\Enums\PersonaTemperament;
+use App\Enums\PersonaTypos;
 use App\Models\PersonaProfile;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -15,8 +18,8 @@ class PersonaProfileFactory extends Factory
 {
     /**
      * A profile with its account: a Persona made as UserFactory::persona()
-     * makes one. Production Personas are only ever made by
-     * CreatePersonaAction.
+     * makes one, writing in English with the habits a new one starts with.
+     * Production Personas are only ever made by CreatePersonaAction.
      *
      * @return array<string, mixed>
      */
@@ -24,14 +27,13 @@ class PersonaProfileFactory extends Factory
     {
         return [
             'user_id' => User::factory()->persona(),
-            'short_description' => fake()->sentence(),
-            'character' => fake()->paragraph(),
-            'speech_style' => fake()->sentence(),
-            'topics' => fake()->sentence(),
-            'never_writes_about' => fake()->sentence(),
+            'languages' => ['en'],
             'emoji_frequency' => PersonaEmojiFrequency::None,
-            'engagement' => PersonaEngagement::Off,
-            'max_replies_per_day' => 0,
+            'favourite_emoji' => [],
+            'casing' => PersonaCasing::Normal,
+            'typos' => PersonaTypos::None,
+            'temperament' => PersonaTemperament::Mixed,
+            'activity' => PersonaActivity::Occasional,
             'created_by_user_id' => null,
         ];
     }

@@ -37,7 +37,7 @@ use Livewire\Features\SupportFileUploads\FileUploadController;
 use Livewire\Livewire;
 
 /**
- * The editor's Image step: a photo from the computer, a direct link or a
+ * The Post step's media: a photo from the computer, a direct link or a
  * social post is stored on the plan the moment it arrives — no Save — through
  * the plan's own action, and its analysis is asked for at once; replaced or
  * removed, the old photo goes to the media lifecycle and its analysis out of
@@ -69,8 +69,8 @@ it('stores a JPEG, PNG or WebP photo the moment it is uploaded, owned by the adm
 
     expect($asset)->kind->toBe(MediaKind::PostImage)->mime_type->toBe($mime)->owner_user_id->toBe($this->admin->id)
         ->and($plan->fresh()->only(['title', 'lock_version']))->toBe(['title' => 'Saved title', 'lock_version' => 2])
-        // Not rated yet: no classifier has seen it.
-        ->and($page->viewData('shownPhoto'))->toMatchArray(['name' => $name, 'details' => ['320 × 200', $page->viewData('shownPhoto')['details'][1], $mime, 'Not rated']])
+        // Its rating is said on a line of its own (StudioPlanMediaRating), never among what it is.
+        ->and($page->viewData('shownPhoto'))->toMatchArray(['name' => $name, 'details' => ['320 × 200', $page->viewData('shownPhoto')['details'][1], $mime], 'rating' => 'unknown'])
         ->and($page->viewData('shownPhoto')['url'])->not->toBeNull()
         ->and($page->viewData('analysisImageId'))->toBe($asset->id);
 
@@ -165,7 +165,8 @@ it('shows the new photo\'s analysis card at once, waiting for the analysis', fun
         ->assertSee('Waiting for analysis…')
         ->assertSee('Analysing')
         ->assertSee('harbour.jpg')
-        ->assertSeeHtml('wire:poll.'.StudioPlanImageAnalysisCard::POLL_SECONDS.'s.visible');
+        ->assertSeeHtml('wire:poll.'.StudioPlanImageAnalysisCard::POLL_SECONDS.'s')
+        ->assertDontSeeHtml('.visible');
 });
 
 it('replaces the photo with the next one chosen, releasing the old one and analysing the new one alone', function () {
@@ -287,7 +288,7 @@ it('lets the administrator mark the draft\'s photo SFW or NSFW, over the classif
 
     $page->assertSeeHtml('data-testid="studio-photo-rate-nsfw"')
         ->call('setPhotoContentRating', 'nsfw', $plan->fresh()->image_asset_id)
-        ->assertSee('NSFW by a moderator')
+        ->assertSee('NSFW · set by a moderator')
         ->assertDontSeeHtml('data-testid="studio-photo-rate-nsfw"')
         ->assertSeeHtml('data-testid="studio-photo-rate-sfw"');
 
@@ -499,7 +500,7 @@ it('says by the link when nothing can be downloaded from it, and tries the same 
         ->call('importImage', 'link')
         ->assertHasErrors(['imageUrl' => 'No image could be downloaded from this link. Use a link to a JPEG, PNG or WebP file, or to a public post.'])
         ->assertSet('imageSource', 'link')
-        ->assertSet('step', 'image');
+        ->assertSet('step', 'post');
 
     expect($plan->fresh()->image_asset_id)->toBeNull();
 

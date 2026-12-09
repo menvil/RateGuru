@@ -1,0 +1,1643 @@
+[
+    {
+        "displayName": "Mantas",
+        "username": "mantas_ka",
+        "bio": "Kaunas, kava ir vakariniai pasivaikščiojimai.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "💦",
+            "💯",
+            "😮‍💨",
+            "😏"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Darius K.",
+        "username": "darius_k",
+        "bio": "Dažniau komentuoju, nei keliu.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "many",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Šiaurys",
+        "username": "siaurys",
+        "bio": "Iš Šiaulių, bet vis traukia prie jūros.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "many",
+        "temperament": "reserved",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Povka",
+        "username": "povka_lt",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Tomas iš Nidos",
+        "username": "tomas_nida",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "🙈",
+            "😘"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Žvirblis",
+        "username": "zvirblis",
+        "bio": "Skaitau komentarus, kol atšąla arbata.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🥵",
+            "😘",
+            "👏",
+            "❤️"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Andrius V.",
+        "username": "andrius_v",
+        "bio": "Vilnius, stalo žaidimai ir ilgi savaitgaliai.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "❤️",
+            "🥰",
+            "👀",
+            "🥵"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Rytis",
+        "username": "rytis_ry",
+        "bio": null,
+        "languages": [
+            "lt",
+            "en"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Kelmas",
+        "username": "kelmas",
+        "bio": "Grybų vietų neišduodu.",
+        "languages": [
+            "lt",
+            "en"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🙌",
+            "🙈",
+            "💦",
+            "👌"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Ieva P.",
+        "username": "ieva_p",
+        "bio": "Žiūriu į spalvas, o tada į komentarus.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Lukas",
+        "username": "lukas_klp",
+        "bio": "Klaipėda, pasivaikščiojimai prie molo.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "😮‍💨",
+            "🙈"
+        ],
+        "casing": "lower",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Be Blykstės",
+        "username": "be_blykstes",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "many",
+        "temperament": "mixed",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Saulius N.",
+        "username": "saulius_n",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Šilas",
+        "username": "silas_lt",
+        "bio": null,
+        "languages": [
+            "lt",
+            "en"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🙌",
+            "❤️"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Mindė",
+        "username": "minde_jon",
+        "bio": "Jonava, senas dviratis ir nauji maršrutai.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "none",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Nerijus",
+        "username": "nerijus_91",
+        "bio": "Patinka, kai nuotraukoj lieka šiek tiek netvarkos.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "😮‍💨",
+            "🥵"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Žygis",
+        "username": "zygis",
+        "bio": "Jei yra takas, einu pažiūrėt, kur veda.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Pietys",
+        "username": "pietys",
+        "bio": "Alytus. Prie Nemuno būnu dažniau nei centre.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Rokas B.",
+        "username": "rokas_b",
+        "bio": "Užsuku po darbo pasižiūrėt, ką įkėlėt.",
+        "languages": [
+            "lt",
+            "en"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🙌",
+            "🥰",
+            "🥵",
+            "🔥"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Eglė",
+        "username": "egle_vln",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Giedrius",
+        "username": "giedrius_g",
+        "bio": "Pats fotografuoju retai, bet pažiūrėt mėgstu.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "👏",
+            "👀"
+        ],
+        "casing": "lower",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Kęstas",
+        "username": "kestas_mrj",
+        "bio": null,
+        "languages": [
+            "lt",
+            "en"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Arbatinukas",
+        "username": "arbatinukas",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🤤",
+            "😍",
+            "👌",
+            "😘"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Domis",
+        "username": "domis_lt",
+        "bio": "Krepšinis, koncertai ir picos likučiai pusryčiams.",
+        "languages": [
+            "lt",
+            "en"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Vytas G.",
+        "username": "vytas_g",
+        "bio": "Panevėžys. Laisvu laiku ką nors remontuoju.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Pirmas Kadras",
+        "username": "pirmas_kadras",
+        "bio": null,
+        "languages": [
+            "lt",
+            "en"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "many",
+        "temperament": "horny",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Justas",
+        "username": "justas_ut",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "💦",
+            "👀",
+            "👏"
+        ],
+        "casing": "lower",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Rūdys",
+        "username": "rudys",
+        "bio": "Fotografuoju senas duris ir visokius užrašus.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🥰",
+            "👌",
+            "🔥"
+        ],
+        "casing": "lower",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Vytenis",
+        "username": "vytenis_k",
+        "bio": "Patinka portretai, kur žmonės nepozuoja.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "😈",
+            "🍑"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Lina M.",
+        "username": "lina_m",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "horny",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Aistis",
+        "username": "aistis_ka",
+        "bio": "Kaunas. Vis dar ieškau geriausių bandelių mieste.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Gariūnų Džius",
+        "username": "gariunu_dzius",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Ramūnas",
+        "username": "ramunas_tl",
+        "bio": "Telšiai, ežeras ir gera žuvienė.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "many",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Skersvėjis",
+        "username": "skersvejis",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "none",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Paulius T.",
+        "username": "paulius_t",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Vėlyvis",
+        "username": "velyvis",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Edgaras",
+        "username": "edgaras_pk",
+        "bio": "Pakruojis. Kartais su fotoaparatu, kartais su meškere.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Kieminis",
+        "username": "kieminis",
+        "bio": "Savas kiemas geriausias fonas.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "👀",
+            "👏"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Arnas",
+        "username": "arnas_j",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Rūta ant ratų",
+        "username": "ruta_ant_ratu",
+        "bio": null,
+        "languages": [
+            "lt",
+            "en"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "😏",
+            "👏",
+            "😍"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Dovydas M.",
+        "username": "dovydas_m",
+        "bio": "Savaitgalį išvažiuoju be konkretaus plano.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🫦",
+            "🥵",
+            "🥰",
+            "❤️"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Senas Batas",
+        "username": "senas_batas",
+        "bio": "Per balas trumpiau.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "😏",
+            "🥰"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Ernestas",
+        "username": "ernestas_kr",
+        "bio": "Kretinga, sodas ir šuo, kuris nenori pozuot.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Žibintas",
+        "username": "zibintas",
+        "bio": "Mieste gražiausia, kai užsidega gatvės šviesos.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Kaziukas",
+        "username": "kaziukas_v",
+        "bio": "Vilnius. Per mugę iš centro geriau nelįst.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🤤",
+            "💦",
+            "😏"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Lėtas Kadras",
+        "username": "letas_kadras",
+        "bio": "Kol nuspaudžiu, visi jau nuėję.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "😈",
+            "🥵"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Evaldas",
+        "username": "evaldas_rs",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Pūkis",
+        "username": "pukis_lt",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "💯",
+            "😮‍💨"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Joris S.",
+        "username": "joris_s",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Agnė iš Užupio",
+        "username": "agne_uzupis",
+        "bio": "Keramika, ilgi pusryčiai ir pasivaikščiojimai su šuniu.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Karolis",
+        "username": "karolis_lt",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🙌",
+            "💯",
+            "🥰",
+            "👌"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Ąžuolas",
+        "username": "azuolas_v",
+        "bio": "Trakai. Kai nėra vėjo, išplaukiu.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "💦",
+            "🔥"
+        ],
+        "casing": "normal",
+        "typos": "many",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Šarūnas K.",
+        "username": "sarunas_k",
+        "bio": "Šachmatus žaidžiu geriau, nei fotografuoju.",
+        "languages": [
+            "lt",
+            "en"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🔥",
+            "🙌",
+            "💯"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Peronas",
+        "username": "peronas",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🫦",
+            "🔥"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Algis",
+        "username": "algis_tg",
+        "bio": null,
+        "languages": [
+            "lt",
+            "en"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Pusė Kadro",
+        "username": "puse_kadro",
+        "bio": "Horizontas kreivas ir tebūnie.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Laurynas",
+        "username": "laurynas_s",
+        "bio": "Sporto salė, sriuba ir seni filmai.",
+        "languages": [
+            "lt",
+            "en"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "🤤",
+            "😏",
+            "🥵",
+            "👌"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Kibiras",
+        "username": "kibiras",
+        "bio": "Daugiau balų už šypseną, mažiau už filtrą.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🔥",
+            "👌",
+            "😮‍💨",
+            "👀"
+        ],
+        "casing": "caps",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Šarūnė",
+        "username": "sarune_v",
+        "bio": "Vilnius. Pirmiau pastebiu foną, paskui žmogų.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Jokūbas P.",
+        "username": "jokubas_p",
+        "bio": "Kartais iš namų išsinešu ir fotoaparatą.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "❤️",
+            "👌",
+            "🫦"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Briedis",
+        "username": "briedis_auk",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "😍",
+            "🫦",
+            "👌",
+            "👏"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Gytis",
+        "username": "gytis_v",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Tylus Jonas",
+        "username": "tylus_jonas",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Pijus",
+        "username": "pijus_lt",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Varnėnas",
+        "username": "varnenas",
+        "bio": "Kėdainiai. Paukščius atpažįstu lengviau nei kaimynus.",
+        "languages": [
+            "lt",
+            "en"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🥰",
+            "👏",
+            "👌"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Simas R.",
+        "username": "simas_r",
+        "bio": "Bilietai į koncertą svarbiau už naujus batus.",
+        "languages": [
+            "lt",
+            "en"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "👀",
+            "🙈"
+        ],
+        "casing": "lower",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Molis",
+        "username": "molis_lt",
+        "bio": "Kai turiu laiko, lipdau puodelius.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Marius",
+        "username": "marius_dr",
+        "bio": "Druskininkai. Į mišką išeinu tada, kai visi dar miega.",
+        "languages": [
+            "lt",
+            "en"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Tiltas",
+        "username": "tiltas_ka",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "👀",
+            "👌"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Monika L.",
+        "username": "monika_l",
+        "bio": "Man įdomiau nuotraukos aprašymas nei balas.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Tadas",
+        "username": "tadas_sk",
+        "bio": null,
+        "languages": [
+            "lt",
+            "en"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "🫦",
+            "👌",
+            "💦",
+            "😍"
+        ],
+        "casing": "lower",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Grikis",
+        "username": "grikis_lat",
+        "bio": "Maistą geriau valgau, nei fotografuoju.",
+        "languages": [
+            "lt",
+            "en"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Nojus D.",
+        "username": "nojus_d",
+        "bio": "Bėgu be laikrodžio, einu be žemėlapio.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "🙈",
+            "🫦",
+            "👌",
+            "😈"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Šaltas Rytas",
+        "username": "saltas_rytas",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "💯",
+            "😋",
+            "👏",
+            "😮‍💨"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Linas",
+        "username": "linas_ms",
+        "bio": "Mažeikiai. Groju gitara, kai kaimynų nėra.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "🤤",
+            "💦"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "horny",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Kablys",
+        "username": "kablys_lt",
+        "bio": "Pažvejoju, bet žuvys dažniausiai laimi.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Martynas A.",
+        "username": "martynas_a",
+        "bio": "Jei matau gerą kadrą, nepagailiu balų.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "🫦",
+            "🙈"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Trečias Puodelis",
+        "username": "trecias_puodelis",
+        "bio": "Po trečio jau galima kalbėtis.",
+        "languages": [
+            "lt",
+            "en"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "😮‍💨",
+            "🔥",
+            "👌"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Vilius",
+        "username": "vilius_ukm",
+        "bio": null,
+        "languages": [
+            "lt",
+            "en"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "🤤",
+            "😮‍💨"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Gabija",
+        "username": "gabija_kp",
+        "bio": "Kupiškis, irklentė ir kuo mažiau žadintuvų.",
+        "languages": [
+            "lt",
+            "en"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "😮‍💨",
+            "❤️"
+        ],
+        "casing": "normal",
+        "typos": "many",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Benis",
+        "username": "benis_lt",
+        "bio": "Kaunas. Atėjau dėl nuotraukų, likau dėl komentarų.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "👏",
+            "🔥"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Griausmas",
+        "username": "griausmas",
+        "bio": "Per audrą einu į balkoną, ne į kambarį.",
+        "languages": [
+            "lt",
+            "en"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "👏",
+            "🤤",
+            "🙈"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Donatas P.",
+        "username": "donatas_p",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🤤",
+            "😮‍💨"
+        ],
+        "casing": "lower",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Papievys",
+        "username": "papievys",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Mykolas",
+        "username": "mykolas_v",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "😍",
+            "👌",
+            "👏"
+        ],
+        "casing": "lower",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Vienas Dublis",
+        "username": "vienas_dublis",
+        "bio": "Jei nepavyko, vadinasi, toks ir buvo sumanymas.",
+        "languages": [
+            "lt",
+            "en"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🙌",
+            "😈"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Valdas",
+        "username": "valdas_sv",
+        "bio": "Švenčionys. Auginu pomidorus ir visus jais vaišinu.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "😏",
+            "🥰",
+            "👏"
+        ],
+        "casing": "lower",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Laiptinė",
+        "username": "laiptine",
+        "bio": "Vis randu ką fotografuot pakeliui namo.",
+        "languages": [
+            "lt",
+            "en"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "😘",
+            "👌",
+            "👏"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Aurimas J.",
+        "username": "aurimas_j",
+        "bio": "Kinas, daugiau kinas ir kartais knyga.",
+        "languages": [
+            "lt",
+            "en"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "😏",
+            "😋",
+            "😍"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Neringa N.",
+        "username": "neringa_n",
+        "bio": null,
+        "languages": [
+            "lt",
+            "en"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "😘",
+            "😍",
+            "🍑",
+            "😋"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Kristupas",
+        "username": "kristupas_v",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Rūkas",
+        "username": "rukas_klp",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Artūras S.",
+        "username": "arturas_s",
+        "bio": "Daug vaikštau, mažai planuoju.",
+        "languages": [
+            "lt",
+            "en"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "many",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Balkonas",
+        "username": "balkonas",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "💯",
+            "🙌",
+            "🙈",
+            "🥰"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Modis",
+        "username": "modis_v",
+        "bio": "Krepšinį žiūriu rimčiau, nei žaidžiu.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🔥",
+            "🙈"
+        ],
+        "casing": "lower",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Paskutinis Reisas",
+        "username": "paskutinis_reisas",
+        "bio": null,
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "💯",
+            "🫦",
+            "😮‍💨",
+            "❤️"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Gediminas L.",
+        "username": "gediminas_l",
+        "bio": "Molėtai. Kai debesuota, vietoj žvaigždžių fotografuoju debesis.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🙌",
+            "👀",
+            "😋"
+        ],
+        "casing": "caps",
+        "typos": "many",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Sūkurys",
+        "username": "sukurys_lt",
+        "bio": "Muzika garsiai, komentarai ramiai.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "💦",
+            "👌",
+            "😘",
+            "🙈"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Deividas",
+        "username": "deividas_sil",
+        "bio": "Šilutė. Savaitgaliais su dviračiu ant pylimo.",
+        "languages": [
+            "lt"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Vika",
+        "username": "vika_al",
+        "bio": "Alytus. Užsuku, kai būna nuobodu, ir užsibūnu.",
+        "languages": [
+            "lt",
+            "en"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "😋",
+            "💦"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    }
+]

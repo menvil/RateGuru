@@ -26,8 +26,10 @@ use Illuminate\Validation\ValidationException;
  * whatever is there keeps the bounds the post it becomes keeps
  * (PostContentRules, the public upload form's), and whatever it names exists:
  * the author is a Persona that is not deleted, and the category, the tags and
- * the rating options are there, one answer per rating group at most. Whether
- * they are still active, and the plan complete, is asked when it is approved.
+ * the rating options are there, one answer per rating group at most; the
+ * language is one the site is installed with (config/locales.php) — the
+ * project's default when none is given. Whether they are still active, and
+ * the plan complete, is asked when it is approved.
  */
 final class StudioPlanValidationRules
 {
@@ -61,7 +63,22 @@ final class StudioPlanValidationRules
             'authorAnswerOptionIds.*' => ['integer:strict', 'min:1', Rule::exists(RatingOption::class, 'id')],
             'publicationMode' => ['required', Rule::enum(StudioPlanPublicationMode::class)],
             'publishAt' => ['nullable', 'date', 'after_or_equal:'.self::EARLIEST_PUBLISH_AT, 'before_or_equal:'.self::LATEST_PUBLISH_AT],
+            'language' => ['required', 'string', Rule::in(self::languages())],
         ];
+    }
+
+    /**
+     * The languages a post may be written in: every one the site is
+     * installed with, so a post may be prepared in a language before the
+     * site offers it to its visitors.
+     *
+     * @return list<string>
+     */
+    public static function languages(): array
+    {
+        $supported = config('locales.supported');
+
+        return is_array($supported) ? array_values(array_filter(array_keys($supported), is_string(...))) : [];
     }
 
     /**
@@ -84,6 +101,7 @@ final class StudioPlanValidationRules
             'authorAnswerOptionIds.*' => 'Choose the author’s answers from the rating options.',
             'publicationMode.*' => 'Choose when to publish.',
             'publishAt.*' => 'Choose a date from 1970 to 2038.',
+            'language.*' => 'Choose the post’s language from the list.',
         ];
     }
 

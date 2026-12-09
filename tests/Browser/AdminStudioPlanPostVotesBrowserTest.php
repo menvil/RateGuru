@@ -22,15 +22,14 @@ beforeEach(function () {
     $this->plan = StudioPlan::factory()->authoredBy($author)->create(['title' => 'A quiet harbour at dawn']);
 });
 
-/** Opens the plan's editor on the Post step's Votes tab, going there as an editor does: Continue, twice. */
+/** Opens the plan's editor on the Post step's Votes tab, going there as an editor does: Continue from its media and texts. */
 function visitPostVotes(StudioPlan $plan, int $width = 1440): mixed
 {
     $page = visitAdminEditor("/admin/studio-plans/{$plan->id}/edit", $width);
 
+    waitForScript($page, "document.querySelector('.rg-admin-studio__position').textContent.trim()", 'Step 1 of 3 · Post · Media & texts');
     $page->click('.rg-admin-studio__footer .rg-admin-button--primary');
-    waitForScript($page, "document.querySelector('.rg-admin-studio__position').textContent.trim()", 'Step 2 of 4 · Post · Titles & texts');
-    $page->click('.rg-admin-studio__footer .rg-admin-button--primary');
-    waitForScript($page, "document.querySelector('.rg-admin-studio__position').textContent.trim()", 'Step 2 of 4 · Post · Votes');
+    waitForScript($page, "document.querySelector('.rg-admin-studio__position').textContent.trim()", 'Step 1 of 3 · Post · Votes');
     waitForScript($page, "document.querySelector('.rg-admin-studio__votes-step').hidden === false && document.querySelector('.rg-admin-studio__post-texts').hidden === true");
 
     return $page;

@@ -6,6 +6,7 @@ use App\Enums\StudioPlanPublicationMode;
 use App\Enums\StudioPlanStatus;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
+use App\Filament\Support\AdminTimeZone;
 use App\Filament\Support\ModerationListFormat;
 use App\Models\StudioPlan;
 use App\Models\User;
@@ -23,9 +24,20 @@ final class StudioPlanFormat
     /** The statuses that keep a Persona from publishing until they are lifted. */
     private const RESTRICTED = [UserStatus::Limited, UserStatus::Banned, UserStatus::Shadowbanned];
 
-    /** The plan's title, or what an untitled one is called. */
+    /** The plan's title, or what an untitled one is called; a boost by the post it comments on. */
     public static function title(StudioPlan $plan): string
     {
+        if ($plan->isBoost()) {
+            // Read once with the plan where a list loaded it, a post deleted since among them.
+            $post = match (true) {
+                $plan->target_post_id === null => '',
+                $plan->relationLoaded('targetPost') => trim((string) $plan->targetPost?->title),
+                default => trim((string) $plan->targetPost()->withTrashed()->value('title')),
+            };
+
+            return 'Comments · '.($post !== '' ? $post.' (#'.$plan->target_post_id.')' : 'a deleted post');
+        }
+
         $title = trim((string) $plan->title);
 
         return $title !== '' ? $title : 'Untitled draft #'.$plan->id;
@@ -50,14 +62,15 @@ final class StudioPlanFormat
     /**
      * When the plan is to be published, in words that promise nothing a
      * Draft does not do: a plan published at once is published when it is
-     * approved, and a date is only the date it will carry.
+     * approved, and a date is only the date it will carry — in the zone a
+     * form was drawn in, or the administrator's.
      */
-    public static function publication(StudioPlanPublicationMode $mode, ?CarbonInterface $at): string
+    public static function publication(StudioPlanPublicationMode $mode, ?CarbonInterface $at, ?string $zone = null): string
     {
         return match (true) {
             $mode === StudioPlanPublicationMode::Now => 'When approved',
             $at === null => 'Date not selected',
-            default => $at->format('d M Y, H:i'),
+            default => $at->copy()->setTimezone($zone ?? AdminTimeZone::current())->format('d M Y, H:i'),
         };
     }
 

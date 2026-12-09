@@ -1,0 +1,1650 @@
+[
+    {
+        "displayName": "Benoît",
+        "username": "benoit_rive",
+        "bio": "Nantes, vélo et café serré.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Jo le Roux",
+        "username": "jo_le_roux",
+        "bio": "Je passe surtout le dimanche soir.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "😮‍💨",
+            "🍑",
+            "🙌",
+            "🙈"
+        ],
+        "casing": "caps",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Malik D.",
+        "username": "malik_d69",
+        "bio": "Lyon, cuisine maison et playlists trop longues.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🙌",
+            "💯",
+            "👀"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "P'tit Nuage",
+        "username": "ptit_nuage",
+        "bio": "Breton, même quand il fait beau.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🙌",
+            "💯",
+            "🫦",
+            "💦"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Théo",
+        "username": "theo_en_vrac",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Raph sans filtre",
+        "username": "raphsansfiltre",
+        "bio": "Pas doué pour poser, mais j’essaie.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "🤤",
+            "🙌",
+            "🥰",
+            "💦"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Gus du Port",
+        "username": "gus_du_port",
+        "bio": "Marseille, pétanque et bain de mer.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Lucien P.",
+        "username": "lucien_p",
+        "bio": "Les photos floues ont aussi leur charme.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Moustache Minute",
+        "username": "moustache_minute",
+        "bio": "La moustache, elle, prend son temps.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Nora en vrac",
+        "username": "nora_en_vrac",
+        "bio": "Clermont, brocantes et bottes de pluie.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Fred à vélo",
+        "username": "fred_a_velo",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Quentin B.",
+        "username": "quentin_bxl",
+        "bio": "Je regarde, je vote, et parfois je poste.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "😋",
+            "👀"
+        ],
+        "casing": "caps",
+        "typos": "many",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Tchantchès du quai",
+        "username": "tchantches_quai",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "👌",
+            "🙌"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Polo Frites",
+        "username": "polo_frites",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🔥",
+            "👏"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "horny",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Nico du 5000",
+        "username": "nico_du_5000",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "😮‍💨",
+            "💦"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Max de Mons",
+        "username": "max_de_mons",
+        "bio": "Concerts le vendredi, grasse mat le samedi.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Cédric",
+        "username": "cedric_cote_cour",
+        "bio": "J’aime bien les photos prises sur le vif.",
+        "languages": [
+            "fr",
+            "en"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "👌",
+            "😏"
+        ],
+        "casing": "normal",
+        "typos": "many",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Bapt du Coin",
+        "username": "bapt_du_coin",
+        "bio": "Surtout là pour les commentaires.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🍑",
+            "🤤",
+            "😍"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Tonton Pixel",
+        "username": "tonton_pixel",
+        "bio": "Mon chat refuse toujours de poser.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "😈",
+            "❤️",
+            "👀",
+            "🍑"
+        ],
+        "casing": "lower",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Lise à Louvain",
+        "username": "lise_a_louvain",
+        "bio": "Louvain-la-Neuve, entre deux cafés.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Jasmin",
+        "username": "jasmin_du_quartier",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🥰",
+            "😘",
+            "😍"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Mat du Fjord",
+        "username": "mat_du_fjord",
+        "bio": null,
+        "languages": [
+            "fr",
+            "en"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🥵",
+            "🤤",
+            "😏",
+            "🫦"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Félix T.",
+        "username": "felix_troisriv",
+        "bio": "Trois-Rivières, amateur de vieux appareils.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Ben des Bois",
+        "username": "ben_des_bois",
+        "bio": "Plus souvent au chalet qu’en ville.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "💦",
+            "😍",
+            "🤤",
+            "👀"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "JP en tuque",
+        "username": "jp_en_tuque",
+        "bio": "La tuque reste, même sur les photos.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🙌",
+            "🤤",
+            "👏"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Rémi du Rang",
+        "username": "remi_du_rang",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🤤",
+            "🙌"
+        ],
+        "casing": "caps",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Pat à Québec",
+        "username": "pat_a_quebec",
+        "bio": "Québec, hockey et café filtre.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "😈",
+            "😍"
+        ],
+        "casing": "lower",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Joël G.",
+        "username": "joel_gatineau",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Ti-Lou",
+        "username": "ti_lou_moncton",
+        "bio": "Moncton, un peu de guitare le soir.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Maude au Nord",
+        "username": "maude_au_nord",
+        "bio": "J’aime les portraits où personne ne pose.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "👏",
+            "🫦",
+            "💦",
+            "😏"
+        ],
+        "casing": "lower",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Loïc du Lac",
+        "username": "loic_du_lac",
+        "bio": null,
+        "languages": [
+            "fr",
+            "en"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "😘",
+            "😮‍💨",
+            "🔥",
+            "👀"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Yannick R.",
+        "username": "yannick_r_1004",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🫦",
+            "😏"
+        ],
+        "casing": "lower",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "P’tit Gruyère",
+        "username": "ptit_gruyere",
+        "bio": "Fribourg, souvent à la montagne.",
+        "languages": [
+            "fr",
+            "en"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "👀",
+            "😋"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Gaël",
+        "username": "gael_cote_jura",
+        "bio": "Une balade, quelques photos, et voilà.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🥰",
+            "😏",
+            "👏",
+            "🤤"
+        ],
+        "casing": "lower",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Ludo du Rhône",
+        "username": "ludo_du_rhone",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Blaise F.",
+        "username": "blaise_f_sion",
+        "bio": "Sion, plutôt sentiers que terrasses.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "many",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Tom Chasseral",
+        "username": "tom_chasseral",
+        "bio": "Toujours une veste de trop dans le sac.",
+        "languages": [
+            "fr",
+            "en"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "🥵",
+            "🙌"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Marco M.",
+        "username": "marco_m_ne",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Mika de la Tchaux",
+        "username": "mika_tchaux",
+        "bio": "Je poste quand j’y pense.",
+        "languages": [
+            "fr",
+            "en"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Élodie dehors",
+        "username": "elodie_dehors",
+        "bio": "En balade, même si ça bruine.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Yann B.",
+        "username": "yann_b_fdf",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "😏",
+            "👏",
+            "💦",
+            "😮‍💨"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Tibo Mosaïque",
+        "username": "tibo_mosaique",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🥵",
+            "🙌",
+            "👀"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Steeve du Gosier",
+        "username": "steeve_gosier",
+        "bio": "Un bain de mer avant le boulot, si je peux.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Jojo des Hauts",
+        "username": "jojo_des_hauts",
+        "bio": "À La Réunion, plutôt dans les hauts.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "David Lagon",
+        "username": "david_lagon",
+        "bio": "Saint-Leu, souvent les pieds dans l’eau.",
+        "languages": [
+            "fr",
+            "en"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Malo 974",
+        "username": "malo_974",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Chris de Rémire",
+        "username": "chris_remire",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "💯",
+            "🍑",
+            "😍"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Dany J.",
+        "username": "dany_j_973",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "💯",
+            "😘",
+            "👏",
+            "👀"
+        ],
+        "casing": "lower",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Nono du Ouen Toro",
+        "username": "nono_ouentoro",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "👌",
+            "🤤",
+            "😏"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Léna côté mer",
+        "username": "lena_cote_mer",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🤤",
+            "🍑",
+            "🙌",
+            "🙈"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Junior K.",
+        "username": "junior_k_abj",
+        "bio": "Abidjan, toujours partant pour un garba.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Armand de Cocody",
+        "username": "armand_cocody",
+        "bio": "Cocody. J’aime les photos qui font sourire.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🥵",
+            "😈",
+            "😏",
+            "🙌"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Pacôme",
+        "username": "pacome_babi",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Brice en ville",
+        "username": "brice_en_ville",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Yvan M.",
+        "username": "yvan_m_akwa",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🥵",
+            "🙈"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Fabrice du Mfoundi",
+        "username": "fabrice_mfoundi",
+        "bio": null,
+        "languages": [
+            "fr",
+            "en"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "😘",
+            "🥰",
+            "😈"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Djo du Fleuve",
+        "username": "djo_du_fleuve",
+        "bio": "Brazzaville, un faible pour les vieilles motos.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "❤️",
+            "😈",
+            "😮‍💨",
+            "💦"
+        ],
+        "casing": "normal",
+        "typos": "many",
+        "temperament": "mixed",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Cyril de Bacongo",
+        "username": "cyril_bacongo",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Boris O.",
+        "username": "boris_o_lbv",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "💦",
+            "🙈"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Nadège en balade",
+        "username": "nadege_en_balade",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "horny",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Alain du Plateau",
+        "username": "alain_du_plateau",
+        "bio": "Dakar, les rues tôt le matin.",
+        "languages": [
+            "fr",
+            "en"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Jules de Mermoz",
+        "username": "jules_mermoz",
+        "bio": null,
+        "languages": [
+            "fr",
+            "en"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "❤️",
+            "💦",
+            "😘",
+            "🙈"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Samy Océan",
+        "username": "samy_ocean",
+        "bio": "Toujours partant pour marcher au bord de l’eau.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🍑",
+            "🥵",
+            "💯",
+            "👌"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Luc de Cotonou",
+        "username": "luc_cotonou",
+        "bio": "Cotonou, musique et cuisine pimentée.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Roméo A.",
+        "username": "romeo_a_229",
+        "bio": "Porto-Novo. Je passe sans faire de bruit.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Éric des Palmiers",
+        "username": "eric_des_palmiers",
+        "bio": "Lomé, café dehors quand il fait moins chaud.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🫦",
+            "🥵",
+            "🙈"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Joss de Bè",
+        "username": "joss_de_be",
+        "bio": null,
+        "languages": [
+            "fr",
+            "en"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "👏",
+            "🙌",
+            "🔥"
+        ],
+        "casing": "lower",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Félix à Kin",
+        "username": "felix_a_kin",
+        "bio": "Kinshasa, rumba à la maison.",
+        "languages": [
+            "fr",
+            "en"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "many",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Papy Lumière",
+        "username": "papy_lumiere",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "🥰",
+            "👏",
+            "🔥"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Mireille V.",
+        "username": "mireille_v_kin",
+        "bio": "Kin, j’aime les portraits en noir et blanc.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "😍",
+            "🙈"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Nils en pente",
+        "username": "nils_en_pente",
+        "bio": null,
+        "languages": [
+            "fr",
+            "en"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Pierrot C.",
+        "username": "pierrot_c_21",
+        "bio": "Dijon, brocantes et vieux objectifs.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Flo des Docks",
+        "username": "flo_des_docks",
+        "bio": "Le Havre, surtout quand le vent tombe.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "👏",
+            "🥵"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Hugo du Canal",
+        "username": "hugo_du_canal",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "😘",
+            "😋",
+            "🫦"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Arthur sans flash",
+        "username": "arthur_sans_flash",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "👏",
+            "😈",
+            "🤤",
+            "🥰"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Momo à Lille",
+        "username": "momo_a_lille",
+        "bio": "Lille, friperies et concerts en semaine.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "💯",
+            "🫦",
+            "🙈"
+        ],
+        "casing": "lower",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Rémi Bis",
+        "username": "remi_bis_37",
+        "bio": "Tours. J’ai toujours une photo de travers.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Vince Bricole",
+        "username": "vince_bricole",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Sylv’",
+        "username": "sylv_en_weekend",
+        "bio": null,
+        "languages": [
+            "fr",
+            "en"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Camille Loupiote",
+        "username": "camille_loupiote",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "none",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Oliv’ du Marais",
+        "username": "oliv_du_marais",
+        "bio": "Poitiers, jardin et tartines.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🤤",
+            "👌"
+        ],
+        "casing": "normal",
+        "typos": "many",
+        "temperament": "mixed",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Gabin R.",
+        "username": "gabin_r_44",
+        "bio": "Nantes. Je me remets à l’argentique.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "😈",
+            "💦"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Paco du Tram",
+        "username": "paco_du_tram",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "😮‍💨",
+            "😏",
+            "👏"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Domino57",
+        "username": "domino57",
+        "bio": "Metz. Je passe surtout les soirs de pluie.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "😋",
+            "💦",
+            "🤤"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Nico des Calanques",
+        "username": "nico_des_calanques",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "😏",
+            "💯",
+            "🥰"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Yves au Large",
+        "username": "yves_au_large",
+        "bio": "Brest, même par gros temps.",
+        "languages": [
+            "fr",
+            "en"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "🥰",
+            "😈",
+            "😘"
+        ],
+        "casing": "lower",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Maxou 63",
+        "username": "maxou_63",
+        "bio": "Clermont, champignons quand c’est la saison.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "caps",
+        "typos": "many",
+        "temperament": "horny",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Simon du Parc",
+        "username": "simon_du_parc",
+        "bio": "Rouen. Pique-nique dès qu’il y a un rayon.",
+        "languages": [
+            "fr",
+            "en"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "😮‍💨",
+            "😋",
+            "🫦",
+            "😈"
+        ],
+        "casing": "lower",
+        "typos": "many",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Gégé du Marché",
+        "username": "gege_du_marche",
+        "bio": "Angers, café debout le samedi.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "😋",
+            "🥵",
+            "👌",
+            "🤤"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "horny",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Sonia Pellicule",
+        "username": "sonia_pellicule",
+        "bio": "Montpellier, j’oublie la moitié de mes pellicules.",
+        "languages": [
+            "fr",
+            "en"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "😍",
+            "😮‍💨"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Dédé Rétro",
+        "username": "dede_retro",
+        "bio": "Vieux vinyles et chemises à carreaux.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Micka du Bief",
+        "username": "micka_du_bief",
+        "bio": "Besançon, souvent au bord du Doubs.",
+        "languages": [
+            "fr",
+            "en"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Léo des Halles",
+        "username": "leo_des_halles",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "many",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Valentin C.",
+        "username": "valentin_c_75",
+        "bio": null,
+        "languages": [
+            "fr",
+            "en"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "lower",
+        "typos": "many",
+        "temperament": "mixed",
+        "activity": "regular"
+    },
+    {
+        "displayName": "Bastien Croûton",
+        "username": "bastien_crouton",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "😮‍💨",
+            "😋"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Émile à Bic",
+        "username": "emile_au_bic",
+        "bio": null,
+        "languages": [
+            "fr",
+            "en"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "👏",
+            "👌",
+            "❤️",
+            "💦"
+        ],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Jérôme des Fagnes",
+        "username": "jerome_des_fagnes",
+        "bio": "J’ai toujours des chaussures boueuses.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "frequent",
+        "favouriteEmoji": [
+            "🥵",
+            "🙌"
+        ],
+        "casing": "lower",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Pascal d’Aoste",
+        "username": "pascal_daoste",
+        "bio": "Aoste, un café et je file marcher.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "reserved",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Thomas du Rocher",
+        "username": "thomas_du_rocher",
+        "bio": "Monaco, je préfère le port hors saison.",
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "none",
+        "favouriteEmoji": [],
+        "casing": "normal",
+        "typos": "some",
+        "temperament": "mixed",
+        "activity": "occasional"
+    },
+    {
+        "displayName": "Ariane du Canal",
+        "username": "ariane_du_canal",
+        "bio": null,
+        "languages": [
+            "fr"
+        ],
+        "emojiFrequency": "occasional",
+        "favouriteEmoji": [
+            "💯",
+            "😋"
+        ],
+        "casing": "normal",
+        "typos": "none",
+        "temperament": "mixed",
+        "activity": "occasional"
+    }
+]

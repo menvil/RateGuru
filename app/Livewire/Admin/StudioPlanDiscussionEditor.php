@@ -5,6 +5,7 @@ namespace App\Livewire\Admin;
 use App\Actions\Studio\ApplyStudioDiscussionGenerationAction;
 use App\Actions\Studio\KeepStudioDiscussionAction;
 use App\Actions\Studio\RequestStudioDiscussionGenerationAction;
+use App\Actions\Studio\RetimeStudioBoostDiscussionAction;
 use App\Actions\Studio\SaveStudioDiscussionTreeAction;
 use App\Data\Studio\SavedStudioDiscussion;
 use App\Data\Studio\StudioDiscussionData;
@@ -14,22 +15,31 @@ use App\Enums\StudioActionType;
 use App\Enums\StudioDiscussionGenerationError;
 use App\Enums\StudioDiscussionGenerationMode;
 use App\Enums\StudioDiscussionGenerationStatus;
-use App\Enums\StudioPostTextTone;
+use App\Enums\StudioPlanPublicationMode;
+use App\Enums\StudioThreadMood;
 use App\Enums\VoteType;
 use App\Exceptions\Studio\CannotApplyStudioDiscussionGenerationException;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
 use App\Exceptions\Studio\CannotRequestStudioDiscussionGenerationException;
 use App\Filament\Resources\StudioPlans\StudioPlanFormat;
+use App\Filament\Support\AdminTimeZone;
+use App\Models\Post;
 use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanDiscussionGeneration;
 use App\Models\StudioPlanVote;
 use App\Models\User;
 use App\Queries\Personas\PersonasQuery;
+use App\Queries\Studio\StudioFlaggedCommentsQuery;
+use App\Queries\Studio\StudioPlanThreadQuery;
+use App\Support\Studio\StudioBoostThread;
 use App\Support\Studio\StudioDiscussionValidationRules;
+use App\Support\Studio\StudioThreadTimeline;
 use App\Support\StudioAi\StudioDiscussionContext;
-use App\Support\StudioAi\StudioDiscussionGenerator;
+use App\Support\StudioAi\StudioLanguage;
 use App\Support\StudioAi\StudioPostTextContext;
+use App\Support\StudioAi\StudioPostWriter;
+use App\Support\StudioAi\StudioThreadWriter;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Contracts\View\View;
@@ -46,10 +56,9 @@ use Livewire\Component;
 /**
  * The editor's Discussion step (docs/architecture/studio-plans.md, "The
  * editor"), working as the prototype's does: Discussion settings — how many
- * comments, how many of them on the post, the Personas, active ones,
- * picked at random when the tree is generated or checked one by one, and the
- * tone every generation is asked in — Generate tree under them, and the
- * discussion tree: each comment with
+ * comments, and the thread's mood, drawn at random unless one is pinned;
+ * which Persona writes which comment is the generation's to decide —
+ * Generate tree under them, and the discussion tree: each comment with
  * Reply, Edit, Regenerate and Delete. The votes on the comments are
  * StudioPlanDiscussionVotesEditor's: this editor keeps the places it draws
  * in — its cards beside the settings, a comment's breakdown beside the tree,
@@ -60,7 +69,7 @@ use Livewire\Component;
  * kept in the session for the plan (SETTINGS_SESSION), and with none kept they
  * are the ones the last whole tree was asked with.
  *
- * Every change is written to the plan at once, as the Image step's photo is:
+ * Every change is written to the plan at once, as the Post step's photo is:
  * a comment saved from its dialog, deleted, or given another moment, through
  * SaveStudioDiscussionTreeAction — the one way a discussion is written. What
  * AI writes is taken in through ApplyStudioDiscussionGenerationAction the
@@ -69,18 +78,35 @@ use Livewire\Component;
  * Regenerate can be undone from their toast — the comments deleted come
  * back, the comment written again gets its text back — until the discussion
  * is written or read again. A tree written for an earlier title or
- * description says so, until it is generated again or kept as is. Nothing is
- * published.
+ * description, or in another language than the post's now, says so, until it
+ * is generated again or kept as is — one in another language nobody changed
+ * since it was taken in giving way to the thread the Post step writes again
+ * in the post's (StudioPlanThreadQuery::untouched()), and a thread on its
+ * way in the language before, ended for it, settling as no failure; a
+ * comment whose text the generation's checks still turned down is marked
+ * (StudioFlaggedCommentsQuery). Nothing is published.
  *
  * Generations run on the queue, one at a time for a plan. What this page
  * waits for is the generation its request returned — read from that one
  * alone, a whole tree or the comment it names, since it may be one another tab
  * or administrator asked for earlier (follow()). While it is on its way the
- * component is read again every few seconds until it settles — the whole
- * tree drawn as placeholders, or the comment being written again faded; one
- * that finished while no page waited for it is taken in when the step opens
- * (resume()). It lives as long as the plan's editor page does, hidden on the
- * other steps.
+ * component is read again every few seconds until it settles — also while
+ * the step is hidden, so a thread the Post step's Generate post asked for is
+ * taken in there — the whole tree drawn as placeholders, or the comment being
+ * written again faded; one that finished while no page waited for it is taken
+ * in when the step opens (resume()). It lives as long as the plan's editor
+ * page does, hidden on the other steps.
+ *
+ * Comments for a published post (a boost) are drawn among the comments
+ * already under it — E1, E2, … fixed at their own moments, members' and
+ * Personas' alike, never edited, moved or written again here — each comment
+ * on the post with Reply, which answers it from the start on, never before
+ * it. A moment is then after the start, and shown in the administrator's
+ * time zone too. Re-time places every comment of the plan again around
+ * them (StudioThreadTimeline). For a member's post, Generate tree always asks
+ * first, with whether the administrator checked that everyone shown is an
+ * adult — unchecked every time it asks, and what that one request is
+ * written with.
  *
  * One version for the whole plan: every write here or in the editor around
  * it raises it, and each says so with `studio-plan-version-moved` — the plan,
@@ -106,9 +132,22 @@ final class StudioPlanDiscussionEditor extends Component
     /**
      * Said by the plan's editor once it saved the post for Generate tree,
      * clicked while the post had changes: the generation goes on from the
-     * post as saved.
+     * post as saved. Said `confirmed` by Generate post and Write the thread
+     * again on the Post step, which asked before replacing any comment.
      */
     public const GENERATE_EVENT = 'studio-discussion-generate';
+
+    /** Said once a generation is asked for here, so the Post step shows the thread on its way. */
+    public const ASKED_EVENT = 'studio-discussion-asked';
+
+    /**
+     * Where the plan's editor keeps, by plan, its word that the thread it
+     * asks for — Generate post's, or Write the thread again — may replace the
+     * discussion without asking here: asked already on the Post step, or with
+     * nothing to replace there and then — for the discussion as it was then
+     * (discussionFingerprint()), and no other. Taken once (generateSaved()).
+     */
+    public const CONFIRMED_SESSION = 'rg-admin-studio-thread-confirmed';
 
     /** Said by the plan's editor when the Discussion step comes on screen again. */
     public const SHOWN_EVENT = 'studio-discussion-shown';
@@ -120,17 +159,15 @@ final class StudioPlanDiscussionEditor extends Component
     public const UNITS = ['min' => 60, 'h' => 3600, 'd' => 86400];
 
     /**
-     * Where the Discussion settings as last set here — the counts, and the
-     * Personas random or checked — are kept in the session, by plan: they
+     * Where the Discussion settings as last set here — the count and the
+     * mood — are kept in the session, by plan: they
      * outlive the page, opened again or by a save of a new publication, whose
      * editor opens anew and generates there when Generate tree asked for the
      * save.
      */
     public const SETTINGS_SESSION = 'rg-admin-studio-discussion-settings';
 
-    /** The most Personas listed to check, and offered in a comment's dialog. */
-    private const PERSONA_LIST = 50;
-
+    /** The most Personas offered in a comment's dialog. */
     private const DIALOG_PERSONAS = 12;
 
     #[Locked]
@@ -157,30 +194,10 @@ final class StudioPlanDiscussionEditor extends Component
     public bool $closed = false;
 
     /** How many comments and replies a whole tree is to have; none is no discussion. */
-    public int $totalCount = 14;
+    public int $totalCount = 15;
 
-    /** How many of them are comments on the post; the rest are replies. */
-    public int $rootCount = 5;
-
-    /** random: as many Personas as asked for, picked when the tree is generated; manual: the ones checked. */
-    public string $participantMode = 'random';
-
-    /** How many Personas a random team has. */
-    public int $randomCount = 6;
-
-    /** The tone the next generation is asked in: a whole tree, or a part written again. */
-    public string $tone = StudioPostTextTone::DEFAULT->value;
-
-    /**
-     * The Personas checked to take part.
-     *
-     * @var list<int>
-     */
-    #[Locked]
-    public array $manual = [];
-
-    /** The search over the Personas listed to check. */
-    public string $participantSearch = '';
+    /** The mood a whole tree is pinned to (StudioThreadMood); none draws one at random for each tree. */
+    public string $mood = '';
 
     /** The discussion tree's tab on screen: its comments, their voters, or their timing. */
     public string $tab = 'tree';
@@ -197,20 +214,28 @@ final class StudioPlanDiscussionEditor extends Component
     #[Locked]
     public ?string $failure = null;
 
-    /** Whether Generate is asking before it replaces the discussion. */
+    /** Whether Generate is asking before it replaces the discussion — or, for a member's post, before it writes any. */
     #[Locked]
     public bool $confirmingGenerate = false;
+
+    /**
+     * For a member's post: whether the administrator checked that everyone
+     * shown is an adult, for the tree Generate asks for now. Unchecked every
+     * time it asks.
+     */
+    public bool $adultsChecked = false;
 
     /** The comment Delete is asking about. */
     #[Locked]
     public ?int $deleting = null;
 
     /**
-     * The comment dialog: what it does — edit a comment, reply to one, or
-     * write a new one on the post — the comment it edits, and the comment it
-     * replies to.
+     * The comment dialog: what it does — edit a comment, reply to one, reply
+     * to a comment already under a boost's post, or write a new one on the
+     * post — the comment it edits, the comment it replies to, and the
+     * comment already there it answers.
      *
-     * @var array{mode: string, id: int|null, parentId: int|null}|null
+     * @var array{mode: string, id: int|null, parentId: int|null, postedId?: int|null}|null
      */
     #[Locked]
     public ?array $dialog = null;
@@ -253,6 +278,52 @@ final class StudioPlanDiscussionEditor extends Component
         abort_unless(Gate::allows('manage-studio-plans'), 403);
     }
 
+    /**
+     * Keeps the plan's editor's word that its thread may replace the
+     * discussion unasked — the discussion as it is now, which a comment
+     * saved before the thread is asked for makes another — and returns it to
+     * say with the request. Given only because nobody changed the discussion
+     * since it was taken in (`whileUntouched`), it holds only while that
+     * stays true: the thread asked for on it is taken in only then
+     * (`while_untouched`, ApplyStudioDiscussionGenerationAction).
+     */
+    public static function confirmFor(int $planId, bool $whileUntouched = false): string
+    {
+        $token = Str::random(32);
+        session()->put(self::CONFIRMED_SESSION.'.'.$planId, ['token' => $token, 'discussion' => self::discussionFingerprint($planId), 'whileUntouched' => $whileUntouched]);
+
+        return $token;
+    }
+
+    /**
+     * Whether a move said with VERSION_EVENT is the writes of one editor in
+     * a row and nothing else: one, or — media kept with the language chosen
+     * for it (EditsStudioPlan::keepChosenLanguage()) — two the plan's editor
+     * made one after the other in one request, each from the version the one
+     * before it left, and said once, at the end. Never more.
+     */
+    public static function isOneMove(int $previous, int $current, mixed $writes = 1): bool
+    {
+        $writes = is_numeric($writes) ? max(1, min(2, (int) $writes)) : 1;
+
+        return $current === $previous + $writes;
+    }
+
+    /** The word kept for the plan's thread, while it is not taken. */
+    public static function confirmationFor(int $planId): ?string
+    {
+        $kept = session(self::CONFIRMED_SESSION.'.'.$planId);
+        $token = is_array($kept) ? ($kept['token'] ?? null) : null;
+
+        return is_string($token) && $token !== '' ? $token : null;
+    }
+
+    /** The plan's discussion as it is saved now, in one value: what a word given to replace it was given for. */
+    public static function discussionFingerprint(int $planId): string
+    {
+        return self::fingerprintOf(StudioDiscussionNode::query()->where('studio_plan_id', $planId)->get());
+    }
+
     public function mount(int $planId = 0): void
     {
         $this->planId = $planId;
@@ -263,6 +334,8 @@ final class StudioPlanDiscussionEditor extends Component
 
         $this->load();
 
+        $this->totalCount = self::defaultComments();
+
         // The settings the last whole tree was asked with.
         $last = StudioPlanDiscussionGeneration::query()
             ->where('studio_plan_id', $planId)
@@ -271,17 +344,14 @@ final class StudioPlanDiscussionEditor extends Component
             ->first();
 
         if ($last !== null) {
-            $roots = (int) ($last->parameters['root_count'] ?? 0);
-            $this->rootCount = max(1, $roots);
-            $this->totalCount = max(1, $roots + (int) ($last->parameters['reply_count'] ?? 0));
-            $this->randomCount = max(1, count($last->persona_user_ids));
-            $this->tone = (StudioPostTextTone::tryFrom((string) ($last->parameters['tone'] ?? '')) ?? StudioPostTextTone::DEFAULT)->value;
+            $asked = $last->parameters['comments_asked'] ?? null;
+            $this->totalCount = is_int($asked) && $asked > 0 ? $asked : $this->totalCount;
+            $this->mood = StudioThreadMood::tryFrom((string) ($last->parameters['mood_asked'] ?? ''))->value ?? '';
         }
 
         // Unless they were set here since, as the session keeps them.
         $this->restoreSettings();
         $this->boundCounts();
-        $this->boundRandomCount();
 
         // A generation on its way, or one finished while nobody was here to take it in.
         $this->resume();
@@ -297,99 +367,15 @@ final class StudioPlanDiscussionEditor extends Component
         $this->rememberSettings();
     }
 
-    public function updatedRootCount(): void
+    public function updatedMood(): void
     {
-        $this->boundCounts();
-        $this->rememberSettings();
-    }
-
-    public function updatedRandomCount(): void
-    {
-        $this->boundRandomCount();
-        $this->rememberSettings();
-    }
-
-    public function updatedParticipantMode(): void
-    {
-        $this->participantMode = $this->participantMode === 'manual' ? 'manual' : 'random';
-        $this->resetErrorBag('participants');
-        $this->rememberSettings();
-    }
-
-    public function updatedTone(): void
-    {
-        $this->tone = $this->chosenTone()->value;
+        $this->mood = $this->chosenMood()->value ?? '';
         $this->rememberSettings();
     }
 
     public function updatedTab(): void
     {
         $this->tab = in_array($this->tab, ['voters', 'timing'], true) ? $this->tab : 'tree';
-    }
-
-    /** Checks an active Persona to take part, or unchecks one, whatever its status now. */
-    public function toggleParticipant(mixed $id): void
-    {
-        if (! is_numeric($id)) {
-            return;
-        }
-
-        $id = (int) $id;
-        $this->resetErrorBag('participants');
-
-        if (in_array($id, $this->manual, true)) {
-            $this->manual = array_values(array_diff($this->manual, [$id]));
-            $this->rememberSettings();
-
-            return;
-        }
-
-        if (count($this->activeManual()) >= $this->mostPersonas()) {
-            $this->addError('participants', "Up to {$this->mostPersonas()} personas take part in one discussion.");
-
-            return;
-        }
-
-        if (app(PersonasQuery::class)->active($id) !== null) {
-            $this->manual[] = $id;
-            $this->rememberSettings();
-        }
-    }
-
-    /** Checks every active Persona the search shows, up to as many as take part — the button says how many. */
-    public function selectShown(): void
-    {
-        $this->resetErrorBag('participants');
-        $taking = count($this->activeManual());
-        $added = 0;
-
-        foreach ($this->personaList() as $persona) {
-            if (in_array((int) $persona->id, $this->manual, true)) {
-                continue;
-            }
-
-            if ($taking >= $this->mostPersonas()) {
-                // The button said how many; only a click that checks nobody is told why.
-                if ($added === 0) {
-                    $this->addError('participants', "Up to {$this->mostPersonas()} personas take part in one discussion.");
-                }
-
-                break;
-            }
-
-            $this->manual[] = (int) $persona->id;
-            $taking++;
-            $added++;
-        }
-
-        $this->rememberSettings();
-    }
-
-    public function clearParticipants(): void
-    {
-        $this->manual = [];
-        $this->resetErrorBag('participants');
-        $this->rememberSettings();
     }
 
     // ------------------------------------------------------------------
@@ -406,13 +392,15 @@ final class StudioPlanDiscussionEditor extends Component
     {
         $this->boundCounts();
 
-        if (! $this->readyToGenerate($postChanges) || ($this->totalCount > 0 && $this->team(pick: false) === null)) {
+        if (! $this->readyToGenerate($postChanges)) {
             return;
         }
 
         $plan = StudioPlan::query()->find($this->planId);
 
-        if ($plan !== null && $plan->discussionNodes()->exists()) {
+        // A member's post: asked every time, with whether everyone shown was checked to be an adult.
+        if ($plan !== null && ($plan->discussionNodes()->exists() || $plan->targetsMemberPost())) {
+            $this->adultsChecked = false;
             $this->confirmingGenerate = true;
 
             return;
@@ -421,12 +409,67 @@ final class StudioPlanDiscussionEditor extends Component
         $this->startGeneration();
     }
 
-    /** Generate tree, clicked while the post had changes, once the plan's editor has saved them. */
+    /**
+     * Generate tree, clicked while the post had changes, once the plan's
+     * editor has saved them — or the thread of Generate post, or Write the
+     * thread again, asked for from the Post step (`confirmed`): that one
+     * asked already before it replaces the discussion, so nothing is asked
+     * here, hidden as the step is — but only on the word the page kept on the
+     * server for it (confirmFor()), taken once; what the browser says is
+     * never enough, and without that word Generate tree's own question is
+     * asked. With no comments planned, Generate post writes no thread, and
+     * empties nothing.
+     */
     #[On(self::GENERATE_EVENT)]
-    public function generateSaved(mixed $planId): void
+    public function generateSaved(mixed $planId, mixed $confirmed = false): void
     {
-        if (is_numeric($planId) && (int) $planId === $this->planId) {
+        if (! is_numeric($planId) || (int) $planId !== $this->planId) {
+            return;
+        }
+
+        $key = self::CONFIRMED_SESSION.'.'.$this->planId;
+        $kept = session($key);
+        $sent = is_string($confirmed) && $confirmed !== '' && is_array($kept) && is_string($kept['token'] ?? null) && hash_equals($kept['token'], $confirmed);
+
+        // Taken by the request it was given to alone: a word the browser makes up leaves it be.
+        if ($sent) {
+            session()->forget($key);
+        }
+
+        // The word given, for the discussion as it is still: a comment saved since asks again. A member's
+        // post is asked about every time, here, whatever word the page kept: the adults question is this step's.
+        if (! $sent || ! is_string($kept['discussion'] ?? null) || ! hash_equals($kept['discussion'], self::discussionFingerprint($this->planId))
+            || StudioPlan::query()->find($this->planId)?->targetsMemberPost() === true) {
             $this->generateTree(0);
+
+            return;
+        }
+
+        $this->boundCounts();
+
+        if ($this->totalCount === 0) {
+            $this->toast('No comments are planned on the Discussion step, so no thread was written.', 'info');
+
+            return;
+        }
+
+        // A generation waited for that has ended since without a proposal — one in the language the post had,
+        // ended as the post was written again in its own — is settled first, and so is one whose proposal is in
+        // a language the post no longer has, which could never be taken in: neither stands in the way of the
+        // thread asked for now, its word already taken. One with a proposal in the post's language is taken in
+        // as ever, never replaced on a word given before it was.
+        $awaited = $this->awaiting !== null ? StudioPlanDiscussionGeneration::query()->where('studio_plan_id', $this->planId)->whereKey($this->awaiting)->first() : null;
+
+        if ($awaited !== null && $awaited->status === StudioDiscussionGenerationStatus::Failed) {
+            $this->check();
+        } elseif ($awaited !== null && $awaited->status === StudioDiscussionGenerationStatus::Completed && $awaited->applied_at === null
+            && $awaited->writtenInOtherLanguage((string) StudioPlan::query()->whereKey($this->planId)->value('language'))) {
+            $this->awaiting = null;
+            $this->rewriting = null;
+        }
+
+        if ($this->readyToGenerate(0)) {
+            $this->startGeneration(whileUntouched: ($kept['whileUntouched'] ?? false) === true);
         }
     }
 
@@ -463,10 +506,9 @@ final class StudioPlanDiscussionEditor extends Component
         }
 
         $asked = new StudioDiscussionGenerationData(
-            mode: $node->parentId === null ? StudioDiscussionGenerationMode::RegenerateComment : StudioDiscussionGenerationMode::RegenerateReply,
+            mode: $node->isReply() ? StudioDiscussionGenerationMode::RegenerateReply : StudioDiscussionGenerationMode::RegenerateComment,
             expectedLockVersion: $this->lockVersion,
             targetNodeId: (int) $node->id,
-            tone: $this->chosenTone(),
         );
         $generation = $this->request($asked);
 
@@ -522,6 +564,12 @@ final class StudioPlanDiscussionEditor extends Component
         $rewriting = $generation->mode->isTargeted() ? $generation->targetNodeId() : null;
 
         if ($generation->status !== StudioDiscussionGenerationStatus::Completed) {
+            // Written in a language the post no longer has: not a failure to report — the post's thread is
+            // written in its language now, or is the administrator's to ask for.
+            if ($generation->error_code === StudioDiscussionGenerationError::StaleContext && $generation->writtenInOtherLanguage((string) StudioPlan::query()->whereKey($this->planId)->value('language'))) {
+                return;
+            }
+
             $this->failed($generation->isStale($now) ? 'The generation did not finish. Try again.' : ($generation->error_code ?? StudioDiscussionGenerationError::UnexpectedFailure)->message(), $generation->mode->isTargeted());
 
             return;
@@ -600,12 +648,64 @@ final class StudioPlanDiscussionEditor extends Component
         $this->openDialog(['mode' => 'new', 'id' => null, 'parentId' => null], $this->teamPersonas()[0] ?? null, '', $last + 20 * 60);
     }
 
+    /**
+     * Reply, on a comment already under a boost's post: an answer to it, a
+     * few minutes after it — never before it, and never before the start —
+     * by a Persona that has not commented on the post.
+     */
+    public function openReplyPosted(mixed $commentId): void
+    {
+        $plan = $this->writablePlan();
+        $thread = $plan !== null ? $this->postedThread($plan) : null;
+        $comment = $thread !== null && is_numeric($commentId) ? $thread->comment((int) $commentId) : null;
+
+        if ($plan === null || $thread === null || $comment === null || ! $comment['repliable']) {
+            return;
+        }
+
+        $since = max(0, (int) self::startOf($plan)->diffInSeconds($comment['created_at'], false));
+        $taking = $thread->personasTakingPart($plan->id);
+        $persona = collect($this->teamPersonas())->first(fn (int $persona): bool => ! in_array($persona, $taking, true));
+        $this->openDialog(['mode' => 'reply-posted', 'id' => null, 'parentId' => null, 'postedId' => (int) $comment['id']], $persona, '', $since + random_int(60, 600));
+    }
+
+    /**
+     * Re-time: every comment of a boost placed again from its start, around
+     * the comments already under the post — which never move — each reply
+     * after what it answers (RetimeStudioBoostDiscussionAction), and written
+     * at once, its votes moving with it. Never while a generation is on its
+     * way; a thread that would not fit is said so, and left as it is.
+     */
+    public function retime(): void
+    {
+        $plan = $this->writablePlan();
+
+        if ($plan === null || $this->awaiting !== null) {
+            return;
+        }
+
+        try {
+            $saved = app(RetimeStudioBoostDiscussionAction::class)->handle($this->admin(), $plan, $this->lockVersion);
+        } catch (CannotManageStudioPlanException $exception) {
+            $this->refuse($exception);
+
+            return;
+        } catch (ValidationException $exception) {
+            $this->toast((string) collect($exception->errors())->flatten()->first());
+
+            return;
+        }
+
+        $this->settle($saved);
+        $this->toast('Comments re-timed from the start, around the comments already under the post.', 'success');
+    }
+
     /** Reply: an answer to a comment on the post, ten minutes after it, by somebody else. */
     public function openReply(mixed $id): void
     {
         $parent = is_numeric($id) ? $this->savedNode((int) $id) : null;
 
-        if ($parent === null || $parent->parentId !== null || $this->writablePlan() === null) {
+        if ($parent === null || $parent->isReply() || $this->writablePlan() === null) {
             return;
         }
 
@@ -621,7 +721,7 @@ final class StudioPlanDiscussionEditor extends Component
             return;
         }
 
-        $this->openDialog(['mode' => 'edit', 'id' => (int) $node->id, 'parentId' => $node->parentId], $node->personaUserId, $node->body, $node->offsetSeconds);
+        $this->openDialog(['mode' => 'edit', 'id' => (int) $node->id, 'parentId' => $node->parentId, 'postedId' => $node->replyToCommentId], $node->personaUserId, $node->body, $node->offsetSeconds);
     }
 
     public function closeDialog(): void
@@ -663,6 +763,11 @@ final class StudioPlanDiscussionEditor extends Component
         $parent = is_numeric($id) ? $this->savedNode((int) $id) : null;
         $editing = $this->dialog['id'];
 
+        // A reply to a comment already under the post stays its.
+        if (($this->dialog['postedId'] ?? null) !== null) {
+            return;
+        }
+
         if ($parent === null) {
             $this->dialog['parentId'] = null;
 
@@ -671,7 +776,7 @@ final class StudioPlanDiscussionEditor extends Component
 
         $hasReplies = $editing !== null && collect($this->savedRowsNow())->contains(fn (array $row): bool => $row['parentId'] === $editing);
 
-        if ($parent->parentId === null && (int) $parent->id !== $editing && ! $hasReplies) {
+        if (! $parent->isReply() && (int) $parent->id !== $editing && ! $hasReplies) {
             $this->dialog['parentId'] = (int) $parent->id;
         }
     }
@@ -702,7 +807,7 @@ final class StudioPlanDiscussionEditor extends Component
                     : $row, $rows);
             }
 
-            return [...$rows, self::row(null, $dialog['parentId'], $persona, $body, $seconds, key: 'new')];
+            return [...$rows, self::row(null, $dialog['parentId'], $persona, $body, $seconds, key: 'new', replyToCommentId: $dialog['postedId'] ?? null)];
         }, focus: $dialog['mode'] === 'edit' ? 'n'.$dialog['id'] : 'new');
 
         if ($saved !== null) {
@@ -830,7 +935,7 @@ final class StudioPlanDiscussionEditor extends Component
      */
     #[On(self::VERSION_EVENT)]
     #[Renderless]
-    public function followVersion(mixed $planId, mixed $previous, mixed $current, mixed $source = null): void
+    public function followVersion(mixed $planId, mixed $previous, mixed $current, mixed $source = null, mixed $writes = 1, mixed $language = false): void
     {
         if ($source === 'discussion' || ! is_numeric($planId) || (int) $planId !== $this->planId || ! is_numeric($previous) || ! is_numeric($current)) {
             return;
@@ -842,7 +947,7 @@ final class StudioPlanDiscussionEditor extends Component
             return;
         }
 
-        if ($previous === $this->lockVersion && $current === $previous + 1 && $this->holdsSavedAt($current)) {
+        if ($previous === $this->lockVersion && self::isOneMove($previous, $current, $writes) && $this->holdsSavedAt($current, $language === true)) {
             $this->lockVersion = $current;
 
             if (! in_array($source, [StudioPlanPostVotesEditor::SOURCE, StudioPlanDiscussionVotesEditor::SOURCE], true)) {
@@ -855,6 +960,10 @@ final class StudioPlanDiscussionEditor extends Component
         $this->conflict = true;
         $this->forceRender();
     }
+
+    /** The administrator's time zone became known: the moments shown are drawn again in it. */
+    #[On(AdminTimeZone::EVENT)]
+    public function zoned(): void {}
 
     /** The step on screen again: drawn again if it was waiting for the photo's analysis, which may be complete now. */
     #[On(self::SHOWN_EVENT)]
@@ -886,55 +995,65 @@ final class StudioPlanDiscussionEditor extends Component
         $picked = $plan !== null ? $this->pickedForTree($plan) : [];
         $personaIds = array_values(array_unique(array_filter([
             ...array_column($rows, 'personaUserId'),
-            ...$this->manual,
             ...$picked,
             $this->dialogPersona,
         ])));
         $people = User::query()->whereKey($personaIds)->with('avatarAsset.variants')->get()->keyBy('id');
-        $context = $plan !== null ? StudioPostTextContext::of($plan->image_asset_id, $plan->imageAnalysis) : null;
-        $listed = $this->participantMode === 'manual' ? $this->personaList() : new EloquentCollection;
-        $checked = $this->activeManual();
-        $most = $this->mostPersonas();
+        $media = $plan?->analysedImageAssetId();
+        $context = $plan !== null ? StudioPostTextContext::of($media, $plan->imageAnalysis) : null;
         $this->waitsForAnalysis = $plan !== null && ($context === null || ! $context->complete);
+        $tree = $plan !== null && $rows !== [] ? StudioPlanDiscussionGeneration::lastTreeTakenIn($plan->id) : null;
+        $flagged = $plan !== null && $rows !== [] ? array_flip(app(StudioFlaggedCommentsQuery::class)->for($plan)) : [];
+        $thread = $plan !== null ? $this->postedThread($plan) : null;
+        $displayed = array_map(fn (array $entry): array => [...$this->displayRow($entry, $labels, $rows, $people, $votes, $thread), 'flagged' => isset($flagged[$entry['row']['id']])], $ordered);
 
         return view('livewire.admin.studio-plan-discussion-editor', [
             'editable' => $this->writable(),
             'busy' => $this->awaiting !== null && $this->rewriting === null,
             'underway' => $this->awaiting !== null,
             'pollSeconds' => self::POLL_SECONDS,
-            'configured' => app(StudioDiscussionGenerator::class)->isConfigured(),
-            'hasTitle' => $plan !== null && trim((string) $plan->title) !== '',
+            'configured' => app(StudioThreadWriter::class)->isConfigured(),
+            'hasTitle' => $plan !== null && ($plan->isBoost() || trim((string) $plan->title) !== ''),
+            'zone' => AdminTimeZone::current(),
+            // Comments for a published post: the comments already under it, among the plan's own.
+            'boost' => $plan !== null && $plan->isBoost() ? [
+                'member' => $plan->targetsMemberPost(),
+                'available' => $thread !== null,
+                'start' => $plan->publication_mode === StudioPlanPublicationMode::AtDate && $plan->publish_at !== null
+                    ? 'the start, '.$plan->publish_at->setTimezone(AdminTimeZone::current())->format('d M Y, H:i').' '.AdminTimeZone::current()
+                    : 'the start, when the plan is approved',
+                'posted' => $thread !== null ? count($thread->comments) : 0,
+            ] : null,
             'analysed' => $context !== null && $context->complete,
             // The photo's analysis on its way: read again until it is there.
             // On its way, not merely marked so: one whose worker died is not
             // waited for, and is said to have stopped.
-            'analysing' => $plan?->imageAnalysis !== null && $plan->imageAnalysis->isFor($plan->image_asset_id) && $plan->imageAnalysis->isUnderway(CarbonImmutable::now()),
-            'analysisStalled' => $plan?->imageAnalysis !== null && $plan->imageAnalysis->isFor($plan->image_asset_id) && $plan->imageAnalysis->status->isInProgress() && $plan->imageAnalysis->isStale(CarbonImmutable::now()),
+            'analysing' => $plan?->imageAnalysis !== null && $plan->imageAnalysis->isFor($media) && $plan->imageAnalysis->isUnderway(CarbonImmutable::now()),
+            'analysisStalled' => $plan?->imageAnalysis !== null && $plan->imageAnalysis->isFor($media) && $plan->imageAnalysis->status->isInProgress() && $plan->imageAnalysis->isStale(CarbonImmutable::now()),
             'mostNodes' => $this->mostNodes(),
-            'mostRandom' => $this->mostRandom(),
-            'tones' => array_map(fn (StudioPostTextTone $tone): array => ['value' => $tone->value, 'label' => $tone->label(), 'hint' => $tone->hint()], StudioPostTextTone::cases()),
-            'chosenTone' => $this->chosenTone(),
-            'mostPersonas' => $most,
+            'moods' => ['' => 'Random', ...array_combine(
+                array_map(fn (StudioThreadMood $mood): string => $mood->value, StudioThreadMood::cases()),
+                array_map(fn (StudioThreadMood $mood): string => $mood->label(), StudioThreadMood::cases()),
+            )],
+            'chosenMood' => $this->chosenMood(),
             'available' => app(PersonasQuery::class)->activeCount(),
-            'personaCount' => $this->participantMode === 'random' ? $this->randomCount : count($checked),
             'pickedNames' => array_values(array_filter(array_map(fn (int $id): ?string => StudioPlanFormat::author($people->get($id))['name'] ?? null, $picked))),
-            'chosen' => array_values(array_filter(array_map(fn (int $id): ?array => StudioPlanFormat::author($people->get($id)), $checked))),
-            'selectLabel' => match (true) {
-                $listed->count() > $most => 'Select first '.$most.(trim($this->participantSearch) !== '' ? ' shown' : ''),
-                trim($this->participantSearch) !== '' => 'Select '.$listed->count().' shown',
-                default => 'Select all',
-            },
-            'staleTexts' => $plan !== null && $rows !== [] && (StudioPlanDiscussionGeneration::lastTreeTakenIn($plan->id)
-                ?->writtenForOtherTexts(StudioDiscussionContext::textFingerprint($plan->title, $plan->description)) ?? false),
-            'listed' => $listed->map(fn (User $persona): array => [
-                ...(StudioPlanFormat::author($persona) ?? []),
-                'short' => Str::limit((string) ($persona->personaProfile->short_description ?? ''), 90),
-                'on' => in_array((int) $persona->id, $this->manual, true),
-            ])->values()->all(),
-            'searching' => trim($this->participantSearch) !== '',
-            'rows' => array_map(fn (array $entry): array => $this->displayRow($entry, $labels, $rows, $people, $votes), $ordered),
-            'rootTotal' => count(array_filter($rows, fn (array $row): bool => $row['parentId'] === null)),
-            'dialogData' => $this->dialog !== null ? $this->dialogData($rows, $labels, $people) : null,
+            'staleTexts' => $tree?->writtenForOtherTexts(StudioDiscussionContext::textFingerprint($plan?->title, $plan?->description)) ?? false,
+            // The language the tree was written in, while the post is now in another.
+            'staleLanguage' => $plan !== null && $tree?->writtenInOtherLanguage($plan->language) === true
+                ? StudioLanguage::name((string) $tree->parameters['language'])
+                : null,
+            'language' => $plan !== null ? StudioLanguage::name($plan->language) : null,
+            // A tree in another language nobody changed since it was taken in: replaced unasked by the thread
+            // the Post step writes again in the post's language — said so only while that post is on its way, both
+            // requests configured; otherwise it is the administrator's to write again.
+            'untouched' => $plan !== null && $tree?->writtenInOtherLanguage($plan->language) === true && app(StudioPlanThreadQuery::class)->untouched($plan),
+            'replacing' => $plan?->imageAnalysis !== null && $plan->imageAnalysis->isFor($media) && $plan->imageAnalysis->isUnderway(CarbonImmutable::now())
+                && app(StudioPostWriter::class)->isConfigured() && app(StudioThreadWriter::class)->isConfigured(),
+            'flaggedCount' => count($flagged),
+            'rows' => $plan !== null && $thread !== null ? $this->amongPosted($plan, $thread, $displayed) : $displayed,
+            'rootTotal' => count(array_filter($rows, fn (array $row): bool => $row['parentId'] === null && $row['replyToCommentId'] === null)),
+            'dialogData' => $this->dialog !== null ? $this->dialogData($rows, $labels, $people, $plan, $thread) : null,
             'deletingRow' => $this->deleting !== null ? $this->deletingData($rows, $ordered, $labels, $people) : null,
         ]);
     }
@@ -1078,12 +1197,13 @@ final class StudioPlanDiscussionEditor extends Component
         }
 
         $this->failure = null;
+        $this->dispatch(self::ASKED_EVENT, planId: $this->planId);
 
         return $generation;
     }
 
-    /** A whole tree by the team the settings make: none planned empties the discussion, with no request at all. */
-    private function startGeneration(): void
+    /** A whole tree as the settings ask: none planned empties the discussion, with no request at all. */
+    private function startGeneration(bool $whileUntouched = false): void
     {
         if ($this->totalCount === 0) {
             $this->write(fn (array $rows): array => []);
@@ -1091,20 +1211,18 @@ final class StudioPlanDiscussionEditor extends Component
             return;
         }
 
-        $team = $this->team(pick: true);
-
-        if ($team === null) {
-            return;
-        }
-
+        $plan = StudioPlan::query()->find($this->planId);
         $asked = new StudioDiscussionGenerationData(
             mode: StudioDiscussionGenerationMode::FullDiscussion,
             expectedLockVersion: $this->lockVersion,
-            personaUserIds: $team,
-            rootCount: $this->rootCount,
-            replyCount: $this->totalCount - $this->rootCount,
-            tone: $this->chosenTone(),
+            commentCount: $this->totalCount,
+            mood: $this->chosenMood(),
+            // A member's post: the administrator's word, for this tree alone.
+            adultsConfirmed: $plan?->targetsMemberPost() === true ? $this->adultsChecked : null,
+            // Replacing a discussion nobody changed since it was taken in: taken in only while that stays true.
+            whileUntouched: $whileUntouched,
         );
+        $this->adultsChecked = false;
         $generation = $this->request($asked);
 
         if ($generation !== null) {
@@ -1163,7 +1281,7 @@ final class StudioPlanDiscussionEditor extends Component
         }
     }
 
-    /** Whether a generation is the operation asked for: the same mode and comment, or a whole tree by the same team and counts. */
+    /** Whether a generation is the operation asked for: the same mode and comment, or a whole tree of as many comments in the same mood. */
     private static function isAsked(StudioPlanDiscussionGeneration $generation, StudioDiscussionGenerationData $asked): bool
     {
         if ($generation->mode !== $asked->mode) {
@@ -1174,53 +1292,8 @@ final class StudioPlanDiscussionEditor extends Component
             return $generation->targetNodeId() === $asked->targetNodeId;
         }
 
-        $team = array_values(array_unique(array_map(intval(...), $asked->personaUserIds)));
-        $theirs = array_map(intval(...), $generation->persona_user_ids);
-        sort($team);
-        sort($theirs);
-
-        return $theirs === $team
-            && (int) ($generation->parameters['root_count'] ?? -1) === $asked->rootCount
-            && (int) ($generation->parameters['reply_count'] ?? -1) === $asked->replyCount;
-    }
-
-    /**
-     * Who writes a whole tree: the active Personas checked, or as many active
-     * ones picked at random as asked for — picked only when the tree is
-     * generated (`pick`), never when it is only checked whether it can be.
-     *
-     * @return list<int>|null
-     */
-    private function team(bool $pick): ?array
-    {
-        $this->resetErrorBag('participants');
-
-        if ($this->participantMode === 'manual') {
-            $team = $this->activeManual();
-
-            if ($team === []) {
-                $this->addError('participants', 'Select at least one persona.');
-
-                return null;
-            }
-
-            return $team;
-        }
-
-        $this->boundRandomCount();
-        $available = app(PersonasQuery::class)->activeCount();
-
-        if ($available < $this->randomCount) {
-            $this->addError('participants', $available === 0
-                ? 'There are no active personas to pick from.'
-                : "Only {$available} ".($available === 1 ? 'persona is' : 'personas are').' active. Pick fewer.');
-
-            return null;
-        }
-
-        return $pick
-            ? app(PersonasQuery::class)->randomActive($this->randomCount)->map(fn (User $persona): int => (int) $persona->id)->values()->all()
-            : [];
+        return (int) ($generation->parameters['comments_asked'] ?? -1) === $asked->commentCount
+            && ($generation->parameters['mood_asked'] ?? null) === $asked->mood?->value;
     }
 
     /** Whether a generation may be asked for now: a draft this page may write, the post saved, and none on its way. */
@@ -1296,7 +1369,8 @@ final class StudioPlanDiscussionEditor extends Component
 
     /**
      * The Personas a new comment is offered to first: the active ones of the
-     * current tree's team, the ones checked, or any active one.
+     * current tree, or any active one — one whose own language the post's is
+     * first, then one that writes it besides (PersonasQuery::activeChoices()).
      *
      * @return list<int>
      */
@@ -1306,22 +1380,7 @@ final class StudioPlanDiscussionEditor extends Component
         $team = $plan !== null ? $this->pickedForTree($plan) : [];
         $team = array_values(array_filter($team, fn (int $id): bool => app(PersonasQuery::class)->active($id) !== null));
 
-        if ($team === [] && $this->participantMode === 'manual') {
-            $team = $this->activeManual();
-        }
-
-        return $team !== [] ? $team : app(PersonasQuery::class)->activeChoices('', 2)->map(fn (User $persona): int => (int) $persona->id)->values()->all();
-    }
-
-    /**
-     * The Personas checked that are active now: who takes part. One checked
-     * before a sanction stays checked, and takes part again once lifted.
-     *
-     * @return list<int>
-     */
-    private function activeManual(): array
-    {
-        return array_values(array_filter($this->manual, fn (int $id): bool => app(PersonasQuery::class)->active($id) !== null));
+        return $team !== [] ? $team : app(PersonasQuery::class)->activeChoices('', 2, $plan?->language)->map(fn (User $persona): int => (int) $persona->id)->values()->all();
     }
 
     /**
@@ -1346,12 +1405,6 @@ final class StudioPlanDiscussionEditor extends Component
         return array_map('intval', $generation->persona_user_ids);
     }
 
-    /** @return EloquentCollection<int, User> the active Personas listed to check, matching the search */
-    private function personaList(): EloquentCollection
-    {
-        return app(PersonasQuery::class)->activeChoices(mb_substr(trim($this->participantSearch), 0, 100), self::PERSONA_LIST)->load('personaProfile');
-    }
-
     /**
      * The discussion as saved, a row a comment.
      *
@@ -1360,7 +1413,7 @@ final class StudioPlanDiscussionEditor extends Component
     private function savedRows(StudioPlan $plan): array
     {
         return array_map(
-            fn (StudioDiscussionNodeData $node): array => self::row((int) $node->id, $node->parentId, $node->personaUserId, $node->body, $node->offsetSeconds, sortOrder: $node->sortOrder),
+            fn (StudioDiscussionNodeData $node): array => self::row((int) $node->id, $node->parentId, $node->personaUserId, $node->body, $node->offsetSeconds, sortOrder: $node->sortOrder, replyToCommentId: $node->replyToCommentId),
             StudioDiscussionData::of($plan)->nodes,
         );
     }
@@ -1383,16 +1436,19 @@ final class StudioPlanDiscussionEditor extends Component
     }
 
     /**
-     * Whether the plan is at this version now, with the discussion this page
-     * last read or wrote: what a move said by the editor around it is taken
-     * on, never on the browser's word alone.
+     * Whether the plan is at this version now with the discussion this page
+     * last read or wrote — or, for a language save (`$ahead`), past it: the
+     * page may save its language again before this move is heard of, a later
+     * write said on its own or found as a conflict when this page writes.
+     * What a move said by the editor around it is taken on, never on the
+     * browser's word alone.
      */
-    private function holdsSavedAt(int $version): bool
+    private function holdsSavedAt(int $version, bool $ahead = false): bool
     {
         $plan = StudioPlan::query()->find($this->planId);
 
         return $plan !== null
-            && $plan->lock_version === $version
+            && ($plan->lock_version === $version || ($ahead && $plan->lock_version > $version))
             && hash_equals($this->treeFingerprint, self::fingerprintOf($plan->discussionNodes()->get()));
     }
 
@@ -1427,16 +1483,25 @@ final class StudioPlanDiscussionEditor extends Component
      * @param  array<int, array{up: int, down: int}>  $votes
      * @return array<string, mixed>
      */
-    private function displayRow(array $entry, array $labels, array $rows, Collection $people, array $votes): array
+    private function displayRow(array $entry, array $labels, array $rows, Collection $people, array $votes, ?StudioBoostThread $thread = null): array
     {
         $row = $entry['row'];
         $parent = $row['parentId'] !== null ? collect($rows)->firstWhere('id', $row['parentId']) : null;
+        $posted = $row['replyToCommentId'] !== null ? $thread?->comment((int) $row['replyToCommentId']) : null;
 
         return [
             'id' => $row['id'],
             'label' => $labels[$row['id']] ?? '',
-            'reply' => $parent !== null,
-            'replyTo' => $parent !== null ? ($labels[$parent['id']] ?? '').' · '.self::nameOf($people, $parent['personaUserId']) : null,
+            'reply' => $parent !== null || $row['replyToCommentId'] !== null,
+            'replyTo' => match (true) {
+                $parent !== null => ($labels[$parent['id']] ?? '').' · '.self::nameOf($people, $parent['personaUserId']),
+                $posted !== null => 'E'.substr($posted['alias'], strlen(StudioBoostThread::ALIAS)).' · a comment already under the post',
+                $row['replyToCommentId'] !== null => 'a comment the post no longer shows',
+                default => null,
+            },
+            // The comment already under the post it answers, by id.
+            'postedParent' => $row['replyToCommentId'],
+            'seconds' => (int) $row['offsetSeconds'],
             'persona' => StudioPlanFormat::author($people->get($row['personaUserId'])),
             'body' => $row['body'],
             'offset' => '+'.self::relative((int) $row['offsetSeconds']),
@@ -1473,21 +1538,42 @@ final class StudioPlanDiscussionEditor extends Component
      * @param  Collection<int, User>  $people
      * @return array<string, mixed>
      */
-    private function dialogData(array $rows, array $labels, Collection $people): array
+    private function dialogData(array $rows, array $labels, Collection $people, ?StudioPlan $plan = null, ?StudioBoostThread $thread = null): array
     {
         $dialog = (array) $this->dialog;
         $byId = collect($rows)->keyBy('id');
         $parent = $dialog['parentId'] !== null ? $byId->get($dialog['parentId']) : null;
+        $posted = ($dialog['postedId'] ?? null) !== null ? $thread?->comment((int) $dialog['postedId']) : null;
+        $start = $plan !== null && $plan->isBoost() ? self::startOf($plan) : null;
         $hasReplies = $dialog['id'] !== null && collect($rows)->contains(fn (array $row): bool => $row['parentId'] === $dialog['id']);
-        // Active Personas for a new choice; the one chosen is shown whatever its status now.
-        $offered = app(PersonasQuery::class)->activeChoices(mb_substr(trim($this->dialogSearch), 0, 100), self::DIALOG_PERSONAS);
+        // Active Personas for a new choice, in the post language's tiers; the one chosen is shown whatever its status now.
+        $offered = app(PersonasQuery::class)->activeChoices(mb_substr(trim($this->dialogSearch), 0, 100), self::DIALOG_PERSONAS, $plan?->language);
         $chosen = $this->dialogPersona !== null ? $people->get($this->dialogPersona) : null;
 
         if ($chosen !== null && ! $offered->contains('id', $chosen->id)) {
             $offered->prepend($chosen);
         }
 
-        $roots = array_values(array_filter(self::ordered($rows), fn (array $entry): bool => $entry['row']['parentId'] === null && $entry['row']['id'] !== $dialog['id']));
+        // Comments on the post alone: a reply to one already there is a reply, never a parent.
+        $roots = array_values(array_filter(self::ordered($rows), fn (array $entry): bool => $entry['row']['parentId'] === null
+            && ($entry['row']['replyToCommentId'] ?? null) === null && $entry['row']['id'] !== $dialog['id']));
+
+        if ($posted !== null && $start !== null) {
+            $name = 'E'.substr($posted['alias'], strlen(StudioBoostThread::ALIAS));
+
+            return [
+                'title' => $dialog['mode'] === 'edit' ? 'Edit '.($labels[$dialog['id']] ?? 'comment') : 'Reply to '.$name,
+                'personas' => $offered->map(fn (User $persona): array => [...(StudioPlanFormat::author($persona) ?? []), 'on' => (int) $persona->id === $this->dialogPersona])->values()->all(),
+                'parentLabel' => $name.' · already under the post · '.$posted['body'],
+                // The comment it answers, in seconds after the start: a reply comes no earlier.
+                'parentOffset' => max(0, (int) $start->diffInSeconds($posted['created_at'], false)),
+                'parentRef' => $name,
+                'parents' => [],
+                'hasReplies' => false,
+                'fixedParent' => true,
+                'after' => 'the start',
+            ];
+        }
 
         return [
             'title' => match ($dialog['mode']) {
@@ -1495,6 +1581,8 @@ final class StudioPlanDiscussionEditor extends Component
                 'reply' => 'Reply to '.($labels[$dialog['parentId']] ?? 'comment'),
                 default => 'New top-level comment',
             },
+            'fixedParent' => false,
+            'after' => $start !== null ? 'the start' : 'the post',
             'personas' => $offered->map(fn (User $persona): array => [...(StudioPlanFormat::author($persona) ?? []), 'on' => (int) $persona->id === $this->dialogPersona])->values()->all(),
             'parentLabel' => $parent !== null
                 ? ($labels[$parent['id']] ?? '').' · '.self::nameOf($people, $parent['personaUserId']).' · '.$parent['body']
@@ -1537,6 +1625,114 @@ final class StudioPlanDiscussionEditor extends Component
         ];
     }
 
+    /**
+     * The comments already under a boost's post, as they are now; none for
+     * a publication, or a boost whose post no longer takes comments.
+     */
+    private function postedThread(StudioPlan $plan): ?StudioBoostThread
+    {
+        if (! $plan->isBoost() || $plan->target_post_id === null) {
+            return null;
+        }
+
+        $post = Post::query()->find($plan->target_post_id);
+
+        return $post !== null && $post->canReceiveComments() ? StudioBoostThread::forPlan($post, $plan) : null;
+    }
+
+    /**
+     * A boost's start as it stands: its date, or — published on approval —
+     * now, the earliest it can be.
+     */
+    private static function startOf(StudioPlan $plan): CarbonImmutable
+    {
+        return $plan->publication_mode === StudioPlanPublicationMode::AtDate && $plan->publish_at !== null
+            ? $plan->publish_at->utc()
+            : CarbonImmutable::now('UTC');
+    }
+
+    /**
+     * A boost's tree: the comments already under its post — E1, E2, … fixed
+     * at their own moments — and the plan's own among them, each comment on
+     * the post by when it comes, each followed by the replies under it by
+     * theirs: the comments already there answering it, and the plan's.
+     *
+     * @param  list<array<string, mixed>>  $displayed  the plan's own comments, as displayRow() draws them
+     * @return list<array<string, mixed>>
+     */
+    private function amongPosted(StudioPlan $plan, StudioBoostThread $thread, array $displayed): array
+    {
+        $start = self::startOf($plan);
+        $zone = AdminTimeZone::current();
+        $users = User::query()->whereKey(array_values(array_unique(array_column($thread->comments, 'user_id'))))->with('avatarAsset.variants')->get()->keyBy('id');
+        $names = array_map(fn (string $alias): string => 'E'.substr($alias, strlen(StudioBoostThread::ALIAS)), $thread->aliases());
+        $at = fn (int $seconds): CarbonImmutable => $start->addSeconds($seconds);
+        $roots = [];
+        $under = [];
+
+        foreach ($thread->comments as $comment) {
+            $row = [
+                'posted' => true,
+                'id' => 'p'.$comment['id'],
+                'commentId' => $comment['id'],
+                'label' => $names[$comment['id']] ?? '',
+                'reply' => $comment['parent_id'] !== null,
+                'replyTo' => $comment['parent_id'] !== null ? ($names[$comment['parent_id']] ?? '') : null,
+                'persona' => StudioPlanFormat::author($users->get($comment['user_id'])),
+                'body' => $comment['body'],
+                'offset' => self::signed((int) $start->diffInSeconds($comment['created_at'], false)),
+                'when' => $comment['created_at']->setTimezone($zone)->format('d M Y, H:i'),
+                'repliable' => $comment['repliable'],
+                'flagged' => false,
+                'up' => 0,
+                'down' => 0,
+                'rewriting' => false,
+            ];
+
+            if ($comment['parent_id'] !== null) {
+                $under['p'.$comment['parent_id']][] = [$comment['created_at']->getTimestamp(), $row];
+            } else {
+                $roots[] = [$comment['created_at']->getTimestamp(), $row];
+            }
+        }
+
+        $root = null;
+
+        foreach ($displayed as $row) {
+            $row = [...$row, 'posted' => false, 'when' => $at((int) $row['seconds'])->setTimezone($zone)->format('d M Y, H:i')];
+
+            if (! $row['reply']) {
+                $root = 'n'.$row['id'];
+                $roots[] = [$at((int) $row['seconds'])->getTimestamp(), $row];
+            } elseif ($row['postedParent'] !== null && $thread->comment((int) $row['postedParent']) !== null) {
+                $under['p'.$row['postedParent']][] = [$at((int) $row['seconds'])->getTimestamp(), $row];
+            } elseif ($row['postedParent'] !== null) {
+                // Answering a comment the post no longer shows: drawn on its own, saying so.
+                $roots[] = [$at((int) $row['seconds'])->getTimestamp(), $row];
+            } else {
+                $under[$root][] = [$at((int) $row['seconds'])->getTimestamp(), $row];
+            }
+        }
+
+        usort($roots, fn (array $a, array $b): int => $a[0] <=> $b[0]);
+        $tree = [];
+
+        foreach ($roots as [, $row]) {
+            $tree[] = $row;
+            $replies = $under[$row['posted'] ? $row['id'] : 'n'.$row['id']] ?? [];
+            usort($replies, fn (array $a, array $b): int => $a[0] <=> $b[0]);
+            array_push($tree, ...array_column($replies, 1));
+        }
+
+        return $tree;
+    }
+
+    /** A moment before or after the start, as it is read: `−2 h`, `+8 min`. */
+    private static function signed(int $seconds): string
+    {
+        return ($seconds < 0 ? '−' : '+').self::relative(abs($seconds));
+    }
+
     private function admin(): User
     {
         $user = auth()->user();
@@ -1558,30 +1754,21 @@ final class StudioPlanDiscussionEditor extends Component
 
     private function mostNodes(): int
     {
-        return max(1, min(app(StudioDiscussionGenerator::class)->maxNodes(), StudioDiscussionValidationRules::MOST_NODES));
+        return max(1, min(app(StudioThreadWriter::class)->maxNodes(), StudioDiscussionValidationRules::MOST_NODES));
     }
 
-    private function mostPersonas(): int
+    /** How many comments a tree has until an administrator sets another number. */
+    private static function defaultComments(): int
     {
-        return max(1, app(StudioDiscussionGenerator::class)->maxPersonas());
+        $count = config('content_studio.discussion_generation.default_comments');
+
+        return is_int($count) && $count > 0 ? $count : 15;
     }
 
-    /** The most Personas a random team can have: as many as are active, up to the most that take part. */
-    private function mostRandom(): int
-    {
-        return max(1, min($this->mostPersonas(), app(PersonasQuery::class)->activeCount()));
-    }
-
-    /** Total comments within bounds, and as many of them on the post as there are, at least one. */
+    /** Total comments within bounds. */
     private function boundCounts(): void
     {
         $this->totalCount = max(0, min($this->mostNodes(), $this->totalCount));
-        $this->rootCount = $this->totalCount === 0 ? 0 : max(1, min($this->totalCount, $this->rootCount));
-    }
-
-    private function boundRandomCount(): void
-    {
-        $this->randomCount = max(1, min($this->mostRandom(), $this->randomCount));
     }
 
     /** The Discussion settings as the session keeps them for this plan (SETTINGS_SESSION), when it does. */
@@ -1593,22 +1780,13 @@ final class StudioPlanDiscussionEditor extends Component
             return;
         }
 
-        foreach (['total' => 'totalCount', 'root' => 'rootCount', 'random' => 'randomCount'] as $key => $property) {
-            if (is_int($kept[$key] ?? null)) {
-                $this->{$property} = $kept[$key];
-            }
+        if (is_int($kept['total'] ?? null)) {
+            $this->totalCount = $kept['total'];
         }
 
-        if (in_array($kept['mode'] ?? null, ['random', 'manual'], true)) {
-            $this->participantMode = $kept['mode'];
+        if (is_string($kept['mood'] ?? null) && ($kept['mood'] === '' || StudioThreadMood::tryFrom($kept['mood']) !== null)) {
+            $this->mood = $kept['mood'];
         }
-
-        if (is_string($kept['tone'] ?? null) && StudioPostTextTone::tryFrom($kept['tone']) !== null) {
-            $this->tone = $kept['tone'];
-        }
-
-        // Checked once; whether each still takes part is asked as the tree is generated (activeManual()).
-        $this->manual = array_values(array_unique(array_filter(array_map(intval(...), (array) ($kept['manual'] ?? [])), fn (int $id): bool => $id > 0)));
     }
 
     /** The Discussion settings as set now, kept in the session for this plan. */
@@ -1620,18 +1798,14 @@ final class StudioPlanDiscussionEditor extends Component
 
         session()->put(self::SETTINGS_SESSION.'.'.$this->planId, [
             'total' => $this->totalCount,
-            'root' => $this->rootCount,
-            'mode' => $this->participantMode,
-            'random' => $this->randomCount,
-            'manual' => $this->manual,
-            'tone' => $this->tone,
+            'mood' => $this->mood,
         ]);
     }
 
-    /** The tone chosen, or the default for anything that is no tone. */
-    private function chosenTone(): StudioPostTextTone
+    /** The mood pinned, or none — drawn at random for each tree — for anything that is no mood. */
+    private function chosenMood(): ?StudioThreadMood
     {
-        return StudioPostTextTone::tryFrom($this->tone) ?? StudioPostTextTone::DEFAULT;
+        return StudioThreadMood::tryFrom($this->mood);
     }
 
     /** @param Collection<int, User> $people */
@@ -1645,9 +1819,9 @@ final class StudioPlanDiscussionEditor extends Component
      *
      * @return array<string, mixed>
      */
-    private static function row(?int $id, ?int $parentId, ?int $personaUserId, string $body, int $offsetSeconds, ?string $key = null, ?string $parentKey = null, int $sortOrder = 0): array
+    private static function row(?int $id, ?int $parentId, ?int $personaUserId, string $body, int $offsetSeconds, ?string $key = null, ?string $parentKey = null, int $sortOrder = 0, ?int $replyToCommentId = null): array
     {
-        return ['id' => $id, 'key' => $key, 'parentId' => $parentId, 'parentKey' => $parentKey, 'personaUserId' => $personaUserId, 'body' => $body, 'offsetSeconds' => $offsetSeconds, 'sortOrder' => $sortOrder];
+        return ['id' => $id, 'key' => $key, 'parentId' => $parentId, 'parentKey' => $parentKey, 'replyToCommentId' => $replyToCommentId, 'personaUserId' => $personaUserId, 'body' => $body, 'offsetSeconds' => $offsetSeconds, 'sortOrder' => $sortOrder];
     }
 
     /**
@@ -1663,7 +1837,11 @@ final class StudioPlanDiscussionEditor extends Component
         $groups = [];
 
         foreach ($rows as $index => $row) {
-            $groups[$row['parentId'] ?? ($row['parentKey'] !== null ? 'k:'.$row['parentKey'] : 'post')][] = $index;
+            $groups[$row['parentId'] ?? match (true) {
+                $row['parentKey'] !== null => 'k:'.$row['parentKey'],
+                ($row['replyToCommentId'] ?? null) !== null => 'c:'.$row['replyToCommentId'],
+                default => 'post',
+            }][] = $index;
         }
 
         $places = [];
@@ -1690,6 +1868,7 @@ final class StudioPlanDiscussionEditor extends Component
                 body: (string) $row['body'],
                 sortOrder: $places[$index] ?? 0,
                 offsetSeconds: (int) $row['offsetSeconds'],
+                replyToCommentId: $row['replyToCommentId'] ?? null,
             );
         }
 
@@ -1731,23 +1910,15 @@ final class StudioPlanDiscussionEditor extends Component
     }
 
     /**
-     * A discussion in one value: every comment's id, parent, Persona, text,
-     * place and time, by id — what tells whether the plan still has the
-     * discussion this page last read or wrote.
+     * A discussion in one value (StudioDiscussionNode::fingerprintOf()) —
+     * what tells whether the plan still has the discussion this page last
+     * read or wrote.
      *
      * @param  iterable<StudioDiscussionNode>  $nodes
      */
     private static function fingerprintOf(iterable $nodes): string
     {
-        $rows = [];
-
-        foreach ($nodes as $node) {
-            $rows[(int) $node->id] = [(int) $node->id, $node->parent_id, $node->persona_user_id, (string) $node->body, (int) $node->sort_order, (int) $node->offset_seconds];
-        }
-
-        ksort($rows);
-
-        return hash('sha256', json_encode(array_values($rows), JSON_THROW_ON_ERROR));
+        return StudioDiscussionNode::fingerprintOf($nodes);
     }
 
     /**

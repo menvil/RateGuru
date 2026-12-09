@@ -118,6 +118,45 @@ class StudioPlanDiscussionGeneration extends Model
     }
 
     /**
+     * A boost's: the names it gave the comments already under the post, by
+     * comment id (`anchors` in its parameters) — ids and names only, never
+     * a comment's text. None for a publication's.
+     *
+     * @return array<int, string>|null
+     */
+    public function postedAliases(): ?array
+    {
+        $anchors = $this->parameters['anchors'] ?? null;
+
+        if (! is_array($anchors)) {
+            return null;
+        }
+
+        $aliases = [];
+
+        foreach ($anchors as $anchor) {
+            if (is_array($anchor) && is_int($anchor['comment_id'] ?? null) && is_string($anchor['alias'] ?? null)) {
+                $aliases[$anchor['comment_id']] = $anchor['alias'];
+            }
+        }
+
+        return $aliases;
+    }
+
+    /**
+     * Whether the thread is to be written with the site's adult register:
+     * what an administrator confirmed for this one request, when it is about
+     * a member's post (`adults_confirmed`); none for anything else — Content
+     * Studio's own media, always of verified adults.
+     */
+    public function adultsConfirmed(): ?bool
+    {
+        $confirmed = $this->parameters['adults_confirmed'] ?? null;
+
+        return is_bool($confirmed) ? $confirmed : null;
+    }
+
+    /**
      * The whole tree of the plan taken in last — the one its discussion was
      * written as, unless it has been changed since — locked when asked.
      */
@@ -146,6 +185,38 @@ class StudioPlanDiscussionGeneration extends Model
         return is_string($source)
             && ! hash_equals($source, $textFingerprint)
             && ! (is_string($kept) && hash_equals($kept, $textFingerprint));
+    }
+
+    /**
+     * Whether a whole tree was written in another language than the post's
+     * now (`language` in its parameters), and was not kept for it. One that
+     * did not keep its language says nothing.
+     */
+    public function writtenInOtherLanguage(string $language): bool
+    {
+        $source = $this->parameters['language'] ?? null;
+        $kept = $this->parameters['kept_language'] ?? null;
+
+        return is_string($source) && $source !== '' && $source !== $language && $kept !== $language;
+    }
+
+    /**
+     * Whether the plan's discussion is still this whole tree exactly as it
+     * was taken in (`taken_in_discussion`, StudioDiscussionNode::fingerprintOf())
+     * — no comment written, edited, moved, written again or deleted since —
+     * with no vote prepared on any of its comments, and the tree never kept
+     * as is since (`kept_language`, `kept_text_fingerprint`): nothing of the
+     * administrator's that a new thread would take away. One taken in before
+     * its discussion was kept with it cannot say, so it counts as changed.
+     */
+    public function untouchedIn(StudioPlan $plan): bool
+    {
+        $taken = $this->parameters['taken_in_discussion'] ?? null;
+        $kept = isset($this->parameters['kept_language']) || isset($this->parameters['kept_text_fingerprint']);
+
+        return $this->studio_plan_id === $plan->id && is_string($taken) && ! $kept
+            && hash_equals($taken, StudioDiscussionNode::fingerprintOf($plan->discussionNodes()->get()))
+            && ! StudioPlanVote::query()->where('studio_plan_id', $plan->id)->whereNotNull('discussion_node_id')->exists();
     }
 
     /** Whether it was written from this context: the photo, its analysis, the post with its discussion, and the Personas. */

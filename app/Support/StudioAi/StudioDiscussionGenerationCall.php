@@ -17,11 +17,43 @@ final readonly class StudioDiscussionGenerationCall
         public ?int $inputTokens = null,
         public ?int $outputTokens = null,
         public ?int $totalTokens = null,
+        // Kept through and(): how many requests the call is, and how many of them reported no tokens —
+        // a total of the others is never read as a whole one. Null: this one request's own.
+        public int $requests = 1,
+        public ?int $withoutUsage = null,
     ) {}
 
+    /** How many of its requests reported no input or output tokens. */
+    public function requestsWithoutUsage(): int
+    {
+        return $this->withoutUsage ?? ($this->inputTokens === null || $this->outputTokens === null ? 1 : 0);
+    }
+
     /**
-     * The call as a log line may carry it: never a comment, a character, the
-     * instructions or the key.
+     * Two requests of one generation as one: the first's model and request
+     * id, the time and the tokens of both, the last one's HTTP status — none
+     * when the last one got no answer.
+     */
+    public function and(self $next): self
+    {
+        $sum = fn (?int $a, ?int $b): ?int => $a === null && $b === null ? null : (int) $a + (int) $b;
+
+        return new self(
+            $this->model,
+            $this->latencyMs + $next->latencyMs,
+            $this->requestId ?? $next->requestId,
+            $next->httpStatus,
+            $sum($this->inputTokens, $next->inputTokens),
+            $sum($this->outputTokens, $next->outputTokens),
+            $sum($this->totalTokens, $next->totalTokens),
+            $this->requests + $next->requests,
+            $this->requestsWithoutUsage() + $next->requestsWithoutUsage(),
+        );
+    }
+
+    /**
+     * The call as a log line may carry it: never a comment, the instructions or
+     * the key.
      *
      * @return array{model: string, latency_ms: int, provider_request_id: string|null, http_status: int|null, input_tokens: int|null, output_tokens: int|null, total_tokens: int|null}
      */

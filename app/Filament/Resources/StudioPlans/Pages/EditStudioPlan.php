@@ -4,31 +4,42 @@ namespace App\Filament\Resources\StudioPlans\Pages;
 
 use App\Actions\Studio\ApproveStudioPlanAction;
 use App\Actions\Studio\DeleteStudioPlanDraftAction;
+use App\Actions\Studio\RequestStudioImageAnalysisAction;
 use App\Actions\Studio\UpdateStudioPlanAction;
 use App\Data\Studio\StudioPlanData;
+use App\Enums\CommentStatus;
+use App\Enums\StudioImageAnalysisStatus;
 use App\Enums\StudioPlanApprovalRejection;
 use App\Exceptions\Studio\CannotApproveStudioPlanException;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
+use App\Exceptions\Studio\CannotRequestStudioImageAnalysisException;
 use App\Filament\Resources\StudioPlans\Concerns\EditsStudioPlan;
 use App\Filament\Resources\StudioPlans\StudioPlanFormat;
 use App\Filament\Resources\StudioPlans\StudioPlanResource;
+use App\Filament\Support\AdminTimeZone;
 use App\Livewire\Admin\StudioPlanActionPlan;
 use App\Livewire\Admin\StudioPlanDiscussionEditor;
 use App\Livewire\Admin\StudioPlanTextSuggestionsCard;
+use App\Models\Comment;
+use App\Models\Post;
 use App\Models\StudioPlan;
+use App\Support\Media\PostImagePresenter;
 use App\Support\Studio\StudioExecutionSwitch;
 use App\Support\Studio\StudioPlanApprovalPreflight;
+use App\Support\StudioAi\StudioPostWriter;
+use Carbon\CarbonImmutable;
 use Filament\Resources\Pages\Page;
 use Filament\Support\Enums\Width;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
+use Throwable;
 
 /**
  * One publication's editor in Admin v2: its texts and settings saved from the
  * top bar through UpdateStudioPlanAction, its photo stored, replaced or taken
- * off the moment it is chosen (EditsStudioPlan) — each its own atomic write,
- * handed the version the one before it left, so neither is in conflict with
- * the other.
+ * off and its language saved the moment they are chosen (EditsStudioPlan) —
+ * each its own atomic write, handed the version the one before it left, so
+ * none is in conflict with another.
  *
  * The editor remembers the version it last read or wrote (`lockVersion`): a
  * save or a photo after somebody else's save is refused, keeps what was typed
@@ -41,6 +52,12 @@ use Livewire\Attributes\On;
  * holds, with nothing unsaved on the page and nothing the approval preflight
  * finds in the way — once its confirmation, which says what will be written
  * and how it will run, is confirmed.
+ *
+ * Comments for a published post (a boost) open on their Discussion step,
+ * under the post they are for — its picture, title, author, date, whether it
+ * is a member's or Content Studio's, how many comments it shows, and how far
+ * the analysis of its media has got, with Run analysis again. Their language
+ * is chosen there, and their date is the start.
  */
 final class EditStudioPlan extends Page
 {
@@ -85,11 +102,15 @@ final class EditStudioPlan extends Page
         abort_unless($plan !== null && StudioPlanResource::canEdit($plan), 404);
 
         $this->planId = $plan->id;
+        $this->boost = $plan->isBoost();
         $this->draw($plan);
+        $this->rememberSavedTextsOfOtherLanguages($plan);
 
-        // A plan past its Draft is followed where its actions are.
+        // A plan past its Draft is followed where its actions are; a boost's comments are its first step.
         if ($this->closed) {
             $this->step = 'publication';
+        } elseif ($this->boost) {
+            $this->step = 'discussion';
         }
 
         // Created a moment ago, on the page that redirected here.
@@ -100,19 +121,18 @@ final class EditStudioPlan extends Page
         }
 
         // Saved on the new publication's page: on where it was, and on with
-        // Generate tree, or Generate suggestions, when that saved it.
+        // Generate tree, the thread of Generate post, Generate post or the
+        // title and description options, when that saved it.
         $resume = session(CreateStudioPlan::RESUME);
 
         if (is_array($resume) && (int) ($resume['plan'] ?? 0) === $plan->id) {
             $this->goToStep($resume['step'] ?? null);
             $this->showPostTab($resume['postTab'] ?? null);
 
-            if (($resume['generate'] ?? false) === true) {
-                $this->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $plan->id);
-            }
-
-            if (($resume['suggest'] ?? false) === true) {
-                $this->dispatch(StudioPlanTextSuggestionsCard::GENERATE_EVENT, planId: $plan->id, authorUserId: $plan->author_user_id);
+            foreach (['generate', 'thread', 'post', 'suggest'] as $then) {
+                if (($resume[$then] ?? false) === true) {
+                    $this->generateAfterSave($then);
+                }
             }
         }
     }
@@ -170,10 +190,11 @@ final class EditStudioPlan extends Page
 
     /**
      * Save draft — or Generate tree, clicked with the post changed (`then`
-     * `generate`), or Generate suggestions, clicked with another author
-     * chosen (`then` `suggest`): the discussion's editor, or the suggestions'
-     * card, is told to generate once the post is saved, or found saved
-     * already.
+     * `generate`); the thread of Generate post, or Write the thread again
+     * (`thread`); Generate post with a language not saved yet (`post`); or
+     * Write again of the title and description options (`suggest`): the
+     * discussion's editor, or the post's card, is told to go on once the
+     * post is saved, or found saved already.
      */
     #[On('save-studio-plan')]
     public function save(mixed $then = null): void
@@ -207,7 +228,7 @@ final class EditStudioPlan extends Page
             $this->draw($plan);
             $this->generateAfterSave($then);
 
-            if ($then !== 'generate' && $then !== 'suggest') {
+            if (! in_array($then, ['generate', 'thread', 'post', 'suggest'], true)) {
                 $this->toast('Nothing to save');
             }
 
@@ -231,16 +252,22 @@ final class EditStudioPlan extends Page
         $this->generateAfterSave($then);
     }
 
-    /** Generate tree, or Generate suggestions, waited for the post to be saved: it goes on now. */
+    /**
+     * What waited for the post to be saved goes on now: Generate tree, which
+     * asks before it replaces comments; the thread of Generate post or Write
+     * the thread again, which asked already; Generate post; or Write again
+     * of the title and description options.
+     */
     private function generateAfterSave(mixed $then): void
     {
-        if ($then === 'generate') {
-            $this->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $this->planId);
-        }
-
-        if ($then === 'suggest') {
-            $this->dispatch(StudioPlanTextSuggestionsCard::GENERATE_EVENT, planId: $this->planId, authorUserId: $this->authorUserId !== '' ? (int) $this->authorUserId : null);
-        }
+        match ($then) {
+            'generate' => $this->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $this->planId),
+            // Asked without asking again only on the word the page kept for it, never on the browser's.
+            'thread' => $this->threadConfirmed(),
+            'post' => $this->dispatch(StudioPlanTextSuggestionsCard::POST_EVENT, planId: $this->planId),
+            'suggest' => $this->dispatch(StudioPlanTextSuggestionsCard::GENERATE_EVENT, planId: $this->planId),
+            default => null,
+        };
     }
 
     /** Somebody else saved the plan: what this editor holds is out of date until Reload. */
@@ -398,6 +425,40 @@ final class EditStudioPlan extends Page
         $this->closed = ! $plan->isDraft();
     }
 
+    /**
+     * Run analysis again, for a boost: the analysis of its post's media asked
+     * for anew — replacing the attempt on screen, failed or stopped — so its
+     * thread can be written from it.
+     */
+    public function analyse(mixed $replacing = null): void
+    {
+        $plan = StudioPlan::query()->find($this->planId);
+        $media = $plan?->analysedImageAssetId();
+
+        if ($plan === null || ! $plan->isBoost() || $media === null || $this->closed) {
+            return;
+        }
+
+        try {
+            app(RequestStudioImageAnalysisAction::class)->handle($this->admin(), $plan, $media, is_string($replacing) ? $replacing : null);
+        } catch (CannotManageStudioPlanException $exception) {
+            $this->refuse($exception, 'analysed');
+
+            return;
+        } catch (CannotRequestStudioImageAnalysisException) {
+            $this->toast('The post’s media can’t be analysed right now.', 'error');
+
+            return;
+        } catch (Throwable $exception) {
+            report($exception);
+            $this->toast('The analysis couldn’t be asked for. Try again.', 'error');
+
+            return;
+        }
+
+        $this->toast('The post’s media is being analysed.', 'info');
+    }
+
     public function askToDelete(): void
     {
         $this->confirmingDelete = ! $this->gone && ! $this->closed;
@@ -441,7 +502,7 @@ final class EditStudioPlan extends Page
 
         // Nothing is left to save, so leaving is not leaving changes behind.
         $this->fillDraft(StudioPlanData::of($plan));
-        $this->saved = self::savedValuesOf(StudioPlanData::of($plan));
+        $this->saved = $this->savedValuesOf(StudioPlanData::of($plan));
 
         session()->flash('rg-admin-toast', ['message' => StudioPlanFormat::title($plan).' deleted', 'tone' => 'success']);
 
@@ -466,7 +527,52 @@ final class EditStudioPlan extends Page
                 'updated' => $plan->updated_at?->format('d M Y, H:i'),
             ],
             'readOnly' => $this->closed || $this->gone,
+            'target' => $plan !== null && $plan->isBoost() ? $this->targetViewData($plan) : null,
             ...$this->editorViewData($plan),
+        ];
+    }
+
+    /**
+     * The post a boost writes comments for, as the editor shows it over its
+     * steps: what it is, whose, when it was published, how many comments it
+     * shows, and how far the analysis of its media has got.
+     *
+     * @return array<string, mixed>
+     */
+    private function targetViewData(StudioPlan $plan): array
+    {
+        $post = $plan->target_post_id !== null ? Post::withTrashed()->with(['user', 'imageAsset'])->find($plan->target_post_id) : null;
+
+        if ($post === null) {
+            return ['gone' => true];
+        }
+
+        $analysis = $plan->imageAnalysis;
+        $media = $plan->analysedImageAssetId();
+        $now = CarbonImmutable::now();
+        $published = $post->published_at ?? $post->created_at;
+
+        return [
+            'gone' => false,
+            'id' => (int) $post->id,
+            'title' => (string) $post->title,
+            'url' => $post->canReceiveComments() ? route('posts.show', $post) : null,
+            'available' => $post->canReceiveComments(),
+            'thumbnail' => app(PostImagePresenter::class)->forModeration()->thumbnailUrl($post),
+            'author' => $post->user !== null ? StudioPlanFormat::author($post->user) : null,
+            'member' => $plan->targetsMemberPost(),
+            'published' => $published !== null ? CarbonImmutable::instance($published)->setTimezone($this->zone())->format('d M Y, H:i') : null,
+            // Every comment the post shows, however many: the thread a generation is written with keeps the latest.
+            'comments' => Comment::query()->where('post_id', $post->id)->where('status', CommentStatus::Visible)->count(),
+            'analysis' => match (true) {
+                $media === null => 'none',
+                ! app(StudioPostWriter::class)->isConfigured() => 'unconfigured',
+                $analysis === null || ! $analysis->isFor($media) => 'missing',
+                $analysis->isUnderway($now) => 'running',
+                $analysis->status === StudioImageAnalysisStatus::Completed => 'complete',
+                default => 'failed',
+            },
+            'attempt' => $analysis !== null && $analysis->isFor($media) ? $analysis->attempt_id : null,
         ];
     }
 
@@ -486,13 +592,18 @@ final class EditStudioPlan extends Page
         $this->refuse($exception, $what, 'the photo');
     }
 
+    protected function refusePart(CannotManageStudioPlanException $exception, string $part): void
+    {
+        $this->refuse($exception, 'saved', $part);
+    }
+
     /**
      * Says why nothing — or the photo — was saved, removed or deleted,
      * keeping the draft as it is until Reload.
      */
     private function refuse(CannotManageStudioPlanException $exception, string $what = 'saved', ?string $subject = null): void
     {
-        if ($exception->isAuthorUnavailable()) {
+        if ($exception->isAuthorUnavailable() && ! $this->boost) {
             $this->step = 'post';
             $this->addError('authorUserId', 'This persona can’t be chosen any more. Choose another one, or no author.');
 
@@ -536,10 +647,18 @@ final class EditStudioPlan extends Page
     /** Draws the plan as it is: what is saved, its version, and the draft with them. */
     private function draw(StudioPlan $plan): void
     {
+        // Drawn afresh: in the zone the administrator's session has now.
+        $this->timeZone = AdminTimeZone::current();
         $this->settle($plan);
         $this->fillDraft(StudioPlanData::of($plan));
         $this->stale = false;
         $this->closed = ! $plan->isDraft();
+    }
+
+    /** A part of the post was saved alone — its language, or its texts: what the draft was drawn from is the plan as it is now, what is typed staying as typed. */
+    protected function savedInPart(StudioPlan $plan): void
+    {
+        $this->settle($plan);
     }
 
     /** Takes what is saved now as what the draft was drawn from, keeping the draft as typed. */
@@ -549,6 +668,6 @@ final class EditStudioPlan extends Page
 
         $this->lockVersion = $plan->lock_version;
         $this->fingerprint = self::fingerprintOf($data);
-        $this->saved = self::savedValuesOf($data);
+        $this->saved = $this->savedValuesOf($data);
     }
 }

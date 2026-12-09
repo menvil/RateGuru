@@ -388,6 +388,62 @@ it('starts with an active persona drawn as the author: no change, Discard back t
     Livewire::test(CreateStudioPlan::class)->assertSet('startAuthorId', null)->assertSet('authorUserId', '');
 });
 
+it('starts with an author drawn from the personas who write the project\'s default language, any active one only when none does', function () {
+    $other = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default'));
+    $elsewhere = collect(range(1, 4))->map(fn () => studioPersonaWithProfile(['languages' => [$other]])->id)->all();
+    $writer = studioPersonaWithProfile(['languages' => [$other, config('locales.default')]]);
+    studioPersonaWithProfile(['languages' => [config('locales.default')]], ['status' => UserStatus::Limited]);
+
+    foreach (range(1, 5) as $ignored) {
+        Livewire::test(CreateStudioPlan::class)->assertSet('startAuthorId', $writer->id)->assertSet('postLanguage', config('locales.default'));
+    }
+
+    $writer->forceFill(['status' => UserStatus::Banned])->save();
+
+    expect($elsewhere)->toContain(Livewire::test(CreateStudioPlan::class)->get('startAuthorId'));
+});
+
+it('picks an author at random among the personas who write the post\'s language, another active one only once none is left', function () {
+    $language = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default'));
+    [$anna, $boris] = collect(['anna_writes', 'boris_writes'])->map(fn (string $username): User => studioPersonaWithProfile(['languages' => [$language]], ['username' => $username]))->all();
+    $elsewhere = collect(range(1, 4))->map(fn () => studioPersonaWithProfile(['languages' => [config('locales.default')]])->id)->all();
+
+    $page = Livewire::test(CreateStudioPlan::class)->set('postLanguage', $language)->call('chooseAuthor', $anna->id);
+
+    foreach (range(1, 4) as $ignored) {
+        $page->call('pickRandomAuthor')->assertHasNoErrors()->assertSet('authorUserId', (string) $boris->id)
+            ->call('pickRandomAuthor')->assertSet('authorUserId', (string) $anna->id);
+    }
+
+    // Anna the only one left who writes it, and the author already: another active persona.
+    $boris->forceFill(['status' => UserStatus::Limited])->save();
+
+    expect($elsewhere)->toContain((int) $page->call('pickRandomAuthor')->assertHasNoErrors()->get('authorUserId'));
+});
+
+it('starts with, and picks at random, an author whose own language the post\'s is before one who writes it besides', function () {
+    [$language, $other] = array_values(array_diff(supportedLocales(), [config('locales.default')]));
+    // Many who write the default language as a second one, one whose own it is.
+    $besides = collect(range(1, 6))->map(fn () => studioPersonaWithProfile(['languages' => [$other, config('locales.default')]])->id)->all();
+    $native = studioPersonaWithProfile(['languages' => [config('locales.default'), $other]]);
+
+    foreach (range(1, 5) as $ignored) {
+        Livewire::test(CreateStudioPlan::class)->assertSet('startAuthorId', $native->id);
+    }
+
+    // The post in another language: its own Persona first, then — it the author already — one who writes it besides.
+    [$ownLanguage, $secondLanguage] = [studioPersonaWithProfile(['languages' => [$language]]), studioPersonaWithProfile(['languages' => [$other, $language]])];
+    $page = Livewire::test(CreateStudioPlan::class)->set('postLanguage', $language)->assertSet('authorUserId', (string) $ownLanguage->id)
+        ->call('chooseAuthor', $native->id);
+
+    foreach (range(1, 3) as $ignored) {
+        $page->call('pickRandomAuthor')->assertSet('authorUserId', (string) $ownLanguage->id)
+            ->call('pickRandomAuthor')->assertSet('authorUserId', (string) $secondLanguage->id);
+    }
+
+    expect($besides)->not->toContain((int) $page->get('authorUserId'));
+});
+
 it('picks another active persona at random as the author, and says when there is none', function () {
     [$anna, $boris] = User::factory()->persona()->count(2)->create()->all();
     $page = Livewire::test(CreateStudioPlan::class)->call('goToStep', 'post')->call('chooseAuthor', $anna->id)
@@ -409,13 +465,13 @@ it('opens the editor a save here makes on the step it was on, generating there w
 
     $page->assertRedirect(EditStudioPlan::getUrl(['record' => $plan->id]));
     expect($plan->title)->toBe('A harbour at dawn')
-        ->and(session(CreateStudioPlan::RESUME))->toBe(['plan' => $plan->id, 'step' => 'discussion', 'postTab' => 'texts', 'generate' => true, 'suggest' => false]);
+        ->and(session(CreateStudioPlan::RESUME))->toBe(['plan' => $plan->id, 'step' => 'discussion', 'postTab' => 'texts', 'generate' => true, 'thread' => false, 'post' => false, 'suggest' => false]);
 
     Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->assertSet('step', 'discussion')
         ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $plan->id);
 
     // Read once: the editor opened again stays on its first step and generates nothing.
     session()->forget(CreateStudioPlan::RESUME);
-    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->assertSet('step', 'image')
+    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->assertSet('step', 'post')
         ->assertNotDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT);
 });

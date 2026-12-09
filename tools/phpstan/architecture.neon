@@ -78,14 +78,14 @@ parameters:
             -
                 class: App\Queries\Personas\PersonasQuery
                 methods: [whereRaw, orWhereRaw]
-                reason: 'Literal search over Persona usernames, names, short descriptions and characters requires an explicit ESCAPE clause and separately bound patterns.'
+                reason: 'Literal search over Persona usernames and names requires an explicit ESCAPE clause and separately bound patterns.'
                 bindings: required
                 behaviorTests: [tests/Feature/Queries/PersonasQueryTest.php]
                 status: approved
             -
                 class: App\Queries\Studio\StudioPlansQuery
                 methods: [whereRaw, orWhereRaw]
-                reason: 'Literal search over publication plan titles and author usernames and names requires an explicit ESCAPE clause and separately bound patterns.'
+                reason: 'Literal search over publication plan titles, the titles of the posts comments plans are for, and author usernames and names requires an explicit ESCAPE clause and separately bound patterns.'
                 bindings: required
                 behaviorTests: [tests/Feature/Queries/StudioPlansQueryTest.php]
                 status: approved
@@ -116,6 +116,20 @@ parameters:
                 reason: 'Literal search over the Action queue by publication title and by the username and names of its Persona requires an explicit ESCAPE clause and separately bound patterns.'
                 bindings: required
                 behaviorTests: [tests/Feature/Queries/StudioActionsQueryTest.php]
+                status: approved
+            -
+                class: App\Queries\Studio\StudioSamplesQuery
+                methods: [whereRaw]
+                reason: 'Literal search over the text of Content Studio''s writing samples requires an explicit ESCAPE clause and a separately bound pattern.'
+                bindings: required
+                behaviorTests: [tests/Feature/Queries/StudioSamplesQueryTest.php]
+                status: approved
+            -
+                class: App\Queries\Studio\StudioSamplesQuery
+                methods: [selectRaw]
+                reason: 'How many samples the library holds in each language: a COUNT aggregate per language, without hydrating the samples.'
+                bindings: literal_only
+                behaviorTests: [tests/Feature/Queries/StudioSamplesQueryTest.php]
                 status: approved
             -
                 class: App\Queries\Media\MediaAuditIssuesQuery
@@ -338,6 +352,12 @@ parameters:
                 method: forPlan
                 uniqueOrder: [id]
                 behaviorTests: [tests/Feature/Queries/StudioActionsQueryTest.php]
+                status: approved
+            -
+                class: App\Queries\Studio\StudioSamplesQuery
+                method: paginate
+                uniqueOrder: [studio_samples.id]
+                behaviorTests: [tests/Feature/Queries/StudioSamplesQueryTest.php]
                 status: approved
             -
                 class: App\Queries\Users\ModerationUsersQuery

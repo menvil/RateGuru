@@ -249,6 +249,18 @@ it('dates each vote from its comment, for every comment or for the one changed i
         ->toBe([[$this->c1, 2100], [$this->c2, 4500], [$this->c2, 6300], [$this->c2, 8100]]);
 });
 
+it('lists the personas who write the post\'s language first to choose as comment voters, anyone else still to be chosen', function () {
+    $language = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default'));
+    $this->plan->forceFill(['language' => $language])->save();
+    $writer = studioPersonaWithProfile(['languages' => [$language]], ['created_at' => now()->subDays(3)]);
+
+    $editor = discussionVotesEditor($this->plan)->set('voterMode', 'manual');
+
+    expect(array_column($editor->viewData('listed'), 'id')[0])->toBe($writer->id);
+
+    $editor->call('toggleVoter', $this->eli->id)->assertSet('voterIds', fn (array $ids): bool => in_array($this->eli->id, $ids, true));
+});
+
 it('keeps the Personas voting when opened again — the draw as this session left it, or one around them — so a vote more is never short of them', function () {
     setCommentVotes(discussionVotesEditor($this->plan), $this->c1, $this->c2);
     $saved = savedCommentVotes($this->plan);
@@ -525,6 +537,21 @@ it('carries what was asked of the votes over to a discussion written anew — th
         ->assertDispatched(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $this->plan->id, previous: $version + 1, current: $version + 2, source: StudioPlanDiscussionVotesEditor::SOURCE);
 
     expect(collect(savedCommentVotes($this->plan))->pluck(2)->countBy()->all())->toEqual([$new['n1'] => 3, $new['n2'] => 1]);
+});
+
+it('takes the discussion\'s save only at the very version it left: a later write by another page is never taken for it', function () {
+    $version = $this->plan->fresh()->lock_version;
+    $discussion = discussionVotesEditor($this->plan);
+    $language = discussionVotesEditor($this->plan);
+    // Gone past by the time the move is heard of.
+    $this->plan->forceFill(['lock_version' => $version + 2])->save();
+
+    $discussion->dispatch(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $this->plan->id, previous: $version, current: $version + 1, source: 'discussion')
+        ->assertSet('conflict', true)->assertSet('lockVersion', $version);
+
+    // A language save the page may have made again before this one is heard of: taken.
+    $language->dispatch(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $this->plan->id, previous: $version, current: $version + 1, source: 'editor', language: true)
+        ->assertSet('conflict', false)->assertSet('lockVersion', $version + 1);
 });
 
 it('takes totals and timing asked before the tree is written, nothing unsaved meanwhile, and saves them over its comments once it is', function () {
@@ -804,12 +831,13 @@ it('goes on to the step asked once the comment votes are saved or discarded, and
     Livewire::test(EditStudioPlan::class, ['record' => $this->plan->id])->call('goToStep', 'discussion')
         ->assertSeeHtml('$wire.step === &#039;discussion&#039; &amp;&amp; $store.rgCommentVotes?.unsaved ? $dispatch(&#039;studio-comment-votes-leave&#039;, { step: &#039;next&#039; }) : (')
         ->assertSeeHtml('$dispatch(&#039;studio-comment-votes-leave&#039;, { step: &#039;previous&#039; }) : (')
-        ->assertSeeHtml('$dispatch(&#039;studio-comment-votes-leave&#039;, { step: &#039;image&#039; }) : (')
-        ->assertSeeHtml(': $wire.goToStep(&#039;image&#039;))')
+        ->assertSeeHtml('$dispatch(&#039;studio-comment-votes-leave&#039;, { step: &#039;post&#039; }) : (')
+        ->assertSeeHtml(': $wire.goToStep(&#039;post&#039;))')
         ->dispatch(StudioPlanDiscussionVotesEditor::STEP_EVENT, step: 'next')->assertSet('step', 'publication')
         ->call('goToStep', 'discussion')->dispatch(StudioPlanDiscussionVotesEditor::STEP_EVENT, step: 'previous')->assertSet('step', 'post')->assertSet('postTab', 'votes')
-        ->dispatch(StudioPlanDiscussionVotesEditor::STEP_EVENT, step: 'image')->assertSet('step', 'image')
-        ->dispatch(StudioPlanDiscussionVotesEditor::STEP_EVENT, step: 'nowhere')->assertSet('step', 'image');
+        ->dispatch(StudioPlanDiscussionVotesEditor::STEP_EVENT, step: 'publication')->assertSet('step', 'publication')
+        ->dispatch(StudioPlanDiscussionVotesEditor::STEP_EVENT, step: 'image')->assertSet('step', 'publication')
+        ->dispatch(StudioPlanDiscussionVotesEditor::STEP_EVENT, step: 'nowhere')->assertSet('step', 'publication');
 });
 
 it('casts nothing: no vote, action, job or notification', function () {

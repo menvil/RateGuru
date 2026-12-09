@@ -25,6 +25,11 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
  * over the username, the name and the email address, or for an IP address
  * (or its hash) the accounts that signed up or last visited from it. Newest
  * accounts first.
+ *
+ * Members only: a Persona is an account the site runs, not a member, so
+ * none is listed or counted here — not in a tab's count, the restricted, the
+ * suspicious nor a page. Personas have their own list (PersonasQuery), and
+ * one is still moderated in the person's editor, which opens on any account.
  */
 final class ModerationUsersQuery implements RawSqlPersistenceBoundary, StablePaginationBoundary
 {
@@ -73,7 +78,7 @@ final class ModerationUsersQuery implements RawSqlPersistenceBoundary, StablePag
         $counts = [];
 
         foreach (self::TABS as $tab) {
-            $counts[$tab] = $this->onTab(User::query(), $tab)->count();
+            $counts[$tab] = $this->onTab($this->members(), $tab)->count();
         }
 
         return $counts;
@@ -82,7 +87,7 @@ final class ModerationUsersQuery implements RawSqlPersistenceBoundary, StablePag
     /** People under a living sanction: limited, banned or shadowbanned. */
     public function restricted(): int
     {
-        return User::query()->whereIn('status', [UserStatus::Limited, UserStatus::Banned, UserStatus::Shadowbanned])->count();
+        return $this->members()->whereIn('users.status', [UserStatus::Limited, UserStatus::Banned, UserStatus::Shadowbanned])->count();
     }
 
     /** The people the Suspicious filter lists, as the dashboard card counts them. */
@@ -122,10 +127,20 @@ final class ModerationUsersQuery implements RawSqlPersistenceBoundary, StablePag
                     ->whereIn('reports.target_id', Comment::query()->withoutGlobalScope(SoftDeletingScope::class)->select('comments.id')->whereColumn('comments.user_id', 'users.id'))));
     }
 
+    /**
+     * Every account but the Personas.
+     *
+     * @return Builder<User>
+     */
+    private function members(): Builder
+    {
+        return User::query()->where('users.role', '!=', UserRole::Persona);
+    }
+
     /** @return Builder<User> */
     private function narrowed(string $tab, string $search, ?UserRole $role, bool $suspicious): Builder
     {
-        $query = $this->onTab(User::query(), $tab);
+        $query = $this->onTab($this->members(), $tab);
         $search = trim($search);
 
         if ($role !== null) {

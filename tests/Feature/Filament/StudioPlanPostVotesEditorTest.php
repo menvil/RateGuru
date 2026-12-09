@@ -469,6 +469,36 @@ it('leaves out at once the author picked on the page and not saved yet, saying s
         ->call('followAuthor', (string) $this->author->id)->assertSet('authorToBe', null)->assertSee('Author Ada');
 });
 
+it('lists the personas who write the post\'s language first to choose as voters, anyone else still to be chosen', function () {
+    $language = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default'));
+    $this->plan->forceFill(['language' => $language])->save();
+    $writer = studioPersonaWithProfile(['languages' => [$language]], ['created_at' => now()->subDays(3)]);
+
+    $editor = postVotesEditor($this->plan)->set('voterMode', 'manual');
+
+    expect(array_column($editor->viewData('listed'), 'id')[0])->toBe($writer->id);
+
+    $editor->call('toggleVoter', $this->carl->id)->assertSet('voterIds', fn (array $ids): bool => in_array($this->carl->id, $ids, true));
+});
+
+it('gives an author\'s place among the voters chosen to a persona who writes the post\'s language, while one is left', function () {
+    $language = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default'));
+    $this->plan->forceFill(['language' => $language])->save();
+    $writer = studioPersonaWithProfile(['languages' => [$language]]);
+    $editor = postVotesEditor($this->plan)->set('voterMode', 'manual')
+        ->call('toggleVoter', $this->anna->id)->call('toggleVoter', $this->boris->id)
+        ->set('postOn', true)->set('up', 2)->assertHasNoErrors();
+
+    $editor->call('followAuthor', (string) $this->anna->id)->assertHasNoErrors()
+        ->assertSet('voterIds', [$this->boris->id, $writer->id]);
+
+    expect(array_column(savedPostVotes($this->plan), 0))->toEqualCanonicalizing([$this->boris->id, $writer->id]);
+
+    // The writer the author to be now, and none left who writes it: another active persona.
+    $editor->call('followAuthor', (string) $writer->id)->assertHasNoErrors()
+        ->assertSet('voterIds', fn (array $ids): bool => count($ids) === 2 && $ids[0] === $this->boris->id && in_array($ids[1], [$this->anna->id, $this->carl->id, $this->dana->id], true));
+});
+
 it('asks before the step is left with a change not saved: discarded and on, or kept to fix; nothing unsaved goes on at once', function () {
     $editor = postVotesEditor($this->plan)->set('voterCount', 3)->set('postOn', true)->set('up', 2)->assertHasNoErrors();
 
@@ -477,13 +507,13 @@ it('asks before the step is left with a change not saved: discarded and on, or k
 
     // Five up votes need five voters: there are four to draw.
     $editor->set('up', 5)->assertHasErrors(['post'])->assertSet('unsaved', true)
-        ->dispatch(StudioPlanPostVotesEditor::LEAVE_EVENT, step: 'image')
-        ->assertNotDispatched(StudioPlanDiscussionVotesEditor::STEP_EVENT)->assertSet('leaving', 'image')
+        ->dispatch(StudioPlanPostVotesEditor::LEAVE_EVENT, step: 'publication')
+        ->assertNotDispatched(StudioPlanDiscussionVotesEditor::STEP_EVENT)->assertSet('leaving', 'publication')
         ->assertSee('Leave the post votes as saved?')->assertHasErrors(['post'])
         ->call('stay')->assertSet('leaving', null)->assertSet('up', 5);
 
-    $editor->dispatch(StudioPlanPostVotesEditor::LEAVE_EVENT, step: 'image')->call('discardAndLeave')
-        ->assertDispatched(StudioPlanDiscussionVotesEditor::STEP_EVENT, step: 'image')
+    $editor->dispatch(StudioPlanPostVotesEditor::LEAVE_EVENT, step: 'publication')->call('discardAndLeave')
+        ->assertDispatched(StudioPlanDiscussionVotesEditor::STEP_EVENT, step: 'publication')
         ->assertSet('leaving', null)->assertSet('up', 2)->assertSet('unsaved', false);
 
     $editor->dispatch(StudioPlanPostVotesEditor::LEAVE_EVENT, step: 'nowhere')->assertSet('leaving', null);

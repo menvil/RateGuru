@@ -17,12 +17,14 @@
     <div class="rg-admin-table__cell rg-admin-table__cell--padded" role="cell">
         <div class="rg-admin-table__stack">
             <a href="{{ $row['editUrl'] }}" @class(['rg-admin-table__name', 'rg-admin-table__name--link', 'rg-admin-table__ellipsis', 'rg-admin-studio-plans__untitled' => $row['untitled']])>{{ $row['title'] }}</a>
-            <span class="rg-admin-table__meta rg-admin-table__meta--small rg-admin-mono">#{{ $row['id'] }}</span>
+            <span class="rg-admin-table__meta rg-admin-table__meta--small rg-admin-mono">#{{ $row['id'] }}@if ($row['boost']) · Comments for a published post @endif</span>
         </div>
     </div>
 
     <div class="rg-admin-table__cell rg-admin-table__cell--padded" role="cell">
-        @if ($author === null)
+        @if ($row['boost'])
+            <span class="rg-admin-table__none">Personas of the thread</span>
+        @elseif ($author === null)
             <span class="rg-admin-table__none">No author selected</span>
         @else
             <div class="rg-admin-table__person">

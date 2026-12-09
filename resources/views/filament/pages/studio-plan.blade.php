@@ -1,12 +1,11 @@
 @php
     /*
      * One publication's editor (CreateStudioPlan, EditStudioPlan). The header
-     * band with what the plan is, and its four steps — Image, Post,
-     * Discussion, Publication — which only change what is on screen; the
-     * Post step has two tabs, Titles & texts and Votes. Under it the step on
-     * screen, and the footer kept at the foot of the window:
-     * Back, where the editor is, and Continue, held back only while a photo
-     * is on its way.
+     * band with what the plan is, and its three steps — Post, Discussion,
+     * Publication — which only change what is on screen; the Post step has
+     * two tabs, Media & texts and Votes. Under it the step on screen, and the
+     * footer kept at the foot of the window: Back, where the editor is, and
+     * Continue, held back only while a photo is on its way.
      *
      * The browser counts what is unsaved from the draft against `saved`
      * (filament.pages.editor.script) and asks before a page with unsaved
@@ -21,6 +20,7 @@
     $draft = '{
         title: $wire.postTitle,
         description: $wire.postDescription,
+        language: $wire.postLanguage,
         sourceUrl: $wire.sourceUrl,
         authorUserId: $wire.authorUserId,
         categoryId: $wire.categoryId,
@@ -37,22 +37,24 @@
     $title = $creating ? 'New publication' : ($plan['title'] ?? 'Publication');
     $stepKeys = array_column($steps, 'key');
     // Leaving the Discussion step with comment votes not saved asks first (StudioPlanDiscussionVotesEditor).
-    // Leaving the Post step with a post votes change not saved asks first too (StudioPlanPostVotesEditor): Continue from its texts and Back from its votes stay on the step.
+    // Leaving the Post step with a post votes change not saved asks first too (StudioPlanPostVotesEditor): Continue from its texts and Back from its votes stay on the step, and Back goes nowhere from its first tab.
     $leavesPost = fn (string $to): string => match ($to) {
         'next' => "\$wire.postTab === 'votes'",
-        'previous' => "\$wire.postTab === 'texts'",
-        'post' => 'false',
+        'previous', 'post' => 'false',
         default => 'true',
     };
     $leave = fn (string $to, string $go): string => ($to !== 'discussion' ? "\$wire.step === 'discussion' && \$store.rgCommentVotes?.unsaved ? \$dispatch('".\App\Livewire\Admin\StudioPlanDiscussionVotesEditor::LEAVE_EVENT."', { step: '{$to}' }) : " : '')
         ."(\$wire.step === 'post' && \$store.rgPostVotes?.unsaved && ({$leavesPost($to)}) ? \$dispatch('".\App\Livewire\Admin\StudioPlanPostVotesEditor::LEAVE_EVENT."', { step: '{$to}' }) : \$wire.{$go})";
-    $first = $step === $stepKeys[0];
+    // The first place is the Post step's first tab: Back from its Votes goes to it.
+    $first = $step === $stepKeys[0] && $postTab === 'texts';
     $last = $step === end($stepKeys);
 @endphp
 
 <div
     class="rg-admin rg-admin-screen rg-admin-studio"
     x-data
+    {{-- Dates are shown and typed in the administrator's own time zone, as the browser says it (AdminTimeZone). --}}
+    x-init="(() => { let zone = ''; try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || '' } catch (e) {} if (zone && zone !== @js($timezone)) $wire.useZone(zone) })()"
     x-effect="$store.adminEditor.changes = rgAdminEditorChanges({{ $draft }}, $wire.saved); $store.adminEditor.authorUserId = String($wire.authorUserId ?? ''); $store.adminEditor.blocked = {{ $blocked }}; $store.adminEditor.saveLabel = {{ $saveLabel }}"
     x-on:beforeunload.window="if (rgAdminEditorChanges({{ $draft }}, $wire.saved) > 0) { $event.preventDefault(); $event.returnValue = '' }"
 >
@@ -69,6 +71,9 @@
             <p class="rg-admin-page-header__description rg-admin-studio__meta">
                 @if ($creating || $plan === null)
                     <span>Choose a photo, write the post and choose when it is to be published. Saving the draft publishes nothing.</span>
+                @elseif (($target ?? null) !== null)
+                    <span class="rg-admin-mono">#{{ $plan['id'] }}</span>
+                    <span>· Comments by personas for a published post. Saving the draft publishes nothing.</span>
                 @else
                     <span class="rg-admin-mono">#{{ $plan['id'] }}</span>
                     @if ($plan['created'] !== null)
@@ -123,24 +128,32 @@
             </x-admin.ui.inline-notice>
         @endif
 
+        {{-- Comments for a published post: the post they are for, over every step. --}}
+        @if (($target ?? null) !== null)
+            @include('filament.pages.studio-plan.target')
+        @endif
+
         <fieldset class="rg-admin-studio__step-body" @disabled($readOnly) aria-labelledby="rg-admin-studio-step-title">
-            <h2 id="rg-admin-studio-step-title" class="rg-admin-sr-only">Step {{ $stepNumber }} of 4: {{ $stepLabel }}</h2>
+            <h2 id="rg-admin-studio-step-title" class="rg-admin-sr-only">Step {{ $stepNumber }} of {{ $stepCount }}: {{ $stepLabel }}</h2>
             @if ($step === 'post')
                 <x-admin.ui.tabs label="Post" :active="$postTab" class="rg-admin-studio__post-tabs" :items="[
-                    ['id' => 'texts', 'label' => 'Titles & texts', 'attributes' => ['wire:click' => 'showPostTab(\'texts\')']],
+                    ['id' => 'texts', 'label' => 'Media & texts', 'attributes' => ['wire:click' => 'showPostTab(\'texts\')']],
                     ['id' => 'votes', 'label' => 'Votes', 'attributes' => ['wire:click' => 'showPostTab(\'votes\')']],
                 ]" />
-                {{-- Kept while the votes are on screen, so nothing of the texts' own cards is drawn again. --}}
-                <div class="rg-admin-studio__post-texts" @if ($postTab !== 'texts') hidden @endif>
+            @endif
+            {{--
+                Always drawn, hidden but on the Post step's Media & texts tab: a photo on its way up, and
+                Generate post with the thread it waits for, live as long as the page.
+            --}}
+            @if (($target ?? null) === null)
+                <div class="rg-admin-studio__post-texts" @if ($step !== 'post' || $postTab !== 'texts') hidden @endif>
                     @include('filament.pages.studio-plan.post')
                 </div>
-            @elseif ($step === 'image')
-                @include('filament.pages.studio-plan.image')
+                {{-- Always drawn, hidden but on the Post step's Votes tab: its settings and its draw live as long as the page. --}}
+                <div class="rg-admin-studio__votes-step" @if ($step !== 'post' || $postTab !== 'votes') hidden @endif>
+                    @include('filament.pages.studio-plan.votes')
+                </div>
             @endif
-            {{-- Always drawn, hidden but on the Post step's Votes tab: its settings and its draw live as long as the page. --}}
-            <div class="rg-admin-studio__votes-step" @if ($step !== 'post' || $postTab !== 'votes') hidden @endif>
-                @include('filament.pages.studio-plan.votes')
-            </div>
             {{-- Always drawn, hidden on the other steps: its settings, and a generation it waits for, live as long as the page. --}}
             <div class="rg-admin-studio__discussion-step" @if ($step !== 'discussion') hidden @endif>
                 @include('filament.pages.studio-plan.discussion')
@@ -164,9 +177,9 @@
         x-on:rg-studio-photo-phase.window="busy = ($event.detail?.phase ?? '') !== ''"
     >
         <x-admin.ui.button icon="arrow-left" :disabled="$first" x-on:click="{{ $leave('previous', 'previousStep()') }}">Back</x-admin.ui.button>
-        <span class="rg-admin-studio__position">Step {{ $stepNumber }} of 4 · {{ $stepLabel }}</span>
+        <span class="rg-admin-studio__position">Step {{ $stepNumber }} of {{ $stepCount }} · {{ $stepLabel }}</span>
         <span class="rg-admin-studio__reason">
-            <span x-show="busy" x-cloak role="status">Wait for the photo to finish uploading.</span>
+            <span x-show="busy" x-cloak role="status">Wait for the photo or video to finish uploading.</span>
             @if ($last && ! $readOnly)
                 @if ($creating || $planId === 0)
                     <span role="status">Save the draft before approving it.</span>
@@ -194,6 +207,22 @@
 
     @if (! $creating && $confirmingDelete && $plan !== null)
         @include('filament.pages.studio-plans.confirmation', ['plan' => ['id' => $plan['id'], 'title' => $plan['title']]])
+    @endif
+
+    @if ($confirmingThread)
+        <x-admin.ui.confirm-dialog title="Write the thread again?" tone="warning" icon="refresh-cw" id="rg-admin-studio-thread-replace" x-on:dismiss="$wire.closeThreadConfirmation()">
+            A new thread is written for the post as it is saved — your changes are saved first — and replaces every comment: its text, persona and timing.
+            <x-slot:details>
+                <ul class="rg-admin-dialog-facts">
+                    <li class="rg-admin-dialog-facts__item"><x-admin.ui.icon name="message-square" :size="16" />{{ $thread['comments'] }} current {{ $thread['comments'] === 1 ? 'comment is' : 'comments are' }} replaced</li>
+                    <li class="rg-admin-dialog-facts__item"><x-admin.ui.icon name="sparkles" :size="16" />One request to OpenAI, a paid request</li>
+                </ul>
+            </x-slot:details>
+            <x-slot:actions>
+                <x-admin.ui.button x-on:click="dismiss()">Cancel</x-admin.ui.button>
+                <x-admin.ui.button variant="primary" icon="refresh-cw" x-on:click="hide(); $wire.confirmThread()">Write the thread again</x-admin.ui.button>
+            </x-slot:actions>
+        </x-admin.ui.confirm-dialog>
     @endif
 
     @if (! $creating && ($confirmingApproval ?? false) && $plan !== null && $publication['summary'] !== null)

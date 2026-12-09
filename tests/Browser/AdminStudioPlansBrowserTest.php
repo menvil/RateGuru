@@ -64,10 +64,10 @@ it('draws every step of the editor at every width without scrolling the page sid
 
     $steps = [];
 
-    foreach (['Image', 'Post', 'Discussion', 'Publication'] as $index => $label) {
+    foreach (['Post', 'Discussion', 'Publication'] as $index => $label) {
         $page->script("[...document.querySelectorAll('.rg-admin-studio__step')][{$index}].click()");
         // The Post step opens on its first tab.
-        waitForScript($page, "document.querySelector('.rg-admin-studio__position')?.textContent.trim()", 'Step '.($index + 1).' of 4 · '.$label.($label === 'Post' ? ' · Titles & texts' : ''));
+        waitForScript($page, "document.querySelector('.rg-admin-studio__position')?.textContent.trim()", 'Step '.($index + 1).' of 3 · '.$label.($label === 'Post' ? ' · Media & texts' : ''));
 
         $steps[$label] = $page->script(<<<'JS'
             (() => ({
@@ -86,7 +86,6 @@ it('draws every step of the editor at every width without scrolling the page sid
     }
 
     expect($steps)->toBe([
-        'Image' => ['current' => 'Image', 'fieldsFit' => true, 'overflow' => false, 'saveReachable' => true],
         'Post' => ['current' => 'Post', 'fieldsFit' => true, 'overflow' => false, 'saveReachable' => true],
         'Discussion' => ['current' => 'Discussion', 'fieldsFit' => true, 'overflow' => false, 'saveReachable' => true],
         'Publication' => ['current' => 'Publication', 'fieldsFit' => true, 'overflow' => false, 'saveReachable' => true],
@@ -113,21 +112,20 @@ it('creates a draft from the top bar without anything typed, with the author the
     expect($plan->title)->toBeNull()->and($plan->author_user_id)->toBe($this->persona->id);
 });
 
-it('keeps what was typed across the four steps, counts it, puts it back on Discard, and saves it from the top bar', function () {
+it('keeps what was typed across the three steps, counts it, puts it back on Discard, and saves it from the top bar', function () {
     $page = visitAdminEditor("/admin/studio-plans/{$this->plan->id}/edit");
 
     expect(adminEditorTopBar($page))->toBe(['unsaved' => false, 'discard' => false, 'save' => false]);
 
-    $page->click('.rg-admin-studio__footer .rg-admin-button--primary');
-    waitForScript($page, "document.querySelector('.rg-admin-studio__position').textContent.trim()", 'Step 2 of 4 · Post · Titles & texts');
+    waitForScript($page, "document.querySelector('.rg-admin-studio__position').textContent.trim()", 'Step 1 of 3 · Post · Media & texts');
 
     $page->script("(() => { const field = document.getElementById('rg-admin-studio-title'); field.value = 'Harbour, renamed'; field.dispatchEvent(new Event('input', { bubbles: true })) })()");
     waitForScript($page, "document.querySelector('.rg-admin-topbar__unsaved').textContent.trim()", '1 unsaved change');
 
     // Around every step and back: the typed title stays, and moving is no change.
-    foreach ([3, 4, 1, 2] as $step) {
+    foreach ([2, 3, 1] as $step) {
         $page->script('[...document.querySelectorAll(".rg-admin-studio__step")]['.($step - 1).'].click()');
-        waitForScript($page, "document.querySelector('.rg-admin-studio__position').textContent.trim().startsWith('Step {$step} of 4')");
+        waitForScript($page, "document.querySelector('.rg-admin-studio__position').textContent.trim().startsWith('Step {$step} of 3')");
     }
 
     waitForScript($page, "document.getElementById('rg-admin-studio-title').value", 'Harbour, renamed');
@@ -149,8 +147,8 @@ it('keeps what was typed across the four steps, counts it, puts it back on Disca
 it('takes the publication date from the calendar on Apply alone, whole in the window at every width, and saves it', function (int $width) {
     $page = visitAdminEditor("/admin/studio-plans/{$this->plan->id}/edit", $width);
 
-    $page->script("[...document.querySelectorAll('.rg-admin-studio__step')][3].click()");
-    waitForScript($page, "document.querySelector('.rg-admin-studio__position')?.textContent.trim()", 'Step 4 of 4 · Publication');
+    $page->script("[...document.querySelectorAll('.rg-admin-studio__step')][2].click()");
+    waitForScript($page, "document.querySelector('.rg-admin-studio__position')?.textContent.trim()", 'Step 3 of 3 · Publication');
     waitForScript($page, "document.querySelector('#rg-admin-studio-publish-at .rg-admin-date-time__value')?.textContent.trim()", 'Mon 06 May 2019 · 07:08');
 
     // It opens on the chosen day, whole between the top bar and the footer, the page no wider.
@@ -203,7 +201,7 @@ it('takes the publication date from the calendar on Apply alone, whole in the wi
 it('steps the publication time as a clock would, into the next hour or day', function () {
     $page = visitAdminEditor("/admin/studio-plans/{$this->plan->id}/edit");
 
-    $page->script("[...document.querySelectorAll('.rg-admin-studio__step')][3].click()");
+    $page->script("[...document.querySelectorAll('.rg-admin-studio__step')][2].click()");
     waitForScript($page, "document.querySelector('#rg-admin-studio-publish-at .rg-admin-date-time__value')?.textContent.trim()", 'Mon 06 May 2019 · 07:08');
     $page->click('#rg-admin-studio-publish-at');
 
@@ -228,7 +226,7 @@ it('steps a time with seconds onto the minute, as setting it does', function () 
     $this->plan->forceFill(['publish_at' => '2019-05-06 07:08:30'])->save();
     $page = visitAdminEditor("/admin/studio-plans/{$this->plan->id}/edit");
 
-    $page->script("[...document.querySelectorAll('.rg-admin-studio__step')][3].click()");
+    $page->script("[...document.querySelectorAll('.rg-admin-studio__step')][2].click()");
     waitForScript($page, "!! document.querySelector('#rg-admin-studio-publish-at')");
     $page->click('#rg-admin-studio-publish-at');
 
@@ -287,22 +285,22 @@ it('keeps the footer at the foot of the window, and holds Continue back while a 
     // On the first step there is nowhere to go back to.
     expect($footer())->toBe(['atFoot' => true, 'back' => false, 'next' => true, 'reason' => false]);
 
-    // What the Image step announces while a file is uploaded.
+    // What the Post step's media announces while a file is uploaded.
     $page->script("window.dispatchEvent(new CustomEvent('rg-studio-photo-phase', { detail: { phase: 'uploading' } }))");
     waitForScript($page, "document.querySelector('.rg-admin-studio__footer .rg-admin-button--primary').disabled && document.querySelector('.rg-admin-studio__reason [role=\"status\"]').offsetParent !== null");
 
-    waitForScript($page, "[...document.querySelectorAll('.rg-admin-studio__analysis .rg-admin-notice')].some((notice) => notice.offsetParent !== null)");
+    // The analysis, folded under the media, says so on its one line.
+    waitForScript($page, studioAnalysisLine(), 'Uploading photo…');
 
-    expect($footer())->toBe(['atFoot' => true, 'back' => false, 'next' => false, 'reason' => true])
-        ->and($page->script("[...document.querySelectorAll('.rg-admin-studio__analysis .rg-admin-notice')].filter((notice) => notice.offsetParent !== null).map((notice) => notice.textContent.trim())"))->toBe(['Uploading photo…']);
+    expect($footer())->toBe(['atFoot' => true, 'back' => false, 'next' => false, 'reason' => true]);
 
     $page->script("window.dispatchEvent(new CustomEvent('rg-studio-photo-phase', { detail: { phase: '' } }))");
     waitForScript($page, "! document.querySelector('.rg-admin-studio__footer .rg-admin-button--primary').disabled && document.querySelector('.rg-admin-studio__reason [role=\"status\"]').offsetParent === null");
 
     $page->click('.rg-admin-studio__footer .rg-admin-button--primary');
-    waitForScript($page, "document.querySelector('.rg-admin-studio__position').textContent.trim()", 'Step 2 of 4 · Post · Titles & texts');
+    waitForScript($page, "document.querySelector('.rg-admin-studio__position').textContent.trim()", 'Step 1 of 3 · Post · Votes');
 
-    // Scrolled to the end of the longer Post step, it is still at the foot.
+    // Scrolled to the end of the step, it is still at the foot, and Back goes to the media and texts.
     $page->script('window.scrollTo(0, document.body.scrollHeight)');
 
     expect($footer())->toBe(['atFoot' => true, 'back' => true, 'next' => true, 'reason' => false]);
@@ -311,8 +309,7 @@ it('keeps the footer at the foot of the window, and holds Continue back while a 
 it('opens a menu over its trigger when the footer leaves too little room under it, always whole between the top bar and the footer', function () {
     $this->seed(DefaultRatingConfigurationSeeder::class);
     $page = visitAdminEditor("/admin/studio-plans/{$this->plan->id}/edit", 1280, 640);
-    $page->click('.rg-admin-studio__footer .rg-admin-button--primary');
-    waitForScript($page, "document.querySelector('.rg-admin-studio__position').textContent.trim()", 'Step 2 of 4 · Post · Titles & texts');
+    waitForScript($page, "document.querySelector('.rg-admin-studio__position').textContent.trim()", 'Step 1 of 3 · Post · Media & texts');
 
     // Scrolls the trigger near the top bar or near the footer, opens its menu, and says where the menu went.
     $open = fn (string $menu, string $near): array => $page->script(<<<JS

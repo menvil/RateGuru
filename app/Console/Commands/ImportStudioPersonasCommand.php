@@ -11,8 +11,10 @@ use App\Support\Personas\PersonaImportReport;
 use Illuminate\Console\Command;
 
 /**
- * Creates the Personas a JSON file describes — a project's set, kept in the
- * repository (docs/architecture/studio-personas.md, "Importing") — as
+ * Creates the Personas a JSON file describes — one language of a project's
+ * set, kept in the repository one file per language
+ * (docs/architecture/studio-personas.md, "Importing"; a whole set is
+ * imported file by file) — as
  * the administrator named, through ImportPersonasAction: each by the action
  * the persona editor uses, and none that is here already.
  *

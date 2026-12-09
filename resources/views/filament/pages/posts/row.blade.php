@@ -129,6 +129,9 @@
                 @if ($row['author']['url'] ?? null)
                     <x-admin.ui.menu-item icon="user" :href="$row['author']['url']">View author</x-admin.ui.menu-item>
                 @endif
+                @if ($row['comments'])
+                    <x-admin.ui.menu-item icon="message-square" wire:click="generateComments({{ $row['id'] }})">Generate comments</x-admin.ui.menu-item>
+                @endif
 
                 @if ($row['finalize'] === 'available')
                     <div class="rg-admin-menu__separator" role="separator"></div>

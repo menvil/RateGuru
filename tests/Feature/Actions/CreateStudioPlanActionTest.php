@@ -185,7 +185,7 @@ it('has room for nothing the server sets', function () {
         (new ReflectionMethod(StudioPlanData::class, '__construct'))->getParameters(),
     );
 
-    expect($fields)->toBe(['authorUserId', 'title', 'description', 'sourceUrl', 'categoryId', 'tagIds', 'authorAnswerOptionIds', 'publicationMode', 'publishAt']);
+    expect($fields)->toBe(['authorUserId', 'title', 'description', 'sourceUrl', 'categoryId', 'tagIds', 'authorAnswerOptionIds', 'publicationMode', 'publishAt', 'language']);
 });
 
 it('holds whatever a draft has to the bounds of the post it becomes', function (Closure $data, string $field) {

@@ -12,6 +12,7 @@ use App\Enums\StudioActionType;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
 use App\Filament\Resources\StudioPlans\Pages\EditStudioPlan;
 use App\Filament\Resources\StudioPlans\StudioPlanFormat;
+use App\Models\PersonaProfile;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
 use App\Models\StudioPlan;
@@ -23,7 +24,6 @@ use App\Support\Studio\StudioVoteValidationRules;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -33,8 +33,10 @@ use Livewire\Component;
 /**
  * The Votes tab of the editor's Post step (docs/architecture/studio-plans.md,
  * "The Post votes editor"), laid out as the prototype's StudioPostVotes: the
- * post's voters on the left — drawn at random from the active Personas or
- * chosen one by one, never the post's author — and on the right how many
+ * post's voters on the left — drawn at random from the active Personas in
+ * the post language's tiers (its own Personas, then those that write it
+ * besides, then the others), or chosen one by one, never
+ * the post's author — and on the right how many
  * vote the post up and down, how many answer each rating question with which
  * option, and when, with the voters and the timeline those make.
  *
@@ -740,7 +742,7 @@ final class StudioPlanPostVotesEditor extends Component
      */
     #[On(StudioPlanDiscussionEditor::VERSION_EVENT)]
     #[Renderless]
-    public function followVersion(mixed $planId, mixed $previous, mixed $current, mixed $source = null): void
+    public function followVersion(mixed $planId, mixed $previous, mixed $current, mixed $source = null, mixed $writes = 1, mixed $language = false): void
     {
         if ($source === self::SOURCE || ! is_numeric($planId) || (int) $planId !== $this->planId || ! is_numeric($previous) || ! is_numeric($current)) {
             return;
@@ -752,7 +754,7 @@ final class StudioPlanPostVotesEditor extends Component
             return;
         }
 
-        if ($previous === $this->lockVersion && $current === $previous + 1 && $this->holdsSavedAt($current)) {
+        if ($previous === $this->lockVersion && StudioPlanDiscussionEditor::isOneMove($previous, $current, $writes) && $this->holdsSavedAt($current, $language === true)) {
             $author = $this->authorId;
             $this->take($current);
             $this->drawnAgainIf($source === 'editor' || $this->authorId !== $author);
@@ -824,7 +826,7 @@ final class StudioPlanPostVotesEditor extends Component
             'unsaved' => $this->unsaved,
             'listed' => $this->voterMode === 'manual' ? $this->personaList()->map(fn (User $persona): array => [
                 ...(StudioPlanFormat::author($persona) ?? []),
-                'short' => Str::limit((string) ($persona->personaProfile->short_description ?? ''), 90),
+                'short' => PersonaProfile::summaryOf($persona->personaProfile),
                 'on' => in_array((int) $persona->id, $this->voterIds, true),
                 'author' => in_array((int) $persona->id, $this->authors(), true),
             ])->values()->all() : [],
@@ -921,9 +923,11 @@ final class StudioPlanPostVotesEditor extends Component
     /**
      * Leaves the post's author, saved or to be, out of its voters — it never
      * votes on its own post: chosen, its place goes to another active
-     * Persona, drawn; drawn at random, more voters asked for than are left
-     * take all there are. Whether an author was a voter, so the votes must be
-     * made again.
+     * Persona, drawn in the post language's tiers — one whose own language
+     * it is while any is left, then one that writes it besides; drawn at
+     * random, more voters asked for than are left take all
+     * there are. Whether an author was a voter, so the votes must be made
+     * again.
      *
      * @param  list<array<string, mixed>>  $saved  the post votes as saved
      */
@@ -936,10 +940,17 @@ final class StudioPlanPostVotesEditor extends Component
         $this->voterCount = min($this->voterCount, $this->cap());
         $voting = false;
 
+        $seed = $this->seed ?? $this->planId;
+        // The same spare for the same draw, from the post language's own Personas first, then from those that write it besides.
+        $order = function (array $ids) use ($seed): array {
+            usort($ids, fn (int $a, int $b): int => strcmp(hash('xxh3', $seed.'|spare|'.$a), hash('xxh3', $seed.'|spare|'.$b)) ?: $a <=> $b);
+
+            return $ids;
+        };
+
         foreach ($this->authors() as $author) {
             if (in_array($author, $this->voterIds, true)) {
-                $spare = array_values(array_diff(app(PersonasQuery::class)->activeIds(), $this->voterIds, $this->authors()));
-                usort($spare, fn (int $a, int $b): int => hash('xxh3', ($this->seed ?? $this->planId).'|spare|'.$a) <=> hash('xxh3', ($this->seed ?? $this->planId).'|spare|'.$b));
+                $spare = array_values(array_diff(app(PersonasQuery::class)->activeIdsWritingFirst($this->planLanguage(), $order), $this->voterIds, $this->authors()));
                 $this->voterIds = [...array_values(array_diff($this->voterIds, [$author])), ...array_slice($spare, 0, 1)];
                 $voting = true;
             }
@@ -950,12 +961,20 @@ final class StudioPlanPostVotesEditor extends Component
         return $voting;
     }
 
-    /** Whether the plan is at this version now, its post votes as this page last read or wrote them. */
-    private function holdsSavedAt(int $version): bool
+    /**
+     * Whether the plan is at this version now, its post votes as this page
+     * last read or wrote them — or, for a language save (`$ahead`), past it:
+     * the page may save its language again before this move is heard of, a
+     * later write said on its own or found as a conflict when this page
+     * writes.
+     */
+    private function holdsSavedAt(int $version, bool $ahead = false): bool
     {
         $plan = StudioPlan::query()->find($this->planId);
 
-        return $plan !== null && $plan->lock_version === $version && hash_equals($this->votesFingerprint, self::fingerprintOf(self::postVotesOf($plan)));
+        return $plan !== null
+            && ($plan->lock_version === $version || ($ahead && $plan->lock_version > $version))
+            && hash_equals($this->votesFingerprint, self::fingerprintOf(self::postVotesOf($plan)));
     }
 
     /** A setting changed: the votes are saved as the request leaves them (render()). */
@@ -1278,10 +1297,18 @@ final class StudioPlanPostVotesEditor extends Component
         return array_values(array_unique(array_filter([$this->authorId, $this->authorToBe], fn (?int $id): bool => $id !== null)));
     }
 
-    /** @return Collection<int, User> the active Personas listed to choose, matching the search */
+    /** The post's language as the plan has it saved: whose writers vote on it first (BuildStudioPostVotesData). */
+    private function planLanguage(): ?string
+    {
+        $language = $this->planId !== 0 ? StudioPlan::query()->whereKey($this->planId)->value('language') : null;
+
+        return is_string($language) ? $language : null;
+    }
+
+    /** @return Collection<int, User> the active Personas listed to choose, matching the search, in the post language's tiers */
     private function personaList(): Collection
     {
-        return app(PersonasQuery::class)->activeChoices(mb_substr(trim($this->voterSearch), 0, 100), self::PERSONA_LIST)->load('personaProfile');
+        return app(PersonasQuery::class)->activeChoices(mb_substr(trim($this->voterSearch), 0, 100), self::PERSONA_LIST, $this->planLanguage());
     }
 
     /**

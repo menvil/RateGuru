@@ -13,7 +13,7 @@ use App\Actions\Studio\ApproveStudioPlanAction;
 use App\Actions\Studio\DispatchDueStudioActionsAction;
 use App\Actions\Studio\RequestStudioDiscussionGenerationAction;
 use App\Actions\Studio\RequestStudioImageAnalysisAction;
-use App\Actions\Studio\RequestStudioPostTextGenerationAction;
+use App\Actions\Studio\RequestStudioSampleImportAction;
 use App\Actions\Studio\SaveStudioDiscussionTreeAction;
 use App\Actions\Studio\SaveStudioVotesAction;
 use App\Actions\Studio\UpdateStudioPlanAction;
@@ -49,7 +49,6 @@ use App\Enums\StudioActionStatus;
 use App\Enums\StudioActionType;
 use App\Enums\StudioDiscussionGenerationMode;
 use App\Enums\StudioPlanPublicationMode;
-use App\Enums\StudioPostTextTone;
 use App\Enums\TrafficChannel;
 use App\Enums\TrafficDevice;
 use App\Enums\TrafficSpendOrigin;
@@ -60,11 +59,12 @@ use App\Filament\Support\ReportPeriodMemory;
 use App\Jobs\Studio\AnalyzeStudioPlanImageJob;
 use App\Jobs\Studio\ExecuteStudioActionJob;
 use App\Jobs\Studio\GenerateStudioDiscussionJob;
-use App\Jobs\Studio\GenerateStudioPostTextsJob;
+use App\Jobs\Studio\ReadStudioSampleImportPieceJob;
 use App\Jobs\Translations\GenerateProjectTranslationChunkJob;
 use App\Livewire\Admin\StudioPlanDiscussionEditor;
 use App\Livewire\Admin\StudioPlanDiscussionVotesEditor;
 use App\Livewire\Admin\StudioPlanPostVotesEditor;
+use App\Livewire\Admin\StudioPlanTextSuggestionsCard;
 use App\Livewire\Games\PlayGame;
 use App\Models\AccountAttribution;
 use App\Models\AccountBrowser;
@@ -102,6 +102,8 @@ use App\Models\StudioPlan;
 use App\Models\StudioPlanDiscussionGeneration;
 use App\Models\StudioPlanImageAnalysis;
 use App\Models\StudioPlanTextGeneration;
+use App\Models\StudioSample;
+use App\Models\StudioSampleImport;
 use App\Models\Tag;
 use App\Models\TrafficCampaign;
 use App\Models\TrafficChanceRun;
@@ -123,6 +125,7 @@ use App\Queries\Games\GameTrafficQuery;
 use App\Services\Media\Classification\ClassificationInput;
 use App\Services\Media\Classification\ClassificationResult;
 use App\Services\Media\Classification\MediaContentClassifier;
+use App\Services\Media\Exceptions\MediaToolTimedOutException;
 use App\Services\Media\GeneratedMediaVariant;
 use App\Services\Media\ImageVariantProcessor;
 use App\Services\Media\MediaReferenceChecker;
@@ -158,7 +161,8 @@ use App\Support\Locale\LocaleManager;
 use App\Support\Settings\PresetSettingsBuilder;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Studio\StudioExecutionSwitch;
-use App\Support\Studio\StudioVerifiedAdults;
+use App\Support\StudioAi\StudioClock;
+use App\Support\StudioAi\StudioSampleFile;
 use App\Support\Traffic\Capture\ArrivalToken;
 use App\Support\Traffic\Capture\TrafficArrival;
 use App\Support\TranslationEngine\Contracts\TranslationProvider;
@@ -1617,7 +1621,7 @@ final class RecordingMediaToolRunner implements MediaToolRunner
     /** @var list<array{tool: MediaTool, arguments: list<string>, timeout: int}> */
     public array $calls = [];
 
-    /** @param  list<MediaToolResult|Closure(): MediaToolResult>  $results  a closure answers, after doing what happens meanwhile */
+    /** @param  list<MediaToolResult|Closure(list<string>, int): MediaToolResult>  $results  a closure answers, given the run's arguments and timeout, after doing what happens meanwhile */
     public function __construct(private array $results = []) {}
 
     public function run(MediaTool $tool, array $arguments, int $timeoutSeconds): MediaToolResult
@@ -1626,7 +1630,7 @@ final class RecordingMediaToolRunner implements MediaToolRunner
 
         $next = array_shift($this->results);
 
-        return ($next instanceof Closure ? $next() : $next) ?? new MediaToolResult(0, '', '');
+        return ($next instanceof Closure ? $next($arguments, $timeoutSeconds) : $next) ?? new MediaToolResult(0, '', '');
     }
 }
 
@@ -1634,7 +1638,7 @@ final class RecordingMediaToolRunner implements MediaToolRunner
  * Binds a RecordingMediaToolRunner answering with $results, in order, and
  * returns it so the test can read back what was run.
  *
- * @param  list<MediaToolResult|Closure(): MediaToolResult>  $results
+ * @param  list<MediaToolResult|Closure(list<string>, int): MediaToolResult>  $results
  */
 function bindRecordingMediaToolRunner(array $results = []): RecordingMediaToolRunner
 {
@@ -9314,6 +9318,22 @@ function adminEditorTopBar(mixed $page): array
 }
 
 /**
+ * A script reading what the Content Studio editor's media card says of its
+ * analysis on the one line it is folded to — what is on screen only, the
+ * words for a phase it is not in left out.
+ */
+function studioAnalysisLine(): string
+{
+    return "document.querySelector('[data-testid=\"studio-analysis-state\"]')?.innerText.trim() ?? ''";
+}
+
+/** Chooses the option at this place in this list of the Content Studio editor's Post text card ('titles' or 'descriptions'). */
+function useSuggestion(mixed $page, string $kind, int $index): void
+{
+    $page->script("document.querySelectorAll('[data-suggestion-list=\"{$kind}\"] .rg-admin-studio__suggestion')[{$index}].click()");
+}
+
+/**
  * The languages the product offers, read from config/locales.php — the one
  * place a language is declared. A test reads its languages from here, or from
  * representativeLocales(), rather than spelling out a list, so declaring a
@@ -14740,7 +14760,13 @@ function lockRaceCompetitor(string $barrierDir, string $label, array $job): arra
         try {
             match ($job['action']) {
                 'edit' => app(App\Actions\Personas\UpdatePersonaAction::class)->handle(
-                    $admin, $persona, new App\Data\Personas\PersonaData(displayName: $drawn->displayName, username: $drawn->username, character: 'Raced'), $drawn->fingerprint(),
+                    $admin, $persona, new App\Data\Personas\PersonaData(...[
+                        ...get_object_vars($drawn),
+                        'bio' => 'Raced',
+                        'languages' => $drawn->languages !== [] ? $drawn->languages : ['en'],
+                        // A habit its comments are typed in, so a proposal written for it no longer fits.
+                        'emojiFrequency' => $drawn->emojiFrequency === App\Enums\PersonaEmojiFrequency::Frequent ? App\Enums\PersonaEmojiFrequency::None : App\Enums\PersonaEmojiFrequency::Frequent,
+                    ]), $drawn->fingerprint(),
                 ),
                 'photo' => app(App\Actions\Personas\SetPersonaAvatarAction::class)->handle(
                     $admin, $persona, $photo(), $drawn->fingerprint(), $persona->avatar_asset_id,
@@ -14774,9 +14800,9 @@ function lockRaceCompetitor(string $barrierDir, string $label, array $job): arra
                 'votes-save' => fwrite(STDOUT, 'version '.app(App\Actions\Studio\SaveStudioVotesAction::class)->handle(
                     $admin, $plan, new App\Data\Studio\StudioVotesData(array_map(fn (array $vote) => new App\Data\Studio\StudioVoteData(...$vote), $job['votes'])), $job['version'],
                 )->lockVersion."\n"),
-                // A whole discussion asked for by the Personas named; says which generation it was given.
+                // A whole thread of one comment asked for, its Persona picked by the code; says which generation it was given.
                 'discussion-request' => fwrite(STDOUT, 'generation '.app(App\Actions\Studio\RequestStudioDiscussionGenerationAction::class)->handle($admin, $plan, new App\Data\Studio\StudioDiscussionGenerationData(
-                    mode: App\Enums\StudioDiscussionGenerationMode::FullDiscussion, expectedLockVersion: $job['version'], personaUserIds: $job['personas'], rootCount: 1,
+                    mode: App\Enums\StudioDiscussionGenerationMode::FullDiscussion, expectedLockVersion: $job['version'], commentCount: 1,
                 ))->id."\n"),
                 // A discussion generation's job, the provider faked: each request it sends leaves a file behind.
                 'discussion-job' => (function () use ($job, $barrierDir, $label): void {
@@ -14825,10 +14851,8 @@ function lockRaceCompetitor(string $barrierDir, string $label, array $job): arra
                 'archive-option' => app(App\Actions\Rating\ArchiveRatingOptionAction::class)->handle($admin, App\Models\RatingOption::query()->findOrFail($job['option'])),
                 // An administrator deleting a rating option.
                 'delete-option' => app(App\Actions\Rating\DeleteRatingOptionAction::class)->handle($admin, App\Models\RatingOption::query()->findOrFail($job['option'])),
-                // The analysis a stored photo asks for; says which attempt it was given.
+                // The post's request a stored photo asks for — its analysis and options; says which attempt it was given.
                 'plan-analysis' => fwrite(STDOUT, 'attempt '.app(App\Actions\Studio\RequestStudioImageAnalysisAction::class)->handle($admin, $plan, (int) $plan->image_asset_id)->attempt_id."\n"),
-                // The text suggestions an analysed photo asks for; says which attempt it was given.
-                'plan-texts' => fwrite(STDOUT, 'attempt '.app(App\Actions\Studio\RequestStudioPostTextGenerationAction::class)->handle($admin, $plan, (int) $plan->image_asset_id, $plan->author_user_id, App\Enums\StudioPostTextTone::DEFAULT)->attempt_id."\n"),
                 // What Release in Media diagnostics runs.
                 'media-release' => app(App\Services\Media\MediaLifecycleService::class)->releaseUnreferenced(collect([(int) $job['asset']])),
             };
@@ -14891,6 +14915,73 @@ function finishedRace(array $competitors): array
 // Content Studio photo analysis
 // =============================================================================
 
+/**
+ * ffmpeg taking frames, as a bound RecordingMediaToolRunner: each of the
+ * first $runs runs writes a small real JPEG where it is asked to — its last
+ * argument — 36 high and 64 wide, one wider for each run before it, so the
+ * frames can be told apart; but those numbered in $failing (from 0) exit as
+ * ffmpeg does on a frame it cannot take. Each takes $millisecondsEach on
+ * $clock — never longer than its timeout, past which it is stopped, as the
+ * real runner stops it, and writes nothing.
+ *
+ * @param  list<int>  $failing
+ */
+function bindFrameTakingFfmpeg(array $failing = [], int $millisecondsEach = 0, int $runs = 8, ?StudioClock $clock = null): RecordingMediaToolRunner
+{
+    return bindRecordingMediaToolRunner(array_map(fn (int $run): Closure => function (array $arguments, int $timeout) use ($run, $failing, $millisecondsEach, $clock): MediaToolResult {
+        $clock?->advance(min($millisecondsEach, $timeout * 1000) / 1000);
+
+        if ($millisecondsEach > $timeout * 1000) {
+            throw MediaToolTimedOutException::after(MediaTool::Ffmpeg, $timeout);
+        }
+
+        if (in_array($run, $failing, true)) {
+            return new MediaToolResult(1, '', 'Invalid data found when processing input');
+        }
+
+        file_put_contents((string) end($arguments), jpegMarkerBytes(64 + $run, 36));
+
+        return new MediaToolResult(0, '', '');
+    }, range(0, $runs - 1)));
+}
+
+/** A stopped StudioClock, bound for the job and the frames to count on, for the test to move. */
+function stopStudioClock(): StudioClock
+{
+    $clock = StudioClock::stopped();
+    app()->instance(StudioClock::class, $clock);
+
+    return $clock;
+}
+
+/**
+ * The files the frame runs a RecordingMediaToolRunner recorded were asked to write.
+ *
+ * @return list<string>
+ */
+function framePathsAskedOf(RecordingMediaToolRunner $runner): array
+{
+    return array_map(fn (array $call): string => (string) end($call['arguments']), $runner->calls);
+}
+
+/**
+ * A Draft whose Ready video — or animated GIF — is stored on the faked
+ * public disk, as processing leaves one: its master, and its poster's feed
+ * variant as a real JPEG, so a request that falls back to the poster can
+ * send it.
+ *
+ * @param  array<string, mixed>  $asset  the asset's attributes (media_type, duration_ms, has_audio, ...)
+ * @param  array<string, mixed>  $plan
+ */
+function studioPlanWithStoredVideo(array $asset = [], array $plan = []): StudioPlan
+{
+    $video = videoAssetWithPosterVariants($asset + ['duration_ms' => 24_000], MediaVariantName::PostFeed1280);
+    $poster = $video->variants->sole();
+    Storage::disk($poster->disk)->put($poster->path, jpegMarkerBytes(36, 64));
+
+    return StudioPlan::factory()->create(['image_asset_id' => $video->id, ...$plan]);
+}
+
 /** Never a real key: what the tests switch photo analysis on with. */
 const STUDIO_ANALYSIS_TEST_API_KEY = 'studio-analysis-test-credential-never-real-7b2e';
 
@@ -14908,19 +14999,47 @@ function configureStudioImageAnalysis(array $overrides = []): void
 }
 
 /**
- * A completed Responses API body whose structured output is a description —
- * the factory's, with these fields replaced.
+ * A completed Responses API body whose structured output is the post written
+ * from its photo: the factory's description with what a visitor notices,
+ * these fields of it replaced, and one text for each title and description
+ * slot — the factory's ten titles and three descriptions unless others are
+ * given, slot `t1` first.
  *
  * @param  array<string, mixed>  $fields  description fields replaced
  * @param  array<string, mixed>  $overrides  top-level response keys replaced or added
+ * @param  list<string>|null  $titles
+ * @param  list<string>|null  $descriptions
  * @return array<string, mixed>
  */
-function studioImageDescriptionBody(array $fields = [], array $overrides = []): array
+function studioImageDescriptionBody(array $fields = [], array $overrides = [], ?array $titles = null, ?array $descriptions = null): array
 {
     return openAiResponseBody(
-        json_encode(StudioPlanImageAnalysisFactory::description($fields), JSON_THROW_ON_ERROR),
+        json_encode(studioPostAnswer($fields, $titles, $descriptions), JSON_THROW_ON_ERROR),
         array_replace(['id' => 'resp_studio_analysis_test', 'model' => 'gpt-4.1-mini-2025-04-14'], $overrides),
     );
+}
+
+/**
+ * The structured answer of the post's request, as studioImageDescriptionBody() sends it.
+ *
+ * @param  array<string, mixed>  $fields
+ * @param  list<string>|null  $titles
+ * @param  list<string>|null  $descriptions
+ * @return array{analysis: array<string, mixed>, titles: list<array{slot: string, text: string}>, descriptions: list<array{slot: string, text: string}>}
+ */
+function studioPostAnswer(array $fields = [], ?array $titles = null, ?array $descriptions = null): array
+{
+    $bySlot = fn (string $prefix, array $texts): array => array_map(
+        fn (int $index, string $text): array => ['slot' => $prefix.($index + 1), 'text' => $text],
+        array_keys($texts),
+        $texts,
+    );
+
+    return [
+        'analysis' => StudioPlanImageAnalysisFactory::description(['viewer_notes' => StudioPlanImageAnalysisFactory::viewerNotes(), ...$fields]),
+        'titles' => $bySlot('t', $titles ?? StudioPlanTextGenerationFactory::titles()),
+        'descriptions' => $bySlot('d', $descriptions ?? array_slice(StudioPlanTextGenerationFactory::descriptions(), 0, 3)),
+    ];
 }
 
 /**
@@ -14966,25 +15085,8 @@ function studioPlanWithStoredPhoto(array $attributes = [], bool $withFeedVariant
 }
 
 // =============================================================================
-// Content Studio post text suggestions
+// Content Studio post texts and threads
 // =============================================================================
-
-/**
- * A completed Responses API body whose structured output is a batch of post
- * texts — the factory's ten titles and ten descriptions, unless others are given.
- *
- * @param  list<string>|null  $titles
- * @param  list<string>|null  $descriptions
- * @param  array<string, mixed>  $overrides  top-level response keys replaced or added
- * @return array<string, mixed>
- */
-function studioPostTextsBody(?array $titles = null, ?array $descriptions = null, array $overrides = []): array
-{
-    return openAiResponseBody(
-        json_encode(['titles' => $titles ?? StudioPlanTextGenerationFactory::titles(), 'descriptions' => $descriptions ?? StudioPlanTextGenerationFactory::descriptions()], JSON_THROW_ON_ERROR),
-        array_replace(['id' => 'resp_studio_texts_test', 'model' => 'gpt-4.1-mini-2025-04-14'], $overrides),
-    );
-}
 
 /**
  * A Draft with a photo whose analysis has finished — the factory's
@@ -14999,18 +15101,6 @@ function studioPlanWithFinishedAnalysis(array $attributes = [], ?array $descript
     StudioPlanImageAnalysis::factory()->forPlan($plan)->completed($description)->create();
 
     return $plan;
-}
-
-/** Generate suggestions for the photo and the author the editor shows — the plan's own — in a tone. */
-function requestStudioPostTexts(User $admin, StudioPlan $plan, StudioPostTextTone $tone = StudioPostTextTone::Cheeky, ?int $imageAssetId = null): StudioPlanTextGeneration
-{
-    return app(RequestStudioPostTextGenerationAction::class)->handle($admin, $plan, $imageAssetId ?? (int) $plan->image_asset_id, $plan->author_user_id, $tone);
-}
-
-/** Runs the job of that batch, as a worker would. */
-function runStudioPostTextsJob(StudioPlanTextGeneration $generation): void
-{
-    app()->call([new GenerateStudioPostTextsJob($generation->id, $generation->attempt_id), 'handle']);
 }
 
 // =============================================================================
@@ -15101,6 +15191,19 @@ function applyStudioDiscussion(User $admin, StudioPlan $plan, StudioPlanDiscussi
     return app(ApplyStudioDiscussionGenerationAction::class)->handle($admin, $plan, $generation->id, StudioPlan::query()->findOrFail($plan->id)->lock_version);
 }
 
+/**
+ * Whether a dispatch is the plan's editor asking for the thread it confirmed:
+ * the Discussion editor's GENERATE_EVENT for this plan, with the word the
+ * page kept for it on the server — never `true` or anything else the
+ * browser could say (StudioPlanDiscussionEditor::confirmFor()).
+ */
+function threadAskedConfirmed(int $planId): Closure
+{
+    return fn (string $event, array $params): bool => ($params['planId'] ?? null) === $planId
+        && is_string($params['confirmed'] ?? null)
+        && $params['confirmed'] === StudioPlanDiscussionEditor::confirmationFor($planId);
+}
+
 /** The Discussion step's editor of this plan, as the plan's editor page draws it. */
 function discussionEditor(StudioPlan $plan): Testable
 {
@@ -15117,6 +15220,28 @@ function discussionVotesEditor(StudioPlan $plan): Testable
 function postVotesEditor(StudioPlan $plan): Testable
 {
     return Livewire::test(StudioPlanPostVotesEditor::class, ['planId' => $plan->id]);
+}
+
+/** The Post step's Generate post and options card of this plan, as its editor draws it — about the media it shows, the plan's own unless another is named. */
+function suggestionsCard(StudioPlan $plan, ?int $shownImageId = null, bool $afterMedia = false): Testable
+{
+    return Livewire::test(StudioPlanTextSuggestionsCard::class, ['planId' => $plan->id, 'imageAssetId' => $shownImageId ?? $plan->image_asset_id, 'afterMedia' => $afterMedia]);
+}
+
+/**
+ * A Draft whose post's request has written its options, in the plan's
+ * language: the plan, and the attempt that wrote them.
+ *
+ * @param  array<string, mixed>  $attributes
+ * @return array{0: StudioPlan, 1: string}
+ */
+function postWrittenPlan(array $attributes = []): array
+{
+    $plan = studioPlanWithFinishedAnalysis($attributes);
+    $attempt = (string) StudioPlanImageAnalysis::query()->where('studio_plan_id', $plan->id)->value('attempt_id');
+    StudioPlanTextGeneration::factory()->forPlan($plan)->completed()->create(['attempt_id' => $attempt, 'language' => $plan->language]);
+
+    return [$plan, $attempt];
 }
 
 /**
@@ -15174,13 +15299,151 @@ function studioDiscussionBody(array $answer, array $overrides = []): array
 }
 
 /**
- * One comment of a whole discussion as the model answers it.
+ * A completed Responses API body whose structured output writes these texts,
+ * by slot.
  *
- * @return array{key: string, parent: string|null, persona: string, offset_seconds: int, text: string}
+ * @param  array<string, string>  $texts
+ * @param  array<string, mixed>  $overrides  top-level response keys replaced or added
+ * @return array<string, mixed>
  */
-function answeredComment(string $key, ?string $parent, string $persona, int $offsetSeconds, string $text): array
+function studioThreadBody(array $texts, array $overrides = []): array
 {
-    return ['key' => $key, 'parent' => $parent, 'persona' => $persona, 'offset_seconds' => $offsetSeconds, 'text' => $text];
+    return studioDiscussionBody(
+        ['comments' => array_map(fn (string $slot, string $text): array => ['slot' => $slot, 'text' => $text], array_keys($texts), $texts)],
+        $overrides,
+    );
+}
+
+/** Words no two comments of a test thread open with, one after another. */
+const STUDIO_THREAD_OPENINGS = [
+    'Lovely', 'Gorgeous', 'Stunning', 'Beautiful', 'Wow', 'Damn', 'Perfect', 'Pretty', 'Cute', 'Hot',
+    'Nice', 'Great', 'Amazing', 'Sweet', 'Fine', 'Brilliant', 'Superb', 'Charming', 'Divine', 'Radiant',
+    'Elegant', 'Graceful', 'Dreamy', 'Sublime', 'Splendid', 'Magnificent', 'Fabulous', 'Marvellous', 'Glorious', 'Wonderful',
+    'Delightful', 'Adorable', 'Breathtaking', 'Exquisite', 'Ravishing', 'Dazzling', 'Striking', 'Lush', 'Sultry', 'Fierce',
+];
+
+/**
+ * A text for every slot a thread request asks for: each from the list, one
+ * after another, as the slots come — `Lovely indeed`, `Gorgeous indeed` and so on when
+ * none is given — so no two open with the same word.
+ *
+ * @param  list<string>  $texts
+ */
+function studioThreadResponder(array $texts = []): Closure
+{
+    return function (HttpClientRequest $request) use ($texts) {
+        $data = studioRequestData($request);
+        $written = [];
+
+        foreach ($data['slots'] as $index => $slot) {
+            $written[$slot['slot']] = $texts[$index] ?? STUDIO_THREAD_OPENINGS[$index % count(STUDIO_THREAD_OPENINGS)].' indeed';
+        }
+
+        return Http::response(studioThreadBody($written));
+    };
+}
+
+/**
+ * OpenAI as Content Studio's tests stand it in when a post is written again
+ * in another language: the post's request answers with titles marked with
+ * the language the plan has when the request is sent (`ru: Beach zoomies…`),
+ * a thread's with a text for every slot.
+ */
+function answerInPlanLanguage(): void
+{
+    $thread = studioThreadResponder();
+
+    Http::fake(['api.openai.com/*' => fn (HttpClientRequest $request) => isset(studioRequestData($request)['title_slots'])
+        ? Http::response(studioImageDescriptionBody(titles: StudioPlanTextGenerationFactory::titles(StudioPlan::query()->value('language').': ')))
+        : $thread($request)]);
+}
+
+/**
+ * The data a thread request carried, decoded from its block.
+ *
+ * @return array<string, mixed>
+ */
+function studioRequestData(HttpClientRequest $request): array
+{
+    return json_decode(str_replace(["<data>\n", "\n</data>"], '', $request->data()['input'][0]['content'][0]['text']), true, 512, JSON_THROW_ON_ERROR);
+}
+
+/**
+ * Kept samples in the library: comments unless the fields say otherwise.
+ *
+ * @param  list<array<string, mixed>>  $samples  each a sample's fields, its text under `text`
+ * @return list<StudioSample>
+ */
+function keptStudioSamples(array $samples): array
+{
+    return array_map(function (array $fields): StudioSample {
+        $text = (string) ($fields['text'] ?? 'Gorgeous smile');
+        unset($fields['text']);
+
+        return StudioSample::factory()->text($text)->create($fields);
+    }, $samples);
+}
+
+// =============================================================================
+// Content Studio sample library
+// =============================================================================
+
+/**
+ * One sample as the model lists it for a piece: a comment in English with
+ * these labels unless told otherwise, answering nothing.
+ *
+ * @param  array<string, mixed>  $fields  fields of the answer's entry replaced
+ * @return array{kind: string, text: string, reply_to: int, language: string, intent: list<string>, about: list<string>, form: list<string>, tone: list<string>}
+ */
+function answeredSample(string $text, string $kind = 'comment', array $fields = []): array
+{
+    return array_replace([
+        'kind' => $kind,
+        'text' => $text,
+        'reply_to' => -1,
+        'language' => 'en',
+        'intent' => ['compliment'],
+        'about' => ['smile'],
+        'form' => ['sentence'],
+        'tone' => ['tender'],
+    ], $fields);
+}
+
+/**
+ * A completed Responses API body whose structured output lists these samples.
+ *
+ * @param  list<array<string, mixed>>  $samples
+ * @param  array<string, mixed>  $overrides  top-level response keys replaced or added
+ * @return array<string, mixed>
+ */
+function studioSamplesBody(array $samples, array $overrides = []): array
+{
+    return openAiResponseBody(
+        json_encode(['samples' => $samples], JSON_THROW_ON_ERROR),
+        array_replace(['id' => 'resp_studio_samples_test', 'model' => 'gpt-4.1-mini-2025-04-14'], $overrides),
+    );
+}
+
+/**
+ * A file given to the sample library by an administrator, as the page gives
+ * it: read by its name and bytes, then queued — on the faked local disk, its
+ * jobs on whatever queue the test runs.
+ */
+function requestStudioSampleImport(User $admin, string $name, string $bytes): StudioSampleImport
+{
+    $file = StudioSampleFile::named($name, $bytes);
+
+    if (! $file instanceof StudioSampleFile) {
+        throw new RuntimeException("The file was refused: {$file->value}.");
+    }
+
+    return app(RequestStudioSampleImportAction::class)->handle($admin, $file);
+}
+
+/** Runs the job of one part of an import — a piece, or a half of one (`3.1`) — as a worker would. */
+function runStudioSampleImportPieceJob(StudioSampleImport $import, string $part = '0'): void
+{
+    app()->call([new ReadStudioSampleImportPieceJob($import->id, $import->attempt_id, $part), 'handle']);
 }
 
 // =============================================================================
@@ -15250,14 +15513,7 @@ function moveStudioPost(User $admin, StudioPlan $plan, StudioPlanPublicationMode
 function rewordStudioComment(User $admin, StudioPlan $plan, int $nodeId, string $body): SavedStudioDiscussion
 {
     return saveStudioDiscussion($admin, $plan, array_map(
-        fn (StudioDiscussionNodeData $node): StudioDiscussionNodeData => $node->id !== $nodeId ? $node : new StudioDiscussionNodeData(
-            id: $node->id,
-            parentId: $node->parentId,
-            personaUserId: $node->personaUserId,
-            body: $body,
-            sortOrder: $node->sortOrder,
-            offsetSeconds: $node->offsetSeconds,
-        ),
+        fn (StudioDiscussionNodeData $node): StudioDiscussionNodeData => $node->id !== $nodeId ? $node : $node->saying($body),
         StudioDiscussionData::of(StudioPlan::query()->findOrFail($plan->id))->nodes,
     ));
 }
@@ -15313,6 +15569,61 @@ function votableRatingQuestion(int $options = 2): array
 }
 
 // =============================================================================
+// Content Studio comments for a published post
+// =============================================================================
+
+/**
+ * A post a member published at this moment, with its media — a post Content
+ * Studio did not publish — in English unless told otherwise.
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function memberPublishedPost(string $publishedAt = '2026-12-01 00:00:00', array $attributes = []): Post
+{
+    return Post::factory()->published()->withImage()->create([
+        'title' => 'Sunday at the lake',
+        'language' => 'en',
+        'published_at' => $publishedAt,
+        'created_at' => $publishedAt,
+        'updated_at' => $publishedAt,
+        ...$attributes,
+    ])->fresh();
+}
+
+/**
+ * A comment already under the post, written at that moment — by a member
+ * made for it unless another writer is given — or a reply to one.
+ */
+function postedComment(Post $post, string $at, ?User $by = null, ?Comment $answering = null, string $body = 'Lovely light on the water.'): Comment
+{
+    return Comment::factory()->create([
+        'post_id' => $post->id,
+        'user_id' => ($by ?? User::factory()->create())->id,
+        'parent_id' => $answering?->id,
+        'body' => $body,
+        'created_at' => $at,
+        'updated_at' => $at,
+    ])->fresh();
+}
+
+/**
+ * The Draft of comments for this post (a boost), the analysis of its media
+ * finished unless told otherwise.
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function studioBoostOf(Post $post, array $attributes = [], bool $analysed = true): StudioPlan
+{
+    $plan = StudioPlan::factory()->boosting($post)->create($attributes);
+
+    if ($analysed) {
+        StudioPlanImageAnalysis::factory()->forPlan($plan)->completed()->create();
+    }
+
+    return $plan->fresh();
+}
+
+// =============================================================================
 // Content Studio execution
 // =============================================================================
 
@@ -15325,21 +15636,6 @@ function switchStudioExecution(bool $on): void
     DB::transaction(function () use ($on): void {
         $row = app(ProjectSettingsManager::class)->lockedRow();
         $row->forceFill(['feature_flags' => [...($row->feature_flags ?? []), StudioExecutionSwitch::FLAG => $on]])->save();
-    });
-
-    app(ProjectSettingsManager::class)->flush();
-}
-
-/**
- * Says, or unsays, that everyone shown in Content Studio's photos is a
- * verified adult, as the project's flag is stored — the confirmation
- * StudioVerifiedAdults reads afresh for every request.
- */
-function confirmStudioVerifiedAdults(bool $confirmed = true): void
-{
-    DB::transaction(function () use ($confirmed): void {
-        $row = app(ProjectSettingsManager::class)->lockedRow();
-        $row->forceFill(['feature_flags' => [...($row->feature_flags ?? []), StudioVerifiedAdults::FLAG => $confirmed]])->save();
     });
 
     app(ProjectSettingsManager::class)->flush();

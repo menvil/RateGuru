@@ -16,7 +16,7 @@ use Livewire\Livewire;
  * save on it or delete from it — an active administrator, and nobody else,
  * whether by the navigation, a link or a Livewire request made by hand.
  */
-it('sits first in Content Studio, before Personas, with a list, a new publication and a publication\'s editor', function () {
+it('sits first in Content Studio, before the Action queue, with a list, a new publication and a publication\'s editor', function () {
     expect(StudioPlanResource::getNavigationGroup())->toBe(AdminNavigationGroup::CONTENT_STUDIO)
         ->and(StudioPlanResource::getNavigationLabel())->toBe('Publications & plans')
         ->and(AdminShellNavigation::ICONS[StudioPlanResource::class])->toBe('newspaper')
@@ -27,10 +27,10 @@ it('sits first in Content Studio, before Personas, with a list, a new publicatio
     $this->actingAs(User::factory()->admin()->create());
     $html = $this->get('/admin')->assertOk()->getContent();
 
-    // The section holds the three screens that work, in this order, each a real page.
+    // The section holds the three screens that work, in this order, each a real page; Personas are in the Users area.
     $section = adminShellNavigation($html)['Content Studio'];
 
-    expect(array_keys($section))->toBe(['Publications & plans', 'Action queue', 'Personas'])
+    expect(array_keys($section))->toBe(['Publications & plans', 'Action queue', 'Sample library'])
         ->and($html)->not->toContain('Reply rules')
         ->not->toContain('Reply log');
 

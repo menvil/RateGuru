@@ -8,7 +8,6 @@ use App\Models\ProjectSettings;
 use App\Models\User;
 use App\Support\Locale\LocaleManager;
 use App\Support\Settings\ProjectSettingsManager;
-use App\Support\Studio\StudioVerifiedAdults;
 use App\Support\Translations\ProjectTranslationCatalog;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
@@ -172,22 +171,15 @@ it('saves only the flags and providers the project has, leaving out whatever a r
         ->and($page->get('data.sign_in_providers'))->not->toHaveKey('forged_provider');
 });
 
-it('offers the confirmation that Content Studio’s photos show verified adults, off until an administrator saves it on', function () {
+it('offers no switch for whether Content Studio’s own photos show verified adults, saying they always do', function () {
     ProjectSettings::factory()->create();
-    $confirmed = app(StudioVerifiedAdults::class);
 
-    expect($confirmed->confirmed())->toBeFalse();
+    $page = Livewire::withQueryParams(['tab' => 'features'])->test(ProjectSettingsPage::class)
+        ->assertDontSee('Content Studio photos show verified adults')
+        ->assertSee('Content Studio’s own photos are always of verified adults who agreed to their publication');
 
-    Livewire::withQueryParams(['tab' => 'features'])->test(ProjectSettingsPage::class)
-        ->assertSee('Content Studio photos show verified adults')
-        ->assertSee('Everyone shown in the photos Content Studio uses is a verified adult (18+) who agreed to their publication.')
-        ->assertSet('data.feature_flags.content_studio_verified_adults', false)
-        ->set('data.feature_flags.content_studio_verified_adults', true)
-        ->dispatch('save-project-settings')
-        ->assertHasNoErrors();
-
-    expect($confirmed->confirmed())->toBeTrue()
-        ->and(ProjectSettings::query()->sole()->feature_flags)->toMatchArray(['content_studio_verified_adults' => true, 'show_comments' => true]);
+    expect($page->get('data.feature_flags'))->not->toHaveKey('content_studio_verified_adults')
+        ->and(app(ProjectSettingsManager::class)->defaults()['feature_flags'])->not->toHaveKey('content_studio_verified_adults');
 });
 
 it('puts the saved settings back on Discard', function () {

@@ -13,12 +13,12 @@ use RuntimeException;
 
 /**
  * Keep as is (docs/architecture/studio-plans.md, "The editor"): an
- * administrator keeps a plan's discussion although the post's final title or
- * description changed after the whole tree taken in last was written for
- * them. That generation keeps the texts it is kept for
- * (`kept_text_fingerprint` in its parameters), so the editor stops saying so
- * until they change again. Nothing of the plan changes — not its discussion,
- * not its version.
+ * administrator keeps a plan's discussion although the post's final title,
+ * description or language changed after the whole tree taken in last was
+ * written for them. That generation keeps the texts and the language it is
+ * kept for (`kept_text_fingerprint` and `kept_language` in its parameters),
+ * so the editor stops saying so until they change again. Nothing of the plan
+ * changes — not its discussion, not its version.
  *
  * In one transaction, in the project's locking order: the administrator's
  * `users` row, then the plan, still a Draft at the version the editor was
@@ -49,6 +49,7 @@ final class KeepStudioDiscussionAction
             $generation->forceFill(['parameters' => [
                 ...$generation->parameters,
                 'kept_text_fingerprint' => StudioDiscussionContext::textFingerprint($locked->title, $locked->description),
+                'kept_language' => $locked->language,
             ]]);
 
             if (! $generation->save()) {

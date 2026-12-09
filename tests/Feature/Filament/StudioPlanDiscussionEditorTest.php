@@ -69,7 +69,6 @@ it('keeps the plan, its version and what it acts on where the browser cannot mov
     'the version' => ['lockVersion', 9],
     'the dialog' => ['dialog', ['mode' => 'edit', 'id' => 1, 'parentId' => null]],
     'who writes in it' => ['dialogPersona', 1],
-    'the personas checked' => ['manual', [1]],
     'the generation awaited' => ['awaiting', 1],
     'what Undo puts back' => ['undo', ['token' => 'x', 'rows' => []]],
     'the discussion it holds' => ['treeFingerprint', 'x'],
@@ -264,6 +263,19 @@ it('refuses a reply before the comment it answers, in its dialog', function () {
 
     expect(StudioDiscussionNode::query()->count())->toBe(4)
         ->and(StudioDiscussionNode::query()->findOrFail($saved->ids['a'])->offset_seconds)->toBe(60);
+});
+
+it('offers a new comment to a persona who writes the post\'s language first, and lists those first in its dialog, anyone still to be chosen', function () {
+    $language = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default'));
+    $this->plan->forceFill(['language' => $language])->save();
+    // Older than Anna and Boris, who write nothing: newest first alone would offer them first.
+    $writer = studioPersonaWithProfile(['languages' => [$language]], ['display_name' => 'Wanda', 'created_at' => now()->subDays(3)]);
+
+    $editor = discussionEditor($this->plan)->call('openNew')->assertSet('dialogPersona', $writer->id);
+
+    expect(array_column($editor->viewData('dialogData')['personas'], 'id'))->toBe([$writer->id, $this->boris->id, $this->anna->id]);
+
+    $editor->call('choosePersona', $this->anna->id)->assertHasNoErrors()->assertSet('dialogPersona', $this->anna->id);
 });
 
 it('chooses only an active persona in the dialog, keeping the author of a comment edited whatever its status', function (UserStatus $status) {
@@ -506,8 +518,28 @@ it('takes no move the plan does not have: a version it is not at, or a discussio
 })->with([
     'nothing moved it' => [fn ($test) => null],
     'another administrator\'s discussion' => [fn ($test) => rewordStudioComment(User::factory()->admin()->create(), $test->plan, StudioDiscussionNode::query()->where('body', 'Lovely light.')->value('id'), 'Theirs.')],
-    'moved past it' => [fn ($test) => $test->plan->forceFill(['lock_version' => 4])->save()],
 ]);
+
+it('takes a language save the plan has gone past, its discussion as it was, and finds a later write that was never said when it writes', function () {
+    $saved = savedFour($this);
+    $editor = discussionEditor($this->plan)->assertSet('lockVersion', 2);
+    $other = discussionEditor($this->plan);
+    // Written again by the time the move is heard of — the page's next language save, said on its own, or somebody else's.
+    $this->plan->forceFill(['lock_version' => 4])->save();
+    $before = storedStudioDiscussionNodes($this->plan);
+
+    // Any other move must find the plan where it says: a later write is somebody else's.
+    $other->dispatch(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $this->plan->id, previous: 2, current: 3, source: 'editor')
+        ->assertSet('conflict', true);
+
+    $editor->dispatch(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $this->plan->id, previous: 2, current: 3, source: 'editor', language: true)
+        ->assertSet('lockVersion', 3)->assertSet('conflict', false);
+
+    // Never said: found as a conflict the moment this page writes, and nothing is written over it.
+    $editor->call('askDelete', $saved->ids['a'])->call('confirmDelete')->assertSet('conflict', true);
+
+    expect(storedStudioDiscussionNodes($this->plan))->toBe($before);
+});
 
 it('draws the discussion again when the editor around it reloads the plan, and says its own Reload to it', function () {
     savedFour($this);

@@ -1,5 +1,5 @@
 {{--
-    Step 3 · Discussion (StudioPlanDiscussionEditor): the comments and replies
+    Step 2 · Discussion (StudioPlanDiscussionEditor): the comments and replies
     the post is to get, written by hand or by AI, each change written at once —
     and the votes on them (StudioPlanDiscussionVotesEditor): its Comment voters
     and Comment votes beside the Discussion settings, each comment's breakdown

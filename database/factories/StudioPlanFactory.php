@@ -2,9 +2,11 @@
 
 namespace Database\Factories;
 
+use App\Enums\StudioPlanKind;
 use App\Enums\StudioPlanPublicationMode;
 use App\Enums\StudioPlanStatus;
 use App\Models\MediaAsset;
+use App\Models\Post;
 use App\Models\StudioPlan;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -45,6 +47,21 @@ class StudioPlanFactory extends Factory
         return $this->state(fn (): array => [
             'author_user_id' => $persona->id,
             'title' => fake()->sentence(4),
+        ]);
+    }
+
+    /**
+     * A boost: comments on this published post, starting when approved —
+     * no post of its own, so no author, photo or texts.
+     */
+    public function boosting(Post $post): static
+    {
+        return $this->state(fn (): array => [
+            'kind' => StudioPlanKind::Boost,
+            'target_post_id' => $post->id,
+            'author_user_id' => null,
+            'image_asset_id' => null,
+            'title' => null,
         ]);
     }
 

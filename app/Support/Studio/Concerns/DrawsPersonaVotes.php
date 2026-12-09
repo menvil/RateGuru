@@ -11,19 +11,27 @@ use App\Models\User;
  * voters drawn in an order a seed fixes, or the ones chosen by hand; and each
  * target's places given to them, a Persona keeping the vote it has saved as
  * far as the counts allow. Only reads.
+ *
+ * The post's cohort always comes first in a draw, in its tiers — the
+ * Personas whose own language the post's is, then those that write it
+ * besides (PersonasQuery::activeCohort()) — each tier in the seed's own
+ * order, so the votes look like the post's own readers' and the others only
+ * fill what the cohort can't.
  */
 trait DrawsPersonaVotes
 {
     /**
      * The Personas chosen by hand, but the one left out: who may take a new
      * vote — active Personas able to vote — in the order the seed draws them,
-     * and who may only keep the votes it has, restricted since. One deleted,
-     * missing or no longer a Persona is neither.
+     * the cohort's tiers first, and who may only keep the votes it has,
+     * restricted since. One deleted, missing or no longer a Persona is
+     * neither.
      *
      * @param  list<int>  $ids
+     * @param  list<list<int>>  $cohort  the post language's tiers, in order
      * @return array{0: list<int>, 1: list<int>}
      */
-    private static function chosenVoters(array $ids, ?int $leftOut, int $seed): array
+    private static function chosenVoters(array $ids, ?int $leftOut, int $seed, array $cohort): array
     {
         $ids = array_values(array_unique(array_filter($ids, fn (int $id): bool => $id > 0 && $id !== $leftOut)));
         $people = User::query()->whereKey($ids)->get()->keyBy('id');
@@ -45,22 +53,25 @@ trait DrawsPersonaVotes
             }
         }
 
-        return [self::drawn($voters, $seed, 'voters'), $keepers];
+        return [self::drawnCohortFirst($voters, $cohort, $seed, 'voters'), $keepers];
     }
 
     /**
      * As many voters as asked for, drawn from the pool in the order the seed
-     * fixes — but while the saved votes are preferred, the Personas who cast
-     * them first, so a draw opened again, with a seed of its own, keeps them
-     * as long as it asks for as many voters as they are, or more.
+     * fixes, the cohort's tiers first, each only once those before it are
+     * exhausted, and the others last — but while the saved votes are
+     * preferred, the Personas who cast them first, so a draw opened again,
+     * with a seed of its own, keeps them as long as it asks for as many
+     * voters as they are, or more.
      *
      * @param  list<int>  $pool
+     * @param  list<list<int>>  $cohort  the post language's tiers, in order
      * @param  list<int>  $saved  the Personas with a saved vote
      * @return list<int>
      */
-    private static function randomVoters(array $pool, array $saved, int $count, int $seed, bool $keep): array
+    private static function randomVoters(array $pool, array $cohort, array $saved, int $count, int $seed, bool $keep): array
     {
-        $drawn = self::drawn($pool, $seed, 'voters');
+        $drawn = self::drawnCohortFirst($pool, $cohort, $seed, 'voters');
 
         if ($keep) {
             $drawn = [...array_values(array_intersect($drawn, $saved)), ...array_values(array_diff($drawn, $saved))];
@@ -139,6 +150,29 @@ trait DrawsPersonaVotes
         usort($kept, fn (int $a, int $b): int => [$previous[$a], $a] <=> [$previous[$b], $b]);
 
         return [...$kept, ...self::drawn(array_values(array_filter($personas, fn (int $persona): bool => ! isset($previous[$persona]))), $seed, $purpose)];
+    }
+
+    /**
+     * The ids in the order a seed draws them for one purpose, tier by tier —
+     * those of the cohort's first tier, then of its next, then the others —
+     * each part in the order drawn() puts it: the same seed draws the same
+     * order, whatever order they came in. Of no cohort, the order drawn()
+     * puts them all in.
+     *
+     * @param  list<int>  $ids
+     * @param  list<list<int>>  $cohort  the tiers, in order
+     * @return list<int>
+     */
+    private static function drawnCohortFirst(array $ids, array $cohort, int $seed, string $purpose): array
+    {
+        $drawn = [];
+
+        foreach ($cohort as $tier) {
+            $drawn = [...$drawn, ...self::drawn(array_values(array_intersect($ids, $tier)), $seed, $purpose)];
+            $ids = array_values(array_diff($ids, $tier));
+        }
+
+        return [...$drawn, ...self::drawn($ids, $seed, $purpose)];
     }
 
     /**

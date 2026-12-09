@@ -8,17 +8,21 @@ use App\Enums\GameDuelStatus;
 use App\Enums\ShareProvider;
 use App\Models\GameAttempt;
 use App\Models\GameDuel;
+use App\Models\MediaAsset;
 use App\Models\User;
 use App\Support\Games\Flow\DuelStepSettings;
 use App\Support\Games\Play\GamePlayView;
 use App\Support\Games\Play\GameShare;
 use App\Support\Games\Play\GameVisitor;
+use App\Support\Games\Play\ResultScore;
 use App\Support\Games\Snapshot\GameVersionSnapshot;
 use App\Support\Games\Snapshot\SnapshotDuel;
 use App\Support\Games\Snapshot\SnapshotDuelSet;
 use App\Support\Games\Snapshot\SnapshotRound;
 use App\Support\Games\Snapshot\SnapshotStep;
+use App\Support\Media\ResponsiveImage;
 use App\Support\Sharing\ShareMetadata;
+use App\Support\Urls\DisplayHost;
 use Closure;
 use Illuminate\Support\Collection;
 
@@ -243,16 +247,24 @@ final class DuelPlayView
 
     /**
      * The title the fight just over won the player: the profile of its set
-     * for their matches, and its sharing — the ways the step shows, each to
-     * the title's own page, counted through the site's address where a
-     * provider goes by it; straight to the provider in a preview or a draft.
+     * for their matches, drawn on the card a game's result is (its picture,
+     * the fight's matches on the set, the address it goes out from), and its
+     * sharing — the ways the step shows, each to the title's own page, counted
+     * through the site's address where a provider goes by it; straight to the
+     * provider in a preview or a draft.
      *
      * @param  Closure(): array{slug: string, version: int, title: string, site: string, preview: bool}  $sharing
-     * @return array{name: string, description: string, icon: string, ways: list<string>, share: array{url: string, text: string, links: list<array{provider: string, label: string, url: string|null}>}}|null
+     * @return array{name: string, description: string, icon: string, image: ResponsiveImage|null, score: string, byline: string, ways: list<string>, share: array{url: string, text: string, links: list<array{provider: string, label: string, url: string|null}>}}|null
      */
     private static function title(SnapshotDuel $ladder, GameDuel $fight, DuelStepSettings $settings, string $locale, Closure $sharing): ?array
     {
-        $profile = $ladder->set($fight->set_key)?->profileFor($fight->player_matches);
+        $set = $ladder->set($fight->set_key);
+
+        if ($set === null) {
+            return null;
+        }
+
+        $profile = $set->profileFor($fight->player_matches);
 
         if ($profile === null) {
             return null;
@@ -269,11 +281,19 @@ final class DuelPlayView
             $settings->shareButtons,
         );
         $providers = array_column($links, 'provider');
+        $shareImage = $profile->shareAssetId !== null ? MediaAsset::query()->with('variants')->find($profile->shareAssetId) : null;
+        $scored = $set->scoredRoundCount();
 
         return [
             'name' => $profile->name->in($locale),
             'description' => $profile->description->in($locale),
             'icon' => $profile->icon,
+            // The profile's share image on the card; the view puts the game's cover, or the profile's sign, where it has none.
+            'image' => GamePlayView::image($shareImage, GamePlayView::RESULT_CARD_SIZES),
+            // Read as a game's result is: each match worth the set's points.
+            'score' => ResultScore::line($fight->player_matches, $scored, $set->scoresByCrowdOnly(), $set->pointsPerRound, $fight->player_matches * $set->pointsPerRound, $scored * $set->pointsPerRound, $locale),
+            // The title's page names nobody: the card names the address it goes out from.
+            'byline' => DisplayHost::of($url),
             // The ways there are to show: the copy and the device's sheet, and the providers left on.
             'ways' => array_values(array_filter($settings->shareButtons, fn (string $way): bool => in_array($way, ['share', 'link'], true) || in_array($way, $providers, true))),
             'share' => ['url' => $url, 'text' => $text, 'links' => $links],

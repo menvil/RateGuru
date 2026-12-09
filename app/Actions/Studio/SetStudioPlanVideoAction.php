@@ -39,9 +39,11 @@ use Throwable;
  *    previous photo or video is released through the media lifecycle;
  * 5. after the commit the media queue takes it: processed into its master,
  *    renditions and poster, then rated SFW or NSFW by the classifiers, and —
- *    once Ready — its poster analysed for the draft
- *    (AnalyseReadyStudioMediaAction, from FinalizePostMediaAction). The draft can be approved only once it
- *    is Ready (StudioPlanApprovalPreflight).
+ *    once Ready — analysed for the draft from its frames, or from its poster
+ *    when fewer than two different frames can be taken
+ *    (AnalyseReadyStudioMediaAction, from FinalizePostMediaAction). The
+ *    draft can be approved only once it is Ready
+ *    (StudioPlanApprovalPreflight).
  *
  * A failure or a refusal past the store removes the file it wrote, unless an
  * asset row claims it.
@@ -109,7 +111,7 @@ final class SetStudioPlanVideoAction
             throw CannotManageStudioPlanException::becauseUserIsNotAllowed();
         }
 
-        $this->currentDraft((int) $plan->getKey(), $expectedLockVersion, lock: false);
+        $this->currentPostDraft((int) $plan->getKey(), $expectedLockVersion, lock: false);
     }
 
     /**
@@ -122,7 +124,7 @@ final class SetStudioPlanVideoAction
     {
         return DB::transaction(function () use ($admin, $plan, $expectedLockVersion, $create): int {
             [$lockedAdmin] = $this->lockAdministratorAndAuthor($admin);
-            $locked = $this->currentDraft((int) $plan->getKey(), $expectedLockVersion);
+            $locked = $this->currentPostDraft((int) $plan->getKey(), $expectedLockVersion);
             $previousAssetId = $locked->image_asset_id;
 
             $asset = $create($lockedAdmin);

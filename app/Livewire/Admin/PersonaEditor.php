@@ -21,7 +21,7 @@ use Livewire\Component;
 use Livewire\WithFileUploads;
 
 /**
- * A Persona's editor, in the drawer over Content Studio's Personas: a new
+ * A Persona's editor, in the drawer over the Personas list: a new
  * one made through CreatePersonaAction, or one edited through
  * UpdatePersonaAction — its photo through SetPersonaAvatarAction either way —
  * saved from the drawer's own footer, with no page of its own. The list
@@ -66,7 +66,8 @@ final class PersonaEditor extends Component
     public function mount(int $personaId = 0): void
     {
         if ($personaId === 0) {
-            $this->saved = self::savedValuesOf(new PersonaData(displayName: ''));
+            // A new Persona writes in the site's default language until another is chosen.
+            $this->saved = self::savedValuesOf(new PersonaData(displayName: '', languages: [(string) config('locales.default', 'en')]));
             $this->fillDraft($this->saved);
 
             return;

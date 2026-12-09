@@ -1,19 +1,22 @@
 @php
     /*
      * A Persona's editor in the drawer over Personas (PersonaEditor, OVL-02 at
-     * the editor's width), as the reference draws it: Profile — the public
-     * face, as on its profile page — Character and Activity, which are Content
-     * Studio's own and never shown on the site, then where the account stands.
-     * Saved from the footer; Cancel, Escape and the scrim close it.
+     * the editor's width): Profile — the public face, as on its profile page —
+     * Languages and Habits, which are Content Studio's own and never shown on
+     * the site, then where the account stands. Saved from the footer; Cancel,
+     * Escape and the scrim close it.
      *
      * The footer counts what is unsaved from the draft against `saved`
-     * (filament.pages.editor.script, on the list), a chosen photo counting as
-     * one change, and the browser asks before the page is left with any. An
-     * editor drawn before somebody else's save, or of a Persona gone
-     * meanwhile, holds Save back and says so.
+     * (filament.pages.editor.script, on the list) — the languages as their
+     * codes in order, so adding, removing or reordering one counts — a chosen
+     * photo counting as one change, and the browser asks before the page is
+     * left with any. An editor drawn before somebody else's save, or of a
+     * Persona gone meanwhile, holds Save back and says so.
      */
-    $draft = '{ displayName: $wire.displayName, username: $wire.username, bio: $wire.bio, shortDescription: $wire.shortDescription, character: $wire.character, speechStyle: $wire.speechStyle, topics: $wire.topics, neverWritesAbout: $wire.neverWritesAbout, emojiFrequency: $wire.emojiFrequency, engagement: $wire.engagement, maxRepliesPerDay: $wire.maxRepliesPerDay, photo: $wire.photo ? \'new\' : \'\' }';
+    $draft = '{ displayName: $wire.displayName, username: $wire.username, bio: $wire.bio, languages: Object.values($wire.languages ?? {}).join(\',\'), emojiFrequency: $wire.emojiFrequency, favouriteEmoji: $wire.favouriteEmoji, casing: $wire.casing, typos: $wire.typos, temperament: $wire.temperament, activity: $wire.activity, photo: $wire.photo ? \'new\' : \'\' }';
     $title = $creating ? 'New persona' : 'Edit '.($persona['displayName'] !== '' ? $persona['displayName'] : 'persona');
+    $languagesError = $errors->first('languages') ?: $errors->first('languages.*');
+    $emojiError = $errors->first('favouriteEmoji') ?: $errors->first('favouriteEmoji.*');
 @endphp
 
 <x-admin.ui.drawer
@@ -145,105 +148,105 @@
             </x-admin.ui.inline-notice>
         </section>
 
-        <section class="rg-admin-editor-drawer__section" aria-labelledby="rg-admin-persona-editor-character">
-            <div class="rg-admin-section-label"><h3 id="rg-admin-persona-editor-character" class="rg-admin-section-label__text">Character</h3></div>
-            <p class="rg-admin-hint">Internal. Never shown on the site; the AI that writes as this persona will follow it.</p>
+        <section class="rg-admin-editor-drawer__section" aria-labelledby="rg-admin-persona-editor-languages">
+            <div class="rg-admin-section-label"><h3 id="rg-admin-persona-editor-languages" class="rg-admin-section-label__text">Languages</h3></div>
+            <p class="rg-admin-hint">Internal. The languages it writes in, the one it writes first marked Primary.</p>
 
-            <x-admin.ui.textarea
-                label="Short description"
-                id="rg-admin-persona-short-description"
-                :value="$shortDescription"
-                :rows="2"
-                :limit="$limits['shortDescription']"
-                :required="false"
-                placeholder="Sarcastic, short double-meaning jokes"
-                hint="One line to tell personas apart in Content Studio."
-                :error="$errors->first('shortDescription') ?: null"
-                wire:model="shortDescription"
-            />
-            <x-admin.ui.textarea
-                label="Character"
-                id="rg-admin-persona-character"
-                :value="$character"
-                :rows="4"
-                :limit="$limits['notes']"
-                :required="false"
-                placeholder="Who this person is, how they think and what they care about…"
-                hint="Who the persona is. The AI writes from it."
-                :error="$errors->first('character') ?: null"
-                wire:model="character"
-            />
-            <x-admin.ui.textarea
-                label="Speech style"
-                id="rg-admin-persona-speech-style"
-                :value="$speechStyle"
-                :rows="3"
-                :limit="$limits['notes']"
-                :required="false"
-                placeholder="One-liners, plain words, the odd typo"
-                hint="Sentence length, tone and typical phrasing the AI keeps to."
-                :error="$errors->first('speechStyle') ?: null"
-                wire:model="speechStyle"
-            />
-            <x-admin.ui.textarea
-                label="Topics and typical jokes"
-                id="rg-admin-persona-topics"
-                :value="$topics"
-                :rows="3"
-                :limit="$limits['notes']"
-                :required="false"
-                placeholder="Lazy pets, owners who overdo it"
-                hint="What it likes to talk about."
-                :error="$errors->first('topics') ?: null"
-                wire:model="topics"
-            />
-            <x-admin.ui.textarea
-                label="Never writes about"
-                id="rg-admin-persona-never-writes-about"
-                :value="$neverWritesAbout"
-                :rows="3"
-                :limit="$limits['notes']"
-                :required="false"
-                placeholder="Politics, health advice, other users’ looks"
-                hint="Limits the AI must keep to when it writes as this persona."
-                :error="$errors->first('neverWritesAbout') ?: null"
-                wire:model="neverWritesAbout"
-            />
             <div class="rg-admin-field">
-                <span class="rg-admin-label">Emoji</span>
-                <x-admin.ui.segmented label="Emoji" class="rg-admin-persona__segmented" :options="$emojiOptions" :value="$emojiFrequency" wire:model="emojiFrequency" />
-                @error('emojiFrequency')
-                    <p class="rg-admin-error"><x-admin.ui.icon name="circle-alert" :size="12" />{{ $message }}</p>
-                @enderror
+                <div class="rg-admin-field__head">
+                    <span class="rg-admin-label" id="rg-admin-persona-languages-label">Writes in</span>
+                    <span class="rg-admin-field__counter">{{ count($languageChoices['chosen']) }} / {{ $limits['languages'] }}</span>
+                </div>
+                @if ($languageChoices['chosen'] !== [])
+                    <ul class="rg-admin-studio__chips" aria-labelledby="rg-admin-persona-languages-label">
+                        @foreach ($languageChoices['chosen'] as $language)
+                            <li class="rg-admin-filter-chip rg-admin-persona__language" wire:key="persona-language-{{ $language['code'] }}">
+                                <span aria-hidden="true">{{ $language['flag'] }}</span>
+                                {{ $language['label'] }}
+                                <span class="rg-admin-persona__language-code">{{ $language['code'] }}</span>
+                                @if ($loop->first)
+                                    <span class="rg-admin-persona__language-primary">Primary</span>
+                                @else
+                                    <button type="button" class="rg-admin-persona__language-action" wire:click="makePrimaryLanguage(@js($language['code']))">Make primary<span class="rg-admin-sr-only">: {{ $language['label'] }}</span></button>
+                                @endif
+                                <button type="button" class="rg-admin-filter-chip__remove" aria-label="Remove {{ $language['label'] }}" wire:click="removeLanguage(@js($language['code']))">
+                                    <x-admin.ui.icon name="x" :size="12" />
+                                </button>
+                            </li>
+                        @endforeach
+                    </ul>
+                @else
+                    <p class="rg-admin-hint">No language yet. Add the one it writes in first.</p>
+                @endif
+                @if ($languagesError)
+                    <p class="rg-admin-error"><x-admin.ui.icon name="circle-alert" :size="12" />{{ $languagesError }}</p>
+                @endif
+                @if ($languageChoices['full'])
+                    <p class="rg-admin-hint">{{ $limits['languages'] }} languages chosen, the most a persona writes in. Remove one to add another.</p>
+                @else
+                    <x-admin.ui.search-field
+                        label="Search languages"
+                        placeholder="Search languages to add"
+                        name="languageSearch"
+                        id="rg-admin-persona-language-search"
+                        :value="$languageSearch"
+                        wire:model.live.debounce.300ms="languageSearch"
+                    />
+                    @if ($languageChoices['offered'] !== [])
+                        <ul class="rg-admin-studio__chips" aria-label="Languages to add">
+                            @foreach ($languageChoices['offered'] as $language)
+                                <li wire:key="persona-offered-language-{{ $language['code'] }}">
+                                    <button type="button" class="rg-admin-studio__chip-add" wire:click="addLanguage(@js($language['code']))">
+                                        <x-admin.ui.icon name="plus" :size="12" /><span aria-hidden="true">{{ $language['flag'] }}</span>{{ $language['label'] }}<span class="rg-admin-sr-only"> — add language</span>
+                                    </button>
+                                </li>
+                            @endforeach
+                        </ul>
+                        @if ($languageChoices['more'])
+                            <p class="rg-admin-hint">Search to find the site’s other languages.</p>
+                        @endif
+                    @else
+                        <p class="rg-admin-hint">{{ trim($languageSearch) !== '' ? 'No other language matches. The site’s languages are set up in Localization › Languages.' : 'Every language the site has is chosen.' }}</p>
+                    @endif
+                @endif
             </div>
         </section>
 
-        <section class="rg-admin-editor-drawer__section" aria-labelledby="rg-admin-persona-editor-activity">
-            <div class="rg-admin-section-label"><h3 id="rg-admin-persona-editor-activity" class="rg-admin-section-label__text">Activity</h3></div>
-            <p class="rg-admin-hint">Saved as settings for now: nothing replies on its own yet.</p>
+        <section class="rg-admin-editor-drawer__section" aria-labelledby="rg-admin-persona-editor-habits">
+            <div class="rg-admin-section-label"><h3 id="rg-admin-persona-editor-habits" class="rg-admin-section-label__text">Habits</h3></div>
+            <p class="rg-admin-hint">Internal. Never shown on the site: how it types when Content Studio writes as this persona.</p>
 
-            <div class="rg-admin-field">
-                <span class="rg-admin-label">Engagement for this account</span>
-                <x-admin.ui.segmented label="Engagement" class="rg-admin-persona__segmented" :options="$engagementOptions" :value="$engagement" wire:model="engagement" />
-                @error('engagement')
-                    <p class="rg-admin-error"><x-admin.ui.icon name="circle-alert" :size="12" />{{ $message }}</p>
-                @else
-                    <p class="rg-admin-hint" x-text="@js($engagementHelp)[$wire.engagement] ?? ''">{{ $engagementHelp[$engagement] ?? '' }}</p>
-                @enderror
+            <div class="rg-admin-persona__habits">
+                <div class="rg-admin-field">
+                    <span class="rg-admin-label">Emoji</span>
+                    <x-admin.ui.segmented label="Emoji" class="rg-admin-persona__segmented" :options="$emojiOptions" :value="$emojiFrequency" wire:model="emojiFrequency" />
+                    @error('emojiFrequency')
+                        <p class="rg-admin-error"><x-admin.ui.icon name="circle-alert" :size="12" />{{ $message }}</p>
+                    @enderror
+                </div>
+                <x-admin.ui.text-field
+                    label="Favourite emoji"
+                    id="rg-admin-persona-favourite-emoji"
+                    :value="$favouriteEmoji"
+                    placeholder="e.g. 🙈 👀"
+                    :required="false"
+                    hint="Up to {{ $limits['favouriteEmoji'] }}, a space between them: the ones it reaches for when it uses emoji."
+                    :error="$emojiError ?: null"
+                    autocomplete="off"
+                    wire:model="favouriteEmoji"
+                />
+                @foreach ($habits as $habit => $field)
+                    <div class="rg-admin-field" wire:key="persona-habit-{{ $habit }}">
+                        <span class="rg-admin-label">{{ $field['label'] }}</span>
+                        <x-admin.ui.segmented :label="$field['label']" class="rg-admin-persona__segmented" :options="$field['options']" :value="$field['value']" wire:model="{{ $habit }}" />
+                        @error($habit)
+                            <p class="rg-admin-error"><x-admin.ui.icon name="circle-alert" :size="12" />{{ $message }}</p>
+                        @else
+                            <p class="rg-admin-hint" x-text="@js($habitHelp[$habit])[$wire.{{ $habit }}] ?? ''">{{ $habitHelp[$habit][$field['value']] ?? '' }}</p>
+                        @enderror
+                    </div>
+                @endforeach
             </div>
-            <x-admin.ui.number-stepper
-                label="Max replies a day"
-                id="rg-admin-persona-max-replies"
-                :value="$maxRepliesPerDay"
-                :min="0"
-                :max="$limits['replies']"
-                hint="Replies of its own, at most, from 0 to {{ $limits['replies'] }}."
-                :error="$errors->first('maxRepliesPerDay') ?: null"
-                wire:model="maxRepliesPerDay"
-            />
-            <p class="rg-admin-persona__note">
-                Off stops only the replies it would write on its own. Approved publication plans still run while its account allows them; whether it may post, comment or vote at all is its status.
-            </p>
         </section>
 
         <section class="rg-admin-editor-drawer__section" aria-labelledby="rg-admin-persona-editor-account">

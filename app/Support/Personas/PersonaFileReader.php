@@ -3,8 +3,11 @@
 namespace App\Support\Personas;
 
 use App\Data\Personas\PersonaData;
+use App\Enums\PersonaActivity;
+use App\Enums\PersonaCasing;
 use App\Enums\PersonaEmojiFrequency;
-use App\Enums\PersonaEngagement;
+use App\Enums\PersonaTemperament;
+use App\Enums\PersonaTypos;
 use App\Exceptions\Personas\InvalidPersonaFileException;
 use Illuminate\Support\Facades\Validator;
 use JsonException;
@@ -21,7 +24,7 @@ use JsonException;
  * never starts from a file it could finish only in part.
  *
  * Nothing of any one project is here: which Personas a project has is its
- * file's to say.
+ * files' to say — one per language (docs/architecture/studio-personas.md).
  */
 final class PersonaFileReader
 {
@@ -30,18 +33,20 @@ final class PersonaFileReader
         'displayName',
         'username',
         'bio',
-        'shortDescription',
-        'character',
-        'speechStyle',
-        'topics',
-        'neverWritesAbout',
+        'languages',
         'emojiFrequency',
-        'engagement',
-        'maxRepliesPerDay',
+        'favouriteEmoji',
+        'casing',
+        'typos',
+        'temperament',
+        'activity',
     ];
 
     /** The fields an entry may leave empty, with null. */
-    private const NULLABLE = ['bio', 'shortDescription', 'character', 'speechStyle', 'topics', 'neverWritesAbout'];
+    private const NULLABLE = ['bio'];
+
+    /** The fields that hold a list of texts. */
+    private const LISTS = ['languages', 'favouriteEmoji'];
 
     /** The largest file read, in bytes: room for far more Personas than a project has. */
     public const MOST_BYTES = 4 * 1024 * 1024;
@@ -137,14 +142,14 @@ final class PersonaFileReader
         foreach (array_intersect(self::FIELDS, array_keys($entry)) as $field) {
             $value = $entry[$field];
             $fits = match (true) {
-                $field === 'maxRepliesPerDay' => is_int($value),
+                in_array($field, self::LISTS, true) => is_array($value) && array_is_list($value) && array_filter($value, is_string(...)) === $value,
                 in_array($field, self::NULLABLE, true) => $value === null || is_string($value),
                 default => is_string($value),
             };
 
             if (! $fits) {
                 $problems[] = "{$label}: {$field} must be ".match (true) {
-                    $field === 'maxRepliesPerDay' => 'a whole number.',
+                    in_array($field, self::LISTS, true) => 'a list of texts.',
                     in_array($field, self::NULLABLE, true) => 'text, or null.',
                     default => 'text.',
                 };
@@ -161,14 +166,13 @@ final class PersonaFileReader
             'displayName' => PersonaData::normalizedName($entry['displayName']),
             'username' => PersonaData::normalizedText($entry['username']),
             'bio' => PersonaData::normalizedText($entry['bio']),
-            'shortDescription' => PersonaData::normalizedText($entry['shortDescription']),
-            'character' => PersonaData::normalizedText($entry['character']),
-            'speechStyle' => PersonaData::normalizedText($entry['speechStyle']),
-            'topics' => PersonaData::normalizedText($entry['topics']),
-            'neverWritesAbout' => PersonaData::normalizedText($entry['neverWritesAbout']),
+            'languages' => PersonaData::normalizedList($entry['languages']),
             'emojiFrequency' => $entry['emojiFrequency'],
-            'engagement' => $entry['engagement'],
-            'maxRepliesPerDay' => $entry['maxRepliesPerDay'],
+            'favouriteEmoji' => PersonaData::normalizedList($entry['favouriteEmoji']),
+            'casing' => $entry['casing'],
+            'typos' => $entry['typos'],
+            'temperament' => $entry['temperament'],
+            'activity' => $entry['activity'],
         ];
 
         $validator = Validator::make($values, $this->rules->importRules(), $this->rules->messages());
@@ -185,14 +189,13 @@ final class PersonaFileReader
             displayName: $values['displayName'],
             username: $values['username'],
             bio: $values['bio'],
-            shortDescription: $values['shortDescription'],
-            character: $values['character'],
-            speechStyle: $values['speechStyle'],
-            topics: $values['topics'],
-            neverWritesAbout: $values['neverWritesAbout'],
+            languages: $values['languages'],
             emojiFrequency: PersonaEmojiFrequency::from($values['emojiFrequency']),
-            engagement: PersonaEngagement::from($values['engagement']),
-            maxRepliesPerDay: $values['maxRepliesPerDay'],
+            favouriteEmoji: $values['favouriteEmoji'],
+            casing: PersonaCasing::from($values['casing']),
+            typos: PersonaTypos::from($values['typos']),
+            temperament: PersonaTemperament::from($values['temperament']),
+            activity: PersonaActivity::from($values['activity']),
         );
     }
 }

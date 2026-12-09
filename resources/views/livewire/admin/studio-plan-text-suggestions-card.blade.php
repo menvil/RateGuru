@@ -1,201 +1,346 @@
 {{--
-    AI text suggestions on the Post step (StudioPlanTextSuggestionsCard), as
-    three cards side by side until they no longer fit. Context: the photo,
-    what its analysis says, whose voice the texts are written in — the saved
-    author's — the tone of the next batch and Generate suggestions — then
-    Generate 10 more, or Try again; with another author chosen and not saved
-    yet, Generate saves the draft first. Then the newest batch written from
-    the photo, analysis and author's voice the plan has now: its titles in
-    one card, its descriptions in another. A new batch takes the place of the one
-    before — while it is on its way both lists wait for it, and a failure is
-    said in their place. Choosing a title or a description puts it in the
-    draft's final field, unsaved, marked here as in use; nothing is generated
-    or saved by itself. Read again every few seconds while a batch, or the
-    analysis it waits for, is on its way, and not at all otherwise. Every
-    text is drawn escaped.
+    Generate post and the title and description options on the Post step
+    (StudioPlanTextSuggestionsCard), drawn in the places the Post text card
+    keeps for them (studio-plan.post): Generate post in its header, how far
+    the post and its thread have got under it, the titles over Final title
+    and the descriptions over Final description. The final fields are the
+    page's own and stay where they are; this card only draws beside them, so
+    a new media draws it afresh without touching what is typed.
+
+    Generate post: how far the post's request — the analysis, the titles and
+    the descriptions, one paid request with the media — and its thread have
+    got, and the button that writes both, the thread once the request has
+    written the options, asking first when the thread would replace comments.
+    Then the newest batch written for the media and the analysis the plan has
+    now, in the post's language: its titles, with Write again — the options
+    alone, a paid request — and its descriptions, No description first: what a
+    post has until one is chosen. A batch written in another language is
+    never shown: while the post is written again in the language just chosen,
+    both lists wait for it (“Writing in Russian…”), and with nothing on its
+    way they say what language the options were written in, with Write again.
+    Every post written — the first, Generate post again, Write again, Try
+    again, the post written again in a language just chosen — looks the same
+    while it is: both lists wait for it over as many placeholders as it
+    writes (“Waiting for the post’s texts…”, “Writing the post’s texts…” or
+    “Writing in Russian…”), and while its request is on its way — not while a
+    language just chosen settles — the page's final fields are dimmed and
+    read-only (the `rgStudioPost` store's `writing`, which the media's
+    analysis line follows too), since what lands may replace them. The
+    batch before is kept: once
+    the new one lands it takes its place; after it failed, the batch before
+    comes back, usable, the failure said above it — with no batch before, a
+    failure is said in the lists' place. Choosing a title or a description puts it
+    in the draft's final field, unsaved, marked here as in use; nothing is
+    saved by itself. Read again every few seconds while the request or the
+    thread is on its way — on whichever step the editor is — and once a
+    language just chosen has stayed chosen long enough to be written in, and
+    not at all otherwise. Every text is drawn escaped.
+
+    The language is saved the moment it is chosen, by the plan's editor; one
+    whose save was refused is saved first (`save-studio-plan`), so the post is
+    written in the language it is saved with. Whether the post or its thread
+    is on its way here is shared with the page (the `rgStudioPost` store), so
+    its Write the thread again waits for it.
 --}}
 @php
     $poll = \App\Livewire\Admin\StudioPlanTextSuggestionsCard::POLL_SECONDS;
-    $busy = $phase === 'queued' || $phase === 'running';
     $failed = $phase === 'failed' || $phase === 'stale';
-    // The lists below were written in another tone than the one now chosen.
-    $otherTone = $batch !== null && $batch['tone'] !== $chosenTone;
-    $label = match (true) {
-        $failed => 'Try again',
-        $otherTone => "Generate {$count} in {$chosenTone->label()}",
-        $batch !== null => "Generate {$count} more",
-        default => 'Generate suggestions',
-    };
+    // A post on its way waits as the first did, whatever was written before: what lands takes the lists' place.
     $lists = match (true) {
-        ! in_array($state, ['ready', 'analysis_pending'], true) => 'empty',
-        $busy => 'loading',
-        $failed => 'failed',
+        $state !== 'ready' => 'empty',
+        $writing => 'loading',
         $batch !== null => 'ready',
+        $failed && $elsewhere === null => 'failed',
+        $elsewhere !== null => 'elsewhere',
         default => 'empty',
     };
-    $meta = match ($lists) {
-        'loading' => $phase === 'queued' ? 'Waiting for text suggestions…' : 'Generating suggestions…',
-        'failed' => 'Generation failed',
-        'ready' => "Set {$batch['set']} · written in {$batch['tone']->label()}",
+    $meta = match (true) {
+        $lists === 'loading' && $rewritingIn !== null => "Writing in {$rewritingIn}…",
+        $lists === 'loading' => $phase === 'queued' ? 'Waiting for the post’s texts…' : 'Writing the post’s texts…',
+        $lists === 'failed' => 'Generation failed',
+        $lists === 'elsewhere' => "Written in {$elsewhere}",
+        $lists === 'ready' => "Set {$batch['set']}".($batch['languageName'] !== null ? ' · '.$batch['languageName'] : '').($failed ? ' · new options weren’t written' : ''),
         default => 'Nothing generated yet',
     };
+    $mediaReady = $media === 'ready';
+    $threadBusy = $thread['phase'] === 'writing';
+    // A request on its way that this card does not wait for yet — Write again, another tab's — is joined, never paid twice.
+    $postBlocked = ! $mediaReady || $chaining || $threadBusy;
+    // Generate post, in the Post text card's header: for a draft whose media can be written from, both requests configured.
+    $offerPost = $state === 'ready' && $postConfigured && $draft && $configured;
+    // The post's language as the draft holds it, typed and not saved yet included.
+    $draftLanguage = '($wire.$parent?.postLanguage || '.\Illuminate\Support\Js::from($planLanguage).')';
+    $unsavedLanguage = $draftLanguage.' !== '.\Illuminate\Support\Js::from($planLanguage);
+    $places = ['titles' => '#rg-admin-studio-title-options', 'descriptions' => '#rg-admin-studio-description-options'];
 @endphp
 
 <div
     class="rg-admin-studio__texts"
     data-suggestions="{{ $phase ?? $state }}"
-    x-data="{
-        get editorAuthor() { return String(this.$wire.$parent?.authorUserId ?? this.$wire.savedAuthorId) },
-        get authorChanged() { return this.editorAuthor !== this.$wire.savedAuthorId },
-        ask() { this.authorChanged ? this.$dispatch('save-studio-plan', { then: 'suggest' }) : this.$wire.generate(this.editorAuthor) },
-    }"
-    @if ($polling) wire:poll.{{ $poll }}s.visible @endif
+    data-thread="{{ $thread['phase'] }}"
+    {{-- Also while the step is hidden: the thread is asked for once the post is written, wherever the editor is. --}}
+    @if ($polling) wire:poll.{{ $poll }}s="check" @endif
+    {{-- The post or its thread on its way, or about to be written again in a language just chosen: the page's Write the thread again waits for it (busy).
+         The post's request on its way, and only then: the final fields are read-only and the media's analysis line waits (writing). --}}
+    x-data
+    x-effect="if ($store.rgStudioPost) { $store.rgStudioPost.busy = {{ $chaining || $writing || $threadBusy ? 'true' : 'false' }}; $store.rgStudioPost.writing = {{ $requesting ? 'true' : 'false' }} }"
 >
-    <x-admin.ui.card flush title="Context" class="rg-admin-studio__context">
-        <div class="rg-admin-card__body rg-admin-studio__context-body">
-            <figure class="rg-admin-studio__context-photo">
-                @if ($photo !== null)
-                    <img src="{{ $photo }}" alt="The post’s photo" class="rg-admin-studio__context-image" />
-                @else
-                    <span class="rg-admin-studio__preview-empty"><x-admin.ui.icon name="image" :size="32" />No photo</span>
-                @endif
-            </figure>
+    @if ($settlesInMs !== null)
+        {{-- Asked once the language just chosen has stayed long enough to be written in; a later choice draws another in its place. --}}
+        <span hidden wire:key="studio-language-settles-{{ $settlesAt }}" x-data x-init="setTimeout(() => $wire.check(), {{ $settlesInMs + 100 }})" data-testid="studio-language-settles"></span>
+    @endif
 
-            <div class="rg-admin-studio__context-part">
-                <span class="rg-admin-overline">Photo analysis</span>
-                @if ($summary !== null)
-                    <p class="rg-admin-studio__context-analysis">{{ $summary }}</p>
-                @elseif ($state === 'gone')
-                    <p class="rg-admin-studio__empty">This draft was deleted.</p>
-                @elseif ($state === 'no_image')
-                    <x-admin.ui.inline-notice tone="info">Add a photo on the Image step first: suggestions are written from its analysis.</x-admin.ui.inline-notice>
-                @elseif ($state === 'changed')
-                    <x-admin.ui.inline-notice tone="warning">
-                        The photo was changed after this draft was opened. Reload the draft to write texts for the photo it has now.
-                        <x-slot:actions>
-                            <x-admin.ui.button size="sm" icon="refresh-cw" x-on:click="$dispatch('reload-studio-plan')">Reload</x-admin.ui.button>
-                        </x-slot:actions>
-                    </x-admin.ui.inline-notice>
-                @elseif ($analysisStalled)
-                    <x-admin.ui.inline-notice tone="warning" role="status">The photo analysis did not finish. Run it again on the Image step; text suggestions are written from it.</x-admin.ui.inline-notice>
-                @else
-                    <x-admin.ui.inline-notice tone="info" icon="clock" role="status">Text suggestions will be available when photo analysis is complete.</x-admin.ui.inline-notice>
-                @endif
-            </div>
-
-            @if ($state === 'ready')
-                <div class="rg-admin-studio__context-part" data-testid="studio-suggestions-voice">
-                    <span class="rg-admin-overline">Author’s voice</span>
-                    @if ($voice !== null)
-                        <p class="rg-admin-studio__context-analysis">{{ $voice['name'].($voice['about'] !== null ? ' — '.$voice['about'] : '') }}</p>
-                    @else
-                        <p class="rg-admin-hint">No author: the texts are written as the site’s own.</p>
-                    @endif
-                    @if ($draft)
-                        <p class="rg-admin-hint rg-admin-studio__context-warning" x-show="authorChanged" x-cloak>Another author is chosen: generating saves the draft first, so the texts are written in the new author’s voice.</p>
-                    @endif
-                </div>
-            @endif
-
-            @if ($state === 'ready' && ! $configured)
-                <x-admin.ui.inline-notice tone="info">Text suggestions are not configured.</x-admin.ui.inline-notice>
-            @elseif ($state === 'ready' && $draft)
-                <div class="rg-admin-studio__context-part">
-                    <span class="rg-admin-overline" id="rg-admin-studio-tone-label">Tone of new variants</span>
-                    <div class="rg-admin-studio__tones" role="group" aria-labelledby="rg-admin-studio-tone-label">
-                        @foreach ($tones as $option)
-                            <button
-                                type="button"
-                                class="rg-admin-studio__tone"
-                                aria-pressed="{{ $chosenTone->value === $option['value'] ? 'true' : 'false' }}"
-                                x-bind:aria-pressed="$wire.tone === @js($option['value']) ? 'true' : 'false'"
-                                x-on:click="$wire.set('tone', @js($option['value']))"
-                                title="{{ $option['hint'] }}"
-                            >{{ $option['label'] }}</button>
-                        @endforeach
-                    </div>
-                    <p @class(['rg-admin-hint', 'rg-admin-studio__context-warning' => $otherTone])>
-                        {{ $otherTone ? "The lists were written in {$batch['tone']->label()}. " : '' }}Picking a tone changes nothing until you generate again. The final title and description are never changed by it.
-                    </p>
-                </div>
-
-                <div class="rg-admin-studio__context-part">
-                    <div>
-                        <x-admin.ui.button
-                            :variant="$batch === null && ! $failed ? 'primary' : 'secondary'"
-                            icon="sparkles"
-                            :disabled="$busy"
-                            x-on:click="ask()"
-                            wire:loading.attr="disabled"
-                            wire:target="generate"
-                            aria-describedby="rg-admin-studio-suggestions-note"
-                        >{{ $label }}</x-admin.ui.button>
-                    </div>
-                    <p id="rg-admin-studio-suggestions-note" class="rg-admin-hint">One request to OpenAI for {{ $count }} titles and {{ $count }} descriptions — a paid call.</p>
-                </div>
+    {{-- Generate post, in the header of the Post text card. --}}
+    @teleport('#rg-admin-studio-post-generate')
+        <div class="rg-admin-studio__post-generate">
+            @if ($offerPost)
+                <x-admin.ui.button
+                    variant="primary"
+                    icon="sparkles"
+                    :disabled="$postBlocked"
+                    x-bind:disabled="{{ $postBlocked ? 'true' : 'false' }}"
+                    {{-- A language chosen and not saved yet: the plan's editor saves it first, then says to go on (POST_EVENT). --}}
+                    x-on:click="{{ $unsavedLanguage }} ? $dispatch('save-studio-plan', { then: 'post' }) : $wire.generatePost()"
+                    wire:loading.attr="disabled"
+                    wire:target="generatePost"
+                    aria-describedby="rg-admin-studio-post-note"
+                    data-testid="studio-generate-post"
+                >{{ $batch !== null || $thread['comments'] > 0 ? 'Generate post again' : 'Generate post' }}</x-admin.ui.button>
             @endif
         </div>
-    </x-admin.ui.card>
+    @endteleport
 
-    @foreach (['titles' => ['titles', 'useTitle', 'Use this title', 'postTitle', '38px'], 'descriptions' => ['descriptions', 'useDescription', 'Use this description', 'postDescription', '58px']] as $kind => [$noun, $method, $action, $draftField, $placeholderHeight])
-        <section class="rg-admin-card rg-admin-studio__suggestion-card" aria-labelledby="rg-admin-studio-suggestions-{{ $kind }}" data-suggestion-list="{{ $kind }}">
-            <div class="rg-admin-card__header">
-                <h2 id="rg-admin-studio-suggestions-{{ $kind }}" class="rg-admin-card__title">{{ $count }} {{ $noun }}</h2>
-                <p @class(['rg-admin-card__description', 'rg-admin-studio__context-warning' => $lists === 'ready' && $otherTone])>{{ $meta }}</p>
-            </div>
-
-            @if ($lists === 'loading')
-                <div class="rg-admin-studio__suggestion-waiting" role="status" aria-label="{{ $meta }}">
-                    @foreach (range(1, $count) as $placeholder)
-                        <x-admin.ui.skeleton shape="box" tone="soft" :height="$placeholderHeight" />
-                    @endforeach
-                </div>
-            @elseif ($lists === 'failed')
-                <div class="rg-admin-studio__suggestion-failure" role="status">
-                    <span class="rg-admin-studio__suggestion-failure-icon" aria-hidden="true"><x-admin.ui.icon name="circle-alert" :size="17" /></span>
-                    <p class="rg-admin-studio__suggestion-failure-title">Generation failed</p>
-                    <p class="rg-admin-studio__suggestion-failure-text">{{ $phase === 'stale' ? 'The suggestions did not arrive. Try again.' : $error }} The final title and description are unchanged.</p>
-                    @if ($draft && $configured)
-                        <x-admin.ui.button size="sm" x-on:click="ask()" wire:loading.attr="disabled" wire:target="generate">Try again</x-admin.ui.button>
-                    @endif
-                </div>
-            @elseif ($lists === 'ready')
-                <ol class="rg-admin-studio__suggestion-list">
-                    @foreach ($batch[$kind] as $index => $text)
-                        <li wire:key="suggestion-{{ $kind }}-{{ $batch['id'] }}-{{ $index }}">
-                            @if ($draft)
-                                <button
-                                    type="button"
-                                    class="rg-admin-studio__suggestion rg-admin-studio__suggestion--choosable"
-                                    x-data
-                                    x-bind:class="{ 'rg-admin-studio__suggestion--used': $wire.$parent?.{{ $draftField }} === @js($text) }"
-                                    wire:click="{{ $method }}({{ $batch['id'] }}, {{ $index }})"
-                                >
-                            @else
-                                <div class="rg-admin-studio__suggestion">
-                            @endif
-                                <span class="rg-admin-studio__suggestion-number" aria-hidden="true">{{ $index + 1 }}</span>
-                                <span class="rg-admin-studio__suggestion-text">@if ($draft)<span class="rg-admin-sr-only">{{ $action }}: </span>@endif{{ $text }}</span>
-                                <span class="rg-admin-studio__suggestion-used" x-data x-show="$wire.$parent?.{{ $draftField }} === @js($text)" x-cloak>
-                                    <x-admin.ui.icon name="circle-check" :size="16" /><span class="rg-admin-sr-only">In use</span>
-                                </span>
-                            @if ($draft)
-                                </button>
-                            @else
-                                </div>
-                            @endif
-                        </li>
-                    @endforeach
-                </ol>
+    {{-- How far the post and its thread have got, under the header. --}}
+    @teleport('#rg-admin-studio-post-progress')
+        <div class="rg-admin-card__body rg-admin-studio__context-body" data-testid="studio-post-progress">
+            @if ($state === 'gone')
+                <p class="rg-admin-studio__empty">This draft was deleted.</p>
+            @elseif ($state === 'no_image')
+                <x-admin.ui.inline-notice tone="info">Add a photo or video above first: the post is written from it.</x-admin.ui.inline-notice>
+            @elseif ($state === 'changed')
+                <x-admin.ui.inline-notice tone="warning">
+                    The media was changed after this draft was opened. Reload the draft to write the post for the media it has now.
+                    <x-slot:actions>
+                        <x-admin.ui.button size="sm" icon="refresh-cw" x-on:click="$dispatch('reload-studio-plan')">Reload</x-admin.ui.button>
+                    </x-slot:actions>
+                </x-admin.ui.inline-notice>
+            @elseif (! $postConfigured)
+                <x-admin.ui.inline-notice tone="info">Post generation is not configured. The post can still be written by hand.</x-admin.ui.inline-notice>
             @else
-                <p class="rg-admin-studio__suggestion-empty">
-                    @if ($state === 'ready' && $configured && $draft)
-                        Pick a tone and generate: one request writes {{ $count }} titles and {{ $count }} descriptions.
-                    @else
-                        No {{ $noun }} yet.
-                    @endif
-                </p>
+                <div class="rg-admin-studio__context-parts">
+                    <div class="rg-admin-studio__context-part" data-post-part="post">
+                        <span class="rg-admin-overline">The post</span>
+                        @if ($media === 'processing')
+                            <x-admin.ui.inline-notice tone="info" icon="clock" role="status">The video is being processed. The post can be written once it is ready.</x-admin.ui.inline-notice>
+                        @elseif ($media === 'awaiting')
+                            <x-admin.ui.inline-notice tone="info" icon="clock" role="status">The video is ready. Its post is written from it in a moment.</x-admin.ui.inline-notice>
+                        @elseif ($media === 'failed')
+                            <x-admin.ui.inline-notice tone="warning" role="status">The video couldn’t be processed, so there is nothing to write from. Replace it with another file or link.</x-admin.ui.inline-notice>
+                        @elseif ($writing && $rewritingIn !== null)
+                            <x-admin.ui.inline-notice tone="info" icon="clock" role="status" data-testid="studio-post-rewriting">Writing the post again in {{ $rewritingIn }}, its language now: the analysis, the titles and the descriptions, then its thread.</x-admin.ui.inline-notice>
+                        @elseif ($writing)
+                            <x-admin.ui.inline-notice tone="info" icon="clock" role="status">Writing the post from its media: the analysis, the titles and the descriptions.</x-admin.ui.inline-notice>
+                        @elseif ($failed && $batch !== null)
+                            {{-- The batch before is usable again under it. --}}
+                            <x-admin.ui.inline-notice tone="warning" role="status">New options weren’t written: {{ $phase === 'stale' ? 'the texts did not arrive.' : $error }} The options below are still the media’s.</x-admin.ui.inline-notice>
+                        @elseif ($phase === 'stale')
+                            <x-admin.ui.inline-notice tone="warning" role="status">The post’s request did not finish. Try again.</x-admin.ui.inline-notice>
+                        @elseif ($phase === 'failed')
+                            <x-admin.ui.inline-notice tone="warning" role="status">The post wasn’t written: {{ $error }}</x-admin.ui.inline-notice>
+                        @elseif ($batch !== null)
+                            <p class="rg-admin-studio__context-analysis">{{ count($batch['titles']) }} {{ count($batch['titles']) === 1 ? 'title' : 'titles' }} and {{ count($batch['descriptions']) }} {{ count($batch['descriptions']) === 1 ? 'description' : 'descriptions' }}{{ $batch['languageName'] !== null ? ' in '.$batch['languageName'] : '' }}, with the analysis above.</p>
+                        @else
+                            <p class="rg-admin-hint">Not written yet.</p>
+                        @endif
+                    </div>
+
+                    <div class="rg-admin-studio__context-part" data-post-part="thread">
+                        <span class="rg-admin-overline">The thread</span>
+                        @if ($threadBusy)
+                            <x-admin.ui.inline-notice tone="info" icon="clock" role="status">Writing the thread for the post as it is saved. It replaces the discussion once it is ready — unless the post, its photo’s analysis or a persona changes first, which leaves it out of date.</x-admin.ui.inline-notice>
+                        @elseif ($thread['phase'] === 'ready')
+                            <x-admin.ui.inline-notice tone="info" icon="clock" role="status">The thread is written. It is taken in on the Discussion step.</x-admin.ui.inline-notice>
+                        @elseif ($thread['phase'] === 'stale')
+                            {{-- A paid thread the plan can no longer take in: said here, not only on the hidden Discussion step. --}}
+                            <x-admin.ui.inline-notice tone="warning" role="status" data-testid="studio-thread-out-of-date">
+                                The last thread was written for the post as it was before a change — a save, a new analysis or a persona — so it wasn’t taken in.
+                                @if ($draft)
+                                    <x-slot:actions>
+                                        {{-- Waits while the post is on its way: the thread is written from what it writes. --}}
+                                        <x-admin.ui.button size="sm" icon="refresh-cw" :disabled="$chaining || $writing" x-on:click="$wire.$parent.writeThreadAgain()">Write the thread again</x-admin.ui.button>
+                                    </x-slot:actions>
+                                @endif
+                            </x-admin.ui.inline-notice>
+                        @elseif ($thread['phase'] === 'kept')
+                            {{-- Written to replace a discussion nobody had changed, which somebody changed meanwhile: the discussion stays. --}}
+                            <x-admin.ui.inline-notice tone="info" role="status" data-testid="studio-thread-kept">
+                                A thread was written in {{ $languageName }}, but the discussion was changed by hand, voted on or kept as is meanwhile, so it was kept.{{ $threadLanguageName !== null ? ' Write the thread in '.$languageName.', under the final texts, replaces it once you confirm.' : '' }}
+                            </x-admin.ui.inline-notice>
+                        @elseif ($thread['phase'] === 'failed')
+                            <x-admin.ui.inline-notice tone="warning" role="status">The thread wasn’t written: {{ $thread['error'] }}</x-admin.ui.inline-notice>
+                        @elseif ($threadLanguageName !== null)
+                            {{-- Taken in, in a language the post no longer has: never shown as the post's current thread. --}}
+                            <x-admin.ui.inline-notice tone="info" role="status" data-testid="studio-thread-other-language">
+                                The thread’s {{ $thread['comments'] }} {{ $thread['comments'] === 1 ? 'comment is' : 'comments are' }} in {{ $threadLanguageName }}, and the post is in {{ $languageName }} now.
+                                @if ($thread['untouched'] && $chaining && $configured)
+                                    Unchanged since it was written, it is replaced by the thread written in {{ $languageName }} once the post is.
+                                @elseif ($thread['untouched'])
+                                    Write the thread in {{ $languageName }}, under the final texts, replaces it.
+                                @else
+                                    It was changed since it was written, so it isn’t replaced by itself: Write the thread in {{ $languageName }}, under the final texts, replaces it once you confirm.
+                                @endif
+                            </x-admin.ui.inline-notice>
+                        @elseif ($thread['comments'] > 0)
+                            <p class="rg-admin-studio__context-analysis">{{ $thread['comments'] }} {{ $thread['comments'] === 1 ? 'comment' : 'comments' }} on the Discussion step.</p>
+                        @else
+                            <p class="rg-admin-hint">Written once the post is, for its first title unless you type or choose another, as the Discussion step’s settings ask.</p>
+                        @endif
+                    </div>
+                </div>
+
+                @if ($draft && ! $configured)
+                    <x-admin.ui.inline-notice tone="info" data-testid="studio-thread-not-configured">Thread generation is not configured, so Generate post is off. Write again writes the titles and descriptions alone.</x-admin.ui.inline-notice>
+                @elseif ($draft)
+                    <p id="rg-admin-studio-post-note" class="rg-admin-hint">Paid requests to OpenAI: one for the post from its media in {{ $languageName }}, the post’s language — the analysis, up to {{ $titleCount }} titles and a few descriptions — then one for its thread, and one more when the checks turn some of its comments down. A title you typed or chose stays; one Generate post put in gives way to the new first option. The thread is written for the title, description, author and date as saved, so those are saved before it is asked for — nothing else.</p>
+                @endif
             @endif
-        </section>
+        </div>
+    @endteleport
+
+    {{-- The titles over Final title, and the descriptions over Final description. --}}
+    @foreach (['titles' => ['titles', 'useTitle', 'Use this title', 'postTitle', '38px'], 'descriptions' => ['descriptions', 'useDescription', 'Use this description', 'postDescription', '58px']] as $kind => [$noun, $method, $action, $draftField, $placeholderHeight])
+        @teleport($places[$kind])
+            <section
+                class="rg-admin-studio__suggestion-group"
+                aria-labelledby="rg-admin-studio-suggestions-{{ $kind }}"
+                aria-busy="{{ $writing ? 'true' : 'false' }}"
+                data-suggestion-list="{{ $kind }}"
+            >
+                @php($rewritable = $kind === 'titles' && in_array($lists, ['ready', 'elsewhere'], true) && $draft && $postConfigured)
+                <div class="rg-admin-studio__suggestion-head">
+                    <div class="rg-admin-studio__suggestion-heading">
+                        <h3 id="rg-admin-studio-suggestions-{{ $kind }}" class="rg-admin-studio__suggestion-title">{{ $lists === 'ready' ? count($batch[$kind]).' ' : '' }}{{ ucfirst($noun) }}</h3>
+                        <p class="rg-admin-studio__suggestion-meta">{{ $meta }}</p>
+                    </div>
+                    @if ($rewritable)
+                        {{-- The options alone, the analysis with them: no thread. --}}
+                        <x-admin.ui.button
+                            size="sm"
+                            icon="refresh-cw"
+                            :disabled="$writing || $threadBusy"
+                            x-on:click="{{ $unsavedLanguage }} ? $dispatch('save-studio-plan', { then: 'suggest' }) : $wire.generate()"
+                            wire:loading.attr="disabled"
+                            wire:target="generate"
+                            title="Writes the titles and descriptions again, with the analysis — a paid request. The thread stays as it is."
+                        >{{ $lists === 'elsewhere' ? 'Write in '.$languageName : 'Write again' }}</x-admin.ui.button>
+                    @endif
+                </div>
+
+                @if ($lists === 'loading')
+                    <div class="rg-admin-studio__suggestion-waiting" role="status" aria-label="{{ $meta }}">
+                        @foreach ($kind === 'titles' ? range(1, $titleCount) : ($descriptionCount > 0 ? range(1, $descriptionCount) : []) as $placeholder)
+                            <x-admin.ui.skeleton shape="box" tone="soft" :height="$placeholderHeight" />
+                        @endforeach
+                    </div>
+                @elseif ($lists === 'failed')
+                    <div class="rg-admin-studio__suggestion-failure" role="status">
+                        <span class="rg-admin-studio__suggestion-failure-icon" aria-hidden="true"><x-admin.ui.icon name="circle-alert" :size="17" /></span>
+                        <p class="rg-admin-studio__suggestion-failure-title">Generation failed</p>
+                        <p class="rg-admin-studio__suggestion-failure-text">{{ $phase === 'stale' ? 'The texts did not arrive. Try again.' : $error }} The final title and description are unchanged.</p>
+                        @if ($draft && $postConfigured)
+                            {{-- As Write again: a language chosen and not saved yet is saved first, so the retry is written in it. --}}
+                            <x-admin.ui.button size="sm" x-on:click="{{ $unsavedLanguage }} ? $dispatch('save-studio-plan', { then: 'suggest' }) : $wire.generate()" wire:loading.attr="disabled" wire:target="generate">Try again</x-admin.ui.button>
+                        @endif
+                    </div>
+                @elseif ($lists === 'ready' && ($batch[$kind] !== [] || $kind === 'descriptions'))
+                    <ol class="rg-admin-studio__suggestion-list">
+                        @if ($kind === 'descriptions')
+                            {{-- No description: what a post has until one is chosen, and what most posts have. --}}
+                            <li wire:key="suggestion-descriptions-{{ $batch['id'] }}-none">
+                                @if ($draft)
+                                    <button
+                                        type="button"
+                                        class="rg-admin-studio__suggestion rg-admin-studio__suggestion--choosable rg-admin-studio__suggestion--none"
+                                        x-data
+                                        x-bind:class="{ 'rg-admin-studio__suggestion--used': String($wire.$parent?.postDescription ?? '').trim() === '' }"
+                                        wire:click="useNoDescription({{ $batch['id'] }})"
+                                        data-testid="studio-no-description"
+                                    >
+                                @else
+                                    <div class="rg-admin-studio__suggestion rg-admin-studio__suggestion--none">
+                                @endif
+                                    <span class="rg-admin-studio__suggestion-number" aria-hidden="true">–</span>
+                                    <span class="rg-admin-studio__suggestion-text">@if ($draft)<span class="rg-admin-sr-only">Use </span>@endif No description</span>
+                                    <span class="rg-admin-studio__suggestion-used" x-data x-show="String($wire.$parent?.postDescription ?? '').trim() === ''" x-cloak>
+                                        <x-admin.ui.icon name="circle-check" :size="16" /><span class="rg-admin-sr-only">In use</span>
+                                    </span>
+                                @if ($draft)
+                                    </button>
+                                @else
+                                    </div>
+                                @endif
+                            </li>
+                        @endif
+                        @foreach ($batch[$kind] as $index => $text)
+                            <li wire:key="suggestion-{{ $kind }}-{{ $batch['id'] }}-{{ $index }}">
+                                @if ($draft)
+                                    <button
+                                        type="button"
+                                        class="rg-admin-studio__suggestion rg-admin-studio__suggestion--choosable"
+                                        x-data
+                                        x-bind:class="{ 'rg-admin-studio__suggestion--used': $wire.$parent?.{{ $draftField }} === @js($text) }"
+                                        wire:click="{{ $method }}({{ $batch['id'] }}, {{ $index }})"
+                                    >
+                                @else
+                                    <div class="rg-admin-studio__suggestion">
+                                @endif
+                                    <span class="rg-admin-studio__suggestion-number" aria-hidden="true">{{ $index + 1 }}</span>
+                                    <span class="rg-admin-studio__suggestion-text">@if ($draft)<span class="rg-admin-sr-only">{{ $action }}: </span>@endif{{ $text }}</span>
+                                    <span class="rg-admin-studio__suggestion-used" x-data x-show="$wire.$parent?.{{ $draftField }} === @js($text)" x-cloak>
+                                        <x-admin.ui.icon name="circle-check" :size="16" /><span class="rg-admin-sr-only">In use</span>
+                                    </span>
+                                @if ($draft)
+                                    </button>
+                                @else
+                                    </div>
+                                @endif
+                            </li>
+                        @endforeach
+                    </ol>
+                    @if ($kind === 'descriptions' && $batch['descriptions'] === [])
+                        <p class="rg-admin-studio__suggestion-empty">No descriptions this time: most posts have none.</p>
+                    @endif
+                @else
+                    <p class="rg-admin-studio__suggestion-empty" @if ($lists === 'elsewhere') data-testid="studio-options-elsewhere" @endif>
+                        @if ($lists === 'ready')
+                            No {{ $noun }} this time.
+                        @elseif ($lists === 'elsewhere')
+                            {{-- Never shown as the post's: written in a language it no longer has. --}}
+                            The {{ $noun }} were written in {{ $elsewhere }}, and the post is in {{ $languageName }} now.{{ $kind === 'titles' && $rewritable ? ' Write them in '.$languageName.' above.' : '' }}
+                        @elseif ($state === 'ready' && $postConfigured && $draft)
+                            Generate post: one request writes the analysis, the titles and the descriptions from the media.
+                        @else
+                            No {{ $noun }} yet.
+                        @endif
+                    </p>
+                @endif
+            </section>
+        @endteleport
     @endforeach
+
+    @if ($confirmingPost)
+        <x-admin.ui.confirm-dialog title="Write the post again?" tone="warning" icon="sparkles" id="rg-admin-studio-post-replace" x-on:dismiss="$wire.closeConfirmation()">
+            The post is written from its media again, then its thread, which replaces every comment: its text, persona and timing. A title you typed or chose, and the description, stay as they are; a title Generate post put in gives way to the new first option.
+            <x-slot:details>
+                <ul class="rg-admin-dialog-facts">
+                    <li class="rg-admin-dialog-facts__item"><x-admin.ui.icon name="message-square" :size="16" />{{ $thread['comments'] }} current {{ $thread['comments'] === 1 ? 'comment is' : 'comments are' }} replaced</li>
+                    <li class="rg-admin-dialog-facts__item"><x-admin.ui.icon name="sparkles" :size="16" />Two requests to OpenAI, or three when the thread is asked again for comments the checks turned down — each a paid request</li>
+                </ul>
+            </x-slot:details>
+            <x-slot:actions>
+                <x-admin.ui.button x-on:click="dismiss()">Cancel</x-admin.ui.button>
+                <x-admin.ui.button variant="primary" icon="sparkles" x-on:click="hide(); $wire.confirmPost()">Write the post again</x-admin.ui.button>
+            </x-slot:actions>
+        </x-admin.ui.confirm-dialog>
+    @endif
 </div>

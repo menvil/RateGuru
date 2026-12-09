@@ -79,11 +79,15 @@ apart:
   The Users editor shows a Persona read-only and links an administrator to
   its editor, and `UpdateUserAccountAction` refuses to make one, to turn one
   back into anyone else, or to change one.
-- What Content Studio keeps about it — character, speech style, topics,
-  what it never writes about, emoji and reply settings — is its
-  `persona_profiles` row: internal, hidden from every serialization, never
-  on its public profile, and deleted by anonymization in the same
-  transaction.
+- What Content Studio keeps about it — the languages it writes in and its
+  typing habits (emoji, casing, typos, temperament, how often it turns up) —
+  is its `persona_profiles` row: internal, hidden from every serialization,
+  never on its public profile, and deleted by anonymization in the same
+  transaction. It has no written character.
+- A Persona is not a member: the Users list, its tab counts, header figures
+  and the dashboard's Suspicious users count members only
+  (`ModerationUsersQuery`). Personas are listed on their own tab of the
+  Users area, and one is still moderated in the person's editor.
 
 Lifecycle status is **not** RBAC: no status ever grants a permission a role
 withholds, and no role rescues a non-active status (fail closed).

@@ -9,8 +9,10 @@ use App\Exceptions\Studio\CannotManageStudioPlanException;
 use App\Filament\Resources\StudioPlans\Concerns\EditsStudioPlan;
 use App\Filament\Resources\StudioPlans\StudioPlanFormat;
 use App\Filament\Resources\StudioPlans\StudioPlanResource;
+use App\Filament\Support\AdminTimeZone;
 use App\Models\StudioPlan;
 use App\Queries\Personas\PersonasQuery;
+use App\Support\StudioAi\StudioLanguage;
 use Filament\Resources\Pages\Page;
 use Filament\Support\Enums\Width;
 use Illuminate\Validation\ValidationException;
@@ -24,8 +26,11 @@ use Livewire\Attributes\On;
  * CreateStudioPlanAction, and its editor opens.
  *
  * The page starts with an active Persona drawn at random as the author
- * (`startAuthorId`), to change or clear; it is where the page starts from,
- * not a change, and Discard comes back to it.
+ * (`startAuthorId`) — one whose own language is the project's default, the
+ * post's until another is chosen; one that writes it besides only when
+ * none is, and any active one when nobody writes it — to
+ * change or clear; it is where the page starts from, not a change, and
+ * Discard comes back to it.
  *
  * A photo needs a plan to be kept on, so the first one chosen here makes a
  * Draft first — empty but for that author — once, and is stored on it
@@ -41,13 +46,13 @@ final class CreateStudioPlan extends Page
 
     /**
      * Flashed for the editor a save here opens: the plan, the step and tab
-     * the page was on, and whether Generate tree or Generate suggestions
-     * asked for the save — read once, so a reload neither moves the page nor
-     * generates again.
+     * the page was on, and whether Generate tree, the thread of Generate
+     * post, Generate post or Write again of the options asked for the save —
+     * read once, so a reload neither moves the page nor generates again.
      */
     public const RESUME = 'rg-admin-studio-resume';
 
-    /** The author the page started with, drawn at random: what it comes back to and what a photo's Draft is made with. */
+    /** The author the page started with, drawn at random among the default language's own Personas first: what it comes back to and what a photo's Draft is made with. */
     #[Locked]
     public ?int $startAuthorId = null;
 
@@ -62,10 +67,13 @@ final class CreateStudioPlan extends Page
 
     public function mount(): void
     {
-        $this->startAuthorId = app(PersonasQuery::class)->randomActive(1)->first()?->id;
+        // The post starts in the project's default language: its author is drawn from those who write it.
+        $personas = app(PersonasQuery::class);
+        $this->startAuthorId = $personas->randomActiveId(StudioLanguage::default()) ?? $personas->randomActiveId(null);
         $start = new StudioPlanData(authorUserId: $this->startAuthorId);
+        $this->timeZone = AdminTimeZone::current();
 
-        $this->saved = self::savedValuesOf($start);
+        $this->saved = $this->savedValuesOf($start);
         $this->fillDraft($start);
     }
 
@@ -88,9 +96,15 @@ final class CreateStudioPlan extends Page
     /**
      * Makes the plan with what the editor holds — or, once a photo has made
      * one, writes what the editor holds to it — and opens its editor on the
-     * step this page was on (RESUME), generating there when Generate tree
-     * asked for the save (`then` `generate`), or Generate suggestions did
-     * (`then` `suggest`). Sent twice, it makes one plan.
+     * step this page was on (RESUME), going on there with what asked for the
+     * save (`then`: `generate`, `post` or `suggest`). Sent twice, it makes
+     * one plan.
+     *
+     * The thread of Generate post (`then` `thread`), asked for by itself once
+     * the post is written, saves the draft a photo made in place instead:
+     * the page stays where the administrator is — perhaps typing — and the
+     * thread is asked for at once, nothing left waiting for a page that may
+     * never open.
      */
     #[On('save-studio-plan')]
     public function save(mixed $then = null): void
@@ -105,6 +119,12 @@ final class CreateStudioPlan extends Page
 
         $data = $this->validateDraft();
         $created = $plan === null;
+
+        if ($plan !== null && $then === 'thread') {
+            $this->saveInPlace($plan, $data);
+
+            return;
+        }
 
         try {
             if ($plan === null) {
@@ -123,13 +143,48 @@ final class CreateStudioPlan extends Page
 
         // Everything on the page is saved now, so leaving it for the editor
         // is not leaving unsaved changes behind.
-        $this->saved = self::savedValuesOf(StudioPlanData::of($plan));
+        $this->saved = $this->savedValuesOf(StudioPlanData::of($plan));
         $this->fillDraft(StudioPlanData::of($plan));
 
         session()->flash('rg-admin-toast', ['message' => StudioPlanFormat::title($plan).($created ? ' created' : ' saved'), 'tone' => 'success']);
-        session()->flash(self::RESUME, ['plan' => $plan->id, 'step' => $this->step, 'postTab' => $this->postTab, 'generate' => $then === 'generate', 'suggest' => $then === 'suggest']);
+        session()->flash(self::RESUME, [
+            'plan' => $plan->id,
+            'step' => $this->step,
+            'postTab' => $this->postTab,
+            'generate' => $then === 'generate',
+            'thread' => $then === 'thread',
+            'post' => $then === 'post',
+            'suggest' => $then === 'suggest',
+        ]);
 
         $this->redirect(EditStudioPlan::getUrl(['record' => $plan->id]));
+    }
+
+    /**
+     * Writes what the editor holds to the Draft a photo made, staying on the
+     * page: what it compares the draft with and its version are the plan's
+     * now, and the thread is asked for (EditsStudioPlan::threadConfirmed()).
+     */
+    private function saveInPlace(StudioPlan $plan, StudioPlanData $data): void
+    {
+        try {
+            app(UpdateStudioPlanAction::class)->handle($this->admin(), $plan, $data, $this->lockVersion);
+        } catch (CannotManageStudioPlanException $exception) {
+            $this->refuse($exception, 'nothing was saved');
+
+            return;
+        }
+
+        $this->movedVersion($plan->lock_version);
+        $this->saved = $this->savedValuesOf(StudioPlanData::of($plan));
+        $this->toast('Draft saved');
+        $this->threadConfirmed();
+    }
+
+    /** A part of the post was saved alone — its language, or its texts: what the page compares the draft with is the plan as it is now. */
+    protected function savedInPart(StudioPlan $plan): void
+    {
+        $this->saved = $this->savedValuesOf(StudioPlanData::of($plan));
     }
 
     /** A new publication is approved from its own editor, once its draft is saved. */
@@ -156,7 +211,7 @@ final class CreateStudioPlan extends Page
     /** Whether the plan's texts and settings are the ones this page last saw saved: the Draft it started as, until Save draft. */
     protected function holdsSaved(StudioPlan $plan): bool
     {
-        return self::savedValuesOf(StudioPlanData::of($plan)) === $this->saved;
+        return $this->savedValuesOf(StudioPlanData::of($plan)) === $this->saved;
     }
 
     /** The plan a photo made here, or — for the first one — an empty Draft made for it now. */
@@ -213,7 +268,7 @@ final class CreateStudioPlan extends Page
         // The page starts from the authorless Draft only once there is one: a
         // retry refused too leaves it where it started.
         $this->startAuthorId = null;
-        $this->saved = self::savedValuesOf(new StudioPlanData);
+        $this->saved = $this->savedValuesOf(new StudioPlanData);
 
         return $plan;
     }
@@ -221,6 +276,11 @@ final class CreateStudioPlan extends Page
     protected function refusePhoto(CannotManageStudioPlanException $exception, string $what = 'saved'): void
     {
         $this->refuse($exception, "the photo wasn’t {$what}");
+    }
+
+    protected function refusePart(CannotManageStudioPlanException $exception, string $part): void
+    {
+        $this->refuse($exception, "{$part} wasn’t saved");
     }
 
     /** Says why nothing, or the photo, was written; a draft changed by somebody else is theirs to see in its editor. */

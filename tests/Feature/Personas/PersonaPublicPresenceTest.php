@@ -24,7 +24,7 @@ beforeEach(function () {
         'name' => 'Velvet Footnote',
         'display_name' => 'Velvet Footnote',
     ]);
-    PersonaProfile::factory()->create(['user_id' => $this->persona->id, 'character' => 'INTERNAL-CHARACTER']);
+    PersonaProfile::factory()->create(['user_id' => $this->persona->id, 'favourite_emoji' => ['🦘']]);
 });
 
 it('draws a persona’s post card and comment exactly as a member’s', function () {
@@ -55,5 +55,5 @@ it('says nothing of a persona on the feed, the post’s page, its drawer or its 
 
     expect($html)->toContain('@velvet_footnote')
         ->and(mb_strtolower($html))->not->toContain('persona')
-        ->and($html)->not->toContain('INTERNAL-CHARACTER');
+        ->and($html)->not->toContain('🦘');
 })->with(['feed', 'post', 'drawer', 'profile']);

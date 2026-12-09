@@ -99,7 +99,8 @@ it('draws again the editors a save of the post, or of the discussion, changes', 
 
     $editors['discussion']->call('askDelete', $this->c1)->call('confirmDelete')->assertHasNoErrors();
 
-    expect(drawnFor($editors, $this->plan, $version + 1, 'discussion'))->toBe(['commentVotes']);
+    // The post's card too: it says how many comments the thread has.
+    expect(drawnFor($editors, $this->plan, $version + 1, 'discussion'))->toBe(['commentVotes', 'suggestions']);
 });
 
 it('draws an editor as ever for a click or a field carried on the same request as another editor\'s write', function () {
