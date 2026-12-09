@@ -23,7 +23,7 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
 /**
- * Photo analysis on the editor's Image step: what the card says in each
+ * Photo analysis on the editor's Post step: what the card says in each
  * state of the saved photo's analysis, its badge, what the photo is, the one
  * action each state offers, the polling only while an attempt is on its way
  * — and Re-run analysis and Try again as requests of their own, never part
@@ -49,7 +49,7 @@ function analysisCard(StudioPlan $plan, ?int $shownImageId = null): Testable
     return Livewire::test(StudioPlanImageAnalysisCard::class, ['planId' => $plan->id, 'imageAssetId' => $shownImageId ?? $plan->image_asset_id]);
 }
 
-it('draws the card on the Image step of a saved draft, about the photo the editor shows', function () {
+it('draws the card on the Post step of a saved draft, about the photo the editor shows', function () {
     $plan = StudioPlan::factory()->withImage()->create();
 
     $html = $this->get(StudioPlanResource::getUrl('edit', ['record' => $plan]))->assertOk()->getContent();
@@ -63,7 +63,7 @@ it('draws the card on the Image step of a saved draft, about the photo the edito
         ->not->toContain('Analyze photo')
         ->not->toContain('Save the draft first to analyse the new photo.')
         ->not->toContain('Save a photo to this draft before analysing it.')
-        // Said while a new photo is on its way, as the Image step announces.
+        // Said while a new photo is on its way, as the media announces.
         ->toContain('Uploading photo…')
         ->toContain('Processing photo…')
         ->toContain('x-on:rg-studio-photo-phase.window');

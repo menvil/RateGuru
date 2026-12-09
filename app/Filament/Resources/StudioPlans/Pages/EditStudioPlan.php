@@ -100,19 +100,18 @@ final class EditStudioPlan extends Page
         }
 
         // Saved on the new publication's page: on where it was, and on with
-        // Generate tree, or Generate suggestions, when that saved it.
+        // Generate tree, the thread of Generate post, Generate post or the
+        // title and description options, when that saved it.
         $resume = session(CreateStudioPlan::RESUME);
 
         if (is_array($resume) && (int) ($resume['plan'] ?? 0) === $plan->id) {
             $this->goToStep($resume['step'] ?? null);
             $this->showPostTab($resume['postTab'] ?? null);
 
-            if (($resume['generate'] ?? false) === true) {
-                $this->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $plan->id);
-            }
-
-            if (($resume['suggest'] ?? false) === true) {
-                $this->dispatch(StudioPlanTextSuggestionsCard::GENERATE_EVENT, planId: $plan->id);
+            foreach (['generate', 'thread', 'post', 'suggest'] as $then) {
+                if (($resume[$then] ?? false) === true) {
+                    $this->generateAfterSave($then);
+                }
             }
         }
     }
@@ -170,10 +169,11 @@ final class EditStudioPlan extends Page
 
     /**
      * Save draft — or Generate tree, clicked with the post changed (`then`
-     * `generate`), or a Generate of the suggestions' card that asked for the
-     * draft saved first (`then` `suggest`): the discussion's editor, or the
-     * suggestions' card, is told to generate once the post is saved, or
-     * found saved already.
+     * `generate`); the thread of Generate post, or Write the thread again
+     * (`thread`); Generate post with a language not saved yet (`post`); or
+     * Write again of the title and description options (`suggest`): the
+     * discussion's editor, or the post's card, is told to go on once the
+     * post is saved, or found saved already.
      */
     #[On('save-studio-plan')]
     public function save(mixed $then = null): void
@@ -207,7 +207,7 @@ final class EditStudioPlan extends Page
             $this->draw($plan);
             $this->generateAfterSave($then);
 
-            if ($then !== 'generate' && $then !== 'suggest') {
+            if (! in_array($then, ['generate', 'thread', 'post', 'suggest'], true)) {
                 $this->toast('Nothing to save');
             }
 
@@ -231,16 +231,21 @@ final class EditStudioPlan extends Page
         $this->generateAfterSave($then);
     }
 
-    /** Generate tree, or Generate suggestions, waited for the post to be saved: it goes on now. */
+    /**
+     * What waited for the post to be saved goes on now: Generate tree, which
+     * asks before it replaces comments; the thread of Generate post or Write
+     * the thread again, which asked already; Generate post; or Write again
+     * of the title and description options.
+     */
     private function generateAfterSave(mixed $then): void
     {
-        if ($then === 'generate') {
-            $this->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $this->planId);
-        }
-
-        if ($then === 'suggest') {
-            $this->dispatch(StudioPlanTextSuggestionsCard::GENERATE_EVENT, planId: $this->planId);
-        }
+        match ($then) {
+            'generate' => $this->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $this->planId),
+            'thread' => $this->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $this->planId, confirmed: true),
+            'post' => $this->dispatch(StudioPlanTextSuggestionsCard::POST_EVENT, planId: $this->planId),
+            'suggest' => $this->dispatch(StudioPlanTextSuggestionsCard::GENERATE_EVENT, planId: $this->planId),
+            default => null,
+        };
     }
 
     /** Somebody else saved the plan: what this editor holds is out of date until Reload. */

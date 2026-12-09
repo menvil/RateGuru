@@ -1,22 +1,52 @@
 {{--
-    Step 2 · Post. AI text suggestions first (StudioPlanTextSuggestionsCard):
-    the photo and its analysis, the tone, and the newest titles and
-    descriptions written from them, drawn afresh for every photo. Then what
-    the post will be: its final title and description — a suggestion chosen
-    lands here, unsaved, and stays editable — the Persona it is published
-    as, chosen from living Personas found on the server, and its source
-    address; its category and tags; and the author's own answers to the
-    rating questions. Nothing here is a vote: the votes are the Votes tab's.
+    Step 1 · Post, its Media & texts tab: the whole post on one page. First its
+    media (studio-plan.media) — the photo or video and its analysis. Then
+    Generate post with the title and description options
+    (StudioPlanTextSuggestionsCard), drawn afresh for every media: one button
+    writes the post from its media, then its thread. Then what the post will
+    be: its language — the site's languages, its default first; another one
+    chosen says the texts written before are in the language they were written
+    in — its final title and description — an option chosen lands here,
+    unsaved, and stays editable — the Persona it is published as, chosen from
+    living Personas found on the server, and its source address; Write the
+    thread again, offered once the title, description or language changed
+    after the thread was written, never done by itself; its category and tags;
+    and the author's own answers to the rating questions. Nothing here is a
+    vote: the votes are the Votes tab's.
 --}}
+@php
+    // The language the thread was written in; the browser compares what is typed with what is saved.
+    $threadLanguage = \Illuminate\Support\Js::from($thread['writtenIn']);
+@endphp
 <div class="rg-admin-studio__post">
+    @include('filament.pages.studio-plan.media')
+
     <livewire:admin.studio-plan-text-suggestions-card
         :plan-id="$analysisPlanId"
         :image-asset-id="$analysisImageId"
+        :after-media="$afterMedia"
         :wire:key="'studio-plan-text-suggestions-'.$analysisPlanId.'-'.($analysisImageId ?? 'none')"
     />
 
     <x-admin.ui.card title="Final texts" description="Pick any title and any description; they don’t come in pairs. Both fields stay editable, and nothing is saved until Save draft.">
         <div class="rg-admin-studio__final">
+            <div class="rg-admin-studio__final-language">
+                <div class="rg-admin-field">
+                    <x-admin.ui.combobox
+                        label="Language"
+                        id="rg-admin-studio-language"
+                        :options="$languages"
+                        :value="$postLanguage"
+                        search-placeholder="Search languages"
+                        empty="No language matches."
+                        wire:model="postLanguage"
+                    />
+                    <p class="rg-admin-hint">The post’s titles, description and most of its comments are written in it, by personas who write it.</p>
+                    @error('language')
+                        <p class="rg-admin-error"><x-admin.ui.icon name="circle-alert" :size="12" />{{ $message }}</p>
+                    @enderror
+                </div>
+            </div>
             <div class="rg-admin-studio__final-title">
                 <x-admin.ui.textarea
                     label="Final title"
@@ -179,6 +209,31 @@
                     @enderror
                 </div>
             </div>
+            @if ($thread['has'])
+                {{--
+                    The thread was written for other texts, or in another language, than the post has —
+                    as saved, or as typed and not saved yet: written again only when asked.
+                --}}
+                <div
+                    class="rg-admin-studio__final-thread"
+                    {{-- Drawn afresh with every version, so what it compares with is the plan's as it is now. --}}
+                    wire:key="studio-thread-stale-{{ $lockVersion }}-{{ $thread['writtenIn'] ?? 'none' }}-{{ $thread['staleTexts'] ? 'stale' : 'fresh' }}"
+                    x-data="{ writtenIn: {{ $threadLanguage }} }"
+                    x-show="{{ $thread['staleTexts'] ? 'true' : 'false' }}
+                        || (writtenIn !== null && $wire.postLanguage !== writtenIn)
+                        || String($wire.postTitle ?? '').trim() !== ($wire.saved?.title ?? '')
+                        || String($wire.postDescription ?? '').trim() !== ($wire.saved?.description ?? '')"
+                    @unless ($thread['staleTexts'] || ($thread['writtenIn'] !== null && $thread['writtenIn'] !== $postLanguage)) x-cloak @endunless
+                    data-testid="studio-thread-stale"
+                >
+                    <x-admin.ui.inline-notice tone="info">
+                        The thread was written for an earlier title, description or language. It isn’t written again by itself.
+                        <x-slot:actions>
+                            <x-admin.ui.button size="sm" icon="refresh-cw" wire:click="writeThreadAgain" wire:loading.attr="disabled" wire:target="writeThreadAgain,confirmThread">Write the thread again</x-admin.ui.button>
+                        </x-slot:actions>
+                    </x-admin.ui.inline-notice>
+                </div>
+            @endif
             <div class="rg-admin-studio__final-source">
                 <x-admin.ui.text-field
                     label="Source URL"

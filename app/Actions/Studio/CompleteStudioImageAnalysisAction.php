@@ -96,6 +96,8 @@ final class CompleteStudioImageAnalysisAction
                 'attempt_id' => $attemptId,
                 'titles' => $result->titles,
                 'descriptions' => $result->descriptions,
+                // The language the request wrote them in: the editor says once the post is given another.
+                'language' => $result->language !== null ? mb_substr($result->language, 0, 12) : null,
                 'requested_at' => $analysis->requested_at,
                 'started_at' => $analysis->started_at,
                 ...$call,

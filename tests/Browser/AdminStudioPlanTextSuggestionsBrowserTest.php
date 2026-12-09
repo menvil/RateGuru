@@ -1,6 +1,7 @@
 <?php
 
 use App\Jobs\Studio\AnalyzeStudioPlanImageJob;
+use App\Jobs\Studio\GenerateStudioDiscussionJob;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanImageAnalysis;
 use App\Models\User;
@@ -12,12 +13,14 @@ use Illuminate\Support\Facades\Storage;
 use function Pest\Laravel\actingAs;
 
 /**
- * The post's title and description options on the publication editor's
- * Post step, in a real browser: Generate asks for the photo's one request —
- * its analysis and the options together — the card alone reads itself again
- * until the worker's texts are there and then stops, and choosing a title
- * or a description puts it in the final field as typing would: unsaved,
- * counted as unsaved changes, editable, and kept only by Save draft.
+ * Generate post and the post's title and description options on the
+ * publication editor's Post step, in a real browser: Generate post asks for
+ * the media's one request — its analysis and the options together — the card
+ * alone reads itself again until the worker's texts are there, and then has
+ * the thread asked for, written for the saved title; choosing a title or a
+ * description — No description first, in use while there is none — puts it
+ * in the final field as typing would: unsaved, counted as unsaved changes,
+ * editable, and kept only by Save draft.
  *
  * The job runs in the test, as a worker would, with OpenAI faked.
  */
@@ -41,27 +44,28 @@ function useSuggestion(mixed $page, string $kind, int $index): void
     $page->script("document.querySelectorAll('[data-suggestion-list=\"{$kind}\"] .rg-admin-studio__suggestion')[{$index}].click()");
 }
 
-/** The Context card's Generate button. */
+/** The Generate post button. */
 function suggestionsGenerateButton(): string
 {
-    return "[...document.querySelectorAll('.rg-admin-studio__context .rg-admin-button')].find((button) => /Generate|Write again|Try again/.test(button.textContent))";
+    return "document.querySelector('[data-testid=\"studio-generate-post\"]')";
 }
 
-it('writes the post from its photo on Generate, polls until it is written, and puts the texts used in the draft, unsaved', function () {
+it('writes the post from its media on Generate post, polls until it is written, asks for the thread, and puts the texts used in the draft, unsaved', function () {
+    [studioPersonaWithProfile(), studioPersonaWithProfile(), studioPersonaWithProfile()];
     $plan = studioPlanWithStoredPhoto(['title' => 'A harbour', 'description' => null]);
     $page = visitAdminEditor("/admin/studio-plans/{$plan->id}/edit");
 
-    $page->click('.rg-admin-studio__footer .rg-admin-button--primary');
-    waitForScript($page, "document.querySelector('.rg-admin-studio__position').textContent.trim()", 'Step 2 of 4 · Post · Titles & texts');
+    waitForScript($page, "document.querySelector('.rg-admin-studio__position').textContent.trim()", 'Step 1 of 3 · Post · Media & texts');
     waitForScript($page, "document.querySelector('[data-suggestions]')?.dataset.suggestions", 'none');
 
     expect($page->script("document.querySelectorAll('.rg-admin-studio__texts .rg-admin-studio__tone').length"))->toBe(0)
-        ->and($page->script("document.querySelector('[data-suggestions]').hasAttribute('wire:poll.3s.visible')"))->toBeFalse();
+        ->and($page->script("document.querySelector('[data-suggestions]').hasAttribute('wire:poll.3s')"))->toBeFalse()
+        ->and($page->script(suggestionsGenerateButton().'.textContent.trim()'))->toBe('Generate post');
 
     $page->script(suggestionsGenerateButton().'.click()');
     waitForScript($page, "document.querySelector('[data-suggestions]')?.dataset.suggestions", 'queued');
 
-    expect($page->script("document.querySelector('[data-suggestions]').hasAttribute('wire:poll.3s.visible')"))->toBeTrue()
+    expect($page->script("document.querySelector('[data-suggestions]').hasAttribute('wire:poll.3s')"))->toBeTrue()
         ->and($page->script(suggestionsGenerateButton().'.disabled'))->toBeTrue()
         ->and($page->script("document.querySelectorAll('[data-suggestion-list] .rg-admin-studio__suggestion-waiting').length"))->toBe(2)
         ->and(adminEditorTopBar($page))->toBe(['unsaved' => false, 'discard' => false, 'save' => false]);
@@ -72,10 +76,15 @@ it('writes the post from its photo on Generate, polls until it is written, and p
 
     waitForScript($page, "document.querySelector('[data-suggestions]')?.dataset.suggestions", 'completed', 10.0);
 
+    // Written: the thread is asked for, for the saved title, and nothing of the draft changed for it.
+    waitForScript($page, "document.querySelector('[data-suggestions]')?.dataset.thread", 'writing', 10.0);
+    Queue::assertPushed(GenerateStudioDiscussionJob::class, 1);
+
     expect($page->script(suggestionTexts('titles')))->toBe(StudioPlanTextGenerationFactory::titles())
-        ->and($page->script(suggestionTexts('descriptions')))->toBe(array_slice(StudioPlanTextGenerationFactory::descriptions(), 0, 3))
-        ->and($page->script("document.querySelector('[data-suggestions]').hasAttribute('wire:poll.3s.visible')"))->toBeFalse()
-        ->and($page->script(suggestionsGenerateButton().'.textContent.trim()'))->toBe('Write again');
+        ->and($page->script(suggestionTexts('descriptions')))->toBe(['No description', ...array_slice(StudioPlanTextGenerationFactory::descriptions(), 0, 3)])
+        ->and($page->script("document.querySelectorAll('[data-suggestion-list=\"descriptions\"] .rg-admin-studio__suggestion--used').length"))->toBe(1)
+        ->and($page->script(suggestionsGenerateButton().'.textContent.trim()'))->toBe('Generate post again')
+        ->and($plan->fresh()->title)->toBe('A harbour');
 
     // A title chosen: in the field, marked in use, one unsaved change, nothing saved.
     useSuggestion($page, 'titles', 2);
@@ -86,7 +95,7 @@ it('writes the post from its photo on Generate, polls until it is written, and p
         ->and($plan->fresh()->title)->toBe('A harbour');
 
     // A description chosen, then edited by hand like any field.
-    useSuggestion($page, 'descriptions', 2);
+    useSuggestion($page, 'descriptions', 3);
     waitForScript($page, "document.getElementById('rg-admin-studio-description').value", 'The red collar is the only thing keeping up with him.');
     waitForScript($page, "document.querySelector('.rg-admin-topbar__unsaved').textContent.trim()", '2 unsaved changes');
     $page->script("(() => { const field = document.getElementById('rg-admin-studio-description'); field.value += ' Edited.'; field.dispatchEvent(new Event('input', { bubbles: true })) })()");
@@ -94,7 +103,7 @@ it('writes the post from its photo on Generate, polls until it is written, and p
     expect($plan->fresh()->description)->toBeNull();
 
     $page->click('.rg-admin-topbar__editor .rg-admin-button--primary');
-    waitForScript($page, "document.querySelector('.rg-admin-toast .rg-admin-toast__text')?.textContent.trim()", 'Draft saved');
+    waitForScript($page, "[...document.querySelectorAll('.rg-admin-toast .rg-admin-toast__text')].some((toast) => toast.textContent.trim() === 'Draft saved')");
     waitForScript($page, "getComputedStyle(document.querySelector('.rg-admin-topbar__unsaved')).display === 'none'");
 
     expect($plan->fresh()->only(['title', 'description']))->toBe(['title' => 'Nobody told him it was cloudy', 'description' => 'The red collar is the only thing keeping up with him. Edited.'])
@@ -107,9 +116,8 @@ it('asks for a photo first on a draft without one, offering nothing to send', fu
     $plan = StudioPlan::factory()->create();
     $page = visitAdminEditor("/admin/studio-plans/{$plan->id}/edit");
 
-    $page->click('.rg-admin-studio__footer .rg-admin-button--primary');
     waitForScript($page, "document.querySelector('[data-suggestions]')?.dataset.suggestions", 'no_image');
 
-    expect($page->script("document.querySelector('[data-suggestions]').textContent"))->toContain('Add a photo on the Image step first')
+    expect($page->script("document.querySelector('[data-suggestions]').textContent"))->toContain('Add a photo or video above first')
         ->and($page->script(suggestionsGenerateButton()))->toBeNull();
 });

@@ -32,6 +32,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property StudioPostTextGenerationError|null $error_code
  * @property list<string>|null $titles
  * @property list<string>|null $descriptions
+ * @property string|null $language the plan's language it was written in; none for a batch written before it was kept
  * @property string|null $model
  * @property string|null $request_id
  * @property int|null $input_tokens
@@ -73,6 +74,16 @@ class StudioPlanTextGeneration extends Model
     public function plan(): BelongsTo
     {
         return $this->belongsTo(StudioPlan::class, 'studio_plan_id');
+    }
+
+    /**
+     * Whether this batch was written in another language than this one — the
+     * post's language changed since. A batch that did not keep its language
+     * says nothing.
+     */
+    public function writtenInOtherLanguage(string $language): bool
+    {
+        return is_string($this->language) && $this->language !== '' && $this->language !== $language;
     }
 
     /** Whether this batch was written for that photo, with the analysis that hash is of (StudioImageDescription::hash()). */

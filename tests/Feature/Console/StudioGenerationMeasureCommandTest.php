@@ -1,0 +1,164 @@
+<?php
+
+use App\Enums\MediaStatus;
+use App\Models\MediaAsset;
+use App\Models\StudioPlan;
+use App\Support\StudioAi\StudioRandom;
+use Database\Factories\StudioPlanTextGenerationFactory;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Http\Client\Request as HttpClientRequest;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
+
+/**
+ * studio:generation:measure: the post and the thread written for existing
+ * plans as Generate post writes them — the same providers, planners and
+ * checks — printed and counted, never kept. Nothing reaches the database,
+ * and nothing is sent while Content Studio AI is not configured. Every
+ * request here is faked; none reaches OpenAI.
+ */
+beforeEach(function () {
+    Storage::fake('public');
+    Queue::fake();
+    Http::preventStrayRequests();
+    configureStudioDiscussionGeneration();
+    app()->instance(StudioRandom::class, StudioRandom::seeded(9));
+    [studioPersonaWithProfile(), studioPersonaWithProfile(), studioPersonaWithProfile()];
+});
+
+/**
+ * OpenAI as the measurement meets it: the post's request answered with the
+ * factory's post — or refused, for the first `$refused` of them — and the
+ * thread's with a text a slot.
+ */
+function measuredOpenAi(int $refused = 0): void
+{
+    $thread = studioThreadResponder();
+    $posts = 0;
+
+    Http::fake(['api.openai.com/*' => function (HttpClientRequest $request) use ($thread, $refused, &$posts) {
+        if (! isset(studioRequestData($request)['title_slots'])) {
+            return $thread($request);
+        }
+
+        return ++$posts <= $refused
+            ? Http::response(openAiResponseBody('', ['model' => 'gpt-4.1-mini-2025-04-14', 'output' => [['type' => 'message', 'content' => [['type' => 'refusal', 'refusal' => 'No.']]]]]))
+            : Http::response(studioImageDescriptionBody());
+    }]);
+}
+
+/**
+ * Every statement that would write, run while the closure runs.
+ *
+ * @return list<string>
+ */
+function writesDuring(Closure $run): array
+{
+    $writes = [];
+    DB::listen(function (QueryExecuted $query) use (&$writes) {
+        if (preg_match('/^\s*(insert|update|delete|replace|truncate|alter|create|drop)\b/i', $query->sql) === 1) {
+            $writes[] = $query->sql;
+        }
+    });
+
+    $run();
+
+    return $writes;
+}
+
+it('refuses to run, sending nothing, while Content Studio AI is not configured', function () {
+    configureStudioImageAnalysis(['api_key' => null]);
+    studioPlanWithStoredPhoto();
+
+    $this->artisan('studio:generation:measure', ['--latest' => 1])
+        ->expectsOutputToContain('Content Studio AI is not configured')
+        ->assertFailed();
+
+    Http::assertNothingSent();
+});
+
+it('asks for the plans by id or the latest ones, and for counts and moods it can run', function (array $options, string $says) {
+    $this->artisan('studio:generation:measure', $options)->expectsOutputToContain($says)->assertExitCode(2);
+
+    Http::assertNothingSent();
+})->with([
+    'neither' => [[], 'Name the plans with --plans=1,2,3, or take the latest ones with --latest=N.'],
+    'both' => [['--plans' => '1', '--latest' => 2], 'Name the plans with --plans=1,2,3'],
+    'no ids' => [['--plans' => 'one,two'], 'Name 1 to 100 plans by id'],
+    'too many latest' => [['--latest' => 101], 'Take 1 to 100 of the latest plans.'],
+    'no comments' => [['--latest' => 1, '--comments' => 0], 'Ask for 1 to 40 comments a thread.'],
+    'no mood' => [['--latest' => 1, '--mood' => 'shouty'], 'Pin one of the moods: admiring, horny, playful, mixed.'],
+]);
+
+it('writes each plan\'s post and thread, prints them with the totals and the model names, and writes nothing to the database', function () {
+    measuredOpenAi();
+    [$first, $second] = [studioPlanWithStoredPhoto(['language' => 'en']), studioPlanWithStoredPhoto(['language' => 'en'])];
+    $rows = fn (): array => collect(['studio_plans', 'studio_plan_image_analyses', 'studio_plan_text_generations', 'studio_plan_discussion_generations', 'studio_plan_discussion_nodes', 'studio_plan_votes', 'studio_plan_actions', 'posts', 'comments'])
+        ->mapWithKeys(fn (string $table): array => [$table => DB::table($table)->count()])->all();
+    $before = $rows();
+    $plans = StudioPlan::query()->orderBy('id')->get()->map->getAttributes()->all();
+
+    $writes = writesDuring(fn () => $this->artisan('studio:generation:measure', ['--plans' => "{$first->id},{$second->id}", '--comments' => 3])
+        ->expectsOutputToContain('Post model: gpt-6.2-sol · Thread model: gpt-6.2-sol')
+        ->expectsOutputToContain("Plans: #{$first->id}, #{$second->id} · 3 comments a thread · mood: drawn for each thread")
+        ->expectsOutputToContain("#{$first->id} · English")
+        ->expectsOutputToContain('1. '.StudioPlanTextGenerationFactory::titles()[0])
+        ->expectsOutputToContain('Thread for "'.StudioPlanTextGenerationFactory::titles()[0].'"')
+        ->expectsOutputToContain('Lovely indeed')
+        ->expectsOutputToContain('Totals')
+        // The same fake post for both: every title repeats the other post's; no comment of three words does.
+        ->expectsOutputToContain('20 of 20 (100%)')
+        ->expectsOutputToContain('0 of 6 (0%)')
+        ->expectsOutputToContain('Titles open with: ')
+        ->expectsOutputToContain('Failures: none')
+        ->expectsOutputToContain('unknown (content_studio.pricing)')
+        ->assertSuccessful());
+
+    expect($writes)->toBe([])
+        ->and($rows())->toBe($before)
+        ->and(StudioPlan::query()->orderBy('id')->get()->map->getAttributes()->all())->toBe($plans);
+    // Two requests a plan: the post with its photo, then the thread.
+    Http::assertSentCount(4);
+    Queue::assertNothingPushed();
+});
+
+it('counts refusals and failures by step, and prices the calls where the model is priced', function () {
+    measuredOpenAi(refused: 1);
+    config(['content_studio.pricing' => ['gpt-4.1-mini' => ['input' => '1.00', 'output' => '2.00']]]);
+    studioPlanWithStoredPhoto();
+    studioPlanWithStoredPhoto();
+
+    $this->artisan('studio:generation:measure', ['--latest' => 2, '--comments' => 2, '--mood' => 'admiring'])
+        ->expectsOutputToContain('mood: admiring')
+        ->expectsOutputToContain("The post wasn't written: provider_refused")
+        ->expectsOutputToContain('Failures: post: provider_refused ×1')
+        ->expectsOutputToContain('$0.0')
+        ->assertSuccessful();
+});
+
+it('skips a plan whose media is not ready, or that is not there, saying so', function () {
+    measuredOpenAi();
+    $ready = studioPlanWithStoredPhoto();
+    $processing = StudioPlan::factory()->withImage()->create();
+    MediaAsset::query()->whereKey($processing->image_asset_id)->update(['status' => MediaStatus::Processing->value]);
+
+    $this->artisan('studio:generation:measure', ['--plans' => "{$processing->id},{$ready->id},999999", '--comments' => 1])
+        ->expectsOutputToContain("Skipped #{$processing->id}: no such plan, or its media is not ready.")
+        ->expectsOutputToContain('Skipped #999999')
+        ->expectsOutputToContain("Plans: #{$ready->id} · 1 comments a thread")
+        ->assertSuccessful();
+
+    Http::assertSentCount(2);
+});
+
+it('sends nothing when no plan has ready media', function () {
+    StudioPlan::factory()->create();
+
+    $this->artisan('studio:generation:measure', ['--latest' => 5])
+        ->expectsOutputToContain('No plan with ready media to write for. Nothing was sent.')
+        ->assertSuccessful();
+
+    Http::assertNothingSent();
+});

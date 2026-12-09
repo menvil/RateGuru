@@ -3,18 +3,23 @@
 namespace App\Livewire\Admin;
 
 use App\Actions\Studio\RequestStudioImageAnalysisAction;
+use App\Enums\MediaStatus;
+use App\Enums\MediaType;
 use App\Enums\StudioImageAnalysisError;
 use App\Enums\StudioImageAnalysisStatus;
 use App\Enums\StudioPostTextGenerationStatus;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
 use App\Exceptions\Studio\CannotRequestStudioImageAnalysisException;
+use App\Models\MediaAsset;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanImageAnalysis;
 use App\Models\StudioPlanTextGeneration;
 use App\Models\User;
-use App\Support\Media\PostImagePresenter;
+use App\Queries\Studio\StudioPlanThreadQuery;
+use App\Support\StudioAi\StudioLanguage;
 use App\Support\StudioAi\StudioPostTextContext;
 use App\Support\StudioAi\StudioPostWriter;
+use App\Support\StudioAi\StudioThreadWriter;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
@@ -24,15 +29,29 @@ use Livewire\Attributes\Renderless;
 use Livewire\Component;
 
 /**
- * Title and description options, on the editor's Post step: the photo and
- * what its analysis says, and the options the same request wrote with it
- * (docs/architecture/studio-plans.md, "Post text suggestions") —
- * the newest batch written for the photo and the analysis the plan has now,
- * its titles and its descriptions side by side. Generate writes the post
- * again from its photo — the analysis with it — through
- * RequestStudioImageAnalysisAction, an explicit, paid request; Try again
- * does after a failure. A new batch takes the place of the one before; the
- * earlier ones stay stored, but are shown no more.
+ * Generate post and the title and description options, on the editor's Post
+ * step (docs/architecture/studio-plans.md, "Post text suggestions" and "The
+ * editor"), about the media the step shows.
+ *
+ * Generate post writes the whole post with one button: the post's request
+ * from its media — the analysis, and the title and description options, one
+ * paid request through RequestStudioImageAnalysisAction — and, once it has
+ * written them, the thread: the card says so to the plan's editor
+ * (WRITTEN_EVENT), which puts the first title in the draft when none is
+ * typed or chosen and has the thread asked for. It asks first when the
+ * thread would replace comments. Media just kept on the page goes the same
+ * way once its own request — asked the moment it was kept, or by the media
+ * queue for a video — has written, replacing no comment. A request already
+ * on its way is waited for, never sent twice; one lost on its way is
+ * replaced only once it is stale.
+ *
+ * Then the options: the newest batch written for the media and the analysis
+ * the plan has now, its titles and, first among its descriptions, No
+ * description — what a post has until one is chosen. Write again writes the
+ * options again — the analysis with them, a paid request — without the
+ * thread; Try again does after a failure. A new batch takes the place of the
+ * one before; the earlier ones stay stored, but are shown no more. A batch
+ * written in another language than the post's now says so.
  *
  * Choosing a title or a description hands it to the editor's draft
  * (`use-studio-suggestion`), as typing it would: nothing is saved, nothing
@@ -40,10 +59,10 @@ use Livewire\Component;
  * with Save draft. A batch written for another photo or analysis is shown no
  * more and used never.
  *
- * A component of its own, so that while the request is on its way it alone
- * is read again every few seconds, never the editor, whose draft is left as
- * typed. It is drawn afresh for every photo, and every request checks that
- * the viewer may still manage plans.
+ * A component of its own, so that while the post's request, or its thread,
+ * is on its way it alone is read again every few seconds, never the editor,
+ * whose draft is left as typed. It is drawn afresh for every media, and every
+ * request checks that the viewer may still manage plans.
  */
 final class StudioPlanTextSuggestionsCard extends Component
 {
@@ -51,69 +70,139 @@ final class StudioPlanTextSuggestionsCard extends Component
     public const POLL_SECONDS = 3;
 
     /**
-     * Said by the plan's editor once it saved the draft for a Generate that
-     * asked it to: the options are asked for now.
+     * Said by the plan's editor once it saved the draft for a Write again
+     * that asked it to: the options are asked for now.
      */
     public const GENERATE_EVENT = 'studio-text-suggestions-generate';
+
+    /**
+     * Said by the plan's editor once it saved the draft for a Generate post
+     * that asked it to — the post's language not saved yet: Generate post
+     * goes on now.
+     */
+    public const POST_EVENT = 'studio-post-generate';
+
+    /**
+     * Said to the plan's editor once the post's request Generate post — or
+     * media kept on the page — waited for has written the options: the
+     * attempt, and whether the thread may replace the discussion's comments.
+     */
+    public const WRITTEN_EVENT = 'studio-post-written';
 
     #[Locked]
     public int $planId = 0;
 
-    /** The saved photo the editor showed: the one options are asked for. */
+    /** The saved media the editor showed: the one the post is written from. */
     #[Locked]
     public ?int $imageAssetId = null;
+
+    /**
+     * The post's request this card waits for before the thread is asked
+     * for: its attempt id, '' for the next one of this media — a video's,
+     * asked for once processing made its poster — and none for nothing to go
+     * on to.
+     */
+    #[Locked]
+    public ?string $awaiting = null;
+
+    /** Whether the thread then may replace the discussion's comments: Generate post asked first. */
+    #[Locked]
+    public bool $replaces = false;
+
+    /** Whether Generate post is asking before its thread replaces the discussion. */
+    #[Locked]
+    public bool $confirmingPost = false;
 
     public function boot(): void
     {
         abort_unless(Gate::allows('manage-studio-plans'), 403);
     }
 
-    /** @param  int  $planId  0 on a new publication, before a photo has made its Draft */
-    public function mount(int $planId = 0, ?int $imageAssetId = null): void
+    /**
+     * @param  int  $planId  0 on a new publication, before a photo has made its Draft
+     * @param  bool  $afterMedia  the media was kept on the page just now: its post's request goes on to the thread, replacing no comment
+     */
+    public function mount(int $planId = 0, ?int $imageAssetId = null, bool $afterMedia = false): void
     {
         $this->planId = $planId;
         $this->imageAssetId = $imageAssetId;
+
+        if (! $afterMedia || $planId === 0 || $imageAssetId === null || ! $this->configured()) {
+            return;
+        }
+
+        $analysis = StudioPlanImageAnalysis::query()->where('studio_plan_id', $planId)->first();
+        $this->awaiting = $analysis !== null && $analysis->isFor($imageAssetId) && $analysis->status !== StudioImageAnalysisStatus::Failed
+            ? $analysis->attempt_id
+            : '';
     }
 
     /**
-     * Writes the post from its photo: the first time, again, or in place of
-     * a failure — the analysis with it.
+     * Generate post: the post written from its media, then its thread. Asks
+     * first when the discussion has comments, since the new thread replaces
+     * them all.
      */
-    public function generate(): void
+    public function generatePost(): void
     {
-        if ($this->planId === 0 || $this->imageAssetId === null) {
-            return;
-        }
-
-        $plan = StudioPlan::query()->with('imageAnalysis')->find($this->planId);
+        $this->confirmingPost = false;
+        $plan = $this->writablePlan();
 
         if ($plan === null) {
-            $this->toast('This draft was deleted, so nothing was sent.');
+            return;
+        }
+
+        if ($plan->discussionNodes()->exists()) {
+            $this->confirmingPost = true;
 
             return;
         }
 
-        $analysis = $plan->imageAnalysis;
-        $replacing = $analysis !== null && $analysis->isFor($this->imageAssetId) && ! $analysis->isUnderway(CarbonImmutable::now())
-            ? $analysis->attempt_id
-            : null;
+        $this->writePost($plan, replaces: false);
+    }
 
-        try {
-            app(RequestStudioImageAnalysisAction::class)->handle($this->admin(), $plan, $this->imageAssetId, $replacing);
-        } catch (CannotManageStudioPlanException $exception) {
-            $this->toast(match (true) {
-                $exception->isGone() => 'This draft was deleted, so nothing was sent.',
-                $exception->isNotDraft() => 'This plan is no longer a draft, so nothing was sent.',
-                default => 'You can’t manage publication plans any more, so nothing was sent.',
-            });
-        } catch (CannotRequestStudioImageAnalysisException $exception) {
-            $this->toast($exception->error === StudioImageAnalysisError::StaleImage
-                ? 'The photo was changed meanwhile, so nothing was sent. Reload the draft to write texts for the photo it has now.'
-                : $exception->error->message());
+    /** The answer to the question Generate post asked, and only that: never a way around it. */
+    public function confirmPost(): void
+    {
+        if (! $this->confirmingPost) {
+            return;
+        }
+
+        $this->confirmingPost = false;
+        $plan = $this->writablePlan();
+
+        if ($plan !== null) {
+            $this->writePost($plan, replaces: true);
         }
     }
 
-    /** The editor saved the draft for Generate: the options are asked for now. */
+    public function closeConfirmation(): void
+    {
+        $this->confirmingPost = false;
+    }
+
+    /** The editor saved the draft for Generate post: it goes on now. */
+    #[On(self::POST_EVENT)]
+    public function generatePostOnceSaved(mixed $planId = null): void
+    {
+        if ((int) $planId === $this->planId) {
+            $this->generatePost();
+        }
+    }
+
+    /**
+     * Write again, or Try again: the options written from the media again —
+     * the analysis with them — without the thread.
+     */
+    public function generate(): void
+    {
+        $plan = $this->writablePlan();
+
+        if ($plan !== null) {
+            $this->request($plan);
+        }
+    }
+
+    /** The editor saved the draft for Write again: the options are asked for now. */
     #[On(self::GENERATE_EVENT)]
     public function generateOnceSaved(mixed $planId = null): void
     {
@@ -123,15 +212,66 @@ final class StudioPlanTextSuggestionsCard extends Component
     }
 
     /**
+     * Read again every few seconds while the post's request, or its thread,
+     * is on its way: once the request this card waits for has written the
+     * options, the plan's editor is told, and asks for the thread. A request
+     * of this media asked for since — Write again, a second tab, the media
+     * queue's for a video — is waited for in its place; one that failed, or
+     * media changed, goes on to nothing.
+     */
+    public function check(): void
+    {
+        if ($this->awaiting === null) {
+            return;
+        }
+
+        $plan = StudioPlan::query()->with(['imageAnalysis', 'imageAsset'])->find($this->planId);
+
+        if ($plan === null || ! $plan->isDraft() || $plan->image_asset_id === null || $plan->image_asset_id !== $this->imageAssetId) {
+            $this->awaiting = null;
+
+            return;
+        }
+
+        $analysis = $plan->imageAnalysis !== null && $plan->imageAnalysis->isFor($this->imageAssetId) ? $plan->imageAnalysis : null;
+
+        if ($analysis === null) {
+            // A video's poster is analysed once processing has made it: waited for meanwhile.
+            if (! in_array(self::mediaOf($plan->imageAsset, null, true, CarbonImmutable::now()), ['processing', 'awaiting'], true)) {
+                $this->awaiting = null;
+            }
+
+            return;
+        }
+
+        // Attempts of the same media only ever move forward: a newer one is waited for in its place.
+        $this->awaiting = $analysis->attempt_id;
+
+        if ($analysis->isUnderway(CarbonImmutable::now())) {
+            return;
+        }
+
+        $this->awaiting = null;
+
+        if ($analysis->status === StudioImageAnalysisStatus::Completed) {
+            $this->dispatch(self::WRITTEN_EVENT, planId: $this->planId, attemptId: $analysis->attempt_id, replaces: $this->replaces);
+        }
+    }
+
+    /** The thread was asked for on the page: drawn again, to show it on its way. */
+    #[On(StudioPlanDiscussionEditor::ASKED_EVENT)]
+    public function threadAsked(mixed $planId = null): void {}
+
+    /**
      * The plan was saved or drawn again on the page: drawn again here too —
-     * unless it was the discussion or the votes, which change nothing here.
+     * unless it was the votes, which change nothing here.
      */
     #[On(StudioPlanDiscussionEditor::VERSION_EVENT)]
     #[On(StudioPlanDiscussionEditor::RELOAD_EVENT)]
     #[Renderless]
     public function planMoved(mixed $source = null): void
     {
-        if (! in_array($source, ['discussion', StudioPlanPostVotesEditor::SOURCE, StudioPlanDiscussionVotesEditor::SOURCE], true)) {
+        if (! in_array($source, [StudioPlanPostVotesEditor::SOURCE, StudioPlanDiscussionVotesEditor::SOURCE], true)) {
             $this->forceRender();
         }
     }
@@ -156,12 +296,19 @@ final class StudioPlanTextSuggestionsCard extends Component
         $this->use('description', $generationId, $index);
     }
 
+    /** No description: the draft's description emptied, as clearing it would — what most posts have. */
+    public function useNoDescription(): void
+    {
+        $this->dispatch('use-studio-suggestion', field: 'description', text: '');
+    }
+
     public function render(): View
     {
-        $plan = $this->planId !== 0 ? StudioPlan::query()->with(['imageAnalysis', 'imageAsset.variants'])->find($this->planId) : null;
+        $plan = $this->planId !== 0 ? StudioPlan::query()->with(['imageAnalysis', 'imageAsset'])->find($this->planId) : null;
         $now = CarbonImmutable::now();
         $analysis = $plan?->imageAnalysis !== null && $plan->imageAnalysis->isFor($plan->image_asset_id) ? $plan->imageAnalysis : null;
         $context = $plan !== null ? StudioPostTextContext::of($plan->image_asset_id, $analysis) : null;
+        $configured = $this->configured();
 
         $state = match (true) {
             $this->planId === 0 => 'no_image',
@@ -178,23 +325,32 @@ final class StudioPlanTextSuggestionsCard extends Component
                 ->values()
             : collect();
         $batch = $batches->first();
+        $thread = $state === 'ready' ? app(StudioPlanThreadQuery::class)->progress($plan, $now) : ['phase' => 'none', 'comments' => 0, 'error' => null];
+        $media = $state === 'ready' ? self::mediaOf($plan->imageAsset, $analysis, $configured, $now) : 'none';
+        $writing = $phase === 'queued' || $phase === 'running' || $this->awaiting !== null;
 
         return view('livewire.admin.studio-plan-text-suggestions-card', [
             'state' => $state,
             'phase' => $phase,
             'error' => $phase === 'failed' ? ($analysis->error_code ?? StudioImageAnalysisError::UnexpectedFailure)->message() : null,
-            'configured' => app(StudioPostWriter::class)->isConfigured(),
+            'configured' => $configured,
             'titleCount' => self::titleOptions(),
             'draft' => $plan?->isDraft() === true,
-            'photo' => $plan?->imageAsset !== null && $plan->image_asset_id === $this->imageAssetId ? app(PostImagePresenter::class)->assetPreviewUrl($plan->imageAsset) : null,
-            'summary' => $state === 'ready' && $context !== null && $context->complete ? $context->description->summary : null,
+            'media' => $media,
+            'writing' => $writing,
+            'thread' => $thread,
+            'planLanguage' => $plan !== null ? $plan->language : StudioLanguage::default(),
+            'languageName' => StudioLanguage::name($plan !== null ? $plan->language : StudioLanguage::default()),
             'batch' => $batch === null ? null : [
                 'id' => (int) $batch->id,
                 'set' => $batches->count(),
                 'titles' => array_values(array_filter((array) $batch->titles, is_string(...))),
                 'descriptions' => array_values(array_filter((array) $batch->descriptions, is_string(...))),
+                'language' => is_string($batch->language) && $batch->language !== '' ? $batch->language : null,
+                'languageName' => is_string($batch->language) && $batch->language !== '' ? StudioLanguage::name($batch->language) : null,
+                'otherLanguage' => $plan !== null && $batch->writtenInOtherLanguage($plan->language),
             ],
-            'polling' => $phase === 'queued' || $phase === 'running',
+            'polling' => $writing || $thread['phase'] === 'writing' || $media === 'processing' || $media === 'awaiting',
         ]);
     }
 
@@ -219,11 +375,95 @@ final class StudioPlanTextSuggestionsCard extends Component
         return $analysis->status === StudioImageAnalysisStatus::Failed ? 'failed' : 'completed';
     }
 
+    /**
+     * Whether the media can be written from: none, still being processed —
+     * or just processed, its poster's analysis about to be asked for by the
+     * media queue — failed, or ready.
+     */
+    private static function mediaOf(?MediaAsset $media, ?StudioPlanImageAnalysis $analysis, bool $configured, CarbonImmutable $now): string
+    {
+        return match (true) {
+            $media === null => 'none',
+            $media->status === MediaStatus::Processing => 'processing',
+            $media->status === MediaStatus::Failed => 'failed',
+            // As the analysis card waits for it (StudioPlanImageAnalysisCard).
+            $analysis === null && $configured && $media->media_type !== MediaType::Image
+                && $media->updated_at !== null && $media->updated_at->greaterThan($now->subMinutes(10)) => 'awaiting',
+            default => 'ready',
+        };
+    }
+
+    /** Whether the post and its thread can be written at all: both requests configured. */
+    private function configured(): bool
+    {
+        return app(StudioPostWriter::class)->isConfigured() && app(StudioThreadWriter::class)->isConfigured();
+    }
+
     private static function titleOptions(): int
     {
         $count = config('content_studio.post_generation.title_options');
 
         return is_int($count) && $count > 0 ? $count : 10;
+    }
+
+    /**
+     * Generate post's request, waited for before the thread: the attempt on
+     * screen replaced — or, while one is on its way, that one waited for.
+     */
+    private function writePost(StudioPlan $plan, bool $replaces): void
+    {
+        $analysis = $this->request($plan);
+
+        if ($analysis !== null) {
+            $this->awaiting = $analysis->attempt_id;
+            $this->replaces = $replaces;
+        }
+    }
+
+    /**
+     * Asks for the post to be written from its media: the first time, again,
+     * or in place of a failure — the analysis with it. One on its way is
+     * returned as it is: no paid request is made twice.
+     */
+    private function request(StudioPlan $plan): ?StudioPlanImageAnalysis
+    {
+        $plan->loadMissing('imageAnalysis');
+        $analysis = $plan->imageAnalysis;
+        $replacing = $analysis !== null && $analysis->isFor($this->imageAssetId) && ! $analysis->isUnderway(CarbonImmutable::now())
+            ? $analysis->attempt_id
+            : null;
+
+        try {
+            return app(RequestStudioImageAnalysisAction::class)->handle($this->admin(), $plan, (int) $this->imageAssetId, $replacing);
+        } catch (CannotManageStudioPlanException $exception) {
+            $this->toast(match (true) {
+                $exception->isGone() => 'This draft was deleted, so nothing was sent.',
+                $exception->isNotDraft() => 'This plan is no longer a draft, so nothing was sent.',
+                default => 'You can’t manage publication plans any more, so nothing was sent.',
+            });
+        } catch (CannotRequestStudioImageAnalysisException $exception) {
+            $this->toast($exception->error === StudioImageAnalysisError::StaleImage
+                ? 'The photo was changed meanwhile, so nothing was sent. Reload the draft to write the post for the media it has now.'
+                : $exception->error->message());
+        }
+
+        return null;
+    }
+
+    /** The plan the card writes for: there, with the media the editor showed. */
+    private function writablePlan(): ?StudioPlan
+    {
+        if ($this->planId === 0 || $this->imageAssetId === null) {
+            return null;
+        }
+
+        $plan = StudioPlan::query()->with('imageAnalysis')->find($this->planId);
+
+        if ($plan === null) {
+            $this->toast('This draft was deleted, so nothing was sent.');
+        }
+
+        return $plan;
     }
 
     /**

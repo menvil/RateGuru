@@ -48,12 +48,12 @@ function discussionStepHidden(Testable $page): bool
 }
 
 it('keeps one discussion editor through every step, drawn hidden off its own step', function () {
-    $page = Livewire::test(EditStudioPlan::class, ['record' => $this->plan->id])->assertSet('step', 'image');
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $this->plan->id])->assertSet('step', 'post');
     $child = discussionChildId($page, $this->plan);
 
     expect($child)->not->toBeNull()->and(discussionStepHidden($page))->toBeTrue();
 
-    foreach (['post', 'discussion', 'publication', 'discussion', 'image', 'discussion'] as $step) {
+    foreach (['post', 'discussion', 'publication', 'discussion', 'post', 'discussion'] as $step) {
         $page->call('goToStep', $step)->assertSeeHtml('wire:name="admin.studio-plan-discussion-editor" wire:key="studio-plan-discussion-'.$this->plan->id.'"');
 
         expect(discussionChildId($page, $this->plan))->toBe($child)

@@ -91,7 +91,7 @@ it('asks for the count and the mood set, the personas picked by the code only as
 
     expect(StudioPlanDiscussionGeneration::query()->exists())->toBeFalse();
 
-    $editor->call('generateTree', 0)->assertSet('awaiting', fn ($id) => $id !== null)->assertSeeHtml('wire:poll.3s.visible="check"');
+    $editor->call('generateTree', 0)->assertSet('awaiting', fn ($id) => $id !== null)->assertSeeHtml('wire:poll.3s="check"');
 
     $generation = StudioPlanDiscussionGeneration::query()->sole();
 
@@ -628,7 +628,7 @@ it('waits for a generation found on its way when the step opens', function () {
     discussionEditor($this->plan)
         ->assertSet('awaiting', $generation->id)
         ->assertSet('rewriting', $saved->ids['a'])
-        ->assertSeeHtml('wire:poll.3s.visible="check"');
+        ->assertSeeHtml('wire:poll.3s="check"');
 });
 
 it('offers no generation without a saved title, a finished analysis or a configured integration, and works by hand', function () {
@@ -654,7 +654,7 @@ it('stops waiting for a photo analysis whose worker died, and says to run it aga
     StudioPlanImageAnalysis::factory()->forPlan($this->plan)->running()->create(['requested_at' => now()->subDay(), 'started_at' => now()->subDay()]);
 
     discussionEditor($this->plan->fresh())
-        ->assertSee('The photo analysis did not finish. Run it again on the Image step; the discussion is written from it.')
+        ->assertSee('The photo analysis did not finish. Run it again on the Post step; the discussion is written from it.')
         ->assertDontSeeHtml('wire:poll');
 });
 
@@ -683,4 +683,45 @@ it('publishes nothing: no post, comment, action or vote', function () {
         ->and(StudioAction::query()->exists())->toBeFalse()
         ->and(DB::table('post_votes')->exists())->toBeFalse()
         ->and(DB::table('comment_votes')->exists())->toBeFalse();
+});
+
+it('marks a comment whose text the checks still turned down, until it is written again or edited', function () {
+    // The second comment opens as the first does, in both answers: kept, and flagged.
+    Http::fake(['api.openai.com/*' => studioThreadResponder(['Lovely light on the water', 'Lovely harbour, honestly', 'That mist does all the work'])]);
+    $editor = discussionEditor($this->plan)->set('totalCount', 3)->call('generateTree', 0);
+    runStudioDiscussionJob(StudioPlanDiscussionGeneration::query()->sole());
+    $editor->call('check');
+
+    $generation = StudioPlanDiscussionGeneration::query()->sole();
+    $flagged = collect($generation->result['nodes'])->whereIn('key', $generation->result['flagged']);
+
+    expect($flagged)->not->toBeEmpty();
+
+    $editor->assertSee('Needs a look')->assertSee('to look at')->assertSeeHtml('data-flagged=');
+    $node = StudioDiscussionNode::query()->where('body', $flagged->first()['body'])->where('persona_user_id', $flagged->first()['persona_user_id'])->sole();
+
+    rewordStudioComment($this->admin, $this->plan, $node->id, 'A harbour I would sail from');
+
+    discussionEditor($this->plan)->assertDontSee('Needs a look');
+});
+
+it('says a tree taken in was written in another language than the post\'s now, until it is kept as is', function () {
+    Http::fake(['api.openai.com/*' => studioThreadResponder(WHOLE_TREE_TEXTS)]);
+    $editor = discussionEditor($this->plan)->set('totalCount', 3)->call('generateTree', 0)->assertSee('Comments are written in the post’s language, English,');
+    runStudioDiscussionJob(StudioPlanDiscussionGeneration::query()->sole());
+    $editor->call('check')->assertDontSee('generated in English');
+
+    $this->plan->forceFill(['language' => 'ru'])->save();
+    $editor = discussionEditor($this->plan)
+        ->assertSee('The discussion was generated in English, and the post is in Russian now. It isn’t regenerated automatically.')
+        ->assertSee('Keep as is');
+
+    $editor->call('keepDiscussion')->assertHasNoErrors()->assertDontSee('generated in English');
+
+    expect(StudioPlanDiscussionGeneration::query()->sole()->parameters['kept_language'])->toBe('ru');
+    discussionEditor($this->plan)->assertDontSee('generated in English');
+
+    // Changed again, and its texts with it: both are said.
+    $this->plan->forceFill(['language' => 'de', 'title' => 'Mist on the harbour'])->save();
+    discussionEditor($this->plan)->assertSee('The discussion was generated in English for an earlier title or description, and the post is in German now.');
 });

@@ -23,7 +23,7 @@ use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyExceptio
 use Livewire\Livewire;
 
 /**
- * One publication's editor: drawn from what is saved, four steps that move
+ * One publication's editor: drawn from what is saved, three steps that move
  * nothing and lose nothing, each field saved through the plan's actions,
  * Discard, and a save after somebody else's refused — keeping what was typed
  * until Reload. Nothing is published, scheduled or sent anywhere.
@@ -58,9 +58,11 @@ it('draws the editor with Save draft in the top bar and every field as saved', f
     expect($this->get(StudioPlanResource::getUrl('edit', ['record' => $plan]))->assertOk()->getContent())
         ->toContain('A quiet harbour')
         ->toContain('Save draft')
-        ->toContain('Step 1 of 4 · Image')
-        ->toContain('Upload &amp; analysis')
-        ->toContain('Drop a photo or video here');
+        ->toContain('Step 1 of 3 · Post · Media &amp; texts')
+        ->toContain('Media, texts, author &amp; votes')
+        ->toContain('Drop a photo or video here')
+        ->toContain('Final title')
+        ->not->toContain('Upload &amp; analysis');
 
     Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
         ->assertSet('postTitle', 'A quiet harbour')
@@ -72,24 +74,29 @@ it('draws the editor with Save draft in the top bar and every field as saved', f
         ->assertSet('authorAnswers', [$option->rating_group_id => (string) $option->id])
         ->assertSet('publicationMode', 'at_date')
         ->assertSet('publishAt', '2019-05-06T07:08')
+        ->assertSet('postLanguage', 'en')
         ->assertSet('lockVersion', 1)
-        ->assertSet('step', 'image');
+        ->assertSet('step', 'post')
+        ->assertSet('postTab', 'texts');
 });
 
-it('moves between the four steps without saving or losing anything typed', function () {
+it('moves between the three steps without saving or losing anything typed', function () {
     $plan = studioPlanWithEverything();
 
     $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
+        ->assertSeeLivewire(StudioPlanTextSuggestionsCard::class)
         ->set('postTitle', 'Typed, not saved')
-        ->call('nextStep')->assertSet('step', 'post')->assertSet('postTab', 'texts')->assertSee('Final title')->assertSeeLivewire(StudioPlanTextSuggestionsCard::class)
-        // The Post step's texts, then its votes, as the prototype goes.
-        ->call('nextStep')->assertSet('step', 'post')->assertSet('postTab', 'votes')->assertSee('Step 2 of 4 · Post · Votes')
-        ->call('nextStep')->assertSet('step', 'discussion')->assertSeeHtml('wire:name="admin.studio-plan-discussion-editor"')->assertDontSee('Generated conversations')
+        // The Post step's media and texts, then its votes, as the prototype goes.
+        ->call('nextStep')->assertSet('step', 'post')->assertSet('postTab', 'votes')->assertSee('Step 1 of 3 · Post · Votes')
+        ->call('nextStep')->assertSet('step', 'discussion')->assertSee('Step 2 of 3 · Discussion')->assertSeeHtml('wire:name="admin.studio-plan-discussion-editor"')->assertDontSee('Generated conversations')
         ->call('nextStep')->assertSet('step', 'publication')->assertSee('Saving the draft publishes and schedules nothing. Review and confirm approves it.')->assertSee('Review and confirm')
         ->call('nextStep')->assertSet('step', 'publication')
-        ->call('goToStep', 'image')->assertSet('step', 'image')
-        ->call('goToStep', 'somewhere')->assertSet('step', 'image')
-        ->call('previousStep')->assertSet('step', 'image')
+        ->call('goToStep', 'post')->assertSet('step', 'post')->assertSee('Step 1 of 3 · Post · Votes')
+        ->call('previousStep')->assertSet('step', 'post')->assertSet('postTab', 'texts')
+        // Image is no step any more: the media is the Post step's.
+        ->call('goToStep', 'image')->assertSet('step', 'post')
+        ->call('goToStep', 'somewhere')->assertSet('step', 'post')
+        ->call('previousStep')->assertSet('step', 'post')->assertSet('postTab', 'texts')
         ->assertSet('postTitle', 'Typed, not saved');
 
     expect($plan->fresh())->title->toBe('A quiet harbour')->lock_version->toBe(1);
@@ -117,6 +124,7 @@ it('saves the texts and settings, and draws them as saved', function () {
         ->set("authorAnswers.{$group->id}", (string) $answer->id)
         ->set('publicationMode', 'at_date')
         ->set('publishAt', '2031-12-24T18:30')
+        ->set('postLanguage', 'ru')
         ->call('save')
         ->assertHasNoErrors()
         ->assertDispatched('rg-admin-toast', message: 'Draft saved', tone: 'success')
@@ -127,6 +135,7 @@ it('saves the texts and settings, and draws them as saved', function () {
     expect($saved)
         ->title->toBe('A new title')
         ->description->toBe('A new description.')
+        ->language->toBe('ru')
         ->source_url->toBeNull()
         ->author_user_id->toBe($persona->id)
         ->category_id->toBe($category->id)
@@ -137,6 +146,7 @@ it('saves the texts and settings, and draws them as saved', function () {
     // Nothing is left unsaved: what the browser compares is what was saved.
     expect($page->get('saved'))->toMatchArray([
         'title' => 'A new title',
+        'language' => 'ru',
         'publishAt' => '2031-12-24T18:30',
     ]);
 
@@ -390,6 +400,8 @@ it('takes no status, version or identity from a request', function (string $prop
     'what is saved' => ['saved', []],
     'a closed plan' => ['closed', false],
     'the step on screen' => ['step', 'nowhere'],
+    'the media kept on the page' => ['keptMediaId', 5],
+    'a question answered unasked' => ['confirmingThread', true],
 ]);
 
 it('publishes, queues and asks AI for nothing', function () {

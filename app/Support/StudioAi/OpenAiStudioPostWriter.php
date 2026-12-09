@@ -192,7 +192,7 @@ final class OpenAiStudioPostWriter implements StudioPostWriter
             self::bySlot($answer['descriptions'] ?? null, $brief->descriptionKeys()),
         );
 
-        return $options['titles'] === [] ? null : new StudioPostDraft($description, $options['titles'], $options['descriptions'], $call);
+        return $options['titles'] === [] ? null : new StudioPostDraft($description, $options['titles'], $options['descriptions'], $call, $brief->language);
     }
 
     /**

@@ -1,5 +1,5 @@
 {{--
-    Step 1 · Image. The plan's photo or video — previewed, with what it is and
+    The Post step's media, first on its Media & texts tab. The plan's photo or video — previewed, with what it is and
     a cross over its corner that takes it off the draft and brings the choice
     back, as the site's own upload form has one — or, while there is none,
     where one comes from: the computer, through Upload file or dropped on the drop zone, or a
@@ -29,7 +29,9 @@
     forgets what it sent once a photo is kept or removed.
 
     Beside it, Photo analysis of the saved photo (StudioPlanImageAnalysisCard),
-    drawn afresh for every photo so it is always about the one shown.
+    drawn afresh for every photo so it is always about the one shown. Media
+    kept here goes on to its post's texts and thread once its analysis is
+    written (Generate post, StudioPlanTextSuggestionsCard, under it).
 --}}
 @php
     $hasPhoto = $shownPhoto !== null;
@@ -356,7 +358,7 @@
                         x-ref="photo"
                         x-on:change="send($event.target.files[0]); $event.target.value = ''"
                     />
-                    <p id="rg-admin-studio-photo-note" class="rg-admin-hint">Saved to this draft as soon as it is uploaded. A photo is analysed at once; a video once it is processed.</p>
+                    <p id="rg-admin-studio-photo-note" class="rg-admin-hint">Saved to this draft as soon as it is uploaded. A photo’s post is written at once — its analysis, titles and descriptions, then its thread; a video’s once it is processed.</p>
                 </div>
                 <div x-show="refusal" x-cloak data-testid="studio-plan-media-refusal">
                     <x-admin.ui.inline-notice tone="warning" role="alert">
@@ -386,7 +388,7 @@
                         icon="link"
                         :value="$imageUrl"
                         placeholder="https://www.redgifs.com/watch/… or https://example.com/photo.jpg"
-                        hint="A link to a public post — on Instagram, X, RedGifs, Facebook and many other sites — or straight to an image, video or GIF file. Its video, or its picture, is copied into the site's storage as soon as it is pasted; the post's source address is set on the Post step."
+                        hint="A link to a public post — on Instagram, X, RedGifs, Facebook and many other sites — or straight to an image, video or GIF file. Its video, or its picture, is copied into the site's storage as soon as it is pasted; the post's source address is set apart, under Final texts."
                         :error="$errors->first('imageUrl') ?: null"
                         autocomplete="off"
                         spellcheck="false"

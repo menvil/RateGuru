@@ -104,6 +104,14 @@ return [
         'default_comments' => 15,
     ],
 
+    // What `studio:generation:measure` prices a run at, roughly: USD per
+    // million tokens, by the model that answered — or the model a dated
+    // snapshot is of — written as strings, e.g.
+    // 'gpt-6.2-sol' => ['input' => '1.25', 'output' => '10.00']. None until
+    // a price is read from the provider's own page: a model not listed is
+    // never guessed at, and the run says its cost is unknown.
+    'pricing' => [],
+
     // The sample library: files of real writing — a forum's JSON, a page's
     // HTML, a CSV, plain text or a screenshot — an administrator uploads, read
     // by OpenAI's Responses API into labelled samples that wait for the

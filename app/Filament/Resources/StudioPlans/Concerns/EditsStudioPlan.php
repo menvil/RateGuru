@@ -20,6 +20,7 @@ use App\Enums\PostImageContext;
 use App\Enums\StudioPlanApprovalProblem;
 use App\Enums\StudioPlanPublicationMode;
 use App\Enums\StudioPlanStatus;
+use App\Enums\StudioPostTextGenerationStatus;
 use App\Exceptions\Abuse\RateLimitExceededException;
 use App\Exceptions\Import\ImportDomainBlockedException;
 use App\Exceptions\Import\MediaLinkRefusedException;
@@ -34,26 +35,31 @@ use App\Filament\Resources\StudioPlans\StudioPlanResource;
 use App\Livewire\Admin\StudioPlanDiscussionEditor;
 use App\Livewire\Admin\StudioPlanDiscussionVotesEditor;
 use App\Livewire\Admin\StudioPlanPostVotesEditor;
+use App\Livewire\Admin\StudioPlanTextSuggestionsCard;
 use App\Models\Category;
 use App\Models\MediaAsset;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
 use App\Models\StudioPlan;
+use App\Models\StudioPlanTextGeneration;
 use App\Models\Tag;
 use App\Models\User;
 use App\Queries\Categories\ActiveCategoriesQuery;
 use App\Queries\Personas\PersonasQuery;
+use App\Queries\Studio\StudioPlanThreadQuery;
 use App\Services\Media\Exceptions\ImageIngestException;
 use App\Services\Media\Exceptions\VideoIngestException;
 use App\Services\Media\Exceptions\VideoTooLargeException;
 use App\Services\Media\Exceptions\VideoTooLongException;
 use App\Support\Import\ImportProviderDetector;
+use App\Support\Locale\LocaleManager;
 use App\Support\Media\PostImagePresenter;
 use App\Support\Posts\PostContentRules;
 use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Studio\StudioExecutionSwitch;
 use App\Support\Studio\StudioPlanApprovalPreflight;
 use App\Support\Studio\StudioPlanValidationRules;
+use App\Support\StudioAi\StudioLanguage;
 use App\Support\StudioAi\StudioPostWriter;
 use Carbon\CarbonImmutable;
 use Carbon\Exceptions\InvalidFormatException;
@@ -61,6 +67,7 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Number;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\File;
 use Illuminate\Validation\ValidationException;
@@ -72,11 +79,15 @@ use Throwable;
 
 /**
  * A publication plan as its editor holds it (CreateStudioPlan,
- * EditStudioPlan), in four steps — Image, Post, Discussion and Publication —
- * that only change what is on screen: moving between them saves nothing and
- * loses nothing. The Post step has two tabs, its titles and texts and its
- * votes (StudioPlanPostVotesEditor), which Continue and Back go through in
- * turn, as the prototype does.
+ * EditStudioPlan), in three steps — Post, Discussion and Publication — that
+ * only change what is on screen: moving between them saves nothing and loses
+ * nothing. The Post step has two tabs, its media and texts and its votes
+ * (StudioPlanPostVotesEditor), which Continue and Back go through in turn, as
+ * the prototype does. Its media and texts are one page: the photo or video,
+ * its analysis, Generate post — the post written from its media, then its
+ * thread (StudioPlanTextSuggestionsCard) — the title and description
+ * options, and the post's language, texts, author, category, tags and
+ * answers.
  *
  * What is typed or chosen is a draft until Save in the top bar (NAV-02): the
  * browser compares it to `saved` to count what is unsaved, and Discard puts
@@ -91,13 +102,19 @@ use Throwable;
  * makes its Draft first), and its analysis is asked for at once. Only the
  * photo and the version change: the texts on screen stay as typed, and as
  * unsaved as they were, so the next Save is no conflict with the photo.
+ *
+ * Once the post's request for media just kept here — or Generate post's —
+ * has written the title options, the thread is asked for
+ * (postWritten()): written for the title typed or chosen, or else for the
+ * first option, put in the draft as choosing it would; the draft saved first
+ * when it has changes, as Generate tree saves it. A title changed afterwards
+ * offers Write the thread again, never writing it by itself.
  */
 trait EditsStudioPlan
 {
     /** The editor's steps, in order: key => [label, what it holds]. */
     public const STEPS = [
-        'image' => ['Image', 'Upload & analysis'],
-        'post' => ['Post', 'Texts, author & votes'],
+        'post' => ['Post', 'Media, texts, author & votes'],
         'discussion' => ['Discussion', 'Comments & their votes'],
         'publication' => ['Publication', 'Plan & timeline'],
     ];
@@ -131,10 +148,10 @@ trait EditsStudioPlan
      * set from the browser.
      */
     #[Locked]
-    public string $step = 'image';
+    public string $step = 'post';
 
     /**
-     * The Post step's tab on screen: its titles and texts, or its votes
+     * The Post step's tab on screen: its media and texts, or its votes
      * (StudioPlanPostVotesEditor). Changed only through showPostTab() and the
      * steps' Back and Continue, never set from the browser.
      */
@@ -145,6 +162,9 @@ trait EditsStudioPlan
     public string $postTitle = '';
 
     public string $postDescription = '';
+
+    /** The language the post is written in: a site locale code, the project's default until another is chosen. */
+    public string $postLanguage = '';
 
     public string $sourceUrl = '';
 
@@ -215,6 +235,18 @@ trait EditsStudioPlan
     #[Locked]
     public ?string $replacedPhoto = null;
 
+    /**
+     * The media kept on this page last: its post's request, once it has
+     * written the title options, goes on to the thread (postWritten()).
+     * Media found on the plan when the page opens goes on to nothing.
+     */
+    #[Locked]
+    public ?int $keptMediaId = null;
+
+    /** Whether Write the thread again is asking before the new thread replaces the discussion. */
+    #[Locked]
+    public bool $confirmingThread = false;
+
     /** The search over the Personas offered as the author. Not part of the draft. */
     public string $authorSearch = '';
 
@@ -259,8 +291,7 @@ trait EditsStudioPlan
     public function editPart(mixed $part): void
     {
         [$step, $tab] = match ($part) {
-            'image' => ['image', null],
-            'texts' => ['post', 'texts'],
+            'image', 'texts' => ['post', 'texts'],
             'votes' => ['post', 'votes'],
             'discussion' => ['discussion', null],
             'publication' => ['publication', null],
@@ -288,10 +319,6 @@ trait EditsStudioPlan
             $this->postTab = 'votes';
 
             return;
-        }
-
-        if ($this->step === 'image') {
-            $this->postTab = 'texts';
         }
 
         $this->goToStep($this->stepAt(1));
@@ -506,6 +533,7 @@ trait EditsStudioPlan
         $this->importedFrom = '';
         $this->replacedPhoto = null;
         $this->linkedVideoStill = null;
+        $this->keptMediaId = null;
         $this->dispatch('rg-studio-photo-kept', saved: false);
         $this->toast('Photo removed from this draft', 'info');
     }
@@ -553,8 +581,9 @@ trait EditsStudioPlan
 
     /**
      * A text suggestion used from the Post step (StudioPlanTextSuggestionsCard)
-     * becomes the draft's final title or description, as typing it would:
-     * nothing is saved, and the other field stays as it is.
+     * becomes the draft's final title or description, as typing it would —
+     * No description an empty one: nothing is saved, and the other field
+     * stays as it is.
      */
     #[On('use-studio-suggestion')]
     public function useSuggestion(mixed $field, mixed $text): void
@@ -569,6 +598,112 @@ trait EditsStudioPlan
             default => null,
         };
     }
+
+    /**
+     * The post's request for the media kept here, or Generate post's, wrote
+     * the title options (StudioPlanTextSuggestionsCard::WRITTEN_EVENT): the
+     * thread is asked for now — written for the title typed or chosen, or
+     * else for the first option this request wrote, put in the draft as
+     * choosing it would. A discussion with comments is replaced only when
+     * Generate post asked first (`replaces`); otherwise the post stays
+     * written and the thread is left to the Discussion step.
+     */
+    #[On(StudioPlanTextSuggestionsCard::WRITTEN_EVENT)]
+    public function postWritten(mixed $planId, mixed $attemptId, mixed $replaces = false): void
+    {
+        $plan = is_numeric($planId) && (int) $planId === $this->planId && $this->planId !== 0 ? StudioPlan::query()->find($this->planId) : null;
+
+        if ($plan === null || ! $plan->isDraft() || ! is_string($attemptId) || ! Str::isUuid($attemptId)) {
+            return;
+        }
+
+        if ($replaces !== true && $plan->discussionNodes()->exists()) {
+            $this->toast('The post is written. Its discussion has comments, so no thread was written: write it again on the Discussion step.', 'info');
+
+            return;
+        }
+
+        if (trim($this->postTitle) === '') {
+            $titles = StudioPlanTextGeneration::query()
+                ->where('studio_plan_id', $plan->id)
+                ->where('attempt_id', $attemptId)
+                ->where('status', StudioPostTextGenerationStatus::Completed)
+                ->first()?->titles;
+            $first = is_array($titles) ? ($titles[0] ?? null) : null;
+
+            if (! is_string($first) || trim($first) === '') {
+                return;
+            }
+
+            $this->postTitle = $first;
+        }
+
+        $this->askForThread();
+    }
+
+    /**
+     * Write the thread again, offered once the post's title, description or
+     * language changed after its thread was written: asks first when the
+     * discussion has comments, since the new thread replaces them all.
+     */
+    public function writeThreadAgain(): void
+    {
+        $this->confirmingThread = false;
+        $plan = $this->planId !== 0 ? StudioPlan::query()->find($this->planId) : null;
+
+        if ($plan === null || ! $plan->isDraft()) {
+            return;
+        }
+
+        if ($plan->discussionNodes()->exists()) {
+            $this->confirmingThread = true;
+
+            return;
+        }
+
+        $this->askForThread();
+    }
+
+    /** The answer to the question Write the thread again asked, and only that. */
+    public function confirmThread(): void
+    {
+        if (! $this->confirmingThread) {
+            return;
+        }
+
+        $this->confirmingThread = false;
+        $this->askForThread();
+    }
+
+    public function closeThreadConfirmation(): void
+    {
+        $this->confirmingThread = false;
+    }
+
+    /**
+     * The thread asked for from the post as it is saved — the discussion's
+     * editor asks (StudioPlanDiscussionEditor::GENERATE_EVENT, confirmed):
+     * a draft with changes, a title just chosen among them, is saved first,
+     * and the thread asked for once it is.
+     */
+    private function askForThread(): void
+    {
+        if ($this->unsavedValues() > 0) {
+            $this->save('thread');
+
+            return;
+        }
+
+        $this->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $this->planId, confirmed: true);
+    }
+
+    /**
+     * Saves the draft, then goes on as `then` asks: Generate tree
+     * (`generate`), the thread of Generate post or Write the thread again
+     * (`thread`), Generate post (`post`), or the title and description
+     * options (`suggest`).
+     */
+    abstract public function save(mixed $then = null): void;
 
     /** Chooses a living Persona as the author. */
     public function chooseAuthor(mixed $id): void
@@ -628,6 +763,7 @@ trait EditsStudioPlan
     {
         $this->postTitle = (string) $data->title;
         $this->postDescription = (string) $data->description;
+        $this->postLanguage = $data->normalized()->language ?? StudioLanguage::default();
         $this->sourceUrl = (string) $data->sourceUrl;
         $this->authorUserId = $data->authorUserId !== null ? (string) $data->authorUserId : '';
         $this->categoryId = $data->categoryId !== null ? (string) $data->categoryId : '';
@@ -665,6 +801,7 @@ trait EditsStudioPlan
         return [
             'title' => (string) $data->title,
             'description' => (string) $data->description,
+            'language' => (string) $data->normalized()->language,
             'sourceUrl' => (string) $data->sourceUrl,
             'authorUserId' => $data->authorUserId !== null ? (string) $data->authorUserId : '',
             'categoryId' => $data->categoryId !== null ? (string) $data->categoryId : '',
@@ -717,7 +854,10 @@ trait EditsStudioPlan
                 'publishAt.*' => 'Enter a date and time.',
             ]);
 
-            return app(StudioPlanValidationRules::class)->validated($this->draftData());
+            $data = app(StudioPlanValidationRules::class)->validated($this->draftData());
+            $this->postLanguage = (string) $data->language;
+
+            return $data;
         } catch (ValidationException $exception) {
             $this->step = self::stepOf(array_key_first($exception->errors()) ?? '') ?? $this->step;
             $this->postTab = $this->step === 'post' ? 'texts' : $this->postTab;
@@ -745,6 +885,7 @@ trait EditsStudioPlan
             )),
             publicationMode: $mode,
             publishAt: $mode === StudioPlanPublicationMode::AtDate ? self::parsedDate($this->publishAt) : null,
+            language: $this->postLanguage,
         );
     }
 
@@ -805,6 +946,7 @@ trait EditsStudioPlan
         $this->forgetPhotoInputs();
         $this->linkedVideoStill = null;
         $this->replacedPhoto = $previous;
+        $this->keptMediaId = $plan->image_asset_id;
         $this->dispatch('rg-studio-photo-kept', saved: true);
         $this->analysePhoto($plan);
 
@@ -950,6 +1092,7 @@ trait EditsStudioPlan
         $this->forgetPhotoInputs();
         $this->linkedVideoStill = null;
         $this->replacedPhoto = $previous;
+        $this->keptMediaId = $plan->image_asset_id;
         $this->dispatch('rg-studio-photo-kept', saved: true);
     }
 
@@ -1113,13 +1256,19 @@ trait EditsStudioPlan
         return [
             'steps' => collect(self::STEPS)->map(fn (array $step, string $key): array => ['key' => $key, 'label' => $step[0], 'caption' => $step[1]])->values()->all(),
             'stepNumber' => array_search($this->step, array_keys(self::STEPS), true) + 1,
-            'stepLabel' => ($this->step === 'post' ? 'Post · '.($this->postTab === 'votes' ? 'Votes' : 'Titles & texts') : self::STEPS[$this->step][0] ?? ''),
+            'stepCount' => count(self::STEPS),
+            'stepLabel' => ($this->step === 'post' ? 'Post · '.($this->postTab === 'votes' ? 'Votes' : 'Media & texts') : self::STEPS[$this->step][0] ?? ''),
             'shownPhoto' => $photo,
             // The card is about the plan the photo is kept on, and drawn afresh for each photo.
             'analysisPlanId' => $this->planId,
             'analysisImageId' => $plan?->image_asset_id,
+            // Media kept on this page goes on to its thread once its post is written.
+            'afterMedia' => $plan?->image_asset_id !== null && $plan->image_asset_id === $this->keptMediaId,
             'replacedPhoto' => $this->replacedPhoto,
             'analysisConfigured' => app(StudioPostWriter::class)->isConfigured(),
+            'languages' => $this->languageOptions(),
+            // The thread taken in, for Write the thread again (StudioPlanThreadQuery).
+            'thread' => app(StudioPlanThreadQuery::class)->takenIn($plan),
             'detectedPlatform' => $detectedPlatform,
             'maxImageSize' => Number::fileSize(self::maxImageKilobytes() * 1024),
             'maxVideoSize' => Number::fileSize(self::maxVideoKilobytes() * 1024),
@@ -1215,6 +1364,7 @@ trait EditsStudioPlan
         $draft = [
             'title' => $this->postTitle,
             'description' => $this->postDescription,
+            'language' => $this->postLanguage,
             'sourceUrl' => $this->sourceUrl,
             'authorUserId' => $this->authorUserId,
             'categoryId' => $this->categoryId,
@@ -1250,7 +1400,7 @@ trait EditsStudioPlan
                 'code' => $problem->value,
                 'message' => $problem->message(),
                 ...match ($problem->field()) {
-                    'photo' => ['part' => 'image', 'where' => 'Image'],
+                    'photo' => ['part' => 'image', 'where' => 'Post · Media'],
                     'publishAt' => ['part' => 'publication', 'where' => 'Publication'],
                     'discussion' => ['part' => 'discussion', 'where' => 'Discussion'],
                     'votes' => ['part' => 'votes', 'where' => 'Post · Votes'],
@@ -1266,7 +1416,6 @@ trait EditsStudioPlan
     private static function stepOf(string $field): ?string
     {
         return match (true) {
-            in_array($field, ['photo', 'imageUrl'], true) => 'image',
             in_array($field, ['publicationMode', 'publishAt'], true) => 'publication',
             $field === '' => null,
             default => 'post',
@@ -1418,6 +1567,35 @@ trait EditsStudioPlan
         }
 
         return [['value' => '', 'label' => 'No category'], ...$options->values()->all()];
+    }
+
+    /**
+     * The languages a post is offered in: those the site offers its
+     * visitors, the project's default first — and the plan's own when the
+     * site no longer offers it, kept and marked, so nothing is swapped for it
+     * unseen.
+     *
+     * @return list<array{value: string, label: string, leading: string, meta?: string}>
+     */
+    private function languageOptions(): array
+    {
+        $locales = app(LocaleManager::class);
+        $offered = $locales->enabled();
+        $default = $locales->default();
+        $codes = array_values(array_unique([$default, ...array_keys($offered)]));
+        $chosen = $this->postLanguage !== '' ? $this->postLanguage : $default;
+
+        if (! in_array($chosen, $codes, true) && $locales->isSupported($chosen)) {
+            $codes[] = $chosen;
+        }
+
+        return array_map(fn (string $code): array => [
+            'value' => $code,
+            'label' => $locales->label($code),
+            'leading' => $locales->flag($code),
+            ...(! array_key_exists($code, $offered) ? ['meta' => 'not offered to visitors'] : []),
+            'search' => $locales->label($code).' '.$locales->nativeLabel($code).' '.$code,
+        ], $codes);
     }
 
     /**

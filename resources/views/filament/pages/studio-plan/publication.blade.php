@@ -1,5 +1,5 @@
 {{--
-    Step 4 · Publication. When the post is to be published — once the plan
+    Step 3 · Publication. When the post is to be published — once the plan
     is approved, or at a date it will carry as its own — what of the plan is
     already overdue, whether the plan is ready to approve, and the final
     publication card; beside them the Action plan (StudioPlanActionPlan): a

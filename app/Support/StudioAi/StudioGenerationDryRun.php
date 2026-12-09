@@ -1,0 +1,109 @@
+<?php
+
+namespace App\Support\StudioAi;
+
+use App\Enums\StudioDiscussionGenerationError;
+use App\Enums\StudioDiscussionGenerationMode;
+use App\Enums\StudioImageAnalysisStatus;
+use App\Enums\StudioThreadMood;
+use App\Models\StudioPlan;
+use App\Models\StudioPlanImageAnalysis;
+use App\Support\Studio\StudioDiscussionValidationRules;
+
+/**
+ * Writes a plan's post and its thread as Generate post would — the post's
+ * request from its media (StudioPostBriefs, StudioPostWriter), then the
+ * thread for the first title it wrote (StudioThreadPlanner,
+ * StudioThreadBriefs, StudioThreadComposer) — and keeps nothing: no
+ * analysis, no options, no generation, no comment and no field of the plan
+ * is written. What came back is handed over as a sample
+ * (StudioGenerationSample) for `studio:generation:measure` to print and
+ * count.
+ *
+ * The plan's own copy, its title set to the first option, and the analysis
+ * the request wrote are held in memory only, for the thread's context
+ * (StudioDiscussionContext). Both requests are paid ones, sent as the jobs
+ * send them; the thread is given the time the thread's job gives it.
+ */
+final class StudioGenerationDryRun
+{
+    /** Seconds the thread is written in: the thread job's, less what it keeps back for keeping the result. */
+    public const THREAD_SECONDS = 75.0;
+
+    public function __construct(
+        private readonly StudioAnalysisImageReader $reader,
+        private readonly StudioPostBriefs $postBriefs,
+        private readonly StudioPostWriter $postWriter,
+        private readonly StudioThreadPlanner $planner,
+        private readonly StudioThreadBriefs $threadBriefs,
+        private readonly StudioThreadComposer $composer,
+    ) {}
+
+    public function run(StudioPlan $plan, int $comments, ?StudioThreadMood $mood = null): StudioGenerationSample
+    {
+        $language = $plan->language !== '' ? $plan->language : StudioLanguage::default();
+
+        if ($plan->image_asset_id === null) {
+            return new StudioGenerationSample((int) $plan->id, $language, postError: 'image_missing');
+        }
+
+        try {
+            $draft = $this->postWriter->write($this->postBriefs->for($plan, $this->reader->read((int) $plan->image_asset_id)));
+        } catch (StudioImageAnalysisFailedException $exception) {
+            return new StudioGenerationSample((int) $plan->id, $language, postCall: $exception->call, postError: $exception->error->value);
+        }
+
+        $post = fn (array $thread): StudioGenerationSample => new StudioGenerationSample(...[
+            'planId' => (int) $plan->id,
+            'language' => $language,
+            'titles' => $draft->titles,
+            'descriptions' => $draft->descriptions,
+            'postCall' => $draft->call,
+            ...$thread,
+        ]);
+
+        // In memory only: the plan as Generate post leaves it for its thread, and the analysis the request wrote.
+        $written = clone $plan;
+        $written->title = $draft->titles[0];
+        $analysis = (new StudioPlanImageAnalysis)->forceFill([
+            'studio_plan_id' => $plan->id,
+            'source_image_asset_id' => $plan->image_asset_id,
+            'status' => StudioImageAnalysisStatus::Completed,
+            'result' => $draft->description->toArray(),
+        ]);
+
+        $latest = StudioDiscussionValidationRules::latestOffsetFor($plan->publication_mode, $plan->publish_at);
+        $thread = $this->planner->whole($language, $draft->description, $comments, $mood, $plan->author_user_id !== null ? [$plan->author_user_id] : [], $latest);
+
+        if ($thread['slots'] === []) {
+            return $post(['mood' => $thread['mood']->value, 'threadError' => StudioDiscussionGenerationError::NoPersonas->value]);
+        }
+
+        $context = StudioDiscussionContext::of($written, $analysis, array_map(fn (StudioThreadSlot $slot): int => $slot->personaUserId, $thread['slots']));
+
+        if (! $context instanceof StudioDiscussionContext) {
+            return $post(['mood' => $thread['mood']->value, 'threadError' => $context->value]);
+        }
+
+        $prompt = new StudioDiscussionPrompt(StudioDiscussionGenerationMode::FullDiscussion, $context, $thread['slots'], $latest);
+
+        try {
+            $result = $this->composer->compose($prompt, $this->threadBriefs->for($prompt, (int) $plan->id), self::THREAD_SECONDS);
+        } catch (StudioDiscussionGenerationFailedException $exception) {
+            return $post(['mood' => $thread['mood']->value, 'threadCall' => $exception->call, 'threadError' => $exception->error->value]);
+        }
+
+        return $post([
+            'mood' => $thread['mood']->value,
+            'comments' => array_map(fn (StudioThreadSlot $slot): array => [
+                'key' => $slot->key,
+                'reply_to' => $slot->replyTo,
+                'persona_user_id' => $slot->personaUserId,
+                'language' => $slot->language,
+                'text' => $result->texts[$slot->key] ?? '',
+                'flagged' => in_array($slot->key, $result->flagged, true),
+            ], $thread['slots']),
+            'threadCall' => $result->call,
+        ]);
+    }
+}

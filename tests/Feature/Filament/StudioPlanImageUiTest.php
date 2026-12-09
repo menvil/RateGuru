@@ -37,7 +37,7 @@ use Livewire\Features\SupportFileUploads\FileUploadController;
 use Livewire\Livewire;
 
 /**
- * The editor's Image step: a photo from the computer, a direct link or a
+ * The Post step's media: a photo from the computer, a direct link or a
  * social post is stored on the plan the moment it arrives — no Save — through
  * the plan's own action, and its analysis is asked for at once; replaced or
  * removed, the old photo goes to the media lifecycle and its analysis out of
@@ -499,7 +499,7 @@ it('says by the link when nothing can be downloaded from it, and tries the same 
         ->call('importImage', 'link')
         ->assertHasErrors(['imageUrl' => 'No image could be downloaded from this link. Use a link to a JPEG, PNG or WebP file, or to a public post.'])
         ->assertSet('imageSource', 'link')
-        ->assertSet('step', 'image');
+        ->assertSet('step', 'post');
 
     expect($plan->fresh()->image_asset_id)->toBeNull();
 
