@@ -81,7 +81,7 @@ it('offers the moods, Random first, and says who writes', function () {
     discussionEditor($this->plan)
         ->assertSeeInOrder(['Mood', 'Random', 'Admiring', 'Horny', 'Playful', 'Mixed'])
         ->assertSee('Drawn at random for each tree.')
-        ->assertSee('Picked when the tree is generated: 3 active, those who write the post’s language first.')
+        ->assertSee('Picked when the tree is generated: 3 active, those whose own language is the post’s first, then those who write it besides.')
         ->assertDontSee('Tone')
         ->assertDontSee('Top-level comments')
         ->set('mood', 'horny')

@@ -32,8 +32,9 @@ use Livewire\Component;
 /**
  * The Discussion step's votes on its comments (docs/architecture/studio-plans.md,
  * "The Comment votes editor"): the Comment voters — drawn at random from the
- * active Personas, those that write the post's language first, or chosen one
- * by one — and the Comment votes: how many vote
+ * active Personas in the post language's tiers (its own Personas, then those
+ * that write it besides, then the others), or chosen one by one — and the
+ * Comment votes: how many vote
  * each prepared comment and reply up and down, shared out automatically by
  * priority or set by hand, who casts which, and when, after each comment.
  * A comment's own Persona never votes on it, and votes on the others all the
@@ -1884,7 +1885,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
         return array_map(fn (int $seconds, string $label): array => ['seconds' => $seconds, 'label' => $label, 'on' => $values === [$seconds]], array_keys($offered), $offered);
     }
 
-    /** @return Collection<int, User> the active Personas listed to choose, matching the search, those that write the post's language first */
+    /** @return Collection<int, User> the active Personas listed to choose, matching the search, in the post language's tiers */
     private function personaList(): Collection
     {
         $language = $this->planId !== 0 ? StudioPlan::query()->whereKey($this->planId)->value('language') : null;

@@ -421,6 +421,29 @@ it('picks an author at random among the personas who write the post\'s language,
     expect($elsewhere)->toContain((int) $page->call('pickRandomAuthor')->assertHasNoErrors()->get('authorUserId'));
 });
 
+it('starts with, and picks at random, an author whose own language the post\'s is before one who writes it besides', function () {
+    [$language, $other] = array_values(array_diff(supportedLocales(), [config('locales.default')]));
+    // Many who write the default language as a second one, one whose own it is.
+    $besides = collect(range(1, 6))->map(fn () => studioPersonaWithProfile(['languages' => [$other, config('locales.default')]])->id)->all();
+    $native = studioPersonaWithProfile(['languages' => [config('locales.default'), $other]]);
+
+    foreach (range(1, 5) as $ignored) {
+        Livewire::test(CreateStudioPlan::class)->assertSet('startAuthorId', $native->id);
+    }
+
+    // The post in another language: its own Persona first, then — it the author already — one who writes it besides.
+    [$ownLanguage, $secondLanguage] = [studioPersonaWithProfile(['languages' => [$language]]), studioPersonaWithProfile(['languages' => [$other, $language]])];
+    $page = Livewire::test(CreateStudioPlan::class)->set('postLanguage', $language)->assertSet('authorUserId', (string) $ownLanguage->id)
+        ->call('chooseAuthor', $native->id);
+
+    foreach (range(1, 3) as $ignored) {
+        $page->call('pickRandomAuthor')->assertSet('authorUserId', (string) $ownLanguage->id)
+            ->call('pickRandomAuthor')->assertSet('authorUserId', (string) $secondLanguage->id);
+    }
+
+    expect($besides)->not->toContain((int) $page->get('authorUserId'));
+});
+
 it('picks another active persona at random as the author, and says when there is none', function () {
     [$anna, $boris] = User::factory()->persona()->count(2)->create()->all();
     $page = Livewire::test(CreateStudioPlan::class)->call('goToStep', 'post')->call('chooseAuthor', $anna->id)

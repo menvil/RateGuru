@@ -118,7 +118,7 @@
                 <div class="rg-admin-field rg-admin-studio__discussion-team">
                     <span class="rg-admin-label">Personas</span>
                     <div class="rg-admin-studio__discussion-picked">
-                        <span class="rg-admin-hint">{{ $pickedNames !== [] ? 'Picked for the current tree, by the post’s language. Generate again to reshuffle.' : 'Picked when the tree is generated: '.$available.' active, those who write the post’s language first.' }}@if ($boost !== null) Never one who already commented on the post.@endif</span>
+                        <span class="rg-admin-hint">{{ $pickedNames !== [] ? 'Picked for the current tree, by the post’s language. Generate again to reshuffle.' : 'Picked when the tree is generated: '.$available.' active, those whose own language is the post’s first, then those who write it besides.' }}@if ($boost !== null) Never one who already commented on the post.@endif</span>
                         @if ($pickedNames !== [])
                             <div class="rg-admin-studio__chips">
                                 @foreach ($pickedNames as $name)

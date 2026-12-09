@@ -33,8 +33,9 @@ use Livewire\Component;
 /**
  * The Votes tab of the editor's Post step (docs/architecture/studio-plans.md,
  * "The Post votes editor"), laid out as the prototype's StudioPostVotes: the
- * post's voters on the left — drawn at random from the active Personas,
- * those that write the post's language first, or chosen one by one, never
+ * post's voters on the left — drawn at random from the active Personas in
+ * the post language's tiers (its own Personas, then those that write it
+ * besides, then the others), or chosen one by one, never
  * the post's author — and on the right how many
  * vote the post up and down, how many answer each rating question with which
  * option, and when, with the voters and the timeline those make.
@@ -922,8 +923,9 @@ final class StudioPlanPostVotesEditor extends Component
     /**
      * Leaves the post's author, saved or to be, out of its voters — it never
      * votes on its own post: chosen, its place goes to another active
-     * Persona, drawn — one that writes the post's language while any is
-     * left; drawn at random, more voters asked for than are left take all
+     * Persona, drawn in the post language's tiers — one whose own language
+     * it is while any is left, then one that writes it besides; drawn at
+     * random, more voters asked for than are left take all
      * there are. Whether an author was a voter, so the votes must be made
      * again.
      *
@@ -939,7 +941,7 @@ final class StudioPlanPostVotesEditor extends Component
         $voting = false;
 
         $seed = $this->seed ?? $this->planId;
-        // The same spare for the same draw, one that writes the post's language whenever one is left.
+        // The same spare for the same draw, from the post language's own Personas first, then from those that write it besides.
         $order = function (array $ids) use ($seed): array {
             usort($ids, fn (int $a, int $b): int => strcmp(hash('xxh3', $seed.'|spare|'.$a), hash('xxh3', $seed.'|spare|'.$b)) ?: $a <=> $b);
 
@@ -1300,7 +1302,7 @@ final class StudioPlanPostVotesEditor extends Component
         return is_string($language) ? $language : null;
     }
 
-    /** @return Collection<int, User> the active Personas listed to choose, matching the search, those that write the post's language first */
+    /** @return Collection<int, User> the active Personas listed to choose, matching the search, in the post language's tiers */
     private function personaList(): Collection
     {
         return app(PersonasQuery::class)->activeChoices(mb_substr(trim($this->voterSearch), 0, 100), self::PERSONA_LIST, $this->planLanguage());

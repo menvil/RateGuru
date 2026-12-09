@@ -236,12 +236,13 @@ it('changes the author without touching the photo', function () {
     Queue::assertNothingPushed();
 });
 
-it('offers the personas who write the post\'s language first as the author, each with the languages it writes, and anyone after them', function () {
+it('offers as the author those whose own language the post\'s is first, then those who write it besides, each with the languages it writes, and anyone after them', function () {
     $language = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default'));
     $plan = StudioPlan::factory()->create(['language' => $language]);
     studioPersonaWithProfile(['languages' => [config('locales.default')]], ['username' => 'newest_other']);
-    studioPersonaWithProfile(['languages' => [config('locales.default'), $language]], ['username' => 'writes_both', 'created_at' => now()->subDays(2)]);
-    studioPersonaWithProfile(['languages' => [$language]], ['username' => 'writes_it', 'created_at' => now()->subDay()]);
+    // Newer than the one whose own language it is: newest first alone would list it first.
+    studioPersonaWithProfile(['languages' => [config('locales.default'), $language]], ['username' => 'writes_both', 'created_at' => now()->subDay()]);
+    studioPersonaWithProfile(['languages' => [$language]], ['username' => 'writes_it', 'created_at' => now()->subDays(2)]);
 
     $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->call('goToStep', 'post');
     $choices = collect($page->viewData('authorChoices'))->keyBy('username');
