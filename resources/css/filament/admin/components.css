@@ -8652,6 +8652,11 @@
         min-width: 0;
     }
 
+    /* Under a final field: its text was given in a language the post no longer has. */
+    .rg-admin-studio__own-text {
+        margin-top: var(--rg-admin-space-2);
+    }
+
     .rg-admin-studio__author-anchor {
         position: relative;
     }
@@ -9078,6 +9083,21 @@
         color: var(--rg-admin-text-tertiary);
         font-size: var(--rg-admin-text-micro);
         line-height: var(--rg-admin-leading-micro);
+    }
+
+    /* Whether the media is rated SFW or NSFW, and by whom — or why not yet: one line, over the moderator's buttons. */
+    .rg-admin-studio__rating-status {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin: 4px 0 0;
+        color: var(--rg-admin-text-secondary);
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+    }
+
+    .rg-admin-studio__rating-status--warning {
+        color: var(--rg-admin-status-warning-fg);
     }
 
     /* Between the drop zone and the link field: one block, two ways to give a photo. */

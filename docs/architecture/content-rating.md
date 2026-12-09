@@ -365,8 +365,20 @@ Which mode a feed shows, the first that applies:
     showing it (`SetMediaContentRatingAction`, source `moderator`), and the
     classifiers never change it. The moderation log keeps who gave it and
     what the rating was before.
-- **Content Studio's photo details:** the rating beside the photo's size and
-  type, with no query of its own.
+- **Content Studio's media card:** one line under the photo's size and type
+  says whether it is rated and by whom, or why not yet
+  (`MediaRatingStatusQuery`, read from the asset's rating and its source and
+  from the configured classifiers' latest answers at their model versions —
+  it asks none and queues nothing): *SFW · rated automatically*, *NSFW · set
+  by a moderator*, *Checking whether it is SFW…* while a configured
+  classifier is still to answer (read again every few seconds while on
+  screen), *Checked for SFW once it is processed* for a video or GIF on its
+  way, *Not rated: the automatic check failed — choose by hand* once every
+  classifier has answered and one failed, *Not rated: the classifiers on this
+  server only record their answers — choose by hand* for shadow ones alone,
+  and *Not checked: no classifier is configured on this server — choose by
+  hand* where none is (as on a development machine with neither NudeNet nor
+  a moderation key). Nothing for media that could not be processed.
   - *Mark SFW* and *Mark NSFW* there set the administrator's rating on the
     draft's photo, as a moderator's, through the same action. Only the photo
     the editor showed, on a plan still a Draft, is rated. The post made from

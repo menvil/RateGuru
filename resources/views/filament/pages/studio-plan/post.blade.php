@@ -14,17 +14,35 @@
     their own (StudioPlanTextSuggestionsCard), drawn afresh for every media in
     the places kept for them here; the final fields are this page's, so an
     option chosen lands in its field, unsaved, and stays editable, and a new
-    media never takes what is typed. Under them, Write the thread again,
-    offered once the title, description or language changed after the thread
-    was written, never done by itself, and the post's source address. Last,
-    its category and tags beside the author's own answers to the rating
-    questions. Nothing here is a vote: the votes are the Votes tab's.
+    media never takes what is typed. A language chosen is saved at once, and
+    the post is written again in it once it has settled: a final title or
+    description the administrator gave in the language before stays, and says
+    so under its field while it holds that text. Under them, Write the thread
+    again — Write the thread in the post's language, once the thread is in
+    another — offered once the title, description or language changed after
+    the thread was written, waiting while the post or its thread is on its way
+    (the `rgStudioPost` store, which Post text's card sets), and the post's
+    source address. Last, its category and tags beside the author's own
+    answers to the rating questions. Nothing here is a vote: the votes are the
+    Votes tab's.
 --}}
 @php
     // The languages the thread stands for: written in, and kept as is for since; the browser compares what is typed with what is saved.
     $threadLanguages = \Illuminate\Support\Js::from($thread['languages']);
     $otherLanguage = $thread['languages'] !== [] && ! in_array($postLanguage, $thread['languages'], true);
 @endphp
+<script>
+    (() => {
+        // Whether the post or its thread is on its way, or about to be written again: Write the thread again waits (StudioPlanTextSuggestionsCard).
+        const register = () => {
+            if (! window.Alpine.store('rgStudioPost')) {
+                window.Alpine.store('rgStudioPost', { busy: false })
+            }
+        }
+
+        window.Alpine ? register() : document.addEventListener('alpine:init', register)
+    })()
+</script>
 <div class="rg-admin-studio__post">
     {{-- The post's language and its author first: what it is written in, and whom its personas are drawn from. --}}
     <x-admin.ui.card title="Post" class="rg-admin-studio__post-meta" data-testid="studio-post-meta">
@@ -219,6 +237,7 @@
                         :error="$errors->first('title') ?: null"
                         wire:model="postTitle"
                     />
+                    @include('filament.pages.studio-plan.own-text', ['field' => 'title', 'model' => 'postTitle', 'noun' => 'title'])
                 </div>
             </div>
             <div class="rg-admin-studio__post-text-column" data-texts="descriptions">
@@ -235,6 +254,7 @@
                         :error="$errors->first('description') ?: null"
                         wire:model="postDescription"
                     />
+                    @include('filament.pages.studio-plan.own-text', ['field' => 'description', 'model' => 'postDescription', 'noun' => 'description'])
                 </div>
             </div>
         </div>
@@ -257,9 +277,16 @@
                     data-testid="studio-thread-stale"
                 >
                     <x-admin.ui.inline-notice tone="info">
-                        The thread was written for an earlier title, description or language. It isn’t written again by itself.
+                        @if ($otherLanguage && $thread['untouched'])
+                            The thread was written in {{ implode(' and ', array_map(fn (string $code): string => \App\Support\StudioAi\StudioLanguage::name($code), $thread['languages'])) }}, and the post is in {{ $postLanguageName }} now. Nobody changed it since, so the thread written again with the post in {{ $postLanguageName }} takes its place.
+                        @elseif ($otherLanguage)
+                            The thread was written in {{ implode(' and ', array_map(fn (string $code): string => \App\Support\StudioAi\StudioLanguage::name($code), $thread['languages'])) }}, and the post is in {{ $postLanguageName }} now. It was changed since it was written, so it isn’t replaced by itself.
+                        @else
+                            The thread was written for an earlier title, description or language. It isn’t written again by itself.
+                        @endif
                         <x-slot:actions>
-                            <x-admin.ui.button size="sm" icon="refresh-cw" wire:click="writeThreadAgain" wire:loading.attr="disabled" wire:target="writeThreadAgain,confirmThread">Write the thread again</x-admin.ui.button>
+                            {{-- Waits while the post or its thread is on its way (the rgStudioPost store). --}}
+                            <x-admin.ui.button size="sm" icon="refresh-cw" wire:click="writeThreadAgain" wire:loading.attr="disabled" wire:target="writeThreadAgain,confirmThread" x-bind:disabled="Boolean($store.rgStudioPost?.busy)" data-testid="studio-write-thread">{{ $otherLanguage ? 'Write the thread in '.$postLanguageName : 'Write the thread again' }}</x-admin.ui.button>
                         </x-slot:actions>
                     </x-admin.ui.inline-notice>
                 </div>

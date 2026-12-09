@@ -124,11 +124,12 @@ it('saves the texts and settings, and draws them as saved', function () {
         ->set("authorAnswers.{$group->id}", (string) $answer->id)
         ->set('publicationMode', 'at_date')
         ->set('publishAt', '2031-12-24T18:30')
+        // Saved on its own the moment it is chosen (version 2), the rest with Save draft (version 3).
         ->set('postLanguage', 'ru')
         ->call('save')
         ->assertHasNoErrors()
         ->assertDispatched('rg-admin-toast', message: 'Draft saved', tone: 'success')
-        ->assertSet('lockVersion', 2);
+        ->assertSet('lockVersion', 3);
 
     $saved = $plan->fresh();
 

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin;
 
+use App\Actions\Studio\EndOutdatedStudioDiscussionGenerationsAction;
 use App\Actions\Studio\RequestStudioImageAnalysisAction;
 use App\Enums\MediaStatus;
 use App\Enums\MediaType;
@@ -53,18 +54,30 @@ use Livewire\Component;
  * replaced only once it is stale.
  *
  * Then the options: the newest batch written for the media and the analysis
- * the plan has now, its titles and, first among its descriptions, No
- * description — what a post has until one is chosen. Write again writes the
- * options again — the analysis with them, a paid request — without the
- * thread; Try again does after a failure. A new batch takes the place of the
- * one before; the earlier ones stay stored, but are shown no more. A batch
- * written in another language than the post's now says so.
+ * the plan has now, in the post's language, its titles and, first among its
+ * descriptions, No description — what a post has until one is chosen. Write
+ * again writes the options again — the analysis with them, a paid request —
+ * without the thread; Try again does after a failure. A new batch takes the
+ * place of the one before; the earlier ones stay stored, but are shown no
+ * more, and neither is a batch written in another language than the post's.
+ *
+ * The post's language is saved the moment it is chosen, and the editor says
+ * so here (LANGUAGE_EVENT): once it has stayed LANGUAGE_SETTLES_MS, the post
+ * is written again in it (rewrite()) — the options with the analysis, then
+ * the thread, which replaces unasked only a discussion nobody changed since
+ * it was taken in (REWRITE_SESSION). What is on its way meanwhile finishes,
+ * but what it wrote in the language the post had never goes on: a request
+ * that wrote the options in it asks for no thread, and a thread on its way in
+ * it is ended (EndOutdatedStudioDiscussionGenerationsAction). One request
+ * waiting when the language was chosen is written in the new one, read when
+ * it is sent, and goes on as written in it. While the post is written again,
+ * the lists say so in its language.
  *
  * Choosing a title or a description hands it to the editor's draft
  * (`use-studio-suggestion`), as typing it would: nothing is saved, nothing
  * else changes, and the final texts stay the editor's to edit and to save
- * with Save draft. A batch written for another photo or analysis is shown no
- * more and used never.
+ * with Save draft. A batch written for another photo or analysis, or in
+ * another language than the post's, is shown no more and used never.
  *
  * A component of its own, so that while the post's request, or its thread,
  * is on its way it alone is read again every few seconds, never the editor,
@@ -107,6 +120,29 @@ final class StudioPlanTextSuggestionsCard extends Component
      */
     public const REPLACES_SESSION = 'rg-admin-studio-post-replaces';
 
+    /**
+     * Said by the plan's editor once it saved a language just chosen for the
+     * post (EditsStudioPlan::updatedPostLanguage()): the post is written
+     * again in it once it has settled.
+     */
+    public const LANGUAGE_EVENT = 'studio-post-language-chosen';
+
+    /**
+     * How long, in milliseconds, a language chosen stays chosen before the
+     * post is written again in it: each change starts the wait again, so
+     * going through the list costs nothing, and only the last one is written
+     * in.
+     */
+    public const LANGUAGE_SETTLES_MS = 2500;
+
+    /**
+     * Where the card keeps, by plan, the attempt that writes the post again
+     * in a language just chosen: its thread may replace a discussion nobody
+     * changed since it was taken in (StudioPlanThreadQuery::untouched()) —
+     * that attempt's alone, taken once (rewritingFor()).
+     */
+    public const REWRITE_SESSION = 'rg-admin-studio-post-rewrite';
+
     #[Locked]
     public int $planId = 0;
 
@@ -130,6 +166,22 @@ final class StudioPlanTextSuggestionsCard extends Component
     /** The discussion as the question showed it (StudioPlanDiscussionEditor::discussionFingerprint()): what the answer is about. */
     #[Locked]
     public ?string $askedAbout = null;
+
+    /**
+     * When the language chosen last is taken to have settled, in
+     * milliseconds since the epoch: nothing goes on before, and the post is
+     * written again in it after. None while no change waits.
+     */
+    #[Locked]
+    public ?int $settlesAt = null;
+
+    /**
+     * Whether the post is to be written again in the language the plan has
+     * now, its language having settled: until a request in that language has
+     * written, or there turns out to be nothing to write again.
+     */
+    #[Locked]
+    public bool $rewriting = false;
 
     public function boot(): void
     {
@@ -242,16 +294,46 @@ final class StudioPlanTextSuggestionsCard extends Component
     }
 
     /**
+     * A language was just chosen, and saved, on the page: the post is written
+     * again in it once it has stayed chosen for LANGUAGE_SETTLES_MS (check()).
+     * Every change starts the wait again.
+     */
+    #[On(self::LANGUAGE_EVENT)]
+    public function languageChosen(mixed $planId = null): void
+    {
+        if ($this->planId === 0 || $this->imageAssetId === null || ! is_numeric($planId) || (int) $planId !== $this->planId) {
+            return;
+        }
+
+        $this->settlesAt = CarbonImmutable::now()->getTimestampMs() + self::LANGUAGE_SETTLES_MS;
+    }
+
+    /**
      * Read again every few seconds while the post's request, or its thread,
-     * is on its way: once the request this card waits for has written the
-     * options, the plan's editor is told, and asks for the thread. A request
-     * of this media asked for since — Write again, a second tab, the media
-     * queue's for a video — is waited for in its place; one that failed, or
-     * media changed, goes on to nothing.
+     * is on its way — and once a language just chosen should have settled:
+     * once the request this card waits for has written the options in the
+     * post's language, the plan's editor is told, and asks for the thread. A
+     * request of this media asked for since — Write again, a second tab, the
+     * media queue's for a video — is waited for in its place; one that failed,
+     * or media changed, goes on to nothing; one that wrote in a language the
+     * post no longer has never goes on, and the post is written again in its
+     * language when one was just chosen here (rewrite()). Nothing goes on at
+     * all while a language just chosen may still change.
      */
     public function check(): void
     {
-        if ($this->awaiting === null) {
+        $now = CarbonImmutable::now();
+
+        if ($this->settlesAt !== null) {
+            if ($now->getTimestampMs() < $this->settlesAt) {
+                return;
+            }
+
+            $this->settlesAt = null;
+            $this->rewriting = true;
+        }
+
+        if ($this->awaiting === null && ! $this->rewriting) {
             return;
         }
 
@@ -259,6 +341,7 @@ final class StudioPlanTextSuggestionsCard extends Component
 
         if ($plan === null || ! $plan->isDraft() || $plan->image_asset_id === null || $plan->image_asset_id !== $this->imageAssetId) {
             $this->awaiting = null;
+            $this->rewriting = false;
 
             return;
         }
@@ -266,8 +349,11 @@ final class StudioPlanTextSuggestionsCard extends Component
         $analysis = $plan->imageAnalysis !== null && $plan->imageAnalysis->isFor($this->imageAssetId) ? $plan->imageAnalysis : null;
 
         if ($analysis === null) {
-            // A video's poster is analysed once processing has made it: waited for meanwhile.
-            if (! in_array(self::mediaOf($plan->imageAsset, null, true, CarbonImmutable::now()), ['processing', 'awaiting'], true)) {
+            // Never written from: nothing to write again. A video's poster is analysed once processing has
+            // made it — in the language the plan has by then — and waited for meanwhile.
+            $this->rewriting = false;
+
+            if (! in_array(self::mediaOf($plan->imageAsset, null, true, $now), ['processing', 'awaiting'], true)) {
                 $this->awaiting = null;
             }
 
@@ -276,18 +362,115 @@ final class StudioPlanTextSuggestionsCard extends Component
 
         // Attempts of the same media only ever move forward: a newer one is waited for in its place —
         // what was answered for the one before stays that one's: a newer one, maybe the options alone,
-        // replaces no comment on that word.
+        // replaces no comment on that word. One on its way is waited for, never another asked for beside it.
+        $awaited = $this->awaiting !== null;
         $this->awaiting = $analysis->attempt_id;
 
-        if ($analysis->isUnderway(CarbonImmutable::now())) {
+        if ($analysis->isUnderway($now)) {
             return;
         }
 
         $this->awaiting = null;
+        $completed = $analysis->status === StudioImageAnalysisStatus::Completed;
+        $written = $completed
+            ? StudioPlanTextGeneration::query()->where('studio_plan_id', $plan->id)->where('attempt_id', $analysis->attempt_id)
+                ->where('status', StudioPostTextGenerationStatus::Completed)->first()
+            : null;
 
-        if ($analysis->status === StudioImageAnalysisStatus::Completed) {
+        // Written in the post's language — read when the request was sent: its thread is asked for.
+        if ($awaited && $completed && $written?->writtenInOtherLanguage($plan->language) !== true) {
+            if ($this->rewriting) {
+                session()->put(self::REWRITE_SESSION.'.'.$this->planId, $analysis->attempt_id);
+            }
+
+            $this->rewriting = false;
             $this->dispatch(self::WRITTEN_EVENT, planId: $this->planId, attemptId: $analysis->attempt_id);
+
+            return;
         }
+
+        // Failed, or written in a language the post no longer has: it goes on to nothing.
+        if ($this->rewriting) {
+            $this->rewrite($plan, $analysis);
+        }
+    }
+
+    /**
+     * The post written again in the language the plan has now, once a
+     * language chosen here has settled — whatever is not in it yet, from what
+     * there is to write again. Threads still on their way in another
+     * language, or from another analysis, are ended first: they could never
+     * be taken in. Options written in another language are written again —
+     * the analysis with them, a paid request — and waited for, their thread
+     * following (REWRITE_SESSION). Options in the post's language already —
+     * the language chosen back before anything was written again — are kept,
+     * and only a thread taken in in another language, with none on its way,
+     * is asked for again. Media never written from, or whose request failed
+     * with nothing written, has nothing to write again: its language is
+     * simply saved.
+     */
+    private function rewrite(StudioPlan $plan, StudioPlanImageAnalysis $analysis): void
+    {
+        $this->rewriting = false;
+
+        if (! app(StudioPostWriter::class)->isConfigured()) {
+            return;
+        }
+
+        try {
+            app(EndOutdatedStudioDiscussionGenerationsAction::class)->handle($this->admin(), $plan);
+        } catch (CannotManageStudioPlanException) {
+            return;
+        }
+
+        $context = StudioPostTextContext::of($plan->image_asset_id, $analysis);
+        $shown = $context !== null && $context->complete
+            ? StudioPlanTextGeneration::query()->where('studio_plan_id', $plan->id)->where('status', StudioPostTextGenerationStatus::Completed)->orderByDesc('id')->get()
+                ->first(fn (StudioPlanTextGeneration $generation): bool => $generation->isFor($context->imageAssetId, $context->analysisHash))
+            : null;
+
+        if ($shown === null) {
+            return;
+        }
+
+        if ($shown->writtenInOtherLanguage($plan->language)) {
+            $attempt = $this->request($plan);
+
+            // Its thread follows once it has written, when threads are written at all.
+            if ($attempt !== null && $this->configured()) {
+                $this->awaiting = $attempt->attempt_id;
+                session()->put(self::REWRITE_SESSION.'.'.$this->planId, $attempt->attempt_id);
+            }
+
+            return;
+        }
+
+        $threads = app(StudioPlanThreadQuery::class);
+
+        if ($this->configured() && $threads->takenIn($plan)['otherLanguage'] !== null && $threads->progress($plan, CarbonImmutable::now())['phase'] !== 'writing') {
+            session()->put(self::REWRITE_SESSION.'.'.$this->planId, $shown->attempt_id);
+            $this->dispatch(self::WRITTEN_EVENT, planId: $this->planId, attemptId: $shown->attempt_id);
+        }
+    }
+
+    /**
+     * Whether the thread of this attempt is the one of the post written
+     * again in a language just chosen (REWRITE_SESSION) — so it may replace a
+     * discussion nobody changed since it was taken in. Taken by that attempt
+     * alone, once.
+     */
+    public static function rewritingFor(int $planId, string $attemptId): bool
+    {
+        $key = self::REWRITE_SESSION.'.'.$planId;
+        $kept = session($key);
+
+        if (! is_string($kept) || ! hash_equals($kept, $attemptId)) {
+            return false;
+        }
+
+        session()->forget($key);
+
+        return true;
     }
 
     /** The thread was asked for on the page: drawn again, to show it on its way. */
@@ -360,15 +543,23 @@ final class StudioPlanTextSuggestionsCard extends Component
         };
 
         $phase = $state === 'ready' ? self::phaseOf($analysis, $now) : null;
-        $batches = $state === 'ready' && $context !== null && $context->complete
+        $language = $plan !== null ? $plan->language : StudioLanguage::default();
+        $written = $state === 'ready' && $context !== null && $context->complete
             ? StudioPlanTextGeneration::query()->where('studio_plan_id', $plan->id)->where('status', StudioPostTextGenerationStatus::Completed)->orderByDesc('id')->get()
                 ->filter(fn (StudioPlanTextGeneration $generation): bool => $generation->isFor($context->imageAssetId, $context->analysisHash))
                 ->values()
             : collect();
+        // Only what is written in the post's language is shown: a batch in another is never current.
+        $batches = $written->reject(fn (StudioPlanTextGeneration $generation): bool => $generation->writtenInOtherLanguage($language))->values();
         $batch = $batches->first();
-        $thread = $state === 'ready' ? app(StudioPlanThreadQuery::class)->progress($plan, $now) : ['phase' => 'none', 'comments' => 0, 'error' => null];
+        $elsewhere = $batch === null ? $written->first() : null;
+        $thread = $state === 'ready'
+            ? [...app(StudioPlanThreadQuery::class)->progress($plan, $now), ...array_intersect_key(app(StudioPlanThreadQuery::class)->takenIn($plan), array_flip(['otherLanguage', 'untouched']))]
+            : ['phase' => 'none', 'comments' => 0, 'error' => null, 'otherLanguage' => null, 'untouched' => false];
         $media = $state === 'ready' ? self::mediaOf($plan->imageAsset, $analysis, $configured, $now) : 'none';
-        $writing = $phase === 'queued' || $phase === 'running' || $this->awaiting !== null;
+        // A language just chosen, still settling or settled: the post is about to be written again in it.
+        $languageChanged = $this->settlesAt !== null || $this->rewriting;
+        $writing = $phase === 'queued' || $phase === 'running' || $this->awaiting !== null || ($languageChanged && $elsewhere !== null && $postConfigured);
 
         return view('livewire.admin.studio-plan-text-suggestions-card', [
             'state' => $state,
@@ -376,8 +567,15 @@ final class StudioPlanTextSuggestionsCard extends Component
             'error' => $phase === 'failed' ? ($analysis->error_code ?? StudioImageAnalysisError::UnexpectedFailure)->message() : null,
             'configured' => $configured,
             'postConfigured' => $postConfigured,
-            // Waiting to ask for the thread: Generate post is on its way. A request on its way alone may still be joined.
-            'chaining' => $this->awaiting !== null,
+            // Waiting to ask for the thread: Generate post is on its way, or the post is about to be written again
+            // in a language just chosen. A request on its way alone may still be joined.
+            'chaining' => $this->awaiting !== null || $languageChanged,
+            // Written in the post's language now, the language just chosen: the lists say so while it is.
+            'rewritingIn' => $batch === null && ($elsewhere !== null || $languageChanged) && $writing ? StudioLanguage::name($language) : null,
+            // Options of this media and analysis written in another language only, nothing written again in the post's.
+            'elsewhere' => $elsewhere !== null && is_string($elsewhere->language) ? StudioLanguage::name($elsewhere->language) : null,
+            // When a language just chosen is taken to have settled: the browser asks once it has.
+            'settlesInMs' => $this->settlesAt !== null ? max(0, $this->settlesAt - $now->getTimestampMs()) : null,
             // As many placeholders as the request writes options.
             'titleCount' => StudioPostBriefs::titleOptions(),
             'descriptionCount' => StudioPostBriefs::descriptionOptions(),
@@ -385,8 +583,9 @@ final class StudioPlanTextSuggestionsCard extends Component
             'media' => $media,
             'writing' => $writing,
             'thread' => $thread,
-            'planLanguage' => $plan !== null ? $plan->language : StudioLanguage::default(),
-            'languageName' => StudioLanguage::name($plan !== null ? $plan->language : StudioLanguage::default()),
+            'threadLanguageName' => is_string($thread['otherLanguage']) ? StudioLanguage::name($thread['otherLanguage']) : null,
+            'planLanguage' => $language,
+            'languageName' => StudioLanguage::name($language),
             'batch' => $batch === null ? null : [
                 'id' => (int) $batch->id,
                 'set' => $batches->count(),
@@ -394,9 +593,8 @@ final class StudioPlanTextSuggestionsCard extends Component
                 'descriptions' => array_values(array_filter((array) $batch->descriptions, is_string(...))),
                 'language' => is_string($batch->language) && $batch->language !== '' ? $batch->language : null,
                 'languageName' => is_string($batch->language) && $batch->language !== '' ? StudioLanguage::name($batch->language) : null,
-                'otherLanguage' => $plan !== null && $batch->writtenInOtherLanguage($plan->language),
             ],
-            'polling' => $writing || $thread['phase'] === 'writing' || $media === 'processing' || $media === 'awaiting',
+            'polling' => $writing || $languageChanged || $thread['phase'] === 'writing' || $media === 'processing' || $media === 'awaiting',
         ]);
     }
 
@@ -553,7 +751,8 @@ final class StudioPlanTextSuggestionsCard extends Component
 
     /**
      * The batch an option was chosen from, while it is still one of the
-     * photo and the analysis the plan has now; none — said — otherwise.
+     * photo and the analysis the plan has now, in the post's language; none —
+     * said — otherwise.
      */
     private function freshBatch(mixed $generationId): ?StudioPlanTextGeneration
     {
@@ -567,6 +766,13 @@ final class StudioPlanTextSuggestionsCard extends Component
             || $generation->status !== StudioPostTextGenerationStatus::Completed
             || ! $generation->isFor($context->imageAssetId, $context->analysisHash)) {
             $this->toast('These options were written for an earlier photo or analysis, so nothing was used.');
+
+            return null;
+        }
+
+        // Shown no more since the post was given another language: never used for it.
+        if ($generation->writtenInOtherLanguage($plan->language)) {
+            $this->toast('These options were written in '.StudioLanguage::name((string) $generation->language).', and the post is in '.StudioLanguage::name($plan->language).' now, so nothing was used.');
 
             return null;
         }

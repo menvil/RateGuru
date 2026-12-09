@@ -6,8 +6,10 @@ use App\Actions\Studio\ApplyStudioDiscussionGenerationAction;
 use App\Enums\StudioDiscussionGenerationError;
 use App\Enums\StudioDiscussionGenerationMode;
 use App\Enums\StudioDiscussionGenerationStatus;
+use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanDiscussionGeneration;
+use App\Models\StudioPlanVote;
 use App\Support\StudioAi\StudioDiscussionContext;
 use Carbon\CarbonImmutable;
 
@@ -70,12 +72,14 @@ final class StudioPlanThreadQuery
     /**
      * The thread a Draft's discussion was taken in as: whether there is one,
      * how many comments the discussion has, whether the whole tree taken in
-     * last was written for other texts than the plan holds now, and the
+     * last was written for other texts than the plan holds now, the
      * languages it stands for — the one it was written in, and the one it
      * was kept for since, as StudioPlanDiscussionGeneration::writtenInOtherLanguage()
-     * reads them.
+     * reads them — the one it was written in when that is not the post's now
+     * (`otherLanguage`), and whether the discussion is still that tree as it
+     * was taken in (untouched()).
      *
-     * @return array{has: bool, comments: int, staleTexts: bool, languages: list<string>}
+     * @return array{has: bool, comments: int, staleTexts: bool, languages: list<string>, otherLanguage: string|null, untouched: bool}
      */
     public function takenIn(?StudioPlan $plan): array
     {
@@ -92,6 +96,35 @@ final class StudioPlanThreadQuery
             'comments' => $comments,
             'staleTexts' => $tree?->writtenForOtherTexts(StudioDiscussionContext::textFingerprint($plan?->title, $plan?->description)) ?? false,
             'languages' => $languages,
+            'otherLanguage' => $plan !== null && $tree?->writtenInOtherLanguage($plan->language) === true ? (string) $tree->parameters['language'] : null,
+            'untouched' => $plan !== null && $tree !== null && $this->untouchedSince($plan, $tree),
         ];
+    }
+
+    /**
+     * Whether the plan's discussion is still the whole tree taken in last,
+     * exactly as it was taken in — no comment written, edited, moved, written
+     * again or deleted since, by hand or otherwise — with no vote prepared on
+     * any of its comments: work of the administrator's that a new thread
+     * would take away. Only such a discussion is replaced unasked by the
+     * thread written again in a language the post is given. A tree taken in
+     * before the discussion it made was kept with it
+     * (`taken_in_discussion`, ApplyStudioDiscussionGenerationAction) cannot
+     * say, so it counts as changed.
+     */
+    public function untouched(StudioPlan $plan): bool
+    {
+        $tree = StudioPlanDiscussionGeneration::lastTreeTakenIn((int) $plan->id);
+
+        return $tree !== null && $this->untouchedSince($plan, $tree);
+    }
+
+    private function untouchedSince(StudioPlan $plan, StudioPlanDiscussionGeneration $tree): bool
+    {
+        $taken = $tree->parameters['taken_in_discussion'] ?? null;
+
+        return is_string($taken)
+            && hash_equals($taken, StudioDiscussionNode::fingerprintOf($plan->discussionNodes()->get()))
+            && ! StudioPlanVote::query()->where('studio_plan_id', $plan->id)->whereNotNull('discussion_node_id')->exists();
     }
 }

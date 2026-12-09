@@ -170,11 +170,14 @@
     @endif
 
     @if (($staleTexts || $staleLanguage !== null) && ! $busy)
-        <x-admin.ui.inline-notice tone="info">
-            @if ($staleLanguage !== null && $staleTexts)
-                The discussion was generated in {{ $staleLanguage }} for an earlier title or description, and the post is in {{ $language }} now. It isn’t regenerated automatically.
+        {{-- A tree in a language the post no longer has is never drawn as the post's own thread without saying so. --}}
+        <x-admin.ui.inline-notice :tone="$staleLanguage !== null ? 'warning' : 'info'" data-testid="studio-discussion-stale">
+            @if ($staleLanguage !== null && $untouched)
+                The discussion was generated in {{ $staleLanguage }}, and the post is in {{ $language }} now. Nobody changed it since, so the thread the Post step writes in {{ $language }} takes its place once it is ready.
+            @elseif ($staleLanguage !== null && $staleTexts)
+                The discussion was generated in {{ $staleLanguage }} for an earlier title or description, and the post is in {{ $language }} now. It isn’t regenerated automatically, so nothing changed by hand is lost.
             @elseif ($staleLanguage !== null)
-                The discussion was generated in {{ $staleLanguage }}, and the post is in {{ $language }} now. It isn’t regenerated automatically.
+                The discussion was generated in {{ $staleLanguage }}, and the post is in {{ $language }} now. It isn’t regenerated automatically, so nothing changed by hand is lost.
             @else
                 The discussion was generated for an earlier title or description. It isn’t regenerated automatically.
             @endif

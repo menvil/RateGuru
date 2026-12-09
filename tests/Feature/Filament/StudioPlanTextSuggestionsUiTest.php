@@ -21,6 +21,7 @@ use App\Models\StudioPlanDiscussionGeneration;
 use App\Models\StudioPlanImageAnalysis;
 use App\Models\StudioPlanTextGeneration;
 use App\Models\User;
+use App\Support\StudioAi\StudioLanguage;
 use App\Support\StudioAi\StudioRandom;
 use Database\Factories\StudioPlanImageAnalysisFactory;
 use Database\Factories\StudioPlanTextGenerationFactory;
@@ -30,7 +31,6 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
-use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
 /**
@@ -58,17 +58,11 @@ afterEach(function () {
     Carbon::setTestNow();
 });
 
-/** The card as the editor of this plan draws it. */
-function suggestionsCard(StudioPlan $plan, ?int $shownImageId = null, bool $afterMedia = false): Testable
-{
-    return Livewire::test(StudioPlanTextSuggestionsCard::class, ['planId' => $plan->id, 'imageAssetId' => $shownImageId ?? $plan->image_asset_id, 'afterMedia' => $afterMedia]);
-}
-
-/** A Draft whose post was written from its photo: the analysis and a batch of options with it. */
+/** A Draft whose post was written from its photo — in the project's default language: the analysis and a batch of options with it. */
 function writtenStudioPlan(array $attributes = []): array
 {
     $plan = studioPlanWithFinishedAnalysis($attributes);
-    $batch = StudioPlanTextGeneration::factory()->forPlan($plan)->completed(null, array_slice(StudioPlanTextGenerationFactory::descriptions(), 0, 3))->create(['language' => 'en']);
+    $batch = StudioPlanTextGeneration::factory()->forPlan($plan)->completed(null, array_slice(StudioPlanTextGenerationFactory::descriptions(), 0, 3))->create(['language' => config('locales.default')]);
 
     return [$plan, $batch];
 }
@@ -516,18 +510,24 @@ it('marks No description in use while the draft has none, and empties the draft\
     expect($plan->fresh()->description)->toBeNull();
 });
 
-it('says the options were written in another language once the post is given another', function () {
-    [$plan] = writtenStudioPlan(['language' => 'ru']);
+it('shows no option written in another language than the post\'s, saying what they were written in, and uses none', function () {
+    [$language] = array_values(array_diff(supportedLocales(), [config('locales.default')]));
+    [$plan, $batch] = writtenStudioPlan(['language' => $language]);
+    $written = StudioLanguage::name(config('locales.default'));
+    $now = StudioLanguage::name($language);
 
-    $html = suggestionsCard($plan)->assertSee('These options were written in English, and the post is in another language now.')->html();
+    suggestionsCard($plan)
+        ->assertDontSee('Beach zoomies, level expert')
+        ->assertSee("Written in {$written}")
+        ->assertSeeHtml('data-testid="studio-options-elsewhere"')
+        ->assertSee("The titles were written in {$written}, and the post is in {$now} now.")
+        ->assertSee("Write in {$now}")
+        ->call('useTitle', $batch->id, 0)
+        ->assertNotDispatched('use-studio-suggestion')
+        ->assertDispatched('rg-admin-toast', message: "These options were written in {$written}, and the post is in {$now} now, so nothing was used.", tone: 'error');
 
-    // Shown at once for the language saved, and as the draft's language changes.
-    expect($html)->toContain('data-testid="studio-options-other-language"')
-        ->toContain('x-show="($wire.$parent?.postLanguage || &#039;ru&#039;) !== \'en\'"')
-        ->not->toMatch('/studio-options-other-language"[^>]*x-cloak/');
-
-    $same = suggestionsCard(writtenStudioPlan()[0])->html();
-    expect($same)->toMatch('/x-cloak[^>]*data-testid="studio-options-other-language"/');
+    // In the post's language: shown as ever.
+    suggestionsCard(writtenStudioPlan()[0])->assertSee('Beach zoomies, level expert')->assertDontSeeHtml('data-testid="studio-options-elsewhere"');
 });
 
 it('saves a language chosen and not saved yet before it writes anything', function () {

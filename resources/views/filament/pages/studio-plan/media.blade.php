@@ -11,7 +11,10 @@
 
     A video or animated GIF goes through the media queue a member's video
     takes: processed into its renditions and poster, rated SFW or NSFW, and
-    its poster analysed. Meanwhile the card shows it on its way — the chosen
+    its poster analysed. Under the media's name and size, one line says
+    whether it is rated SFW or NSFW and by whom, or why not yet — the
+    classifiers still to answer, failed, or none configured on this server —
+    over Mark SFW and Mark NSFW, a moderator's word. Meanwhile the card shows it on its way — the chosen
     file's own frame, or the still of the page a link was to — and draws
     itself again every few seconds until it is ready to play, or failed.
 
@@ -310,6 +313,43 @@
                         <p class="rg-admin-studio__photo-name">{{ $shownPhoto['name'] ?? ($shownPhoto['kind'] === 'photo' ? 'Photo' : 'Video') }}</p>
                         @if ($shownPhoto['details'] !== [])
                             <p class="rg-admin-studio__photo-details">{{ implode(' · ', $shownPhoto['details']) }}</p>
+                        @endif
+                        @if ($shownPhoto['ratingStatus'] !== null)
+                            {{--
+                                Whether it is rated SFW or NSFW, and by whom — or why not yet (MediaRatingStatusQuery). While the
+                                classifiers are still to answer it is read again every few seconds, on screen only.
+                            --}}
+                            @php($rated = \App\Enums\ContentRating::tryFrom($shownPhoto['rating'])?->label() ?? '')
+                            <p
+                                @class(['rg-admin-studio__rating-status', 'rg-admin-studio__rating-status--warning' => $shownPhoto['ratingStatus'] === 'failed'])
+                                role="status"
+                                data-testid="studio-photo-rating"
+                                data-rating-status="{{ $shownPhoto['ratingStatus'] }}"
+                                @if ($shownPhoto['ratingStatus'] === 'checking' && $shownPhoto['status'] !== 'processing') wire:poll.5s.visible="refreshPhoto" @endif
+                            >
+                                @switch($shownPhoto['ratingStatus'])
+                                    @case('moderator')
+                                        <x-admin.ui.icon name="user" :size="12" />{{ $rated }} · set by a moderator
+                                        @break
+                                    @case('automatic')
+                                        <x-admin.ui.icon name="circle-check" :size="12" />{{ $rated }} · rated automatically
+                                        @break
+                                    @case('waiting')
+                                        <x-admin.ui.icon name="clock" :size="12" />Checked for SFW once it is processed
+                                        @break
+                                    @case('checking')
+                                        <x-admin.ui.icon name="loader" :size="12" class="rg-admin-studio__spinner" />Checking whether it is SFW…
+                                        @break
+                                    @case('failed')
+                                        <x-admin.ui.icon name="circle-alert" :size="12" />Not rated: the automatic check failed — choose by hand
+                                        @break
+                                    @case('undecided')
+                                        <x-admin.ui.icon name="circle-alert" :size="12" />Not rated: the classifiers on this server only record their answers — choose by hand
+                                        @break
+                                    @default
+                                        <x-admin.ui.icon name="circle-alert" :size="12" />Not checked: no classifier is configured on this server — choose by hand
+                                @endswitch
+                            </p>
                         @endif
                         <p class="rg-admin-studio__photo-details">
                             <x-admin.content-rating-choices

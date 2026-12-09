@@ -277,6 +277,11 @@ final class CreateStudioPlan extends Page
         $this->refuse($exception, "the photo wasn’t {$what}");
     }
 
+    protected function refuseLanguage(CannotManageStudioPlanException $exception): void
+    {
+        $this->refuse($exception, 'the language wasn’t saved');
+    }
+
     /** Says why nothing, or the photo, was written; a draft changed by somebody else is theirs to see in its editor. */
     private function refuse(CannotManageStudioPlanException $exception, string $nothing): void
     {

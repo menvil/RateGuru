@@ -10,6 +10,7 @@ use App\Enums\StudioDiscussionGenerationMode;
 use App\Enums\StudioDiscussionGenerationStatus;
 use App\Exceptions\Studio\CannotApplyStudioDiscussionGenerationException;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
+use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanDiscussionGeneration;
 use App\Models\StudioPlanImageAnalysis;
@@ -173,9 +174,11 @@ final class ApplyStudioDiscussionGenerationAction
                 $saved = $this->save->handle($lockedAdmin, $plan, $discussion, $expectedLockVersion);
 
                 // Which comment each slot of a whole tree became, so what is said of a slot later
-                // (StudioFlaggedCommentsQuery) finds its comment by id, never by a text an edit can copy.
+                // (StudioFlaggedCommentsQuery) finds its comment by id, never by a text an edit can copy;
+                // and the discussion as it was taken in, so a change by hand since is known
+                // (StudioPlanThreadQuery::untouched()).
                 $taken = $generation->mode === StudioDiscussionGenerationMode::FullDiscussion
-                    ? ['parameters' => [...$generation->parameters, 'node_ids' => $saved->ids]]
+                    ? ['parameters' => [...$generation->parameters, 'node_ids' => $saved->ids, 'taken_in_discussion' => StudioDiscussionNode::fingerprintOf($saved->nodes)]]
                     : [];
 
                 if (! $generation->forceFill(['applied_at' => CarbonImmutable::now(), ...$taken])->save()) {

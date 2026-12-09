@@ -6,11 +6,12 @@ use App\Actions\Import\ResolvedMediaLink;
 use App\Actions\Import\ResolveMediaLinkAction;
 use App\Actions\Import\StoreImportedImageAction;
 use App\Actions\Moderation\RateMediaContentAction;
+use App\Actions\Studio\EndOutdatedStudioDiscussionGenerationsAction;
 use App\Actions\Studio\RemoveStudioPlanImageAction;
 use App\Actions\Studio\RequestStudioImageAnalysisAction;
 use App\Actions\Studio\SetStudioPlanImageAction;
+use App\Actions\Studio\SetStudioPlanLanguageAction;
 use App\Actions\Studio\SetStudioPlanVideoAction;
-use App\Actions\Studio\UpdateStudioPlanAction;
 use App\Data\Studio\StudioPlanData;
 use App\Enums\ContentRating;
 use App\Enums\ContentRatingSource;
@@ -51,6 +52,7 @@ use App\Models\StudioPlanVote;
 use App\Models\Tag;
 use App\Models\User;
 use App\Queries\Categories\ActiveCategoriesQuery;
+use App\Queries\Media\MediaRatingStatusQuery;
 use App\Queries\Personas\PersonasQuery;
 use App\Queries\Studio\StudioPlanThreadQuery;
 use App\Services\Media\Exceptions\ImageIngestException;
@@ -110,12 +112,21 @@ use Throwable;
  * photo and the version change: the texts on screen stay as typed, and as
  * unsaved as they were, so the next Save is no conflict with the photo.
  *
- * Once the post's request for media just kept here — or Generate post's —
- * has written the title options, the thread is asked for
- * (postWritten()): written for the title typed or chosen, or else for the
- * first option, put in the draft as choosing it would; the draft saved first
- * when it has changes, as Generate tree saves it. A title changed afterwards
- * offers Write the thread again, never writing it by itself.
+ * The post's language is no part of the draft either, for a publication: one
+ * chosen is saved on the plan at once, alone, through
+ * SetStudioPlanLanguageAction against the version the editor holds — the
+ * rest staying as typed and unsaved — and the post's card writes the post
+ * again in it once it has settled (StudioPlanTextSuggestionsCard). A final
+ * title or description the administrator gave before is kept, and said to be
+ * in the language it was given in (`ownTexts`).
+ *
+ * Once the post's request for media just kept here — or Generate post's, or
+ * the post written again in a language just chosen — has written the title
+ * options, the thread is asked for (postWritten()): written for the title
+ * typed or chosen, or else for the first option, put in the draft as
+ * choosing it would; the draft saved first when it has changes, as Generate
+ * tree saves it. A title changed afterwards offers Write the thread again,
+ * never writing it by itself.
  *
  * Comments for a published post (a boost) have no post of their own: the
  * editor shows them the Discussion and Publication steps alone, the post
@@ -288,6 +299,29 @@ trait EditsStudioPlan
     /** The discussion as Write the thread again's question showed it: what the answer is about. */
     #[Locked]
     public ?string $threadAskedAbout = null;
+
+    /**
+     * The final title and description the administrator gave — typed, or an
+     * option chosen — in a language the post has no more, by field: the text
+     * and the language it was given in. Never replaced by a post written
+     * again; said by the page while its field still holds that text
+     * (rememberTextsIn()).
+     *
+     * @var array<string, array{text: string, language: string}>
+     */
+    #[Locked]
+    public array $ownTexts = [];
+
+    /** The post's language before the one being chosen, within the request that chooses it. */
+    private ?string $languageBefore = null;
+
+    /**
+     * The post's language as the draft was drawn: offered to be chosen back
+     * even once another is saved in its place and the site no longer offers
+     * it (languageOptions()).
+     */
+    #[Locked]
+    public string $drawnLanguage = '';
 
     /** The search over the Personas offered as the author. Not part of the draft. */
     public string $authorSearch = '';
@@ -715,12 +749,19 @@ trait EditsStudioPlan
      * choosing it would; a title an earlier Generate post put in, still as
      * it put it — kept on the server (FILLED_TITLE_SESSION), forgotten once
      * a title is chosen — gives way to the new first option. Only a batch of
-     * the media and the analysis the plan has now is taken. A discussion with comments is replaced only when Generate
-     * post asked first: its word is the card's, kept on the server for this
-     * attempt (StudioPlanTextSuggestionsCard::REPLACES_SESSION), never taken
-     * from the browser. Nothing goes on when the options were written in
-     * another language than the post's now, or the title is an option of one
-     * written in another: a thread is never written for a title in another
+     * the media and the analysis the plan has now is taken. A discussion with
+     * comments is replaced only when Generate post asked first: its word is
+     * the card's, kept on the server for this attempt
+     * (StudioPlanTextSuggestionsCard::REPLACES_SESSION), never taken from the
+     * browser — or, for the post written again in a language just chosen
+     * (StudioPlanTextSuggestionsCard::REWRITE_SESSION), when nobody changed
+     * the discussion since its thread was taken in
+     * (StudioPlanThreadQuery::untouched()); one changed is left as it is,
+     * with Write the thread in its language, which asks first. Nothing goes on
+     * when the options were written in another language than the post's
+     * now, or the title is an option of one written in another — or, for the
+     * post written again, the administrator's own given in the language
+     * before (`ownTexts`): a thread is never written for a title in another
      * language than its own.
      */
     #[On(StudioPlanTextSuggestionsCard::WRITTEN_EVENT)]
@@ -732,9 +773,14 @@ trait EditsStudioPlan
             return;
         }
 
+        // Each word is this attempt's alone, taken whatever comes of it.
         $replaces = StudioPlanTextSuggestionsCard::replacingConfirmed((int) $plan->id, $attemptId, StudioPlanDiscussionEditor::discussionFingerprint((int) $plan->id));
+        $rewritten = StudioPlanTextSuggestionsCard::rewritingFor((int) $plan->id, $attemptId);
+        $keepsComments = $plan->discussionNodes()->exists() && ! $replaces && ! ($rewritten && app(StudioPlanThreadQuery::class)->untouched($plan));
 
-        if (! $replaces && $plan->discussionNodes()->exists()) {
+        // Nothing written into the draft either, but for the post written again in a language just chosen,
+        // whose first option still takes the place of a title nobody gave.
+        if ($keepsComments && ! $rewritten) {
             $this->toast('The post is written. Its discussion has comments, so no thread was written: write it again on the Discussion step.', 'info');
 
             return;
@@ -758,8 +804,11 @@ trait EditsStudioPlan
             return;
         }
 
+        // Written in the language the post had: never goes on. A language saved is written in again by the card
+        // once it settles; one whose save was refused is the administrator's to write in.
         if ($batch->writtenInOtherLanguage($language)) {
-            $this->toast('The post was written in '.StudioLanguage::name((string) $batch->language).', and its language is '.StudioLanguage::name($language).' now, so no thread was written: Generate post again to write it in '.StudioLanguage::name($language).'.', 'info');
+            $this->toast('The post was written in '.StudioLanguage::name((string) $batch->language).', and its language is '.StudioLanguage::name($language).' now, so no thread was written: '
+                .($plan->language === $language ? 'the post is written again in '.StudioLanguage::name($language).'.' : 'Generate post again to write it in '.StudioLanguage::name($language).'.'), 'info');
 
             return;
         }
@@ -776,25 +825,71 @@ trait EditsStudioPlan
             return;
         }
 
+        $name = StudioLanguage::name($language);
+
         if ($title === '' || $filledIn) {
             $this->postTitle = $first;
             session()->put(self::FILLED_TITLE_SESSION.'.'.$plan->id, $first);
+        } elseif ($rewritten && ($given = $this->ownTextLanguage('title')) !== null) {
+            $this->toast('The post is written in '.$name.'. Its title is still the one you gave in '.StudioLanguage::name($given).', so no thread was written: choose or type a title in '.$name.' first.', 'info');
+
+            return;
+        }
+
+        if ($keepsComments) {
+            $this->toast('The post is written in '.$name.'. Its discussion was changed since its thread was written, so it wasn’t replaced: Write the thread in '.$name.' replaces it once you confirm.', 'info');
+
+            return;
+        }
+
+        // A thread on its way in the language before, or from the analysis before, could never be taken
+        // in: ended, so the thread in the post's language is asked for at once.
+        if ($rewritten) {
+            try {
+                app(EndOutdatedStudioDiscussionGenerationsAction::class)->handle($this->admin(), $plan);
+            } catch (CannotManageStudioPlanException) {
+                return;
+            }
         }
 
         $this->askForThread();
     }
 
     /**
-     * Write the thread again, offered once the post's title, description or
-     * language changed after its thread was written: asks first when the
-     * discussion has comments, since the new thread replaces them all.
+     * The language the final title or description was given in by the
+     * administrator, while the field still holds that text and the post is
+     * in another language (`ownTexts`); none otherwise.
+     */
+    private function ownTextLanguage(string $field): ?string
+    {
+        $kept = $this->ownTexts[$field] ?? null;
+        $text = trim($field === 'title' ? $this->postTitle : $this->postDescription);
+
+        return $kept !== null && $text !== '' && $kept['text'] === $text && $kept['language'] !== $this->postLanguage ? $kept['language'] : null;
+    }
+
+    /**
+     * Write the thread again — in the post's language, named on the button
+     * once the thread is in another — offered once the post's title,
+     * description or language changed after its thread was written: asks
+     * first when the discussion has comments, since the new thread replaces
+     * them all. While the post's request is on its way — the post written
+     * again in a language just chosen, Write again — the thread waits for it:
+     * written from the analysis that request replaces, it could never be
+     * taken in.
      */
     public function writeThreadAgain(): void
     {
         $this->confirmingThread = false;
-        $plan = $this->planId !== 0 ? StudioPlan::query()->find($this->planId) : null;
+        $plan = $this->planId !== 0 ? StudioPlan::query()->with('imageAnalysis')->find($this->planId) : null;
 
         if ($plan === null || ! $plan->isDraft()) {
+            return;
+        }
+
+        if ($plan->imageAnalysis !== null && $plan->imageAnalysis->isFor($plan->image_asset_id) && $plan->imageAnalysis->isUnderway(CarbonImmutable::now())) {
+            $this->toast('The post is being written from its media. Its thread is written once it is.', 'info');
+
             return;
         }
 
@@ -918,6 +1013,155 @@ trait EditsStudioPlan
         $this->chooseAuthor($id);
     }
 
+    /** The language the post had before the one being chosen: what the texts typed or chosen until then are in. */
+    public function updatingPostLanguage(): void
+    {
+        $this->languageBefore = $this->postLanguage;
+    }
+
+    /**
+     * Another language for the post — a publication's: what it has of the
+     * administrator's own in its final title and description is marked as
+     * written in the language before (rememberTextsIn()), its author follows
+     * the language (followLanguage()), and the language is saved on the plan
+     * at once, alone (saveChosenLanguage()) — whereupon the post is written
+     * again in it once it has settled (StudioPlanTextSuggestionsCard). A
+     * boost's language is saved with the rest of its draft, as before.
+     */
+    public function updatedPostLanguage(): void
+    {
+        if ($this->boost) {
+            return;
+        }
+
+        $this->rememberTextsIn($this->languageBefore ?? $this->postLanguage);
+        $this->followLanguage();
+        $this->saveChosenLanguage();
+    }
+
+    /**
+     * Saves the language just chosen on the plan, alone — the rest of the
+     * plan as it is saved, whatever is typed staying as typed and unsaved —
+     * through SetStudioPlanLanguageAction against the version this editor
+     * holds, which it then takes, saying so to the page's other editors. The
+     * post's card is told (StudioPlanTextSuggestionsCard::LANGUAGE_EVENT): it
+     * writes the post again in the language once it has settled. A
+     * new publication with no plan yet saves it with its first media
+     * (keepChosenLanguage()). A save refused — somebody else saved meanwhile,
+     * the plan was deleted or closed — is said the way the page says every
+     * refusal, the language staying chosen and unsaved.
+     */
+    private function saveChosenLanguage(): void
+    {
+        if ($this->planId === 0 || $this->postLanguage === '') {
+            return;
+        }
+
+        $plan = StudioPlan::query()->find($this->planId);
+
+        if ($plan === null) {
+            $this->refuseLanguage(CannotManageStudioPlanException::becausePlanIsGone());
+
+            return;
+        }
+
+        try {
+            $written = app(SetStudioPlanLanguageAction::class)->handle($this->admin(), $plan, $this->postLanguage, $this->lockVersion);
+        } catch (CannotManageStudioPlanException $exception) {
+            $this->refuseLanguage($exception);
+
+            return;
+        } catch (ValidationException $exception) {
+            $this->addError('language', (string) collect($exception->errors())->flatten()->first());
+
+            return;
+        }
+
+        $this->resetErrorBag('language');
+
+        if (! $written) {
+            return;
+        }
+
+        $this->movedVersion($plan->lock_version);
+        $this->languageSaved($plan);
+        $this->dispatch(StudioPlanTextSuggestionsCard::LANGUAGE_EVENT, planId: $this->planId)->to(StudioPlanTextSuggestionsCard::class);
+    }
+
+    /**
+     * Says why the language just chosen was not saved, keeping it chosen
+     * until Save draft or Reload — a draft somebody else saved meanwhile as
+     * every conflict on the page is said.
+     */
+    abstract protected function refuseLanguage(CannotManageStudioPlanException $exception): void;
+
+    /**
+     * Marks the final title and description the administrator gave — typed,
+     * or an option chosen — as written in the language the post had until
+     * now: they stay as they are, and the page says they are in that
+     * language (`ownTexts`) while the field still holds them and the post is
+     * in another. A title Generate post put in, still as it put it, is not
+     * the administrator's: the post written again in the new language puts
+     * its own first option in its place. Back in their own language, they
+     * are marked no more.
+     */
+    private function rememberTextsIn(string $before): void
+    {
+        $title = trim($this->postTitle);
+        $filledIn = $this->planId !== 0 && session(self::FILLED_TITLE_SESSION.'.'.$this->planId) === $title;
+
+        foreach (['title' => $filledIn ? '' : $title, 'description' => trim($this->postDescription)] as $field => $text) {
+            $kept = $this->ownTexts[$field] ?? null;
+
+            if ($text === '') {
+                unset($this->ownTexts[$field]);
+
+                continue;
+            }
+
+            // The same text keeps the language it was given in; another was given in the language before.
+            $language = $kept !== null && $kept['text'] === $text ? $kept['language'] : $before;
+
+            if ($language === $this->postLanguage || $language === '') {
+                unset($this->ownTexts[$field]);
+
+                continue;
+            }
+
+            $this->ownTexts[$field] = ['text' => $text, 'language' => $language];
+        }
+    }
+
+    /**
+     * The final title and description the plan was saved with that are
+     * options of a batch written in another language than the post's — and
+     * of none written in its own — marked as written in that language, as a
+     * language chosen marks them (rememberTextsIn()), so the page says so
+     * when it is opened again.
+     */
+    protected function rememberSavedTextsOfOtherLanguages(StudioPlan $plan): void
+    {
+        if ($plan->isBoost()) {
+            return;
+        }
+
+        $batches = StudioPlanTextGeneration::query()
+            ->where('studio_plan_id', $plan->id)
+            ->where('status', StudioPostTextGenerationStatus::Completed)
+            ->whereNotNull('language')
+            ->get(['id', 'language', 'titles', 'descriptions']);
+
+        foreach (['title' => [trim($this->postTitle), 'titles'], 'description' => [trim($this->postDescription), 'descriptions']] as $field => [$text, $column]) {
+            $among = fn (StudioPlanTextGeneration $batch): bool => $text !== '' && in_array($text, array_map(trim(...), array_filter((array) $batch->{$column}, is_string(...))), true);
+            $own = $batches->first(fn (StudioPlanTextGeneration $batch): bool => ! $batch->writtenInOtherLanguage($plan->language) && $among($batch));
+            $other = $batches->first(fn (StudioPlanTextGeneration $batch): bool => $batch->writtenInOtherLanguage($plan->language) && $among($batch));
+
+            if ($own === null && $other !== null) {
+                $this->ownTexts[$field] = ['text' => $text, 'language' => (string) $other->language];
+            }
+        }
+    }
+
     /**
      * Another language for the post: an author — saved or chosen and not
      * saved yet — that does not write it gives way to one that does, and the
@@ -926,15 +1170,15 @@ trait EditsStudioPlan
      * going back to the language changes nothing; otherwise an active
      * Persona that writes it is drawn at random, one with no vote saved on
      * the post first, so the votes already prepared need not be made again
-     * for an author among them. With nobody writing it the author stays. A
-     * boost has no author here: its post has its own.
+     * for an author among them. With nobody writing it the author stays —
+     * an author chosen like any other: unsaved until Save draft.
      */
-    public function updatedPostLanguage(): void
+    private function followLanguage(): void
     {
         $language = $this->postLanguage;
         $personas = app(PersonasQuery::class);
 
-        if ($this->boost || $language === '' || ! is_numeric($this->authorUserId) || $personas->writes((int) $this->authorUserId, $language)) {
+        if ($language === '' || ! is_numeric($this->authorUserId) || $personas->writes((int) $this->authorUserId, $language)) {
             return;
         }
 
@@ -1005,6 +1249,7 @@ trait EditsStudioPlan
         $this->postTitle = (string) $data->title;
         $this->postDescription = (string) $data->description;
         $this->postLanguage = $data->normalized()->language ?? StudioLanguage::default();
+        $this->drawnLanguage = $this->postLanguage;
         $this->sourceUrl = (string) $data->sourceUrl;
         $this->authorUserId = $data->authorUserId !== null ? (string) $data->authorUserId : '';
         $this->categoryId = $data->categoryId !== null ? (string) $data->categoryId : '';
@@ -1216,14 +1461,14 @@ trait EditsStudioPlan
     }
 
     /**
-     * Saves the language chosen on the page and not saved yet — that alone,
-     * the rest of the plan as it is saved — before the post of media just
-     * kept is written, since its request writes in the language the plan is
-     * saved with. Only the language and the version change: everything else
-     * typed stays as typed and as unsaved as it was. A save refused — the
-     * plan changed elsewhere, its author no longer one to save — leaves the
-     * language unsaved, and the post is written in the saved one, which
-     * the options then say.
+     * Saves the language chosen on the page and not saved yet — chosen on a
+     * new publication before its first media made its Draft, or refused when
+     * it was chosen — before the post of media just kept is written, since
+     * its request writes in the language the plan is saved with. That alone,
+     * through SetStudioPlanLanguageAction, as a language chosen is saved:
+     * everything else typed stays as typed and as unsaved as it was. A save
+     * refused — the plan changed elsewhere — leaves the language unsaved, and
+     * the post is written in the saved one.
      */
     private function keepChosenLanguage(StudioPlan $plan): void
     {
@@ -1231,23 +1476,13 @@ trait EditsStudioPlan
             return;
         }
 
-        $saved = StudioPlanData::of($plan);
-        $changes = new StudioPlanData(
-            authorUserId: $saved->authorUserId,
-            title: $saved->title,
-            description: $saved->description,
-            sourceUrl: $saved->sourceUrl,
-            categoryId: $saved->categoryId,
-            tagIds: $saved->tagIds,
-            authorAnswerOptionIds: $saved->authorAnswerOptionIds,
-            publicationMode: $saved->publicationMode,
-            publishAt: $saved->publishAt,
-            language: $this->postLanguage,
-        );
-
         try {
-            app(UpdateStudioPlanAction::class)->handle($this->admin(), $plan, $changes, $this->lockVersion);
+            $written = app(SetStudioPlanLanguageAction::class)->handle($this->admin(), $plan, $this->postLanguage, $this->lockVersion);
         } catch (CannotManageStudioPlanException|ValidationException) {
+            return;
+        }
+
+        if (! $written) {
             return;
         }
 
@@ -1595,6 +1830,11 @@ trait EditsStudioPlan
             'postLanguageName' => app(LocaleManager::class)->label($this->postLanguage),
             // The thread taken in, for Write the thread again (StudioPlanThreadQuery).
             'thread' => app(StudioPlanThreadQuery::class)->takenIn($plan),
+            // The final texts the administrator gave in a language the post no longer has, said under their fields while they hold them.
+            'ownTextsShown' => array_map(fn (array $kept): array => [...$kept, 'languageName' => app(LocaleManager::class)->label($kept['language'])], array_filter(
+                $this->ownTexts,
+                fn (array $kept): bool => $kept['language'] !== $this->postLanguage,
+            )),
             'detectedPlatform' => $detectedPlatform,
             'maxImageSize' => Number::fileSize(self::maxImageKilobytes() * 1024),
             'maxVideoSize' => Number::fileSize(self::maxVideoKilobytes() * 1024),
@@ -1848,11 +2088,12 @@ trait EditsStudioPlan
 
     /**
      * The plan's photo or video as the editor shows it, with what it is — its
-     * size, type, length and content rating — and how far a video has got:
-     * on its way (its link's still meanwhile, when a link brought it), ready
-     * to play with its poster, or failed. None while the plan has none.
+     * size, type and length — whether it is rated SFW or NSFW and by whom, or
+     * why not yet (MediaRatingStatusQuery), and how far a video has got: on
+     * its way (its link's still meanwhile, when a link brought it), ready to
+     * play with its poster, or failed. None while the plan has none.
      *
-     * @return array{url: ?string, name: ?string, details: list<string>, rating: string, ratedByModerator: bool, kind: string, status: string, video: array{src: string, poster: ?string}|null, still: ?string}|null
+     * @return array{url: ?string, name: ?string, details: list<string>, rating: string, ratedByModerator: bool, ratingStatus: ?string, kind: string, status: string, video: array{src: string, poster: ?string}|null, still: ?string}|null
      */
     private function photoDetails(?MediaAsset $saved): ?array
     {
@@ -1883,10 +2124,10 @@ trait EditsStudioPlan
                 $saved->duration_ms !== null ? ((int) round($saved->duration_ms / 1000)).' s' : null,
                 (int) $saved->byte_size > 0 ? Number::fileSize((int) $saved->byte_size, precision: 1) : null,
                 $saved->mime_type !== 'application/octet-stream' ? $saved->mime_type : null,
-                $saved->content_rating->label().($saved->content_rating_source === ContentRatingSource::Moderator ? ' by a moderator' : ''),
             ])),
             'rating' => $saved->content_rating->value,
             'ratedByModerator' => $saved->content_rating_source === ContentRatingSource::Moderator,
+            'ratingStatus' => app(MediaRatingStatusQuery::class)->of($saved),
             'kind' => $kind,
             'status' => $status,
             'video' => $video !== null ? ['src' => $video->src, 'poster' => $video->poster] : null,
@@ -1938,9 +2179,10 @@ trait EditsStudioPlan
 
     /**
      * The languages a post is offered in: those the site offers its
-     * visitors, the project's default first — and the plan's own, as saved
-     * and as chosen now, when the site no longer offers it, kept and marked,
-     * so nothing is swapped for it unseen and it can be chosen back.
+     * visitors, the project's default first — and the plan's own, as drawn,
+     * as saved and as chosen now, when the site no longer offers it, kept and
+     * marked, so nothing is swapped for it unseen and it can be chosen back,
+     * a language chosen being saved at once.
      *
      * @return list<array{value: string, label: string, leading: string, meta?: string}>
      */
@@ -1951,8 +2193,8 @@ trait EditsStudioPlan
         $default = $locales->default();
         $codes = array_values(array_unique([$default, ...array_keys($offered)]));
 
-        // The plan's own as saved, and the one chosen now: either can be chosen again, whatever the site offers.
-        foreach ([$this->saved['language'] ?? '', $this->postLanguage] as $own) {
+        // The plan's own as drawn and as saved, and the one chosen now: each can be chosen again, whatever the site offers.
+        foreach ([$this->drawnLanguage, $this->saved['language'] ?? '', $this->postLanguage] as $own) {
             if ($own !== '' && ! in_array($own, $codes, true) && $locales->isSupported($own)) {
                 $codes[] = $own;
             }

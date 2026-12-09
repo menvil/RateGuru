@@ -126,4 +126,30 @@ class StudioDiscussionNode extends Model
     {
         return $this->parent_id === null && $this->reply_to_comment_id === null;
     }
+
+    /**
+     * A discussion in one value: every comment's id, parent — or the comment
+     * already under the post it answers — Persona, text, place and time, by
+     * id. Any change to any comment, one added or one deleted, makes another:
+     * what tells whether a discussion is still the one read, written or taken
+     * in before.
+     *
+     * @param  iterable<self>  $nodes
+     */
+    public static function fingerprintOf(iterable $nodes): string
+    {
+        $rows = [];
+
+        foreach ($nodes as $node) {
+            $rows[(int) $node->id] = [
+                (int) $node->id, $node->parent_id, $node->persona_user_id, (string) $node->body, (int) $node->sort_order, (int) $node->offset_seconds,
+                // A boost's comment answering one already under its post: another comment answered is another discussion.
+                ...($node->reply_to_comment_id !== null ? [(int) $node->reply_to_comment_id] : []),
+            ];
+        }
+
+        ksort($rows);
+
+        return hash('sha256', json_encode(array_values($rows), JSON_THROW_ON_ERROR));
+    }
 }
