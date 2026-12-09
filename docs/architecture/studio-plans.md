@@ -2709,7 +2709,8 @@ which the With image and Without image filters read — loaded once for the page
   says so, with Write again.
 - The post's language is chosen on the Post step from the languages the site offers (`LocaleManager::enabled()`),
   the project's default first, and the plan's own when the site no longer offers it, marked; it is saved with the
-  draft. Chosen, it is taken at once (`updatedPostLanguage()`): an author — saved or chosen and not saved yet — whose
+  draft. Chosen, it is taken at once (`updatedPostLanguage()`, which asks `StudioAuthorForLanguage` — it only reads —
+  who the author is to be, and keeps the choice by hand, the field and the toast its own): an author — saved or chosen and not saved yet — whose
   own, first-listed language it is not gives way, unless the administrator chose it by hand on the page
   (`authorChosenByHand`; never the saved author, nor one drawn at the start, at random or by an earlier change) and
   it writes the language at all. It gives way to the plan's saved author when the language is that one's own, or

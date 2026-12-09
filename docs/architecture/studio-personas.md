@@ -317,9 +317,11 @@ runs on.
   only when none is left — within each tier one with no vote saved on the
   post first — and the page says who ("Author changed to @…, who writes
   English"). An author that writes it besides is never swapped for another
-  that only writes it besides, and when nobody writes it the author stays. The author picker lists the Persona
-  whose username the search is exactly, then the tiers, each newest first,
-  each with the languages it writes; anyone may still be chosen by hand.
+  that only writes it besides, and when nobody writes it the author stays
+  (`StudioAuthorForLanguage` decides; the editor shows and says it). The
+  author picker lists the Persona whose username the search is exactly, then
+  the tiers, each newest first, each with the languages it writes; anyone may
+  still be chosen by hand.
 - **Choices by hand.** A comment's dialog, the Persona a new comment starts
   with before there is a tree, and the voters listed to choose by hand list
   the tiers in order, each newest first; anyone listed may be chosen.
