@@ -1201,8 +1201,8 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     post, Generate post again once anything is written, “Paid requests to OpenAI: one for the post from its media in
     English, the post’s language — the analysis, up to 10 titles and a few descriptions — then one for its thread,
     and one more when the checks turn some of its comments down. A title you typed or chose stays; one Generate post
-    put in gives way to the new first option. The thread is written for the title and description as saved, so those
-    two are saved before it is asked for — nothing else.” It writes
+    put in gives way to the new first option. The thread is written for the title, description, author and date as
+    saved, so those are saved before it is asked for — nothing else.” It writes
     the post's request, waits for it — one already on its way is waited for, never sent twice — and then has the
     thread written for the title typed or chosen, or else for the first option, put in Final title as choosing it
     would — also in place of the title an earlier Generate post put there, still as it put it — and saved with the draft, a new
@@ -1235,8 +1235,9 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     nobody changed it since it was taken in — or was changed since and stays; a thread written to replace it while
     somebody changed it, voted on it or kept it as is meanwhile is not taken in: “A thread was written in Russian, but
     the discussion was changed by hand, voted on or kept as is meanwhile, so it was kept.” (FBK-02 info). Before any
-    thread is asked for, the title and description alone are saved, said in a toast (“The title and description
-    were saved, as the thread is written for them. Anything else not saved yet is still to save.”). A new batch takes the
+    thread is asked for, what it is written from — title, description, author and date — is saved alone, said in a
+    toast (“The title, description, author and date were saved, as the thread is written for them. Anything else not
+    saved yet is still to save.”). A new batch takes the
     place of the one before once it is written. With no batch yet, while the request is on its way both lists wait
     for it (“Waiting for the post’s texts…” or “Writing the post’s texts…” over as many placeholders as the request
     writes options), and a failure is said in their place (“Generation failed”, its own words, “The final title and

@@ -203,7 +203,7 @@
                 @if ($draft && ! $configured)
                     <x-admin.ui.inline-notice tone="info" data-testid="studio-thread-not-configured">Thread generation is not configured, so Generate post is off. Write again writes the titles and descriptions alone.</x-admin.ui.inline-notice>
                 @elseif ($draft)
-                    <p id="rg-admin-studio-post-note" class="rg-admin-hint">Paid requests to OpenAI: one for the post from its media in {{ $languageName }}, the post’s language — the analysis, up to {{ $titleCount }} titles and a few descriptions — then one for its thread, and one more when the checks turn some of its comments down. A title you typed or chose stays; one Generate post put in gives way to the new first option. The thread is written for the title and description as saved, so those two are saved before it is asked for — nothing else.</p>
+                    <p id="rg-admin-studio-post-note" class="rg-admin-hint">Paid requests to OpenAI: one for the post from its media in {{ $languageName }}, the post’s language — the analysis, up to {{ $titleCount }} titles and a few descriptions — then one for its thread, and one more when the checks turn some of its comments down. A title you typed or chose stays; one Generate post put in gives way to the new first option. The thread is written for the title, description, author and date as saved, so those are saved before it is asked for — nothing else.</p>
                 @endif
             @endif
         </div>

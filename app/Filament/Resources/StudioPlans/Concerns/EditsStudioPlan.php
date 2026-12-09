@@ -973,17 +973,19 @@ trait EditsStudioPlan
     /**
      * The thread asked for from the post as it is saved — the discussion's
      * editor asks, without asking again, on the word this page keeps on the
-     * server for the plan (StudioPlanDiscussionEditor::confirmFor()): the
-     * final title and description as typed, a title just chosen among them,
-     * are saved first, alone (saveTextsForThread()), and the thread asked
-     * for once they are. A discussion replaced unasked because nobody changed
+     * server for the plan (StudioPlanDiscussionEditor::confirmFor()): what
+     * the thread is written from as the page holds it — the final title and
+     * description, a title just chosen among them, the author, the date and
+     * the language — is saved first, alone
+     * (saveWhatTheThreadIsWrittenFrom()), and the thread asked for once it
+     * is. A discussion replaced unasked because nobody changed
      * it is so only while that stays true (`whileUntouched`): asked again
      * when the thread is taken in.
      */
     private function askForThread(bool $whileUntouched = false): void
     {
         // Comments for a published post are asked for on their Discussion step alone, never unasked from here.
-        if ($this->boost || ! $this->saveTextsForThread()) {
+        if ($this->boost || ! $this->saveWhatTheThreadIsWrittenFrom()) {
             return;
         }
 
@@ -992,62 +994,73 @@ trait EditsStudioPlan
     }
 
     /**
-     * The final title and description as typed, saved alone — the texts the
-     * thread is written for — with the rest of the plan as it is saved,
-     * through UpdateStudioPlanAction against the version the page holds:
-     * the author, the category, the tags, the source, the date and the
-     * answers typed and not saved yet stay so, for Save draft. Said in a
-     * toast, so nothing is saved unseen. A refusal is said as every one on
-     * the page is; a text the plan's rules refuse is said by its field, on
-     * the Post step. Whether the thread may be asked for now.
+     * What the thread is written from, saved as the page holds it — the
+     * final title and description, the author (whom the thread never gives
+     * a comment), when the post is published (which its comments' times
+     * follow) and its language — with the rest of the plan as it is saved,
+     * through UpdateStudioPlanAction against the version the page holds, so
+     * the thread is written for the post as it is on the page: the category,
+     * the tags, the source and the answers typed and not saved yet stay so,
+     * for Save draft. Said in a toast, so nothing is saved unseen. A refusal
+     * is said as every one on the page is; what the plan's rules refuse is
+     * said by its field, on the step that holds it. Whether the thread may be
+     * asked for now.
      *
      * @throws ValidationException keyed as the editor's fields
      */
-    private function saveTextsForThread(): bool
+    private function saveWhatTheThreadIsWrittenFrom(): bool
     {
         $plan = StudioPlan::query()->find($this->planId);
 
         if ($plan === null) {
-            $this->refusePart(CannotManageStudioPlanException::becausePlanIsGone(), 'the post’s text');
+            $this->refusePart(CannotManageStudioPlanException::becausePlanIsGone(), 'what the thread is written from');
 
             return false;
         }
 
-        $this->postTitle = (string) StudioPlanData::normalizedText($this->postTitle);
-        $this->postDescription = (string) StudioPlanData::normalizedText($this->postDescription);
-        $saved = StudioPlanData::of($plan);
+        // Checked as Save draft checks it, said by its fields.
+        $draft = $this->validateDraft();
+        $saved = StudioPlanData::of($plan)->normalized();
+        $thread = fn (StudioPlanData $data): array => [
+            $data->authorUserId,
+            $data->title,
+            $data->description,
+            $data->publicationMode,
+            $data->publicationMode === StudioPlanPublicationMode::AtDate ? $data->publishAt?->utc()->toIso8601String() : null,
+            $data->language,
+        ];
 
-        if ($this->postTitle === (string) StudioPlanData::normalizedText($saved->title) && $this->postDescription === (string) StudioPlanData::normalizedText($saved->description)) {
+        if ($thread($draft) === $thread($saved)) {
             return true;
         }
 
         try {
             app(UpdateStudioPlanAction::class)->handle($this->admin(), $plan, new StudioPlanData(
-                authorUserId: $saved->authorUserId,
-                title: $this->postTitle,
-                description: $this->postDescription,
+                authorUserId: $draft->authorUserId,
+                title: $draft->title,
+                description: $draft->description,
                 sourceUrl: $saved->sourceUrl,
                 categoryId: $saved->categoryId,
                 tagIds: $saved->tagIds,
                 authorAnswerOptionIds: $saved->authorAnswerOptionIds,
-                publicationMode: $saved->publicationMode,
-                publishAt: $saved->publishAt,
-                language: $saved->language,
+                publicationMode: $draft->publicationMode,
+                publishAt: $draft->publishAt,
+                language: $draft->language,
             ), $this->lockVersion);
         } catch (CannotManageStudioPlanException $exception) {
-            $this->refusePart($exception, 'the post’s text');
+            $this->refusePart($exception, 'what the thread is written from');
 
             return false;
         } catch (ValidationException $exception) {
-            $this->step = 'post';
-            $this->postTab = 'texts';
+            $this->step = $this->stepOf((string) array_key_first($exception->errors())) ?? $this->step;
+            $this->postTab = $this->step === 'post' ? 'texts' : $this->postTab;
 
             throw $exception;
         }
 
         $this->movedVersion($plan->lock_version);
         $this->savedInPart($plan);
-        $this->toast('The title and description were saved, as the thread is written for them. Anything else not saved yet is still to save.', 'info');
+        $this->toast('The title, description, author and date were saved, as the thread is written for them. Anything else not saved yet is still to save.', 'info');
 
         return true;
     }
@@ -1065,9 +1078,9 @@ trait EditsStudioPlan
     /**
      * Saves the draft, then goes on as `then` asks: Generate tree
      * (`generate`), a thread on the word the page kept for it (`thread` —
-     * Generate post's and Write the thread again's own save the title and
-     * description alone, saveTextsForThread()), Generate post (`post`), or
-     * the title and description options (`suggest`).
+     * Generate post's and Write the thread again's own save what the thread
+     * is written from alone, saveWhatTheThreadIsWrittenFrom()), Generate post
+     * (`post`), or the title and description options (`suggest`).
      */
     abstract public function save(mixed $then = null): void;
 
@@ -1224,21 +1237,38 @@ trait EditsStudioPlan
 
         $this->resetErrorBag('language');
 
-        if ($written && $this->pageKey !== '') {
+        if ($written) {
             $own[$version] = $plan->lock_version;
-            Cache::put($saves, $own, self::LANGUAGE_SAVES_SECONDS);
+
+            if ($this->pageKey !== '') {
+                Cache::put($saves, $own, self::LANGUAGE_SAVES_SECONDS);
+            }
         }
 
         // Where this page's own saves have brought the plan: nothing else written since.
         $reached = $written ? $plan->lock_version : $version;
 
-        if ($reached === $from || $plan->lock_version !== $reached) {
+        // The plan in that language already, at a version neither this page holds nor its own saves left:
+        // somebody else saved it since — said as a conflict, as a save of anything else would be.
+        if (! $written && $plan->lock_version !== $reached) {
+            $this->refusePart(CannotManageStudioPlanException::becausePlanChanged(), 'the language');
+
+            return;
+        }
+
+        if ($reached === $from) {
             return;
         }
 
         $this->lockVersion = $reached;
         $this->savedInPart($plan);
-        $this->saidMovedFrom($from);
+
+        // Said to the page's other editors one save at a time, as each was made, from the version they still
+        // hold: however many of this page's own saves the browser never heard of, each is one move.
+        for ($at = $from; isset($own[$at]) && $own[$at] > $at && $at < $reached; $at = $own[$at]) {
+            $this->dispatch(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $this->planId, previous: $at, current: $own[$at], source: 'editor');
+        }
+
         $this->dispatch(StudioPlanTextSuggestionsCard::LANGUAGE_EVENT, planId: $this->planId)->to(StudioPlanTextSuggestionsCard::class);
     }
 

@@ -2761,9 +2761,12 @@ which the With image and Without image filters read — loaded once for the page
   meanwhile and puts the field back in the browser. The page goes on from its own saves all the same: each language save of a page (`pageKey`, one
   per page drawn) is kept by plan and page in the cache, from the version it was made from to the one it left,
   one save of a page at a time (a cache lock), so a request sent again from the page as it was starts from where
-  the page's own saves brought the plan, takes that version and says the whole move to the other editors; any
-  other write since — another tab's, another administrator's — is still refused and said as a conflict.
-  `SetStudioPlanLanguageAction` writes nothing for a plan in that language already, whatever its version.
+  the page's own saves brought the plan, takes that version and says each of those saves to the other editors as a
+  move of its own, from the version they still hold; any other write since — another tab's, another
+  administrator's — is still refused and said as a conflict, the language already the plan's or not.
+  `SetStudioPlanLanguageAction` writes nothing for a plan in that language already, whatever its version. A known
+  limit: a tab the browser duplicates carries the page as it was, `pageKey` and all, so the two tabs share their
+  own saves — neither takes the other's language save for somebody else's.
 - **The post written again in the language chosen.** The page tells the post's card the language was saved
   (`StudioPlanTextSuggestionsCard::LANGUAGE_EVENT`); the card waits until it has stayed chosen for
   `LANGUAGE_SETTLES_MS` (2.5 s) — every change starts the wait again, so going through the list sends nothing,
@@ -2802,11 +2805,14 @@ which the With image and Without image filters read — loaded once for the page
   `ApplyStudioDiscussionGenerationAction` asks again when it is taken in — votes made or Keep as is pressed while it
   was written, which no hash holds, refuse it (`changed_by_hand`), the discussion kept and the Post step saying so
   (`kept`); an edit makes it stale_context as ever.
-- **The thread is written for the title and description as saved.** Before it is asked for — Generate post's,
-  media kept's, the post written again's, or Write the thread again's — the final title and description as typed
-  are saved alone (`saveTextsForThread()`, `UpdateStudioPlanAction` with the rest of the plan as it is saved),
-  said in a toast (“The title and description were saved, as the thread is written for them. Anything else not
-  saved yet is still to save.”); the author, category, tags, source, date and answers typed stay unsaved for Save
+- **The thread is written for the post as the page holds it.** Before it is asked for — Generate post's, media
+  kept's, the post written again's, or Write the thread again's — what it is written from is saved as the page holds
+  it, alone: the final title and description, the author (whom the thread never gives a comment, so an author the
+  language just drew, or one chosen and not saved, never comments on their own post), the publication's mode and
+  date (which its comments' times follow) and the language (`saveWhatTheThreadIsWrittenFrom()`, checked as Save draft
+  checks the draft, then `UpdateStudioPlanAction` with the rest of the plan as it is saved, under the same version),
+  said in a toast (“The title, description, author and date were saved, as the thread is written for them. Anything
+  else not saved yet is still to save.”); the category, tags, source and answers typed stay unsaved for Save
   draft.
 - Once a thread was taken in and the post's title, description or language changed since — as saved
   (`writtenForOtherTexts()`, `writtenInOtherLanguage()`), or as typed — Post text offers Write the thread

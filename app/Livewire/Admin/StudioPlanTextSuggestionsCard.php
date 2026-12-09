@@ -583,7 +583,9 @@ final class StudioPlanTextSuggestionsCard extends Component
         $media = $state === 'ready' ? self::mediaOf($plan->imageAsset, $analysis, $configured, $now) : 'none';
         // A language just chosen, still settling or settled: the post is about to be written again in it.
         $languageChanged = $this->settlesAt !== null || $this->rewriting;
-        $writing = $phase === 'queued' || $phase === 'running' || $this->awaiting !== null || ($languageChanged && $elsewhere !== null && $postConfigured);
+        // A post's request being written — or about to be, in a language just chosen: never a video still processed,
+        // which the card may wait for for minutes before anything is asked.
+        $writing = $phase === 'queued' || $phase === 'running' || ($languageChanged && $elsewhere !== null && $postConfigured);
 
         return view('livewire.admin.studio-plan-text-suggestions-card', [
             'state' => $state,
@@ -618,7 +620,7 @@ final class StudioPlanTextSuggestionsCard extends Component
                 'language' => is_string($batch->language) && $batch->language !== '' ? $batch->language : null,
                 'languageName' => is_string($batch->language) && $batch->language !== '' ? StudioLanguage::name($batch->language) : null,
             ],
-            'polling' => $writing || $languageChanged || $thread['phase'] === 'writing' || $media === 'processing' || $media === 'awaiting',
+            'polling' => $writing || $this->awaiting !== null || $languageChanged || $thread['phase'] === 'writing' || $media === 'processing' || $media === 'awaiting',
         ]);
     }
 

@@ -213,7 +213,7 @@ it('saves a new publication\'s draft with the first option in place, and asks fo
         ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $analysis->attempt_id)
         ->assertNoRedirect()
         ->assertHasNoErrors()
-        ->assertDispatched('rg-admin-toast', message: 'The title and description were saved, as the thread is written for them. Anything else not saved yet is still to save.', tone: 'info')
+        ->assertDispatched('rg-admin-toast', message: 'The title, description, author and date were saved, as the thread is written for them. Anything else not saved yet is still to save.', tone: 'info')
         ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, threadAskedConfirmed($plan->id))
         ->assertSet('lockVersion', $plan->fresh()->lock_version)
         ->assertSet('sourceUrl', 'https://example.com/typed-meanwhile');

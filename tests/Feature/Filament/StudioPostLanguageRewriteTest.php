@@ -5,9 +5,12 @@ use App\Actions\Studio\EndOutdatedStudioDiscussionGenerationsAction;
 use App\Actions\Studio\KeepStudioDiscussionAction;
 use App\Actions\Studio\UpdateStudioPlanAction;
 use App\Data\Studio\StudioPlanData;
+use App\Enums\MediaStatus;
+use App\Enums\MediaType;
 use App\Enums\StudioDiscussionGenerationError;
 use App\Enums\StudioDiscussionGenerationStatus;
 use App\Enums\StudioImageAnalysisStatus;
+use App\Enums\StudioPlanPublicationMode;
 use App\Exceptions\Studio\CannotApplyStudioDiscussionGenerationException;
 use App\Filament\Resources\StudioPlans\Pages\CreateStudioPlan;
 use App\Filament\Resources\StudioPlans\Pages\EditStudioPlan;
@@ -15,6 +18,7 @@ use App\Jobs\Studio\AnalyzeStudioPlanImageJob;
 use App\Jobs\Studio\GenerateStudioDiscussionJob;
 use App\Livewire\Admin\StudioPlanDiscussionEditor;
 use App\Livewire\Admin\StudioPlanTextSuggestionsCard;
+use App\Models\MediaAsset;
 use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanDiscussionGeneration;
@@ -538,7 +542,8 @@ it('never takes its own language save for somebody else\'s, when a request sent 
         ->assertSet('lockVersion', 3)
         ->assertNotDispatched('rg-admin-toast', fn (string $event, array $params): bool => str_contains($params['message'], 'Someone saved'))
         // The page's other editors are told the whole move, from the version they still hold; the card again.
-        ->assertDispatched(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $plan->id, previous: 1, current: 3, source: 'editor', writes: 2)
+        ->assertDispatched(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $plan->id, previous: 1, current: 2, source: 'editor')
+        ->assertDispatched(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $plan->id, previous: 2, current: 3, source: 'editor')
         ->assertDispatched(StudioPlanTextSuggestionsCard::LANGUAGE_EVENT, planId: $plan->id);
 
     expect($plan->fresh())->language->toBe($this->third)->lock_version->toBe(3);
@@ -570,8 +575,10 @@ it('takes the language the combobox\'s call carries, even when an answer meanwhi
     expect($plan->fresh())->language->toBe($this->third)->lock_version->toBe(3);
 });
 
-it('goes on from every one of its own language saves whose answers were dropped, however many in a row', function () {
-    $plan = studioPlanWithStoredPhoto();
+it('goes on from every one of its own language saves whose answers were dropped, however many in a row, the page\'s other editors with it', function () {
+    [studioPersonaWithProfile(), studioPersonaWithProfile(), studioPersonaWithProfile()];
+    $plan = discussionReadyStudioPlan(['created_by_user_id' => $this->admin->id]);
+    $editors = [discussionEditor($plan), postVotesEditor($plan), discussionVotesEditor($plan)];
     $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id]);
     $before = $page->snapshot;
     $fourth = collect(supportedLocales())->first(fn (string $code): bool => ! in_array($code, [$this->first, $this->second, $this->third], true));
@@ -588,6 +595,80 @@ it('goes on from every one of its own language saves whose answers were dropped,
         ->assertNotDispatched('rg-admin-toast', fn (string $event, array $params): bool => str_contains($params['message'], 'Someone saved'));
 
     expect($plan->fresh())->language->toBe($fourth)->lock_version->toBe(4);
+
+    // Each of the three saves said as a move of its own, from the version the other editors still hold: they follow.
+    $moves = array_values(array_filter($page->effects['dispatches'] ?? [], fn (array $dispatch): bool => $dispatch['name'] === StudioPlanDiscussionEditor::VERSION_EVENT));
+    expect(array_map(fn (array $move): array => [$move['params']['previous'], $move['params']['current']], $moves))->toBe([[1, 2], [2, 3], [3, 4]]);
+
+    foreach ($editors as $editor) {
+        foreach ($moves as $move) {
+            $editor->dispatch(StudioPlanDiscussionEditor::VERSION_EVENT, ...$move['params']);
+        }
+
+        $editor->assertSet('lockVersion', 4)->assertSet('conflict', false);
+    }
+});
+
+it('says another\'s save of the very language the page sends again as a conflict, as any other save of theirs', function () {
+    $plan = studioPlanWithStoredPhoto();
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id]);
+    app(UpdateStudioPlanAction::class)->handle(User::factory()->admin()->create(), $plan->fresh(), new StudioPlanData(language: $this->second), 1);
+
+    $page->call('chooseLanguage', $this->second)
+        ->assertSet('stale', true)
+        ->assertSet('lockVersion', 1)
+        ->assertDispatched('rg-admin-toast', message: 'Someone saved this draft after you opened it, so the language wasn’t saved.', tone: 'error')
+        ->assertNotDispatched(StudioPlanTextSuggestionsCard::LANGUAGE_EVENT);
+
+    expect($plan->fresh()->lock_version)->toBe(2);
+});
+
+it('saves the author, the date and the language the page holds with the texts before the thread, so the post\'s own author never comments', function () {
+    $saved = studioPersonaWithProfile(['languages' => [$this->first]]);
+    [$plan] = postWrittenPlan(['author_user_id' => $saved->id, 'created_by_user_id' => $this->admin->id]);
+    // Those who write the language chosen: one is drawn as the author, the others write the comments.
+    collect(range(1, 5))->each(fn () => studioPersonaWithProfile(['languages' => [$this->second]]));
+
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
+        ->set('publicationMode', 'at_date')
+        ->set('publishAt', '2031-12-24T18:30')
+        ->set('postLanguage', $this->second);
+    $author = (int) $page->get('authorUserId');
+    expect($author)->not->toBe($saved->id)
+        ->and($plan->fresh()->author_user_id)->toBe($saved->id);
+
+    $again = writtenAgainIn($plan, $this->second);
+    $page->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $again)
+        ->assertDispatched('rg-admin-toast', message: 'The title, description, author and date were saved, as the thread is written for them. Anything else not saved yet is still to save.', tone: 'info')
+        ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, threadAskedConfirmed($plan->id));
+
+    expect($plan->fresh())->author_user_id->toBe($author)
+        ->publication_mode->toBe(StudioPlanPublicationMode::AtDate)
+        ->language->toBe($this->second)
+        ->and($plan->fresh()->publish_at)->not->toBeNull();
+
+    discussionEditor($plan->fresh())->set('totalCount', 3)
+        ->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $plan->id, confirmed: StudioPlanDiscussionEditor::confirmationFor($plan->id));
+
+    expect(StudioPlanDiscussionGeneration::query()->sole()->persona_user_ids)->not->toContain($author)->not->toBeEmpty();
+});
+
+it('holds the final fields only while a post is written, never while a video is still processed', function () {
+    $plan = StudioPlan::factory()->withImage()->create();
+    MediaAsset::query()->whereKey($plan->image_asset_id)->update(['media_type' => MediaType::Video->value, 'status' => MediaStatus::Processing->value]);
+
+    // Kept on the page: the card waits for its poster's request, which nothing has asked for yet.
+    suggestionsCard($plan, afterMedia: true)
+        ->assertSet('awaiting', '')
+        ->assertSeeHtml('.writing = false')
+        ->assertDontSeeHtml('data-testid="studio-options-veil"')
+        ->assertSeeHtml('wire:poll.3s="check"');
+
+    // Its request on its way: held.
+    MediaAsset::query()->whereKey($plan->image_asset_id)->update(['status' => MediaStatus::Ready->value]);
+    StudioPlanImageAnalysis::factory()->forPlan($plan)->running()->create();
+
+    suggestionsCard($plan->fresh(), afterMedia: true)->assertSeeHtml('.writing = true');
 });
 
 it('takes its own language save again when a live search sent from the page as it was sends the language once more', function () {
@@ -602,7 +683,7 @@ it('takes its own language save again when a live search sent from the page as i
     $page->update([], ['postLanguage' => $this->second, 'authorSearch' => 'an'])
         ->assertSet('stale', false)
         ->assertSet('lockVersion', 2)
-        ->assertDispatched(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $plan->id, previous: 1, current: 2, source: 'editor', writes: 1)
+        ->assertDispatched(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $plan->id, previous: 1, current: 2, source: 'editor')
         ->assertDispatched(StudioPlanTextSuggestionsCard::LANGUAGE_EVENT, planId: $plan->id);
 
     expect($plan->fresh())->language->toBe($this->second)->lock_version->toBe(2);
@@ -757,7 +838,7 @@ it('saves only the title and description before the thread is asked for, saying 
     Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
         ->set('sourceUrl', 'https://example.com/typed-meanwhile')
         ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $attempt)
-        ->assertDispatched('rg-admin-toast', message: 'The title and description were saved, as the thread is written for them. Anything else not saved yet is still to save.', tone: 'info')
+        ->assertDispatched('rg-admin-toast', message: 'The title, description, author and date were saved, as the thread is written for them. Anything else not saved yet is still to save.', tone: 'info')
         ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, threadAskedConfirmed($plan->id))
         ->assertSet('sourceUrl', 'https://example.com/typed-meanwhile')
         ->assertSet('lockVersion', 2)
