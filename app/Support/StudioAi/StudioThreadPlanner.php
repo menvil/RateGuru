@@ -12,7 +12,6 @@ use App\Queries\Personas\PersonasQuery;
 use App\Queries\Studio\StudioSamplesQuery;
 use App\Support\Studio\StudioBoostThread;
 use App\Support\Studio\StudioThreadTimeline;
-use App\Support\Studio\StudioVerifiedAdults;
 use Carbon\CarbonImmutable;
 
 /**
@@ -41,20 +40,20 @@ use Carbon\CarbonImmutable;
  *
  * While the library has no comment, the built-in profiles stand in
  * (StudioBuiltInProfiles), with no examples — and once it has nothing left
- * to draw but a second rating, they carry the thread on. Until an administrator has
- * confirmed that everyone in the photos is a verified adult, no slot is
- * horny, a proposal or about her body: a neutral built-in profile stands in
- * for each such sample, and a slot of a whole thread decided before is not
- * written on again.
+ * to draw but a second rating, they carry the thread on.
  *
  * For a post already published (boost()), the comments already under it are
  * part of the thread: a reply may answer one of them — in that comment's
  * language when the site knows it, given to a Persona who writes that one
  * first — and the timeline places the new comments around them
- * (StudioThreadTimeline). For a member's
- * post, whether everyone shown is a verified adult is the administrator's
- * answer for that request (`$adults`), never the project's confirmation,
- * which covers Content Studio's own media only.
+ * (StudioThreadTimeline).
+ *
+ * Content Studio's own media are always of verified adults, so a thread for
+ * them draws the library as it is. For a member's post, whether everyone
+ * shown is a verified adult is the administrator's answer for that request
+ * (`$adults`); unless they checked it, no slot is horny, a proposal or about
+ * her body: a neutral built-in profile stands in for each such sample, and
+ * such a slot of a whole thread decided before is not written on again.
  */
 final class StudioThreadPlanner
 {
@@ -80,7 +79,8 @@ final class StudioThreadPlanner
      */
     public function whole(string $language, StudioImageDescription $analysis, int $count, ?StudioThreadMood $mood, array $leftOut, int $latestOffset): array
     {
-        $thread = $this->drafted($language, $analysis, $count, $mood, $leftOut, []);
+        // A whole thread of a publication: Content Studio's own media, always of verified adults.
+        $thread = $this->drafted($language, $analysis, $count, $mood, $leftOut, [], adults: true);
 
         return ['mood' => $thread['mood'], 'slots' => $this->timed($thread['slots'], $latestOffset)];
     }
@@ -97,10 +97,10 @@ final class StudioThreadPlanner
      * comments already there, which never move.
      *
      * @param  list<int>  $leftOut  Personas that write none of it: the post's author, and those who already commented on it
-     * @param  bool|null  $adults  whether everyone shown was confirmed an adult for this request — a member's post; none for the project's confirmation
+     * @param  bool  $adults  whether everyone shown is a verified adult: always for Content Studio's own post; for a member's post, the administrator's answer for this request
      * @return array{mood: StudioThreadMood, slots: list<StudioThreadSlot>}
      */
-    public function boost(string $language, StudioImageDescription $analysis, int $count, ?StudioThreadMood $mood, array $leftOut, StudioBoostThread $posted, CarbonImmutable $start, int $latestOffset, ?bool $adults = null): array
+    public function boost(string $language, StudioImageDescription $analysis, int $count, ?StudioThreadMood $mood, array $leftOut, StudioBoostThread $posted, CarbonImmutable $start, int $latestOffset, bool $adults): array
     {
         $latest = $start->addSeconds(max(0, $latestOffset - StudioThreadTimeline::REPLY_GAP[1] - StudioThreadTimeline::PERSONA_GAP));
         $parents = array_map(
@@ -130,14 +130,13 @@ final class StudioThreadPlanner
      *
      * @param  list<int>  $leftOut
      * @param  list<array{key: string, language: string}>  $posted  comments already under the post a reply may answer
-     * @param  bool|null  $adults  whether everyone shown was confirmed an adult for this request; none for the project's confirmation
+     * @param  bool  $adults  whether everyone shown is a verified adult
      * @return array{mood: StudioThreadMood, slots: list<StudioThreadSlot>}
      */
-    private function drafted(string $language, StudioImageDescription $analysis, int $count, ?StudioThreadMood $mood, array $leftOut, array $posted, ?bool $adults = null): array
+    private function drafted(string $language, StudioImageDescription $analysis, int $count, ?StudioThreadMood $mood, array $leftOut, array $posted, bool $adults): array
     {
         $mood ??= $this->random->pick(StudioThreadMood::cases()) ?? StudioThreadMood::Mixed;
         $picker = new StudioPersonaPicker($this->personas, $this->random);
-        $adults ??= self::adultsConfirmed();
         $pool = $this->pool($language, $count, $adults);
         $withBuiltIn = false;
         $remaining = $pool;
@@ -226,15 +225,14 @@ final class StudioThreadPlanner
      * boost's post, in that comment's when the site knows it.
      *
      * @param  string|null  $replyTo  the comment it answers, as the thread names it (`existing_2`)
-     * @param  bool|null  $adults  whether everyone shown was confirmed an adult for this request — a member's post; none for the project's confirmation
+     * @param  bool  $adults  whether everyone shown is a verified adult: always for Content Studio's own media; for a member's post, the answer its tree was written with
      * @param  string|null  $answeredLanguage  the language a comment already under a boost's post it answers was read as, when it was
      */
-    public function again(int $planId, string $language, StudioImageDescription $analysis, int $personaUserId, ?string $replyTo, int $offsetSeconds, ?bool $adults = null, ?string $answeredLanguage = null): StudioThreadSlot
+    public function again(int $planId, string $language, StudioImageDescription $analysis, int $personaUserId, ?string $replyTo, int $offsetSeconds, bool $adults, ?string $answeredLanguage = null): StudioThreadSlot
     {
         $last = StudioPlanDiscussionGeneration::lastTreeTakenIn($planId);
         $slots = StudioThreadSlot::listFrom($last?->parameters['slots'] ?? null) ?? [];
         $isReply = $replyTo !== null;
-        $adults ??= self::adultsConfirmed();
 
         $account = User::query()->with('personaProfile')->find($personaUserId);
         $persona = $account !== null ? StudioDiscussionPersona::of($account) : null;
@@ -247,7 +245,7 @@ final class StudioThreadPlanner
                 continue;
             }
 
-            // A slot decided while verified adults were confirmed is not written on once they are not.
+            // A slot decided for verified adults is not written on for a request that has not confirmed them.
             if (! $adults && StudioSlotProfile::labelsNeedVerifiedAdults($slot->intents, $slot->abouts)) {
                 break;
             }
@@ -401,11 +399,11 @@ final class StudioThreadPlanner
      * The library's comments and replies a thread in this language is drawn
      * from: in the language first, then of any language when it has fewer
      * than the thread has comments, then the built-in profiles when the
-     * library has none. Until an administrator has confirmed that everyone
-     * in the photos is a verified adult, each that is horny, a proposal or
-     * about her body (StudioSlotProfile::needsVerifiedAdults()) is replaced
-     * by a neutral built-in profile of its kind, so neither it nor its text
-     * as an example reaches the model.
+     * library has none. For a request not confirmed to show verified adults
+     * — a member's post no administrator checked — each that is horny, a
+     * proposal or about her body (StudioSlotProfile::needsVerifiedAdults())
+     * is replaced by a neutral built-in profile of its kind, so neither it
+     * nor its text as an example reaches the model.
      *
      * @return list<array{profile: StudioSlotProfile, id: int|null}>
      */
@@ -455,7 +453,7 @@ final class StudioThreadPlanner
 
     /**
      * The built-in comments and replies, as a pool: only the neutral ones
-     * until verified adults are confirmed.
+     * for a request not confirmed to show verified adults.
      *
      * @return list<array{profile: StudioSlotProfile, id: int|null}>
      */
@@ -466,12 +464,6 @@ final class StudioThreadPlanner
             : [...StudioBuiltInProfiles::neutral(StudioSampleKind::Comment), ...StudioBuiltInProfiles::neutral(StudioSampleKind::Reply)];
 
         return array_map(fn (StudioSlotProfile $profile): array => ['profile' => $profile, 'id' => null], $profiles);
-    }
-
-    /** Whether an administrator has confirmed that everyone in the photos is a verified adult, read afresh. */
-    private static function adultsConfirmed(): bool
-    {
-        return app(StudioVerifiedAdults::class)->confirmed();
     }
 
     /**

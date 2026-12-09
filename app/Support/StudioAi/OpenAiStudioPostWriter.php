@@ -16,12 +16,12 @@ use App\Enums\StudioImageAnalysisError;
  * and one text for each title and description slot.
  *
  * The instructions are the agreed text (INSTRUCTIONS) with the site's name,
- * its profile (StudioProjectProfile) and the post's language filled in. Only
- * once an administrator has confirmed that everyone in the photos is a
- * verified adult do they say the site's register and title posts as adult
- * forums do; until then they title them as forums do and say plainly that
- * nothing about the person shown is sexual — the brief's slots are neutral
- * then too (StudioPostBriefs). For a clip, either way, they say what motion
+ * its profile (StudioProjectProfile) and the post's language filled in. For
+ * a photo of verified adults — Content Studio's own media always, with no
+ * setting to say so — they say the site's register and title posts as adult
+ * forums do; for a member's post they title them as forums do and say
+ * plainly that nothing about the person shown is sexual — the brief's slots
+ * are neutral then too (StudioPostBriefs). For a clip, either way, they say what motion
  * is (MOTION_NOTE) and what its media says (CLIP_NOTE), in words that hold
  * under both. There is no list of words and no number of words in them: a
  * title's length is its slot's, and the code types it as its sample was

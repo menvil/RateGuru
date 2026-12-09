@@ -16,10 +16,13 @@ use App\Queries\Studio\StudioSiteMemoryQuery;
  * its description slots, each a length drawn from DESCRIPTION_LENGTHS, real
  * titles of the library, and what the site already says.
  *
- * Until an administrator has confirmed that everyone in the photos is a
- * verified adult, no title slot and no real title is horny, a proposal or
- * about her body (StudioSlotProfile::needsVerifiedAdults()): a neutral
- * built-in profile stands in for such a slot, and such a title is not shown.
+ * Content Studio's own media are always of verified adults, so their brief
+ * takes the library as it is. A member's post is not known to be: no title
+ * slot and no real title of its brief is horny, a proposal or about her body
+ * (StudioSlotProfile::needsVerifiedAdults()) — a neutral built-in profile
+ * stands in for such a slot, and such a title is not shown. The titles the
+ * site already has (`recently_used_titles`) are a list not to repeat, never
+ * an example, and go as they are.
  */
 final class StudioPostBriefs
 {
@@ -39,8 +42,8 @@ final class StudioPostBriefs
     public function for(StudioPlan $plan, StudioAnalysisMedia $media, ?StudioSiteMemory $memory = null): StudioPostBrief
     {
         $language = $plan->language !== '' ? $plan->language : StudioLanguage::default();
-        // A member's post is no media of Content Studio's own: the project's confirmation of adults does not cover it.
-        $profile = StudioProjectProfile::current($plan->targetsMemberPost() ? false : null);
+        // A member's post is no media of Content Studio's own, which alone are always of verified adults.
+        $profile = StudioProjectProfile::current(! $plan->targetsMemberPost());
         $titles = [];
 
         foreach ($this->titleProfiles($language, self::titleOptions(), $profile->adultsConfirmed) as $index => $slotProfile) {
@@ -53,14 +56,11 @@ final class StudioPostBriefs
             $descriptions[] = ['slot' => 'd'.($index + 1), 'words' => $words];
         }
 
-        $real = $this->samples->pick(StudioSampleKind::Title, $language, [], self::REAL_TITLES);
+        // A title that needs verified adults is left out by the draw itself, so the language's own others come first.
+        $real = $this->samples->pick(StudioSampleKind::Title, $language, [], self::REAL_TITLES, neutralOnly: ! $profile->adultsConfirmed);
 
         if ($real === []) {
-            $real = $this->samples->pick(StudioSampleKind::Title, null, [], self::REAL_TITLES);
-        }
-
-        if (! $profile->adultsConfirmed) {
-            $real = array_values(array_filter($real, fn (StudioSample $sample): bool => ! StudioSlotProfile::ofSample($sample)->needsVerifiedAdults()));
+            $real = $this->samples->pick(StudioSampleKind::Title, null, [], self::REAL_TITLES, neutralOnly: ! $profile->adultsConfirmed);
         }
 
         return new StudioPostBrief(
@@ -77,8 +77,8 @@ final class StudioPostBriefs
     /**
      * As many profiles as there are titles to write: of kept titles in the
      * language, then of any language, then built-in ones — a neutral
-     * built-in one in place of each that needs verified adults while they
-     * are not confirmed.
+     * built-in one in place of each that needs verified adults when the
+     * photo is not known to show them.
      *
      * @return list<StudioSlotProfile>
      */

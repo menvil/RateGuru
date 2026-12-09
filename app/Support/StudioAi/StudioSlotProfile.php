@@ -91,10 +91,10 @@ final readonly class StudioSlotProfile
     }
 
     /**
-     * Whether a text is written on this profile only once an administrator
-     * has confirmed that everyone in the photos is a verified adult
-     * (StudioVerifiedAdults): one that is horny or a proposal, or about her
-     * body. Until then a neutral built-in profile stands in for it
+     * Whether a text is written on this profile only for a photo of verified
+     * adults — Content Studio's own media always, a member's post once an
+     * administrator checked it: one that is horny or a proposal, or about her
+     * body. Otherwise a neutral built-in profile stands in for it
      * (StudioBuiltInProfiles::neutral()).
      */
     public function needsVerifiedAdults(): bool

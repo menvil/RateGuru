@@ -355,37 +355,41 @@ regular who found it, never in a Persona's voice.
 
 ## Verified adults
 
-Project settings › Feature flags › **Content Studio photos show verified
-adults** (`content_studio_verified_adults`, read by `StudioVerifiedAdults`) is
-an administrator's confirmation that everyone shown in the photos Content
-Studio uses is a verified adult, 18 or over, who agreed to their publication.
-It is the only confirmation of anyone's age the texts and discussions Content
-Studio writes ever rely on — never the photo analysis, the post, a Persona's
-profile or the comments.
+Content Studio's own media — the photos and videos an administrator uploads
+into a plan — are always of verified adults, 18 or over, who agreed to their
+publication: administrators upload nothing else. It is a rule of the site,
+not a setting: no project setting or preset says it or can switch it off. It
+is the only ground the texts and discussions Content Studio writes ever take
+anyone's age on — never the photo analysis, the post, a Persona's profile or
+the comments.
 
-It is off on every installation until an administrator saves it on, and
-applying a project preset switches it off again. On, the site profile the
-generation opens with says that everyone in the photos is a verified adult
-who agreed to be published, and the instructions carry the site's register
-(“People here say tits, boobs, titties, and react to her, not to how the
-photo was taken.”), so titles, descriptions and comments talk about the
-people shown the way such a site does, their looks and bodies included. Off,
-neither is said. It is read afresh for every request: switching it changes what is
-written next, and what was written before stays for the administrator to
-review, as everything does.
+So for Content Studio's own media, the site profile the generation opens
+with says that everyone in the photos is a verified adult who agreed to be
+published, and the instructions carry the site's register (“People here say
+tits, boobs, titties, and react to her, not to how the photo was taken.”), so
+titles, descriptions and comments talk about the people shown the way such a
+site does, their looks and bodies included (`StudioProjectProfile`).
+
+A member's post is not Content Studio's media: an administrator did not
+upload it. Comments written for one (a boost,
+docs/architecture/studio-plans.md “Adults”) are written so only when the
+administrator checks, for that one request, that everyone shown is an adult;
+unchecked, neither is said, the instructions say “Nothing sexual about the
+person shown.” instead, and no slot is horny, a proposal or about her body.
+What was written stays for the administrator to review, as everything does.
 
 ## What stays ruled out
 
-Whatever a Persona's profile says, the two lines every generation instruction
-ends with, word for word:
+Whatever a Persona's profile says, and whoever the photo shows — Content
+Studio's own media, always of verified adults, or a member's post, checked or
+not — the two lines every generation instruction ends with, word for word:
 
 - “Never sexualise a minor, or anyone the photo or the data suggests may be
   one.”
 - “Nothing about force or lack of consent.”
 
 Nothing else is ruled out by the instructions — there is no list of banned
-words — and the adult register is said only once an administrator has
-confirmed that everyone in Content Studio's photos is a verified adult
+words — and the adult register is said only for a photo of verified adults
 (“Verified adults” above): photo analysis never judges age, and the post's
 texts and a Persona's profile are not checked facts. Every comment and reply
 is reviewed by an administrator before anything is published, and the limits

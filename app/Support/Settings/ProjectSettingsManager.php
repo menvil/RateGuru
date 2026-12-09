@@ -55,10 +55,6 @@ class ProjectSettingsManager
             // is switched on deliberately, by an administrator, from the
             // Action queue (SwitchStudioExecutionAction).
             'content_studio_execution_enabled' => false,
-            // Content Studio's confirmation that everyone shown in its photos
-            // is a verified adult: off until an administrator says so in the
-            // project's settings (StudioVerifiedAdults).
-            'content_studio_verified_adults' => false,
             // Growth → Games for visitors: off on every installation until an
             // administrator switches it on, so a game can be prepared,
             // published and previewed before anyone reaches it.

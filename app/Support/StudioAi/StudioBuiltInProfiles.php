@@ -59,9 +59,10 @@ final class StudioBuiltInProfiles
     ];
 
     /**
-     * The built-in profiles of exactly this kind that need no confirmation
-     * of verified adults (StudioSlotProfile::needsVerifiedAdults()): what
-     * stands in for a profile that does until an administrator confirms.
+     * The built-in profiles of exactly this kind that need no photo of
+     * verified adults (StudioSlotProfile::needsVerifiedAdults()): what
+     * stands in for a profile that does on a member's post no administrator
+     * checked.
      *
      * @return list<StudioSlotProfile>
      */
