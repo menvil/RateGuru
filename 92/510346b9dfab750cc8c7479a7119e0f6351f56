@@ -1,0 +1,83 @@
+app/Support/StudioAi/StudioSamplePiece.php
+  s_7f3b20ddfe5511::t_3d3af2324192e5 6,8,60-61
+  s_7f3b20ddfe5511::t_06a206868799d5 9-12,16-30,37-38,46-59,76-77
+app/Actions/Studio/SaveStudioSampleImportAction.php
+  s_7f3b20ddfe5511::t_9c388043191e8c 30-35,60-84,86,153-154,156-173
+app/Actions/Studio/CompleteStudioSampleImportPieceAction.php
+  s_7f3b20ddfe5511::t_c2727c3aab2f15 6,9,14-15,20,35-36,46,90,135-136,147-194
+  s_7f3b20ddfe5511::t_65751f2599a968 23,26-29,32-34,37-38,50-51,53-54,57,64,86-87,91,99,102,106,109,117,122,129-130,132,137-144,197
+app/Support/StudioAi/StudioSamplePieces.php
+  s_7f3b20ddfe5511::t_9a461da372b509 8-10,12,16-24,31,34-35,47,51,54,57,60,66-67,69,73,185-190,192,194,196-202,211-212,216,257-261,268,272,284,290,306,316-321,379-380,391,400-401,404,406,488
+  s_7f3b20ddfe5511::t_bdac98026291f4 13-15,25-28,32-33,39-44,48-50,52-53,79-85,87-96,98,101-184,191,193,195,203-208,223-256,300,307-315,367-378,381-390,392-399,402-403,470-487
+app/Support/StudioAi/StudioSampleFileStore.php
+  s_7f3b20ddfe5511::t_df0732e9a1743a 42,49-52,55-56,58-83,86-87,89
+app/Actions/Studio/StartStudioSampleImportPieceAction.php
+  s_7f3b20ddfe5511::t_691fc30f2ee692 11-12,17-18,25,28,31-43,47-48,51,62
+  s_7f3b20ddfe5511::t_324abc15253a90 13-16
+  s_7f3b20ddfe5511::t_326709f84b7bba 24
+tests/Feature/StudioAi/StudioSamplePiecesTest.php
+  s_7f3b20ddfe5511::t_93c7e52d0980a1 12-14,158-283
+app/Support/StudioAi/OpenAiStudioSampleReader.php
+  s_7f3b20ddfe5511::t_c4ba606dee7ad7 200,202-208,218
+app/Filament/Pages/StudioSampleLibrary.php
+  s_7f3b20ddfe5511::t_9deeca73e94183 53-54,224-230,302-303,513-514,549-552,576,581-585,658,679,691
+app/Actions/Studio/RequestStudioSampleImportAction.php
+  s_7f3b20ddfe5511::t_315bef65ae47c9 26-32,40-41,56,68-74,87,100-101,119,122-125,127-129
+app/Jobs/Studio/ReadStudioSampleImportPieceJob.php
+  s_7f3b20ddfe5511::t_bde32d0457763e 7,15,24-25,38,63,87,90,92,94,106-108,110
+  s_7f3b20ddfe5511::t_a83735dc8a010a 21-23,27-31,33-37,39-40,55,66,88-89,91,93,96-97,109,115
+app/Queries/Studio/StudioSamplesQuery.php
+  s_7f3b20ddfe5511::t_2990febc8e829b 27-29,46-56,58-61,63-69,74,83,85-98,100-114,117,155-157,163,174,193-208,233,316-343,347-349,355,357
+database/migrations/2026_12_08_100000_create_studio_sample_imports_table.php
+  s_7f3b20ddfe5511::t_867dae0265a237 42-46
+config/content_studio.php
+  s_7f3b20ddfe5511::t_0f3472feb0d158 113-116,128-129,132-136,138,145-147
+resources/views/filament/pages/studio-sample-library/imports.blade.php
+  s_7f3b20ddfe5511::t_a17299ab71fc53 7-8
+tests/Feature/Actions/StudioSampleLibraryActionsTest.php
+  s_7f3b20ddfe5511::t_8faa43ac39db08 205,218-219,222-238,251
+resources/views/filament/pages/studio-sample-library.blade.php
+  s_7f3b20ddfe5511::t_e618b3b927a18b 53,167-170
+resources/views/filament/pages/studio-sample-library/add.blade.php
+  s_7f3b20ddfe5511::t_be24b0ba9ac4a6 7-10,19,37-45,49-53,75-79,84-86,128,130-140
+app/Support/StudioAi/StudioSampleFile.php
+  s_7f3b20ddfe5511::t_8c1f463e2306e6 131-135,142-147,150,153
+tests/Feature/Jobs/ReadStudioSampleImportPieceJobTest.php
+  s_7f3b20ddfe5511::t_751b0c079ec1d5 25-31,39,59,67,73-76,79,82,90,97-98,104-106,119,142-144,152,156,179-180,182-183,185-189,207,215,225,232-233,243-244,248,261,267,269-270,273-274,278,299,324-326,331,334,336,342
+  s_7f3b20ddfe5511::t_b457230d0cf7bc 15-17,19,32,49-57,95,101-103,110,133-141,164-178,181,190-196,199-206,208-214,216-224,241,250,258-259,268,275-277,305-323
+  s_7f3b20ddfe5511::t_ea6d64478f5dc6 255
+app/Models/StudioSampleImport.php
+  s_7f3b20ddfe5511::t_9c63cdcfb881db 127-132,134
+app/Actions/Studio/DiscardStudioSampleImportAction.php
+  s_7f3b20ddfe5511::t_653a87bacfa420 20-25,40,55
+app/Actions/Studio/FailStudioSampleImportAction.php
+  s_7f3b20ddfe5511::t_6d72ceaf5e0745 17,19-23
+app/Support/StudioAi/StudioSampleAnswer.php
+  s_7f3b20ddfe5511::t_f1b408a125983d 15-18,77-78
+resources/views/filament/pages/studio-sample-library/statistics.blade.php
+  s_7f3b20ddfe5511::t_9dc10001629bbb 3-4,18
+tests/Feature/Filament/StudioSampleLibraryTest.php
+  s_7f3b20ddfe5511::t_8f1308d76b41a4 193-205,356-368
+tests/Feature/Queries/StudioSamplesQueryTest.php
+  s_7f3b20ddfe5511::t_3ff014bb2c8942 17-20,60-62,64,68-88,91-92,94-95,98-107,109-116,118-119,175-198
+tests/Feature/StudioAi/OpenAiStudioSampleReaderTest.php
+  s_7f3b20ddfe5511::t_9d9316f4f93ea1 225-226
+docs/architecture/studio-sample-library.md
+  s_7f3b20ddfe5511::t_10c4b58913de2a 26,34-38,46-48,52-67,72-73,75-76,78-89,92-115,118-130,143-145,152-154,157-159,184-186,211-213,250-257,261-263,272-284,290-291
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "92510346b9dfab750cc8c7479a7119e0f6351f56",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
