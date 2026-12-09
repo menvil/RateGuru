@@ -1100,9 +1100,11 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
   saying “Wait for the photo or video to finish uploading.”; a video still processed once it is stored holds
   nothing back. The Post step has two tabs,
   Media & texts and Votes, which Continue and Back go through in turn; Media & texts is the whole post on one page,
-  top to bottom in the order it is made — its language and author, its media with what the model sees of it
-  folded under it, Post text with Generate post, the options and the final texts, then its category, tags and
-  answers — drawn once with the page and hidden on the other steps, so a photo on its way up and Generate post with
+  in the order it is made — its language and author the whole width; then, the screen halved on a desktop (from
+  1280 wide), its media with what the model sees of it folded under it on the left and Post text with Generate post,
+  the options and the final texts on the right, one over the other, the media first, on anything narrower; then its
+  category, tags and answers — the reading and keyboard order the same at every width — drawn once with the page and
+  hidden on the other steps, so a photo on its way up and Generate post with
   the thread it waits for go on wherever the editor is. On a phone everything stands one over the other, nothing is
   wider than the screen, and every control of the step is at least 40 high — a chosen tag's Remove included, its
   chip as tall.
@@ -1119,7 +1121,7 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     change left for Save draft — and a refused save says “Someone saved this draft after you opened it, so the
     language wasn’t saved.” with Reload. Once it has stayed chosen for about 2.5 seconds — going through the list
     sends nothing — the post is written again in it, then its thread (see Post text).
-  - **Post · media:** under the Post card, nothing waits for Save. While there is no photo, one block takes it, as the site's own upload form
+  - **Post · media:** under the Post card — the left half beside Post text on a desktop — nothing waits for Save. While there is no photo, one block takes it, as the site's own upload form
     does, with no source to switch to first (FRM-08): the drop zone — Upload image, or a file dropped on it, the
     limit read from `uploads.images.max_kilobytes` — and under it, after “or paste a link”, one field for any link:
     a direct link to an image is taken as it is, a public post's or a page's link gives its picture, with the sites
@@ -1172,11 +1174,18 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     before it gone from the card at once, three placeholder lines while it waits and runs — and a failure shown with
     nothing of the result before it; and the photo's File, Dimensions, Size and Format (LAY-03). Neither the media
     nor its analysis is part of Save draft.
-  - **Post · Post text:** under the media, one card: Generate post in its header — the heading “Post text”, “Pick
+  - **Post · Post text:** beside the media on a desktop, under it below that, one card: Generate post in its header — the heading “Post text”, “Pick
     any title and any description; they don’t come in pairs. Both fields stay editable, and nothing is saved until
     Save draft.”, and the button beside it, under it on a phone — then how far the post and its thread have got,
     then the title options over Final title beside the description options over Final description, each final field
-    level with the other, the titles and their field over the descriptions and theirs on a phone; under them Write
+    level with the other, where the card is wide enough to read both — the whole width of a tablet, a half of a
+    desktop from 1760 wide — and the titles and their field over the descriptions and theirs in a narrower desktop's
+    half and on a phone. While a post is written — Generate post, Write again, Try again or the post written again in
+    a language chosen — the options already there are dimmed under a veil labelled “Writing a new post…”, “Writing new
+    options…” or “Writing in Russian…”, out of reach (disabled, `aria-busy` on each list, refused on the server too),
+    and Final title and Final description dimmed and read-only, since what lands may replace them; the status line
+    says it for a screen reader. They come back when it lands, or when it fails, the options before usable again
+    under the failure; under them Write
     the thread again when it is offered, and Source URL. Generate post and the options are a component of their own
     about the saved media, drawn afresh for every media in the places the card keeps for them; the final fields are
     the page's, so a new media leaves what is typed in them as it is. Generate post: The post — “Not written yet.”, “Writing the post from

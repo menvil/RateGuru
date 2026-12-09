@@ -77,7 +77,10 @@ use Livewire\Component;
  * (`use-studio-suggestion`), as typing it would: nothing is saved, nothing
  * else changes, and the final texts stay the editor's to edit and to save
  * with Save draft. A batch written for another photo or analysis, or in
- * another language than the post's, is shown no more and used never.
+ * another language than the post's, is shown no more and used never. While
+ * another post is written from the media, the options shown are veiled and
+ * none is used, and the page's final fields are held read-only (the
+ * `rgStudioPost` store's `writing`): what lands may replace them.
  *
  * A component of its own, so that while the post's request, or its thread,
  * is on its way it alone is read again every few seconds, never the editor,
@@ -772,8 +775,8 @@ final class StudioPlanTextSuggestionsCard extends Component
 
     /**
      * The batch an option was chosen from, while it is still one of the
-     * photo and the analysis the plan has now, in the post's language; none —
-     * said — otherwise.
+     * photo and the analysis the plan has now, in the post's language, and no
+     * other post is being written from the media; none — said — otherwise.
      */
     private function freshBatch(mixed $generationId): ?StudioPlanTextGeneration
     {
@@ -787,6 +790,13 @@ final class StudioPlanTextSuggestionsCard extends Component
             || $generation->status !== StudioPostTextGenerationStatus::Completed
             || ! $generation->isFor($context->imageAssetId, $context->analysisHash)) {
             $this->toast('These options were written for an earlier photo or analysis, so nothing was used.');
+
+            return null;
+        }
+
+        // Veiled while another post is written from the media: what lands may replace it.
+        if ($plan->imageAnalysis?->isFor($plan->image_asset_id) === true && $plan->imageAnalysis->isUnderway(CarbonImmutable::now())) {
+            $this->toast('A new post is being written from the media: choose an option once it is written.');
 
             return null;
         }

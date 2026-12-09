@@ -5,12 +5,17 @@
     written before are in the language they were written in — beside the
     Persona it is published as, chosen from living Personas found on the
     server, and one hint naming the language its author, commenters and voters
-    are drawn by. Then its media (studio-plan.media) — the photo or video, and
-    under it what the model sees of it, folded to one line. Then Post text:
-    Generate post in its header — one button writes the post from its media,
-    then its thread — how far both have got under it, then the title options
-    over Final title beside the description options over Final description,
-    each pair stacked on a phone. Generate post and the options are a card of
+    are drawn by. Then, side by side on a desktop's screen — the window halved —
+    and one over the other on a narrower one, the media first: its media
+    (studio-plan.media) — the photo or video, what it is rated, and under it
+    what the model sees of it, folded to one line — on the left, and Post text
+    on the right: Generate post in its header — one button writes the post
+    from its media, then its thread — how far both have got under it, then the
+    title options over Final title beside the description options over Final
+    description where its half is wide enough to read them side by side, one
+    pair over the other where it is not. While a post is written, its options
+    are veiled and its final fields dimmed and read-only (the `rgStudioPost`
+    store's `writing`): what is there may be replaced. Generate post and the options are a card of
     their own (StudioPlanTextSuggestionsCard), drawn afresh for every media in
     the places kept for them here; the final fields are this page's, so an
     option chosen lands in its field, unsaved, and stays editable, and a new
@@ -33,10 +38,11 @@
 @endphp
 <script>
     (() => {
-        // Whether the post or its thread is on its way, or about to be written again: Write the thread again waits (StudioPlanTextSuggestionsCard).
+        // Whether the post or its thread is on its way, or about to be written again — Write the thread again waits (busy) —
+        // and whether the post's own request is, the final fields read-only meanwhile (writing): StudioPlanTextSuggestionsCard.
         const register = () => {
             if (! window.Alpine.store('rgStudioPost')) {
-                window.Alpine.store('rgStudioPost', { busy: false })
+                window.Alpine.store('rgStudioPost', { busy: false, writing: false })
             }
         }
 
@@ -210,6 +216,12 @@
         <p class="rg-admin-hint rg-admin-studio__post-meta-hint" data-testid="studio-language-hint">The post is written in {{ $postLanguageName }}, and its author, commenters and voters are drawn from the personas who write it — others only when none is left.</p>
     </x-admin.ui.card>
 
+    {{--
+        The media and the post's text, side by side on a desktop's screen and
+        one over the other on a narrower one, the media first, in reading and
+        keyboard order alike.
+    --}}
+    <div class="rg-admin-studio__post-pair" data-testid="studio-post-pair">
     @include('filament.pages.studio-plan.media')
 
     {{--
@@ -232,7 +244,8 @@
         <div class="rg-admin-card__body rg-admin-studio__post-text-columns">
             <div class="rg-admin-studio__post-text-column" data-texts="titles">
                 <div id="rg-admin-studio-title-options" class="rg-admin-studio__post-text-options" wire:ignore></div>
-                <div class="rg-admin-studio__final-title">
+                {{-- Dimmed and read-only while a post is written: it may be replaced when it lands. --}}
+                <div class="rg-admin-studio__final-title" x-data x-bind:class="{ 'rg-admin-studio__final--writing': Boolean($store.rgStudioPost?.writing) }" data-testid="studio-final-title">
                     <x-admin.ui.textarea
                         label="Final title"
                         id="rg-admin-studio-title"
@@ -244,13 +257,15 @@
                         hint="{{ $limits['titleMin'] }} to {{ $limits['title'] }} characters. A draft may leave it empty for now."
                         :error="$errors->first('title') ?: null"
                         wire:model="postTitle"
+                        x-bind:readonly="Boolean($store.rgStudioPost?.writing)"
+                        x-bind:aria-busy="Boolean($store.rgStudioPost?.writing) ? 'true' : 'false'"
                     />
                     @include('filament.pages.studio-plan.own-text', ['field' => 'title', 'model' => 'postTitle', 'noun' => 'title'])
                 </div>
             </div>
             <div class="rg-admin-studio__post-text-column" data-texts="descriptions">
                 <div id="rg-admin-studio-description-options" class="rg-admin-studio__post-text-options" wire:ignore></div>
-                <div class="rg-admin-studio__final-description">
+                <div class="rg-admin-studio__final-description" x-data x-bind:class="{ 'rg-admin-studio__final--writing': Boolean($store.rgStudioPost?.writing) }" data-testid="studio-final-description">
                     <x-admin.ui.textarea
                         label="Final description"
                         id="rg-admin-studio-description"
@@ -261,6 +276,8 @@
                         placeholder="Choose a description or write one…"
                         :error="$errors->first('description') ?: null"
                         wire:model="postDescription"
+                        x-bind:readonly="Boolean($store.rgStudioPost?.writing)"
+                        x-bind:aria-busy="Boolean($store.rgStudioPost?.writing) ? 'true' : 'false'"
                     />
                     @include('filament.pages.studio-plan.own-text', ['field' => 'description', 'model' => 'postDescription', 'noun' => 'description'])
                 </div>
@@ -324,6 +341,7 @@
             :wire:key="'studio-plan-text-suggestions-'.$analysisPlanId.'-'.($analysisImageId ?? 'none')"
         />
     </section>
+    </div>
 
     <div class="rg-admin-studio__columns">
         <x-admin.ui.card title="Category and tags">

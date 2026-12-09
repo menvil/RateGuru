@@ -19,9 +19,13 @@
     both lists wait for it (“Writing in Russian…”), and with nothing on its
     way they say what language the options were written in, with Write again.
     A new batch takes the place of the one before; while the request is on
-    its way, or after it failed, the batch before stays usable and the failure
-    is said above it — with no batch yet, both lists wait for the first, and a
-    failure is said in their place. Choosing a title or a description puts it
+    its way the batch before stays shown under a veil — “Writing a new post…”,
+    “Writing new options…” or “Writing in Russian…” — its options out of reach
+    (`aria-busy`, disabled) and the page's final fields dimmed and read-only
+    (the `rgStudioPost` store's `writing`), since what lands may replace them;
+    after it failed they are usable again and the failure is said above them
+    — with no batch yet, both lists wait for the first, and a failure is said
+    in their place. Choosing a title or a description puts it
     in the draft's final field, unsaved, marked here as in use; nothing is
     saved by itself. Read again every few seconds while the request or the
     thread is on its way — on whichever step the editor is — and once a
@@ -64,6 +68,13 @@
     $draftLanguage = '($wire.$parent?.postLanguage || '.\Illuminate\Support\Js::from($planLanguage).')';
     $unsavedLanguage = $draftLanguage.' !== '.\Illuminate\Support\Js::from($planLanguage);
     $places = ['titles' => '#rg-admin-studio-title-options', 'descriptions' => '#rg-admin-studio-description-options'];
+    // Options already there while another post is written: veiled and out of reach until it lands or fails.
+    $veiled = $writing && $lists === 'ready';
+    $veil = match (true) {
+        $rewritingIn !== null => "Writing in {$rewritingIn}…",
+        $chaining => 'Writing a new post…',
+        default => 'Writing new options…',
+    };
 @endphp
 
 <div
@@ -74,7 +85,7 @@
     @if ($polling) wire:poll.{{ $poll }}s="check" @endif
     {{-- The post or its thread on its way, or about to be written again in a language just chosen: the page's Write the thread again waits for it. --}}
     x-data
-    x-effect="if ($store.rgStudioPost) $store.rgStudioPost.busy = {{ $chaining || $writing || $threadBusy ? 'true' : 'false' }}"
+    x-effect="if ($store.rgStudioPost) { $store.rgStudioPost.busy = {{ $chaining || $writing || $threadBusy ? 'true' : 'false' }}; $store.rgStudioPost.writing = {{ $writing ? 'true' : 'false' }} }"
 >
     @if ($settlesInMs !== null)
         {{-- Asked once the language just chosen has stayed long enough to be written in; a later choice draws another in its place. --}}
@@ -132,7 +143,7 @@
                         @elseif ($writing)
                             <x-admin.ui.inline-notice tone="info" icon="clock" role="status">Writing the post from its media: the analysis, the titles and the descriptions.</x-admin.ui.inline-notice>
                         @elseif ($failed && $batch !== null)
-                            {{-- The batch before stays usable under it. --}}
+                            {{-- The batch before is usable again under it. --}}
                             <x-admin.ui.inline-notice tone="warning" role="status">New options weren’t written: {{ $phase === 'stale' ? 'the texts did not arrive.' : $error }} The options below are still the media’s.</x-admin.ui.inline-notice>
                         @elseif ($phase === 'stale')
                             <x-admin.ui.inline-notice tone="warning" role="status">The post’s request did not finish. Try again.</x-admin.ui.inline-notice>
@@ -201,7 +212,12 @@
     {{-- The titles over Final title, and the descriptions over Final description. --}}
     @foreach (['titles' => ['titles', 'useTitle', 'Use this title', 'postTitle', '38px'], 'descriptions' => ['descriptions', 'useDescription', 'Use this description', 'postDescription', '58px']] as $kind => [$noun, $method, $action, $draftField, $placeholderHeight])
         @teleport($places[$kind])
-            <section class="rg-admin-studio__suggestion-group" aria-labelledby="rg-admin-studio-suggestions-{{ $kind }}" data-suggestion-list="{{ $kind }}">
+            <section
+                @class(['rg-admin-studio__suggestion-group', 'rg-admin-studio__suggestion-group--writing' => $veiled])
+                aria-labelledby="rg-admin-studio-suggestions-{{ $kind }}"
+                aria-busy="{{ $writing ? 'true' : 'false' }}"
+                data-suggestion-list="{{ $kind }}"
+            >
                 @php($rewritable = $kind === 'titles' && in_array($lists, ['ready', 'elsewhere'], true) && $draft && $postConfigured)
                 <div class="rg-admin-studio__suggestion-head">
                     <div class="rg-admin-studio__suggestion-heading">
@@ -239,6 +255,13 @@
                         @endif
                     </div>
                 @elseif ($lists === 'ready' && ($batch[$kind] !== [] || $kind === 'descriptions'))
+                    <div class="rg-admin-studio__suggestion-options">
+                    @if ($veiled)
+                        {{-- Over the options while another post is written: they may be replaced, so none is chosen meanwhile. The status line says it too. --}}
+                        <div class="rg-admin-studio__suggestion-veil" aria-hidden="true" data-testid="studio-options-veil">
+                            <span class="rg-admin-studio__suggestion-veil-label"><x-admin.ui.icon name="loader" :size="14" class="rg-admin-studio__spinner" />{{ $veil }}</span>
+                        </div>
+                    @endif
                     <ol class="rg-admin-studio__suggestion-list">
                         @if ($kind === 'descriptions')
                             {{-- No description: what a post has until one is chosen, and what most posts have. --}}
@@ -250,6 +273,7 @@
                                         x-data
                                         x-bind:class="{ 'rg-admin-studio__suggestion--used': String($wire.$parent?.postDescription ?? '').trim() === '' }"
                                         wire:click="useNoDescription({{ $batch['id'] }})"
+                                        @disabled($veiled)
                                         data-testid="studio-no-description"
                                     >
                                 @else
@@ -276,6 +300,7 @@
                                         x-data
                                         x-bind:class="{ 'rg-admin-studio__suggestion--used': $wire.$parent?.{{ $draftField }} === @js($text) }"
                                         wire:click="{{ $method }}({{ $batch['id'] }}, {{ $index }})"
+                                        @disabled($veiled)
                                     >
                                 @else
                                     <div class="rg-admin-studio__suggestion">
@@ -296,6 +321,7 @@
                     @if ($kind === 'descriptions' && $batch['descriptions'] === [])
                         <p class="rg-admin-studio__suggestion-empty">No descriptions this time: most posts have none.</p>
                     @endif
+                    </div>
                 @else
                     <p class="rg-admin-studio__suggestion-empty" @if ($lists === 'elsewhere') data-testid="studio-options-elsewhere" @endif>
                         @if ($lists === 'ready')

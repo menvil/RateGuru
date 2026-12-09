@@ -1,5 +1,6 @@
 {{--
-    The Post step's media, on its Media & texts tab under the post's language and author. The plan's photo or video — previewed, with what it is and
+    The Post step's media, on its Media & texts tab under the post's language and author — on the left of the post's
+    text on a desktop's screen, over it on a narrower one. The plan's photo or video — previewed, with what it is and
     a cross over its corner that takes it off the draft and brings the choice
     back, as the site's own upload form has one — or, while there is none,
     where one comes from: the computer, through Upload file or dropped on the drop zone, or a

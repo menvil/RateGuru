@@ -130,7 +130,7 @@ it('offers no tone and no author\'s voice: the post is written from its media al
         ->assertSee('the post from its media in Russian, the post’s language');
 });
 
-it('writes the options again on Write again — the analysis with them, no thread — polling while it runs, the options before still usable, the draft untouched', function () {
+it('writes the options again on Write again — the analysis with them, no thread — polling while it runs, the options before veiled, the draft untouched', function () {
     [$plan, $batch] = writtenStudioPlan(['title' => 'Saved title']);
     $attempt = $plan->imageAnalysis()->first()->attempt_id;
 
@@ -141,9 +141,12 @@ it('writes the options again on Write again — the analysis with them, no threa
         ->assertSet('awaiting', null)
         ->assertSee('Set 1 · English · new options on their way')
         ->assertSee('Beach zoomies, level expert')
+        ->assertSee('Writing new options…')
         ->assertSeeHtml('wire:poll.3s="check"')
+        // Shown, out of reach: what lands may replace them.
         ->call('useTitle', $batch->id, 0)
-        ->assertDispatched('use-studio-suggestion', field: 'title', text: 'Beach zoomies, level expert');
+        ->assertNotDispatched('use-studio-suggestion')
+        ->assertDispatched('rg-admin-toast', message: 'A new post is being written from the media: choose an option once it is written.', tone: 'error');
 
     $analysis = $plan->imageAnalysis()->first();
 
@@ -718,3 +721,52 @@ it('opens the editor a save on the new publication’s page makes, and goes on t
     'Write again' => ['suggest', StudioPlanTextSuggestionsCard::GENERATE_EVENT],
     'Generate post' => ['post', StudioPlanTextSuggestionsCard::POST_EVENT],
 ]);
+
+it('veils the options and holds the final fields while a post is written, and gives them back when it lands or fails', function (string $ending) {
+    [$plan] = writtenStudioPlan();
+    $veil = 'data-testid="studio-options-veil"';
+    $disabledOptions = fn (string $html): int => preg_match_all('/wire:click="use(?:Title|Description|NoDescription)\([^"]*\)"\s+disabled/', $html);
+
+    $card = suggestionsCard($plan)
+        ->assertDontSeeHtml($veil)
+        ->assertSeeHtml('aria-busy="false"')
+        ->assertSeeHtml('.writing = false');
+
+    // Generate post: the options already there veiled and out of reach, the page told to hold its final fields.
+    $card->call('generatePost')
+        ->assertSeeHtml($veil)
+        ->assertSee('Writing a new post…')
+        ->assertSeeHtml('aria-busy="true"')
+        ->assertSeeHtml('.writing = true')
+        ->assertDontSeeHtml('aria-busy="false"');
+
+    // Ten titles, No description and three descriptions.
+    expect($disabledOptions($card->html()))->toBe(14);
+
+    // Landed, or failed: everything is the administrator's again — after a failure, the options before with the error.
+    StudioPlanImageAnalysis::query()->update($ending === 'lands'
+        ? ['status' => StudioImageAnalysisStatus::Completed->value, 'finished_at' => now()]
+        : ['status' => StudioImageAnalysisStatus::Failed->value, 'error_code' => StudioImageAnalysisError::RateLimited->value]);
+
+    $card->call('check')
+        ->assertDontSeeHtml($veil)
+        ->assertSeeHtml('aria-busy="false"')
+        ->assertSeeHtml('.writing = false')
+        ->assertSee('Beach zoomies, level expert');
+
+    expect($disabledOptions($card->html()))->toBe(0);
+
+    if ($ending === 'fails') {
+        $card->assertSee(StudioImageAnalysisError::RateLimited->message());
+    }
+})->with(['lands', 'fails']);
+
+it('dims the final title and description and makes them read-only while the card says a post is written', function () {
+    [$plan] = writtenStudioPlan();
+
+    $html = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->html();
+
+    expect(substr_count($html, 'x-bind:readonly="Boolean($store.rgStudioPost?.writing)"'))->toBe(2)
+        ->and(substr_count($html, "x-bind:class=\"{ 'rg-admin-studio__final--writing': Boolean(\$store.rgStudioPost?.writing) }\""))->toBe(2)
+        ->and($html)->toContain("window.Alpine.store('rgStudioPost', { busy: false, writing: false })");
+});

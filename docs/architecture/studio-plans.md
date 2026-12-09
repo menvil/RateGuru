@@ -2640,9 +2640,13 @@ repository, and tests send nothing to OpenAI.
 Administrators work with plans in Content Studio › Publications & plans (`StudioPlanResource`): a list read
 through `StudioPlansQuery`, a new publication and a publication's editor in three steps — Post, Discussion and
 Publication — described in `docs/design/admin/design-contract.md`. The Post step is the whole post on one page,
-its Media & texts tab, top to bottom in the order a post is made: the post's language and author, the photo or video
-with its analysis folded under it, the post's text — Generate post, the title options over the final title beside
-the description options over the final description, and the source — then the category, tags and answers; its
+its Media & texts tab, in the order a post is made: the post's language and author; then, side by side on a desktop's
+screen and one over the other below it, the photo or video with its analysis folded under it on the left, and the
+post's text on the right — Generate post, the title options over the final title beside the description options over
+the final description where its half is wide enough, one pair over the other where it is not, and the source — then
+the category, tags and answers. While a post is written from its media the options already there are veiled and out of
+reach — refused on the server too — and the final title and description read-only (the `rgStudioPost` store's
+`writing`), until it lands or fails; its
 Votes tab is the post's
 votes. Comments for a published post are listed by their post: its title, found by the search too, and its picture,
 which the With image and Without image filters read — loaded once for the page. The pages hold no rule of their own:

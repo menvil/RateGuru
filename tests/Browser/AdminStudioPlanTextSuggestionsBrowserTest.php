@@ -133,3 +133,37 @@ it('joins a request of the options alone already on its way when Generate post i
     waitForScript($page, suggestionsGenerateButton().'.disabled', true, 10.0);
     Queue::assertNothingPushed();
 });
+
+it('veils the options and dims the final fields while Generate post writes a new post, and gives them back once it lands', function () {
+    [studioPersonaWithProfile(), studioPersonaWithProfile(), studioPersonaWithProfile()];
+    $plan = studioPlanWithStoredPhoto(['title' => 'A harbour', 'description' => null]);
+    Http::fake(['api.openai.com/*' => Http::response(studioImageDescriptionBody())]);
+    runStudioImageAnalysisJob(requestStudioImageAnalysis(auth()->user(), $plan));
+    $page = visitAdminEditor("/admin/studio-plans/{$plan->id}/edit");
+    $veiled = <<<'JS'
+        (() => ({
+            veil: !! document.querySelector('[data-suggestion-list="titles"] [data-testid="studio-options-veil"]')?.checkVisibility(),
+            busy: document.querySelector('[data-suggestion-list="titles"]').getAttribute('aria-busy'),
+            optionsDisabled: [...document.querySelectorAll('[data-suggestion-list] .rg-admin-studio__suggestion--choosable')].every((option) => option.disabled),
+            titleReadOnly: document.getElementById('rg-admin-studio-title').readOnly,
+            descriptionReadOnly: document.getElementById('rg-admin-studio-description').readOnly,
+            dimmed: document.querySelector('[data-testid="studio-final-title"]').classList.contains('rg-admin-studio__final--writing'),
+        }))()
+    JS;
+
+    waitForScript($page, "document.querySelector('[data-suggestions]')?.dataset.suggestions", 'completed');
+    expect($page->script($veiled))->toBe(['veil' => false, 'busy' => 'false', 'optionsDisabled' => false, 'titleReadOnly' => false, 'descriptionReadOnly' => false, 'dimmed' => false]);
+
+    $page->script(suggestionsGenerateButton().'.click()');
+    waitForScript($page, "document.querySelector('[data-suggestions]')?.dataset.suggestions", 'queued');
+
+    expect($page->script($veiled))->toBe(['veil' => true, 'busy' => 'true', 'optionsDisabled' => true, 'titleReadOnly' => true, 'descriptionReadOnly' => true, 'dimmed' => true])
+        ->and($page->script("document.querySelector('[data-testid=\"studio-options-veil\"]').textContent.trim()"))->toBe('Writing a new post…');
+
+    // A worker takes the job: once it lands, everything is the administrator's again.
+    runStudioImageAnalysisJob(StudioPlanImageAnalysis::query()->sole());
+    waitForScript($page, "document.querySelector('[data-suggestions]')?.dataset.suggestions", 'completed', 10.0);
+    waitForScript($page, "document.getElementById('rg-admin-studio-title').readOnly", false, 10.0);
+
+    expect($page->script($veiled))->toBe(['veil' => false, 'busy' => 'false', 'optionsDisabled' => false, 'titleReadOnly' => false, 'descriptionReadOnly' => false, 'dimmed' => false]);
+});
