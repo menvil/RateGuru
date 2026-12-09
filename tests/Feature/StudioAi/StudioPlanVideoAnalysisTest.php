@@ -34,8 +34,8 @@ use Illuminate\Support\Str;
  * Ready — never sooner, since only processing makes its master and poster —
  * as the administrator who gave it, of every draft still holding it. The
  * post's request is shown its frames, in the order they play, with what the
- * clip is; its poster when they cannot be taken; and it keeps to the job's
- * time whatever the frames took.
+ * clip is; its poster when they cannot be taken; nothing of one not Ready;
+ * and it keeps to the job's time, on one clock, whatever the frames took.
  */
 
 beforeEach(function () {
@@ -251,9 +251,17 @@ it('leaves none of the files the frames were taken into, whatever the request th
     'refused' => [fn () => Http::response([], 500)],
 ]);
 
-it('keeps to the job\'s time: the request is given what is left of it after the frames, never more than its own timeout', function (int $millisecondsEach, float $timeout) {
-    $this->freezeTime();
-    bindFrameTakingFfmpeg(millisecondsEach: $millisecondsEach);
+it('keeps to the job\'s time on one clock: the request is given what the frames and the brief left of it, never more than its own timeout', function (int $millisecondsEach, float $briefSeconds, ?float $timeout) {
+    $clock = stopStudioClock();
+    bindFrameTakingFfmpeg(millisecondsEach: $millisecondsEach, clock: $clock);
+    $slowed = false;
+    // The brief's first read of the sample library takes $briefSeconds.
+    DB::listen(function (QueryExecuted $query) use (&$slowed, $clock, $briefSeconds): void {
+        if (! $slowed && str_contains($query->sql, 'studio_samples')) {
+            $slowed = true;
+            $clock->advance($briefSeconds);
+        }
+    });
     $timeouts = [];
     Http::fake(function (HttpClientRequest $request, array $options) use (&$timeouts) {
         $timeouts[] = $options['timeout'];
@@ -261,15 +269,34 @@ it('keeps to the job\'s time: the request is given what is left of it after the 
         return Http::response(studioClipAnswerBody());
     });
 
-    analyseStudioPlanMedia(studioPlanWithStoredVideo(['duration_ms' => 90_000]));
+    $analysis = analyseStudioPlanMedia(studioPlanWithStoredVideo(['duration_ms' => 90_000]));
 
-    expect($timeouts)->toBe([$timeout]);
+    $timeout === null
+        ? expect($timeouts)->toBe([])->and($analysis->error_code)->toBe(StudioImageAnalysisError::UnexpectedFailure)
+        : expect($timeouts)->toBe([$timeout])->and($analysis->status)->toBe(StudioImageAnalysisStatus::Completed);
 })->with([
-    // Frames as quick as they are on a host: the request has its whole 70 s.
-    'frames at once' => [0, 70.0],
-    // Two seconds a frame: three in the budget, six seconds gone; 80 - 5 - 6 left.
-    'slow frames' => [2000, 69.0],
+    'frames at once' => [0, 0.0, 70.0],
+    // Two seconds a frame, the third stopped at the budget's last second: all 5 s gone, and the request still has its 70.
+    'frames at their whole budget' => [2000, 0.0, 70.0],
+    // 5 s of frames and 10 s of brief: 80 - 5 - 15.
+    'then a slow brief' => [2000, 10.0, 60.0],
+    // 5 s of frames and 60 s of brief leave 10, under the least a request is sent with.
+    'too little left' => [2000, 60.0, null],
 ]);
+
+it('sends nothing for a video processing has not made Ready: no frames of its original, nothing paid for', function (MediaStatus $status) {
+    $runner = bindFrameTakingFfmpeg();
+    Http::fake();
+    $plan = studioPlanWithStoredVideo(['status' => $status]);
+    MediaAsset::query()->findOrFail($plan->image_asset_id)->variants()->delete();
+
+    $analysis = analyseStudioPlanMedia($plan);
+
+    Http::assertNothingSent();
+    expect($runner->calls)->toBe([])
+        ->and($analysis->status)->toBe(StudioImageAnalysisStatus::Failed)
+        ->and($analysis->error_code)->toBe(StudioImageAnalysisError::ImageUnavailable);
+})->with([MediaStatus::Processing, MediaStatus::Failed]);
 
 it('refuses a clip\'s answer that does not say what moves', function () {
     bindFrameTakingFfmpeg();

@@ -8,6 +8,7 @@ use App\Actions\Studio\StartStudioImageAnalysisAction;
 use App\Enums\StudioImageAnalysisError;
 use App\Models\StudioPlan;
 use App\Support\StudioAi\StudioAnalysisImageReader;
+use App\Support\StudioAi\StudioClock;
 use App\Support\StudioAi\StudioImageAnalysisFailedException;
 use App\Support\StudioAi\StudioPostBriefs;
 use App\Support\StudioAi\StudioPostWriter;
@@ -42,8 +43,9 @@ use Throwable;
  * configured; then it reads the photo — a video's or a GIF's frames, within
  * their own budget, its poster when they cannot be taken
  * (StudioAnalysisImageReader::media()) — makes the brief and sends them. One
- * clock counts it all from the job's start: whatever the claim, the frames
- * and the brief took, the request is given what is left of the job's time,
+ * monotonic clock (StudioClock) counts it all from the job's start: whatever
+ * the claim, the frames and the brief took, the request is given what is
+ * left of the job's time,
  * MARGIN_SECONDS kept back for keeping its answer — the configured 70 s at
  * most — and is not sent at all with less than
  * LEAST_SECONDS_FOR_THE_REQUEST. No transaction is open while it waits for
@@ -79,10 +81,11 @@ final class AnalyzeStudioPlanImageJob implements ShouldQueue
         StudioPostWriter $writer,
         CompleteStudioImageAnalysisAction $complete,
         FailStudioImageAnalysisAction $fail,
+        StudioClock $clock,
     ): void {
         // The clock the frames' budget reads too (StudioAnalysisFrameReader),
         // so the job and the frames count the same seconds.
-        $started = now();
+        $started = $clock->seconds();
         $analysis = $start->handle($this->analysisId, $this->attemptId);
 
         if ($analysis === null) {
@@ -112,7 +115,7 @@ final class AnalyzeStudioPlanImageJob implements ShouldQueue
         try {
             $brief = $briefs->for($plan, $reader->media($analysis->source_image_asset_id));
             // What is left of this job's own time once the photo or the frames are read and the brief made.
-            $secondsLeft = $this->timeout - self::MARGIN_SECONDS - $started->diffInMilliseconds(now()) / 1000;
+            $secondsLeft = $this->timeout - self::MARGIN_SECONDS - ($clock->seconds() - $started);
 
             if ($secondsLeft < self::LEAST_SECONDS_FOR_THE_REQUEST) {
                 $fail->handle($this->analysisId, $this->attemptId, StudioImageAnalysisError::UnexpectedFailure);

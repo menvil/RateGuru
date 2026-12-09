@@ -123,6 +123,7 @@ use App\Queries\Games\GameTrafficQuery;
 use App\Services\Media\Classification\ClassificationInput;
 use App\Services\Media\Classification\ClassificationResult;
 use App\Services\Media\Classification\MediaContentClassifier;
+use App\Services\Media\Exceptions\MediaToolTimedOutException;
 use App\Services\Media\GeneratedMediaVariant;
 use App\Services\Media\ImageVariantProcessor;
 use App\Services\Media\MediaReferenceChecker;
@@ -159,6 +160,7 @@ use App\Support\Settings\PresetSettingsBuilder;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Studio\StudioExecutionSwitch;
 use App\Support\Studio\StudioVerifiedAdults;
+use App\Support\StudioAi\StudioClock;
 use App\Support\StudioAi\StudioSampleFile;
 use App\Support\Traffic\Capture\ArrivalToken;
 use App\Support\Traffic\Capture\TrafficArrival;
@@ -1618,7 +1620,7 @@ final class RecordingMediaToolRunner implements MediaToolRunner
     /** @var list<array{tool: MediaTool, arguments: list<string>, timeout: int}> */
     public array $calls = [];
 
-    /** @param  list<MediaToolResult|Closure(list<string>): MediaToolResult>  $results  a closure answers, given the run's arguments, after doing what happens meanwhile */
+    /** @param  list<MediaToolResult|Closure(list<string>, int): MediaToolResult>  $results  a closure answers, given the run's arguments and timeout, after doing what happens meanwhile */
     public function __construct(private array $results = []) {}
 
     public function run(MediaTool $tool, array $arguments, int $timeoutSeconds): MediaToolResult
@@ -1627,7 +1629,7 @@ final class RecordingMediaToolRunner implements MediaToolRunner
 
         $next = array_shift($this->results);
 
-        return ($next instanceof Closure ? $next($arguments) : $next) ?? new MediaToolResult(0, '', '');
+        return ($next instanceof Closure ? $next($arguments, $timeoutSeconds) : $next) ?? new MediaToolResult(0, '', '');
     }
 }
 
@@ -1635,7 +1637,7 @@ final class RecordingMediaToolRunner implements MediaToolRunner
  * Binds a RecordingMediaToolRunner answering with $results, in order, and
  * returns it so the test can read back what was run.
  *
- * @param  list<MediaToolResult|Closure(list<string>): MediaToolResult>  $results
+ * @param  list<MediaToolResult|Closure(list<string>, int): MediaToolResult>  $results
  */
 function bindRecordingMediaToolRunner(array $results = []): RecordingMediaToolRunner
 {
@@ -14901,16 +14903,19 @@ function finishedRace(array $competitors): array
  * first $runs runs writes a small real JPEG where it is asked to — its last
  * argument — 36 high and 64 wide, one wider for each run before it, so the
  * frames can be told apart; but those numbered in $failing (from 0) exit as
- * ffmpeg does on a frame it cannot take. Each takes $millisecondsEach on the
- * test's clock.
+ * ffmpeg does on a frame it cannot take. Each takes $millisecondsEach on
+ * $clock — never longer than its timeout, past which it is stopped, as the
+ * real runner stops it, and writes nothing.
  *
  * @param  list<int>  $failing
  */
-function bindFrameTakingFfmpeg(array $failing = [], int $millisecondsEach = 0, int $runs = 8): RecordingMediaToolRunner
+function bindFrameTakingFfmpeg(array $failing = [], int $millisecondsEach = 0, int $runs = 8, ?StudioClock $clock = null): RecordingMediaToolRunner
 {
-    return bindRecordingMediaToolRunner(array_map(fn (int $run): Closure => function (array $arguments) use ($run, $failing, $millisecondsEach): MediaToolResult {
-        if ($millisecondsEach > 0) {
-            Carbon::setTestNow(Carbon::now()->addMilliseconds($millisecondsEach));
+    return bindRecordingMediaToolRunner(array_map(fn (int $run): Closure => function (array $arguments, int $timeout) use ($run, $failing, $millisecondsEach, $clock): MediaToolResult {
+        $clock?->advance(min($millisecondsEach, $timeout * 1000) / 1000);
+
+        if ($millisecondsEach > $timeout * 1000) {
+            throw MediaToolTimedOutException::after(MediaTool::Ffmpeg, $timeout);
         }
 
         if (in_array($run, $failing, true)) {
@@ -14921,6 +14926,15 @@ function bindFrameTakingFfmpeg(array $failing = [], int $millisecondsEach = 0, i
 
         return new MediaToolResult(0, '', '');
     }, range(0, $runs - 1)));
+}
+
+/** A stopped StudioClock, bound for the job and the frames to count on, for the test to move. */
+function stopStudioClock(): StudioClock
+{
+    $clock = StudioClock::stopped();
+    app()->instance(StudioClock::class, $clock);
+
+    return $clock;
 }
 
 /**

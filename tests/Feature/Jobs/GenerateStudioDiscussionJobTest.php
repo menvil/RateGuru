@@ -74,16 +74,35 @@ it('runs within the queue\'s timings, once, failing on its timeout', function ()
         ->and(config('content_studio.discussion_generation.connect_timeout') + config('content_studio.discussion_generation.timeout'))->toBeLessThan($job->timeout);
 });
 
-it('tells a video\'s thread what the clip is, and how comments under a clip are, as a photo\'s is not told', function () {
+it('tells a video\'s thread what the clip is, and how comments under a clip are, beside an analysis that says what moves', function () {
     Http::fake(['api.openai.com/*' => studioThreadResponder()]);
     MediaAsset::query()->whereKey($this->plan->image_asset_id)->update(['media_type' => MediaType::Video, 'duration_ms' => 24_400, 'has_audio' => true]);
+    $clipAnalysis = StudioPlanImageAnalysisFactory::description(['viewer_notes' => StudioPlanImageAnalysisFactory::viewerNotes(['motion' => 'she turns slowly towards the camera'])]);
+    StudioPlanImageAnalysis::query()->where('studio_plan_id', $this->plan->id)->sole()->forceFill(['result' => $clipAnalysis])->save();
+
+    runStudioDiscussionJob(requestThreeComments($this));
+
+    Http::assertSent(function (HttpClientRequest $request) use ($clipAnalysis): bool {
+        expect(studioRequestData($request)['post']['media'])->toBe(['kind' => 'video', 'seconds' => 24, 'sound' => true])
+            ->and(studioRequestData($request)['photo_analysis']['viewer_notes']['motion'])->toBe($clipAnalysis['viewer_notes']['motion'])
+            ->and($request->data()['instructions'])->toBe(OpenAiStudioThreadWriter::instructions(StudioProjectProfile::current(), clip: true))
+            ->toContain("way people comment on a shared photo.\n".OpenAiStudioThreadWriter::CLIP_NOTE."\n");
+
+        return true;
+    });
+});
+
+it('tells a video\'s thread nothing of the clip when its analysis says nothing of what moves: one of its poster, or written before', function () {
+    Http::fake(['api.openai.com/*' => studioThreadResponder()]);
+    MediaAsset::query()->whereKey($this->plan->image_asset_id)->update(['media_type' => MediaType::Video, 'duration_ms' => 24_400, 'has_audio' => true]);
+    StudioPlanImageAnalysis::query()->where('studio_plan_id', $this->plan->id)->sole()->forceFill(['result' => StudioPlanImageAnalysisFactory::description(['viewer_notes' => StudioPlanImageAnalysisFactory::viewerNotes()])])->save();
 
     runStudioDiscussionJob(requestThreeComments($this));
 
     Http::assertSent(function (HttpClientRequest $request): bool {
-        expect(studioRequestData($request)['post']['media'])->toBe(['kind' => 'video', 'seconds' => 24, 'sound' => true])
-            ->and($request->data()['instructions'])->toBe(OpenAiStudioThreadWriter::instructions(StudioProjectProfile::current(), clip: true))
-            ->toContain("way people comment on a shared photo.\n".OpenAiStudioThreadWriter::CLIP_NOTE."\n");
+        expect(studioRequestData($request)['post'])->not->toHaveKey('media')
+            ->and($request->data()['instructions'])->toBe(OpenAiStudioThreadWriter::instructions(StudioProjectProfile::current()))
+            ->not->toContain(OpenAiStudioThreadWriter::CLIP_NOTE);
 
         return true;
     });

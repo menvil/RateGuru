@@ -1220,8 +1220,9 @@ nothing is asked for and nothing is paid for (`analysis_missing`,
 
 The request (`StudioThreadBriefs`) carries, as data in a block of its own,
 `<` and `>` escaped: the post (title, description, language and, for a video
-or GIF, `media` — its kind, length and sound), the photo analysis, the comments already under the post with their times — none for a
-whole thread, which replaces them; every other comment for one written again,
+or GIF whose analysis says what moves, `media` — its kind, length and
+sound), the photo analysis, the comments already under the post with their
+times — none for a whole thread, which replaces them; every other comment for one written again,
 named `existing_1`, `existing_2` in the order the discussion lists them —
 the slots, fifteen real comments of the library, and the comments of the
 site's latest hundred posts and Studio plans not all posted yet — drafts,
@@ -1235,8 +1236,9 @@ Never a Persona, a name or a time.
 
 The instructions are the agreed text (`OpenAiStudioThreadWriter::INSTRUCTIONS`)
 with the site's name and its profile filled in, the register said only once
-verified adults are confirmed, under a video or GIF a line describing how
-comments under a clip are, and the same two closing lines as the post's
+verified adults are confirmed, under a video or GIF whose analysis says what
+moves a line describing how comments under a clip are, and the same two
+closing lines as the post's
 (“Post text suggestions”). There is no list of words and no number of words
 in them.
 
@@ -2023,6 +2025,7 @@ recovered from prose or a Markdown fence.
 | `StudioAnalysisImageReader` | reads what is sent: the stored photo, or a clip's frames — its poster when they cannot be taken (`media()`) |
 | `StudioAnalysisFrameReader` | takes a video's or a GIF's frames, within their time budget |
 | `StudioAnalysisMedia` | the photo or the frames, and what the request says of a clip |
+| `StudioClock` | the monotonic clock the job and the frames count their time on |
 
 A request asks `manage-studio-plans`, then locks the administrator's row and the
 plan (`LocksStudioPlanDraft`) and its analysis row, and checks on them that the
@@ -2070,31 +2073,47 @@ nothing to write. The plan itself is never written.
 
 ### A video or GIF
 
-A video or an animated GIF is shown to the request as frames of itself, so the
-analysis and the texts see it move (`StudioAnalysisImageReader::media()`,
-`StudioAnalysisFrameReader`):
+A video or an animated GIF that processing has made Ready is shown to the
+request as frames of itself, so the analysis and the texts see it move
+(`StudioAnalysisImageReader::media()`, `StudioAnalysisFrameReader`). One not
+Ready — still processing, or failed — has no master yet, its asset pointing
+at the original as it arrived: no frame is taken of it, it is read as a photo
+is, and with no picture of it to send the attempt ends `image_unavailable`,
+nothing paid for; the analysis is asked for again once it is Ready
+(`AnalyseReadyStudioMediaAction`).
 
 - **Which frames.** Four to six: one for every five seconds of the clip — four
   for twenty seconds or less, five up to twenty-five, six for a longer one —
   spread evenly from a twentieth of the way in to as far from the end, past a
-  fade in, a title card or a fade out. A 24-second video gives five, at 1.2, 6.6, 12, 17.4 and
-  22.8 s.
+  fade in, a title card or a fade out. A 24-second video gives five, at 1.2,
+  6.6, 12, 17.4 and 22.8 s. A seek gives the first frame at or after its
+  moment, so a clip of few frames a second — a GIF's master keeps the GIF's
+  rate — can give the same frame for two moments: a frame the same, byte for
+  byte, as the one before it is left out, and only different frames count.
+  Picking them in one run with a select filter instead would decode the
+  whole clip — longer than the budget for a long video — where a seek
+  decodes from the keyframe before its moment.
 - **How.** From the processed master, by the very ffmpeg run that takes a
   content classifier's frames (`VideoTranscoder::frame()`, through
   `FfmpegInput`'s whitelists), as JPEGs no larger than 1280 on either side —
   the feed's own size — each kept only within `max_image_bytes`. The master is
-  copied, and the frames written, into a directory of the run's own inside the
+  copied from the storage's own stream a megabyte at a time, and the frames
+  written, into a directory of the run's own inside the
   worker's (`WorkerTemporaryDirectory`, `studio-frames`), removed in a
   `finally` however the run ends; one a killed job left behind is cleared by a
   later run after ten minutes. The frames live in memory for the one request:
   never stored, never variants.
-- **Time.** The frames have 5 s in all, the copy counted in: each ffmpeg run
-  is bounded by what is left of them, none starts with less than a second
-  left, and a frame ffmpeg cannot take, or takes too long over, is left out. The
-  request is then given what is left of the job's 80 s, counted on the same
-  clock from the job's start, 5 s kept back, never more than its own 70 s and
-  not sent at all with less than 15 s — frames that ran long shorten the
-  request rather than the job running past its timeout.
+- **Time.** The frames have 5 s in all, the copy counted in: a copy still
+  going when they run out is given up, with no frame; each ffmpeg run is
+  bounded by what is left of them, none starts with less than a second left,
+  and a frame ffmpeg cannot take, takes too long over, or a signal stops is
+  left out. The request is then given what is left of the job's 80 s, 5 s kept
+  back, never more than its own 70 s and not sent at all with less than 15 s.
+  The job and the frames count on one monotonic clock (`StudioClock`, hrtime)
+  from the job's start, so a wall clock set back or forward changes no budget.
+  Frames that take their whole 5 s still leave the request its 70 s; anything
+  slower before it shortens the request rather than running the job past its
+  timeout.
 - **What the request carries.** After the data block, a line saying what the
   frames are — “The next 5 images are frames of one 24-second video, in the
   order they play.”, or “… animated GIF …” — then the frames in that order.
@@ -2109,10 +2128,12 @@ analysis and the texts see it move (`StudioAnalysisImageReader::media()`,
   failing, the master unreadable, no length known, the time up — the poster's
   feed-sized picture is sent as a photo is, with no `media` and no motion, and
   `studio.image_analysis.frames_unavailable` is logged as a warning.
-- **The thread.** A clip's thread request carries what the clip is in its
-  post (`media: {kind, seconds, sound}`) and, in its instructions, a line
-  describing how comments under a clip are (`OpenAiStudioThreadWriter::CLIP_NOTE`);
-  the analysis it is written from has the motion.
+- **The thread.** When the analysis it is written from says what moves, a
+  clip's thread request carries what the clip is in its post (`media: {kind,
+  seconds, sound}`) and, in its instructions, a line describing how comments
+  under a clip are (`OpenAiStudioThreadWriter::CLIP_NOTE`). An analysis of
+  the poster alone, or one written before clips were shown as frames, says
+  nothing of what moves, and its thread is told nothing of the clip.
 
 The sample library cannot tell which samples came from posts of videos, so a
 clip's title and comment slots are drawn as a photo's are.

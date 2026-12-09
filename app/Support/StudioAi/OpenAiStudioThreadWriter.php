@@ -16,8 +16,8 @@ use App\Enums\StudioDiscussionGenerationError;
  * only once an administrator has confirmed that everyone in the photos is a
  * verified adult; until then they say plainly that nothing about the person
  * shown is sexual, and the slots are neutral too (StudioThreadPlanner).
- * Under a video or GIF, either way, they say what its media says
- * (CLIP_NOTE). There is no list of words and no number of words in them:
+ * Under a video or GIF whose analysis says what moves, either way, they say
+ * what its media says (CLIP_NOTE). There is no list of words and no number of words in them:
  * a comment's length is its slot's. The model is never told of a Persona or
  * a time; who writes what, when, and how it is typed are the code's
  * (StudioThreadPlanner, StudioTypingHabits).
@@ -49,7 +49,7 @@ final class OpenAiStudioThreadWriter implements StudioThreadWriter
         - Nothing about force or lack of consent.
         TEXT;
 
-    /** What a clip's media says, and how people comment under a clip, for a clip's thread only. */
+    /** What a clip's media says, and how people comment under a clip: only beside an analysis that says what moves. */
     public const CLIP_NOTE = '- The post is a clip: its media says whether it is a video or a GIF, how long it plays and whether it has sound, and the analysis says what moves; some comments under a clip speak of what moves or how it plays.';
 
     public function __construct(private readonly StudioResponsesApi $api) {}

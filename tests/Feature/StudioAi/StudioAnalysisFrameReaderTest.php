@@ -1,15 +1,29 @@
 <?php
 
+use App\Enums\MediaStatus;
 use App\Enums\MediaTool;
 use App\Enums\MediaType;
+use App\Enums\MediaVisibility;
+use App\Enums\StudioImageAnalysisError;
 use App\Models\MediaAsset;
 use App\Services\Media\Exceptions\MediaStorageException;
+use App\Services\Media\Exceptions\MediaToolInterruptedException;
 use App\Services\Media\Exceptions\MediaToolUnavailableException;
+use App\Services\Media\MediaLocation;
+use App\Services\Media\MediaStorage;
+use App\Services\Media\MediaStoreRequest;
+use App\Services\Media\MediaToolResult;
+use App\Services\Media\MediaToolRunner;
+use App\Services\Media\NormalizedImage;
+use App\Services\Media\StoredMedia;
 use App\Support\StudioAi\StudioAnalysisFrameReader;
 use App\Support\StudioAi\StudioAnalysisImageReader;
+use App\Support\StudioAi\StudioClock;
+use App\Support\StudioAi\StudioImageAnalysisFailedException;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /**
  * What the post's request is shown of a video or animated GIF: four to six
@@ -28,6 +42,72 @@ afterEach(function () {
         exec('rm -rf '.escapeshellarg($this->dir));
     }
 });
+
+/** The media storage as it is, but for a stream that takes $seconds on $clock to start arriving. */
+function slowToReadStorage(MediaStorage $real, StudioClock $clock, float $seconds): MediaStorage
+{
+    return new class($real, $clock, $seconds) implements MediaStorage
+    {
+        public function __construct(private MediaStorage $real, private StudioClock $clock, private float $seconds) {}
+
+        public function readStream(MediaLocation $location)
+        {
+            $this->clock->advance($this->seconds);
+
+            return $this->real->readStream($location);
+        }
+
+        public function storeNormalized(NormalizedImage $image, MediaStoreRequest $request, ?string $originalFilename): StoredMedia
+        {
+            return $this->real->storeNormalized($image, $request, $originalFilename);
+        }
+
+        public function putContents(MediaLocation $location, string $contents, MediaVisibility $visibility): void
+        {
+            $this->real->putContents($location, $contents, $visibility);
+        }
+
+        public function putFile(MediaLocation $location, string $localPath, MediaVisibility $visibility): void
+        {
+            $this->real->putFile($location, $localPath, $visibility);
+        }
+
+        public function copyToFile(MediaLocation $location, string $localPath): void
+        {
+            $this->real->copyToFile($location, $localPath);
+        }
+
+        public function exists(MediaLocation $location): bool
+        {
+            return $this->real->exists($location);
+        }
+
+        public function size(MediaLocation $location): int
+        {
+            return $this->real->size($location);
+        }
+
+        public function delete(MediaLocation $location): void
+        {
+            $this->real->delete($location);
+        }
+
+        public function deleteIfExists(MediaLocation $location): void
+        {
+            $this->real->deleteIfExists($location);
+        }
+
+        public function allFiles(string $disk, string $directory): array
+        {
+            return $this->real->allFiles($disk, $directory);
+        }
+
+        public function lastModified(MediaLocation $location): int
+        {
+            return $this->real->lastModified($location);
+        }
+    };
+}
 
 /** A stored clip's asset: a 24-second video with sound unless told otherwise. */
 function storedClip(array $attributes = []): MediaAsset
@@ -72,14 +152,78 @@ it('leaves out a frame ffmpeg cannot take, and one larger than an image may be',
 });
 
 it('keeps within its budget: each run bounded by what is left of it, none started with less than a second', function () {
-    $this->freezeTime();
-    $runner = bindFrameTakingFfmpeg(millisecondsEach: 2000);
+    $clock = stopStudioClock();
+    $runner = bindFrameTakingFfmpeg(millisecondsEach: 2000, clock: $clock);
 
     $frames = app(StudioAnalysisFrameReader::class)->read(storedClip(['duration_ms' => 90_000]));
 
+    // Two seconds a frame: the third run has one second left, and is stopped at it.
     expect(StudioAnalysisFrameReader::BUDGET_SECONDS)->toBe(5)
         ->and(array_column($runner->calls, 'timeout'))->toBe([5, 3, 1])
-        ->and($frames)->toHaveCount(3);
+        ->and($frames)->toHaveCount(2)
+        ->and($clock->seconds())->toBe(5.0);
+});
+
+it('copies the master whole, a piece at a time, for the frame runs to read', function () {
+    $asset = storedClip();
+    $master = random_bytes(StudioAnalysisFrameReader::COPY_CHUNK_BYTES * 2 + 123);
+    Storage::disk('public')->put($asset->path, $master);
+    $copies = [];
+    bindRecordingMediaToolRunner([function (array $arguments) use (&$copies) {
+        $copies[] = file_get_contents(Str::after($arguments[array_search('-i', $arguments, true) + 1], 'file:'));
+        file_put_contents((string) end($arguments), jpegMarkerBytes());
+
+        return new MediaToolResult(0, '', '');
+    }]);
+
+    app(StudioAnalysisFrameReader::class)->read($asset);
+
+    expect($copies)->toHaveCount(1)
+        ->and($copies[0] === $master)->toBeTrue();
+});
+
+it('gives up a copy of the master still going when the budget runs out, running no ffmpeg', function () {
+    $clock = stopStudioClock();
+    $runner = bindFrameTakingFfmpeg();
+    $asset = storedClip();
+    // The master takes six seconds to start arriving, as a slow disk might.
+    app()->instance(MediaStorage::class, slowToReadStorage(app(MediaStorage::class), $clock, 6.0));
+
+    expect(app(StudioAnalysisFrameReader::class)->read($asset))->toBe([])
+        ->and($runner->calls)->toBe([]);
+});
+
+it('counts a frame the same as the one before it once: a clip of few frames a second gives one frame for two moments', function () {
+    $writes = fn (int $width): Closure => function (array $arguments) use ($width) {
+        file_put_contents((string) end($arguments), jpegMarkerBytes($width, 36));
+
+        return new MediaToolResult(0, '', '');
+    };
+    bindRecordingMediaToolRunner([$writes(64), $writes(64), $writes(65), $writes(65), $writes(66)]);
+
+    $frames = app(StudioAnalysisFrameReader::class)->read(storedClip());
+
+    expect(array_map(fn ($frame): ?int => $frame->width, $frames))->toBe([64, 65, 66]);
+});
+
+it('leaves out a frame whose run a signal stopped, and takes the rest', function () {
+    $runner = bindFrameTakingFfmpeg();
+    $calls = 0;
+    app()->instance(MediaToolRunner::class, new class($runner, $calls) implements MediaToolRunner
+    {
+        public function __construct(private RecordingMediaToolRunner $runner, private int $calls) {}
+
+        public function run(MediaTool $tool, array $arguments, int $timeoutSeconds): MediaToolResult
+        {
+            if (++$this->calls === 2) {
+                throw MediaToolInterruptedException::bySignal(MediaTool::Ffmpeg);
+            }
+
+            return $this->runner->run($tool, $arguments, $timeoutSeconds);
+        }
+    });
+
+    expect(app(StudioAnalysisFrameReader::class)->read(storedClip()))->toHaveCount(4);
 });
 
 it('removes every file it wrote, however the read ends', function (Closure $arrange) {
@@ -131,6 +275,17 @@ it('shows a photo as its one picture, and a video or GIF as its frames, saying w
     'a GIF' => [MediaType::Animation, ['kind' => 'gif', 'seconds' => 24, 'frames' => 5, 'sound' => false], 'The next 5 images are frames of one 24-second animated GIF, in the order they play.'],
 ]);
 
+it('takes no frames of a video or GIF processing has not made Ready, reading it as a photo is, which finds nothing to send', function (MediaStatus $status) {
+    $runner = bindFrameTakingFfmpeg();
+    // Its asset points at the original as it arrived; no poster is made yet.
+    $asset = storedClip(['status' => $status]);
+    $asset->variants()->delete();
+
+    expect(fn () => app(StudioAnalysisImageReader::class)->media($asset->id))
+        ->toThrow(fn (StudioImageAnalysisFailedException $exception) => expect($exception->error)->toBe(StudioImageAnalysisError::ImageUnavailable))
+        ->and($runner->calls)->toBe([]);
+})->with([MediaStatus::Processing, MediaStatus::Failed]);
+
 it('shows the poster, as a photo is shown, and logs a warning, when too few frames can be taken', function (Closure $arrange, int $taken, ?string $exception) {
     $logged = [];
     Log::listen(function (MessageLogged $event) use (&$logged): void {
@@ -151,6 +306,11 @@ it('shows the poster, as a photo is shown, and logs a warning, when too few fram
 })->with([
     'every frame failing' => [fn () => bindFrameTakingFfmpeg(failing: range(0, 7)), 0, null],
     'one frame taken' => [fn () => bindFrameTakingFfmpeg(failing: [0, 1, 2, 3]), 1, null],
+    'one frame, the same each time' => [fn () => bindRecordingMediaToolRunner(array_fill(0, 5, function (array $arguments) {
+        file_put_contents((string) end($arguments), jpegMarkerBytes(64, 36));
+
+        return new MediaToolResult(0, '', '');
+    })), 1, null],
     'ffmpeg missing' => [fn () => bindRecordingMediaToolRunner([fn () => throw MediaToolUnavailableException::cannotStart(MediaTool::Ffmpeg)]), 0, MediaToolUnavailableException::class],
     'the master gone' => [fn (MediaAsset $asset) => [bindFrameTakingFfmpeg(), Storage::disk('public')->delete($asset->path)], 0, MediaStorageException::class],
     'no length known' => [fn (MediaAsset $asset) => [bindFrameTakingFfmpeg(), $asset->forceFill(['duration_ms' => null])->save()], 0, null],

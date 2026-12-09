@@ -4,6 +4,7 @@ namespace App\Support\StudioAi;
 
 use App\Models\MediaAsset;
 use App\Services\Media\Exceptions\MediaStorageException;
+use App\Services\Media\Exceptions\MediaToolInterruptedException;
 use App\Services\Media\Exceptions\MediaToolTimedOutException;
 use App\Services\Media\Exceptions\MediaToolUnavailableException;
 use App\Services\Media\Exceptions\VideoUnreadableException;
@@ -31,11 +32,17 @@ use RuntimeException;
  * never stored as variants.
  *
  * It runs inside the post's job, whose request needs most of its time
- * (AnalyzeStudioPlanImageJob), so it has BUDGET_SECONDS in all, the copy
- * counted in: each ffmpeg run is bounded by what is left of them, and none
- * starts with less than a second left — a copy that took them all leaves no
- * frame, and the job gives its request what time is left. A frame ffmpeg
- * cannot take, or takes too long over, is left out; the frames taken are
+ * (AnalyzeStudioPlanImageJob), so it has BUDGET_SECONDS in all on the job's
+ * own clock (StudioClock), the copy counted in: the master is copied a
+ * COPY_CHUNK_BYTES piece at a time, and a copy still going when the budget
+ * runs out is given up, with no frame; each ffmpeg run is bounded by what is
+ * left, and none starts with less than a second. A frame ffmpeg cannot take,
+ * takes too long over, or is stopped by a signal is left out.
+ *
+ * An input seek gives the first frame at or after its moment, so a clip of
+ * few frames a second — a GIF's master keeps its rate — can give one frame
+ * for two moments: a frame the same, byte for byte, as the one before it is
+ * left out, and only different frames are counted. The frames taken are
  * returned, however few.
  */
 final class StudioAnalysisFrameReader
@@ -56,23 +63,27 @@ final class StudioAnalysisFrameReader
     /** How long the copy and every ffmpeg run may take in all. */
     public const int BUDGET_SECONDS = 5;
 
+    /** How much of the master is copied before the budget is looked at again. */
+    public const int COPY_CHUNK_BYTES = 1024 * 1024;
+
     /** A run its job's timeout killed left its files; cleared once past any job's time. */
     private const int STALE_AFTER_SECONDS = 600;
 
     public function __construct(
         private readonly MediaStorage $storage,
         private readonly VideoTranscoder $transcoder,
+        private readonly StudioClock $clock,
     ) {}
 
     /**
-     * The frames taken, in the order they play; as few as the budget and
-     * ffmpeg allowed, none included.
+     * The different frames taken, in the order they play; as few as the
+     * budget and ffmpeg allowed, none included.
      *
      * @return list<StudioAnalysisImage>
      *
-     * @throws MediaStorageException when the master cannot be copied
+     * @throws MediaStorageException when the master cannot be read
      * @throws MediaToolUnavailableException when ffmpeg is not on the host
-     * @throws RuntimeException when the work directory cannot be made
+     * @throws RuntimeException when the work directory or the copy cannot be written
      */
     public function read(MediaAsset $asset): array
     {
@@ -80,18 +91,21 @@ final class StudioAnalysisFrameReader
             return [];
         }
 
-        $deadline = now()->addSeconds(self::BUDGET_SECONDS);
+        $deadline = $this->clock->seconds() + self::BUDGET_SECONDS;
         $directory = self::workDirectory();
 
         try {
             $video = $directory.'/master.mp4';
-            $this->storage->copyToFile(new MediaLocation((string) $asset->disk, (string) $asset->path), $video);
+
+            if (! $this->copyMaster($asset, $video, $deadline)) {
+                return [];
+            }
 
             $frames = [];
 
             foreach (self::times($asset->duration_ms) as $index => $atMs) {
                 // A whole second at least for a run, and never past the budget.
-                $seconds = intdiv($deadline->getTimestampMs() - now()->getTimestampMs(), 1000);
+                $seconds = (int) floor($deadline - $this->clock->seconds());
 
                 if ($seconds < 1) {
                     break;
@@ -101,15 +115,17 @@ final class StudioAnalysisFrameReader
 
                 try {
                     $this->transcoder->frame($video, $atMs / 1000, $path, self::MAX_SIDE, min($seconds, self::frameTimeout()));
-                } catch (VideoUnreadableException|MediaToolTimedOutException) {
-                    // Past the end of a container that claimed more, or a
-                    // stalled seek: one frame short, and the rest still tell.
+                } catch (VideoUnreadableException|MediaToolTimedOutException|MediaToolInterruptedException) {
+                    // Past the end of a container that claimed more, a
+                    // stalled seek, a signal: one frame short, and the rest
+                    // still tell.
                     continue;
                 }
 
                 $frame = self::frameAt($path);
+                $previous = $frames === [] ? null : $frames[count($frames) - 1];
 
-                if ($frame !== null) {
+                if ($frame !== null && $frame->bytes !== $previous?->bytes) {
                     $frames[] = $frame;
                 }
             }
@@ -134,6 +150,50 @@ final class StudioAnalysisFrameReader
         $span = $durationMs * (1 - 2 * self::SKIPPED_EDGE);
 
         return array_map(fn (int $n): int => (int) round($from + $span * $n / ($count - 1)), range(0, $count - 1));
+    }
+
+    /**
+     * Copies the master to $target a piece at a time from the storage's own
+     * stream, looking at the budget before each piece: false, and the copy
+     * given up, once it has run out.
+     *
+     * @throws MediaStorageException when the master cannot be read
+     * @throws RuntimeException when the copy cannot be written
+     */
+    private function copyMaster(MediaAsset $asset, string $target, float $deadline): bool
+    {
+        $source = $this->storage->readStream(new MediaLocation((string) $asset->disk, (string) $asset->path));
+        $copy = @fopen($target, 'wb');
+
+        try {
+            if ($copy === false) {
+                throw new RuntimeException('The copy of the master could not be written.');
+            }
+
+            while (! feof($source)) {
+                if ($this->clock->seconds() >= $deadline) {
+                    return false;
+                }
+
+                $piece = fread($source, self::COPY_CHUNK_BYTES);
+
+                if ($piece === false) {
+                    throw MediaStorageException::couldNotReadStream((string) $asset->disk, (string) $asset->path);
+                }
+
+                if ($piece !== '' && fwrite($copy, $piece) !== strlen($piece)) {
+                    throw new RuntimeException('The copy of the master could not be written.');
+                }
+            }
+
+            return true;
+        } finally {
+            fclose($source);
+
+            if (is_resource($copy)) {
+                fclose($copy);
+            }
+        }
     }
 
     /** The frame ffmpeg wrote, while it is an image the request may send. */
