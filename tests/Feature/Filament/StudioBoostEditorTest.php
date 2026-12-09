@@ -224,3 +224,13 @@ it('never writes a member\'s post\'s thread unasked, whatever word the page kept
 
     expect(StudioPlanDiscussionGeneration::query()->exists())->toBeFalse();
 });
+
+it('keeps a date typed and not saved at its moment when the browser\'s zone arrives, nothing reading as changed that was not', function () {
+    $boost = studioBoostOf($this->post, ['publication_mode' => StudioPlanPublicationMode::AtDate, 'publish_at' => CarbonImmutable::parse('2026-12-01 10:00:00')]);
+
+    Livewire::test(EditStudioPlan::class, ['record' => $boost->id])
+        ->set('publishAt', '2026-12-01T10:30')
+        ->call('useZone', 'Europe/Kyiv')
+        ->assertSet('publishAt', '2026-12-01T12:30')
+        ->assertSet('saved.publishAt', '2026-12-01T12:00');
+});

@@ -220,7 +220,8 @@ final class StudioDiscussionValidationRules
 
         if ($floor !== null && $publishAt->lessThan($floor)) {
             throw ValidationException::withMessages([
-                'publishAt' => 'Choose a start no earlier than the post itself ('.$floor->format('d M Y, H:i').' UTC).',
+                // The post's date is shown over the editor's steps, in the administrator's time zone.
+                'publishAt' => 'Choose a start no earlier than the post was published.',
             ]);
         }
 

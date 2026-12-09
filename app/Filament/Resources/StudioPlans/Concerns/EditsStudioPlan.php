@@ -398,19 +398,33 @@ trait EditsStudioPlan
 
     /**
      * The time zone the browser says it is in: dates are shown and typed in
-     * it from now on — the draft's date drawn again in it while nothing is
-     * typed — and the parts of the page drawn by others are told.
+     * it from now on — whoever may manage plans only. The date in the field
+     * keeps its moment, saved or typed, written again in the new zone, and
+     * what it is compared with is the saved date in that zone too, so
+     * nothing reads as changed that was not, and nothing typed moves; the
+     * parts of the page drawn by others are told.
      */
     public function useZone(mixed $zone): void
     {
+        if (! StudioPlanResource::canAccess()) {
+            return;
+        }
+
+        // Read in the zone it was typed in, before another is taken.
+        $typed = $this->publicationMode === StudioPlanPublicationMode::AtDate->value ? self::parsedDate($this->publishAt) : null;
+
         if (! AdminTimeZone::remember($zone)) {
             return;
         }
 
-        if ($this->planId !== 0 && $this->unsavedValues() === 0 && ($plan = StudioPlan::query()->find($this->planId)) !== null) {
-            $data = StudioPlanData::of($plan);
-            $this->publishAt = self::dateInput($data->publicationMode === StudioPlanPublicationMode::AtDate ? $data->publishAt : null);
-            $this->saved = self::savedValuesOf($data);
+        if ($typed !== null) {
+            $this->publishAt = self::dateInput($typed);
+        }
+
+        $plan = $this->planId !== 0 ? StudioPlan::query()->find($this->planId) : null;
+
+        if ($plan !== null) {
+            $this->saved = self::savedValuesOf(StudioPlanData::of($plan));
         }
 
         $this->dispatch(AdminTimeZone::EVENT);
