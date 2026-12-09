@@ -42,7 +42,7 @@
                         empty="No language matches."
                         wire:model.live="postLanguage"
                     />
-                    <p class="rg-admin-hint">The post’s titles, description and comments are written in it. Its author, commenters and voters are personas who write it, others only when none is left.</p>
+                    <p class="rg-admin-hint">The post’s titles, description and comments are written in it. Its author, commenters and voters are personas whose own language it is, then those who write it besides, others only when none is left.</p>
                     @error('language')
                         <p class="rg-admin-error"><x-admin.ui.icon name="circle-alert" :size="12" />{{ $message }}</p>
                     @enderror

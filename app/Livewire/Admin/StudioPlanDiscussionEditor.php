@@ -1332,8 +1332,8 @@ final class StudioPlanDiscussionEditor extends Component
 
     /**
      * The Personas a new comment is offered to first: the active ones of the
-     * current tree, or any active one — one that writes the post's language
-     * first.
+     * current tree, or any active one — one whose own language the post's is
+     * first, then one that writes it besides (PersonasQuery::activeChoices()).
      *
      * @return list<int>
      */
@@ -1506,7 +1506,7 @@ final class StudioPlanDiscussionEditor extends Component
         $posted = ($dialog['postedId'] ?? null) !== null ? $thread?->comment((int) $dialog['postedId']) : null;
         $start = $plan !== null && $plan->isBoost() ? self::startOf($plan) : null;
         $hasReplies = $dialog['id'] !== null && collect($rows)->contains(fn (array $row): bool => $row['parentId'] === $dialog['id']);
-        // Active Personas for a new choice, those that write the post's language first; the one chosen is shown whatever its status now.
+        // Active Personas for a new choice, in the post language's tiers; the one chosen is shown whatever its status now.
         $offered = app(PersonasQuery::class)->activeChoices(mb_substr(trim($this->dialogSearch), 0, 100), self::DIALOG_PERSONAS, $plan?->language);
         $chosen = $this->dialogPersona !== null ? $people->get($this->dialogPersona) : null;
 

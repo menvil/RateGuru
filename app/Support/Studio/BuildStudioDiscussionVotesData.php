@@ -25,8 +25,9 @@ use Illuminate\Validation\ValidationException;
  * not its to make.
  *
  * Who votes: the Personas chosen by hand, or as many as asked for drawn from
- * the active ones — those that write the plan's language first, the others
- * only once all of those are drawn — on each comment, every one of them but
+ * the active ones in the tiers of the plan's language — those whose own
+ * language it is, then those that write it besides, then the others, each
+ * only once those before are all drawn — on each comment, every one of them but
  * the comment's own Persona, who votes on the others all the same. A new vote only for an active
  * Persona able to vote; one chosen earlier and restricted since keeps the vote
  * it has, and a deleted one keeps none.
@@ -40,8 +41,8 @@ use Illuminate\Validation\ValidationException;
  *
  * Which Persona casts which: drawn in an order fixed by the settings' seed,
  * one of its own for each comment, so the votes are shared among the voters
- * rather than cast by the same few on every comment — the plan language's
- * writers first in each. While the saved votes are preferred, a Persona keeps its saved vote on a
+ * rather than cast by the same few on every comment — tier by tier in each.
+ * While the saved votes are preferred, a Persona keeps its saved vote on a
  * comment as far as the counts allow, and its place among the comment's votes
  * in time; a vote that must change goes first to a Persona already voting on
  * that comment, so its row is changed rather than replaced — and keeps its
@@ -80,7 +81,7 @@ final class BuildStudioDiscussionVotesData
             ->orderBy('id')
             ->get();
         $errors = [];
-        $cohort = $this->personas->activeIdsWriting($plan->language);
+        $cohort = $this->personas->activeCohort($plan->language);
 
         [$voters, $keepers] = $this->voters($settings, $cohort, $saved->pluck('persona_user_id')->map(intval(...))->unique()->values()->all(), $errors);
         $targets = $settings->targets;
@@ -109,7 +110,7 @@ final class BuildStudioDiscussionVotesData
 
             // Its own Persona never votes on it, and votes on every other comment all the same. Each comment draws its voters
             // in an order of its own, so the votes are shared among all the voters rather than the same few on every comment,
-            // and the cohort's come first in it as they do in the draw of the voters.
+            // and the cohort's tiers come first in it as they do in the draw of the voters.
             $others = fn (array $ids): array => array_values(array_filter($ids, fn (int $id): bool => $id !== $node->persona_user_id));
             [$assigned, $short] = self::assign(
                 self::drawnCohortFirst($others($voters), $cohort, $settings->seed, 'voters:'.$node->id),
@@ -191,11 +192,11 @@ final class BuildStudioDiscussionVotesData
 
     /**
      * Who may take a new vote, in the order the seed draws them — active
-     * Personas able to vote, the cohort first, those voting already first
+     * Personas able to vote, the cohort's tiers first, those voting already first
      * while their votes are preferred — and who chosen by hand may only keep
      * the votes it has.
      *
-     * @param  list<int>  $cohort  the active Personas that write the post's language
+     * @param  list<list<int>>  $cohort  the post language's tiers: whose own language it is, then who write it besides
      * @param  list<int>  $saved  the Personas with a saved vote on a comment
      * @param  array<string, string>  $errors
      * @return array{0: list<int>, 1: list<int>}

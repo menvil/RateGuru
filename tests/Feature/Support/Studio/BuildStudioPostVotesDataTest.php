@@ -131,6 +131,30 @@ it('draws the voters from the Personas who write the post\'s language first, the
     expect($draw(3, 4))->toBe(array_slice((new ReflectionMethod(BuildStudioPostVotesData::class, 'drawn'))->invoke(null, $pool, 4, 'voters'), 0, 3));
 });
 
+it('draws the post language\'s own Personas before those who write it besides, and those before anyone else, each tier in the seed\'s order', function () {
+    [$language, $other] = array_values(array_diff(supportedLocales(), [config('locales.default')]));
+    $this->plan->forceFill(['language' => $language])->save();
+    $natives = collect(range(1, 2))->map(fn (): int => studioPersonaWithProfile(['languages' => [$language, $other]])->id)->all();
+    $besides = collect(range(1, 3))->map(fn (): int => studioPersonaWithProfile(['languages' => [$other, $language]])->id)->all();
+    $draw = fn (int $count, int $seed): array => buildPostVotes($this->plan, ['voterCount' => $count, 'up' => $count, 'seed' => $seed])->voters;
+    $drawn = new ReflectionMethod(BuildStudioPostVotesData::class, 'drawn');
+
+    foreach (range(1, 8) as $seed) {
+        expect($draw(2, $seed))->toEqualCanonicalizing($natives)
+            ->and(array_slice($draw(4, $seed), 0, 2))->toEqualCanonicalizing($natives)
+            ->and(array_diff(array_slice($draw(4, $seed), 2), $besides))->toBe([])
+            ->and(array_slice($draw(7, $seed), 2, 3))->toEqualCanonicalizing($besides)
+            ->and(array_diff(array_slice($draw(7, $seed), 5), $this->personas->pluck('id')->all()))->toBe([])
+            // Each tier in the order the seed draws it, the same for the same settings.
+            ->and($draw(7, $seed))->toBe([
+                ...$drawn->invoke(null, $natives, $seed, 'voters'),
+                ...$drawn->invoke(null, $besides, $seed, 'voters'),
+                ...array_slice($drawn->invoke(null, $this->personas->pluck('id')->all(), $seed, 'voters'), 0, 2),
+            ])
+            ->and($draw(7, $seed))->toBe($draw(7, $seed));
+    }
+});
+
 it('gives the votes among Personas chosen by hand to those who write the post\'s language first', function () {
     $language = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default'));
     $this->plan->forceFill(['language' => $language])->save();

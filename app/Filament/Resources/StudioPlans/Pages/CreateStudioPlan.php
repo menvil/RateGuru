@@ -26,8 +26,9 @@ use Livewire\Attributes\On;
  * CreateStudioPlanAction, and its editor opens.
  *
  * The page starts with an active Persona drawn at random as the author
- * (`startAuthorId`) — one that writes the project's default language, the
- * post's until another is chosen, or any active one when none does — to
+ * (`startAuthorId`) — one whose own language is the project's default, the
+ * post's until another is chosen; one that writes it besides only when
+ * none is, and any active one when nobody writes it — to
  * change or clear; it is where the page starts from, not a change, and
  * Discard comes back to it.
  *
@@ -51,7 +52,7 @@ final class CreateStudioPlan extends Page
      */
     public const RESUME = 'rg-admin-studio-resume';
 
-    /** The author the page started with, drawn at random among the default language's writers: what it comes back to and what a photo's Draft is made with. */
+    /** The author the page started with, drawn at random among the default language's own Personas first: what it comes back to and what a photo's Draft is made with. */
     #[Locked]
     public ?int $startAuthorId = null;
 

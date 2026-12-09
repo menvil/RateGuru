@@ -175,6 +175,30 @@ it('gives each comment\'s votes to the voters who write the post\'s language fir
     expect(array_values(array_unique(array_column(builtCommentVotes(buildCommentVotes($this->plan, [$this->other->id => [2, 0]], $chosen)), 'persona'))))->toEqualCanonicalizing($writers);
 });
 
+it('draws the post language\'s own Personas before those who write it besides, for the voters and for each comment, each tier in the seed\'s order', function () {
+    [$language, $other] = array_values(array_diff(supportedLocales(), [config('locales.default')]));
+    $this->plan->forceFill(['language' => $language])->save();
+    $natives = collect(range(1, 2))->map(fn (): int => studioPersonaWithProfile(['languages' => [$language, $other]])->id)->all();
+    $besides = collect(range(1, 2))->map(fn (): int => studioPersonaWithProfile(['languages' => [$other, $language]])->id)->all();
+    $comments = [$this->comment->id, $this->reply->id, $this->other->id];
+    $drawn = new ReflectionMethod(BuildStudioDiscussionVotesData::class, 'drawn');
+
+    foreach (range(1, 6) as $seed) {
+        $voters = buildCommentVotes($this->plan, [$this->other->id => [1, 0]], ['voterCount' => 5, 'seed' => $seed])->voters;
+        // Every voter drawn: each comment's two votes by its own Personas, a third by one who writes it besides.
+        $two = builtCommentVotes(buildCommentVotes($this->plan, array_fill_keys($comments, [2, 0]), ['voterCount' => 9, 'seed' => $seed]));
+        $three = builtCommentVotes(buildCommentVotes($this->plan, array_fill_keys($comments, [2, 1]), ['voterCount' => 9, 'seed' => $seed]));
+
+        expect($voters)->toBe([
+            ...$drawn->invoke(null, $natives, $seed, 'voters'),
+            ...$drawn->invoke(null, $besides, $seed, 'voters'),
+            ...array_slice($drawn->invoke(null, [$this->anna->id, $this->boris->id, $this->carl->id, $this->dana->id, $this->eli->id], $seed, 'voters'), 0, 1),
+        ])
+            ->and(array_values(array_unique(array_column($two, 'persona'))))->toEqualCanonicalizing($natives)
+            ->and(collect($three)->groupBy('node')->map(fn ($on) => array_values(array_diff($on->pluck('persona')->all(), $natives)))->every(fn (array $rest): bool => count($rest) === 1 && in_array($rest[0], $besides, true)))->toBeTrue();
+    }
+});
+
 it('shares a total among the comments by priority, the remainders by the largest fractions and then in the tree\'s order', function (array $priorities, int $total, array $shares) {
     expect(BuildStudioDiscussionVotesData::distribute($priorities, $total))->toBe($shares);
 })->with([

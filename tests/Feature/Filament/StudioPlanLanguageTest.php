@@ -147,6 +147,33 @@ it('draws a new author who writes the language from those with no vote saved on 
         ->toContain(Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->set('postLanguage', $post)->get('authorUserId'));
 });
 
+it('draws a new author whose own language it is before one who writes it besides — even one with a vote on the post — and only then the others', function () {
+    [$post, $other] = array_values(array_diff(supportedLocales(), [config('locales.default')]));
+    $plan = StudioPlan::factory()->authoredBy(studioPersonaWithProfile(['languages' => [config('locales.default')]]))->create();
+    $nativeVoter = studioPersonaWithProfile(['languages' => [$post, $other]]);
+    StudioPlanVote::factory()->create(['studio_plan_id' => $plan->id, 'persona_user_id' => $nativeVoter->id]);
+    $besides = collect(range(1, 4))->map(fn () => studioPersonaWithProfile(['languages' => [$other, $post]])->id)->all();
+    $drawn = fn (): int => (int) Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->set('postLanguage', $post)->get('authorUserId');
+
+    // The only one whose own language it is votes on the post: drawn all the same, before anyone who writes it besides.
+    foreach (range(1, 4) as $ignored) {
+        expect($drawn())->toBe($nativeVoter->id);
+    }
+
+    // One of its own with no vote: drawn before the one who has one.
+    $nativeFree = studioPersonaWithProfile(['languages' => [$post]]);
+
+    foreach (range(1, 4) as $ignored) {
+        expect($drawn())->toBe($nativeFree->id);
+    }
+
+    // None of its own left: one who writes it besides.
+    $nativeFree->forceFill(['status' => UserStatus::Limited])->save();
+    $nativeVoter->forceFill(['status' => UserStatus::Limited])->save();
+
+    expect($besides)->toContain($drawn());
+});
+
 it('refuses a language the site is not installed with, by its field, on the Post step', function () {
     $plan = StudioPlan::factory()->create(['language' => 'ru']);
 

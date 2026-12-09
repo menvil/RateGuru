@@ -1112,7 +1112,8 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     the photo never blinks out; a link is imported (“Importing
     photo…”) once it is a whole address and typing has paused, never twice running. On a new publication the
     first photo makes its Draft, with the author the page started with — an active Persona drawn at random among
-    those who write the post's language, to change, clear or Pick at random again — and the top bar's Create draft
+    those whose own language is the post's, then those who write it besides, to change, clear or Pick at random
+    again — and the top bar's Create draft
     becomes Save draft, which then opens the
     publication's editor on the same step. Once there is a photo, the
     sources give way to it: the photo, its file name, dimensions, size and type, a Saved or Replaced badge, Replace
@@ -1209,7 +1210,8 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     you pick another.” Horny leans a tree to horny comments and proposals: Content Studio’s own photos are always of
     verified adults, with no setting to say so. On a member’s post left unchecked in Generate tree’s question no comment
     is horny, a proposal or about her body, whatever the mood, so a Horny tree is drawn as a mixed one — and Personas, never chosen here: “Picked
-    when the tree is generated: n active, those who write the post’s language first.”, then the ones picked for the
+    when the tree is generated: n active, those whose own language is the post’s first, then those who write it
+    besides.”, then the ones picked for the
     current tree as chips, “Picked for the current tree, by the post’s language. Generate again to reshuffle.” Then a strip of its own, “Generate from the settings above”, with what they ask for (“15 comments · random mood · a
     persona each”, or “No discussion · the post publishes without automated comments”), a hint — why generation waits, “The tree has comments. You’ll be asked before it’s replaced.”, or “One
     request to OpenAI — a paid call.” — and Generate tree, or Regenerate tree once there is one. It waits while the

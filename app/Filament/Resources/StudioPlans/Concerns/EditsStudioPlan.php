@@ -899,8 +899,9 @@ trait EditsStudioPlan
     }
 
     /**
-     * Pick at random: an active Persona that writes the post's language as
-     * the author — any other active one only once none that does is left —
+     * Pick at random: an active Persona whose own language the post's is as
+     * the author, one that writes it besides only once none of those is left,
+     * and any other active one only once nobody writes it (randomActiveId()) —
      * never the one chosen now.
      */
     public function pickRandomAuthor(): void
@@ -924,10 +925,11 @@ trait EditsStudioPlan
      * page says who, so the post is its language's own from its author on.
      * The plan's saved author comes back when it writes the language, so
      * going back to the language changes nothing; otherwise an active
-     * Persona that writes it is drawn at random, one with no vote saved on
-     * the post first, so the votes already prepared need not be made again
-     * for an author among them. With nobody writing it the author stays. A
-     * boost has no author here: its post has its own.
+     * Persona whose own language it is is drawn at random, one that writes
+     * it besides only once none of those is left — within each, one with no
+     * vote saved on the post first, so the votes already prepared need not
+     * be made again for an author among them. With nobody writing it the
+     * author stays. A boost has no author here: its post has its own.
      */
     public function updatedPostLanguage(): void
     {
@@ -939,10 +941,9 @@ trait EditsStudioPlan
         }
 
         $saved = $this->saved['authorUserId'] ?? '';
-        $current = [(int) $this->authorUserId];
         $id = is_numeric($saved) && $personas->writes((int) $saved, $language)
             ? (int) $saved
-            : $personas->randomActiveId($language, [...$current, ...$this->postVoters()]) ?? $personas->randomActiveId($language, $current);
+            : $personas->randomActiveId($language, [(int) $this->authorUserId], $this->postVoters());
         $author = $id !== null ? $personas->choosable($id) : null;
 
         if ($author === null) {
@@ -1894,9 +1895,10 @@ trait EditsStudioPlan
 
     /**
      * The Personas offered as the author: those matching the search, at most
-     * a handful, never the one already chosen — those that write the post's
-     * language first, each with the languages it writes, so the post's own
-     * cohort is offered before anyone else, who may still be chosen.
+     * a handful, never the one already chosen — in the post language's tiers
+     * (PersonasQuery::choices()): those whose own language it is, then those
+     * that write it besides, each with the languages it writes, so the post's
+     * own people are offered before anyone else, who may still be chosen.
      *
      * @return list<array<string, mixed>>
      */
