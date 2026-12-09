@@ -20,11 +20,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * emoji and which ones, how it capitalises, how many typos it leaves, how
  * forward it is and how often it turns up.
  *
- * The short description, character, speech style, topics and what it never
- * writes about are still here, and still read by the generators that write
- * in a Persona's voice (StudioDiscussionPersona, StudioPostTextAuthor), but
- * nothing edits, imports or lists them any more: they go once generation
- * stops reading them.
+ * A Persona has no written character: the generation picks Personas by
+ * language and types their comments in these habits
+ * (StudioDiscussionPersona, StudioTypingHabits).
  *
  * Internal and nothing else: the account's public face — its name, username,
  * bio and avatar — stays in `users` like anyone's, and none of this is ever
@@ -44,7 +42,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property PersonaActivity $activity
  */
 #[Fillable(['languages', 'emoji_frequency', 'favourite_emoji', 'casing', 'typos', 'temperament', 'activity'])]
-#[Hidden(['languages', 'emoji_frequency', 'favourite_emoji', 'casing', 'typos', 'temperament', 'activity', 'short_description', 'character', 'speech_style', 'topics', 'never_writes_about', 'created_by_user_id'])]
+#[Hidden(['languages', 'emoji_frequency', 'favourite_emoji', 'casing', 'typos', 'temperament', 'activity', 'created_by_user_id'])]
 class PersonaProfile extends Model
 {
     /** @use HasFactory<PersonaProfileFactory> */

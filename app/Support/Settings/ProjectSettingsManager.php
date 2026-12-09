@@ -78,6 +78,9 @@ class ProjectSettingsManager
         'guest_votes' => GuestVoteSettings::DEFAULTS,
         // The sites a link may not be imported from (BlockedImportDomains): none until an administrator names one.
         'blocked_import_domains' => [],
+        // What the site is, at the head of Content Studio's generation instructions (StudioProjectProfile): none until
+        // an administrator writes it, a neutral line standing in.
+        'content_studio_profile' => null,
     ];
 
     private ?ResolvedProjectSettings $resolved = null;

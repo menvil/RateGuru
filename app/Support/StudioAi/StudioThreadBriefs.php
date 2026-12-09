@@ -1,0 +1,89 @@
+<?php
+
+namespace App\Support\StudioAi;
+
+use App\Enums\StudioSampleKind;
+use App\Models\StudioSample;
+use App\Queries\Studio\StudioSamplesQuery;
+use App\Queries\Studio\StudioSiteMemoryQuery;
+
+/**
+ * Makes the brief of a thread's request (StudioThreadBrief) from what the
+ * generation asks (StudioDiscussionPrompt): for a whole thread no comment is
+ * there yet, since it takes the place of the plan's; for one comment written
+ * again, every other comment of the plan's discussion is, and the text it
+ * replaces is told as already used. Real comments of the library in the
+ * post's language — of any language when it has too few — and what the site
+ * already says, the plan itself left out.
+ */
+final class StudioThreadBriefs
+{
+    /** How many real comments of the library a request shows. */
+    public const REAL_COMMENTS = 15;
+
+    public function __construct(
+        private readonly StudioSamplesQuery $samples,
+        private readonly StudioSiteMemoryQuery $memory,
+    ) {}
+
+    public function for(StudioDiscussionPrompt $prompt, int $planId): StudioThreadBrief
+    {
+        $context = $prompt->context;
+        $labels = $context->labels();
+        $existing = [];
+        $replaced = [];
+
+        if ($prompt->mode->isTargeted()) {
+            // A reply to the comment written again answers the slot it is written on.
+            foreach ($prompt->scope as $id) {
+                $labels[$id] = $prompt->slots[0]->key ?? $labels[$id];
+            }
+
+            foreach ($context->nodes as $node) {
+                if (in_array($node->id, $prompt->scope, true)) {
+                    $replaced[] = $node->body;
+
+                    continue;
+                }
+
+                $existing[] = [
+                    'comment' => $labels[$node->id],
+                    ...($node->parent_id !== null && isset($labels[$node->parent_id]) ? ['reply_to' => $labels[$node->parent_id]] : []),
+                    'seconds_after_post' => $node->offset_seconds,
+                    'text' => $node->body,
+                ];
+            }
+        }
+
+        return new StudioThreadBrief(
+            profile: StudioProjectProfile::current(),
+            title: $context->title,
+            description: $context->description,
+            language: $context->language,
+            analysis: $context->image->toArray(),
+            existing: $existing,
+            slots: array_values(array_filter($prompt->slots, fn (StudioThreadSlot $slot): bool => ! $slot->emojiOnly)),
+            realComments: $this->realComments($context->language),
+            memory: $this->memory->recall($planId),
+            turnedDown: $replaced,
+        );
+    }
+
+    /** @return list<string> */
+    private function realComments(string $language): array
+    {
+        $samples = $this->samples->pick(StudioSampleKind::Comment, $language, [], self::REAL_COMMENTS);
+
+        if (count($samples) < self::REAL_COMMENTS) {
+            $taken = array_map(fn (StudioSample $sample): int => $sample->id, $samples);
+
+            foreach ($this->samples->pick(StudioSampleKind::Comment, null, [], self::REAL_COMMENTS) as $sample) {
+                if (count($samples) < self::REAL_COMMENTS && ! in_array($sample->id, $taken, true)) {
+                    $samples[] = $sample;
+                }
+            }
+        }
+
+        return array_map(fn (StudioSample $sample): string => $sample->text, $samples);
+    }
+}

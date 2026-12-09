@@ -10,33 +10,39 @@ use App\Models\StudioPlan;
 use App\Models\StudioPlanImageAnalysis;
 use App\Support\StudioAi\StudioDiscussionContext;
 use App\Support\StudioAi\StudioDiscussionGenerationFailedException;
-use App\Support\StudioAi\StudioDiscussionGenerator;
 use App\Support\StudioAi\StudioDiscussionPrompt;
+use App\Support\StudioAi\StudioThreadBriefs;
+use App\Support\StudioAi\StudioThreadComposer;
+use App\Support\StudioAi\StudioThreadWriter;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Throwable;
 
 /**
- * Writes one discussion generation: one request to OpenAI, at most, through
- * StudioDiscussionGenerator.
+ * Writes one thread generation's comments through StudioThreadComposer: one
+ * request to OpenAI for the words of every slot, and — only for the slots
+ * the code's checks turned down, and only while this job has time left for
+ * it — one more.
  *
  * It carries only the generation's id and attempt id — no Persona, no
- * analysis, no discussion and no key — and its timings nest as photo
- * analysis's do: the provider's 70 s inside this job's 80 s, inside the Redis
- * queue's 90 s retry_after. Exactly once, at most: the job claims its
- * generation before anything else (StartStudioDiscussionGenerationAction),
- * and only a queued generation with that attempt id can be claimed, so a job
- * delivered twice sends nothing. It is never retried: a retry may be a second
- * paid call, and a worker that died after sending leaves the generation to be
+ * analysis, no discussion and no key — and its timings nest as the post's
+ * request does: the provider's 70 s inside this job's 80 s, inside the Redis
+ * queue's 90 s retry_after; the second request is given only what is left
+ * of the job's time. Exactly once, at most: the job claims its generation
+ * before anything else (StartStudioDiscussionGenerationAction), and only a
+ * queued generation with that attempt id can be claimed, so a job delivered
+ * twice sends nothing. It is never retried: a retry may be a second paid
+ * call, and a worker that died after sending leaves the generation to be
  * asked for again only by an administrator.
  *
  * Once claimed it reads the plan as it is now and sends nothing unless the
  * plan is still a Draft whose post, photo, analysis, discussion and Personas
  * are the ones the generation was asked for (its hashes), and writing
- * discussions is still configured; then it sends the stored analysis — never
- * the photo. No transaction is open while it waits for the provider. What
- * comes back is kept through CompleteStudioDiscussionGenerationAction, which
- * checks the plan again; a failure ends the generation with its reason
+ * threads is still configured; then it sends the slots the generation keeps
+ * with the stored analysis — never the photo. No transaction is open while
+ * it waits for the provider. What comes back is kept through
+ * CompleteStudioDiscussionGenerationAction, which checks the plan again; a
+ * failure ends the generation with its reason
  * (FailStudioDiscussionGenerationAction).
  */
 final class GenerateStudioDiscussionJob implements ShouldQueue
@@ -49,6 +55,12 @@ final class GenerateStudioDiscussionJob implements ShouldQueue
 
     public bool $failOnTimeout = true;
 
+    /** Seconds of the job's own time kept back for keeping what comes back. */
+    public const MARGIN_SECONDS = 5;
+
+    /** The least time the first request is sent with: less, and it is not paid for at all. */
+    public const LEAST_SECONDS_FOR_THE_REQUEST = 15;
+
     public function __construct(
         public readonly int $generationId,
         public readonly string $attemptId,
@@ -56,10 +68,13 @@ final class GenerateStudioDiscussionJob implements ShouldQueue
 
     public function handle(
         StartStudioDiscussionGenerationAction $start,
-        StudioDiscussionGenerator $generator,
+        StudioThreadWriter $writer,
+        StudioThreadBriefs $briefs,
+        StudioThreadComposer $composer,
         CompleteStudioDiscussionGenerationAction $complete,
         FailStudioDiscussionGenerationAction $fail,
     ): void {
+        $started = hrtime(true);
         $generation = $start->handle($this->generationId, $this->attemptId);
 
         if ($generation === null) {
@@ -82,7 +97,7 @@ final class GenerateStudioDiscussionJob implements ShouldQueue
             ! $plan->isDraft() => StudioDiscussionGenerationError::PlanClosed,
             ! $context instanceof StudioDiscussionContext, $prompt === null,
             ! $generation->isFor($context->imageAssetId, $context->analysisHash, $context->discussionHash, $context->personasHash) => StudioDiscussionGenerationError::StaleContext,
-            ! $generator->isConfigured() => StudioDiscussionGenerationError::NotConfigured,
+            ! $writer->isConfigured() => StudioDiscussionGenerationError::NotConfigured,
             default => null,
         };
 
@@ -92,8 +107,18 @@ final class GenerateStudioDiscussionJob implements ShouldQueue
             return;
         }
 
+        $brief = $briefs->for($prompt, (int) $plan->id);
+        // What is left of this job's own time once the brief is made, a few seconds kept back for keeping the result.
+        $secondsLeft = $this->timeout - self::MARGIN_SECONDS - (hrtime(true) - $started) / 1e9;
+
+        if ($secondsLeft < self::LEAST_SECONDS_FOR_THE_REQUEST) {
+            $fail->handle($this->generationId, $this->attemptId, StudioDiscussionGenerationError::UnexpectedFailure);
+
+            return;
+        }
+
         try {
-            $result = $generator->generate($prompt);
+            $result = $composer->compose($prompt, $brief, $secondsLeft);
         } catch (StudioDiscussionGenerationFailedException $exception) {
             $fail->handle($this->generationId, $this->attemptId, $exception->error, $exception->call);
 

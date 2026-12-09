@@ -172,6 +172,23 @@ class ResolvedProjectSettings
     }
 
     /**
+     * The site in English as it is told to Content Studio's generation —
+     * its name, untranslated — and what an administrator wrote of it for
+     * the generation (StudioProjectProfile); none until written.
+     */
+    public function englishSiteName(): string
+    {
+        return (string) $this->data['site_name'];
+    }
+
+    public function contentStudioProfile(): ?string
+    {
+        $profile = $this->data['content_studio_profile'] ?? null;
+
+        return is_string($profile) && trim($profile) !== '' ? trim($profile) : null;
+    }
+
+    /**
      * Whether the admin has left sign-in with this provider on. Every
      * provider is on until it is explicitly switched off. Whether it can
      * actually be used also depends on its keys — see

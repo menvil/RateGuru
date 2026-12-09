@@ -13,8 +13,8 @@ use App\Models\MediaAsset;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanImageAnalysis;
 use App\Models\User;
-use App\Support\StudioAi\StudioImageAnalyzer;
 use App\Support\StudioAi\StudioImageDescription;
+use App\Support\StudioAi\StudioPostWriter;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
@@ -109,7 +109,7 @@ final class StudioPlanImageAnalysisCard extends Component
     {
         $plan = $this->planId !== 0 ? StudioPlan::query()->with('imageAnalysis')->find($this->planId) : null;
         $now = CarbonImmutable::now();
-        $configured = app(StudioImageAnalyzer::class)->isConfigured();
+        $configured = app(StudioPostWriter::class)->isConfigured();
 
         $state = match (true) {
             $this->planId === 0 => 'no_image',
@@ -206,7 +206,8 @@ final class StudioPlanImageAnalysisCard extends Component
     }
 
     /**
-     * The description as the card lists it, field by field.
+     * The description as the card lists it, field by field — and, written
+     * with the post's options, what a visitor notices first.
      *
      * @return list<array{label: string, text?: string, items?: list<string>}>
      */
@@ -221,6 +222,11 @@ final class StudioPlanImageAnalysisCard extends Component
             ['label' => 'Notable details', 'items' => $description->notableDetails],
             ['label' => 'Visible text', 'items' => $description->visibleText],
             ['label' => 'Uncertainties', 'items' => $description->uncertainties],
+            // What a visitor notices: the thread's slots are hooked on these.
+            ...($description->viewerNotes !== null ? [
+                ['label' => 'Noticed about her', 'items' => $description->aboutHer()],
+                ['label' => 'Around her', 'items' => $description->inScene()],
+            ] : []),
         ];
     }
 

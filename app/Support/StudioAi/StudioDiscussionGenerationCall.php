@@ -20,8 +20,27 @@ final readonly class StudioDiscussionGenerationCall
     ) {}
 
     /**
-     * The call as a log line may carry it: never a comment, a character, the
-     * instructions or the key.
+     * Two requests of one generation as one: the first's model and request
+     * id, the time and the tokens of both, the last one's HTTP status.
+     */
+    public function and(self $next): self
+    {
+        $sum = fn (?int $a, ?int $b): ?int => $a === null && $b === null ? null : (int) $a + (int) $b;
+
+        return new self(
+            $this->model,
+            $this->latencyMs + $next->latencyMs,
+            $this->requestId ?? $next->requestId,
+            $next->httpStatus ?? $this->httpStatus,
+            $sum($this->inputTokens, $next->inputTokens),
+            $sum($this->outputTokens, $next->outputTokens),
+            $sum($this->totalTokens, $next->totalTokens),
+        );
+    }
+
+    /**
+     * The call as a log line may carry it: never a comment, the instructions or
+     * the key.
      *
      * @return array{model: string, latency_ms: int, provider_request_id: string|null, http_status: int|null, input_tokens: int|null, output_tokens: int|null, total_tokens: int|null}
      */

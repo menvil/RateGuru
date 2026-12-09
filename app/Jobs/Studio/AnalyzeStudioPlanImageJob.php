@@ -9,20 +9,23 @@ use App\Enums\StudioImageAnalysisError;
 use App\Models\StudioPlan;
 use App\Support\StudioAi\StudioAnalysisImageReader;
 use App\Support\StudioAi\StudioImageAnalysisFailedException;
-use App\Support\StudioAi\StudioImageAnalyzer;
+use App\Support\StudioAi\StudioPostBriefs;
+use App\Support\StudioAi\StudioPostWriter;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Throwable;
 
 /**
- * Analyses one attempt's photo: one request to OpenAI, at most, through
- * StudioImageAnalyzer.
+ * Writes one attempt's post from its photo: one request to OpenAI, at most,
+ * through StudioPostWriter — the analysis of the photo and the post's title
+ * and description options, on the slots StudioPostBriefs makes from the
+ * sample library, in the plan's language.
  *
  * It carries only the analysis row's id and the attempt id — no model, no
  * image and no key. The timings nest, as Translation AI's jobs' do:
  *
- *   provider request timeout   45 s
- *   this job's timeout         75 s   its own, ahead of the worker's
+ *   provider request timeout   70 s
+ *   this job's timeout         80 s   its own, ahead of the worker's
  *   Redis queue retry_after    90 s
  *   queue worker timeout      120 s
  *
@@ -35,10 +38,13 @@ use Throwable;
  *
  * Once claimed it checks, on the plan as it is now, that the plan is still a
  * Draft whose photo is the one the attempt is for, and that analysis is still
- * configured; then it reads the photo and sends it. No transaction is open
- * while it waits for the provider. What comes back is kept through
- * CompleteStudioImageAnalysisAction, which checks the plan again; a failure
- * ends the attempt with its reason (FailStudioImageAnalysisAction).
+ * configured; then it reads the photo, makes the brief and sends them, the
+ * request given no longer than the job has left — the configured 70 s at
+ * most — and not sent at all with less than LEAST_SECONDS_FOR_THE_REQUEST. No
+ * transaction is open while it waits for the provider. What comes back is
+ * kept through CompleteStudioImageAnalysisAction, which checks the plan
+ * again; a failure ends the attempt with its reason
+ * (FailStudioImageAnalysisAction).
  */
 final class AnalyzeStudioPlanImageJob implements ShouldQueue
 {
@@ -46,9 +52,15 @@ final class AnalyzeStudioPlanImageJob implements ShouldQueue
 
     public int $tries = 1;
 
-    public int $timeout = 75;
+    public int $timeout = 80;
 
     public bool $failOnTimeout = true;
+
+    /** Seconds of the job's own time kept back for keeping what comes back. */
+    public const MARGIN_SECONDS = 5;
+
+    /** The least time the request is sent with: less, and it is not paid for at all. */
+    public const LEAST_SECONDS_FOR_THE_REQUEST = 15;
 
     public function __construct(
         public readonly int $analysisId,
@@ -58,10 +70,12 @@ final class AnalyzeStudioPlanImageJob implements ShouldQueue
     public function handle(
         StartStudioImageAnalysisAction $start,
         StudioAnalysisImageReader $reader,
-        StudioImageAnalyzer $analyzer,
+        StudioPostBriefs $briefs,
+        StudioPostWriter $writer,
         CompleteStudioImageAnalysisAction $complete,
         FailStudioImageAnalysisAction $fail,
     ): void {
+        $started = hrtime(true);
         $analysis = $start->handle($this->analysisId, $this->attemptId);
 
         if ($analysis === null) {
@@ -78,7 +92,7 @@ final class AnalyzeStudioPlanImageJob implements ShouldQueue
         $refusal = match (true) {
             ! $plan->isDraft() => StudioImageAnalysisError::PlanClosed,
             ! $analysis->isFor($plan->image_asset_id) => StudioImageAnalysisError::StaleImage,
-            ! $analyzer->isConfigured() => StudioImageAnalysisError::NotConfigured,
+            ! $writer->isConfigured() => StudioImageAnalysisError::NotConfigured,
             default => null,
         };
 
@@ -89,14 +103,24 @@ final class AnalyzeStudioPlanImageJob implements ShouldQueue
         }
 
         try {
-            $result = $analyzer->analyze($reader->read($analysis->source_image_asset_id));
+            $brief = $briefs->for($plan, $reader->read($analysis->source_image_asset_id));
+            // What is left of this job's own time once the photo is read and the brief made.
+            $secondsLeft = $this->timeout - self::MARGIN_SECONDS - (hrtime(true) - $started) / 1e9;
+
+            if ($secondsLeft < self::LEAST_SECONDS_FOR_THE_REQUEST) {
+                $fail->handle($this->analysisId, $this->attemptId, StudioImageAnalysisError::UnexpectedFailure);
+
+                return;
+            }
+
+            $draft = $writer->write($brief, $secondsLeft);
         } catch (StudioImageAnalysisFailedException $exception) {
             $fail->handle($this->analysisId, $this->attemptId, $exception->error, $exception->call);
 
             return;
         }
 
-        $complete->handle($this->analysisId, $this->attemptId, $result);
+        $complete->handle($this->analysisId, $this->attemptId, $draft);
     }
 
     /**
