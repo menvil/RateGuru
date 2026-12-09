@@ -1,0 +1,131 @@
+app/Livewire/Admin/StudioPlanMediaRating.php
+  s_7f3b20ddfe5511::t_ba8b13353c531c 1-52
+app/Data/Studio/StudioDiscussionGenerationData.php
+  s_7f3b20ddfe5511::t_35c3be3fd105af 25-28,40
+docs/architecture/studio-plans.md
+  s_7f3b20ddfe5511::t_ab910f72985f2d 2796-2804
+  s_7f3b20ddfe5511::t_41390e3b114da1 476-479
+  s_7f3b20ddfe5511::t_867cd2ddb4b0c7 2729-2734
+  s_7f3b20ddfe5511::t_957a9acd154bc1 1455-1456,2728,2735-2739,2744-2755,2767-2783,2787
+app/Filament/Resources/StudioPlans/Concerns/EditsStudioPlan.php
+  s_7f3b20ddfe5511::t_175f8f57979209 2251-2254,2256
+  s_7f3b20ddfe5511::t_9ce1d31bceb36e 330-335
+  s_7f3b20ddfe5511::t_8c9d849ce0472a 803-809
+  s_7f3b20ddfe5511::t_43ba71573de232 1199,1216,1240
+  s_7f3b20ddfe5511::t_fdaad9cbc2d046 1916-1921,1926
+  s_7f3b20ddfe5511::t_cd99a686e26d4f 1228-1229
+  s_7f3b20ddfe5511::t_32c817bbcbddef 15
+  s_7f3b20ddfe5511::t_8cf985a0c7fe7f 1110-1126
+  s_7f3b20ddfe5511::t_a04edce4e05cd8 1067-1070
+  s_7f3b20ddfe5511::t_2fca83d172f5cd 1246-1248,1251
+  s_7f3b20ddfe5511::t_752c604cf2353e 75,79
+  s_7f3b20ddfe5511::t_a2734ee293b8fc 363-368
+  s_7f3b20ddfe5511::t_56b7ffc88a28ec 1171-1195,1204-1212,1214,1227,1230-1235,1239,1241
+  s_7f3b20ddfe5511::t_b604a32defe7df 160-168
+  s_7f3b20ddfe5511::t_252c3474a21e62 869-870,872-874,889-891
+  s_7f3b20ddfe5511::t_315c9511e182f4 976-981,983,986,990-1011,1013-1014,1016-1021,1024-1052
+  s_7f3b20ddfe5511::t_55b2a814679e22 1646,1649-1650
+app/Enums/StudioDiscussionGenerationError.php
+  s_7f3b20ddfe5511::t_0fb9703a5fb138 24
+  s_7f3b20ddfe5511::t_d342fe279c67a3 49
+docs/design/admin/design-contract.md
+  s_7f3b20ddfe5511::t_ab910f72985f2d 1134-1136
+  s_7f3b20ddfe5511::t_d0d86778849631 1188-1189,1219-1223,1243
+app/Models/StudioPlanDiscussionGeneration.php
+  s_7f3b20ddfe5511::t_ea5740b0f1c76a 203-221
+tests/Feature/Actions/SetStudioPlanLanguageActionTest.php
+  s_7f3b20ddfe5511::t_166c37bba46c57 34,39-43
+tests/Feature/Filament/StudioPostLanguageRewriteTest.php
+  s_7f3b20ddfe5511::t_272bdfc06254be 3,5,11,15
+  s_7f3b20ddfe5511::t_9b848acb04a654 270-271,273
+  s_7f3b20ddfe5511::t_3835a2a9e6dae8 573-592
+  s_7f3b20ddfe5511::t_04205ed7b96354 781-808
+  s_7f3b20ddfe5511::t_37787779ff76d1 551-555,557-572
+  s_7f3b20ddfe5511::t_456352d7da8fbb 277,282,284,288-289,293-319,322
+  s_7f3b20ddfe5511::t_38fc62e9967d59 524-550,593-703,708-780
+  s_7f3b20ddfe5511::t_c702986cd60061 556
+  s_7f3b20ddfe5511::t_174d2e5ff89d79 704-707
+  s_7f3b20ddfe5511::t_46042f117ccdd0 28
+app/Livewire/Admin/StudioPlanDiscussionEditor.php
+  s_7f3b20ddfe5511::t_607bc262feef11 465
+  s_7f3b20ddfe5511::t_fdaad9cbc2d046 1429-1433,1440
+  s_7f3b20ddfe5511::t_a86629faff9d43 284-287,289,292
+  s_7f3b20ddfe5511::t_deaff3d2bee6cd 1196,1212-1213
+tests/Feature/Filament/StudioPlanGeneratePostTest.php
+  s_7f3b20ddfe5511::t_9f4cfe24015d8a 216,218-219,221-223,225
+tests/Feature/Filament/StudioPlanDiscussionEditorTest.php
+  s_7f3b20ddfe5511::t_884af2bd9fb4f6 523-537
+app/Livewire/Admin/StudioPlanPostVotesEditor.php
+  s_7f3b20ddfe5511::t_fdaad9cbc2d046 962-967,972
+app/Actions/Studio/RequestStudioDiscussionGenerationAction.php
+  s_7f3b20ddfe5511::t_d24a7bf56a04d0 443-445
+app/Queries/Studio/StudioPlanThreadQuery.php
+  s_7f3b20ddfe5511::t_2c46f6c0b5f157 133
+  s_7f3b20ddfe5511::t_954c6b030f93e4 123-129
+  s_7f3b20ddfe5511::t_308085226b53d8 32-38,40,51,54,61-62,64-74
+  s_7f3b20ddfe5511::t_5c874c78f86286 115
+app/Filament/Resources/StudioPlans/Pages/CreateStudioPlan.php
+  s_7f3b20ddfe5511::t_c0692931b1f0cf 183-184
+  s_7f3b20ddfe5511::t_f018b8ae5e4176 280,282
+app/Filament/Resources/StudioPlans/Pages/EditStudioPlan.php
+  s_7f3b20ddfe5511::t_75d5d35fb44e15 595,597
+  s_7f3b20ddfe5511::t_ca9787dc3be615 658-659
+app/Actions/Studio/ApplyStudioDiscussionGenerationAction.php
+  s_7f3b20ddfe5511::t_d612f1c316b221 167-172
+  s_7f3b20ddfe5511::t_75c0353e037169 226-241
+  s_7f3b20ddfe5511::t_8ba5bbdc3265af 95-96
+  s_7f3b20ddfe5511::t_1eff037e6236f3 43-47
+tests/Feature/Filament/StudioPlanMediaRatingStatusTest.php
+  s_7f3b20ddfe5511::t_f9041ef8c139ad 10,16,24-26,35-38,40,48,53-59,66,68-74,77-79,81-86,88,91,95-107,109,111,114-115,117,119-120,122,124-139,148,151,154-156
+app/Livewire/Admin/StudioPlanTextSuggestionsCard.php
+  s_7f3b20ddfe5511::t_03d39573e02af7 366-368,370-373,386-388,396-397
+  s_7f3b20ddfe5511::t_528cbe1ccfa6a3 456-476
+  s_7f3b20ddfe5511::t_6ffb92759c7a81 334
+app/Queries/Media/MediaRatingStatusQuery.php
+  s_7f3b20ddfe5511::t_abc0171e7edb8b 11,13,26-32,42-47,49-54,82-83,95,101-103
+resources/views/filament/pages/studio-plan/media.blade.php
+  s_7f3b20ddfe5511::t_175f8f57979209 325
+  s_7f3b20ddfe5511::t_7282817c107d30 317,319-321,323-324,326
+tests/Feature/Filament/StudioPlanLanguageTest.php
+  s_7f3b20ddfe5511::t_316a29fd9363c3 92-93,95
+  s_7f3b20ddfe5511::t_7d19aea22fe67b 94
+tests/Browser/AdminStudioPostLanguageBrowserTest.php
+  s_7f3b20ddfe5511::t_0d75e1f85963c7 37
+  s_7f3b20ddfe5511::t_ce17e24c2b635e 57-59
+  s_7f3b20ddfe5511::t_23a6ed17898737 44
+  s_7f3b20ddfe5511::t_de039b4c853b2e 50-54,61-62
+resources/views/livewire/admin/studio-plan-media-rating.blade.php
+  s_7f3b20ddfe5511::t_883d31a5459064 1-40
+app/Actions/Studio/SetStudioPlanLanguageAction.php
+  s_7f3b20ddfe5511::t_b974e4b13c910c 65-66,68-69,73
+  s_7f3b20ddfe5511::t_9b86a67a176f4a 34-37
+docs/architecture/content-rating.md
+  s_7f3b20ddfe5511::t_ab910f72985f2d 373-383
+tests/Feature/Filament/StudioPlanImageUiTest.php
+  s_7f3b20ddfe5511::t_9f4cfe24015d8a 72-73
+resources/views/filament/pages/studio-plan/post.blade.php
+  s_7f3b20ddfe5511::t_9d16cb0af1c348 52,58,66
+  s_7f3b20ddfe5511::t_ae3f4abb2415ef 53-57,67
+app/Livewire/Admin/StudioPlanDiscussionVotesEditor.php
+  s_7f3b20ddfe5511::t_fdaad9cbc2d046 1075-1078,1087
+resources/views/livewire/admin/studio-plan-text-suggestions-card.blade.php
+  s_7f3b20ddfe5511::t_e4432735e32557 160-161,165-167
+  s_7f3b20ddfe5511::t_fc511fd73b9be5 195
+  s_7f3b20ddfe5511::t_b2ee5bc2c975ce 168
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "7dc274ad45976ced4558bc2c162a0168d7099830",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
