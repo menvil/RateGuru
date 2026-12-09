@@ -1,0 +1,40 @@
+tests/Feature/StudioAi/StudioBoostGenerationTest.php
+  s_7f3b20ddfe5511::t_2baa4e21e13d70 1-41,43-217,220-229
+app/Actions/Studio/CancelStudioBoostForUnavailablePostAction.php
+  s_7f3b20ddfe5511::t_ab95b127a2cc3a 1-111
+app/Enums/StudioPlanKind.php
+  s_7f3b20ddfe5511::t_47954fe6d709fc 1-26
+tests/Feature/Actions/ExecuteStudioBoostActionTest.php
+  s_7f3b20ddfe5511::t_39ec857e61750e 1-222,224-228
+app/Support/Studio/StudioBoostThread.php
+  s_7f3b20ddfe5511::t_7a3fa07f08b9df 175-190
+  s_7f3b20ddfe5511::t_591416a2549e40 1-41,43-102,104-174,191-209
+tests/Feature/Filament/StudioBoostEditorTest.php
+  s_7f3b20ddfe5511::t_1cd6609644f5d0 1-102,105-165,167-193
+database/migrations/2026_12_10_100100_add_reply_to_comment_to_studio_plan_discussion_nodes_table.php
+  s_7f3b20ddfe5511::t_8c9998627fbd04 1-55
+app/Support/Studio/StudioThreadTimeline.php
+  s_7f3b20ddfe5511::t_05a6649e5750e7 1-160
+app/Models/StudioPlan.php
+  s_7f3b20ddfe5511::t_3dc5060e4a47f6 256-277
+database/migrations/2026_12_10_100000_add_kind_and_target_post_to_studio_plans_table.php
+  s_7f3b20ddfe5511::t_6323a14684622f 1-64
+tests/Feature/Actions/StudioBoostPlanTest.php
+  s_7f3b20ddfe5511::t_68311db0314072 1-228,230-259
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "56f82557fc1433aea99ff20ca80834484f05c860",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
