@@ -8,17 +8,20 @@ use App\Data\Studio\StudioPlanData;
 use App\Enums\StudioDiscussionGenerationError;
 use App\Enums\StudioDiscussionGenerationMode;
 use App\Enums\StudioDiscussionGenerationStatus;
+use App\Enums\StudioPlanPublicationMode;
 use App\Enums\StudioThreadMood;
 use App\Enums\UserStatus;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
 use App\Exceptions\Studio\CannotRequestStudioDiscussionGenerationException;
 use App\Jobs\Studio\GenerateStudioDiscussionJob;
+use App\Models\Post;
 use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanDiscussionGeneration;
 use App\Models\StudioPlanImageAnalysis;
 use App\Models\User;
 use App\Support\Observability\DomainLogger;
+use App\Support\Studio\StudioBoostThread;
 use App\Support\Studio\StudioDiscussionValidationRules;
 use App\Support\StudioAi\StudioDiscussionContext;
 use App\Support\StudioAi\StudioPostTextContext;
@@ -60,6 +63,17 @@ use Throwable;
  * so a proposal is used only while the plan still has the same; a whole one
  * also keeps the fingerprint of the post's final title and description, so
  * the editor can say once a thread taken in was written for earlier texts.
+ *
+ * A boost's thread is written for the post it comments on, beside the
+ * comments already under it (StudioBoostThread): the names it gives them are
+ * kept with the generation (`anchors`, ids and names only), so the request,
+ * its answer and its taking in name the same comments; a slot answering one
+ * the post no longer shows refuses the request as a plan changed. For a
+ * member's post, the administrator's word that everyone shown is an adult —
+ * given or not, for this request alone — is kept (`adults_confirmed`,
+ * `adults_basis`: `admin_checked`, `not_checked`) and logged; a comment
+ * written again takes the word its tree was written with (`kept_from_tree`);
+ * for any other plan it is the project's own setting (`project_setting`).
  *
  * A paid request is never asked for twice by accident: while a generation of
  * the plan is waiting or running, asking again — a double click, a second tab
@@ -106,13 +120,13 @@ final class RequestStudioDiscussionGenerationAction
             $this->validate($data);
 
             // Decided before any lock, so the Personas' rows are locked before the plan's.
-            ['slots' => $slots, 'mood' => $mood, 'analysis' => $analysisHash] = $this->decide($plan, $data);
+            ['slots' => $slots, 'mood' => $mood, 'analysis' => $analysisHash, 'aliases' => $aliases, 'adults' => $adults] = $this->decide($plan, $data);
             $personaIds = array_values(array_unique(array_map(fn (StudioThreadSlot $slot): int => $slot->personaUserId, $slots)));
             sort($personaIds);
             $now = CarbonImmutable::now();
 
             /** @var array{0: StudioPlanDiscussionGeneration, 1: bool, 2: list<array{0: int, 1: int, 2: string}>} $outcome */
-            $outcome = DB::transaction(fn (): array => $this->queue($admin, $plan, $data, $slots, $mood, $analysisHash, $personaIds, $now));
+            $outcome = DB::transaction(fn (): array => $this->queue($admin, $plan, $data, $slots, $mood, $analysisHash, $personaIds, $now, $aliases, $adults));
         } catch (CannotManageStudioPlanException|CannotRequestStudioDiscussionGenerationException|ValidationException $refusal) {
             $this->logger->warning('studio.discussion_generation.rejected', [
                 'studio_plan_id' => $plan->getKey(),
@@ -153,6 +167,11 @@ final class RequestStudioDiscussionGenerationAction
             'mood' => $mood?->value,
             'personas' => count($generation->persona_user_ids),
             'status' => $generation->status->value,
+            'kind' => $generation->parameters['kind'] ?? 'publication',
+            'target_post_id' => $generation->parameters['target_post_id'] ?? null,
+            'posted_comments' => $aliases !== null ? count($aliases) : null,
+            'adults_confirmed' => $adults[0],
+            'adults_basis' => $adults[1],
         ]);
 
         try {
@@ -174,22 +193,59 @@ final class RequestStudioDiscussionGenerationAction
      * its slots with their Personas and times, its mood, and the hash of the
      * analysis it was decided on — which the locked plan must still have.
      *
-     * @return array{slots: list<StudioThreadSlot>, mood: StudioThreadMood|null, analysis: string}
+     * @return array{slots: list<StudioThreadSlot>, mood: StudioThreadMood|null, analysis: string, aliases: array<int, string>|null, adults: array{0: bool|null, 1: string}}
      */
     private function decide(StudioPlan $plan, StudioDiscussionGenerationData $data): array
     {
         $current = StudioPlan::query()->find($plan->getKey()) ?? throw CannotManageStudioPlanException::becausePlanIsGone();
-        $photo = StudioPostTextContext::of($current->image_asset_id, StudioPlanImageAnalysis::query()->where('studio_plan_id', $current->id)->first());
+        $post = $current->isBoost() && $current->target_post_id !== null ? Post::query()->find($current->target_post_id) : null;
+
+        if ($current->isBoost() && ($post === null || ! $post->canReceiveComments())) {
+            throw new CannotRequestStudioDiscussionGenerationException(StudioDiscussionGenerationError::PostUnavailable);
+        }
+
+        $photo = StudioPostTextContext::of($current->analysedImageAssetId(), StudioPlanImageAnalysis::query()->where('studio_plan_id', $current->id)->first());
 
         if ($photo === null || ! $photo->complete) {
             throw new CannotRequestStudioDiscussionGenerationException(StudioDiscussionGenerationError::AnalysisMissing);
         }
 
-        if (StudioPlanData::normalizedText($current->title) === null) {
+        if ($post === null && StudioPlanData::normalizedText($current->title) === null) {
             throw new CannotRequestStudioDiscussionGenerationException(StudioDiscussionGenerationError::IncompletePost);
         }
 
         $language = $current->language;
+        $posted = $post !== null ? StudioBoostThread::forPlan($post, $current) : null;
+        // The administrator's word about a member's post counts for this request alone; anything else is the project's setting.
+        $adults = match (true) {
+            ! $current->targetsMemberPost() => [null, 'project_setting'],
+            // A comment written again is written as the tree it belongs to was, whatever the page says.
+            $data->mode->isTargeted() => self::adultsOfTree((int) $current->id),
+            default => [$data->adultsConfirmed === true, $data->adultsConfirmed === true ? 'admin_checked' : 'not_checked'],
+        };
+        $decided = ['aliases' => $posted?->aliases(), 'adults' => $adults];
+
+        if (! $data->mode->isTargeted() && $post !== null && $posted !== null) {
+            $thread = $this->planner->boost(
+                $language,
+                $photo->description,
+                $data->commentCount,
+                $data->mood,
+                // The post's author, and every Persona that commented on it or is still to in another plan.
+                array_values(array_unique(array_filter([(int) $post->user_id, ...$posted->personasTakingPart($current->id)]))),
+                $posted,
+                $current->publication_mode === StudioPlanPublicationMode::AtDate && $current->publish_at !== null ? $current->publish_at->utc() : CarbonImmutable::now('UTC'),
+                StudioDiscussionValidationRules::latestOffsetFor($current->publication_mode, $current->publish_at),
+                // A member's post: the administrator's answer for this request decides what may be written.
+                $adults[0],
+            );
+
+            if ($thread['slots'] === []) {
+                throw new CannotRequestStudioDiscussionGenerationException(StudioDiscussionGenerationError::NoPersonas);
+            }
+
+            return ['slots' => $thread['slots'], 'mood' => $thread['mood'], 'analysis' => $photo->analysisHash, ...$decided];
+        }
 
         if (! $data->mode->isTargeted()) {
             $thread = $this->planner->whole(
@@ -205,7 +261,7 @@ final class RequestStudioDiscussionGenerationAction
                 throw new CannotRequestStudioDiscussionGenerationException(StudioDiscussionGenerationError::NoPersonas);
             }
 
-            return ['slots' => $thread['slots'], 'mood' => $thread['mood'], 'analysis' => $photo->analysisHash];
+            return ['slots' => $thread['slots'], 'mood' => $thread['mood'], 'analysis' => $photo->analysisHash, ...$decided];
         }
 
         $scope = StudioDiscussionContext::scopeOf($current, $data->mode, $data->targetNodeId);
@@ -217,6 +273,12 @@ final class RequestStudioDiscussionGenerationAction
 
         $parent = $node->parent_id !== null ? StudioDiscussionNode::query()->where('studio_plan_id', $current->id)->find($node->parent_id) : null;
         $labels = StudioDiscussionContext::labelsOf($current);
+        // A boost's reply to a comment already under the post answers it by the name the request gives it.
+        $answered = $node->reply_to_comment_id !== null ? $posted?->comment($node->reply_to_comment_id) : null;
+
+        if ($node->reply_to_comment_id !== null && $answered === null) {
+            throw new CannotRequestStudioDiscussionGenerationException(StudioDiscussionGenerationError::InvalidTarget);
+        }
 
         return [
             'slots' => [$this->planner->again(
@@ -224,21 +286,40 @@ final class RequestStudioDiscussionGenerationAction
                 $language,
                 $photo->description,
                 $node->persona_user_id,
-                $parent !== null ? ($labels[$parent->id] ?? null) : null,
-                $parent?->persona_user_id,
+                $parent !== null ? ($labels[$parent->id] ?? null) : $answered['alias'] ?? null,
+                $parent !== null ? $parent->persona_user_id : ($answered['user_id'] ?? null),
                 $node->offset_seconds,
+                $adults[0],
+                $answered['language'] ?? null,
             )],
             'mood' => null,
             'analysis' => $photo->analysisHash,
+            ...$decided,
         ];
+    }
+
+    /**
+     * The administrator's answer the whole tree taken in last was written
+     * with, kept for a comment of it written again (`kept_from_tree`); none
+     * checked without one.
+     *
+     * @return array{0: bool, 1: string}
+     */
+    private static function adultsOfTree(int $planId): array
+    {
+        $tree = StudioPlanDiscussionGeneration::lastTreeTakenIn($planId);
+
+        return $tree !== null ? [$tree->adultsConfirmed() === true, 'kept_from_tree'] : [false, 'not_checked'];
     }
 
     /**
      * @param  list<StudioThreadSlot>  $slots
      * @param  list<int>  $personaIds
+     * @param  array<int, string>|null  $aliases  a boost's: the names given the comments already under its post, by id
+     * @param  array{0: bool|null, 1: string}  $adults  the adult register for this request, and on what it rests
      * @return array{0: StudioPlanDiscussionGeneration, 1: bool, 2: list<array{0: int, 1: int, 2: string}>}
      */
-    private function queue(User $admin, StudioPlan $plan, StudioDiscussionGenerationData $data, array $slots, ?StudioThreadMood $mood, string $analysisHash, array $personaIds, CarbonImmutable $now): array
+    private function queue(User $admin, StudioPlan $plan, StudioDiscussionGenerationData $data, array $slots, ?StudioThreadMood $mood, string $analysisHash, array $personaIds, CarbonImmutable $now, ?array $aliases, array $adults): array
     {
         $users = $this->lockUsersInOrder((int) $admin->getKey(), ...$personaIds);
         $lockedAdmin = $users->get($admin->getKey());
@@ -262,7 +343,7 @@ final class RequestStudioDiscussionGenerationAction
             }
         }
 
-        $context = StudioDiscussionContext::of($locked, $analysis, $personaIds);
+        $context = StudioDiscussionContext::of($locked, $analysis, $personaIds, $aliases);
 
         if (! $context instanceof StudioDiscussionContext) {
             throw new CannotRequestStudioDiscussionGenerationException($context);
@@ -271,6 +352,14 @@ final class RequestStudioDiscussionGenerationAction
         // The thread was decided on this very analysis, or the plan changed since it was read.
         if (! hash_equals($analysisHash, $context->analysisHash)) {
             throw CannotManageStudioPlanException::becausePlanChanged();
+        }
+
+        // A comment already under the post a slot answers is one the post still shows.
+        foreach ($slots as $slot) {
+            if ($slot->replyTo !== null && str_starts_with($slot->replyTo, StudioBoostThread::ALIAS)
+                && ! ($context->thread?->named($slot->replyTo)['repliable'] ?? false)) {
+                throw CannotManageStudioPlanException::becausePlanChanged();
+            }
         }
 
         $scope = $data->mode->isTargeted() ? $context->scope($data->mode, $data->targetNodeId) : [];
@@ -340,6 +429,15 @@ final class RequestStudioDiscussionGenerationAction
                 'language' => $context->language,
                 'slots' => array_map(fn (StudioThreadSlot $slot): array => $slot->toArray(), $slots),
                 'expected_lock_version' => $data->expectedLockVersion,
+                // Whether the site's adult register was confirmed for this request, and on what it rests.
+                'adults_confirmed' => $adults[0],
+                'adults_basis' => $adults[1],
+                // A boost's post, and the names given the comments already under it: ids and names, never a text.
+                ...($locked->isBoost() ? [
+                    'kind' => $locked->kind->value,
+                    'target_post_id' => $locked->target_post_id,
+                    'anchors' => array_map(fn (int $id, string $alias): array => ['comment_id' => $id, 'alias' => $alias], array_keys($context->thread?->aliases() ?? []), array_values($context->thread?->aliases() ?? [])),
+                ] : []),
                 // The post's texts a whole thread is written for, so the editor
                 // can say once they have changed since.
                 ...($data->mode->isTargeted() ? [] : ['source_text_fingerprint' => StudioDiscussionContext::textFingerprint($locked->title, $locked->description)]),

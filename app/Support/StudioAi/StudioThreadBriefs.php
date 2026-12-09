@@ -18,6 +18,12 @@ use App\Queries\Studio\StudioSiteMemoryQuery;
  * already says, the plan itself left out. For a video or GIF whose analysis
  * says what moves, what the clip is: its kind, its length and whether it has
  * sound.
+ *
+ * For a boost, the comments already under its post come first, each by the
+ * name the generation kept for it, its writer by an alias
+ * (StudioBoostThread::forRequest()); a whole thread is written beside them,
+ * never in their place. The site's register is the one confirmed for the
+ * request, when one was (StudioDiscussionPrompt::$adultsConfirmed).
  */
 final class StudioThreadBriefs
 {
@@ -34,7 +40,7 @@ final class StudioThreadBriefs
     {
         $context = $prompt->context;
         $labels = $context->labels();
-        $existing = [];
+        $existing = $context->thread?->forRequest() ?? [];
         $replaced = [];
 
         if ($prompt->mode->isTargeted()) {
@@ -50,17 +56,19 @@ final class StudioThreadBriefs
                     continue;
                 }
 
+                $answers = $node->parent_id !== null ? ($labels[$node->parent_id] ?? null) : $context->postedNameOf($node);
                 $existing[] = [
                     'comment' => $labels[$node->id],
-                    ...($node->parent_id !== null && isset($labels[$node->parent_id]) ? ['reply_to' => $labels[$node->parent_id]] : []),
-                    'seconds_after_post' => $node->offset_seconds,
+                    ...($answers !== null ? ['reply_to' => $answers] : []),
+                    // Counted from the post, as the comments already there are: a boost's from its start, after the post.
+                    'seconds_after_post' => $context->startAfterPost + $node->offset_seconds,
                     'text' => $node->body,
                 ];
             }
         }
 
         return new StudioThreadBrief(
-            profile: StudioProjectProfile::current(),
+            profile: StudioProjectProfile::current($prompt->adultsConfirmed),
             title: $context->title,
             description: $context->description,
             language: $context->language,
@@ -68,12 +76,13 @@ final class StudioThreadBriefs
             existing: $existing,
             slots: array_values(array_filter($prompt->slots, fn (StudioThreadSlot $slot): bool => ! $slot->emojiOnly)),
             realComments: $this->realComments($context->language),
-            memory: $memory ?? $this->memory->recall($planId),
+            memory: $memory ?? $this->memory->recall($planId, $context->thread?->postId),
             turnedDown: $replaced,
             // What the clip is, only beside an analysis that says what moves:
             // one written from the poster alone, or before clips were shown
             // as frames, is a photo's to the thread.
             media: $context->image->motion() !== null ? self::clipOf($context->imageAssetId) : null,
+            startAfterPost: $context->startAfterPost,
         );
     }
 

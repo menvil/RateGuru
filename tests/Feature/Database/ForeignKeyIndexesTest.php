@@ -40,6 +40,8 @@ it('indexes the foreign keys that reads go through', function (string $table, ar
     'the blocks on a campaign’s list' => ['traffic_block_listings', ['campaign_id']],
     'the language check of a post' => ['content_language_checks', ['post_id']],
     'the language check of a comment' => ['content_language_checks', ['comment_id']],
+    'the comments plans of a post' => ['studio_plans', ['target_post_id', 'status']],
+    'the prepared replies to a comment already posted' => ['studio_plan_discussion_nodes', ['reply_to_comment_id']],
 ]);
 
 it('drops the indexes it made on the way down, and makes them again on the way up', function () {

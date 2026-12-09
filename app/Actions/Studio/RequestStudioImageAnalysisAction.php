@@ -42,6 +42,9 @@ use Throwable;
  * attempt that has been waiting or running far longer than any live one
  * could (StudioPlanImageAnalysis::isStale()) may be replaced the same way.
  *
+ * A boost's analysis is of the media of the post it comments on
+ * (StudioPlan::analysedImageAssetId()).
+ *
  * A new attempt for the same photo keeps its last result until a new one
  * replaces it; one for another photo clears it. The attempt gets a new id,
  * so a job of an earlier attempt finds nothing to claim.
@@ -90,11 +93,14 @@ final class RequestStudioImageAnalysisAction
                 throw CannotManageStudioPlanException::becausePlanIsNotDraft();
             }
 
-            if ($locked->image_asset_id === null) {
+            // A boost's media is its post's, as that post has it now.
+            $media = $locked->analysedImageAssetId();
+
+            if ($media === null) {
                 throw CannotRequestStudioImageAnalysisException::becausePlanHasNoImage();
             }
 
-            if ($locked->image_asset_id !== $imageAssetId) {
+            if ($media !== $imageAssetId) {
                 throw CannotRequestStudioImageAnalysisException::becauseImageChanged();
             }
 

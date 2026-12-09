@@ -39,7 +39,8 @@ final class StudioPostBriefs
     public function for(StudioPlan $plan, StudioAnalysisMedia $media, ?StudioSiteMemory $memory = null): StudioPostBrief
     {
         $language = $plan->language !== '' ? $plan->language : StudioLanguage::default();
-        $profile = StudioProjectProfile::current();
+        // A member's post is no media of Content Studio's own: the project's confirmation of adults does not cover it.
+        $profile = StudioProjectProfile::current($plan->targetsMemberPost() ? false : null);
         $titles = [];
 
         foreach ($this->titleProfiles($language, self::titleOptions(), $profile->adultsConfirmed) as $index => $slotProfile) {

@@ -12,6 +12,7 @@ enum StudioDiscussionGenerationError: string
     case NotConfigured = 'not_configured';
     case AnalysisMissing = 'analysis_missing';
     case IncompletePost = 'incomplete_post';
+    case PostUnavailable = 'post_unavailable';
     case NoPersonas = 'no_personas';
     case InvalidPersona = 'invalid_persona';
     case InvalidTarget = 'invalid_target';
@@ -35,6 +36,7 @@ enum StudioDiscussionGenerationError: string
             self::NotConfigured => 'Discussion generation is not configured.',
             self::AnalysisMissing => 'A discussion can be written once photo analysis is complete.',
             self::IncompletePost => 'Choose the post’s final title before writing a discussion.',
+            self::PostUnavailable => 'The post is no longer published, so no comments are written for it.',
             self::NoPersonas => 'No persona is free to write the comments.',
             self::InvalidPersona => 'A persona given a comment is no longer one who can take part. Generate again.',
             self::InvalidTarget => 'That comment is not part of this plan’s discussion. Reload the plan.',

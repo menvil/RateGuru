@@ -5,9 +5,12 @@ namespace App\Support\Studio;
 use App\Actions\Comments\AddCommentAction;
 use App\Data\Studio\StudioDiscussionData;
 use App\Data\Studio\StudioDiscussionNodeData;
+use App\Enums\CommentStatus;
 use App\Enums\StudioPlanPublicationMode;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
+use App\Models\Comment;
+use App\Models\Post;
 use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
 use App\Models\User;
@@ -41,7 +44,10 @@ use Illuminate\Validation\Validator as ValidatorInstance;
  *   not deleted — a Limited, Shadowbanned or Banned one still may be, as a
  *   plan's author may, since whether it can write is asked before anything
  *   is published; and on a plan with a date, no comment falls past the
- *   latest date a post may carry (StudioPlanValidationRules).
+ *   latest date a post may carry (StudioPlanValidationRules). A boost's
+ *   reply to a comment already on its post (replyTargetErrors()) answers a
+ *   comment that post still shows, on the post itself, and — once the
+ *   start is known — comes no earlier than it; a publication answers none.
  *
  * The same bound holds the other way round: a plan's new date is refused when
  * the discussion it has saved would then run past it (validatePlanDate()),
@@ -77,6 +83,7 @@ final class StudioDiscussionValidationRules
             'nodes.*.key' => ['nullable', 'string', 'max:'.self::KEY_LIMIT, 'distinct:strict'],
             'nodes.*.parentId' => ['nullable', 'integer:strict', 'min:1'],
             'nodes.*.parentKey' => ['nullable', 'string', 'max:'.self::KEY_LIMIT],
+            'nodes.*.replyToCommentId' => ['nullable', 'integer:strict', 'min:1'],
             'nodes.*.personaUserId' => [
                 'required',
                 'integer:strict',
@@ -104,6 +111,7 @@ final class StudioDiscussionValidationRules
             'nodes.*.key.*' => 'Give each new comment a name of its own, of up to '.self::KEY_LIMIT.' characters.',
             'nodes.*.parentId.*' => 'The comment it replies to is not in this discussion.',
             'nodes.*.parentKey.*' => 'The comment it replies to is not in this discussion.',
+            'nodes.*.replyToCommentId.*' => 'The comment it replies to is not one the post shows.',
             'nodes.*.personaUserId.*' => 'Choose a persona who is not deleted.',
             'nodes.*.body.required' => 'Write the comment.',
             'nodes.*.body.*' => 'Keep the comment to '.number_format(self::BODY_LIMIT).' characters or fewer.',
@@ -175,6 +183,8 @@ final class StudioDiscussionValidationRules
             }
         }
 
+        $errors += self::replyTargetErrors($data, $plan, $plan->publication_mode, $plan->publish_at);
+
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
         }
@@ -199,6 +209,89 @@ final class StudioDiscussionValidationRules
                 'publishAt' => 'Its discussion would run past 2038, the latest date a post may carry. Choose an earlier date, or bring the discussion closer to the post.',
             ]);
         }
+
+        if (! $plan->isBoost() || $mode !== StudioPlanPublicationMode::AtDate || $publishAt === null) {
+            return;
+        }
+
+        // A boost starts no earlier than its post, and none of its replies
+        // comes before the comment already there that it answers.
+        $floor = self::boostFloor($plan);
+
+        if ($floor !== null && $publishAt->lessThan($floor)) {
+            throw ValidationException::withMessages([
+                // The post's date is shown over the editor's steps, in the administrator's time zone.
+                'publishAt' => 'Choose a start no earlier than the post was published.',
+            ]);
+        }
+
+        $errors = self::replyTargetErrors(StudioDiscussionData::of($plan), $plan, $mode, $publishAt);
+
+        if (array_filter(array_keys($errors), fn (string $field): bool => str_ends_with($field, '.offsetSeconds')) !== []) {
+            throw ValidationException::withMessages([
+                'publishAt' => 'A reply would come before the comment it answers. Choose a later start, or re-time the comments.',
+            ]);
+        }
+    }
+
+    /**
+     * The earliest a boost may start: the moment its post was published, or
+     * made, as it is now; none for a publication, or a post purged.
+     */
+    public static function boostFloor(StudioPlan $plan): ?CarbonImmutable
+    {
+        if (! $plan->isBoost() || $plan->target_post_id === null) {
+            return null;
+        }
+
+        $post = Post::withTrashed()->whereKey($plan->target_post_id)->first(['id', 'published_at', 'created_at']);
+        $at = $post === null ? null : ($post->published_at ?? $post->created_at);
+
+        return $at !== null ? CarbonImmutable::instance($at)->utc() : null;
+    }
+
+    /**
+     * What stands in the way of the replies of a discussion that answer a
+     * comment already on the plan's post, keyed as the editor's fields: such
+     * a reply belongs to a boost alone; the comment it answers is one the
+     * post still shows — there, visible, not a reply itself, and the boost's
+     * own post's — and, once the start is known (a date), the reply comes no
+     * earlier than it. A start of `now` is the approval, later than any
+     * comment there is.
+     *
+     * @return array<string, string>
+     */
+    public static function replyTargetErrors(StudioDiscussionData $data, StudioPlan $plan, StudioPlanPublicationMode $mode, ?CarbonImmutable $publishAt): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map(fn (StudioDiscussionNodeData $node): ?int => $node->replyToCommentId, $data->nodes))));
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $comments = Comment::withTrashed()->whereKey($ids)->get(['id', 'post_id', 'parent_id', 'status', 'deleted_at', 'created_at'])->keyBy('id');
+        $start = $mode === StudioPlanPublicationMode::AtDate ? $publishAt?->utc() : null;
+        $errors = [];
+
+        foreach ($data->nodes as $index => $node) {
+            if ($node->replyToCommentId === null) {
+                continue;
+            }
+
+            $comment = $comments->get($node->replyToCommentId);
+
+            if (! $plan->isBoost()) {
+                $errors["nodes.{$index}.replyToCommentId"] = 'Only comments for a published post answer a comment already under it.';
+            } elseif ($comment === null || $comment->trashed() || $comment->status !== CommentStatus::Visible
+                || $comment->parent_id !== null || (int) $comment->post_id !== (int) $plan->target_post_id) {
+                $errors["nodes.{$index}.replyToCommentId"] = 'The comment it replies to is no longer shown under the post. Reply to another one.';
+            } elseif ($start !== null && $comment->created_at !== null
+                && $start->addSeconds($node->offsetSeconds)->lessThan(CarbonImmutable::instance($comment->created_at)->utc())) {
+                $errors["nodes.{$index}.offsetSeconds"] = 'It would come before the comment it answers. Choose a later moment, or re-time the comments.';
+            }
+        }
+
+        return $errors;
     }
 
     /**
@@ -278,6 +371,16 @@ final class StudioDiscussionValidationRules
 
             $field = $node->parentId !== null ? "nodes.{$index}.parentId" : "nodes.{$index}.parentKey";
             $parent = $parents[$index];
+
+            // A reply to a comment already on the post is held to that
+            // comment, on the rows (replyTargetErrors()); it names nothing here.
+            if ($node->answersPosted()) {
+                if ($node->parentId !== null || $node->parentKey !== null) {
+                    $errors["nodes.{$index}.replyToCommentId"] = 'Reply to a comment of this discussion or to one already on the post, not both.';
+                }
+
+                continue;
+            }
 
             if ($node->parentId !== null && $node->parentKey !== null) {
                 $errors[$field] = 'Name the comment it replies to once, by its id or by its name.';

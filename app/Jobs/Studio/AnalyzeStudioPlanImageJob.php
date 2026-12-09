@@ -101,7 +101,7 @@ final class AnalyzeStudioPlanImageJob implements ShouldQueue
 
         $refusal = match (true) {
             ! $plan->isDraft() => StudioImageAnalysisError::PlanClosed,
-            ! $analysis->isFor($plan->image_asset_id) => StudioImageAnalysisError::StaleImage,
+            ! $analysis->isFor($plan->analysedImageAssetId()) => StudioImageAnalysisError::StaleImage,
             ! $writer->isConfigured() => StudioImageAnalysisError::NotConfigured,
             default => null,
         };

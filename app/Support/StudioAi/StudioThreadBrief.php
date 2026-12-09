@@ -15,11 +15,12 @@ final readonly class StudioThreadBrief
 {
     /**
      * @param  array<string, mixed>  $analysis
-     * @param  list<array{comment: string, reply_to?: string, seconds_after_post: int, text: string}>  $existing
+     * @param  list<array{comment: string, reply_to?: string, by?: string, seconds_after_post: int, text: string}>  $existing
      * @param  list<StudioThreadSlot>  $slots  those the model writes: never one of emoji alone
      * @param  list<string>  $realComments
      * @param  list<string>  $turnedDown  texts the thread no longer wants, told as already used: those of the comments written again, and those the checks turned down
      * @param  array{kind: string, seconds: int|null, sound: bool}|null  $media  what the post's video or GIF is, beside an analysis that says what moves; none otherwise
+     * @param  int  $startAfterPost  how long after the post a boost's comments start: what a slot's time is counted on from, so every moment the request carries is counted from the post
      */
     public function __construct(
         public StudioProjectProfile $profile,
@@ -33,6 +34,7 @@ final readonly class StudioThreadBrief
         public StudioSiteMemory $memory,
         public array $turnedDown = [],
         public ?array $media = null,
+        public int $startAfterPost = 0,
     ) {}
 
     /**
@@ -68,7 +70,7 @@ final readonly class StudioThreadBrief
      * now part of the thread, and the texts turned down told as already used.
      *
      * @param  list<StudioThreadSlot>  $slots
-     * @param  list<array{comment: string, reply_to?: string, seconds_after_post: int, text: string}>  $kept
+     * @param  list<array{comment: string, reply_to?: string, by?: string, seconds_after_post: int, text: string}>  $kept
      * @param  list<string>  $turnedDown
      */
     public function again(array $slots, array $kept, array $turnedDown): self
@@ -85,6 +87,7 @@ final readonly class StudioThreadBrief
             $this->memory,
             array_values(array_unique([...$this->turnedDown, ...$turnedDown])),
             $this->media,
+            $this->startAfterPost,
         );
     }
 }

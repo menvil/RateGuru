@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Schema;
  */
 it('has the columns its contract names', function () {
     expect(Schema::getColumnListing('studio_plan_discussion_nodes'))->toEqualCanonicalizing([
-        'id', 'studio_plan_id', 'parent_id', 'persona_user_id', 'body', 'sort_order', 'offset_seconds',
+        'id', 'studio_plan_id', 'parent_id', 'reply_to_comment_id', 'persona_user_id', 'body', 'sort_order', 'offset_seconds',
         'created_at', 'updated_at',
     ])
         // The discussion is no part of the plan's own row.

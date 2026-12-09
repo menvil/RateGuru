@@ -84,7 +84,7 @@ final class ApplyStudioDiscussionGenerationAction
         }
 
         $analysis = StudioPlanImageAnalysis::query()->where('studio_plan_id', $plan->id)->first();
-        $context = StudioDiscussionContext::of($plan, $analysis, $generation->persona_user_ids);
+        $context = StudioDiscussionContext::of($plan, $analysis, $generation->persona_user_ids, $generation->postedAliases());
 
         if (! $context instanceof StudioDiscussionContext
             || ! $generation->isFor($context->imageAssetId, $context->analysisHash, $context->discussionHash, $context->personasHash)) {
@@ -151,7 +151,7 @@ final class ApplyStudioDiscussionGenerationAction
                     throw new CannotApplyStudioDiscussionGenerationException($refusal);
                 }
 
-                $context = StudioDiscussionContext::of($locked, $analysis, $generation->persona_user_ids);
+                $context = StudioDiscussionContext::of($locked, $analysis, $generation->persona_user_ids, $generation->postedAliases());
 
                 if (! $context instanceof StudioDiscussionContext
                     || ! $generation->isFor($context->imageAssetId, $context->analysisHash, $context->discussionHash, $context->personasHash)) {

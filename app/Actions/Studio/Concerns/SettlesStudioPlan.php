@@ -22,7 +22,9 @@ trait SettlesStudioPlan
      * its post was published — its comments and votes done, or cancelled for
      * good — Cancelled when the post never will be. An action still waiting,
      * or held or failed for an administrator, keeps the plan as it is; one
-     * comment's failure takes back nothing already published.
+     * comment's failure takes back nothing already published. A boost, which
+     * publishes no post, is Completed once it wrote anything, and Cancelled
+     * when it wrote nothing at all.
      */
     private function settlePlan(StudioPlan $plan): void
     {
@@ -37,7 +39,7 @@ trait SettlesStudioPlan
 
         $published = StudioAction::query()
             ->where('studio_plan_id', $plan->id)
-            ->where('type', StudioActionType::CreatePost)
+            ->when(! $plan->isBoost(), fn ($query) => $query->where('type', StudioActionType::CreatePost))
             ->where('status', StudioActionStatus::Done)
             ->exists();
 

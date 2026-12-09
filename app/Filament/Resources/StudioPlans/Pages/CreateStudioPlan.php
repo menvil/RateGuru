@@ -9,6 +9,7 @@ use App\Exceptions\Studio\CannotManageStudioPlanException;
 use App\Filament\Resources\StudioPlans\Concerns\EditsStudioPlan;
 use App\Filament\Resources\StudioPlans\StudioPlanFormat;
 use App\Filament\Resources\StudioPlans\StudioPlanResource;
+use App\Filament\Support\AdminTimeZone;
 use App\Models\StudioPlan;
 use App\Queries\Personas\PersonasQuery;
 use Filament\Resources\Pages\Page;
@@ -64,8 +65,9 @@ final class CreateStudioPlan extends Page
     {
         $this->startAuthorId = app(PersonasQuery::class)->randomActive(1)->first()?->id;
         $start = new StudioPlanData(authorUserId: $this->startAuthorId);
+        $this->timeZone = AdminTimeZone::current();
 
-        $this->saved = self::savedValuesOf($start);
+        $this->saved = $this->savedValuesOf($start);
         $this->fillDraft($start);
     }
 
@@ -135,7 +137,7 @@ final class CreateStudioPlan extends Page
 
         // Everything on the page is saved now, so leaving it for the editor
         // is not leaving unsaved changes behind.
-        $this->saved = self::savedValuesOf(StudioPlanData::of($plan));
+        $this->saved = $this->savedValuesOf(StudioPlanData::of($plan));
         $this->fillDraft(StudioPlanData::of($plan));
 
         session()->flash('rg-admin-toast', ['message' => StudioPlanFormat::title($plan).($created ? ' created' : ' saved'), 'tone' => 'success']);
@@ -168,7 +170,7 @@ final class CreateStudioPlan extends Page
         }
 
         $this->movedVersion($plan->lock_version);
-        $this->saved = self::savedValuesOf(StudioPlanData::of($plan));
+        $this->saved = $this->savedValuesOf(StudioPlanData::of($plan));
         $this->toast('Draft saved');
         $this->threadConfirmed();
     }
@@ -176,7 +178,7 @@ final class CreateStudioPlan extends Page
     /** The language was saved alone: what the page compares the draft with is the plan as it is now. */
     protected function languageSaved(StudioPlan $plan): void
     {
-        $this->saved = self::savedValuesOf(StudioPlanData::of($plan));
+        $this->saved = $this->savedValuesOf(StudioPlanData::of($plan));
     }
 
     /** A new publication is approved from its own editor, once its draft is saved. */
@@ -203,7 +205,7 @@ final class CreateStudioPlan extends Page
     /** Whether the plan's texts and settings are the ones this page last saw saved: the Draft it started as, until Save draft. */
     protected function holdsSaved(StudioPlan $plan): bool
     {
-        return self::savedValuesOf(StudioPlanData::of($plan)) === $this->saved;
+        return $this->savedValuesOf(StudioPlanData::of($plan)) === $this->saved;
     }
 
     /** The plan a photo made here, or — for the first one — an empty Draft made for it now. */
@@ -260,7 +262,7 @@ final class CreateStudioPlan extends Page
         // The page starts from the authorless Draft only once there is one: a
         // retry refused too leaves it where it started.
         $this->startAuthorId = null;
-        $this->saved = self::savedValuesOf(new StudioPlanData);
+        $this->saved = $this->savedValuesOf(new StudioPlanData);
 
         return $plan;
     }

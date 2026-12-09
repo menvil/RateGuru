@@ -53,6 +53,8 @@
 <div
     class="rg-admin rg-admin-screen rg-admin-studio"
     x-data
+    {{-- Dates are shown and typed in the administrator's own time zone, as the browser says it (AdminTimeZone). --}}
+    x-init="(() => { let zone = ''; try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || '' } catch (e) {} if (zone && zone !== @js($timezone)) $wire.useZone(zone) })()"
     x-effect="$store.adminEditor.changes = rgAdminEditorChanges({{ $draft }}, $wire.saved); $store.adminEditor.authorUserId = String($wire.authorUserId ?? ''); $store.adminEditor.blocked = {{ $blocked }}; $store.adminEditor.saveLabel = {{ $saveLabel }}"
     x-on:beforeunload.window="if (rgAdminEditorChanges({{ $draft }}, $wire.saved) > 0) { $event.preventDefault(); $event.returnValue = '' }"
 >
@@ -69,6 +71,9 @@
             <p class="rg-admin-page-header__description rg-admin-studio__meta">
                 @if ($creating || $plan === null)
                     <span>Choose a photo, write the post and choose when it is to be published. Saving the draft publishes nothing.</span>
+                @elseif (($target ?? null) !== null)
+                    <span class="rg-admin-mono">#{{ $plan['id'] }}</span>
+                    <span>· Comments by personas for a published post. Saving the draft publishes nothing.</span>
                 @else
                     <span class="rg-admin-mono">#{{ $plan['id'] }}</span>
                     @if ($plan['created'] !== null)
@@ -123,6 +128,11 @@
             </x-admin.ui.inline-notice>
         @endif
 
+        {{-- Comments for a published post: the post they are for, over every step. --}}
+        @if (($target ?? null) !== null)
+            @include('filament.pages.studio-plan.target')
+        @endif
+
         <fieldset class="rg-admin-studio__step-body" @disabled($readOnly) aria-labelledby="rg-admin-studio-step-title">
             <h2 id="rg-admin-studio-step-title" class="rg-admin-sr-only">Step {{ $stepNumber }} of {{ $stepCount }}: {{ $stepLabel }}</h2>
             @if ($step === 'post')
@@ -135,13 +145,15 @@
                 Always drawn, hidden but on the Post step's Media & texts tab: a photo on its way up, and
                 Generate post with the thread it waits for, live as long as the page.
             --}}
-            <div class="rg-admin-studio__post-texts" @if ($step !== 'post' || $postTab !== 'texts') hidden @endif>
-                @include('filament.pages.studio-plan.post')
-            </div>
-            {{-- Always drawn, hidden but on the Post step's Votes tab: its settings and its draw live as long as the page. --}}
-            <div class="rg-admin-studio__votes-step" @if ($step !== 'post' || $postTab !== 'votes') hidden @endif>
-                @include('filament.pages.studio-plan.votes')
-            </div>
+            @if (($target ?? null) === null)
+                <div class="rg-admin-studio__post-texts" @if ($step !== 'post' || $postTab !== 'texts') hidden @endif>
+                    @include('filament.pages.studio-plan.post')
+                </div>
+                {{-- Always drawn, hidden but on the Post step's Votes tab: its settings and its draw live as long as the page. --}}
+                <div class="rg-admin-studio__votes-step" @if ($step !== 'post' || $postTab !== 'votes') hidden @endif>
+                    @include('filament.pages.studio-plan.votes')
+                </div>
+            @endif
             {{-- Always drawn, hidden on the other steps: its settings, and a generation it waits for, live as long as the page. --}}
             <div class="rg-admin-studio__discussion-step" @if ($step !== 'discussion') hidden @endif>
                 @include('filament.pages.studio-plan.discussion')

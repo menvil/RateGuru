@@ -20,12 +20,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * Its id is kept through every edit, so a later step can name one comment —
  * to write it again, or to publish it — without looking for it by its text.
  *
+ * A boost's comment may answer a comment already on its post instead
+ * (`reply_to_comment_id`) — read live, never copied. A comment answers one
+ * of its own discussion or one on the site, never both.
+ *
  * Written only by SaveStudioDiscussionTreeAction, under the plan's lock and
  * version. Nothing is mass assignable: every column is the server's to write.
  *
  * @property int $id
  * @property int $studio_plan_id
  * @property int|null $parent_id
+ * @property int|null $reply_to_comment_id the comment already on a boost's post it answers
  * @property int $persona_user_id
  * @property string $body
  * @property int $sort_order
@@ -48,6 +53,7 @@ class StudioDiscussionNode extends Model
         return [
             'studio_plan_id' => 'integer',
             'parent_id' => 'integer',
+            'reply_to_comment_id' => 'integer',
             'persona_user_id' => 'integer',
             'sort_order' => 'integer',
             'offset_seconds' => 'integer',
@@ -70,6 +76,17 @@ class StudioDiscussionNode extends Model
     public function parent(): BelongsTo
     {
         return $this->belongsTo(self::class, 'parent_id');
+    }
+
+    /**
+     * The comment already on a boost's post it answers — gone with that
+     * comment.
+     *
+     * @return BelongsTo<Comment, $this>
+     */
+    public function replyToComment(): BelongsTo
+    {
+        return $this->belongsTo(Comment::class, 'reply_to_comment_id');
     }
 
     /**
@@ -104,9 +121,9 @@ class StudioDiscussionNode extends Model
         return $this->hasMany(StudioPlanVote::class, 'discussion_node_id');
     }
 
-    /** Whether it is a comment on the post rather than a reply. */
+    /** Whether it is a comment on the post rather than a reply — to one of its own discussion or to one on the site. */
     public function isRoot(): bool
     {
-        return $this->parent_id === null;
+        return $this->parent_id === null && $this->reply_to_comment_id === null;
     }
 }

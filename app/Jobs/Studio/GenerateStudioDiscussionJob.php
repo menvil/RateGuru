@@ -89,12 +89,14 @@ final class GenerateStudioDiscussionJob implements ShouldQueue
         }
 
         $context = $plan->isDraft()
-            ? StudioDiscussionContext::of($plan, StudioPlanImageAnalysis::query()->where('studio_plan_id', $plan->id)->first(), $generation->persona_user_ids)
+            ? StudioDiscussionContext::of($plan, StudioPlanImageAnalysis::query()->where('studio_plan_id', $plan->id)->first(), $generation->persona_user_ids, $generation->postedAliases())
             : null;
         $prompt = $context instanceof StudioDiscussionContext ? StudioDiscussionPrompt::for($generation, $context, $plan) : null;
 
         $refusal = match (true) {
             ! $plan->isDraft() => StudioDiscussionGenerationError::PlanClosed,
+            // A boost's post hidden, rejected or deleted since.
+            $context === StudioDiscussionGenerationError::PostUnavailable => $context,
             ! $context instanceof StudioDiscussionContext, $prompt === null,
             ! $generation->isFor($context->imageAssetId, $context->analysisHash, $context->discussionHash, $context->personasHash) => StudioDiscussionGenerationError::StaleContext,
             ! $writer->isConfigured() => StudioDiscussionGenerationError::NotConfigured,

@@ -15459,14 +15459,7 @@ function moveStudioPost(User $admin, StudioPlan $plan, StudioPlanPublicationMode
 function rewordStudioComment(User $admin, StudioPlan $plan, int $nodeId, string $body): SavedStudioDiscussion
 {
     return saveStudioDiscussion($admin, $plan, array_map(
-        fn (StudioDiscussionNodeData $node): StudioDiscussionNodeData => $node->id !== $nodeId ? $node : new StudioDiscussionNodeData(
-            id: $node->id,
-            parentId: $node->parentId,
-            personaUserId: $node->personaUserId,
-            body: $body,
-            sortOrder: $node->sortOrder,
-            offsetSeconds: $node->offsetSeconds,
-        ),
+        fn (StudioDiscussionNodeData $node): StudioDiscussionNodeData => $node->id !== $nodeId ? $node : $node->saying($body),
         StudioDiscussionData::of(StudioPlan::query()->findOrFail($plan->id))->nodes,
     ));
 }
@@ -15519,6 +15512,61 @@ function votableRatingQuestion(int $options = 2): array
     $group = RatingGroup::factory()->create();
 
     return [$group, RatingOption::factory()->count($options)->create(['rating_group_id' => $group->id])->sortBy('id')->values()->all()];
+}
+
+// =============================================================================
+// Content Studio comments for a published post
+// =============================================================================
+
+/**
+ * A post a member published at this moment, with its media — a post Content
+ * Studio did not publish — in English unless told otherwise.
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function memberPublishedPost(string $publishedAt = '2026-12-01 00:00:00', array $attributes = []): Post
+{
+    return Post::factory()->published()->withImage()->create([
+        'title' => 'Sunday at the lake',
+        'language' => 'en',
+        'published_at' => $publishedAt,
+        'created_at' => $publishedAt,
+        'updated_at' => $publishedAt,
+        ...$attributes,
+    ])->fresh();
+}
+
+/**
+ * A comment already under the post, written at that moment — by a member
+ * made for it unless another writer is given — or a reply to one.
+ */
+function postedComment(Post $post, string $at, ?User $by = null, ?Comment $answering = null, string $body = 'Lovely light on the water.'): Comment
+{
+    return Comment::factory()->create([
+        'post_id' => $post->id,
+        'user_id' => ($by ?? User::factory()->create())->id,
+        'parent_id' => $answering?->id,
+        'body' => $body,
+        'created_at' => $at,
+        'updated_at' => $at,
+    ])->fresh();
+}
+
+/**
+ * The Draft of comments for this post (a boost), the analysis of its media
+ * finished unless told otherwise.
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function studioBoostOf(Post $post, array $attributes = [], bool $analysed = true): StudioPlan
+{
+    $plan = StudioPlan::factory()->boosting($post)->create($attributes);
+
+    if ($analysed) {
+        StudioPlanImageAnalysis::factory()->forPlan($plan)->completed()->create();
+    }
+
+    return $plan->fresh();
 }
 
 // =============================================================================

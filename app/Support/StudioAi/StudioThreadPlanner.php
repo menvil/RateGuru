@@ -10,7 +10,10 @@ use App\Models\StudioSample;
 use App\Models\User;
 use App\Queries\Personas\PersonasQuery;
 use App\Queries\Studio\StudioSamplesQuery;
+use App\Support\Studio\StudioBoostThread;
+use App\Support\Studio\StudioThreadTimeline;
 use App\Support\Studio\StudioVerifiedAdults;
+use Carbon\CarbonImmutable;
 
 /**
  * Decides a thread before a word of it is written (docs/architecture/
@@ -44,6 +47,13 @@ use App\Support\Studio\StudioVerifiedAdults;
  * horny, a proposal or about her body: a neutral built-in profile stands in
  * for each such sample, and a slot of a whole thread decided before is not
  * written on again.
+ *
+ * For a post already published (boost()), the comments already under it are
+ * part of the thread: a reply may answer one of them, and the timeline
+ * places the new comments around them (StudioThreadTimeline). For a member's
+ * post, whether everyone shown is a verified adult is the administrator's
+ * answer for that request (`$adults`), never the project's confirmation,
+ * which covers Content Studio's own media only.
  */
 final class StudioThreadPlanner
 {
@@ -75,9 +85,64 @@ final class StudioThreadPlanner
      */
     public function whole(string $language, StudioImageDescription $analysis, int $count, ?StudioThreadMood $mood, array $leftOut, int $latestOffset): array
     {
+        $thread = $this->drafted($language, $analysis, $count, $mood, $leftOut, []);
+
+        return ['mood' => $thread['mood'], 'slots' => $this->timed($thread['slots'], $latestOffset)];
+    }
+
+    /**
+     * A whole thread of up to `$count` new comments for a post already
+     * published, written beside the comments already under it (a boost's):
+     * a reply slot may answer one of those comments on the post as well as
+     * a new one — one posted too late for a reply to fit before the latest
+     * moment is never answered — in that comment's language when it is
+     * known. No Persona that already commented on the post, nor the post's
+     * author, is given one. When each comes is the timeline's
+     * (StudioThreadTimeline), in seconds after the start, around the
+     * comments already there, which never move.
+     *
+     * @param  list<int>  $leftOut  Personas that write none of it: the post's author, and those who already commented on it
+     * @param  bool|null  $adults  whether everyone shown was confirmed an adult for this request — a member's post; none for the project's confirmation
+     * @return array{mood: StudioThreadMood, slots: list<StudioThreadSlot>}
+     */
+    public function boost(string $language, StudioImageDescription $analysis, int $count, ?StudioThreadMood $mood, array $leftOut, StudioBoostThread $posted, CarbonImmutable $start, int $latestOffset, ?bool $adults = null): array
+    {
+        $latest = $start->addSeconds(max(0, $latestOffset - StudioThreadTimeline::REPLY_GAP[1] - StudioThreadTimeline::PERSONA_GAP));
+        $parents = array_map(
+            fn (array $comment): array => ['key' => $comment['alias'], 'language' => self::knownLanguage($comment['language']) ?? $language],
+            array_values(array_filter($posted->repliable(), fn (array $comment): bool => $comment['created_at']->lessThanOrEqualTo($latest))),
+        );
+        $thread = $this->drafted($language, $analysis, $count, $mood, $leftOut, $parents, $adults);
+        $offsets = StudioThreadTimeline::place(
+            $start,
+            $posted->anchors(),
+            array_map(fn (StudioThreadSlot $slot): array => ['key' => $slot->key, 'parent' => $slot->replyTo, 'persona' => $slot->personaUserId], $thread['slots']),
+            $this->random,
+            max(0, (int) config('content_studio.boost.spread_seconds', 21600)),
+            $latestOffset,
+        );
+
+        // A comment that would come past the latest moment is left out, never moved before what it answers.
+        $kept = array_values(array_filter($thread['slots'], fn (StudioThreadSlot $slot): bool => array_key_exists($slot->key, $offsets)));
+
+        return ['mood' => $thread['mood'], 'slots' => array_map(fn (StudioThreadSlot $slot): StudioThreadSlot => $slot->at($offsets[$slot->key]), $kept)];
+    }
+
+    /**
+     * The slots of a whole thread, untimed: as many as asked for, by as many
+     * different Personas, none of those left out; a reply under one of the
+     * thread's own comments on the post before it, or one of these.
+     *
+     * @param  list<int>  $leftOut
+     * @param  list<array{key: string, language: string}>  $posted  comments already under the post a reply may answer
+     * @param  bool|null  $adults  whether everyone shown was confirmed an adult for this request; none for the project's confirmation
+     * @return array{mood: StudioThreadMood, slots: list<StudioThreadSlot>}
+     */
+    private function drafted(string $language, StudioImageDescription $analysis, int $count, ?StudioThreadMood $mood, array $leftOut, array $posted, ?bool $adults = null): array
+    {
         $mood ??= $this->random->pick(StudioThreadMood::cases()) ?? StudioThreadMood::Mixed;
         $picker = new StudioPersonaPicker($this->personas, $this->random);
-        $adults = self::adultsConfirmed();
+        $adults ??= self::adultsConfirmed();
         $pool = $this->pool($language, $count, $adults);
         $withBuiltIn = false;
         $remaining = $pool;
@@ -114,9 +179,15 @@ final class StudioThreadPlanner
             array_splice($remaining, $index, 1);
             $profile = $sample['profile'];
 
-            $parents = array_values(array_filter($slots, fn (StudioThreadSlot $slot): bool => ! $slot->isReply() && ! $slot->emojiOnly));
+            $parents = [
+                ...array_map(
+                    fn (StudioThreadSlot $slot): array => ['key' => $slot->key, 'language' => $slot->language],
+                    array_values(array_filter($slots, fn (StudioThreadSlot $slot): bool => ! $slot->isReply() && ! $slot->emojiOnly)),
+                ),
+                ...$posted,
+            ];
             $parent = $profile->kind === StudioSampleKind::Reply ? $this->random->pick($parents) : null;
-            $persona = $picker->pick($parent->language ?? $language, $taken);
+            $persona = $picker->pick($parent['language'] ?? $language, $taken);
 
             if ($persona === null) {
                 break;
@@ -126,18 +197,25 @@ final class StudioThreadPlanner
                 key: 'c'.(count($slots) + 1),
                 // A reply drawn before there is a comment to answer is a comment on the post.
                 profile: $parent === null ? $profile->onThePost() : $profile,
-                language: $parent !== null ? $this->replyLanguage($persona, $parent->language) : $this->languageOf($persona, $language),
-                parent: $parent,
+                language: $parent !== null ? $this->replyLanguage($persona, $parent['language']) : $this->languageOf($persona, $language),
+                parent: null,
                 persona: $persona,
                 hooks: $hooks,
                 analysis: $analysis,
                 pool: $pool,
+                replyTo: $parent['key'] ?? null,
             );
             $taken[] = $persona->userId;
             $rating = $rating || $profile->has('rating');
         }
 
-        return ['mood' => $mood, 'slots' => $this->timed($slots, $latestOffset)];
+        return ['mood' => $mood, 'slots' => $slots];
+    }
+
+    /** A site language a comment was read as, or none. */
+    private static function knownLanguage(?string $language): ?string
+    {
+        return $language !== null && is_array(config("locales.supported.{$language}")) ? $language : null;
     }
 
     /**
@@ -151,21 +229,24 @@ final class StudioThreadPlanner
      *
      * @param  string|null  $replyTo  the comment it answers, as the thread names it (`existing_2`)
      * @param  int|null  $parentPersonaUserId  that comment's Persona
+     * @param  bool|null  $adults  whether everyone shown was confirmed an adult for this request — a member's post; none for the project's confirmation
+     * @param  string|null  $answeredLanguage  the language a comment already under a boost's post it answers was read as, when it was
      */
-    public function again(int $planId, string $language, StudioImageDescription $analysis, int $personaUserId, ?string $replyTo, ?int $parentPersonaUserId, int $offsetSeconds): StudioThreadSlot
+    public function again(int $planId, string $language, StudioImageDescription $analysis, int $personaUserId, ?string $replyTo, ?int $parentPersonaUserId, int $offsetSeconds, ?bool $adults = null, ?string $answeredLanguage = null): StudioThreadSlot
     {
         $last = StudioPlanDiscussionGeneration::lastTreeTakenIn($planId);
         $slots = StudioThreadSlot::listFrom($last?->parameters['slots'] ?? null) ?? [];
         $isReply = $replyTo !== null;
-        $adults = self::adultsConfirmed();
+        $adults ??= self::adultsConfirmed();
 
         $account = User::query()->with('personaProfile')->find($personaUserId);
         $persona = $account !== null ? StudioDiscussionPersona::of($account) : null;
 
-        $parentLanguage = null;
+        // A comment already under the post is answered in its own language, when the site knows it.
+        $parentLanguage = $isReply ? self::knownLanguage($answeredLanguage) : null;
 
         foreach ($slots as $slot) {
-            if ($isReply && $slot->personaUserId === $parentPersonaUserId && ! $slot->isReply()) {
+            if ($isReply && $answeredLanguage === null && $slot->personaUserId === $parentPersonaUserId && ! $slot->isReply()) {
                 $parentLanguage = $slot->language;
             }
         }

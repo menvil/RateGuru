@@ -224,15 +224,21 @@ final class ListStudioPlans extends Page
      */
     private function row(StudioPlan $plan): array
     {
+        // Comments for a published post: that post's picture, loaded with the page; no author of their own.
+        $media = $plan->isBoost() ? $plan->targetPost?->imageAsset : $plan->imageAsset;
+
         return [
             'id' => (int) $plan->id,
             'title' => StudioPlanFormat::title($plan),
-            'untitled' => trim((string) $plan->title) === '',
+            'untitled' => ! $plan->isBoost() && trim((string) $plan->title) === '',
+            'boost' => $plan->isBoost(),
             'editUrl' => EditStudioPlan::getUrl(['record' => $plan]),
             'author' => StudioPlanFormat::author($plan->author),
-            'hasImage' => $plan->imageAsset !== null,
-            'thumbnail' => app(PostImagePresenter::class)->assetThumbnailUrl($plan->imageAsset),
-            'when' => StudioPlanFormat::publication($plan->publication_mode, $plan->publish_at),
+            'hasImage' => $media !== null,
+            'thumbnail' => app(PostImagePresenter::class)->assetThumbnailUrl($media),
+            'when' => $plan->isBoost()
+                ? 'Starts '.lcfirst(StudioPlanFormat::publication($plan->publication_mode, $plan->publish_at))
+                : StudioPlanFormat::publication($plan->publication_mode, $plan->publish_at),
             'state' => StudioPlanFormat::state($plan->status),
             'draft' => $plan->isDraft(),
             'version' => $plan->lock_version,

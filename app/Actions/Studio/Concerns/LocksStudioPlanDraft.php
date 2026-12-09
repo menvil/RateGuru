@@ -78,4 +78,22 @@ trait LocksStudioPlanDraft
 
         return $plan;
     }
+
+    /**
+     * The plan as currentDraft() finds it, when it holds a post of its own —
+     * a publication's — for a write to that post: its photo or video. A
+     * boost has none.
+     *
+     * @throws CannotManageStudioPlanException
+     */
+    private function currentPostDraft(int $planId, int $expectedLockVersion, bool $lock = true): StudioPlan
+    {
+        $plan = $this->currentDraft($planId, $expectedLockVersion, $lock);
+
+        if ($plan->isBoost()) {
+            throw CannotManageStudioPlanException::becauseKindHoldsNoPost();
+        }
+
+        return $plan;
+    }
 }

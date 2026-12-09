@@ -77,14 +77,14 @@ final class SetStudioPlanImageAction
             throw CannotManageStudioPlanException::becauseUserIsNotAllowed();
         }
 
-        $this->currentDraft((int) $plan->getKey(), $expectedLockVersion, lock: false);
+        $this->currentPostDraft((int) $plan->getKey(), $expectedLockVersion, lock: false);
 
         $stored = $this->imageUploadStorer->store($file, MediaStoreRequest::forPostImage((int) $admin->getKey()), $source);
 
         try {
             $assetId = DB::transaction(function () use ($admin, $plan, $stored, $expectedLockVersion, $takenFrom): int {
                 [$lockedAdmin] = $this->lockAdministratorAndAuthor($admin);
-                $locked = $this->currentDraft((int) $plan->getKey(), $expectedLockVersion);
+                $locked = $this->currentPostDraft((int) $plan->getKey(), $expectedLockVersion);
                 $previousAssetId = $locked->image_asset_id;
 
                 $asset = $this->mediaAssetCreator->create($stored, MediaKind::PostImage, $lockedAdmin, $takenFrom);

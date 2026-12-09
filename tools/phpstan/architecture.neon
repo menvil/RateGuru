@@ -85,7 +85,7 @@ parameters:
             -
                 class: App\Queries\Studio\StudioPlansQuery
                 methods: [whereRaw, orWhereRaw]
-                reason: 'Literal search over publication plan titles and author usernames and names requires an explicit ESCAPE clause and separately bound patterns.'
+                reason: 'Literal search over publication plan titles, the titles of the posts comments plans are for, and author usernames and names requires an explicit ESCAPE clause and separately bound patterns.'
                 bindings: required
                 behaviorTests: [tests/Feature/Queries/StudioPlansQueryTest.php]
                 status: approved

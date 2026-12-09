@@ -35,7 +35,8 @@ class StudioPlanImageAnalysisFactory extends Factory
     {
         return $this->state(fn (): array => [
             'studio_plan_id' => $plan->id,
-            'source_image_asset_id' => $plan->image_asset_id
+            // A boost's media is the post's it comments on.
+            'source_image_asset_id' => $plan->analysedImageAssetId()
                 ?? throw new LogicException('A plan without a photo has nothing to analyse: make it withImage().'),
         ]);
     }

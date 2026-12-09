@@ -114,6 +114,15 @@ use Throwable;
  * or a deadlock is no verdict: the action stays Running and recovery sends it
  * again.
  *
+ * A boost's comment is written on the post the plan targets, which no action
+ * of it wrote: a comment on it depends on nothing, a reply to one of the
+ * boost's own comments on that comment's action, and a reply to a comment
+ * already under the post names that comment in its payload, asked for again
+ * on its locked row — deleted, hidden or a reply itself, that reply alone is
+ * cancelled (`reply_target_unavailable`) with its votes. The post found
+ * hidden, rejected or deleted cancels the action, and with it everything of
+ * the boost still waiting (CancelStudioBoostForUnavailablePostAction).
+ *
  * Done, with actions due already waiting for it — a past-dated post's
  * comments and votes, a comment's replies — it wakes the dispatcher once the
  * run has committed (StudioDispatchWake), so they are sent at once rather
@@ -145,6 +154,7 @@ final class ExecuteStudioAction
         private readonly VoteRatingOptionAction $voteForOption,
         private readonly StudioExecutionSwitch $switch,
         private readonly StudioDispatchWake $wake,
+        private readonly CancelStudioBoostForUnavailablePostAction $cancelBoost,
         private readonly DomainLogger $logger,
     ) {}
 
@@ -176,7 +186,7 @@ final class ExecuteStudioAction
                 report($stop);
             }
 
-            return $this->stop($actionId, $attempt, $stop->failure);
+            return $this->stopped($actionId, $attempt, $stop->failure);
         } catch (RateLimitExceededException $limit) {
             return $this->postpone($actionId, $attempt, $limit->retryAfterSeconds());
         } catch (CannotCommentException|CannotVoteException|CannotVoteCommentException|CannotVoteForRatingOptionException $refusal) {
@@ -185,7 +195,7 @@ final class ExecuteStudioAction
             // said as the stop it is.
             return $refusal->isRateLimited()
                 ? $this->postpone($actionId, $attempt, $refusal->retryAfterSeconds() ?? 60)
-                : $this->stop($actionId, $attempt, self::failureOf($refusal), $refusal);
+                : $this->stopped($actionId, $attempt, self::failureOf($refusal), $refusal);
         } catch (Throwable $exception) {
             // Committed already: what failed came after the commit, such as a
             // job for followers the queue could not take.
@@ -212,7 +222,7 @@ final class ExecuteStudioAction
                 report($exception);
             }
 
-            return $this->stop($actionId, $attempt, $failure, $exception);
+            return $this->stopped($actionId, $attempt, $failure, $exception);
         }
 
         if ($written === null) {
@@ -225,6 +235,26 @@ final class ExecuteStudioAction
         $this->wakeForWaiting($actionId);
 
         return StudioActionStatus::Done;
+    }
+
+    /**
+     * Records why the run stopped (stop()); a boost's post found no longer
+     * published cancels, besides, everything of the boost still waiting — in
+     * a transaction of its own, after this one: nothing else of it could run.
+     */
+    private function stopped(int $actionId, int $attempt, StudioActionFailure $failure, ?Throwable $cause = null): ?StudioActionStatus
+    {
+        $status = $this->stop($actionId, $attempt, $failure, $cause);
+
+        if ($failure === StudioActionFailure::PostUnavailable) {
+            $planId = StudioAction::query()->whereKey($actionId)->value('studio_plan_id');
+
+            if ($planId !== null) {
+                $this->cancelBoost->handle((int) $planId);
+            }
+        }
+
+        return $status;
     }
 
     /**
@@ -364,7 +394,9 @@ final class ExecuteStudioAction
         $users = $this->lockUsersInOrder($action->actor_user_id, ...($approverId !== null ? [$approverId] : []));
         $plan = StudioPlan::query()->whereKey($action->studio_plan_id)->lockForUpdate()->first();
 
+        // A boost publishes no post of its own.
         if ($plan === null
+            || $plan->isBoost()
             || $plan->status !== StudioPlanStatus::Running
             || $plan->author_user_id !== $action->actor_user_id
             || $plan->approved_by_user_id !== $approverId) {
@@ -417,12 +449,13 @@ final class ExecuteStudioAction
         $reply = $action->type === StudioActionType::CreateReply;
 
         // What it is written under, read before any user is locked — the
-        // action it depends on, done, and what that wrote — so every user the
-        // write touches is locked before the plan; all of it asked again once
-        // the rows are locked.
-        $parent = self::doneParent($action, $reply ? StudioActionType::CreateComment : StudioActionType::CreatePost);
-        $postId = $reply ? self::doneParent($parent, StudioActionType::CreatePost)->result_id : $parent->result_id;
-        $answeredId = $reply ? $parent->result_id : null;
+        // action it depends on, done, and what that wrote; for a boost, the
+        // post it targets — so every user the write touches is locked before
+        // the plan; all of it asked again once the rows are locked.
+        $boost = StudioPlan::query()->whereKey($action->studio_plan_id)->first(['id', 'kind', 'target_post_id']);
+        [$postId, $answeredId] = $boost?->isBoost() === true
+            ? self::boostTarget($action, $boost, $reply)
+            : self::publicationTarget($action, $reply);
         $postAuthorId = Post::withTrashed()->whereKey($postId)->value('user_id');
 
         if ($postAuthorId === null) {
@@ -438,6 +471,11 @@ final class ExecuteStudioAction
 
         if ($plan === null || $plan->status !== StudioPlanStatus::Running) {
             throw new StudioActionStoppedException(StudioActionFailure::PlanUnavailable);
+        }
+
+        // A boost's post as the locked plan names it: purged meanwhile, it names none.
+        if ($plan->isBoost() && $plan->target_post_id !== $postId) {
+            throw new StudioActionStoppedException(StudioActionFailure::PostUnavailable);
         }
 
         $persona = self::runnablePersona($users->get($action->actor_user_id), writes: 'comment');
@@ -486,6 +524,46 @@ final class ExecuteStudioAction
         }
 
         return [$comment, $plan];
+    }
+
+    /**
+     * The post a publication's comment is written on — the one its
+     * CreatePost wrote — and, for a reply, the comment it answers, which its
+     * CreateComment wrote.
+     *
+     * @return array{0: int, 1: int|null}
+     */
+    private static function publicationTarget(StudioAction $action, bool $reply): array
+    {
+        $parent = self::doneParent($action, $reply ? StudioActionType::CreateComment : StudioActionType::CreatePost);
+
+        return $reply
+            ? [(int) self::doneParent($parent, StudioActionType::CreatePost)->result_id, (int) $parent->result_id]
+            : [(int) $parent->result_id, null];
+    }
+
+    /**
+     * The post a boost's comment is written on — the one it targets — and,
+     * for a reply, the comment it answers: one of the boost's own, which its
+     * CreateComment wrote, or one already under the post, named in its
+     * payload.
+     *
+     * @return array{0: int, 1: int|null}
+     */
+    private static function boostTarget(StudioAction $action, StudioPlan $plan, bool $reply): array
+    {
+        if ($plan->target_post_id === null) {
+            throw new StudioActionStoppedException(StudioActionFailure::PostUnavailable);
+        }
+
+        $posted = $action->payload['reply_to_comment_id'] ?? null;
+
+        return match (true) {
+            ! $reply && $action->parent_action_id === null => [$plan->target_post_id, null],
+            $reply && $action->parent_action_id === null && is_int($posted) => [$plan->target_post_id, $posted],
+            $reply && $action->parent_action_id !== null && $posted === null => [$plan->target_post_id, (int) self::doneParent($action, StudioActionType::CreateComment)->result_id],
+            default => throw new StudioActionStoppedException(StudioActionFailure::UnexpectedFailure),
+        };
     }
 
     /**
@@ -654,9 +732,15 @@ final class ExecuteStudioAction
             ?? throw new StudioActionStoppedException(StudioActionFailure::UnexpectedFailure);
     }
 
-    /** The post the plan's own CreatePost wrote: the only post its comments' votes may be on. */
+    /** The post the plan's own CreatePost wrote — or the one a boost targets: the only post its comments' votes may be on. */
     private static function planPostId(StudioAction $action): int
     {
+        $plan = StudioPlan::query()->whereKey($action->studio_plan_id)->first(['id', 'kind', 'target_post_id']);
+
+        if ($plan?->isBoost() === true) {
+            return $plan->target_post_id ?? throw new StudioActionStoppedException(StudioActionFailure::PostUnavailable);
+        }
+
         $post = StudioAction::query()
             ->where('studio_plan_id', $action->studio_plan_id)
             ->where('type', StudioActionType::CreatePost)

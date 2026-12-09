@@ -59,11 +59,13 @@ final class CompleteStudioDiscussionGenerationAction
                 return ['superseded', null, $generation];
             }
 
-            $context = $plan->isDraft() ? StudioDiscussionContext::of($plan, $analysis, $generation->persona_user_ids) : null;
+            $context = $plan->isDraft() ? StudioDiscussionContext::of($plan, $analysis, $generation->persona_user_ids, $generation->postedAliases()) : null;
             $prompt = $context instanceof StudioDiscussionContext ? StudioDiscussionPrompt::for($generation, $context, $plan) : null;
 
             $proposal = match (true) {
                 ! $plan->isDraft() => StudioDiscussionGenerationError::PlanClosed,
+                // A boost's post hidden, rejected or deleted since.
+                $context === StudioDiscussionGenerationError::PostUnavailable => $context,
                 ! $context instanceof StudioDiscussionContext, $prompt === null,
                 ! $generation->isFor($context->imageAssetId, $context->analysisHash, $context->discussionHash, $context->personasHash) => StudioDiscussionGenerationError::StaleContext,
                 default => StudioDiscussionProposal::from($prompt, $result->texts, $this->rules, $result->flagged),

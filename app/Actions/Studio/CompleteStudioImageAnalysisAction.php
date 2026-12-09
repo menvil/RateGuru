@@ -56,7 +56,7 @@ final class CompleteStudioImageAnalysisAction
 
             $error = match (true) {
                 ! $plan->isDraft() => StudioImageAnalysisError::PlanClosed,
-                ! $analysis->isFor($plan->image_asset_id) => StudioImageAnalysisError::StaleImage,
+                ! $analysis->isFor($plan->analysedImageAssetId()) => StudioImageAnalysisError::StaleImage,
                 default => null,
             };
 

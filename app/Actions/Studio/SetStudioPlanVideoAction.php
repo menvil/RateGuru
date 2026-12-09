@@ -111,7 +111,7 @@ final class SetStudioPlanVideoAction
             throw CannotManageStudioPlanException::becauseUserIsNotAllowed();
         }
 
-        $this->currentDraft((int) $plan->getKey(), $expectedLockVersion, lock: false);
+        $this->currentPostDraft((int) $plan->getKey(), $expectedLockVersion, lock: false);
     }
 
     /**
@@ -124,7 +124,7 @@ final class SetStudioPlanVideoAction
     {
         return DB::transaction(function () use ($admin, $plan, $expectedLockVersion, $create): int {
             [$lockedAdmin] = $this->lockAdministratorAndAuthor($admin);
-            $locked = $this->currentDraft((int) $plan->getKey(), $expectedLockVersion);
+            $locked = $this->currentPostDraft((int) $plan->getKey(), $expectedLockVersion);
             $previousAssetId = $locked->image_asset_id;
 
             $asset = $create($lockedAdmin);
