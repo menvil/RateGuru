@@ -227,19 +227,19 @@ it('goes on from the step at once with every comment vote saved, and asks first 
     expect(StudioPlanVote::query()->where('studio_plan_id', $this->plan->id)->where('type', StudioActionType::VoteComment)->count())->toBe(3);
 });
 
-it('picks the discussion’s tone among its settings, saying it in the Generate strip, whole at every width', function (int $width) {
+it('picks the thread\'s mood among its settings, saying it in the Generate strip, whole at every width', function (int $width) {
     $page = visitDiscussionVotes($this->plan, $width);
-    $tones = "[...document.querySelectorAll('.rg-admin-studio__discussion .rg-admin-studio__tone')]";
+    $moods = "[...document.querySelectorAll('.rg-admin-studio__discussion .rg-admin-studio__tone')]";
     $chosen = "document.querySelector('.rg-admin-studio__discussion .rg-admin-studio__tone[aria-pressed=\"true\"]').textContent.trim()";
 
-    expect($page->script("{$tones}.map((tone) => tone.textContent.trim())"))->toBe(['Playful', 'Humour', 'Cheeky', 'Spicy / Adult humour', 'Irony', 'Neutral'])
-        ->and($page->script($chosen))->toBe('Cheeky')
-        ->and($page->script("{$tones}.every((tone) => tone.getBoundingClientRect().right <= document.documentElement.clientWidth)"))->toBeTrue()
+    expect($page->script("{$moods}.map((mood) => mood.textContent.trim())"))->toBe(['Random', 'Admiring', 'Horny', 'Playful', 'Mixed'])
+        ->and($page->script($chosen))->toBe('Random')
+        ->and($page->script("{$moods}.every((mood) => mood.getBoundingClientRect().right <= document.documentElement.clientWidth)"))->toBeTrue()
         ->and($page->script('document.documentElement.scrollWidth > window.innerWidth'))->toBeFalse();
 
-    $page->script("{$tones}.find((tone) => tone.textContent.trim() === 'Spicy / Adult humour').click()");
-    waitForScript($page, $chosen, 'Spicy / Adult humour');
-    waitForScript($page, "document.querySelector('.rg-admin-studio__discussion .rg-admin-studio__generate-summary').textContent.includes('· Spicy / Adult humour')");
+    $page->script("{$moods}.find((mood) => mood.textContent.trim() === 'Playful').click()");
+    waitForScript($page, $chosen, 'Playful');
+    waitForScript($page, "document.querySelector('.rg-admin-studio__discussion .rg-admin-studio__generate-summary').textContent.includes('· Playful ·')");
 })->with([1440, 390]);
 
 it('holds the comment dialog\'s Save while its moment is no number, rather than keep the last one', function () {

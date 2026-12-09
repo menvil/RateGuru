@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\StudioPlanPublicationMode;
 use App\Enums\StudioPlanStatus;
+use App\Support\StudioAi\StudioLanguage;
 use Carbon\CarbonImmutable;
 use Database\Factories\StudioPlanFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -48,6 +49,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property list<int> $author_answer_option_ids
  * @property StudioPlanPublicationMode $publication_mode
  * @property CarbonImmutable|null $publish_at
+ * @property string $language the language its post is written in: a site locale code, the project's default until given another
  * @property int $lock_version
  */
 #[Fillable(['author_user_id', 'title', 'description', 'source_url', 'category_id', 'tag_ids', 'author_answer_option_ids', 'publication_mode', 'publish_at'])]
@@ -69,6 +71,14 @@ class StudioPlan extends Model
         'publication_mode' => 'now',
         'lock_version' => 1,
     ];
+
+    /** A new plan is in the project's default language until it is given another. */
+    public function __construct(array $attributes = [])
+    {
+        $this->attributes['language'] ??= StudioLanguage::default();
+
+        parent::__construct($attributes);
+    }
 
     /** @return array<string, string> */
     protected function casts(): array

@@ -4,13 +4,11 @@ use App\Enums\StudioDiscussionGenerationError;
 use App\Enums\StudioDiscussionGenerationMode;
 use App\Enums\StudioDiscussionGenerationStatus;
 use App\Enums\StudioPlanStatus;
-use App\Enums\StudioPostTextTone;
-use App\Enums\UserStatus;
+use App\Enums\StudioThreadMood;
 use App\Filament\Resources\StudioPlans\Pages\EditStudioPlan;
 use App\Jobs\Studio\GenerateStudioDiscussionJob;
 use App\Livewire\Admin\StudioPlanDiscussionEditor;
 use App\Models\Comment;
-use App\Models\PersonaProfile;
 use App\Models\Post;
 use App\Models\StudioAction;
 use App\Models\StudioDiscussionNode;
@@ -18,6 +16,7 @@ use App\Models\StudioPlanDiscussionGeneration;
 use App\Models\StudioPlanImageAnalysis;
 use App\Models\User;
 use App\Support\StudioAi\StudioDiscussionContext;
+use App\Support\StudioAi\StudioRandom;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -27,8 +26,9 @@ use Livewire\Livewire;
 
 /**
  * Writing the discussion with AI from the Discussion step, as the prototype's
- * works: Generate tree by the settings — counts, and Personas checked or
- * picked at random only as the tree is generated — asked first when it would
+ * works: Generate tree by the settings — how many comments, and the mood
+ * pinned or drawn; the Personas are picked by the code as the tree is
+ * generated — asked first when it would
  * replace comments, never while the post is unsaved or another generation is
  * on its way; read again while it is, and the tree it wrote taken in the
  * moment it is ready. Regenerate writes one comment again in place, with
@@ -38,25 +38,19 @@ beforeEach(function () {
     Queue::fake();
     Http::preventStrayRequests();
     configureStudioDiscussionGeneration();
+    app()->instance(StudioRandom::class, StudioRandom::seeded(9));
     $this->admin = User::factory()->admin()->create();
     $this->actingAs($this->admin);
     $this->plan = discussionReadyStudioPlan(['created_by_user_id' => $this->admin->id]);
-    [$this->anna, $this->boris] = [studioPersonaWithProfile([], ['display_name' => 'Anna']), studioPersonaWithProfile([], ['display_name' => 'Boris'])];
+    [$this->anna, $this->boris, $this->clara] = [studioPersonaWithProfile([], ['display_name' => 'Anna']), studioPersonaWithProfile([], ['display_name' => 'Boris']), studioPersonaWithProfile([], ['display_name' => 'Clara'])];
 });
 
 afterEach(function () {
     Carbon::setTestNow();
 });
 
-/** An answer of two comments and a reply, as the model writes a whole discussion. */
-function wholeTreeAnswer(): array
-{
-    return ['comments' => [
-        answeredComment('node_1', null, 'persona_1', 60, 'Somebody owns this harbour now.'),
-        answeredComment('node_2', 'node_1', 'persona_2', 180, 'The seagulls might disagree.'),
-        answeredComment('node_3', null, 'persona_2', 120, 'That mist does all the work.'),
-    ]];
-}
+/** The texts the model writes for a whole tree of three comments, one a slot. */
+const WHOLE_TREE_TEXTS = ['Somebody owns this harbour now', 'The seagulls might disagree', 'That mist does all the work'];
 
 it('asks nothing on opening, and polls for nothing', function () {
     discussionEditor($this->plan)
@@ -70,22 +64,33 @@ it('asks nothing on opening, and polls for nothing', function () {
     Http::assertNothingSent();
 });
 
-it('keeps the settings within bounds: up to forty comments, one to all of them on the post, and the personas there are', function () {
+it('keeps the settings within bounds: up to forty comments, fifteen at first, the mood drawn unless one is pinned', function () {
     discussionEditor($this->plan)
-        ->assertSet('participantMode', 'random')
-        ->assertSet('randomCount', 2)
-        ->assertSee('of 2 active')
+        ->assertSet('totalCount', 15)
+        ->assertSet('mood', '')
+        ->assertSee('15 comments · random mood · a persona each')
+        ->assertSee('Some of them come as replies, as real threads have them.')
         ->set('totalCount', 99)->assertSet('totalCount', 40)
-        ->set('rootCount', 50)->assertSet('rootCount', 40)
-        ->set('totalCount', 3)->assertSet('rootCount', 3)
-        ->set('totalCount', 0)->assertSet('rootCount', 0)->assertSee('No discussion · the post publishes without automated comments')
-        ->set('randomCount', 9)->assertSet('randomCount', 2);
+        // One comment answers nothing: no word of replies.
+        ->set('totalCount', 1)->assertDontSee('Some of them come as replies')
+        ->set('totalCount', 0)->assertSee('No discussion · the post publishes without automated comments')
+        ->set('mood', 'shouty')->assertSet('mood', '');
 });
 
-it('picks a random team only as the tree is generated, and asks for the counts set', function () {
-    $editor = discussionEditor($this->plan)->set('totalCount', 7)->set('rootCount', 3)->set('randomCount', 2)
-        ->assertSee('7 comments · 3 top-level · 2 personas')
-        ->assertSee('Personas are picked when the tree is generated.');
+it('offers the moods, Random first, and says who writes', function () {
+    discussionEditor($this->plan)
+        ->assertSeeInOrder(['Mood', 'Random', 'Admiring', 'Horny', 'Playful', 'Mixed'])
+        ->assertSee('Drawn at random for each tree.')
+        ->assertSee('Picked when the tree is generated: 3 active, those who write the post’s language first.')
+        ->assertDontSee('Tone')
+        ->assertDontSee('Top-level comments')
+        ->set('mood', 'horny')
+        ->assertSee('Every tree leans this way until you pick another.');
+});
+
+it('asks for the count and the mood set, the personas picked by the code only as the tree is generated', function () {
+    $editor = discussionEditor($this->plan)->set('totalCount', 3)->set('mood', StudioThreadMood::Horny->value)
+        ->assertSee('3 comments · Horny · a persona each');
 
     expect(StudioPlanDiscussionGeneration::query()->exists())->toBeFalse();
 
@@ -94,140 +99,54 @@ it('picks a random team only as the tree is generated, and asks for the counts s
     $generation = StudioPlanDiscussionGeneration::query()->sole();
 
     expect($generation)->mode->toBe(StudioDiscussionGenerationMode::FullDiscussion)
-        ->and($generation->persona_user_ids)->toEqualCanonicalizing([$this->anna->id, $this->boris->id])
-        ->and($generation->parameters)->toMatchArray(['root_count' => 3, 'reply_count' => 4, 'tone' => StudioPostTextTone::DEFAULT->value]);
+        ->and($generation->persona_user_ids)->toEqualCanonicalizing([$this->anna->id, $this->boris->id, $this->clara->id])
+        ->and($generation->parameters)->toMatchArray(['comments_asked' => 3, 'comment_count' => 3, 'mood' => 'horny', 'mood_asked' => 'horny']);
     Queue::assertPushed(GenerateStudioDiscussionJob::class, 1);
-    $editor->assertSee('Generating the discussion', escape: false)->assertSee('Picked for the current tree. Generate again to reshuffle.');
+    $editor->assertSee('Generating the discussion', escape: false)->assertSee('Picked for the current tree, by the post’s language. Generate again to reshuffle.');
 });
 
 it('keeps the settings as last set for the plan, so the editor opened anew by a new publication\'s save generates with them, not the defaults', function () {
-    discussionEditor($this->plan)->set('totalCount', 1)->set('randomCount', 1)
-        ->assertSee('1 comment · 1 top-level · 1 persona');
+    discussionEditor($this->plan)->set('totalCount', 1)->set('mood', 'playful')
+        ->assertSee('1 comment · Playful · a persona each');
 
     // The save Generate tree asked for on a new publication's page opens the plan's editor, which says to generate.
     discussionEditor($this->plan)
-        ->assertSet('totalCount', 1)->assertSet('rootCount', 1)->assertSet('randomCount', 1)
+        ->assertSet('totalCount', 1)->assertSet('mood', 'playful')
         ->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $this->plan->id)
         ->assertSet('awaiting', fn ($id) => $id !== null);
 
     expect(StudioPlanDiscussionGeneration::query()->sole())
-        ->parameters->toMatchArray(['root_count' => 1, 'reply_count' => 0])
+        ->parameters->toMatchArray(['comments_asked' => 1, 'mood_asked' => 'playful'])
         ->persona_user_ids->toHaveCount(1);
 
     // Another plan keeps its own.
-    discussionEditor(discussionReadyStudioPlan(['created_by_user_id' => $this->admin->id]))->assertSet('totalCount', 14)->assertSet('rootCount', 5);
+    discussionEditor(discussionReadyStudioPlan(['created_by_user_id' => $this->admin->id]))->assertSet('totalCount', 15)->assertSet('mood', '');
+
+    // A mood kept that is no mood is not taken.
+    session()->put(StudioPlanDiscussionEditor::SETTINGS_SESSION.'.'.$this->plan->id.'.mood', 'shouty');
+    StudioPlanDiscussionGeneration::query()->delete();
+    discussionEditor($this->plan)->assertSet('mood', '');
 });
 
-it('keeps the personas checked as last set for the plan, and the counts over those the last whole tree was asked with', function () {
-    discussionEditor($this->plan)->set('totalCount', 7)->set('rootCount', 3)->call('generateTree', 0);
-
-    discussionEditor($this->plan)->assertSet('totalCount', 7)->assertSet('rootCount', 3)
-        ->set('totalCount', 2)->set('participantMode', 'manual')->call('toggleParticipant', $this->boris->id);
-
-    discussionEditor($this->plan)
-        ->assertSet('totalCount', 2)->assertSet('rootCount', 2)
-        ->assertSet('participantMode', 'manual')
-        ->assertSet('manual', [$this->boris->id])
-        ->assertSee('1 of 2 active personas selected');
-
-    // With none kept, the ones the last whole tree was asked with.
+it('opens with the count and the mood the last whole tree was asked with, when none are kept', function () {
+    discussionEditor($this->plan)->set('totalCount', 2)->set('mood', 'admiring')->call('generateTree', 0);
     session()->forget(StudioPlanDiscussionEditor::SETTINGS_SESSION);
-    discussionEditor($this->plan)->assertSet('totalCount', 7)->assertSet('rootCount', 3)->assertSet('participantMode', 'random');
+
+    discussionEditor($this->plan)->assertSet('totalCount', 2)->assertSet('mood', 'admiring');
+
+    // A mood drawn is drawn again.
+    StudioPlanDiscussionGeneration::query()->delete();
+    discussionEditor($this->plan)->set('mood', '')->call('generateTree', 0);
+    session()->forget(StudioPlanDiscussionEditor::SETTINGS_SESSION);
+
+    discussionEditor($this->plan)->assertSet('mood', '');
 });
 
-it('writes a whole tree by the personas checked, and none without one', function () {
-    $editor = discussionEditor($this->plan)->set('participantMode', 'manual')
-        ->assertSee('0 of 2 active personas selected')
-        ->assertSee('Select at least one persona.');
-
-    $editor->call('generateTree', 0)->assertHasErrors(['participants']);
-    expect(StudioPlanDiscussionGeneration::query()->exists())->toBeFalse();
-
-    $editor->call('toggleParticipant', $this->boris->id)->assertSee('1 of 2 active personas selected')
-        ->call('generateTree', 0);
-
-    expect(StudioPlanDiscussionGeneration::query()->sole()->persona_user_ids)->toBe([$this->boris->id]);
-});
-
-it('lists each persona to check with its languages and temperament, and finds them by a language code', function () {
-    $default = config('locales.default');
-    PersonaProfile::query()->where('user_id', $this->anna->id)->update(['languages' => json_encode(['ru', $default]), 'temperament' => 'horny', 'short_description' => 'INTERNAL-SHORT']);
-    PersonaProfile::query()->where('user_id', $this->boris->id)->update(['languages' => json_encode(['de']), 'temperament' => 'reserved']);
-    // Nothing else of Boris's has "ru" in it, whatever the factory made up.
-    $this->boris->forceFill(['name' => 'Boris', 'display_name' => 'Boris', 'username' => 'boris_b'])->save();
-
-    $editor = discussionEditor($this->plan)->set('participantMode', 'manual')
-        ->assertSee("ru, {$default} · Horny")
-        ->assertSee('de · Reserved')
-        ->assertDontSee('INTERNAL-SHORT');
-
-    expect(collect($editor->viewData('listed'))->pluck('short', 'id')->all())->toMatchArray([$this->anna->id => "ru, {$default} · Horny", $this->boris->id => 'de · Reserved']);
-
-    $editor->set('participantSearch', 'ru');
-    expect(collect($editor->viewData('listed'))->pluck('id')->all())->toBe([$this->anna->id]);
-});
-
-it('checks every persona shown at once, up to as many as take part — the button and the count say how many — and clears them', function () {
-    $editor = discussionEditor($this->plan)->set('participantMode', 'manual')
-        ->assertSee('0 of 2 active personas selected · up to 8 take part')
-        ->assertSee('Select all')
-        ->call('selectShown')
-        ->assertSet('manual', fn (array $ids) => collect($ids)->sort()->values()->all() === collect([$this->anna->id, $this->boris->id])->sort()->values()->all());
-
-    // By Anna's login: a name made up for Boris may well have "anna" in it.
-    $editor->set('participantSearch', $this->anna->username)->assertSee('Select 1 shown')->call('clearParticipants')->assertSet('manual', []);
-
-    config(['content_studio.discussion_generation.max_personas' => 1]);
-    $editor->set('participantSearch', '')->assertSee('Select first 1')->assertSee('up to 1 take part')
-        ->call('selectShown')->assertHasNoErrors()
-        ->assertSet('manual', fn (array $ids) => count($ids) === 1)
-        // Nobody more can be checked, and the click says why.
-        ->call('selectShown')->assertHasErrors(['participants'])
-        ->assertSee('Up to 1 personas take part in one discussion.')
-        ->assertSet('manual', fn (array $ids) => count($ids) === 1);
-});
-
-it('takes active personas only for a new choice, keeping a restricted one checked before out of the team', function (UserStatus $status) {
-    $restricted = studioPersonaWithProfile([], ['display_name' => 'Rita']);
-    $editor = discussionEditor($this->plan)->set('participantMode', 'manual')->call('toggleParticipant', $restricted->id)
-        ->assertSee('1 of 3 active personas selected');
-    $restricted->forceFill(['status' => $status])->save();
-
-    $editor->set('participantSearch', '')
-        ->assertSee('0 of 2 active personas selected')
-        ->assertDontSeeHtml('wire:click="toggleParticipant('.$restricted->id.')"')
-        ->call('toggleParticipant', $this->boris->id)->call('selectShown')
-        ->set('totalCount', 3)->set('rootCount', 2)->call('generateTree', 0);
-
-    expect(StudioPlanDiscussionGeneration::query()->sole()->persona_user_ids)->toEqualCanonicalizing([$this->anna->id, $this->boris->id]);
-
-    // Checked again only once active again.
-    $other = studioPersonaWithProfile([], ['display_name' => 'Olga', 'status' => $status]);
-    $editor->call('toggleParticipant', $other->id)->assertSet('manual', fn (array $ids) => ! in_array($other->id, $ids, true));
-})->with([
-    'limited' => [UserStatus::Limited],
-    'shadowbanned' => [UserStatus::Shadowbanned],
-    'banned' => [UserStatus::Banned],
-]);
-
-it('picks a random team among active personas only, and counts them', function () {
-    studioPersonaWithProfile([], ['display_name' => 'Rita', 'status' => UserStatus::Banned]);
-    studioPersonaWithProfile([], ['display_name' => 'Lev', 'status' => UserStatus::Limited]);
-
-    discussionEditor($this->plan)->assertSee('of 2 active')
-        ->set('randomCount', 4)->assertSet('randomCount', 2)
-        ->set('totalCount', 3)->set('rootCount', 2)->call('generateTree', 0);
-
-    expect(StudioPlanDiscussionGeneration::query()->sole()->persona_user_ids)->toEqualCanonicalizing([$this->anna->id, $this->boris->id]);
-});
-
-it('says so when there are too few personas to pick', function () {
-    $this->boris->forceFill(['role' => 'user'])->save();
-    $this->anna->forceFill(['role' => 'user'])->save();
+it('says so when there is no active persona to write the comments', function () {
+    User::query()->whereKey([$this->anna->id, $this->boris->id, $this->clara->id])->update(['role' => 'user']);
 
     discussionEditor($this->plan)->call('generateTree', 0)
-        ->assertHasErrors(['participants'])
-        ->assertSee('There are no active personas to pick from.');
+        ->assertDispatched('rg-admin-toast', message: StudioDiscussionGenerationError::NoPersonas->message());
 
     expect(StudioPlanDiscussionGeneration::query()->exists())->toBeFalse();
 });
@@ -308,8 +227,8 @@ it('asks before a new tree replaces a discussion with comments, and asks for not
 });
 
 it('takes the tree in the moment it is ready, never before', function () {
-    Http::fake(['api.openai.com/*' => Http::response(studioDiscussionBody(wholeTreeAnswer()))]);
-    $editor = discussionEditor($this->plan)->set('totalCount', 3)->set('rootCount', 2)->call('generateTree', 0);
+    Http::fake(['api.openai.com/*' => studioThreadResponder(WHOLE_TREE_TEXTS)]);
+    $editor = discussionEditor($this->plan)->set('totalCount', 3)->call('generateTree', 0);
     $generation = StudioPlanDiscussionGeneration::query()->sole();
 
     $editor->call('check')->assertSet('awaiting', $generation->id);
@@ -321,8 +240,8 @@ it('takes the tree in the moment it is ready, never before', function () {
         ->assertSet('lockVersion', 2)
         ->assertDispatched(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $this->plan->id, previous: 1, current: 2, source: 'discussion')
         ->assertDontSeeHtml('wire:poll')
-        ->assertSeeInOrder(['Somebody owns this harbour now.', 'The seagulls might disagree.', 'That mist does all the work.'])
-        ->assertSee('Anna')->assertSee('Boris');
+        ->assertSee('Somebody owns this harbour now')->assertSee('The seagulls might disagree')->assertSee('That mist does all the work')
+        ->assertSee('Anna')->assertSee('Boris')->assertSee('Clara');
 
     expect(StudioDiscussionNode::query()->count())->toBe(3)
         ->and($generation->fresh()->applied_at)->not->toBeNull();
@@ -330,28 +249,28 @@ it('takes the tree in the moment it is ready, never before', function () {
 
 it('replaces a discussion with comments once confirmed, ids new', function () {
     $saved = savedStudioBranchFixture($this->admin, $this->plan, $this->anna, $this->boris);
-    Http::fake(['api.openai.com/*' => Http::response(studioDiscussionBody(wholeTreeAnswer()))]);
-    $editor = discussionEditor($this->plan)->set('totalCount', 3)->set('rootCount', 2)->call('generateTree', 0)->call('confirmGenerate', 0);
+    Http::fake(['api.openai.com/*' => studioThreadResponder(WHOLE_TREE_TEXTS)]);
+    $editor = discussionEditor($this->plan)->set('totalCount', 3)->call('generateTree', 0)->call('confirmGenerate', 0);
 
     runStudioDiscussionJob(StudioPlanDiscussionGeneration::query()->sole());
     $editor->call('check')->assertSet('lockVersion', 3);
 
-    expect(StudioDiscussionNode::query()->pluck('body')->all())->toContain('Somebody owns this harbour now.')->not->toContain('Lovely light.')
+    expect(StudioDiscussionNode::query()->pluck('body')->all())->toContain('Somebody owns this harbour now')->not->toContain('Lovely light.')
         ->and(StudioDiscussionNode::query()->whereKey(array_values($saved->ids))->exists())->toBeFalse();
 });
 
 it('leaves nothing to undo once a new tree is taken in, so an earlier Undo cannot put the old discussion back over it', function () {
     $saved = savedStudioBranchFixture($this->admin, $this->plan, $this->anna, $this->boris);
-    Http::fake(['api.openai.com/*' => Http::response(studioDiscussionBody(wholeTreeAnswer()))]);
+    Http::fake(['api.openai.com/*' => studioThreadResponder(WHOLE_TREE_TEXTS)]);
     $editor = discussionEditor($this->plan)->call('askDelete', $saved->ids['b'])->call('confirmDelete');
     $token = $editor->get('undo')['token'];
 
-    $editor->set('totalCount', 3)->set('rootCount', 2)->call('generateTree', 0)->call('confirmGenerate', 0);
+    $editor->set('totalCount', 3)->call('generateTree', 0)->call('confirmGenerate', 0);
     runStudioDiscussionJob(StudioPlanDiscussionGeneration::query()->sole());
     $editor->call('check')->assertSet('undo', null)
         ->dispatch('undo-studio-discussion', token: $token);
 
-    expect(StudioDiscussionNode::query()->pluck('body')->all())->toContain('Somebody owns this harbour now.')->not->toContain('Lovely light.');
+    expect(StudioDiscussionNode::query()->pluck('body')->all())->toContain('Somebody owns this harbour now')->not->toContain('Lovely light.');
 });
 
 it('says why a tree was not taken in, keeping the discussion as it is', function (Closure $settle, string $message) {
@@ -373,16 +292,15 @@ it('says why a tree was not taken in, keeping the discussion as it is', function
     'failed' => [fn ($generation) => $generation->forceFill(['status' => StudioDiscussionGenerationStatus::Failed, 'error_code' => StudioDiscussionGenerationError::RateLimited, 'finished_at' => now()])->save(), StudioDiscussionGenerationError::RateLimited->message()],
     'lost' => [fn () => Carbon::setTestNow('2026-10-20 10:10:00'), 'The generation did not finish. Try again.'],
     'written from a post that changed since' => [function ($generation, $test) {
-        Http::fake(['api.openai.com/*' => Http::response(studioDiscussionBody(['comments' => [answeredComment('node_1', null, 'persona_1', 60, 'Late.')]]))]);
-        $generation->forceFill(['parameters' => [...$generation->parameters, 'root_count' => 1, 'reply_count' => 0]])->save();
+        Http::fake(['api.openai.com/*' => studioThreadResponder()]);
         runStudioDiscussionJob($generation);
         $test->plan->forceFill(['title' => 'Another title'])->save();
     }, StudioDiscussionGenerationError::StaleContext->message()],
 ]);
 
 it('takes in nothing another page of the plan took in already', function () {
-    Http::fake(['api.openai.com/*' => Http::response(studioDiscussionBody(wholeTreeAnswer()))]);
-    $editor = discussionEditor($this->plan)->set('totalCount', 3)->set('rootCount', 2)->call('generateTree', 0);
+    Http::fake(['api.openai.com/*' => studioThreadResponder(WHOLE_TREE_TEXTS)]);
+    $editor = discussionEditor($this->plan)->set('totalCount', 3)->call('generateTree', 0);
     $generation = StudioPlanDiscussionGeneration::query()->sole();
     runStudioDiscussionJob($generation);
     applyStudioDiscussion($this->admin, $this->plan, $generation->fresh());
@@ -396,9 +314,9 @@ it('takes in nothing another page of the plan took in already', function () {
 
 it('waits for the whole tree another tab asked for when a comment is asked to be written again: one job, one request, no Undo of a comment', function () {
     savedStudioBranchFixture($this->admin, $this->plan, $this->anna, $this->boris);
-    Http::fake(['api.openai.com/*' => Http::response(studioDiscussionBody(wholeTreeAnswer()))]);
+    Http::fake(['api.openai.com/*' => studioThreadResponder(WHOLE_TREE_TEXTS)]);
     $tabB = discussionEditor($this->plan);
-    discussionEditor($this->plan)->set('totalCount', 3)->set('rootCount', 2)->call('generateTree', 0)->call('confirmGenerate', 0);
+    discussionEditor($this->plan)->set('totalCount', 3)->call('generateTree', 0)->call('confirmGenerate', 0);
     $whole = StudioPlanDiscussionGeneration::query()->sole();
 
     $tabB->call('regenerate', StudioDiscussionNode::query()->where('body', 'Lovely light.')->value('id'), 0)
@@ -412,67 +330,20 @@ it('waits for the whole tree another tab asked for when a comment is asked to be
 
     expect(StudioPlanDiscussionGeneration::query()->count())->toBe(1)
         ->and($whole->fresh()->applied_at)->not->toBeNull()
-        ->and(StudioDiscussionNode::query()->pluck('body')->all())->toContain('Somebody owns this harbour now.')->not->toContain('Lovely light.');
+        ->and(StudioDiscussionNode::query()->pluck('body')->all())->toContain('Somebody owns this harbour now')->not->toContain('Lovely light.');
     Queue::assertPushed(GenerateStudioDiscussionJob::class, 1);
     Http::assertSentCount(1);
-});
-
-it('offers the tones, the site’s own chosen first, and asks for a tree — or a comment written again — in the one chosen', function () {
-    $editor = discussionEditor($this->plan)
-        ->assertSeeInOrder(['Tone', 'Playful', 'Humour', 'Cheeky', 'Spicy / Adult humour', 'Irony', 'Neutral'])
-        ->assertSet('tone', StudioPostTextTone::DEFAULT->value)
-        ->assertSee('· Cheeky')
-        ->set('tone', 'spicy')
-        ->assertSee('Horny, crude and funny, like an adult forum.')
-        ->assertSee('2 personas · Spicy / Adult humour');
-
-    $editor->call('generateTree', 0);
-
-    expect(StudioPlanDiscussionGeneration::query()->sole()->parameters['tone'])->toBe('spicy');
-
-    // A part written again is asked in the tone chosen too.
-    StudioPlanDiscussionGeneration::query()->delete();
-    $saved = savedStudioBranchFixture($this->admin, $this->plan, $this->anna, $this->boris);
-    discussionEditor($this->plan)->set('tone', 'irony')->call('regenerate', $saved->ids['a'], 0);
-
-    expect(StudioPlanDiscussionGeneration::query()->sole())
-        ->mode->toBe(StudioDiscussionGenerationMode::RegenerateComment)
-        ->parameters->toMatchArray(['tone' => 'irony']);
-});
-
-it('opens with the tone the last whole tree was asked in, and takes nothing that is no tone', function () {
-    discussionEditor($this->plan)->set('tone', 'spicy')->call('generateTree', 0);
-    session()->forget(StudioPlanDiscussionEditor::SETTINGS_SESSION);
-
-    discussionEditor($this->plan)->assertSet('tone', 'spicy')
-        ->set('tone', 'shouty')->assertSet('tone', StudioPostTextTone::DEFAULT->value);
-});
-
-it('keeps the tone as last set for the plan with the other settings, so the editor opened anew asks in it', function () {
-    discussionEditor($this->plan)->set('tone', 'irony');
-
-    expect(session(StudioPlanDiscussionEditor::SETTINGS_SESSION.'.'.$this->plan->id))->toMatchArray(['tone' => 'irony']);
-
-    discussionEditor($this->plan)->assertSet('tone', 'irony')->call('generateTree', 0);
-
-    expect(StudioPlanDiscussionGeneration::query()->sole()->parameters['tone'])->toBe('irony');
-
-    // Another plan's editor opens on the default, and a tone kept that is no tone is not taken.
-    discussionEditor(discussionReadyStudioPlan())->assertSet('tone', StudioPostTextTone::DEFAULT->value);
-    session()->put(StudioPlanDiscussionEditor::SETTINGS_SESSION.'.'.$this->plan->id.'.tone', 'shouty');
-    StudioPlanDiscussionGeneration::query()->delete();
-    discussionEditor($this->plan)->assertSet('tone', StudioPostTextTone::DEFAULT->value);
 });
 
 it('waits for the comment another tab asked to write again when a whole tree is asked for, replacing nothing else', function () {
     $saved = savedStudioBranchFixture($this->admin, $this->plan, $this->anna, $this->boris);
     $before = storedStudioDiscussionNodes($this->plan);
-    Http::fake(['api.openai.com/*' => Http::response(studioDiscussionBody(['text' => 'Written again.']))]);
+    Http::fake(['api.openai.com/*' => Http::response(studioThreadBody(['c1' => 'Written again']))]);
     $tabB = discussionEditor($this->plan);
     discussionEditor($this->plan)->call('regenerate', $saved->ids['a'], 0);
     $part = StudioPlanDiscussionGeneration::query()->sole();
 
-    $tabB->set('totalCount', 3)->set('rootCount', 2)->call('generateTree', 0)->call('confirmGenerate', 0)
+    $tabB->set('totalCount', 3)->call('generateTree', 0)->call('confirmGenerate', 0)
         ->assertSet('awaiting', $part->id)->assertSet('rewriting', $saved->ids['a'])
         ->assertSeeHtml('data-generation="comment"')->assertSee('Rewriting…')
         ->assertDispatched('rg-admin-toast', message: 'A generation asked for earlier is still on its way, so nothing new was asked for: the new text for C1 is taken in once it’s ready.', tone: 'info');
@@ -482,7 +353,7 @@ it('waits for the comment another tab asked to write again when a whole tree is 
 
     expect($tabB->get('undo')['rows'])->toHaveCount(1)
         ->and($tabB->get('undo')['rows'][0])->toMatchArray(['id' => $saved->ids['a'], 'body' => 'Lovely light.'])
-        ->and(storedStudioDiscussionNodes($this->plan))->toBe(array_replace($before, [$saved->ids['a'] => [null, $this->anna->id, 'Written again.', 0, 60]]))
+        ->and(storedStudioDiscussionNodes($this->plan))->toBe(array_replace($before, [$saved->ids['a'] => [null, $this->anna->id, 'Written again', 0, 60]]))
         ->and(StudioPlanDiscussionGeneration::query()->count())->toBe(1);
     Queue::assertPushed(GenerateStudioDiscussionJob::class, 1);
     Http::assertSentCount(1);
@@ -490,7 +361,7 @@ it('waits for the comment another tab asked to write again when a whole tree is 
 
 it('waits for the comment another administrator asked to write again, never the one asked for here', function () {
     $saved = savedStudioBranchFixture($this->admin, $this->plan, $this->anna, $this->boris);
-    Http::fake(['api.openai.com/*' => Http::response(studioDiscussionBody(['text' => 'Written again.']))]);
+    Http::fake(['api.openai.com/*' => Http::response(studioThreadBody(['c1' => 'Written again']))]);
     $mine = discussionEditor($this->plan);
     $this->actingAs(User::factory()->admin()->create());
     discussionEditor($this->plan)->call('regenerate', $saved->ids['a'], 0);
@@ -504,7 +375,7 @@ it('waits for the comment another administrator asked to write again, never the 
     runStudioDiscussionJob($theirs);
     $mine->call('check')->assertDispatched('rg-admin-toast', message: 'New text for C1 · same author and time', tone: 'success');
 
-    expect(StudioDiscussionNode::query()->findOrFail($saved->ids['a'])->body)->toBe('Written again.')
+    expect(StudioDiscussionNode::query()->findOrFail($saved->ids['a'])->body)->toBe('Written again')
         ->and(StudioDiscussionNode::query()->findOrFail($saved->ids['b'])->body)->toBe('Where is this?')
         ->and(StudioPlanDiscussionGeneration::query()->count())->toBe(1);
     Queue::assertPushed(GenerateStudioDiscussionJob::class, 1);
@@ -537,32 +408,32 @@ it('takes in a proposal finished while nobody was there, once, when the editor o
     Http::assertSentCount(1);
 })->with([
     'a whole tree' => [function ($test) {
-        Http::fake(['api.openai.com/*' => Http::response(studioDiscussionBody(wholeTreeAnswer()))]);
-        discussionEditor($test->plan)->set('totalCount', 3)->set('rootCount', 2)->call('generateTree', 0)->call('confirmGenerate', 0);
+        Http::fake(['api.openai.com/*' => studioThreadResponder(WHOLE_TREE_TEXTS)]);
+        discussionEditor($test->plan)->set('totalCount', 3)->call('generateTree', 0)->call('confirmGenerate', 0);
     }, function ($test, $saved, $reopened) {
         $reopened->assertSet('undo', null);
-        expect(StudioDiscussionNode::query()->pluck('body')->all())->toContain('Somebody owns this harbour now.')->not->toContain('Lovely light.');
+        expect(StudioDiscussionNode::query()->pluck('body')->all())->toContain('Somebody owns this harbour now')->not->toContain('Lovely light.');
     }],
     'a comment written again' => [function ($test, $saved) {
-        Http::fake(['api.openai.com/*' => Http::response(studioDiscussionBody(['text' => 'Written again.']))]);
+        Http::fake(['api.openai.com/*' => Http::response(studioThreadBody(['c1' => 'Written again']))]);
         discussionEditor($test->plan)->call('regenerate', $saved->ids['b'], 0);
     }, function ($test, $saved, $reopened) {
         $reopened->assertDispatched('rg-admin-toast', message: 'New text for C4 · same author and time', tone: 'success')
             ->assertSet('undo', fn ($undo) => $undo['rows'][0]['id'] === $saved->ids['b']);
-        expect(StudioDiscussionNode::query()->findOrFail($saved->ids['b'])->body)->toBe('Written again.')
+        expect(StudioDiscussionNode::query()->findOrFail($saved->ids['b'])->body)->toBe('Written again')
             ->and(StudioDiscussionNode::query()->count())->toBe(4);
     }],
 ]);
 
 it('takes in a finished proposal it did not ask for when Generate is asked again, rather than paying for another', function () {
-    Http::fake(['api.openai.com/*' => Http::response(studioDiscussionBody(wholeTreeAnswer()))]);
+    Http::fake(['api.openai.com/*' => studioThreadResponder(WHOLE_TREE_TEXTS)]);
     // Open before the tree was asked for elsewhere, so it waits for nothing.
     $tabB = discussionEditor($this->plan);
-    discussionEditor($this->plan)->set('totalCount', 3)->set('rootCount', 2)->call('generateTree', 0);
+    discussionEditor($this->plan)->set('totalCount', 3)->call('generateTree', 0);
     $generation = StudioPlanDiscussionGeneration::query()->sole();
     runStudioDiscussionJob($generation);
 
-    $tabB->set('totalCount', 5)->set('rootCount', 2)->call('generateTree', 0)
+    $tabB->set('totalCount', 5)->call('generateTree', 0)
         ->assertDispatched('rg-admin-toast', message: 'A generation asked for earlier has finished, so nothing new was asked for: a new discussion tree is taken in now.', tone: 'info')
         ->assertSet('awaiting', null);
 
@@ -575,8 +446,8 @@ it('takes in a finished proposal it did not ask for when Generate is asked again
 
 it('takes in nothing the plan can no longer take when the editor opens again, writes over nobody, and lets a new one be asked for', function (Closure $since) {
     savedStudioBranchFixture($this->admin, $this->plan, $this->anna, $this->boris);
-    Http::fake(['api.openai.com/*' => Http::response(studioDiscussionBody(wholeTreeAnswer()))]);
-    discussionEditor($this->plan)->set('totalCount', 3)->set('rootCount', 2)->call('generateTree', 0)->call('confirmGenerate', 0);
+    Http::fake(['api.openai.com/*' => studioThreadResponder(WHOLE_TREE_TEXTS)]);
+    discussionEditor($this->plan)->set('totalCount', 3)->call('generateTree', 0)->call('confirmGenerate', 0);
     $generation = StudioPlanDiscussionGeneration::query()->sole();
     runStudioDiscussionJob($generation);
     $since($this);
@@ -610,7 +481,7 @@ it('takes in nothing the plan can no longer take when the editor opens again, wr
 
 it('takes in nothing it waited for once the plan is changed by somebody else or past its draft, keeping what they saved', function (Closure $since, string $said) {
     $saved = savedStudioBranchFixture($this->admin, $this->plan, $this->anna, $this->boris);
-    Http::fake(['api.openai.com/*' => Http::response(studioDiscussionBody(['text' => 'Written again.']))]);
+    Http::fake(['api.openai.com/*' => Http::response(studioThreadBody(['c1' => 'Written again']))]);
     $editor = discussionEditor($this->plan)->call('regenerate', $saved->ids['a'], 0);
     runStudioDiscussionJob(StudioPlanDiscussionGeneration::query()->sole());
     $since($this, $saved);
@@ -630,7 +501,7 @@ it('replaces a discussion only once Generate asked and was answered: Confirm alo
     $before = storedStudioDiscussionNodes($this->plan);
 
     $editor = discussionEditor($this->plan)->set('totalCount', 0)->call('confirmGenerate', 0)->assertSet('confirmingGenerate', false);
-    $editor->set('totalCount', 3)->set('rootCount', 2)->call('generateTree', 0)->call('closeConfirmation')->call('confirmGenerate', 0);
+    $editor->set('totalCount', 3)->call('generateTree', 0)->call('closeConfirmation')->call('confirmGenerate', 0);
 
     expect(storedStudioDiscussionNodes($this->plan))->toBe($before)
         ->and(StudioPlanDiscussionGeneration::query()->exists())->toBeFalse();
@@ -640,7 +511,7 @@ it('replaces a discussion only once Generate asked and was answered: Confirm alo
 it('writes one comment or reply again in place, same persona, parent and time, with Undo', function (string $target, string $mode) {
     $saved = savedStudioBranchFixture($this->admin, $this->plan, $this->anna, $this->boris);
     $before = storedStudioDiscussionNodes($this->plan);
-    Http::fake(['api.openai.com/*' => Http::response(studioDiscussionBody(['text' => 'Written again.']))]);
+    Http::fake(['api.openai.com/*' => Http::response(studioThreadBody(['c1' => 'Written again']))]);
 
     $editor = discussionEditor($this->plan)->call('regenerate', $saved->ids[$target], 0)
         ->assertSet('rewriting', $saved->ids[$target])
@@ -657,7 +528,7 @@ it('writes one comment or reply again in place, same persona, parent and time, w
         ->assertDispatched('rg-admin-toast', message: "New text for {$label} · same author and time", tone: 'success');
 
     $after = storedStudioDiscussionNodes($this->plan);
-    expect($after[$saved->ids[$target]])->toBe([...array_slice($before[$saved->ids[$target]], 0, 2), 'Written again.', ...array_slice($before[$saved->ids[$target]], 3)]);
+    expect($after[$saved->ids[$target]])->toBe([...array_slice($before[$saved->ids[$target]], 0, 2), 'Written again', ...array_slice($before[$saved->ids[$target]], 3)]);
 
     foreach ($before as $id => $row) {
         if ($id !== $saved->ids[$target]) {
@@ -684,7 +555,7 @@ it('says why a comment was not written again, keeping it', function () {
 
 it('gives a comment written again its text back, and writes nothing over another administrator\'s change made since', function () {
     $saved = savedStudioBranchFixture($this->admin, $this->plan, $this->anna, $this->boris);
-    Http::fake(['api.openai.com/*' => Http::response(studioDiscussionBody(['text' => 'Written again.']))]);
+    Http::fake(['api.openai.com/*' => Http::response(studioThreadBody(['c1' => 'Written again']))]);
     $editor = discussionEditor($this->plan)->call('regenerate', $saved->ids['a'], 0);
     runStudioDiscussionJob(StudioPlanDiscussionGeneration::query()->sole());
     $editor->call('check');
@@ -698,12 +569,12 @@ it('gives a comment written again its text back, and writes nothing over another
     $editor->dispatch('undo-studio-discussion', token: $editor->get('undo')['token'])->assertSet('conflict', true);
 
     expect(storedStudioDiscussionNodes($this->plan))->toBe($theirs)
-        ->and(StudioDiscussionNode::query()->findOrFail($saved->ids['a'])->body)->toBe('Written again.');
+        ->and(StudioDiscussionNode::query()->findOrFail($saved->ids['a'])->body)->toBe('Written again');
 });
 
 it('says a tree taken in was written for an earlier title or description, until it is kept as is or generated again', function () {
-    Http::fake(['api.openai.com/*' => Http::response(studioDiscussionBody(wholeTreeAnswer()))]);
-    $editor = discussionEditor($this->plan)->set('totalCount', 3)->set('rootCount', 2)->call('generateTree', 0);
+    Http::fake(['api.openai.com/*' => studioThreadResponder(WHOLE_TREE_TEXTS)]);
+    $editor = discussionEditor($this->plan)->set('totalCount', 3)->call('generateTree', 0);
     $generation = StudioPlanDiscussionGeneration::query()->sole();
 
     expect($generation->parameters['source_text_fingerprint'])->toBe(StudioDiscussionContext::textFingerprint('A quiet harbour at dawn', $this->plan->description));
@@ -733,12 +604,12 @@ it('says a tree taken in was written for an earlier title or description, until 
 });
 
 it('says nothing of the texts for an empty discussion, one written by hand, or a tree asked for before they were kept with it', function () {
-    Http::fake(['api.openai.com/*' => Http::response(studioDiscussionBody(wholeTreeAnswer()))]);
+    Http::fake(['api.openai.com/*' => studioThreadResponder(WHOLE_TREE_TEXTS)]);
     commentFromDialog(discussionEditor($this->plan), $this->anna, 'By hand.')->assertHasNoErrors();
     $this->plan->forceFill(['title' => 'Mist on the harbour'])->save();
     discussionEditor($this->plan)->assertDontSee('generated for an earlier title');
 
-    $editor = discussionEditor($this->plan)->set('totalCount', 3)->set('rootCount', 2)->call('generateTree', 0)->call('confirmGenerate', 0);
+    $editor = discussionEditor($this->plan)->set('totalCount', 3)->call('generateTree', 0)->call('confirmGenerate', 0);
     $generation = StudioPlanDiscussionGeneration::query()->sole();
     runStudioDiscussionJob($generation);
     $editor->call('check');
@@ -804,8 +675,8 @@ it('empties the discussion when none is planned, with no request at all', functi
 });
 
 it('publishes nothing: no post, comment, action or vote', function () {
-    Http::fake(['api.openai.com/*' => Http::response(studioDiscussionBody(wholeTreeAnswer()))]);
-    $editor = discussionEditor($this->plan)->set('totalCount', 3)->set('rootCount', 2)->call('generateTree', 0);
+    Http::fake(['api.openai.com/*' => studioThreadResponder(WHOLE_TREE_TEXTS)]);
+    $editor = discussionEditor($this->plan)->set('totalCount', 3)->call('generateTree', 0);
     runStudioDiscussionJob(StudioPlanDiscussionGeneration::query()->sole());
     $editor->call('check');
 

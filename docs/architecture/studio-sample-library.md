@@ -131,9 +131,9 @@ on the import, whose figures stop where it was failed or discarded.
 
 ## The provider
 
-`OpenAiStudioSampleReader` (interface `StudioSampleReader`, bound in `AppServiceProvider`) follows
-`OpenAiStudioImageAnalyzer`: one ordinary request to the Responses API with the same key, model, base URL and on/off
-switch as photo analysis (`content_studio.image_analysis.*`), and its own settings,
+`OpenAiStudioSampleReader` (interface `StudioSampleReader`, bound in `AppServiceProvider`) follows the
+generation's requests (`StudioResponsesApi`): one ordinary request to the Responses API with the same key, base URL
+and on/off switch as the generation, and the model of `content_studio.image_analysis.*`, and its own settings,
 `content_studio.sample_library.*`:
 
 | Setting | Default | |
@@ -277,7 +277,13 @@ an integer, `has_emoji` as a boolean, `excluded_at` as an immutable datetime.
   back together. Past that, each sample is the first at or after a fresh random point on `random_key` (`where
   random_key >= ? order by random_key, id limit 1`, wrapping around), drawn again for one picked already, at most
   four points a sample: with that many samples their keys are close to evenly spread, so none is much likelier than
-  another — and fewer than `$limit` may come back. Never `ORDER BY RANDOM()`.
+  another — and fewer than `$limit` may come back. Never `ORDER BY RANDOM()`. The generation picks with it the
+  titles its title slots are made of and the real titles it shows (`StudioPostBriefs`), the comments and replies a
+  thread's slots and their examples are made of (`StudioThreadPlanner`), and the real comments a thread's request
+  shows (`StudioThreadBriefs`) — the post's language first, then any language: the title slots when it has too few,
+  the built-in profiles filling what the library still lacks; the real titles only when it has none, and never
+  built-in ones; the thread's slots when it has fewer than the thread has comments, the built-in profiles while the
+  library has none (docs/architecture/studio-plans.md).
 - `languages(): array<string, int>` — the library's samples per language, the most first.
 - `stats(StudioSampleKind $kind, ?string $language, array $intents = [])` — for that kind **alone** (replies apart
   from comments, unlike `pick()`): `total`; `median_words` and `p90_words` (nearest rank, null with no samples);

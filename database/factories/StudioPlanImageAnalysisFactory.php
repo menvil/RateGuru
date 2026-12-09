@@ -75,7 +75,30 @@ class StudioPlanImageAnalysisFactory extends Factory
     }
 
     /**
-     * A description as the analyzer keeps one.
+     * What a visitor notices, as the post's request writes it into a
+     * description — the factory's, with these fields replaced.
+     *
+     * @param  array<string, mixed>  $overrides
+     * @return array{presentation: string, body: string, face: string, hair_and_style: string, pose_and_mood: string, about_her: list<string>, in_scene: list<string>}
+     */
+    public static function viewerNotes(array $overrides = []): array
+    {
+        /** @var array{presentation: string, body: string, face: string, hair_and_style: string, pose_and_mood: string, about_her: list<string>, in_scene: list<string>} */
+        return array_replace([
+            'presentation' => 'presents as a woman',
+            'body' => 'slim, tanned, a small tattoo on the hip',
+            'face' => 'smiling, looking straight at the camera',
+            'hair_and_style' => 'long dark hair, red lipstick, a silver necklace',
+            'pose_and_mood' => 'leaning on a railing, relaxed and playful',
+            'about_her' => ['her smile', 'the silver necklace', 'her long dark hair', 'the tattoo on her hip'],
+            'in_scene' => ['a sea view behind her', 'a white railing'],
+        ], $overrides);
+    }
+
+    /**
+     * A description as the analysis row keeps one: without what a visitor
+     * notices, as an analysis written before the post and its photo were one
+     * request is — or with it, given as `viewer_notes`.
      *
      * @return array<string, string|list<string>>
      */

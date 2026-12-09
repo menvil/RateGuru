@@ -12,16 +12,18 @@ use App\Models\StudioPlan;
 use App\Models\StudioPlanImageAnalysis;
 use App\Models\User;
 use App\Support\Observability\DomainLogger;
-use App\Support\StudioAi\StudioImageAnalyzer;
+use App\Support\StudioAi\StudioPostWriter;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * A Draft's saved photo is to be analysed — asked for by the editor the
- * moment it stores the photo, or by an administrator through Re-run analysis
- * or Try again. Nothing is sent from here: an attempt is queued, and
+ * A Draft's post is to be written from its saved photo — the photo's
+ * analysis and the post's title and description options, in one request —
+ * asked for by the editor the moment it stores the photo, or by an
+ * administrator through Re-run analysis, Generate on the Post step, or Try
+ * again. Nothing is sent from here: an attempt is queued, and
  * AnalyzeStudioPlanImageJob makes the one request after the commit.
  *
  * In one transaction, in the project's locking order: the administrator's
@@ -49,7 +51,7 @@ final class RequestStudioImageAnalysisAction
     use LocksStudioPlanDraft;
 
     public function __construct(
-        private readonly StudioImageAnalyzer $analyzer,
+        private readonly StudioPostWriter $writer,
         private readonly FailStudioImageAnalysisAction $fail,
         private readonly DomainLogger $logger,
     ) {}
@@ -68,7 +70,7 @@ final class RequestStudioImageAnalysisAction
             throw CannotManageStudioPlanException::becauseUserIsNotAllowed();
         }
 
-        if (! $this->analyzer->isConfigured()) {
+        if (! $this->writer->isConfigured()) {
             throw CannotRequestStudioImageAnalysisException::becauseNotConfigured();
         }
 

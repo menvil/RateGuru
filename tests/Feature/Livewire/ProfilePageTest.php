@@ -320,11 +320,6 @@ it('shows a persona\'s public profile like anyone\'s, and nothing Content Studio
     ]);
     PersonaProfile::factory()->create([
         'user_id' => $persona->id,
-        'short_description' => 'INTERNAL-SHORT',
-        'character' => 'INTERNAL-CHARACTER',
-        'speech_style' => 'INTERNAL-STYLE',
-        'topics' => 'INTERNAL-TOPICS',
-        'never_writes_about' => 'INTERNAL-LIMITS',
         'languages' => ['zh', config('locales.default')],
         'favourite_emoji' => ['🦘'],
         'temperament' => PersonaTemperament::Horny,
@@ -337,7 +332,7 @@ it('shows a persona\'s public profile like anyone\'s, and nothing Content Studio
         ->toContain('Up late, every night.')
         ->toContain(Storage::disk('public')->url('avatars/night_owl.jpg'));
 
-    foreach (['INTERNAL-SHORT', 'INTERNAL-CHARACTER', 'INTERNAL-STYLE', 'INTERNAL-TOPICS', 'INTERNAL-LIMITS', 'persona.invalid', '🦘', 'Horny'] as $internal) {
+    foreach (['persona.invalid', '🦘', 'Horny'] as $internal) {
         expect($html)->not->toContain($internal);
     }
 });

@@ -10,83 +10,52 @@ use App\Support\Studio\StudioDiscussionValidationRules;
 use Illuminate\Validation\ValidationException;
 
 /**
- * A discussion generation's proposal, as it is kept and as it is taken into
- * the plan (docs/architecture/studio-plans.md, "Discussion generation"):
+ * A thread generation's proposal, as it is kept and as it is taken into the
+ * plan (docs/architecture/studio-plans.md, "Discussion generation"):
  *
- * - a whole discussion — new comments and replies, each with a key of its
- *   own, the key of the comment a reply answers, its Persona, its text, its
- *   place among its siblings and its time — which takes the place of the
- *   plan's discussion when it is taken in;
- * - or the new texts of the comments of one part of the plan's discussion,
- *   by id, which change nothing else of them, nor any other comment.
+ * - a whole thread — new comments and replies, each with a key of its own
+ *   (its slot's), the key of the comment a reply answers, its Persona, its
+ *   text, its place among its siblings and its time — which takes the place
+ *   of the plan's discussion when it is taken in;
+ * - or the new text of one comment of the plan's discussion, by id, which
+ *   changes nothing else of it, nor any other comment.
  *
- * A proposal is made only from an answer that passes every check: exactly
- * the fields the mode's schema() declares, of their types; a whole
- * discussion of exactly the comments and replies asked for, by the Personas
- * taking part only, no later than the latest moment; a part written again of
- * exactly its own comments, named as the request named them; no Persona
- * saying the same text twice; and the discussion it makes — a whole new one, or the plan's
- * with the new texts in it — held to the one set of rules every discussion is
- * (StudioDiscussionValidationRules). The model names comments and Personas
- * only by the request's own aliases; ids are the server's to map, never
- * taken from an answer. An answer that fails a check is refused whole:
- * nothing is trimmed into shape, dropped or made up to fill a gap.
+ * Everything but the words is the code's: the comments, their Personas and
+ * times are the slots' (StudioThreadSlot), and the words are typed as each
+ * Persona types (StudioThreadComposer). A proposal is made only when every
+ * slot has a text; no Persona says the same text twice; and the discussion
+ * it makes — a whole new one, or the plan's with the new text in it — is
+ * held to the one set of rules every discussion is
+ * (StudioDiscussionValidationRules). Anything else is refused whole:
+ * nothing is trimmed into shape, dropped or made up to fill a gap. Which
+ * slots the checks still turned down after the second request is kept with
+ * it (`flagged`), for the editor to show.
  */
 final readonly class StudioDiscussionProposal
 {
     /**
-     * @param  list<array{key: string, parent_key: string|null, persona_user_id: int, body: string, sort_order: int, offset_seconds: int}>  $nodes  a whole discussion
-     * @param  array<int, string>  $bodies  the new text of each comment written again, by id, in order
+     * @param  list<array{key: string, parent_key: string|null, persona_user_id: int, body: string, sort_order: int, offset_seconds: int}>  $nodes  a whole thread
+     * @param  array<int, string>  $bodies  the new text of the comment written again, by id
+     * @param  list<string>  $flagged  the slots whose text the checks still turned down
      */
     private function __construct(
         public StudioDiscussionGenerationMode $mode,
         public array $nodes,
         public array $bodies,
+        public array $flagged = [],
     ) {}
 
     /**
-     * The JSON schema the model's answer must follow, in strict mode: exactly
-     * these fields, all required, nothing more. How many comments there are,
-     * how long they are and when they come is asked for in the instructions
-     * and checked by from().
+     * The proposal these texts make for this request, or why they make none.
      *
-     * @return array<string, mixed>
+     * @param  array<string, string>  $texts  each slot's text, as its Persona typed it, by slot
+     * @param  list<string>  $flagged
      */
-    public static function schema(StudioDiscussionGenerationMode $mode): array
-    {
-        $text = ['type' => 'string'];
-
-        return match ($mode) {
-            StudioDiscussionGenerationMode::FullDiscussion => self::object([
-                'comments' => [
-                    'type' => 'array',
-                    'items' => self::object([
-                        'key' => $text,
-                        'parent' => ['type' => ['string', 'null']],
-                        'persona' => $text,
-                        'offset_seconds' => ['type' => 'integer'],
-                        'text' => $text,
-                    ]),
-                ],
-            ]),
-            StudioDiscussionGenerationMode::RegenerateComment, StudioDiscussionGenerationMode::RegenerateReply => self::object(['text' => $text]),
-            StudioDiscussionGenerationMode::RegenerateBranch => self::object([
-                'comment' => $text,
-                'replies' => ['type' => 'array', 'items' => self::object(['reply' => $text, 'text' => $text])],
-            ]),
-        };
-    }
-
-    /**
-     * The proposal this answer makes for this request, or why it makes none.
-     *
-     * @param  array<mixed>  $answer  as decoded from the provider's structured output
-     */
-    public static function from(StudioDiscussionPrompt $prompt, array $answer, StudioDiscussionValidationRules $rules): self|StudioDiscussionGenerationError
+    public static function from(StudioDiscussionPrompt $prompt, array $texts, StudioDiscussionValidationRules $rules, array $flagged = []): self|StudioDiscussionGenerationError
     {
         $proposal = $prompt->mode === StudioDiscussionGenerationMode::FullDiscussion
-            ? self::wholeDiscussion($prompt, $answer)
-            : self::part($prompt, $answer);
+            ? self::wholeThread($prompt, $texts, $flagged)
+            : self::comment($prompt, $texts, $flagged);
 
         if ($proposal === null) {
             return StudioDiscussionGenerationError::InvalidProviderResponse;
@@ -134,7 +103,7 @@ final readonly class StudioDiscussionProposal
                 }
             }
 
-            return new self($mode, $nodes, []);
+            return new self($mode, $nodes, [], self::flaggedIn($result));
         }
 
         $bodies = [];
@@ -147,14 +116,14 @@ final readonly class StudioDiscussionProposal
             $bodies[$entry['node_id']] = $entry['body'];
         }
 
-        return $bodies === [] ? null : new self($mode, [], $bodies);
+        return $bodies === [] ? null : new self($mode, [], $bodies, self::flaggedIn($result));
     }
 
-    /** @return array{nodes: list<array<string, mixed>>}|array{bodies: list<array{node_id: int, body: string}>} as a generation keeps it */
+    /** @return array<string, mixed> as a generation keeps it: the nodes or the bodies, and the slots flagged */
     public function toArray(): array
     {
         if ($this->mode === StudioDiscussionGenerationMode::FullDiscussion) {
-            return ['nodes' => $this->nodes];
+            return ['nodes' => $this->nodes, 'flagged' => $this->flagged];
         }
 
         $bodies = [];
@@ -163,7 +132,7 @@ final readonly class StudioDiscussionProposal
             $bodies[] = ['node_id' => $id, 'body' => $body];
         }
 
-        return ['bodies' => $bodies];
+        return ['bodies' => $bodies, 'flagged' => $this->flagged];
     }
 
     /** How many comments it writes. */
@@ -247,125 +216,72 @@ final readonly class StudioDiscussionProposal
         return false;
     }
 
-    /** @param  array<mixed>  $answer */
-    private static function wholeDiscussion(StudioDiscussionPrompt $prompt, array $answer): ?self
+    /**
+     * A whole thread: a comment on each slot, in the slot's order, by its
+     * Persona, at its time, answering its comment — each place among its
+     * siblings in that order — once every slot has a text, none past the
+     * latest moment.
+     *
+     * @param  array<string, string>  $texts
+     * @param  list<string>  $flagged
+     */
+    private static function wholeThread(StudioDiscussionPrompt $prompt, array $texts, array $flagged): ?self
     {
-        if (! self::hasExactly($answer, ['comments']) || ! is_array($answer['comments']) || ! array_is_list($answer['comments'])) {
-            return null;
-        }
-
         $nodes = [];
         $places = [];
-        $roots = 0;
 
-        foreach ($answer['comments'] as $comment) {
-            if (! is_array($comment) || ! self::hasExactly($comment, ['key', 'offset_seconds', 'parent', 'persona', 'text'])
-                || ! is_string($comment['key']) || ! (is_string($comment['parent']) || $comment['parent'] === null)
-                || ! is_string($comment['persona']) || ! is_int($comment['offset_seconds']) || ! self::isText($comment['text'])) {
+        foreach ($prompt->slots as $slot) {
+            $text = $texts[$slot->key] ?? null;
+
+            if (! self::isText($text) || trim($text) === '' || $slot->offsetSeconds > $prompt->latestOffsetSeconds) {
                 return null;
             }
 
-            $persona = $prompt->context->persona($comment['persona']);
-
-            // Only the Personas taking part, and none of their comments later than the latest moment.
-            if ($persona === null || $comment['offset_seconds'] > $prompt->latestOffsetSeconds) {
-                return null;
-            }
-
-            $parent = $comment['parent'] !== null ? trim($comment['parent']) : null;
-            $parent = $parent === '' ? null : $parent;
-            $roots += $parent === null ? 1 : 0;
-            $place = $places[$parent ?? ''] ?? 0;
-            $places[$parent ?? ''] = $place + 1;
+            $place = $places[$slot->replyTo ?? ''] ?? 0;
+            $places[$slot->replyTo ?? ''] = $place + 1;
 
             $nodes[] = [
-                'key' => trim($comment['key']),
-                'parent_key' => $parent,
-                'persona_user_id' => $persona->userId,
-                'body' => trim($comment['text']),
+                'key' => $slot->key,
+                'parent_key' => $slot->replyTo,
+                'persona_user_id' => $slot->personaUserId,
+                'body' => trim($text),
                 'sort_order' => $place,
-                'offset_seconds' => $comment['offset_seconds'],
+                'offset_seconds' => $slot->offsetSeconds,
             ];
         }
 
-        // Exactly as many comments, and as many replies, as were asked for.
-        if ($roots !== $prompt->rootCount || count($nodes) - $roots !== $prompt->replyCount) {
-            return null;
-        }
-
-        return new self(StudioDiscussionGenerationMode::FullDiscussion, $nodes, []);
-    }
-
-    /** @param  array<mixed>  $answer */
-    private static function part(StudioDiscussionPrompt $prompt, array $answer): ?self
-    {
-        $labels = $prompt->context->labels();
-        $scope = $prompt->scope;
-
-        if ($scope === [] || array_diff($scope, array_keys($labels)) !== []) {
-            return null;
-        }
-
-        if ($prompt->mode !== StudioDiscussionGenerationMode::RegenerateBranch) {
-            return self::hasExactly($answer, ['text']) && self::isText($answer['text']) && count($scope) === 1
-                ? new self($prompt->mode, [], [$scope[0] => trim($answer['text'])])
-                : null;
-        }
-
-        if (! self::hasExactly($answer, ['comment', 'replies']) || ! self::isText($answer['comment'])
-            || ! is_array($answer['replies']) || ! array_is_list($answer['replies'])) {
-            return null;
-        }
-
-        $bodies = [$scope[0] => trim($answer['comment'])];
-        $replies = array_slice($scope, 1);
-
-        // Exactly the branch's own replies, each once, in the order they were named.
-        if (count($answer['replies']) !== count($replies)) {
-            return null;
-        }
-
-        foreach ($answer['replies'] as $index => $reply) {
-            if (! is_array($reply) || ! self::hasExactly($reply, ['reply', 'text']) || ! is_string($reply['reply'])
-                || trim($reply['reply']) !== $labels[$replies[$index]] || ! self::isText($reply['text'])) {
-                return null;
-            }
-
-            $bodies[$replies[$index]] = trim($reply['text']);
-        }
-
-        return new self(StudioDiscussionGenerationMode::RegenerateBranch, [], $bodies);
+        return $nodes === [] ? null : new self(StudioDiscussionGenerationMode::FullDiscussion, $nodes, [], array_values(array_intersect($flagged, array_column($nodes, 'key'))));
     }
 
     /**
-     * @param  array<mixed>  $values
-     * @param  list<string>  $keys  sorted
+     * The new text of the one comment written again, on its one slot.
+     *
+     * @param  array<string, string>  $texts
+     * @param  list<string>  $flagged
      */
-    private static function hasExactly(array $values, array $keys): bool
+    private static function comment(StudioDiscussionPrompt $prompt, array $texts, array $flagged): ?self
     {
-        $present = array_keys($values);
-        sort($present);
+        $labels = $prompt->context->labels();
+        $scope = $prompt->scope;
+        $slot = $prompt->slots[0] ?? null;
+        $text = $slot !== null ? ($texts[$slot->key] ?? null) : null;
 
-        return $present === $keys;
+        if (count($scope) !== 1 || ! isset($labels[$scope[0]]) || count($prompt->slots) !== 1 || ! self::isText($text) || trim($text) === '') {
+            return null;
+        }
+
+        return new self($prompt->mode, [], [$scope[0] => trim($text)], array_values(array_intersect($flagged, [$slot->key])));
+    }
+
+    /** @return list<string> */
+    private static function flaggedIn(array $result): array
+    {
+        return array_values(array_filter(is_array($result['flagged'] ?? null) ? $result['flagged'] : [], is_string(...)));
     }
 
     /** Valid UTF-8 with no control character but a line feed; its length is the rules' to check. */
     private static function isText(mixed $value): bool
     {
         return is_string($value) && mb_check_encoding($value, 'UTF-8') && preg_match('/[\x00-\x09\x0B-\x1F\x7F\x{80}-\x{9F}]/u', $value) === 0;
-    }
-
-    /**
-     * @param  array<string, mixed>  $properties
-     * @return array<string, mixed>
-     */
-    private static function object(array $properties): array
-    {
-        return [
-            'type' => 'object',
-            'properties' => $properties,
-            'required' => array_keys($properties),
-            'additionalProperties' => false,
-        ];
     }
 }

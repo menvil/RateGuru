@@ -5,7 +5,6 @@ namespace Database\Factories;
 use App\Enums\StudioDiscussionGenerationError;
 use App\Enums\StudioDiscussionGenerationMode;
 use App\Enums\StudioDiscussionGenerationStatus;
-use App\Enums\StudioPostTextTone;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanDiscussionGeneration;
 use App\Models\User;
@@ -33,13 +32,16 @@ class StudioPlanDiscussionGenerationFactory extends Factory
             'mode' => StudioDiscussionGenerationMode::FullDiscussion,
             'target_node_id' => null,
             'persona_user_ids' => [],
-            'parameters' => [
+            // In the language of the plan it is for, as a request records it.
+            'parameters' => fn (array $attributes): array => [
                 'mode' => StudioDiscussionGenerationMode::FullDiscussion->value,
                 'target_node_id' => null,
                 'persona_user_ids' => [],
-                'root_count' => 3,
-                'reply_count' => 2,
-                'tone' => StudioPostTextTone::DEFAULT->value,
+                'comments_asked' => 5,
+                'comment_count' => 5,
+                'mood' => 'mixed',
+                'language' => (string) (StudioPlan::query()->whereKey($attributes['studio_plan_id'])->value('language') ?? config('locales.default')),
+                'slots' => [],
                 'expected_lock_version' => 1,
             ],
             'source_lock_version' => 1,

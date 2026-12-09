@@ -36,11 +36,19 @@ it('casts what it keeps, and takes nothing by mass assignment', function () {
         ->mode->toBe(StudioDiscussionGenerationMode::FullDiscussion)
         ->status->toBe(StudioDiscussionGenerationStatus::Completed)
         ->result->toBe(['nodes' => []])
-        ->parameters->toMatchArray(['root_count' => 3, 'tone' => 'cheeky'])
+        ->parameters->toMatchArray(['comments_asked' => 5, 'mood' => 'mixed'])
         ->and($generation->plan)->toBeInstanceOf(StudioPlan::class)
         ->and($generation->requestedBy->isAdmin())->toBeTrue()
         ->and(StudioPlanDiscussionGeneration::factory()->failed(StudioDiscussionGenerationError::RateLimited)->create()->fresh()->error_code)->toBe(StudioDiscussionGenerationError::RateLimited)
         ->and(fn () => (new StudioPlanDiscussionGeneration)->fill(['status' => 'completed']))->toThrow(MassAssignmentException::class);
+});
+
+it('is made in its plan\'s language, as a request records it', function () {
+    $language = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default'));
+    $plan = StudioPlan::factory()->withImage()->create(['language' => $language]);
+
+    expect(StudioPlanDiscussionGeneration::factory()->create(['studio_plan_id' => $plan->id])->parameters['language'])->toBe($language)
+        ->and(StudioPlanDiscussionGeneration::factory()->create()->parameters['language'])->toBe(config('locales.default'));
 });
 
 it('goes with its plan', function () {

@@ -54,14 +54,13 @@ use App\Support\Import\Net\PublicIpClassifier;
 use App\Support\Import\PinnedImportHttpTransport;
 use App\Support\Observability\DomainLogger;
 use App\Support\Settings\ProjectSettingsManager;
-use App\Support\StudioAi\OpenAiStudioDiscussionGenerator;
-use App\Support\StudioAi\OpenAiStudioImageAnalyzer;
-use App\Support\StudioAi\OpenAiStudioPostTextGenerator;
+use App\Support\StudioAi\OpenAiStudioPostWriter;
 use App\Support\StudioAi\OpenAiStudioSampleReader;
-use App\Support\StudioAi\StudioDiscussionGenerator;
-use App\Support\StudioAi\StudioImageAnalyzer;
-use App\Support\StudioAi\StudioPostTextGenerator;
+use App\Support\StudioAi\OpenAiStudioThreadWriter;
+use App\Support\StudioAi\StudioPostWriter;
+use App\Support\StudioAi\StudioRandom;
 use App\Support\StudioAi\StudioSampleReader;
+use App\Support\StudioAi\StudioThreadWriter;
 use App\Support\Theme\ThemeManager;
 use App\Support\Traffic\Attribution\AttributeAccountOnSignIn;
 use App\Support\Traffic\Attribution\ConfirmAttributionOnVerified;
@@ -163,10 +162,11 @@ class AppServiceProvider extends ServiceProvider
 
         // Reads its settings on every call, so it holds nothing worth keeping
         // and needs none of them to be built: a missing key never fails boot.
-        $this->app->bind(StudioImageAnalyzer::class, OpenAiStudioImageAnalyzer::class);
-        $this->app->bind(StudioPostTextGenerator::class, OpenAiStudioPostTextGenerator::class);
-        $this->app->bind(StudioDiscussionGenerator::class, OpenAiStudioDiscussionGenerator::class);
+        $this->app->bind(StudioPostWriter::class, OpenAiStudioPostWriter::class);
+        $this->app->bind(StudioThreadWriter::class, OpenAiStudioThreadWriter::class);
         $this->app->bind(StudioSampleReader::class, OpenAiStudioSampleReader::class);
+        // A secure engine for every draw the generation makes; a test binds a seeded one.
+        $this->app->bind(StudioRandom::class, fn (): StudioRandom => new StudioRandom);
     }
 
     /**

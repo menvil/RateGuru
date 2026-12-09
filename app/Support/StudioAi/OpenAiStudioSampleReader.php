@@ -19,7 +19,8 @@ use JsonException;
  * The same Content Studio integration as photo analysis — its key, model,
  * base URL and switch (content_studio.image_analysis) — with the settings
  * particular to reading samples beside it (content_studio.sample_library).
- * The same recipe as OpenAiStudioImageAnalyzer, and nothing shared with it.
+ * The same recipe as the generation's requests (StudioResponsesApi), and
+ * nothing shared with them.
  *
  * Whatever the file is — any site's JSON, HTML, a CSV with any columns, text
  * or a screenshot — it goes to the model as it is: there is no code of any

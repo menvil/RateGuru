@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\StudioDiscussionGenerationError;
+use App\Enums\UserStatus;
 use App\Models\MediaAsset;
 use App\Models\PersonaProfile;
 use App\Models\StudioPlan;
@@ -25,7 +26,8 @@ const GENERATION_RACE_SKIP = 'PostgreSQL only: the competitors find each other t
 /**
  * A Draft a discussion may be written for, committed for the competitors to
  * see: a photo with a finished analysis and a final title; and two Personas
- * with profiles.
+ * with profiles — the first active, so a thread of one comment is hers; the
+ * second limited, so a new thread is never given to him.
  *
  * @return array{0: StudioPlan, 1: User, 2: User}
  */
@@ -38,7 +40,10 @@ function committedDiscussionPlan(User $creator): array
         'image_asset_id' => $photo->id,
     ]);
     StudioPlanImageAnalysis::factory()->forPlan($plan)->completed()->connection('committed_peer')->create();
-    $personas = User::factory()->persona()->count(2)->connection('committed_peer')->create();
+    $personas = [
+        User::factory()->persona()->connection('committed_peer')->create(),
+        User::factory()->persona()->connection('committed_peer')->create(['status' => UserStatus::Limited]),
+    ];
 
     foreach ($personas as $persona) {
         PersonaProfile::factory()->connection('committed_peer')->create(['user_id' => $persona->id]);
@@ -61,10 +66,10 @@ function providerRequests(string $directory): int
     return count(File::glob($directory.'/http-*'));
 }
 
-/** The provider's answer to a whole discussion of one comment by the first Persona. */
+/** The provider's answer to a whole thread of one comment. */
 function oneCommentResponse(): array
 {
-    return studioDiscussionBody(['comments' => [answeredComment('node_1', null, 'persona_1', 60, 'Somebody owns this harbour now.')]]);
+    return studioThreadBody(['c1' => 'Somebody owns this harbour now']);
 }
 
 /**
@@ -192,7 +197,7 @@ it('lets taking a proposal in and another write to the discussion or the plan ta
             ->and($applied)->toBe($leader === 'apply')
             ->and((int) $after->lock_version)->toBe(2)
             ->and($bodies)->toBe(match (true) {
-                $leader === 'apply' => ['Somebody owns this harbour now.'],
+                $leader === 'apply' => ['Somebody owns this harbour now'],
                 $other === 'a hand save' => ['Written by hand.'],
                 default => [],
             });
@@ -228,25 +233,24 @@ it('takes a proposal in once when two administrators take it in at once', functi
             ->and($results[1]['status'])->toBe(1, $report)
             ->and($results[1]['output'])->toContain('changed by another administrator')
             ->and($db->table('studio_plan_discussion_generations')->where('id', $generationId)->value('applied_at'))->not->toBeNull()
-            ->and($db->table('studio_plan_discussion_nodes')->where('studio_plan_id', $plan->id)->pluck('body')->all())->toBe(['Somebody owns this harbour now.'])
+            ->and($db->table('studio_plan_discussion_nodes')->where('studio_plan_id', $plan->id)->pluck('body')->all())->toBe(['Somebody owns this harbour now'])
             ->and((int) $db->table('studio_plans')->where('id', $plan->id)->value('lock_version'))->toBe(2);
     } finally {
         forgetGenerationRace($db, [$first->id, $second->id, $anna->id, $boris->id], $directory);
     }
 })->skip(fn (): bool => config('database.default') !== 'pgsql', GENERATION_RACE_SKIP);
 
-it('lets taking a proposal in and an edit of a Persona it was written for — though none of her comments made it in — take turns, never unnoticed', function (string $leader) {
+it('lets taking a proposal in and an edit of the Persona it was written by take turns, never unnoticed', function (string $leader) {
     $db = committedConnection();
     [$first, $second] = User::factory()->admin()->count(2)->connection('committed_peer')->create();
-    // Both chosen; the answer is written by the first alone, the lower id: persona_1.
     [$plan, $anna, $boris] = committedDiscussionPlan($first);
     $directory = raceDirectory('studio-generation');
 
     try {
         $generationId = committedCompletedGeneration($directory, $first, $plan, [$anna->id, $boris->id]);
         $apply = ['action' => 'discussion-apply', 'admin' => $first->id, 'plan' => $plan->id, 'generation' => $generationId, 'version' => 1, 'disk' => $directory.'/disk'];
-        // Another administrator edits Boris: his row, then his profile.
-        $edit = ['action' => 'edit', 'admin' => $second->id, 'persona' => $boris->id, 'disk' => $directory.'/disk'];
+        // Another administrator edits Anna, whose comment it is: her row, then her habits.
+        $edit = ['action' => 'edit', 'admin' => $second->id, 'persona' => $anna->id, 'disk' => $directory.'/disk'];
 
         ['results' => $results, 'report' => $report] = finishedRace($leader === 'apply'
             ? [lockRaceCompetitor($directory, 'a', [...$apply, 'sync' => 'lead']), lockRaceCompetitor($directory, 'b', [...$edit, 'sync' => 'follow'])]
@@ -258,7 +262,7 @@ it('lets taking a proposal in and an edit of a Persona it was written for — th
 
         // The edit always goes through: after the proposal is in, or before it is refused.
         expect($editResult['status'])->toBe(0, $report)
-            ->and($db->table('users')->where('id', $boris->id)->value('bio'))->toBe('Raced')
+            ->and($db->table('users')->where('id', $anna->id)->value('bio'))->toBe('Raced')
             ->and($applyResult['status'])->toBe($leader === 'apply' ? 0 : 1, $report)
             ->and($applied)->toBe($leader === 'apply')
             // Taken in once, with the tree, or not at all.

@@ -25,11 +25,11 @@ beforeEach(function () {
     $this->persona = studioPersonaWithProfile();
 });
 
-/** A whole tree of one comment, asked for and taken in. */
+/** A whole tree of one comment — by the one active Persona — asked for and taken in. */
 function treeTakenIn(User $admin, StudioPlan $plan, User $persona): StudioPlanDiscussionGeneration
 {
-    Http::fake(['api.openai.com/*' => Http::response(studioDiscussionBody(['comments' => [answeredComment('node_1', null, 'persona_1', 60, 'Lovely light.')]]))]);
-    $generation = requestStudioDiscussion($admin, $plan, ['personaUserIds' => [$persona->id], 'rootCount' => 1]);
+    Http::fake(['api.openai.com/*' => studioThreadResponder(['Lovely light'])]);
+    $generation = requestStudioDiscussion($admin, $plan, ['commentCount' => 1]);
     runStudioDiscussionJob($generation);
     applyStudioDiscussion($admin, $plan, $generation->fresh());
 
@@ -57,7 +57,7 @@ it('keeps the tree taken in last for the texts the post has now, changing nothin
 });
 
 it('writes nothing without a whole tree taken in', function () {
-    requestStudioDiscussion($this->admin, $this->plan, ['personaUserIds' => [$this->persona->id], 'rootCount' => 1]);
+    requestStudioDiscussion($this->admin, $this->plan, ['commentCount' => 1]);
 
     app(KeepStudioDiscussionAction::class)->handle($this->admin, $this->plan, 1);
 

@@ -54,7 +54,7 @@ use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Studio\StudioExecutionSwitch;
 use App\Support\Studio\StudioPlanApprovalPreflight;
 use App\Support\Studio\StudioPlanValidationRules;
-use App\Support\StudioAi\StudioImageAnalyzer;
+use App\Support\StudioAi\StudioPostWriter;
 use Carbon\CarbonImmutable;
 use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -1119,7 +1119,7 @@ trait EditsStudioPlan
             'analysisPlanId' => $this->planId,
             'analysisImageId' => $plan?->image_asset_id,
             'replacedPhoto' => $this->replacedPhoto,
-            'analysisConfigured' => app(StudioImageAnalyzer::class)->isConfigured(),
+            'analysisConfigured' => app(StudioPostWriter::class)->isConfigured(),
             'detectedPlatform' => $detectedPlatform,
             'maxImageSize' => Number::fileSize(self::maxImageKilobytes() * 1024),
             'maxVideoSize' => Number::fileSize(self::maxVideoKilobytes() * 1024),

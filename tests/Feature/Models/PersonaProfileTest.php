@@ -47,8 +47,6 @@ it('starts a new profile with the habits of an unremarkable regular', function (
         ->activity->toBe(PersonaActivity::Occasional)
         ->languages->toBeNull()
         ->favourite_emoji->toBeNull()
-        ->short_description->toBeNull()
-        ->character->toBeNull()
         ->and(new PersonaProfile)
         ->casing->toBe(PersonaCasing::Normal)
         ->temperament->toBe(PersonaTemperament::Mixed)
@@ -106,11 +104,6 @@ it('remembers its creator through an edit of the creator, and lets go only if th
 
 it('serializes none of its instructions with the account', function () {
     $persona = PersonaProfile::factory()->create([
-        'short_description' => 'SECRET-SHORT',
-        'character' => 'SECRET-CHARACTER',
-        'speech_style' => 'SECRET-STYLE',
-        'topics' => 'SECRET-TOPICS',
-        'never_writes_about' => 'SECRET-LIMITS',
         'languages' => ['zh'],
         'favourite_emoji' => ['🦘'],
         'temperament' => PersonaTemperament::Horny,
@@ -120,14 +113,14 @@ it('serializes none of its instructions with the account', function () {
     $json = $persona->toJson().json_encode($persona->personaProfile->toArray());
 
     // `activity` as a key of its own: the account's rating_activity_visibility has the word in it.
-    foreach (['SECRET-SHORT', 'SECRET-CHARACTER', 'SECRET-STYLE', 'SECRET-TOPICS', 'SECRET-LIMITS', 'languages', 'zh', 'favourite_emoji', '\\ud83e\\udd98', 'horny', 'casing', 'typos', 'temperament', '"activity"', '"regular"', 'emoji_frequency', 'created_by_user_id'] as $internal) {
+    foreach (['languages', 'zh', 'favourite_emoji', '\\ud83e\\udd98', 'horny', 'casing', 'typos', 'temperament', '"activity"', '"regular"', 'emoji_frequency', 'created_by_user_id'] as $internal) {
         expect($json)->not->toContain($internal);
     }
 });
 
 it('has the columns its contract names, with no geography, addresses or schedule', function () {
     expect(Schema::getColumnListing('persona_profiles'))->toEqualCanonicalizing([
-        'id', 'user_id', 'short_description', 'character', 'speech_style', 'topics', 'never_writes_about',
+        'id', 'user_id',
         'languages', 'emoji_frequency', 'favourite_emoji', 'casing', 'typos', 'temperament', 'activity',
         'created_by_user_id', 'created_at', 'updated_at',
     ]);

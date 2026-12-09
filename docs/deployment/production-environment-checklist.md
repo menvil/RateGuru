@@ -49,6 +49,25 @@
   valid state; to turn it on, set `CONTENT_STUDIO_OPENAI_ENABLED=true` and a key
   of its own, never the translation engine's — see
   [Content Studio publication plans](../architecture/studio-plans.md#configuration).
+- Content Studio's generation opens every instruction with the site's
+  profile, written in Project settings › Feature flags › Content Studio ›
+  Site profile (`project_settings.content_studio_profile`); presets carry no
+  Studio settings, so it is set by hand on each target. On tits.guru, set it
+  to — `{site}` stays as written, filled with the site's name on every
+  request:
+
+  ```
+  {site} is a photo-rating site where people post photos, rate them and comment, each in their own words.
+  ```
+
+  The profile itself stays neutral, since it is said whether or not the
+  verified adults switch is on. The adult register comes only with that
+  switch: while it is on, the sentence about verified adults is added to the
+  profile and the instructions carry the site's register by themselves;
+  while it is off, they say that nothing about the person shown is sexual.
+
+  Left empty, a neutral line stands in: “{site} is a photo-rating site where
+  people post photos, rate them and comment.”
 - Content classification needs `MEDIA_CLASSIFICATION_OPENAI_API_KEY` declared
   in `shared/.env`, blank or set. Blank, nothing is sent and NudeNet alone
   rates uploads. Set to a key of its own, OpenAI's moderation is asked about

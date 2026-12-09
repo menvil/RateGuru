@@ -1,7 +1,8 @@
 {{--
     The Discussion step (StudioPlanDiscussionEditor), laid out and working as
-    the prototype's: Discussion settings — the counts, the Personas and the
-    tone — with the Comment voters and the Comment votes beside them (drawn by
+    the prototype's: Discussion settings — how many comments, and the
+    thread's mood, drawn at random unless one is pinned; the Personas are the
+    generation's to pick, by the post's language — with the Comment voters and the Comment votes beside them (drawn by
     StudioPlanDiscussionVotesEditor);
     Generate tree in a strip of its own under them, saying the comment votes
     too; then the discussion tree — Comments, each with its moment, its up and
@@ -27,18 +28,16 @@
         default => null,
     };
     $hasTree = $rows !== [];
-    $noTeam = $totalCount > 0 && $participantMode === 'manual' && $chosen === [];
     // Only the title not saved yet keeps it: Generate tree saves the post first, so changes to save let it go on.
     $titleOnly = $totalCount > 0 && $configured && ! $hasTitle && $analysed;
-    $generateBlocked = ! $editable || $underway || $noTeam || ($totalCount > 0 && $notReady !== null && ! $titleOnly);
+    $generateBlocked = ! $editable || $underway || ($totalCount > 0 && $notReady !== null && ! $titleOnly);
     $rewriteBlocked = ! $editable || $underway || $notReady !== null;
     $summary = $totalCount === 0
         ? 'No discussion · the post publishes without automated comments'
-        : $totalCount.' '.($totalCount === 1 ? 'comment' : 'comments').' · '.$rootCount.' top-level · '.$personaCount.' '.($personaCount === 1 ? 'persona' : 'personas').' · '.$chosenTone->label();
+        : $totalCount.' '.($totalCount === 1 ? 'comment' : 'comments').' · '.($chosenMood !== null ? $chosenMood->label() : 'random mood').' · a persona each';
     // The comment votes as saved, until the votes editor says them as set on the step.
     $votesSaved = \App\Livewire\Admin\StudioPlanDiscussionVotesEditor::tallied(array_sum(array_column($rows, 'up')), array_sum(array_column($rows, 'down')));
     [$hint, $hintTone] = match (true) {
-        $noTeam => ['Select at least one persona.', 'danger'],
         $totalCount > 0 && $notReady !== null => [$notReady, 'muted'],
         $underway => ['A generation is on its way. The tree is replaced as soon as it is ready.', 'muted'],
         $totalCount === 0 => ['Nothing is generated: the tree is emptied.', 'muted'],
@@ -69,7 +68,7 @@
     @endif
 
     <div class="rg-admin-studio__discussion-cards">
-        <x-admin.ui.card title="Discussion settings" description="Comments are generated in English from persona descriptions.">
+        <x-admin.ui.card title="Discussion settings" description="Comments are mostly written in the post’s language, each by a persona who writes it, on the shape of a real comment from the sample library.">
             <div class="rg-admin-studio__discussion-fields">
                 <x-admin.ui.number-stepper
                     label="Total comments"
@@ -79,111 +78,39 @@
                     :max="$mostNodes"
                     :range="'0–'.$mostNodes"
                     unit="comments"
-                    :hint="$totalCount === 0 ? 'No discussion: the post publishes without automated comments.' : null"
+                    :hint="$totalCount === 0 ? 'No discussion: the post publishes without automated comments.' : ($totalCount > 1 ? 'Some of them come as replies, as real threads have them.' : null)"
                     wire:model.live.debounce.400ms="totalCount"
                 />
-                <x-admin.ui.number-stepper
-                    label="Top-level comments"
-                    id="rg-admin-discussion-roots"
-                    :value="$rootCount"
-                    :min="$totalCount > 0 ? 1 : 0"
-                    :max="$totalCount"
-                    :range="($totalCount > 0 ? 1 : 0).'–'.$totalCount"
-                    :unit="'of '.$totalCount"
-                    hint="First-level comments. The rest are replies."
-                    wire:model.live.debounce.400ms="rootCount"
-                />
-                @if ($participantMode === 'random')
-                    <x-admin.ui.number-stepper
-                        label="Number of personas"
-                        id="rg-admin-discussion-random"
-                        :value="$randomCount"
-                        :min="1"
-                        :max="$mostRandom"
-                        :range="'1–'.$mostRandom"
-                        :unit="'of '.$available.' active'"
-                        wire:model.live.debounce.400ms="randomCount"
-                    />
-                @endif
 
                 <div class="rg-admin-field rg-admin-studio__discussion-team">
-                    <span class="rg-admin-label">Personas</span>
-                    <x-admin.ui.segmented label="Personas" :options="['random' => 'Random', 'manual' => 'Manual']" :value="$participantMode" wire:model.live="participantMode" class="rg-admin-studio__discussion-mode" />
-                    <p class="rg-admin-hint">{{ $participantMode === 'random' ? 'Picks the number of personas at random from the active ones.' : 'Only the checked personas take part.' }}</p>
-
-                    @if ($participantMode === 'random')
-                        <div class="rg-admin-studio__discussion-picked">
-                            <span class="rg-admin-hint">{{ $pickedNames !== [] ? 'Picked for the current tree. Generate again to reshuffle.' : 'Personas are picked when the tree is generated.' }}</span>
-                            @if ($pickedNames !== [])
-                                <div class="rg-admin-studio__chips">
-                                    @foreach ($pickedNames as $name)
-                                        <span class="rg-admin-studio__chip">{{ $name }}</span>
-                                    @endforeach
-                                </div>
-                            @endif
-                        </div>
-                    @else
-                        <x-admin.ui.search-field placeholder="Search by login or name" wire:model.live.debounce.300ms="participantSearch" autocomplete="off" />
-                        <div class="rg-admin-studio__discussion-count">
-                            <span>{{ count($chosen) }} of {{ $available }} active personas selected · up to {{ $mostPersonas }} take part</span>
-                            <button type="button" class="rg-admin-studio__text-button" wire:click="selectShown">{{ $selectLabel }}</button>
-                            <button type="button" class="rg-admin-studio__text-button" wire:click="clearParticipants">Clear</button>
-                        </div>
-                        @if ($chosen !== [])
-                            <div class="rg-admin-studio__chips">
-                                @foreach ($chosen as $persona)
-                                    <span class="rg-admin-studio__chip rg-admin-studio__chip--removable" wire:key="discussion-chosen-{{ $persona['id'] }}">
-                                        {{ $persona['username'] ?? $persona['name'] }}
-                                        <button type="button" class="rg-admin-studio__chip-remove" aria-label="Remove {{ $persona['name'] }}" wire:click="toggleParticipant({{ $persona['id'] }})">
-                                            <x-admin.ui.icon name="x" :size="11" />
-                                        </button>
-                                    </span>
-                                @endforeach
-                            </div>
-                        @endif
-                        <div class="rg-admin-studio__persona-list" role="group" aria-label="Personas to check">
-                            @forelse ($listed as $persona)
-                                <button type="button" role="checkbox" aria-checked="{{ $persona['on'] ? 'true' : 'false' }}" class="rg-admin-studio__persona-option" wire:key="discussion-persona-{{ $persona['id'] }}" wire:click="toggleParticipant({{ $persona['id'] }})">
-                                    <span class="rg-admin-studio__check" aria-hidden="true">
-                                        @if ($persona['on'])
-                                            <x-admin.ui.icon name="check" :size="12" />
-                                        @endif
-                                    </span>
-                                    @include('livewire.admin.studio-plan-discussion-avatar', ['persona' => $persona])
-                                    <span class="rg-admin-studio__persona-text">
-                                        <span class="rg-admin-studio__persona-name">{{ $persona['name'] }} <span class="rg-admin-studio__muted">{{ $persona['username'] ?? '' }}</span></span>
-                                        @if ($persona['short'] !== '')
-                                            <span class="rg-admin-studio__persona-short">{{ $persona['short'] }}</span>
-                                        @endif
-                                    </span>
-                                </button>
-                            @empty
-                                <p class="rg-admin-hint rg-admin-studio__persona-none">{{ $searching ? 'No active personas match “'.$participantSearch.'”.' : 'There are no active personas.' }}</p>
-                            @endforelse
-                        </div>
-                    @endif
-
-                    @error('participants')
-                        <p class="rg-admin-error"><x-admin.ui.icon name="circle-alert" :size="12" /> {{ $message }}</p>
-                    @enderror
-                </div>
-
-                <div class="rg-admin-field rg-admin-studio__discussion-team">
-                    <span class="rg-admin-label" id="rg-admin-discussion-tone-label">Tone</span>
-                    <div class="rg-admin-studio__tones" role="group" aria-labelledby="rg-admin-discussion-tone-label">
-                        @foreach ($tones as $option)
+                    <span class="rg-admin-label" id="rg-admin-discussion-mood-label">Mood</span>
+                    <div class="rg-admin-studio__tones" role="group" aria-labelledby="rg-admin-discussion-mood-label">
+                        @foreach ($moods as $value => $label)
                             <button
                                 type="button"
                                 class="rg-admin-studio__tone"
-                                aria-pressed="{{ $chosenTone->value === $option['value'] ? 'true' : 'false' }}"
-                                x-bind:aria-pressed="$wire.tone === @js($option['value']) ? 'true' : 'false'"
-                                x-on:click="$wire.set('tone', @js($option['value']))"
-                                title="{{ $option['hint'] }}"
+                                aria-pressed="{{ ($chosenMood?->value ?? '') === $value ? 'true' : 'false' }}"
+                                x-bind:aria-pressed="$wire.mood === @js($value) ? 'true' : 'false'"
+                                x-on:click="$wire.set('mood', @js($value))"
                                 @disabled(! $editable)
-                            >{{ $option['label'] }}</button>
+                            >{{ $label }}</button>
                         @endforeach
                     </div>
-                    <p class="rg-admin-hint">{{ $chosenTone->hint() }} The mood of the whole conversation; each persona still writes in its own voice.</p>
+                    <p class="rg-admin-hint">{{ $chosenMood === null ? 'Drawn at random for each tree.' : 'Every tree leans this way until you pick another.' }}</p>
+                </div>
+
+                <div class="rg-admin-field rg-admin-studio__discussion-team">
+                    <span class="rg-admin-label">Personas</span>
+                    <div class="rg-admin-studio__discussion-picked">
+                        <span class="rg-admin-hint">{{ $pickedNames !== [] ? 'Picked for the current tree, by the post’s language. Generate again to reshuffle.' : 'Picked when the tree is generated: '.$available.' active, those who write the post’s language first.' }}</span>
+                        @if ($pickedNames !== [])
+                            <div class="rg-admin-studio__chips">
+                                @foreach ($pickedNames as $name)
+                                    <span class="rg-admin-studio__chip">{{ $name }}</span>
+                                @endforeach
+                            </div>
+                        @endif
+                    </div>
                 </div>
             </div>
         </x-admin.ui.card>

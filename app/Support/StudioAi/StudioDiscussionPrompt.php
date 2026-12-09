@@ -3,53 +3,62 @@
 namespace App\Support\StudioAi;
 
 use App\Enums\StudioDiscussionGenerationMode;
-use App\Enums\StudioPostTextTone;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanDiscussionGeneration;
 use App\Support\Studio\StudioDiscussionValidationRules;
 
 /**
- * Everything one discussion generation asks the model, as the application
- * decided it: the mode, the tone, the context it is written from, how many
- * comments and replies a whole discussion is to have, the latest moment a
- * comment may come, and — for a part written again — the comments of that
- * part, in order (StudioDiscussionContext::scopeOf()).
+ * Everything one thread generation asks, as the code decided it when it was
+ * asked for: the mode, the context it is written from, its slots — each with
+ * its Persona and its time (StudioThreadPlanner) — the latest moment a
+ * comment may come, and, for a comment written again, that comment
+ * (StudioDiscussionContext::scope()).
  */
 final readonly class StudioDiscussionPrompt
 {
     /**
-     * What a generation asks, from the context the plan has now: its mode,
-     * tone and counts as it was asked for, the part it writes again as the
-     * discussion holds it, and the latest moment the plan's date leaves. None
-     * when the discussion no longer holds that part.
+     * What a generation asks, from the context the plan has now: its slots as
+     * they were decided, every one given to a Persona the context has, in a
+     * language that Persona writes; the
+     * comment it writes again, as the discussion holds it; and the latest
+     * moment the plan's date leaves. None when the discussion no longer holds
+     * that comment, or what the generation keeps is no thread.
      */
     public static function for(StudioPlanDiscussionGeneration $generation, StudioDiscussionContext $context, StudioPlan $plan): ?self
     {
-        $parameters = $generation->parameters;
         $scope = $generation->mode->isTargeted() ? $context->scope($generation->mode, $generation->targetNodeId()) : [];
+        $slots = StudioThreadSlot::listFrom($generation->parameters['slots'] ?? null);
 
-        if ($scope === null) {
+        if ($scope === null || $slots === null || $slots === [] || ($generation->mode->isTargeted() && count($slots) !== 1)) {
             return null;
+        }
+
+        foreach ($slots as $slot) {
+            $persona = $context->persona($slot->personaUserId);
+
+            // A slot is in a language its Persona writes, whenever it says any.
+            if ($persona === null || ($persona->languages !== [] && ! $persona->writes($slot->language))) {
+                return null;
+            }
         }
 
         return new self(
             mode: $generation->mode,
-            tone: StudioPostTextTone::tryFrom((string) ($parameters['tone'] ?? '')) ?? StudioPostTextTone::DEFAULT,
             context: $context,
-            rootCount: (int) ($parameters['root_count'] ?? 0),
-            replyCount: (int) ($parameters['reply_count'] ?? 0),
+            slots: $slots,
             latestOffsetSeconds: StudioDiscussionValidationRules::latestOffsetFor($plan->publication_mode, $plan->publish_at),
             scope: $scope,
         );
     }
 
-    /** @param  list<int>  $scope  the comments written again, by id: a comment, a reply, or a comment then its replies */
+    /**
+     * @param  list<StudioThreadSlot>  $slots
+     * @param  list<int>  $scope  the comment written again, by id
+     */
     public function __construct(
         public StudioDiscussionGenerationMode $mode,
-        public StudioPostTextTone $tone,
         public StudioDiscussionContext $context,
-        public int $rootCount = 0,
-        public int $replyCount = 0,
+        public array $slots,
         public int $latestOffsetSeconds = 0,
         public array $scope = [],
     ) {}

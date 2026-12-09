@@ -104,7 +104,7 @@ it('draws the list in Admin v2, every column read on the server', function () {
     [$first, $second] = supportedLocales();
     $persona = studioPersona(
         ['username' => 'night_owl', 'name' => 'Night Owl', 'display_name' => 'Night Owl', 'status' => UserStatus::Limited],
-        ['languages' => [$second, $first], 'short_description' => 'Insomniac with opinions', 'temperament' => PersonaTemperament::Horny],
+        ['languages' => [$second, $first], 'temperament' => PersonaTemperament::Horny],
     );
     Post::factory()->count(2)->for($persona)->create(['created_at' => '2026-12-05 10:00:00']);
     Comment::factory()->count(3)->for($persona)->create(['created_at' => '2026-12-07 21:15:00']);
@@ -116,7 +116,6 @@ it('draws the list in Admin v2, every column read on the server', function () {
         ->toContain('Create persona')
         ->toContain('Languages covered')
         ->toContain('Last active')
-        ->not->toContain('Insomniac with opinions')
         ->not->toContain('Engagement')
         ->not->toContain('Max a day')
         ->not->toContain('fi-ta-table');
@@ -175,7 +174,7 @@ it('offers the languages its personas write in as a filter, each with how many w
 it('narrows by search, status and language, kept in the address', function () {
     $this->actingAs(User::factory()->admin()->create());
     $owl = studioPersona(['username' => 'night_owl', 'name' => 'Night Owl', 'display_name' => 'Night Owl'], ['languages' => ['de', config('locales.default')]]);
-    $limited = studioPersona(['status' => UserStatus::Limited, 'name' => 'Grumpy Max', 'display_name' => 'Grumpy Max'], ['languages' => [config('locales.default')]]);
+    $limited = studioPersona(['status' => UserStatus::Limited, 'username' => 'grumpy_max', 'name' => 'Grumpy Max', 'display_name' => 'Grumpy Max'], ['languages' => [config('locales.default')]]);
 
     $page = Livewire::withQueryParams(['status' => 'limited'])->test(ListPersonas::class);
 
@@ -539,7 +538,7 @@ it('saves nothing when the drawer is closed with Cancel', function () {
 
 it('draws a persona\'s editor in the drawer, with Save persona in its footer and its account under the draft', function () {
     $this->actingAs(User::factory()->admin()->create());
-    $persona = studioPersona(['username' => 'night_owl', 'name' => 'Night Owl', 'display_name' => 'Night Owl'], ['languages' => ['uk', config('locales.default')], 'favourite_emoji' => ['🦉'], 'character' => 'Grumpy but kind']);
+    $persona = studioPersona(['username' => 'night_owl', 'name' => 'Night Owl', 'display_name' => 'Night Owl'], ['languages' => ['uk', config('locales.default')], 'favourite_emoji' => ['🦉']]);
 
     expect($this->get(ListPersonas::getUrl(['persona' => $persona->id]))->assertOk()->getContent())
         ->toContain('Edit Night Owl')
@@ -547,7 +546,6 @@ it('draws a persona\'s editor in the drawer, with Save persona in its footer and
         ->toContain('Ukrainian')
         ->toContain('Make primary')
         ->toContain('value="🦉"')
-        ->not->toContain('Grumpy but kind')
         ->toContain('href="'.route('profile.show', ['username' => 'night_owl']).'"')
         ->toContain('href="'.e(ListUsers::getUrl(['user' => $persona->id])).'"')
         ->toContain('Never signs in')
