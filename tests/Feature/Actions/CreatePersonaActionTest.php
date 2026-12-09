@@ -27,6 +27,13 @@ use Illuminate\Validation\ValidationException;
  * Content Studio profile, created together by an active administrator, with
  * everything that could let anyone in set closed by the server.
  */
+
+/** @return list<string> distinct emoji, more than a persona may keep as favourites */
+function personaEmojiChoices(): array
+{
+    return ['🙈', '👀', '🔥', '😏', '💀', '🥵', '😍', '🤭', '🫡', '🙃', '😬', '🥺'];
+}
+
 function createPersona(User $admin, array $data = []): User
 {
     return app(CreatePersonaAction::class)->handle($admin, new PersonaData(...[
@@ -258,8 +265,18 @@ it('holds every field to its limits, whatever reaches it', function (array $data
     'too many languages' => [['languages' => array_slice(supportedLocales(), 0, PersonaProfile::MOST_LANGUAGES + 1)], 'languages'],
     'a favourite emoji that is a word' => [['favouriteEmoji' => ['lol']], 'favouriteEmoji.0'],
     'two emoji as one' => [['favouriteEmoji' => ['🙈👀']], 'favouriteEmoji.0'],
-    'too many favourite emoji' => [['favouriteEmoji' => ['🙈', '👀', '🔥', '😏', '💀', '🥵', '😍']], 'favouriteEmoji'],
+    'too many favourite emoji' => [['favouriteEmoji' => array_slice(personaEmojiChoices(), 0, PersonaProfile::MOST_FAVOURITE_EMOJI + 1)], 'favouriteEmoji'],
+    'a language that is no text' => [['languages' => ['en', ['ru']]], 'languages.1'],
+    'a favourite emoji that is no text' => [['favouriteEmoji' => ['🙈', ['👀']]], 'favouriteEmoji.1'],
 ]);
+
+it('takes as many favourite emoji as a persona may have, and no more', function () {
+    $persona = createPersona(User::factory()->admin()->create(), [
+        'favouriteEmoji' => array_slice(personaEmojiChoices(), 0, PersonaProfile::MOST_FAVOURITE_EMOJI),
+    ])->fresh();
+
+    expect($persona->personaProfile->favourite_emoji)->toHaveCount(PersonaProfile::MOST_FAVOURITE_EMOJI);
+});
 
 it('takes one emoji as a favourite — a keycap, a flag, a skin tone or a symbol asked to be one — and refuses a symbol that reads as text', function (string $emoji, bool $taken) {
     $admin = User::factory()->admin()->create();

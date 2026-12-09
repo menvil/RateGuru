@@ -18,12 +18,12 @@ plans publish posts as a Persona, and discussion generation writes comments as
 Personas (`docs/architecture/studio-plans.md`). A Persona is not a member: the
 Users list and its counts leave Personas out.
 
-The profile still holds the short description, character, speech style,
-topics and what it never writes about each Persona was first written with:
-the generators that write in a Persona's voice (`StudioDiscussionPersona`,
-`StudioPostTextAuthor`) read them until generation picks commenters by
-language and applies the habits itself, when the columns go. Nothing edits,
-imports or lists them any more.
+Each Persona's profile still holds the character fields it was first written
+with — short description, character, speech style, topics and what it never
+writes about — until the generation rewrite drops them. Until then the
+generators that write in a Persona's voice (`StudioDiscussionPersona`,
+`StudioPostTextAuthor`) still read them; nothing edits, imports or lists them
+any more, so an edited Persona keeps the ones it had.
 
 ## Like any account in public
 
@@ -113,24 +113,32 @@ admin ever used them.
 
 ## Importing
 
-The command takes one file at a time:
+The command takes one file at a time. With this release that is the English
+file alone (“English only, for now”, below): checked first, and imported only
+if the check passed — `&&` runs the import only then, and the whole command
+fails as the step that failed does:
 
 ```bash
-php artisan studio:personas:import resources/studio/personas/tits-guru/ru.json --admin=<id> --dry-run
-php artisan studio:personas:import resources/studio/personas/tits-guru/ru.json --admin=<id>
+php artisan studio:personas:import resources/studio/personas/tits-guru/en.json --admin=<id> --dry-run \
+    && php artisan studio:personas:import resources/studio/personas/tits-guru/en.json --admin=<id>
 ```
 
-A whole project's set is imported file by file, in a loop that stops at the
-first file with a problem or a conflict — check it all first with `--dry-run`,
-then import:
+Once language-aware generation ships — not with this release — a whole
+project's set is imported file by file: every file checked first, and nothing
+imported unless every check passed. In a subshell with `set -e`, the first
+file that fails stops it all with that file's failure, whether it fails its
+check or its import:
 
 ```bash
-for file in resources/studio/personas/tits-guru/*.json; do
-    php artisan studio:personas:import "$file" --admin=<id> --dry-run || break
-done
-for file in resources/studio/personas/tits-guru/*.json; do
-    php artisan studio:personas:import "$file" --admin=<id> || break
-done
+(
+    set -e
+    for file in resources/studio/personas/tits-guru/*.json; do
+        php artisan studio:personas:import "$file" --admin=<id> --dry-run
+    done
+    for file in resources/studio/personas/tits-guru/*.json; do
+        php artisan studio:personas:import "$file" --admin=<id>
+    done
+)
 ```
 
 ### English only, for now
@@ -142,8 +150,8 @@ its language, and still writes in English from the character texts only the
 English hundred have. Imported now, the other languages would make nearly
 every team Personas that write another language and have no character to
 write from. They are imported once generation picks commenters by language
-and writes with their habits; the release that ships that says so, and its
-loop is the one above.
+and writes with their habits; the release that ships that says so, and the
+whole set is imported then with the loop above.
 
 | Option | Does |
 | --- | --- |
@@ -194,14 +202,13 @@ administrator's decision, made on each environment.
 
 ### On staging
 
-Find an administrator's id, check the English file against staging, then
-import it — this release imports no other language (“English only, for
-now”):
+Find an administrator's id, then check the English file against staging and
+import it, the import running only if the check passed — this release imports
+no other language (“English only, for now”):
 
 ```bash
 sudo -u rateguru-staging bash -c 'cd /home/www/rateguru/staging/current && php8.5 artisan tinker --execute="App\Models\User::query()->where(\"role\", \"admin\")->get([\"id\", \"username\"])->each(fn (\$u) => print(\$u->id.\" \".\$u->username.PHP_EOL));"'
-sudo -u rateguru-staging bash -c 'cd /home/www/rateguru/staging/current && php8.5 artisan studio:personas:import resources/studio/personas/tits-guru/en.json --admin=<id> --dry-run'
-sudo -u rateguru-staging bash -c 'cd /home/www/rateguru/staging/current && php8.5 artisan studio:personas:import resources/studio/personas/tits-guru/en.json --admin=<id>'
+sudo -u rateguru-staging bash -c 'cd /home/www/rateguru/staging/current && php8.5 artisan studio:personas:import resources/studio/personas/tits-guru/en.json --admin=<id> --dry-run && php8.5 artisan studio:personas:import resources/studio/personas/tits-guru/en.json --admin=<id>'
 ```
 
 On an environment that had the English hundred before, every one of them is
@@ -269,11 +276,11 @@ sudo -u rateguru-tits-guru bash -c 'cd /home/www/rateguru/production/tits-guru/c
 ```
 
 Then deploy the release, and import — with this release the English file
-alone (“English only, for now”), checked first:
+alone (“English only, for now”), checked first and imported only if the check
+passed:
 
 ```bash
-sudo -u rateguru-tits-guru bash -c 'cd /home/www/rateguru/production/tits-guru/current && php8.5 artisan studio:personas:import resources/studio/personas/tits-guru/en.json --admin=<id> --dry-run'
-sudo -u rateguru-tits-guru bash -c 'cd /home/www/rateguru/production/tits-guru/current && php8.5 artisan studio:personas:import resources/studio/personas/tits-guru/en.json --admin=<id>'
+sudo -u rateguru-tits-guru bash -c 'cd /home/www/rateguru/production/tits-guru/current && php8.5 artisan studio:personas:import resources/studio/personas/tits-guru/en.json --admin=<id> --dry-run && php8.5 artisan studio:personas:import resources/studio/personas/tits-guru/en.json --admin=<id>'
 ```
 
 The administrator's id is production's own, found as on staging. Production

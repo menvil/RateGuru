@@ -114,11 +114,13 @@ it('serializes none of its instructions with the account', function () {
         'languages' => ['zh'],
         'favourite_emoji' => ['🦘'],
         'temperament' => PersonaTemperament::Horny,
+        'activity' => PersonaActivity::Regular,
     ])->user->load('personaProfile');
 
     $json = $persona->toJson().json_encode($persona->personaProfile->toArray());
 
-    foreach (['SECRET-SHORT', 'SECRET-CHARACTER', 'SECRET-STYLE', 'SECRET-TOPICS', 'SECRET-LIMITS', 'languages', 'zh', 'favourite_emoji', '\\ud83e\\udd98', 'horny', 'casing', 'typos', 'temperament', 'emoji_frequency', 'created_by_user_id'] as $internal) {
+    // `activity` as a key of its own: the account's rating_activity_visibility has the word in it.
+    foreach (['SECRET-SHORT', 'SECRET-CHARACTER', 'SECRET-STYLE', 'SECRET-TOPICS', 'SECRET-LIMITS', 'languages', 'zh', 'favourite_emoji', '\\ud83e\\udd98', 'horny', 'casing', 'typos', 'temperament', '"activity"', '"regular"', 'emoji_frequency', 'created_by_user_id'] as $internal) {
         expect($json)->not->toContain($internal);
     }
 });

@@ -138,7 +138,7 @@ it('draws the list in Admin v2, every column read on the server', function () {
     ]);
 });
 
-it('shows only figures it can count now: the personas, the languages they cover and those seen today', function () {
+it('shows only figures it can count now: the personas, the languages they cover and those active today', function () {
     Carbon::setTestNow('2026-12-08 12:00:00');
     $this->actingAs(User::factory()->admin()->create());
     [$first, $second] = supportedLocales();
