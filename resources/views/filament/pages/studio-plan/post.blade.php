@@ -49,6 +49,13 @@
         <div class="rg-admin-studio__post-meta-fields">
             <div class="rg-admin-studio__final-language">
                 <div class="rg-admin-field">
+                    {{--
+                        Sent the moment it is chosen, as a call of its own carrying the language chosen
+                        (chooseLanguage()), never as a live field: Livewire lets a live field's request take the place
+                        of another still on its way, sending it again from the page as it was before — a language saved
+                        twice from one version. A call waits for any request on its way, and a live search waits for
+                        it; and since it carries its language, an answer arriving meanwhile never takes the choice back.
+                    --}}
                     <x-admin.ui.combobox
                         label="Language"
                         id="rg-admin-studio-language"
@@ -56,7 +63,8 @@
                         :value="$postLanguage"
                         search-placeholder="Search languages"
                         empty="No language matches."
-                        wire:model.live="postLanguage"
+                        wire:model="postLanguage"
+                        x-on:choose="$wire.chooseLanguage($event.detail.value)"
                     />
                     @error('language')
                         <p class="rg-admin-error"><x-admin.ui.icon name="circle-alert" :size="12" />{{ $message }}</p>

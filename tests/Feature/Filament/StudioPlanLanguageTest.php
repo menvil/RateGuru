@@ -89,7 +89,10 @@ it('gives the post an author who writes the language chosen, saying who, and kee
         ->set('postLanguage', $post)
         ->assertSet('authorUserId', (string) $writer->id)
         ->assertDispatched('rg-admin-toast', message: 'Author changed to @writes_both, who writes '.StudioLanguage::name($post).'.', tone: 'info')
-        ->assertSeeHtml('wire:model.live="postLanguage"');
+        // Sent as a request of its own once chosen, never as a live field another live field's request could take the place of.
+        ->assertSeeHtml('wire:model="postLanguage"')
+        ->assertSeeHtml('x-on:choose="$wire.chooseLanguage($event.detail.value)"')
+        ->assertDontSeeHtml('wire:model.live="postLanguage"');
 
     // A change like any other: the plan keeps its author until Save draft.
     expect($plan->fresh()->author_user_id)->toBe($author->id);

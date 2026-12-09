@@ -69,8 +69,8 @@ it('stores a JPEG, PNG or WebP photo the moment it is uploaded, owned by the adm
 
     expect($asset)->kind->toBe(MediaKind::PostImage)->mime_type->toBe($mime)->owner_user_id->toBe($this->admin->id)
         ->and($plan->fresh()->only(['title', 'lock_version']))->toBe(['title' => 'Saved title', 'lock_version' => 2])
-        // Not rated yet: no classifier is configured under the test suite, so the line says to choose by hand.
-        ->and($page->viewData('shownPhoto'))->toMatchArray(['name' => $name, 'details' => ['320 × 200', $page->viewData('shownPhoto')['details'][1], $mime], 'ratingStatus' => 'unconfigured'])
+        // Its rating is said on a line of its own (StudioPlanMediaRating), never among what it is.
+        ->and($page->viewData('shownPhoto'))->toMatchArray(['name' => $name, 'details' => ['320 × 200', $page->viewData('shownPhoto')['details'][1], $mime], 'rating' => 'unknown'])
         ->and($page->viewData('shownPhoto')['url'])->not->toBeNull()
         ->and($page->viewData('analysisImageId'))->toBe($asset->id);
 

@@ -12,6 +12,7 @@ use App\Actions\Studio\RequestStudioImageAnalysisAction;
 use App\Actions\Studio\SetStudioPlanImageAction;
 use App\Actions\Studio\SetStudioPlanLanguageAction;
 use App\Actions\Studio\SetStudioPlanVideoAction;
+use App\Actions\Studio\UpdateStudioPlanAction;
 use App\Data\Studio\StudioPlanData;
 use App\Enums\ContentRating;
 use App\Enums\ContentRatingSource;
@@ -52,7 +53,6 @@ use App\Models\StudioPlanVote;
 use App\Models\Tag;
 use App\Models\User;
 use App\Queries\Categories\ActiveCategoriesQuery;
-use App\Queries\Media\MediaRatingStatusQuery;
 use App\Queries\Personas\PersonasQuery;
 use App\Queries\Studio\StudioPlanThreadQuery;
 use App\Services\Media\Exceptions\ImageIngestException;
@@ -72,9 +72,11 @@ use App\Support\StudioAi\StudioPostTextContext;
 use App\Support\StudioAi\StudioPostWriter;
 use Carbon\CarbonImmutable;
 use Carbon\Exceptions\InvalidFormatException;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Number;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -154,6 +156,15 @@ trait EditsStudioPlan
 
     /** The most Personas, and tags, offered at once to choose from. */
     private const CHOICES = 8;
+
+    /**
+     * Where each page's language saves are kept, by plan and page: the
+     * version each was made from, and the one it left.
+     */
+    private const LANGUAGE_SAVES_CACHE = 'rg-admin-studio-language-saves';
+
+    /** How long a page's language saves are kept: far longer than any request on its way. */
+    private const LANGUAGE_SAVES_SECONDS = 3600;
 
     /** The other editors on the page whose writes and Reloads this one follows: the discussion's, the post votes' and the comment votes'. */
     private const OTHER_EDITORS = ['discussion', StudioPlanPostVotesEditor::SOURCE, StudioPlanDiscussionVotesEditor::SOURCE];
@@ -316,6 +327,13 @@ trait EditsStudioPlan
     private ?string $languageBefore = null;
 
     /**
+     * This page among the editors open on the plan — one tab's: the one
+     * whose own language saves it may go on from (saveLanguageAfter()).
+     */
+    #[Locked]
+    public string $pageKey = '';
+
+    /**
      * The post's language as the draft was drawn: offered to be chosen back
      * even once another is saved in its place and the site no longer offers
      * it (languageOptions()).
@@ -340,6 +358,12 @@ trait EditsStudioPlan
     public static function canAccess(array $parameters = []): bool
     {
         return StudioPlanResource::canAccess();
+    }
+
+    /** Every page drawn is a page of its own, whatever plan it is on. */
+    public function mountEditsStudioPlan(): void
+    {
+        $this->pageKey = Str::random(32);
     }
 
     /**
@@ -776,7 +800,13 @@ trait EditsStudioPlan
         // Each word is this attempt's alone, taken whatever comes of it.
         $replaces = StudioPlanTextSuggestionsCard::replacingConfirmed((int) $plan->id, $attemptId, StudioPlanDiscussionEditor::discussionFingerprint((int) $plan->id));
         $rewritten = StudioPlanTextSuggestionsCard::rewritingFor((int) $plan->id, $attemptId);
-        $keepsComments = $plan->discussionNodes()->exists() && ! $replaces && ! ($rewritten && app(StudioPlanThreadQuery::class)->untouched($plan));
+        $threads = app(StudioPlanThreadQuery::class);
+        $hasComments = $plan->discussionNodes()->exists();
+        // The thread taken in, written in a language the post no longer has and not kept as is for its own.
+        $inOtherLanguage = $hasComments && $threads->takenIn($plan)['otherLanguage'] !== null;
+        // Replaced unasked only by the post written again, only while nobody changed it since it was taken in.
+        $replacesUntouched = ! $replaces && $rewritten && $inOtherLanguage && $threads->untouched($plan);
+        $keepsComments = $hasComments && ! $replaces && ! $replacesUntouched;
 
         // Nothing written into the draft either, but for the post written again in a language just chosen,
         // whose first option still takes the place of a title nobody gave.
@@ -836,8 +866,12 @@ trait EditsStudioPlan
             return;
         }
 
+        // A thread in the post's language already, kept as is for it, or written by hand is no thread to pay
+        // for again; one in another language changed since it was taken in is the administrator's to replace.
         if ($keepsComments) {
-            $this->toast('The post is written in '.$name.'. Its discussion was changed since its thread was written, so it wasn’t replaced: Write the thread in '.$name.' replaces it once you confirm.', 'info');
+            $this->toast($inOtherLanguage
+                ? 'The post is written in '.$name.'. Its discussion was changed since its thread was written, so it wasn’t replaced: Write the thread in '.$name.' replaces it once you confirm.'
+                : 'The post is written in '.$name.'. Its discussion stays as it is.', 'info');
 
             return;
         }
@@ -852,7 +886,9 @@ trait EditsStudioPlan
             }
         }
 
-        $this->askForThread();
+        // An unchanged discussion replaced unasked stays one the thread may replace only while it is unchanged:
+        // asked again when the thread is taken in.
+        $this->askForThread(whileUntouched: $replacesUntouched);
     }
 
     /**
@@ -937,26 +973,83 @@ trait EditsStudioPlan
     /**
      * The thread asked for from the post as it is saved — the discussion's
      * editor asks, without asking again, on the word this page keeps on the
-     * server for the plan (StudioPlanDiscussionEditor::confirmFor()): a
-     * draft with changes, a title just chosen among them, is saved first,
-     * and the thread asked for once it is.
+     * server for the plan (StudioPlanDiscussionEditor::confirmFor()): the
+     * final title and description as typed, a title just chosen among them,
+     * are saved first, alone (saveTextsForThread()), and the thread asked
+     * for once they are. A discussion replaced unasked because nobody changed
+     * it is so only while that stays true (`whileUntouched`): asked again
+     * when the thread is taken in.
      */
-    private function askForThread(): void
+    private function askForThread(bool $whileUntouched = false): void
     {
         // Comments for a published post are asked for on their Discussion step alone, never unasked from here.
-        if ($this->boost) {
+        if ($this->boost || ! $this->saveTextsForThread()) {
             return;
         }
 
-        StudioPlanDiscussionEditor::confirmFor($this->planId);
-
-        if ($this->unsavedValues() > 0) {
-            $this->save('thread');
-
-            return;
-        }
-
+        StudioPlanDiscussionEditor::confirmFor($this->planId, $whileUntouched);
         $this->threadConfirmed();
+    }
+
+    /**
+     * The final title and description as typed, saved alone — the texts the
+     * thread is written for — with the rest of the plan as it is saved,
+     * through UpdateStudioPlanAction against the version the page holds:
+     * the author, the category, the tags, the source, the date and the
+     * answers typed and not saved yet stay so, for Save draft. Said in a
+     * toast, so nothing is saved unseen. A refusal is said as every one on
+     * the page is; a text the plan's rules refuse is said by its field, on
+     * the Post step. Whether the thread may be asked for now.
+     *
+     * @throws ValidationException keyed as the editor's fields
+     */
+    private function saveTextsForThread(): bool
+    {
+        $plan = StudioPlan::query()->find($this->planId);
+
+        if ($plan === null) {
+            $this->refusePart(CannotManageStudioPlanException::becausePlanIsGone(), 'the post’s text');
+
+            return false;
+        }
+
+        $this->postTitle = (string) StudioPlanData::normalizedText($this->postTitle);
+        $this->postDescription = (string) StudioPlanData::normalizedText($this->postDescription);
+        $saved = StudioPlanData::of($plan);
+
+        if ($this->postTitle === (string) StudioPlanData::normalizedText($saved->title) && $this->postDescription === (string) StudioPlanData::normalizedText($saved->description)) {
+            return true;
+        }
+
+        try {
+            app(UpdateStudioPlanAction::class)->handle($this->admin(), $plan, new StudioPlanData(
+                authorUserId: $saved->authorUserId,
+                title: $this->postTitle,
+                description: $this->postDescription,
+                sourceUrl: $saved->sourceUrl,
+                categoryId: $saved->categoryId,
+                tagIds: $saved->tagIds,
+                authorAnswerOptionIds: $saved->authorAnswerOptionIds,
+                publicationMode: $saved->publicationMode,
+                publishAt: $saved->publishAt,
+                language: $saved->language,
+            ), $this->lockVersion);
+        } catch (CannotManageStudioPlanException $exception) {
+            $this->refusePart($exception, 'the post’s text');
+
+            return false;
+        } catch (ValidationException $exception) {
+            $this->step = 'post';
+            $this->postTab = 'texts';
+
+            throw $exception;
+        }
+
+        $this->movedVersion($plan->lock_version);
+        $this->savedInPart($plan);
+        $this->toast('The title and description were saved, as the thread is written for them. Anything else not saved yet is still to save.', 'info');
+
+        return true;
     }
 
     /**
@@ -971,9 +1064,10 @@ trait EditsStudioPlan
 
     /**
      * Saves the draft, then goes on as `then` asks: Generate tree
-     * (`generate`), the thread of Generate post or Write the thread again
-     * (`thread`), Generate post (`post`), or the title and description
-     * options (`suggest`).
+     * (`generate`), a thread on the word the page kept for it (`thread` —
+     * Generate post's and Write the thread again's own save the title and
+     * description alone, saveTextsForThread()), Generate post (`post`), or
+     * the title and description options (`suggest`).
      */
     abstract public function save(mixed $then = null): void;
 
@@ -1011,6 +1105,23 @@ trait EditsStudioPlan
         }
 
         $this->chooseAuthor($id);
+    }
+
+    /**
+     * A language chosen in the combobox, sent as a call carrying it: taken as
+     * the field's change is (updatedPostLanguage()) — unless the request
+     * carried the field's change already, as it does but when an answer to an
+     * earlier request took it back in the browser meanwhile.
+     */
+    public function chooseLanguage(mixed $language): void
+    {
+        if (! is_string($language) || $language === '' || $language === $this->postLanguage) {
+            return;
+        }
+
+        $this->updatingPostLanguage();
+        $this->postLanguage = $language;
+        $this->updatedPostLanguage();
     }
 
     /** The language the post had before the one being chosen: what the texts typed or chosen until then are in. */
@@ -1057,18 +1168,52 @@ trait EditsStudioPlan
             return;
         }
 
+        $saves = self::LANGUAGE_SAVES_CACHE.':'.$this->planId.':'.$this->pageKey;
+
+        // One of this page's language saves at a time, so each finds the ones before it kept.
+        try {
+            Cache::lock($saves.':lock', 10)->block(5, fn () => $this->saveLanguageAfter($saves));
+        } catch (LockTimeoutException) {
+            $this->saveLanguageAfter($saves);
+        }
+    }
+
+    /**
+     * The language saved from the version this page holds — or, when this
+     * very page has saved the language since and the browser dropped what it
+     * answered for a later request sent from the page as it was before
+     * (Livewire lets a live field's request take the place of one on its
+     * way), from the version the last of those saves left: they are this
+     * page's own, kept by plan and page (`pageKey`, LANGUAGE_SAVES_CACHE)
+     * from version to version, so they never stand in its way. Any other
+     * write since — another tab's, another administrator's — is no save of
+     * this page's, and is refused as every conflict is. The page takes the
+     * version it reaches, says the move from the one it held to the page's
+     * other editors, and tells the post's card again.
+     */
+    private function saveLanguageAfter(string $saves): void
+    {
         $plan = StudioPlan::query()->find($this->planId);
 
         if ($plan === null) {
-            $this->refuseLanguage(CannotManageStudioPlanException::becausePlanIsGone());
+            $this->refusePart(CannotManageStudioPlanException::becausePlanIsGone(), 'the language');
 
             return;
         }
 
+        /** @var array<int, int> $own */
+        $own = $this->pageKey !== '' ? (array) Cache::get($saves, []) : [];
+        $from = $this->lockVersion;
+        $version = $from;
+
+        while (isset($own[$version]) && $own[$version] > $version) {
+            $version = $own[$version];
+        }
+
         try {
-            $written = app(SetStudioPlanLanguageAction::class)->handle($this->admin(), $plan, $this->postLanguage, $this->lockVersion);
+            $written = app(SetStudioPlanLanguageAction::class)->handle($this->admin(), $plan, $this->postLanguage, $version);
         } catch (CannotManageStudioPlanException $exception) {
-            $this->refuseLanguage($exception);
+            $this->refusePart($exception, 'the language');
 
             return;
         } catch (ValidationException $exception) {
@@ -1079,21 +1224,31 @@ trait EditsStudioPlan
 
         $this->resetErrorBag('language');
 
-        if (! $written) {
+        if ($written && $this->pageKey !== '') {
+            $own[$version] = $plan->lock_version;
+            Cache::put($saves, $own, self::LANGUAGE_SAVES_SECONDS);
+        }
+
+        // Where this page's own saves have brought the plan: nothing else written since.
+        $reached = $written ? $plan->lock_version : $version;
+
+        if ($reached === $from || $plan->lock_version !== $reached) {
             return;
         }
 
-        $this->movedVersion($plan->lock_version);
-        $this->languageSaved($plan);
+        $this->lockVersion = $reached;
+        $this->savedInPart($plan);
+        $this->saidMovedFrom($from);
         $this->dispatch(StudioPlanTextSuggestionsCard::LANGUAGE_EVENT, planId: $this->planId)->to(StudioPlanTextSuggestionsCard::class);
     }
 
     /**
-     * Says why the language just chosen was not saved, keeping it chosen
-     * until Save draft or Reload — a draft somebody else saved meanwhile as
+     * Says why a part of the post saved alone — the language just chosen, or
+     * the texts a thread is written for — was not saved, keeping it as typed
+     * until Save draft or Reload: a draft somebody else saved meanwhile as
      * every conflict on the page is said.
      */
-    abstract protected function refuseLanguage(CannotManageStudioPlanException $exception): void;
+    abstract protected function refusePart(CannotManageStudioPlanException $exception, string $part): void;
 
     /**
      * Marks the final title and description the administrator gave — typed,
@@ -1488,11 +1643,11 @@ trait EditsStudioPlan
 
         // Said with the media's write it follows, as one move (saidMovedFrom()).
         $this->movedVersion($plan->lock_version, said: false);
-        $this->languageSaved($plan);
+        $this->savedInPart($plan);
     }
 
-    /** The language was saved alone on the plan, as it is now: what the page compares the draft with takes it. */
-    abstract protected function languageSaved(StudioPlan $plan): void;
+    /** A part of the post was saved alone on the plan — its language, or its texts — as it is now: what the page compares the draft with takes it. */
+    abstract protected function savedInPart(StudioPlan $plan): void;
 
     /**
      * Asks for the photo just stored to be analysed — a new attempt for the
@@ -1758,12 +1913,17 @@ trait EditsStudioPlan
         }
     }
 
-    /** Whether the plan is at this version now, its post as this editor holds it saved. */
+    /**
+     * Whether the plan is at this version now — or past it, a later write
+     * already made by the time this move is heard of, said on its own or
+     * found as a conflict when this editor writes — its post as this editor
+     * holds it saved.
+     */
     private function holdsSavedAt(int $version): bool
     {
         $plan = StudioPlan::query()->find($this->planId);
 
-        return $plan !== null && $plan->lock_version === $version && $this->holdsSaved($plan);
+        return $plan !== null && $plan->lock_version >= $version && $this->holdsSaved($plan);
     }
 
     /**
@@ -2088,12 +2248,12 @@ trait EditsStudioPlan
 
     /**
      * The plan's photo or video as the editor shows it, with what it is — its
-     * size, type and length — whether it is rated SFW or NSFW and by whom, or
-     * why not yet (MediaRatingStatusQuery), and how far a video has got: on
-     * its way (its link's still meanwhile, when a link brought it), ready to
-     * play with its poster, or failed. None while the plan has none.
+     * size, type and length — its rating, for the moderator's buttons (the
+     * line saying it is StudioPlanMediaRating's), and how far a video has
+     * got: on its way (its link's still meanwhile, when a link brought it),
+     * ready to play with its poster, or failed. None while the plan has none.
      *
-     * @return array{url: ?string, name: ?string, details: list<string>, rating: string, ratedByModerator: bool, ratingStatus: ?string, kind: string, status: string, video: array{src: string, poster: ?string}|null, still: ?string}|null
+     * @return array{url: ?string, name: ?string, details: list<string>, rating: string, ratedByModerator: bool, kind: string, status: string, video: array{src: string, poster: ?string}|null, still: ?string}|null
      */
     private function photoDetails(?MediaAsset $saved): ?array
     {
@@ -2127,7 +2287,6 @@ trait EditsStudioPlan
             ])),
             'rating' => $saved->content_rating->value,
             'ratedByModerator' => $saved->content_rating_source === ContentRatingSource::Moderator,
-            'ratingStatus' => app(MediaRatingStatusQuery::class)->of($saved),
             'kind' => $kind,
             'status' => $status,
             'video' => $video !== null ? ['src' => $video->src, 'poster' => $video->poster] : null,

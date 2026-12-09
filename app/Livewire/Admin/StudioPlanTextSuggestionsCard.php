@@ -331,6 +331,7 @@ final class StudioPlanTextSuggestionsCard extends Component
 
             $this->settlesAt = null;
             $this->rewriting = true;
+            $this->endOutdatedThreads();
         }
 
         if ($this->awaiting === null && ! $this->rewriting) {
@@ -362,9 +363,14 @@ final class StudioPlanTextSuggestionsCard extends Component
 
         // Attempts of the same media only ever move forward: a newer one is waited for in its place —
         // what was answered for the one before stays that one's: a newer one, maybe the options alone,
-        // replaces no comment on that word. One on its way is waited for, never another asked for beside it.
+        // replaces no comment on that word. One on its way is waited for, never another asked for beside it —
+        // and one this card does not wait for, Write again's or another tab's, only waited out by the post
+        // written again: it goes on to no thread of its own.
         $awaited = $this->awaiting !== null;
-        $this->awaiting = $analysis->attempt_id;
+
+        if ($awaited) {
+            $this->awaiting = $analysis->attempt_id;
+        }
 
         if ($analysis->isUnderway($now)) {
             return;
@@ -377,19 +383,18 @@ final class StudioPlanTextSuggestionsCard extends Component
                 ->where('status', StudioPostTextGenerationStatus::Completed)->first()
             : null;
 
-        // Written in the post's language — read when the request was sent: its thread is asked for.
+        // Written in the post's language — read when the request was sent: its thread is asked for, as the
+        // request waited for asks it; the word to replace an unchanged discussion is the post written
+        // again's own, given when it asked (rewrite()), never another request's.
         if ($awaited && $completed && $written?->writtenInOtherLanguage($plan->language) !== true) {
-            if ($this->rewriting) {
-                session()->put(self::REWRITE_SESSION.'.'.$this->planId, $analysis->attempt_id);
-            }
-
             $this->rewriting = false;
             $this->dispatch(self::WRITTEN_EVENT, planId: $this->planId, attemptId: $analysis->attempt_id);
 
             return;
         }
 
-        // Failed, or written in a language the post no longer has: it goes on to nothing.
+        // Failed, written in a language the post no longer has, or no request of this card's: it goes on to
+        // nothing — the post written again looks for itself at what there is.
         if ($this->rewriting) {
             $this->rewrite($plan, $analysis);
         }
@@ -414,12 +419,6 @@ final class StudioPlanTextSuggestionsCard extends Component
         $this->rewriting = false;
 
         if (! app(StudioPostWriter::class)->isConfigured()) {
-            return;
-        }
-
-        try {
-            app(EndOutdatedStudioDiscussionGenerationsAction::class)->handle($this->admin(), $plan);
-        } catch (CannotManageStudioPlanException) {
             return;
         }
 
@@ -450,6 +449,28 @@ final class StudioPlanTextSuggestionsCard extends Component
         if ($this->configured() && $threads->takenIn($plan)['otherLanguage'] !== null && $threads->progress($plan, CarbonImmutable::now())['phase'] !== 'writing') {
             session()->put(self::REWRITE_SESSION.'.'.$this->planId, $shown->attempt_id);
             $this->dispatch(self::WRITTEN_EVENT, planId: $this->planId, attemptId: $shown->attempt_id);
+        }
+    }
+
+    /**
+     * The language chosen has settled: threads still on their way in another
+     * language, or from another analysis, could never be taken in — ended at
+     * once (EndOutdatedStudioDiscussionGenerationsAction), so one still
+     * waiting is never sent, and none stands in the way of the thread in the
+     * post's language, whichever request it follows.
+     */
+    private function endOutdatedThreads(): void
+    {
+        $plan = StudioPlan::query()->find($this->planId);
+
+        if ($plan === null || ! $plan->isDraft()) {
+            return;
+        }
+
+        try {
+            app(EndOutdatedStudioDiscussionGenerationsAction::class)->handle($this->admin(), $plan);
+        } catch (CannotManageStudioPlanException) {
+            // Closed, gone or no longer the administrator's to manage: what check() finds says so.
         }
     }
 

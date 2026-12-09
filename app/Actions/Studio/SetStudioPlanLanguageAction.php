@@ -31,7 +31,10 @@ use Illuminate\Validation\ValidationException;
  * plans, and the plan is still a Draft at the version the editor holds
  * (`$expectedLockVersion`), so a language chosen on an editor drawn before
  * somebody else's save is refused rather than written over it. The save
- * raises the version; a plan already in that language is left as it is.
+ * raises the version. A plan already in that language is left as it is,
+ * whatever its version: nothing written is nothing written over — the
+ * editor works out from its own saves whether it may take the version the
+ * plan is at (EditsStudioPlan::saveChosenLanguage()).
  */
 final class SetStudioPlanLanguageAction
 {
@@ -59,11 +62,15 @@ final class SetStudioPlanLanguageAction
 
         $written = DB::transaction(function () use ($admin, $plan, $language, $expectedLockVersion): bool {
             $this->lockAdministratorAndAuthor($admin);
-            $locked = $this->currentPostDraft((int) $plan->getKey(), $expectedLockVersion);
+            // Locked first, so whether it has the language already is asked of the row as it is.
+            $current = StudioPlan::query()->whereKey($plan->getKey())->lockForUpdate()->first();
 
-            if ($locked->language === $language) {
+            // Nothing to write is nothing written over, whatever the version.
+            if ($current !== null && $current->isDraft() && ! $current->isBoost() && $current->language === $language) {
                 return false;
             }
+
+            $locked = $this->currentPostDraft((int) $plan->getKey(), $expectedLockVersion, lock: false);
 
             $locked->forceFill([
                 'language' => $language,

@@ -440,6 +440,9 @@ final class RequestStudioDiscussionGenerationAction
                 // The post's texts a whole thread is written for, so the editor
                 // can say once they have changed since.
                 ...($data->mode->isTargeted() ? [] : ['source_text_fingerprint' => StudioDiscussionContext::textFingerprint($locked->title, $locked->description)]),
+                // Replacing unasked a discussion nobody changed since it was taken in: taken in only while that
+                // is still true (ApplyStudioDiscussionGenerationAction).
+                ...(! $data->mode->isTargeted() && $data->whileUntouched ? ['while_untouched' => true] : []),
             ],
             'source_lock_version' => $locked->lock_version,
             'source_image_asset_id' => $context->imageAssetId,

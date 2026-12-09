@@ -200,6 +200,25 @@ class StudioPlanDiscussionGeneration extends Model
         return is_string($source) && $source !== '' && $source !== $language && $kept !== $language;
     }
 
+    /**
+     * Whether the plan's discussion is still this whole tree exactly as it
+     * was taken in (`taken_in_discussion`, StudioDiscussionNode::fingerprintOf())
+     * — no comment written, edited, moved, written again or deleted since —
+     * with no vote prepared on any of its comments, and the tree never kept
+     * as is since (`kept_language`, `kept_text_fingerprint`): nothing of the
+     * administrator's that a new thread would take away. One taken in before
+     * its discussion was kept with it cannot say, so it counts as changed.
+     */
+    public function untouchedIn(StudioPlan $plan): bool
+    {
+        $taken = $this->parameters['taken_in_discussion'] ?? null;
+        $kept = isset($this->parameters['kept_language']) || isset($this->parameters['kept_text_fingerprint']);
+
+        return $this->studio_plan_id === $plan->id && is_string($taken) && ! $kept
+            && hash_equals($taken, StudioDiscussionNode::fingerprintOf($plan->discussionNodes()->get()))
+            && ! StudioPlanVote::query()->where('studio_plan_id', $plan->id)->whereNotNull('discussion_node_id')->exists();
+    }
+
     /** Whether it was written from this context: the photo, its analysis, the post with its discussion, and the Personas. */
     public function isFor(int $imageAssetId, string $analysisHash, string $discussionHash, string $personasHash): bool
     {

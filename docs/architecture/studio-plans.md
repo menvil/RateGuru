@@ -473,7 +473,10 @@ the post's Save draft, a photo, and every change here — tells the other editor
 the version it was written from and the one it left
 (`studio-plan-version-moved`). Since that comes through the browser, the other
 takes the new version only when the write was made from the version it holds,
-one step on, the plan is at that version now, and what it holds of the plan is
+one step on, the plan is at that version now — or past it, a later write
+already made by the time the move is heard of, as two quick saves of the
+page's are: that one is said on its own, and one that is somebody else's is
+found as a conflict when this editor writes — and what it holds of the plan is
 still what the plan has: the post editor compares its fingerprint of the
 post's texts and settings, never re-reading the fields, which may be typed and
 unsaved; the Discussion step compares a fingerprint of the discussion as it
@@ -1449,7 +1452,8 @@ before that was kept counts as changed.
 `StudioDiscussionGenerationError`: `not_configured`, `analysis_missing`,
 `incomplete_post`, `post_unavailable` (a boost's post no longer published), `no_personas`, `invalid_persona`, `invalid_target`,
 `stale_version`, `stale_context`, `plan_closed`, `not_completed`,
-`already_applied`, `authentication_failed`, `rate_limited`, `provider_timeout`,
+`already_applied`, `changed_by_hand` (a thread asked to replace an unchanged discussion, which was voted on or
+kept as is meanwhile), `authentication_failed`, `rate_limited`, `provider_timeout`,
 `provider_unavailable`, `provider_rejected`, `provider_refused`,
 `invalid_provider_response`, `unexpected_failure` — each with a message of its
 own, never anything the provider said.
@@ -2721,20 +2725,34 @@ which the With image and Without image filters read — loaded once for the page
   it then takes and says to its other editors (`VERSION_EVENT`), so the next Save draft is no conflict; whatever
   else is typed stays as typed and unsaved. A save refused — somebody else saved meanwhile — is said as every
   conflict on the page is ("Someone saved this draft after you opened it, so the language wasn’t saved.", with
-  Reload), the language staying chosen and unsaved. A boost's language waits for Save draft as before.
+  Reload), the language staying chosen and unsaved. A boost's language waits for Save draft as before. The
+  combobox sends the language as a call carrying it (`chooseLanguage()` on its `choose`, the field bound with a
+  plain `wire:model`), never as a live field: Livewire lets one live field's request take the place of another
+  still on its way, sending it again from the page as it was before, so a language — or the author search typed
+  after it — would be sent from a version the page's own save had already left. A call waits for any request on
+  its way, and a live search waits for it; carrying its language, it is never undone by an answer that arrives
+  meanwhile and puts the field back in the browser. The page goes on from its own saves all the same: each language save of a page (`pageKey`, one
+  per page drawn) is kept by plan and page in the cache, from the version it was made from to the one it left,
+  one save of a page at a time (a cache lock), so a request sent again from the page as it was starts from where
+  the page's own saves brought the plan, takes that version and says the whole move to the other editors; any
+  other write since — another tab's, another administrator's — is still refused and said as a conflict.
+  `SetStudioPlanLanguageAction` writes nothing for a plan in that language already, whatever its version.
 - **The post written again in the language chosen.** The page tells the post's card the language was saved
   (`StudioPlanTextSuggestionsCard::LANGUAGE_EVENT`); the card waits until it has stayed chosen for
   `LANGUAGE_SETTLES_MS` (2.5 s) — every change starts the wait again, so going through the list sends nothing,
   and a quick run through three languages writes in the last one only — the browser asking once it should have
-  settled, the card's poll after it. Nothing of the post goes on meanwhile. Then (`rewrite()`): threads on their way
-  in another language, or from another analysis, are ended (`EndOutdatedStudioDiscussionGenerationsAction`); a
-  post's request on its way is waited for, never a second asked for beside it — one still waiting when the
-  language was chosen reads the language when it is sent, so it writes in the new one and goes on as written in
-  it, while one that wrote in the language before goes on to nothing; then options of the media written in
-  another language are written again — the analysis with them, one paid request, waited for — and the thread
-  follows as Generate post's does. Options in the post's language already — the language chosen back before
-  anything was written again — are kept, asking nothing, and only a thread taken in in another language, with
-  none on its way, is asked for again. Media never written from, still processed, or whose request failed with
+  settled, the card's poll after it. Nothing of the post goes on meanwhile. Once it has settled, threads on their
+  way in another language, or from another analysis, are ended (`EndOutdatedStudioDiscussionGenerationsAction`);
+  then (`rewrite()`) a post's request on its way is waited for, never a second asked for beside it — the one the
+  card waits for to chain on (Generate post's, media kept's), still waiting when the language was chosen, reads
+  the language when it is sent, so it writes in the new one and goes on as the request it is; one that wrote in
+  the language before goes on to nothing; and one the card does not wait for — Write again's, another tab's — is
+  only waited out, never taken for the post written again: no thread follows it. Then options of the media
+  written in another language are written again — the analysis with them, one paid request, waited for — and the
+  thread follows; only a request the post written again asked for itself carries its word
+  (`REWRITE_SESSION`). Options in the post's language already — the language chosen back before anything was
+  written again — are kept, asking nothing, and only a thread taken in in another language, with none on its
+  way, is asked for again. Media never written from, still processed, or whose request failed with
   nothing written has nothing to write again: its language is simply saved. While this runs, the lists say
   “Writing in Russian…” over placeholders, The post says it is written again in that language, Generate post and
   Write the thread again wait (the `rgStudioPost` store), and nothing in the language before is shown as the
@@ -2746,14 +2764,27 @@ which the With image and Without image filters read — loaded once for the page
   language), and says so under its field while the field still holds it (“Your title was given in English, and
   the post is in Russian now…”); back in its language it says nothing. No thread is written for a title so kept,
   as none is for an option of a batch in another language. The thread replaces the discussion unasked only when
-  nobody changed it since it was taken in (`StudioPlanThreadQuery::untouched()`), on the word the card keeps on
-  the server for the attempt that wrote the post again (`StudioPlanTextSuggestionsCard::REWRITE_SESSION`, taken
-  once); a discussion changed by hand — a comment written, edited, moved, written again or deleted, or votes made
-  on its comments — stays, a toast says so, and Write the thread in Russian offers it with its question.
+  it is in another language and nobody changed it since it was taken in (`StudioPlanThreadQuery::untouched()`,
+  `StudioPlanDiscussionGeneration::untouchedIn()`), on the word the card keeps on the server for the attempt that
+  wrote the post again (`StudioPlanTextSuggestionsCard::REWRITE_SESSION`, taken once); a discussion changed by
+  hand — a comment written, edited, moved, written again or deleted, votes made on its comments, or Keep as is
+  pressed — stays, a toast says so, and Write the thread in Russian offers it with its question. A thread in the
+  post's language already, kept as is for it, or a discussion written by hand is never paid for again: the post is
+  written and its discussion stays. The word holds only while it stays true: the thread is asked for
+  `while_untouched` (`StudioPlanDiscussionEditor::confirmFor()`, `StudioDiscussionGenerationData`), and
+  `ApplyStudioDiscussionGenerationAction` asks again when it is taken in — votes made or Keep as is pressed while it
+  was written, which no hash holds, refuse it (`changed_by_hand`), the discussion kept and the Post step saying so
+  (`kept`); an edit makes it stale_context as ever.
+- **The thread is written for the title and description as saved.** Before it is asked for — Generate post's,
+  media kept's, the post written again's, or Write the thread again's — the final title and description as typed
+  are saved alone (`saveTextsForThread()`, `UpdateStudioPlanAction` with the rest of the plan as it is saved),
+  said in a toast (“The title and description were saved, as the thread is written for them. Anything else not
+  saved yet is still to save.”); the author, category, tags, source, date and answers typed stay unsaved for Save
+  draft.
 - Once a thread was taken in and the post's title, description or language changed since — as saved
   (`writtenForOtherTexts()`, `writtenInOtherLanguage()`), or as typed — Post text offers Write the thread
   again — named Write the thread in the post's language once the thread is in another, saying whether it is
-  replaced with the post or was changed since — which saves what is typed first and asks before it replaces
+  replaced with the post or was changed since — which saves the title and description first and asks before it replaces
   comments; it waits while the post's request is on its way, since the thread is written from what that request
   writes. A thread kept as is for the post's language since (`kept_language`) is not said to be written in
   another. A thread lost on its way — waiting or running longer than a live one could — is said not to have
@@ -2762,11 +2793,15 @@ which the With image and Without image filters read — loaded once for the page
   taken in — is read through `StudioPlanThreadQuery`, never from the generations by the step's components.
 - Under the media, one line says whether it is rated SFW or NSFW and by whom, or why not yet
   (`MediaRatingStatusQuery`, from the asset's rating and its source and the configured classifiers' answers,
-  never asking one): “SFW · rated automatically”, “NSFW · set by a moderator”, “Checking whether it is SFW…”
-  while a configured classifier is still to answer (read again every few seconds while on screen), “Checked for
-  SFW once it is processed” for a video on its way, “Not rated: the automatic check failed — choose by hand”,
-  “Not rated: the classifiers on this server only record their answers — choose by hand”, or “Not checked: no
-  classifier is configured on this server — choose by hand”; Mark SFW and Mark NSFW stay beside it.
+  never asking one), a component of its own (`StudioPlanMediaRating`) so only it is read again: “SFW · rated
+  automatically”, “NSFW · set by a moderator”, “Checking whether it is SFW…” while a check can still be on its
+  way — a configured classifier still to answer, or every one answered and the rating they decide about to be
+  set, within `MediaRatingStatusQuery::CHECK_MINUTES` of the media becoming ready (read again every few seconds
+  while on screen, and only then) — “Not rated yet: the automatic check didn’t run — choose by hand” once none
+  could still be, “Checked for SFW once it is processed” for a video on its way, “Not rated: the automatic check
+  failed — choose by hand”, “Not rated: the classifiers on this server only record their answers — choose by
+  hand”, or “Not checked: no classifier is configured on this server — choose by hand”; Mark SFW and Mark NSFW
+  stay beside it.
 - The Publication step's Action plan is a component of its own (`StudioPlanActionPlan`), drawing a preview of what
   approval writes (`StudioPlanSchedule`) for a Draft and the plan's own actions once approved; Review and confirm
   runs `ApproveStudioPlanAction` with the version the page showed, only with nothing unsaved on the page, and Stop

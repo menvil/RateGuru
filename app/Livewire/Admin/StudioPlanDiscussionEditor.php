@@ -281,12 +281,15 @@ final class StudioPlanDiscussionEditor extends Component
      * Keeps the plan's editor's word that its thread may replace the
      * discussion unasked — the discussion as it is now, which a comment
      * saved before the thread is asked for makes another — and returns it to
-     * say with the request.
+     * say with the request. Given only because nobody changed the discussion
+     * since it was taken in (`whileUntouched`), it holds only while that
+     * stays true: the thread asked for on it is taken in only then
+     * (`while_untouched`, ApplyStudioDiscussionGenerationAction).
      */
-    public static function confirmFor(int $planId): string
+    public static function confirmFor(int $planId, bool $whileUntouched = false): string
     {
         $token = Str::random(32);
-        session()->put(self::CONFIRMED_SESSION.'.'.$planId, ['token' => $token, 'discussion' => self::discussionFingerprint($planId)]);
+        session()->put(self::CONFIRMED_SESSION.'.'.$planId, ['token' => $token, 'discussion' => self::discussionFingerprint($planId), 'whileUntouched' => $whileUntouched]);
 
         return $token;
     }
@@ -459,7 +462,7 @@ final class StudioPlanDiscussionEditor extends Component
         }
 
         if ($this->readyToGenerate(0)) {
-            $this->startGeneration();
+            $this->startGeneration(whileUntouched: ($kept['whileUntouched'] ?? false) === true);
         }
     }
 
@@ -1190,7 +1193,7 @@ final class StudioPlanDiscussionEditor extends Component
     }
 
     /** A whole tree as the settings ask: none planned empties the discussion, with no request at all. */
-    private function startGeneration(): void
+    private function startGeneration(bool $whileUntouched = false): void
     {
         if ($this->totalCount === 0) {
             $this->write(fn (array $rows): array => []);
@@ -1206,6 +1209,8 @@ final class StudioPlanDiscussionEditor extends Component
             mood: $this->chosenMood(),
             // A member's post: the administrator's word, for this tree alone.
             adultsConfirmed: $plan?->targetsMemberPost() === true ? $this->adultsChecked : null,
+            // Replacing a discussion nobody changed since it was taken in: taken in only while that stays true.
+            whileUntouched: $whileUntouched,
         );
         $this->adultsChecked = false;
         $generation = $this->request($asked);
@@ -1421,16 +1426,18 @@ final class StudioPlanDiscussionEditor extends Component
     }
 
     /**
-     * Whether the plan is at this version now, with the discussion this page
-     * last read or wrote: what a move said by the editor around it is taken
-     * on, never on the browser's word alone.
+     * Whether the plan is at this version now — or past it, a later write
+     * already made by the time this move is heard of, which is said on its
+     * own, or found as a conflict when this page writes — with the discussion
+     * this page last read or wrote: what a move said by the editor around it
+     * is taken on, never on the browser's word alone.
      */
     private function holdsSavedAt(int $version): bool
     {
         $plan = StudioPlan::query()->find($this->planId);
 
         return $plan !== null
-            && $plan->lock_version === $version
+            && $plan->lock_version >= $version
             && hash_equals($this->treeFingerprint, self::fingerprintOf($plan->discussionNodes()->get()));
     }
 

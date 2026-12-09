@@ -213,14 +213,16 @@ it('saves a new publication\'s draft with the first option in place, and asks fo
         ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $analysis->attempt_id)
         ->assertNoRedirect()
         ->assertHasNoErrors()
-        ->assertDispatched('rg-admin-toast', message: 'Draft saved', tone: 'success')
+        ->assertDispatched('rg-admin-toast', message: 'The title and description were saved, as the thread is written for them. Anything else not saved yet is still to save.', tone: 'info')
         ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, threadAskedConfirmed($plan->id))
-        ->assertSet('lockVersion', $plan->fresh()->lock_version);
+        ->assertSet('lockVersion', $plan->fresh()->lock_version)
+        ->assertSet('sourceUrl', 'https://example.com/typed-meanwhile');
 
-    // Nothing waits for a page that may never open: nothing is left for one to go on with.
-    expect($plan->fresh())->title->toBe(StudioPlanTextGenerationFactory::titles()[0])->source_url->toBe('https://example.com/typed-meanwhile')
+    // Nothing waits for a page that may never open: nothing is left for one to go on with. The texts the thread
+    // is written for are saved, alone: the source typed meanwhile is still to save.
+    expect($plan->fresh())->title->toBe(StudioPlanTextGenerationFactory::titles()[0])->source_url->toBeNull()
         ->and(session(CreateStudioPlan::RESUME))->toBeNull()
-        ->and($page->get('saved')['title'])->toBe(StudioPlanTextGenerationFactory::titles()[0]);
+        ->and($page->get('saved'))->toMatchArray(['title' => StudioPlanTextGenerationFactory::titles()[0], 'sourceUrl' => '']);
 });
 
 it('saves a language chosen and not saved yet, then goes on with Generate post', function () {

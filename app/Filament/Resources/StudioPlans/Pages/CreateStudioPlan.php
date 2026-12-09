@@ -180,8 +180,8 @@ final class CreateStudioPlan extends Page
         $this->threadConfirmed();
     }
 
-    /** The language was saved alone: what the page compares the draft with is the plan as it is now. */
-    protected function languageSaved(StudioPlan $plan): void
+    /** A part of the post was saved alone — its language, or its texts: what the page compares the draft with is the plan as it is now. */
+    protected function savedInPart(StudioPlan $plan): void
     {
         $this->saved = $this->savedValuesOf(StudioPlanData::of($plan));
     }
@@ -277,9 +277,9 @@ final class CreateStudioPlan extends Page
         $this->refuse($exception, "the photo wasn’t {$what}");
     }
 
-    protected function refuseLanguage(CannotManageStudioPlanException $exception): void
+    protected function refusePart(CannotManageStudioPlanException $exception, string $part): void
     {
-        $this->refuse($exception, 'the language wasn’t saved');
+        $this->refuse($exception, "{$part} wasn’t saved");
     }
 
     /** Says why nothing, or the photo, was written; a draft changed by somebody else is theirs to see in its editor. */

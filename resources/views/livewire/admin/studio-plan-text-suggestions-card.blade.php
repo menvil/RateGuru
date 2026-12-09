@@ -157,9 +157,15 @@
                                 The last thread was written for the post as it was before a change — a save, a new analysis or a persona — so it wasn’t taken in.
                                 @if ($draft)
                                     <x-slot:actions>
-                                        <x-admin.ui.button size="sm" icon="refresh-cw" x-on:click="$wire.$parent.writeThreadAgain()">Write the thread again</x-admin.ui.button>
+                                        {{-- Waits while the post is on its way: the thread is written from what it writes. --}}
+                                        <x-admin.ui.button size="sm" icon="refresh-cw" :disabled="$chaining || $writing" x-on:click="$wire.$parent.writeThreadAgain()">Write the thread again</x-admin.ui.button>
                                     </x-slot:actions>
                                 @endif
+                            </x-admin.ui.inline-notice>
+                        @elseif ($thread['phase'] === 'kept')
+                            {{-- Written to replace a discussion nobody had changed, which somebody changed meanwhile: the discussion stays. --}}
+                            <x-admin.ui.inline-notice tone="info" role="status" data-testid="studio-thread-kept">
+                                A thread was written in {{ $languageName }}, but the discussion was changed by hand, voted on or kept as is meanwhile, so it was kept.{{ $threadLanguageName !== null ? ' Write the thread in '.$languageName.', under the final texts, replaces it once you confirm.' : '' }}
                             </x-admin.ui.inline-notice>
                         @elseif ($thread['phase'] === 'failed')
                             <x-admin.ui.inline-notice tone="warning" role="status">The thread wasn’t written: {{ $thread['error'] }}</x-admin.ui.inline-notice>
@@ -186,7 +192,7 @@
                 @if ($draft && ! $configured)
                     <x-admin.ui.inline-notice tone="info" data-testid="studio-thread-not-configured">Thread generation is not configured, so Generate post is off. Write again writes the titles and descriptions alone.</x-admin.ui.inline-notice>
                 @elseif ($draft)
-                    <p id="rg-admin-studio-post-note" class="rg-admin-hint">Paid requests to OpenAI: one for the post from its media in {{ $languageName }}, the post’s language — the analysis, up to {{ $titleCount }} titles and a few descriptions — then one for its thread, and one more when the checks turn some of its comments down. A title you typed or chose stays; one Generate post put in gives way to the new first option.</p>
+                    <p id="rg-admin-studio-post-note" class="rg-admin-hint">Paid requests to OpenAI: one for the post from its media in {{ $languageName }}, the post’s language — the analysis, up to {{ $titleCount }} titles and a few descriptions — then one for its thread, and one more when the checks turn some of its comments down. A title you typed or chose stays; one Generate post put in gives way to the new first option. The thread is written for the title and description as saved, so those two are saved before it is asked for — nothing else.</p>
                 @endif
             @endif
         </div>

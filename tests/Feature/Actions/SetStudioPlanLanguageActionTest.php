@@ -31,11 +31,16 @@ it('saves the language alone, raising the version, the caller\'s plan with it', 
         ->and($plan->fresh()->only(array_keys($before)))->toEqual($before);
 });
 
-it('writes nothing for a plan in that language already', function () {
+it('writes nothing for a plan in that language already, whatever version it is at: nothing written over is no conflict', function () {
     $plan = StudioPlan::factory()->create(['language' => $this->language]);
 
     expect(app(SetStudioPlanLanguageAction::class)->handle($this->admin, $plan, $this->language, 1))->toBeFalse()
         ->and($plan->fresh()->lock_version)->toBe(1);
+
+    $plan->forceFill(['lock_version' => 3])->save();
+
+    expect(app(SetStudioPlanLanguageAction::class)->handle($this->admin, $plan, $this->language, 1))->toBeFalse()
+        ->and($plan->fresh()->lock_version)->toBe(3);
 });
 
 it('refuses a plan changed, closed or gone meanwhile, an administrator who may not, and a boost', function (Closure $make, string $refusal) {

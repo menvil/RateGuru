@@ -34,26 +34,32 @@ beforeEach(function () {
 it('writes the post again in the last language gone through, once it has stayed chosen, then asks for its thread', function () {
     [studioPersonaWithProfile(), studioPersonaWithProfile(), studioPersonaWithProfile()];
     [$second, $third] = array_values(array_diff(supportedLocales(), [config('locales.default')]));
+    offerLocales([$second, $third]);
     $plan = studioPlanWithStoredPhoto(['description' => null]);
     answerInPlanLanguage();
     runStudioImageAnalysisJob(requestStudioImageAnalysis($this->admin, $plan));
     $first = config('locales.default').': '.StudioPlanTextGenerationFactory::titles()[0];
     $again = $third.': '.StudioPlanTextGenerationFactory::titles()[0];
     $page = visitAdminEditor("/admin/studio-plans/{$plan->id}/edit");
-    $wire = "window.Livewire.all().find((component) => component.name.endsWith('EditStudioPlan')).\$wire";
+    $choose = fn (string $code): string => "(() => { document.getElementById('rg-admin-studio-language-trigger').click(); document.querySelector('#rg-admin-studio-language-listbox [data-value=\"{$code}\"]').click() })()";
     $titles = "[...document.querySelectorAll('[data-suggestion-list=\"titles\"] .rg-admin-studio__suggestion-text')].map((text) => text.lastChild.textContent.trim())";
     $meta = "document.querySelector('[data-suggestion-list=\"titles\"] .rg-admin-studio__suggestion-meta').textContent.trim()";
 
     waitForScript($page, $titles.'[0]', $first);
 
-    // Through two languages, one after the other: each saved at once, nothing sent.
-    $page->script("{$wire}.set('postLanguage', '{$second}')");
-    waitForScript($page, $meta, 'Writing in '.StudioLanguage::name($second).'…');
-    $page->script("{$wire}.set('postLanguage', '{$third}')");
+    // Through two languages in the combobox, the second chosen while the first is still being saved, and the
+    // author search typed straight after: each saved at once, one after the other, nothing sent, no conflict.
+    $page->script($choose($second));
+    $page->script($choose($third));
+    $page->script("(() => { const field = document.getElementById('rg-admin-studio-author-search'); field.value = 'a'; field.dispatchEvent(new Event('input', { bubbles: true })) })()");
     waitForScript($page, $meta, 'Writing in '.StudioLanguage::name($third).'…');
 
+    // Saved once or twice, as the browser sent it, but always in step: the page holds the version the plan is at.
+    waitForScript($page, "window.Livewire.all().find((component) => component.name.endsWith('EditStudioPlan')).\$wire.lockVersion", $plan->fresh()->lock_version);
+
     expect($plan->fresh()->language)->toBe($third)
-        ->and($page->script($titles))->toBe([]);
+        ->and($page->script($titles))->toBe([])
+        ->and($page->script("document.body.textContent.includes('Someone saved this draft')"))->toBeFalse();
     Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 1);
 
     // Settled: one request, by itself, in the last one.

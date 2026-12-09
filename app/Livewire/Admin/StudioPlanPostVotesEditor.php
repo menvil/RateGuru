@@ -959,12 +959,17 @@ final class StudioPlanPostVotesEditor extends Component
         return $voting;
     }
 
-    /** Whether the plan is at this version now, its post votes as this page last read or wrote them. */
+    /**
+     * Whether the plan is at this version now — or past it, a later write
+     * already made by the time this move is heard of, said on its own or
+     * found as a conflict when this page writes — its post votes as this page
+     * last read or wrote them.
+     */
     private function holdsSavedAt(int $version): bool
     {
         $plan = StudioPlan::query()->find($this->planId);
 
-        return $plan !== null && $plan->lock_version === $version && hash_equals($this->votesFingerprint, self::fingerprintOf(self::postVotesOf($plan)));
+        return $plan !== null && $plan->lock_version >= $version && hash_equals($this->votesFingerprint, self::fingerprintOf(self::postVotesOf($plan)));
     }
 
     /** A setting changed: the votes are saved as the request leaves them (render()). */

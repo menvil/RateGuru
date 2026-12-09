@@ -592,9 +592,9 @@ final class EditStudioPlan extends Page
         $this->refuse($exception, $what, 'the photo');
     }
 
-    protected function refuseLanguage(CannotManageStudioPlanException $exception): void
+    protected function refusePart(CannotManageStudioPlanException $exception, string $part): void
     {
-        $this->refuse($exception, 'saved', 'the language');
+        $this->refuse($exception, 'saved', $part);
     }
 
     /**
@@ -655,8 +655,8 @@ final class EditStudioPlan extends Page
         $this->closed = ! $plan->isDraft();
     }
 
-    /** The language was saved alone: what the draft was drawn from is the plan as it is now, what is typed staying as typed. */
-    protected function languageSaved(StudioPlan $plan): void
+    /** A part of the post was saved alone — its language, or its texts: what the draft was drawn from is the plan as it is now, what is typed staying as typed. */
+    protected function savedInPart(StudioPlan $plan): void
     {
         $this->settle($plan);
     }

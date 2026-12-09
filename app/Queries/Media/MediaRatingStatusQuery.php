@@ -8,7 +8,9 @@ use App\Enums\ContentRatingSource;
 use App\Enums\MediaStatus;
 use App\Models\MediaAsset;
 use App\Models\MediaClassification;
+use App\Services\Media\Classification\ContentRatingDecider;
 use App\Services\Media\Classification\MediaClassifierRegistry;
+use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 
 /**
@@ -21,7 +23,13 @@ use InvalidArgumentException;
  * - `moderator`: a moderator rated it, a word no classifier changes;
  * - `automatic`: the classifiers rated it;
  * - `waiting`: a video or GIF still processed, checked once it is ready;
- * - `checking`: a configured classifier is still to answer about it;
+ * - `checking`: a configured classifier is still to answer about it, or all
+ *   have and the rating they decide is about to be set — only while a check
+ *   queued when the media became ready could still be running
+ *   (CHECK_MINUTES);
+ * - `stalled`: no check is running any more, and it was never rated — none
+ *   was queued, it was lost, or it answered at a model version the server no
+ *   longer runs;
  * - `failed`: every one has answered and one failed, leaving it unrated;
  * - `undecided`: every one answered and none decides (shadow ones only);
  * - `unconfigured`: no classifier is configured on this server, so nothing
@@ -31,9 +39,19 @@ use InvalidArgumentException;
  */
 final class MediaRatingStatusQuery
 {
-    public function __construct(private readonly MediaClassifierRegistry $registry) {}
+    /**
+     * How long after the media became ready a check of it may still be on
+     * its way: ClassifyMediaAssetJob's delivery window (960 s) and its own
+     * timeout (900 s), with a margin.
+     */
+    public const CHECK_MINUTES = 35;
 
-    /** @return 'moderator'|'automatic'|'waiting'|'checking'|'failed'|'undecided'|'unconfigured'|null */
+    public function __construct(
+        private readonly MediaClassifierRegistry $registry,
+        private readonly ContentRatingDecider $decider,
+    ) {}
+
+    /** @return 'moderator'|'automatic'|'waiting'|'checking'|'stalled'|'failed'|'undecided'|'unconfigured'|null */
     public function of(MediaAsset $asset): ?string
     {
         if ($asset->content_rating !== ContentRating::Unknown) {
@@ -61,6 +79,8 @@ final class MediaRatingStatusQuery
             return 'failed';
         }
 
+        // Ready since: whatever was queued for it then has had all the time a run could take.
+        $running = $asset->updated_at !== null && CarbonImmutable::instance($asset->updated_at)->greaterThan(CarbonImmutable::now()->subMinutes(self::CHECK_MINUTES));
         $answers = $asset->classifications()
             ->whereIn('status', [ClassificationStatus::Succeeded->value, ClassificationStatus::Failed->value])
             ->orderByDesc('id')
@@ -72,10 +92,15 @@ final class MediaRatingStatusQuery
                 && $classification->model_version === $entry['classifier']->modelVersion());
 
             if ($answer === null) {
-                return 'checking';
+                return $running ? 'checking' : 'stalled';
             }
 
             $failed = $failed || $answer->status === ClassificationStatus::Failed;
+        }
+
+        // Every one answered: a rating they decide is set by the same run a moment later.
+        if ($this->decider->decide($asset, $this->registry->active())[0] !== null) {
+            return $running ? 'checking' : 'stalled';
         }
 
         return $failed ? 'failed' : 'undecided';

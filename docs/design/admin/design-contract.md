@@ -1131,7 +1131,9 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     publication's editor on the same step. Once there is a photo, the
     sources give way to it: the photo, its file name, dimensions, size and type, one line saying whether it is rated
     SFW or NSFW and by whom — “SFW · rated automatically”, “NSFW · set by a moderator” — or why not yet — “Checking
-    whether it is SFW…” (read again every few seconds while on screen), “Checked for SFW once it is processed”, “Not
+    whether it is SFW…” (the line alone read again every few seconds while on screen, and only while a check can
+    still be on its way), “Not rated yet: the automatic check didn’t run — choose by hand” (warning colour) once none
+    could, “Checked for SFW once it is processed”, “Not
     rated: the automatic check failed — choose by hand” (warning colour), “Not rated: the classifiers on this server
     only record their answers — choose by hand”, “Not checked: no classifier is configured on this server — choose by
     hand” — over Mark SFW and Mark NSFW, a Saved or Replaced badge, Replace
@@ -1183,7 +1185,8 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     post, Generate post again once anything is written, “Paid requests to OpenAI: one for the post from its media in
     English, the post’s language — the analysis, up to 10 titles and a few descriptions — then one for its thread,
     and one more when the checks turn some of its comments down. A title you typed or chose stays; one Generate post
-    put in gives way to the new first option.” It writes
+    put in gives way to the new first option. The thread is written for the title and description as saved, so those
+    two are saved before it is asked for — nothing else.” It writes
     the post's request, waits for it — one already on its way is waited for, never sent twice — and then has the
     thread written for the title typed or chosen, or else for the first option, put in Final title as choosing it
     would — also in place of the title an earlier Generate post put there, still as it put it — and saved with the draft, a new
@@ -1213,7 +1216,11 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     its way, the lists say “Written in English” and “The titles were written in English, and the post is in Russian
     now.”, with Write in Russian. The thread taken in, in another language, is said under The thread (“The thread’s
     12 comments are in English, and the post is in Russian now.”) with whether it is replaced with the post —
-    nobody changed it since it was taken in — or was changed since and stays. A new batch takes the
+    nobody changed it since it was taken in — or was changed since and stays; a thread written to replace it while
+    somebody changed it, voted on it or kept it as is meanwhile is not taken in: “A thread was written in Russian, but
+    the discussion was changed by hand, voted on or kept as is meanwhile, so it was kept.” (FBK-02 info). Before any
+    thread is asked for, the title and description alone are saved, said in a toast (“The title and description
+    were saved, as the thread is written for them. Anything else not saved yet is still to save.”). A new batch takes the
     place of the one before once it is written. With no batch yet, while the request is on its way both lists wait
     for it (“Waiting for the post’s texts…” or “Writing the post’s texts…” over as many placeholders as the request
     writes options), and a failure is said in their place (“Generation failed”, its own words, “The final title and
@@ -1233,7 +1240,7 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     language. It isn’t written again by itself.” (FBK-02 info) with Write the thread again — for a thread in another
     language “The thread was written in English, and the post is in Russian now.” and whether nobody changed it since,
     so the thread written with the post takes its place, or it was changed and isn’t replaced by itself, with Write
-    the thread in Russian — which waits while the post or its thread is on its way, saves what is typed
+    the thread in Russian — which waits while the post or its thread is on its way, saves the title and description
     first and asks “Write the thread again?” (OVL-01, warning) before it replaces comments; then Source URL, never the
     link a photo is imported from. Last, Category and tags — the category (an inactive one kept and marked) and up to
     ten tags — beside the author's answer in each active rating group. The steps take the whole width, as the

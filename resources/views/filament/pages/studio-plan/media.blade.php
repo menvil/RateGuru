@@ -314,42 +314,16 @@
                         @if ($shownPhoto['details'] !== [])
                             <p class="rg-admin-studio__photo-details">{{ implode(' · ', $shownPhoto['details']) }}</p>
                         @endif
-                        @if ($shownPhoto['ratingStatus'] !== null)
+                        @if ($shownPhoto['status'] !== 'failed' && $analysisImageId !== null)
                             {{--
-                                Whether it is rated SFW or NSFW, and by whom — or why not yet (MediaRatingStatusQuery). While the
-                                classifiers are still to answer it is read again every few seconds, on screen only.
+                                Whether it is rated SFW or NSFW, and by whom — or why not yet: a component of its own
+                                (StudioPlanMediaRating), read again alone while a check is on its way, drawn afresh for
+                                every media and every rating the page shows.
                             --}}
-                            @php($rated = \App\Enums\ContentRating::tryFrom($shownPhoto['rating'])?->label() ?? '')
-                            <p
-                                @class(['rg-admin-studio__rating-status', 'rg-admin-studio__rating-status--warning' => $shownPhoto['ratingStatus'] === 'failed'])
-                                role="status"
-                                data-testid="studio-photo-rating"
-                                data-rating-status="{{ $shownPhoto['ratingStatus'] }}"
-                                @if ($shownPhoto['ratingStatus'] === 'checking' && $shownPhoto['status'] !== 'processing') wire:poll.5s.visible="refreshPhoto" @endif
-                            >
-                                @switch($shownPhoto['ratingStatus'])
-                                    @case('moderator')
-                                        <x-admin.ui.icon name="user" :size="12" />{{ $rated }} · set by a moderator
-                                        @break
-                                    @case('automatic')
-                                        <x-admin.ui.icon name="circle-check" :size="12" />{{ $rated }} · rated automatically
-                                        @break
-                                    @case('waiting')
-                                        <x-admin.ui.icon name="clock" :size="12" />Checked for SFW once it is processed
-                                        @break
-                                    @case('checking')
-                                        <x-admin.ui.icon name="loader" :size="12" class="rg-admin-studio__spinner" />Checking whether it is SFW…
-                                        @break
-                                    @case('failed')
-                                        <x-admin.ui.icon name="circle-alert" :size="12" />Not rated: the automatic check failed — choose by hand
-                                        @break
-                                    @case('undecided')
-                                        <x-admin.ui.icon name="circle-alert" :size="12" />Not rated: the classifiers on this server only record their answers — choose by hand
-                                        @break
-                                    @default
-                                        <x-admin.ui.icon name="circle-alert" :size="12" />Not checked: no classifier is configured on this server — choose by hand
-                                @endswitch
-                            </p>
+                            <livewire:admin.studio-plan-media-rating
+                                :media-asset-id="$analysisImageId"
+                                :wire:key="'studio-media-rating-'.$analysisImageId.'-'.$shownPhoto['status'].'-'.$shownPhoto['rating'].'-'.($shownPhoto['ratedByModerator'] ? 'moderator' : 'auto')"
+                            />
                         @endif
                         <p class="rg-admin-studio__photo-details">
                             <x-admin.content-rating-choices

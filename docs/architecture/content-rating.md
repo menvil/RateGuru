@@ -370,10 +370,17 @@ Which mode a feed shows, the first that applies:
   (`MediaRatingStatusQuery`, read from the asset's rating and its source and
   from the configured classifiers' latest answers at their model versions —
   it asks none and queues nothing): *SFW · rated automatically*, *NSFW · set
-  by a moderator*, *Checking whether it is SFW…* while a configured
-  classifier is still to answer (read again every few seconds while on
-  screen), *Checked for SFW once it is processed* for a video or GIF on its
-  way, *Not rated: the automatic check failed — choose by hand* once every
+  by a moderator*, *Checking whether it is SFW…* while a check can still be
+  on its way — a configured classifier still to answer, or every one
+  answered and the rating they decide about to be set by the same run —
+  within `CHECK_MINUTES` (35) of the media becoming ready, the job's delivery
+  window and timeout with a margin (the line alone, `StudioPlanMediaRating`,
+  read again every few seconds while on screen, and only then); *Not rated
+  yet: the automatic check didn’t run — choose by hand* once none could
+  still be — none was queued, it was lost, or it answered at a model version
+  the server no longer runs; *Checked for SFW once it is processed* for a
+  video or GIF on its way, *Not rated: the automatic check failed — choose
+  by hand* once every
   classifier has answered and one failed, *Not rated: the classifiers on this
   server only record their answers — choose by hand* for shadow ones alone,
   and *Not checked: no classifier is configured on this server — choose by

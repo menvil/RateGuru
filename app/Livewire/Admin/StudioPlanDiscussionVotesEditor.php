@@ -1072,8 +1072,10 @@ final class StudioPlanDiscussionVotesEditor extends Component
     }
 
     /**
-     * Whether the plan is at this version now with this page's part of it as
-     * it holds it: the comment votes the same, and the comments too — or, after
+     * Whether the plan is at this version now — or past it, a later write
+     * already made by the time this move is heard of, said on its own or
+     * found as a conflict when this page writes — with this page's part of it
+     * as it holds it: the comment votes the same, and the comments too — or, after
      * the discussion's own save, which may only take away the votes of the
      * comments it deletes and move those of the ones it moves, no vote added
      * or changed but for its moment, with its comment's.
@@ -1082,7 +1084,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
     {
         $plan = StudioPlan::query()->find($this->planId);
 
-        if ($plan === null || $plan->lock_version !== $version) {
+        if ($plan === null || $plan->lock_version < $version) {
             return false;
         }
 
