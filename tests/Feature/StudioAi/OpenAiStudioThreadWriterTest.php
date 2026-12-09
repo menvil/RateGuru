@@ -98,8 +98,9 @@ it('sends one stateless request — never the photo — with the brief as data a
     });
 });
 
-it('lists no words to avoid and no number of words in what it says of a clip', function () {
-    expect(OpenAiStudioThreadWriter::CLIP_NOTE)->not->toMatch('/\\b\\d+\\s*(to|-|–)\\s*\\d+\\b/')->not->toContain('"');
+it('says what it says of a clip with no number and no quoted word', function () {
+    expect(OpenAiStudioThreadWriter::CLIP_NOTE)->not->toMatch('/\\d/')
+        ->not->toMatch('/["“”«»\']/u');
 });
 
 it('sends the agreed instructions, the register only once verified adults are confirmed and nothing sexual until then', function (bool $adults) {

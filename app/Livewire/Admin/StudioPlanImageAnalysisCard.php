@@ -154,6 +154,8 @@ final class StudioPlanImageAnalysisCard extends Component
             'draft' => $plan?->isDraft() === true,
             'polling' => $phase === 'queued' || $phase === 'running' || $media === 'processing' || $awaitingAnalysis,
             'media' => $awaitingAnalysis ? 'awaiting' : $media,
+            // What the card calls the media while it waits: a GIF, once the asset says it is one.
+            'clip' => $photo?->media_type === MediaType::Animation ? 'GIF' : 'video',
             'photo' => $photo !== null ? self::photoRows($photo) : [],
         ]);
     }

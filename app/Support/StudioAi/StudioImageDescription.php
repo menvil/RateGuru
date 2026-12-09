@@ -20,8 +20,8 @@ namespace App\Support\StudioAi;
  *    around her that stand out (in_scene). The thread's slots are built on
  *    those details. An analysis written before the post and its photo were
  *    one request has none, and is still a description. Of a video or GIF,
- *    seen as frames in order, they also say what moves and how (motion); a
- *    photo's have no motion.
+ *    seen as frames in order, they also say what moves and how (motion);
+ *    those of a photo have no motion.
  *
  * Every field is always there: an empty string or list says nothing of the
  * kind is visible. A description is made only from an answer with exactly

@@ -40,8 +40,9 @@ use RuntimeException;
  * takes too long over, or is stopped by a signal is left out.
  *
  * An input seek gives the first frame at or after its moment, so a clip of
- * few frames a second — a GIF's master keeps its rate — can give one frame
- * for two moments: a frame the same, byte for byte, as the one before it is
+ * few frames a second — processing caps a master's rate at 30 but never
+ * raises it, so a slow GIF's master is as slow — can give one frame for two
+ * moments: a frame the same, byte for byte, as the one before it is
  * left out, and only different frames are counted. The frames taken are
  * returned, however few.
  */
@@ -155,7 +156,13 @@ final class StudioAnalysisFrameReader
     /**
      * Copies the master to $target a piece at a time from the storage's own
      * stream, looking at the budget before each piece: false, and the copy
-     * given up, once it has run out.
+     * given up, once it has run out. A stream that takes a timeout — a
+     * socket's — is told to wait no longer than what is left for each piece,
+     * and one that waited it out gives the copy up too. One that takes none
+     * is read as it comes: a local file's at disk speed, while one an HTTP
+     * client wraps (a cloud disk's) waits only as long as that client's own
+     * read timeout — a piece already asked for is the one wait the budget
+     * cannot cut short there.
      *
      * @throws MediaStorageException when the master cannot be read
      * @throws RuntimeException when the copy cannot be written
@@ -171,11 +178,21 @@ final class StudioAnalysisFrameReader
             }
 
             while (! feof($source)) {
-                if ($this->clock->seconds() >= $deadline) {
+                $left = $deadline - $this->clock->seconds();
+
+                if ($left <= 0) {
                     return false;
                 }
 
+                // Refused, with a warning, by a stream that takes no timeout.
+                $whole = (int) floor($left);
+                @stream_set_timeout($source, $whole, (int) (($left - $whole) * 1_000_000));
+
                 $piece = fread($source, self::COPY_CHUNK_BYTES);
+
+                if (stream_get_meta_data($source)['timed_out']) {
+                    return false;
+                }
 
                 if ($piece === false) {
                     throw MediaStorageException::couldNotReadStream((string) $asset->disk, (string) $asset->path);

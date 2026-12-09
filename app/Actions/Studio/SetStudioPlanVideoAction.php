@@ -39,7 +39,8 @@ use Throwable;
  *    previous photo or video is released through the media lifecycle;
  * 5. after the commit the media queue takes it: processed into its master,
  *    renditions and poster, then rated SFW or NSFW by the classifiers, and —
- *    once Ready — analysed for the draft from its frames
+ *    once Ready — analysed for the draft from its frames, or from its poster
+ *    when fewer than two different frames can be taken
  *    (AnalyseReadyStudioMediaAction, from FinalizePostMediaAction). The
  *    draft can be approved only once it is Ready
  *    (StudioPlanApprovalPreflight).

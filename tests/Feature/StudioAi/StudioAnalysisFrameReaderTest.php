@@ -9,6 +9,7 @@ use App\Models\MediaAsset;
 use App\Services\Media\Exceptions\MediaStorageException;
 use App\Services\Media\Exceptions\MediaToolInterruptedException;
 use App\Services\Media\Exceptions\MediaToolUnavailableException;
+use App\Services\Media\FfmpegInput;
 use App\Services\Media\MediaLocation;
 use App\Services\Media\MediaStorage;
 use App\Services\Media\MediaStoreRequest;
@@ -43,18 +44,23 @@ afterEach(function () {
     }
 });
 
-/** The media storage as it is, but for a stream that takes $seconds on $clock to start arriving. */
-function slowToReadStorage(MediaStorage $real, StudioClock $clock, float $seconds): MediaStorage
+/**
+ * The media storage as it is, but for a stream that takes $seconds on $clock
+ * to start arriving — and, when given, is $stream in place of the file's.
+ *
+ * @param  resource|null  $stream
+ */
+function slowToReadStorage(MediaStorage $real, StudioClock $clock, float $seconds, mixed $stream = null): MediaStorage
 {
-    return new class($real, $clock, $seconds) implements MediaStorage
+    return new class($real, $clock, $seconds, $stream) implements MediaStorage
     {
-        public function __construct(private MediaStorage $real, private StudioClock $clock, private float $seconds) {}
+        public function __construct(private MediaStorage $real, private StudioClock $clock, private float $seconds, private mixed $stream) {}
 
         public function readStream(MediaLocation $location)
         {
             $this->clock->advance($this->seconds);
 
-            return $this->real->readStream($location);
+            return $this->stream ?? $this->real->readStream($location);
         }
 
         public function storeNormalized(NormalizedImage $image, MediaStoreRequest $request, ?string $originalFilename): StoredMedia
@@ -136,7 +142,10 @@ it('takes each frame from the master by the classifier\'s frame run: a JPEG no l
 
     $first = $runner->calls[0]['arguments'];
     expect($runner->calls[0]['tool'])->toBe(MediaTool::Ffmpeg)
-        ->and($first)->toContain('-protocol_whitelist', '-format_whitelist', 'mjpeg')
+        ->and($first[array_search('-protocol_whitelist', $first, true) + 1])->toBe('file')
+        ->and($first[array_search('-format_whitelist', $first, true) + 1])->toBe(implode(',', FfmpegInput::DEMUXERS))
+        ->and($first[array_search('-i', $first, true) + 1])->toStartWith('file:')
+        ->and($first)->toContain('mjpeg')
         ->and($first[array_search('-vf', $first, true) + 1])->toBe("scale='min(1280,iw)':'min(1280,ih)':force_original_aspect_ratio=decrease");
 });
 
@@ -191,6 +200,22 @@ it('gives up a copy of the master still going when the budget runs out, running 
 
     expect(app(StudioAnalysisFrameReader::class)->read($asset))->toBe([])
         ->and($runner->calls)->toBe([]);
+});
+
+it('waits for a master that stops arriving no longer than the budget has left, where its stream takes a timeout', function () {
+    $clock = stopStudioClock();
+    $runner = bindFrameTakingFfmpeg();
+    $asset = storedClip();
+    // A socket nothing is ever written to, opened with a fifth of a second of the budget left.
+    [$reading, $writing] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+    app()->instance(MediaStorage::class, slowToReadStorage(app(MediaStorage::class), $clock, StudioAnalysisFrameReader::BUDGET_SECONDS - 0.2, $reading));
+    $started = hrtime(true);
+
+    expect(app(StudioAnalysisFrameReader::class)->read($asset))->toBe([])
+        ->and($runner->calls)->toBe([])
+        ->and((hrtime(true) - $started) / 1e9)->toBeGreaterThanOrEqual(0.15)->toBeLessThan(2.0);
+
+    fclose($writing);
 });
 
 it('counts a frame the same as the one before it once: a clip of few frames a second gives one frame for two moments', function () {

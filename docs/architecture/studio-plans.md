@@ -2087,12 +2087,14 @@ nothing paid for; the analysis is asked for again once it is Ready
   spread evenly from a twentieth of the way in to as far from the end, past a
   fade in, a title card or a fade out. A 24-second video gives five, at 1.2,
   6.6, 12, 17.4 and 22.8 s. A seek gives the first frame at or after its
-  moment, so a clip of few frames a second — a GIF's master keeps the GIF's
-  rate — can give the same frame for two moments: a frame the same, byte for
-  byte, as the one before it is left out, and only different frames count.
-  Picking them in one run with a select filter instead would decode the
-  whole clip — longer than the budget for a long video — where a seek
-  decodes from the keyframe before its moment.
+  moment, so a clip of few frames a second can give the same frame for two
+  moments: processing keeps a master's own rate up to 30 frames a second
+  (`-fpsmax 30` caps it, never raises it), so a GIF of two frames a second
+  has a master of two frames a second. A frame the same, byte for byte, as
+  the one before it is left out, and only different frames count. Picking
+  them in one run with a select filter instead would decode the whole clip —
+  longer than the budget for a long video — where a seek decodes from the
+  keyframe before its moment.
 - **How.** From the processed master, by the very ffmpeg run that takes a
   content classifier's frames (`VideoTranscoder::frame()`, through
   `FfmpegInput`'s whitelists), as JPEGs no larger than 1280 on either side —
