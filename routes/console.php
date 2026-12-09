@@ -190,3 +190,8 @@ Schedule::command('queue:prune-failed --hours=720')->daily()->withoutOverlapping
 // runs at once never send one action twice, so a lock that lapses early
 // costs nothing.
 Schedule::command('studio:dispatch-due')->everyMinute()->withoutOverlapping(5);
+
+// The sample library's uploads no import points at any more: each is deleted
+// the moment its import lets go of it, and this takes whatever a worker that
+// died, or a disk that refused, left behind (StudioSampleFileStore::prune()).
+Schedule::command('studio:prune-sample-files')->hourly()->withoutOverlapping();

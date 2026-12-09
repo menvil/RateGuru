@@ -13,7 +13,8 @@
 | set — the local, CI and freshly provisioned state is off — and while it is
 | off the application, its queues and the admin run exactly as they do with
 | it on; a photo is stored without an analysis, the editor's photo analysis
-| and text suggestion cards say they are not configured, and nothing is sent.
+| and text suggestion cards say they are not configured, the sample library
+| reads no file, and nothing is sent.
 |
 */
 
@@ -113,6 +114,50 @@ return [
         // the most Personas taking part in one.
         'max_nodes' => 40,
         'max_personas' => 8,
+    ],
+
+    // The sample library: files of real writing — a forum's JSON, a page's
+    // HTML, a CSV, plain text or a screenshot — an administrator uploads, read
+    // by OpenAI's Responses API into labelled samples that wait for the
+    // administrator's review before anything is kept
+    // (docs/architecture/studio-sample-library.md). A file is cut into pieces,
+    // and each piece is one request made by a queued job of its own
+    // (ReadStudioSampleImportPieceJob), one after another — the next queued
+    // only once one is read, so other work on the queue goes on between them —
+    // and never retried by itself; a piece too dense to read whole is read
+    // in halves instead.
+    //
+    // The key, the model, the base URL and whether it is on at all are photo
+    // analysis's above: one Content Studio integration, switched on and off
+    // as one. Only what is particular to reading samples is here.
+    'sample_library' => [
+        // Seconds, nested inside the job's 80 s timeout and the Redis queue's
+        // 90 s retry_after. A piece is the longest input Content Studio sends.
+        'connect_timeout' => 5,
+        'timeout' => 70,
+
+        // Some two hundred samples with their labels and the JSON around
+        // them, at 60 to 75 tokens a sample; a piece that would need more
+        // comes back incomplete, and is read in halves.
+        'max_output_tokens' => 16000,
+
+        // The most of a file one request carries, in bytes, by how much
+        // writing its format holds: a JSON file — mostly keys and metadata —
+        // cut between its list's items or its lines; text, CSV, Markdown,
+        // pasted text and HTML — nearly all writing, so far less of it fits
+        // what one answer can hold in time — between their lines.
+        'piece_bytes' => 120000,
+        'text_piece_bytes' => 12000,
+
+        // The largest file taken, in bytes; a larger one, or an empty one, is
+        // refused by the drop zone and stores nothing.
+        'max_file_bytes' => 4 * 1024 * 1024,
+
+        // An import still waiting or reading this long after it was asked
+        // for, or after its last part was read, is shown as stalled — its
+        // worker died, or its next part waits behind a long queue. Well past
+        // a part's own timeout. Any import not yet saved may be discarded.
+        'stale_after_seconds' => 300,
     ],
 
     // Running approved plans: the actions `studio:dispatch-due` hands to the
