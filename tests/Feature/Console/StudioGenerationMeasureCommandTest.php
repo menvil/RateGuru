@@ -247,6 +247,12 @@ it('prices no call at a rate below zero, and says when a call reported no tokens
         ->and($priced->step('thread')['cost'])->not->toBeNull();
 });
 
+it('prices gpt-6.2-sol, and a dated snapshot of it, at the rates the configuration ships', function () {
+    // Input and output priced apart: a million in at 2.00, a hundred thousand out at 10.00 a million.
+    expect((string) StudioGenerationMeasurement::cost('gpt-6.2-sol', 1_000_000, 100_000))->toBe('3.000000000000')
+        ->and((string) StudioGenerationMeasurement::cost('gpt-6.2-sol-2026-11-20', 1_000_000, 100_000))->toBe('3.000000000000');
+});
+
 it('holds the run\'s comments newest first by when they come, a reply after a later comment included', function () {
     $sample = new StudioGenerationSample(1, 'en', comments: [
         ['key' => 'c1', 'reply_to' => null, 'persona_user_id' => 1, 'language' => 'en', 'text' => 'First on the post', 'flagged' => false, 'offset_seconds' => 60],
