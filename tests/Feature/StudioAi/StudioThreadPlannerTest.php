@@ -263,7 +263,7 @@ it('writes a comment again on the slot the thread taken in gave its Persona, ans
         'applied_at' => now(),
     ]);
 
-    $again = planner()->again($plan->id, 'en', analysedPhoto(), $persona->id, 'existing_2', 1200);
+    $again = planner()->again($plan->id, 'en', analysedPhoto(), $persona->id, 'existing_2', 1200, adults: true);
 
     expect($again->toArray())->toMatchArray([
         'key' => 'c1', 'reply_to' => 'existing_2', 'move' => 'tease', 'language' => 'en', 'intents' => ['joke'],
@@ -272,7 +272,7 @@ it('writes a comment again on the slot the thread taken in gave its Persona, ans
 
     // A Persona the thread did not give a comment at that level: a new slot of the library's replies.
     keptStudioSamples([['text' => 'Agreed with you there', 'kind' => StudioSampleKind::Reply, 'intents' => ['reply_to_other']]]);
-    $fresh = planner()->again($plan->id, 'en', analysedPhoto(), $this->personas[5]->id, 'existing_2', 300);
+    $fresh = planner()->again($plan->id, 'en', analysedPhoto(), $this->personas[5]->id, 'existing_2', 300, adults: true);
 
     expect($fresh->intents)->toBe(['reply_to_other'])
         ->and($fresh->replyTo)->toBe('existing_2')
@@ -297,12 +297,12 @@ it('writes a comment again in the post\'s language, whatever its slot was decide
     ]);
 
     // A reply to the thread's own Russian comment, and the German comment, are in the post's language now.
-    expect(planner()->again($plan->id, 'en', analysedPhoto(), $replier->id, 'c1', 1200)->language)->toBe('en')
-        ->and(planner()->again($plan->id, 'en', analysedPhoto(), $commenter->id, null, 600)->language)->toBe('en')
+    expect(planner()->again($plan->id, 'en', analysedPhoto(), $replier->id, 'c1', 1200, adults: true)->language)->toBe('en')
+        ->and(planner()->again($plan->id, 'en', analysedPhoto(), $commenter->id, null, 600, adults: true)->language)->toBe('en')
         // A boost's reply to a comment already under its post answers in that comment's language, when the site knows it.
-        ->and(planner()->again($plan->id, 'en', analysedPhoto(), $replier->id, 'posted_1', 1200, answeredLanguage: 'ru')->language)->toBe('ru')
-        ->and(planner()->again($plan->id, 'en', analysedPhoto(), $commenter->id, 'posted_1', 1200, answeredLanguage: 'ru')->language)->toBe('ru')
-        ->and(planner()->again($plan->id, 'en', analysedPhoto(), $replier->id, 'posted_1', 1200, answeredLanguage: 'xx')->language)->toBe('en');
+        ->and(planner()->again($plan->id, 'en', analysedPhoto(), $replier->id, 'posted_1', 1200, adults: true, answeredLanguage: 'ru')->language)->toBe('ru')
+        ->and(planner()->again($plan->id, 'en', analysedPhoto(), $commenter->id, 'posted_1', 1200, adults: true, answeredLanguage: 'ru')->language)->toBe('ru')
+        ->and(planner()->again($plan->id, 'en', analysedPhoto(), $replier->id, 'posted_1', 1200, adults: true, answeredLanguage: 'xx')->language)->toBe('en');
 });
 
 it('draws the library as it is for Content Studio\'s own media with no setting at all, and keeps every slot of a member\'s post neutral unless it was checked', function (?bool $adults, bool $drawnAsItIs) {
@@ -347,9 +347,8 @@ it('writes a comment again on a new slot, not one decided for verified adults, f
         'applied_at' => now(),
     ]);
 
-    // Content Studio's own media, and a member's post checked, keep the slot.
-    expect(planner()->again($plan->id, 'en', analysedPhoto(), $persona->id, null, 600)->intents)->toBe(['horny'])
-        ->and(planner()->again($plan->id, 'en', analysedPhoto(), $persona->id, null, 600, adults: true)->intents)->toBe(['horny']);
+    // Content Studio's own media, or a member's post checked, keep the slot.
+    expect(planner()->again($plan->id, 'en', analysedPhoto(), $persona->id, null, 600, adults: true)->intents)->toBe(['horny']);
 
     $again = planner()->again($plan->id, 'en', analysedPhoto(), $persona->id, null, 600, adults: false);
 

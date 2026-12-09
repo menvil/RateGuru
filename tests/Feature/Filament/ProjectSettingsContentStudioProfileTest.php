@@ -27,7 +27,7 @@ it('saves the site profile trimmed, and the generation reads it with the site\'s
         ->assertSet('data.content_studio_profile', '{site} is an adult photo-rating site.');
 
     expect(ProjectSettings::query()->sole()->content_studio_profile)->toBe('{site} is an adult photo-rating site.')
-        ->and(StudioProjectProfile::current()->text)->toBe('Tits Guru is an adult photo-rating site. '.StudioProjectProfile::VERIFIED_ADULTS);
+        ->and(StudioProjectProfile::current(false)->text)->toBe('Tits Guru is an adult photo-rating site.');
 });
 
 it('saves none when the profile is emptied, so the neutral line stands in', function () {
@@ -39,7 +39,7 @@ it('saves none when the profile is emptied, so the neutral line stands in', func
         ->assertHasNoErrors();
 
     expect(ProjectSettings::query()->sole()->content_studio_profile)->toBeNull()
-        ->and(StudioProjectProfile::current()->text)->toBe('Tits Guru is a photo-rating site where people post photos, rate them and comment. '.StudioProjectProfile::VERIFIED_ADULTS);
+        ->and(StudioProjectProfile::current(false)->text)->toBe('Tits Guru is a photo-rating site where people post photos, rate them and comment.');
 });
 
 it('keeps a profile to two thousand characters, and saves nothing longer', function () {
@@ -60,11 +60,9 @@ it('never writes back a profile it did not change, so one saved since is kept', 
     expect(ProjectSettings::query()->sole()->content_studio_profile)->toBe('Saved elsewhere.');
 });
 
-it('adds the adults\' sentence to the profile of Content Studio\'s own media with no setting at all, and to a member\'s post only once checked', function () {
-    expect(StudioProjectProfile::current())->adultsConfirmed->toBeTrue()
+it('adds the adults\' sentence to the profile of a photo of verified adults, and to no other', function () {
+    expect(StudioProjectProfile::current(true))->adultsConfirmed->toBeTrue()
         ->text->toBe('Tits Guru is a photo-rating site where people post photos, rate them and comment. '.StudioProjectProfile::VERIFIED_ADULTS)
-        ->and(StudioProjectProfile::current(true))->adultsConfirmed->toBeTrue()
-        ->text->toEndWith(' '.StudioProjectProfile::VERIFIED_ADULTS)
         ->and(StudioProjectProfile::current(false))->adultsConfirmed->toBeFalse()
         ->text->toBe('Tits Guru is a photo-rating site where people post photos, rate them and comment.');
 });

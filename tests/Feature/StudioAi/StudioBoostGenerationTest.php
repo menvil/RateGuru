@@ -10,6 +10,7 @@ use App\Enums\StudioDiscussionGenerationStatus;
 use App\Enums\StudioPlanPublicationMode;
 use App\Enums\StudioPlanStatus;
 use App\Enums\StudioSampleKind;
+use App\Enums\StudioThreadMood;
 use App\Exceptions\Studio\CannotRequestStudioDiscussionGenerationException;
 use App\Models\Comment;
 use App\Models\Post;
@@ -17,7 +18,6 @@ use App\Models\StudioAction;
 use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanDiscussionGeneration;
-use App\Models\StudioSample;
 use App\Models\User;
 use App\Support\StudioAi\StudioProjectProfile;
 use App\Support\StudioAi\StudioRandom;
@@ -236,17 +236,26 @@ it('leaves the post as the boost found it while it prepares nothing but a propos
     expect(Post::query()->find($this->post->id)->toArray())->toEqual($before);
 });
 
-it('decides a member\'s post\'s slots on the administrator\'s answer: nothing horny unless it was checked', function (?bool $checked, bool $horny) {
-    StudioSample::query()->delete();
-    keptStudioSamples(array_map(fn (int $i): array => ['text' => "Want you {$i}", 'kind' => StudioSampleKind::Reply, 'intents' => ['horny']], range(1, 6)));
+it('decides a member\'s post\'s slots and the real comments it shows on the administrator\'s answer: nothing horny unless it was checked', function (?bool $checked, bool $horny) {
+    // The plain replies of the library stay beside the horny ones, so a neutral slot still carries examples.
+    keptStudioSamples(array_map(fn (int $i): array => ['text' => "Want you {$i}", 'kind' => StudioSampleKind::Reply, 'intents' => ['horny']], range(1, 12)));
+    Http::fake(['api.openai.com/*' => studioThreadResponder()]);
 
-    $slots = requestStudioDiscussion($this->admin, $this->boost, ['commentCount' => 2, 'adultsConfirmed' => $checked])->parameters['slots'];
+    $generation = requestStudioDiscussion($this->admin, $this->boost, ['commentCount' => 3, 'mood' => StudioThreadMood::Horny, 'adultsConfirmed' => $checked]);
+    runStudioDiscussionJob($generation);
+    $slots = collect($generation->parameters['slots']);
+    $examples = $slots->flatMap(fn (array $slot): array => $slot['examples']);
+    $real = collect(studioRequestData(boostThreadRequest())['real_comments']);
 
-    expect(collect($slots)->contains(fn (array $slot): bool => in_array('horny', $slot['intents'], true)))->toBe($horny);
+    expect($slots->contains(fn (array $slot): bool => in_array('horny', $slot['intents'], true)))->toBe($horny)
+        ->and($real->contains(fn (string $text): bool => str_starts_with($text, 'Want you')))->toBe($horny);
 
     if (! $horny) {
-        // No text of a horny sample goes as an example either.
-        expect(collect($slots)->flatMap(fn (array $slot): array => $slot['examples'])->all())->toBe([]);
+        // The neutral slots carry the plain replies as examples, and the request shows only those: no horny text goes.
+        expect($examples)->not->toBeEmpty()
+            ->and($examples->every(fn (string $text): bool => str_starts_with($text, 'Agreed with you')))->toBeTrue()
+            ->and($real)->not->toBeEmpty()
+            ->and($real->every(fn (string $text): bool => str_starts_with($text, 'Agreed with you')))->toBeTrue();
     }
 })->with([
     'checked' => [true, true],
@@ -319,6 +328,40 @@ it('writes a comment of a member\'s post again on the word its tree was written 
 
     expect($again->parameters)->toMatchArray(['adults_confirmed' => true, 'adults_basis' => 'kept_from_tree']);
 });
+
+it('writes a comment of a member\'s post again without the register when its tree was left unchecked or kept no answer, whatever the page sends', function (bool $treeChecked, bool $answerKept) {
+    keptStudioSamples(array_map(fn (int $i): array => ['text' => "Want you {$i}", 'kind' => StudioSampleKind::Reply, 'intents' => ['horny']], range(1, 12)));
+    Http::fake(['api.openai.com/*' => studioThreadResponder()]);
+    $tree = requestStudioDiscussion($this->admin, $this->boost, ['commentCount' => 1, 'mood' => StudioThreadMood::Horny, 'adultsConfirmed' => $treeChecked]);
+    runStudioDiscussionJob($tree);
+    applyStudioDiscussion($this->admin, $this->boost, $tree->fresh());
+
+    if (! $answerKept) {
+        // A tree taken in with no answer kept beside it: no answer is no.
+        $tree = $tree->fresh();
+        $tree->forceFill(['parameters' => array_diff_key($tree->parameters, ['adults_confirmed' => true, 'adults_basis' => true])])->save();
+    }
+
+    $node = StudioDiscussionNode::query()->where('studio_plan_id', $this->boost->id)->firstOrFail();
+    $again = requestStudioDiscussion($this->admin, $this->boost, ['mode' => StudioDiscussionGenerationMode::RegenerateReply, 'targetNodeId' => $node->id, 'adultsConfirmed' => true]);
+    runStudioDiscussionJob($again);
+    $request = boostThreadRequest();
+    $data = studioRequestData($request);
+
+    expect($again->parameters)->toMatchArray(['adults_confirmed' => false, 'adults_basis' => 'kept_from_tree'])
+        ->and($request->data()['instructions'])->toContain("Always:\n- ".StudioProjectProfile::NOTHING_SEXUAL."\n")
+        ->not->toContain(StudioProjectProfile::REGISTER)->not->toContain(StudioProjectProfile::VERIFIED_ADULTS)
+        ->toEndWith("- Never sexualise a minor, or anyone the photo or the data suggests may be one.\n- Nothing about force or lack of consent.")
+        ->and($data['slots'])->toHaveCount(1)
+        ->and($data['slots'][0]['intent'])->not->toContain('horny')
+        ->and($data['slots'][0]['examples_like_this'])->not->toBeEmpty()
+        ->and(collect($data['slots'][0]['examples_like_this'])->every(fn (string $text): bool => str_starts_with($text, 'Agreed with you')))->toBeTrue()
+        ->and($data['real_comments'])->not->toBeEmpty()
+        ->and(collect($data['real_comments'])->every(fn (string $text): bool => str_starts_with($text, 'Agreed with you')))->toBeTrue();
+})->with([
+    'its tree left unchecked' => [false, true],
+    'its tree checked, but no answer kept with it' => [true, false],
+]);
 
 it('takes no writer\'s email, nor anyone\'s, to the request', function () {
     $this->member->forceFill(['email' => 'lake.owner@example.test'])->save();

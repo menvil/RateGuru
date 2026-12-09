@@ -79,7 +79,8 @@ final class StudioThreadPlanner
      */
     public function whole(string $language, StudioImageDescription $analysis, int $count, ?StudioThreadMood $mood, array $leftOut, int $latestOffset): array
     {
-        $thread = $this->drafted($language, $analysis, $count, $mood, $leftOut, []);
+        // A whole thread of a publication: Content Studio's own media, always of verified adults.
+        $thread = $this->drafted($language, $analysis, $count, $mood, $leftOut, [], adults: true);
 
         return ['mood' => $thread['mood'], 'slots' => $this->timed($thread['slots'], $latestOffset)];
     }
@@ -96,10 +97,10 @@ final class StudioThreadPlanner
      * comments already there, which never move.
      *
      * @param  list<int>  $leftOut  Personas that write none of it: the post's author, and those who already commented on it
-     * @param  bool|null  $adults  whether everyone shown was confirmed an adult for this request — a member's post; none for Content Studio's own media, always of verified adults
+     * @param  bool  $adults  whether everyone shown is a verified adult: always for Content Studio's own post; for a member's post, the administrator's answer for this request
      * @return array{mood: StudioThreadMood, slots: list<StudioThreadSlot>}
      */
-    public function boost(string $language, StudioImageDescription $analysis, int $count, ?StudioThreadMood $mood, array $leftOut, StudioBoostThread $posted, CarbonImmutable $start, int $latestOffset, ?bool $adults = null): array
+    public function boost(string $language, StudioImageDescription $analysis, int $count, ?StudioThreadMood $mood, array $leftOut, StudioBoostThread $posted, CarbonImmutable $start, int $latestOffset, bool $adults): array
     {
         $latest = $start->addSeconds(max(0, $latestOffset - StudioThreadTimeline::REPLY_GAP[1] - StudioThreadTimeline::PERSONA_GAP));
         $parents = array_map(
@@ -129,14 +130,13 @@ final class StudioThreadPlanner
      *
      * @param  list<int>  $leftOut
      * @param  list<array{key: string, language: string}>  $posted  comments already under the post a reply may answer
-     * @param  bool|null  $adults  whether everyone shown was confirmed an adult for this request; none for Content Studio's own media, always of verified adults
+     * @param  bool  $adults  whether everyone shown is a verified adult
      * @return array{mood: StudioThreadMood, slots: list<StudioThreadSlot>}
      */
-    private function drafted(string $language, StudioImageDescription $analysis, int $count, ?StudioThreadMood $mood, array $leftOut, array $posted, ?bool $adults = null): array
+    private function drafted(string $language, StudioImageDescription $analysis, int $count, ?StudioThreadMood $mood, array $leftOut, array $posted, bool $adults): array
     {
         $mood ??= $this->random->pick(StudioThreadMood::cases()) ?? StudioThreadMood::Mixed;
         $picker = new StudioPersonaPicker($this->personas, $this->random);
-        $adults ??= true;
         $pool = $this->pool($language, $count, $adults);
         $withBuiltIn = false;
         $remaining = $pool;
@@ -225,15 +225,14 @@ final class StudioThreadPlanner
      * boost's post, in that comment's when the site knows it.
      *
      * @param  string|null  $replyTo  the comment it answers, as the thread names it (`existing_2`)
-     * @param  bool|null  $adults  whether everyone shown was confirmed an adult for this request — a member's post; none for Content Studio's own media, always of verified adults
+     * @param  bool  $adults  whether everyone shown is a verified adult: always for Content Studio's own media; for a member's post, the answer its tree was written with
      * @param  string|null  $answeredLanguage  the language a comment already under a boost's post it answers was read as, when it was
      */
-    public function again(int $planId, string $language, StudioImageDescription $analysis, int $personaUserId, ?string $replyTo, int $offsetSeconds, ?bool $adults = null, ?string $answeredLanguage = null): StudioThreadSlot
+    public function again(int $planId, string $language, StudioImageDescription $analysis, int $personaUserId, ?string $replyTo, int $offsetSeconds, bool $adults, ?string $answeredLanguage = null): StudioThreadSlot
     {
         $last = StudioPlanDiscussionGeneration::lastTreeTakenIn($planId);
         $slots = StudioThreadSlot::listFrom($last?->parameters['slots'] ?? null) ?? [];
         $isReply = $replyTo !== null;
-        $adults ??= true;
 
         $account = User::query()->with('personaProfile')->find($personaUserId);
         $persona = $account !== null ? StudioDiscussionPersona::of($account) : null;

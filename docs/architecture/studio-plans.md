@@ -1281,7 +1281,12 @@ newest 150 that say more than one word, as `recently_used_comments`, with the
 text a comment written again replaces. A published comment is as new as when
 it was made, a plan's comment as when it was last saved, since writing one
 again rewrites it in place; as many are read as it takes to find those 150.
-Never a Persona, a name or a time.
+Never a Persona, a name or a time. For a member's post no administrator
+checked, none of the fifteen real comments is horny, a proposal or about her
+body (`StudioSlotProfile::needsVerifiedAdults()`), as none of its slots is:
+the language's are topped up from any language's that pass. The
+`recently_used_comments` are not filtered: they are a list of what not to
+repeat, never an example.
 
 The instructions are the agreed text (`OpenAiStudioThreadWriter::INSTRUCTIONS`)
 with the site's name and its profile filled in, the register said for a
@@ -2511,6 +2516,8 @@ The code decides everything but the words (`StudioPostBriefs`):
 - **What the site already says** (`StudioSiteMemoryQuery`): the titles of its
   latest hundred posts — published posts and Studio plans not all posted yet
   — told as `recently_used_titles`; a title is held against exactly those.
+  They are not filtered for a member's post: they are a list of what not to
+  repeat, never an example.
 - **The clip.** For a video or GIF shown as its frames, `media` — its kind,
   length, frames and sound — first in the data ("A video or GIF").
 

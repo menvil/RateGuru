@@ -16,7 +16,7 @@ use App\Support\Settings\ProjectSettingsManager;
  * Content Studio's own media — what an administrator uploads into a plan —
  * always are: no setting decides it, and nothing switches it off. A request
  * about a member's post carries the administrator's answer for that request
- * instead, and left unchecked it is no.
+ * instead, and left unchecked it is no. Every caller says which it is.
  *
  * Read afresh every time, so a profile saved changes the very next request.
  */
@@ -41,14 +41,13 @@ final readonly class StudioProjectProfile
     ) {}
 
     /**
-     * @param  bool|null  $adults  whether everyone in this request's photo was confirmed an adult for it alone — a member's post; none for Content Studio's own media, always of verified adults
+     * @param  bool  $adults  whether everyone in this request's photo is a verified adult: always for Content Studio's own media; for a member's post, the administrator's answer for this request
      */
-    public static function current(?bool $adults = null): self
+    public static function current(bool $adults): self
     {
         $manager = app(ProjectSettingsManager::class);
         $manager->flush();
         $settings = $manager->current();
-        $adults ??= true;
         $site = trim($settings->englishSiteName());
         $profile = strtr($settings->contentStudioProfile() ?? self::NEUTRAL, ['{site}' => $site]);
 

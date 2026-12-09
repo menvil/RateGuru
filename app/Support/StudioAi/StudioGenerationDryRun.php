@@ -103,7 +103,8 @@ final class StudioGenerationDryRun
             return $post(['mood' => $thread['mood']->value, 'threadError' => $context->value]);
         }
 
-        $prompt = new StudioDiscussionPrompt(StudioDiscussionGenerationMode::FullDiscussion, $context, $thread['slots'], $latest);
+        // A publication's own photo: Content Studio's media, always of verified adults.
+        $prompt = new StudioDiscussionPrompt(StudioDiscussionGenerationMode::FullDiscussion, $context, $thread['slots'], adultsConfirmed: true, latestOffsetSeconds: $latest);
 
         $brief = $this->threadBriefs->for($prompt, (int) $plan->id, $memory);
         $secondsLeft = self::THREAD_SECONDS - (hrtime(true) - $threadStarted) / 1e9;

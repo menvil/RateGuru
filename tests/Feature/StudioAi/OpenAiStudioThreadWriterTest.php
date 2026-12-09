@@ -29,8 +29,8 @@ beforeEach(function () {
     configureStudioDiscussionGeneration();
 });
 
-/** @param  bool|null  $adults  the answer an administrator gave about a member's post; none for Content Studio's own media */
-function threadBrief(array $slots = ['c1', 'c2'], array $existing = [], array $turnedDown = [], ?bool $adults = null): StudioThreadBrief
+/** @param  bool  $adults  whether everyone shown is a verified adult: Content Studio's own media, unless a test says otherwise */
+function threadBrief(array $slots = ['c1', 'c2'], array $existing = [], array $turnedDown = [], bool $adults = true): StudioThreadBrief
 {
     return new StudioThreadBrief(
         profile: StudioProjectProfile::current($adults),
@@ -104,11 +104,11 @@ it('says what it says of a clip with no number and no quoted word', function () 
         ->not->toMatch('/["“”«»\']/u');
 });
 
-it('sends the agreed instructions, the register for verified adults and nothing sexual otherwise, the two closing lines whatever', function (?bool $confirmed, bool $adults) {
+it('sends the agreed instructions, the register for verified adults and nothing sexual otherwise, the two closing lines whatever', function (bool $adults) {
     ProjectSettings::factory()->create(['site_name' => 'Tits Guru', 'content_studio_profile' => '{site} is an adult photo-rating site.']);
     Http::fake(['api.openai.com/*' => Http::response(studioThreadBody(['c1' => 'One', 'c2' => 'Two']))]);
 
-    app(StudioThreadWriter::class)->write(threadBrief(adults: $confirmed));
+    app(StudioThreadWriter::class)->write(threadBrief(adults: $adults));
 
     Http::assertSent(function (HttpClientRequest $request) use ($adults): bool {
         $instructions = $request->data()['instructions'];
@@ -128,9 +128,8 @@ it('sends the agreed instructions, the register for verified adults and nothing 
         return true;
     });
 })->with([
-    'Content Studio\'s own media, with no setting at all' => [null, true],
-    'a member\'s post, checked' => [true, true],
-    'a member\'s post, not checked' => [false, false],
+    'verified adults: Content Studio\'s own media, or a member\'s post checked' => [true],
+    'a member\'s post, not checked' => [false],
 ]);
 
 it('lists no words to avoid and no number of words in its instructions', function () {

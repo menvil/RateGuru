@@ -20,7 +20,9 @@ use App\Queries\Studio\StudioSiteMemoryQuery;
  * takes the library as it is. A member's post is not known to be: no title
  * slot and no real title of its brief is horny, a proposal or about her body
  * (StudioSlotProfile::needsVerifiedAdults()) — a neutral built-in profile
- * stands in for such a slot, and such a title is not shown.
+ * stands in for such a slot, and such a title is not shown. The titles the
+ * site already has (`recently_used_titles`) are a list not to repeat, never
+ * an example, and go as they are.
  */
 final class StudioPostBriefs
 {
@@ -41,7 +43,7 @@ final class StudioPostBriefs
     {
         $language = $plan->language !== '' ? $plan->language : StudioLanguage::default();
         // A member's post is no media of Content Studio's own, which alone are always of verified adults.
-        $profile = StudioProjectProfile::current($plan->targetsMemberPost() ? false : null);
+        $profile = StudioProjectProfile::current(! $plan->targetsMemberPost());
         $titles = [];
 
         foreach ($this->titleProfiles($language, self::titleOptions(), $profile->adultsConfirmed) as $index => $slotProfile) {

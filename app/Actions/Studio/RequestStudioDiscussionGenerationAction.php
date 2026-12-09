@@ -218,13 +218,16 @@ final class RequestStudioDiscussionGenerationAction
 
         $language = $current->language;
         $posted = $post !== null ? StudioBoostThread::forPlan($post, $current) : null;
+        $member = $current->targetsMemberPost();
         // The administrator's word about a member's post counts for this request alone; Content Studio's own media are always of verified adults.
         $adults = match (true) {
-            ! $current->targetsMemberPost() => [null, 'studio_media'],
+            ! $member => [null, 'studio_media'],
             // A comment written again is written as the tree it belongs to was, whatever the page says.
             $data->mode->isTargeted() => self::adultsOfTree((int) $current->id),
             default => [$data->adultsConfirmed === true, $data->adultsConfirmed === true ? 'admin_checked' : 'not_checked'],
         };
+        // What the planner may draw: for Content Studio's own media always, for a member's post only on a yes.
+        $verified = ! $member || $adults[0] === true;
         $decided = ['aliases' => $posted?->aliases(), 'adults' => $adults];
 
         if (! $data->mode->isTargeted() && $post !== null && $posted !== null) {
@@ -238,8 +241,8 @@ final class RequestStudioDiscussionGenerationAction
                 $posted,
                 $current->publication_mode === StudioPlanPublicationMode::AtDate && $current->publish_at !== null ? $current->publish_at->utc() : CarbonImmutable::now('UTC'),
                 StudioDiscussionValidationRules::latestOffsetFor($current->publication_mode, $current->publish_at),
-                // A member's post: the administrator's answer for this request decides what may be written.
-                $adults[0],
+                // Content Studio's own post always; a member's post on the administrator's answer for this request.
+                $verified,
             );
 
             if ($thread['slots'] === []) {
@@ -290,7 +293,7 @@ final class RequestStudioDiscussionGenerationAction
                 $node->persona_user_id,
                 $parent !== null ? ($labels[$parent->id] ?? null) : $answered['alias'] ?? null,
                 $node->offset_seconds,
-                $adults[0],
+                $verified,
                 $answered['language'] ?? null,
             )],
             'mood' => null,
