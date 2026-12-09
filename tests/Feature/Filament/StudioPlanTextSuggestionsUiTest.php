@@ -1,5 +1,7 @@
 <?php
 
+use App\Actions\Studio\UpdateStudioPlanAction;
+use App\Data\Studio\StudioPlanData;
 use App\Enums\MediaStatus;
 use App\Enums\MediaType;
 use App\Enums\StudioDiscussionGenerationError;
@@ -19,6 +21,7 @@ use App\Models\StudioPlanDiscussionGeneration;
 use App\Models\StudioPlanImageAnalysis;
 use App\Models\StudioPlanTextGeneration;
 use App\Models\User;
+use App\Support\StudioAi\StudioRandom;
 use Database\Factories\StudioPlanImageAnalysisFactory;
 use Database\Factories\StudioPlanTextGenerationFactory;
 use Illuminate\Http\UploadedFile;
@@ -176,7 +179,9 @@ it('writes the post on Generate post, then says so to the editor once the reques
         ->assertSeeHtml('wire:poll.3s="check"');
 
     $analysis = StudioPlanImageAnalysis::query()->sole();
-    $card->assertSet('awaiting', $analysis->attempt_id)->assertSet('replaces', false);
+    $card->assertSet('awaiting', $analysis->attempt_id);
+
+    expect(session(StudioPlanTextSuggestionsCard::REPLACES_SESSION.'.'.$plan->id))->toBeNull();
     Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 1);
 
     // Still on its way: nothing is said yet.
@@ -186,7 +191,7 @@ it('writes the post on Generate post, then says so to the editor once the reques
     runStudioImageAnalysisJob($analysis);
 
     $card->call('check')
-        ->assertDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $analysis->attempt_id, replaces: false)
+        ->assertDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $analysis->attempt_id)
         ->assertSet('awaiting', null)
         ->assertSee('10 titles and 3 descriptions in English, with the analysis above.')
         ->assertSee('Generate post again')
@@ -220,7 +225,7 @@ it('waits in its place for a newer request of the same media', function () {
     $card = suggestionsCard($plan)->call('generatePost');
     StudioPlanImageAnalysis::query()->update(['attempt_id' => 'b8c0b3a2-5f3c-4f7e-9d2f-0a9f8c7e6d5b', 'status' => StudioImageAnalysisStatus::Completed->value]);
 
-    $card->call('check')->assertDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: 'b8c0b3a2-5f3c-4f7e-9d2f-0a9f8c7e6d5b', replaces: false);
+    $card->call('check')->assertDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: 'b8c0b3a2-5f3c-4f7e-9d2f-0a9f8c7e6d5b');
 });
 
 it('asks first when the thread would replace comments, and goes on only once asked', function () {
@@ -239,11 +244,19 @@ it('asks first when the thread would replace comments, and goes on only once ask
     $card->call('closeConfirmation')->assertSet('confirmingPost', false)->call('confirmPost');
     Queue::assertNothingPushed();
 
-    $card->call('generatePost')->call('confirmPost')->assertSet('confirmingPost', false)->assertSet('replaces', true);
+    $card->call('generatePost')->call('confirmPost')->assertSet('confirmingPost', false);
+    $attempt = StudioPlanImageAnalysis::query()->sole()->attempt_id;
+
+    // Kept on the server, for that attempt alone: never said by the browser.
+    expect(session(StudioPlanTextSuggestionsCard::REPLACES_SESSION.'.'.$plan->id))->toBe($attempt);
     Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 1);
 
     StudioPlanImageAnalysis::query()->update(['status' => StudioImageAnalysisStatus::Completed->value]);
-    $card->call('check')->assertDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, replaces: true);
+    $card->call('check')->assertDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $attempt);
+
+    expect(StudioPlanTextSuggestionsCard::replacingConfirmed($plan->id, 'b8c0b3a2-5f3c-4f7e-9d2f-0a9f8c7e6d5b'))->toBeFalse()
+        // Taken once.
+        ->and(session(StudioPlanTextSuggestionsCard::REPLACES_SESSION.'.'.$plan->id))->toBeNull();
 });
 
 it('goes on to the thread for media just kept on the page, once its own request has written', function () {
@@ -256,7 +269,7 @@ it('goes on to the thread for media just kept on the page, once its own request 
     suggestionsCard($plan)->assertSet('awaiting', null);
 
     StudioPlanImageAnalysis::query()->update(['status' => StudioImageAnalysisStatus::Completed->value]);
-    $card->call('check')->assertDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $analysis->attempt_id, replaces: false);
+    $card->call('check')->assertDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $analysis->attempt_id);
 });
 
 it('waits for a video kept on the page to be processed and its poster written for', function () {
@@ -284,7 +297,7 @@ it('says where the thread is: on its way, written, or why not', function () {
 
     $generation = StudioPlanDiscussionGeneration::factory()->running()->create(['studio_plan_id' => $plan->id]);
     suggestionsCard($plan)
-        ->assertSee('Writing the thread. It replaces the discussion once it is ready.')
+        ->assertSee('Writing the thread for the post as it is saved. It replaces the discussion once it is ready')
         ->assertSeeHtml('wire:poll.3s="check"')
         ->assertSeeHtml('data-testid="studio-generate-post"')
         ->assertSeeHtml('x-bind:disabled="true"');
@@ -297,12 +310,42 @@ it('says where the thread is: on its way, written, or why not', function () {
     suggestionsCard($plan)->assertSee('3 comments on the Discussion step.');
 });
 
+it('says a thread written for the post as it was before a save is out of date, with Write the thread again, never hiding the paid thread', function (bool $savedBeforeItRan) {
+    app()->instance(StudioRandom::class, StudioRandom::seeded(9));
+    [studioPersonaWithProfile(), studioPersonaWithProfile(), studioPersonaWithProfile()];
+    $plan = discussionReadyStudioPlan(['created_by_user_id' => $this->admin->id]);
+    Http::fake(['api.openai.com/*' => studioThreadResponder()]);
+    $generation = requestStudioDiscussion($this->admin, $plan, ['commentCount' => 3]);
+    $save = fn () => app(UpdateStudioPlanAction::class)->handle($this->admin, $plan, new StudioPlanData(title: 'Another title for the harbour'), StudioPlan::query()->findOrFail($plan->id)->lock_version);
+
+    if ($savedBeforeItRan) {
+        $save();
+        runStudioDiscussionJob($generation);
+    } else {
+        runStudioDiscussionJob($generation);
+
+        // Written, and the plan could take it in: it is about to be.
+        suggestionsCard($plan)->assertSee('The thread is written. It is taken in on the Discussion step.')->assertDontSeeHtml('wire:poll');
+
+        $save();
+    }
+
+    suggestionsCard($plan->fresh())
+        ->assertSee('The last thread was written for the post as it was before a change — a save, a new analysis or a persona — so it wasn’t taken in.')
+        ->assertSeeHtml('data-testid="studio-thread-out-of-date"')
+        ->assertSeeHtml('x-on:click="$wire.$parent.writeThreadAgain()"')
+        ->assertDontSee('Written once the post is');
+})->with([
+    'saved while it was written' => [true],
+    'saved once it was written, before it was taken in' => [false],
+]);
+
 it('draws itself again when a thread is asked for on the page', function () {
     [$plan] = writtenStudioPlan();
     $card = suggestionsCard($plan);
     StudioPlanDiscussionGeneration::factory()->create(['studio_plan_id' => $plan->id]);
 
-    $card->dispatch(StudioPlanDiscussionEditor::ASKED_EVENT, planId: $plan->id)->assertSee('Writing the thread.');
+    $card->dispatch(StudioPlanDiscussionEditor::ASKED_EVENT, planId: $plan->id)->assertSee('Writing the thread for the post as it is saved.');
 });
 
 it('shows the titles and descriptions the request wrote with the analysis, No description first, polling no more', function () {
@@ -569,7 +612,6 @@ it('keeps which plan, which media and what it waits for out of the browser\'s re
 })->with([
     'the media' => ['imageAssetId', 999],
     'the request waited for' => ['awaiting', 'forged'],
-    'replacing comments' => ['replaces', true],
     'a question answered unasked' => ['confirmingPost', true],
 ])->throws(CannotUpdateLockedPropertyException::class);
 

@@ -118,6 +118,14 @@ final class StudioPlanDiscussionEditor extends Component
     /** Said once a generation is asked for here, so the Post step shows the thread on its way. */
     public const ASKED_EVENT = 'studio-discussion-asked';
 
+    /**
+     * Where the plan's editor keeps, by plan, its word that the thread it
+     * asks for — Generate post's, or Write the thread again — may replace the
+     * discussion without asking here: asked already on the Post step, or with
+     * nothing to replace there and then. Taken once (generateSaved()).
+     */
+    public const CONFIRMED_SESSION = 'rg-admin-studio-thread-confirmed';
+
     /** Said by the plan's editor when the Discussion step comes on screen again. */
     public const SHOWN_EVENT = 'studio-discussion-shown';
 
@@ -239,6 +247,23 @@ final class StudioPlanDiscussionEditor extends Component
         abort_unless(Gate::allows('manage-studio-plans'), 403);
     }
 
+    /** Keeps the plan's editor's word that its thread may replace the discussion unasked, and returns it to say with the request. */
+    public static function confirmFor(int $planId): string
+    {
+        $token = Str::random(32);
+        session()->put(self::CONFIRMED_SESSION.'.'.$planId, $token);
+
+        return $token;
+    }
+
+    /** The word kept for the plan's thread, while it is not taken. */
+    public static function confirmationFor(int $planId): ?string
+    {
+        $token = session(self::CONFIRMED_SESSION.'.'.$planId);
+
+        return is_string($token) && $token !== '' ? $token : null;
+    }
+
     public function mount(int $planId = 0): void
     {
         $this->planId = $planId;
@@ -327,8 +352,11 @@ final class StudioPlanDiscussionEditor extends Component
      * editor has saved them — or the thread of Generate post, or Write the
      * thread again, asked for from the Post step (`confirmed`): that one
      * asked already before it replaces the discussion, so nothing is asked
-     * here, hidden as the step is. With no comments planned, Generate post
-     * writes no thread, and empties nothing.
+     * here, hidden as the step is — but only on the word the page kept on the
+     * server for it (confirmFor()), taken once; what the browser says is
+     * never enough, and without that word Generate tree's own question is
+     * asked. With no comments planned, Generate post writes no thread, and
+     * empties nothing.
      */
     #[On(self::GENERATE_EVENT)]
     public function generateSaved(mixed $planId, mixed $confirmed = false): void
@@ -337,7 +365,9 @@ final class StudioPlanDiscussionEditor extends Component
             return;
         }
 
-        if ($confirmed !== true) {
+        $kept = is_string($confirmed) && $confirmed !== '' ? session()->pull(self::CONFIRMED_SESSION.'.'.$this->planId) : null;
+
+        if (! is_string($kept) || ! hash_equals($kept, (string) $confirmed)) {
             $this->generateTree(0);
 
             return;

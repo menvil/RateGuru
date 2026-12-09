@@ -58,11 +58,11 @@ it('puts the first option in a draft with no title, saves it, and asks for the t
     [$plan, $attempt] = postWrittenPlan();
 
     $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
-        ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $attempt, replaces: false)
+        ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $attempt)
         ->assertHasNoErrors()
         ->assertSet('postTitle', StudioPlanTextGenerationFactory::titles()[0])
         ->assertSet('lockVersion', 2)
-        ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $plan->id, confirmed: true);
+        ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, threadAskedConfirmed($plan->id));
 
     expect($plan->fresh())->title->toBe(StudioPlanTextGenerationFactory::titles()[0])->lock_version->toBe(2)
         ->and($page->get('saved')['title'])->toBe(StudioPlanTextGenerationFactory::titles()[0]);
@@ -73,9 +73,9 @@ it('keeps a title typed or chosen, never writing over it', function () {
 
     Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
         ->set('postTitle', 'Typed, not saved')
-        ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $attempt, replaces: false)
+        ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $attempt)
         ->assertSet('postTitle', 'Typed, not saved')
-        ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $plan->id, confirmed: true);
+        ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, threadAskedConfirmed($plan->id));
 
     expect($plan->fresh()->title)->toBe('Typed, not saved');
 });
@@ -84,9 +84,9 @@ it('asks for the thread at once for a post saved as it is, saving nothing', func
     [$plan, $attempt] = postWrittenPlan(['title' => 'Saved title']);
 
     Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
-        ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $attempt, replaces: false)
+        ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $attempt)
         ->assertNotDispatched('rg-admin-toast')
-        ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $plan->id, confirmed: true);
+        ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, threadAskedConfirmed($plan->id));
 
     expect($plan->fresh()->lock_version)->toBe(1);
 });
@@ -96,29 +96,33 @@ it('replaces no comment unasked: media kept on the page leaves a discussion with
     StudioDiscussionNode::factory()->create(['studio_plan_id' => $plan->id]);
 
     Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
-        ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $attempt, replaces: false)
+        ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $attempt)
         ->assertNotDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT)
         ->assertDispatched('rg-admin-toast', message: 'The post is written. Its discussion has comments, so no thread was written: write it again on the Discussion step.', tone: 'info');
 
-    // Generate post asked first: the thread replaces them.
+    // Generate post asked first, and was answered, for this attempt: the thread replaces them.
+    session()->put(StudioPlanTextSuggestionsCard::REPLACES_SESSION.'.'.$plan->id, $attempt);
+
     Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
-        ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $attempt, replaces: true)
-        ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $plan->id, confirmed: true);
+        ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $attempt)
+        ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, threadAskedConfirmed($plan->id));
+
+    expect(session(StudioPlanTextSuggestionsCard::REPLACES_SESSION.'.'.$plan->id))->toBeNull();
 });
 
 it('goes on for its own plan and its post\'s own attempt only', function () {
     [$plan, $attempt] = postWrittenPlan();
 
     Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
-        ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id + 1, attemptId: $attempt, replaces: false)
-        ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: 'not-an-attempt', replaces: false)
+        ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id + 1, attemptId: $attempt)
+        ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: 'not-an-attempt')
         ->assertSet('postTitle', '')
         ->assertNotDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT);
 
     expect($plan->fresh()->lock_version)->toBe(1);
 });
 
-it('saves a new publication\'s draft with the first option and asks for the thread in the editor it opens', function () {
+it('saves a new publication\'s draft with the first option in place, and asks for the thread there, leaving the page where it is', function () {
     $page = Livewire::test(CreateStudioPlan::class)->upload('photo', [UploadedFile::fake()->image('harbour.jpg', 64, 64)]);
     $plan = StudioPlan::query()->sole();
     $analysis = StudioPlanImageAnalysis::query()->sole();
@@ -128,14 +132,18 @@ it('saves a new publication\'s draft with the first option and asks for the thre
     expect($page->get('keptMediaId'))->toBe($plan->image_asset_id)
         ->and($page->viewData('afterMedia'))->toBeTrue();
 
-    $page->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $analysis->attempt_id, replaces: false)
-        ->assertRedirect(EditStudioPlan::getUrl(['record' => $plan->id]));
+    $page->set('sourceUrl', 'https://example.com/typed-meanwhile')
+        ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $analysis->attempt_id)
+        ->assertNoRedirect()
+        ->assertHasNoErrors()
+        ->assertDispatched('rg-admin-toast', message: 'Draft saved', tone: 'success')
+        ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, threadAskedConfirmed($plan->id))
+        ->assertSet('lockVersion', $plan->fresh()->lock_version);
 
-    expect($plan->fresh()->title)->toBe(StudioPlanTextGenerationFactory::titles()[0])
-        ->and(session(CreateStudioPlan::RESUME))->toMatchArray(['plan' => $plan->id, 'thread' => true, 'generate' => false]);
-
-    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
-        ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $plan->id, confirmed: true);
+    // Nothing waits for a page that may never open: nothing is left for one to go on with.
+    expect($plan->fresh())->title->toBe(StudioPlanTextGenerationFactory::titles()[0])->source_url->toBe('https://example.com/typed-meanwhile')
+        ->and(session(CreateStudioPlan::RESUME))->toBeNull()
+        ->and($page->get('saved')['title'])->toBe(StudioPlanTextGenerationFactory::titles()[0]);
 });
 
 it('saves a language chosen and not saved yet, then goes on with Generate post', function () {
@@ -195,7 +203,7 @@ it('asks before Write the thread again replaces comments, and saves what is type
 
     $page->call('writeThreadAgain')->call('confirmThread')
         ->assertSet('confirmingThread', false)
-        ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $plan->id, confirmed: true);
+        ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, threadAskedConfirmed($plan->id));
 
     expect($plan->fresh()->title)->toBe('A new title');
 });
@@ -206,7 +214,7 @@ it('writes the thread at once, unasked, for a discussion with no comment', funct
     Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
         ->call('writeThreadAgain')
         ->assertSet('confirmingThread', false)
-        ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $plan->id, confirmed: true);
+        ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, threadAskedConfirmed($plan->id));
 });
 
 it('has the discussion\'s editor ask for the thread Generate post asked for without asking again, and say it is on its way', function () {
@@ -215,7 +223,7 @@ it('has the discussion\'s editor ask for the thread Generate post asked for with
     StudioDiscussionNode::factory()->create(['studio_plan_id' => $plan->id, 'persona_user_id' => studioPersonaWithProfile()->id]);
 
     discussionEditor($plan)->set('totalCount', 3)
-        ->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $plan->id, confirmed: true)
+        ->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $plan->id, confirmed: StudioPlanDiscussionEditor::confirmFor($plan->id))
         ->assertSet('confirmingGenerate', false)
         ->assertSet('awaiting', fn ($id) => $id !== null)
         ->assertDispatched(StudioPlanDiscussionEditor::ASKED_EVENT, planId: $plan->id);
@@ -227,6 +235,23 @@ it('has the discussion\'s editor ask for the thread Generate post asked for with
     $other = discussionReadyStudioPlan(['created_by_user_id' => $this->admin->id]);
     StudioDiscussionNode::factory()->create(['studio_plan_id' => $other->id, 'persona_user_id' => studioPersonaWithProfile()->id]);
     discussionEditor($other)->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $other->id)->assertSet('confirmingGenerate', true);
+
+    // Nor does the browser's word skip the question: only the one the page kept, and only once.
+    $kept = StudioPlanDiscussionEditor::confirmFor($other->id);
+    discussionEditor($other)->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $other->id, confirmed: true)->assertSet('confirmingGenerate', true);
+    discussionEditor($other)->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $other->id, confirmed: 'forged')->assertSet('confirmingGenerate', true);
+    discussionEditor($other)->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $other->id, confirmed: $kept)->assertSet('confirmingGenerate', true);
+
+    expect(StudioPlanDiscussionGeneration::query()->count())->toBe(1);
+});
+
+it('asks for no thread unasked from a save the browser says is the thread\'s', function () {
+    [$plan] = postWrittenPlan(['title' => 'Saved title']);
+
+    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
+        ->set('postTitle', 'Another title')
+        ->dispatch('save-studio-plan', then: 'thread')
+        ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, fn (string $event, array $params): bool => $params['planId'] === $plan->id && $params['confirmed'] === false);
 });
 
 it('writes no thread, and empties nothing, when no comments are planned', function () {
@@ -235,7 +260,7 @@ it('writes no thread, and empties nothing, when no comments are planned', functi
     StudioDiscussionNode::factory()->create(['studio_plan_id' => $plan->id, 'persona_user_id' => studioPersonaWithProfile()->id]);
 
     discussionEditor($plan)->set('totalCount', 0)
-        ->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $plan->id, confirmed: true)
+        ->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $plan->id, confirmed: StudioPlanDiscussionEditor::confirmFor($plan->id))
         ->assertDispatched('rg-admin-toast', message: 'No comments are planned on the Discussion step, so no thread was written.', tone: 'info');
 
     expect(StudioDiscussionNode::query()->where('studio_plan_id', $plan->id)->count())->toBe(1)
@@ -263,15 +288,15 @@ it('writes the whole post from a photo kept on the page: its options, the first 
         : $thread($request)]);
     runStudioImageAnalysisJob($analysis);
 
-    $card->call('check')->assertDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $analysis->attempt_id, replaces: false);
+    $card->call('check')->assertDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $analysis->attempt_id);
 
-    $page->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $analysis->attempt_id, replaces: false)
-        ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $plan->id, confirmed: true);
+    $page->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $analysis->attempt_id)
+        ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, threadAskedConfirmed($plan->id));
 
     expect($plan->fresh()->title)->toBe(StudioPlanTextGenerationFactory::titles()[0]);
 
     $discussion = discussionEditor($plan->fresh())
-        ->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $plan->id, confirmed: true)
+        ->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $plan->id, confirmed: StudioPlanDiscussionEditor::confirmationFor($plan->id))
         ->assertSet('awaiting', fn ($id) => $id !== null);
     $generation = StudioPlanDiscussionGeneration::query()->sole();
     runStudioDiscussionJob($generation);
@@ -298,4 +323,95 @@ it('forgets the media kept here once it is removed', function () {
 
     expect(StudioPlanImageAnalysis::query()->sole()->status)->toBe(StudioImageAnalysisStatus::Queued);
     $page->assertHasNoErrors();
+});
+
+it('saves the language chosen on the page before the post of media kept is written, the rest as typed', function () {
+    $plan = StudioPlan::factory()->create(['title' => 'Saved title']);
+
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
+        ->set('postTitle', 'Typed, not saved')
+        ->set('postLanguage', 'de')
+        ->upload('photo', [UploadedFile::fake()->image('harbour.jpg', 64, 64)])
+        ->assertHasNoErrors();
+
+    // The photo, then the language: two versions, and the post's request after both.
+    expect($plan->fresh())->language->toBe('de')->title->toBe('Saved title')->lock_version->toBe(3)
+        ->and($page->get('saved'))->toMatchArray(['language' => 'de', 'title' => 'Saved title'])
+        ->and($page->get('lockVersion'))->toBe(3)
+        ->and($page->get('stale'))->toBeFalse();
+    $page->assertSet('postTitle', 'Typed, not saved');
+    Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 1);
+});
+
+it('saves the language on a new publication\'s first photo too', function () {
+    $page = Livewire::test(CreateStudioPlan::class)
+        ->set('postLanguage', 'de')
+        ->upload('photo', [UploadedFile::fake()->image('harbour.jpg', 64, 64)])
+        ->assertHasNoErrors()
+        ->assertNoRedirect();
+
+    expect(StudioPlan::query()->sole()->language)->toBe('de')
+        ->and($page->get('saved')['language'])->toBe('de');
+});
+
+it('writes no thread for options written in another language than the post\'s now', function () {
+    [$plan, $attempt] = postWrittenPlan();
+
+    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
+        ->set('postLanguage', 'de')
+        ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $attempt)
+        ->assertSet('postTitle', '')
+        ->assertNotDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT)
+        ->assertDispatched('rg-admin-toast', message: 'The post was written in English, and its language is German now, so no thread was written: Generate post again to write it in German.', tone: 'info');
+
+    expect($plan->fresh()->lock_version)->toBe(1);
+});
+
+it('replaces a title an earlier Generate post put in with the new first option, never one typed or chosen otherwise', function () {
+    [$plan, $attempt] = postWrittenPlan();
+    $earlier = StudioPlanTextGenerationFactory::titles('Earlier: ');
+    StudioPlanTextGeneration::factory()->forPlan($plan)->completed($earlier)->create(['language' => 'en']);
+    $plan->forceFill(['title' => $earlier[0]])->save();
+
+    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
+        ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $attempt)
+        ->assertSet('postTitle', StudioPlanTextGenerationFactory::titles()[0])
+        ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, threadAskedConfirmed($plan->id));
+
+    // Another option of it, chosen: it stays.
+    $plan->forceFill(['title' => $earlier[2]])->save();
+
+    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
+        ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $attempt)
+        ->assertSet('postTitle', $earlier[2]);
+});
+
+it('writes no thread for a title chosen from options written in another language', function () {
+    [$plan, $attempt] = postWrittenPlan(['language' => 'de']);
+    $english = StudioPlanTextGenerationFactory::titles('In English: ');
+    StudioPlanTextGeneration::factory()->forPlan($plan)->completed($english)->create(['language' => 'en']);
+    $plan->forceFill(['title' => $english[3]])->save();
+
+    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
+        ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $attempt)
+        ->assertSet('postTitle', $english[3])
+        ->assertNotDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT)
+        ->assertDispatched('rg-admin-toast', message: 'The post is written. Its title is an option written in another language, so no thread was written: choose a title in German, then Write the thread again.', tone: 'info');
+});
+
+it('says nothing of the thread\'s language once it was kept as is for the post\'s', function () {
+    [$plan] = postWrittenPlan(['title' => 'Saved title', 'language' => 'de']);
+    StudioDiscussionNode::factory()->count(2)->create(['studio_plan_id' => $plan->id]);
+    $tree = StudioPlanDiscussionGeneration::factory()->completed()->create([
+        'studio_plan_id' => $plan->id,
+        'applied_at' => now(),
+        'parameters' => ['language' => 'en', 'source_text_fingerprint' => StudioDiscussionContext::textFingerprint('Saved title', null)],
+    ]);
+
+    expect(Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->html())->not->toMatch('/x-cloak[^>]*data-testid="studio-thread-stale"/');
+
+    $tree->forceFill(['parameters' => [...$tree->parameters, 'kept_language' => 'de']])->save();
+
+    expect(Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->viewData('thread'))->toMatchArray(['has' => true, 'writtenIn' => 'de'])
+        ->and(Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->html())->toMatch('/x-cloak[^>]*data-testid="studio-thread-stale"/');
 });

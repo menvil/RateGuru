@@ -23,7 +23,10 @@ use Illuminate\Support\Collection;
  * "Measuring the generation"): for each plan whose media is ready, the
  * post's request and then the thread for its first title — the same
  * providers, planners and checks Generate post uses — written and printed,
- * never kept: nothing is written to the database. Then the totals: how many
+ * never kept: nothing is written to the database. Each post is held against
+ * what the site already says and, in front of it, what the run wrote before
+ * — the title each post would keep and its thread's comments — as the site
+ * would hold them once kept. Then the totals: how many
  * titles and comments share a run of three words with another post's, the
  * commonest openings, ratings and flagged comments a thread, refusals and
  * failures, and latency, tokens and a rough cost of each step.
@@ -73,9 +76,17 @@ final class StudioGenerationMeasureCommand extends Command
 
         $samples = [];
 
+        // What the run wrote so far, newest first: held against the posts written after it, as the site would hold it once kept.
+        $writtenTitles = [];
+        $writtenComments = [];
+
         foreach ($plans as $plan) {
-            $samples[] = $sample = $dryRun->run($plan, $comments, $mood);
+            $samples[] = $sample = $dryRun->run($plan, $comments, $mood, $writtenTitles, $writtenComments);
             $this->printSample($sample);
+
+            // The title a post would keep — the first, its thread's — and every comment of its thread.
+            $writtenTitles = [...array_slice($sample->titles, 0, 1), ...$writtenTitles];
+            $writtenComments = [...array_reverse($sample->commentTexts()), ...$writtenComments];
         }
 
         $this->printTotals(new StudioGenerationMeasurement($samples), $samples);

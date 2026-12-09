@@ -26,7 +26,8 @@ final class StudioThreadBriefs
         private readonly StudioSiteMemoryQuery $memory,
     ) {}
 
-    public function for(StudioDiscussionPrompt $prompt, int $planId): StudioThreadBrief
+    /** @param  StudioSiteMemory|null  $memory  what the site already says, when the caller read it already; the site's own otherwise */
+    public function for(StudioDiscussionPrompt $prompt, int $planId, ?StudioSiteMemory $memory = null): StudioThreadBrief
     {
         $context = $prompt->context;
         $labels = $context->labels();
@@ -64,7 +65,7 @@ final class StudioThreadBriefs
             existing: $existing,
             slots: array_values(array_filter($prompt->slots, fn (StudioThreadSlot $slot): bool => ! $slot->emojiOnly)),
             realComments: $this->realComments($context->language),
-            memory: $this->memory->recall($planId),
+            memory: $memory ?? $this->memory->recall($planId),
             turnedDown: $replaced,
         );
     }

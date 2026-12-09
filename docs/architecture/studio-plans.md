@@ -1423,7 +1423,11 @@ ready, `--plans=12,14,15` or the latest `--latest=N` (1 to 100), it writes each 
 thread for the first title it wrote (`StudioThreadPlanner`, `StudioThreadBriefs`, `StudioThreadComposer`) — as many
 comments as `--comments` asks, the Discussion step's default otherwise, in the mood `--mood` pins or drawn for
 each thread. The plan's copy with that title and the analysis are held in memory only: nothing is written to the
-database — no analysis, option, generation, comment or field of the plan — and nothing is queued.
+database — no analysis, option, generation, comment or field of the plan — and nothing is queued. Each post is
+held against what the site already says with, in front of it, what the run wrote before — the title each post
+would keep, its first, and its thread's comments, newest first (`StudioSiteMemory::withNewer()`, handed to the
+briefs) — as the site would hold them once kept, so the posts of one run are measured against each other as
+posts written one after another are.
 
 It prints the models of both steps, then each post — its titles, descriptions and thread, every comment with its
 Persona, language and whether the checks flagged it — and the totals (`StudioGenerationMeasurement`): how many
@@ -2309,19 +2313,30 @@ votes. The pages hold no rule of their own:
   `RequestStudioImageAnalysisAction` for that media — replacing the attempt on screen, or waiting for one already
   on its way, so no paid request is made twice — and waits for it (`awaiting`, locked); once the request has
   written the options, the card says so to the plan's editor (`WRITTEN_EVENT`, with the attempt), which puts the
-  first title the request wrote in the draft's Final title when none is typed or chosen — as choosing it would —
+  first title the request wrote in the draft's Final title when none is typed or chosen — or in place of one an
+  earlier Generate post put there, the first option of an earlier batch still as it was — as choosing it would,
   and has the thread asked for: the draft saved first when it has changes (`save('thread')`, the way Generate tree
-  saves it), then the discussion's editor told to generate without asking again
-  (`StudioPlanDiscussionEditor::GENERATE_EVENT`, `confirmed`), as many comments in the mood its settings ask. The
-  thread replaces the discussion's comments only when Generate post asked first (“Write the post again?”); media
-  just kept on the page goes the same way once its own request — asked the moment it was kept, or by the media
-  queue for a video, once processed — has written (`keptMediaId`, the card's `afterMedia`), and replaces no
-  comment: with comments, the post stays written and a toast says to write the thread on the Discussion step.
-  Media found on the plan when the page opens goes on to nothing. All of it happens while the editor is open: the
+  saves it; on a new publication in place, the page staying where it is, nothing left for an editor that may never
+  open), then the discussion's editor told to generate without asking again
+  (`StudioPlanDiscussionEditor::GENERATE_EVENT`), as many comments in the mood its settings ask. Not asking again
+  is never the browser's to say: the page keeps its word for the plan on the server
+  (`StudioPlanDiscussionEditor::confirmFor()`, taken once), and without it the discussion's editor asks as Generate
+  tree does. The thread replaces the discussion's comments only when Generate post asked first (“Write the post
+  again?”) — the card keeps the attempt it was answered for on the server too
+  (`StudioPlanTextSuggestionsCard::REPLACES_SESSION`); media just kept on the page goes the same way once its own
+  request — asked the moment it was kept, or by the media queue for a video, once processed — has written
+  (`keptMediaId`, the card's `afterMedia`), and replaces no comment: with comments, the post stays written and a
+  toast says to write the thread on the Discussion step. Media found on the plan when the page opens goes on to
+  nothing. No thread is asked for options written in another language than the post's now, nor for a title that is
+  an option of a batch written in another: a thread is never written for a title in another language. A thread
+  the plan can no longer take in — written for the post as it was before a save, a new analysis or a change of a
+  Persona, refused when it was kept or when it was to be taken in — is said on the Post step to be out of date,
+  with Write the thread again, so a paid thread is never lost unseen. All of it happens while the editor is open: the
   card, drawn once with the page and hidden on the other steps, is read again every few seconds while the request
   or the thread is on its way, whichever step is on screen, and only then; a request failed or replaced by another
   media goes on to nothing. A language chosen and not saved yet is saved first (`save('post')`): the post is
-  written in the language it is saved with. Write again writes the options alone — the analysis with them, a paid
+  written in the language it is saved with; media kept on the page saves it alone — the rest of the plan as it is
+  saved, what is typed staying unsaved — before its post's request is asked for. Write again writes the options alone — the analysis with them, a paid
   request, no thread — and Try again does after a failure. The card shows the newest batch written for the media
   and the analysis the plan has now, alone; a new one takes its place, the earlier ones staying stored. No
   description comes first among the descriptions, in use while the draft has none, so a post's description may
@@ -2335,8 +2350,10 @@ votes. The pages hold no rule of their own:
   draft. Once a thread was taken in and the post's title, description or language changed since — as saved
   (`writtenForOtherTexts()`, `writtenInOtherLanguage()`), or as typed — the Final texts offer Write the thread
   again, which saves what is typed first and asks before it replaces comments; nothing is written again by
-  itself. What the Post step says of the thread — on its way, failed, written, taken in for other texts — is
-  read through `StudioPlanThreadQuery`, never from the generations by the step's components.
+  itself; a thread kept as is for the post's language since (`kept_language`) is not said to be written in
+  another. What the Post step says of the thread — on its way, ready to be taken in, out of date, failed,
+  written, taken in for other texts — is read through `StudioPlanThreadQuery`, never from the generations by the
+  step's components.
 - The Publication step's Action plan is a component of its own (`StudioPlanActionPlan`), drawing a preview of what
   approval writes (`StudioPlanSchedule`) for a Draft and the plan's own actions once approved; Review and confirm
   runs `ApproveStudioPlanAction` with the version the page showed, only with nothing unsaved on the page, and Stop

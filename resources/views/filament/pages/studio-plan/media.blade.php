@@ -277,7 +277,7 @@
                     <video src="{{ $shownPhoto['video']['src'] }}" @if ($shownPhoto['video']['poster'] !== null) poster="{{ $shownPhoto['video']['poster'] }}" @endif controls playsinline muted preload="metadata" class="rg-admin-studio__preview-image rg-admin-studio__preview-video" wire:key="studio-plan-video-{{ $analysisImageId }}" x-ref="kept" x-show="! previewing" x-init="previewing = false" data-testid="studio-plan-video"></video>
                 @elseif ($hasPhoto && $shownPhoto['status'] === 'processing')
                     {{-- On its way: drawn again until processing settles it. --}}
-                    <span class="rg-admin-studio__preview-processing" wire:key="studio-plan-video-processing-{{ $analysisImageId }}" wire:poll.5s="refreshPhoto" x-show="! previewing" data-testid="studio-plan-video-processing">
+                    <span class="rg-admin-studio__preview-processing" wire:key="studio-plan-video-processing-{{ $analysisImageId }}" wire:poll.5s.visible="refreshPhoto" x-show="! previewing" data-testid="studio-plan-video-processing">
                         @if ($shownPhoto['still'] !== null)
                             <img src="{{ $shownPhoto['still'] }}" alt="The linked video's still" class="rg-admin-studio__preview-image" referrerpolicy="no-referrer" x-on:error="$el.remove()" />
                         @endif

@@ -1129,17 +1129,25 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     cards side by side until they no longer fit. Generate post: The post — “Not written yet.”, “Writing the post from
     its media: the analysis, the titles and the descriptions.” (FBK-02 info), “10 titles and 3 descriptions in
     English, with the analysis above.”, or why not (FBK-02 warning) — and The thread — “Written once the post is, for
-    its first title unless you type or choose another, as the Discussion step’s settings ask.”, “Writing the thread.
-    It replaces the discussion once it is ready.”, “n comments on the Discussion step.”, or why not — then Generate
+    its first title unless you type or choose another, as the Discussion step’s settings ask.”, “Writing the thread
+    for the post as it is saved. It replaces the discussion once it is ready — unless the post, its photo’s analysis
+    or a persona changes first, which leaves it out of date.”, “The thread is written. It is taken in on the
+    Discussion step.”, “n comments on the Discussion step.”, why not, or — for a thread the plan can no longer take
+    in — “The last thread was written for the post as it was before a change — a save, a new analysis or a persona —
+    so it wasn’t taken in.” (FBK-02 warning) with Write the thread again — then Generate
     post, Generate post again once anything is written, “Two requests to OpenAI, each a paid request: the post from
     its media in English, the post’s language — the analysis, up to 10 titles and a few descriptions — then its
-    thread. What you typed stays as it is.” It writes the post's request, waits for it — one already on its way is
-    waited for, never sent twice — and then has the thread written for the title typed or chosen, or else for the
-    first option, put in Final title as choosing it would and saved with the draft; with comments in the discussion
+    thread. A title you typed or chose stays; one Generate post put in gives way to the new first option.” It writes
+    the post's request, waits for it — one already on its way is waited for, never sent twice — and then has the
+    thread written for the title typed or chosen, or else for the first option, put in Final title as choosing it
+    would — also in place of the first option an earlier Generate post put there — and saved with the draft, a new
+    publication's in place, the page staying where it is; no thread for options, or a title, written in another
+    language than the post's now (an info toast says so); with comments in the discussion
     it asks “Write the post again?” (OVL-01, warning) first: how many comments are replaced, two paid requests. Media
     just kept on the page goes the same way once its own request has written — a video's once it is processed —
     replacing no comment unasked: with comments, the post stays written and a toast says to write the thread on the
-    Discussion step. A language chosen and not saved yet is saved first. Disabled while anything is on its way, or
+    Discussion step. A language chosen and not saved yet is saved first — on its own when media is kept, the rest
+    typed staying unsaved. Disabled while anything is on its way, or
     while a video is processed (“The video is being processed. The post can be written once it is ready.”); read
     again every few seconds while the request or the thread is on its way, on whichever step the editor is, and
     only then. There is no tone and no author's voice. Then Titles and Descriptions, each card the newest batch for

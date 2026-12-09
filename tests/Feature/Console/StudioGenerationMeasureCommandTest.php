@@ -108,8 +108,9 @@ it('writes each plan\'s post and thread, prints them with the totals and the mod
         ->expectsOutputToContain('Thread for "'.StudioPlanTextGenerationFactory::titles()[0].'"')
         ->expectsOutputToContain('Lovely indeed')
         ->expectsOutputToContain('Totals')
-        // The same fake post for both: every title repeats the other post's; no comment of three words does.
-        ->expectsOutputToContain('20 of 20 (100%)')
+        // The same fake post for both: the second leaves out the first one's kept title, the run's memory,
+        // and every other title repeats the other post's; no comment of three words does.
+        ->expectsOutputToContain('18 of 19 (95%)')
         ->expectsOutputToContain('0 of 6 (0%)')
         ->expectsOutputToContain('Titles open with: ')
         ->expectsOutputToContain('Failures: none')
@@ -122,6 +123,23 @@ it('writes each plan\'s post and thread, prints them with the totals and the mod
     // Two requests a plan: the post with its photo, then the thread.
     Http::assertSentCount(4);
     Queue::assertNothingPushed();
+});
+
+it('holds each post against what the run wrote before it, as the site would once kept, still writing nothing', function () {
+    measuredOpenAi();
+    [$first, $second] = [studioPlanWithStoredPhoto(), studioPlanWithStoredPhoto()];
+
+    $this->artisan('studio:generation:measure', ['--plans' => "{$first->id},{$second->id}", '--comments' => 2])->assertSuccessful();
+
+    $data = collect(Http::recorded())->map(fn (array $pair): array => studioRequestData($pair[0]))->values();
+    [$firstPost, $firstThread, $secondPost, $secondThread] = $data->all();
+
+    // The first post is held against the site alone; the second against the first post's title and thread too.
+    expect($firstPost['recently_used_titles'])->not->toContain(StudioPlanTextGenerationFactory::titles()[0])
+        ->and($secondPost['recently_used_titles'][0])->toBe(StudioPlanTextGenerationFactory::titles()[0])
+        ->and($firstThread['recently_used_comments'])->toBe([])
+        ->and($secondThread['recently_used_comments'])->toEqualCanonicalizing(['Lovely indeed', 'Gorgeous indeed'])
+        ->and(DB::table('studio_plan_text_generations')->count())->toBe(0);
 });
 
 it('counts refusals and failures by step, and prices the calls where the model is priced', function () {

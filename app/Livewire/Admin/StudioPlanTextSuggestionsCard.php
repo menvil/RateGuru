@@ -39,8 +39,12 @@ use Livewire\Component;
  * paid request through RequestStudioImageAnalysisAction — and, once it has
  * written them, the thread: the card says so to the plan's editor
  * (WRITTEN_EVENT), which puts the first title in the draft when none is
- * typed or chosen and has the thread asked for. It asks first when the
- * thread would replace comments. Media just kept on the page goes the same
+ * typed or chosen — or in place of one an earlier Generate post put there —
+ * and has the thread asked for. It asks first when the thread would replace
+ * comments. A thread written for the post as it was before a save, a new
+ * analysis or a change of a Persona, which the plan can no longer take in,
+ * is said to be out of date, with Write the thread again
+ * (StudioPlanThreadQuery). Media just kept on the page goes the same
  * way once its own request — asked the moment it was kept, or by the media
  * queue for a video — has written, replacing no comment. A request already
  * on its way is waited for, never sent twice; one lost on its way is
@@ -86,9 +90,18 @@ final class StudioPlanTextSuggestionsCard extends Component
     /**
      * Said to the plan's editor once the post's request Generate post — or
      * media kept on the page — waited for has written the options: the
-     * attempt, and whether the thread may replace the discussion's comments.
+     * attempt. Whether its thread may replace the discussion's comments is
+     * never said with it: the card keeps that on the server
+     * (REPLACES_SESSION), where the editor reads it (replacingConfirmed()).
      */
     public const WRITTEN_EVENT = 'studio-post-written';
+
+    /**
+     * Where the card keeps, by plan, the attempt whose thread may replace the
+     * discussion's comments: the one Generate post sent once that was asked
+     * and answered here (confirmPost()). Taken once.
+     */
+    public const REPLACES_SESSION = 'rg-admin-studio-post-replaces';
 
     #[Locked]
     public int $planId = 0;
@@ -105,10 +118,6 @@ final class StudioPlanTextSuggestionsCard extends Component
      */
     #[Locked]
     public ?string $awaiting = null;
-
-    /** Whether the thread then may replace the discussion's comments: Generate post asked first. */
-    #[Locked]
-    public bool $replaces = false;
 
     /** Whether Generate post is asking before its thread replaces the discussion. */
     #[Locked]
@@ -245,7 +254,12 @@ final class StudioPlanTextSuggestionsCard extends Component
             return;
         }
 
-        // Attempts of the same media only ever move forward: a newer one is waited for in its place.
+        // Attempts of the same media only ever move forward: a newer one is waited for in its place,
+        // with what was answered for the one before.
+        if ($this->awaiting !== $analysis->attempt_id && $this->awaiting !== '' && session(self::REPLACES_SESSION.'.'.$this->planId) === $this->awaiting) {
+            session()->put(self::REPLACES_SESSION.'.'.$this->planId, $analysis->attempt_id);
+        }
+
         $this->awaiting = $analysis->attempt_id;
 
         if ($analysis->isUnderway(CarbonImmutable::now())) {
@@ -255,7 +269,7 @@ final class StudioPlanTextSuggestionsCard extends Component
         $this->awaiting = null;
 
         if ($analysis->status === StudioImageAnalysisStatus::Completed) {
-            $this->dispatch(self::WRITTEN_EVENT, planId: $this->planId, attemptId: $analysis->attempt_id, replaces: $this->replaces);
+            $this->dispatch(self::WRITTEN_EVENT, planId: $this->planId, attemptId: $analysis->attempt_id);
         }
     }
 
@@ -410,10 +424,25 @@ final class StudioPlanTextSuggestionsCard extends Component
     {
         $analysis = $this->request($plan);
 
-        if ($analysis !== null) {
-            $this->awaiting = $analysis->attempt_id;
-            $this->replaces = $replaces;
+        if ($analysis === null) {
+            return;
         }
+
+        $this->awaiting = $analysis->attempt_id;
+        $replaces
+            ? session()->put(self::REPLACES_SESSION.'.'.$this->planId, $analysis->attempt_id)
+            : session()->forget(self::REPLACES_SESSION.'.'.$this->planId);
+    }
+
+    /**
+     * Whether the thread of this attempt may replace the plan's comments:
+     * Generate post asked, and was answered, for it. Taken once.
+     */
+    public static function replacingConfirmed(int $planId, string $attemptId): bool
+    {
+        $confirmed = session()->pull(self::REPLACES_SESSION.'.'.$planId);
+
+        return is_string($confirmed) && hash_equals($confirmed, $attemptId);
     }
 
     /**

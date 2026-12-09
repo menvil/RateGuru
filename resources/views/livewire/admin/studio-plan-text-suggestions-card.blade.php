@@ -98,7 +98,19 @@
                 <div class="rg-admin-studio__context-part" data-post-part="thread">
                     <span class="rg-admin-overline">The thread</span>
                     @if ($threadBusy)
-                        <x-admin.ui.inline-notice tone="info" icon="clock" role="status">Writing the thread. It replaces the discussion once it is ready.</x-admin.ui.inline-notice>
+                        <x-admin.ui.inline-notice tone="info" icon="clock" role="status">Writing the thread for the post as it is saved. It replaces the discussion once it is ready — unless the post, its photo’s analysis or a persona changes first, which leaves it out of date.</x-admin.ui.inline-notice>
+                    @elseif ($thread['phase'] === 'ready')
+                        <x-admin.ui.inline-notice tone="info" icon="clock" role="status">The thread is written. It is taken in on the Discussion step.</x-admin.ui.inline-notice>
+                    @elseif ($thread['phase'] === 'stale')
+                        {{-- A paid thread the plan can no longer take in: said here, not only on the hidden Discussion step. --}}
+                        <x-admin.ui.inline-notice tone="warning" role="status" data-testid="studio-thread-out-of-date">
+                            The last thread was written for the post as it was before a change — a save, a new analysis or a persona — so it wasn’t taken in.
+                            @if ($draft)
+                                <x-slot:actions>
+                                    <x-admin.ui.button size="sm" icon="refresh-cw" x-on:click="$wire.$parent.writeThreadAgain()">Write the thread again</x-admin.ui.button>
+                                </x-slot:actions>
+                            @endif
+                        </x-admin.ui.inline-notice>
                     @elseif ($thread['phase'] === 'failed')
                         <x-admin.ui.inline-notice tone="warning" role="status">The thread wasn’t written: {{ $thread['error'] }}</x-admin.ui.inline-notice>
                     @elseif ($thread['comments'] > 0)
@@ -124,7 +136,7 @@
                                 data-testid="studio-generate-post"
                             >{{ $batch !== null || $thread['comments'] > 0 ? 'Generate post again' : 'Generate post' }}</x-admin.ui.button>
                         </div>
-                        <p id="rg-admin-studio-post-note" class="rg-admin-hint">Two requests to OpenAI, each a paid request: the post from its media in {{ $languageName }}, the post’s language — the analysis, up to {{ $titleCount }} titles and a few descriptions — then its thread. What you typed stays as it is.</p>
+                        <p id="rg-admin-studio-post-note" class="rg-admin-hint">Two requests to OpenAI, each a paid request: the post from its media in {{ $languageName }}, the post’s language — the analysis, up to {{ $titleCount }} titles and a few descriptions — then its thread. A title you typed or chose stays; one Generate post put in gives way to the new first option.</p>
                     </div>
                 @endif
             @endif
@@ -249,7 +261,7 @@
 
     @if ($confirmingPost)
         <x-admin.ui.confirm-dialog title="Write the post again?" tone="warning" icon="sparkles" id="rg-admin-studio-post-replace" x-on:dismiss="$wire.closeConfirmation()">
-            The post is written from its media again, then its thread, which replaces every comment: its text, persona and timing. The title and description you typed stay as they are.
+            The post is written from its media again, then its thread, which replaces every comment: its text, persona and timing. A title you typed or chose, and the description, stay as they are; a title Generate post put in gives way to the new first option.
             <x-slot:details>
                 <ul class="rg-admin-dialog-facts">
                     <li class="rg-admin-dialog-facts__item"><x-admin.ui.icon name="message-square" :size="16" />{{ $thread['comments'] }} current {{ $thread['comments'] === 1 ? 'comment is' : 'comments are' }} replaced</li>
