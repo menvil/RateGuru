@@ -3,6 +3,7 @@
 namespace App\Support\StudioAi;
 
 use App\Enums\StudioSampleKind;
+use App\Models\MediaAsset;
 use App\Models\StudioSample;
 use App\Queries\Studio\StudioSamplesQuery;
 use App\Queries\Studio\StudioSiteMemoryQuery;
@@ -14,7 +15,9 @@ use App\Queries\Studio\StudioSiteMemoryQuery;
  * again, every other comment of the plan's discussion is, and the text it
  * replaces is told as already used. Real comments of the library in the
  * post's language — of any language when it has too few — and what the site
- * already says, the plan itself left out.
+ * already says, the plan itself left out. For a video or GIF whose analysis
+ * says what moves, what the clip is: its kind, its length and whether it has
+ * sound.
  */
 final class StudioThreadBriefs
 {
@@ -66,7 +69,23 @@ final class StudioThreadBriefs
             realComments: $this->realComments($context->language),
             memory: $this->memory->recall($planId),
             turnedDown: $replaced,
+            // What the clip is, only beside an analysis that says what moves:
+            // one written from the poster alone, or before clips were shown
+            // as frames, is a photo's to the thread.
+            media: $context->image->motion() !== null ? self::clipOf($context->imageAssetId) : null,
         );
+    }
+
+    /**
+     * What the post's video or GIF is; none for a photo.
+     *
+     * @return array{kind: string, seconds: int|null, sound: bool}|null
+     */
+    private static function clipOf(int $assetId): ?array
+    {
+        $asset = MediaAsset::query()->find($assetId);
+
+        return $asset !== null ? StudioAnalysisMedia::clipOf($asset) : null;
     }
 
     /** @return list<string> */

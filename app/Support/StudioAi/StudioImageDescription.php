@@ -19,7 +19,9 @@ namespace App\Support\StudioAi;
  *    things about her a visitor notices first (about_her) and the things
  *    around her that stand out (in_scene). The thread's slots are built on
  *    those details. An analysis written before the post and its photo were
- *    one request has none, and is still a description.
+ *    one request has none, and is still a description. Of a video or GIF,
+ *    seen as frames in order, they also say what moves and how (motion);
+ *    those of a photo have no motion.
  *
  * Every field is always there: an empty string or list says nothing of the
  * kind is visible. A description is made only from an answer with exactly
@@ -52,13 +54,16 @@ final readonly class StudioImageDescription
 
     public const VIEWER_NOTE_LISTS = ['about_her', 'in_scene'];
 
+    /** What moves across a clip's frames, and how: in the viewer notes of a video or GIF only. */
+    public const VIEWER_NOTE_MOTION = 'motion';
+
     /**
      * @param  list<string>  $subjects
      * @param  list<string>  $actions
      * @param  list<string>  $notableDetails
      * @param  list<string>  $visibleText
      * @param  list<string>  $uncertainties
-     * @param  array{presentation: string, body: string, face: string, hair_and_style: string, pose_and_mood: string, about_her: list<string>, in_scene: list<string>}|null  $viewerNotes
+     * @param  array{presentation: string, body: string, face: string, hair_and_style: string, pose_and_mood: string, about_her: list<string>, in_scene: list<string>, motion?: string}|null  $viewerNotes
      */
     private function __construct(
         public string $summary,
@@ -135,12 +140,13 @@ final readonly class StudioImageDescription
 
     /**
      * The JSON schema the provider's answer must follow, in strict mode:
-     * exactly these fields, viewer_notes among them, every one required,
-     * nothing more. The lengths are kept to their limits by from().
+     * exactly these fields, viewer_notes among them — with motion when the
+     * request shows a clip's frames — every one required, nothing more. The
+     * lengths are kept to their limits by from().
      *
      * @return array<string, mixed>
      */
-    public static function schema(): array
+    public static function schema(bool $motion = false): array
     {
         $list = ['type' => 'array', 'items' => ['type' => 'string']];
         $notes = [];
@@ -151,6 +157,10 @@ final readonly class StudioImageDescription
 
         foreach (self::VIEWER_NOTE_LISTS as $field) {
             $notes[$field] = $list;
+        }
+
+        if ($motion) {
+            $notes[self::VIEWER_NOTE_MOTION] = ['type' => 'string'];
         }
 
         return [
@@ -215,9 +225,18 @@ final readonly class StudioImageDescription
     }
 
     /**
+     * What moves across the frames of a video or GIF, and how; none for a
+     * photo's, or an analysis without viewer notes.
+     */
+    public function motion(): ?string
+    {
+        return $this->viewerNotes[self::VIEWER_NOTE_MOTION] ?? null;
+    }
+
+    /**
      * The description in one value, to tell whether two are the same: a hash
      * of every field, in the fixed order of toArray() — an analysis without
-     * viewer notes keeps the hash it always had.
+     * viewer notes, or a photo's without motion, keeps the hash it always had.
      */
     public function hash(): string
     {
@@ -225,7 +244,7 @@ final readonly class StudioImageDescription
     }
 
     /**
-     * @return array{presentation: string, body: string, face: string, hair_and_style: string, pose_and_mood: string, about_her: list<string>, in_scene: list<string>}|null
+     * @return array{presentation: string, body: string, face: string, hair_and_style: string, pose_and_mood: string, about_her: list<string>, in_scene: list<string>, motion?: string}|null
      */
     private static function viewerNotes(mixed $value): ?array
     {
@@ -234,7 +253,7 @@ final readonly class StudioImageDescription
         }
 
         $keys = array_keys($value);
-        $expected = [...self::VIEWER_NOTE_TEXTS, ...self::VIEWER_NOTE_LISTS];
+        $expected = [...self::VIEWER_NOTE_TEXTS, ...self::VIEWER_NOTE_LISTS, ...(array_key_exists(self::VIEWER_NOTE_MOTION, $value) ? [self::VIEWER_NOTE_MOTION] : [])];
         sort($keys);
         sort($expected);
 
@@ -260,7 +279,15 @@ final readonly class StudioImageDescription
             }
         }
 
-        /** @var array{presentation: string, body: string, face: string, hair_and_style: string, pose_and_mood: string, about_her: list<string>, in_scene: list<string>} $notes */
+        if (array_key_exists(self::VIEWER_NOTE_MOTION, $value)) {
+            $notes[self::VIEWER_NOTE_MOTION] = self::text($value[self::VIEWER_NOTE_MOTION], self::TEXT_MAX_CHARS);
+
+            if ($notes[self::VIEWER_NOTE_MOTION] === null) {
+                return null;
+            }
+        }
+
+        /** @var array{presentation: string, body: string, face: string, hair_and_style: string, pose_and_mood: string, about_her: list<string>, in_scene: list<string>, motion?: string} $notes */
         return $notes;
     }
 

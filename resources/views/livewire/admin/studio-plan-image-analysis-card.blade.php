@@ -60,12 +60,12 @@
                         </x-slot:actions>
                     </x-admin.ui.inline-notice>
                 @elseif ($media === 'processing')
-                    {{-- A video's poster is analysed once processing has made it (AnalyseReadyStudioMediaAction). --}}
-                    <x-admin.ui.inline-notice tone="info" icon="clock" role="status">The video is being processed. Its poster is analysed as soon as it is ready.</x-admin.ui.inline-notice>
+                    {{-- A video is analysed from its frames once processing has made its master (AnalyseReadyStudioMediaAction). --}}
+                    <x-admin.ui.inline-notice tone="info" icon="clock" role="status">The {{ $clip }} is being processed. It is analysed as soon as it is ready.</x-admin.ui.inline-notice>
                 @elseif ($media === 'awaiting')
-                    <x-admin.ui.inline-notice tone="info" icon="clock" role="status">The video is ready. Its poster’s analysis starts in a moment.</x-admin.ui.inline-notice>
+                    <x-admin.ui.inline-notice tone="info" icon="clock" role="status">The {{ $clip }} is ready. Its analysis starts in a moment.</x-admin.ui.inline-notice>
                 @elseif ($media === 'failed')
-                    <x-admin.ui.inline-notice tone="warning" role="status">The video couldn’t be processed, so there is nothing to analyse. Replace it with another file or link.</x-admin.ui.inline-notice>
+                    <x-admin.ui.inline-notice tone="warning" role="status">The {{ $clip }} couldn’t be processed, so there is nothing to analyse. Replace it with another file or link.</x-admin.ui.inline-notice>
                 @else
                     @if ($phase === 'queued' || $phase === 'running')
                         <div class="rg-admin-studio__analysis-waiting" aria-hidden="true">

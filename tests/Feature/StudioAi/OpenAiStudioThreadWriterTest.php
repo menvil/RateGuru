@@ -98,6 +98,11 @@ it('sends one stateless request — never the photo — with the brief as data a
     });
 });
 
+it('says what it says of a clip with no number and no quoted word', function () {
+    expect(OpenAiStudioThreadWriter::CLIP_NOTE)->not->toMatch('/\\d/')
+        ->not->toMatch('/["“”«»\']/u');
+});
+
 it('sends the agreed instructions, the register only once verified adults are confirmed and nothing sexual until then', function (bool $adults) {
     ProjectSettings::factory()->create(['site_name' => 'Tits Guru', 'content_studio_profile' => '{site} is an adult photo-rating site.']);
     confirmStudioVerifiedAdults($adults);

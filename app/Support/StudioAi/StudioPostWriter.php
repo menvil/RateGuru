@@ -3,10 +3,11 @@
 namespace App\Support\StudioAi;
 
 /**
- * Writes a plan's post from its photo, in one request: the analysis of the
- * photo for the editors, with what a visitor notices, and the post's title
- * and description options, one on each slot the brief gives
- * (docs/architecture/studio-plans.md, "Post text suggestions").
+ * Writes a plan's post from its photo — or a video's frames — in one
+ * request: the analysis of the media for the editors, with what a visitor
+ * notices, and the post's title and description options, one on each slot
+ * the brief gives (docs/architecture/studio-plans.md, "Post text
+ * suggestions").
  */
 interface StudioPostWriter
 {

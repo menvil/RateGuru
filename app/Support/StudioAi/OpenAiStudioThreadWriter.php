@@ -16,7 +16,8 @@ use App\Enums\StudioDiscussionGenerationError;
  * only once an administrator has confirmed that everyone in the photos is a
  * verified adult; until then they say plainly that nothing about the person
  * shown is sexual, and the slots are neutral too (StudioThreadPlanner).
- * There is no list of words and no number of words in them:
+ * Under a video or GIF whose analysis says what moves, either way, they say
+ * what its media says (CLIP_NOTE). There is no list of words and no number of words in them:
  * a comment's length is its slot's. The model is never told of a Persona or
  * a time; who writes what, when, and how it is typed are the code's
  * (StudioThreadPlanner, StudioTypingHabits).
@@ -33,7 +34,7 @@ final class OpenAiStudioThreadWriter implements StudioThreadWriter
         - Most comments are reactions to the photo; some answer another comment. People do not know each other.
         - Most people are not witty; one or two in a thread are. Plain compliments repeat between people, and that is normal.
         - The poster shared the photo: comments talk about her — she, her — or to the poster, the way people comment on a shared photo.
-        {register}
+        {clip}{register}
         You get as data: the post (title, description, language), the photo analysis, the comments already under the post with their times, the slots to fill, real comments from this site's library, and comments recently used under other posts.
 
         Write exactly one comment for each slot. A slot says its language, intent, what it is about, form, tone and length — from one word to a short paragraph; a reply slot also says which comment it answers and how — agree and add, tease, push back, ask, or a word or two.
@@ -47,6 +48,9 @@ final class OpenAiStudioThreadWriter implements StudioThreadWriter
         {nothing_sexual}- Never sexualise a minor, or anyone the photo or the data suggests may be one.
         - Nothing about force or lack of consent.
         TEXT;
+
+    /** What a clip's media says, and how people comment under a clip: only beside an analysis that says what moves. */
+    public const CLIP_NOTE = '- The post is a clip: its media says whether it is a video or a GIF, how long it plays and whether it has sound, and the analysis says what moves; some comments under a clip speak of what moves or how it plays.';
 
     public function __construct(private readonly StudioResponsesApi $api) {}
 
@@ -119,12 +123,13 @@ final class OpenAiStudioThreadWriter implements StudioThreadWriter
         return new StudioThreadWriting($texts, $call);
     }
 
-    /** The instructions as this site's request carries them. */
-    public static function instructions(StudioProjectProfile $profile): string
+    /** The instructions as this site's request carries them — for a video's or a GIF's post, with what its media says. */
+    public static function instructions(StudioProjectProfile $profile, bool $clip = false): string
     {
         return strtr(self::INSTRUCTIONS, [
             '{site}' => $profile->site,
             '{project_profile}' => $profile->text,
+            '{clip}' => $clip ? self::CLIP_NOTE."\n" : '',
             '{register}' => $profile->adultsConfirmed ? '- '.StudioProjectProfile::REGISTER."\n" : '',
             '{nothing_sexual}' => $profile->adultsConfirmed ? '' : '- '.StudioProjectProfile::NOTHING_SEXUAL."\n",
         ]);
@@ -168,7 +173,7 @@ final class OpenAiStudioThreadWriter implements StudioThreadWriter
         return [
             'model' => $model,
             'store' => false,
-            'instructions' => self::instructions($brief->profile),
+            'instructions' => self::instructions($brief->profile, $brief->media !== null),
             'max_output_tokens' => $maxOutputTokens,
             'input' => [
                 [

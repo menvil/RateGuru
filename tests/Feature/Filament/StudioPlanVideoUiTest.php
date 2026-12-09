@@ -21,8 +21,8 @@ use Livewire\Livewire;
 /*
  * Content Studio takes a video or an animated GIF the way the site's own
  * upload form does — uploaded or by link, through the same media queue — and
- * shows it on its way, ready to play, or failed. Its poster is analysed once
- * it is processed, never at once.
+ * shows it on its way, ready to play, or failed. It is analysed once it is
+ * processed, never at once.
  */
 
 beforeEach(function () {
@@ -118,15 +118,19 @@ it('plays a processed video with its poster, and says so of one that failed', fu
         ->assertDontSeeHtml('wire:poll.5s="refreshPhoto"');
 });
 
-it('has the analysis card wait for a video still being processed, offering nothing to send', function () {
+it('has the analysis card wait for a video or GIF still being processed, or say it failed, offering nothing to send — calling a GIF a GIF', function (MediaType $type, MediaStatus $status, string $notice) {
     configureStudioImageAnalysis();
-    $video = MediaAsset::factory()->postImage()->create(['media_type' => MediaType::Video, 'status' => MediaStatus::Processing]);
+    $video = MediaAsset::factory()->postImage()->create(['media_type' => $type, 'status' => $status]);
     $plan = StudioPlan::factory()->create(['image_asset_id' => $video->id]);
 
     Livewire::test(StudioPlanImageAnalysisCard::class, ['planId' => $plan->id, 'imageAssetId' => $video->id])
-        ->assertSee('The video is being processed. Its poster is analysed as soon as it is ready.')
+        ->assertSee($notice)
         ->assertDontSee('Re-run analysis');
-});
+})->with([
+    'a video processing' => [MediaType::Video, MediaStatus::Processing, 'The video is being processed. It is analysed as soon as it is ready.'],
+    'a GIF processing' => [MediaType::Animation, MediaStatus::Processing, 'The GIF is being processed. It is analysed as soon as it is ready.'],
+    'a GIF that failed' => [MediaType::Animation, MediaStatus::Failed, 'The GIF couldn’t be processed, so there is nothing to analyse.'],
+]);
 
 it('says by the drop zone when the video cannot be checked just now, never leaving the editor waiting', function () {
     Exceptions::fake();
@@ -153,12 +157,15 @@ it('lets the temporary upload of a video go once it is stored', function () {
     expect(array_filter(Storage::disk('tmp-for-tests')->allFiles('livewire-tmp'), fn (string $file): bool => ! str_ends_with($file, '.json')))->toBe([]);
 });
 
-it('keeps the analysis card looking while a video just made ready has its analysis asked for', function () {
+it('keeps the analysis card looking while a video or GIF just made ready has its analysis asked for', function (MediaType $type, string $notice) {
     configureStudioImageAnalysis();
-    $video = MediaAsset::factory()->postImage()->create(['media_type' => MediaType::Video, 'status' => MediaStatus::Ready]);
+    $video = MediaAsset::factory()->postImage()->create(['media_type' => $type, 'status' => MediaStatus::Ready]);
     $plan = StudioPlan::factory()->create(['image_asset_id' => $video->id]);
 
     Livewire::test(StudioPlanImageAnalysisCard::class, ['planId' => $plan->id, 'imageAssetId' => $video->id])
-        ->assertSee('The video is ready. Its poster’s analysis starts in a moment.')
+        ->assertSee($notice)
         ->assertSeeHtml('wire:poll');
-});
+})->with([
+    'a video' => [MediaType::Video, 'The video is ready. Its analysis starts in a moment.'],
+    'a GIF' => [MediaType::Animation, 'The GIF is ready. Its analysis starts in a moment.'],
+]);
