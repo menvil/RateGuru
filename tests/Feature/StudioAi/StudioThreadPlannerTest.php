@@ -13,6 +13,7 @@ use App\Queries\Studio\StudioSamplesQuery;
 use App\Support\Studio\StudioBoostThread;
 use App\Support\StudioAi\StudioBuiltInProfiles;
 use App\Support\StudioAi\StudioImageDescription;
+use App\Support\StudioAi\StudioPersonaPicker;
 use App\Support\StudioAi\StudioRandom;
 use App\Support\StudioAi\StudioThreadPlanner;
 use App\Support\StudioAi\StudioThreadSlot;
@@ -396,6 +397,27 @@ it('makes a reply drawn before there is a comment to answer a comment on the pos
     expect($first->isReply())->toBeFalse()
         ->and($first->intents)->toBe(['compliment'])
         ->and($first->abouts)->toBe(['smile']);
+});
+
+it('gives a boost\'s reply in another language to its writers, then to the post language\'s before anyone else', function () {
+    // The twelve Personas write the post's language; one writes the answered comment's, one only a third.
+    $post = $this->personas[0]->personaProfile->languageCodes()[0];
+    [$answered, $third] = array_values(array_diff(supportedLocales(), [$post]));
+    $answeredWriter = studioPersonaWithProfile(['languages' => [$answered]]);
+    $stranger = studioPersonaWithProfile(['languages' => [$third]]);
+    $postWriters = collect($this->personas)->pluck('id')->all();
+    $picked = fn (int $seed, array $taken): ?int => (new StudioPersonaPicker(app(PersonasQuery::class), StudioRandom::seeded($seed)))->pick($answered, $taken, $post)?->userId;
+
+    foreach (range(1, 8) as $seed) {
+        expect($picked($seed, []))->toBe($answeredWriter->id)
+            // Nobody free who writes the answered comment's language: a writer of the post's, never the stranger.
+            ->and($postWriters)->toContain($picked($seed, [$answeredWriter->id]));
+    }
+
+    // Every writer of either taken: anyone left.
+    expect($picked(1, [$answeredWriter->id, ...$postWriters]))->toBe($stranger->id)
+        // A comment in the post's language has no other language to fall back on first.
+        ->and((new StudioPersonaPicker(app(PersonasQuery::class), StudioRandom::seeded(1)))->pick($post, $postWriters, $post)?->userId)->toBeIn([$answeredWriter->id, $stranger->id]);
 });
 
 it('gives the post language\'s writers its comments first, and once none is left has the others write in the post\'s language all the same', function () {

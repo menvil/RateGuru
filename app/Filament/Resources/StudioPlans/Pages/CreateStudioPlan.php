@@ -67,7 +67,8 @@ final class CreateStudioPlan extends Page
     public function mount(): void
     {
         // The post starts in the project's default language: its author is drawn from those who write it.
-        $this->startAuthorId = app(PersonasQuery::class)->activeIdsWritingFirst(StudioLanguage::default())[0] ?? null;
+        $personas = app(PersonasQuery::class);
+        $this->startAuthorId = $personas->randomActiveId(StudioLanguage::default()) ?? $personas->randomActiveId(null);
         $start = new StudioPlanData(authorUserId: $this->startAuthorId);
         $this->timeZone = AdminTimeZone::current();
 

@@ -249,6 +249,18 @@ it('dates each vote from its comment, for every comment or for the one changed i
         ->toBe([[$this->c1, 2100], [$this->c2, 4500], [$this->c2, 6300], [$this->c2, 8100]]);
 });
 
+it('lists the personas who write the post\'s language first to choose as comment voters, anyone else still to be chosen', function () {
+    $language = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default'));
+    $this->plan->forceFill(['language' => $language])->save();
+    $writer = studioPersonaWithProfile(['languages' => [$language]], ['created_at' => now()->subDays(3)]);
+
+    $editor = discussionVotesEditor($this->plan)->set('voterMode', 'manual');
+
+    expect(array_column($editor->viewData('listed'), 'id')[0])->toBe($writer->id);
+
+    $editor->call('toggleVoter', $this->eli->id)->assertSet('voterIds', fn (array $ids): bool => in_array($this->eli->id, $ids, true));
+});
+
 it('keeps the Personas voting when opened again — the draw as this session left it, or one around them — so a vote more is never short of them', function () {
     setCommentVotes(discussionVotesEditor($this->plan), $this->c1, $this->c2);
     $saved = savedCommentVotes($this->plan);

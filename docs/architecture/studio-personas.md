@@ -298,11 +298,17 @@ cohort is exhausted (`PersonasQuery::activeIdsWriting()`,
   chosen; Pick at random draws from the writers of the post's language.
   Either takes any other active Persona only when none writes it. When the
   post's language is changed and its author — saved or not yet — does not
-  write the new one, a Persona who does takes its place, and the page says
-  who ("Author changed to @…, who writes Russian"); when nobody writes it,
-  the author stays. The author picker lists the writers of the post's
+  write the new one, the plan's saved author comes back if it writes it (so
+  going back to a language restores the author); otherwise a Persona who
+  writes it is drawn, one with no vote saved on the post first, and the page
+  says who ("Author changed to @…, who writes Russian"); when nobody writes
+  it, the author stays. The author picker lists the writers of the post's
   language first, each with the languages it writes; anyone may still be
   chosen by hand.
+- **Choices by hand.** A comment's dialog, the Persona a new comment starts
+  with before there is a tree, and the voters listed to choose by hand list
+  the writers of the post's language first, newest first, then the others;
+  anyone listed may be chosen.
 - **The voters.** The post's voters and its comments' voters are drawn from
   the cohort of the plan's language as it is saved first, then from the
   others, each part in the order the draw's seed fixes, so the same settings
@@ -326,8 +332,9 @@ The thread's code, never the model, decides who writes what
   one, is in the post's language — never in another its Persona happens to
   write. Only a reply to a comment already under a published post (a boost)
   answers in that comment's language, when the site knows it, given to a
-  Persona who writes that one first. A comment written again follows the
-  same rule, whatever language its slot was decided in.
+  Persona who writes that one first, then to one who writes the post's, and
+  only then to anyone. A comment written again follows the same rule,
+  whatever language its slot was decided in.
 - **How it is typed.** The model writes clean words only; the code types them
   as the Persona types (`StudioTypingHabits`): a typo in a fifth of the
   comments of a Persona with some and nearly half of one with many — one

@@ -1882,10 +1882,12 @@ final class StudioPlanDiscussionVotesEditor extends Component
         return array_map(fn (int $seconds, string $label): array => ['seconds' => $seconds, 'label' => $label, 'on' => $values === [$seconds]], array_keys($offered), $offered);
     }
 
-    /** @return Collection<int, User> the active Personas listed to choose, matching the search */
+    /** @return Collection<int, User> the active Personas listed to choose, matching the search, those that write the post's language first */
     private function personaList(): Collection
     {
-        return app(PersonasQuery::class)->activeChoices(mb_substr(trim($this->voterSearch), 0, 100), self::PERSONA_LIST)->load('personaProfile');
+        $language = $this->planId !== 0 ? StudioPlan::query()->whereKey($this->planId)->value('language') : null;
+
+        return app(PersonasQuery::class)->activeChoices(mb_substr(trim($this->voterSearch), 0, 100), self::PERSONA_LIST, is_string($language) ? $language : null);
     }
 
     /** A count as a field holds it: a whole number, none at least, never more than a plan may prepare. */
