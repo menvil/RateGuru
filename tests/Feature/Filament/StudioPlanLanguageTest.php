@@ -47,6 +47,11 @@ it('offers the languages the site offers, its default first, and keeps a plan\'s
 
     expect(array_column($languages, 'value'))->toBe([$locales->default(), $first, $second, $withheld])
         ->and(end($languages))->toMatchArray(['label' => $locales->label($withheld), 'meta' => 'not offered to visitors']);
+
+    // Another chosen and not saved: the plan's own stays to be chosen back.
+    $languages = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->set('postLanguage', $first)->viewData('languages');
+
+    expect(array_column($languages, 'value'))->toContain($withheld);
 });
 
 it('counts a language chosen and not saved as a change, and saves it with the draft', function () {

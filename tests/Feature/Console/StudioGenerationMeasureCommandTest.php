@@ -3,6 +3,7 @@
 use App\Enums\MediaStatus;
 use App\Models\MediaAsset;
 use App\Models\StudioPlan;
+use App\Support\StudioAi\StudioDiscussionGenerationCall;
 use App\Support\StudioAi\StudioGenerationMeasurement;
 use App\Support\StudioAi\StudioGenerationSample;
 use App\Support\StudioAi\StudioImageAnalysisCall;
@@ -197,15 +198,15 @@ it('writes for a plan named twice once, however its id is written', function () 
 
 it('takes the newest plans by when they were made', function () {
     measuredOpenAi();
+    // Made later, yet given the lower id — an id is no date.
+    $newer = studioPlanWithStoredPhoto(['created_at' => now()]);
     $older = studioPlanWithStoredPhoto(['created_at' => now()->subDay()]);
-    $newer = studioPlanWithStoredPhoto(['created_at' => now()->subDays(3)]);
-    $newer->forceFill(['created_at' => now()])->save();
 
     $this->artisan('studio:generation:measure', ['--latest' => 1, '--comments' => 1])
         ->expectsOutputToContain("Plans: #{$newer->id} ·")
         ->assertSuccessful();
 
-    expect($older->id)->toBeLessThan($newer->id);
+    expect($newer->id)->toBeLessThan($older->id);
 });
 
 it('prices no call at a rate below zero, and says when a call reported no tokens', function () {
@@ -224,4 +225,17 @@ it('prices no call at a rate below zero, and says when a call reported no tokens
     ]);
 
     expect($measurement->step('post'))->toMatchArray(['calls' => 2, 'input_tokens' => 100, 'output_tokens' => 50, 'unreported' => 1, 'cost' => null]);
+
+    // A thread asked again is two requests; the second one's missing usage is not hidden by the first one's.
+    $first = new StudioDiscussionGenerationCall('gpt-4.1-mini', 4000, inputTokens: 100, outputTokens: 50);
+    $again = $first->and(new StudioDiscussionGenerationCall('gpt-4.1-mini', 2000));
+    $thread = new StudioGenerationMeasurement([new StudioGenerationSample(1, 'en', threadCall: $again), new StudioGenerationSample(2, 'en', threadCall: $first)]);
+
+    expect($thread->step('thread'))->toMatchArray(['calls' => 3, 'latency_ms' => 10000, 'average_ms' => 3333, 'input_tokens' => 200, 'unreported' => 1, 'cost' => null])
+        ->and($again->requests)->toBe(2)
+        ->and($again->requestsWithoutUsage())->toBe(1);
+
+    $priced = new StudioGenerationMeasurement([new StudioGenerationSample(1, 'en', threadCall: $first->and($first))]);
+    expect($priced->step('thread'))->toMatchArray(['calls' => 2, 'unreported' => 0])
+        ->and($priced->step('thread')['cost'])->not->toBeNull();
 });

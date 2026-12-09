@@ -257,6 +257,10 @@ trait EditsStudioPlan
     #[Locked]
     public bool $confirmingThread = false;
 
+    /** The discussion as Write the thread again's question showed it: what the answer is about. */
+    #[Locked]
+    public ?string $threadAskedAbout = null;
+
     /** The search over the Personas offered as the author. Not part of the draft. */
     public string $authorSearch = '';
 
@@ -639,7 +643,7 @@ trait EditsStudioPlan
             return;
         }
 
-        $replaces = StudioPlanTextSuggestionsCard::replacingConfirmed((int) $plan->id, $attemptId);
+        $replaces = StudioPlanTextSuggestionsCard::replacingConfirmed((int) $plan->id, $attemptId, StudioPlanDiscussionEditor::discussionFingerprint((int) $plan->id));
 
         if (! $replaces && $plan->discussionNodes()->exists()) {
             $this->toast('The post is written. Its discussion has comments, so no thread was written: write it again on the Discussion step.', 'info');
@@ -707,6 +711,7 @@ trait EditsStudioPlan
 
         if ($plan->discussionNodes()->exists()) {
             $this->confirmingThread = true;
+            $this->threadAskedAbout = StudioPlanDiscussionEditor::discussionFingerprint((int) $plan->id);
 
             return;
         }
@@ -714,7 +719,11 @@ trait EditsStudioPlan
         $this->askForThread();
     }
 
-    /** The answer to the question Write the thread again asked, and only that. */
+    /**
+     * The answer to the question Write the thread again asked, and only that
+     * — for the comments it showed: a comment saved meanwhile asks again,
+     * with the discussion as it is now.
+     */
     public function confirmThread(): void
     {
         if (! $this->confirmingThread) {
@@ -722,12 +731,23 @@ trait EditsStudioPlan
         }
 
         $this->confirmingThread = false;
+        $askedAbout = $this->threadAskedAbout;
+        $this->threadAskedAbout = null;
+
+        if ($askedAbout === null || ! hash_equals($askedAbout, StudioPlanDiscussionEditor::discussionFingerprint($this->planId))) {
+            $this->toast('The discussion changed meanwhile, so nothing was asked for: look at it again before its comments are replaced.', 'info');
+            $this->writeThreadAgain();
+
+            return;
+        }
+
         $this->askForThread();
     }
 
     public function closeThreadConfirmation(): void
     {
         $this->confirmingThread = false;
+        $this->threadAskedAbout = null;
     }
 
     /**
@@ -998,8 +1018,10 @@ trait EditsStudioPlan
         }
 
         // The action keeps the copy it was handed in step with the row it
-        // wrote: only the photo and the version moved.
-        $this->movedVersion($plan->lock_version);
+        // wrote: only the photo and the version moved. Said once the language
+        // chosen for it is saved too, as one move.
+        $from = $this->lockVersion;
+        $this->movedVersion($plan->lock_version, said: false);
 
         // A file replaced whatever a link brought, so that link may bring it back.
         if ($source === ImageInputSource::Upload) {
@@ -1013,6 +1035,7 @@ trait EditsStudioPlan
         $this->dispatch('rg-studio-photo-kept', saved: true);
         // Its post is written in the language chosen on the page, saved or not.
         $this->keepChosenLanguage($plan);
+        $this->saidMovedFrom($from);
         $this->analysePhoto($plan);
 
         return true;
@@ -1054,7 +1077,8 @@ trait EditsStudioPlan
             return;
         }
 
-        $this->movedVersion($plan->lock_version);
+        // Said with the media's write it follows, as one move (saidMovedFrom()).
+        $this->movedVersion($plan->lock_version, said: false);
         $this->languageSaved($plan);
     }
 
@@ -1191,7 +1215,8 @@ trait EditsStudioPlan
     /** What keeping a video leaves the editor with, as keeping a photo does — less its analysis, which waits for the poster. */
     private function keptMedia(StudioPlan $plan, ?string $previous, bool $fromUpload): void
     {
-        $this->movedVersion($plan->lock_version);
+        $from = $this->lockVersion;
+        $this->movedVersion($plan->lock_version, said: false);
 
         if ($fromUpload) {
             $this->importedFrom = '';
@@ -1204,6 +1229,7 @@ trait EditsStudioPlan
         $this->dispatch('rg-studio-photo-kept', saved: true);
         // Its poster's post is written once processed, in the language the plan is saved with by then.
         $this->keepChosenLanguage($plan);
+        $this->saidMovedFrom($from);
     }
 
     /** Whether an upload is a video or an animated GIF, by what its contents say it is — the upload form's own rule. */
@@ -1336,13 +1362,27 @@ trait EditsStudioPlan
      * other editors on the page, so none takes another's write for somebody
      * else's.
      */
-    protected function movedVersion(int $current): void
+    protected function movedVersion(int $current, bool $said = true): void
     {
         $previous = $this->lockVersion;
         $this->lockVersion = $current;
 
-        if ($this->planId !== 0 && $current !== $previous) {
+        if ($said && $this->planId !== 0 && $current !== $previous) {
             $this->dispatch(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $this->planId, previous: $previous, current: $current, source: 'editor');
+        }
+    }
+
+    /**
+     * Says the writes this editor made one after the other in one request —
+     * media kept, then the language chosen for it — as one move from the
+     * version before the first (StudioPlanDiscussionEditor::isOneMove()): the
+     * other editors take it as they take one write, and never see a version
+     * the plan has already left.
+     */
+    private function saidMovedFrom(int $previous): void
+    {
+        if ($this->planId !== 0 && $this->lockVersion !== $previous) {
+            $this->dispatch(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $this->planId, previous: $previous, current: $this->lockVersion, source: 'editor', writes: $this->lockVersion - $previous);
         }
     }
 
@@ -1681,9 +1721,9 @@ trait EditsStudioPlan
 
     /**
      * The languages a post is offered in: those the site offers its
-     * visitors, the project's default first — and the plan's own when the
-     * site no longer offers it, kept and marked, so nothing is swapped for it
-     * unseen.
+     * visitors, the project's default first — and the plan's own, as saved
+     * and as chosen now, when the site no longer offers it, kept and marked,
+     * so nothing is swapped for it unseen and it can be chosen back.
      *
      * @return list<array{value: string, label: string, leading: string, meta?: string}>
      */
@@ -1693,10 +1733,12 @@ trait EditsStudioPlan
         $offered = $locales->enabled();
         $default = $locales->default();
         $codes = array_values(array_unique([$default, ...array_keys($offered)]));
-        $chosen = $this->postLanguage !== '' ? $this->postLanguage : $default;
 
-        if (! in_array($chosen, $codes, true) && $locales->isSupported($chosen)) {
-            $codes[] = $chosen;
+        // The plan's own as saved, and the one chosen now: either can be chosen again, whatever the site offers.
+        foreach ([$this->saved['language'] ?? '', $this->postLanguage] as $own) {
+            if ($own !== '' && ! in_array($own, $codes, true) && $locales->isSupported($own)) {
+                $codes[] = $own;
+            }
         }
 
         return array_map(fn (string $code): array => [

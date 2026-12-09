@@ -44,7 +44,7 @@ it('stores an uploaded video on the draft the moment it is chosen and hands it t
         ->assertDispatched('rg-studio-photo-kept', saved: true)
         ->assertViewHas('shownPhoto', fn (array $shown): bool => $shown['kind'] === 'video' && $shown['status'] === 'processing' && $shown['url'] === null)
         ->assertSeeHtml('data-testid="studio-plan-video-processing"')
-        ->assertSeeHtml('wire:poll.5s.visible="refreshPhoto"');
+        ->assertSeeHtml('wire:poll.5s.visible="refreshPhoto" data-testid="studio-plan-video-poll"');
 
     expect($plan->fresh()->imageAsset)->media_type->toBe(MediaType::Video)->status->toBe(MediaStatus::Processing);
     Queue::assertPushed(ProcessVideoAssetJob::class, 1);

@@ -248,7 +248,7 @@ final class StudioGenerationMeasureCommand extends Command
         $failures = $measurement->failures();
         $this->line('Failures: '.($failures === [] ? 'none' : implode(', ', array_map(fn (string $failure, int $count): string => "{$failure} ×{$count}", array_keys($failures), $failures))));
 
-        $this->table(['Step', 'Calls', 'Latency', 'Average', 'Input tokens', 'Output tokens', 'Rough cost'], array_map(function (string $step) use ($measurement): array {
+        $this->table(['Step', 'Requests', 'Latency', 'Average a request', 'Input tokens', 'Output tokens', 'Rough cost'], array_map(function (string $step) use ($measurement): array {
             $figures = $measurement->step($step);
 
             return [

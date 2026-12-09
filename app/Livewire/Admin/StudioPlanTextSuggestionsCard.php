@@ -98,8 +98,10 @@ final class StudioPlanTextSuggestionsCard extends Component
 
     /**
      * Where the card keeps, by plan, the attempt whose thread may replace the
-     * discussion's comments: the one Generate post sent once that was asked
-     * and answered here (confirmPost()). Taken once.
+     * discussion's comments, and the discussion that was: the attempt
+     * Generate post sent once that was asked and answered here
+     * (confirmPost()), for the comments the question showed. Taken once, by
+     * that attempt alone; a comment saved since makes it no word at all.
      */
     public const REPLACES_SESSION = 'rg-admin-studio-post-replaces';
 
@@ -122,6 +124,10 @@ final class StudioPlanTextSuggestionsCard extends Component
     /** Whether Generate post is asking before its thread replaces the discussion. */
     #[Locked]
     public bool $confirmingPost = false;
+
+    /** The discussion as the question showed it (StudioPlanDiscussionEditor::discussionFingerprint()): what the answer is about. */
+    #[Locked]
+    public ?string $askedAbout = null;
 
     public function boot(): void
     {
@@ -155,6 +161,13 @@ final class StudioPlanTextSuggestionsCard extends Component
     public function generatePost(): void
     {
         $this->confirmingPost = false;
+
+        if (! $this->configured()) {
+            $this->toast('Thread generation is not configured, so Generate post is off. Write again writes the titles and descriptions alone.');
+
+            return;
+        }
+
         $plan = $this->writablePlan();
 
         if ($plan === null) {
@@ -164,6 +177,7 @@ final class StudioPlanTextSuggestionsCard extends Component
         // A plan past its Draft is said to be by the request, never asked about first.
         if ($plan->isDraft() && $plan->discussionNodes()->exists()) {
             $this->confirmingPost = true;
+            $this->askedAbout = StudioPlanDiscussionEditor::discussionFingerprint((int) $plan->id);
 
             return;
         }
@@ -184,11 +198,14 @@ final class StudioPlanTextSuggestionsCard extends Component
         if ($plan !== null) {
             $this->writePost($plan, replaces: true);
         }
+
+        $this->askedAbout = null;
     }
 
     public function closeConfirmation(): void
     {
         $this->confirmingPost = false;
+        $this->askedAbout = null;
     }
 
     /** The editor saved the draft for Generate post: it goes on now. */
@@ -255,12 +272,9 @@ final class StudioPlanTextSuggestionsCard extends Component
             return;
         }
 
-        // Attempts of the same media only ever move forward: a newer one is waited for in its place,
-        // with what was answered for the one before.
-        if ($this->awaiting !== $analysis->attempt_id && $this->awaiting !== '' && session(self::REPLACES_SESSION.'.'.$this->planId) === $this->awaiting) {
-            session()->put(self::REPLACES_SESSION.'.'.$this->planId, $analysis->attempt_id);
-        }
-
+        // Attempts of the same media only ever move forward: a newer one is waited for in its place —
+        // what was answered for the one before stays that one's: a newer one, maybe the options alone,
+        // replaces no comment on that word.
         $this->awaiting = $analysis->attempt_id;
 
         if ($analysis->isUnderway(CarbonImmutable::now())) {
@@ -324,6 +338,8 @@ final class StudioPlanTextSuggestionsCard extends Component
         $now = CarbonImmutable::now();
         $analysis = $plan?->imageAnalysis !== null && $plan->imageAnalysis->isFor($plan->image_asset_id) ? $plan->imageAnalysis : null;
         $context = $plan !== null ? StudioPostTextContext::of($plan->image_asset_id, $analysis) : null;
+        // The options need the post's request alone; Generate post, the thread's too.
+        $postConfigured = app(StudioPostWriter::class)->isConfigured();
         $configured = $this->configured();
 
         $state = match (true) {
@@ -350,6 +366,9 @@ final class StudioPlanTextSuggestionsCard extends Component
             'phase' => $phase,
             'error' => $phase === 'failed' ? ($analysis->error_code ?? StudioImageAnalysisError::UnexpectedFailure)->message() : null,
             'configured' => $configured,
+            'postConfigured' => $postConfigured,
+            // Waiting to ask for the thread: Generate post is on its way. A request on its way alone may still be joined.
+            'chaining' => $this->awaiting !== null,
             // As many placeholders as the request writes options.
             'titleCount' => StudioPostBriefs::titleOptions(),
             'descriptionCount' => StudioPostBriefs::descriptionOptions(),
@@ -430,20 +449,31 @@ final class StudioPlanTextSuggestionsCard extends Component
         }
 
         $this->awaiting = $analysis->attempt_id;
-        $replaces
-            ? session()->put(self::REPLACES_SESSION.'.'.$this->planId, $analysis->attempt_id)
-            : session()->forget(self::REPLACES_SESSION.'.'.$this->planId);
+
+        // The answer is for this attempt, and for the comments the question showed.
+        if ($replaces && $this->askedAbout !== null) {
+            session()->put(self::REPLACES_SESSION.'.'.$this->planId, ['attempt' => $analysis->attempt_id, 'discussion' => $this->askedAbout]);
+        }
     }
 
     /**
-     * Whether the thread of this attempt may replace the plan's comments:
-     * Generate post asked, and was answered, for it. Taken once.
+     * Whether the thread of this attempt may replace the plan's comments
+     * as they are now: Generate post asked, and was answered, for this
+     * attempt, about this very discussion. Taken by this attempt alone — a
+     * word given for another one stays that one's.
      */
-    public static function replacingConfirmed(int $planId, string $attemptId): bool
+    public static function replacingConfirmed(int $planId, string $attemptId, string $discussion): bool
     {
-        $confirmed = session()->pull(self::REPLACES_SESSION.'.'.$planId);
+        $key = self::REPLACES_SESSION.'.'.$planId;
+        $kept = session($key);
 
-        return is_string($confirmed) && hash_equals($confirmed, $attemptId);
+        if (! is_array($kept) || ! is_string($kept['attempt'] ?? null) || ! hash_equals($kept['attempt'], $attemptId)) {
+            return false;
+        }
+
+        session()->forget($key);
+
+        return is_string($kept['discussion'] ?? null) && hash_equals($kept['discussion'], $discussion);
     }
 
     /**

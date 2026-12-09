@@ -269,15 +269,20 @@
             x-show="saved || previewing"
             @unless ($hasPhoto) x-cloak @endunless
         >
-            <figure class="rg-admin-studio__preview">
+            {{--
+                A video on its way is drawn again every few seconds until processing settles it —
+                from the frame, which stays on screen while the chosen file's own frame is shown in
+                its place, and only while the step is on screen.
+            --}}
+            <figure class="rg-admin-studio__preview" @if ($hasPhoto && $shownPhoto['status'] === 'processing') wire:poll.5s.visible="refreshPhoto" data-testid="studio-plan-video-poll" @endif>
                 {{-- The browser's own: the server never draws it again, so its address is never taken away mid-upload. --}}
                 <img alt="The chosen file" class="rg-admin-studio__preview-image" wire:key="studio-plan-photo-chosen" wire:ignore x-show="previewing && preview" x-bind:src="preview" x-cloak />
                 <span class="rg-admin-studio__preview-empty" wire:key="studio-plan-photo-chosen-video" wire:ignore x-show="previewing && ! preview" x-cloak><x-admin.ui.icon name="play" :size="32" /><span x-text="name"></span></span>
                 @if ($hasPhoto && $shownPhoto['video'] !== null)
                     <video src="{{ $shownPhoto['video']['src'] }}" @if ($shownPhoto['video']['poster'] !== null) poster="{{ $shownPhoto['video']['poster'] }}" @endif controls playsinline muted preload="metadata" class="rg-admin-studio__preview-image rg-admin-studio__preview-video" wire:key="studio-plan-video-{{ $analysisImageId }}" x-ref="kept" x-show="! previewing" x-init="previewing = false" data-testid="studio-plan-video"></video>
                 @elseif ($hasPhoto && $shownPhoto['status'] === 'processing')
-                    {{-- On its way: drawn again until processing settles it. --}}
-                    <span class="rg-admin-studio__preview-processing" wire:key="studio-plan-video-processing-{{ $analysisImageId }}" wire:poll.5s.visible="refreshPhoto" x-show="! previewing" data-testid="studio-plan-video-processing">
+                    {{-- On its way: drawn again until processing settles it (the frame's poll). --}}
+                    <span class="rg-admin-studio__preview-processing" wire:key="studio-plan-video-processing-{{ $analysisImageId }}" x-show="! previewing" data-testid="studio-plan-video-processing">
                         @if ($shownPhoto['still'] !== null)
                             <img src="{{ $shownPhoto['still'] }}" alt="The linked video's still" class="rg-admin-studio__preview-image" referrerpolicy="no-referrer" x-on:error="$el.remove()" />
                         @endif

@@ -1442,9 +1442,11 @@ own check, every language alike), the words titles and comments open with most o
 comments a thread, refusals and other failures by step, and each step's calls, latency and tokens, with a rough
 cost where `content_studio.pricing` prices the model that answered (USD per million tokens, the model or the one a
 dated snapshot is of; none until set, a rate below zero none either, and an unknown cost is never guessed); tokens
-are totalled over the calls that reported them, and how many did not is said beside them. Each plan makes one paid
-request for the post and one or two for its thread — the second for the comments the checks turned down — with the
-time budgets the two jobs give them; a step that fails makes fewer. Plans named by id are written for once each
+are totalled over the requests that reported them — a thread asked again counted as its two requests, each with
+its own usage — and how many did not is said beside them, a cost then unknown. Each plan makes one paid request for
+the post and one or two for its thread — the second for the comments the checks turned down — with the time
+budgets the two jobs give them, the thread's time counted from when its context and brief are made, as in its job;
+a step that fails makes fewer. Plans named by id are written for once each
 (`7` and `07` are one), and `--latest` takes the newest by when they were made. Nothing is sent while Content
 Studio AI is not configured, and the command says so and fails.
 
@@ -2417,10 +2419,13 @@ votes. The pages hold no rule of their own:
   open), then the discussion's editor told to generate without asking again
   (`StudioPlanDiscussionEditor::GENERATE_EVENT`), as many comments in the mood its settings ask. Not asking again
   is never the browser's to say: the page keeps its word for the plan on the server
-  (`StudioPlanDiscussionEditor::confirmFor()`, taken once), and without it the discussion's editor asks as Generate
-  tree does. The thread replaces the discussion's comments only when Generate post asked first (“Write the post
-  again?”) — the card keeps the attempt it was answered for on the server too
-  (`StudioPlanTextSuggestionsCard::REPLACES_SESSION`); media just kept on the page goes the same way once its own
+  (`StudioPlanDiscussionEditor::confirmFor()`, taken once), for the discussion as it was then
+  (`discussionFingerprint()`) — a comment saved before the thread is asked for makes it no word — and without it the
+  discussion's editor asks as Generate tree does. The thread replaces the discussion's comments only when Generate
+  post asked first (“Write the post again?”) — the card keeps on the server the attempt it was answered for and the
+  comments the question showed (`StudioPlanTextSuggestionsCard::REPLACES_SESSION`), taken by that attempt alone,
+  never moved to a newer one, and no word once a comment changed; Write the thread again's answer is for the
+  comments its question showed too; media just kept on the page goes the same way once its own
   request — asked the moment it was kept, or by the media queue for a video, once processed — has written
   (`keptMediaId`, the card's `afterMedia`), and replaces no comment: with comments, the post stays written and a
   toast says to write the thread on the Discussion step. Media found on the plan when the page opens goes on to
@@ -2433,7 +2438,11 @@ votes. The pages hold no rule of their own:
   or the thread is on its way, whichever step is on screen, and only then; a request failed or replaced by another
   media goes on to nothing. A language chosen and not saved yet is saved first (`save('post')`): the post is
   written in the language it is saved with; media kept on the page saves it alone — the rest of the plan as it is
-  saved, what is typed staying unsaved — before its post's request is asked for. Write again writes the options alone — the analysis with them, a paid
+  saved, what is typed staying unsaved — before its post's request is asked for, the two writes said to the page's
+  other editors as one move (`VERSION_EVENT` with `writes`, `StudioPlanDiscussionEditor::isOneMove()`, two at
+  most) so they stay with the plan. A request of the options alone on its way is joined by Generate post, never
+  paid for twice; with the thread's request not configured, Generate post is off and Write again still writes the
+  options. Write again writes the options alone — the analysis with them, a paid
   request, no thread — and Try again does after a failure. The card shows the newest batch written for the media
   and the analysis the plan has now, alone; a new one takes its place, the earlier ones staying stored. No
   description comes first among the descriptions, in use while the draft has none, so a post's description may

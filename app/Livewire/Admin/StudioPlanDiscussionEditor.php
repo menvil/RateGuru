@@ -122,7 +122,8 @@ final class StudioPlanDiscussionEditor extends Component
      * Where the plan's editor keeps, by plan, its word that the thread it
      * asks for — Generate post's, or Write the thread again — may replace the
      * discussion without asking here: asked already on the Post step, or with
-     * nothing to replace there and then. Taken once (generateSaved()).
+     * nothing to replace there and then — for the discussion as it was then
+     * (discussionFingerprint()), and no other. Taken once (generateSaved()).
      */
     public const CONFIRMED_SESSION = 'rg-admin-studio-thread-confirmed';
 
@@ -247,21 +248,47 @@ final class StudioPlanDiscussionEditor extends Component
         abort_unless(Gate::allows('manage-studio-plans'), 403);
     }
 
-    /** Keeps the plan's editor's word that its thread may replace the discussion unasked, and returns it to say with the request. */
+    /**
+     * Keeps the plan's editor's word that its thread may replace the
+     * discussion unasked — the discussion as it is now, which a comment
+     * saved before the thread is asked for makes another — and returns it to
+     * say with the request.
+     */
     public static function confirmFor(int $planId): string
     {
         $token = Str::random(32);
-        session()->put(self::CONFIRMED_SESSION.'.'.$planId, $token);
+        session()->put(self::CONFIRMED_SESSION.'.'.$planId, ['token' => $token, 'discussion' => self::discussionFingerprint($planId)]);
 
         return $token;
+    }
+
+    /**
+     * Whether a move said with VERSION_EVENT is the writes of one editor in
+     * a row and nothing else: one, or — media kept with the language chosen
+     * for it (EditsStudioPlan::keepChosenLanguage()) — two the plan's editor
+     * made one after the other in one request, each from the version the one
+     * before it left, and said once, at the end. Never more.
+     */
+    public static function isOneMove(int $previous, int $current, mixed $writes = 1): bool
+    {
+        $writes = is_numeric($writes) ? max(1, min(2, (int) $writes)) : 1;
+
+        return $current === $previous + $writes;
     }
 
     /** The word kept for the plan's thread, while it is not taken. */
     public static function confirmationFor(int $planId): ?string
     {
-        $token = session(self::CONFIRMED_SESSION.'.'.$planId);
+        $kept = session(self::CONFIRMED_SESSION.'.'.$planId);
+        $token = is_array($kept) ? ($kept['token'] ?? null) : null;
 
         return is_string($token) && $token !== '' ? $token : null;
+    }
+
+    /** The plan's discussion as it is saved now, in one value: what a word given to replace it was given for. */
+    public static function discussionFingerprint(int $planId): string
+    {
+        return self::fingerprintOf(StudioDiscussionNode::query()->where('studio_plan_id', $planId)->get());
     }
 
     public function mount(int $planId = 0): void
@@ -367,7 +394,9 @@ final class StudioPlanDiscussionEditor extends Component
 
         $kept = is_string($confirmed) && $confirmed !== '' ? session()->pull(self::CONFIRMED_SESSION.'.'.$this->planId) : null;
 
-        if (! is_string($kept) || ! hash_equals($kept, (string) $confirmed)) {
+        // The word given, for the discussion as it is still: a comment saved since asks again.
+        if (! is_array($kept) || ! is_string($kept['token'] ?? null) || ! hash_equals($kept['token'], (string) $confirmed)
+            || ! is_string($kept['discussion'] ?? null) || ! hash_equals($kept['discussion'], self::discussionFingerprint($this->planId))) {
             $this->generateTree(0);
 
             return;
@@ -785,7 +814,7 @@ final class StudioPlanDiscussionEditor extends Component
      */
     #[On(self::VERSION_EVENT)]
     #[Renderless]
-    public function followVersion(mixed $planId, mixed $previous, mixed $current, mixed $source = null): void
+    public function followVersion(mixed $planId, mixed $previous, mixed $current, mixed $source = null, mixed $writes = 1): void
     {
         if ($source === 'discussion' || ! is_numeric($planId) || (int) $planId !== $this->planId || ! is_numeric($previous) || ! is_numeric($current)) {
             return;
@@ -797,7 +826,7 @@ final class StudioPlanDiscussionEditor extends Component
             return;
         }
 
-        if ($previous === $this->lockVersion && $current === $previous + 1 && $this->holdsSavedAt($current)) {
+        if ($previous === $this->lockVersion && self::isOneMove($previous, $current, $writes) && $this->holdsSavedAt($current)) {
             $this->lockVersion = $current;
 
             if (! in_array($source, [StudioPlanPostVotesEditor::SOURCE, StudioPlanDiscussionVotesEditor::SOURCE], true)) {

@@ -220,12 +220,47 @@ it('goes on to nothing when the request it waits for fails, or the media changes
     'deleted' => [fn (StudioPlan $plan) => StudioPlan::query()->whereKey($plan->id)->delete()],
 ]);
 
-it('waits in its place for a newer request of the same media', function () {
+it('waits in its place for a newer request of the same media, its answer about comments staying the first one\'s', function () {
     $plan = studioPlanWithStoredPhoto();
-    $card = suggestionsCard($plan)->call('generatePost');
+    StudioDiscussionNode::factory()->create(['studio_plan_id' => $plan->id]);
+    $card = suggestionsCard($plan)->call('generatePost')->call('confirmPost');
+    $first = StudioPlanImageAnalysis::query()->sole()->attempt_id;
     StudioPlanImageAnalysis::query()->update(['attempt_id' => 'b8c0b3a2-5f3c-4f7e-9d2f-0a9f8c7e6d5b', 'status' => StudioImageAnalysisStatus::Completed->value]);
 
     $card->call('check')->assertDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: 'b8c0b3a2-5f3c-4f7e-9d2f-0a9f8c7e6d5b');
+
+    // The newer one — perhaps the options alone, from another tab — replaces no comment on it.
+    expect(session(StudioPlanTextSuggestionsCard::REPLACES_SESSION.'.'.$plan->id))->toMatchArray(['attempt' => $first])
+        ->and(StudioPlanTextSuggestionsCard::replacingConfirmed($plan->id, 'b8c0b3a2-5f3c-4f7e-9d2f-0a9f8c7e6d5b', StudioPlanDiscussionEditor::discussionFingerprint($plan->id)))->toBeFalse();
+});
+
+it('joins a request of the options alone on its way, Generate post on, paying for nothing more', function () {
+    $plan = StudioPlan::factory()->withImage()->create();
+    $running = StudioPlanImageAnalysis::factory()->forPlan($plan)->running()->create();
+
+    suggestionsCard($plan)
+        ->assertSeeHtml('x-bind:disabled="false"')
+        ->call('generatePost')
+        ->assertSet('awaiting', $running->attempt_id)
+        // Now waiting for it itself: on until the thread is asked for.
+        ->assertSeeHtml('x-bind:disabled="true"');
+
+    Queue::assertNothingPushed();
+});
+
+it('keeps Write again and Try again when only the thread\'s request is not configured, Generate post off', function () {
+    config(['content_studio.discussion_generation.model' => '']);
+    [$plan] = writtenStudioPlan();
+
+    suggestionsCard($plan)
+        ->assertSee('Thread generation is not configured, so Generate post is off. Write again writes the titles and descriptions alone.')
+        ->assertDontSeeHtml('data-testid="studio-generate-post"')
+        ->assertSee('Write again')
+        ->call('generatePost')
+        ->assertDispatched('rg-admin-toast', message: 'Thread generation is not configured, so Generate post is off. Write again writes the titles and descriptions alone.', tone: 'error')
+        ->call('generate');
+
+    Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 1);
 });
 
 it('asks first when the thread would replace comments, and goes on only once asked', function () {
@@ -237,7 +272,7 @@ it('asks first when the thread would replace comments, and goes on only once ask
         ->assertSet('confirmingPost', true)
         ->assertSee('Write the post again?')
         ->assertSee('2 current comments are replaced')
-        ->assertSee('Two requests to OpenAI, each a paid request');
+        ->assertSee('Two requests to OpenAI, or three when the thread is asked again for comments the checks turned down — each a paid request');
 
     Queue::assertNothingPushed();
 
@@ -247,16 +282,19 @@ it('asks first when the thread would replace comments, and goes on only once ask
     $card->call('generatePost')->call('confirmPost')->assertSet('confirmingPost', false);
     $attempt = StudioPlanImageAnalysis::query()->sole()->attempt_id;
 
-    // Kept on the server, for that attempt alone: never said by the browser.
-    expect(session(StudioPlanTextSuggestionsCard::REPLACES_SESSION.'.'.$plan->id))->toBe($attempt);
+    // Kept on the server, for that attempt and the comments the question showed: never said by the browser.
+    expect(session(StudioPlanTextSuggestionsCard::REPLACES_SESSION.'.'.$plan->id))->toBe(['attempt' => $attempt, 'discussion' => StudioPlanDiscussionEditor::discussionFingerprint($plan->id)]);
     Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 1);
 
     StudioPlanImageAnalysis::query()->update(['status' => StudioImageAnalysisStatus::Completed->value]);
     $card->call('check')->assertDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $attempt);
 
-    expect(StudioPlanTextSuggestionsCard::replacingConfirmed($plan->id, 'b8c0b3a2-5f3c-4f7e-9d2f-0a9f8c7e6d5b'))->toBeFalse()
-        // Taken once.
-        ->and(session(StudioPlanTextSuggestionsCard::REPLACES_SESSION.'.'.$plan->id))->toBeNull();
+    $discussion = StudioPlanDiscussionEditor::discussionFingerprint($plan->id);
+
+    // Another attempt's completion leaves it be; its own takes it, once.
+    expect(StudioPlanTextSuggestionsCard::replacingConfirmed($plan->id, 'b8c0b3a2-5f3c-4f7e-9d2f-0a9f8c7e6d5b', $discussion))->toBeFalse()
+        ->and(StudioPlanTextSuggestionsCard::replacingConfirmed($plan->id, $attempt, $discussion))->toBeTrue()
+        ->and(StudioPlanTextSuggestionsCard::replacingConfirmed($plan->id, $attempt, $discussion))->toBeFalse();
 });
 
 it('goes on to the thread for media just kept on the page, once its own request has written', function () {

@@ -121,3 +121,20 @@ it('asks for a photo first on a draft without one, offering nothing to send', fu
     expect($page->script("document.querySelector('[data-suggestions]').textContent"))->toContain('Add a photo or video above first')
         ->and($page->script(suggestionsGenerateButton()))->toBeNull();
 });
+
+it('joins a request of the options alone already on its way when Generate post is clicked, paying for no second one', function () {
+    $plan = studioPlanWithStoredPhoto(['title' => 'A harbour']);
+    StudioPlanImageAnalysis::factory()->forPlan($plan)->running()->create();
+    $page = visitAdminEditor("/admin/studio-plans/{$plan->id}/edit");
+
+    waitForScript($page, "document.querySelector('[data-suggestions]')?.dataset.suggestions", 'running');
+
+    // On its way, but not this card's own: Generate post stays on, to join it.
+    expect($page->script(suggestionsGenerateButton().'.disabled'))->toBeFalse();
+
+    $page->script(suggestionsGenerateButton().'.click()');
+
+    // Now waiting for it to ask for the thread: off, and no second request was sent.
+    waitForScript($page, suggestionsGenerateButton().'.disabled', true, 10.0);
+    Queue::assertNothingPushed();
+});

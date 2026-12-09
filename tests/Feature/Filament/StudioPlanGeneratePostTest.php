@@ -103,14 +103,81 @@ it('replaces no comment unasked: media kept on the page leaves a discussion with
         ->assertNotDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT)
         ->assertDispatched('rg-admin-toast', message: 'The post is written. Its discussion has comments, so no thread was written: write it again on the Discussion step.', tone: 'info');
 
-    // Generate post asked first, and was answered, for this attempt: the thread replaces them.
-    session()->put(StudioPlanTextSuggestionsCard::REPLACES_SESSION.'.'.$plan->id, $attempt);
+    // Generate post asked first, and was answered, for this attempt and these comments: the thread replaces them.
+    session()->put(StudioPlanTextSuggestionsCard::REPLACES_SESSION.'.'.$plan->id, ['attempt' => $attempt, 'discussion' => StudioPlanDiscussionEditor::discussionFingerprint($plan->id)]);
 
     Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
         ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $attempt)
         ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, threadAskedConfirmed($plan->id));
 
     expect(session(StudioPlanTextSuggestionsCard::REPLACES_SESSION.'.'.$plan->id))->toBeNull();
+});
+
+it('takes no answer about comments for a discussion changed since the question', function () {
+    [$plan, $attempt] = postWrittenPlan(['title' => 'Saved title']);
+    StudioDiscussionNode::factory()->create(['studio_plan_id' => $plan->id]);
+    session()->put(StudioPlanTextSuggestionsCard::REPLACES_SESSION.'.'.$plan->id, ['attempt' => $attempt, 'discussion' => StudioPlanDiscussionEditor::discussionFingerprint($plan->id)]);
+
+    // A comment saved while the post was written: the answer was not about it.
+    StudioDiscussionNode::factory()->create(['studio_plan_id' => $plan->id]);
+
+    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
+        ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $attempt)
+        ->assertNotDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT)
+        ->assertDispatched('rg-admin-toast', message: 'The post is written. Its discussion has comments, so no thread was written: write it again on the Discussion step.', tone: 'info');
+});
+
+it('asks again when a comment is saved between Write the thread again\'s question and its answer', function () {
+    [$plan] = postWrittenPlan(['title' => 'Saved title']);
+    StudioDiscussionNode::factory()->create(['studio_plan_id' => $plan->id]);
+
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->call('writeThreadAgain')->assertSet('confirmingThread', true);
+    StudioDiscussionNode::factory()->create(['studio_plan_id' => $plan->id]);
+
+    $page->call('confirmThread')
+        ->assertNotDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT)
+        ->assertDispatched('rg-admin-toast', message: 'The discussion changed meanwhile, so nothing was asked for: look at it again before its comments are replaced.', tone: 'info')
+        ->assertSet('confirmingThread', true)
+        ->assertSee('2 current comments are replaced');
+});
+
+it('asks before replacing a comment saved after the page gave its word, and between its word and the request', function () {
+    [studioPersonaWithProfile(), studioPersonaWithProfile(), studioPersonaWithProfile()];
+    $plan = discussionReadyStudioPlan(['created_by_user_id' => $this->admin->id]);
+
+    // Given for an empty discussion; a comment saved before the editor asks.
+    $token = StudioPlanDiscussionEditor::confirmFor($plan->id);
+    StudioDiscussionNode::factory()->create(['studio_plan_id' => $plan->id, 'persona_user_id' => studioPersonaWithProfile()->id]);
+
+    discussionEditor($plan)->set('totalCount', 3)
+        ->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $plan->id, confirmed: $token)
+        ->assertSet('confirmingGenerate', true);
+
+    expect(StudioPlanDiscussionGeneration::query()->exists())->toBeFalse();
+});
+
+it('takes the media and the language saved for it as one move, so the page\'s other editors stay with it', function () {
+    [$language] = array_values(array_diff(supportedLocales(), [config('locales.default')]));
+    $plan = StudioPlan::factory()->create();
+    $discussion = discussionEditor($plan);
+    $votes = postVotesEditor($plan);
+
+    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
+        ->set('postLanguage', $language)
+        ->upload('photo', [UploadedFile::fake()->image('harbour.jpg', 64, 64)])
+        ->assertDispatched(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $plan->id, previous: 1, current: 3, source: 'editor', writes: 2)
+        ->assertNotDispatched(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $plan->id, previous: 1, current: 2, source: 'editor');
+
+    $discussion->dispatch(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $plan->id, previous: 1, current: 3, source: 'editor', writes: 2)
+        ->assertSet('lockVersion', 3)->assertSet('conflict', false);
+
+    $votes->dispatch(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $plan->id, previous: 1, current: 3, source: 'editor', writes: 2)
+        ->assertSet('lockVersion', 3)->assertSet('conflict', false);
+
+    // Said as one write, a jump of two is somebody else's; and never more than two.
+    expect(StudioPlanDiscussionEditor::isOneMove(1, 3))->toBeFalse()
+        ->and(StudioPlanDiscussionEditor::isOneMove(1, 3, 2))->toBeTrue()
+        ->and(StudioPlanDiscussionEditor::isOneMove(1, 4, 3))->toBeFalse();
 });
 
 it('goes on for its own plan and its post\'s own attempt only', function () {
@@ -428,24 +495,27 @@ it('writes no thread for a title chosen from options written in another language
 });
 
 it('says nothing of the thread\'s language once it was kept as is for the post\'s', function () {
-    [$plan] = postWrittenPlan(['title' => 'Saved title', 'language' => 'de']);
+    // Read from config/locales.php: the language the thread was written in, and the one the post is given since.
+    $written = config('locales.default');
+    [$kept] = array_values(array_diff(supportedLocales(), [$written]));
+    [$plan] = postWrittenPlan(['title' => 'Saved title', 'language' => $kept]);
     StudioDiscussionNode::factory()->count(2)->create(['studio_plan_id' => $plan->id]);
     $tree = StudioPlanDiscussionGeneration::factory()->completed()->create([
         'studio_plan_id' => $plan->id,
         'applied_at' => now(),
-        'parameters' => ['language' => 'en', 'source_text_fingerprint' => StudioDiscussionContext::textFingerprint('Saved title', null)],
+        'parameters' => ['language' => $written, 'source_text_fingerprint' => StudioDiscussionContext::textFingerprint('Saved title', null)],
     ]);
 
     expect(Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->html())->not->toMatch('/x-cloak[^>]*data-testid="studio-thread-stale"/');
 
-    $tree->forceFill(['parameters' => [...$tree->parameters, 'kept_language' => 'de']])->save();
+    $tree->forceFill(['parameters' => [...$tree->parameters, 'kept_language' => $kept]])->save();
 
-    expect(Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->viewData('thread'))->toMatchArray(['has' => true, 'languages' => ['en', 'de']])
+    expect(Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->viewData('thread'))->toMatchArray(['has' => true, 'languages' => [$written, $kept]])
         ->and(Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->html())->toMatch('/x-cloak[^>]*data-testid="studio-thread-stale"/');
 
     // Back in the language it was written in: nothing to say either, as the Discussion step says nothing.
-    $plan->forceFill(['language' => 'en'])->save();
+    $plan->forceFill(['language' => $written])->save();
 
     expect(Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->html())->toMatch('/x-cloak[^>]*data-testid="studio-thread-stale"/')
-        ->and($tree->fresh()->writtenInOtherLanguage('en'))->toBeFalse();
+        ->and($tree->fresh()->writtenInOtherLanguage($written))->toBeFalse();
 });

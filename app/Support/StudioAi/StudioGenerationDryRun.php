@@ -95,6 +95,8 @@ final class StudioGenerationDryRun
             return $post(['mood' => $thread['mood']->value, 'threadError' => StudioDiscussionGenerationError::NoPersonas->value]);
         }
 
+        // From here the thread's job's own time runs: its context and brief are made in it, as they are there.
+        $threadStarted = hrtime(true);
         $context = StudioDiscussionContext::of($written, $analysis, array_map(fn (StudioThreadSlot $slot): int => $slot->personaUserId, $thread['slots']));
 
         if (! $context instanceof StudioDiscussionContext) {
@@ -103,8 +105,16 @@ final class StudioGenerationDryRun
 
         $prompt = new StudioDiscussionPrompt(StudioDiscussionGenerationMode::FullDiscussion, $context, $thread['slots'], $latest);
 
+        $brief = $this->threadBriefs->for($prompt, (int) $plan->id, $memory);
+        $secondsLeft = self::THREAD_SECONDS - (hrtime(true) - $threadStarted) / 1e9;
+
+        // As the job: no request with less time left than one needs.
+        if ($secondsLeft < GenerateStudioDiscussionJob::LEAST_SECONDS_FOR_THE_REQUEST) {
+            return $post(['mood' => $thread['mood']->value, 'threadError' => StudioDiscussionGenerationError::UnexpectedFailure->value]);
+        }
+
         try {
-            $result = $this->composer->compose($prompt, $this->threadBriefs->for($prompt, (int) $plan->id, $memory), self::THREAD_SECONDS);
+            $result = $this->composer->compose($prompt, $brief, $secondsLeft);
         } catch (StudioDiscussionGenerationFailedException $exception) {
             return $post(['mood' => $thread['mood']->value, 'threadCall' => $exception->call, 'threadError' => $exception->error->value]);
         }
