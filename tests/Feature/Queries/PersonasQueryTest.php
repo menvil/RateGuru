@@ -214,6 +214,23 @@ it('offers the active personas who write a plan\'s language first for a new choi
         ->and($query->activeChoices('', 10, $language)->every(fn (User $persona): bool => $persona->relationLoaded('personaProfile')))->toBeTrue();
 });
 
+it('puts the persona searched for by its exact username first, whatever it writes, ahead of the cohort a language code search also finds', function (string $method) {
+    // A language code no listed persona's names hold besides the usernames given here.
+    $code = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default') && ! str_contains('plain persona', $code));
+    $named = listedPersona(['username' => $code, 'created_at' => now()->subDays(5)], ['languages' => [config('locales.default')]]);
+    $writers = collect(range(1, 3))->map(fn (int $i): int => listedPersona(['username' => "{$code}_writer_{$i}", 'created_at' => now()->subDays(4 - $i)], ['languages' => [$code]])->id)->all();
+    $other = listedPersona(['username' => "{$code}_other"], ['languages' => [config('locales.default')]]);
+    $query = app(PersonasQuery::class);
+
+    // As many of the cohort as the limit would push it out: it leads all the same, `@` and case as typed.
+    expect($query->{$method}('@'.strtoupper($code), 2, $code)->pluck('id')->all())->toBe([$named->id, $writers[2]])
+        ->and($query->{$method}($code, 10, $code)->pluck('id')->all())->toBe([$named->id, $writers[2], $writers[1], $writers[0], $other->id])
+        ->and($query->{$method}($code, 1, $code)->pluck('id')->all())->toBe([$named->id])
+        // An ordinary search: the cohort first, as ever, and nobody twice.
+        ->and($query->{$method}($code.'_', 10, $code)->pluck('id')->all())->toBe([$writers[2], $writers[1], $writers[0], $other->id])
+        ->and($query->{$method}("{$code}_other", 10, $code)->pluck('id')->all())->toBe([$other->id]);
+})->with(['choices', 'activeChoices']);
+
 it('draws one active persona at random, of those who write a language when given one, none of those left out', function () {
     $language = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default'));
     $writers = collect(range(1, 3))->map(fn (): int => listedPersona([], ['languages' => [config('locales.default'), $language]])->id)->all();

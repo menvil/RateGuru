@@ -69,13 +69,14 @@ final class PersonasQuery implements RawSqlPersistenceBoundary, StablePagination
      * most $limit of them — never every Persona at once. Those that write
      * the post's language come first, newest first, then the others, newest
      * first: the post's own cohort is offered before anyone else, and anyone
-     * may still be chosen.
+     * may still be chosen — the one whose username the search is exactly
+     * before them all.
      *
      * @return Collection<int, User>
      */
     public function choices(string $search, int $limit, ?string $language = null): Collection
     {
-        return $this->writersFirst(fn (?string $writing): Builder => $this->narrowed($search, null, $writing), $limit, $language);
+        return $this->writersFirst(fn (?string $writing): Builder => $this->narrowed($search, null, $writing), $search, $limit, $language);
     }
 
     /**
@@ -91,7 +92,7 @@ final class PersonasQuery implements RawSqlPersistenceBoundary, StablePagination
      */
     public function activeChoices(string $search, int $limit, ?string $language = null): Collection
     {
-        return $this->writersFirst(fn (?string $writing): Builder => $this->narrowed($search, UserStatus::Active, $writing), $limit, $language);
+        return $this->writersFirst(fn (?string $writing): Builder => $this->narrowed($search, UserStatus::Active, $writing), $search, $limit, $language);
     }
 
     /**
@@ -345,27 +346,33 @@ final class PersonasQuery implements RawSqlPersistenceBoundary, StablePagination
      * At most $limit of the Personas `$narrowed` gives, those that write the
      * language first, newest first, then the others, newest first — of no
      * language, newest first alone: the post's own cohort offered before
-     * anyone else, and anyone still to be chosen.
+     * anyone else, and anyone still to be chosen. The one whose username the
+     * search is exactly — an `@` before it or not, in any case — leads
+     * whatever it writes: a search that also reads as a language code
+     * (`ru`) never has the cohort push the Persona asked for out of the list.
      *
      * @param  Closure(?string): Builder<User>  $narrowed  the Personas to choose among, of those that write a language when given one
      * @return Collection<int, User>
      */
-    private function writersFirst(Closure $narrowed, int $limit, ?string $language): Collection
+    private function writersFirst(Closure $narrowed, string $search, int $limit, ?string $language): Collection
     {
         $limit = max(1, $limit);
+        $username = ltrim(trim($search), '@');
+        $found = $username !== ''
+            ? $this->newestChoices($narrowed(null)->whereRaw('LOWER(users.username) = LOWER(?)', [$username]), $limit)
+            : (new User)->newCollection();
 
-        if ($language === null || $language === '') {
-            return $this->newestChoices($narrowed(null), $limit);
+        // Each part only while there is room; one in hand already is never listed twice. With fewer than the
+        // limit writing the language, every one of them is in hand: the others are everyone else.
+        foreach ($language !== null && $language !== '' ? [$language, null] : [null] as $writing) {
+            if ($found->count() >= $limit) {
+                break;
+            }
+
+            $found = $found->concat($this->newestChoices($narrowed($writing)->whereKeyNot($found->modelKeys()), $limit - $found->count()));
         }
 
-        $writing = $this->newestChoices($narrowed($language), $limit);
-
-        if ($writing->count() >= $limit) {
-            return $writing;
-        }
-
-        // Fewer than the limit write it, so every one of them is in hand: the others are everyone else.
-        return $writing->concat($this->newestChoices($narrowed(null)->whereKeyNot($writing->modelKeys()), $limit - $writing->count()));
+        return $found;
     }
 
     /**
