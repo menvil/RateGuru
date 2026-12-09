@@ -241,8 +241,9 @@ final class StudioPlanImageAnalysisCard extends Component
 
     /**
      * What the analysis found, counted for the one line the card is folded
-     * to: its subjects, actions and notable details — none of a kind left
-     * out — and, for a video or GIF seen as frames, that it noted motion.
+     * to: its subjects, actions and notable details — a kind with none left
+     * out, and said so when all three have none — and, for a video or GIF
+     * seen as frames, that it noted motion.
      *
      * @return list<string>
      */
@@ -255,7 +256,10 @@ final class StudioPlanImageAnalysisCard extends Component
         ]);
 
         return [
-            ...array_map(fn (string $noun, int $count): string => $count.' '.Str::plural($noun, $count), array_keys($counted), array_values($counted)),
+            // None of the three counted is not nothing at all: the summary, the setting and the rest are still there.
+            ...($counted !== []
+                ? array_map(fn (string $noun, int $count): string => $count.' '.Str::plural($noun, $count), array_keys($counted), array_values($counted))
+                : ['No subjects, actions or details noted']),
             ...($description->motion() !== null ? ['motion'] : []),
         ];
     }

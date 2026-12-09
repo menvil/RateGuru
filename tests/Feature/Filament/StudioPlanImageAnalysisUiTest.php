@@ -201,7 +201,11 @@ it('folds to one line saying how far it has got, the rest opened on request', fu
     'waiting' => [fn (StudioPlan $plan) => StudioPlanImageAnalysis::factory()->forPlan($plan)->create(), 'Waiting for analysis…'],
     'analysing' => [fn (StudioPlan $plan) => StudioPlanImageAnalysis::factory()->forPlan($plan)->running()->create(), 'Analysing photo…'],
     'done' => [fn (StudioPlan $plan) => StudioPlanImageAnalysis::factory()->forPlan($plan)->completed()->create(), '3 subjects · 1 action · 2 details'],
-    'done, nothing noted' => [fn (StudioPlan $plan) => StudioPlanImageAnalysis::factory()->forPlan($plan)->completed(StudioPlanImageAnalysisFactory::description(['subjects' => [], 'actions' => [], 'notable_details' => []]))->create(), 'Nothing noted'],
+    // The scene summary, the setting and the rest are still there to open: only the three counted are none.
+    'done, none of the three counted' => [fn (StudioPlan $plan) => StudioPlanImageAnalysis::factory()->forPlan($plan)->completed(StudioPlanImageAnalysisFactory::description(['subjects' => [], 'actions' => [], 'notable_details' => []]))->create(), 'No subjects, actions or details noted'],
+    'done, none counted but motion' => [fn (StudioPlan $plan) => StudioPlanImageAnalysis::factory()->forPlan($plan)->completed(StudioPlanImageAnalysisFactory::description(['subjects' => [], 'actions' => [], 'notable_details' => [], 'viewer_notes' => StudioPlanImageAnalysisFactory::viewerNotes(['motion' => 'she turns slowly towards the camera'])]))->create(), 'No subjects, actions or details noted · motion'],
+    // A stored result that is no description: nothing of it is shown when opened either.
+    'done, no description' => [fn (StudioPlan $plan) => StudioPlanImageAnalysis::factory()->forPlan($plan)->completed(['summary' => 'Only a summary'])->create(), 'Nothing noted'],
 ]);
 
 it('says on its folded line what needs the admin, with the action it needs under the fold, open or not', function (Closure $arrange, string $said, string $action) {

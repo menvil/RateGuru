@@ -46,6 +46,7 @@
         $phase === 'running' => ['Analysing photo…', false, null],
         $phase === 'stale' => ['The analysis did not finish. Try again.', true, $configured && $draft ? 'retry' : null],
         $phase === 'failed' => [(string) $error, true, $configured && $draft ? 'retry' : null],
+        // Nothing found only for a stored result that is no description, of which nothing is shown either.
         $phase === 'completed' => [$found !== [] ? implode(' · ', $found) : 'Nothing noted', false, null],
         ! $configured => ['Photo analysis is not configured.', false, null],
         default => ['This photo has not been analysed yet.', false, null],

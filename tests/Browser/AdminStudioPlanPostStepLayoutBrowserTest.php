@@ -3,6 +3,7 @@
 use App\Enums\StudioPlanStatus;
 use App\Models\StudioPlanImageAnalysis;
 use App\Models\StudioPlanTextGeneration;
+use App\Models\Tag;
 use App\Models\User;
 use Database\Factories\StudioPlanTextGenerationFactory;
 use Illuminate\Support\Facades\Http;
@@ -31,7 +32,8 @@ beforeEach(function () {
     actingAs(User::factory()->admin()->create());
     studioPersonaWithProfile();
 
-    $this->plan = studioPlanWithStoredPhoto(['title' => 'A harbour']);
+    // A chosen tag, its Remove among the controls a phone must be able to tap.
+    $this->plan = studioPlanWithStoredPhoto(['title' => 'A harbour', 'tag_ids' => [Tag::factory()->create(['name' => 'Harbour'])->id]]);
     StudioPlanImageAnalysis::factory()->forPlan($this->plan)->completed()->create();
     StudioPlanTextGeneration::factory()->forPlan($this->plan)->completed(null, array_slice(StudioPlanTextGenerationFactory::descriptions(), 0, 3))->create(['language' => $this->plan->language]);
 });
@@ -115,7 +117,9 @@ it('stacks the Post step on a phone, the titles and their field over the descrip
             [...document.querySelectorAll('.rg-admin-studio__post-texts :is(button, summary, textarea, input:not([type="file"]))')]
                 .filter((control) => control.checkVisibility() && (control.closest('.rg-admin-input, .rg-admin-search') ?? control).getBoundingClientRect().height < 40)
                 .map((control) => (control.getAttribute('aria-label') ?? control.textContent.trim().replace(/\s+/g, ' ')) || control.id)
-        JS))->toBe([]);
+        JS))->toBe([])
+        // Among them a chosen tag's Remove, a whole tap wide and high.
+        ->and($page->script("(({ width, height }) => [width >= 40, height >= 40])(document.querySelector('[aria-label=\"Remove tag Harbour\"]').getBoundingClientRect())"))->toBe([true, true]);
 });
 
 it('keeps Generate post and the options in their places, and the analysis open, through the redraws of the page and of the options', function () {

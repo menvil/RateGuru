@@ -1104,7 +1104,8 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
   folded under it, Post text with Generate post, the options and the final texts, then its category, tags and
   answers — drawn once with the page and hidden on the other steps, so a photo on its way up and Generate post with
   the thread it waits for go on wherever the editor is. On a phone everything stands one over the other, nothing is
-  wider than the screen, and every control of the step is at least 40 high.
+  wider than the screen, and every control of the step is at least 40 high — a chosen tag's Remove included, its
+  chip as tall.
   - **Post · language and author:** first on Media & texts, the Post card: Language — the languages the site offers,
     its default first, each with its flag (FRM-11), and the plan's own when the site no longer offers it, marked “not
     offered to visitors” — beside Post author — the persona chosen on a trigger, the living personas found on the
@@ -1148,7 +1149,9 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     “Processing photo…” or “Importing photo…” while a new one is on its way, nothing of the old one shown; “Waiting
     for analysis…” and “Analysing photo…” (read again every few seconds while an attempt is on its way, the line on
     screen or not, and only then); once done, a count of what it found — “3 subjects · 1 action · 2 details”,
-    with “· motion” for a video or GIF seen as frames, or “Nothing noted”; “This photo has not been analysed yet.”;
+    with “· motion” for a video or GIF seen as frames, or “No subjects, actions or details noted” when none of the
+    three has any, the rest still there to open; “Nothing noted” only for a stored result that is no description;
+    “This photo has not been analysed yet.”;
     “Photo analysis is not configured.”. What needs the admin is said on that line, open or not, in warning
     colour, its action right under the fold: a failure in its own words, or “The analysis did not finish. Try
     again.”, with Try again and “The photo is sent to OpenAI again — a new, paid request.”; a photo changed elsewhere
