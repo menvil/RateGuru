@@ -19,6 +19,7 @@ use App\Models\StudioPlanDiscussionGeneration;
 use App\Models\StudioPlanImageAnalysis;
 use App\Models\User;
 use App\Support\StudioAi\OpenAiStudioThreadWriter;
+use App\Support\StudioAi\StudioLanguage;
 use App\Support\StudioAi\StudioProjectProfile;
 use App\Support\StudioAi\StudioRandom;
 use Database\Factories\StudioPlanImageAnalysisFactory;
@@ -230,18 +231,43 @@ it('sends nothing, and ends the generation with the reason, when what it is writ
     'the integration switched off' => [fn () => config(['content_studio.image_analysis.enabled' => false]), StudioDiscussionGenerationError::NotConfigured],
 ]);
 
-it('sends nothing, and ends the generation as stale, for a slot in a language its Persona does not write', function () {
+it('sends nothing, and ends the generation as stale, for a slot in another language than the post\'s — even one its Persona writes', function () {
     Http::fake();
+    // Every Persona writes another language besides the post's, as it did when the thread was asked for.
+    $other = collect(supportedLocales())->first(fn (string $code): bool => $code !== $this->plan->language);
+    collect([$this->anna, $this->boris, $this->clara])->each(fn (User $persona) => $persona->personaProfile->forceFill(['languages' => [...$persona->personaProfile->languageCodes(), $other]])->save());
     $generation = requestThreeComments($this);
     $parameters = $generation->parameters;
-    $persona = User::query()->with('personaProfile')->findOrFail($parameters['slots'][0]['persona_user_id']);
-    $parameters['slots'][0]['language'] = collect(supportedLocales())->first(fn (string $code): bool => ! in_array($code, $persona->personaProfile->languageCodes(), true));
+    $parameters['slots'][0]['language'] = $other;
     $generation->forceFill(['parameters' => $parameters])->save();
 
     runStudioDiscussionJob($generation);
 
     Http::assertNothingSent();
     expect($generation->fresh())->status->toBe(StudioDiscussionGenerationStatus::Failed)->error_code->toBe(StudioDiscussionGenerationError::StaleContext);
+});
+
+it('sends every slot in the post\'s language, a Persona who does not write it — nobody left who does — writing it all the same', function () {
+    Http::fake(['api.openai.com/*' => studioThreadResponder()]);
+    // A post in another language than the three Personas' own, and one Persona who writes it.
+    $post = collect(supportedLocales())->first(fn (string $code): bool => ! in_array($code, $this->anna->personaProfile->languageCodes(), true));
+    $this->plan->forceFill(['language' => $post])->save();
+    $writer = studioPersonaWithProfile(['languages' => [$post]]);
+
+    $generation = requestThreeComments($this);
+    $slots = slotsOf($generation);
+
+    expect(array_column($slots, 'persona_user_id'))->toContain($writer->id)
+        ->and(array_unique(array_column($slots, 'language')))->toBe([$post]);
+
+    runStudioDiscussionJob($generation);
+
+    Http::assertSent(function (HttpClientRequest $request) use ($post): bool {
+        expect(array_unique(array_column(studioRequestData($request)['slots'], 'language')))->toBe([StudioLanguage::name($post)]);
+
+        return true;
+    });
+    expect($generation->fresh()->status)->toBe(StudioDiscussionGenerationStatus::Completed);
 });
 
 it('sends nothing for a plan deleted before the job ran, and leaves nothing behind', function () {

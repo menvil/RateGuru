@@ -3,6 +3,7 @@
 use App\Actions\Studio\CreateStudioPlanAction;
 use App\Actions\Studio\UpdateStudioPlanAction;
 use App\Data\Studio\StudioPlanData;
+use App\Enums\UserStatus;
 use App\Filament\Resources\StudioPlans\Pages\EditStudioPlan;
 use App\Models\ProjectSettings;
 use App\Models\StudioPlan;
@@ -10,6 +11,7 @@ use App\Models\StudioPlanImageAnalysis;
 use App\Models\StudioPlanTextGeneration;
 use App\Models\User;
 use App\Support\Locale\LocaleManager;
+use App\Support\StudioAi\StudioLanguage;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -20,8 +22,9 @@ use Livewire\Livewire;
  * The post's language on the Post step: chosen from the languages the site
  * offers, the project's default first; saved with the draft through the
  * plan's actions, one the site is installed with and no other; the
- * project's default for a draft that names none; and kept with the options
- * a request writes, so the editor can say once the post is given another.
+ * project's default for a draft that names none; kept with the options a
+ * request writes, so the editor can say once the post is given another; and
+ * the post's author kept one who writes it.
  */
 beforeEach(function () {
     $this->admin = User::factory()->admin()->create();
@@ -65,6 +68,38 @@ it('counts a language chosen and not saved as a change, and saves it with the dr
     $page->call('save')->assertHasNoErrors()->assertSet('postLanguage', 'de');
 
     expect($plan->fresh()->language)->toBe('de');
+});
+
+it('gives the post an author who writes the language chosen, saying who, and keeps one who writes it, or any when nobody does', function () {
+    [$post, $nobody] = array_values(array_diff(supportedLocales(), [config('locales.default')]));
+    $author = studioPersonaWithProfile(['languages' => [config('locales.default')]], ['username' => 'writes_default']);
+    $plan = StudioPlan::factory()->authoredBy($author)->create();
+    $writer = studioPersonaWithProfile(['languages' => [config('locales.default'), $post]], ['username' => 'writes_both']);
+    // Writing it but restricted, or writing another: never drawn.
+    studioPersonaWithProfile(['languages' => [$post]], ['username' => 'limited_writer', 'status' => UserStatus::Limited]);
+    studioPersonaWithProfile(['languages' => [$nobody]], ['username' => 'banned_writer', 'status' => UserStatus::Banned]);
+
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
+        ->set('postLanguage', $post)
+        ->assertSet('authorUserId', (string) $writer->id)
+        ->assertDispatched('rg-admin-toast', message: 'Author changed to @writes_both, who writes '.StudioLanguage::name($post).'.', tone: 'info')
+        ->assertSeeHtml('wire:model.live="postLanguage"');
+
+    // A change like any other: the plan keeps its author until Save draft.
+    expect($plan->fresh()->author_user_id)->toBe($author->id);
+
+    // Back to the default, which the new author writes too: it stays.
+    $page->set('postLanguage', config('locales.default'))->assertSet('authorUserId', (string) $writer->id)->assertNotDispatched('rg-admin-toast');
+
+    // A language no active persona writes: the author stays, and nothing is said.
+    $page->set('postLanguage', $nobody)->assertSet('authorUserId', (string) $writer->id)->assertNotDispatched('rg-admin-toast');
+
+    // An author chosen and not saved yet gives way as the saved one does; no author stays none.
+    $page->call('chooseAuthor', $author->id)->set('postLanguage', $post)->assertSet('authorUserId', (string) $writer->id)
+        ->call('clearAuthor')->set('postLanguage', config('locales.default'))->set('postLanguage', $post)->assertSet('authorUserId', '');
+
+    $page->set('authorUserId', (string) $writer->id)->call('save')->assertHasNoErrors();
+    expect($plan->fresh())->author_user_id->toBe($writer->id)->language->toBe($post);
 });
 
 it('refuses a language the site is not installed with, by its field, on the Post step', function () {

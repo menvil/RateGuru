@@ -25,8 +25,9 @@ use Illuminate\Validation\ValidationException;
  * not its to make.
  *
  * Who votes: the Personas chosen by hand, or as many as asked for drawn from
- * the active ones — on each comment, every one of them but the comment's own
- * Persona, who votes on the others all the same. A new vote only for an active
+ * the active ones — those that write the plan's language first, the others
+ * only once all of those are drawn — on each comment, every one of them but
+ * the comment's own Persona, who votes on the others all the same. A new vote only for an active
  * Persona able to vote; one chosen earlier and restricted since keeps the vote
  * it has, and a deleted one keeps none.
  *
@@ -39,7 +40,8 @@ use Illuminate\Validation\ValidationException;
  *
  * Which Persona casts which: drawn in an order fixed by the settings' seed,
  * one of its own for each comment, so the votes are shared among the voters
- * rather than cast by the same few on every comment. While the saved votes are preferred, a Persona keeps its saved vote on a
+ * rather than cast by the same few on every comment — the plan language's
+ * writers first in each. While the saved votes are preferred, a Persona keeps its saved vote on a
  * comment as far as the counts allow, and its place among the comment's votes
  * in time; a vote that must change goes first to a Persona already voting on
  * that comment, so its row is changed rather than replaced — and keeps its
@@ -78,8 +80,9 @@ final class BuildStudioDiscussionVotesData
             ->orderBy('id')
             ->get();
         $errors = [];
+        $cohort = $this->personas->activeIdsWriting($plan->language);
 
-        [$voters, $keepers] = $this->voters($settings, $saved->pluck('persona_user_id')->map(intval(...))->unique()->values()->all(), $errors);
+        [$voters, $keepers] = $this->voters($settings, $cohort, $saved->pluck('persona_user_id')->map(intval(...))->unique()->values()->all(), $errors);
         $targets = $settings->targets;
         uasort($targets, fn (StudioDiscussionVoteTargetSettings $a, StudioDiscussionVoteTargetSettings $b): int => [$nodes->get($a->nodeId)->offset_seconds ?? PHP_INT_MAX, $a->nodeId] <=> [$nodes->get($b->nodeId)->offset_seconds ?? PHP_INT_MAX, $b->nodeId]);
         $blocks = [];
@@ -105,10 +108,11 @@ final class BuildStudioDiscussionVotesData
             }
 
             // Its own Persona never votes on it, and votes on every other comment all the same. Each comment draws its voters
-            // in an order of its own, so the votes are shared among all the voters rather than the same few on every comment.
+            // in an order of its own, so the votes are shared among all the voters rather than the same few on every comment,
+            // and the cohort's come first in it as they do in the draw of the voters.
             $others = fn (array $ids): array => array_values(array_filter($ids, fn (int $id): bool => $id !== $node->persona_user_id));
             [$assigned, $short] = self::assign(
-                self::drawn($others($voters), $settings->seed, 'voters:'.$node->id),
+                self::drawnCohortFirst($others($voters), $cohort, $settings->seed, 'voters:'.$node->id),
                 $others($keepers),
                 $saved->where('discussion_node_id', $node->id)
                     ->mapWithKeys(fn (StudioPlanVote $vote): array => [$vote->persona_user_id => (string) $vote->vote_type?->value])
@@ -187,17 +191,19 @@ final class BuildStudioDiscussionVotesData
 
     /**
      * Who may take a new vote, in the order the seed draws them — active
-     * Personas able to vote, those voting already first while their votes
-     * are preferred — and who chosen by hand may only keep the votes it has.
+     * Personas able to vote, the cohort first, those voting already first
+     * while their votes are preferred — and who chosen by hand may only keep
+     * the votes it has.
      *
+     * @param  list<int>  $cohort  the active Personas that write the post's language
      * @param  list<int>  $saved  the Personas with a saved vote on a comment
      * @param  array<string, string>  $errors
      * @return array{0: list<int>, 1: list<int>}
      */
-    private function voters(StudioDiscussionVotesSettings $settings, array $saved, array &$errors): array
+    private function voters(StudioDiscussionVotesSettings $settings, array $cohort, array $saved, array &$errors): array
     {
         if ($settings->isManual()) {
-            return self::chosenVoters($settings->voterIds, null, $settings->seed);
+            return self::chosenVoters($settings->voterIds, null, $settings->seed, $cohort);
         }
 
         $pool = $this->personas->activeIds();
@@ -206,7 +212,7 @@ final class BuildStudioDiscussionVotesData
             $errors['voterCount'] = 'Choose from 0 to '.count($pool).' personas: that many can vote.';
         }
 
-        return [self::randomVoters($pool, $saved, $settings->voterCount, $settings->seed, $settings->keepSaved), []];
+        return [self::randomVoters($pool, $cohort, $saved, $settings->voterCount, $settings->seed, $settings->keepSaved), []];
     }
 
     /**

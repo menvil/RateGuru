@@ -21,9 +21,10 @@ use Illuminate\Support\Arr;
 /**
  * The code decides a thread before a word of it is written: each slot the
  * profile of a real comment of the library — never its text — drawn as the
- * mood weights them, at most one rating; replies under earlier comments in
- * their language; hooks on what a visitor notices about her; a Persona for
- * each that writes its language, none twice; and when each comes.
+ * mood weights them, at most one rating; replies under earlier comments;
+ * every one in the post's language; hooks on what a visitor notices about
+ * her; a Persona for each that writes its language while any is left, none
+ * twice; and when each comes.
  */
 function planner(int $seed = 1): StudioThreadPlanner
 {
@@ -211,17 +212,20 @@ it('picks a Persona who turns up often three times as often as one who seldom do
     expect($share)->toBeGreaterThan(0.14)->toBeLessThan(0.30);
 });
 
-it('writes now and then in another language its Persona writes, English most of the time', function () {
+it('writes every comment and every reply in the post\'s language, whatever else its Persona writes', function () {
+    keptStudioSamples([
+        ['text' => 'Gorgeous eyes on her', 'intents' => ['compliment']],
+        ...array_map(fn (int $i): array => ['text' => "Agreed with you {$i}", 'kind' => StudioSampleKind::Reply, 'intents' => ['reply_to_other']], range(1, 6)),
+    ]);
     User::query()->whereKey(collect($this->personas)->pluck('id'))->update(['status' => UserStatus::Limited]);
-    // Its own language, English and one more.
-    [$own, $more] = array_values(array_diff(supportedLocales(), ['en']));
-    collect(range(1, 12))->each(fn () => studioPersonaWithProfile(['languages' => [$own, 'en', $more]]));
+    // The post's language, the project's default and one more, each Persona writing all three.
+    [$post, $more] = array_values(array_diff(supportedLocales(), [config('locales.default')]));
+    collect(range(1, 12))->each(fn () => studioPersonaWithProfile(['languages' => [$post, config('locales.default'), $more]]));
 
-    $languages = collect(range(1, 40))->flatMap(fn (int $seed) => collect(plannedSlots(6, language: $own, seed: $seed))->reject->isReply()->pluck('language'));
-    $other = $languages->reject(fn (string $language): bool => $language === $own);
+    $slots = collect(range(1, 40))->flatMap(fn (int $seed) => plannedSlots(6, language: $post, seed: $seed));
 
-    expect($other->count() / $languages->count())->toBeGreaterThan(0.07)->toBeLessThan(0.25)
-        ->and($other->filter(fn (string $language): bool => $language === 'en')->count())->toBeGreaterThan($other->count() / 2);
+    expect($slots->pluck('language')->unique()->all())->toBe([$post])
+        ->and($slots->filter->isReply())->not->toBeEmpty();
 });
 
 it('spreads the comments over minutes to hours, each reply after the comment it answers, none past the latest moment', function () {
@@ -245,12 +249,13 @@ it('spreads the comments over minutes to hours, each reply after the comment it 
     expect(collect(plannedSlots(12, latest: 900))->pluck('offsetSeconds')->max())->toBeLessThanOrEqual(900);
 });
 
-it('writes a comment again on the slot the thread taken in gave its Persona, answering what it answers now', function () {
+it('writes a comment again on the slot the thread taken in gave its Persona, answering what it answers now, in the post\'s language', function () {
     $plan = discussionReadyStudioPlan();
     $persona = $this->personas[3];
     $persona->personaProfile->forceFill(['languages' => [...$persona->personaProfile->languageCodes(), 'de']])->save();
     // Its examples kept as they were decided: until then they are drawn afresh, neutral.
     confirmStudioVerifiedAdults();
+    // Decided in another language its Persona writes, as a thread once was now and then.
     $kept = new StudioThreadSlot('c4', 'c1', 'tease', 'de', ['joke'], ['title'], ['sentence'], ['funny'], 7, null, ['An example'], $persona->id, 900);
     StudioPlanDiscussionGeneration::factory()->completed()->create([
         'studio_plan_id' => $plan->id,
@@ -258,16 +263,16 @@ it('writes a comment again on the slot the thread taken in gave its Persona, ans
         'applied_at' => now(),
     ]);
 
-    $again = planner()->again($plan->id, 'en', analysedPhoto(), $persona->id, 'existing_2', $this->personas[1]->id, 1200);
+    $again = planner()->again($plan->id, 'en', analysedPhoto(), $persona->id, 'existing_2', 1200);
 
     expect($again->toArray())->toMatchArray([
-        'key' => 'c1', 'reply_to' => 'existing_2', 'move' => 'tease', 'language' => 'de', 'intents' => ['joke'],
+        'key' => 'c1', 'reply_to' => 'existing_2', 'move' => 'tease', 'language' => 'en', 'intents' => ['joke'],
         'length' => 7, 'examples' => ['An example'], 'persona_user_id' => $persona->id, 'offset_seconds' => 1200,
     ]);
 
     // A Persona the thread did not give a comment at that level: a new slot of the library's replies.
     keptStudioSamples([['text' => 'Agreed with you there', 'kind' => StudioSampleKind::Reply, 'intents' => ['reply_to_other']]]);
-    $fresh = planner()->again($plan->id, 'en', analysedPhoto(), $this->personas[5]->id, 'existing_2', $this->personas[1]->id, 300);
+    $fresh = planner()->again($plan->id, 'en', analysedPhoto(), $this->personas[5]->id, 'existing_2', 300);
 
     expect($fresh->intents)->toBe(['reply_to_other'])
         ->and($fresh->replyTo)->toBe('existing_2')
@@ -275,10 +280,10 @@ it('writes a comment again on the slot the thread taken in gave its Persona, ans
         ->and($fresh->personaUserId)->toBe($this->personas[5]->id);
 });
 
-it('writes a reply again in the language of the comment it answers now, and never in one its Persona no longer writes', function () {
+it('writes a comment again in the post\'s language, whatever its slot was decided in and its Persona writes, a reply to a comment already under the post in that one\'s', function () {
     $plan = discussionReadyStudioPlan();
     [$replier, $answered, $commenter] = [$this->personas[3], $this->personas[1], $this->personas[4]];
-    // It writes German, and Russian besides.
+    // It writes German, and Russian besides; the commenter writes no German.
     $replier->personaProfile->forceFill(['languages' => [...$replier->personaProfile->languageCodes(), 'de']])->save();
     $replier->personaProfile->forceFill(['languages' => [...$replier->personaProfile->languageCodes(), 'ru']])->save();
     StudioPlanDiscussionGeneration::factory()->completed()->create([
@@ -291,11 +296,13 @@ it('writes a reply again in the language of the comment it answers now, and neve
         'applied_at' => now(),
     ]);
 
-    // It answers the Russian comment now: in Russian, which its Persona writes.
-    expect(planner()->again($plan->id, 'en', analysedPhoto(), $replier->id, 'existing_1', $answered->id, 1200)->language)->toBe('ru');
-
-    // Its Persona writes no German any more: the comment on the post is in the post's language.
-    expect(planner()->again($plan->id, 'en', analysedPhoto(), $commenter->id, null, null, 600)->language)->toBe('en');
+    // A reply to the thread's own Russian comment, and the German comment, are in the post's language now.
+    expect(planner()->again($plan->id, 'en', analysedPhoto(), $replier->id, 'c1', 1200)->language)->toBe('en')
+        ->and(planner()->again($plan->id, 'en', analysedPhoto(), $commenter->id, null, 600)->language)->toBe('en')
+        // A boost's reply to a comment already under its post answers in that comment's language, when the site knows it.
+        ->and(planner()->again($plan->id, 'en', analysedPhoto(), $replier->id, 'posted_1', 1200, answeredLanguage: 'ru')->language)->toBe('ru')
+        ->and(planner()->again($plan->id, 'en', analysedPhoto(), $commenter->id, 'posted_1', 1200, answeredLanguage: 'ru')->language)->toBe('ru')
+        ->and(planner()->again($plan->id, 'en', analysedPhoto(), $replier->id, 'posted_1', 1200, answeredLanguage: 'xx')->language)->toBe('en');
 });
 
 it('keeps every slot neutral until verified adults are confirmed, and draws the library as it is once they are', function (bool $adults) {
@@ -334,10 +341,10 @@ it('writes a comment again on a new slot, not one decided while verified adults 
     ]);
 
     confirmStudioVerifiedAdults(true);
-    expect(planner()->again($plan->id, 'en', analysedPhoto(), $persona->id, null, null, 600)->intents)->toBe(['horny']);
+    expect(planner()->again($plan->id, 'en', analysedPhoto(), $persona->id, null, 600)->intents)->toBe(['horny']);
 
     confirmStudioVerifiedAdults(false);
-    $again = planner()->again($plan->id, 'en', analysedPhoto(), $persona->id, null, null, 600);
+    $again = planner()->again($plan->id, 'en', analysedPhoto(), $persona->id, null, 600);
 
     expect($again->intents)->toBe(['compliment'])
         ->and($again->abouts)->toBe(['smile'])
@@ -385,22 +392,23 @@ it('makes a reply drawn before there is a comment to answer a comment on the pos
         ->and($first->abouts)->toBe(['smile']);
 });
 
-it('has a reply answered in its Persona\'s own language when nobody left writes the language of the comment it answers', function () {
+it('gives the post language\'s writers its comments first, and once none is left has the others write in the post\'s language all the same', function () {
     keptStudioSamples([
         ['text' => 'Gorgeous eyes on her', 'intents' => ['compliment']],
         ...array_map(fn (int $i): array => ['text' => "Agreed with you {$i}", 'kind' => StudioSampleKind::Reply, 'intents' => ['reply_to_other']], range(1, 6)),
     ]);
+    // One Persona left that writes the post's language, and five that write only another.
     User::query()->whereKey(collect($this->personas)->slice(1)->pluck('id'))->update(['status' => UserStatus::Limited]);
-    $own = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default'));
-    collect(range(1, 5))->each(fn () => studioPersonaWithProfile(['languages' => [$own]]));
+    $post = $this->personas[0]->personaProfile->languageCodes()[0];
+    $own = collect(supportedLocales())->first(fn (string $code): bool => $code !== $post);
+    $others = collect(range(1, 5))->map(fn () => studioPersonaWithProfile(['languages' => [$own]])->id);
 
-    $slots = collect(plannedSlots(6))->keyBy('key');
+    foreach (range(1, 6) as $seed) {
+        $slots = plannedSlots(6, language: $post, seed: $seed);
 
-    foreach ($slots->filter->isReply() as $reply) {
-        $writes = User::query()->with('personaProfile')->findOrFail($reply->personaUserId)->personaProfile->languageCodes();
-
-        expect($writes)->toContain($reply->language);
+        expect($slots)->toHaveCount(6)
+            ->and($slots[0]->personaUserId)->toBe($this->personas[0]->id)
+            ->and($others->all())->toEqualCanonicalizing(collect($slots)->slice(1)->pluck('personaUserId')->all())
+            ->and(collect($slots)->pluck('language')->unique()->all())->toBe([$post]);
     }
-
-    expect($slots->filter->isReply())->not->toBeEmpty();
 });

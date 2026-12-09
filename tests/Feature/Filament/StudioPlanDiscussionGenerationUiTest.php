@@ -713,7 +713,7 @@ it('marks a comment whose text the checks still turned down, until it is written
 
 it('says a tree taken in was written in another language than the post\'s now, until it is kept as is', function () {
     Http::fake(['api.openai.com/*' => studioThreadResponder(WHOLE_TREE_TEXTS)]);
-    $editor = discussionEditor($this->plan)->set('totalCount', 3)->call('generateTree', 0)->assertSee('Comments are mostly written in the post’s language, English,');
+    $editor = discussionEditor($this->plan)->set('totalCount', 3)->call('generateTree', 0)->assertSee('Comments are written in the post’s language, English, each by a persona who writes it while any is left');
     runStudioDiscussionJob(StudioPlanDiscussionGeneration::query()->sole());
     $editor->call('check')->assertDontSee('generated in English');
 

@@ -88,11 +88,11 @@ it('queues one whole thread its slots decided, by active Personas writing the po
         ->result->toBeNull()
         ->applied_at->toBeNull()
         // Two Personas write English and are not the post's author: they come first, then one who writes
-        // Russian only, in Russian — three comments, each by another, the author writing none.
+        // Russian only, in the post's English all the same — three comments, each by another, the author writing none.
         ->and($slots)->toHaveCount(3)
         ->and(collect($slots)->take(2)->pluck('persona_user_id')->sort()->values()->all())->toBe(collect([$this->anna->id, $this->boris->id])->sort()->values()->all())
         ->and($slots[2]['persona_user_id'])->toBe($russian->id)
-        ->and($slots[2]['language'])->toBe('ru')
+        ->and(array_unique(array_column($slots, 'language')))->toBe(['en'])
         ->and($generation->persona_user_ids)->toBe(collect([$this->anna->id, $this->boris->id, $russian->id])->sort()->values()->all())
         ->and($generation->persona_user_ids)->not->toContain($author->id)
         ->and($generation->parameters)->toMatchArray(['comments_asked' => 4, 'comment_count' => 3, 'mood' => 'horny', 'mood_asked' => 'horny', 'language' => 'en', 'expected_lock_version' => 1])

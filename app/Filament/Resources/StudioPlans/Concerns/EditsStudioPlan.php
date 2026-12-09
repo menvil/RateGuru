@@ -896,10 +896,17 @@ trait EditsStudioPlan
         $this->resetErrorBag('authorUserId');
     }
 
-    /** Pick at random: an active Persona as the author, never the one chosen now. */
+    /**
+     * Pick at random: an active Persona that writes the post's language as
+     * the author — any other active one only once none that does is left —
+     * never the one chosen now.
+     */
     public function pickRandomAuthor(): void
     {
-        $ids = array_values(array_diff(app(PersonasQuery::class)->activeIds(), $this->authorUserId !== '' ? [(int) $this->authorUserId] : []));
+        $ids = array_values(array_diff(
+            app(PersonasQuery::class)->activeIdsWritingFirst($this->postLanguage),
+            $this->authorUserId !== '' ? [(int) $this->authorUserId] : [],
+        ));
 
         if ($ids === []) {
             $this->addError('authorUserId', 'There is no other active persona to pick.');
@@ -907,7 +914,34 @@ trait EditsStudioPlan
             return;
         }
 
-        $this->chooseAuthor($ids[array_rand($ids)]);
+        $this->chooseAuthor($ids[0]);
+    }
+
+    /**
+     * Another language for the post: an author — saved or chosen and not
+     * saved yet — that does not write it gives way to an active Persona that
+     * does, drawn at random, and the page says who, so the post is its
+     * language's own from its author on. With nobody writing it the author
+     * stays. A boost has no author here: its post has its own.
+     */
+    public function updatedPostLanguage(): void
+    {
+        $language = $this->postLanguage;
+        $personas = app(PersonasQuery::class);
+
+        if ($this->boost || $language === '' || ! is_numeric($this->authorUserId) || $personas->writes((int) $this->authorUserId, $language)) {
+            return;
+        }
+
+        $writers = $personas->activeIdsWriting($language);
+        $author = $writers !== [] ? $personas->choosable($writers[array_rand($writers)]) : null;
+
+        if ($author === null) {
+            return;
+        }
+
+        $this->chooseAuthor($author->id);
+        $this->toast('Author changed to @'.$author->username.', who writes '.StudioLanguage::name($language).'.', 'info');
     }
 
     public function clearAuthor(): void
@@ -1828,17 +1862,23 @@ trait EditsStudioPlan
 
     /**
      * The Personas offered as the author: those matching the search, at most
-     * a handful, never the one already chosen.
+     * a handful, never the one already chosen — those that write the post's
+     * language first, each with the languages it writes, so the post's own
+     * cohort is offered before anyone else, who may still be chosen.
      *
      * @return list<array<string, mixed>>
      */
     private function authorChoices(): array
     {
         return app(PersonasQuery::class)
-            ->choices(mb_substr(trim($this->authorSearch), 0, 100), self::CHOICES + 1)
+            ->choices(mb_substr(trim($this->authorSearch), 0, 100), self::CHOICES + 1, $this->postLanguage)
             ->reject(fn (User $persona): bool => (string) $persona->id === $this->authorUserId)
             ->take(self::CHOICES)
-            ->map(fn (User $persona): ?array => StudioPlanFormat::author($persona))
+            ->map(function (User $persona): ?array {
+                $shown = StudioPlanFormat::author($persona);
+
+                return $shown !== null ? [...$shown, 'languages' => $persona->personaProfile?->languageCodes() ?? []] : null;
+            })
             ->filter()
             ->values()
             ->all();

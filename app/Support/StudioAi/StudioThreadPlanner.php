@@ -24,16 +24,15 @@ use Carbon\CarbonImmutable;
  * each, the Persona that writes it (StudioPersonaPicker), and when it comes.
  *
  * - A sample that was a reply makes a reply slot, under one of the comments
- *   on the post before it, in that comment's language, with a move: agree
- *   and add, tease, push back, ask, or a word or two.
+ *   on the post before it, with a move: agree and add, tease, push back,
+ *   ask, or a word or two.
  * - A slot about her is hooked on one of the things the analysis says a
  *   visitor notices first, each used once before any repeats; one about
  *   the setting on a thing around her.
- * - A comment on the post is in the post's language, or — about one in
- *   OTHER_LANGUAGE_SHARE — in another language its Persona writes, English
- *   when it writes English more often than not. Personas who write the
- *   post's language come first; once none is left, a comment goes to
- *   another Persona, in its own language.
+ * - Every new comment, and every reply to one, is in the post's language, so
+ *   the thread reads as the post's own language's. Personas who write it come
+ *   first; once none is left, a comment goes to another Persona, who writes
+ *   it in the post's language all the same.
  * - Each carries up to two real comments of the library that do the same
  *   thing, when it has them.
  * - Comments on the post come minutes to hours after it, closer together
@@ -49,20 +48,16 @@ use Carbon\CarbonImmutable;
  * written on again.
  *
  * For a post already published (boost()), the comments already under it are
- * part of the thread: a reply may answer one of them, and the timeline
- * places the new comments around them (StudioThreadTimeline). For a member's
+ * part of the thread: a reply may answer one of them — in that comment's
+ * language when the site knows it, given to a Persona who writes that one
+ * first — and the timeline places the new comments around them
+ * (StudioThreadTimeline). For a member's
  * post, whether everyone shown is a verified adult is the administrator's
  * answer for that request (`$adults`), never the project's confirmation,
  * which covers Content Studio's own media only.
  */
 final class StudioThreadPlanner
 {
-    /** How many of a thread's comments on the post are in another language its Persona writes. */
-    public const OTHER_LANGUAGE_SHARE = 0.15;
-
-    /** How often such a comment is in English, when its Persona writes English. */
-    public const ENGLISH_SHARE = 0.7;
-
     /** How many of the library's comments a thread is drawn from. */
     public const POOL = 60;
 
@@ -187,7 +182,9 @@ final class StudioThreadPlanner
                 ...$posted,
             ];
             $parent = $profile->kind === StudioSampleKind::Reply ? $this->random->pick($parents) : null;
-            $persona = $picker->pick($parent['language'] ?? $language, $taken);
+            // The post's language — the thread's own comments are all in it — or that of a comment already under the post.
+            $slotLanguage = $parent['language'] ?? $language;
+            $persona = $picker->pick($slotLanguage, $taken);
 
             if ($persona === null) {
                 break;
@@ -197,7 +194,7 @@ final class StudioThreadPlanner
                 key: 'c'.(count($slots) + 1),
                 // A reply drawn before there is a comment to answer is a comment on the post.
                 profile: $parent === null ? $profile->onThePost() : $profile,
-                language: $parent !== null ? $this->replyLanguage($persona, $parent['language']) : $this->languageOf($persona, $language),
+                language: $slotLanguage,
                 parent: null,
                 persona: $persona,
                 hooks: $hooks,
@@ -222,17 +219,17 @@ final class StudioThreadPlanner
      * The slot one comment of the plan's discussion is written again on:
      * the one it was written on, when the last whole thread taken in gave
      * its Persona a comment at its level — answering the comment it answers
-     * now, in that comment's language, by its Persona, at its time — or else
-     * a new one, of the library's comments or replies as it is one, in the
-     * language of the comment it answers, or of the post. Either is in a
-     * language its Persona writes now.
+     * now, by its Persona, at its time — or else a new one, of the library's
+     * comments or replies as it is one. Either is in the post's language, as
+     * a new comment would be — whatever language the slot was decided in, and
+     * whatever its Persona writes — or, answering a comment already under a
+     * boost's post, in that comment's when the site knows it.
      *
      * @param  string|null  $replyTo  the comment it answers, as the thread names it (`existing_2`)
-     * @param  int|null  $parentPersonaUserId  that comment's Persona
      * @param  bool|null  $adults  whether everyone shown was confirmed an adult for this request — a member's post; none for the project's confirmation
      * @param  string|null  $answeredLanguage  the language a comment already under a boost's post it answers was read as, when it was
      */
-    public function again(int $planId, string $language, StudioImageDescription $analysis, int $personaUserId, ?string $replyTo, ?int $parentPersonaUserId, int $offsetSeconds, ?bool $adults = null, ?string $answeredLanguage = null): StudioThreadSlot
+    public function again(int $planId, string $language, StudioImageDescription $analysis, int $personaUserId, ?string $replyTo, int $offsetSeconds, ?bool $adults = null, ?string $answeredLanguage = null): StudioThreadSlot
     {
         $last = StudioPlanDiscussionGeneration::lastTreeTakenIn($planId);
         $slots = StudioThreadSlot::listFrom($last?->parameters['slots'] ?? null) ?? [];
@@ -242,14 +239,8 @@ final class StudioThreadPlanner
         $account = User::query()->with('personaProfile')->find($personaUserId);
         $persona = $account !== null ? StudioDiscussionPersona::of($account) : null;
 
-        // A comment already under the post is answered in its own language, when the site knows it.
-        $parentLanguage = $isReply ? self::knownLanguage($answeredLanguage) : null;
-
-        foreach ($slots as $slot) {
-            if ($isReply && $answeredLanguage === null && $slot->personaUserId === $parentPersonaUserId && ! $slot->isReply()) {
-                $parentLanguage = $slot->language;
-            }
-        }
+        // A comment already under the post is answered in its own language, when the site knows it; anything else is in the post's.
+        $slotLanguage = ($isReply ? self::knownLanguage($answeredLanguage) : null) ?? $language;
 
         foreach ($slots as $slot) {
             if ($slot->personaUserId !== $personaUserId || $slot->isReply() !== $isReply) {
@@ -264,13 +255,6 @@ final class StudioThreadPlanner
             $emojiOnly = $slot->emojiOnly && ! self::typesNoEmoji($persona);
             $wordsInstead = $slot->emojiOnly && ! $emojiOnly;
             $intents = $wordsInstead ? self::withoutEmojiOnly($slot->intents) : $slot->intents;
-            // A reply is in the language of the comment it answers now, as a new one would be,
-            // and no comment is in a language its Persona has stopped writing.
-            $slotLanguage = $parentLanguage ?? $slot->language;
-
-            if ($persona !== null && ! $persona->writes($slotLanguage)) {
-                $slotLanguage = $isReply ? $this->replyLanguage($persona, $slotLanguage) : $this->languageOf($persona, $language);
-            }
 
             return new StudioThreadSlot(
                 'c1', $replyTo, $isReply ? ($slot->move ?? $this->random->pick(StudioThreadSlot::MOVES)) : null, $slotLanguage,
@@ -292,12 +276,11 @@ final class StudioThreadPlanner
         $candidates = $ofKind !== [] ? $ofKind : $pool;
         $index = $this->draw($candidates, StudioThreadMood::Mixed, false) ?? 0;
         $profile = $candidates[$index]['profile'];
-        $language = $parentLanguage ?? $language;
 
         return $this->slot(
             key: 'c1',
             profile: $isReply ? $profile : $profile->onThePost(),
-            language: $persona !== null ? $this->replyLanguage($persona, $language) : $language,
+            language: $slotLanguage,
             parent: null,
             persona: $persona,
             hooks: new StudioHooks($analysis->aboutHer(), $this->random),
@@ -353,15 +336,6 @@ final class StudioThreadPlanner
         );
     }
 
-    /**
-     * The language a reply is in: the comment's it answers, or — given to a
-     * Persona that does not write it, nobody left who does — its own.
-     */
-    private function replyLanguage(StudioDiscussionPersona $persona, string $language): string
-    {
-        return $persona->writes($language) ? $language : ($persona->languages[0] ?? $language);
-    }
-
     /** Whether a Persona types no emoji at all. */
     private static function typesNoEmoji(?StudioDiscussionPersona $persona): bool
     {
@@ -379,27 +353,6 @@ final class StudioThreadPlanner
         $left = array_values(array_diff($intents, ['emoji_only']));
 
         return $left !== [] ? $left : ['compliment'];
-    }
-
-    /**
-     * The language a comment on the post is in: the post's, or now and then
-     * another its Persona writes — English when it writes English, most of
-     * the time. A Persona given a comment when nobody left writes the post's
-     * language writes its own.
-     */
-    private function languageOf(StudioDiscussionPersona $persona, string $language): string
-    {
-        if (! $persona->writes($language)) {
-            return $persona->languages[0] ?? $language;
-        }
-
-        $others = array_values(array_diff($persona->languages, [$language]));
-
-        if ($others === [] || ! $this->random->chance(self::OTHER_LANGUAGE_SHARE)) {
-            return $language;
-        }
-
-        return in_array('en', $others, true) && $this->random->chance(self::ENGLISH_SHARE) ? 'en' : (string) $this->random->pick($others);
     }
 
     /**

@@ -134,6 +134,47 @@ it('draws the voters from the active Personas, the same for the same seed and ot
         ->and(commentVotesBuildErrors($this->plan, [], ['voterCount' => 6]))->toBe(['voterCount' => 'Choose from 0 to 5 personas: that many can vote.']);
 });
 
+it('draws the voters from the Personas who write the post\'s language first, the others only once all of those are drawn, the same for the same seed', function () {
+    $language = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default'));
+    $this->plan->forceFill(['language' => $language])->save();
+    $writers = collect(range(1, 3))->map(fn (): int => studioPersonaWithProfile(['languages' => [$language]])->id)->all();
+    studioPersonaWithProfile(['languages' => [$language]], ['status' => UserStatus::Banned]);
+    $others = [$this->anna->id, $this->boris->id, $this->carl->id, $this->dana->id, $this->eli->id];
+    $draw = fn (int $count, int $seed): array => buildCommentVotes($this->plan, [$this->other->id => [min($count, 2), 0]], ['voterCount' => $count, 'seed' => $seed])->voters;
+
+    foreach (range(1, 8) as $seed) {
+        expect(array_diff($draw(2, $seed), $writers))->toBe([])
+            ->and($draw(3, $seed))->toEqualCanonicalizing($writers)
+            ->and(array_slice($draw(5, $seed), 0, 3))->toEqualCanonicalizing($writers)
+            ->and(array_diff(array_slice($draw(5, $seed), 3), $others))->toBe([])
+            ->and($draw(5, $seed))->toBe($draw(5, $seed));
+    }
+
+    expect(collect(range(1, 20))->map(fn (int $seed): string => implode(',', $draw(2, $seed)))->unique())->not->toHaveCount(1);
+});
+
+it('gives each comment\'s votes to the voters who write the post\'s language first, the others only for what they can\'t cast', function () {
+    $language = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default'));
+    $this->plan->forceFill(['language' => $language])->save();
+    $writers = collect(range(1, 2))->map(fn (): int => studioPersonaWithProfile(['languages' => [$language]])->id)->all();
+    $comments = [$this->comment->id, $this->reply->id, $this->other->id];
+
+    foreach (range(1, 6) as $seed) {
+        // Every voter drawn, but each comment's two votes cast by the cohort; three votes, one by another.
+        $two = builtCommentVotes(buildCommentVotes($this->plan, array_fill_keys($comments, [2, 0]), ['voterCount' => 7, 'seed' => $seed]));
+        $three = builtCommentVotes(buildCommentVotes($this->plan, array_fill_keys($comments, [2, 1]), ['voterCount' => 7, 'seed' => $seed]));
+
+        expect(array_values(array_unique(array_column($two, 'persona'))))->toEqualCanonicalizing($writers)
+            ->and(collect($three)->groupBy('node')->map(fn ($on) => count(array_diff($on->pluck('persona')->all(), $writers)))->all())
+            ->toBe(array_fill_keys($comments, 1));
+    }
+
+    // Chosen by hand, the same: the cohort first among those chosen.
+    $chosen = ['voterMode' => 'manual', 'voterIds' => [$this->dana->id, $this->eli->id, ...$writers]];
+
+    expect(array_values(array_unique(array_column(builtCommentVotes(buildCommentVotes($this->plan, [$this->other->id => [2, 0]], $chosen)), 'persona'))))->toEqualCanonicalizing($writers);
+});
+
 it('shares a total among the comments by priority, the remainders by the largest fractions and then in the tree\'s order', function (array $priorities, int $total, array $shares) {
     expect(BuildStudioDiscussionVotesData::distribute($priorities, $total))->toBe($shares);
 })->with([

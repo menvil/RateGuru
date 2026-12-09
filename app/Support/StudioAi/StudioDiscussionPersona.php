@@ -14,7 +14,8 @@ use App\Models\User;
  * puts emoji and which it favours, how it capitalises, how many typos it
  * leaves (StudioTypingHabits). The model is told nothing of any Persona: it
  * writes the words of a slot, and the code gives the slot a Persona that
- * writes its language and types the words in that Persona's habits.
+ * writes its language — another only once none is left, the slot's language
+ * staying the post's — and types the words in that Persona's habits.
  */
 final readonly class StudioDiscussionPersona
 {

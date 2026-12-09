@@ -161,7 +161,47 @@ it('offers living personas as a plan\'s author, searched as the list is, a few a
         ->and($query->choices('', 10)->first()->relationLoaded('avatarAsset'))->toBeTrue();
 });
 
-it('offers only active personas to a discussion\'s team, picked at random among them and counted', function () {
+it('offers a plan\'s author those who write its language first, newest first, then the others, a few at a time, each with its profile', function () {
+    [$post, $other] = array_values(array_diff(supportedLocales(), [config('locales.default')]));
+    $older = listedPersona(['username' => 'older_writer', 'created_at' => now()->subDays(3)], ['languages' => [$other, $post]]);
+    $writer = listedPersona(['username' => 'newer_writer', 'created_at' => now()->subDays(2)], ['languages' => [$post]]);
+    $newest = listedPersona(['username' => 'newest_other', 'created_at' => now()->subDay()], ['languages' => [$other]]);
+    $restricted = listedPersona(['username' => 'restricted_other', 'status' => UserStatus::Limited], ['languages' => [config('locales.default')]]);
+    $query = app(PersonasQuery::class);
+
+    expect($query->choices('', 10, $post)->pluck('id')->all())->toBe([$writer->id, $older->id, $restricted->id, $newest->id])
+        ->and($query->choices('', 3, $post)->pluck('id')->all())->toBe([$writer->id, $older->id, $restricted->id])
+        ->and($query->choices('', 1, $post)->pluck('id')->all())->toBe([$writer->id])
+        // The search narrows both parts.
+        ->and($query->choices('newe', 10, $post)->pluck('id')->all())->toBe([$writer->id, $newest->id])
+        // Of no language, newest first as ever.
+        ->and($query->choices('', 10)->pluck('id')->all())->toBe([$restricted->id, $newest->id, $writer->id, $older->id])
+        ->and($query->choices('', 10, $post)->every(fn (User $persona): bool => $persona->relationLoaded('personaProfile')))->toBeTrue();
+});
+
+it('lists the active personas that write a language, and every active one with those first — in an order of the caller\'s or at random', function () {
+    [$post, $other] = array_values(array_diff(supportedLocales(), [config('locales.default')]));
+    $writers = collect([[$post], [$other, $post], [$post]])->map(fn (array $languages): int => listedPersona([], ['languages' => $languages])->id)->sort()->values()->all();
+    $others = collect([[$other], [config('locales.default')]])->map(fn (array $languages): int => listedPersona([], ['languages' => $languages])->id)->sort()->values()->all();
+    listedPersona(['status' => UserStatus::Banned], ['languages' => [$post]]);
+    $profileless = User::factory()->persona()->create()->id;
+    $others = [...$others, $profileless];
+    $query = app(PersonasQuery::class);
+    $descending = fn (array $ids): array => collect($ids)->sortDesc()->values()->all();
+
+    expect($query->activeIdsWriting($post))->toBe($writers)
+        ->and($query->activeIdsWritingFirst($post, $descending))->toBe([...array_reverse($writers), ...array_reverse($others)])
+        ->and(array_slice($query->activeIdsWritingFirst($post), 0, 3))->toEqualCanonicalizing($writers)
+        ->and(array_slice($query->activeIdsWritingFirst($post), 3))->toEqualCanonicalizing($others)
+        // Of a language nobody writes, or none at all, every active one.
+        ->and($query->activeIdsWritingFirst('xx', $descending))->toBe($descending([...$writers, ...$others]))
+        ->and($query->activeIdsWritingFirst(null))->toEqualCanonicalizing([...$writers, ...$others])
+        ->and($query->writes($writers[1], $post))->toBeTrue()
+        ->and($query->writes($others[0], $post))->toBeFalse()
+        ->and($query->writes($profileless, $post))->toBeFalse();
+});
+
+it('offers only active personas to a discussion\'s team, counted', function () {
     $owl = listedPersona(['username' => 'night_owl', 'created_at' => now()->subDay()]);
     $lark = listedPersona(['username' => 'early_lark']);
     $restricted = collect([UserStatus::Limited, UserStatus::Banned, UserStatus::Shadowbanned])
@@ -174,8 +214,7 @@ it('offers only active personas to a discussion\'s team, picked at random among 
         ->and($query->activeChoices('owl', 10)->pluck('id')->all())->toBe([$owl->id])
         ->and($query->activeChoices('', 1)->pluck('id')->all())->toBe([$lark->id])
         ->and($query->activeCount())->toBe(2)
-        ->and($query->randomActive(10)->pluck('id')->all())->toEqualCanonicalizing([$owl->id, $lark->id])
-        ->and($query->randomActive(1))->toHaveCount(1)
+        ->and($query->activeIds())->toBe(collect([$owl->id, $lark->id])->sort()->values()->all())
         ->and($query->active($owl->id)?->id)->toBe($owl->id)
         ->and($restricted->map(fn (User $persona) => $query->active($persona->id))->filter()->all())->toBe([])
         // A restricted one is still a living one: a plan's author, or a comment's kept.

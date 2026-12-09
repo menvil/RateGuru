@@ -10,6 +10,7 @@ use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanVote;
 use App\Models\User;
+use App\Queries\Personas\PersonasQuery;
 use App\Support\Studio\BuildStudioPostVotesData;
 use App\Support\Studio\StudioPlanValidationRules;
 use Carbon\CarbonImmutable;
@@ -99,6 +100,48 @@ it('draws the voters from the active Personas, the same ones for the same seed, 
         ->and($draw(11))->toHaveCount(3)
         ->and(array_diff($draw(11), $this->personas->pluck('id')->all()))->toBe([])
         ->and(array_unique($draws))->not->toHaveCount(1);
+});
+
+it('draws the voters from the Personas who write the post\'s language first, the others only once all of those are drawn, the same for the same seed', function () {
+    $language = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default'));
+    $this->plan->forceFill(['language' => $language])->save();
+    $writers = collect(range(1, 3))->map(fn (): int => studioPersonaWithProfile(['languages' => [config('locales.default'), $language]])->id)->all();
+    // Writing it, but no longer active, or the post's author: never drawn.
+    studioPersonaWithProfile(['languages' => [$language]], ['status' => UserStatus::Limited]);
+    $toBe = studioPersonaWithProfile(['languages' => [$language]])->id;
+    $draw = fn (int $count, int $seed): array => buildPostVotes($this->plan, ['voterCount' => $count, 'up' => $count, 'seed' => $seed, 'authorToBe' => $toBe])->voters;
+
+    foreach (range(1, 8) as $seed) {
+        expect(array_diff($draw(2, $seed), $writers))->toBe([])
+            ->and($draw(3, $seed))->toEqualCanonicalizing($writers)
+            // The cohort exhausted, the others fill the rest: the cohort first in the order drawn.
+            ->and(array_slice($draw(5, $seed), 0, 3))->toEqualCanonicalizing($writers)
+            ->and(array_diff(array_slice($draw(5, $seed), 3), $this->personas->pluck('id')->all()))->toBe([])
+            ->and($draw(5, $seed))->toBe($draw(5, $seed))
+            ->and($draw(5, $seed))->not->toContain($toBe)->not->toContain($this->author->id);
+    }
+
+    // Each part in the seed's own order: different seeds, different picks from the cohort.
+    expect(collect(range(1, 20))->map(fn (int $seed): string => implode(',', $draw(2, $seed)))->unique())->not->toHaveCount(1);
+
+    // A language nobody writes: drawn from every active Persona in the seed's order, as ever.
+    $this->plan->forceFill(['language' => collect(supportedLocales())->first(fn (string $code): bool => ! in_array($code, [config('locales.default'), $language], true))])->save();
+    $pool = array_values(array_diff(app(PersonasQuery::class)->activeIds(), [$this->author->id, $toBe]));
+
+    expect($draw(3, 4))->toBe(array_slice((new ReflectionMethod(BuildStudioPostVotesData::class, 'drawn'))->invoke(null, $pool, 4, 'voters'), 0, 3));
+});
+
+it('gives the votes among Personas chosen by hand to those who write the post\'s language first', function () {
+    $language = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default'));
+    $this->plan->forceFill(['language' => $language])->save();
+    $writers = collect(range(1, 2))->map(fn (): int => studioPersonaWithProfile(['languages' => [$language]])->id)->all();
+    $chosen = [...$this->personas->take(4)->pluck('id')->all(), ...$writers];
+
+    foreach (range(1, 6) as $seed) {
+        $voting = array_column(builtPostVotes(buildPostVotes($this->plan, ['voterMode' => 'manual', 'voterIds' => $chosen, 'up' => 3, 'seed' => $seed])), 'persona');
+
+        expect($voting)->toHaveCount(3)->toContain(...$writers);
+    }
 });
 
 it('takes only the Personas chosen by hand', function () {

@@ -91,7 +91,7 @@
                     empty="No language matches."
                     wire:model="postLanguage"
                 />
-                <p class="rg-admin-hint">The post’s language unless you choose another; most comments are written in it, by personas who write it. Save the draft to keep it.</p>
+                <p class="rg-admin-hint">The post’s language unless you choose another; the comments are written in it, by personas who write it first, and a reply to a comment already there in that comment’s language. Save the draft to keep it.</p>
                 @error('language')
                     <p class="rg-admin-error"><x-admin.ui.icon name="circle-alert" :size="12" />{{ $message }}</p>
                 @enderror

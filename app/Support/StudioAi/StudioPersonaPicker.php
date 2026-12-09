@@ -12,7 +12,9 @@ use App\Queries\Personas\PersonasQuery;
  * that writes it, one whose own language it is first, then one that writes
  * it besides; a regular three times as often as one who turns up now and
  * then; and none the thread has given a comment already. When nobody left
- * writes the language, any active Persona the thread has not had yet.
+ * writes the language, any active Persona the thread has not had yet — whose
+ * comment is in that language all the same (StudioThreadPlanner): the
+ * language is the post's, never the Persona's.
  *
  * One picker for one thread: what it read of a language it keeps.
  */
