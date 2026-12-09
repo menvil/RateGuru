@@ -446,15 +446,13 @@ the next write here — or a Reload — leaves nothing to undo, so Undo never pu
 anything back over a later change.
 
 New choices are of active Personas only (`UserStatus::Active`, through
-`PersonasQuery`): the ones offered to check under Manual and counted there, a
-random team and its count, and the Personas a comment's dialog offers. A
-Limited, Shadowbanned or Banned Persona checked earlier stays checked but takes
-no part while restricted; a comment already written by one still shows it,
-and its dialog keeps it as the author. What a Draft may store is unchanged:
-`SaveStudioDiscussionTreeAction` still takes any living Persona. Select all
-checks up to as many as take part in one discussion
-(`content_studio.discussion_generation.max_personas`), and both the button and
-the count say so.
+`PersonasQuery`): the Personas a generated thread is given — picked by the
+code, by the post's language ("Discussion generation"), never checked by
+hand — and those a comment's dialog offers. A comment already written by a
+Limited, Shadowbanned or Banned Persona still shows it, its dialog keeps it
+as the author, and Regenerate writes it again by that author. What a Draft
+may store is unchanged: `SaveStudioDiscussionTreeAction` still takes any
+living Persona.
 
 The plan keeps one `lock_version` for every write, so each write on the page —
 the post's Save draft, a photo, and every change here — tells the other editor
@@ -1185,7 +1183,12 @@ used"):
   together at first; a reply after the comment it answers and the replies
   before it in its branch, with a live gap; none past the latest moment the
   plan's date leaves. The model never writes a time.
-- **A slot of emoji alone** is typed by the code, never sent.
+- **A slot of emoji alone** is typed by the code, never sent — unless its
+  Persona types no emoji, when it is a word or two the model writes. A reply
+  drawn before there is a comment to answer is a comment on the post, its
+  labels of answering another commenter dropped; a reply given to a Persona
+  that does not write the language of the comment it answers — nobody left
+  who does — is in that Persona's own language.
 
 The slots are decided when the thread is asked for and kept with the
 generation (`parameters.slots`). A comment written again is written on the
@@ -1210,9 +1213,11 @@ analysis, the comments already under the post with their times — none for a
 whole thread, which replaces them; every other comment for one written again,
 named `existing_1`, `existing_2` in the order the discussion lists them —
 the slots, fifteen real comments of the library, and the comments of the
-site's latest hundred posts and Studio plans (`StudioSiteMemoryQuery`), the
-newest that say more than one word, as `recently_used_comments` — with the
-text a comment written again replaces. Never a Persona, a name or a time.
+site's latest hundred posts and Studio plans not all posted yet — drafts,
+approved and running (`StudioSiteMemoryQuery`); never a comment hidden by
+moderation or deleted — the newest 150 that say more than one word, as
+`recently_used_comments`, with the text a comment written again replaces.
+Never a Persona, a name or a time.
 
 The instructions are the agreed text (`OpenAiStudioThreadWriter::INSTRUCTIONS`)
 with the site's name and its profile filled in, the register said only once
@@ -1228,17 +1233,21 @@ strict Structured Output named `studio_thread` against
 `OpenAiStudioThreadWriter::schema()`: one text for each slot, named by it.
 `StudioThreadComposer` then:
 
-1. holds each text, in the thread's order, against what the site already
-   says and the thread so far (`StudioRepetition`, every language alike): a
-   text that shares a run of three words with a comment already used or in
-   the thread, opens with the same word as another comment of the thread, or
-   is a second rating, is turned down — as is a slot left without a text;
-2. asks once more, for the slots turned down alone, the comments kept from
-   the first answer now part of the thread and the texts turned down told as
-   already used — only while the job has time left for a second request (at
-   least 15 s). A text that still fails is kept, and its slot listed in the
-   proposal's `flagged` for the editor; a slot still without a text, or a
-   failed first request, fails the generation;
+1. holds each text, in the thread's order (`StudioRepetition`, words found
+   by the Unicode word rules in every script, those written without spaces
+   included): a text that shares a run of three words with a comment the
+   model was told is already used, opens with the same word as another
+   comment of the thread, or is a second rating, is turned down — as is a
+   slot left without a text. Within the thread words may repeat: plain
+   compliments repeat between people, and a reply picks up the words of the
+   comment it answers;
+2. asks once more, for the slots turned down and the replies to a comment
+   among them — which would otherwise answer words it no longer has — the
+   comments kept from the first answer now part of the thread and the texts
+   turned down told as already used, only while the job has 25 s left. A
+   text that still fails is kept, and its slot listed in the proposal's
+   `flagged` for the editor; a slot still without a text, or a failed first
+   request, fails the generation;
 3. types each comment as its Persona types (`StudioTypingHabits`).
 
 The proposal (`StudioDiscussionProposal::from()`) is made of the slots — their
@@ -1293,8 +1302,9 @@ proposal was written; `applied_at` says it was taken in.
   stays as history and stands in the way of nothing. One on its way longer
   than `stale_after_seconds` is ended as lost.
 - `GenerateStudioDiscussionJob` carries the generation's id and attempt id
-  only; `tries` 1, `timeout` 80, `failOnTimeout`, the first request's own
-  timeout 70 s, the second given only what is left of the job's time. It
+  only; `tries` 1, `timeout` 80, `failOnTimeout`. Each request is given no
+  longer than the job has left once its brief is made, 5 s kept back for
+  keeping the result — 70 s at most — and none is sent with less than 15 s. It
   claims its generation first (`StartStudioDiscussionGenerationAction`): only
   a queued one with that attempt id is claimed, so a job delivered twice sends
   nothing. It sends nothing unless the plan is still a Draft with the same
@@ -1910,9 +1920,12 @@ ids. `source_image_asset_id` holds nothing: it is no foreign key, and
 purged by the media lifecycle exactly as before.
 
 A photo with no row, or a row about another photo, is *not analysed*. A
-re-run of the same photo keeps its last result until a new one replaces it,
-also through a failed attempt — stored, though the editor shows none of it once
-the re-run is asked for —; an attempt for another photo clears it. Only the
+re-run of the same photo keeps its last result, with the call that gave it,
+until a new one replaces it — also through a failed attempt, whose failure is
+the row's status and error code alone — and that result stays the photo's
+analysis meanwhile (`StudioPostTextContext::complete`): the thread is still
+written from it, and the options written with it stay usable, while a re-run
+is on its way or after it failed. An attempt for another photo clears it. Only the
 validated description and the call's metadata are stored — never the image,
 its base64, the prompt, the API key or the provider's raw answer. The title
 and description options the same call wrote are kept as a batch of their own
@@ -1957,11 +1970,14 @@ and accessories, pose and mood; `about_her`, the things about her a visitor
 notices first, and `in_scene`, the things around her that stand out. The
 thread's slots are hooked on those two lists ("Discussion generation").
 
-An answer is kept only when its analysis passes `StudioImageDescription::from()`
-whole: exactly those fields and types, a summary that says something and is
-at most 600 characters, every other text at most 400, lists of at most 12
-entries of at most 200 characters on one line, no control characters — and,
-from the post's request, viewer notes. A description stored before the post
+An answer is kept only when its analysis has exactly those fields and types
+and a summary that says something — and, from the post's request, viewer
+notes (`StudioImageDescription::from()`). Lengths are the code's to keep,
+never said in the instructions: a summary past 600 characters, or another
+text past 400, is cut at a word; a list keeps its first 12 entries, each on
+one line and cut at a word to 200 characters, an empty one left out; a
+control character becomes a space. A paid answer is never thrown away for
+being too long. A description stored before the post
 and its photo were one request has no viewer notes, keeps its hash, and is
 still a description: a thread written from it has no hooks. Nothing is
 recovered from prose or a Markdown fence.
@@ -2007,8 +2023,10 @@ normalized master otherwise, through `MediaStorage` by the asset's disk and
 path, at most `max_image_bytes`, JPEG, PNG or WebP by its own signature, the
 stream closed whatever happens — makes the brief, and sends the photo inline
 as a base64 data URL, never a link to it. No transaction is open while it
-waits. Its timings nest inside the queue's: request 70 s, job 80 s
-(`tries = 1`, `failOnTimeout`), Redis `retry_after` 90 s. It is never retried:
+waits. Its timings nest inside the queue's: job 80 s (`tries = 1`,
+`failOnTimeout`), Redis `retry_after` 90 s; the request is given what the job
+has left once the photo is read and the brief made, 5 s kept back, 70 s at
+most, and is not sent at all with less than 15 s. It is never retried:
 whether to try again is the administrator's choice.
 
 `CompleteStudioImageAnalysisAction` locks the plan, then the analysis row, and
@@ -2109,8 +2127,8 @@ The code decides everything but the words (`StudioPostBriefs`):
 - **Real titles.** Twenty-five kept titles of the library in the post's
   language, of any language when it has none, to show how people here write.
 - **What the site already says** (`StudioSiteMemoryQuery`): the titles of its
-  latest hundred posts — published posts and Studio plans not run yet — told
-  as `recently_used_titles`.
+  latest hundred posts — published posts and Studio plans not all posted yet
+  — told as `recently_used_titles`; a title is held against exactly those.
 
 The instructions are the agreed text (`OpenAiStudioPostWriter::INSTRUCTIONS`)
 with the site's name, its profile (`StudioProjectProfile`) and the post's

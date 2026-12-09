@@ -122,17 +122,19 @@ it('offers no tone and no author\'s voice: the post is written from its photo al
         ->assertSee('Generate suggestions');
 });
 
-it('writes the post from its photo again on Generate — the analysis with it — polling while it waits and runs, the draft untouched', function () {
-    [$plan] = writtenStudioPlan(['title' => 'Saved title']);
+it('writes the post from its photo again on Generate — the analysis with it — polling while it runs, the options before still usable, the draft untouched', function () {
+    [$plan, $batch] = writtenStudioPlan(['title' => 'Saved title']);
     $attempt = $plan->imageAnalysis()->first()->attempt_id;
 
     $card = suggestionsCard($plan)
         ->assertSee('Write again')
         ->call('generate')
         ->assertNotDispatched('rg-admin-toast')
-        ->assertSee('Waiting for the post’s texts…')
-        ->assertDontSee('Beach zoomies, level expert')
-        ->assertSeeHtml('wire:poll.3s.visible');
+        ->assertSee('Set 1 · new options on their way')
+        ->assertSee('Beach zoomies, level expert')
+        ->assertSeeHtml('wire:poll.3s.visible')
+        ->call('useTitle', $batch->id, 0)
+        ->assertDispatched('use-studio-suggestion', field: 'title', text: 'Beach zoomies, level expert');
 
     $analysis = $plan->imageAnalysis()->first();
 
@@ -142,7 +144,7 @@ it('writes the post from its photo again on Generate — the analysis with it �
     Http::assertNothingSent();
 
     $analysis->forceFill(['status' => StudioImageAnalysisStatus::Running, 'started_at' => now()])->save();
-    $card->call('$refresh')->assertSee('Writing the post’s texts…');
+    $card->call('$refresh')->assertSee('Set 1 · new options on their way');
 
     expect($plan->fresh()->only(['title', 'lock_version']))->toBe(['title' => 'Saved title', 'lock_version' => 1]);
 });
@@ -187,19 +189,34 @@ it('puts the batch a new request writes in place of the one before, which stays 
     expect(StudioPlanTextGeneration::query()->where('status', 'completed')->count())->toBe(2);
 });
 
-it('says why the request failed in place of the lists, and offers Try again', function () {
-    [$plan] = writtenStudioPlan();
+it('says why a request failed above the options before, which stay usable, and offers Try again', function () {
+    [$plan, $batch] = writtenStudioPlan();
     StudioPlanImageAnalysis::query()->update(['status' => StudioImageAnalysisStatus::Failed->value, 'error_code' => StudioImageAnalysisError::RateLimited->value]);
 
     $card = suggestionsCard($plan)
+        ->assertSee('New options weren’t written: OpenAI is limiting requests right now. Try again in a few minutes. The options below are still the photo’s.')
+        ->assertSee('Try again')
+        ->assertSee('Beach zoomies, level expert')
+        ->assertDontSeeHtml('wire:poll')
+        ->call('useTitle', $batch->id, 0)
+        ->assertDispatched('use-studio-suggestion', field: 'title', text: 'Beach zoomies, level expert');
+
+    $card->call('generate')->assertSee('Set 1 · new options on their way');
+    Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 1);
+});
+
+it('says why the first request failed in place of the lists, and offers Try again', function () {
+    $plan = StudioPlan::factory()->withImage()->create();
+    StudioPlanImageAnalysis::factory()->forPlan($plan)->failed(StudioImageAnalysisError::RateLimited)->create();
+
+    suggestionsCard($plan)
         ->assertSee('Generation failed')
         ->assertSee('OpenAI is limiting requests right now. Try again in a few minutes.')
         ->assertSee('The final title and description are unchanged.')
         ->assertSee('Try again')
-        ->assertDontSeeHtml('wire:poll');
-
-    $card->call('generate')->assertSee('Waiting for the post’s texts…');
-    Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 1);
+        ->assertDontSeeHtml('wire:poll')
+        ->call('generate')
+        ->assertSee('Waiting for the post’s texts…');
 });
 
 it('says when a request wrote no description at all: most posts have none', function () {

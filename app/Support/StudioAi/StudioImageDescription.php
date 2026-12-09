@@ -22,10 +22,13 @@ namespace App\Support\StudioAi;
  *    one request has none, and is still a description.
  *
  * Every field is always there: an empty string or list says nothing of the
- * kind is visible. A description is made only from an answer that passes
- * every check below — exactly these fields, of these types, within these
- * lengths, a summary that says something — and an answer that fails one is
- * refused whole, never trimmed into shape.
+ * kind is visible. A description is made only from an answer with exactly
+ * these fields, of these types, and a summary that says something; one that
+ * is not is refused whole. Lengths are the code's to keep, never the
+ * instructions': a text past its limit is cut at a word, a list past its
+ * limit keeps its first entries, an entry with nothing in it is left out,
+ * and a control character becomes a space — a paid answer is never thrown
+ * away for being too long.
  */
 final readonly class StudioImageDescription
 {
@@ -261,41 +264,64 @@ final readonly class StudioImageDescription
         return $notes;
     }
 
-    /** A trimmed string within the limit, with no control characters; null when it is not one. */
+    /**
+     * The text kept: valid UTF-8, a control character but a line feed a
+     * space, trimmed, and cut at a word to the limit; null when it is no
+     * text at all.
+     */
     private static function text(mixed $value, int $maxChars): ?string
     {
         if (! is_string($value) || mb_check_encoding($value, 'UTF-8') === false) {
             return null;
         }
 
-        $value = trim($value);
-
-        if (mb_strlen($value) > $maxChars || preg_match('/[\x00-\x09\x0B-\x1F\x7F]/', $value) === 1) {
-            return null;
-        }
-
-        return $value;
+        return self::cut(trim(preg_replace('/[\x00-\x09\x0B-\x1F\x7F]/u', ' ', $value) ?? ''), $maxChars);
     }
 
-    /** @return list<string>|null a list of non-empty strings within the limits; null when it is not one */
+    /**
+     * The entries kept: the first LIST_MAX_ITEMS with something in them,
+     * each on one line and cut at a word to its limit; null when it is no
+     * list of texts at all.
+     *
+     * @return list<string>|null
+     */
     private static function items(mixed $value): ?array
     {
-        if (! is_array($value) || ! array_is_list($value) || count($value) > self::LIST_MAX_ITEMS) {
+        if (! is_array($value) || ! array_is_list($value)) {
             return null;
         }
 
         $items = [];
 
         foreach ($value as $item) {
-            $text = self::text($item, self::ITEM_MAX_CHARS);
-
-            if ($text === null || $text === '' || str_contains($text, "\n")) {
+            if (! is_string($item) || mb_check_encoding($item, 'UTF-8') === false) {
                 return null;
             }
 
-            $items[] = $text;
+            $text = self::cut(trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $item) ?? ''), self::ITEM_MAX_CHARS);
+
+            if ($text !== '' && count($items) < self::LIST_MAX_ITEMS) {
+                $items[] = $text;
+            }
         }
 
         return $items;
+    }
+
+    /** The text within the limit: cut at the last word that fits, an ellipsis saying so. */
+    private static function cut(string $text, int $maxChars): string
+    {
+        if (mb_strlen($text) <= $maxChars) {
+            return $text;
+        }
+
+        $kept = mb_substr($text, 0, $maxChars - 1);
+        $space = mb_strrpos($kept, ' ');
+
+        if ($space !== false && $space > $maxChars / 2) {
+            $kept = mb_substr($kept, 0, $space);
+        }
+
+        return (preg_replace('/[\s,;:.\-—]+$/u', '', $kept) ?? $kept).'…';
     }
 }

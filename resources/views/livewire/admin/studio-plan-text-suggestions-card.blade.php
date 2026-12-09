@@ -5,9 +5,10 @@
     Try again after a failure — one paid request that writes the photo's
     analysis and the options together. Then the newest batch written for the
     photo and the analysis the plan has now: its titles in one card, its
-    descriptions in another. A new batch takes the place of the one before —
-    while the request is on its way both lists wait for it, and a failure is
-    said in their place. Choosing a title or a description puts it in the
+    descriptions in another. A new batch takes the place of the one before;
+    while the request is on its way, or after it failed, the batch before
+    stays usable and the failure is said above it — with no batch yet, both
+    lists wait for the first, and a failure is said in their place. Choosing a title or a description puts it in the
     draft's final field, unsaved, marked here as in use; nothing is generated
     or saved by itself. Read again every few seconds while the request is on
     its way, and not at all otherwise. Every text is drawn escaped.
@@ -23,15 +24,15 @@
     };
     $lists = match (true) {
         $state !== 'ready' => 'empty',
+        $batch !== null => 'ready',
         $busy => 'loading',
         $failed => 'failed',
-        $batch !== null => 'ready',
         default => 'empty',
     };
     $meta = match ($lists) {
         'loading' => $phase === 'queued' ? 'Waiting for the post’s texts…' : 'Writing the post’s texts…',
         'failed' => 'Generation failed',
-        'ready' => "Set {$batch['set']}",
+        'ready' => "Set {$batch['set']}".($busy ? ' · new options on their way' : ''),
         default => 'Nothing generated yet',
     };
 @endphp
@@ -72,6 +73,12 @@
                     <p class="rg-admin-hint">Not written yet.</p>
                 @endif
             </div>
+
+            @if ($state === 'ready' && $failed && $batch !== null)
+                <x-admin.ui.inline-notice tone="warning" role="status">
+                    New options weren’t written: {{ $phase === 'stale' ? 'the texts did not arrive.' : $error }} The options below are still the photo’s.
+                </x-admin.ui.inline-notice>
+            @endif
 
             @if ($state === 'ready' && ! $configured)
                 <x-admin.ui.inline-notice tone="info">Text suggestions are not configured.</x-admin.ui.inline-notice>

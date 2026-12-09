@@ -15,6 +15,24 @@ it('reads words in lower case, in any script, an apostrophe inside a word droppe
         ->and(StudioRepetition::words('🔥🔥🔥'))->toBe([]);
 });
 
+it('keeps a word whole with its combining marks, and splits a script written without spaces into its words', function (string $text, array $words) {
+    expect(StudioRepetition::words($text))->toBe($words);
+})->with([
+    'Hindi, its vowel signs part of the word' => ['नमस्ते दोस्तों क्या हाल है', ['नमस्ते', 'दोस्तों', 'क्या', 'हाल', 'है']],
+    'Bengali' => ['আমি তোমাকে ভালোবাসি', ['আমি', 'তোমাকে', 'ভালোবাসি']],
+    'Chinese, no spaces' => ['她真的很漂亮我喜欢', ['她', '真的', '很', '漂亮', '我', '喜欢']],
+    'Japanese, kana and kanji' => ['彼女は本当に綺麗です', ['彼女', 'は', '本当に', '綺麗', 'です']],
+    'Thai, no spaces' => ['สวยมากเลยครับ', ['สวย', 'มาก', 'เลย', 'ครับ']],
+]);
+
+it('finds a phrase repeated in a script written without spaces, and in one with combining marks', function () {
+    expect(StudioRepetition::sharesRun('她真的很漂亮', StudioRepetition::runs('我觉得她真的很可爱')))->toBeTrue()
+        ->and(StudioRepetition::sharesRun('她真的很漂亮', StudioRepetition::runs('真的吗')))->toBeFalse()
+        ->and(StudioRepetition::sharesRun('สวยมากเลยครับ', StudioRepetition::runs('น้องสวยมากเลย')))->toBeTrue()
+        ->and(StudioRepetition::sharesRun('क्या हाल है', StudioRepetition::runs('दोस्तों क्या हाल है')))->toBeTrue()
+        ->and(StudioRepetition::firstWord('彼女は本当に綺麗です'))->toBe('彼女');
+});
+
 it('finds a run of three words two texts share, whatever their case, punctuation or emoji', function (string $text, string $used, bool $shares) {
     expect(StudioRepetition::sharesRun($text, StudioRepetition::runs($used)))->toBe($shares);
 })->with([

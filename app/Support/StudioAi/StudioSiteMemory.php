@@ -4,11 +4,13 @@ namespace App\Support\StudioAi;
 
 /**
  * What the site already says: the titles and the comments of its latest
- * posts — published ones and Studio drafts — newest first
+ * posts — published ones and Studio plans not posted yet — newest first
  * (StudioSiteMemoryQuery). The model is told the newest of them as already
- * used, and the code holds every one it wrote against all of them
- * (StudioRepetition), since each request is new to the model and it reaches
- * for the same phrases from post to post.
+ * used, and the code holds what it wrote against exactly those
+ * (StudioRepetition) — never against more than it was told, so a text is
+ * turned down only for repeating something the model could see — since
+ * each request is new to the model and it reaches for the same phrases from
+ * post to post.
  */
 final class StudioSiteMemory
 {
@@ -53,16 +55,16 @@ final class StudioSiteMemory
         return self::told($this->comments, self::COMMENTS_TOLD, 2);
     }
 
-    /** Whether a title shares a run of three words with a title already used. */
+    /** Whether a title shares a run of three words with a title the model was told is already used. */
     public function repeatsTitle(string $title): bool
     {
-        return StudioRepetition::sharesRun($title, $this->titleRuns ??= StudioRepetition::runsOf($this->titles));
+        return StudioRepetition::sharesRun($title, $this->titleRuns ??= StudioRepetition::runsOf($this->titlesTold()));
     }
 
-    /** Whether a comment shares a run of three words with a comment already used. */
+    /** Whether a comment shares a run of three words with a comment the model was told is already used. */
     public function repeatsComment(string $comment): bool
     {
-        return StudioRepetition::sharesRun($comment, $this->commentRuns ??= StudioRepetition::runsOf($this->comments));
+        return StudioRepetition::sharesRun($comment, $this->commentRuns ??= StudioRepetition::runsOf($this->commentsTold()));
     }
 
     /**

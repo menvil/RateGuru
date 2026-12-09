@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\CommentStatus;
 use App\Enums\StudioPlanStatus;
 use App\Models\Comment;
 use App\Models\Post;
@@ -71,4 +72,18 @@ it('tells the model the newest titles and comments of more than one word, each o
         ->and($memory->repeatsTitle('the usual suspects here'))->toBeTrue()
         ->and($memory->repeatsComment('okay i am done'))->toBeTrue()
         ->and($memory->repeatsComment('Gorgeous'))->toBeFalse();
+});
+
+it('remembers no comment hidden by moderation or deleted, and the comments of a plan still running', function () {
+    $post = Post::factory()->published()->create(['title' => 'A post']);
+    Comment::factory()->create(['post_id' => $post->id, 'body' => 'A comment people see']);
+    Comment::factory()->create(['post_id' => $post->id, 'body' => 'A comment moderation hid', 'status' => CommentStatus::Hidden]);
+    Comment::factory()->create(['post_id' => $post->id, 'body' => 'A comment its author deleted'])->delete();
+    $running = StudioPlan::factory()->create(['title' => 'A plan running', 'status' => StudioPlanStatus::Running]);
+    StudioDiscussionNode::factory()->create(['studio_plan_id' => $running->id, 'body' => 'A comment still to be posted']);
+
+    $memory = app(StudioSiteMemoryQuery::class)->recall();
+
+    expect($memory->comments)->toEqualCanonicalizing(['A comment people see', 'A comment still to be posted'])
+        ->and($memory->titles)->toContain('A plan running');
 });

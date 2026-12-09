@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\PersonaActivity;
+use App\Enums\PersonaEmojiFrequency;
 use App\Enums\StudioSampleKind;
 use App\Enums\StudioThreadMood;
 use App\Enums\UserStatus;
@@ -274,4 +275,48 @@ it('keeps a slot as a generation keeps it, and reads back nothing that is not on
     expect(StudioThreadSlot::fromArray($slot->toArray()))->toEqual($slot)
         ->and(StudioThreadSlot::listFrom([$slot->toArray(), ['key' => 'c3']]))->toBeNull()
         ->and(StudioThreadSlot::listFrom('slots'))->toBeNull();
+});
+
+it('gives a Persona that types no emoji a word or two where the sample was emoji alone', function () {
+    keptStudioSamples([['text' => '🔥🔥🔥', 'intents' => ['emoji_only', 'compliment'], 'abouts' => ['nothing_specific'], 'forms' => ['emoji']]]);
+    collect($this->personas)->slice(1)->each(fn ($persona) => $persona->personaProfile->forceFill(['emoji_frequency' => PersonaEmojiFrequency::Frequent])->save());
+
+    $slots = collect(plannedSlots(12))->keyBy('personaUserId');
+    $plain = $slots[$this->personas[0]->id];
+
+    expect($plain->emojiOnly)->toBeFalse()
+        ->and($plain->intents)->toBe(['compliment'])
+        ->and($plain->forms)->toBe(['one_word'])
+        ->and($plain->length)->toBeLessThanOrEqual(2)
+        ->and($slots->except($this->personas[0]->id)->every->emojiOnly)->toBeTrue();
+});
+
+it('makes a reply drawn before there is a comment to answer a comment on the post, its labels of answering dropped', function () {
+    keptStudioSamples([['text' => 'Agreed with you there', 'kind' => StudioSampleKind::Reply, 'intents' => ['reply_to_other', 'compliment'], 'abouts' => ['other_commenter', 'smile']]]);
+
+    $first = plannedSlots(3)[0];
+
+    expect($first->isReply())->toBeFalse()
+        ->and($first->intents)->toBe(['compliment'])
+        ->and($first->abouts)->toBe(['smile']);
+});
+
+it('has a reply answered in its Persona\'s own language when nobody left writes the language of the comment it answers', function () {
+    keptStudioSamples([
+        ['text' => 'Gorgeous eyes on her', 'intents' => ['compliment']],
+        ...array_map(fn (int $i): array => ['text' => "Agreed with you {$i}", 'kind' => StudioSampleKind::Reply, 'intents' => ['reply_to_other']], range(1, 6)),
+    ]);
+    User::query()->whereKey(collect($this->personas)->slice(1)->pluck('id'))->update(['status' => UserStatus::Limited]);
+    $own = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default'));
+    collect(range(1, 5))->each(fn () => studioPersonaWithProfile(['languages' => [$own]]));
+
+    $slots = collect(plannedSlots(6))->keyBy('key');
+
+    foreach ($slots->filter->isReply() as $reply) {
+        $writes = User::query()->with('personaProfile')->findOrFail($reply->personaUserId)->personaProfile->languageCodes();
+
+        expect($writes)->toContain($reply->language);
+    }
+
+    expect($slots->filter->isReply())->not->toBeEmpty();
 });

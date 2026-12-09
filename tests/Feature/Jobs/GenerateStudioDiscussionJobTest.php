@@ -147,6 +147,18 @@ it('sends the post, the analysis and the slots as data — never the photo, a Pe
     });
 });
 
+it('sends nothing, and ends the generation, when the brief leaves the job too little time for a request', function () {
+    Http::fake();
+    $generation = requestThreeComments($this);
+    $job = new GenerateStudioDiscussionJob($generation->id, $generation->attempt_id);
+    $job->timeout = GenerateStudioDiscussionJob::MARGIN_SECONDS + GenerateStudioDiscussionJob::LEAST_SECONDS_FOR_THE_REQUEST - 1;
+
+    app()->call([$job, 'handle']);
+
+    Http::assertNothingSent();
+    expect($generation->fresh())->status->toBe(StudioDiscussionGenerationStatus::Failed)->error_code->toBe(StudioDiscussionGenerationError::UnexpectedFailure);
+});
+
 it('sends nothing when the job is delivered again, or after its generation has ended', function () {
     Http::fake(['api.openai.com/*' => studioThreadResponder()]);
     $generation = requestThreeComments($this);

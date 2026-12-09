@@ -2,6 +2,7 @@
 
 namespace App\Queries\Studio;
 
+use App\Enums\CommentStatus;
 use App\Enums\StudioPlanStatus;
 use App\Models\Comment;
 use App\Models\Post;
@@ -12,17 +13,21 @@ use App\Support\StudioAi\StudioSiteMemory;
 /**
  * What the site already says, for the generation not to say it again
  * (StudioSiteMemory): the titles and comments of its latest posts — the
- * published posts and the Studio plans not run yet, the newest POSTS of them
- * together — newest first. A plan being written for is left out of what it
- * is held against.
+ * published posts, and the Studio plans whose comments are not all posted
+ * yet (drafts, approved and running) — the newest POSTS of them together,
+ * newest first. A comment hidden by moderation or deleted is no part of it,
+ * and a plan being written for is left out of what it is held against.
  */
 final class StudioSiteMemoryQuery
 {
     /** How many of the latest posts the site remembers. */
     public const POSTS = 100;
 
-    /** The most comments read, newest first, of those posts. */
-    public const MOST_COMMENTS = 3000;
+    /**
+     * The most comments read, newest first, of those posts: enough to find
+     * the newest the model is told (StudioSiteMemory::COMMENTS_TOLD).
+     */
+    public const MOST_COMMENTS = 1000;
 
     public function recall(?int $exceptPlanId = null): StudioSiteMemory
     {
@@ -33,7 +38,7 @@ final class StudioSiteMemoryQuery
             ->get(['id', 'title', 'created_at']);
 
         $plans = StudioPlan::query()
-            ->whereIn('status', [StudioPlanStatus::Draft, StudioPlanStatus::Approved])
+            ->whereIn('status', [StudioPlanStatus::Draft, StudioPlanStatus::Approved, StudioPlanStatus::Running])
             ->when($exceptPlanId !== null, fn ($query) => $query->whereKeyNot($exceptPlanId))
             ->orderByDesc('id')
             ->limit(self::POSTS)
@@ -49,7 +54,7 @@ final class StudioSiteMemoryQuery
         $planIds = $latest->where('kind', 'plan')->pluck('id')->all();
 
         $comments = collect([
-            ...($postIds === [] ? [] : Comment::query()->whereIn('post_id', $postIds)->orderByDesc('id')->limit(self::MOST_COMMENTS)->get(['id', 'body', 'created_at'])
+            ...($postIds === [] ? [] : Comment::query()->whereIn('post_id', $postIds)->where('status', CommentStatus::Visible)->orderByDesc('id')->limit(self::MOST_COMMENTS)->get(['id', 'body', 'created_at'])
                 ->map(fn (Comment $comment): array => [$comment->created_at?->getTimestamp() ?? 0, (string) $comment->body])->all()),
             ...($planIds === [] ? [] : StudioDiscussionNode::query()->whereIn('studio_plan_id', $planIds)->orderByDesc('id')->limit(self::MOST_COMMENTS)->get(['id', 'body', 'created_at'])
                 ->map(fn (StudioDiscussionNode $node): array => [$node->created_at?->getTimestamp() ?? 0, (string) $node->body])->all()),

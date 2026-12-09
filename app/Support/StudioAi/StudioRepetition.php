@@ -2,14 +2,20 @@
 
 namespace App\Support\StudioAi;
 
+use IntlBreakIterator;
+use IntlRuleBasedBreakIterator;
+
 /**
  * The checks the code makes of what the model wrote, so the site does not
  * read the same from post to post: whether a text shares a run of three
  * words with one already used, the word it opens with, and whether it is a
- * rating. Unicode-aware, every language alike: a word is a run of letters
- * and digits, compared in lower case, an apostrophe inside it dropped — so
- * “you're” and “youre” are one word — and anything else, emoji included,
- * divides words.
+ * rating. Every language alike: words are found by the Unicode word rules
+ * (ICU's word break iterator), so a word keeps its combining marks
+ * (Devanagari, Bengali) and a script written without spaces (Chinese,
+ * Japanese, Thai) is split into its words rather than read as one; words
+ * are compared in lower case, an apostrophe inside one dropped — so “you're”
+ * and “youre” are one word — and anything else, emoji included, divides
+ * them.
  */
 final class StudioRepetition
 {
@@ -23,9 +29,31 @@ final class StudioRepetition
      */
     public static function words(string $text): array
     {
-        $text = mb_strtolower(preg_replace("/(?<=[\\p{L}\\p{N}])['’ʼ](?=[\\p{L}\\p{N}])/u", '', $text) ?? $text);
+        $iterator = IntlBreakIterator::createWordInstance('');
 
-        return preg_match_all('/[\p{L}\p{N}]+/u', $text, $matches) > 0 ? $matches[0] : [];
+        // ICU's word iterator is rule based; without it, words of letters, marks and numbers.
+        if (! $iterator instanceof IntlRuleBasedBreakIterator) {
+            return preg_match_all('/[\p{L}\p{M}\p{N}]+/u', mb_strtolower(preg_replace("/(?<=[\\p{L}\\p{N}])['’ʼ](?=[\\p{L}\\p{N}])/u", '', $text) ?? $text), $matches) > 0 ? $matches[0] : [];
+        }
+
+        $iterator->setText($text);
+        $words = [];
+        $start = $iterator->first();
+
+        for ($end = $iterator->next(); $end !== IntlBreakIterator::DONE; $start = $end, $end = $iterator->next()) {
+            // Letters, numbers, kana and ideographs; never spaces, punctuation or emoji.
+            if ($iterator->getRuleStatus() < IntlBreakIterator::WORD_NONE_LIMIT) {
+                continue;
+            }
+
+            $word = preg_replace("/['’ʼ]/u", '', mb_strtolower(substr($text, $start, $end - $start))) ?? '';
+
+            if ($word !== '') {
+                $words[] = $word;
+            }
+        }
+
+        return $words;
     }
 
     /**

@@ -2,10 +2,12 @@
 
 namespace App\Support\StudioAi;
 
+use App\Enums\PersonaEmojiFrequency;
 use App\Enums\StudioSampleKind;
 use App\Enums\StudioThreadMood;
 use App\Models\StudioPlanDiscussionGeneration;
 use App\Models\StudioSample;
+use App\Models\User;
 use App\Queries\Personas\PersonasQuery;
 use App\Queries\Studio\StudioSamplesQuery;
 
@@ -105,8 +107,9 @@ final class StudioThreadPlanner
 
             $slots[] = $this->slot(
                 key: 'c'.(count($slots) + 1),
-                profile: $profile,
-                language: $parent->language ?? $this->languageOf($persona, $language),
+                // A reply drawn before there is a comment to answer is a comment on the post.
+                profile: $parent === null ? $profile->onThePost() : $profile,
+                language: $parent !== null ? $this->replyLanguage($persona, $parent->language) : $this->languageOf($persona, $language),
                 parent: $parent,
                 persona: $persona,
                 hooks: $hooks,
@@ -137,12 +140,19 @@ final class StudioThreadPlanner
         $slots = StudioThreadSlot::listFrom($last?->parameters['slots'] ?? null) ?? [];
         $isReply = $replyTo !== null;
 
+        $account = User::query()->with('personaProfile')->find($personaUserId);
+        $persona = $account !== null ? StudioDiscussionPersona::of($account) : null;
+
         foreach ($slots as $slot) {
             if ($slot->personaUserId === $personaUserId && $slot->isReply() === $isReply) {
+                $emojiOnly = $slot->emojiOnly && ! self::typesNoEmoji($persona);
+
                 return new StudioThreadSlot(
                     'c1', $replyTo, $isReply ? ($slot->move ?? $this->random->pick(StudioThreadSlot::MOVES)) : null, $slot->language,
-                    $slot->intents, $slot->abouts, $slot->forms, $slot->tones, $slot->length, $slot->hook, $slot->examples,
-                    $personaUserId, $offsetSeconds, $slot->emojiOnly,
+                    $slot->emojiOnly && ! $emojiOnly ? self::withoutEmojiOnly($slot->intents) : $slot->intents,
+                    $slot->abouts, $slot->emojiOnly && ! $emojiOnly ? ['one_word'] : $slot->forms, $slot->tones,
+                    $slot->emojiOnly && ! $emojiOnly ? $this->random->int(1, 2) : $slot->length,
+                    $slot->hook, $slot->examples, $personaUserId, $offsetSeconds, $emojiOnly,
                 );
             }
         }
@@ -160,13 +170,15 @@ final class StudioThreadPlanner
         $ofKind = array_values(array_filter($pool, fn (array $sample): bool => $sample['profile']->kind === $kind));
         $candidates = $ofKind !== [] ? $ofKind : $pool;
         $index = $this->draw($candidates, StudioThreadMood::Mixed, false) ?? 0;
+        $profile = $candidates[$index]['profile'];
+        $language = $parentLanguage ?? $language;
 
         return $this->slot(
             key: 'c1',
-            profile: $candidates[$index]['profile'],
-            language: $parentLanguage ?? $language,
+            profile: $isReply ? $profile : $profile->onThePost(),
+            language: $persona !== null ? $this->replyLanguage($persona, $language) : $language,
             parent: null,
-            persona: null,
+            persona: $persona,
             hooks: new StudioHooks($analysis->aboutHer(), $this->random),
             analysis: $analysis,
             pool: $pool,
@@ -193,6 +205,9 @@ final class StudioThreadPlanner
         int $offsetSeconds = 0,
     ): StudioThreadSlot {
         $replyTo ??= $parent?->key;
+        // A Persona that types no emoji writes a word or two where the sample was emoji alone.
+        $emojiOnly = $profile->has('emoji_only') && ! self::typesNoEmoji($persona);
+        $wordsInstead = $profile->has('emoji_only') && ! $emojiOnly;
         $hook = match (true) {
             $profile->isAboutHer() => $hooks->next(),
             $profile->isAboutSetting() => $this->random->pick($analysis->inScene()),
@@ -204,17 +219,45 @@ final class StudioThreadPlanner
             replyTo: $replyTo,
             move: $replyTo !== null ? $this->random->pick(StudioThreadSlot::MOVES) : null,
             language: $language,
-            intents: $profile->intents !== [] ? $profile->intents : ['compliment'],
+            intents: $wordsInstead ? self::withoutEmojiOnly($profile->intents) : ($profile->intents !== [] ? $profile->intents : ['compliment']),
             abouts: $profile->abouts !== [] ? $profile->abouts : ['nothing_specific'],
-            forms: $profile->forms,
+            forms: $wordsInstead ? ['one_word'] : $profile->forms,
             tones: $profile->tones,
-            length: $profile->lengthIn($this->random),
+            length: $wordsInstead ? $this->random->int(1, 2) : $profile->lengthIn($this->random),
             hook: $hook,
             examples: $this->examples($profile, $pool),
             personaUserId: $persona->userId ?? (int) $personaUserId,
             offsetSeconds: $offsetSeconds,
-            emojiOnly: $profile->has('emoji_only'),
+            emojiOnly: $emojiOnly,
         );
+    }
+
+    /**
+     * The language a reply is in: the comment's it answers, or — given to a
+     * Persona that does not write it, nobody left who does — its own.
+     */
+    private function replyLanguage(StudioDiscussionPersona $persona, string $language): string
+    {
+        return $persona->writes($language) ? $language : ($persona->languages[0] ?? $language);
+    }
+
+    /** Whether a Persona types no emoji at all. */
+    private static function typesNoEmoji(?StudioDiscussionPersona $persona): bool
+    {
+        return $persona !== null && $persona->emojiFrequency === PersonaEmojiFrequency::None;
+    }
+
+    /**
+     * What a comment of emoji alone does, said in a word or two instead.
+     *
+     * @param  list<string>  $intents
+     * @return list<string>
+     */
+    private static function withoutEmojiOnly(array $intents): array
+    {
+        $left = array_values(array_diff($intents, ['emoji_only']));
+
+        return $left !== [] ? $left : ['compliment'];
     }
 
     /**

@@ -92,6 +92,19 @@ it('analyses the photo and keeps the description with the call\'s metadata, and 
     expect(StudioPlan::query()->findOrFail($plan->id)->lock_version)->toBe(3);
 });
 
+it('sends nothing, and ends the attempt, when the photo and the brief leave the job too little time for the request', function () {
+    Http::fake();
+    $plan = studioPlanWithStoredPhoto();
+    $analysis = requestStudioImageAnalysis($this->admin, $plan);
+    $job = new AnalyzeStudioPlanImageJob($analysis->id, $analysis->attempt_id);
+    $job->timeout = AnalyzeStudioPlanImageJob::MARGIN_SECONDS + AnalyzeStudioPlanImageJob::LEAST_SECONDS_FOR_THE_REQUEST - 1;
+
+    app()->call([$job, 'handle']);
+
+    Http::assertNothingSent();
+    expect($analysis->refresh())->status->toBe(StudioImageAnalysisStatus::Failed)->error_code->toBe(StudioImageAnalysisError::UnexpectedFailure);
+});
+
 it('sends nothing when the job is delivered again, or after its attempt was replaced', function () {
     Http::fake(['api.openai.com/*' => Http::response(studioImageDescriptionBody())]);
     $plan = studioPlanWithStoredPhoto();

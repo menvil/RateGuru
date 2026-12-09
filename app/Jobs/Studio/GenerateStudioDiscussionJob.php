@@ -55,6 +55,12 @@ final class GenerateStudioDiscussionJob implements ShouldQueue
 
     public bool $failOnTimeout = true;
 
+    /** Seconds of the job's own time kept back for keeping what comes back. */
+    public const MARGIN_SECONDS = 5;
+
+    /** The least time the first request is sent with: less, and it is not paid for at all. */
+    public const LEAST_SECONDS_FOR_THE_REQUEST = 15;
+
     public function __construct(
         public readonly int $generationId,
         public readonly string $attemptId,
@@ -101,10 +107,18 @@ final class GenerateStudioDiscussionJob implements ShouldQueue
             return;
         }
 
+        $brief = $briefs->for($prompt, (int) $plan->id);
+        // What is left of this job's own time once the brief is made, a few seconds kept back for keeping the result.
+        $secondsLeft = $this->timeout - self::MARGIN_SECONDS - (hrtime(true) - $started) / 1e9;
+
+        if ($secondsLeft < self::LEAST_SECONDS_FOR_THE_REQUEST) {
+            $fail->handle($this->generationId, $this->attemptId, StudioDiscussionGenerationError::UnexpectedFailure);
+
+            return;
+        }
+
         try {
-            // What is left of this job's own time, a few seconds kept back for keeping the result.
-            $secondsLeft = $this->timeout - 5 - (hrtime(true) - $started) / 1e9;
-            $result = $composer->compose($prompt, $briefs->for($prompt, (int) $plan->id), $secondsLeft);
+            $result = $composer->compose($prompt, $brief, $secondsLeft);
         } catch (StudioDiscussionGenerationFailedException $exception) {
             $fail->handle($this->generationId, $this->attemptId, $exception->error, $exception->call);
 

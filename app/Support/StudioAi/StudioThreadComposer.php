@@ -9,24 +9,28 @@ use App\Enums\StudioDiscussionGenerationError;
  * studio-plans.md, "Discussion generation"):
  *
  * 1. the model writes the words of every slot but those of emoji alone, in
- *    one request (StudioThreadWriter);
- * 2. the code checks each, in the thread's order, against the site's memory
- *    and the thread so far (StudioRepetition): a text that shares a run of
- *    three words with a comment already used or already in the thread, that
- *    opens with the same word as another comment of the thread, or that is a
- *    second rating, is turned down — as is a slot left without a text;
- * 3. the slots turned down are asked for once more, alone, with the comments
- *    kept now part of the thread and the texts turned down told as already
- *    used — only while the job has time left for a second request. A text
- *    that still fails is kept, and its slot flagged for the editor; a slot
- *    still without a text fails the generation;
+ *    one request (StudioThreadWriter), given no longer than the job has left;
+ * 2. the code checks each, in the thread's order (StudioRepetition): a text
+ *    that shares a run of three words with a comment the site already has —
+ *    one the model was told of — that opens with the same word as another
+ *    comment of the thread, or that is a second rating, is turned down — as
+ *    is a slot left without a text. Within the thread, words may repeat:
+ *    plain compliments repeat between people, and a reply picks up the words
+ *    of the comment it answers;
+ * 3. the slots turned down — and the replies to a comment among them, which
+ *    would otherwise answer words it no longer has — are asked for once more,
+ *    alone, with the comments kept now part of the thread and the texts
+ *    turned down told as already used, only while the job has
+ *    LEAST_SECONDS_FOR_ANOTHER left. A text that still fails is kept, and its
+ *    slot flagged for the editor; a slot still without a text fails the
+ *    generation;
  * 4. every comment is typed as its Persona types (StudioTypingHabits), and
  *    a slot of emoji alone gets its emoji.
  */
 final class StudioThreadComposer
 {
     /** The least time a second request is made with, in seconds. */
-    public const LEAST_SECONDS_FOR_ANOTHER = 15;
+    public const LEAST_SECONDS_FOR_ANOTHER = 25;
 
     public function __construct(
         private readonly StudioThreadWriter $writer,
@@ -45,7 +49,7 @@ final class StudioThreadComposer
         $texts = [];
 
         if ($brief->slots !== []) {
-            $first = $this->writer->write($brief);
+            $first = $this->writer->write($brief, $secondsLeft);
             $call = $first->call;
             [$texts, $turnedDown] = $this->checked($brief->slots, $first->texts, $brief);
 
@@ -89,9 +93,11 @@ final class StudioThreadComposer
     }
 
     /**
-     * The second request, for the slots turned down: what it writes takes
-     * their place — kept, or flagged when it fails too. A failed request, or
-     * a slot it leaves out, leaves the first text, flagged.
+     * The second request, for the slots turned down and the replies to a
+     * comment among them: what it writes takes their place — kept, or
+     * flagged when it fails too. A failed request, or a slot it leaves out,
+     * leaves the first text — flagged when it was turned down, kept as it was
+     * when it was asked for again only for answering one that was.
      *
      * @param  array<string, array{0: string|null, 1: bool}>  $texts
      * @param  list<StudioThreadSlot>  $turnedDown
@@ -100,12 +106,17 @@ final class StudioThreadComposer
      */
     private function again(StudioThreadBrief $brief, array $texts, array $turnedDown, array $first, StudioDiscussionGenerationCall $call, float $timeout): array
     {
+        $down = array_map(fn (StudioThreadSlot $slot): string => $slot->key, $turnedDown);
+        // A reply to a comment written again answers its new words.
+        $asked = array_values(array_filter($brief->slots, fn (StudioThreadSlot $slot): bool => in_array($slot->key, $down, true)
+            || ($slot->replyTo !== null && in_array($slot->replyTo, $down, true))));
+        $askedKeys = array_map(fn (StudioThreadSlot $slot): string => $slot->key, $asked);
         $kept = [];
 
         foreach ($brief->slots as $slot) {
-            [$text, $passed] = $texts[$slot->key] ?? [null, false];
+            [$text] = $texts[$slot->key] ?? [null, false];
 
-            if ($text !== null && $passed) {
+            if ($text !== null && ! in_array($slot->key, $askedKeys, true)) {
                 $kept[] = [
                     'comment' => $slot->key,
                     ...($slot->replyTo !== null ? ['reply_to' => $slot->replyTo] : []),
@@ -116,7 +127,7 @@ final class StudioThreadComposer
         }
 
         $refused = array_values(array_filter(array_map(fn (StudioThreadSlot $slot): ?string => $first[$slot->key] ?? null, $turnedDown), is_string(...)));
-        $retry = $brief->again($turnedDown, $kept, $refused);
+        $retry = $brief->again($asked, $kept, $refused);
 
         try {
             $second = $this->writer->write($retry, $timeout);
@@ -124,10 +135,9 @@ final class StudioThreadComposer
             return [$texts, $exception->call !== null ? $call->and($exception->call) : $call];
         }
 
-        $keptTexts = array_column($kept, 'text');
-        [$rechecked] = $this->checked($turnedDown, $second->texts, $retry, $keptTexts);
+        [$rechecked] = $this->checked($asked, $second->texts, $retry, array_column($kept, 'text'));
 
-        foreach ($turnedDown as $slot) {
+        foreach ($asked as $slot) {
             [$text, $passed] = $rechecked[$slot->key] ?? [null, false];
 
             if ($text !== null) {
@@ -149,12 +159,10 @@ final class StudioThreadComposer
      */
     private function checked(array $slots, array $written, StudioThreadBrief $brief, array $alsoThere = []): array
     {
-        $there = [...array_column($brief->existing, 'text'), ...$alsoThere];
-        $runs = StudioRepetition::runsOf($there);
         $openings = [];
         $ratings = 0;
 
-        foreach ($there as $text) {
+        foreach ([...array_column($brief->existing, 'text'), ...$alsoThere] as $text) {
             $word = StudioRepetition::firstWord($text);
 
             if ($word !== null) {
@@ -180,7 +188,6 @@ final class StudioThreadComposer
             $word = StudioRepetition::firstWord($text);
             $rating = StudioRepetition::isRating($text);
             $passes = ! $brief->memory->repeatsComment($text)
-                && ! StudioRepetition::sharesRun($text, $runs)
                 && ($word === null || ! isset($openings[$word]))
                 && ! ($rating && $ratings > 0);
 
@@ -192,7 +199,6 @@ final class StudioThreadComposer
                 continue;
             }
 
-            $runs += StudioRepetition::runs($text);
             $ratings += $rating ? 1 : 0;
 
             if ($word !== null) {

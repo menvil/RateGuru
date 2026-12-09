@@ -56,6 +56,28 @@ final readonly class StudioSlotProfile
         return new self($kind, $profile['intent'], $profile['about'], $profile['form'], $profile['tone'], $profile['words']);
     }
 
+    /**
+     * The profile as a comment on the post: a reply's labels of answering
+     * another commenter dropped, so a reply drawn before there is anything
+     * to answer reads as what it is then.
+     */
+    public function onThePost(): self
+    {
+        if ($this->kind !== StudioSampleKind::Reply) {
+            return $this;
+        }
+
+        return new self(
+            StudioSampleKind::Comment,
+            array_values(array_diff($this->intents, ['reply_to_other'])),
+            array_values(array_diff($this->abouts, ['other_commenter'])),
+            $this->forms,
+            $this->tones,
+            $this->words,
+            $this->text,
+        );
+    }
+
     public function has(string $intent): bool
     {
         return in_array($intent, $this->intents, true);

@@ -59,18 +59,22 @@ final class OpenAiStudioPostWriter implements StudioPostWriter
             && $this->maxOutputTokens() !== null;
     }
 
-    public function write(StudioPostBrief $brief): StudioPostDraft
+    public function write(StudioPostBrief $brief, ?float $timeout = null): StudioPostDraft
     {
         $model = $this->model();
         $connectTimeout = $this->seconds('connect_timeout');
-        $timeout = $this->seconds('timeout');
+        $configured = $this->seconds('timeout');
         $maxOutputTokens = $this->maxOutputTokens();
 
-        if (! $this->isConfigured() || $model === null || $connectTimeout === null || $timeout === null || $maxOutputTokens === null) {
+        if (! $this->isConfigured() || $model === null || $connectTimeout === null || $configured === null || $maxOutputTokens === null) {
             throw new StudioImageAnalysisFailedException(StudioImageAnalysisError::NotConfigured);
         }
 
-        $outcome = $this->api->send($this->body($brief, $model, $maxOutputTokens), $connectTimeout, $timeout);
+        $outcome = $this->api->send(
+            $this->body($brief, $model, $maxOutputTokens),
+            $connectTimeout,
+            $timeout !== null ? max(1.0, min($configured, $timeout)) : $configured,
+        );
         $call = new StudioImageAnalysisCall(
             $outcome->model,
             $outcome->latencyMs,

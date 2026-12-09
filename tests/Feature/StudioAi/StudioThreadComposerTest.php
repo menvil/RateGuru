@@ -6,6 +6,7 @@ use App\Models\StudioPlanImageAnalysis;
 use App\Support\StudioAi\StudioDiscussionContext;
 use App\Support\StudioAi\StudioDiscussionPrompt;
 use App\Support\StudioAi\StudioRandom;
+use App\Support\StudioAi\StudioSiteMemory;
 use App\Support\StudioAi\StudioThreadBriefs;
 use App\Support\StudioAi\StudioThreadComposer;
 use App\Support\StudioAi\StudioThreadSlot;
@@ -33,9 +34,9 @@ function composerPrompt($test, array $slots): StudioDiscussionPrompt
     return new StudioDiscussionPrompt(StudioDiscussionGenerationMode::FullDiscussion, $context, $slots, 2_592_000);
 }
 
-function composerSlot(string $key, int $persona, bool $emojiOnly = false): StudioThreadSlot
+function composerSlot(string $key, int $persona, bool $emojiOnly = false, ?string $replyTo = null): StudioThreadSlot
 {
-    return new StudioThreadSlot($key, null, null, 'en', $emojiOnly ? ['emoji_only'] : ['compliment'], ['smile'], [], [], 3, null, [], $persona, 60, $emojiOnly);
+    return new StudioThreadSlot($key, $replyTo, $replyTo !== null ? 'agree and add' : null, 'en', $emojiOnly ? ['emoji_only'] : ['compliment'], ['smile'], [], [], 3, null, [], $persona, 60, $emojiOnly);
 }
 
 function composer(): StudioThreadComposer
@@ -44,6 +45,8 @@ function composer(): StudioThreadComposer
 }
 
 it('asks once more only while there is time for another request, keeping the texts turned down flagged otherwise', function () {
+    expect(StudioThreadComposer::LEAST_SECONDS_FOR_ANOTHER)->toBe(25);
+
     $prompt = composerPrompt($this, [composerSlot('c1', $this->anna->id), composerSlot('c2', $this->boris->id)]);
     Http::fake(['api.openai.com/*' => Http::response(studioThreadBody(['c1' => 'Gorgeous smile there', 'c2' => 'Gorgeous eyes too']))]);
 
@@ -88,4 +91,60 @@ it('asks nothing at all for a thread of emoji alone', function () {
 
     Http::assertNothingSent();
     expect($result->texts['c1'])->toMatch('/^(🌊){1,3}$/u');
+});
+
+it('lets comments of one thread share words — a plain compliment repeated, a reply picking up its comment\'s words — and turns down only a phrase the site already has', function () {
+    $clara = studioPersonaWithProfile();
+    $context = StudioDiscussionContext::of($this->plan, StudioPlanImageAnalysis::query()->where('studio_plan_id', $this->plan->id)->first(), [$this->anna->id, $this->boris->id, $clara->id]);
+    $prompt = new StudioDiscussionPrompt(StudioDiscussionGenerationMode::FullDiscussion, $context, [
+        composerSlot('c1', $this->anna->id),
+        composerSlot('c2', $this->boris->id, replyTo: 'c1'),
+        composerSlot('c3', $clara->id),
+    ], 2_592_000);
+    Http::fake(['api.openai.com/*' => Http::response(studioThreadBody([
+        'c1' => 'What a gorgeous smile she has',
+        'c2' => 'Honestly what a gorgeous smile',
+        'c3' => 'Such a gorgeous smile on her',
+    ]))]);
+
+    $result = composer()->compose($prompt, app(StudioThreadBriefs::class)->for($prompt, $this->plan->id), 70);
+
+    Http::assertSentCount(1);
+    expect($result->flagged)->toBe([]);
+});
+
+it('asks again for the replies to a comment written again, so they do not answer words it no longer has', function () {
+    $clara = studioPersonaWithProfile();
+    $context = StudioDiscussionContext::of($this->plan, StudioPlanImageAnalysis::query()->where('studio_plan_id', $this->plan->id)->first(), [$this->anna->id, $this->boris->id, $clara->id]);
+    $prompt = new StudioDiscussionPrompt(StudioDiscussionGenerationMode::FullDiscussion, $context, [
+        composerSlot('c1', $this->anna->id),
+        composerSlot('c2', $this->boris->id),
+        composerSlot('c3', $clara->id, replyTo: 'c2'),
+    ], 2_592_000);
+    Http::fakeSequence('api.openai.com/*')
+        // c2 opens as c1 does: c2 is written again, and c3, which quotes it, with it.
+        ->push(studioThreadBody(['c1' => 'Lovely light here', 'c2' => 'Lovely boats too', 'c3' => 'Agreed, the boats']))
+        ->push(studioThreadBody(['c2' => 'Stunning mist too', 'c3' => 'Right, the mist']));
+
+    $result = composer()->compose($prompt, app(StudioThreadBriefs::class)->for($prompt, $this->plan->id), 70);
+
+    $again = studioRequestData(Http::recorded()[1][0]);
+
+    expect(array_column($again['slots'], 'slot'))->toBe(['c2', 'c3'])
+        ->and(array_column($again['existing_comments'], 'text'))->toBe(['Lovely light here'])
+        ->and($again['recently_used_comments'])->toContain('Lovely boats too')->not->toContain('Agreed, the boats')
+        ->and($result->texts)->toMatchArray(['c1' => 'Lovely light here', 'c2' => 'Stunning mist too', 'c3' => 'Right, the mist'])
+        ->and($result->flagged)->toBe([]);
+});
+
+it('holds a comment only against the comments the model was told the site already has', function () {
+    $prompt = composerPrompt($this, [composerSlot('c1', $this->anna->id)]);
+    $brief = app(StudioThreadBriefs::class)->for($prompt, $this->plan->id);
+    $told = new StudioSiteMemory([], ['Okay I am blushing now', ...array_map(fn (int $i): string => "Older comment number {$i}", range(1, StudioSiteMemory::COMMENTS_TOLD))]);
+    $older = new StudioSiteMemory([], [...array_map(fn (int $i): string => "Newer comment number {$i}", range(1, StudioSiteMemory::COMMENTS_TOLD)), 'Okay I am blushing now']);
+
+    expect($told->repeatsComment('okay i am done'))->toBeTrue()
+        // The 151st newest was never told: nothing is turned down for it.
+        ->and($older->repeatsComment('okay i am done'))->toBeFalse()
+        ->and($older->commentsTold())->not->toContain('Okay I am blushing now');
 });
