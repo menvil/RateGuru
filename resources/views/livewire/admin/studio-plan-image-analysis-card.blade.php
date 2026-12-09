@@ -23,6 +23,13 @@
     While a new photo is on its way — uploaded, processed or imported, as the
     media announces with `rg-studio-photo-phase` — the line says so, and
     nothing of the photo before is shown.
+
+    The post's request writes the analysis with the titles and descriptions:
+    while Post text's card says one is written, or about to be in a language
+    just chosen (the `rgStudioPost` store's `writing`), the card is drawn again,
+    and an analysis still done waits as a re-run does — “Waiting for
+    analysis…” over placeholders, nothing of the analysis before shown — so a
+    post written again looks as the first did.
 --}}
 @php
     $poll = \App\Livewire\Admin\StudioPlanImageAnalysisCard::POLL_SECONDS;
@@ -33,6 +40,8 @@
     ];
     // The analysis of a saved photo, ready to be shown: neither the draft nor the media stands in its way.
     $current = $state === 'current' && $media === 'ready';
+    // Done, and so what a post written again writes anew: it waits while Post text's card says one is written.
+    $done = $current && $phase === 'completed';
     // The folded line: what it says, whether it needs the admin, and the action that does.
     [$said, $warning, $act] = match (true) {
         $state === 'gone' => ['This draft was deleted.', false, null],
@@ -56,7 +65,10 @@
 <div
     class="rg-admin-studio__analysis"
     data-analysis="{{ $phase ?? $state }}"
-    x-data="{ arriving: '' }"
+    {{-- writing: Post text's card says a post is written; waits: this analysis, done, is written again with it. --}}
+    x-data="{ arriving: '', writing: false, done: false, get waits() { return this.done && this.writing } }"
+    {{-- Drawn again as the post's request starts and ends, so the line follows it as it follows a re-run. --}}
+    x-effect="done = {{ $done ? 'true' : 'false' }}; const now = Boolean($store.rgStudioPost?.writing); if (now !== writing) { writing = now; $wire.$refresh() }"
     x-on:rg-studio-photo-phase.window="arriving = $event.detail?.phase ?? ''"
     {{-- Also off screen, as Generate post is: the line is never behind the options written with the analysis. --}}
     @if ($polling) wire:poll.{{ $poll }}s @endif
@@ -69,15 +81,19 @@
         <summary class="rg-admin-studio__analysis-line">
             <x-admin.ui.icon name="chevron-right" :size="16" class="rg-admin-studio__analysis-chevron" />
             <span class="rg-admin-studio__analysis-title">What the model sees</span>
-            <span class="rg-admin-studio__analysis-badge" x-show="arriving === ''">
+            <span class="rg-admin-studio__analysis-badge" x-show="arriving === '' && ! waits">
                 <x-admin.ui.badge :tone="$badge['tone']" :dot="$badge['dot']">{{ $badge['label'] }}</x-admin.ui.badge>
+            </span>
+            <span class="rg-admin-studio__analysis-badge" x-show="arriving === '' && waits" x-cloak>
+                <x-admin.ui.badge tone="info" :dot="false">Analysing</x-admin.ui.badge>
             </span>
             {{-- Read out by the status under the fold instead, which says each change as it comes. --}}
             <span @class(['rg-admin-studio__analysis-state', 'rg-admin-studio__analysis-state--warning' => $warning]) aria-hidden="true" data-testid="studio-analysis-state">
                 @foreach ($arriving as $arrivingPhase => $text)
                     <span x-show="arriving === '{{ $arrivingPhase }}'" x-cloak>{{ $text }}</span>
                 @endforeach
-                <span class="rg-admin-studio__analysis-said" x-show="arriving === ''">@if ($warning)<x-admin.ui.icon name="circle-alert" :size="14" class="rg-admin-studio__analysis-state-icon" />@endif<span>{{ $said }}</span></span>
+                <span class="rg-admin-studio__analysis-said" x-show="arriving === '' && waits" x-cloak data-testid="studio-analysis-asked"><span>Waiting for analysis…</span></span>
+                <span class="rg-admin-studio__analysis-said" x-show="arriving === '' && ! waits">@if ($warning)<x-admin.ui.icon name="circle-alert" :size="14" class="rg-admin-studio__analysis-state-icon" />@endif<span>{{ $said }}</span></span>
             </span>
         </summary>
 
@@ -87,7 +103,14 @@
             @if ($current)
                 <div class="rg-admin-studio__stack" x-show="arriving === ''">
                     @if ($phase === 'queued' || $phase === 'running')
-                        <div class="rg-admin-studio__analysis-waiting" aria-hidden="true">
+                        <div class="rg-admin-studio__analysis-waiting" aria-hidden="true" wire:key="analysis-waiting">
+                            <x-admin.ui.skeleton width="92%" />
+                            <x-admin.ui.skeleton width="78%" />
+                            <x-admin.ui.skeleton width="64%" />
+                        </div>
+                    @elseif ($done)
+                        {{-- The same placeholders while a post written again writes this analysis anew. --}}
+                        <div class="rg-admin-studio__analysis-waiting" aria-hidden="true" wire:key="analysis-waiting-asked" x-show="waits" x-cloak>
                             <x-admin.ui.skeleton width="92%" />
                             <x-admin.ui.skeleton width="78%" />
                             <x-admin.ui.skeleton width="64%" />
@@ -95,7 +118,7 @@
                     @endif
 
                     @if ($sections !== null && $phase === 'completed')
-                        <dl class="rg-admin-studio__analysis-sections" aria-label="Photo analysis">
+                        <dl class="rg-admin-studio__analysis-sections" aria-label="Photo analysis" x-show="! waits">
                             @foreach ($sections as $section)
                                 <div class="rg-admin-studio__analysis-section">
                                     <dt class="rg-admin-studio__analysis-label">{{ $section['label'] }}</dt>
@@ -119,14 +142,14 @@
                                 </div>
                             @endforeach
                         </dl>
-                        <p class="rg-admin-hint">Analysed {{ $analysedAt }}{{ $model !== null ? ' with '.$model : '' }}.</p>
+                        <p class="rg-admin-hint" x-show="! waits">Analysed {{ $analysedAt }}{{ $model !== null ? ' with '.$model : '' }}.</p>
                     @endif
 
                     @if (! $configured && $phase !== null)
                         {{-- Said on the line itself when there is nothing else to say. --}}
                         <x-admin.ui.inline-notice tone="info">Photo analysis is not configured.</x-admin.ui.inline-notice>
                     @elseif ($configured && $draft && ($phase === null || $phase === 'completed'))
-                        <div class="rg-admin-studio__analysis-actions">
+                        <div class="rg-admin-studio__analysis-actions" x-show="! waits">
                             <x-admin.ui.button size="sm" icon="refresh-cw" wire:click="analyze('{{ $attemptId }}')" wire:loading.attr="disabled" wire:target="analyze" aria-describedby="rg-admin-studio-analysis-note">Re-run analysis</x-admin.ui.button>
                             <p id="rg-admin-studio-analysis-note" class="rg-admin-hint">Re-running sends the photo to OpenAI again — a new, paid request.</p>
                         </div>
@@ -167,6 +190,7 @@
         @foreach ($arriving as $arrivingPhase => $text)
             <span x-show="arriving === '{{ $arrivingPhase }}'" x-cloak>{{ $text }}</span>
         @endforeach
-        <span x-show="arriving === ''">{{ $said }}</span>
+        <span x-show="arriving === '' && waits" x-cloak>Waiting for analysis…</span>
+        <span x-show="arriving === '' && ! waits">{{ $said }}</span>
     </p>
 </div>

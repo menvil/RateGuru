@@ -6979,56 +6979,10 @@
 
     /* The titles or the descriptions: how many, from which set, and Write again, over the options. */
     .rg-admin-studio__suggestion-group {
-        position: relative;
         display: flex;
         flex-direction: column;
         gap: var(--rg-admin-space-3);
         min-width: 0;
-    }
-
-    /*
-     * Options already there while another post is written: dimmed under a veil
-     * that takes every click, its label at the top, where it is seen.
-     */
-    .rg-admin-studio__suggestion-group--writing .rg-admin-studio__suggestion-list,
-    .rg-admin-studio__suggestion-group--writing .rg-admin-studio__suggestion-empty {
-        opacity: 0.45;
-    }
-
-    .rg-admin-studio__suggestion-options {
-        position: relative;
-        display: flex;
-        flex-direction: column;
-        gap: var(--rg-admin-space-3);
-    }
-
-    .rg-admin-studio__suggestion-veil {
-        position: absolute;
-        inset: 0;
-        z-index: 1;
-        display: flex;
-        align-items: flex-start;
-        justify-content: center;
-        padding-top: 8px;
-        border-radius: var(--rg-admin-radius-control);
-        background: color-mix(in srgb, var(--rg-admin-surface-card) 55%, transparent);
-        cursor: progress;
-    }
-
-    .rg-admin-studio__suggestion-veil-label {
-        position: sticky;
-        top: 80px;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 6px 12px;
-        border: 1px solid var(--rg-admin-border-default);
-        border-radius: 999px;
-        background: var(--rg-admin-surface-card);
-        box-shadow: var(--rg-admin-shadow-xs);
-        color: var(--rg-admin-text-secondary);
-        font-size: var(--rg-admin-text-caption);
-        line-height: var(--rg-admin-leading-caption);
     }
 
     /* The final fields while a post is written: dimmed and read-only, since what lands may replace them. */

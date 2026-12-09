@@ -18,14 +18,16 @@
     never shown: while the post is written again in the language just chosen,
     both lists wait for it (“Writing in Russian…”), and with nothing on its
     way they say what language the options were written in, with Write again.
-    A new batch takes the place of the one before; while the request is on
-    its way the batch before stays shown under a veil — “Writing a new post…”,
-    “Writing new options…” or “Writing in Russian…” — its options out of reach
-    (`aria-busy`, disabled) and the page's final fields dimmed and read-only
-    (the `rgStudioPost` store's `writing`), since what lands may replace them;
-    after it failed they are usable again and the failure is said above them
-    — with no batch yet, both lists wait for the first, and a failure is said
-    in their place. Choosing a title or a description puts it
+    Every post written — the first, Generate post again, Write again, Try
+    again, the post written again in a language just chosen — looks the same
+    while it is: both lists wait for it over as many placeholders as it
+    writes (“Waiting for the post’s texts…”, “Writing the post’s texts…” or
+    “Writing in Russian…”), the page's final fields dimmed and read-only (the
+    `rgStudioPost` store's `writing`, which the media's analysis line follows
+    too), since what lands may replace them. The batch before is kept: once
+    the new one lands it takes its place; after it failed, the batch before
+    comes back, usable, the failure said above it — with no batch before, a
+    failure is said in the lists' place. Choosing a title or a description puts it
     in the draft's final field, unsaved, marked here as in use; nothing is
     saved by itself. Read again every few seconds while the request or the
     thread is on its way — on whichever step the editor is — and once a
@@ -40,12 +42,12 @@
 --}}
 @php
     $poll = \App\Livewire\Admin\StudioPlanTextSuggestionsCard::POLL_SECONDS;
-    $busy = $phase === 'queued' || $phase === 'running';
     $failed = $phase === 'failed' || $phase === 'stale';
+    // A post on its way waits as the first did, whatever was written before: what lands takes the lists' place.
     $lists = match (true) {
         $state !== 'ready' => 'empty',
+        $writing => 'loading',
         $batch !== null => 'ready',
-        $busy || $rewritingIn !== null => 'loading',
         $failed && $elsewhere === null => 'failed',
         $elsewhere !== null => 'elsewhere',
         default => 'empty',
@@ -55,7 +57,7 @@
         $lists === 'loading' => $phase === 'queued' ? 'Waiting for the post’s texts…' : 'Writing the post’s texts…',
         $lists === 'failed' => 'Generation failed',
         $lists === 'elsewhere' => "Written in {$elsewhere}",
-        $lists === 'ready' => "Set {$batch['set']}".($batch['languageName'] !== null ? ' · '.$batch['languageName'] : '').($busy ? ' · new options on their way' : ''),
+        $lists === 'ready' => "Set {$batch['set']}".($batch['languageName'] !== null ? ' · '.$batch['languageName'] : '').($failed ? ' · new options weren’t written' : ''),
         default => 'Nothing generated yet',
     };
     $mediaReady = $media === 'ready';
@@ -68,13 +70,6 @@
     $draftLanguage = '($wire.$parent?.postLanguage || '.\Illuminate\Support\Js::from($planLanguage).')';
     $unsavedLanguage = $draftLanguage.' !== '.\Illuminate\Support\Js::from($planLanguage);
     $places = ['titles' => '#rg-admin-studio-title-options', 'descriptions' => '#rg-admin-studio-description-options'];
-    // Options already there while another post is written: veiled and out of reach until it lands or fails.
-    $veiled = $writing && $lists === 'ready';
-    $veil = match (true) {
-        $rewritingIn !== null => "Writing in {$rewritingIn}…",
-        $chaining => 'Writing a new post…',
-        default => 'Writing new options…',
-    };
 @endphp
 
 <div
@@ -213,7 +208,7 @@
     @foreach (['titles' => ['titles', 'useTitle', 'Use this title', 'postTitle', '38px'], 'descriptions' => ['descriptions', 'useDescription', 'Use this description', 'postDescription', '58px']] as $kind => [$noun, $method, $action, $draftField, $placeholderHeight])
         @teleport($places[$kind])
             <section
-                @class(['rg-admin-studio__suggestion-group', 'rg-admin-studio__suggestion-group--writing' => $veiled])
+                class="rg-admin-studio__suggestion-group"
                 aria-labelledby="rg-admin-studio-suggestions-{{ $kind }}"
                 aria-busy="{{ $writing ? 'true' : 'false' }}"
                 data-suggestion-list="{{ $kind }}"
@@ -255,13 +250,6 @@
                         @endif
                     </div>
                 @elseif ($lists === 'ready' && ($batch[$kind] !== [] || $kind === 'descriptions'))
-                    <div class="rg-admin-studio__suggestion-options">
-                    @if ($veiled)
-                        {{-- Over the options while another post is written: they may be replaced, so none is chosen meanwhile. The status line says it too. --}}
-                        <div class="rg-admin-studio__suggestion-veil" aria-hidden="true" data-testid="studio-options-veil">
-                            <span class="rg-admin-studio__suggestion-veil-label"><x-admin.ui.icon name="loader" :size="14" class="rg-admin-studio__spinner" />{{ $veil }}</span>
-                        </div>
-                    @endif
                     <ol class="rg-admin-studio__suggestion-list">
                         @if ($kind === 'descriptions')
                             {{-- No description: what a post has until one is chosen, and what most posts have. --}}
@@ -273,7 +261,6 @@
                                         x-data
                                         x-bind:class="{ 'rg-admin-studio__suggestion--used': String($wire.$parent?.postDescription ?? '').trim() === '' }"
                                         wire:click="useNoDescription({{ $batch['id'] }})"
-                                        @disabled($veiled)
                                         data-testid="studio-no-description"
                                     >
                                 @else
@@ -300,7 +287,6 @@
                                         x-data
                                         x-bind:class="{ 'rg-admin-studio__suggestion--used': $wire.$parent?.{{ $draftField }} === @js($text) }"
                                         wire:click="{{ $method }}({{ $batch['id'] }}, {{ $index }})"
-                                        @disabled($veiled)
                                     >
                                 @else
                                     <div class="rg-admin-studio__suggestion">
@@ -321,7 +307,6 @@
                     @if ($kind === 'descriptions' && $batch['descriptions'] === [])
                         <p class="rg-admin-studio__suggestion-empty">No descriptions this time: most posts have none.</p>
                     @endif
-                    </div>
                 @else
                     <p class="rg-admin-studio__suggestion-empty" @if ($lists === 'elsewhere') data-testid="studio-options-elsewhere" @endif>
                         @if ($lists === 'ready')

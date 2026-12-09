@@ -78,9 +78,11 @@ use Livewire\Component;
  * else changes, and the final texts stay the editor's to edit and to save
  * with Save draft. A batch written for another photo or analysis, or in
  * another language than the post's, is shown no more and used never. While
- * another post is written from the media, the options shown are veiled and
- * none is used, and the page's final fields are held read-only (the
- * `rgStudioPost` store's `writing`): what lands may replace them.
+ * another post is written from the media it looks as the first did: the
+ * lists wait over placeholders, the batch before kept aside and never used
+ * meanwhile — back, usable, if the request fails — and the page's final
+ * fields are held read-only (the `rgStudioPost` store's `writing`, which the
+ * media's analysis line follows too): what lands may replace them.
  *
  * A component of its own, so that while the post's request, or its thread,
  * is on its way it alone is read again every few seconds, never the editor,

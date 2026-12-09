@@ -1183,12 +1183,13 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     then the title options over Final title beside the description options over Final description, each final field
     level with the other, where the card is wide enough to read both — the whole width of a tablet, a half of a
     desktop from 1760 wide — and the titles and their field over the descriptions and theirs in a narrower desktop's
-    half and on a phone. While a post is written — Generate post, Write again, Try again or the post written again in
-    a language chosen — the options already there are dimmed under a veil labelled “Writing a new post…”, “Writing new
-    options…” or “Writing in Russian…”, out of reach (disabled, `aria-busy` on each list, refused on the server too),
-    and Final title and Final description dimmed and read-only, since what lands may replace them; the status line
-    says it for a screen reader. They come back when it lands, or when it fails, the options before usable again
-    under the failure; under them Write
+    half and on a phone. Every post written looks as the first did — Generate post, Generate post again, Write again,
+    Try again or the post written again in a language chosen: both lists wait for it over as many placeholders as it
+    writes options (“Waiting for the post’s texts…”, “Writing the post’s texts…” or “Writing in Russian…”,
+    `aria-busy` on each list), the options already there kept aside and out of reach (refused on the server too); the
+    media's analysis line says “Waiting for analysis…” over its own placeholders, as for a re-run; and Final title
+    and Final description are dimmed and read-only, since what lands may replace them. What lands takes the lists'
+    place; when it fails, the options before come back, usable, under the failure; under them Write
     the thread again when it is offered, and Source URL. Generate post and the options are a component of their own
     about the saved media, drawn afresh for every media in the places the card keeps for them; the final fields are
     the page's, so a new media leaves what is typed in them as it is. Generate post: The post — “Not written yet.”, “Writing the post from
@@ -1244,9 +1245,10 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     place of the one before once it is written. With no batch yet, while the request is on its way both lists wait
     for it (“Waiting for the post’s texts…” or “Writing the post’s texts…” over as many placeholders as the request
     writes options), and a failure is said in their place (“Generation failed”, its own words, “The final title and
-    description are unchanged.”, Try again). With a batch already there, its options stay shown and usable while a
-    new one is on its way (“Set n · English · new options on their way”) and after it failed, the failure said in
-    Generate post (“New options weren’t written: … The options below are still the media’s.”). With no media, “Add a photo or video
+    description are unchanged.”, Try again). With a batch already there, the lists wait just the same while a new
+    one is on its way, its options kept aside; after it failed they come back, usable (“Set n · English · new
+    options weren’t written”), the failure said in Generate post (“New options weren’t written: … The options below
+    are still the media’s.”). With no media, “Add a photo or video
     above first: the post is written from it.”; unconfigured, “Post generation is not configured. The post can still
     be written by hand.”, the step working as before. Batches written for an earlier photo or analysis are neither
     shown nor used.

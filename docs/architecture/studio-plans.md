@@ -2650,9 +2650,11 @@ its Media & texts tab, in the order a post is made: the post's language and auth
 screen and one over the other below it, the photo or video with its analysis folded under it on the left, and the
 post's text on the right — Generate post, the title options over the final title beside the description options over
 the final description where its half is wide enough, one pair over the other where it is not, and the source — then
-the category, tags and answers. While a post is written from its media the options already there are veiled and out of
-reach — refused on the server too — and the final title and description read-only (the `rgStudioPost` store's
-`writing`), until it lands or fails; its
+the category, tags and answers. Every post written from its media — the first or again, in any way — looks the same
+while it is: the options lists wait over placeholders, the options already there kept aside and out of reach —
+refused on the server too — the analysis line waits as for a re-run, and the final title and description are
+read-only (the `rgStudioPost` store's `writing`, which `StudioPlanImageAnalysisCard` follows and is read again by),
+until it lands — its options in their place — or fails — the options before back, usable; its
 Votes tab is the post's
 votes. Comments for a published post are listed by their post: its title, found by the search too, and its picture,
 which the With image and Without image filters read — loaded once for the page. The pages hold no rule of their own:

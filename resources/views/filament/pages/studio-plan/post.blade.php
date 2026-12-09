@@ -13,9 +13,11 @@
     from its media, then its thread — how far both have got under it, then the
     title options over Final title beside the description options over Final
     description where its half is wide enough to read them side by side, one
-    pair over the other where it is not. While a post is written, its options
-    are veiled and its final fields dimmed and read-only (the `rgStudioPost`
-    store's `writing`): what is there may be replaced. Generate post and the options are a card of
+    pair over the other where it is not. While a post is written — the first
+    time or again — it looks the same: its options wait for it over
+    placeholders, the media's analysis line says it is analysed, and its final
+    fields are dimmed and read-only (the `rgStudioPost` store's `writing`):
+    what is there may be replaced. Generate post and the options are a card of
     their own (StudioPlanTextSuggestionsCard), drawn afresh for every media in
     the places kept for them here; the final fields are this page's, so an
     option chosen lands in its field, unsaved, and stays editable, and a new
@@ -39,7 +41,8 @@
 <script>
     (() => {
         // Whether the post or its thread is on its way, or about to be written again — Write the thread again waits (busy) —
-        // and whether the post's own request is, the final fields read-only meanwhile (writing): StudioPlanTextSuggestionsCard.
+        // and whether the post's own request is, the final fields read-only and the analysis line waiting meanwhile
+        // (writing): StudioPlanTextSuggestionsCard.
         const register = () => {
             if (! window.Alpine.store('rgStudioPost')) {
                 window.Alpine.store('rgStudioPost', { busy: false, writing: false })

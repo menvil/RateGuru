@@ -661,7 +661,7 @@ it('holds the final fields only while a post is written, never while a video is 
     suggestionsCard($plan, afterMedia: true)
         ->assertSet('awaiting', '')
         ->assertSeeHtml('.writing = false')
-        ->assertDontSeeHtml('data-testid="studio-options-veil"')
+        ->assertDontSeeHtml('rg-admin-studio__suggestion-waiting')
         ->assertSeeHtml('wire:poll.3s="check"');
 
     // Its request on its way: held.

@@ -13,6 +13,7 @@ use App\Filament\Resources\StudioPlans\Pages\EditStudioPlan;
 use App\Filament\Resources\StudioPlans\StudioPlanResource;
 use App\Jobs\Studio\AnalyzeStudioPlanImageJob;
 use App\Livewire\Admin\StudioPlanDiscussionEditor;
+use App\Livewire\Admin\StudioPlanImageAnalysisCard;
 use App\Livewire\Admin\StudioPlanTextSuggestionsCard;
 use App\Models\MediaAsset;
 use App\Models\StudioDiscussionNode;
@@ -22,6 +23,7 @@ use App\Models\StudioPlanImageAnalysis;
 use App\Models\StudioPlanTextGeneration;
 use App\Models\User;
 use App\Support\StudioAi\StudioLanguage;
+use App\Support\StudioAi\StudioPostBriefs;
 use App\Support\StudioAi\StudioRandom;
 use Database\Factories\StudioPlanImageAnalysisFactory;
 use Database\Factories\StudioPlanTextGenerationFactory;
@@ -130,7 +132,7 @@ it('offers no tone and no author\'s voice: the post is written from its media al
         ->assertSee('the post from its media in Russian, the post’s language');
 });
 
-it('writes the options again on Write again — the analysis with them, no thread — polling while it runs, the options before veiled, the draft untouched', function () {
+it('writes the options again on Write again — the analysis with them, no thread — polling while it runs, waiting as the first did, the draft untouched', function () {
     [$plan, $batch] = writtenStudioPlan(['title' => 'Saved title']);
     $attempt = $plan->imageAnalysis()->first()->attempt_id;
 
@@ -139,11 +141,11 @@ it('writes the options again on Write again — the analysis with them, no threa
         ->call('generate')
         ->assertNotDispatched('rg-admin-toast')
         ->assertSet('awaiting', null)
-        ->assertSee('Set 1 · English · new options on their way')
-        ->assertSee('Beach zoomies, level expert')
-        ->assertSee('Writing new options…')
+        ->assertSee('Waiting for the post’s texts…')
+        ->assertDontSee('Beach zoomies, level expert')
+        ->assertDontSee('Write again')
         ->assertSeeHtml('wire:poll.3s="check"')
-        // Shown, out of reach: what lands may replace them.
+        // Kept in reserve, out of reach: what lands may replace them.
         ->call('useTitle', $batch->id, 0)
         ->assertNotDispatched('use-studio-suggestion')
         ->assertDispatched('rg-admin-toast', message: 'A new post is being written from the media: choose an option once it is written.', tone: 'error');
@@ -156,7 +158,7 @@ it('writes the options again on Write again — the analysis with them, no threa
     Http::assertNothingSent();
 
     $analysis->forceFill(['status' => StudioImageAnalysisStatus::Running, 'started_at' => now()])->save();
-    $card->call('$refresh')->assertSee('Set 1 · English · new options on their way');
+    $card->call('$refresh')->assertSee('Writing the post’s texts…')->assertDontSee('Beach zoomies, level expert');
 
     // The options alone: once they are written, nothing goes on to the thread.
     $analysis->forceFill(['status' => StudioImageAnalysisStatus::Completed, 'finished_at' => now()])->save();
@@ -443,7 +445,8 @@ it('says why a request failed above the options before, which stay usable, and o
         ->call('useTitle', $batch->id, 0)
         ->assertDispatched('use-studio-suggestion', field: 'title', text: 'Beach zoomies, level expert');
 
-    $card->call('generate')->assertSee('Set 1 · English · new options on their way');
+    // Try again waits as the first request did.
+    $card->call('generate')->assertSee('Waiting for the post’s texts…')->assertDontSee('Beach zoomies, level expert');
     Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 1);
 });
 
@@ -722,26 +725,30 @@ it('opens the editor a save on the new publication’s page makes, and goes on t
     'Generate post' => ['post', StudioPlanTextSuggestionsCard::POST_EVENT],
 ]);
 
-it('veils the options and holds the final fields while a post is written, and gives them back when it lands or fails', function (string $ending) {
+it('replaces the options with the first post\'s placeholders while Generate post writes it again, holding the final fields, and gives them back when it lands or fails', function (string $ending) {
     [$plan] = writtenStudioPlan();
-    $veil = 'data-testid="studio-options-veil"';
-    $disabledOptions = fn (string $html): int => preg_match_all('/wire:click="use(?:Title|Description|NoDescription)\([^"]*\)"\s+disabled/', $html);
+    $options = fn (string $html): int => preg_match_all('/wire:click="use(?:Title|Description|NoDescription)\(/', $html);
+    $placeholders = fn (string $html): int => substr_count($html, 'rg-admin-skeleton--box');
 
     $card = suggestionsCard($plan)
-        ->assertDontSeeHtml($veil)
         ->assertSeeHtml('aria-busy="false"')
         ->assertSeeHtml('.writing = false');
 
-    // Generate post: the options already there veiled and out of reach, the page told to hold its final fields.
+    // Ten titles, No description and three descriptions.
+    expect($options($card->html()))->toBe(14)
+        ->and($placeholders($card->html()))->toBe(0);
+
+    // Generate post again: both lists wait as they did for the first post, the page told to hold its final fields.
     $card->call('generatePost')
-        ->assertSeeHtml($veil)
-        ->assertSee('Writing a new post…')
+        ->assertSee('Waiting for the post’s texts…')
+        ->assertSee('Writing the post from its media: the analysis, the titles and the descriptions.')
+        ->assertDontSee('Beach zoomies, level expert')
         ->assertSeeHtml('aria-busy="true"')
         ->assertSeeHtml('.writing = true')
         ->assertDontSeeHtml('aria-busy="false"');
 
-    // Ten titles, No description and three descriptions.
-    expect($disabledOptions($card->html()))->toBe(14);
+    expect($options($card->html()))->toBe(0)
+        ->and($placeholders($card->html()))->toBe(StudioPostBriefs::titleOptions() + StudioPostBriefs::descriptionOptions());
 
     // Landed, or failed: everything is the administrator's again — after a failure, the options before with the error.
     StudioPlanImageAnalysis::query()->update($ending === 'lands'
@@ -749,17 +756,37 @@ it('veils the options and holds the final fields while a post is written, and gi
         : ['status' => StudioImageAnalysisStatus::Failed->value, 'error_code' => StudioImageAnalysisError::RateLimited->value]);
 
     $card->call('check')
-        ->assertDontSeeHtml($veil)
         ->assertSeeHtml('aria-busy="false"')
         ->assertSeeHtml('.writing = false')
         ->assertSee('Beach zoomies, level expert');
 
-    expect($disabledOptions($card->html()))->toBe(0);
+    expect($options($card->html()))->toBe(14)
+        ->and($placeholders($card->html()))->toBe(0);
 
     if ($ending === 'fails') {
-        $card->assertSee(StudioImageAnalysisError::RateLimited->message());
+        $card->assertSee(StudioImageAnalysisError::RateLimited->message())->assertSee('new options weren’t written');
     }
 })->with(['lands', 'fails']);
+
+it('has the media\'s analysis line wait while a post is written again, as it waits for a re-run', function () {
+    [$plan] = writtenStudioPlan();
+    $card = Livewire::test(StudioPlanImageAnalysisCard::class, ['planId' => $plan->id, 'imageAssetId' => $plan->image_asset_id]);
+
+    // Done: the analysis waits, over placeholders, once Post text's card says a post is written — and is read again then.
+    $card->assertSeeHtml('x-effect="done = true;')
+        ->assertSeeHtml('$wire.$refresh()')
+        ->assertSeeHtml('data-testid="studio-analysis-asked"')
+        ->assertSeeHtml('wire:key="analysis-waiting-asked"');
+
+    // Asked: it says so itself, as for a re-run.
+    StudioPlanImageAnalysis::query()->update(['status' => StudioImageAnalysisStatus::Queued->value, 'finished_at' => null]);
+
+    $card->call('$refresh')
+        ->assertSeeHtml('x-effect="done = false;')
+        ->assertSee('Waiting for analysis…')
+        ->assertDontSeeHtml('wire:key="analysis-waiting-asked"')
+        ->assertSeeHtml('wire:key="analysis-waiting"');
+});
 
 it('dims the final title and description and makes them read-only while the card says a post is written', function () {
     [$plan] = writtenStudioPlan();
