@@ -122,7 +122,7 @@ the bounds and whether what the plan names exists; on top of them:
 
 | Field | A plan to approve has | Codes |
 | --- | --- | --- |
-| author | a Persona, not deleted, `Active`, able to create content; its replies' Engagement setting plays no part | `author_missing`, `author_not_persona`, `author_deleted`, `author_restricted` |
+| author | a Persona, not deleted, `Active`, able to create content | `author_missing`, `author_not_persona`, `author_deleted`, `author_restricted` |
 | title | 3 to 120 characters | `title_missing`, `title_too_short`, `title_too_long` |
 | description, source | within a post's bounds when there are any | `description_too_long`, `source_url_invalid` |
 | photo | a `post_image`, `ready`, not deleted, no post's — counting a deleted post that may be restored. Its owner is the uploading administrator and is never compared with the author, and it is not copied or normalized again | `photo_missing`, `photo_deleted`, `photo_wrong_kind`, `photo_not_ready`, `photo_in_use` |
@@ -747,9 +747,11 @@ What is on it, as the prototype lays it out:
 - **Post voters** — the post's author, who never votes on it ("Can’t vote on
   own post"); **Random**, a number of the active Personas who can vote, of how
   many there are, with Pick others; or **Choose**, Personas found on the
-  server (`PersonasQuery`, never every account sent to the browser) and
-  checked one by one, Select all or shown, and Clear — the author listed but
-  never chosen ("Author of this post · can’t vote on it"). Drawn at random,
+  server (`PersonasQuery`, never every account sent to the browser) by name,
+  username or language code, each listed with its languages and temperament
+  ("ru, en · Horny"), and checked one by one, Select all or shown, and Clear —
+  the author listed but never chosen ("Author of this post · can’t vote on
+  it"). Drawn at random,
   the voters grow with the votes and answers asked for, as far as there are
   Personas to draw; chosen by hand, too few voters for what is asked is said
   exactly ("…need 5 personas; 3 are chosen — 2 short"), and nothing is
@@ -943,8 +945,9 @@ What is on it:
 
 - **Comment voters** — **Random**, a number of the active Personas who can
   vote, of how many there are, with Pick others; or **Choose**, Personas found
-  on the server (`PersonasQuery`) and checked one by one, Select all or shown,
-  and Clear. A Persona who writes a comment is listed with it ("Writes C3 ·
+  on the server (`PersonasQuery`), each listed with its languages and
+  temperament, and checked one by one, Select all or shown, and Clear. A
+  Persona who writes a comment is listed with it instead ("Writes C3 ·
   can’t vote on it") and may still be chosen: it never votes on its own
   comment, and votes on the others all the same. A deleted or restricted
   Persona gets no new vote; a restricted one keeps the vote it has until it is
@@ -1151,8 +1154,9 @@ For a whole discussion, the Personas the administrator chose — one to eight
 (`max_personas`), each once, never picked at random or from anyone else; for a
 part, the authors of its comments. Each must still be a Persona that is not
 deleted; a Limited, Shadowbanned or Banned one may take part in a draft, as in
-a discussion saved by hand, and its engagement and daily reply limit — which
-govern replies it would write on its own — play no part. The model is told of
+a discussion saved by hand. The team is checked from the active Personas found
+by name, username or language code, each listed with its languages and
+temperament. The model is told of
 each only what its `PersonaProfile` says of how it writes: display name, short
 description, character, speech style, topics and jokes, what it never writes
 about, and how often it uses emoji — never an email, username, id, password,
@@ -1529,8 +1533,7 @@ recovery sends it again.
 | deleted | cancelled, `author_deleted`, with its replies |
 | no longer a Persona | cancelled, `author_not_persona`, with its replies |
 
-Its replies-engagement setting plays no part: it governs a Persona's own
-replies to members, a later stage. A sanction of the post's author cancels
+A sanction of the post's author cancels
 nobody else's comment while the post stays published.
 
 ### Votes
@@ -2062,8 +2065,7 @@ again, and in the voice of the post's author (`StudioPostTextAuthor`): the
 Persona the plan is saved with, told to the model as the discussion's Personas
 are — display name, short description, character, speech style, topics and
 jokes, what it never writes about, and how often it uses emoji; never an email,
-username, id, password, sign-in or security setting, and not its engagement or
-daily reply limit. A post with no author, or one whose author is no longer a
+username, id, password, sign-in or security setting. A post with no author, or one whose author is no longer a
 Persona or is deleted, is written as the site's own. It can be asked for only while the plan
 is a Draft whose photo has a completed analysis — the row about that very photo,
 its stored result passing `StudioImageDescription::from()` again — and text
@@ -2099,7 +2101,7 @@ analysis re-run with a different result, another author saved, or an author
 whose profile now says otherwise of how it writes, leaves the earlier batches
 stored but no longer shown or usable; a re-run that gives the very same
 description keeps them, and so does a change of what the model is not told —
-the author's bio, avatar, engagement or daily reply limit. A batch written
+the author's bio or avatar. A batch written
 before authors were told counts as one with no author's voice: on a post with
 an author it is shown no more, and the next Generate writes in the author's
 voice. `source_image_asset_id` holds nothing, like the analysis row's: the media

@@ -464,12 +464,13 @@ an administrator switches it on.
 
 **Personas. Status: done.** The list (`ListPersonas`) and a persona's editor in the drawer over it
 (`PersonaEditor`), new or existing, are drawn in Admin v2 over `User` narrowed to the Persona role, for an active administrator
-(`manage-personas`): searched and narrowed by status and engagement on the server, 25 a page (`PersonasQuery`, a
-registered stable pagination boundary); the editor saves its public profile, its character and its activity
-settings from the drawer's footer through `CreatePersonaAction` and `UpdatePersonaAction`, refusing a draft drawn
+(`manage-personas`): searched and narrowed by status and language on the server, 25 a page (`PersonasQuery`, a
+registered stable pagination boundary); the editor saves its public profile, the languages it writes in and its
+typing habits from the drawer's footer through `CreatePersonaAction` and `UpdatePersonaAction`, refusing a draft drawn
 before somebody else's save, and its photo through `SetPersonaAvatarAction`. The drawer is the prototype's, 680
 wide; geography, an hourly schedule, generated avatars and sample replies are left out. A persona's drawer in Users
-leads to its editor. The avatar circle takes a photo and a 72 size.
+leads to its editor. The avatar circle takes a photo and a 72 size. The list is the last tab of the Users area, right
+after Users in the navigation, and Users counts members only.
 
 ## Definition of done for a migrated screen
 

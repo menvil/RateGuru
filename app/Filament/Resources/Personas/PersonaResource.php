@@ -16,11 +16,13 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Content Studio's Personas: the list (ListPersonas), drawn in Admin v2, with
- * a Persona — new or existing — edited in the drawer over it (PersonaEditor);
- * CreatePersona and EditPersona keep the old addresses leading there.
- * A Persona is an ordinary account with the Persona role, so the resource is
- * over User, narrowed to that role; there is no second kind of account.
+ * The Personas Content Studio runs: the list (ListPersonas), drawn in Admin
+ * v2 as the last tab of the Users area and placed right after Users in the
+ * navigation, with a Persona — new or existing — edited in the drawer over
+ * it (PersonaEditor); CreatePersona and EditPersona keep the old addresses
+ * leading there. A Persona is an ordinary account with the Persona role, so
+ * the resource is over User, narrowed to that role; there is no second kind
+ * of account, though Users counts members only.
  *
  * Only an active administrator gets here (`manage-personas`): the navigation
  * item, every page and every Livewire request on them ask, and the Content
@@ -44,13 +46,14 @@ class PersonaResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserCircle;
 
-    protected static ?int $navigationSort = 10;
+    // Right after Users (40), in the same section.
+    protected static ?int $navigationSort = 41;
 
     protected static bool $isGloballySearchable = false;
 
     public static function getNavigationGroup(): ?string
     {
-        return AdminNavigationGroup::CONTENT_STUDIO;
+        return AdminNavigationGroup::MODERATION;
     }
 
     public static function canAccess(): bool

@@ -347,12 +347,21 @@ it('describes Users on v2: status only through the moderation actions, said as t
         ->toContain('`UpdateUserAccountAction`');
 });
 
-it('describes Content Studio with Publications & plans, the Action queue and Personas, built in Admin v2 and leaving out what does not work yet', function () {
+it('describes Content Studio with Publications & plans and the Action queue, and Personas in the Users area, built in Admin v2 and leaving out what does not work yet', function () {
     $contract = (string) preg_replace('/\s+/', ' ', (string) file_get_contents(base_path(ADMIN_DESIGN_DOCS.'/design-contract.md')));
     $plan = (string) preg_replace('/\s+/', ' ', (string) file_get_contents(base_path(ADMIN_DESIGN_DOCS.'/migration-plan.md')));
 
     expect($contract)
-        ->toContain('| Content Studio | Publications & plans · Action queue · Sample library · Personas |')
+        ->toContain('| Content Studio | Publications & plans · Action queue · Sample library |')
+        ->toContain('| Moderation | Posts (pending count, warning) · Comments (reported count, warning) · Reports (open count, warning) · Users · Personas |')
+        ->toContain('The list (`ListPersonas`) is drawn in Admin v2 as the last tab of the Users area')
+        ->toContain('then Personas, chosen, with how many there are (`UsersAreaTabs`)')
+        ->toContain('Language (“Language: ru”, each language some persona writes in, with how many do)')
+        ->toContain('Languages — Writes in, the chosen languages as removable chips')
+        ->toContain('Habits — Emoji (FRM-08: None, Occasional, Frequent), Favourite emoji')
+        ->toContain('Role as a filter dropdown — every role but Persona')
+        ->not->toContain('Max replies a day')
+        ->not->toContain('Replies on (engagement other than Off)')
         ->toContain('## Content Studio')
         ->toContain('### Publications & plans')
         ->toContain('### Personas')

@@ -3,8 +3,10 @@
 use App\Actions\Personas\CreatePersonaAction;
 use App\Actions\Personas\ImportPersonasAction;
 use App\Data\Personas\PersonaData;
+use App\Enums\PersonaTemperament;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
+use App\Models\PersonaProfile;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
 
@@ -25,8 +27,9 @@ function importedPersona(string $username, array $overrides = []): PersonaData
     return new PersonaData(...[
         'displayName' => ucwords(str_replace('_', ' ', $username)),
         'username' => $username,
-        'shortDescription' => "The {$username} one.",
-        'character' => "Wry, and particular about {$username}.",
+        'bio' => "The {$username} one.",
+        'languages' => ['en'],
+        'favouriteEmoji' => ['👀'],
         ...$overrides,
     ]);
 }
@@ -70,6 +73,19 @@ it('says what each persona is to the accounts there are: new, here already, or i
             'long_gone' => 'A deleted persona still has this username.',
         ])
         ->and($plan->count())->toBe(5);
+});
+
+it('tells a persona whose languages or habits were edited since apart from one imported as it is', function () {
+    app(CreatePersonaAction::class)->handle($this->admin, importedPersona('as_imported'));
+    app(CreatePersonaAction::class)->handle($this->admin, importedPersona('now_bilingual'));
+    app(CreatePersonaAction::class)->handle($this->admin, importedPersona('now_horny'));
+    PersonaProfile::query()->whereHas('user', fn ($user) => $user->where('username', 'now_bilingual'))->firstOrFail()->forceFill(['languages' => array_slice(supportedLocales(), 0, 2)])->save();
+    PersonaProfile::query()->whereHas('user', fn ($user) => $user->where('username', 'now_horny'))->firstOrFail()->forceFill(['temperament' => PersonaTemperament::Horny])->save();
+
+    $plan = app(ImportPersonasAction::class)->plan([importedPersona('as_imported'), importedPersona('now_bilingual'), importedPersona('now_horny')]);
+
+    expect(array_map(fn (PersonaData $persona): ?string => $persona->username, $plan->unchanged))->toBe(['as_imported'])
+        ->and(array_keys($plan->conflicts))->toBe(['now_bilingual', 'now_horny']);
 });
 
 it('stops where it is once the administrator may no longer manage personas, the rest not attempted', function () {

@@ -11,8 +11,7 @@ use App\Models\User;
  * and the parts of its PersonaProfile that say how it writes: its short
  * description, character, speech style, topics, what it never writes about
  * and how often it uses emoji. Nothing else of the account: no email,
- * username, id, password, sign-in or security setting, and not its
- * engagement or daily reply limit.
+ * username, id, password, sign-in or security setting.
  *
  * A post has a voice only while its author is a Persona that is not
  * deleted; with none, its texts are written as the site's own.

@@ -154,7 +154,7 @@
                                     @endforeach
                                 </ul>
                             @else
-                                <p class="rg-admin-hint">{{ trim($authorSearch) !== '' ? 'No persona matches.' : 'No other persona to choose. Personas are made in Content Studio › Personas.' }}</p>
+                                <p class="rg-admin-hint">{{ trim($authorSearch) !== '' ? 'No persona matches.' : 'No other persona to choose. Personas are made in Moderation › Personas.' }}</p>
                             @endif
                             <div class="rg-admin-studio__author-panel-footer">
                                 <x-admin.ui.button size="sm" variant="ghost" icon="shuffle" wire:click="pickRandomAuthor" x-on:click="open = false; $refs.trigger.focus()">Pick at random</x-admin.ui.button>

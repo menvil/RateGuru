@@ -4,8 +4,11 @@ namespace App\Filament\Resources\Personas\Concerns;
 
 use App\Actions\Personas\SetPersonaAvatarAction;
 use App\Data\Personas\PersonaData;
+use App\Enums\PersonaActivity;
+use App\Enums\PersonaCasing;
 use App\Enums\PersonaEmojiFrequency;
-use App\Enums\PersonaEngagement;
+use App\Enums\PersonaTemperament;
+use App\Enums\PersonaTypos;
 use App\Exceptions\Personas\CannotManagePersonaException;
 use App\Filament\Support\ModerationListFormat;
 use App\Models\PersonaProfile;
@@ -14,6 +17,7 @@ use App\Services\Media\Exceptions\ImageIngestException;
 use App\Services\Media\Exceptions\MediaStorageException;
 use App\Support\Personas\PersonaValidationRules;
 use App\Support\Profile\ProfileValidationRules;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\File;
 use Livewire\Attributes\Locked;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -21,16 +25,16 @@ use Throwable;
 
 /**
  * A Persona as its editor holds it (PersonaEditor, the drawer over
- * Personas): the public profile — photo, display name, username, bio — and
- * what Content Studio keeps about it — its character, speech, topics, what it
- * never writes about, its emoji, and how readily it would reply on its own.
+ * Personas): the public profile — photo, display name, username, bio — the
+ * languages it writes in, its own first, and its typing habits: emoji, the
+ * favourite ones among them, casing, typos, temperament and how often it
+ * turns up.
  *
  * What is typed is a draft until Save in the drawer's footer: the browser
  * compares it to `saved` to count what is unsaved. A chosen photo is part of
- * the draft. The draft is checked with
- * the rules the Content Studio actions check it with again
- * (PersonaValidationRules); nothing in it can carry a role, a status or an
- * address.
+ * the draft. The draft is checked with the rules the Content Studio actions
+ * check it with again (PersonaValidationRules); nothing in it can carry a
+ * role, a status or an address.
  */
 trait EditsPersona
 {
@@ -40,21 +44,28 @@ trait EditsPersona
 
     public string $bio = '';
 
-    public string $shortDescription = '';
+    /**
+     * The languages it writes in, as site locale codes, its own first.
+     *
+     * @var list<string>
+     */
+    public array $languages = [];
 
-    public string $character = '';
-
-    public string $speechStyle = '';
-
-    public string $topics = '';
-
-    public string $neverWritesAbout = '';
+    /** What the list of languages to add is narrowed to. */
+    public string $languageSearch = '';
 
     public string $emojiFrequency = 'none';
 
-    public string $engagement = 'off';
+    /** Its favourite emoji, as typed: one field, a space between them. */
+    public string $favouriteEmoji = '';
 
-    public mixed $maxRepliesPerDay = 0;
+    public string $casing = 'normal';
+
+    public string $typos = 'none';
+
+    public string $temperament = 'mixed';
+
+    public string $activity = 'occasional';
 
     /**
      * A new photo chosen for the Persona, kept until Save.
@@ -71,13 +82,31 @@ trait EditsPersona
     #[Locked]
     public array $saved = [];
 
-    /** What each engagement level means, as the editor says it. */
-    public const ENGAGEMENT_HELP = [
-        'off' => 'Writes nothing on its own. Prepared comments in approved publication plans still run while its account allows them.',
-        'low' => 'Replies on its own now and then.',
-        'normal' => 'Replies on its own at the usual rate.',
-        'high' => 'Replies on its own more often than most.',
+    /** What each habit means, as the editor says it. */
+    public const HABIT_HELP = [
+        'casing' => [
+            'normal' => 'Capitals where anyone would put them.',
+            'lower' => 'Everything in lowercase.',
+            'caps' => 'Shouts in capitals.',
+        ],
+        'typos' => [
+            'none' => 'Types cleanly.',
+            'some' => 'A typo now and then.',
+            'many' => 'Typos in most of what it writes.',
+        ],
+        'temperament' => [
+            'reserved' => 'Keeps it friendly and holds back.',
+            'mixed' => 'Flirts now and then.',
+            'horny' => 'Openly flirty and horny.',
+        ],
+        'activity' => [
+            'regular' => 'Turns up often.',
+            'occasional' => 'Turns up now and then.',
+        ],
     ];
+
+    /** How many languages the list offers to add at once, before a search narrows it. */
+    public const LANGUAGES_OFFERED = 12;
 
     /** Takes the photo off the draft. */
     public function clearPhoto(): void
@@ -86,25 +115,59 @@ trait EditsPersona
         $this->resetErrorBag('photo');
     }
 
+    /** Adds a language the site has, after the ones chosen. */
+    public function addLanguage(mixed $code): void
+    {
+        $languages = $this->chosenLanguages();
+
+        if (! is_string($code) || ! in_array($code, PersonaValidationRules::languageCodes(), true)
+            || in_array($code, $languages, true) || count($languages) >= PersonaProfile::MOST_LANGUAGES) {
+            return;
+        }
+
+        $this->languages = [...$languages, $code];
+        $this->languageSearch = '';
+        $this->resetErrorBag(['languages', 'languages.*']);
+    }
+
+    public function removeLanguage(mixed $code): void
+    {
+        $this->languages = array_values(array_filter($this->chosenLanguages(), fn (string $chosen): bool => $chosen !== $code));
+    }
+
+    /** Puts a chosen language first: the one it writes in by default. */
+    public function makePrimaryLanguage(mixed $code): void
+    {
+        $languages = $this->chosenLanguages();
+
+        if (! is_string($code) || ! in_array($code, $languages, true)) {
+            return;
+        }
+
+        $this->languages = [$code, ...array_values(array_filter($languages, fn (string $chosen): bool => $chosen !== $code))];
+    }
+
     /** @param  array<string, mixed>  $values */
     protected function fillDraft(array $values): void
     {
         $this->displayName = (string) $values['displayName'];
         $this->username = (string) $values['username'];
         $this->bio = (string) $values['bio'];
-        $this->shortDescription = (string) $values['shortDescription'];
-        $this->character = (string) $values['character'];
-        $this->speechStyle = (string) $values['speechStyle'];
-        $this->topics = (string) $values['topics'];
-        $this->neverWritesAbout = (string) $values['neverWritesAbout'];
+        $this->languages = $values['languages'] === '' ? [] : explode(',', (string) $values['languages']);
+        $this->languageSearch = '';
         $this->emojiFrequency = (string) $values['emojiFrequency'];
-        $this->engagement = (string) $values['engagement'];
-        $this->maxRepliesPerDay = (int) $values['maxRepliesPerDay'];
+        $this->favouriteEmoji = (string) $values['favouriteEmoji'];
+        $this->casing = (string) $values['casing'];
+        $this->typos = (string) $values['typos'];
+        $this->temperament = (string) $values['temperament'];
+        $this->activity = (string) $values['activity'];
         $this->photo = null;
     }
 
     /**
-     * A Persona's values as the editor compares them: every text as text.
+     * A Persona's values as the editor compares them: every value as text —
+     * the languages as their codes in order, the emoji as the field shows
+     * them.
      *
      * @return array<string, mixed>
      */
@@ -112,6 +175,8 @@ trait EditsPersona
     {
         return [
             ...array_map(fn (mixed $value): mixed => $value ?? '', $data->toArray()),
+            'languages' => implode(',', $data->languages),
+            'favouriteEmoji' => PersonaData::emojiAsText($data->favouriteEmoji),
             'photo' => '',
         ];
     }
@@ -123,20 +188,19 @@ trait EditsPersona
             displayName: $this->displayName,
             username: $this->username,
             bio: $this->bio,
-            shortDescription: $this->shortDescription,
-            character: $this->character,
-            speechStyle: $this->speechStyle,
-            topics: $this->topics,
-            neverWritesAbout: $this->neverWritesAbout,
+            languages: $this->chosenLanguages(),
             emojiFrequency: PersonaEmojiFrequency::from($this->emojiFrequency),
-            engagement: PersonaEngagement::from($this->engagement),
-            maxRepliesPerDay: (int) $this->maxRepliesPerDay,
+            favouriteEmoji: PersonaData::emojiFromText($this->favouriteEmoji),
+            casing: PersonaCasing::from($this->casing),
+            typos: PersonaTypos::from($this->typos),
+            temperament: PersonaTemperament::from($this->temperament),
+            activity: PersonaActivity::from($this->activity),
         );
     }
 
     /**
      * Checks the draft with the actions' own rules, each message by its field,
-     * every text first put as the actions store it (PersonaData::normalized())
+     * every value first put as the actions store it (PersonaData::normalized())
      * — so the draft is held to the limits on what would be saved, and spaces
      * around a name, a username or a text are no reason to refuse it.
      */
@@ -147,13 +211,22 @@ trait EditsPersona
         $this->displayName = PersonaData::normalizedName($this->displayName);
         $this->username = (string) PersonaData::normalizedText($this->username);
         $this->bio = (string) PersonaData::normalizedText($this->bio);
-        $this->shortDescription = (string) PersonaData::normalizedText($this->shortDescription);
-        $this->character = (string) PersonaData::normalizedText($this->character);
-        $this->speechStyle = (string) PersonaData::normalizedText($this->speechStyle);
-        $this->topics = (string) PersonaData::normalizedText($this->topics);
-        $this->neverWritesAbout = (string) PersonaData::normalizedText($this->neverWritesAbout);
+        $this->languages = $this->chosenLanguages();
+        $this->favouriteEmoji = PersonaData::emojiAsText(PersonaData::emojiFromText($this->favouriteEmoji));
 
-        $this->validate([
+        $validator = Validator::make([
+            'displayName' => $this->displayName,
+            'username' => $this->username,
+            'bio' => $this->bio,
+            'languages' => $this->languages,
+            'emojiFrequency' => $this->emojiFrequency,
+            'favouriteEmoji' => PersonaData::emojiFromText($this->favouriteEmoji),
+            'casing' => $this->casing,
+            'typos' => $this->typos,
+            'temperament' => $this->temperament,
+            'activity' => $this->activity,
+            'photo' => $this->photo,
+        ], [
             ...$rules->rules($persona, $persona !== null && $this->username === $persona->username),
             // The formats the avatar ingest takes: a photo it would refuse is
             // refused here, before anything else of the Persona is saved.
@@ -164,6 +237,10 @@ trait EditsPersona
             'photo.mimes' => 'Choose a JPEG, PNG or WebP image.',
             'photo.max' => 'Choose an image of '.number_format((int) config('uploads.images.max_kilobytes', 5120) / 1024, 0).' MB or less.',
         ]);
+
+        $validator->validate();
+
+        $this->resetErrorBag();
     }
 
     /**
@@ -201,8 +278,9 @@ trait EditsPersona
     }
 
     /**
-     * What the editor shows besides the draft: the levels and their meaning,
-     * the limits, the photo and where the public profile is.
+     * What the editor shows besides the draft: the languages chosen and
+     * those offered to add, the habits and what each means, the limits, the
+     * photo and where the public profile is.
      *
      * @return array<string, mixed>
      */
@@ -211,16 +289,21 @@ trait EditsPersona
         $username = trim($this->username);
 
         return [
-            'emojiOptions' => collect(PersonaEmojiFrequency::cases())->mapWithKeys(fn (PersonaEmojiFrequency $level): array => [$level->value => $level->label()])->all(),
-            'engagementOptions' => collect(PersonaEngagement::cases())->mapWithKeys(fn (PersonaEngagement $level): array => [$level->value => $level->label()])->all(),
-            'engagementHelp' => self::ENGAGEMENT_HELP,
+            'languageChoices' => $this->languageChoices(),
+            'emojiOptions' => self::optionsOf(PersonaEmojiFrequency::cases()),
+            'habits' => [
+                'casing' => ['label' => 'Casing', 'options' => self::optionsOf(PersonaCasing::cases()), 'value' => $this->casing],
+                'typos' => ['label' => 'Typos', 'options' => self::optionsOf(PersonaTypos::cases()), 'value' => $this->typos],
+                'temperament' => ['label' => 'Temperament', 'options' => self::optionsOf(PersonaTemperament::cases()), 'value' => $this->temperament],
+                'activity' => ['label' => 'Activity', 'options' => self::optionsOf(PersonaActivity::cases()), 'value' => $this->activity],
+            ],
+            'habitHelp' => self::HABIT_HELP,
             'limits' => [
                 'displayName' => ProfileValidationRules::DISPLAY_NAME_LIMIT,
                 'username' => PersonaValidationRules::USERNAME_LIMIT,
                 'bio' => ProfileValidationRules::BIO_LIMIT,
-                'shortDescription' => PersonaProfile::SHORT_DESCRIPTION_LIMIT,
-                'notes' => PersonaProfile::NOTES_LIMIT,
-                'replies' => PersonaProfile::MOST_REPLIES_PER_DAY,
+                'languages' => PersonaProfile::MOST_LANGUAGES,
+                'favouriteEmoji' => PersonaProfile::MOST_FAVOURITE_EMOJI,
             ],
             'avatar' => [
                 'url' => $this->photoPreviewUrl() ?? $savedAvatarUrl,
@@ -242,6 +325,58 @@ trait EditsPersona
     protected function toast(string $message, string $tone = 'success'): void
     {
         $this->dispatch('rg-admin-toast', message: $message, tone: $tone);
+    }
+
+    /**
+     * The languages chosen, as codes, each once: whatever a request put in
+     * the draft, read as a list of texts.
+     *
+     * @return list<string>
+     */
+    private function chosenLanguages(): array
+    {
+        return PersonaData::normalizedList(array_values(array_filter((array) $this->languages, is_string(...))));
+    }
+
+    /**
+     * The languages chosen, its own first, and those offered to add: the
+     * site's others matching the search by code or name, a few at a time.
+     *
+     * @return array{chosen: list<array{code: string, label: string, flag: string}>, offered: list<array{code: string, label: string, flag: string}>, full: bool, more: bool}
+     */
+    private function languageChoices(): array
+    {
+        $supported = (array) config('locales.supported');
+        $describe = fn (string $code): array => [
+            'code' => $code,
+            'label' => (string) ($supported[$code]['label'] ?? $code),
+            'flag' => (string) ($supported[$code]['flag'] ?? ''),
+        ];
+        $chosen = $this->chosenLanguages();
+        $search = mb_strtolower(trim($this->languageSearch));
+        $matching = array_values(array_filter(
+            array_diff(PersonaValidationRules::languageCodes(), $chosen),
+            fn (string $code): bool => $search === ''
+                || str_contains($code, $search)
+                || str_contains(mb_strtolower((string) ($supported[$code]['label'] ?? '')), $search)
+                || str_contains(mb_strtolower((string) ($supported[$code]['native'] ?? '')), $search),
+        ));
+
+        return [
+            'chosen' => array_map($describe, $chosen),
+            'offered' => array_map($describe, array_slice($matching, 0, self::LANGUAGES_OFFERED)),
+            'full' => count($chosen) >= PersonaProfile::MOST_LANGUAGES,
+            'more' => count($matching) > self::LANGUAGES_OFFERED,
+        ];
+    }
+
+    /**
+     * @param  list<PersonaEmojiFrequency|PersonaCasing|PersonaTypos|PersonaTemperament|PersonaActivity>  $cases
+     * @return array<string, string>
+     */
+    private static function optionsOf(array $cases): array
+    {
+        return collect($cases)->mapWithKeys(fn (PersonaEmojiFrequency|PersonaCasing|PersonaTypos|PersonaTemperament|PersonaActivity $case): array => [$case->value => $case->label()])->all();
     }
 
     /** The chosen photo, before it is saved; none when the browser cannot be shown it. */

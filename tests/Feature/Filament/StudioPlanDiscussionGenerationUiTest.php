@@ -10,6 +10,7 @@ use App\Filament\Resources\StudioPlans\Pages\EditStudioPlan;
 use App\Jobs\Studio\GenerateStudioDiscussionJob;
 use App\Livewire\Admin\StudioPlanDiscussionEditor;
 use App\Models\Comment;
+use App\Models\PersonaProfile;
 use App\Models\Post;
 use App\Models\StudioAction;
 use App\Models\StudioDiscussionNode;
@@ -146,6 +147,24 @@ it('writes a whole tree by the personas checked, and none without one', function
         ->call('generateTree', 0);
 
     expect(StudioPlanDiscussionGeneration::query()->sole()->persona_user_ids)->toBe([$this->boris->id]);
+});
+
+it('lists each persona to check with its languages and temperament, and finds them by a language code', function () {
+    $default = config('locales.default');
+    PersonaProfile::query()->where('user_id', $this->anna->id)->update(['languages' => json_encode(['ru', $default]), 'temperament' => 'horny', 'short_description' => 'INTERNAL-SHORT']);
+    PersonaProfile::query()->where('user_id', $this->boris->id)->update(['languages' => json_encode(['de']), 'temperament' => 'reserved']);
+    // Nothing else of Boris's has "ru" in it, whatever the factory made up.
+    $this->boris->forceFill(['name' => 'Boris', 'display_name' => 'Boris', 'username' => 'boris_b'])->save();
+
+    $editor = discussionEditor($this->plan)->set('participantMode', 'manual')
+        ->assertSee("ru, {$default} · Horny")
+        ->assertSee('de · Reserved')
+        ->assertDontSee('INTERNAL-SHORT');
+
+    expect(collect($editor->viewData('listed'))->pluck('short', 'id')->all())->toMatchArray([$this->anna->id => "ru, {$default} · Horny", $this->boris->id => 'de · Reserved']);
+
+    $editor->set('participantSearch', 'ru');
+    expect(collect($editor->viewData('listed'))->pluck('id')->all())->toBe([$this->anna->id]);
 });
 
 it('checks every persona shown at once, up to as many as take part — the button and the count say how many — and clears them', function () {

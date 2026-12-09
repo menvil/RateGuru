@@ -3,8 +3,11 @@
 use App\Actions\Personas\SetPersonaAvatarAction;
 use App\Actions\Profile\AnonymizeUserAccountAction;
 use App\Data\Personas\PersonaData;
+use App\Enums\PersonaActivity;
+use App\Enums\PersonaCasing;
 use App\Enums\PersonaEmojiFrequency;
-use App\Enums\PersonaEngagement;
+use App\Enums\PersonaTemperament;
+use App\Enums\PersonaTypos;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Filament\Resources\Personas\Pages\ListPersonas;
@@ -14,8 +17,11 @@ use App\Filament\Resources\Users\UserResource;
 use App\Filament\Support\AdminNavigationGroup;
 use App\Livewire\Admin\GlobalSearch;
 use App\Livewire\Admin\PersonaEditor;
+use App\Models\Comment;
 use App\Models\MediaAsset;
 use App\Models\PersonaProfile;
+use App\Models\Post;
+use App\Models\PostVote;
 use App\Models\User;
 use App\Queries\Personas\PersonasQuery;
 use App\Services\Media\Exceptions\MediaStorageException;
@@ -28,16 +34,17 @@ use App\Services\Media\NormalizedImage;
 use App\Support\Profile\ProfileValidationRules;
 use Filament\Facades\Filament;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
 /**
- * Content Studio's Personas in Admin v2: who may open them, the list and
- * what narrows it, a new Persona and one Persona's editor in the drawer over
- * the list, saved from its footer — refusing a draft drawn before somebody
- * else's save — and the ways in from the old addresses, Users and the global
- * search.
+ * The Personas in Admin v2, the last tab of the Users area: who may open
+ * them, the list and what narrows it, a new Persona and one Persona's editor
+ * — its languages and habits — in the drawer over the list, saved from its
+ * footer — refusing a draft drawn before somebody else's save — and the ways
+ * in from the old addresses, Users and the global search.
  */
 function studioPersona(array $account = [], array $profile = []): User
 {
@@ -47,8 +54,9 @@ function studioPersona(array $account = [], array $profile = []): User
         ->user;
 }
 
-it('sits alone in the Content Studio section, with the list, a new persona and a persona\'s editor', function () {
-    expect(PersonaResource::getNavigationGroup())->toBe(AdminNavigationGroup::CONTENT_STUDIO)
+it('sits right after Users in the Moderation section, with the list, a new persona and a persona\'s editor', function () {
+    expect(PersonaResource::getNavigationGroup())->toBe(AdminNavigationGroup::MODERATION)
+        ->and(PersonaResource::getNavigationSort())->toBeGreaterThan(UserResource::getNavigationSort())
         ->and(PersonaResource::getNavigationLabel())->toBe('Personas')
         ->and(array_keys(PersonaResource::getPages()))->toBe(['index', 'create', 'edit'])
         ->and(PersonaResource::getUrl('index'))->toEndWith('/admin/personas');
@@ -93,26 +101,36 @@ it('lets a moderator reach no persona page, nor save through Livewire on one ope
 
 it('draws the list in Admin v2, every column read on the server', function () {
     $this->actingAs(User::factory()->admin()->create());
+    [$first, $second] = supportedLocales();
     $persona = studioPersona(
         ['username' => 'night_owl', 'name' => 'Night Owl', 'display_name' => 'Night Owl', 'status' => UserStatus::Limited],
-        ['short_description' => 'Insomniac with opinions', 'speech_style' => 'Long sentences', 'emoji_frequency' => PersonaEmojiFrequency::Frequent, 'engagement' => PersonaEngagement::High, 'max_replies_per_day' => 12],
+        ['languages' => [$second, $first], 'short_description' => 'Insomniac with opinions', 'temperament' => PersonaTemperament::Horny],
     );
+    Post::factory()->count(2)->for($persona)->create(['created_at' => '2026-12-05 10:00:00']);
+    Comment::factory()->count(3)->for($persona)->create(['created_at' => '2026-12-07 21:15:00']);
+    PostVote::factory()->count(4)->create(['user_id' => $persona->id, 'created_at' => '2026-12-06 08:00:00']);
 
     expect($this->get(PersonaResource::getUrl('index'))->assertOk()->getContent())
         ->toContain('<h1 id="rg-admin-personas-title" class="rg-admin-page-header__title">Personas</h1>')
         ->toContain('Night Owl')
         ->toContain('Create persona')
+        ->toContain('Languages covered')
+        ->toContain('Last active')
+        ->not->toContain('Insomniac with opinions')
+        ->not->toContain('Engagement')
+        ->not->toContain('Max a day')
         ->not->toContain('fi-ta-table');
 
     expect(listedRow(Livewire::test(ListPersonas::class), $persona))->toMatchArray([
         'name' => 'Night Owl',
         'username' => 'night_owl',
-        'short' => 'Insomniac with opinions',
-        'style' => 'Long sentences',
-        'emoji' => 'Frequent',
+        'languages' => [$second, $first],
+        'languageNames' => config("locales.supported.{$second}.label").', '.config("locales.supported.{$first}.label"),
         'status' => ['label' => 'Limited', 'tone' => 'warning', 'dot' => false],
-        'engagement' => 'High',
-        'replies' => 12,
+        'posts' => 2,
+        'comments' => 3,
+        'votes' => 4,
+        'lastActive' => '07 Dec 2026, 21:15',
         'avatar' => null,
         'editUrl' => ListPersonas::getUrl(['persona' => $persona->id]),
         'profileUrl' => route('profile.show', ['username' => 'night_owl']),
@@ -120,31 +138,58 @@ it('draws the list in Admin v2, every column read on the server', function () {
     ]);
 });
 
-it('shows only figures it can count now', function () {
+it('shows only figures it can count now: the personas, the languages they cover and those seen today', function () {
+    Carbon::setTestNow('2026-12-08 12:00:00');
     $this->actingAs(User::factory()->admin()->create());
-    studioPersona([], ['engagement' => PersonaEngagement::Normal]);
-    studioPersona(['status' => UserStatus::Banned]);
+    [$first, $second] = supportedLocales();
+    $today = studioPersona([], ['languages' => [$second, $first]]);
+    $yesterday = studioPersona(['status' => UserStatus::Banned], ['languages' => [$first]]);
+    Post::factory()->for($today)->create(['created_at' => now()->subHour()]);
+    Comment::factory()->for($yesterday)->create(['created_at' => now()->subDay()]);
 
     Livewire::test(ListPersonas::class)
-        ->assertViewHas('stats', ['total' => '2', 'active' => '1', 'restricted' => '1', 'replying' => '1'])
-        ->assertDontSee('7 days')
+        ->assertViewHas('stats', ['total' => '2', 'languages' => '2', 'activeToday' => '1'])
+        ->assertDontSee('Replies on')
         ->assertDontSee('Plans');
 });
 
-it('narrows by search, status and engagement, kept in the address', function () {
+it('offers the languages its personas write in as a filter, each with how many write it', function () {
     $this->actingAs(User::factory()->admin()->create());
-    $owl = studioPersona(['username' => 'night_owl'], ['engagement' => PersonaEngagement::High]);
-    $limited = studioPersona(['status' => UserStatus::Limited], ['character' => 'Grumpy']);
+    [$first, $second] = supportedLocales();
+    studioPersona([], ['languages' => [$second, $first]]);
+    studioPersona([], ['languages' => [$second]]);
+
+    $options = Livewire::test(ListPersonas::class)->viewData('languageOptions');
+
+    // In the order the site lists its languages, whichever a persona writes first.
+    expect($options)->toBe([
+        ['value' => '', 'label' => 'All languages', 'trigger' => 'All'],
+        ['value' => $first, 'label' => config("locales.supported.{$first}.label")." ({$first})", 'trigger' => $first, 'count' => '1'],
+        ['value' => $second, 'label' => config("locales.supported.{$second}.label")." ({$second})", 'trigger' => $second, 'count' => '2'],
+    ]);
+
+    Livewire::withQueryParams(['language' => $second])->test(ListPersonas::class)
+        ->assertSeeHtml("Remove filter Language: {$second}");
+});
+
+it('narrows by search, status and language, kept in the address', function () {
+    $this->actingAs(User::factory()->admin()->create());
+    $owl = studioPersona(['username' => 'night_owl', 'name' => 'Night Owl', 'display_name' => 'Night Owl'], ['languages' => ['de', config('locales.default')]]);
+    $limited = studioPersona(['status' => UserStatus::Limited, 'name' => 'Grumpy Max', 'display_name' => 'Grumpy Max'], ['languages' => [config('locales.default')]]);
 
     $page = Livewire::withQueryParams(['status' => 'limited'])->test(ListPersonas::class);
 
     expect(collect($page->viewData('rows'))->pluck('id')->all())->toBe([$limited->id]);
 
-    $page->set('status', '')->set('engagement', 'high');
+    $page->set('status', '')->set('language', 'de');
     expect(collect($page->viewData('rows'))->pluck('id')->all())->toBe([$owl->id]);
 
-    $page->set('engagement', '')->set('q', 'grumpy');
+    $page->set('language', '')->set('q', 'grumpy');
     expect(collect($page->viewData('rows'))->pluck('id')->all())->toBe([$limited->id]);
+
+    // A language code finds every persona that writes it.
+    $page->set('q', 'DE');
+    expect(collect($page->viewData('rows'))->pluck('id')->all())->toBe([$owl->id]);
 
     $page->call('clearFilters');
     expect(collect($page->viewData('rows'))->pluck('id')->all())->toEqualCanonicalizing([$owl->id, $limited->id]);
@@ -157,13 +202,15 @@ it('drops what a link puts in the address that the list does not offer', functio
     $page = Livewire::withQueryParams($query)->test(ListPersonas::class)->assertOk();
 
     expect($page->get('status'))->toBe('')
-        ->and($page->get('engagement'))->toBe('')
+        ->and($page->get('language'))->toBe('')
         ->and($page->get('pageNumber'))->toBe(1)
         ->and(collect($page->viewData('rows'))->pluck('id')->all())->toBe([$persona->id]);
 })->with([
     'a deleted status' => [['status' => 'deleted']],
     'an unknown status' => [['status' => 'sleeping']],
-    'an unknown engagement' => [['engagement' => 'always']],
+    'a language the site does not have' => [['language' => 'xx']],
+    'a language no persona writes' => [['language' => 'fr']],
+    'a language as a list' => [['language' => ['en']]],
     'a status as a list' => [['status' => ['active']]],
     'a page that is no number' => [['page' => 'last']],
 ]);
@@ -248,9 +295,16 @@ it('opens a new persona in the drawer over the list, from Create persona in the 
         ->toContain('rg-admin-drawer--editor')
         ->toContain('New persona')
         ->toContain('Create persona')
-        ->toContain('Short description')
-        ->toContain('Never writes about')
-        ->toContain('Max replies a day')
+        ->toContain('Languages')
+        ->toContain('Writes in')
+        ->toContain('Habits')
+        ->toContain('Favourite emoji')
+        ->toContain('Temperament')
+        ->not->toContain('Short description')
+        ->not->toContain('Speech style')
+        ->not->toContain('Never writes about')
+        ->not->toContain('Engagement')
+        ->not->toContain('Max replies a day')
         ->not->toContain('City')
         ->not->toContain('Country')
         ->not->toContain('Generate avatar')
@@ -267,14 +321,15 @@ it('creates a persona from the drawer, which then closes on the list showing it'
         ->set('displayName', 'Night Owl')
         ->set('username', 'night_owl')
         ->set('bio', 'Up late.')
-        ->set('shortDescription', 'Insomniac')
-        ->set('character', 'Dry.')
-        ->set('speechStyle', 'Long sentences.')
-        ->set('topics', 'Cats')
-        ->set('neverWritesAbout', 'Medicine')
+        ->assertSet('languages', ['en'])
+        ->call('addLanguage', 'ru')
+        ->call('makePrimaryLanguage', 'ru')
         ->set('emojiFrequency', 'occasional')
-        ->set('engagement', 'low')
-        ->set('maxRepliesPerDay', '5')
+        ->set('favouriteEmoji', '🦉,🌙')
+        ->set('casing', 'lower')
+        ->set('typos', 'some')
+        ->set('temperament', 'horny')
+        ->set('activity', 'regular')
         ->set('photo', UploadedFile::fake()->image('owl.jpg', 300, 300))
         ->call('save')
         ->assertHasNoErrors()
@@ -289,8 +344,13 @@ it('creates a persona from the drawer, which then closes on the list showing it'
         ->display_name->toBe('Night Owl')
         ->bio->toBe('Up late.')
         ->and($persona->personaProfile)
-        ->engagement->toBe(PersonaEngagement::Low)
-        ->max_replies_per_day->toBe(5)
+        ->languages->toBe(['ru', config('locales.default')])
+        ->emoji_frequency->toBe(PersonaEmojiFrequency::Occasional)
+        ->favourite_emoji->toBe(['🦉', '🌙'])
+        ->casing->toBe(PersonaCasing::Lower)
+        ->typos->toBe(PersonaTypos::Some)
+        ->temperament->toBe(PersonaTemperament::Horny)
+        ->activity->toBe(PersonaActivity::Regular)
         ->created_by_user_id->toBe($admin->id)
         ->and(MediaAsset::query()->findOrFail($persona->avatar_asset_id)->owner_user_id)->toBe($persona->id);
 
@@ -345,17 +405,18 @@ it('says what is wrong by each field, creating nothing', function () {
     Livewire::test(PersonaEditor::class)
         ->set('displayName', '')
         ->set('username', 'Not Valid')
-        ->set('maxRepliesPerDay', '51')
-        ->set('character', str_repeat('a', 2001))
+        ->call('removeLanguage', 'en')
+        ->set('favouriteEmoji', '🙈 lol')
         ->call('save')
-        ->assertHasErrors(['displayName' => 'required', 'username' => 'regex', 'maxRepliesPerDay', 'character' => 'max'])
+        ->assertHasErrors(['displayName' => 'required', 'username' => 'regex', 'languages' => 'required', 'favouriteEmoji.1'])
         ->assertSee('Enter a display name.')
         ->assertSee('Use lowercase letters, numbers and underscores.')
-        ->assertSee('Enter a whole number from 0 to 50.')
+        ->assertSee('Choose at least one language it writes in.')
+        ->assertSee('Enter emoji only, with a space between them.')
         ->set('displayName', 'Taken')
         ->set('username', 'taken_name')
-        ->set('maxRepliesPerDay', '3')
-        ->set('character', 'ok')
+        ->call('addLanguage', 'en')
+        ->set('favouriteEmoji', '🙈')
         ->call('save')
         ->assertHasErrors(['username' => 'unique'])
         ->assertNoRedirect();
@@ -363,7 +424,7 @@ it('says what is wrong by each field, creating nothing', function () {
     expect(User::query()->where('role', UserRole::Persona)->exists())->toBeFalse();
 });
 
-it('checks a new persona as it will be stored, so spaces around a name, a username or a text refuse nothing', function () {
+it('checks a new persona as it will be stored, so spaces around a name, a username or an emoji refuse nothing', function () {
     $this->actingAs(User::factory()->admin()->create());
     $name = str_repeat('Owl ', 20);
 
@@ -371,8 +432,7 @@ it('checks a new persona as it will be stored, so spaces around a name, a userna
         ->set('displayName', '  '.str_replace(' ', '   ', $name))
         ->set('username', ' night_owl ')
         ->set('bio', '  '.str_repeat('b', ProfileValidationRules::BIO_LIMIT).'  ')
-        ->set('shortDescription', "\n".str_repeat('s', PersonaProfile::SHORT_DESCRIPTION_LIMIT)."\n")
-        ->set('character', str_repeat('c', PersonaProfile::NOTES_LIMIT)."\n\n")
+        ->set('favouriteEmoji', ' 🦉  🦉, 😮‍💨 ')
         ->call('save')
         ->assertHasNoErrors();
 
@@ -382,35 +442,66 @@ it('checks a new persona as it will be stored, so spaces around a name, a userna
         ->display_name->toBe(trim($name))
         ->bio->toBe(str_repeat('b', ProfileValidationRules::BIO_LIMIT))
         ->and($persona->personaProfile)
-        ->short_description->toBe(str_repeat('s', PersonaProfile::SHORT_DESCRIPTION_LIMIT))
-        ->character->toBe(str_repeat('c', PersonaProfile::NOTES_LIMIT));
+        ->languages->toBe(['en'])
+        ->favourite_emoji->toBe(['🦉', '😮‍💨']);
 });
 
-it('checks an edit as it will be stored, holding each text to its limit without the spaces around it', function () {
+it('adds, orders and takes off the languages a persona writes in, at most five', function () {
+    $this->actingAs(User::factory()->admin()->create());
+    [$first, $second, $third, $fourth, $fifth, $sixth] = supportedLocales();
+    $persona = studioPersona(['display_name' => 'Night Owl'], ['languages' => [$first]]);
+    $search = mb_substr((string) config("locales.supported.{$second}.label"), 0, 4);
+
+    $page = Livewire::test(PersonaEditor::class, ['personaId' => $persona->id])
+        ->set('languageSearch', $search)
+        ->assertViewHas('languageChoices', fn (array $choices): bool => in_array($second, array_column($choices['offered'], 'code'), true))
+        ->call('addLanguage', $second)
+        ->assertSet('languageSearch', '')
+        ->call('addLanguage', $second)
+        ->call('addLanguage', 'xx')
+        ->assertSet('languages', [$first, $second])
+        ->call('makePrimaryLanguage', $second)
+        ->assertSet('languages', [$second, $first])
+        ->call('addLanguage', $third)
+        ->call('addLanguage', $fourth)
+        ->call('addLanguage', $fifth)
+        ->call('addLanguage', $sixth)
+        ->assertSet('languages', [$second, $first, $third, $fourth, $fifth])
+        ->assertViewHas('languageChoices', fn (array $choices): bool => $choices['full'])
+        ->call('removeLanguage', $first)
+        ->call('removeLanguage', $fourth)
+        ->call('removeLanguage', $fifth)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($persona->fresh()->personaProfile->languages)->toBe([$second, $third])
+        ->and($page->get('saved')['languages'])->toBe("{$second},{$third}");
+});
+
+it('checks an edit as it will be stored, and refuses a language the site does not have whatever the request says', function () {
     $this->actingAs(User::factory()->admin()->create());
     $persona = studioPersona(['username' => 'night_owl', 'display_name' => 'Night Owl']);
 
     Livewire::test(PersonaEditor::class, ['personaId' => $persona->id])
         ->set('displayName', ' Night   Owl ')
         ->set('username', ' night_owl ')
-        ->set('speechStyle', ' '.str_repeat('s', PersonaProfile::NOTES_LIMIT).' ')
-        ->set('topics', "\t".str_repeat('t', PersonaProfile::NOTES_LIMIT))
-        ->set('neverWritesAbout', str_repeat('n', PersonaProfile::NOTES_LIMIT)."\n")
+        ->set('favouriteEmoji', '👀,🔥')
         ->call('save')
         ->assertHasNoErrors()
         ->assertSet('displayName', 'Night Owl')
-        ->assertSet('username', 'night_owl');
+        ->assertSet('username', 'night_owl')
+        ->assertSet('favouriteEmoji', '👀 🔥');
 
-    expect($persona->fresh()->personaProfile)
-        ->speech_style->toBe(str_repeat('s', PersonaProfile::NOTES_LIMIT))
-        ->topics->toBe(str_repeat('t', PersonaProfile::NOTES_LIMIT))
-        ->never_writes_about->toBe(str_repeat('n', PersonaProfile::NOTES_LIMIT));
+    expect($persona->fresh()->personaProfile->favourite_emoji)->toBe(['👀', '🔥']);
 
-    // What is too long once trimmed is still refused, as the action refuses it.
+    // What the actions would refuse is refused here too.
     Livewire::test(PersonaEditor::class, ['personaId' => $persona->id])
-        ->set('shortDescription', ' '.str_repeat('s', PersonaProfile::SHORT_DESCRIPTION_LIMIT + 1).' ')
+        ->set('languages', ['en', 'klingon'])
+        ->set('favouriteEmoji', '🙈 👀 🔥 😏 💀 🥵 😍')
         ->call('save')
-        ->assertHasErrors(['shortDescription' => 'max']);
+        ->assertHasErrors(['languages.1', 'favouriteEmoji' => 'max']);
+
+    expect($persona->fresh()->personaProfile->languages)->toBe(['en']);
 });
 
 it('takes no role, status, address or trust from a request', function (string $property, mixed $value) {
@@ -431,11 +522,11 @@ it('takes no role, status, address or trust from a request', function (string $p
 
 it('saves nothing when the drawer is closed with Cancel', function () {
     $this->actingAs(User::factory()->admin()->create());
-    $persona = studioPersona(['name' => 'Kept', 'display_name' => 'Kept'], ['character' => 'Kept']);
+    $persona = studioPersona(['name' => 'Kept', 'display_name' => 'Kept'], ['temperament' => PersonaTemperament::Mixed]);
 
     Livewire::test(PersonaEditor::class, ['personaId' => $persona->id])
         ->set('displayName', 'Changed')
-        ->set('character', 'Changed')
+        ->set('temperament', 'horny')
         ->assertSeeHtml('x-on:dismiss="$wire.dispatch(\'close-persona\')"');
 
     Livewire::withQueryParams(['persona' => $persona->id])->test(ListPersonas::class)
@@ -443,17 +534,20 @@ it('saves nothing when the drawer is closed with Cancel', function () {
         ->assertSet('editing', '');
 
     expect($persona->fresh())->display_name->toBe('Kept')
-        ->and($persona->fresh()->personaProfile->character)->toBe('Kept');
+        ->and($persona->fresh()->personaProfile->temperament)->toBe(PersonaTemperament::Mixed);
 });
 
 it('draws a persona\'s editor in the drawer, with Save persona in its footer and its account under the draft', function () {
     $this->actingAs(User::factory()->admin()->create());
-    $persona = studioPersona(['username' => 'night_owl', 'name' => 'Night Owl', 'display_name' => 'Night Owl'], ['character' => 'Grumpy but kind']);
+    $persona = studioPersona(['username' => 'night_owl', 'name' => 'Night Owl', 'display_name' => 'Night Owl'], ['languages' => ['uk', config('locales.default')], 'favourite_emoji' => ['🦉'], 'character' => 'Grumpy but kind']);
 
     expect($this->get(ListPersonas::getUrl(['persona' => $persona->id]))->assertOk()->getContent())
         ->toContain('Edit Night Owl')
         ->toContain('Save persona')
-        ->toContain('Grumpy but kind')
+        ->toContain('Ukrainian')
+        ->toContain('Make primary')
+        ->toContain('value="🦉"')
+        ->not->toContain('Grumpy but kind')
         ->toContain('href="'.route('profile.show', ['username' => 'night_owl']).'"')
         ->toContain('href="'.e(ListUsers::getUrl(['user' => $persona->id])).'"')
         ->toContain('Never signs in')
@@ -468,8 +562,8 @@ it('saves the editor, closing the drawer with the saved values drawn on the list
     Livewire::test(PersonaEditor::class, ['personaId' => $persona->id])
         ->set('displayName', 'New Name')
         ->set('username', 'new_name')
-        ->set('engagement', 'normal')
-        ->set('maxRepliesPerDay', '9')
+        ->set('typos', 'many')
+        ->set('activity', 'regular')
         ->call('save')
         ->assertHasNoErrors()
         ->assertNoRedirect()
@@ -478,7 +572,7 @@ it('saves the editor, closing the drawer with the saved values drawn on the list
         ->assertSet('saved.username', 'new_name');
 
     expect($persona->fresh())->display_name->toBe('New Name')->username->toBe('new_name')
-        ->and($persona->fresh()->personaProfile)->engagement->toBe(PersonaEngagement::Normal)->max_replies_per_day->toBe(9);
+        ->and($persona->fresh()->personaProfile)->typos->toBe(PersonaTypos::Many)->activity->toBe(PersonaActivity::Regular);
 
     $this->get('/u/new_name')->assertOk()->assertSee('New Name');
     $this->get('/u/old_name')->assertNotFound();
@@ -487,10 +581,10 @@ it('saves the editor, closing the drawer with the saved values drawn on the list
 it('gives the persona a new photo with the rest of the draft, its own save no conflict with itself', function () {
     Storage::fake('public');
     $this->actingAs(User::factory()->admin()->create());
-    $persona = studioPersona(['display_name' => 'Night Owl'], ['character' => 'Dry']);
+    $persona = studioPersona(['display_name' => 'Night Owl'], ['casing' => PersonaCasing::Normal]);
 
     $page = Livewire::test(PersonaEditor::class, ['personaId' => $persona->id])
-        ->set('character', 'Warmer')
+        ->set('casing', 'lower')
         ->set('photo', UploadedFile::fake()->image('new.jpg', 200, 200))
         ->call('save')
         ->assertHasNoErrors()
@@ -500,7 +594,7 @@ it('gives the persona a new photo with the rest of the draft, its own save no co
 
     $persona->refresh();
 
-    expect($persona->personaProfile->character)->toBe('Warmer')
+    expect($persona->personaProfile->casing)->toBe(PersonaCasing::Lower)
         ->and(MediaAsset::query()->findOrFail($persona->avatar_asset_id)->owner_user_id)->toBe($persona->id)
         ->and($page->get('avatarAssetId'))->toBe($persona->avatar_asset_id);
 
@@ -513,32 +607,32 @@ it('gives the persona a new photo with the rest of the draft, its own save no co
 it('refuses a photo in a format the avatar ingest does not take before saving any of the draft', function () {
     Storage::fake('public');
     $this->actingAs(User::factory()->admin()->create());
-    $persona = studioPersona(['display_name' => 'Night Owl'], ['character' => 'Dry']);
+    $persona = studioPersona(['display_name' => 'Night Owl'], ['casing' => PersonaCasing::Normal]);
 
     Livewire::test(PersonaEditor::class, ['personaId' => $persona->id])
-        ->set('character', 'Warmer')
+        ->set('casing', 'lower')
         ->set('photo', UploadedFile::fake()->image('owl.gif', 200, 200))
         ->call('save')
         ->assertHasErrors(['photo'])
         ->assertSee('Choose a JPEG, PNG or WebP image.');
 
-    expect($persona->fresh()->personaProfile->character)->toBe('Dry')
+    expect($persona->fresh()->personaProfile->casing)->toBe(PersonaCasing::Normal)
         ->and($persona->fresh()->avatar_asset_id)->toBeNull();
 });
 
 it('keeps the rest of the draft and says so by the photo when the photo cannot be stored', function () {
     $this->actingAs(User::factory()->admin()->create());
-    $persona = studioPersona(['display_name' => 'Night Owl'], ['character' => 'Dry']);
+    $persona = studioPersona(['display_name' => 'Night Owl'], ['casing' => PersonaCasing::Normal]);
     $this->mock(MediaStorage::class, fn ($storage) => $storage->shouldReceive('storeNormalized')->andThrow(MediaStorageException::couldNotStore('public', 'avatars/x.jpg')));
 
     Livewire::test(PersonaEditor::class, ['personaId' => $persona->id])
-        ->set('character', 'Warmer')
+        ->set('casing', 'lower')
         ->set('photo', UploadedFile::fake()->image('owl.jpg', 200, 200))
         ->call('save')
         ->assertHasErrors(['photo'])
         ->assertSee('The photo couldn’t be stored. Try again in a moment.');
 
-    expect($persona->fresh()->personaProfile->character)->toBe('Warmer')
+    expect($persona->fresh()->personaProfile->casing)->toBe(PersonaCasing::Lower)
         ->and($persona->fresh()->avatar_asset_id)->toBeNull();
 });
 
@@ -546,7 +640,7 @@ it('refuses a photo alone chosen before somebody else\'s save, keeping their ava
     Storage::fake('public');
     Queue::fake();
     $this->actingAs(User::factory()->admin()->create());
-    $persona = studioPersona(['display_name' => 'Night Owl'], ['character' => 'Dry']);
+    $persona = studioPersona(['display_name' => 'Night Owl'], ['casing' => PersonaCasing::Normal]);
 
     $page = Livewire::test(PersonaEditor::class, ['personaId' => $persona->id])
         ->set('photo', UploadedFile::fake()->image('mine.jpg', 200, 200));
@@ -566,14 +660,14 @@ it('refuses a photo alone chosen before somebody else\'s save, keeping their ava
 
     $page->call('reload')->assertSet('stale', false)->assertSet('photo', null)->assertSet('avatarAssetId', $theirs);
 })->with([
-    'their profile' => [fn (User $persona) => PersonaProfile::query()->where('user_id', $persona->id)->update(['character' => 'Their edit'])],
+    'their profile' => [fn (User $persona) => PersonaProfile::query()->where('user_id', $persona->id)->update(['typos' => 'many'])],
     'their photo' => [fn (User $persona) => app(SetPersonaAvatarAction::class)->handle(User::factory()->admin()->create(), $persona, UploadedFile::fake()->image('theirs.jpg', 200, 200), PersonaData::of($persona, $persona->personaProfile)->fingerprint(), null)],
 ]);
 
 it('keeps the changes but not the photo when somebody saves the persona in between, and says so', function () {
     Storage::fake('public');
     $this->actingAs(User::factory()->admin()->create());
-    $persona = studioPersona(['display_name' => 'Night Owl'], ['character' => 'Dry', 'topics' => 'Cats']);
+    $persona = studioPersona(['display_name' => 'Night Owl'], ['casing' => PersonaCasing::Normal, 'typos' => PersonaTypos::None]);
 
     // Somebody else's save lands while the photo is being read: after this
     // page's changes were saved, before its photo is.
@@ -583,21 +677,21 @@ it('keeps the changes but not the photo when somebody saves the persona in betwe
 
         public function ingest(ImageInput $input, ImageIngestPolicy $policy): NormalizedImage
         {
-            PersonaProfile::query()->where('user_id', $this->persona->id)->update(['topics' => 'Dogs']);
+            PersonaProfile::query()->where('user_id', $this->persona->id)->update(['typos' => 'some']);
 
             return app(GdImageIngestor::class)->ingest($input, $policy);
         }
     });
 
     Livewire::test(PersonaEditor::class, ['personaId' => $persona->id])
-        ->set('character', 'Warmer')
+        ->set('casing', 'lower')
         ->set('photo', UploadedFile::fake()->image('mine.jpg', 200, 200))
         ->call('save')
         ->assertDispatched('rg-admin-toast', message: 'Changes saved, but someone else saved this persona meanwhile, so the photo wasn’t.', tone: 'error')
         ->assertSet('stale', true)
-        ->assertSet('character', 'Warmer');
+        ->assertSet('casing', 'lower');
 
-    expect($persona->fresh()->personaProfile)->character->toBe('Warmer')->topics->toBe('Dogs')
+    expect($persona->fresh()->personaProfile)->casing->toBe(PersonaCasing::Lower)->typos->toBe(PersonaTypos::Some)
         ->and($persona->fresh()->avatar_asset_id)->toBeNull()
         ->and(MediaAsset::withTrashed()->exists())->toBeFalse()
         ->and(Storage::disk('public')->allFiles())->toBe([]);
@@ -605,27 +699,27 @@ it('keeps the changes but not the photo when somebody saves the persona in betwe
 
 it('refuses a draft drawn before somebody else\'s save, and Reload draws what they saved', function () {
     $this->actingAs(User::factory()->admin()->create());
-    $persona = studioPersona(['name' => 'Mine', 'display_name' => 'Mine'], ['character' => 'Original']);
+    $persona = studioPersona(['name' => 'Mine', 'display_name' => 'Mine'], ['temperament' => PersonaTemperament::Mixed]);
 
-    $page = Livewire::test(PersonaEditor::class, ['personaId' => $persona->id])->set('character', 'My edit');
+    $page = Livewire::test(PersonaEditor::class, ['personaId' => $persona->id])->set('temperament', 'reserved');
 
-    PersonaProfile::query()->where('user_id', $persona->id)->update(['character' => 'Their edit']);
+    PersonaProfile::query()->where('user_id', $persona->id)->update(['temperament' => 'horny']);
 
     $page->call('save')
         ->assertDispatched('rg-admin-toast', message: 'Someone saved this persona after you opened it, so nothing was saved.', tone: 'error')
         ->assertSet('stale', true)
         ->assertSee('Someone saved this persona after you opened it.');
 
-    expect($persona->fresh()->personaProfile->character)->toBe('Their edit');
+    expect($persona->fresh()->personaProfile->temperament)->toBe(PersonaTemperament::Horny);
 
-    $page->call('reload')->assertSet('stale', false)->assertSet('character', 'Their edit');
+    $page->call('reload')->assertSet('stale', false)->assertSet('temperament', 'horny');
 });
 
 it('saves nothing to a persona deleted since its editor was drawn, and says so', function () {
     $this->actingAs(User::factory()->admin()->create());
     $persona = studioPersona();
 
-    $page = Livewire::test(PersonaEditor::class, ['personaId' => $persona->id])->set('character', 'Too late');
+    $page = Livewire::test(PersonaEditor::class, ['personaId' => $persona->id])->set('bio', 'Too late');
 
     User::query()->whereKey($persona->id)->update(['status' => UserStatus::Deleted]);
 
@@ -633,7 +727,7 @@ it('saves nothing to a persona deleted since its editor was drawn, and says so',
         ->assertDispatched('rg-admin-toast', message: 'This persona can’t be edited any more, so nothing was saved.', tone: 'error')
         ->assertSet('gone', true);
 
-    expect($persona->fresh()->personaProfile->character)->not->toBe('Too late');
+    expect($persona->fresh()->bio)->not->toBe('Too late');
 });
 
 it('says what is wrong by each field on the editor, saving nothing', function () {
@@ -644,9 +738,9 @@ it('says what is wrong by each field on the editor, saving nothing', function ()
     Livewire::test(PersonaEditor::class, ['personaId' => $persona->id])
         ->set('displayName', '')
         ->set('username', 'taken_name')
-        ->set('engagement', 'always')
+        ->set('temperament', 'shy')
         ->call('save')
-        ->assertHasErrors(['displayName' => 'required', 'username' => 'unique', 'engagement']);
+        ->assertHasErrors(['displayName' => 'required', 'username' => 'unique', 'temperament']);
 
     expect($persona->fresh()->display_name)->toBe('Kept');
 });
@@ -657,12 +751,12 @@ it('keeps a username older rules allowed when it is not changed', function () {
 
     Livewire::test(PersonaEditor::class, ['personaId' => $persona->id])
         ->set('username', ' old.style.name ')
-        ->set('character', 'Saved anyway')
+        ->set('bio', 'Saved anyway')
         ->call('save')
         ->assertHasNoErrors();
 
     expect($persona->fresh())->username->toBe('old.style.name')
-        ->and($persona->fresh()->personaProfile->character)->toBe('Saved anyway');
+        ->and($persona->fresh()->bio)->toBe('Saved anyway');
 });
 
 it('opens no editor for an account that is no persona, nor for a deleted one', function (Closure $account) {
@@ -698,10 +792,35 @@ it('leads an administrator\'s search result for a persona to its editor, and a m
         ->assertSeeHtml('href="'.e(ListPersonas::getUrl(['persona' => $persona->id])).'"');
 });
 
-it('leads a moderator\'s search result for a persona where it always did', function () {
+it('finds a moderator no persona, since the Users list they would open counts members only', function () {
     Filament::setCurrentPanel(Filament::getPanel('admin'));
     $this->actingAs(User::factory()->moderator()->create());
-    $persona = studioPersona(['username' => 'searchable_owl']);
+    studioPersona(['username' => 'searchable_owl']);
+    $member = User::factory()->create(['username' => 'searchable_member']);
 
-    expect(UserResource::getGlobalSearchResultUrl($persona))->toBe(UserResource::getUrl('index', ['q' => 'searchable_owl']));
+    expect(UserResource::getGlobalSearchEloquentQuery()->pluck('id')->all())->toContain($member->id)
+        ->and(UserResource::getGlobalSearchEloquentQuery()->where('username', 'searchable_owl')->exists())->toBeFalse();
+
+    Livewire::test(GlobalSearch::class)
+        ->set('search', 'searchable')
+        ->assertSee('searchable_member')
+        ->assertDontSee('searchable_owl');
+});
+
+it('draws the Users area\'s tabs over the list, Personas chosen, the members\' tabs leading back to Users', function () {
+    $this->actingAs(User::factory()->admin()->create());
+    studioPersona();
+    studioPersona();
+    User::factory()->count(3)->create();
+
+    $tabs = collect(Livewire::test(ListPersonas::class)->viewData('tabs'))->keyBy('id');
+
+    expect($tabs->keys()->all())->toBe(['all', 'active', 'limited', 'banned', 'shadowbanned', 'deleted', 'trusted', 'personas'])
+        ->and($tabs['personas'])->toMatchArray(['label' => 'Personas', 'count' => '2', 'href' => PersonaResource::getUrl('index')])
+        ->and($tabs['all']['count'])->toBe('4')
+        ->and($tabs['banned']['href'])->toBe(UserResource::getUrl('index', ['status' => 'banned']))
+        ->and($tabs['banned'])->not->toHaveKey('attributes');
+
+    expect($this->get(PersonaResource::getUrl('index'))->getContent())
+        ->toMatch('/\/admin\/personas" class="rg-admin-tab"\s+aria-current="page"\s*>\s*Personas.{0,200}?rg-admin-tab__count">2</s');
 });

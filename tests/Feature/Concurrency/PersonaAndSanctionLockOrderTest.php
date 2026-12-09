@@ -48,7 +48,7 @@ it('locks the administrator and the persona in ascending id order, as a sanction
 
     expect($locked)->toBe([min($persona->id, $admin->id), max($persona->id, $admin->id)]);
 })->with([
-    'an edit' => [fn (User $admin, User $persona) => app(UpdatePersonaAction::class)->handle($admin, $persona, new PersonaData(displayName: 'Night Owl', username: $persona->username, character: 'Ordered'), PersonaData::of($persona, $persona->personaProfile)->fingerprint())],
+    'an edit' => [fn (User $admin, User $persona) => app(UpdatePersonaAction::class)->handle($admin, $persona, new PersonaData(displayName: 'Night Owl', username: $persona->username, bio: 'Ordered', languages: ['en']), PersonaData::of($persona, $persona->personaProfile)->fingerprint())],
     'a new photo' => [fn (User $admin, User $persona) => app(SetPersonaAvatarAction::class)->handle($admin, $persona, UploadedFile::fake()->image('face.jpg', 64, 64), PersonaData::of($persona, $persona->personaProfile)->fingerprint(), null)],
 ])->with([
     'the persona made first' => [true],
@@ -65,7 +65,7 @@ it('lets an administrator edit a persona while sanctioning it, the two taking tu
     // its administrator, the order the edit has to agree with.
     $persona = User::factory()->persona()->connection('committed_peer')->create(['status' => UserStatus::from($from), 'display_name' => 'Night Owl']);
     $admin = User::factory()->admin()->connection('committed_peer')->create();
-    PersonaProfile::factory()->connection('committed_peer')->create(['user_id' => $persona->id, 'character' => 'Original']);
+    PersonaProfile::factory()->connection('committed_peer')->create(['user_id' => $persona->id]);
     expect($persona->id)->toBeLessThan($admin->id);
 
     $barrierDir = raceDirectory('persona');
@@ -86,7 +86,8 @@ it('lets an administrator edit a persona while sanctioning it, the two taking tu
             ->and($db->table('moderation_logs')->where('moderator_id', $admin->id)->count())->toBe(1);
 
         if ($edit === 'edit') {
-            expect($db->table('persona_profiles')->where('user_id', $persona->id)->value('character'))->toBe('Raced');
+            expect($after->bio)->toBe('Raced')
+                ->and($db->table('persona_profiles')->where('user_id', $persona->id)->value('emoji_frequency'))->toBe('frequent');
         } else {
             expect($db->table('media_assets')->where('id', $after->avatar_asset_id)->value('owner_user_id'))->toBe($persona->id);
         }

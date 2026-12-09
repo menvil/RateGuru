@@ -78,7 +78,7 @@ parameters:
             -
                 class: App\Queries\Personas\PersonasQuery
                 methods: [whereRaw, orWhereRaw]
-                reason: 'Literal search over Persona usernames, names, short descriptions and characters requires an explicit ESCAPE clause and separately bound patterns.'
+                reason: 'Literal search over Persona usernames and names requires an explicit ESCAPE clause and separately bound patterns.'
                 bindings: required
                 behaviorTests: [tests/Feature/Queries/PersonasQueryTest.php]
                 status: approved

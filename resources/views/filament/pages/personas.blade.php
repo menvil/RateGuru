@@ -1,14 +1,15 @@
 @php
     /*
-     * Content Studio's Personas (ListPersonas). The header band with what can
-     * be counted now; one card: the search over the username, the names, the
-     * short description and the character, Status and Engagement, read on the
-     * server; the table and its pages. Header and rows share one grid; where
-     * the card is narrower than the grid, the card scrolls sideways and every
-     * column stays (TBL-01). A Persona is made and edited in the drawer over
-     * the list (PersonaEditor).
+     * The Personas (ListPersonas), the last tab of the Users area. The header
+     * band with what can be counted now; the Users area's tabs, Personas
+     * chosen; one card: the search over the username, the names and the
+     * language codes, Status and Language, read on the server; the table and
+     * its pages. Header and rows share one grid; where the card is narrower
+     * than the grid, the card scrolls sideways and every column stays
+     * (TBL-01). A Persona is made and edited in the drawer over the list
+     * (PersonaEditor).
      */
-    $columns = '--rg-admin-table-columns: minmax(220px, 1fr) minmax(240px, 1.4fr) 130px 110px 100px 150px; --rg-admin-table-min-width: 960px';
+    $columns = '--rg-admin-table-columns: minmax(220px, 1fr) 120px 130px 80px 90px 80px 150px 150px; --rg-admin-table-min-width: 1020px';
     $total = $paginator->total();
 @endphp
 
@@ -19,7 +20,7 @@
         <div class="rg-admin-page-header__text">
             <h1 id="rg-admin-personas-title" class="rg-admin-page-header__title">Personas</h1>
             <p class="rg-admin-page-header__description">
-                Regular accounts run by Content Studio. They never sign in; their status changes only through moderation in Users.
+                Accounts run by Content Studio, each writing in its own languages. They never sign in, are not counted as users, and their status changes only through moderation in Users.
             </p>
         </div>
         <dl class="rg-admin-stats">
@@ -28,26 +29,24 @@
                 <dd class="rg-admin-stat__value">{{ $stats['total'] }}</dd>
             </div>
             <div class="rg-admin-stat">
-                <dt class="rg-admin-stat__label">Active</dt>
-                <dd class="rg-admin-stat__value">{{ $stats['active'] }}</dd>
+                <dt class="rg-admin-stat__label">Languages covered</dt>
+                <dd class="rg-admin-stat__value">{{ $stats['languages'] }}</dd>
             </div>
             <div class="rg-admin-stat">
-                <dt class="rg-admin-stat__label">Restricted</dt>
-                <dd class="rg-admin-stat__value">{{ $stats['restricted'] }}</dd>
-            </div>
-            <div class="rg-admin-stat">
-                <dt class="rg-admin-stat__label">Replies on</dt>
-                <dd class="rg-admin-stat__value">{{ $stats['replying'] }}</dd>
+                <dt class="rg-admin-stat__label">Active today</dt>
+                <dd class="rg-admin-stat__value">{{ $stats['activeToday'] }}</dd>
             </div>
         </dl>
     </section>
 
     <div class="rg-admin-screen__body">
+        <x-admin.ui.tabs label="Users by status" active="personas" :items="$tabs" />
+
         <div class="rg-admin-table">
             <div class="rg-admin-toolbar">
                 <x-admin.ui.search-field
                     class="rg-admin-toolbar__search"
-                    placeholder="Search username, name or character"
+                    placeholder="Search username, name or language"
                     name="q"
                     id="rg-admin-personas-search"
                     :value="$q"
@@ -55,7 +54,7 @@
                     clearable
                 />
                 <x-admin.ui.filter-dropdown label="Status" id="rg-admin-personas-status" :options="$statuses" :value="$status" wire:model.live="status" />
-                <x-admin.ui.filter-dropdown label="Engagement" id="rg-admin-personas-engagement" :options="$engagements" :value="$engagement" wire:model.live="engagement" />
+                <x-admin.ui.filter-dropdown label="Language" id="rg-admin-personas-language" :options="$languageOptions" :value="$language" wire:model.live="language" />
                 @if ($statusName !== null)
                     <span class="rg-admin-filter-chip">
                         Status: {{ $statusName }}
@@ -64,10 +63,10 @@
                         </button>
                     </span>
                 @endif
-                @if ($engagementName !== null)
+                @if ($languageName !== null)
                     <span class="rg-admin-filter-chip">
-                        Engagement: {{ $engagementName }}
-                        <button type="button" class="rg-admin-filter-chip__remove" aria-label="Remove filter Engagement: {{ $engagementName }}" wire:click="$set('engagement', '')">
+                        Language: {{ $languageName }}
+                        <button type="button" class="rg-admin-filter-chip__remove" aria-label="Remove filter Language: {{ $languageName }}" wire:click="$set('language', '')">
                             <x-admin.ui.icon name="x" :size="12" />
                         </button>
                     </span>
@@ -81,10 +80,12 @@
                     <div class="rg-admin-table__grid" role="table" aria-label="Personas" style="{{ $columns }}">
                         <div class="rg-admin-table__row rg-admin-table__row--head" role="row">
                             <div class="rg-admin-table__cell" role="columnheader">Persona</div>
-                            <div class="rg-admin-table__cell" role="columnheader">Character</div>
+                            <div class="rg-admin-table__cell" role="columnheader">Languages</div>
                             <div class="rg-admin-table__cell" role="columnheader">Status</div>
-                            <div class="rg-admin-table__cell" role="columnheader">Engagement</div>
-                            <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="columnheader">Max a day</div>
+                            <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="columnheader">Posts</div>
+                            <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="columnheader">Comments</div>
+                            <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="columnheader">Votes</div>
+                            <div class="rg-admin-table__cell" role="columnheader">Last active</div>
                             <div class="rg-admin-table__cell rg-admin-table__cell--end" role="columnheader">Actions</div>
                         </div>
 
@@ -97,7 +98,7 @@
                 <x-admin.ui.pagination :paginator="$paginator" noun="personas" note="newest first" action="goToPage" label="Personas pages" />
             @elseif ($empty && ! $filtered)
                 <x-admin.ui.empty-state icon="bot" title="No personas yet">
-                    A persona is a regular account that Content Studio runs. Create the first one to give it a voice.
+                    A persona is an account that Content Studio runs, writing in its own languages. Create the first one, or import a set.
                     <x-slot:action>
                         <x-admin.ui.button size="sm" variant="primary" icon="plus" wire:click="createPersona">Create persona</x-admin.ui.button>
                     </x-slot:action>

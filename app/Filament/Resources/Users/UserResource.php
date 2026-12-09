@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Users;
 
+use App\Enums\UserRole;
 use App\Filament\Resources\Personas\Pages\ListPersonas;
 use App\Filament\Resources\Personas\PersonaResource;
 use App\Filament\Resources\Users\Pages\EditUser;
@@ -11,6 +12,7 @@ use App\Models\User;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -19,8 +21,9 @@ use Illuminate\Database\Eloquent\Model;
  * person's old address leading there. The resource keeps the routes, the
  * navigation item, who may edit whom, and global search, whose results open
  * the person's editor, or the list on them where they are not the viewer's
- * to edit — and a Persona's editor in Content Studio for whoever may manage
- * Personas.
+ * to edit — and a Persona's editor for whoever may manage Personas. Nobody
+ * else finds a Persona there: the list counts members only, so it would have
+ * nowhere to open one.
  */
 class UserResource extends Resource
 {
@@ -43,6 +46,13 @@ class UserResource extends Resource
     {
         return $record instanceof User
             && auth()->user()?->can('manage', $record) === true;
+    }
+
+    public static function getGlobalSearchEloquentQuery(): Builder
+    {
+        $query = parent::getGlobalSearchEloquentQuery();
+
+        return PersonaResource::canAccess() ? $query : $query->where('users.role', '!=', UserRole::Persona);
     }
 
     public static function getGlobalSearchResultUrl(Model $record): ?string
