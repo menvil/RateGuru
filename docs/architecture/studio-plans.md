@@ -93,7 +93,7 @@ write goes through one of the actions in `app/Actions/Studio` and nothing else:
 | `SaveStudioDiscussionTreeAction` | saves the Draft's whole discussion (see "The discussion") |
 | `SaveStudioVotesAction` | saves every vote the Draft prepares (see "The votes") |
 | `RequestStudioDiscussionGenerationAction` | asks for a discussion, or a part of it, to be written (see "Discussion generation") |
-| `EndOutdatedStudioDiscussionGenerationsAction` | ends the generations on their way in another language, or from another analysis, than the Draft has now |
+| `EndOutdatedStudioThreadsAction` | ends the generations on their way in another language, or from another analysis, than the Draft has now |
 | `ApplyStudioDiscussionGenerationAction` | takes a generation's proposal into the Draft's discussion |
 | `ApproveStudioPlanAction` | approves a complete Draft and writes the action that will publish it |
 | `ExecuteStudioAction` | runs one sent action — today the post — once (see "Running a plan") |
@@ -1421,7 +1421,7 @@ proposal was written; `applied_at` says it was taken in.
   no change of context: the discussion is relative to it.
 - `FailStudioDiscussionGenerationAction` ends a generation with a reason, only
   while it is on its way.
-- `EndOutdatedStudioDiscussionGenerationsAction` ends, as `stale_context`, every
+- `EndOutdatedStudioThreadsAction` ends, as `stale_context`, every
   generation of a Draft still on its way that was asked for in another language
   (`language` in its parameters) or from another analysis than the plan has now
   — both in its hashes, so none could ever be taken in — locking the
@@ -1482,7 +1482,7 @@ flagged), `.failed`, `.discarded`, `.applied` and `.rejected`, with the plan,
 the generation, the administrator, the mode, the comment written again, the
 state, the code, the model, the latency, the tokens and the request id — `.failed`
 with `reason` `outdated` for one ended on its way by
-`EndOutdatedStudioDiscussionGenerationsAction`. Never a comment, the
+`EndOutdatedStudioThreadsAction`. Never a comment, the
 instructions, the key or the analysis.
 
 ### Configuration
@@ -2652,9 +2652,10 @@ post's text on the right — Generate post, the title options over the final tit
 the final description where its half is wide enough, one pair over the other where it is not, and the source — then
 the category, tags and answers. Every post written from its media — the first or again, in any way — looks the same
 while it is: the options lists wait over placeholders, the options already there kept aside and out of reach —
-refused on the server too — the analysis line waits as for a re-run, and the final title and description are
-read-only (the `rgStudioPost` store's `writing`, which `StudioPlanImageAnalysisCard` follows and is read again by),
-until it lands — its options in their place — or fails — the options before back, usable; its
+refused on the server too — the analysis line, drawn again as the request starts and ends, waits as for a re-run,
+and while the request is on its way (never while a language just chosen settles) the final title and description are
+read-only (the `rgStudioPost` store's `writing`, which `StudioPlanImageAnalysisCard` is read again by), until it
+lands — its options in their place — or fails — the options before back, usable; its
 Votes tab is the post's
 votes. Comments for a published post are listed by their post: its title, found by the search too, and its picture,
 which the With image and Without image filters read — loaded once for the page. The pages hold no rule of their own:
@@ -2777,27 +2778,39 @@ which the With image and Without image filters read — loaded once for the page
   per page drawn) is kept by plan and page in the cache, from the version it was made from to the one it left,
   one save of a page at a time (a cache lock), so a request sent again from the page as it was starts from where
   the page's own saves brought the plan, takes that version and says each of those saves to the other editors as a
-  move of its own, from the version they still hold; any other write since — another tab's, another
-  administrator's — is still refused and said as a conflict, the language already the plan's or not.
+  move of its own, from the version they still hold, marked as a language save (`language` on `VERSION_EVENT`):
+  only such a move may find the plan already past the version it says — the page may have saved its language
+  again before an editor hears of it — every other must find it exactly there, so a later write by another page
+  is never taken for it. Any other write since — another tab's, another administrator's — is still refused and
+  said as a conflict, the language already the plan's or not (`SetStudioPlanLanguageAction` brings the page's plan
+  up to date even when it writes nothing, so a save made meanwhile is seen).
   `SetStudioPlanLanguageAction` writes nothing for a plan in that language already, whatever its version. A known
   limit: a tab the browser duplicates carries the page as it was, `pageKey` and all, so the two tabs share their
   own saves — neither takes the other's language save for somebody else's.
 - **The post written again in the language chosen.** The page tells the post's card the language was saved
-  (`StudioPlanTextSuggestionsCard::LANGUAGE_EVENT`); the card waits until it has stayed chosen for
-  `LANGUAGE_SETTLES_MS` (2.5 s) — every change starts the wait again, so going through the list sends nothing,
-  and a quick run through three languages writes in the last one only — the browser asking once it should have
-  settled, the card's poll after it. Nothing of the post goes on meanwhile. Once it has settled, threads on their
-  way in another language, or from another analysis, are ended (`EndOutdatedStudioDiscussionGenerationsAction`);
+  (`StudioPlanTextSuggestionsCard::LANGUAGE_EVENT`, with the language saved); the card waits until it has stayed
+  chosen for `LANGUAGE_SETTLES_MS` (2.5 s) — every change starts the wait again, so going through the list sends
+  nothing, and a quick run through three languages writes in the last one only — the browser asking once it should
+  have settled, the card's poll after it. Nothing of the post goes on meanwhile, and nothing is ended or asked for in
+  a language the plan no longer has once the wait is over: the one it has now — saved since by this page, by
+  another, or with a word that never reached the card — is waited for to settle in its turn. A page drawn again
+  within the wait writes nothing by itself: its lists say what language the options were
+  written in, with Write in the post's language. Once it has settled, threads on their way in another language,
+  for other media or from another analysis, are ended (`EndOutdatedStudioThreadsAction`);
   then (`rewrite()`) a post's request on its way is waited for, never a second asked for beside it — the one the
   card waits for to chain on (Generate post's, media kept's), still waiting when the language was chosen, reads
   the language when it is sent, so it writes in the new one and goes on as the request it is; one that wrote in
   the language before goes on to nothing; and one the card does not wait for — Write again's, another tab's — is
-  only waited out, never taken for the post written again: no thread follows it. Then options of the media
-  written in another language are written again — the analysis with them, one paid request, waited for — and the
-  thread follows; only a request the post written again asked for itself carries its word
-  (`REWRITE_SESSION`). Options in the post's language already — the language chosen back before anything was
-  written again — are kept, asking nothing, and only a thread taken in in another language, with none on its
-  way, is asked for again. Media never written from, still processed, or whose request failed with
+  only waited out, never taken for the post written again: no thread follows it. Then, when none of the media's
+  options for its analysis is in the post's language — looked at as the lists show them, a batch that kept no
+  language being the project default's — they are written again — the analysis with them, one paid request,
+  waited for — and the thread follows; only an attempt the post written again queued itself
+  (`RequestStudioImageAnalysisAction::queue()` says so) carries its word (`REWRITE_SESSION`, bound to that attempt
+  and to the page the language was chosen on, `pageKey`), and it goes on from that attempt alone: one that takes
+  its place — Write again, Try again, another tab's — or a failure ends the word, no thread following. One already
+  on its way when it asks is only waited out. Options in the post's language already — the language chosen back
+  before anything was written again — are kept, asking nothing, and only a thread taken in in another language,
+  with none on its way, is asked for again. Media never written from, still processed, or whose request failed with
   nothing written has nothing to write again: its language is simply saved. While this runs, the lists say
   “Writing in Russian…” over placeholders, The post says it is written again in that language, Generate post and
   Write the thread again wait (the `rgStudioPost` store), and nothing in the language before is shown as the
@@ -2807,11 +2820,15 @@ which the With image and Without image filters read — loaded once for the page
   title or description the administrator typed or chose is left as it is, marked as given in the language before
   (`ownTexts`, set as the language changes, and on opening the plan for a saved option of a batch in another
   language), and says so under its field while the field still holds it (“Your title was given in English, and
-  the post is in Russian now…”); back in its language it says nothing. No thread is written for a title so kept,
+  the post is in Russian now…”) — compared trimmed as a browser trims, non-breaking spaces and all, on the server
+  as in the browser (`ownText()`); back in its language it says nothing. No thread is written for a title so kept,
   as none is for an option of a batch in another language. The thread replaces the discussion unasked only when
   it is in another language and nobody changed it since it was taken in (`StudioPlanThreadQuery::untouched()`,
   `StudioPlanDiscussionGeneration::untouchedIn()`), on the word the card keeps on the server for the attempt that
-  wrote the post again (`StudioPlanTextSuggestionsCard::REWRITE_SESSION`, taken once); a discussion changed by
+  wrote the post again and the page that chose it (`StudioPlanTextSuggestionsCard::REWRITE_SESSION`, taken once); the
+  Discussion step promises it only while that post is on its way with both requests configured, and otherwise says
+  Regenerate writes it in the post's language. A proposal waited for that is in a language the post no longer has
+  is settled before the thread is asked for, never standing in its way. A discussion changed by
   hand — a comment written, edited, moved, written again or deleted, votes made on its comments, or Keep as is
   pressed — stays, a toast says so, and Write the thread in Russian offers it with its question. A thread in the
   post's language already, kept as is for it, or a discussion written by hand is never paid for again: the post is

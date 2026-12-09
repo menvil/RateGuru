@@ -43,6 +43,14 @@ it('writes nothing for a plan in that language already, whatever version it is a
         ->and($plan->fresh()->lock_version)->toBe(3);
 });
 
+it('brings the caller\'s plan up to date when it writes nothing, so a save made meanwhile is seen', function () {
+    $plan = StudioPlan::factory()->create(['language' => $this->language, 'title' => 'As loaded']);
+    StudioPlan::query()->whereKey($plan->id)->update(['lock_version' => 4, 'title' => 'Saved meanwhile']);
+
+    expect(app(SetStudioPlanLanguageAction::class)->handle($this->admin, $plan, $this->language, 1))->toBeFalse()
+        ->and($plan)->lock_version->toBe(4)->title->toBe('Saved meanwhile');
+});
+
 it('refuses a plan changed, closed or gone meanwhile, an administrator who may not, and a boost', function (Closure $make, string $refusal) {
     [$plan, $admin, $version] = $make($this->admin);
 

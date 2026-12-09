@@ -32,6 +32,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 
@@ -768,24 +769,30 @@ it('replaces the options with the first post\'s placeholders while Generate post
     }
 })->with(['lands', 'fails']);
 
-it('has the media\'s analysis line wait while a post is written again, as it waits for a re-run', function () {
+it('has the media\'s analysis line drawn again as a post\'s request starts and ends: a failure before gives way to waiting', function () {
     [$plan] = writtenStudioPlan();
-    $card = Livewire::test(StudioPlanImageAnalysisCard::class, ['planId' => $plan->id, 'imageAssetId' => $plan->image_asset_id]);
+    StudioPlanImageAnalysis::query()->update(['status' => StudioImageAnalysisStatus::Failed->value, 'error_code' => StudioImageAnalysisError::RateLimited->value]);
 
-    // Done: the analysis waits, over placeholders, once Post text's card says a post is written — and is read again then.
-    $card->assertSeeHtml('x-effect="done = true;')
+    // Read again the moment Post text's card says a request starts or ends: what it says is the server's.
+    $card = Livewire::test(StudioPlanImageAnalysisCard::class, ['planId' => $plan->id, 'imageAssetId' => $plan->image_asset_id])
+        ->assertSeeHtml('$store.rgStudioPost?.writing')
         ->assertSeeHtml('$wire.$refresh()')
-        ->assertSeeHtml('data-testid="studio-analysis-asked"')
-        ->assertSeeHtml('wire:key="analysis-waiting-asked"');
+        ->assertSee(StudioImageAnalysisError::RateLimited->message())
+        ->assertSee('Try again');
 
-    // Asked: it says so itself, as for a re-run.
-    StudioPlanImageAnalysis::query()->update(['status' => StudioImageAnalysisStatus::Queued->value, 'finished_at' => null]);
+    // Generate post again: the failure before and its Try again give way to waiting, as for a re-run.
+    StudioPlanImageAnalysis::query()->update(['status' => StudioImageAnalysisStatus::Queued->value, 'error_code' => null, 'attempt_id' => (string) Str::uuid()]);
 
     $card->call('$refresh')
-        ->assertSeeHtml('x-effect="done = false;')
         ->assertSee('Waiting for analysis…')
-        ->assertDontSeeHtml('wire:key="analysis-waiting-asked"')
-        ->assertSeeHtml('wire:key="analysis-waiting"');
+        ->assertDontSee(StudioImageAnalysisError::RateLimited->message())
+        ->assertDontSee('Try again')
+        ->assertSeeHtml('rg-admin-studio__analysis-waiting');
+
+    // It fails again with nothing on its way: the failure is said once more.
+    StudioPlanImageAnalysis::query()->update(['status' => StudioImageAnalysisStatus::Failed->value, 'error_code' => StudioImageAnalysisError::RateLimited->value]);
+
+    $card->call('$refresh')->assertSee(StudioImageAnalysisError::RateLimited->message())->assertSee('Try again');
 });
 
 it('dims the final title and description and makes them read-only while the card says a post is written', function () {

@@ -6985,9 +6985,14 @@
         min-width: 0;
     }
 
-    /* The final fields while a post is written: dimmed and read-only, since what lands may replace them. */
+    /*
+     * The final fields while a post is written: read-only, since what lands may
+     * replace them, and dimmed by their box alone — a sunken surface and a
+     * dashed border — so their text keeps its full contrast.
+     */
     .rg-admin-studio__final--writing .rg-admin-textarea {
-        opacity: 0.55;
+        border-style: dashed;
+        background: var(--rg-admin-surface-sunken);
         cursor: progress;
     }
 

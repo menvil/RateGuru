@@ -3,7 +3,9 @@
     typed, or an option chosen — in a language the post no longer has stays
     as it is when the post is written again in its language, and says so
     while the field still holds that very text (EditsStudioPlan::$ownTexts).
-    Changed by hand, or replaced by an option, it says nothing more.
+    Changed by hand, or replaced by an option, it says nothing more. The field
+    is compared trimmed as the server trims the text it keeps
+    (EditsStudioPlan::ownText()), non-breaking spaces and all.
 --}}
 @php($kept = $ownTextsShown[$field] ?? null)
 @if ($kept !== null)

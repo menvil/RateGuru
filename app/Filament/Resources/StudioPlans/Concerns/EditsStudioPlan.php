@@ -6,7 +6,7 @@ use App\Actions\Import\ResolvedMediaLink;
 use App\Actions\Import\ResolveMediaLinkAction;
 use App\Actions\Import\StoreImportedImageAction;
 use App\Actions\Moderation\RateMediaContentAction;
-use App\Actions\Studio\EndOutdatedStudioDiscussionGenerationsAction;
+use App\Actions\Studio\EndOutdatedStudioThreadsAction;
 use App\Actions\Studio\RemoveStudioPlanImageAction;
 use App\Actions\Studio\RequestStudioImageAnalysisAction;
 use App\Actions\Studio\SetStudioPlanImageAction;
@@ -808,7 +808,7 @@ trait EditsStudioPlan
 
         // Each word is this attempt's alone, taken whatever comes of it.
         $replaces = StudioPlanTextSuggestionsCard::replacingConfirmed((int) $plan->id, $attemptId, StudioPlanDiscussionEditor::discussionFingerprint((int) $plan->id));
-        $rewritten = StudioPlanTextSuggestionsCard::rewritingFor((int) $plan->id, $attemptId);
+        $rewritten = StudioPlanTextSuggestionsCard::rewritingFor((int) $plan->id, $attemptId, $this->pageKey);
         $threads = app(StudioPlanThreadQuery::class);
         $hasComments = $plan->discussionNodes()->exists();
         // The thread taken in, written in a language the post no longer has and not kept as is for its own.
@@ -846,7 +846,7 @@ trait EditsStudioPlan
         // Written in the language the post had: never goes on. A language saved is written in again by the card
         // once it settles; one whose save was refused is the administrator's to write in.
         if ($batch->writtenInOtherLanguage($language)) {
-            $this->toast('The post was written in '.StudioLanguage::name((string) $batch->language).', and its language is '.StudioLanguage::name($language).' now, so no thread was written: '
+            $this->toast('The post was written in '.StudioLanguage::name($batch->writtenLanguage()).', and its language is '.StudioLanguage::name($language).' now, so no thread was written: '
                 .($plan->language === $language ? 'the post is written again in '.StudioLanguage::name($language).'.' : 'Generate post again to write it in '.StudioLanguage::name($language).'.'), 'info');
 
             return;
@@ -889,7 +889,7 @@ trait EditsStudioPlan
         // in: ended, so the thread in the post's language is asked for at once.
         if ($rewritten) {
             try {
-                app(EndOutdatedStudioDiscussionGenerationsAction::class)->handle($this->admin(), $plan);
+                app(EndOutdatedStudioThreadsAction::class)->handle($this->admin(), $plan);
             } catch (CannotManageStudioPlanException) {
                 return;
             }
@@ -1276,12 +1276,13 @@ trait EditsStudioPlan
         $this->savedInPart($plan);
 
         // Said to the page's other editors one save at a time, as each was made, from the version they still
-        // hold: however many of this page's own saves the browser never heard of, each is one move.
+        // hold: however many of this page's own saves the browser never heard of, each is one move — said as a
+        // language save, which the page may have made again before an editor hears of this one (`language`).
         for ($at = $from; isset($own[$at]) && $own[$at] > $at && $at < $reached; $at = $own[$at]) {
-            $this->dispatch(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $this->planId, previous: $at, current: $own[$at], source: 'editor');
+            $this->dispatch(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $this->planId, previous: $at, current: $own[$at], source: 'editor', language: true);
         }
 
-        $this->dispatch(StudioPlanTextSuggestionsCard::LANGUAGE_EVENT, planId: $this->planId)->to(StudioPlanTextSuggestionsCard::class);
+        $this->dispatch(StudioPlanTextSuggestionsCard::LANGUAGE_EVENT, planId: $this->planId, language: $plan->language)->to(StudioPlanTextSuggestionsCard::class);
     }
 
     /**
@@ -1300,14 +1301,15 @@ trait EditsStudioPlan
      * in another. A title Generate post put in, still as it put it, is not
      * the administrator's: the post written again in the new language puts
      * its own first option in its place. Back in their own language, they
-     * are marked no more.
+     * are marked no more. Each text is kept as the browser compares it with
+     * the field (ownText()).
      */
     private function rememberTextsIn(string $before): void
     {
-        $title = trim($this->postTitle);
+        $title = self::ownText($this->postTitle);
         $filledIn = $this->planId !== 0 && session(self::FILLED_TITLE_SESSION.'.'.$this->planId) === $title;
 
-        foreach (['title' => $filledIn ? '' : $title, 'description' => trim($this->postDescription)] as $field => $text) {
+        foreach (['title' => $filledIn ? '' : $title, 'description' => self::ownText($this->postDescription)] as $field => $text) {
             $kept = $this->ownTexts[$field] ?? null;
 
             if ($text === '') {
@@ -1348,8 +1350,8 @@ trait EditsStudioPlan
             ->whereNotNull('language')
             ->get(['id', 'language', 'titles', 'descriptions']);
 
-        foreach (['title' => [trim($this->postTitle), 'titles'], 'description' => [trim($this->postDescription), 'descriptions']] as $field => [$text, $column]) {
-            $among = fn (StudioPlanTextGeneration $batch): bool => $text !== '' && in_array($text, array_map(trim(...), array_filter((array) $batch->{$column}, is_string(...))), true);
+        foreach (['title' => [self::ownText($this->postTitle), 'titles'], 'description' => [self::ownText($this->postDescription), 'descriptions']] as $field => [$text, $column]) {
+            $among = fn (StudioPlanTextGeneration $batch): bool => $text !== '' && in_array($text, array_map(self::ownText(...), array_filter((array) $batch->{$column}, is_string(...))), true);
             $own = $batches->first(fn (StudioPlanTextGeneration $batch): bool => ! $batch->writtenInOtherLanguage($plan->language) && $among($batch));
             $other = $batches->first(fn (StudioPlanTextGeneration $batch): bool => $batch->writtenInOtherLanguage($plan->language) && $among($batch));
 
@@ -1357,6 +1359,20 @@ trait EditsStudioPlan
                 $this->ownTexts[$field] = ['text' => $text, 'language' => (string) $other->language];
             }
         }
+    }
+
+    /**
+     * A final title or description as the page compares it with its field,
+     * the same here as in the browser (own-text.blade.php): without the
+     * white space at either end that a browser's String.prototype.trim()
+     * takes off — a non-breaking space or a line separator among it, which
+     * PHP's trim() would leave.
+     */
+    private static function ownText(string $text): string
+    {
+        $space = '[\x{0009}-\x{000D}\x{0020}\x{00A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]';
+
+        return (string) preg_replace("/^{$space}+|{$space}+\$/u", '', $text);
     }
 
     /**

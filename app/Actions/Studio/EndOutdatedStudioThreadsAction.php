@@ -16,10 +16,11 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Ends the plan's discussion generations still on their way that were asked
- * for in another language, or from another analysis of its media, than the
- * plan has now (docs/architecture/studio-plans.md, "The editor"): both are in
- * the hashes a generation keeps, so none of them could ever be taken in —
+ * Ends the plan's threads still being written — its discussion generations
+ * on their way — that were asked for in another language, for other media,
+ * or from another analysis of its media, than the plan has now
+ * (docs/architecture/studio-plans.md, "The editor"): all are in what a
+ * generation keeps of its context, so none of them could ever be taken in —
  * CompleteStudioDiscussionGenerationAction would end it as stale_context once
  * it is written. Ended so now, it stands in the way of no thread written for
  * the post as it is: one still waiting is never sent at all (its job finds
@@ -30,9 +31,10 @@ use Illuminate\Support\Facades\DB;
  * administrator's `users` row, the plan — still a Draft; its version is
  * neither asked nor changed, since nothing of it is written — its photo
  * analysis, then the generations on their way. A generation asked for in the
- * post's language, from the analysis it has, is left to go on.
+ * post's language, for its media and from the analysis it has, is left to go
+ * on.
  */
-final class EndOutdatedStudioDiscussionGenerationsAction
+final class EndOutdatedStudioThreadsAction
 {
     use LocksStudioPlanDraft;
 
@@ -80,6 +82,7 @@ final class EndOutdatedStudioDiscussionGenerationsAction
                 $language = $generation->parameters['language'] ?? null;
                 $outdated = (is_string($language) && $language !== $locked->language)
                     || $photo === null
+                    || $generation->source_image_asset_id !== $photo->imageAssetId
                     || ! hash_equals($generation->source_analysis_hash, $photo->analysisHash);
 
                 if (! $outdated) {

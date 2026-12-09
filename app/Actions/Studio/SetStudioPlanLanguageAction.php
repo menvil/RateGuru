@@ -47,7 +47,7 @@ final class SetStudioPlanLanguageAction
 
     /**
      * @param  int  $expectedLockVersion  the plan's lock_version as the editor holds it
-     * @return bool whether the language was written now; the caller's plan is brought up to date when it was
+     * @return bool whether the language was written now; the caller's plan is brought up to date either way
      *
      * @throws CannotManageStudioPlanException when the administrator may not, or the plan is gone, past its Draft, a boost or changed meanwhile
      * @throws ValidationException keyed `language`, for a language the site is not installed with
@@ -65,8 +65,12 @@ final class SetStudioPlanLanguageAction
             // Locked first, so whether it has the language already is asked of the row as it is.
             $current = StudioPlan::query()->whereKey($plan->getKey())->lockForUpdate()->first();
 
-            // Nothing to write is nothing written over, whatever the version.
+            // Nothing to write is nothing written over, whatever the version — the caller's plan brought up to
+            // date all the same, so a save somebody else made meanwhile is seen there.
             if ($current !== null && $current->isDraft() && ! $current->isBoost() && $current->language === $language) {
+                $plan->setRawAttributes($current->getAttributes(), true);
+                $plan->unsetRelations();
+
                 return false;
             }
 

@@ -520,14 +520,19 @@ it('takes no move the plan does not have: a version it is not at, or a discussio
     'another administrator\'s discussion' => [fn ($test) => rewordStudioComment(User::factory()->admin()->create(), $test->plan, StudioDiscussionNode::query()->where('body', 'Lovely light.')->value('id'), 'Theirs.')],
 ]);
 
-it('takes a move the plan has gone past, its discussion as it was, and finds a later write that was never said when it writes', function () {
+it('takes a language save the plan has gone past, its discussion as it was, and finds a later write that was never said when it writes', function () {
     $saved = savedFour($this);
     $editor = discussionEditor($this->plan)->assertSet('lockVersion', 2);
-    // Written again by the time the move is heard of — the page's next save, said on its own, or somebody else's.
+    $other = discussionEditor($this->plan);
+    // Written again by the time the move is heard of — the page's next language save, said on its own, or somebody else's.
     $this->plan->forceFill(['lock_version' => 4])->save();
     $before = storedStudioDiscussionNodes($this->plan);
 
-    $editor->dispatch(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $this->plan->id, previous: 2, current: 3, source: 'editor')
+    // Any other move must find the plan where it says: a later write is somebody else's.
+    $other->dispatch(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $this->plan->id, previous: 2, current: 3, source: 'editor')
+        ->assertSet('conflict', true);
+
+    $editor->dispatch(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $this->plan->id, previous: 2, current: 3, source: 'editor', language: true)
         ->assertSet('lockVersion', 3)->assertSet('conflict', false);
 
     // Never said: found as a conflict the moment this page writes, and nothing is written over it.

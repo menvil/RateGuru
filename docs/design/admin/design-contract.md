@@ -1187,8 +1187,11 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     Try again or the post written again in a language chosen: both lists wait for it over as many placeholders as it
     writes options (“Waiting for the post’s texts…”, “Writing the post’s texts…” or “Writing in Russian…”,
     `aria-busy` on each list), the options already there kept aside and out of reach (refused on the server too); the
-    media's analysis line says “Waiting for analysis…” over its own placeholders, as for a re-run; and Final title
-    and Final description are dimmed and read-only, since what lands may replace them. What lands takes the lists'
+    media's analysis line is drawn again as the request starts and ends, so it says “Waiting for analysis…” or
+    “Analysing photo…” over its own placeholders, as for a re-run, never a failure before and its Try again; and,
+    while the request is on its way — not while a language just chosen settles — Final title and Final description
+    are read-only, their box dimmed (a sunken surface, a dashed border) and their text at full contrast, since what
+    lands may replace them. What lands takes the lists'
     place; when it fails, the options before come back, usable, under the failure; under them Write
     the thread again when it is offered, and Source URL. Generate post and the options are a component of their own
     about the saved media, drawn afresh for every media in the places the card keeps for them; the final fields are
@@ -1304,7 +1307,9 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     them (“· 2 to look at”), until it is edited or written again and passes. A tree written in another language
     than the post's now says so in the same notice as earlier texts, in warning colour so it is never taken for the
     post's thread — “The discussion was generated in English, and the post is in Russian now. Nobody changed it
-    since, so the thread the Post step writes in Russian takes its place once it is ready.”, or, changed by hand
+    since, so the thread the Post step writes in Russian takes its place once it is ready.” while that post is on its
+    way, both requests configured, otherwise “… Nobody changed it since: Regenerate writes it in Russian in its
+    place.”, or, changed by hand
     since, “… It isn’t regenerated automatically, so nothing changed by hand is lost.” — with Regenerate and Keep as
     is. A thread on its way in the language before, ended as the post is written again, settles as no failure. A generation on
     its way is read again also while the step is hidden, so the thread Generate post asked for is taken in there.

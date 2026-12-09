@@ -341,6 +341,7 @@
             :plan-id="$analysisPlanId"
             :image-asset-id="$analysisImageId"
             :after-media="$afterMedia"
+            :page-key="$pageKey"
             :wire:key="'studio-plan-text-suggestions-'.$analysisPlanId.'-'.($analysisImageId ?? 'none')"
         />
     </section>

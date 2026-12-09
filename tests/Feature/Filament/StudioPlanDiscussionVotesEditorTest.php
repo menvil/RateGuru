@@ -539,6 +539,21 @@ it('carries what was asked of the votes over to a discussion written anew — th
     expect(collect(savedCommentVotes($this->plan))->pluck(2)->countBy()->all())->toEqual([$new['n1'] => 3, $new['n2'] => 1]);
 });
 
+it('takes the discussion\'s save only at the very version it left: a later write by another page is never taken for it', function () {
+    $version = $this->plan->fresh()->lock_version;
+    $discussion = discussionVotesEditor($this->plan);
+    $language = discussionVotesEditor($this->plan);
+    // Gone past by the time the move is heard of.
+    $this->plan->forceFill(['lock_version' => $version + 2])->save();
+
+    $discussion->dispatch(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $this->plan->id, previous: $version, current: $version + 1, source: 'discussion')
+        ->assertSet('conflict', true)->assertSet('lockVersion', $version);
+
+    // A language save the page may have made again before this one is heard of: taken.
+    $language->dispatch(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $this->plan->id, previous: $version, current: $version + 1, source: 'editor', language: true)
+        ->assertSet('conflict', false)->assertSet('lockVersion', $version + 1);
+});
+
 it('takes totals and timing asked before the tree is written, nothing unsaved meanwhile, and saves them over its comments once it is', function () {
     $plan = StudioPlan::factory()->authoredBy($this->author)->create(['created_by_user_id' => $this->admin->id]);
     $editor = discussionVotesEditor($plan)->assertSee('No comments yet: once the tree is generated or written')

@@ -22,9 +22,11 @@
     again, the post written again in a language just chosen — looks the same
     while it is: both lists wait for it over as many placeholders as it
     writes (“Waiting for the post’s texts…”, “Writing the post’s texts…” or
-    “Writing in Russian…”), the page's final fields dimmed and read-only (the
-    `rgStudioPost` store's `writing`, which the media's analysis line follows
-    too), since what lands may replace them. The batch before is kept: once
+    “Writing in Russian…”), and while its request is on its way — not while a
+    language just chosen settles — the page's final fields are dimmed and
+    read-only (the `rgStudioPost` store's `writing`, which the media's
+    analysis line follows too), since what lands may replace them. The
+    batch before is kept: once
     the new one lands it takes its place; after it failed, the batch before
     comes back, usable, the failure said above it — with no batch before, a
     failure is said in the lists' place. Choosing a title or a description puts it
@@ -78,9 +80,10 @@
     data-thread="{{ $thread['phase'] }}"
     {{-- Also while the step is hidden: the thread is asked for once the post is written, wherever the editor is. --}}
     @if ($polling) wire:poll.{{ $poll }}s="check" @endif
-    {{-- The post or its thread on its way, or about to be written again in a language just chosen: the page's Write the thread again waits for it. --}}
+    {{-- The post or its thread on its way, or about to be written again in a language just chosen: the page's Write the thread again waits for it (busy).
+         The post's request on its way, and only then: the final fields are read-only and the media's analysis line waits (writing). --}}
     x-data
-    x-effect="if ($store.rgStudioPost) { $store.rgStudioPost.busy = {{ $chaining || $writing || $threadBusy ? 'true' : 'false' }}; $store.rgStudioPost.writing = {{ $writing ? 'true' : 'false' }} }"
+    x-effect="if ($store.rgStudioPost) { $store.rgStudioPost.busy = {{ $chaining || $writing || $threadBusy ? 'true' : 'false' }}; $store.rgStudioPost.writing = {{ $requesting ? 'true' : 'false' }} }"
 >
     @if ($settlesInMs !== null)
         {{-- Asked once the language just chosen has stayed long enough to be written in; a later choice draws another in its place. --}}
@@ -179,7 +182,7 @@
                             {{-- Taken in, in a language the post no longer has: never shown as the post's current thread. --}}
                             <x-admin.ui.inline-notice tone="info" role="status" data-testid="studio-thread-other-language">
                                 The thread’s {{ $thread['comments'] }} {{ $thread['comments'] === 1 ? 'comment is' : 'comments are' }} in {{ $threadLanguageName }}, and the post is in {{ $languageName }} now.
-                                @if ($thread['untouched'] && $chaining)
+                                @if ($thread['untouched'] && $chaining && $configured)
                                     Unchanged since it was written, it is replaced by the thread written in {{ $languageName }} once the post is.
                                 @elseif ($thread['untouched'])
                                     Write the thread in {{ $languageName }}, under the final texts, replaces it.

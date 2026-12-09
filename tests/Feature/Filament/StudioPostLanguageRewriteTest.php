@@ -1,7 +1,7 @@
 <?php
 
 use App\Actions\Studio\ApplyStudioDiscussionGenerationAction;
-use App\Actions\Studio\EndOutdatedStudioDiscussionGenerationsAction;
+use App\Actions\Studio\EndOutdatedStudioThreadsAction;
 use App\Actions\Studio\KeepStudioDiscussionAction;
 use App\Actions\Studio\UpdateStudioPlanAction;
 use App\Data\Studio\StudioPlanData;
@@ -9,11 +9,13 @@ use App\Enums\MediaStatus;
 use App\Enums\MediaType;
 use App\Enums\StudioDiscussionGenerationError;
 use App\Enums\StudioDiscussionGenerationStatus;
+use App\Enums\StudioImageAnalysisError;
 use App\Enums\StudioImageAnalysisStatus;
 use App\Enums\StudioPlanPublicationMode;
 use App\Exceptions\Studio\CannotApplyStudioDiscussionGenerationException;
 use App\Filament\Resources\StudioPlans\Pages\CreateStudioPlan;
 use App\Filament\Resources\StudioPlans\Pages\EditStudioPlan;
+use App\Filament\Support\AdminTimeZone;
 use App\Jobs\Studio\AnalyzeStudioPlanImageJob;
 use App\Jobs\Studio\GenerateStudioDiscussionJob;
 use App\Livewire\Admin\StudioPlanDiscussionEditor;
@@ -74,20 +76,21 @@ afterEach(function () {
 function chooseLanguage(Testable $page, Testable $card, string $language): void
 {
     $page->set('postLanguage', $language);
-    $card->dispatch(StudioPlanTextSuggestionsCard::LANGUAGE_EVENT, planId: $card->get('planId'));
+    $card->dispatch(StudioPlanTextSuggestionsCard::LANGUAGE_EVENT, planId: $card->get('planId'), language: $language);
 }
 
 /**
  * The post written again in a language, as the card asks for it: a new
  * attempt of the same analysis, its options in that language, kept on the
- * server as the post written again (REWRITE_SESSION). The attempt.
+ * server as the post written again (REWRITE_SESSION) for the page the
+ * language was chosen on. The attempt.
  */
-function writtenAgainIn(StudioPlan $plan, string $language): string
+function writtenAgainIn(StudioPlan $plan, string $language, Testable $page): string
 {
     $attempt = (string) Str::uuid();
     StudioPlanImageAnalysis::query()->where('studio_plan_id', $plan->id)->update(['attempt_id' => $attempt]);
     StudioPlanTextGeneration::factory()->forPlan($plan)->completed(StudioPlanTextGenerationFactory::titles($language.': '))->create(['attempt_id' => $attempt, 'language' => $language]);
-    session()->put(StudioPlanTextSuggestionsCard::REWRITE_SESSION.'.'.$plan->id, $attempt);
+    session()->put(StudioPlanTextSuggestionsCard::REWRITE_SESSION.'.'.$plan->id, ['page' => $page->get('pageKey'), 'attempt' => $attempt]);
 
     return $attempt;
 }
@@ -205,7 +208,7 @@ it('writes the post again once the language has stayed chosen: one chain, in the
 
     expect(StudioPlanTextGeneration::query()->where('attempt_id', $again->attempt_id)->value('language'))->toBe($this->third)
         ->and(StudioPlanTextGeneration::query()->where('language', $this->second)->exists())->toBeFalse()
-        ->and(session(StudioPlanTextSuggestionsCard::REWRITE_SESSION.'.'.$plan->id))->toBe($again->attempt_id);
+        ->and(session(StudioPlanTextSuggestionsCard::REWRITE_SESSION.'.'.$plan->id))->toBe(['page' => '', 'attempt' => $again->attempt_id]);
 });
 
 it('asks for no thread from a post written in the language the post had, writing it again in the one chosen, then its thread', function () {
@@ -287,7 +290,7 @@ it('settles a thread ended in the language before as no failure when it is read 
 
     // Ended as the language chosen settles: read again, it is settled — said as no failure.
     $plan->forceFill(['language' => $this->second])->save();
-    app(EndOutdatedStudioDiscussionGenerationsAction::class)->handle($this->admin, $plan);
+    app(EndOutdatedStudioThreadsAction::class)->handle($this->admin, $plan);
 
     $discussion->call('check')
         ->assertSet('awaiting', null)
@@ -314,7 +317,7 @@ it('asks for the thread in the post\'s language at once, the one in the language
     $before = StudioPlanDiscussionGeneration::query()->sole();
 
     $plan->forceFill(['language' => $this->second])->save();
-    app(EndOutdatedStudioDiscussionGenerationsAction::class)->handle($this->admin, $plan);
+    app(EndOutdatedStudioThreadsAction::class)->handle($this->admin, $plan);
 
     // Still waited for here, no poll since: Generate post's thread is not refused as one already on its way.
     $discussion->assertSet('awaiting', $before->id)
@@ -352,10 +355,14 @@ it('shows only what is written in the post\'s language, saying it is writing in 
 
     $plan->forceFill(['language' => $this->second])->save();
 
+    // A page drawn again before a language chosen settled — or a language saved elsewhere: nothing is written by
+    // itself, and the lists say what language the options were written in, with Write in the post's language.
     suggestionsCard($plan)
         ->assertDontSee($first)
         ->assertSee('Written in '.StudioLanguage::name($this->first))
-        ->dispatch(StudioPlanTextSuggestionsCard::LANGUAGE_EVENT, planId: $plan->id)
+        ->assertSee('Write in '.StudioLanguage::name($this->second))
+        ->assertDontSeeHtml('wire:poll')
+        ->dispatch(StudioPlanTextSuggestionsCard::LANGUAGE_EVENT, planId: $plan->id, language: $this->second)
         ->assertDontSee($first)
         ->assertSee('Writing in '.StudioLanguage::name($this->second).'…')
         ->assertSee('Writing the post again in '.StudioLanguage::name($this->second).', its language now')
@@ -391,7 +398,7 @@ it('puts the new first option in place of an empty title or one Generate post pu
     // Put in by Generate post: not the administrator's, so not said to be in the language before.
     $page->set('postLanguage', $this->second)->assertSet('ownTexts', [])->assertDontSeeHtml('data-testid="studio-own-title"');
 
-    $again = writtenAgainIn($plan, $this->second);
+    $again = writtenAgainIn($plan, $this->second, $page);
     $page->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $again)
         ->assertSet('postTitle', $this->second.': '.StudioPlanTextGenerationFactory::titles()[0])
         ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, threadAskedConfirmed($plan->id));
@@ -408,7 +415,7 @@ it('keeps a title typed or chosen in the language before, saying so under it, an
         ->assertSeeHtml('data-testid="studio-own-title"')
         ->assertSee("Your title was given in {$before}, and the post is in {$now} now.");
 
-    $again = writtenAgainIn($plan, $this->second);
+    $again = writtenAgainIn($plan, $this->second, $page);
     $page->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $again)
         ->assertSet('postTitle', 'Typed in the first language')
         ->assertNotDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT)
@@ -429,7 +436,7 @@ it('keeps a description chosen in the language before, saying so, while the thre
         ->assertSet('ownTexts', ['description' => ['text' => $description, 'language' => $this->first]])
         ->assertSeeHtml('data-testid="studio-own-description"');
 
-    $again = writtenAgainIn($plan, $this->second);
+    $again = writtenAgainIn($plan, $this->second, $page);
     $page->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $again)
         ->assertSet('postDescription', $description)
         ->assertSet('postTitle', $this->second.': '.StudioPlanTextGenerationFactory::titles()[0])
@@ -452,7 +459,7 @@ it('replaces unasked a thread nobody changed since it was taken in, with the pos
     threadTakenIn($plan, $this->first);
 
     $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->set('postLanguage', $this->second);
-    $again = writtenAgainIn($plan, $this->second);
+    $again = writtenAgainIn($plan, $this->second, $page);
 
     $page->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $again)
         ->assertNotDispatched('rg-admin-toast', fn (string $event, array $params): bool => str_contains($params['message'], 'discussion'))
@@ -462,13 +469,35 @@ it('replaces unasked a thread nobody changed since it was taken in, with the pos
     [$other] = postWrittenPlan();
     threadTakenIn($other, $this->first);
     $other->forceFill(['language' => $this->second])->save();
-    $attempt = writtenAgainIn($other, $this->second);
+    $otherPage = Livewire::test(EditStudioPlan::class, ['record' => $other->id]);
+    $attempt = writtenAgainIn($other, $this->second, $otherPage);
     session()->forget(StudioPlanTextSuggestionsCard::REWRITE_SESSION.'.'.$other->id);
 
-    Livewire::test(EditStudioPlan::class, ['record' => $other->id])
-        ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $other->id, attemptId: $attempt)
+    $otherPage->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $other->id, attemptId: $attempt)
         ->assertNotDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT)
         ->assertDispatched('rg-admin-toast', message: 'The post is written. Its discussion has comments, so no thread was written: write it again on the Discussion step.', tone: 'info');
+});
+
+it('leaves the post written again\'s word to the page the language was chosen on: another tab of the plan never takes it', function () {
+    [$plan] = postWrittenPlan();
+    threadTakenIn($plan, $this->first);
+    $chosenOn = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->set('postLanguage', $this->second);
+    $again = writtenAgainIn($plan, $this->second, $chosenOn);
+
+    // Another tab of the same plan, told of the same attempt: no word of its own, nothing replaced unasked.
+    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
+        ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $again)
+        ->assertNotDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT);
+
+    expect(session(StudioPlanTextSuggestionsCard::REWRITE_SESSION.'.'.$plan->id))->toBe(['page' => $chosenOn->get('pageKey'), 'attempt' => $again]);
+
+    // The page it was chosen on takes it, for that attempt alone.
+    expect(StudioPlanTextSuggestionsCard::rewritingFor($plan->id, 'another-attempt', $chosenOn->get('pageKey')))->toBeFalse();
+
+    $chosenOn->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $again)
+        ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, threadAskedConfirmed($plan->id));
+
+    expect(session(StudioPlanTextSuggestionsCard::REWRITE_SESSION.'.'.$plan->id))->toBeNull();
 });
 
 it('never replaces a thread changed since it was taken in, offering to write it in the post\'s language, which asks first', function (Closure $change) {
@@ -478,7 +507,7 @@ it('never replaces a thread changed since it was taken in, offering to write it 
     $now = StudioLanguage::name($this->second);
 
     $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->set('postLanguage', $this->second);
-    $again = writtenAgainIn($plan, $this->second);
+    $again = writtenAgainIn($plan, $this->second, $page);
 
     $page->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $again)
         ->assertNotDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT)
@@ -628,6 +657,8 @@ it('saves the author, the date and the language the page holds with the texts be
     [$plan] = postWrittenPlan(['author_user_id' => $saved->id, 'created_by_user_id' => $this->admin->id]);
     // Those who write the language chosen: one is drawn as the author, the others write the comments.
     collect(range(1, 5))->each(fn () => studioPersonaWithProfile(['languages' => [$this->second]]));
+    // The date typed is the editor's wall clock, in the zone the browser said.
+    AdminTimeZone::remember('Asia/Tokyo');
 
     $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
         ->set('publicationMode', 'at_date')
@@ -637,7 +668,7 @@ it('saves the author, the date and the language the page holds with the texts be
     expect($author)->not->toBe($saved->id)
         ->and($plan->fresh()->author_user_id)->toBe($saved->id);
 
-    $again = writtenAgainIn($plan, $this->second);
+    $again = writtenAgainIn($plan, $this->second, $page);
     $page->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $again)
         ->assertDispatched('rg-admin-toast', message: 'The title, description, author and date were saved, as the thread is written for them. Anything else not saved yet is still to save.', tone: 'info')
         ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, threadAskedConfirmed($plan->id));
@@ -645,7 +676,7 @@ it('saves the author, the date and the language the page holds with the texts be
     expect($plan->fresh())->author_user_id->toBe($author)
         ->publication_mode->toBe(StudioPlanPublicationMode::AtDate)
         ->language->toBe($this->second)
-        ->and($plan->fresh()->publish_at)->not->toBeNull();
+        ->and($plan->fresh()->publish_at->utc()->toIso8601String())->toBe('2031-12-24T09:30:00+00:00');
 
     discussionEditor($plan->fresh())->set('totalCount', 3)
         ->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $plan->id, confirmed: StudioPlanDiscussionEditor::confirmationFor($plan->id));
@@ -718,7 +749,7 @@ it('respects Keep as is pressed while the post is written again: the discussion 
 
     // Pressed on the Discussion step meanwhile.
     app(KeepStudioDiscussionAction::class)->handle($this->admin, $plan->fresh(), $plan->fresh()->lock_version);
-    $again = writtenAgainIn($plan, $this->second);
+    $again = writtenAgainIn($plan, $this->second, $page);
 
     $page->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $again)
         ->assertNotDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT)
@@ -728,10 +759,10 @@ it('respects Keep as is pressed while the post is written again: the discussion 
 it('writes no thread again when the one taken in is in the post\'s language already', function () {
     [$plan] = postWrittenPlan(['language' => $this->second]);
     threadTakenIn($plan, $this->second);
-    $again = writtenAgainIn($plan, $this->second);
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id]);
+    $again = writtenAgainIn($plan, $this->second, $page);
 
-    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
-        ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $again)
+    $page->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $again)
         ->assertNotDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT)
         ->assertDispatched('rg-admin-toast', message: 'The post is written in '.StudioLanguage::name($this->second).'. Its discussion stays as it is.', tone: 'info');
 });
@@ -754,9 +785,9 @@ it('takes no request of the options alone for the post written again when the la
     $this->travel(3)->seconds();
 
     // Waited out, never taken for the post written again.
-    $card->call('check')->assertSet('awaiting', null)->assertSet('rewriting', true);
+    $card->call('check')->assertSet('awaiting', null)->assertSet('rewriteLanguage', $this->first);
     runStudioImageAnalysisJob($writeAgain);
-    $card->call('check')->assertNotDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT)->assertSet('rewriting', false);
+    $card->call('check')->assertNotDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT)->assertSet('rewriteLanguage', null);
 
     expect(session(StudioPlanTextSuggestionsCard::REWRITE_SESSION.'.'.$plan->id))->toBeNull()
         ->and($plan->fresh()->language)->toBe($this->first);
@@ -853,7 +884,7 @@ it('says the thread taken in is in another language once the one on its way in i
     threadTakenIn($plan, $this->first);
     StudioPlanDiscussionGeneration::factory()->create(['studio_plan_id' => $plan->id]);
     $plan->forceFill(['language' => $this->second])->save();
-    app(EndOutdatedStudioDiscussionGenerationsAction::class)->handle($this->admin, $plan);
+    app(EndOutdatedStudioThreadsAction::class)->handle($this->admin, $plan);
 
     suggestionsCard($plan->fresh())
         ->assertSeeHtml('data-testid="studio-thread-other-language"')
@@ -874,9 +905,9 @@ it('keeps the page\'s other editors with the page through language saves heard o
     expect($plan->fresh()->lock_version)->toBe(3);
 
     foreach ([$discussion, $votes, $commentVotes] as $editor) {
-        $editor->dispatch(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $plan->id, previous: 1, current: 2, source: 'editor')
+        $editor->dispatch(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $plan->id, previous: 1, current: 2, source: 'editor', language: true)
             ->assertSet('lockVersion', 2)->assertSet('conflict', false)
-            ->dispatch(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $plan->id, previous: 2, current: 3, source: 'editor')
+            ->dispatch(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $plan->id, previous: 2, current: 3, source: 'editor', language: true)
             ->assertSet('lockVersion', 3)->assertSet('conflict', false);
     }
 
@@ -886,4 +917,141 @@ it('keeps the page\'s other editors with the page through language saves heard o
 
     expect(StudioPlanDiscussionGeneration::query()->sole()->parameters['language'])->toBe($this->third);
     $page->assertSet('lockVersion', 3);
+});
+
+it('asks for the thread in the post\'s language while a proposal written in the language before waits to be read: it could never be taken in', function () {
+    Http::fake(['api.openai.com/*' => studioThreadResponder()]);
+    [studioPersonaWithProfile(), studioPersonaWithProfile(), studioPersonaWithProfile()];
+    [$plan] = postWrittenPlan(['title' => 'A quiet harbour at dawn', 'created_by_user_id' => $this->admin->id]);
+    $discussion = discussionEditor($plan)->set('totalCount', 3)->call('generateTree', 0);
+    $before = StudioPlanDiscussionGeneration::query()->sole();
+    // Written in the language the post had, never read here since; the language chosen after.
+    runStudioDiscussionJob($before);
+    $plan->forceFill(['language' => $this->second])->save();
+
+    $discussion->assertSet('awaiting', $before->id)
+        ->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $plan->id, confirmed: StudioPlanDiscussionEditor::confirmFor($plan->id))
+        ->assertNotDispatched('rg-admin-toast', message: 'A generation is already on its way. Wait for it before asking for another.', tone: 'error')
+        ->assertSet('failure', null);
+
+    $after = StudioPlanDiscussionGeneration::query()->latest('id')->first();
+
+    expect($after->id)->not->toBe($before->id)
+        ->and($after->parameters['language'])->toBe($this->second)
+        ->and($before->fresh()->applied_at)->toBeNull();
+    $discussion->assertSet('awaiting', $after->id);
+});
+
+it('writes nothing again in a language a later save replaced before it settled, waiting for that one to settle in its turn', function () {
+    answerInPlanLanguage();
+    $plan = studioPlanWithStoredPhoto();
+    runStudioImageAnalysisJob(requestStudioImageAnalysis($this->admin, $plan));
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id]);
+    $card = suggestionsCard($plan);
+
+    chooseLanguage($page, $card, $this->second);
+    // Saved meanwhile without a word reaching this card — another tab's choice, or a word the browser dropped.
+    StudioPlan::query()->whereKey($plan->id)->update(['language' => $this->third]);
+    $this->travel(3)->seconds();
+
+    // Nothing ended or asked for in the language that did not stay: the one the plan has now waits its turn.
+    $card->call('check')
+        ->assertSet('settlesIn', $this->third)
+        ->assertSet('rewriteLanguage', null)
+        ->assertSet('awaiting', null)
+        ->assertNotDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT);
+    Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 1);
+
+    // Settled in its turn: written again in it.
+    $this->travel(3)->seconds();
+    $card->call('check')->assertSet('settlesAt', null);
+    Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 2);
+    runStudioImageAnalysisJob(StudioPlanImageAnalysis::query()->sole());
+
+    expect(StudioPlanTextGeneration::query()->latest('id')->value('language'))->toBe($this->third);
+});
+
+it('goes on from the post written again\'s own attempt alone: a retry of the options that took its place asks for no thread', function () {
+    answerInPlanLanguage();
+    [studioPersonaWithProfile(), studioPersonaWithProfile(), studioPersonaWithProfile()];
+    $plan = studioPlanWithStoredPhoto();
+    runStudioImageAnalysisJob(requestStudioImageAnalysis($this->admin, $plan));
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id]);
+    $card = suggestionsCard($plan);
+
+    chooseLanguage($page, $card, $this->second);
+    $this->travel(3)->seconds();
+    $card->call('check');
+    $rewrite = StudioPlanImageAnalysis::query()->sole();
+    $card->assertSet('rewriteAttempt', $rewrite->attempt_id)->assertSet('awaiting', $rewrite->attempt_id);
+
+    // It fails; before this card reads it again, Try again — the options alone — takes its place.
+    $rewrite->forceFill(['status' => StudioImageAnalysisStatus::Failed, 'error_code' => StudioImageAnalysisError::RateLimited, 'finished_at' => now()])->save();
+    $retry = requestStudioImageAnalysis($this->admin, $plan->fresh(), replacing: $rewrite->attempt_id);
+
+    $card->call('check')->assertSet('awaiting', null)->assertSet('rewriteAttempt', null);
+    expect(session(StudioPlanTextSuggestionsCard::REWRITE_SESSION.'.'.$plan->id))->toBeNull();
+
+    runStudioImageAnalysisJob($retry);
+    $card->call('check')->assertNotDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT);
+    Queue::assertNotPushed(GenerateStudioDiscussionJob::class);
+});
+
+it('writes nothing again when options in the post\'s language are there, however newer those in another', function () {
+    [$plan] = postWrittenPlan();
+    // Written later in another language, on a way through it: the newest, but not the post's.
+    StudioPlanTextGeneration::factory()->forPlan($plan)->completed(StudioPlanTextGenerationFactory::titles($this->second.': '))->create(['language' => $this->second]);
+    $card = suggestionsCard($plan)->assertSee(StudioPlanTextGenerationFactory::titles()[0])->assertDontSee($this->second.': ');
+
+    $card->dispatch(StudioPlanTextSuggestionsCard::LANGUAGE_EVENT, planId: $plan->id, language: $this->first);
+    $this->travel(3)->seconds();
+    $card->call('check')->assertSet('awaiting', null)->assertSee(StudioPlanTextGenerationFactory::titles()[0]);
+
+    Queue::assertNothingPushed();
+});
+
+it('takes options that kept no language for the project default\'s alone: once the post has another, they are written again', function () {
+    [$plan] = postWrittenPlan();
+    StudioPlanTextGeneration::query()->update(['language' => null]);
+    $batch = StudioPlanTextGeneration::query()->sole();
+    $title = StudioPlanTextGenerationFactory::titles()[0];
+
+    // Written before batches kept their language, for a post still in the default: its own.
+    suggestionsCard($plan)->assertSee($title);
+
+    $plan->forceFill(['language' => $this->second])->save();
+    $card = suggestionsCard($plan->fresh())
+        ->assertDontSee($title)
+        ->assertSee('Written in '.StudioLanguage::name($this->first))
+        ->call('useTitle', $batch->id, 0)
+        ->assertNotDispatched('use-studio-suggestion');
+
+    $card->dispatch(StudioPlanTextSuggestionsCard::LANGUAGE_EVENT, planId: $plan->id, language: $this->second);
+    $this->travel(3)->seconds();
+    $card->call('check');
+
+    Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 1);
+});
+
+it('leaves the final fields editable while a language just chosen settles, holding them once its request is on its way', function () {
+    answerInPlanLanguage();
+    $plan = studioPlanWithStoredPhoto();
+    runStudioImageAnalysisJob(requestStudioImageAnalysis($this->admin, $plan));
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id]);
+    $card = suggestionsCard($plan);
+
+    chooseLanguage($page, $card, $this->second);
+    $card->assertSee('Writing in '.StudioLanguage::name($this->second).'…')->assertSeeHtml('.writing = false');
+
+    $this->travel(3)->seconds();
+    $card->call('check')->assertSeeHtml('.writing = true');
+});
+
+it('keeps a title given with non-breaking spaces at its ends as the browser compares it with the field', function () {
+    [$plan] = postWrittenPlan(['title' => 'Typed in the first language']);
+
+    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
+        ->set('postTitle', "\u{00A0}Typed in the first language\u{2028}")
+        ->set('postLanguage', $this->second)
+        ->assertSet('ownTexts', ['title' => ['text' => 'Typed in the first language', 'language' => $this->first]]);
 });

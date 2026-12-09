@@ -627,7 +627,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
      */
     #[On(StudioPlanDiscussionEditor::VERSION_EVENT)]
     #[Renderless]
-    public function followVersion(mixed $planId, mixed $previous, mixed $current, mixed $source = null, mixed $writes = 1): void
+    public function followVersion(mixed $planId, mixed $previous, mixed $current, mixed $source = null, mixed $writes = 1, mixed $language = false): void
     {
         if ($source === self::SOURCE || ! is_numeric($planId) || (int) $planId !== $this->planId || ! is_numeric($previous) || ! is_numeric($current)) {
             return;
@@ -639,7 +639,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
             return;
         }
 
-        if ($previous === $this->lockVersion && StudioPlanDiscussionEditor::isOneMove($previous, $current, $writes) && $this->holdsAt($current, is_string($source) ? $source : null)) {
+        if ($previous === $this->lockVersion && StudioPlanDiscussionEditor::isOneMove($previous, $current, $writes) && $this->holdsAt($current, is_string($source) ? $source : null, $language === true)) {
             $this->take($current, is_string($source) ? $source : null);
             $this->drawnAgainIf($source !== StudioPlanPostVotesEditor::SOURCE);
 
@@ -1073,19 +1073,21 @@ final class StudioPlanDiscussionVotesEditor extends Component
     }
 
     /**
-     * Whether the plan is at this version now — or past it, a later write
-     * already made by the time this move is heard of, said on its own or
-     * found as a conflict when this page writes — with this page's part of it
-     * as it holds it: the comment votes the same, and the comments too — or, after
+     * Whether the plan is at this version now with this page's part of it as
+     * it holds it: the comment votes the same, and the comments too — or, after
      * the discussion's own save, which may only take away the votes of the
      * comments it deletes and move those of the ones it moves, no vote added
-     * or changed but for its moment, with its comment's.
+     * or changed but for its moment, with its comment's. Exactly at it — so a
+     * later change of the comments by another page is never taken for this
+     * move — but for a language save (`$ahead`): the page may save its
+     * language again before this move is heard of, a later write said on its
+     * own or found as a conflict when this page writes.
      */
-    private function holdsAt(int $version, ?string $source): bool
+    private function holdsAt(int $version, ?string $source, bool $ahead = false): bool
     {
         $plan = StudioPlan::query()->find($this->planId);
 
-        if ($plan === null || $plan->lock_version < $version) {
+        if ($plan === null || ! ($plan->lock_version === $version || ($ahead && $plan->lock_version > $version))) {
             return false;
         }
 

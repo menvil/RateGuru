@@ -38,6 +38,7 @@ use App\Support\Studio\StudioThreadTimeline;
 use App\Support\StudioAi\StudioDiscussionContext;
 use App\Support\StudioAi\StudioLanguage;
 use App\Support\StudioAi\StudioPostTextContext;
+use App\Support\StudioAi\StudioPostWriter;
 use App\Support\StudioAi\StudioThreadWriter;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -453,12 +454,18 @@ final class StudioPlanDiscussionEditor extends Component
         }
 
         // A generation waited for that has ended since without a proposal — one in the language the post had,
-        // ended as the post was written again in its own — is settled first, so it stands in the way of nothing.
-        // One with a proposal is taken in as ever, never replaced on a word given before it was.
+        // ended as the post was written again in its own — is settled first, and so is one whose proposal is in
+        // a language the post no longer has, which could never be taken in: neither stands in the way of the
+        // thread asked for now, its word already taken. One with a proposal in the post's language is taken in
+        // as ever, never replaced on a word given before it was.
         $awaited = $this->awaiting !== null ? StudioPlanDiscussionGeneration::query()->where('studio_plan_id', $this->planId)->whereKey($this->awaiting)->first() : null;
 
         if ($awaited !== null && $awaited->status === StudioDiscussionGenerationStatus::Failed) {
             $this->check();
+        } elseif ($awaited !== null && $awaited->status === StudioDiscussionGenerationStatus::Completed && $awaited->applied_at === null
+            && $awaited->writtenInOtherLanguage((string) StudioPlan::query()->whereKey($this->planId)->value('language'))) {
+            $this->awaiting = null;
+            $this->rewriting = null;
         }
 
         if ($this->readyToGenerate(0)) {
@@ -928,7 +935,7 @@ final class StudioPlanDiscussionEditor extends Component
      */
     #[On(self::VERSION_EVENT)]
     #[Renderless]
-    public function followVersion(mixed $planId, mixed $previous, mixed $current, mixed $source = null, mixed $writes = 1): void
+    public function followVersion(mixed $planId, mixed $previous, mixed $current, mixed $source = null, mixed $writes = 1, mixed $language = false): void
     {
         if ($source === 'discussion' || ! is_numeric($planId) || (int) $planId !== $this->planId || ! is_numeric($previous) || ! is_numeric($current)) {
             return;
@@ -940,7 +947,7 @@ final class StudioPlanDiscussionEditor extends Component
             return;
         }
 
-        if ($previous === $this->lockVersion && self::isOneMove($previous, $current, $writes) && $this->holdsSavedAt($current)) {
+        if ($previous === $this->lockVersion && self::isOneMove($previous, $current, $writes) && $this->holdsSavedAt($current, $language === true)) {
             $this->lockVersion = $current;
 
             if (! in_array($source, [StudioPlanPostVotesEditor::SOURCE, StudioPlanDiscussionVotesEditor::SOURCE], true)) {
@@ -1038,8 +1045,11 @@ final class StudioPlanDiscussionEditor extends Component
                 : null,
             'language' => $plan !== null ? StudioLanguage::name($plan->language) : null,
             // A tree in another language nobody changed since it was taken in: replaced unasked by the thread
-            // the Post step writes again in the post's language.
+            // the Post step writes again in the post's language — said so only while that post is on its way, both
+            // requests configured; otherwise it is the administrator's to write again.
             'untouched' => $plan !== null && $tree?->writtenInOtherLanguage($plan->language) === true && app(StudioPlanThreadQuery::class)->untouched($plan),
+            'replacing' => $plan?->imageAnalysis !== null && $plan->imageAnalysis->isFor($media) && $plan->imageAnalysis->isUnderway(CarbonImmutable::now())
+                && app(StudioPostWriter::class)->isConfigured() && app(StudioThreadWriter::class)->isConfigured(),
             'flaggedCount' => count($flagged),
             'rows' => $plan !== null && $thread !== null ? $this->amongPosted($plan, $thread, $displayed) : $displayed,
             'rootTotal' => count(array_filter($rows, fn (array $row): bool => $row['parentId'] === null && $row['replyToCommentId'] === null)),
@@ -1426,18 +1436,19 @@ final class StudioPlanDiscussionEditor extends Component
     }
 
     /**
-     * Whether the plan is at this version now — or past it, a later write
-     * already made by the time this move is heard of, which is said on its
-     * own, or found as a conflict when this page writes — with the discussion
-     * this page last read or wrote: what a move said by the editor around it
-     * is taken on, never on the browser's word alone.
+     * Whether the plan is at this version now with the discussion this page
+     * last read or wrote — or, for a language save (`$ahead`), past it: the
+     * page may save its language again before this move is heard of, a later
+     * write said on its own or found as a conflict when this page writes.
+     * What a move said by the editor around it is taken on, never on the
+     * browser's word alone.
      */
-    private function holdsSavedAt(int $version): bool
+    private function holdsSavedAt(int $version, bool $ahead = false): bool
     {
         $plan = StudioPlan::query()->find($this->planId);
 
         return $plan !== null
-            && $plan->lock_version >= $version
+            && ($plan->lock_version === $version || ($ahead && $plan->lock_version > $version))
             && hash_equals($this->treeFingerprint, self::fingerprintOf($plan->discussionNodes()->get()));
     }
 

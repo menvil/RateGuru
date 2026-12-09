@@ -1,10 +1,11 @@
 <?php
 
-use App\Actions\Studio\EndOutdatedStudioDiscussionGenerationsAction;
+use App\Actions\Studio\EndOutdatedStudioThreadsAction;
 use App\Enums\StudioDiscussionGenerationError;
 use App\Enums\StudioDiscussionGenerationStatus;
 use App\Enums\StudioPlanStatus;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
+use App\Models\MediaAsset;
 use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlanDiscussionGeneration;
 use App\Models\StudioPlanImageAnalysis;
@@ -35,7 +36,7 @@ it('ends a thread waiting in the language the post had, and its job sends nothin
     $generation = requestStudioDiscussion($this->admin, $this->plan, ['commentCount' => 3]);
     $this->plan->forceFill(['language' => $this->language])->save();
 
-    expect(app(EndOutdatedStudioDiscussionGenerationsAction::class)->handle($this->admin, $this->plan))->toBe(1)
+    expect(app(EndOutdatedStudioThreadsAction::class)->handle($this->admin, $this->plan))->toBe(1)
         ->and($generation->fresh())->status->toBe(StudioDiscussionGenerationStatus::Failed)->error_code->toBe(StudioDiscussionGenerationError::StaleContext);
 
     // Found ended: nothing to claim, nothing sent, nothing taken in.
@@ -48,13 +49,13 @@ it('ends a thread waiting in the language the post had, and its job sends nothin
 it('ends a thread from an analysis the post has no more, and leaves one in its language from its analysis to go on', function () {
     $current = requestStudioDiscussion($this->admin, $this->plan, ['commentCount' => 3]);
 
-    expect(app(EndOutdatedStudioDiscussionGenerationsAction::class)->handle($this->admin, $this->plan))->toBe(0)
+    expect(app(EndOutdatedStudioThreadsAction::class)->handle($this->admin, $this->plan))->toBe(0)
         ->and($current->fresh()->status)->toBe(StudioDiscussionGenerationStatus::Queued);
 
     // Written again: the analysis the thread was decided on is not the post's any more.
     StudioPlanImageAnalysis::query()->update(['result' => json_encode(StudioPlanImageAnalysisFactory::description(['summary' => 'Another reading of it.']))]);
 
-    expect(app(EndOutdatedStudioDiscussionGenerationsAction::class)->handle($this->admin, $this->plan))->toBe(1)
+    expect(app(EndOutdatedStudioThreadsAction::class)->handle($this->admin, $this->plan))->toBe(1)
         ->and($current->fresh()->error_code)->toBe(StudioDiscussionGenerationError::StaleContext);
 });
 
@@ -74,18 +75,26 @@ it('changes nothing of the plan, and refuses a plan past its Draft or an adminis
     $generation = StudioPlanDiscussionGeneration::factory()->create(['studio_plan_id' => $this->plan->id]);
     $this->plan->forceFill(['language' => $this->language])->save();
 
-    expect(fn () => app(EndOutdatedStudioDiscussionGenerationsAction::class)->handle(User::factory()->moderator()->create(), $this->plan))
+    expect(fn () => app(EndOutdatedStudioThreadsAction::class)->handle(User::factory()->moderator()->create(), $this->plan))
         ->toThrow(CannotManageStudioPlanException::class);
 
     $this->plan->forceFill(['status' => StudioPlanStatus::Approved])->save();
 
-    expect(fn () => app(EndOutdatedStudioDiscussionGenerationsAction::class)->handle($this->admin, $this->plan))
+    expect(fn () => app(EndOutdatedStudioThreadsAction::class)->handle($this->admin, $this->plan))
         ->toThrow(CannotManageStudioPlanException::class)
         ->and($generation->fresh()->status)->toBe(StudioDiscussionGenerationStatus::Queued);
 
     $this->plan->forceFill(['status' => StudioPlanStatus::Draft])->save();
-    app(EndOutdatedStudioDiscussionGenerationsAction::class)->handle($this->admin, $this->plan);
+    app(EndOutdatedStudioThreadsAction::class)->handle($this->admin, $this->plan);
 
     expect($this->plan->fresh()->lock_version)->toBe(1)
         ->and($generation->fresh()->status)->toBe(StudioDiscussionGenerationStatus::Failed);
+});
+
+it('ends a thread asked for other media than the post has now, however alike their readings', function () {
+    $generation = requestStudioDiscussion($this->admin, $this->plan, ['commentCount' => 3]);
+    $generation->forceFill(['source_image_asset_id' => MediaAsset::factory()->create()->id])->save();
+
+    expect(app(EndOutdatedStudioThreadsAction::class)->handle($this->admin, $this->plan))->toBe(1)
+        ->and($generation->fresh())->status->toBe(StudioDiscussionGenerationStatus::Failed)->error_code->toBe(StudioDiscussionGenerationError::StaleContext);
 });

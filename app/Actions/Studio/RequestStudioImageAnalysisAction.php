@@ -69,6 +69,23 @@ final class RequestStudioImageAnalysisAction
      */
     public function handle(User $admin, StudioPlan $plan, int $imageAssetId, ?string $replacing = null): StudioPlanImageAnalysis
     {
+        return $this->queue($admin, $plan, $imageAssetId, $replacing)['analysis'];
+    }
+
+    /**
+     * As handle(), saying besides whether the attempt returned was queued by
+     * this very call (`queued`) or stood already — one on its way, or a
+     * result the caller did not ask to replace: what a caller owns of it
+     * (StudioPlanTextSuggestionsCard's post written again) is only ever an
+     * attempt it queued itself.
+     *
+     * @return array{analysis: StudioPlanImageAnalysis, queued: bool}
+     *
+     * @throws CannotManageStudioPlanException when the administrator may not, or the plan is gone or past its Draft
+     * @throws CannotRequestStudioImageAnalysisException when analysis is not configured, the plan has no photo, or its photo changed
+     */
+    public function queue(User $admin, StudioPlan $plan, int $imageAssetId, ?string $replacing = null): array
+    {
         if (! $admin->can('manage-studio-plans')) {
             throw CannotManageStudioPlanException::becauseUserIsNotAllowed();
         }
@@ -139,7 +156,7 @@ final class RequestStudioImageAnalysisAction
         [$analysis, $queued] = $outcome;
 
         if (! $queued) {
-            return $analysis;
+            return ['analysis' => $analysis, 'queued' => false];
         }
 
         $this->logger->info('studio.image_analysis.requested', [
@@ -159,7 +176,7 @@ final class RequestStudioImageAnalysisAction
             $this->fail->handle($analysis->id, $analysis->attempt_id, StudioImageAnalysisError::UnexpectedFailure);
         }
 
-        return $analysis->refresh();
+        return ['analysis' => $analysis->refresh(), 'queued' => true];
     }
 
     /**
