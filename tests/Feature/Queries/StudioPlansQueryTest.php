@@ -123,7 +123,8 @@ it('narrows and finds comments for a published post by that post: its picture an
     $deleted = studioBoostOf(memberPublishedPost(attributes: ['title' => 'Gone lake']), analysed: false);
     Post::query()->whereKey($deleted->target_post_id)->firstOrFail()->delete();
 
-    expect(studioPlansPage(withImage: true))->toEqualCanonicalizing([$pictured->id, $deleted->id])
+    expect(app(StudioPlansQuery::class)->stats()['withImage'])->toBe(2)
+        ->and(studioPlansPage(withImage: true))->toEqualCanonicalizing([$pictured->id, $deleted->id])
         ->and(studioPlansPage(withImage: false))->toBe([$bare->id])
         ->and(studioPlansPage('100%'))->toBe([$pictured->id])
         ->and(studioPlansPage('gone LAKE'))->toBe([$deleted->id]);

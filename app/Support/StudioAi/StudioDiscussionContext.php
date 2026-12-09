@@ -39,8 +39,10 @@ use Carbon\CarbonImmutable;
  * under it (StudioBoostThread) — read live, by the names a generation kept
  * for them, and in none of the hashes: a member's comment written meanwhile
  * makes no generation stale; one a new comment answers gone or hidden does
- * (StudioDiscussionPrompt). There is none while the post no longer takes
- * comments.
+ * (StudioDiscussionPrompt). A member's post's title and description are
+ * carried as its comments are, the names and email addresses of its people
+ * taken out (StudioBoostThread::redact()); the hashes keep them as they are.
+ * There is none while the post no longer takes comments.
  */
 final readonly class StudioDiscussionContext
 {
@@ -106,13 +108,16 @@ final readonly class StudioDiscussionContext
         $nodes = self::ordered($plan->discussionNodes()->get()->all());
         $description = StudioPlanData::normalizedText($post !== null ? $post->description : $plan->description);
         $language = $plan->language !== '' ? $plan->language : StudioLanguage::default();
+        $thread = $post !== null ? StudioBoostThread::of($post, $aliases) : null;
+        // A member's post goes to the request as its comments do: the names and addresses of its people taken out.
+        $redacts = $thread !== null && $plan->targetsMemberPost();
 
         return new self(
             imageAssetId: $photo->imageAssetId,
             image: $photo->description,
             analysisHash: $photo->analysisHash,
-            title: $title,
-            description: $description,
+            title: $redacts ? $thread->redact($title) : $title,
+            description: $redacts && $description !== null ? $thread->redact($description) : $description,
             language: $language,
             personas: $personas,
             nodes: $nodes,
@@ -126,7 +131,7 @@ final readonly class StudioDiscussionContext
                 ], self::byId($nodes)),
             ]),
             personasHash: self::hash(array_map(fn (StudioDiscussionPersona $persona): array => $persona->fingerprint(), $personas)),
-            thread: $thread = ($post !== null ? StudioBoostThread::of($post, $aliases) : null),
+            thread: $thread,
             // A boost's comments come after its start, which is after its post: how long after, so every
             // moment a request carries is counted from the post.
             startAfterPost: $thread !== null ? max(0, (int) $thread->postedAt->diffInSeconds(

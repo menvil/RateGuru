@@ -45,6 +45,7 @@ final readonly class StudioBoostThread
     /**
      * @param  list<array{id: int, alias: string, by: string, parent_id: int|null, root_id: int, user_id: int, body: string, text: string, created_at: CarbonImmutable, language: string|null, repliable: bool}>  $comments  oldest first; `text` the body as a request carries it
      * @param  list<int>  $commenters  everyone who ever commented on the post, ascending
+     * @param  array<string, string>  $names  each name and email address of the post's author and the comments' writers, and the alias it is said as
      */
     private function __construct(
         public int $postId,
@@ -53,13 +54,14 @@ final readonly class StudioBoostThread
         public CarbonImmutable $postedAt,
         public array $comments,
         public array $commenters,
+        private array $names = [],
     ) {}
 
     /**
      * The post's thread as it is now.
      *
      * @param  array<int, string>|null  $aliases  the names a generation kept, by comment id: only those comments, by those names
-     * @param  list<int>  $including  comments read besides the latest, however old, while the post shows them: those a plan's replies answer
+     * @param  list<int>  $including  comments read besides the latest, however old, while the post shows them — those a plan's replies answer — each with its replies
      */
     public static function of(Post $post, ?array $aliases = null, array $including = []): self
     {
@@ -72,7 +74,8 @@ final readonly class StudioBoostThread
         $rows = $aliases !== null
             ? $shown()->whereKey(array_keys($aliases))->orderBy('created_at')->orderBy('id')->get($columns)
             : $shown()->orderByDesc('created_at')->orderByDesc('id')->limit($limit)->get($columns)
-                ->concat($including !== [] ? $shown()->whereKey($including)->get($columns) : [])
+                // Each with its replies: where its branch ends is what a reply to it comes after.
+                ->concat($including !== [] ? $shown()->where(fn ($branch) => $branch->whereKey($including)->orWhereIn('parent_id', $including))->get($columns) : [])
                 ->unique('id')
                 ->sortBy(fn (Comment $comment): array => [$comment->created_at?->getTimestamp() ?? 0, (int) $comment->id])
                 ->values();
@@ -107,11 +110,12 @@ final readonly class StudioBoostThread
 
         $commenters = Comment::withTrashed()->where('post_id', $post->id)->distinct()->pluck('user_id')
             ->map(fn (mixed $id): int => (int) $id)->sort()->values()->all();
-        $comments = self::redacted($comments, (int) $post->user_id);
+        $names = self::namesOf($comments, (int) $post->user_id);
+        $comments = array_map(fn (array $comment): array => [...$comment, 'text' => self::scrubbed($comment['body'], $names)], $comments);
 
         $at = $post->published_at ?? $post->created_at ?? now();
 
-        return new self((int) $post->id, (int) $post->user_id, $post->image_asset_id !== null ? (int) $post->image_asset_id : null, CarbonImmutable::instance($at)->utc(), $comments, $commenters);
+        return new self((int) $post->id, (int) $post->user_id, $post->image_asset_id !== null ? (int) $post->image_asset_id : null, CarbonImmutable::instance($at)->utc(), $comments, $commenters, $names);
     }
 
     /**
@@ -141,17 +145,27 @@ final readonly class StudioBoostThread
     }
 
     /**
-     * Each comment with the text a request carries (`text`): every username
-     * and display name of the post's author and of the comments' writers
-     * found in it — a whole word, whatever its case, an `@` before it or
-     * not — and their email addresses replaced by that person's alias, and
-     * any other email address by `[email]`. Names shorter than three letters
-     * are left, as they read as ordinary words.
+     * A text as a request carries it — a member's post's title or
+     * description — with the names and email addresses of the post's author
+     * and the comments' writers, and any other email address, taken out, as
+     * the comments' own texts are.
+     */
+    public function redact(string $text): string
+    {
+        return self::scrubbed($text, $this->names);
+    }
+
+    /**
+     * Every username, display name and name of the post's author and of the
+     * comments' writers, and their email addresses, each with the alias it
+     * is said as — the longest first, so a name holding another is replaced
+     * whole. Names shorter than three letters are left, as they read as
+     * ordinary words.
      *
      * @param  list<array<string, mixed>>  $comments
-     * @return list<array<string, mixed>>
+     * @return array<string, string>
      */
-    private static function redacted(array $comments, int $posterId): array
+    private static function namesOf(array $comments, int $posterId): array
     {
         $aliases = [$posterId => 'poster'];
 
@@ -171,21 +185,50 @@ final readonly class StudioBoostThread
             }
         }
 
-        // The longest first, so a name holding another is replaced whole.
         uksort($names, fn (string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
 
-        return array_map(function (array $comment) use ($names): array {
-            $text = $comment['body'];
+        return $names;
+    }
 
+    /**
+     * A text with the people of the thread taken out: first every email
+     * address — a writer's by its alias, any other as `[email]` — so no name
+     * can be read inside one, then every name, a whole word whatever its
+     * case, an `@` before it or not, by its alias.
+     *
+     * @param  array<string, string>  $names
+     */
+    private static function scrubbed(string $text, array $names): string
+    {
+        $email = '/[\p{L}\p{N}._%+\-]+@[\p{L}\p{N}.\-]+\.\p{L}{2,}/u';
+        $text = (string) preg_replace_callback($email, function (array $match) use ($names): string {
             foreach ($names as $name => $alias) {
-                $text = (string) preg_replace('/(?<![\p{L}\p{N}_])@?'.preg_quote($name, '/').'(?![\p{L}\p{N}_])/iu', $alias, $text);
+                if (str_contains($name, '@') && mb_strtolower($name) === mb_strtolower($match[0])) {
+                    return $alias;
+                }
             }
 
-            // Any other address — nobody's alias, and never sent.
-            $text = (string) preg_replace('/[\p{L}\p{N}._%+\-]+@[\p{L}\p{N}.\-]+\.\p{L}{2,}/u', '[email]', $text);
+            return '[email]';
+        }, $text);
 
-            return [...$comment, 'text' => $text];
-        }, $comments);
+        // The names, around the addresses already taken out, never inside them.
+        $parts = preg_split('/(\[email\])/', $text, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$text];
+
+        foreach ($parts as $index => $part) {
+            if ($part === '[email]') {
+                continue;
+            }
+
+            foreach ($names as $name => $alias) {
+                if (! str_contains($name, '@')) {
+                    $part = (string) preg_replace('/(?<![\p{L}\p{N}_])@?'.preg_quote($name, '/').'(?![\p{L}\p{N}_])/iu', $alias, $part);
+                }
+            }
+
+            $parts[$index] = $part;
+        }
+
+        return implode('', $parts);
     }
 
     /**

@@ -1907,9 +1907,9 @@ comment already there is never offered as a parent. Re-time
 (`RetimeStudioBoostDiscussionAction`) places every comment of the plan again
 from the start around the comments already there (`StudioThreadTimeline`)
 and saves it, votes moving with their comments. The comments a plan's replies
-answer are read however old they are, beside the latest ones
-(`StudioBoostThread::forPlan()`), so those replies are drawn, re-timed and
-written again under them. The post's card counts every comment it shows, and
+answer are read however old they are, with their own replies, beside the
+latest ones (`StudioBoostThread::forPlan()`), so those replies are drawn,
+re-timed after the end of their branch and written again under them. The post's card counts every comment it shows, and
 is read again every few seconds while its media is analysed.
 
 ### Times
@@ -1946,9 +1946,9 @@ its title and description as the post has them, the analysis of its media,
 and the comments already under it as context — by name, `posted_1`,
 `posted_2`, …, their writers by an alias (`poster` for the post's author,
 `person_1`, … for anybody else, member and Persona alike), never a username,
-an email or an id — nor in what the comments say: those names and the
-writers' email addresses, said in a text, are replaced by the aliases, and any
-other email address by `[email]` — at most
+an email or an id — nor in what the comments, or a member's post's title and
+description, say: the writers' email addresses are replaced by their aliases
+and any other by `[email]`, then their names by their aliases — at most
 `content_studio.boost.context_comments` (60) of them, the latest. They are
 left out of the site's memory the request carries, so no text goes twice. A
 new comment may answer one of those on the post — never one posted too late
@@ -1993,6 +1993,12 @@ Discussion step. Two warnings never refuse it
 plan still writes on the post (`post_has_open_plan`), and a Persona of it
 already commented there, or is still to in another plan
 (`persona_already_commented`).
+
+Approval locks no row of the boost's discussion: a post's purge deletes its
+comments — the replies prepared to them going with them — before it lets go
+of the boost, an order such a lock would cross. A boost left with nothing to
+write is refused; a reply whose comment is purged after approval is cancelled
+when it runs.
 
 `StudioPlanSchedule` writes no `create_post`: a comment on the post depends on
 no action, a reply to one of the boost's own comments on that comment's

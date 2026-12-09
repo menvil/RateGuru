@@ -51,7 +51,7 @@ final class StudioPlansQuery implements RawSqlPersistenceBoundary, StablePaginat
         return [
             'total' => StudioPlan::query()->count(),
             'drafts' => StudioPlan::query()->where('status', StudioPlanStatus::Draft)->count(),
-            'withImage' => StudioPlan::query()->whereNotNull('image_asset_id')->count(),
+            'withImage' => self::pictured(StudioPlan::query(), true)->count(),
             'withAuthor' => StudioPlan::query()->whereNotNull('author_user_id')->count(),
         ];
     }
@@ -67,13 +67,7 @@ final class StudioPlansQuery implements RawSqlPersistenceBoundary, StablePaginat
         }
 
         if ($withImage !== null) {
-            // A boost's picture is its post's.
-            $boostPicture = fn (Builder $boosts) => $boosts->where('studio_plans.kind', StudioPlanKind::Boost)
-                ->whereHas('targetPost', fn (Builder $post) => $post->withoutGlobalScope(SoftDeletingScope::class)->whereNotNull('posts.image_asset_id'));
-
-            $withImage
-                ? $query->where(fn (Builder $pictured) => $pictured->whereNotNull('studio_plans.image_asset_id')->orWhere($boostPicture))
-                : $query->whereNull('studio_plans.image_asset_id')->whereNot($boostPicture);
+            self::pictured($query, $withImage);
         }
 
         if ($search !== '') {
@@ -99,6 +93,24 @@ final class StudioPlansQuery implements RawSqlPersistenceBoundary, StablePaginat
     }
 
     /** `#123` or `123` names a plan; anything else — or a number too long to be an id — names none. */
+    /**
+     * The plans with a picture, or without one: a publication's own, a
+     * boost's its post's — a post deleted since too. The count and the
+     * filter read it alike.
+     *
+     * @param  Builder<StudioPlan>  $query
+     * @return Builder<StudioPlan>
+     */
+    private static function pictured(Builder $query, bool $with): Builder
+    {
+        $boostPicture = fn (Builder $boosts) => $boosts->where('studio_plans.kind', StudioPlanKind::Boost)
+            ->whereHas('targetPost', fn (Builder $post) => $post->withoutGlobalScope(SoftDeletingScope::class)->whereNotNull('posts.image_asset_id'));
+
+        return $with
+            ? $query->where(fn (Builder $pictured) => $pictured->whereNotNull('studio_plans.image_asset_id')->orWhere($boostPicture))
+            : $query->whereNull('studio_plans.image_asset_id')->whereNot($boostPicture);
+    }
+
     private static function idIn(string $search): ?int
     {
         $digits = ltrim($search, '#');

@@ -346,3 +346,18 @@ it('lists a boost by its post: its picture, under With image, and found by its p
         ->and(listedRow($list(['image' => 'without']), $boost))->toBeNull()
         ->and(listedRow($list(['q' => 'sunday at the']), $boost))->not->toBeNull();
 });
+
+it('re-times a reply to an older comment after that comment\'s own replies, wherever its branch ends', function () {
+    config(['content_studio.boost.context_comments' => 1]);
+    postedComment($this->post, '2026-12-01 02:00:00', answering: $this->posted, body: 'Late answer.');
+    postedComment($this->post, '2026-12-01 03:00:00', body: 'The latest one.');
+    $boost = studioBoostOf($this->post, ['publication_mode' => StudioPlanPublicationMode::AtDate, 'publish_at' => CarbonImmutable::parse('2026-12-01 00:10:00')]);
+    saveStudioDiscussion($this->admin, $boost, [
+        discussionNode(['key' => 'b', 'replyToCommentId' => $this->posted->id, 'personaUserId' => $this->persona->id, 'body' => 'So calm.', 'offsetSeconds' => 600]),
+    ]);
+
+    discussionEditor($boost)->assertSee('Late answer.')->call('retime')->assertDispatched('rg-admin-toast', tone: 'success');
+
+    // After 02:00, the end of its branch, and a gap: 1 h 50 min and more after the 00:10 start.
+    expect(StudioDiscussionNode::query()->where('studio_plan_id', $boost->id)->sole()->offset_seconds)->toBeGreaterThanOrEqual(6600 + 45);
+});

@@ -326,15 +326,39 @@ it('takes no writer\'s email, nor anyone\'s, to the request', function () {
 
 it('writes a reply again to a comment older than the latest ones, in that comment\'s language', function () {
     config(['content_studio.boost.context_comments' => 1]);
-    $this->first->forceFill(['language' => 'de'])->save();
-    $bilingual = studioPersonaWithProfile(['languages' => ['en', 'de']]);
+    // Another language the site offers than the post's, as config/locales.php lists them.
+    $other = collect(supportedLocales())->reject(fn (string $code): bool => $code === config('locales.default'))->first();
+    $this->first->forceFill(['language' => $other])->save();
+    $bilingual = studioPersonaWithProfile(['languages' => [config('locales.default'), $other]]);
     $node = StudioDiscussionNode::factory()->answering($this->first)->create(['studio_plan_id' => $this->boost->id, 'persona_user_id' => $bilingual->id, 'offset_seconds' => 900, 'body' => 'So ruhig.']);
     Http::fake(['api.openai.com/*' => studioThreadResponder(['Wirklich schön.'])]);
 
     $generation = requestStudioDiscussion($this->admin, $this->boost, ['mode' => StudioDiscussionGenerationMode::RegenerateReply, 'targetNodeId' => $node->id]);
     runStudioDiscussionJob($generation);
 
-    expect($generation->parameters['slots'][0])->toMatchArray(['reply_to' => 'posted_1', 'language' => 'de'])
+    expect($generation->parameters['slots'][0])->toMatchArray(['reply_to' => 'posted_1', 'language' => $other])
         ->and(collect($generation->parameters['anchors'])->pluck('comment_id')->all())->toContain($this->first->id)
         ->and($generation->fresh()->status)->toBe(StudioDiscussionGenerationStatus::Completed);
+});
+
+it('takes the addresses out before the names, so no name is read inside one', function () {
+    $writer = User::factory()->create(['username' => 'gmail', 'display_name' => 'Gmail', 'email' => 'writer@example.test']);
+    postedComment($this->post, '2026-12-01 00:50:00', $writer, body: 'Mail john.doe@gmail.com or writer@example.test, says Gmail.');
+    Http::fake(['api.openai.com/*' => studioThreadResponder()]);
+
+    runStudioDiscussionJob(requestStudioDiscussion($this->admin, $this->boost, ['commentCount' => 1]));
+    $texts = array_column(studioRequestData(boostThreadRequest())['existing_comments'], 'text');
+
+    expect(end($texts))->toBe('Mail [email] or person_3, says person_3.');
+});
+
+it('takes the names of a member\'s post\'s people out of its title and description too', function () {
+    $this->post->forceFill(['title' => 'Lakeside_member at sunset', 'description' => 'Thanks @early_member for the tip, mail member@example.test'])->save();
+    Http::fake(['api.openai.com/*' => studioThreadResponder()]);
+
+    runStudioDiscussionJob(requestStudioDiscussion($this->admin, $this->boost, ['commentCount' => 1]));
+    $post = studioRequestData(boostThreadRequest())['post'];
+
+    expect($post['title'])->toBe('poster at sunset')
+        ->and($post['description'])->toBe('Thanks person_1 for the tip, mail poster');
 });
