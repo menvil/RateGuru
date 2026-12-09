@@ -124,7 +124,7 @@ final class StudioThreadComposer
                 $kept[] = [
                     'comment' => $slot->key,
                     ...($slot->replyTo !== null ? ['reply_to' => $slot->replyTo] : []),
-                    'seconds_after_post' => $slot->offsetSeconds,
+                    'seconds_after_post' => $brief->startAfterPost + $slot->offsetSeconds,
                     'text' => $text,
                 ];
             }

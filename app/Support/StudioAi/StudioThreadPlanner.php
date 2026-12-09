@@ -122,7 +122,10 @@ final class StudioThreadPlanner
             $latestOffset,
         );
 
-        return ['mood' => $thread['mood'], 'slots' => array_map(fn (StudioThreadSlot $slot): StudioThreadSlot => $slot->at($offsets[$slot->key] ?? 0), $thread['slots'])];
+        // A comment that would come past the latest moment is left out, never moved before what it answers.
+        $kept = array_values(array_filter($thread['slots'], fn (StudioThreadSlot $slot): bool => array_key_exists($slot->key, $offsets)));
+
+        return ['mood' => $thread['mood'], 'slots' => array_map(fn (StudioThreadSlot $slot): StudioThreadSlot => $slot->at($offsets[$slot->key]), $kept)];
     }
 
     /**

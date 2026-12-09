@@ -60,7 +60,8 @@ final class StudioThreadBriefs
                 $existing[] = [
                     'comment' => $labels[$node->id],
                     ...($answers !== null ? ['reply_to' => $answers] : []),
-                    'seconds_after_post' => $node->offset_seconds,
+                    // Counted from the post, as the comments already there are: a boost's from its start, after the post.
+                    'seconds_after_post' => $context->startAfterPost + $node->offset_seconds,
                     'text' => $node->body,
                 ];
             }
@@ -75,12 +76,13 @@ final class StudioThreadBriefs
             existing: $existing,
             slots: array_values(array_filter($prompt->slots, fn (StudioThreadSlot $slot): bool => ! $slot->emojiOnly)),
             realComments: $this->realComments($context->language),
-            memory: $memory ?? $this->memory->recall($planId),
+            memory: $memory ?? $this->memory->recall($planId, $context->thread?->postId),
             turnedDown: $replaced,
             // What the clip is, only beside an analysis that says what moves:
             // one written from the poster alone, or before clips were shown
             // as frames, is a photo's to the thread.
             media: $context->image->motion() !== null ? self::clipOf($context->imageAssetId) : null,
+            startAfterPost: $context->startAfterPost,
         );
     }
 

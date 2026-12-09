@@ -5,12 +5,14 @@ namespace App\Support\StudioAi;
 use App\Data\Studio\StudioPlanData;
 use App\Enums\StudioDiscussionGenerationError;
 use App\Enums\StudioDiscussionGenerationMode;
+use App\Enums\StudioPlanPublicationMode;
 use App\Models\Post;
 use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanImageAnalysis;
 use App\Models\User;
 use App\Support\Studio\StudioBoostThread;
+use Carbon\CarbonImmutable;
 
 /**
  * What a thread is written from (docs/architecture/studio-plans.md,
@@ -58,6 +60,7 @@ final readonly class StudioDiscussionContext
         public string $discussionHash,
         public string $personasHash,
         public ?StudioBoostThread $thread = null,
+        public int $startAfterPost = 0,
     ) {}
 
     /**
@@ -123,7 +126,13 @@ final readonly class StudioDiscussionContext
                 ], self::byId($nodes)),
             ]),
             personasHash: self::hash(array_map(fn (StudioDiscussionPersona $persona): array => $persona->fingerprint(), $personas)),
-            thread: $post !== null ? StudioBoostThread::of($post, $aliases) : null,
+            thread: $thread = ($post !== null ? StudioBoostThread::of($post, $aliases) : null),
+            // A boost's comments come after its start, which is after its post: how long after, so every
+            // moment a request carries is counted from the post.
+            startAfterPost: $thread !== null ? max(0, (int) $thread->postedAt->diffInSeconds(
+                $plan->publication_mode === StudioPlanPublicationMode::AtDate && $plan->publish_at !== null ? $plan->publish_at->utc() : CarbonImmutable::now('UTC'),
+                false,
+            )) : 0,
         );
     }
 

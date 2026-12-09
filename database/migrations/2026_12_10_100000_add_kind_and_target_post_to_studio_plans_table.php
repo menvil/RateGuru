@@ -44,11 +44,11 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('studio_plans', function (Blueprint $table) {
-            $table->dropIndex('studio_plans_target_post_status_index');
-        });
-
         if (DB::getDriverName() === 'sqlite') {
+            Schema::table('studio_plans', function (Blueprint $table) {
+                $table->dropIndex('studio_plans_target_post_status_index');
+            });
+
             // Dropped in place too, for the same reason.
             DB::statement('alter table "studio_plans" drop column "target_post_id"');
             DB::statement('alter table "studio_plans" drop column "kind"');
@@ -56,9 +56,16 @@ return new class extends Migration
             return;
         }
 
+        // The foreign key first: MySQL and MariaDB let the index the key made
+        // for itself go once the post-and-status index could serve it, and
+        // then refuse to drop that index while the key needs it.
         Schema::table('studio_plans', function (Blueprint $table) {
-            $table->dropConstrainedForeignId('target_post_id');
-            $table->dropColumn('kind');
+            $table->dropForeign(['target_post_id']);
+        });
+
+        Schema::table('studio_plans', function (Blueprint $table) {
+            $table->dropIndex('studio_plans_target_post_status_index');
+            $table->dropColumn(['target_post_id', 'kind']);
         });
     }
 };

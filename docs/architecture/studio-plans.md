@@ -1916,8 +1916,12 @@ already there fixed:
 - a reply comes after what it answers and everything before it in its branch,
   with a live gap: a comment posted at 00:15 is answered from about 00:16 even
   when the start is 00:10; never before the start;
-- a Persona that already wrote in the thread writes again no sooner than two
-  minutes after it; nothing past the latest moment the plan leaves.
+- a Persona that already wrote in the thread — a comment already there, or a
+  new one on the post or a reply — writes again no sooner than two minutes
+  after its last;
+- nothing past the latest moment the plan leaves: a comment that would come
+  later is left out of a generated thread, and Re-time refuses rather than
+  move anything — a reply is never moved before what it answers.
 
 The start is never earlier than the post (`publishAt` refused otherwise, and
 `start_before_post` in the preflight), so nothing comes before the post; a
@@ -1934,11 +1938,17 @@ its title and description as the post has them, the analysis of its media,
 and the comments already under it as context — by name, `posted_1`,
 `posted_2`, …, their writers by an alias (`poster` for the post's author,
 `person_1`, … for anybody else, member and Persona alike), never a username,
-an email or an id, at most `content_studio.boost.context_comments` (60) of
-them, the latest. A new comment may answer one of those on the post — never
-one posted too late for a reply to fit — and no Persona that already
-commented on the post, nor its author, is given a comment. The names given are
-kept with the generation (`parameters.anchors`, ids and names only), so the
+an email or an id — nor in what the comments say: those names, said in a
+text, are replaced by the aliases — at most
+`content_studio.boost.context_comments` (60) of them, the latest. They are
+left out of the site's memory the request carries, so no text goes twice. A
+new comment may answer one of those on the post — never one posted too late
+for a reply to fit — and no Persona that already commented on the post, or is
+still to in another approved or running plan of it, nor its author, is given
+a comment. Every moment the request carries — the comments already there and
+the plan's own, written again — is counted from the post. The names given are
+kept with the generation (`parameters.anchors`, ids and names only), and those
+very comments are read again by their ids, however many came since, so the
 request, its answer and its taking in name the same comments. Neither the
 comments nor their texts are part of its hashes: a member's comment written
 meanwhile makes no generation stale; one a slot answers deleted or hidden does
@@ -1950,10 +1960,11 @@ with `reply_to_comment_id`.
 own media only. For a member's post, Generate tree asks first, every time,
 whether the administrator checked that everyone shown is an adult — unchecked
 each time — and that answer alone decides the adult register for that request
-(`StudioProjectProfile::current($adults)`): kept as `adults_confirmed` with
-`adults_basis` (`admin_checked`, `not_checked`) and logged in
-`studio.discussion_generation.requested`; a comment written again keeps the
-answer of the tree it belongs to. The analysis of a member's media is asked
+(`StudioProjectProfile::current($adults)`, and the slots the planner may
+draw): kept as `adults_confirmed` with `adults_basis` (`admin_checked`,
+`not_checked`) and logged in `studio.discussion_generation.requested`; a
+comment written again is written on the answer of the tree it belongs to,
+decided on the server (`kept_from_tree`). The analysis of a member's media is asked
 without the register. For Content Studio's own post the project's setting
 applies (`project_setting`).
 
@@ -1967,7 +1978,12 @@ least one comment (`boost_empty`); each reply to a comment already there
 answering one the post still shows (`discussion_reply_target_unavailable`)
 and, once the start is a date, no earlier than it (`discussion_reply_too_early`);
 and no vote on the post or for a rating question, which a boost does not cast
-(`vote_shape_invalid`).
+(`vote_shape_invalid`); problems of its comments' votes are found on its
+Discussion step. Two warnings never refuse it
+(`StudioPlanApprovalPreflight::warnings()`, `StudioPlanApprovalWarning`): another
+plan still writes on the post (`post_has_open_plan`), and a Persona of it
+already commented there, or is still to in another plan
+(`persona_already_commented`).
 
 `StudioPlanSchedule` writes no `create_post`: a comment on the post depends on
 no action, a reply to one of the boost's own comments on that comment's
@@ -1999,9 +2015,12 @@ past date" for a past start) and each reply after the comment it answers
 Every date on Content Studio's screens is shown and typed in the
 administrator's time zone (`AdminTimeZone`): the editor asks the browser once
 it is drawn and keeps the answer in the session; until then, and for anything
-that is no zone, the application's (UTC). Every date is stored, compared and
-run in UTC. A local moment a change of the clocks skips is taken as the one
-after it.
+that is no zone, the application's (UTC). A form keeps the zone it was drawn
+with, so another tab taking another zone moves no date in it; its date, while
+shown as drawn, is the moment it was drawn with — an hour the clocks repeat,
+which reads two ways, never moves on a save. Every date is stored, compared
+and run in UTC. A local moment a change of the clocks skips is taken as the
+one after it.
 
 ### Later
 

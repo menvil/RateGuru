@@ -30,17 +30,23 @@ return new class extends Migration
             });
         }
 
-        Schema::table('studio_plan_discussion_nodes', function (Blueprint $table) {
-            // The prepared replies to a comment: what its purge deletes.
-            $table->index('reply_to_comment_id', 'studio_discussion_nodes_reply_to_comment_index');
-        });
+        // The prepared replies to a comment: what its purge deletes. MySQL
+        // and MariaDB index a foreign key when they make it, so there it is
+        // in place already.
+        if (! $this->indexesForeignKeysItself()) {
+            Schema::table('studio_plan_discussion_nodes', function (Blueprint $table) {
+                $table->index('reply_to_comment_id', 'studio_discussion_nodes_reply_to_comment_index');
+            });
+        }
     }
 
     public function down(): void
     {
-        Schema::table('studio_plan_discussion_nodes', function (Blueprint $table) {
-            $table->dropIndex('studio_discussion_nodes_reply_to_comment_index');
-        });
+        if (! $this->indexesForeignKeysItself()) {
+            Schema::table('studio_plan_discussion_nodes', function (Blueprint $table) {
+                $table->dropIndex('studio_discussion_nodes_reply_to_comment_index');
+            });
+        }
 
         if (DB::getDriverName() === 'sqlite') {
             DB::statement('alter table "studio_plan_discussion_nodes" drop column "reply_to_comment_id"');
@@ -51,5 +57,10 @@ return new class extends Migration
         Schema::table('studio_plan_discussion_nodes', function (Blueprint $table) {
             $table->dropConstrainedForeignId('reply_to_comment_id');
         });
+    }
+
+    private function indexesForeignKeysItself(): bool
+    {
+        return in_array(DB::getDriverName(), ['mysql', 'mariadb'], true);
     }
 };

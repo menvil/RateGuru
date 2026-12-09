@@ -4,6 +4,7 @@ use App\Enums\StudioDiscussionGenerationMode;
 use App\Enums\StudioPlanKind;
 use App\Enums\StudioPlanPublicationMode;
 use App\Enums\StudioSampleKind;
+use App\Enums\UserStatus;
 use App\Filament\Resources\Posts\Pages\ListPosts;
 use App\Filament\Resources\StudioPlans\Pages\EditStudioPlan;
 use App\Filament\Support\AdminTimeZone;
@@ -233,4 +234,42 @@ it('keeps a date typed and not saved at its moment when the browser\'s zone arri
         ->call('useZone', 'Europe/Kyiv')
         ->assertSet('publishAt', '2026-12-01T12:30')
         ->assertSet('saved.publishAt', '2026-12-01T12:00');
+});
+
+it('keeps the zone the form was drawn with: another tab taking another one moves no date here', function () {
+    $boost = studioBoostOf($this->post, ['publication_mode' => StudioPlanPublicationMode::AtDate, 'publish_at' => CarbonImmutable::parse('2026-12-01 10:00:00')]);
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $boost->id])->assertSet('publishAt', '2026-12-01T10:00');
+
+    // Another tab of the same session takes Kyiv's time.
+    AdminTimeZone::remember('Europe/Kyiv');
+    $page->assertSet('publishAt', '2026-12-01T10:00')->call('save');
+
+    // Untouched, it is saved as it was; drawn again afterwards, in the session's zone now.
+    expect($boost->fresh()->publish_at->toDateTimeString())->toBe('2026-12-01 10:00:00');
+    $page->assertSet('timeZone', 'Europe/Kyiv')->assertSet('publishAt', '2026-12-01T12:00');
+});
+
+it('keeps a start in the hour the clocks repeat where it was when saved untouched', function () {
+    // 03:30 in Kyiv on 25 October 2026 happens twice; this is the second, in winter time.
+    $boost = studioBoostOf(memberPublishedPost('2026-10-01 00:00:00'), ['publication_mode' => StudioPlanPublicationMode::AtDate, 'publish_at' => CarbonImmutable::parse('2026-10-25 01:30:00')]);
+    AdminTimeZone::remember('Europe/Kyiv');
+
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $boost->id])->assertSet('publishAt', '2026-10-25T03:30');
+    $page->set('postLanguage', 'de')->call('save')->assertHasNoErrors();
+
+    expect($boost->fresh())
+        ->publish_at->toDateTimeString()->toBe('2026-10-25 01:30:00')
+        ->language->toBe('de');
+});
+
+it('sends a boost\'s vote problems to its Discussion step, the one it has', function () {
+    $boost = studioBoostOf($this->post);
+    $voter = User::factory()->persona()->create();
+    $saved = saveStudioDiscussion($this->admin, $boost, [discussionNode(['key' => 'a', 'personaUserId' => $this->persona->id, 'body' => 'Gorgeous light.', 'offsetSeconds' => 120])]);
+    saveStudioVotes($this->admin, $boost, [studioVote(['key' => 'up', 'type' => 'vote_comment', 'personaUserId' => $voter->id, 'voteType' => 'up', 'discussionNodeId' => $saved->ids['a'], 'offsetSeconds' => 300])]);
+    $voter->forceFill(['status' => UserStatus::Limited])->save();
+
+    $problems = Livewire::test(EditStudioPlan::class, ['record' => $boost->id])->call('goToStep', 'publication')->viewData('publication')['problems'];
+
+    expect(collect($problems)->firstWhere('code', 'vote_persona_restricted'))->toMatchArray(['part' => 'discussion', 'where' => 'Discussion']);
 });

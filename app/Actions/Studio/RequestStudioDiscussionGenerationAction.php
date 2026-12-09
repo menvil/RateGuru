@@ -71,8 +71,9 @@ use Throwable;
  * the post no longer shows refuses the request as a plan changed. For a
  * member's post, the administrator's word that everyone shown is an adult —
  * given or not, for this request alone — is kept (`adults_confirmed`,
- * `adults_basis`) and logged; for any other plan it is the project's own
- * setting (`project_setting`).
+ * `adults_basis`: `admin_checked`, `not_checked`) and logged; a comment
+ * written again takes the word its tree was written with (`kept_from_tree`);
+ * for any other plan it is the project's own setting (`project_setting`).
  *
  * A paid request is never asked for twice by accident: while a generation of
  * the plan is waiting or running, asking again — a double click, a second tab
@@ -216,9 +217,12 @@ final class RequestStudioDiscussionGenerationAction
         $language = $current->language;
         $posted = $post !== null ? StudioBoostThread::of($post) : null;
         // The administrator's word about a member's post counts for this request alone; anything else is the project's setting.
-        $adults = $current->targetsMemberPost()
-            ? [$data->adultsConfirmed === true, $data->adultsConfirmed === true ? 'admin_checked' : 'not_checked']
-            : [null, 'project_setting'];
+        $adults = match (true) {
+            ! $current->targetsMemberPost() => [null, 'project_setting'],
+            // A comment written again is written as the tree it belongs to was, whatever the page says.
+            $data->mode->isTargeted() => self::adultsOfTree((int) $current->id),
+            default => [$data->adultsConfirmed === true, $data->adultsConfirmed === true ? 'admin_checked' : 'not_checked'],
+        };
         $decided = ['aliases' => $posted?->aliases(), 'adults' => $adults];
 
         if (! $data->mode->isTargeted() && $post !== null && $posted !== null) {
@@ -227,7 +231,8 @@ final class RequestStudioDiscussionGenerationAction
                 $photo->description,
                 $data->commentCount,
                 $data->mood,
-                array_values(array_unique(array_filter([(int) $post->user_id, ...$posted->personasWhoCommented()]))),
+                // The post's author, and every Persona that commented on it or is still to in another plan.
+                array_values(array_unique(array_filter([(int) $post->user_id, ...$posted->personasTakingPart($current->id)]))),
                 $posted,
                 $current->publication_mode === StudioPlanPublicationMode::AtDate && $current->publish_at !== null ? $current->publish_at->utc() : CarbonImmutable::now('UTC'),
                 StudioDiscussionValidationRules::latestOffsetFor($current->publication_mode, $current->publish_at),
@@ -290,6 +295,20 @@ final class RequestStudioDiscussionGenerationAction
             'analysis' => $photo->analysisHash,
             ...$decided,
         ];
+    }
+
+    /**
+     * The administrator's answer the whole tree taken in last was written
+     * with, kept for a comment of it written again (`kept_from_tree`); none
+     * checked without one.
+     *
+     * @return array{0: bool, 1: string}
+     */
+    private static function adultsOfTree(int $planId): array
+    {
+        $tree = StudioPlanDiscussionGeneration::lastTreeTakenIn($planId);
+
+        return $tree !== null ? [$tree->adultsConfirmed() === true, 'kept_from_tree'] : [false, 'not_checked'];
     }
 
     /**

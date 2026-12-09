@@ -9,6 +9,7 @@ use App\Enums\MediaKind;
 use App\Enums\MediaStatus;
 use App\Enums\StudioActionType;
 use App\Enums\StudioPlanApprovalProblem;
+use App\Enums\StudioPlanApprovalWarning;
 use App\Enums\StudioPlanPublicationMode;
 use App\Enums\UserStatus;
 use App\Models\Category;
@@ -103,6 +104,40 @@ final class StudioPlanApprovalPreflight
             ...$this->discussionProblems($plan),
             ...$this->voteProblems($plan),
         ];
+    }
+
+    /**
+     * What an administrator should know before approving a boost, which
+     * never refuses it: another plan still writes on its post — a boost of it
+     * not settled, or the publication that made it while it runs — and a
+     * Persona of its discussion already commented on the post, or is to in
+     * another plan, so it would comment there again. None for a publication.
+     *
+     * @return list<StudioPlanApprovalWarning>
+     */
+    public function warnings(StudioPlan $plan): array
+    {
+        $post = $plan->isBoost() && $plan->target_post_id !== null ? Post::query()->find($plan->target_post_id) : null;
+
+        if ($post === null) {
+            return [];
+        }
+
+        $warnings = [];
+        $thread = StudioBoostThread::of($post);
+
+        if (StudioBoostThread::openPlansOf((int) $post->id, $post->image_asset_id !== null ? (int) $post->image_asset_id : null, null, (int) $plan->getKey()) !== []) {
+            $warnings[] = StudioPlanApprovalWarning::PostHasOpenPlan;
+        }
+
+        $writers = StudioDiscussionNode::query()->where('studio_plan_id', $plan->getKey())->distinct()->pluck('persona_user_id')
+            ->map(fn (mixed $id): int => (int) $id)->all();
+
+        if (array_intersect($writers, $thread->personasTakingPart((int) $plan->getKey())) !== []) {
+            $warnings[] = StudioPlanApprovalWarning::PersonaAlreadyCommented;
+        }
+
+        return $warnings;
     }
 
     /**

@@ -41,10 +41,14 @@ final class StudioSiteMemoryQuery
      */
     public const BATCH = 500;
 
-    public function recall(?int $exceptPlanId = null): StudioSiteMemory
+    /**
+     * @param  int|null  $exceptPostId  a boost's post: the comments already under it go to its request as the thread, their writers' names taken out, never a second time here
+     */
+    public function recall(?int $exceptPlanId = null, ?int $exceptPostId = null): StudioSiteMemory
     {
         $posts = Post::query()
             ->published()
+            ->when($exceptPostId !== null, fn ($query) => $query->whereKeyNot($exceptPostId))
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->limit(self::POSTS)

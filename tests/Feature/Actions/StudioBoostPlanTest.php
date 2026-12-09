@@ -12,6 +12,7 @@ use App\Enums\StudioActionType;
 use App\Enums\StudioImageAnalysisStatus;
 use App\Enums\StudioPlanApprovalProblem;
 use App\Enums\StudioPlanApprovalRejection;
+use App\Enums\StudioPlanApprovalWarning;
 use App\Enums\StudioPlanKind;
 use App\Enums\StudioPlanPublicationMode;
 use App\Enums\StudioPlanStatus;
@@ -256,4 +257,18 @@ it('refuses to approve a boost whose post is no longer published, writing nothin
     expect(fn () => approveStudioPlan($this->admin, $boost))
         ->toThrow(fn (CannotApproveStudioPlanException $refusal) => expect($refusal->rejection)->toBe(StudioPlanApprovalRejection::TargetUnavailable));
     expect(StudioAction::query()->exists())->toBeFalse();
+});
+
+it('warns, never refusing, when another plan still writes on the post or a persona of these comments already commented there', function () {
+    $boost = studioBoostOf($this->post);
+    savedBoostDiscussion($this, $boost);
+    $preflight = app(StudioPlanApprovalPreflight::class);
+
+    expect($preflight->warnings($boost))->toBe([]);
+
+    postedComment($this->post, '2026-12-01 00:30:00', $this->persona);
+    StudioPlan::factory()->boosting($this->post)->create(['status' => StudioPlanStatus::Approved]);
+
+    expect($preflight->warnings($boost->fresh()))->toBe([StudioPlanApprovalWarning::PostHasOpenPlan, StudioPlanApprovalWarning::PersonaAlreadyCommented])
+        ->and($preflight->problems($boost->fresh()))->toBe([]);
 });

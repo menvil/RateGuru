@@ -447,13 +447,10 @@ final class StudioPlanDiscussionEditor extends Component
             return;
         }
 
-        $plan = StudioPlan::query()->find($this->planId);
         $asked = new StudioDiscussionGenerationData(
             mode: $node->isReply() ? StudioDiscussionGenerationMode::RegenerateReply : StudioDiscussionGenerationMode::RegenerateComment,
             expectedLockVersion: $this->lockVersion,
             targetNodeId: (int) $node->id,
-            // A member's post: written again as its thread was, on the administrator's word for it.
-            adultsConfirmed: $plan?->targetsMemberPost() === true ? (StudioPlanDiscussionGeneration::lastTreeTakenIn($plan->id)?->adultsConfirmed() ?? false) : null,
         );
         $generation = $this->request($asked);
 
@@ -603,7 +600,8 @@ final class StudioPlanDiscussionEditor extends Component
         }
 
         $since = max(0, (int) self::startOf($plan)->diffInSeconds($comment['created_at'], false));
-        $persona = collect($this->teamPersonas())->first(fn (int $persona): bool => ! in_array($persona, $thread->commenters, true));
+        $taking = $thread->personasTakingPart($plan->id);
+        $persona = collect($this->teamPersonas())->first(fn (int $persona): bool => ! in_array($persona, $taking, true));
         $this->openDialog(['mode' => 'reply-posted', 'id' => null, 'parentId' => null, 'postedId' => (int) $comment['id']], $persona, '', $since + random_int(60, 600));
     }
 
@@ -648,6 +646,13 @@ final class StudioPlanDiscussionEditor extends Component
             max(0, (int) config('content_studio.boost.spread_seconds', 21600)),
             StudioDiscussionValidationRules::latestOffsetFor($plan->publication_mode, $plan->publish_at),
         );
+
+        // Nothing is moved before what it answers to fit: a thread too long for the time the plan leaves is said so, and left as it is.
+        if (count($offsets) < count($slots)) {
+            $this->toast('Re-timed from the start, some comments would come past the latest moment the plan leaves. Choose an earlier start, or remove some comments.');
+
+            return;
+        }
 
         if ($this->write(fn (array $rows): array => array_map(fn (array $row): array => [...$row, 'offsetSeconds' => $offsets['n'.$row['id']] ?? $row['offsetSeconds']], $rows)) !== null) {
             $this->toast('Comments re-timed from the start, around the comments already under the post.', 'success');

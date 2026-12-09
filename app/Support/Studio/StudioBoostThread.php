@@ -3,9 +3,15 @@
 namespace App\Support\Studio;
 
 use App\Enums\CommentStatus;
+use App\Enums\StudioActionStatus;
+use App\Enums\StudioActionType;
+use App\Enums\StudioPlanKind;
+use App\Enums\StudioPlanStatus;
 use App\Enums\UserRole;
 use App\Models\Comment;
 use App\Models\Post;
+use App\Models\StudioAction;
+use App\Models\StudioPlan;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 
@@ -21,7 +27,9 @@ use Carbon\CarbonImmutable;
  * `posted_2`, … — or by the names a generation kept, so a comment keeps its
  * name between the request and its answer — and its writer by an alias:
  * `poster` for the post's author, `person_1`, `person_2`, … for everybody
- * else, member and Persona alike. Never a username, an email or an id.
+ * else, member and Persona alike. Never a username, an email or an id — nor
+ * one said in a comment's text, which the request carries with those names
+ * replaced by the aliases (redacted()).
  *
  * A comment on the post (no parent) may be answered; a reply may not — the
  * site has two levels, and a reply to a reply is written under its comment.
@@ -34,12 +42,13 @@ final readonly class StudioBoostThread
     public const ALIAS = 'posted_';
 
     /**
-     * @param  list<array{id: int, alias: string, by: string, parent_id: int|null, root_id: int, user_id: int, body: string, created_at: CarbonImmutable, language: string|null, repliable: bool}>  $comments  oldest first
+     * @param  list<array{id: int, alias: string, by: string, parent_id: int|null, root_id: int, user_id: int, body: string, text: string, created_at: CarbonImmutable, language: string|null, repliable: bool}>  $comments  oldest first; `text` the body as a request carries it
      * @param  list<int>  $commenters  everyone who ever commented on the post, ascending
      */
     private function __construct(
         public int $postId,
         public int $postAuthorId,
+        public ?int $postMediaId,
         public CarbonImmutable $postedAt,
         public array $comments,
         public array $commenters,
@@ -53,19 +62,13 @@ final readonly class StudioBoostThread
     public static function of(Post $post, ?array $aliases = null): self
     {
         $limit = max(1, (int) config('content_studio.boost.context_comments', 60));
-        $rows = Comment::query()
-            ->where('post_id', $post->id)
-            ->where('status', CommentStatus::Visible)
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
-            ->limit($limit)
-            ->get(['id', 'post_id', 'parent_id', 'user_id', 'body', 'created_at', 'language'])
-            ->reverse()
-            ->values();
+        $columns = ['id', 'post_id', 'parent_id', 'user_id', 'body', 'created_at', 'language'];
+        $shown = fn () => Comment::query()->where('post_id', $post->id)->where('status', CommentStatus::Visible);
 
-        if ($aliases !== null) {
-            $rows = $rows->filter(fn (Comment $comment): bool => isset($aliases[(int) $comment->id]))->values();
-        }
+        // The comments a generation named, by their ids, however many came since; otherwise the latest ones.
+        $rows = $aliases !== null
+            ? $shown()->whereKey(array_keys($aliases))->orderBy('created_at')->orderBy('id')->get($columns)
+            : $shown()->orderByDesc('created_at')->orderByDesc('id')->limit($limit)->get($columns)->reverse()->values();
 
         $visible = $rows->keyBy('id');
         $people = [];
@@ -97,10 +100,11 @@ final readonly class StudioBoostThread
 
         $commenters = Comment::withTrashed()->where('post_id', $post->id)->distinct()->pluck('user_id')
             ->map(fn (mixed $id): int => (int) $id)->sort()->values()->all();
+        $comments = self::redacted($comments, (int) $post->user_id);
 
         $at = $post->published_at ?? $post->created_at ?? now();
 
-        return new self((int) $post->id, (int) $post->user_id, CarbonImmutable::instance($at)->utc(), $comments, $commenters);
+        return new self((int) $post->id, (int) $post->user_id, $post->image_asset_id !== null ? (int) $post->image_asset_id : null, CarbonImmutable::instance($at)->utc(), $comments, $commenters);
     }
 
     /**
@@ -120,6 +124,101 @@ final readonly class StudioBoostThread
     }
 
     /**
+     * Each comment with the text a request carries (`text`): every username
+     * and display name of the post's author and of the comments' writers
+     * found in it — a whole word, whatever its case, an `@` before it or
+     * not — replaced by that person's alias. Names shorter than three letters
+     * are left, as they read as ordinary words.
+     *
+     * @param  list<array<string, mixed>>  $comments
+     * @return list<array<string, mixed>>
+     */
+    private static function redacted(array $comments, int $posterId): array
+    {
+        $aliases = [$posterId => 'poster'];
+
+        foreach ($comments as $comment) {
+            $aliases[$comment['user_id']] = $comment['by'];
+        }
+
+        $names = [];
+
+        foreach (User::query()->whereKey(array_keys($aliases))->get(['id', 'username', 'name', 'display_name']) as $user) {
+            foreach ([$user->username, $user->display_name, $user->name] as $name) {
+                $name = is_string($name) ? trim($name) : '';
+
+                if (mb_strlen($name) >= 3) {
+                    $names[$name] = $aliases[(int) $user->id];
+                }
+            }
+        }
+
+        // The longest first, so a name holding another is replaced whole.
+        uksort($names, fn (string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
+
+        return array_map(function (array $comment) use ($names): array {
+            $text = $comment['body'];
+
+            foreach ($names as $name => $alias) {
+                $text = (string) preg_replace('/(?<![\p{L}\p{N}_])@?'.preg_quote($name, '/').'(?![\p{L}\p{N}_])/iu', $alias, $text);
+            }
+
+            return [...$comment, 'text' => $text];
+        }, $comments);
+    }
+
+    /**
+     * Every Persona that already commented on the post, or is to: whoever
+     * wrote a comment there, and whoever an approved or running plan of the
+     * post — a boost of it, or the publication that made it — still has a
+     * comment or reply of waiting, held, sent or running. None of them is
+     * given a new comment there by a generated thread.
+     *
+     * @return list<int> ascending
+     */
+    public function personasTakingPart(?int $exceptPlanId = null): array
+    {
+        $scheduled = StudioAction::query()
+            ->whereIn('studio_plan_id', self::openPlansOf($this->postId, $this->postMediaId, [StudioPlanStatus::Approved, StudioPlanStatus::Running], $exceptPlanId))
+            ->whereIn('type', [StudioActionType::CreateComment, StudioActionType::CreateReply])
+            ->whereIn('status', [StudioActionStatus::Pending, StudioActionStatus::Held, StudioActionStatus::Dispatched, StudioActionStatus::Running])
+            ->distinct()
+            ->pluck('actor_user_id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->all();
+        $ids = array_values(array_unique([...$this->personasWhoCommented(), ...$scheduled]));
+        sort($ids);
+
+        return $ids;
+    }
+
+    /**
+     * The other plans still to write on the post: its boosts not settled —
+     * a Draft, approved or running — and the publication that made it while
+     * it runs, found by the media they share.
+     *
+     * @param  list<StudioPlanStatus>|null  $statuses  of the boosts; a publication counts while approved or running
+     * @return list<int>
+     */
+    public static function openPlansOf(int $postId, ?int $mediaId, ?array $statuses = null, ?int $exceptPlanId = null): array
+    {
+        $statuses ??= [StudioPlanStatus::Draft, StudioPlanStatus::Approved, StudioPlanStatus::Running];
+
+        return StudioPlan::query()
+            ->where(fn ($plans) => $plans
+                ->where(fn ($boosts) => $boosts->where('kind', StudioPlanKind::Boost)->where('target_post_id', $postId)
+                    ->whereIn('status', array_map(fn (StudioPlanStatus $status): string => $status->value, $statuses)))
+                ->when($mediaId !== null, fn ($query) => $query->orWhere(fn ($publications) => $publications
+                    ->where('kind', StudioPlanKind::Publication)->where('image_asset_id', $mediaId)
+                    ->whereIn('status', [StudioPlanStatus::Approved->value, StudioPlanStatus::Running->value]))))
+            ->when($exceptPlanId !== null, fn ($query) => $query->whereKeyNot($exceptPlanId))
+            ->orderBy('id')
+            ->pluck('id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->all();
+    }
+
+    /**
      * Each comment's name, by its id — what a generation keeps.
      *
      * @return array<int, string>
@@ -132,7 +231,7 @@ final readonly class StudioBoostThread
     /**
      * The comment a name stands for.
      *
-     * @return array{id: int, alias: string, by: string, parent_id: int|null, root_id: int, user_id: int, body: string, created_at: CarbonImmutable, language: string|null, repliable: bool}|null
+     * @return array{id: int, alias: string, by: string, parent_id: int|null, root_id: int, user_id: int, body: string, text: string, created_at: CarbonImmutable, language: string|null, repliable: bool}|null
      */
     public function named(string $alias): ?array
     {
@@ -148,7 +247,7 @@ final readonly class StudioBoostThread
     /**
      * The comment with this id, when the post shows it.
      *
-     * @return array{id: int, alias: string, by: string, parent_id: int|null, root_id: int, user_id: int, body: string, created_at: CarbonImmutable, language: string|null, repliable: bool}|null
+     * @return array{id: int, alias: string, by: string, parent_id: int|null, root_id: int, user_id: int, body: string, text: string, created_at: CarbonImmutable, language: string|null, repliable: bool}|null
      */
     public function comment(int $id): ?array
     {
@@ -164,7 +263,7 @@ final readonly class StudioBoostThread
     /**
      * The comments a new reply may answer: those on the post.
      *
-     * @return list<array{id: int, alias: string, by: string, parent_id: int|null, root_id: int, user_id: int, body: string, created_at: CarbonImmutable, language: string|null, repliable: bool}>
+     * @return list<array{id: int, alias: string, by: string, parent_id: int|null, root_id: int, user_id: int, body: string, text: string, created_at: CarbonImmutable, language: string|null, repliable: bool}>
      */
     public function repliable(): array
     {
@@ -203,7 +302,8 @@ final readonly class StudioBoostThread
             ...($comment['parent_id'] !== null && isset($aliases[$comment['parent_id']]) ? ['reply_to' => $aliases[$comment['parent_id']]] : []),
             'by' => $comment['by'],
             'seconds_after_post' => max(0, (int) $this->postedAt->diffInSeconds($comment['created_at'], false)),
-            'text' => $comment['body'],
+            // Never a name: the writers' own, said in a comment, replaced by their aliases.
+            'text' => $comment['text'],
         ], $this->comments);
     }
 }

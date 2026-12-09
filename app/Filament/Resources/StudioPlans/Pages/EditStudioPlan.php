@@ -500,7 +500,7 @@ final class EditStudioPlan extends Page
 
         // Nothing is left to save, so leaving is not leaving changes behind.
         $this->fillDraft(StudioPlanData::of($plan));
-        $this->saved = self::savedValuesOf(StudioPlanData::of($plan));
+        $this->saved = $this->savedValuesOf(StudioPlanData::of($plan));
 
         session()->flash('rg-admin-toast', ['message' => StudioPlanFormat::title($plan).' deleted', 'tone' => 'success']);
 
@@ -559,7 +559,7 @@ final class EditStudioPlan extends Page
             'thumbnail' => app(PostImagePresenter::class)->forModeration()->thumbnailUrl($post),
             'author' => $post->user !== null ? StudioPlanFormat::author($post->user) : null,
             'member' => $plan->targetsMemberPost(),
-            'published' => $published !== null ? CarbonImmutable::instance($published)->setTimezone(AdminTimeZone::current())->format('d M Y, H:i') : null,
+            'published' => $published !== null ? CarbonImmutable::instance($published)->setTimezone($this->zone())->format('d M Y, H:i') : null,
             'comments' => count(StudioBoostThread::of($post)->comments),
             'analysis' => match (true) {
                 $media === null => 'none',
@@ -639,6 +639,8 @@ final class EditStudioPlan extends Page
     /** Draws the plan as it is: what is saved, its version, and the draft with them. */
     private function draw(StudioPlan $plan): void
     {
+        // Drawn afresh: in the zone the administrator's session has now.
+        $this->timeZone = AdminTimeZone::current();
         $this->settle($plan);
         $this->fillDraft(StudioPlanData::of($plan));
         $this->stale = false;
@@ -658,6 +660,6 @@ final class EditStudioPlan extends Page
 
         $this->lockVersion = $plan->lock_version;
         $this->fingerprint = self::fingerprintOf($data);
-        $this->saved = self::savedValuesOf($data);
+        $this->saved = $this->savedValuesOf($data);
     }
 }

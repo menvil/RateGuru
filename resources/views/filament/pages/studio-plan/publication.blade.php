@@ -86,6 +86,9 @@
                             @endforeach
                         </ul>
                     @endif
+                    @foreach ($publication['warnings'] as $warning)
+                        <x-admin.ui.inline-notice tone="info" wire:key="warning-{{ $warning['code'] }}">{{ $warning['message'] }}</x-admin.ui.inline-notice>
+                    @endforeach
                     @unless ($publication['executorOn'])
                         <p class="rg-admin-studio__muted">The executor is switched off: an approved plan waits until it is switched on in the Action queue.</p>
                     @endunless

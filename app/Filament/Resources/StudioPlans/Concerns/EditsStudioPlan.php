@@ -19,6 +19,7 @@ use App\Enums\MediaStatus;
 use App\Enums\MediaType;
 use App\Enums\PostImageContext;
 use App\Enums\StudioPlanApprovalProblem;
+use App\Enums\StudioPlanApprovalWarning;
 use App\Enums\StudioPlanPublicationMode;
 use App\Enums\StudioPlanStatus;
 use App\Enums\StudioPostTextGenerationStatus;
@@ -238,6 +239,18 @@ trait EditsStudioPlan
     #[Locked]
     public int $lockVersion = 0;
 
+    /** The time zone the form's date was drawn in (zone()); none until it is drawn. */
+    #[Locked]
+    public string $timeZone = '';
+
+    /**
+     * The moment the date as drawn stands for, in UTC: kept while the field
+     * still shows it, so an hour the clocks repeat — which reads two ways —
+     * never moves on a save.
+     */
+    #[Locked]
+    public ?string $drawnPublishAt = null;
+
     /** The source and address an image was last imported from, so the same one is never fetched twice running. */
     #[Locked]
     public string $importedFrom = '';
@@ -410,21 +423,26 @@ trait EditsStudioPlan
             return;
         }
 
-        // Read in the zone it was typed in, before another is taken.
-        $typed = $this->publicationMode === StudioPlanPublicationMode::AtDate->value ? self::parsedDate($this->publishAt) : null;
+        // Read in the zone it was drawn or typed in, before another is taken.
+        $typed = $this->publicationMode === StudioPlanPublicationMode::AtDate->value ? $this->draftDate() : null;
+        $before = $this->zone();
+        AdminTimeZone::remember($zone);
 
-        if (! AdminTimeZone::remember($zone)) {
+        // Only the zone this browser says, once it is one, and another than the form's.
+        if (AdminTimeZone::current() !== $zone || $zone === $before) {
             return;
         }
 
+        $this->timeZone = AdminTimeZone::current();
+
         if ($typed !== null) {
-            $this->publishAt = self::dateInput($typed);
+            $this->publishAt = $this->dateInput($typed);
         }
 
         $plan = $this->planId !== 0 ? StudioPlan::query()->find($this->planId) : null;
 
         if ($plan !== null) {
-            $this->saved = self::savedValuesOf(StudioPlanData::of($plan));
+            $this->saved = $this->savedValuesOf(StudioPlanData::of($plan));
         }
 
         $this->dispatch(AdminTimeZone::EVENT);
@@ -912,7 +930,8 @@ trait EditsStudioPlan
                 ->map(fn (mixed $id): string => (string) $id))
             ->all();
         $this->publicationMode = $data->publicationMode->value;
-        $this->publishAt = self::dateInput($data->publicationMode === StudioPlanPublicationMode::AtDate ? $data->publishAt : null);
+        $this->publishAt = $this->dateInput($data->publicationMode === StudioPlanPublicationMode::AtDate ? $data->publishAt : null);
+        $this->drawnPublishAt = $data->publicationMode === StudioPlanPublicationMode::AtDate ? $data->publishAt?->utc()->toIso8601String() : null;
         $this->authorSearch = '';
         $this->tagSearch = '';
     }
@@ -923,7 +942,7 @@ trait EditsStudioPlan
      *
      * @return array<string, string>
      */
-    protected static function savedValuesOf(StudioPlanData $data): array
+    protected function savedValuesOf(StudioPlanData $data): array
     {
         $ids = function (array $ids): string {
             $ids = array_map(intval(...), $ids);
@@ -942,7 +961,7 @@ trait EditsStudioPlan
             'tagIds' => $ids($data->tagIds),
             'authorAnswers' => $ids($data->authorAnswerOptionIds),
             'publicationMode' => $data->publicationMode->value,
-            'publishAt' => self::dateInput($data->publicationMode === StudioPlanPublicationMode::AtDate ? $data->publishAt : null),
+            'publishAt' => $this->dateInput($data->publicationMode === StudioPlanPublicationMode::AtDate ? $data->publishAt : null),
         ];
     }
 
@@ -1018,9 +1037,24 @@ trait EditsStudioPlan
                 array_filter($this->authorAnswers, fn (mixed $option): bool => $option !== '' && $option !== null),
             )),
             publicationMode: $mode,
-            publishAt: $mode === StudioPlanPublicationMode::AtDate ? self::parsedDate($this->publishAt) : null,
+            publishAt: $mode === StudioPlanPublicationMode::AtDate ? $this->draftDate() : null,
             language: $this->postLanguage,
         );
+    }
+
+    /**
+     * The date as the draft holds it: the moment it was drawn with while the
+     * field still shows that moment as drawn — never read again from a wall
+     * clock an hour the clocks repeat reads two ways — and what is typed
+     * otherwise.
+     */
+    private function draftDate(): ?CarbonImmutable
+    {
+        if ($this->drawnPublishAt !== null && $this->publishAt === $this->dateInput(CarbonImmutable::parse($this->drawnPublishAt))) {
+            return CarbonImmutable::parse($this->drawnPublishAt);
+        }
+
+        return $this->parsedDate($this->publishAt);
     }
 
     /**
@@ -1465,8 +1499,8 @@ trait EditsStudioPlan
                 'description' => PostContentRules::DESCRIPTION_LIMIT,
                 'sourceUrl' => PostContentRules::SOURCE_URL_LIMIT,
                 'tags' => PostContentRules::MOST_TAGS,
-                'earliest' => self::dateInput(CarbonImmutable::parse(StudioPlanValidationRules::EARLIEST_PUBLISH_AT)),
-                'latest' => self::dateInput(CarbonImmutable::parse(StudioPlanValidationRules::LATEST_PUBLISH_AT)->startOfMinute()),
+                'earliest' => $this->dateInput(CarbonImmutable::parse(StudioPlanValidationRules::EARLIEST_PUBLISH_AT)),
+                'latest' => $this->dateInput(CarbonImmutable::parse(StudioPlanValidationRules::LATEST_PUBLISH_AT)->startOfMinute()),
             ],
             'modes' => $this->boost ? [
                 StudioPlanPublicationMode::Now->value => ['label' => 'Start when approved', 'help' => 'The comments start once the plan is approved and runs. Saving the draft publishes nothing.'],
@@ -1475,7 +1509,7 @@ trait EditsStudioPlan
                 StudioPlanPublicationMode::Now->value => ['label' => 'Publish now', 'help' => 'Published when the plan is approved and runs. Saving the draft publishes nothing.'],
                 StudioPlanPublicationMode::AtDate->value => ['label' => 'On a chosen date', 'help' => 'A future or past date the post will carry as its own.'],
             ],
-            'timezone' => AdminTimeZone::current(),
+            'timezone' => $this->zone(),
             'publication' => $this->publicationViewData($plan),
             'card' => [
                 'image' => $photo['url'] ?? null,
@@ -1483,7 +1517,7 @@ trait EditsStudioPlan
                 'description' => trim($this->postDescription),
                 'author' => StudioPlanFormat::author($author),
                 'category' => $category?->translatedName(),
-                'when' => StudioPlanFormat::publication($mode, $mode === StudioPlanPublicationMode::AtDate ? self::parsedDate($this->publishAt) : null),
+                'when' => StudioPlanFormat::publication($mode, $mode === StudioPlanPublicationMode::AtDate ? $this->parsedDate($this->publishAt) : null),
             ],
         ];
     }
@@ -1501,24 +1535,34 @@ trait EditsStudioPlan
         $this->dispatch('rg-admin-toast', message: $message, tone: $tone);
     }
 
-    /** The date field's value for a date, in the administrator's time zone; seconds only when it has them. */
-    protected static function dateInput(?CarbonImmutable $at): string
+    /**
+     * The time zone the draft's date is shown and read in: the one the form
+     * was drawn with — another tab taking another zone never moves a date
+     * here — until this page takes one (useZone()).
+     */
+    protected function zone(): string
+    {
+        return $this->timeZone !== '' ? $this->timeZone : AdminTimeZone::current();
+    }
+
+    /** The date field's value for a date, in the form's time zone; seconds only when it has them. */
+    protected function dateInput(?CarbonImmutable $at): string
     {
         if ($at === null) {
             return '';
         }
 
-        $at = $at->setTimezone(AdminTimeZone::current());
+        $at = $at->setTimezone($this->zone());
 
         return $at->format($at->second === 0 ? 'Y-m-d\TH:i' : 'Y-m-d\TH:i:s');
     }
 
     /**
-     * The date field's value as a date in the administrator's time zone;
-     * none for an empty or malformed one. A moment a change of the clocks
-     * skips is taken as the one after it.
+     * The date field's value as a date in the form's time zone; none for an
+     * empty or malformed one. A moment a change of the clocks skips is taken
+     * as the one after it.
      */
-    protected static function parsedDate(string $value): ?CarbonImmutable
+    protected function parsedDate(string $value): ?CarbonImmutable
     {
         foreach (['Y-m-d\TH:i:s', 'Y-m-d\TH:i'] as $format) {
             try {
@@ -1529,7 +1573,7 @@ trait EditsStudioPlan
             }
 
             if ($wall !== null && $wall->format($format) === $value) {
-                return CarbonImmutable::createFromFormat('!'.$format, $value, AdminTimeZone::current()) ?: null;
+                return CarbonImmutable::createFromFormat('!'.$format, $value, $this->zone()) ?: null;
             }
         }
 
@@ -1573,15 +1617,16 @@ trait EditsStudioPlan
      * the step that holds it — and whether the executor runs. Worked out only
      * while the step is on screen.
      *
-     * @return array{summary: ?array<string, mixed>, problems: list<array{code: string, message: string, part: string, where: string}>, approvable: bool, executorOn: bool}
+     * @return array{summary: ?array<string, mixed>, problems: list<array{code: string, message: string, part: string, where: string}>, warnings: list<array{code: string, message: string}>, approvable: bool, executorOn: bool}
      */
     protected function publicationViewData(?StudioPlan $plan): array
     {
         if ($this->step !== 'publication' || $plan === null) {
-            return ['summary' => null, 'problems' => [], 'approvable' => false, 'executorOn' => false];
+            return ['summary' => null, 'problems' => [], 'warnings' => [], 'approvable' => false, 'executorOn' => false];
         }
 
-        $problems = $plan->isDraft() ? app(StudioPlanApprovalPreflight::class)->problems($plan) : [];
+        $preflight = app(StudioPlanApprovalPreflight::class);
+        $problems = $plan->isDraft() ? $preflight->problems($plan) : [];
 
         return [
             'summary' => app(StudioActionPlan::class)->summary($plan),
@@ -1592,10 +1637,13 @@ trait EditsStudioPlan
                     'photo' => ['part' => 'image', 'where' => 'Post · Media'],
                     'publishAt', 'target' => ['part' => 'publication', 'where' => 'Publication'],
                     'discussion' => ['part' => 'discussion', 'where' => 'Discussion'],
-                    'votes' => ['part' => 'votes', 'where' => 'Post · Votes'],
+                    // A boost's votes are its comments', on its Discussion step: it has no Post step.
+                    'votes' => $plan->isBoost() ? ['part' => 'discussion', 'where' => 'Discussion'] : ['part' => 'votes', 'where' => 'Post · Votes'],
                     default => ['part' => 'texts', 'where' => 'Post'],
                 },
             ], $problems),
+            // Never in the way of the approval: what to know before giving it.
+            'warnings' => $plan->isDraft() ? array_map(fn (StudioPlanApprovalWarning $warning): array => ['code' => $warning->value, 'message' => $warning->message()], $preflight->warnings($plan)) : [],
             'approvable' => $plan->isDraft() && $problems === [],
             'executorOn' => app(StudioExecutionSwitch::class)->isOn(),
         ];

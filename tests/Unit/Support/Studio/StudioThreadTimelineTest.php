@@ -115,18 +115,53 @@ it('shortens the gaps of a long thread to its spread', function () {
         ->and(array_values($spread))->toBe(array_values(array_unique($spread)));
 });
 
-it('never places a comment past the latest moment the plan leaves', function () {
+it('leaves out a comment that would come past the latest moment the plan leaves — never moving a reply before what it answers — and every reply under it', function () {
     $start = CarbonImmutable::parse('2038-01-19 00:00:00', 'UTC');
     $offsets = StudioThreadTimeline::place(
         $start,
         [timelineAnchor('posted_1', 'comment:1', '2038-01-19 02:00:00')],
-        [['key' => 'c1', 'parent' => null, 'persona' => 1], ['key' => 'c2', 'parent' => 'posted_1', 'persona' => 2]],
+        [
+            ['key' => 'c1', 'parent' => null, 'persona' => 1],
+            // Its comment was posted two hours after the start: no answer fits the hour left.
+            ['key' => 'c2', 'parent' => 'posted_1', 'persona' => 2],
+        ],
         StudioRandom::seeded(1),
         21600,
         3600,
     );
 
-    expect(max($offsets))->toBeLessThanOrEqual(3600);
+    expect(array_keys($offsets))->toBe(['c1'])
+        ->and($offsets['c1'])->toBeLessThanOrEqual(3600);
+
+    $late = StudioThreadTimeline::place(
+        $start,
+        [],
+        [['key' => 'c1', 'parent' => null, 'persona' => 1], ['key' => 'c2', 'parent' => 'c1', 'persona' => 2]],
+        StudioRandom::seeded(1),
+        0,
+        10,
+    );
+
+    expect($late)->toBe([]);
+});
+
+it('keeps a persona two minutes from its own last comment, the new ones on the post among them', function () {
+    $start = CarbonImmutable::parse('2026-12-01 00:00:00', 'UTC');
+    $offsets = StudioThreadTimeline::place(
+        $start,
+        [],
+        [
+            ['key' => 'c1', 'parent' => null, 'persona' => 7],
+            ['key' => 'c2', 'parent' => null, 'persona' => 7],
+            ['key' => 'c3', 'parent' => 'c2', 'persona' => 7],
+        ],
+        StudioRandom::seeded(2),
+        21600,
+        2_592_000,
+    );
+
+    expect($offsets['c2'] - $offsets['c1'])->toBeGreaterThanOrEqual(StudioThreadTimeline::PERSONA_GAP)
+        ->and($offsets['c3'] - $offsets['c2'])->toBeGreaterThanOrEqual(StudioThreadTimeline::PERSONA_GAP);
 });
 
 it('gives the same times for the same draws', function () {

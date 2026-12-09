@@ -2,6 +2,8 @@
 
 use App\Actions\Comments\HideCommentAction;
 use App\Actions\Moderation\HidePostAction;
+use App\Enums\StudioActionStatus;
+use App\Enums\StudioActionType;
 use App\Enums\StudioDiscussionGenerationError;
 use App\Enums\StudioDiscussionGenerationMode;
 use App\Enums\StudioDiscussionGenerationStatus;
@@ -11,6 +13,7 @@ use App\Enums\StudioSampleKind;
 use App\Exceptions\Studio\CannotRequestStudioDiscussionGenerationException;
 use App\Models\Comment;
 use App\Models\Post;
+use App\Models\StudioAction;
 use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanDiscussionGeneration;
@@ -242,3 +245,69 @@ it('decides a member\'s post\'s slots on the administrator\'s answer, never the 
     'not checked, the project confirmed' => [true, false, false],
     'not asked, the project confirmed' => [true, null, false],
 ]);
+
+it('gives no new comment to a Persona another approved plan of the post still has one of waiting', function () {
+    $other = studioBoostOf($this->post, ['status' => StudioPlanStatus::Approved]);
+    StudioAction::factory()->create([
+        'studio_plan_id' => $other->id,
+        'type' => StudioActionType::CreateComment,
+        'actor_user_id' => $this->boris->id,
+        'status' => StudioActionStatus::Pending,
+        'payload' => ['discussion_node_id' => 1, 'body' => 'Later.'],
+    ]);
+
+    $generation = requestStudioDiscussion($this->admin, $this->boost, ['commentCount' => 3]);
+
+    expect($generation->persona_user_ids)->not->toContain($this->boris->id)
+        ->not->toContain($this->anna->id);
+});
+
+it('keeps the comments a generation named, however many came after them', function () {
+    config(['content_studio.boost.context_comments' => 2]);
+    Http::fake(['api.openai.com/*' => studioThreadResponder()]);
+    $generation = requestStudioDiscussion($this->admin, $this->boost, ['commentCount' => 1]);
+
+    foreach (range(1, 3) as $minute) {
+        postedComment($this->post, "2026-12-01 01:0{$minute}:00", body: "Late one {$minute}.");
+    }
+
+    runStudioDiscussionJob($generation);
+
+    expect(array_column(studioRequestData(boostThreadRequest())['existing_comments'], 'text'))->toBe(['Thanks, it really was.', 'Where was this taken?']);
+});
+
+it('replaces the names of the people of the thread in what their comments say with their aliases', function () {
+    $this->member->forceFill(['display_name' => 'Lake Lover'])->save();
+    postedComment($this->post, '2026-12-01 00:50:00', body: '@early_member agreed! Ask LAKESIDE_MEMBER, or lake lover herself. Early_members unaffected.');
+    Http::fake(['api.openai.com/*' => studioThreadResponder()]);
+
+    runStudioDiscussionJob(requestStudioDiscussion($this->admin, $this->boost, ['commentCount' => 1]));
+    $texts = array_column(studioRequestData(boostThreadRequest())['existing_comments'], 'text');
+
+    expect(end($texts))->toBe('person_1 agreed! Ask poster, or poster herself. Early_members unaffected.')
+        ->and(json_encode(boostThreadRequest()->data()))->not->toContain('early_member')->not->toContain('lakeside_member');
+});
+
+it('counts the comments of the plan a request carries from the post, as it counts those already there', function () {
+    $answering = StudioDiscussionNode::factory()->answering($this->first)->create(['studio_plan_id' => $this->boost->id, 'persona_user_id' => $this->boris->id, 'offset_seconds' => 900, 'body' => 'Calm indeed.']);
+    StudioDiscussionNode::factory()->create(['studio_plan_id' => $this->boost->id, 'persona_user_id' => $this->carl->id, 'offset_seconds' => 1200, 'body' => 'Blue water.']);
+    Http::fake(['api.openai.com/*' => studioThreadResponder(['Truly serene.'])]);
+
+    runStudioDiscussionJob(requestStudioDiscussion($this->admin, $this->boost, ['mode' => StudioDiscussionGenerationMode::RegenerateReply, 'targetNodeId' => $answering->id]));
+    $own = collect(studioRequestData(boostThreadRequest())['existing_comments'])->firstWhere('text', 'Blue water.');
+
+    // The start is ten minutes after the post: twenty minutes after the start is thirty after the post.
+    expect($own['seconds_after_post'])->toBe(1800);
+});
+
+it('writes a comment of a member\'s post again on the word its tree was written with, saying so', function () {
+    Http::fake(['api.openai.com/*' => studioThreadResponder()]);
+    $tree = requestStudioDiscussion($this->admin, $this->boost, ['commentCount' => 1, 'adultsConfirmed' => true]);
+    runStudioDiscussionJob($tree);
+    applyStudioDiscussion($this->admin, $this->boost, $tree->fresh());
+    $node = StudioDiscussionNode::query()->where('studio_plan_id', $this->boost->id)->firstOrFail();
+
+    $again = requestStudioDiscussion($this->admin, $this->boost, ['mode' => StudioDiscussionGenerationMode::RegenerateReply, 'targetNodeId' => $node->id, 'adultsConfirmed' => false]);
+
+    expect($again->parameters)->toMatchArray(['adults_confirmed' => true, 'adults_basis' => 'kept_from_tree']);
+});
