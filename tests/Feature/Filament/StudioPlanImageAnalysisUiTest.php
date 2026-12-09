@@ -131,7 +131,8 @@ it('queues the analysis on Re-run analysis for a photo with none, then polls whi
         ->assertNotDispatched('rg-admin-toast')
         ->assertSee('Waiting for analysis…')
         ->assertSee('Analysing')
-        ->assertSeeHtml('wire:poll.'.StudioPlanImageAnalysisCard::POLL_SECONDS.'s.visible')
+        ->assertSeeHtml('wire:poll.'.StudioPlanImageAnalysisCard::POLL_SECONDS.'s')
+        ->assertDontSeeHtml('.visible')
         ->assertDontSee('Re-run analysis');
 
     Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 1);
@@ -189,12 +190,12 @@ it('folds to one line saying how far it has got, the rest opened on request', fu
     $arrange($plan);
 
     analysisCard($plan)
-        // Folded to begin with: a button says whether it is open, and opens the rest, hidden until then.
-        ->assertSeeHtml('x-data="{ arriving: \'\', expanded: false }"')
-        ->assertSeeHtml('aria-controls="rg-admin-studio-analysis-details"')
-        ->assertSeeHtml('aria-expanded="false"')
-        ->assertSeeHtml('id="rg-admin-studio-analysis-details" x-show="expanded" x-cloak')
-        ->assertSeeHtmlInOrder(['What the model sees', 'data-testid="studio-analysis-state"', e($said), 'id="rg-admin-studio-analysis-details"']);
+        // Folded to begin with: a native fold, not open, whose own open state no redraw touches.
+        ->assertSeeHtml('<details class="rg-admin-studio__analysis-fold" wire:ignore.self data-testid="studio-analysis-fold">')
+        // The line is the fold's summary; the rest is inside the fold, after it.
+        ->assertSeeHtmlInOrder(['<summary class="rg-admin-studio__analysis-line">', 'What the model sees', 'data-testid="studio-analysis-state"', e($said), '</summary>', 'id="rg-admin-studio-analysis-details"', '</details>'])
+        // Said again as a status, for each change to be read out as it comes.
+        ->assertSeeHtmlInOrder(['</details>', '<p class="rg-admin-sr-only" role="status">', e($said)]);
 })->with([
     'never analysed' => [fn () => null, 'This photo has not been analysed yet.'],
     'waiting' => [fn (StudioPlan $plan) => StudioPlanImageAnalysis::factory()->forPlan($plan)->create(), 'Waiting for analysis…'],
@@ -203,7 +204,7 @@ it('folds to one line saying how far it has got, the rest opened on request', fu
     'done, nothing noted' => [fn (StudioPlan $plan) => StudioPlanImageAnalysis::factory()->forPlan($plan)->completed(StudioPlanImageAnalysisFactory::description(['subjects' => [], 'actions' => [], 'notable_details' => []]))->create(), 'Nothing noted'],
 ]);
 
-it('says on its folded line what needs the admin, with the action it needs, before anything that is opened', function (Closure $arrange, string $said, string $action) {
+it('says on its folded line what needs the admin, with the action it needs under the fold, open or not', function (Closure $arrange, string $said, string $action) {
     Carbon::setTestNow('2026-10-19 12:00:00');
     $plan = StudioPlan::factory()->withImage()->create();
     // The photo the editor shows: the plan's, unless it was changed elsewhere since.
@@ -212,7 +213,7 @@ it('says on its folded line what needs the admin, with the action it needs, befo
 
     analysisCard($plan, $shown)
         ->assertSeeHtml('rg-admin-studio__analysis-state--warning')
-        ->assertSeeHtmlInOrder(['data-testid="studio-analysis-state"', e($said), $action, 'id="rg-admin-studio-analysis-details"']);
+        ->assertSeeHtmlInOrder(['<summary', 'data-testid="studio-analysis-state"', e($said), '</summary>', '</details>', 'class="rg-admin-studio__analysis-attention"', $action]);
 })->with([
     'a failed attempt' => [function (StudioPlan $plan): ?int {
         StudioPlanImageAnalysis::factory()->forPlan($plan)->failed(StudioImageAnalysisError::RateLimited)->create();
@@ -349,6 +350,23 @@ it('shows a closed plan\'s analysis without anything to send', function () {
         ->assertSee('Scene summary')
         ->assertDontSee('Re-run analysis')
         ->assertDontSee('Try again');
+});
+
+it('keeps a closed plan\'s analysis within reach, its fold no form control the read-only step disables', function () {
+    $plan = StudioPlan::factory()->withImage()->status(StudioPlanStatus::Approved)->create();
+    MediaAsset::query()->whereKey($plan->image_asset_id)->update(['original_filename' => 'harbour.jpg', 'width' => 1600, 'height' => 900]);
+    StudioPlanImageAnalysis::factory()->forPlan($plan)->completed()->create();
+
+    $html = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->assertSet('closed', true)->html();
+
+    // The step's fieldset is disabled, and opens with a summary — never a button, which it would disable too.
+    expect($html)->toMatch('/<fieldset class="rg-admin-studio__step-body" disabled/')
+        ->and(preg_match('/<details class="rg-admin-studio__analysis-fold"[^>]*>\s*<summary class="rg-admin-studio__analysis-line">(.*?)<\/summary>/s', $html, $line))->toBe(1)
+        ->and($line[1])->not->toContain('<button')
+        ->and($line[1])->toContain('3 subjects · 1 action · 2 details');
+
+    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
+        ->assertSeeHtmlInOrder(['data-testid="studio-analysis-fold"', 'Scene summary', 'A brown dog runs across a sandy beach towards the sea.', 'File', 'harbour.jpg', 'Dimensions', '1600 × 900', '</details>']);
 });
 
 it('draws the description as text, never as markup', function () {

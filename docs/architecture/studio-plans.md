@@ -2644,13 +2644,14 @@ which the With image and Without image filters read — loaded once for the page
   arrives finds nothing to claim. Not configured, or refused, it is not asked for, and the photo stays stored.
 - Photo analysis — What the model sees — is a component of its own at the foot of the media card
   (`StudioPlanImageAnalysisCard`), folded to one line that says how far it has got and what needs the admin — a
-  failure with Try again, a photo changed elsewhere with Reload — and opened in the browser for the rest; about the saved
+  failure with Try again, a photo changed elsewhere with Reload — and opened in the browser for the rest, a native
+  fold (`details`) that a plan past its draft, whose step disables its controls, opens too; about the saved
   photo the editor shows: Re-run analysis and Try again run `RequestStudioImageAnalysisAction` — the post's
   request, which writes the title and description options with the analysis — apart from Save draft and
   touching nothing of the draft. It alone is read again every few seconds while an attempt is queued or
-  running, and stops when it ends. While a new photo is on its way it says so — Uploading photo…, Processing
-  photo… or Importing photo… — and shows nothing of the one before; a photo changed elsewhere is said to be, with
-  Reload.
+  running — whether its line is on screen or not — and stops when it ends. While a new photo is on its way it
+  says so — Uploading photo…, Processing photo… or Importing photo… — and shows nothing of the one before; a photo
+  changed elsewhere is said to be, with Reload.
 - **Generate post** and the title and description options are a component of its own
   (`StudioPlanTextSuggestionsCard`), about the saved media the editor shows, in the Post text card under the media:
   drawn in the places the page keeps for them (`@teleport`, into `wire:ignore` places) — Generate post in the card's

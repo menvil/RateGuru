@@ -36,8 +36,10 @@ use Livewire\Component;
  *
  * A component of its own, so that while an attempt is queued or running it
  * alone is read again every few seconds — never the editor, whose draft is
- * left as typed — and stops once the attempt has finished. Livewire slows it
- * in a background tab and stops it with the step.
+ * left as typed — and stops once the attempt has finished. It goes on while
+ * its line is off screen, under the photo, as Generate post's card does, so
+ * the line never lags behind the options written with the analysis; Livewire
+ * slows it in a background tab.
  *
  * It is about the photo the editor showed (`imageAssetId`), and is drawn
  * afresh when that changes. An analysis of another photo is no analysis of

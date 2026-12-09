@@ -78,12 +78,26 @@ it('puts the language and the author first, then the media with its analysis fol
         ]);
 });
 
-it('keeps the places Generate post and the options are drawn in as they are when the page draws itself again', function () {
-    $html = Livewire::test(EditStudioPlan::class, ['record' => laidOutStudioPlan()->id])->html();
+it('keeps the places Generate post and the options are drawn in through the page\'s own redraws, never drawing into them itself', function () {
+    $plan = laidOutStudioPlan();
+    // Each place empty as the page draws it, and left alone by the browser's morph of the page (wire:ignore).
+    $places = function (string $html): void {
+        foreach (['post-generate', 'post-progress', 'title-options', 'description-options'] as $place) {
+            expect($html)->toMatch('/<div id="rg-admin-studio-'.$place.'"[^>]*\bwire:ignore><\/div>/');
+        }
+    };
 
-    foreach (['post-generate', 'post-progress', 'title-options', 'description-options'] as $place) {
-        expect($html)->toMatch('/<div id="rg-admin-studio-'.$place.'"[^>]*\bwire:ignore><\/div>/');
-    }
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id]);
+    $places($page->html());
+
+    // A field set, then Save draft: the page draws itself again each time, the places as they were.
+    $page->set('postTitle', 'A harbour at dawn');
+    $places($page->html());
+
+    $page->call('save')->assertHasNoErrors();
+    $places($page->html());
+
+    expect($plan->fresh()->title)->toBe('A harbour at dawn');
 });
 
 it('draws Generate post in the Post text header and each list of options over its own final field', function () {
@@ -117,21 +131,21 @@ it('draws Generate post in the Post text header and each list of options over it
 
 it('folds what the model sees to one line saying how far it has got, opened on request', function () {
     Livewire::test(EditStudioPlan::class, ['record' => laidOutStudioPlan()->id])
-        ->assertSeeHtml('x-data="{ arriving: \'\', expanded: false }"')
         ->assertSeeHtmlInOrder([
-            // The line: the button that opens the rest, folded to begin with, its badge and what the analysis found.
-            'aria-controls="rg-admin-studio-analysis-details"',
-            'aria-expanded="false"',
-            'x-bind:aria-expanded="expanded ? \'true\' : \'false\'"',
+            // A native fold, not open to begin with: its line the summary — the title, the badge and what the analysis found.
+            '<details class="rg-admin-studio__analysis-fold" wire:ignore.self data-testid="studio-analysis-fold">',
+            '<summary class="rg-admin-studio__analysis-line">',
             'What the model sees',
             'Done',
             'data-testid="studio-analysis-state"',
             '3 subjects · 1 action · 2 details',
-            // The rest, hidden until it is opened.
-            'id="rg-admin-studio-analysis-details" x-show="expanded" x-cloak',
+            '</summary>',
+            // The rest, shown once it is opened.
+            'id="rg-admin-studio-analysis-details"',
             'Technical context for the text generators. Not shown to visitors.',
             'Scene summary',
             'Re-run analysis',
+            '</details>',
         ]);
 });
 

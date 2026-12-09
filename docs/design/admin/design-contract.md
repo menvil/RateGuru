@@ -1140,17 +1140,19 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     once it is processed, the analysis card saying “The video is being processed. It is analysed as soon as it is
     ready.” and then “The video is ready. Its analysis starts in a moment.” meanwhile; it is replaced and removed as
     a photo is. At the card's foot, What the model sees — the analysis of the saved photo, its own component,
-    technical context for the text generators rather than for the admin — folded to one line: a button that opens
-    the rest and says whether it is open (`aria-expanded`, folded again for every new photo), a badge (Not started,
-    Analysing, Done, Failed, Not configured) and what the analysis has got to: “The analysis starts as soon as a
-    photo is added.”; “Uploading photo…”, “Processing photo…” or “Importing photo…” while a new one is on its way,
-    nothing of the old one shown; “Waiting for analysis…” and “Analysing photo…” (read again every few seconds while
-    the line is on screen, and only then); once done, a count of what it found — “3 subjects · 1 action · 2 details”,
+    technical context for the text generators rather than for the admin — folded to one line, the summary of a
+    native fold (`details`): opened by keyboard or pointer, on a plan past its draft too, whose step disables its
+    controls; open or folded as it was left through every redraw, and folded again for every new photo. The line
+    holds the title, a badge (Not started, Analysing, Done, Failed, Not configured) and what the analysis has got
+    to, each change read out as a status: “The analysis starts as soon as a photo is added.”; “Uploading photo…”,
+    “Processing photo…” or “Importing photo…” while a new one is on its way, nothing of the old one shown; “Waiting
+    for analysis…” and “Analysing photo…” (read again every few seconds while an attempt is on its way, the line on
+    screen or not, and only then); once done, a count of what it found — “3 subjects · 1 action · 2 details”,
     with “· motion” for a video or GIF seen as frames, or “Nothing noted”; “This photo has not been analysed yet.”;
     “Photo analysis is not configured.”. What needs the admin is said on that line, open or not, in warning
-    colour with its action: a failure in its own words, or “The analysis did not finish. Try again.”, with Try
-    again and “The photo is sent to OpenAI again — a new, paid request.” under it; a photo changed elsewhere with
-    Reload; a video that couldn't be processed. Opened, the rest: “Technical context for the text generators. Not
+    colour, its action right under the fold: a failure in its own words, or “The analysis did not finish. Try
+    again.”, with Try again and “The photo is sent to OpenAI again — a new, paid request.”; a photo changed elsewhere
+    with Reload; a video that couldn't be processed. Opened, the rest: “Technical context for the text generators. Not
     shown to visitors.”, the description under Scene summary, Subjects, Actions, Setting, Composition, Notable
     details, Visible text and Uncertainties, with the date and the model in a hint and Re-run analysis, “a new, paid
     request” — also for a photo stored before analysis was on —; a re-run shown as the first run was — the result

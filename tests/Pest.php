@@ -9325,6 +9325,12 @@ function studioAnalysisLine(): string
     return "document.querySelector('[data-testid=\"studio-analysis-state\"]')?.innerText.trim() ?? ''";
 }
 
+/** Chooses the option at this place in this list of the Content Studio editor's Post text card ('titles' or 'descriptions'). */
+function useSuggestion(mixed $page, string $kind, int $index): void
+{
+    $page->script("document.querySelectorAll('[data-suggestion-list=\"{$kind}\"] .rg-admin-studio__suggestion')[{$index}].click()");
+}
+
 /**
  * The languages the product offers, read from config/locales.php — the one
  * place a language is declared. A test reads its languages from here, or from
