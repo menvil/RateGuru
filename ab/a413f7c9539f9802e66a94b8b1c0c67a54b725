@@ -1,0 +1,79 @@
+app/Support/StudioAi/StudioProjectProfile.php
+  s_7f3b20ddfe5511::t_b0d12aa8df55ed 19
+  s_7f3b20ddfe5511::t_7b525541f92663 44,46
+app/Support/StudioAi/StudioPostBriefs.php
+  s_7f3b20ddfe5511::t_c2dbae97a2c106 23-25
+  s_7f3b20ddfe5511::t_164e5b480ab895 46
+app/Support/StudioAi/OpenAiStudioThreadWriter.php
+  s_7f3b20ddfe5511::t_1bcc3e51ccc9dd 16-20
+tests/Feature/StudioAi/StudioThreadComposerTest.php
+  s_7f3b20ddfe5511::t_945ef23787374f 36
+  s_7f3b20ddfe5511::t_9b20143a410539 105
+  s_7f3b20ddfe5511::t_fcd8caf9333d99 125,167
+app/Actions/Studio/RequestStudioDiscussionGenerationAction.php
+  s_7f3b20ddfe5511::t_11c40bb75ac08f 244
+  s_7f3b20ddfe5511::t_9971a762435893 221,224,229-230
+  s_7f3b20ddfe5511::t_7a88fabcd956b4 245
+  s_7f3b20ddfe5511::t_e3cdc1f06c4717 296
+app/Support/StudioAi/OpenAiStudioPostWriter.php
+  s_7f3b20ddfe5511::t_1deb6a8ef2db73 19-24
+tests/Feature/StudioAi/OpenAiStudioThreadWriterTest.php
+  s_7f3b20ddfe5511::t_85fadcd757f516 107,111
+  s_7f3b20ddfe5511::t_faa3bc0469a030 131-132
+  s_7f3b20ddfe5511::t_65cf04217529bc 32-33
+tests/Feature/StudioAi/StudioThreadPlannerTest.php
+  s_7f3b20ddfe5511::t_b8e346816db37c 275
+  s_7f3b20ddfe5511::t_8eeb5bc90b727b 300-301,303-305
+  s_7f3b20ddfe5511::t_9d9d29ad2f9efc 350-351
+  s_7f3b20ddfe5511::t_83769597ac1454 266
+app/Support/StudioAi/StudioDiscussionPrompt.php
+  s_7f3b20ddfe5511::t_477ed68148ef5f 75,84,92
+  s_7f3b20ddfe5511::t_40f82c391e1024 16-18
+  s_7f3b20ddfe5511::t_2469d8aac369c0 31-36
+tests/Feature/Jobs/GenerateStudioDiscussionJobTest.php
+  s_7f3b20ddfe5511::t_ee1a8fb477d531 89,105,164
+app/Support/StudioAi/StudioThreadPlanner.php
+  s_7f3b20ddfe5511::t_34c56b84a43f3e 82-83
+  s_7f3b20ddfe5511::t_51cc1860ed9ae4 228,231
+  s_7f3b20ddfe5511::t_27fd1fe7525ae7 133,136
+  s_7f3b20ddfe5511::t_4978140993e858 100,103
+tests/Feature/StudioAi/StudioDiscussionProposalTest.php
+  s_7f3b20ddfe5511::t_7da7bd3d81f09e 41
+  s_7f3b20ddfe5511::t_7988991266d777 94
+  s_7f3b20ddfe5511::t_b7c6a1330f49f3 110
+docs/architecture/studio-plans.md
+  s_7f3b20ddfe5511::t_c1da02a1be1fcd 1284-1289
+  s_7f3b20ddfe5511::t_c72488a47e4031 2519-2520
+tests/Feature/Settings/ProjectSiteNameTest.php
+  s_7f3b20ddfe5511::t_693e4ac73e6e4f 121-122
+app/Support/StudioAi/StudioThreadBriefs.php
+  s_7f3b20ddfe5511::t_beaa16ba21b60c 25-34
+  s_7f3b20ddfe5511::t_d83c480f1775e9 109-116,118-119,125,127
+  s_7f3b20ddfe5511::t_a35e91f3a7a0b2 86
+app/Support/StudioAi/StudioGenerationDryRun.php
+  s_7f3b20ddfe5511::t_cb71000101851f 106-107
+tests/Feature/Filament/ProjectSettingsContentStudioProfileTest.php
+  s_7f3b20ddfe5511::t_c3ebd7584f8ab7 42
+  s_7f3b20ddfe5511::t_cec321499a2d7d 30
+  s_7f3b20ddfe5511::t_b38639bed71018 63-64
+tests/Feature/StudioAi/StudioBoostGenerationTest.php
+  s_7f3b20ddfe5511::t_e8aee64fbf7d07 13
+  s_7f3b20ddfe5511::t_af9a2a6a4a69ba 332-365
+  s_7f3b20ddfe5511::t_bf35ff410343f3 239-242,244-248,250-251,254-258
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "aba413f7c9539f9802e66a94b8b1c0c67a54b725",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
