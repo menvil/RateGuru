@@ -6863,6 +6863,23 @@
         border-bottom: 1px solid var(--rg-admin-border-default);
     }
 
+    /*
+     * The media and the post's text: the screen halved on a desktop, the media
+     * on the left; one over the other on anything narrower, the media first.
+     */
+    .rg-admin-studio__post-pair {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        align-items: start;
+        gap: var(--rg-admin-space-4);
+    }
+
+    @media (min-width: 1280px) {
+        .rg-admin-studio__post-pair {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
     .rg-admin-studio__post-text-columns {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
@@ -6883,7 +6900,12 @@
         border-top: 1px solid var(--rg-admin-border-default);
     }
 
-    @media (min-width: 768px) {
+    /*
+     * The titles beside the descriptions only where the card is wide enough to
+     * read both: the whole width of a tablet, or a half of a wide desktop's
+     * screen. In a half of a narrower desktop's, one pair over the other.
+     */
+    @media (min-width: 768px) and (max-width: 1279.98px), (min-width: 1760px) {
         .rg-admin-studio__post-text-columns {
             grid-template-columns: repeat(2, minmax(0, 1fr));
         }
@@ -6961,6 +6983,17 @@
         flex-direction: column;
         gap: var(--rg-admin-space-3);
         min-width: 0;
+    }
+
+    /*
+     * The final fields while a post is written: read-only, since what lands may
+     * replace them, and dimmed by their box alone — a sunken surface and a
+     * dashed border — so their text keeps its full contrast.
+     */
+    .rg-admin-studio__final--writing .rg-admin-textarea {
+        border-style: dashed;
+        background: var(--rg-admin-surface-sunken);
+        cursor: progress;
     }
 
     .rg-admin-studio__suggestion-head {
@@ -8664,6 +8697,11 @@
         min-width: 0;
     }
 
+    /* Under a final field: its text was given in a language the post no longer has. */
+    .rg-admin-studio__own-text {
+        margin-top: var(--rg-admin-space-2);
+    }
+
     .rg-admin-studio__author-anchor {
         position: relative;
     }
@@ -9092,6 +9130,21 @@
         color: var(--rg-admin-text-tertiary);
         font-size: var(--rg-admin-text-micro);
         line-height: var(--rg-admin-leading-micro);
+    }
+
+    /* Whether the media is rated SFW or NSFW, and by whom — or why not yet: one line, over the moderator's buttons. */
+    .rg-admin-studio__rating-status {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin: 4px 0 0;
+        color: var(--rg-admin-text-secondary);
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+    }
+
+    .rg-admin-studio__rating-status--warning {
+        color: var(--rg-admin-status-warning-fg);
     }
 
     /* Between the drop zone and the link field: one block, two ways to give a photo. */

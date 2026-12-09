@@ -742,7 +742,7 @@ final class StudioPlanPostVotesEditor extends Component
      */
     #[On(StudioPlanDiscussionEditor::VERSION_EVENT)]
     #[Renderless]
-    public function followVersion(mixed $planId, mixed $previous, mixed $current, mixed $source = null, mixed $writes = 1): void
+    public function followVersion(mixed $planId, mixed $previous, mixed $current, mixed $source = null, mixed $writes = 1, mixed $language = false): void
     {
         if ($source === self::SOURCE || ! is_numeric($planId) || (int) $planId !== $this->planId || ! is_numeric($previous) || ! is_numeric($current)) {
             return;
@@ -754,7 +754,7 @@ final class StudioPlanPostVotesEditor extends Component
             return;
         }
 
-        if ($previous === $this->lockVersion && StudioPlanDiscussionEditor::isOneMove($previous, $current, $writes) && $this->holdsSavedAt($current)) {
+        if ($previous === $this->lockVersion && StudioPlanDiscussionEditor::isOneMove($previous, $current, $writes) && $this->holdsSavedAt($current, $language === true)) {
             $author = $this->authorId;
             $this->take($current);
             $this->drawnAgainIf($source === 'editor' || $this->authorId !== $author);
@@ -961,12 +961,20 @@ final class StudioPlanPostVotesEditor extends Component
         return $voting;
     }
 
-    /** Whether the plan is at this version now, its post votes as this page last read or wrote them. */
-    private function holdsSavedAt(int $version): bool
+    /**
+     * Whether the plan is at this version now, its post votes as this page
+     * last read or wrote them — or, for a language save (`$ahead`), past it:
+     * the page may save its language again before this move is heard of, a
+     * later write said on its own or found as a conflict when this page
+     * writes.
+     */
+    private function holdsSavedAt(int $version, bool $ahead = false): bool
     {
         $plan = StudioPlan::query()->find($this->planId);
 
-        return $plan !== null && $plan->lock_version === $version && hash_equals($this->votesFingerprint, self::fingerprintOf(self::postVotesOf($plan)));
+        return $plan !== null
+            && ($plan->lock_version === $version || ($ahead && $plan->lock_version > $version))
+            && hash_equals($this->votesFingerprint, self::fingerprintOf(self::postVotesOf($plan)));
     }
 
     /** A setting changed: the votes are saved as the request leaves them (render()). */

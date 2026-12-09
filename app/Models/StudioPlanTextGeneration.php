@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\StudioPostTextGenerationError;
 use App\Enums\StudioPostTextGenerationStatus;
+use App\Support\StudioAi\StudioLanguage;
 use Carbon\CarbonImmutable;
 use Database\Factories\StudioPlanTextGenerationFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -77,13 +78,29 @@ class StudioPlanTextGeneration extends Model
     }
 
     /**
-     * Whether this batch was written in another language than this one — the
-     * post's language changed since. A batch that did not keep its language
-     * says nothing.
+     * The language this batch was written in: the one it kept — or, for one
+     * written before batches kept theirs, the project's default, the only
+     * language a post had then.
      */
+    public function writtenLanguage(): string
+    {
+        return is_string($this->language) && $this->language !== '' ? $this->language : StudioLanguage::default();
+    }
+
+    /**
+     * Whether this batch was written in this language (writtenLanguage()):
+     * one that kept none is so only for a post still in the project's
+     * default, never once it was given another.
+     */
+    public function writtenIn(string $language): bool
+    {
+        return $this->writtenLanguage() === $language;
+    }
+
+    /** Whether this batch was written in another language than this one — the post's language changed since. */
     public function writtenInOtherLanguage(string $language): bool
     {
-        return is_string($this->language) && $this->language !== '' && $this->language !== $language;
+        return ! $this->writtenIn($language);
     }
 
     /** Whether this batch was written for that photo, with the analysis that hash is of (StudioImageDescription::hash()). */

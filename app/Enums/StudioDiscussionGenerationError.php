@@ -21,6 +21,7 @@ enum StudioDiscussionGenerationError: string
     case PlanClosed = 'plan_closed';
     case NotCompleted = 'not_completed';
     case AlreadyApplied = 'already_applied';
+    case ChangedByHand = 'changed_by_hand';
     case AuthenticationFailed = 'authentication_failed';
     case RateLimited = 'rate_limited';
     case ProviderTimeout = 'provider_timeout';
@@ -45,6 +46,7 @@ enum StudioDiscussionGenerationError: string
             self::PlanClosed => 'This plan is no longer a draft.',
             self::NotCompleted => 'This generation has no proposal to use.',
             self::AlreadyApplied => 'This proposal has already been taken into the discussion.',
+            self::ChangedByHand => 'The discussion was changed by hand, voted on or kept as is while this thread was written, so it was kept and this thread wasn’t taken in. Write the thread again to replace it.',
             self::AuthenticationFailed => 'OpenAI did not accept the configured API key.',
             self::RateLimited => 'OpenAI is limiting requests right now. Try again in a few minutes.',
             self::ProviderTimeout => 'OpenAI did not answer in time. Try again.',

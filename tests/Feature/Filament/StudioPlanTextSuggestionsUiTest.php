@@ -13,6 +13,7 @@ use App\Filament\Resources\StudioPlans\Pages\EditStudioPlan;
 use App\Filament\Resources\StudioPlans\StudioPlanResource;
 use App\Jobs\Studio\AnalyzeStudioPlanImageJob;
 use App\Livewire\Admin\StudioPlanDiscussionEditor;
+use App\Livewire\Admin\StudioPlanImageAnalysisCard;
 use App\Livewire\Admin\StudioPlanTextSuggestionsCard;
 use App\Models\MediaAsset;
 use App\Models\StudioDiscussionNode;
@@ -21,6 +22,8 @@ use App\Models\StudioPlanDiscussionGeneration;
 use App\Models\StudioPlanImageAnalysis;
 use App\Models\StudioPlanTextGeneration;
 use App\Models\User;
+use App\Support\StudioAi\StudioLanguage;
+use App\Support\StudioAi\StudioPostBriefs;
 use App\Support\StudioAi\StudioRandom;
 use Database\Factories\StudioPlanImageAnalysisFactory;
 use Database\Factories\StudioPlanTextGenerationFactory;
@@ -29,8 +32,8 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
-use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
 /**
@@ -58,17 +61,11 @@ afterEach(function () {
     Carbon::setTestNow();
 });
 
-/** The card as the editor of this plan draws it. */
-function suggestionsCard(StudioPlan $plan, ?int $shownImageId = null, bool $afterMedia = false): Testable
-{
-    return Livewire::test(StudioPlanTextSuggestionsCard::class, ['planId' => $plan->id, 'imageAssetId' => $shownImageId ?? $plan->image_asset_id, 'afterMedia' => $afterMedia]);
-}
-
-/** A Draft whose post was written from its photo: the analysis and a batch of options with it. */
+/** A Draft whose post was written from its photo — in the project's default language: the analysis and a batch of options with it. */
 function writtenStudioPlan(array $attributes = []): array
 {
     $plan = studioPlanWithFinishedAnalysis($attributes);
-    $batch = StudioPlanTextGeneration::factory()->forPlan($plan)->completed(null, array_slice(StudioPlanTextGenerationFactory::descriptions(), 0, 3))->create(['language' => 'en']);
+    $batch = StudioPlanTextGeneration::factory()->forPlan($plan)->completed(null, array_slice(StudioPlanTextGenerationFactory::descriptions(), 0, 3))->create(['language' => config('locales.default')]);
 
     return [$plan, $batch];
 }
@@ -136,7 +133,7 @@ it('offers no tone and no author\'s voice: the post is written from its media al
         ->assertSee('the post from its media in Russian, the post’s language');
 });
 
-it('writes the options again on Write again — the analysis with them, no thread — polling while it runs, the options before still usable, the draft untouched', function () {
+it('writes the options again on Write again — the analysis with them, no thread — polling while it runs, waiting as the first did, the draft untouched', function () {
     [$plan, $batch] = writtenStudioPlan(['title' => 'Saved title']);
     $attempt = $plan->imageAnalysis()->first()->attempt_id;
 
@@ -145,11 +142,14 @@ it('writes the options again on Write again — the analysis with them, no threa
         ->call('generate')
         ->assertNotDispatched('rg-admin-toast')
         ->assertSet('awaiting', null)
-        ->assertSee('Set 1 · English · new options on their way')
-        ->assertSee('Beach zoomies, level expert')
+        ->assertSee('Waiting for the post’s texts…')
+        ->assertDontSee('Beach zoomies, level expert')
+        ->assertDontSee('Write again')
         ->assertSeeHtml('wire:poll.3s="check"')
+        // Kept in reserve, out of reach: what lands may replace them.
         ->call('useTitle', $batch->id, 0)
-        ->assertDispatched('use-studio-suggestion', field: 'title', text: 'Beach zoomies, level expert');
+        ->assertNotDispatched('use-studio-suggestion')
+        ->assertDispatched('rg-admin-toast', message: 'A new post is being written from the media: choose an option once it is written.', tone: 'error');
 
     $analysis = $plan->imageAnalysis()->first();
 
@@ -159,7 +159,7 @@ it('writes the options again on Write again — the analysis with them, no threa
     Http::assertNothingSent();
 
     $analysis->forceFill(['status' => StudioImageAnalysisStatus::Running, 'started_at' => now()])->save();
-    $card->call('$refresh')->assertSee('Set 1 · English · new options on their way');
+    $card->call('$refresh')->assertSee('Writing the post’s texts…')->assertDontSee('Beach zoomies, level expert');
 
     // The options alone: once they are written, nothing goes on to the thread.
     $analysis->forceFill(['status' => StudioImageAnalysisStatus::Completed, 'finished_at' => now()])->save();
@@ -446,7 +446,8 @@ it('says why a request failed above the options before, which stay usable, and o
         ->call('useTitle', $batch->id, 0)
         ->assertDispatched('use-studio-suggestion', field: 'title', text: 'Beach zoomies, level expert');
 
-    $card->call('generate')->assertSee('Set 1 · English · new options on their way');
+    // Try again waits as the first request did.
+    $card->call('generate')->assertSee('Waiting for the post’s texts…')->assertDontSee('Beach zoomies, level expert');
     Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 1);
 });
 
@@ -516,18 +517,24 @@ it('marks No description in use while the draft has none, and empties the draft\
     expect($plan->fresh()->description)->toBeNull();
 });
 
-it('says the options were written in another language once the post is given another', function () {
-    [$plan] = writtenStudioPlan(['language' => 'ru']);
+it('shows no option written in another language than the post\'s, saying what they were written in, and uses none', function () {
+    [$language] = array_values(array_diff(supportedLocales(), [config('locales.default')]));
+    [$plan, $batch] = writtenStudioPlan(['language' => $language]);
+    $written = StudioLanguage::name(config('locales.default'));
+    $now = StudioLanguage::name($language);
 
-    $html = suggestionsCard($plan)->assertSee('These options were written in English, and the post is in another language now.')->html();
+    suggestionsCard($plan)
+        ->assertDontSee('Beach zoomies, level expert')
+        ->assertSee("Written in {$written}")
+        ->assertSeeHtml('data-testid="studio-options-elsewhere"')
+        ->assertSee("The titles were written in {$written}, and the post is in {$now} now.")
+        ->assertSee("Write in {$now}")
+        ->call('useTitle', $batch->id, 0)
+        ->assertNotDispatched('use-studio-suggestion')
+        ->assertDispatched('rg-admin-toast', message: "These options were written in {$written}, and the post is in {$now} now, so nothing was used.", tone: 'error');
 
-    // Shown at once for the language saved, and as the draft's language changes.
-    expect($html)->toContain('data-testid="studio-options-other-language"')
-        ->toContain('x-show="($wire.$parent?.postLanguage || &#039;ru&#039;) !== \'en\'"')
-        ->not->toMatch('/studio-options-other-language"[^>]*x-cloak/');
-
-    $same = suggestionsCard(writtenStudioPlan()[0])->html();
-    expect($same)->toMatch('/x-cloak[^>]*data-testid="studio-options-other-language"/');
+    // In the post's language: shown as ever.
+    suggestionsCard(writtenStudioPlan()[0])->assertSee('Beach zoomies, level expert')->assertDontSeeHtml('data-testid="studio-options-elsewhere"');
 });
 
 it('saves a language chosen and not saved yet before it writes anything', function () {
@@ -718,3 +725,82 @@ it('opens the editor a save on the new publication’s page makes, and goes on t
     'Write again' => ['suggest', StudioPlanTextSuggestionsCard::GENERATE_EVENT],
     'Generate post' => ['post', StudioPlanTextSuggestionsCard::POST_EVENT],
 ]);
+
+it('replaces the options with the first post\'s placeholders while Generate post writes it again, holding the final fields, and gives them back when it lands or fails', function (string $ending) {
+    [$plan] = writtenStudioPlan();
+    $options = fn (string $html): int => preg_match_all('/wire:click="use(?:Title|Description|NoDescription)\(/', $html);
+    $placeholders = fn (string $html): int => substr_count($html, 'rg-admin-skeleton--box');
+
+    $card = suggestionsCard($plan)
+        ->assertSeeHtml('aria-busy="false"')
+        ->assertSeeHtml('.writing = false');
+
+    // Ten titles, No description and three descriptions.
+    expect($options($card->html()))->toBe(14)
+        ->and($placeholders($card->html()))->toBe(0);
+
+    // Generate post again: both lists wait as they did for the first post, the page told to hold its final fields.
+    $card->call('generatePost')
+        ->assertSee('Waiting for the post’s texts…')
+        ->assertSee('Writing the post from its media: the analysis, the titles and the descriptions.')
+        ->assertDontSee('Beach zoomies, level expert')
+        ->assertSeeHtml('aria-busy="true"')
+        ->assertSeeHtml('.writing = true')
+        ->assertDontSeeHtml('aria-busy="false"');
+
+    expect($options($card->html()))->toBe(0)
+        ->and($placeholders($card->html()))->toBe(StudioPostBriefs::titleOptions() + StudioPostBriefs::descriptionOptions());
+
+    // Landed, or failed: everything is the administrator's again — after a failure, the options before with the error.
+    StudioPlanImageAnalysis::query()->update($ending === 'lands'
+        ? ['status' => StudioImageAnalysisStatus::Completed->value, 'finished_at' => now()]
+        : ['status' => StudioImageAnalysisStatus::Failed->value, 'error_code' => StudioImageAnalysisError::RateLimited->value]);
+
+    $card->call('check')
+        ->assertSeeHtml('aria-busy="false"')
+        ->assertSeeHtml('.writing = false')
+        ->assertSee('Beach zoomies, level expert');
+
+    expect($options($card->html()))->toBe(14)
+        ->and($placeholders($card->html()))->toBe(0);
+
+    if ($ending === 'fails') {
+        $card->assertSee(StudioImageAnalysisError::RateLimited->message())->assertSee('new options weren’t written');
+    }
+})->with(['lands', 'fails']);
+
+it('has the media\'s analysis line drawn again as a post\'s request starts and ends: a failure before gives way to waiting', function () {
+    [$plan] = writtenStudioPlan();
+    StudioPlanImageAnalysis::query()->update(['status' => StudioImageAnalysisStatus::Failed->value, 'error_code' => StudioImageAnalysisError::RateLimited->value]);
+
+    // Read again the moment Post text's card says a request starts or ends: what it says is the server's.
+    $card = Livewire::test(StudioPlanImageAnalysisCard::class, ['planId' => $plan->id, 'imageAssetId' => $plan->image_asset_id])
+        ->assertSeeHtml('$store.rgStudioPost?.writing')
+        ->assertSeeHtml('$wire.$refresh()')
+        ->assertSee(StudioImageAnalysisError::RateLimited->message())
+        ->assertSee('Try again');
+
+    // Generate post again: the failure before and its Try again give way to waiting, as for a re-run.
+    StudioPlanImageAnalysis::query()->update(['status' => StudioImageAnalysisStatus::Queued->value, 'error_code' => null, 'attempt_id' => (string) Str::uuid()]);
+
+    $card->call('$refresh')
+        ->assertSee('Waiting for analysis…')
+        ->assertDontSee(StudioImageAnalysisError::RateLimited->message())
+        ->assertDontSee('Try again')
+        ->assertSeeHtml('rg-admin-studio__analysis-waiting');
+
+    // It fails again with nothing on its way: the failure is said once more.
+    StudioPlanImageAnalysis::query()->update(['status' => StudioImageAnalysisStatus::Failed->value, 'error_code' => StudioImageAnalysisError::RateLimited->value]);
+
+    $card->call('$refresh')->assertSee(StudioImageAnalysisError::RateLimited->message())->assertSee('Try again');
+});
+
+it('dims the final title and description and makes them read-only while the card says a post is written', function () {
+    [$plan] = writtenStudioPlan();
+
+    $html = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->html();
+
+    expect(substr_count($html, 'x-bind:readonly="Boolean($store.rgStudioPost?.writing)"'))->toBe(2)
+        ->and(substr_count($html, "x-bind:class=\"{ 'rg-admin-studio__final--writing': Boolean(\$store.rgStudioPost?.writing) }\""))->toBe(2)
+        ->and($html)->toContain("window.Alpine.store('rgStudioPost', { busy: false, writing: false })");
+});

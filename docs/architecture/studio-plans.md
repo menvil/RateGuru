@@ -85,6 +85,7 @@ write goes through one of the actions in `app/Actions/Studio` and nothing else:
 | --- | --- |
 | `CreateStudioPlanAction` | a new Draft at version 1, its creator the administrator |
 | `UpdateStudioPlanAction` | replaces what `StudioPlanData` holds; never the photo, and no date its discussion or votes would run past (see "The discussion" and "The votes") |
+| `SetStudioPlanLanguageAction` | saves a publication's language alone, the moment it is chosen on the Post step (see "The editor") |
 | `SetStudioPlanImageAction` | uploads or replaces the photo |
 | `SetStudioPlanVideoAction` | gives the Draft a video or animated GIF, uploaded or by link, through the media queue a member's video takes (see `docs/architecture/media.md`) |
 | `RemoveStudioPlanImageAction` | takes the photo off |
@@ -92,6 +93,7 @@ write goes through one of the actions in `app/Actions/Studio` and nothing else:
 | `SaveStudioDiscussionTreeAction` | saves the Draft's whole discussion (see "The discussion") |
 | `SaveStudioVotesAction` | saves every vote the Draft prepares (see "The votes") |
 | `RequestStudioDiscussionGenerationAction` | asks for a discussion, or a part of it, to be written (see "Discussion generation") |
+| `EndOutdatedStudioThreadsAction` | ends the generations on their way in another language, or from another analysis, than the Draft has now |
 | `ApplyStudioDiscussionGenerationAction` | takes a generation's proposal into the Draft's discussion |
 | `ApproveStudioPlanAction` | approves a complete Draft and writes the action that will publish it |
 | `ExecuteStudioAction` | runs one sent action — today the post — once (see "Running a plan") |
@@ -297,8 +299,9 @@ Persona), `studio.action.created` (also the action, its type, its state,
 `occurs_at` and `run_after`), both written only once the outermost transaction
 has committed, so a rolled-back approval is never logged as one, and
 `studio_plan.approval_rejected` (the plan, the administrator, the
-Persona, the rejection's code and the problems' codes). Never the plan's texts
-or its photo.
+Persona, the rejection's code and the problems' codes), and
+`studio_plan.language.set` (the plan, the administrator, the language and the
+version it left). Never the plan's texts or its photo.
 
 ## The discussion
 
@@ -472,7 +475,10 @@ the post's Save draft, a photo, and every change here — tells the other editor
 the version it was written from and the one it left
 (`studio-plan-version-moved`). Since that comes through the browser, the other
 takes the new version only when the write was made from the version it holds,
-one step on, the plan is at that version now, and what it holds of the plan is
+one step on, the plan is at that version now — or past it, a later write
+already made by the time the move is heard of, as two quick saves of the
+page's are: that one is said on its own, and one that is somebody else's is
+found as a conflict when this editor writes — and what it holds of the plan is
 still what the plan has: the post editor compares its fingerprint of the
 post's texts and settings, never re-reading the fields, which may be typed and
 unsaved; the Discussion step compares a fingerprint of the discussion as it
@@ -499,9 +505,14 @@ the texts it is kept for on that generation (`kept_text_fingerprint`,
 `KeepStudioDiscussionAction`) without changing the plan or its version, until
 they change again. A tree asked for before generations kept their texts says
 nothing. So does a tree written in another language than the post's now
-(`language` in its parameters, `writtenInOtherLanguage()`): the same notice
-names both languages, and Keep as is records the language too
-(`kept_language`).
+(`language` in its parameters, `writtenInOtherLanguage()`), in warning colour,
+so it is never taken for the post's own thread: the same notice names both
+languages, and Keep as is records the language too (`kept_language`). A tree
+nobody changed since it was taken in (`StudioPlanThreadQuery::untouched()`) is
+said to give way to the thread the Post step writes in the post's language,
+which replaces it unasked once it is ready; one changed by hand is said to stay,
+so nothing done by hand is lost. A thread on its way in the language before,
+ended as the post is written again in its own, settles here as no failure.
 
 A comment whose text the generation's checks still turned down after asking
 again (“The answer” in "Discussion generation") is marked Needs a look, found
@@ -1410,6 +1421,16 @@ proposal was written; `applied_at` says it was taken in.
   no change of context: the discussion is relative to it.
 - `FailStudioDiscussionGenerationAction` ends a generation with a reason, only
   while it is on its way.
+- `EndOutdatedStudioThreadsAction` ends, as `stale_context`, every
+  generation of a Draft still on its way that was asked for in another language
+  (`language` in its parameters) or from another analysis than the plan has now
+  — both in its hashes, so none could ever be taken in — locking the
+  administrator's row, the plan (its version neither asked nor changed), its
+  analysis, then the generations. One still waiting is never sent: its job finds
+  nothing to claim. One running keeps nothing of its answer (`superseded`).
+  The editor asks for it when the post is written again in a language just
+  chosen, so a thread in the language before never stands in the way of the
+  one in the post's.
 
 ### Taking a proposal in
 
@@ -1437,14 +1458,20 @@ kept. The save and `applied_at` commit together, or neither does; the plan's
 version rises once. A hand save, a new date for the post, a deletion or
 another administrator taking the same proposal in take turns on the plan's
 row: the later one is refused as `stale_version`. Earlier generations stay as
-history.
+history. A whole thread keeps the discussion it made as it was taken in
+(`taken_in_discussion` in its parameters, `StudioDiscussionNode::fingerprintOf()`),
+so `StudioPlanThreadQuery::untouched()` can tell a discussion nobody changed
+since — no comment written, edited, moved, written again or deleted, no vote
+made on its comments — from one an administrator worked on. A tree taken in
+before that was kept counts as changed.
 
 ### Errors and logs
 
 `StudioDiscussionGenerationError`: `not_configured`, `analysis_missing`,
 `incomplete_post`, `post_unavailable` (a boost's post no longer published), `no_personas`, `invalid_persona`, `invalid_target`,
 `stale_version`, `stale_context`, `plan_closed`, `not_completed`,
-`already_applied`, `authentication_failed`, `rate_limited`, `provider_timeout`,
+`already_applied`, `changed_by_hand` (a thread asked to replace an unchanged discussion, which was voted on or
+kept as is meanwhile), `authentication_failed`, `rate_limited`, `provider_timeout`,
 `provider_unavailable`, `provider_rejected`, `provider_refused`,
 `invalid_provider_response`, `unexpected_failure` — each with a message of its
 own, never anything the provider said.
@@ -1453,8 +1480,10 @@ own, never anything the provider said.
 and the mood), `.started`, `.completed` (with how many comments, and how many
 flagged), `.failed`, `.discarded`, `.applied` and `.rejected`, with the plan,
 the generation, the administrator, the mode, the comment written again, the
-state, the code, the model, the latency, the tokens and the request id. Never
-a comment, the instructions, the key or the analysis.
+state, the code, the model, the latency, the tokens and the request id — `.failed`
+with `reason` `outdated` for one ended on its way by
+`EndOutdatedStudioThreadsAction`. Never a comment, the
+instructions, the key or the analysis.
 
 ### Configuration
 
@@ -2585,13 +2614,20 @@ plan: its photo, the hash of the analysis the same request wrote
 (`source_analysis_hash`), its titles and descriptions, the language they were
 written in (`language`, the plan's when the request was made; none for a batch
 written before it was kept), the request's attempt id and the call's metadata,
-written completed by `CompleteStudioImageAnalysisAction` with the analysis. A
-batch written in another language than the post's now says so in the editor
-(`writtenInOtherLanguage()`), and is still used. A batch belongs to
+written completed by `CompleteStudioImageAnalysisAction` with the analysis. The
+language is the plan's as the job reads it when it makes the request, never as
+it was when the request was asked for. A batch written in another language
+than the post's now (`writtenInOtherLanguage()`) is neither shown nor used: the
+editor says what language the options were written in, and writes them again
+in the post's (see "The editor"). A batch belongs to
 the photo and the analysis it names: the editor lets an administrator use
 only the completed batches whose image id and hash match the plan's photo and
-that photo's analysis now, and shows the newest of them — a new batch takes
-the place of the one before in view, while every earlier one stays stored. A
+that photo's analysis now, in the post's language, and shows the newest of
+them — a new batch takes the place of the one before in view, while every
+earlier one stays stored. Since each request writes the analysis again, a
+batch of a language chosen back after the post was written in another is no
+longer its analysis's, and is not shown again: the post is written again in
+that language too. A
 batch written before the post and its photo were one request keeps its
 status, error code and hash as history, and is shown while its hash is the
 analysis's. Only the validated texts and the call's metadata are stored —
@@ -2610,9 +2646,16 @@ repository, and tests send nothing to OpenAI.
 Administrators work with plans in Content Studio › Publications & plans (`StudioPlanResource`): a list read
 through `StudioPlansQuery`, a new publication and a publication's editor in three steps — Post, Discussion and
 Publication — described in `docs/design/admin/design-contract.md`. The Post step is the whole post on one page,
-its Media & texts tab, top to bottom in the order a post is made: the post's language and author, the photo or video
-with its analysis folded under it, the post's text — Generate post, the title options over the final title beside
-the description options over the final description, and the source — then the category, tags and answers; its
+its Media & texts tab, in the order a post is made: the post's language and author; then, side by side on a desktop's
+screen and one over the other below it, the photo or video with its analysis folded under it on the left, and the
+post's text on the right — Generate post, the title options over the final title beside the description options over
+the final description where its half is wide enough, one pair over the other where it is not, and the source — then
+the category, tags and answers. Every post written from its media — the first or again, in any way — looks the same
+while it is: the options lists wait over placeholders, the options already there kept aside and out of reach —
+refused on the server too — the analysis line, drawn again as the request starts and ends, waits as for a re-run,
+and while the request is on its way (never while a language just chosen settles) the final title and description are
+read-only (the `rgStudioPost` store's `writing`, which `StudioPlanImageAnalysisCard` is read again by), until it
+lands — its options in their place — or fails — the options before back, usable; its
 Votes tab is the post's
 votes. Comments for a published post are listed by their post: its title, found by the search too, and its picture,
 which the With image and Without image filters read — loaded once for the page. The pages hold no rule of their own:
@@ -2692,41 +2735,138 @@ which the With image and Without image filters read — loaded once for the page
   with Write the thread again, so a paid thread is never lost unseen. All of it happens while the editor is open: the
   card, drawn once with the page and hidden on the other steps, is read again every few seconds while the request
   or the thread is on its way, whichever step is on screen, and only then; a request failed or replaced by another
-  media goes on to nothing. A language chosen and not saved yet is saved first (`save('post')`): the post is
-  written in the language it is saved with; media kept on the page saves it alone — the rest of the plan as it is
-  saved, what is typed staying unsaved — before its post's request is asked for, the two writes said to the page's
-  other editors as one move (`VERSION_EVENT` with `writes`, `StudioPlanDiscussionEditor::isOneMove()`, two at
-  most) so they stay with the plan. A request of the options alone on its way is joined by Generate post, never
+  media goes on to nothing, and so does one that wrote its options in a language the post no longer has. A
+  language chosen on a new publication before its first media made its Draft is saved with that media — alone,
+  the rest of the plan as it is saved, what is typed staying unsaved — before its post's request is asked for, the
+  two writes said to the page's other editors as one move (`VERSION_EVENT` with `writes`,
+  `StudioPlanDiscussionEditor::isOneMove()`, two at most) so they stay with the plan; one whose save was refused is
+  saved first by Generate post (`save('post')`). A request of the options alone on its way is joined by Generate post, never
   paid for twice; with the thread's request not configured, Generate post is off and Write again still writes the
   options. Write again writes the options alone — the analysis with them, a paid
   request, no thread — and Try again does after a failure. The card shows the newest batch written for the media
   and the analysis the plan has now, alone; a new one takes its place, the earlier ones staying stored. No
   description comes first among the descriptions, in use while the draft has none, so a post's description may
   stay empty, as most posts' are. Choosing a title, a description or No description — each with the batch shown —
-  checks on the server that the batch is still the photo's and its analysis's and hands the text to the editor (`use-studio-suggestion`), which
+  checks on the server that the batch is still the photo's and its analysis's, in the post's language, and hands the text to the editor (`use-studio-suggestion`), which
   sets its final field as typing would: unsaved, counted among the unsaved changes, editable, and saved only by
-  Save draft. A batch written in another language than the post's — as saved, or as chosen and not saved yet —
-  says so, with Write again.
+  Save draft. A batch written in another language than the post's is never shown: the lists say what language
+  the options were written in, with Write in the post's language.
 - The post's language is chosen on the Post step from the languages the site offers (`LocaleManager::enabled()`),
-  the project's default first, and the plan's own when the site no longer offers it, marked; it is saved with the
-  draft. Chosen, it is taken at once (`updatedPostLanguage()`, which asks `StudioAuthorForLanguage` — it only reads —
-  who the author is to be, and keeps the choice by hand, the field and the toast its own): an author — saved or chosen and not saved yet — whose
-  own, first-listed language it is not gives way, unless the administrator chose it by hand on the page
-  (`authorChosenByHand`; never the saved author, nor one drawn at the start, at random or by an earlier change) and
-  it writes the language at all. It gives way to the plan's saved author when the language is that one's own, or
-  else to an active Persona drawn from those whose own language it is, those that write it besides only when none
-  is left — within each, one with no vote saved on the post first, so the post votes need not be made again for an
-  author among their voters; an author that writes it besides is never swapped for another that only writes it
-  besides — a change like any other until Save draft, and a toast says who ("Author changed to
-  @…, who writes …"); when no active Persona writes it, the author stays. Once a thread was taken in and the post's title, description or language changed since — as saved
+  the project's default first, and the plan's own — as the page was drawn, as saved and as chosen — when the site
+  no longer offers it, marked. Chosen, it is taken at once (`updatedPostLanguage()`, whose `followLanguage()` asks
+  `StudioAuthorForLanguage` — it only reads — who the author is to be, and keeps the choice by hand, the field and
+  the toast its own): an author — saved or chosen and not saved yet — whose own, first-listed language it is not
+  gives way, unless the administrator chose it by hand on the page (`authorChosenByHand`; never the saved author,
+  nor one drawn at the start, at random or by an earlier change) and it writes the language at all. It gives way to
+  the plan's saved author when the language is that one's own, or else to an active Persona drawn from those whose
+  own language it is, those that write it besides only when none is left — within each, one with no vote saved on
+  the post first, so the post votes need not be made again for an author among their voters; an author that writes
+  it besides is never swapped for another that only writes it besides — a change like any other until Save draft,
+  and a toast says who ("Author changed to @…, who writes …"); when no active Persona writes it, the author stays.
+  A publication's language is saved on the
+  plan the moment it is chosen, alone (`SetStudioPlanLanguageAction`), against the version the page holds, which
+  it then takes and says to its other editors (`VERSION_EVENT`), so the next Save draft is no conflict; whatever
+  else is typed stays as typed and unsaved. A save refused — somebody else saved meanwhile — is said as every
+  conflict on the page is ("Someone saved this draft after you opened it, so the language wasn’t saved.", with
+  Reload), the language staying chosen and unsaved. A boost's language waits for Save draft as before. The
+  combobox sends the language as a call carrying it (`chooseLanguage()` on its `choose`, the field bound with a
+  plain `wire:model`), never as a live field: Livewire lets one live field's request take the place of another
+  still on its way, sending it again from the page as it was before, so a language — or the author search typed
+  after it — would be sent from a version the page's own save had already left. A call waits for any request on
+  its way, and a live search waits for it; carrying its language, it is never undone by an answer that arrives
+  meanwhile and puts the field back in the browser. The page goes on from its own saves all the same: each language save of a page (`pageKey`, one
+  per page drawn) is kept by plan and page in the cache, from the version it was made from to the one it left,
+  one save of a page at a time (a cache lock), so a request sent again from the page as it was starts from where
+  the page's own saves brought the plan, takes that version and says each of those saves to the other editors as a
+  move of its own, from the version they still hold, marked as a language save (`language` on `VERSION_EVENT`):
+  only such a move may find the plan already past the version it says — the page may have saved its language
+  again before an editor hears of it — every other must find it exactly there, so a later write by another page
+  is never taken for it. Any other write since — another tab's, another administrator's — is still refused and
+  said as a conflict, the language already the plan's or not (`SetStudioPlanLanguageAction` brings the page's plan
+  up to date even when it writes nothing, so a save made meanwhile is seen).
+  `SetStudioPlanLanguageAction` writes nothing for a plan in that language already, whatever its version. A known
+  limit: a tab the browser duplicates carries the page as it was, `pageKey` and all, so the two tabs share their
+  own saves — neither takes the other's language save for somebody else's.
+- **The post written again in the language chosen.** The page tells the post's card the language was saved
+  (`StudioPlanTextSuggestionsCard::LANGUAGE_EVENT`, with the language saved); the card waits until it has stayed
+  chosen for `LANGUAGE_SETTLES_MS` (2.5 s) — every change starts the wait again, so going through the list sends
+  nothing, and a quick run through three languages writes in the last one only — the browser asking once it should
+  have settled, the card's poll after it. Nothing of the post goes on meanwhile, and nothing is ended or asked for in
+  a language the plan no longer has once the wait is over: the one it has now — saved since by this page, by
+  another, or with a word that never reached the card — is waited for to settle in its turn. A page drawn again
+  within the wait writes nothing by itself: its lists say what language the options were
+  written in, with Write in the post's language. Once it has settled, threads on their way in another language,
+  for other media or from another analysis, are ended (`EndOutdatedStudioThreadsAction`);
+  then (`rewrite()`) a post's request on its way is waited for, never a second asked for beside it — the one the
+  card waits for to chain on (Generate post's, media kept's), still waiting when the language was chosen, reads
+  the language when it is sent, so it writes in the new one and goes on as the request it is; one that wrote in
+  the language before goes on to nothing; and one the card does not wait for — Write again's, another tab's — is
+  only waited out, never taken for the post written again: no thread follows it. Then, when none of the media's
+  options for its analysis is in the post's language — looked at as the lists show them, a batch that kept no
+  language being the project default's — they are written again — the analysis with them, one paid request,
+  waited for — and the thread follows; only an attempt the post written again queued itself
+  (`RequestStudioImageAnalysisAction::queue()` says so) carries its word (`REWRITE_SESSION`, bound to that attempt
+  and to the page the language was chosen on, `pageKey`), and it goes on from that attempt alone: one that takes
+  its place — Write again, Try again, another tab's — or a failure ends the word, no thread following. One already
+  on its way when it asks is only waited out. Options in the post's language already — the language chosen back
+  before anything was written again — are kept, asking nothing, and only a thread taken in in another language,
+  with none on its way, is asked for again. Media never written from, still processed, or whose request failed with
+  nothing written has nothing to write again: its language is simply saved. While this runs, the lists say
+  “Writing in Russian…” over placeholders, The post says it is written again in that language, Generate post and
+  Write the thread again wait (the `rgStudioPost` store), and nothing in the language before is shown as the
+  post's.
+- **What the post written again never writes over.** The final title is replaced by the new first option only
+  while it is empty or still the one an earlier Generate post put there (`FILLED_TITLE_SESSION`), as ever. A
+  title or description the administrator typed or chose is left as it is, marked as given in the language before
+  (`ownTexts`, set as the language changes, and on opening the plan for a saved option of a batch in another
+  language), and says so under its field while the field still holds it (“Your title was given in English, and
+  the post is in Russian now…”) — compared trimmed as a browser trims, non-breaking spaces and all, on the server
+  as in the browser (`ownText()`); back in its language it says nothing. No thread is written for a title so kept,
+  as none is for an option of a batch in another language. The thread replaces the discussion unasked only when
+  it is in another language and nobody changed it since it was taken in (`StudioPlanThreadQuery::untouched()`,
+  `StudioPlanDiscussionGeneration::untouchedIn()`), on the word the card keeps on the server for the attempt that
+  wrote the post again and the page that chose it (`StudioPlanTextSuggestionsCard::REWRITE_SESSION`, taken once); the
+  Discussion step promises it only while that post is on its way with both requests configured, and otherwise says
+  Regenerate writes it in the post's language. A proposal waited for that is in a language the post no longer has
+  is settled before the thread is asked for, never standing in its way. A discussion changed by
+  hand — a comment written, edited, moved, written again or deleted, votes made on its comments, or Keep as is
+  pressed — stays, a toast says so, and Write the thread in Russian offers it with its question. A thread in the
+  post's language already, kept as is for it, or a discussion written by hand is never paid for again: the post is
+  written and its discussion stays. The word holds only while it stays true: the thread is asked for
+  `while_untouched` (`StudioPlanDiscussionEditor::confirmFor()`, `StudioDiscussionGenerationData`), and
+  `ApplyStudioDiscussionGenerationAction` asks again when it is taken in — votes made or Keep as is pressed while it
+  was written, which no hash holds, refuse it (`changed_by_hand`), the discussion kept and the Post step saying so
+  (`kept`); an edit makes it stale_context as ever.
+- **The thread is written for the post as the page holds it.** Before it is asked for — Generate post's, media
+  kept's, the post written again's, or Write the thread again's — what it is written from is saved as the page holds
+  it, alone: the final title and description, the author (whom the thread never gives a comment, so an author the
+  language just drew, or one chosen and not saved, never comments on their own post), the publication's mode and
+  date (which its comments' times follow) and the language (`saveWhatTheThreadIsWrittenFrom()`, checked as Save draft
+  checks the draft, then `UpdateStudioPlanAction` with the rest of the plan as it is saved, under the same version),
+  said in a toast (“The title, description, author and date were saved, as the thread is written for them. Anything
+  else not saved yet is still to save.”); the category, tags, source and answers typed stay unsaved for Save
+  draft.
+- Once a thread was taken in and the post's title, description or language changed since — as saved
   (`writtenForOtherTexts()`, `writtenInOtherLanguage()`), or as typed — Post text offers Write the thread
-  again, which saves what is typed first and asks before it replaces comments; nothing is written again by
-  itself; a thread kept as is for the post's language since (`kept_language`) is not said to be written in
+  again — named Write the thread in the post's language once the thread is in another, saying whether it is
+  replaced with the post or was changed since — which saves the title and description first and asks before it replaces
+  comments; it waits while the post's request is on its way, since the thread is written from what that request
+  writes. A thread kept as is for the post's language since (`kept_language`) is not said to be written in
   another. A thread lost on its way — waiting or running longer than a live one could — is said not to have
   finished, nothing written, to ask for again. What the Post step says of the thread — on its way, ready to be
-  taken in, out of date, failed,
-  written, taken in for other texts — is read through `StudioPlanThreadQuery`, never from the generations by the
-  step's components.
+  taken in, out of date, failed, written, taken in for other texts or in another language, changed since it was
+  taken in — is read through `StudioPlanThreadQuery`, never from the generations by the step's components.
+- Under the media, one line says whether it is rated SFW or NSFW and by whom, or why not yet
+  (`MediaRatingStatusQuery`, from the asset's rating and its source and the configured classifiers' answers,
+  never asking one), a component of its own (`StudioPlanMediaRating`) so only it is read again: “SFW · rated
+  automatically”, “NSFW · set by a moderator”, “Checking whether it is SFW…” while a check can still be on its
+  way — a configured classifier still to answer, or every one answered and the rating they decide about to be
+  set, within `MediaRatingStatusQuery::CHECK_MINUTES` of the media becoming ready (read again every few seconds
+  while on screen, and only then) — “Not rated yet: the automatic check didn’t run — choose by hand” once none
+  could still be, “Checked for SFW once it is processed” for a video on its way, “Not rated: the automatic check
+  failed — choose by hand”, “Not rated: the classifiers on this server only record their answers — choose by
+  hand”, or “Not checked: no classifier is configured on this server — choose by hand”; Mark SFW and Mark NSFW
+  stay beside it.
 - The Publication step's Action plan is a component of its own (`StudioPlanActionPlan`), drawing a preview of what
   approval writes (`StudioPlanSchedule`) for a Draft and the plan's own actions once approved; Review and confirm
   runs `ApproveStudioPlanAction` with the version the page showed, only with nothing unsaved on the page, and Stop

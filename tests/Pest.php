@@ -64,6 +64,7 @@ use App\Jobs\Translations\GenerateProjectTranslationChunkJob;
 use App\Livewire\Admin\StudioPlanDiscussionEditor;
 use App\Livewire\Admin\StudioPlanDiscussionVotesEditor;
 use App\Livewire\Admin\StudioPlanPostVotesEditor;
+use App\Livewire\Admin\StudioPlanTextSuggestionsCard;
 use App\Livewire\Games\PlayGame;
 use App\Models\AccountAttribution;
 use App\Models\AccountBrowser;
@@ -100,6 +101,7 @@ use App\Models\StudioAction;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanDiscussionGeneration;
 use App\Models\StudioPlanImageAnalysis;
+use App\Models\StudioPlanTextGeneration;
 use App\Models\StudioSample;
 use App\Models\StudioSampleImport;
 use App\Models\Tag;
@@ -15220,6 +15222,28 @@ function postVotesEditor(StudioPlan $plan): Testable
     return Livewire::test(StudioPlanPostVotesEditor::class, ['planId' => $plan->id]);
 }
 
+/** The Post step's Generate post and options card of this plan, as its editor draws it — about the media it shows, the plan's own unless another is named. */
+function suggestionsCard(StudioPlan $plan, ?int $shownImageId = null, bool $afterMedia = false): Testable
+{
+    return Livewire::test(StudioPlanTextSuggestionsCard::class, ['planId' => $plan->id, 'imageAssetId' => $shownImageId ?? $plan->image_asset_id, 'afterMedia' => $afterMedia]);
+}
+
+/**
+ * A Draft whose post's request has written its options, in the plan's
+ * language: the plan, and the attempt that wrote them.
+ *
+ * @param  array<string, mixed>  $attributes
+ * @return array{0: StudioPlan, 1: string}
+ */
+function postWrittenPlan(array $attributes = []): array
+{
+    $plan = studioPlanWithFinishedAnalysis($attributes);
+    $attempt = (string) StudioPlanImageAnalysis::query()->where('studio_plan_id', $plan->id)->value('attempt_id');
+    StudioPlanTextGeneration::factory()->forPlan($plan)->completed()->create(['attempt_id' => $attempt, 'language' => $plan->language]);
+
+    return [$plan, $attempt];
+}
+
 /**
  * Whether a component's last request drew it again — sent its HTML to the
  * browser — rather than only its state: what another editor's write on the
@@ -15317,6 +15341,21 @@ function studioThreadResponder(array $texts = []): Closure
 
         return Http::response(studioThreadBody($written));
     };
+}
+
+/**
+ * OpenAI as Content Studio's tests stand it in when a post is written again
+ * in another language: the post's request answers with titles marked with
+ * the language the plan has when the request is sent (`ru: Beach zoomies…`),
+ * a thread's with a text for every slot.
+ */
+function answerInPlanLanguage(): void
+{
+    $thread = studioThreadResponder();
+
+    Http::fake(['api.openai.com/*' => fn (HttpClientRequest $request) => isset(studioRequestData($request)['title_slots'])
+        ? Http::response(studioImageDescriptionBody(titles: StudioPlanTextGenerationFactory::titles(StudioPlan::query()->value('language').': ')))
+        : $thread($request)]);
 }
 
 /**

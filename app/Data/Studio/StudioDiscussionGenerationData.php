@@ -22,6 +22,10 @@ use App\Enums\StudioThreadMood;
  * Studio's own media are always of verified adults. None for any other
  * plan.
  *
+ * A whole thread that replaces, unasked, a discussion nobody changed since
+ * it was taken in — the post written again in a language just chosen — is
+ * asked `whileUntouched`: it is taken in only while that is still true.
+ *
  * Nothing here is checked; RequestStudioDiscussionGenerationAction does.
  */
 final readonly class StudioDiscussionGenerationData
@@ -33,6 +37,7 @@ final readonly class StudioDiscussionGenerationData
         public int $commentCount = 0,
         public ?StudioThreadMood $mood = null,
         public ?bool $adultsConfirmed = null,
+        public bool $whileUntouched = false,
     ) {}
 
     /**

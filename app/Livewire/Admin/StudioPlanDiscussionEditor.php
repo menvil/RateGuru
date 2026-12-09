@@ -31,12 +31,14 @@ use App\Models\StudioPlanVote;
 use App\Models\User;
 use App\Queries\Personas\PersonasQuery;
 use App\Queries\Studio\StudioFlaggedCommentsQuery;
+use App\Queries\Studio\StudioPlanThreadQuery;
 use App\Support\Studio\StudioBoostThread;
 use App\Support\Studio\StudioDiscussionValidationRules;
 use App\Support\Studio\StudioThreadTimeline;
 use App\Support\StudioAi\StudioDiscussionContext;
 use App\Support\StudioAi\StudioLanguage;
 use App\Support\StudioAi\StudioPostTextContext;
+use App\Support\StudioAi\StudioPostWriter;
 use App\Support\StudioAi\StudioThreadWriter;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -77,9 +79,12 @@ use Livewire\Component;
  * back, the comment written again gets its text back — until the discussion
  * is written or read again. A tree written for an earlier title or
  * description, or in another language than the post's now, says so, until it
- * is generated again or kept as is; a comment whose text the generation's
- * checks still turned down is marked (StudioFlaggedCommentsQuery). Nothing is
- * published.
+ * is generated again or kept as is — one in another language nobody changed
+ * since it was taken in giving way to the thread the Post step writes again
+ * in the post's (StudioPlanThreadQuery::untouched()), and a thread on its
+ * way in the language before, ended for it, settling as no failure; a
+ * comment whose text the generation's checks still turned down is marked
+ * (StudioFlaggedCommentsQuery). Nothing is published.
  *
  * Generations run on the queue, one at a time for a plan. What this page
  * waits for is the generation its request returned — read from that one
@@ -277,12 +282,15 @@ final class StudioPlanDiscussionEditor extends Component
      * Keeps the plan's editor's word that its thread may replace the
      * discussion unasked — the discussion as it is now, which a comment
      * saved before the thread is asked for makes another — and returns it to
-     * say with the request.
+     * say with the request. Given only because nobody changed the discussion
+     * since it was taken in (`whileUntouched`), it holds only while that
+     * stays true: the thread asked for on it is taken in only then
+     * (`while_untouched`, ApplyStudioDiscussionGenerationAction).
      */
-    public static function confirmFor(int $planId): string
+    public static function confirmFor(int $planId, bool $whileUntouched = false): string
     {
         $token = Str::random(32);
-        session()->put(self::CONFIRMED_SESSION.'.'.$planId, ['token' => $token, 'discussion' => self::discussionFingerprint($planId)]);
+        session()->put(self::CONFIRMED_SESSION.'.'.$planId, ['token' => $token, 'discussion' => self::discussionFingerprint($planId), 'whileUntouched' => $whileUntouched]);
 
         return $token;
     }
@@ -445,8 +453,23 @@ final class StudioPlanDiscussionEditor extends Component
             return;
         }
 
+        // A generation waited for that has ended since without a proposal — one in the language the post had,
+        // ended as the post was written again in its own — is settled first, and so is one whose proposal is in
+        // a language the post no longer has, which could never be taken in: neither stands in the way of the
+        // thread asked for now, its word already taken. One with a proposal in the post's language is taken in
+        // as ever, never replaced on a word given before it was.
+        $awaited = $this->awaiting !== null ? StudioPlanDiscussionGeneration::query()->where('studio_plan_id', $this->planId)->whereKey($this->awaiting)->first() : null;
+
+        if ($awaited !== null && $awaited->status === StudioDiscussionGenerationStatus::Failed) {
+            $this->check();
+        } elseif ($awaited !== null && $awaited->status === StudioDiscussionGenerationStatus::Completed && $awaited->applied_at === null
+            && $awaited->writtenInOtherLanguage((string) StudioPlan::query()->whereKey($this->planId)->value('language'))) {
+            $this->awaiting = null;
+            $this->rewriting = null;
+        }
+
         if ($this->readyToGenerate(0)) {
-            $this->startGeneration();
+            $this->startGeneration(whileUntouched: ($kept['whileUntouched'] ?? false) === true);
         }
     }
 
@@ -541,6 +564,12 @@ final class StudioPlanDiscussionEditor extends Component
         $rewriting = $generation->mode->isTargeted() ? $generation->targetNodeId() : null;
 
         if ($generation->status !== StudioDiscussionGenerationStatus::Completed) {
+            // Written in a language the post no longer has: not a failure to report — the post's thread is
+            // written in its language now, or is the administrator's to ask for.
+            if ($generation->error_code === StudioDiscussionGenerationError::StaleContext && $generation->writtenInOtherLanguage((string) StudioPlan::query()->whereKey($this->planId)->value('language'))) {
+                return;
+            }
+
             $this->failed($generation->isStale($now) ? 'The generation did not finish. Try again.' : ($generation->error_code ?? StudioDiscussionGenerationError::UnexpectedFailure)->message(), $generation->mode->isTargeted());
 
             return;
@@ -906,7 +935,7 @@ final class StudioPlanDiscussionEditor extends Component
      */
     #[On(self::VERSION_EVENT)]
     #[Renderless]
-    public function followVersion(mixed $planId, mixed $previous, mixed $current, mixed $source = null, mixed $writes = 1): void
+    public function followVersion(mixed $planId, mixed $previous, mixed $current, mixed $source = null, mixed $writes = 1, mixed $language = false): void
     {
         if ($source === 'discussion' || ! is_numeric($planId) || (int) $planId !== $this->planId || ! is_numeric($previous) || ! is_numeric($current)) {
             return;
@@ -918,7 +947,7 @@ final class StudioPlanDiscussionEditor extends Component
             return;
         }
 
-        if ($previous === $this->lockVersion && self::isOneMove($previous, $current, $writes) && $this->holdsSavedAt($current)) {
+        if ($previous === $this->lockVersion && self::isOneMove($previous, $current, $writes) && $this->holdsSavedAt($current, $language === true)) {
             $this->lockVersion = $current;
 
             if (! in_array($source, [StudioPlanPostVotesEditor::SOURCE, StudioPlanDiscussionVotesEditor::SOURCE], true)) {
@@ -1015,6 +1044,12 @@ final class StudioPlanDiscussionEditor extends Component
                 ? StudioLanguage::name((string) $tree->parameters['language'])
                 : null,
             'language' => $plan !== null ? StudioLanguage::name($plan->language) : null,
+            // A tree in another language nobody changed since it was taken in: replaced unasked by the thread
+            // the Post step writes again in the post's language — said so only while that post is on its way, both
+            // requests configured; otherwise it is the administrator's to write again.
+            'untouched' => $plan !== null && $tree?->writtenInOtherLanguage($plan->language) === true && app(StudioPlanThreadQuery::class)->untouched($plan),
+            'replacing' => $plan?->imageAnalysis !== null && $plan->imageAnalysis->isFor($media) && $plan->imageAnalysis->isUnderway(CarbonImmutable::now())
+                && app(StudioPostWriter::class)->isConfigured() && app(StudioThreadWriter::class)->isConfigured(),
             'flaggedCount' => count($flagged),
             'rows' => $plan !== null && $thread !== null ? $this->amongPosted($plan, $thread, $displayed) : $displayed,
             'rootTotal' => count(array_filter($rows, fn (array $row): bool => $row['parentId'] === null && $row['replyToCommentId'] === null)),
@@ -1168,7 +1203,7 @@ final class StudioPlanDiscussionEditor extends Component
     }
 
     /** A whole tree as the settings ask: none planned empties the discussion, with no request at all. */
-    private function startGeneration(): void
+    private function startGeneration(bool $whileUntouched = false): void
     {
         if ($this->totalCount === 0) {
             $this->write(fn (array $rows): array => []);
@@ -1184,6 +1219,8 @@ final class StudioPlanDiscussionEditor extends Component
             mood: $this->chosenMood(),
             // A member's post: the administrator's word, for this tree alone.
             adultsConfirmed: $plan?->targetsMemberPost() === true ? $this->adultsChecked : null,
+            // Replacing a discussion nobody changed since it was taken in: taken in only while that stays true.
+            whileUntouched: $whileUntouched,
         );
         $this->adultsChecked = false;
         $generation = $this->request($asked);
@@ -1399,16 +1436,19 @@ final class StudioPlanDiscussionEditor extends Component
     }
 
     /**
-     * Whether the plan is at this version now, with the discussion this page
-     * last read or wrote: what a move said by the editor around it is taken
-     * on, never on the browser's word alone.
+     * Whether the plan is at this version now with the discussion this page
+     * last read or wrote — or, for a language save (`$ahead`), past it: the
+     * page may save its language again before this move is heard of, a later
+     * write said on its own or found as a conflict when this page writes.
+     * What a move said by the editor around it is taken on, never on the
+     * browser's word alone.
      */
-    private function holdsSavedAt(int $version): bool
+    private function holdsSavedAt(int $version, bool $ahead = false): bool
     {
         $plan = StudioPlan::query()->find($this->planId);
 
         return $plan !== null
-            && $plan->lock_version === $version
+            && ($plan->lock_version === $version || ($ahead && $plan->lock_version > $version))
             && hash_equals($this->treeFingerprint, self::fingerprintOf($plan->discussionNodes()->get()));
     }
 
@@ -1870,28 +1910,15 @@ final class StudioPlanDiscussionEditor extends Component
     }
 
     /**
-     * A discussion in one value: every comment's id, parent — or the comment
-     * already under the post it answers — Persona, text, place and time, by
-     * id — what tells whether the plan still has the discussion this page
-     * last read or wrote.
+     * A discussion in one value (StudioDiscussionNode::fingerprintOf()) —
+     * what tells whether the plan still has the discussion this page last
+     * read or wrote.
      *
      * @param  iterable<StudioDiscussionNode>  $nodes
      */
     private static function fingerprintOf(iterable $nodes): string
     {
-        $rows = [];
-
-        foreach ($nodes as $node) {
-            $rows[(int) $node->id] = [
-                (int) $node->id, $node->parent_id, $node->persona_user_id, (string) $node->body, (int) $node->sort_order, (int) $node->offset_seconds,
-                // A boost's comment answering one already under its post: another comment answered is another discussion.
-                ...($node->reply_to_comment_id !== null ? [(int) $node->reply_to_comment_id] : []),
-            ];
-        }
-
-        ksort($rows);
-
-        return hash('sha256', json_encode(array_values($rows), JSON_THROW_ON_ERROR));
+        return StudioDiscussionNode::fingerprintOf($nodes);
     }
 
     /**

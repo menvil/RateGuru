@@ -23,6 +23,14 @@
     While a new photo is on its way — uploaded, processed or imported, as the
     media announces with `rg-studio-photo-phase` — the line says so, and
     nothing of the photo before is shown.
+
+    The post's request writes the analysis with the titles and descriptions:
+    the card is drawn again the moment Post text's card says one is on its
+    way, and again when it has ended (the `rgStudioPost` store's `writing`),
+    so the line follows a post written again as it follows a re-run —
+    waiting or analysing over placeholders, nothing of the analysis before
+    shown, nor a failure before and its Try again — and says what came of it
+    once it has. What it says is always the attempt as the server has it.
 --}}
 @php
     $poll = \App\Livewire\Admin\StudioPlanImageAnalysisCard::POLL_SECONDS;
@@ -56,7 +64,9 @@
 <div
     class="rg-admin-studio__analysis"
     data-analysis="{{ $phase ?? $state }}"
-    x-data="{ arriving: '' }"
+    x-data="{ arriving: '', writing: false }"
+    {{-- Drawn again as the post's request starts and as it ends: the attempt it writes is read as the server has it. --}}
+    x-effect="const now = Boolean($store.rgStudioPost?.writing); if (now !== writing) { writing = now; $wire.$refresh() }"
     x-on:rg-studio-photo-phase.window="arriving = $event.detail?.phase ?? ''"
     {{-- Also off screen, as Generate post is: the line is never behind the options written with the analysis. --}}
     @if ($polling) wire:poll.{{ $poll }}s @endif

@@ -717,9 +717,29 @@ it('says a tree taken in was written in another language than the post\'s now, u
     runStudioDiscussionJob(StudioPlanDiscussionGeneration::query()->sole());
     $editor->call('check')->assertDontSee('generated in English');
 
+    // Nobody changed it since it was taken in, and nothing writes it again yet: the administrator's to write again.
     $this->plan->forceFill(['language' => 'ru'])->save();
-    $editor = discussionEditor($this->plan)
-        ->assertSee('The discussion was generated in English, and the post is in Russian now. It isn’t regenerated automatically.')
+    discussionEditor($this->plan)
+        ->assertSee('The discussion was generated in English, and the post is in Russian now. Nobody changed it since: Regenerate writes it in Russian in its place.')
+        ->assertDontSee('takes its place once it is ready')
+        ->assertSee('Regenerate')
+        ->assertSeeHtml('data-testid="studio-discussion-stale"');
+
+    // The post written again in the post's language on its way: its thread takes the discussion's place.
+    StudioPlanImageAnalysis::query()->where('studio_plan_id', $this->plan->id)->update(['status' => 'running', 'started_at' => now()]);
+    discussionEditor($this->plan)
+        ->assertSee('The discussion was generated in English, and the post is in Russian now. Nobody changed it since, so the thread the Post step writes in Russian takes its place once it is ready.');
+
+    // Its post's request unconfigured: nothing promised.
+    config(['content_studio.image_analysis.enabled' => false]);
+    discussionEditor($this->plan)->assertDontSee('takes its place once it is ready')->assertSee('Regenerate writes it in Russian in its place.');
+    configureStudioDiscussionGeneration();
+    StudioPlanImageAnalysis::query()->where('studio_plan_id', $this->plan->id)->update(['status' => 'completed', 'started_at' => null]);
+
+    // Changed by hand since: it stays, and says so.
+    rewordStudioComment($this->admin, $this->plan, (int) StudioDiscussionNode::query()->orderBy('id')->value('id'), 'Changed by hand.');
+    $editor = discussionEditor($this->plan->fresh())
+        ->assertSee('The discussion was generated in English, and the post is in Russian now. It isn’t regenerated automatically, so nothing changed by hand is lost.')
         ->assertSee('Keep as is');
 
     $editor->call('keepDiscussion')->assertHasNoErrors()->assertDontSee('generated in English');

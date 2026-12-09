@@ -69,8 +69,8 @@ it('stores a JPEG, PNG or WebP photo the moment it is uploaded, owned by the adm
 
     expect($asset)->kind->toBe(MediaKind::PostImage)->mime_type->toBe($mime)->owner_user_id->toBe($this->admin->id)
         ->and($plan->fresh()->only(['title', 'lock_version']))->toBe(['title' => 'Saved title', 'lock_version' => 2])
-        // Not rated yet: no classifier has seen it.
-        ->and($page->viewData('shownPhoto'))->toMatchArray(['name' => $name, 'details' => ['320 × 200', $page->viewData('shownPhoto')['details'][1], $mime, 'Not rated']])
+        // Its rating is said on a line of its own (StudioPlanMediaRating), never among what it is.
+        ->and($page->viewData('shownPhoto'))->toMatchArray(['name' => $name, 'details' => ['320 × 200', $page->viewData('shownPhoto')['details'][1], $mime], 'rating' => 'unknown'])
         ->and($page->viewData('shownPhoto')['url'])->not->toBeNull()
         ->and($page->viewData('analysisImageId'))->toBe($asset->id);
 
@@ -288,7 +288,7 @@ it('lets the administrator mark the draft\'s photo SFW or NSFW, over the classif
 
     $page->assertSeeHtml('data-testid="studio-photo-rate-nsfw"')
         ->call('setPhotoContentRating', 'nsfw', $plan->fresh()->image_asset_id)
-        ->assertSee('NSFW by a moderator')
+        ->assertSee('NSFW · set by a moderator')
         ->assertDontSeeHtml('data-testid="studio-photo-rate-nsfw"')
         ->assertSeeHtml('data-testid="studio-photo-rate-sfw"');
 

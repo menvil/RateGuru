@@ -37,9 +37,9 @@ use Throwable;
 /**
  * One publication's editor in Admin v2: its texts and settings saved from the
  * top bar through UpdateStudioPlanAction, its photo stored, replaced or taken
- * off the moment it is chosen (EditsStudioPlan) — each its own atomic write,
- * handed the version the one before it left, so neither is in conflict with
- * the other.
+ * off and its language saved the moment they are chosen (EditsStudioPlan) —
+ * each its own atomic write, handed the version the one before it left, so
+ * none is in conflict with another.
  *
  * The editor remembers the version it last read or wrote (`lockVersion`): a
  * save or a photo after somebody else's save is refused, keeps what was typed
@@ -104,6 +104,7 @@ final class EditStudioPlan extends Page
         $this->planId = $plan->id;
         $this->boost = $plan->isBoost();
         $this->draw($plan);
+        $this->rememberSavedTextsOfOtherLanguages($plan);
 
         // A plan past its Draft is followed where its actions are; a boost's comments are its first step.
         if ($this->closed) {
@@ -591,6 +592,11 @@ final class EditStudioPlan extends Page
         $this->refuse($exception, $what, 'the photo');
     }
 
+    protected function refusePart(CannotManageStudioPlanException $exception, string $part): void
+    {
+        $this->refuse($exception, 'saved', $part);
+    }
+
     /**
      * Says why nothing — or the photo — was saved, removed or deleted,
      * keeping the draft as it is until Reload.
@@ -649,8 +655,8 @@ final class EditStudioPlan extends Page
         $this->closed = ! $plan->isDraft();
     }
 
-    /** The language was saved alone: what the draft was drawn from is the plan as it is now, what is typed staying as typed. */
-    protected function languageSaved(StudioPlan $plan): void
+    /** A part of the post was saved alone — its language, or its texts: what the draft was drawn from is the plan as it is now, what is typed staying as typed. */
+    protected function savedInPart(StudioPlan $plan): void
     {
         $this->settle($plan);
     }

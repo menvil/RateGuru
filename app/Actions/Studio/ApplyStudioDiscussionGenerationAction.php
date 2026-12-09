@@ -10,6 +10,7 @@ use App\Enums\StudioDiscussionGenerationMode;
 use App\Enums\StudioDiscussionGenerationStatus;
 use App\Exceptions\Studio\CannotApplyStudioDiscussionGenerationException;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
+use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanDiscussionGeneration;
 use App\Models\StudioPlanImageAnalysis;
@@ -39,7 +40,11 @@ use Throwable;
  * asked for (the hashes the generation keeps). A discussion edited by hand
  * since, a comment deleted, a Persona changed — anything — and the proposal
  * can no longer be taken in, so nothing saved is ever written over without
- * being seen. Each proposal is taken in once.
+ * being seen. A whole thread asked to replace, unasked, a discussion nobody
+ * changed since it was taken in (`while_untouched`) is taken in only while
+ * that is still so — votes made on its comments, or Keep as is pressed, while
+ * it was written are in no hash, and keep the discussion (`changed_by_hand`).
+ * Each proposal is taken in once.
  *
  * The discussion is written through SaveStudioDiscussionTreeAction, the one
  * door every discussion goes through, its checks and all; the save and
@@ -87,7 +92,8 @@ final class ApplyStudioDiscussionGenerationAction
         $context = StudioDiscussionContext::of($plan, $analysis, $generation->persona_user_ids, $generation->postedAliases());
 
         if (! $context instanceof StudioDiscussionContext
-            || ! $generation->isFor($context->imageAssetId, $context->analysisHash, $context->discussionHash, $context->personasHash)) {
+            || ! $generation->isFor($context->imageAssetId, $context->analysisHash, $context->discussionHash, $context->personasHash)
+            || ! self::stillReplaces($plan, $generation)) {
             return false;
         }
 
@@ -158,6 +164,12 @@ final class ApplyStudioDiscussionGenerationAction
                     throw new CannotApplyStudioDiscussionGenerationException(StudioDiscussionGenerationError::StaleContext);
                 }
 
+                // Asked to replace unasked a discussion nobody changed: votes made on its comments, or Keep as
+                // is pressed, while it was written — in no hash — keep the discussion.
+                if (! self::stillReplaces($locked, $generation)) {
+                    throw new CannotApplyStudioDiscussionGenerationException(StudioDiscussionGenerationError::ChangedByHand);
+                }
+
                 $current = StudioDiscussionProposal::current($context);
                 $discussion = $proposal->applyTo($current);
 
@@ -173,9 +185,11 @@ final class ApplyStudioDiscussionGenerationAction
                 $saved = $this->save->handle($lockedAdmin, $plan, $discussion, $expectedLockVersion);
 
                 // Which comment each slot of a whole tree became, so what is said of a slot later
-                // (StudioFlaggedCommentsQuery) finds its comment by id, never by a text an edit can copy.
+                // (StudioFlaggedCommentsQuery) finds its comment by id, never by a text an edit can copy;
+                // and the discussion as it was taken in, so a change by hand since is known
+                // (StudioPlanThreadQuery::untouched()).
                 $taken = $generation->mode === StudioDiscussionGenerationMode::FullDiscussion
-                    ? ['parameters' => [...$generation->parameters, 'node_ids' => $saved->ids]]
+                    ? ['parameters' => [...$generation->parameters, 'node_ids' => $saved->ids, 'taken_in_discussion' => StudioDiscussionNode::fingerprintOf($saved->nodes)]]
                     : [];
 
                 if (! $generation->forceFill(['applied_at' => CarbonImmutable::now(), ...$taken])->save()) {
@@ -206,6 +220,23 @@ final class ApplyStudioDiscussionGenerationAction
         ]);
 
         return $saved;
+    }
+
+    /**
+     * Whether a whole thread asked for to replace, unasked, a discussion
+     * nobody changed since it was taken in (`while_untouched`) still may: the
+     * discussion is still that tree as it was taken in, with no vote made on
+     * its comments and never kept as is since
+     * (StudioPlanDiscussionGeneration::untouchedIn()). Any other proposal
+     * replaces as it was asked to.
+     */
+    private static function stillReplaces(StudioPlan $plan, StudioPlanDiscussionGeneration $generation): bool
+    {
+        if (($generation->parameters['while_untouched'] ?? false) !== true || ! $plan->discussionNodes()->exists()) {
+            return true;
+        }
+
+        return StudioPlanDiscussionGeneration::lastTreeTakenIn((int) $plan->id)?->untouchedIn($plan) === true;
     }
 
     /**

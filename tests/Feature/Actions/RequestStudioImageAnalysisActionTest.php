@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Studio\RequestStudioImageAnalysisAction;
 use App\Enums\StudioImageAnalysisError;
 use App\Enums\StudioImageAnalysisStatus;
 use App\Enums\StudioPlanStatus;
@@ -128,6 +129,30 @@ it('re-runs a result once, keeping it until a new one replaces it', function () 
 
     expect($second->attempt_id)->toBe($rerun->attempt_id);
     Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 1);
+});
+
+it('says whether the attempt it returns was queued by that very call, or stood already', function () {
+    $plan = StudioPlan::factory()->withImage()->create();
+    $action = app(RequestStudioImageAnalysisAction::class);
+
+    $first = $action->queue($this->admin, $plan, (int) $plan->image_asset_id);
+    // On its way: a second ask — another tab's — is handed the same attempt, queued by nobody now.
+    $again = $action->queue(User::factory()->admin()->create(), $plan, (int) $plan->image_asset_id);
+
+    expect($first['queued'])->toBeTrue()
+        ->and($again['queued'])->toBeFalse()
+        ->and($again['analysis']->attempt_id)->toBe($first['analysis']->attempt_id);
+
+    // Ended: replaced on request, a new attempt queued now; a result somebody replaced already is no new one.
+    StudioPlanImageAnalysis::query()->update(['status' => StudioImageAnalysisStatus::Completed->value, 'finished_at' => now()]);
+    $rerun = $action->queue($this->admin, $plan, (int) $plan->image_asset_id, $first['analysis']->attempt_id);
+    $late = $action->queue($this->admin, $plan, (int) $plan->image_asset_id, $first['analysis']->attempt_id);
+
+    expect($rerun['queued'])->toBeTrue()
+        ->and($rerun['analysis']->attempt_id)->not->toBe($first['analysis']->attempt_id)
+        ->and($late['queued'])->toBeFalse()
+        ->and($late['analysis']->attempt_id)->toBe($rerun['analysis']->attempt_id);
+    Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 2);
 });
 
 it('starts nothing when the result asked to be replaced has already been replaced by a newer one', function () {

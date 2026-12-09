@@ -1100,9 +1100,11 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
   saying “Wait for the photo or video to finish uploading.”; a video still processed once it is stored holds
   nothing back. The Post step has two tabs,
   Media & texts and Votes, which Continue and Back go through in turn; Media & texts is the whole post on one page,
-  top to bottom in the order it is made — its language and author, its media with what the model sees of it
-  folded under it, Post text with Generate post, the options and the final texts, then its category, tags and
-  answers — drawn once with the page and hidden on the other steps, so a photo on its way up and Generate post with
+  in the order it is made — its language and author the whole width; then, the screen halved on a desktop (from
+  1280 wide), its media with what the model sees of it folded under it on the left and Post text with Generate post,
+  the options and the final texts on the right, one over the other, the media first, on anything narrower; then its
+  category, tags and answers — the reading and keyboard order the same at every width — drawn once with the page and
+  hidden on the other steps, so a photo on its way up and Generate post with
   the thread it waits for go on wherever the editor is. On a phone everything stands one over the other, nothing is
   wider than the screen, and every control of the step is at least 40 high — a chosen tag's Remove included, its
   chip as tall.
@@ -1116,8 +1118,12 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     toast (“Author changed to @…, who writes …”) — one over the other on a phone, and under both one hint naming the
     language: “The post is written in English, and its author, commenters and voters are drawn from the personas
     whose own language it is, then from those who write it besides — others only when none is left.” Generate post
-    writes the post in the language chosen here, above it.
-  - **Post · media:** under the Post card, nothing waits for Save. While there is no photo, one block takes it, as the site's own upload form
+    writes the post in the language chosen here, above it. A language chosen is saved at once, alone — nothing else
+    typed is saved with it, and it is no change left for Save draft — and a refused save says “Someone saved this
+    draft after you opened it, so the language wasn’t saved.” with Reload. Once it has stayed chosen for about 2.5
+    seconds — going through the list sends nothing — the post is written again in it, then its thread (see Post
+    text).
+  - **Post · media:** under the Post card — the left half beside Post text on a desktop — nothing waits for Save. While there is no photo, one block takes it, as the site's own upload form
     does, with no source to switch to first (FRM-08): the drop zone — Upload image, or a file dropped on it, the
     limit read from `uploads.images.max_kilobytes` — and under it, after “or paste a link”, one field for any link:
     a direct link to an image is taken as it is, a public post's or a page's link gives its picture, with the sites
@@ -1131,7 +1137,14 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     again — and the top bar's Create draft
     becomes Save draft, which then opens the
     publication's editor on the same step. Once there is a photo, the
-    sources give way to it: the photo, its file name, dimensions, size and type, a Saved or Replaced badge, Replace
+    sources give way to it: the photo, its file name, dimensions, size and type, one line saying whether it is rated
+    SFW or NSFW and by whom — “SFW · rated automatically”, “NSFW · set by a moderator” — or why not yet — “Checking
+    whether it is SFW…” (the line alone read again every few seconds while on screen, and only while a check can
+    still be on its way), “Not rated yet: the automatic check didn’t run — choose by hand” (warning colour) once none
+    could, “Checked for SFW once it is processed”, “Not
+    rated: the automatic check failed — choose by hand” (warning colour), “Not rated: the classifiers on this server
+    only record their answers — choose by hand”, “Not checked: no classifier is configured on this server — choose by
+    hand” — over Mark SFW and Mark NSFW, a Saved or Replaced badge, Replace
     — the sources again, with Cancel — a file dropped on the photo to replace it, and Remove from draft, taken off
     at once. A failed upload or import is said by its source (FBK-02 warning, “Upload failed.”) with Try again,
     apart from the analysis. A video or animated GIF — MP4, MOV, WebM or GIF, uploaded or from a link to a file or a
@@ -1164,11 +1177,22 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     before it gone from the card at once, three placeholder lines while it waits and runs — and a failure shown with
     nothing of the result before it; and the photo's File, Dimensions, Size and Format (LAY-03). Neither the media
     nor its analysis is part of Save draft.
-  - **Post · Post text:** under the media, one card: Generate post in its header — the heading “Post text”, “Pick
+  - **Post · Post text:** beside the media on a desktop, under it below that, one card: Generate post in its header — the heading “Post text”, “Pick
     any title and any description; they don’t come in pairs. Both fields stay editable, and nothing is saved until
     Save draft.”, and the button beside it, under it on a phone — then how far the post and its thread have got,
     then the title options over Final title beside the description options over Final description, each final field
-    level with the other, the titles and their field over the descriptions and theirs on a phone; under them Write
+    level with the other, where the card is wide enough to read both — the whole width of a tablet, a half of a
+    desktop from 1760 wide — and the titles and their field over the descriptions and theirs in a narrower desktop's
+    half and on a phone. Every post written looks as the first did — Generate post, Generate post again, Write again,
+    Try again or the post written again in a language chosen: both lists wait for it over as many placeholders as it
+    writes options (“Waiting for the post’s texts…”, “Writing the post’s texts…” or “Writing in Russian…”,
+    `aria-busy` on each list), the options already there kept aside and out of reach (refused on the server too); the
+    media's analysis line is drawn again as the request starts and ends, so it says “Waiting for analysis…” or
+    “Analysing photo…” over its own placeholders, as for a re-run, never a failure before and its Try again; and,
+    while the request is on its way — not while a language just chosen settles — Final title and Final description
+    are read-only, their box dimmed (a sunken surface, a dashed border) and their text at full contrast, since what
+    lands may replace them. What lands takes the lists'
+    place; when it fails, the options before come back, usable, under the failure; under them Write
     the thread again when it is offered, and Source URL. Generate post and the options are a component of their own
     about the saved media, drawn afresh for every media in the places the card keeps for them; the final fields are
     the page's, so a new media leaves what is typed in them as it is. Generate post: The post — “Not written yet.”, “Writing the post from
@@ -1184,7 +1208,8 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     post, Generate post again once anything is written, “Paid requests to OpenAI: one for the post from its media in
     English, the post’s language — the analysis, up to 10 titles and a few descriptions — then one for its thread,
     and one more when the checks turn some of its comments down. A title you typed or chose stays; one Generate post
-    put in gives way to the new first option.” It writes
+    put in gives way to the new first option. The thread is written for the title, description, author and date as
+    saved, so those are saved before it is asked for — nothing else.” It writes
     the post's request, waits for it — one already on its way is waited for, never sent twice — and then has the
     thread written for the title typed or chosen, or else for the first option, put in Final title as choosing it
     would — also in place of the title an earlier Generate post put there, still as it put it — and saved with the draft, a new
@@ -1194,8 +1219,9 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     requests — an answer for those comments alone: one saved since asks again. Media
     just kept on the page goes the same way once its own request has written — a video's once it is processed —
     replacing no comment unasked: with comments, the post stays written and a toast says to write the thread on the
-    Discussion step. A language chosen and not saved yet is saved first — on its own when media is kept, the rest
-    typed staying unsaved. Disabled while it waits for its own request or a thread is on its way, or — a request
+    Discussion step. A language chosen on a new publication before its first media is saved with that media, on its
+    own, the rest typed staying unsaved; one whose save was refused is saved first. Disabled while it waits for its
+    own request, the post is about to be written again in a language just chosen, or a thread is on its way, or — a request
     of the options alone on its way is joined, never paid twice; with the thread's request not configured, Generate
     post is off and Write again still writes the options —
     while a video is processed (“The video is being processed. The post can be written once it is ready.”); read
@@ -1206,21 +1232,40 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     use while the draft has none — what a new draft has — so the description may stay empty. Choosing one puts it
     in the final field under its list as typing would — unsaved, counted in the top bar, editable, saved only by
     Save draft — and marks it in use. A batch with no description says “No descriptions this time: most posts have
-    none.” A batch written in another language than the post's — saved, or chosen and not saved yet — says “These
-    options were written in English, and the post is in another language now.” (FBK-02 info). A new batch takes the
+    none.” A batch written in another language than the post's is never shown: while the post is written again in
+    the language chosen, both lists wait over their placeholders under “Writing in Russian…”, The post says “Writing
+    the post again in Russian, its language now: the analysis, the titles and the descriptions, then its thread.”,
+    Generate post and Write the thread again wait, and nothing in the language before is offered; with nothing on
+    its way, the lists say “Written in English” and “The titles were written in English, and the post is in Russian
+    now.”, with Write in Russian. The thread taken in, in another language, is said under The thread (“The thread’s
+    12 comments are in English, and the post is in Russian now.”) with whether it is replaced with the post —
+    nobody changed it since it was taken in — or was changed since and stays; a thread written to replace it while
+    somebody changed it, voted on it or kept it as is meanwhile is not taken in: “A thread was written in Russian, but
+    the discussion was changed by hand, voted on or kept as is meanwhile, so it was kept.” (FBK-02 info). Before any
+    thread is asked for, what it is written from — title, description, author and date — is saved alone, said in a
+    toast (“The title, description, author and date were saved, as the thread is written for them. Anything else not
+    saved yet is still to save.”). A new batch takes the
     place of the one before once it is written. With no batch yet, while the request is on its way both lists wait
     for it (“Waiting for the post’s texts…” or “Writing the post’s texts…” over as many placeholders as the request
     writes options), and a failure is said in their place (“Generation failed”, its own words, “The final title and
-    description are unchanged.”, Try again). With a batch already there, its options stay shown and usable while a
-    new one is on its way (“Set n · English · new options on their way”) and after it failed, the failure said in
-    Generate post (“New options weren’t written: … The options below are still the media’s.”). With no media, “Add a photo or video
+    description are unchanged.”, Try again). With a batch already there, the lists wait just the same while a new
+    one is on its way, its options kept aside; after it failed they come back, usable (“Set n · English · new
+    options weren’t written”), the failure said in Generate post (“New options weren’t written: … The options below
+    are still the media’s.”). With no media, “Add a photo or video
     above first: the post is written from it.”; unconfigured, “Post generation is not configured. The post can still
     be written by hand.”, the step working as before. Batches written for an earlier photo or analysis are neither
     shown nor used.
   - **Post · final texts:** in Post text, Final title (3 to 120, with its counter) under the titles and Final
-    description (up to 2,000) under the descriptions; once a thread was taken in and the title, description or
+    description (up to 2,000) under the descriptions. Written again in a language just chosen, the post puts its first
+    option in Final title only while it is empty or still the one Generate post put there; a title or description
+    typed or chosen stays, and says under its field, while the field holds it, “Your title was given in English, and
+    the post is in Russian now. It stays as you gave it: choose or type one in Russian.” (FBK-02 info) — and no
+    thread is written for such a title. Once a thread was taken in and the title, description or
     language changed since — as saved, or as typed — “The thread was written for an earlier title, description or
-    language. It isn’t written again by itself.” (FBK-02 info) with Write the thread again, which saves what is typed
+    language. It isn’t written again by itself.” (FBK-02 info) with Write the thread again — for a thread in another
+    language “The thread was written in English, and the post is in Russian now.” and whether nobody changed it since,
+    so the thread written with the post takes its place, or it was changed and isn’t replaced by itself, with Write
+    the thread in Russian — which waits while the post or its thread is on its way, saves the title and description
     first and asks “Write the thread again?” (OVL-01, warning) before it replaces comments; then Source URL, never the
     link a photo is imported from. Last, Category and tags — the category (an inactive one kept and marked) and up to
     ten tags — beside the author's answer in each active rating group. The steps take the whole width, as the
@@ -1260,8 +1305,13 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     generation's checks still turned down after asking again — a phrase the site already has, an opening the thread
     has, a second rating — is marked Needs a look (warning badge) beside its label, the tree's description counting
     them (“· 2 to look at”), until it is edited or written again and passes. A tree written in another language
-    than the post's now says so in the same notice as earlier texts (“The discussion was generated in English, and
-    the post is in Russian now. It isn’t regenerated automatically.”), with Regenerate and Keep as is. A generation on
+    than the post's now says so in the same notice as earlier texts, in warning colour so it is never taken for the
+    post's thread — “The discussion was generated in English, and the post is in Russian now. Nobody changed it
+    since, so the thread the Post step writes in Russian takes its place once it is ready.” while that post is on its
+    way, both requests configured, otherwise “… Nobody changed it since: Regenerate writes it in Russian in its
+    place.”, or, changed by hand
+    since, “… It isn’t regenerated automatically, so nothing changed by hand is lost.” — with Regenerate and Keep as
+    is. A thread on its way in the language before, ended as the post is written again, settles as no failure. A generation on
     its way is read again also while the step is hidden, so the thread Generate post asked for is taken in there.
     Timing, drawn by the comment votes editor: every comment, reply and vote on them in one list by its time — #,
     Action (“Comment C1”, “Reply C2”, “Vote up”), Executor, Parent, Offset from post (a number with min, h or d,

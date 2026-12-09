@@ -1,5 +1,6 @@
 {{--
-    The Post step's media, on its Media & texts tab under the post's language and author. The plan's photo or video — previewed, with what it is and
+    The Post step's media, on its Media & texts tab under the post's language and author — on the left of the post's
+    text on a desktop's screen, over it on a narrower one. The plan's photo or video — previewed, with what it is and
     a cross over its corner that takes it off the draft and brings the choice
     back, as the site's own upload form has one — or, while there is none,
     where one comes from: the computer, through Upload file or dropped on the drop zone, or a
@@ -11,7 +12,10 @@
 
     A video or animated GIF goes through the media queue a member's video
     takes: processed into its renditions and poster, rated SFW or NSFW, and
-    its poster analysed. Meanwhile the card shows it on its way — the chosen
+    its poster analysed. Under the media's name and size, one line says
+    whether it is rated SFW or NSFW and by whom, or why not yet — the
+    classifiers still to answer, failed, or none configured on this server —
+    over Mark SFW and Mark NSFW, a moderator's word. Meanwhile the card shows it on its way — the chosen
     file's own frame, or the still of the page a link was to — and draws
     itself again every few seconds until it is ready to play, or failed.
 
@@ -310,6 +314,17 @@
                         <p class="rg-admin-studio__photo-name">{{ $shownPhoto['name'] ?? ($shownPhoto['kind'] === 'photo' ? 'Photo' : 'Video') }}</p>
                         @if ($shownPhoto['details'] !== [])
                             <p class="rg-admin-studio__photo-details">{{ implode(' · ', $shownPhoto['details']) }}</p>
+                        @endif
+                        @if ($shownPhoto['status'] !== 'failed' && $analysisImageId !== null)
+                            {{--
+                                Whether it is rated SFW or NSFW, and by whom — or why not yet: a component of its own
+                                (StudioPlanMediaRating), read again alone while a check is on its way, drawn afresh for
+                                every media and every rating the page shows.
+                            --}}
+                            <livewire:admin.studio-plan-media-rating
+                                :media-asset-id="$analysisImageId"
+                                :wire:key="'studio-media-rating-'.$analysisImageId.'-'.$shownPhoto['status'].'-'.$shownPhoto['rating'].'-'.($shownPhoto['ratedByModerator'] ? 'moderator' : 'auto')"
+                            />
                         @endif
                         <p class="rg-admin-studio__photo-details">
                             <x-admin.content-rating-choices

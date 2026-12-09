@@ -133,3 +133,59 @@ it('joins a request of the options alone already on its way when Generate post i
     waitForScript($page, suggestionsGenerateButton().'.disabled', true, 10.0);
     Queue::assertNothingPushed();
 });
+
+it('waits as the first post did while Generate post writes it again — placeholders, the analysis line, the final fields held — and gives the options back when it fails, new ones when it lands', function () {
+    [studioPersonaWithProfile(), studioPersonaWithProfile(), studioPersonaWithProfile()];
+    $plan = studioPlanWithStoredPhoto(['title' => 'A harbour', 'description' => null]);
+    Http::fake(['api.openai.com/*' => Http::response(studioImageDescriptionBody())]);
+    runStudioImageAnalysisJob(requestStudioImageAnalysis(auth()->user(), $plan));
+    $page = visitAdminEditor("/admin/studio-plans/{$plan->id}/edit");
+    $shown = <<<'JS'
+        (() => ({
+            options: document.querySelectorAll('[data-suggestion-list] .rg-admin-studio__suggestion--choosable').length,
+            placeholders: document.querySelectorAll('[data-suggestion-list] .rg-admin-studio__suggestion-waiting').length,
+            busy: document.querySelector('[data-suggestion-list="titles"]').getAttribute('aria-busy'),
+            analysis: document.querySelector('[data-testid="studio-analysis-state"]').innerText.trim(),
+            titleReadOnly: document.getElementById('rg-admin-studio-title').readOnly,
+            descriptionReadOnly: document.getElementById('rg-admin-studio-description').readOnly,
+            dimmed: document.querySelector('[data-testid="studio-final-title"]').classList.contains('rg-admin-studio__final--writing'),
+        }))()
+    JS;
+    $meta = "document.querySelector('[data-suggestion-list=\"titles\"] .rg-admin-studio__suggestion-meta').textContent.trim()";
+
+    waitForScript($page, "document.querySelector('[data-suggestions]')?.dataset.suggestions", 'completed');
+    ['options' => $options, 'analysis' => $done] = $page->script($shown);
+    expect($page->script($shown))->toMatchArray(['options' => $options, 'placeholders' => 0, 'busy' => 'false', 'titleReadOnly' => false, 'descriptionReadOnly' => false, 'dimmed' => false])
+        ->and($options)->toBeGreaterThan(1)
+        ->and($done)->not->toBe('Waiting for analysis…');
+
+    // Generate post again: as the first time — the lists over placeholders, the analysis waiting, the final fields held.
+    $page->script(suggestionsGenerateButton().'.click()');
+    waitForScript($page, "document.querySelector('[data-suggestions]')?.dataset.suggestions", 'queued');
+    waitForScript($page, "document.querySelector('[data-testid=\"studio-analysis-state\"]').innerText.trim()", 'Waiting for analysis…');
+
+    expect($page->script($shown))->toBe(['options' => 0, 'placeholders' => 2, 'busy' => 'true', 'analysis' => 'Waiting for analysis…', 'titleReadOnly' => true, 'descriptionReadOnly' => true, 'dimmed' => true])
+        ->and($page->script($meta))->toBe('Waiting for the post’s texts…');
+
+    // It fails: the options before come back, usable, with why.
+    StudioPlanImageAnalysis::query()->update(['status' => 'failed', 'error_code' => 'rate_limited', 'finished_at' => now()]);
+    waitForScript($page, "document.querySelector('[data-suggestions]')?.dataset.suggestions", 'failed', 10.0);
+    waitForScript($page, "document.getElementById('rg-admin-studio-title').readOnly", false, 10.0);
+
+    expect($page->script($shown))->toMatchArray(['options' => $options, 'placeholders' => 0, 'busy' => 'false', 'titleReadOnly' => false, 'descriptionReadOnly' => false, 'dimmed' => false])
+        ->and($page->script($meta))->toEndWith('new options weren’t written')
+        ->and($page->script("document.querySelector('[data-testid=\"studio-post-progress\"]').textContent"))->toContain('New options weren’t written');
+
+    // Asked again, it lands: the new options take the place of the ones before.
+    $page->script(suggestionsGenerateButton().'.click()');
+    waitForScript($page, "document.querySelector('[data-suggestions]')?.dataset.suggestions", 'queued');
+    expect($page->script($shown))->toMatchArray(['options' => 0, 'placeholders' => 2, 'titleReadOnly' => true]);
+
+    runStudioImageAnalysisJob(StudioPlanImageAnalysis::query()->sole());
+    waitForScript($page, "document.querySelector('[data-suggestions]')?.dataset.suggestions", 'completed', 10.0);
+    waitForScript($page, "document.getElementById('rg-admin-studio-title').readOnly", false, 10.0);
+    waitForScript($page, "document.querySelector('[data-testid=\"studio-analysis-state\"]').innerText.trim()", $done, 10.0);
+
+    expect($page->script($shown))->toMatchArray(['options' => $options, 'placeholders' => 0, 'busy' => 'false', 'dimmed' => false])
+        ->and($page->script($meta))->toStartWith('Set 2');
+});

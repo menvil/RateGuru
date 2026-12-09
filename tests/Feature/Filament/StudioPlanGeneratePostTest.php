@@ -47,16 +47,6 @@ beforeEach(function () {
     $this->actingAs($this->admin);
 });
 
-/** A Draft whose post's request has written its options: the plan, and the attempt that wrote them. */
-function postWrittenPlan(array $attributes = []): array
-{
-    $plan = studioPlanWithFinishedAnalysis($attributes);
-    $attempt = StudioPlanImageAnalysis::query()->where('studio_plan_id', $plan->id)->value('attempt_id');
-    StudioPlanTextGeneration::factory()->forPlan($plan)->completed()->create(['attempt_id' => $attempt, 'language' => $plan->language]);
-
-    return [$plan, $attempt];
-}
-
 it('puts the first option in a draft with no title, saves it, and asks for the thread without asking again', function () {
     [$plan, $attempt] = postWrittenPlan();
 
@@ -158,21 +148,36 @@ it('asks before replacing a comment saved after the page gave its word, and betw
 
 it('takes the media and the language saved for it as one move, so the page\'s other editors stay with it', function () {
     [$language] = array_values(array_diff(supportedLocales(), [config('locales.default')]));
+
+    // Chosen on a new publication before its first media made its Draft: saved with that media.
+    Livewire::test(CreateStudioPlan::class)
+        ->set('postLanguage', $language)
+        ->upload('photo', [UploadedFile::fake()->image('harbour.jpg', 64, 64)])
+        ->assertDispatched(StudioPlanDiscussionEditor::VERSION_EVENT, fn (string $event, array $params): bool => $params['previous'] === 1 && $params['current'] === 3 && $params['writes'] === 2)
+        ->assertNotDispatched(StudioPlanDiscussionEditor::VERSION_EVENT, fn (string $event, array $params): bool => $params['previous'] === 1 && $params['current'] === 2);
+
+    expect(StudioPlan::query()->sole())->language->toBe($language)->lock_version->toBe(3);
+
+    // The page's other editors, drawn at the version the two writes started from.
     $plan = StudioPlan::factory()->create();
     $discussion = discussionEditor($plan);
     $votes = postVotesEditor($plan);
-
-    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
-        ->set('postLanguage', $language)
-        ->upload('photo', [UploadedFile::fake()->image('harbour.jpg', 64, 64)])
-        ->assertDispatched(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $plan->id, previous: 1, current: 3, source: 'editor', writes: 2)
-        ->assertNotDispatched(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $plan->id, previous: 1, current: 2, source: 'editor');
+    $plan->forceFill(['lock_version' => 3])->save();
 
     $discussion->dispatch(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $plan->id, previous: 1, current: 3, source: 'editor', writes: 2)
         ->assertSet('lockVersion', 3)->assertSet('conflict', false);
 
     $votes->dispatch(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $plan->id, previous: 1, current: 3, source: 'editor', writes: 2)
         ->assertSet('lockVersion', 3)->assertSet('conflict', false);
+
+    // On a plan's editor the language is saved the moment it is chosen, and the media after it: a move each.
+    $edited = StudioPlan::factory()->create();
+
+    Livewire::test(EditStudioPlan::class, ['record' => $edited->id])
+        ->set('postLanguage', $language)
+        ->assertDispatched(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $edited->id, previous: 1, current: 2, source: 'editor')
+        ->upload('photo', [UploadedFile::fake()->image('harbour.jpg', 64, 64)])
+        ->assertDispatched(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $edited->id, previous: 2, current: 3, source: 'editor', writes: 1);
 
     // Said as one write, a jump of two is somebody else's; and never more than two.
     expect(StudioPlanDiscussionEditor::isOneMove(1, 3))->toBeFalse()
@@ -208,14 +213,16 @@ it('saves a new publication\'s draft with the first option in place, and asks fo
         ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $analysis->attempt_id)
         ->assertNoRedirect()
         ->assertHasNoErrors()
-        ->assertDispatched('rg-admin-toast', message: 'Draft saved', tone: 'success')
+        ->assertDispatched('rg-admin-toast', message: 'The title, description, author and date were saved, as the thread is written for them. Anything else not saved yet is still to save.', tone: 'info')
         ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, threadAskedConfirmed($plan->id))
-        ->assertSet('lockVersion', $plan->fresh()->lock_version);
+        ->assertSet('lockVersion', $plan->fresh()->lock_version)
+        ->assertSet('sourceUrl', 'https://example.com/typed-meanwhile');
 
-    // Nothing waits for a page that may never open: nothing is left for one to go on with.
-    expect($plan->fresh())->title->toBe(StudioPlanTextGenerationFactory::titles()[0])->source_url->toBe('https://example.com/typed-meanwhile')
+    // Nothing waits for a page that may never open: nothing is left for one to go on with. The texts the thread
+    // is written for are saved, alone: the source typed meanwhile is still to save.
+    expect($plan->fresh())->title->toBe(StudioPlanTextGenerationFactory::titles()[0])->source_url->toBeNull()
         ->and(session(CreateStudioPlan::RESUME))->toBeNull()
-        ->and($page->get('saved')['title'])->toBe(StudioPlanTextGenerationFactory::titles()[0]);
+        ->and($page->get('saved'))->toMatchArray(['title' => StudioPlanTextGenerationFactory::titles()[0], 'sourceUrl' => '']);
 });
 
 it('saves a language chosen and not saved yet, then goes on with Generate post', function () {
@@ -414,7 +421,7 @@ it('saves the language chosen on the page before the post of media kept is writt
         ->upload('photo', [UploadedFile::fake()->image('harbour.jpg', 64, 64)])
         ->assertHasNoErrors();
 
-    // The photo, then the language: two versions, and the post's request after both.
+    // The language the moment it was chosen, then the photo: two versions, and the post's request after both.
     expect($plan->fresh())->language->toBe('de')->title->toBe('Saved title')->lock_version->toBe(3)
         ->and($page->get('saved'))->toMatchArray(['language' => 'de', 'title' => 'Saved title'])
         ->and($page->get('lockVersion'))->toBe(3)
@@ -442,9 +449,20 @@ it('writes no thread for options written in another language than the post\'s no
         ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $attempt)
         ->assertSet('postTitle', '')
         ->assertNotDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT)
-        ->assertDispatched('rg-admin-toast', message: 'The post was written in English, and its language is German now, so no thread was written: Generate post again to write it in German.', tone: 'info');
+        ->assertDispatched('rg-admin-toast', message: 'The post was written in English, and its language is German now, so no thread was written: the post is written again in German.', tone: 'info');
 
-    expect($plan->fresh()->lock_version)->toBe(1);
+    // The language alone was saved, the moment it was chosen.
+    expect($plan->fresh())->lock_version->toBe(2)->language->toBe('de');
+
+    // One whose save was refused — somebody else saved meanwhile — is the administrator's to write in.
+    [$refused, $written] = postWrittenPlan();
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $refused->id]);
+    $refused->forceFill(['lock_version' => 2])->save();
+
+    $page->set('postLanguage', 'de')
+        ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $refused->id, attemptId: $written)
+        ->assertNotDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT)
+        ->assertDispatched('rg-admin-toast', message: 'The post was written in English, and its language is German now, so no thread was written: Generate post again to write it in German.', tone: 'info');
 });
 
 it('replaces a title an earlier Generate post put in with the new first option, never one typed or chosen', function () {

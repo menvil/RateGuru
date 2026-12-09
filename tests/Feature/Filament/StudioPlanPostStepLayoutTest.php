@@ -105,7 +105,7 @@ it('draws Generate post in the Post text header and each list of options over it
     $titles = StudioPlanTextGenerationFactory::titles();
     $descriptions = array_slice(StudioPlanTextGenerationFactory::descriptions(), 0, 3);
 
-    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
         ->assertSeeHtmlInOrder([
             '<template x-teleport="#rg-admin-studio-post-generate">',
             'data-testid="studio-generate-post"',
@@ -123,10 +123,23 @@ it('draws Generate post in the Post text header and each list of options over it
             'id="rg-admin-studio-suggestions-descriptions"',
             'No description',
             ...array_map(e(...), $descriptions),
-        ])
-        // Each list is a group of its own, named by its heading.
-        ->assertSeeHtml('<section class="rg-admin-studio__suggestion-group" aria-labelledby="rg-admin-studio-suggestions-titles" data-suggestion-list="titles">')
-        ->assertSeeHtml('<section class="rg-admin-studio__suggestion-group" aria-labelledby="rg-admin-studio-suggestions-descriptions" data-suggestion-list="descriptions">');
+        ]);
+
+    // Each list is a group of its own, named by its heading, and busy while a post is written — not now.
+    foreach (['titles', 'descriptions'] as $kind) {
+        expect(preg_match('/<section\s+class="rg-admin-studio__suggestion-group"\s+aria-labelledby="rg-admin-studio-suggestions-'.$kind.'"\s+aria-busy="false"\s+data-suggestion-list="'.$kind.'"\s*>/', $page->html()))->toBe(1);
+    }
+});
+
+it('puts the media and the post\'s text side by side in one pair, the media first, the Post card over them and the category under them', function () {
+    Livewire::test(EditStudioPlan::class, ['record' => laidOutStudioPlan()->id])
+        ->assertSeeHtmlInOrder([
+            'data-testid="studio-post-meta"',
+            'data-testid="studio-post-pair"',
+            'class="rg-admin-studio__media"',
+            'data-testid="studio-post-text"',
+            'id="rg-admin-studio-category-trigger"',
+        ]);
 });
 
 it('folds what the model sees to one line saying how far it has got, opened on request', function () {

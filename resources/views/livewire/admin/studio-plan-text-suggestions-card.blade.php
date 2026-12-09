@@ -12,37 +12,54 @@
     got, and the button that writes both, the thread once the request has
     written the options, asking first when the thread would replace comments.
     Then the newest batch written for the media and the analysis the plan has
-    now: its titles, with Write again — the options alone, a paid request —
-    and its descriptions, No description first: what a post has until one is
-    chosen. A batch written in another language than the post's says so. A
-    new batch takes the place of the one before; while the request is on its
-    way, or after it failed, the batch before stays usable and the failure is
-    said above it — with no batch yet, both lists wait for the first, and a
-    failure is said in their place. Choosing a title or a description puts it
+    now, in the post's language: its titles, with Write again — the options
+    alone, a paid request — and its descriptions, No description first: what a
+    post has until one is chosen. A batch written in another language is
+    never shown: while the post is written again in the language just chosen,
+    both lists wait for it (“Writing in Russian…”), and with nothing on its
+    way they say what language the options were written in, with Write again.
+    Every post written — the first, Generate post again, Write again, Try
+    again, the post written again in a language just chosen — looks the same
+    while it is: both lists wait for it over as many placeholders as it
+    writes (“Waiting for the post’s texts…”, “Writing the post’s texts…” or
+    “Writing in Russian…”), and while its request is on its way — not while a
+    language just chosen settles — the page's final fields are dimmed and
+    read-only (the `rgStudioPost` store's `writing`, which the media's
+    analysis line follows too), since what lands may replace them. The
+    batch before is kept: once
+    the new one lands it takes its place; after it failed, the batch before
+    comes back, usable, the failure said above it — with no batch before, a
+    failure is said in the lists' place. Choosing a title or a description puts it
     in the draft's final field, unsaved, marked here as in use; nothing is
     saved by itself. Read again every few seconds while the request or the
-    thread is on its way — on whichever step the editor is — and not at all
-    otherwise. Every text is drawn escaped.
+    thread is on its way — on whichever step the editor is — and once a
+    language just chosen has stayed chosen long enough to be written in, and
+    not at all otherwise. Every text is drawn escaped.
 
-    A language chosen in the draft and not saved yet is saved first, by the
-    plan's editor (`save-studio-plan`): the post is written in the language it
-    is saved with.
+    The language is saved the moment it is chosen, by the plan's editor; one
+    whose save was refused is saved first (`save-studio-plan`), so the post is
+    written in the language it is saved with. Whether the post or its thread
+    is on its way here is shared with the page (the `rgStudioPost` store), so
+    its Write the thread again waits for it.
 --}}
 @php
     $poll = \App\Livewire\Admin\StudioPlanTextSuggestionsCard::POLL_SECONDS;
-    $busy = $phase === 'queued' || $phase === 'running';
     $failed = $phase === 'failed' || $phase === 'stale';
+    // A post on its way waits as the first did, whatever was written before: what lands takes the lists' place.
     $lists = match (true) {
         $state !== 'ready' => 'empty',
+        $writing => 'loading',
         $batch !== null => 'ready',
-        $busy => 'loading',
-        $failed => 'failed',
+        $failed && $elsewhere === null => 'failed',
+        $elsewhere !== null => 'elsewhere',
         default => 'empty',
     };
-    $meta = match ($lists) {
-        'loading' => $phase === 'queued' ? 'Waiting for the post’s texts…' : 'Writing the post’s texts…',
-        'failed' => 'Generation failed',
-        'ready' => "Set {$batch['set']}".($batch['languageName'] !== null ? ' · '.$batch['languageName'] : '').($busy ? ' · new options on their way' : ''),
+    $meta = match (true) {
+        $lists === 'loading' && $rewritingIn !== null => "Writing in {$rewritingIn}…",
+        $lists === 'loading' => $phase === 'queued' ? 'Waiting for the post’s texts…' : 'Writing the post’s texts…',
+        $lists === 'failed' => 'Generation failed',
+        $lists === 'elsewhere' => "Written in {$elsewhere}",
+        $lists === 'ready' => "Set {$batch['set']}".($batch['languageName'] !== null ? ' · '.$batch['languageName'] : '').($failed ? ' · new options weren’t written' : ''),
         default => 'Nothing generated yet',
     };
     $mediaReady = $media === 'ready';
@@ -63,7 +80,16 @@
     data-thread="{{ $thread['phase'] }}"
     {{-- Also while the step is hidden: the thread is asked for once the post is written, wherever the editor is. --}}
     @if ($polling) wire:poll.{{ $poll }}s="check" @endif
+    {{-- The post or its thread on its way, or about to be written again in a language just chosen: the page's Write the thread again waits for it (busy).
+         The post's request on its way, and only then: the final fields are read-only and the media's analysis line waits (writing). --}}
+    x-data
+    x-effect="if ($store.rgStudioPost) { $store.rgStudioPost.busy = {{ $chaining || $writing || $threadBusy ? 'true' : 'false' }}; $store.rgStudioPost.writing = {{ $requesting ? 'true' : 'false' }} }"
 >
+    @if ($settlesInMs !== null)
+        {{-- Asked once the language just chosen has stayed long enough to be written in; a later choice draws another in its place. --}}
+        <span hidden wire:key="studio-language-settles-{{ $settlesAt }}" x-data x-init="setTimeout(() => $wire.check(), {{ $settlesInMs + 100 }})" data-testid="studio-language-settles"></span>
+    @endif
+
     {{-- Generate post, in the header of the Post text card. --}}
     @teleport('#rg-admin-studio-post-generate')
         <div class="rg-admin-studio__post-generate">
@@ -110,10 +136,12 @@
                             <x-admin.ui.inline-notice tone="info" icon="clock" role="status">The video is ready. Its post is written from it in a moment.</x-admin.ui.inline-notice>
                         @elseif ($media === 'failed')
                             <x-admin.ui.inline-notice tone="warning" role="status">The video couldn’t be processed, so there is nothing to write from. Replace it with another file or link.</x-admin.ui.inline-notice>
+                        @elseif ($writing && $rewritingIn !== null)
+                            <x-admin.ui.inline-notice tone="info" icon="clock" role="status" data-testid="studio-post-rewriting">Writing the post again in {{ $rewritingIn }}, its language now: the analysis, the titles and the descriptions, then its thread.</x-admin.ui.inline-notice>
                         @elseif ($writing)
                             <x-admin.ui.inline-notice tone="info" icon="clock" role="status">Writing the post from its media: the analysis, the titles and the descriptions.</x-admin.ui.inline-notice>
                         @elseif ($failed && $batch !== null)
-                            {{-- The batch before stays usable under it. --}}
+                            {{-- The batch before is usable again under it. --}}
                             <x-admin.ui.inline-notice tone="warning" role="status">New options weren’t written: {{ $phase === 'stale' ? 'the texts did not arrive.' : $error }} The options below are still the media’s.</x-admin.ui.inline-notice>
                         @elseif ($phase === 'stale')
                             <x-admin.ui.inline-notice tone="warning" role="status">The post’s request did not finish. Try again.</x-admin.ui.inline-notice>
@@ -138,12 +166,30 @@
                                 The last thread was written for the post as it was before a change — a save, a new analysis or a persona — so it wasn’t taken in.
                                 @if ($draft)
                                     <x-slot:actions>
-                                        <x-admin.ui.button size="sm" icon="refresh-cw" x-on:click="$wire.$parent.writeThreadAgain()">Write the thread again</x-admin.ui.button>
+                                        {{-- Waits while the post is on its way: the thread is written from what it writes. --}}
+                                        <x-admin.ui.button size="sm" icon="refresh-cw" :disabled="$chaining || $writing" x-on:click="$wire.$parent.writeThreadAgain()">Write the thread again</x-admin.ui.button>
                                     </x-slot:actions>
                                 @endif
                             </x-admin.ui.inline-notice>
+                        @elseif ($thread['phase'] === 'kept')
+                            {{-- Written to replace a discussion nobody had changed, which somebody changed meanwhile: the discussion stays. --}}
+                            <x-admin.ui.inline-notice tone="info" role="status" data-testid="studio-thread-kept">
+                                A thread was written in {{ $languageName }}, but the discussion was changed by hand, voted on or kept as is meanwhile, so it was kept.{{ $threadLanguageName !== null ? ' Write the thread in '.$languageName.', under the final texts, replaces it once you confirm.' : '' }}
+                            </x-admin.ui.inline-notice>
                         @elseif ($thread['phase'] === 'failed')
                             <x-admin.ui.inline-notice tone="warning" role="status">The thread wasn’t written: {{ $thread['error'] }}</x-admin.ui.inline-notice>
+                        @elseif ($threadLanguageName !== null)
+                            {{-- Taken in, in a language the post no longer has: never shown as the post's current thread. --}}
+                            <x-admin.ui.inline-notice tone="info" role="status" data-testid="studio-thread-other-language">
+                                The thread’s {{ $thread['comments'] }} {{ $thread['comments'] === 1 ? 'comment is' : 'comments are' }} in {{ $threadLanguageName }}, and the post is in {{ $languageName }} now.
+                                @if ($thread['untouched'] && $chaining && $configured)
+                                    Unchanged since it was written, it is replaced by the thread written in {{ $languageName }} once the post is.
+                                @elseif ($thread['untouched'])
+                                    Write the thread in {{ $languageName }}, under the final texts, replaces it.
+                                @else
+                                    It was changed since it was written, so it isn’t replaced by itself: Write the thread in {{ $languageName }}, under the final texts, replaces it once you confirm.
+                                @endif
+                            </x-admin.ui.inline-notice>
                         @elseif ($thread['comments'] > 0)
                             <p class="rg-admin-studio__context-analysis">{{ $thread['comments'] }} {{ $thread['comments'] === 1 ? 'comment' : 'comments' }} on the Discussion step.</p>
                         @else
@@ -155,7 +201,7 @@
                 @if ($draft && ! $configured)
                     <x-admin.ui.inline-notice tone="info" data-testid="studio-thread-not-configured">Thread generation is not configured, so Generate post is off. Write again writes the titles and descriptions alone.</x-admin.ui.inline-notice>
                 @elseif ($draft)
-                    <p id="rg-admin-studio-post-note" class="rg-admin-hint">Paid requests to OpenAI: one for the post from its media in {{ $languageName }}, the post’s language — the analysis, up to {{ $titleCount }} titles and a few descriptions — then one for its thread, and one more when the checks turn some of its comments down. A title you typed or chose stays; one Generate post put in gives way to the new first option.</p>
+                    <p id="rg-admin-studio-post-note" class="rg-admin-hint">Paid requests to OpenAI: one for the post from its media in {{ $languageName }}, the post’s language — the analysis, up to {{ $titleCount }} titles and a few descriptions — then one for its thread, and one more when the checks turn some of its comments down. A title you typed or chose stays; one Generate post put in gives way to the new first option. The thread is written for the title, description, author and date as saved, so those are saved before it is asked for — nothing else.</p>
                 @endif
             @endif
         </div>
@@ -164,8 +210,13 @@
     {{-- The titles over Final title, and the descriptions over Final description. --}}
     @foreach (['titles' => ['titles', 'useTitle', 'Use this title', 'postTitle', '38px'], 'descriptions' => ['descriptions', 'useDescription', 'Use this description', 'postDescription', '58px']] as $kind => [$noun, $method, $action, $draftField, $placeholderHeight])
         @teleport($places[$kind])
-            <section class="rg-admin-studio__suggestion-group" aria-labelledby="rg-admin-studio-suggestions-{{ $kind }}" data-suggestion-list="{{ $kind }}">
-                @php($rewritable = $kind === 'titles' && $lists === 'ready' && $draft && $postConfigured)
+            <section
+                class="rg-admin-studio__suggestion-group"
+                aria-labelledby="rg-admin-studio-suggestions-{{ $kind }}"
+                aria-busy="{{ $writing ? 'true' : 'false' }}"
+                data-suggestion-list="{{ $kind }}"
+            >
+                @php($rewritable = $kind === 'titles' && in_array($lists, ['ready', 'elsewhere'], true) && $draft && $postConfigured)
                 <div class="rg-admin-studio__suggestion-head">
                     <div class="rg-admin-studio__suggestion-heading">
                         <h3 id="rg-admin-studio-suggestions-{{ $kind }}" class="rg-admin-studio__suggestion-title">{{ $lists === 'ready' ? count($batch[$kind]).' ' : '' }}{{ ucfirst($noun) }}</h3>
@@ -181,16 +232,9 @@
                             wire:loading.attr="disabled"
                             wire:target="generate"
                             title="Writes the titles and descriptions again, with the analysis — a paid request. The thread stays as it is."
-                        >Write again</x-admin.ui.button>
+                        >{{ $lists === 'elsewhere' ? 'Write in '.$languageName : 'Write again' }}</x-admin.ui.button>
                     @endif
                 </div>
-
-                @if ($kind === 'titles' && $lists === 'ready' && $batch['language'] !== null)
-                    {{-- Written in another language than the post's — as saved, or as chosen and not saved yet. --}}
-                    <div x-data x-show="{{ $draftLanguage }} !== @js($batch['language'])" @unless ($batch['otherLanguage']) x-cloak @endunless data-testid="studio-options-other-language">
-                        <x-admin.ui.inline-notice tone="info">These options were written in {{ $batch['languageName'] }}, and the post is in another language now. Write them again to have them in its language.</x-admin.ui.inline-notice>
-                    </div>
-                @endif
 
                 @if ($lists === 'loading')
                     <div class="rg-admin-studio__suggestion-waiting" role="status" aria-label="{{ $meta }}">
@@ -267,9 +311,12 @@
                         <p class="rg-admin-studio__suggestion-empty">No descriptions this time: most posts have none.</p>
                     @endif
                 @else
-                    <p class="rg-admin-studio__suggestion-empty">
+                    <p class="rg-admin-studio__suggestion-empty" @if ($lists === 'elsewhere') data-testid="studio-options-elsewhere" @endif>
                         @if ($lists === 'ready')
                             No {{ $noun }} this time.
+                        @elseif ($lists === 'elsewhere')
+                            {{-- Never shown as the post's: written in a language it no longer has. --}}
+                            The {{ $noun }} were written in {{ $elsewhere }}, and the post is in {{ $languageName }} now.{{ $kind === 'titles' && $rewritable ? ' Write them in '.$languageName.' above.' : '' }}
                         @elseif ($state === 'ready' && $postConfigured && $draft)
                             Generate post: one request writes the analysis, the titles and the descriptions from the media.
                         @else

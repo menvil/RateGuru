@@ -53,23 +53,27 @@ it('offers the languages the site offers, its default first, and keeps a plan\'s
     expect(array_column($languages, 'value'))->toBe([$locales->default(), $first, $second, $withheld])
         ->and(end($languages))->toMatchArray(['label' => $locales->label($withheld), 'meta' => 'not offered to visitors']);
 
-    // Another chosen and not saved: the plan's own stays to be chosen back.
+    // Another chosen — saved at once in its place: the plan's own as the page was drawn stays to be chosen back.
     $languages = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->set('postLanguage', $first)->viewData('languages');
 
-    expect(array_column($languages, 'value'))->toContain($withheld);
+    expect(array_column($languages, 'value'))->toContain($withheld)
+        ->and($plan->fresh()->language)->toBe($first);
 });
 
-it('counts a language chosen and not saved as a change, and saves it with the draft', function () {
+it('saves a language chosen at once, alone, so it is no change left to save', function () {
+    [$language] = array_values(array_diff(supportedLocales(), [config('locales.default')]));
     $plan = StudioPlan::factory()->create();
 
-    $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->set('postLanguage', 'de');
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->set('postLanguage', $language);
 
-    expect($page->get('saved')['language'])->toBe('en')
+    expect($plan->fresh())->language->toBe($language)->lock_version->toBe(2)
+        ->and($page->get('saved')['language'])->toBe($language)
+        ->and($page->get('lockVersion'))->toBe(2)
         ->and($page->html())->toContain('language: $wire.postLanguage');
 
-    $page->call('save')->assertHasNoErrors()->assertSet('postLanguage', 'de');
+    $page->call('save')->assertHasNoErrors()->assertSet('postLanguage', $language)->assertDispatched('rg-admin-toast', message: 'Nothing to save');
 
-    expect($plan->fresh()->language)->toBe('de');
+    expect($plan->fresh()->lock_version)->toBe(2);
 });
 
 it('gives the post an author who writes the language chosen, saying who, and keeps one who writes it, or any when nobody does', function () {
@@ -85,7 +89,10 @@ it('gives the post an author who writes the language chosen, saying who, and kee
         ->set('postLanguage', $post)
         ->assertSet('authorUserId', (string) $writer->id)
         ->assertDispatched('rg-admin-toast', message: 'Author changed to @writes_both, who writes '.StudioLanguage::name($post).'.', tone: 'info')
-        ->assertSeeHtml('wire:model.live="postLanguage"');
+        // Sent as a request of its own once chosen, never as a live field another live field's request could take the place of.
+        ->assertSeeHtml('wire:model="postLanguage"')
+        ->assertSeeHtml('x-on:choose="$wire.chooseLanguage($event.detail.value)"')
+        ->assertDontSeeHtml('wire:model.live="postLanguage"');
 
     // A change like any other: the plan keeps its author until Save draft.
     expect($plan->fresh()->author_user_id)->toBe($author->id);

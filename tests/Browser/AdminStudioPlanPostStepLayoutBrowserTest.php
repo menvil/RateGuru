@@ -13,13 +13,16 @@ use Illuminate\Support\Facades\Storage;
 use function Pest\Laravel\actingAs;
 
 /**
- * The Post step's Media & texts tab in a real browser, at a desktop's width
- * and a phone's: top to bottom in the order a post is made — the language
- * beside the author, the media with what the model sees folded under it,
- * then Post text with Generate post in its header and the titles over Final
- * title beside the descriptions over Final description, each final field
- * level with the other — everything one over the other on a phone, nothing
- * wider than the screen and every control a finger can tap. What the options
+ * The Post step's Media & texts tab in a real browser, at a desktop's width,
+ * a wide desktop's, a tablet's and a phone's: in the order a post is made —
+ * the language beside the author, then the media with what the model sees
+ * folded under it on the left and Post text on the right, the screen halved
+ * on a desktop and one over the other below it, the media first; in Post text
+ * Generate post in its header and the titles over Final title beside the
+ * descriptions over Final description where its half or the card is wide
+ * enough, each final field level with the other, one pair over the other
+ * where it is not — everything one over the other on a phone, nothing wider
+ * than the screen and every control a finger can tap. What the options
  * card draws stays in the places the page keeps for it, and the analysis
  * stays open, through the redraws of either; a closed plan's analysis opens
  * though the step's controls are all disabled.
@@ -50,13 +53,13 @@ function studioPostStepLayout(mixed $page): array
             const details = document.getElementById('rg-admin-studio-analysis-details')
 
             return {
-                order: rising([
-                    '[data-testid="studio-post-meta"]',
-                    '.rg-admin-studio__media',
-                    '.rg-admin-studio__analysis',
-                    '[data-testid="studio-post-text"]',
-                    '#rg-admin-studio-category-trigger',
-                ]),
+                order: rising(['[data-testid="studio-post-meta"]', '.rg-admin-studio__media', '#rg-admin-studio-category-trigger'])
+                    && rising(['[data-testid="studio-post-meta"]', '[data-testid="studio-post-text"]', '#rg-admin-studio-category-trigger'])
+                    && rising(['.rg-admin-studio__media', '.rg-admin-studio__analysis']),
+                // The screen halved: the media on the left, the post's text on the right, their tops level.
+                mediaBesideText: level('.rg-admin-studio__media', '[data-testid="studio-post-text"]')
+                    && box('.rg-admin-studio__media').right <= box('[data-testid="studio-post-text"]').left,
+                mediaOverText: box('.rg-admin-studio__media').bottom <= box('[data-testid="studio-post-text"]').top,
                 languageBesideAuthor: level('#rg-admin-studio-language-trigger', '.rg-admin-studio__author-trigger'),
                 analysisFolded: ! details.checkVisibility() && ! document.querySelector('[data-testid="studio-analysis-fold"]').open,
                 generateInHeader: box('[data-testid="studio-generate-post"]').bottom <= box('#rg-admin-studio-post-progress').top,
@@ -71,12 +74,34 @@ function studioPostStepLayout(mixed $page): array
     JS);
 }
 
-it('lays the Post step out top to bottom on a desktop, the language beside the author and the titles beside the descriptions', function () {
+it('halves the Post step on a desktop, the media left of the post\'s text, the titles over the descriptions in its half', function () {
     $page = visitAdminEditor("/admin/studio-plans/{$this->plan->id}/edit", 1440);
     waitForScript($page, "document.querySelectorAll('[data-suggestion-list] .rg-admin-studio__suggestion').length > 0");
 
     expect(studioPostStepLayout($page))->toBe([
         'order' => true,
+        'mediaBesideText' => true,
+        'mediaOverText' => false,
+        'languageBesideAuthor' => true,
+        'analysisFolded' => true,
+        'generateInHeader' => true,
+        'titlesThenTheirField' => true,
+        'descriptionsThenTheirField' => true,
+        'titlesBesideDescriptions' => false,
+        'finalFieldsLevel' => false,
+        'titlesOverDescriptions' => true,
+        'overflow' => false,
+    ]);
+});
+
+it('puts the titles beside the descriptions in the post\'s half on a wide desktop, and stacks the media over the post\'s text on a tablet', function (int $width, bool $halved) {
+    $page = visitAdminEditor("/admin/studio-plans/{$this->plan->id}/edit", $width);
+    waitForScript($page, "document.querySelectorAll('[data-suggestion-list] .rg-admin-studio__suggestion').length > 0");
+
+    expect(studioPostStepLayout($page))->toBe([
+        'order' => true,
+        'mediaBesideText' => $halved,
+        'mediaOverText' => ! $halved,
         'languageBesideAuthor' => true,
         'analysisFolded' => true,
         'generateInHeader' => true,
@@ -87,7 +112,10 @@ it('lays the Post step out top to bottom on a desktop, the language beside the a
         'titlesOverDescriptions' => false,
         'overflow' => false,
     ]);
-});
+})->with([
+    'a wide desktop' => [1920, true],
+    'a tablet' => [1024, false],
+]);
 
 it('stacks the Post step on a phone, the titles and their field over the descriptions and theirs, every control a finger\'s tap', function () {
     $page = visitAdminEditor("/admin/studio-plans/{$this->plan->id}/edit", 375, 812);
@@ -95,6 +123,8 @@ it('stacks the Post step on a phone, the titles and their field over the descrip
 
     expect(studioPostStepLayout($page))->toBe([
         'order' => true,
+        'mediaBesideText' => false,
+        'mediaOverText' => true,
         'languageBesideAuthor' => false,
         'analysisFolded' => true,
         'generateInHeader' => true,
