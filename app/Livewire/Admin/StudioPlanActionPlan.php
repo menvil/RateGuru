@@ -10,6 +10,7 @@ use App\Exceptions\Studio\CannotManageStudioActionException;
 use App\Filament\Pages\StudioActionQueue;
 use App\Filament\Resources\StudioPlans\StudioActionPlan;
 use App\Filament\Resources\StudioPlans\StudioPlanFormat;
+use App\Filament\Support\AdminTimeZone;
 use App\Models\Post;
 use App\Models\StudioAction;
 use App\Models\StudioPlan;
@@ -94,6 +95,7 @@ final class StudioPlanActionPlan extends Component
      */
     #[On(StudioPlanDiscussionEditor::VERSION_EVENT)]
     #[On(StudioPlanDiscussionEditor::RELOAD_EVENT)]
+    #[On(AdminTimeZone::EVENT)]
     public function follow(mixed $planId = null, mixed $previous = null, mixed $current = null, mixed $source = null): void {}
 
     public function askToStop(): void

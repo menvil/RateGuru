@@ -37,6 +37,11 @@ use Illuminate\Validation\ValidationException;
  * votes as they are too: one the author would now cast on its own post is
  * found by the checks the votes are held to next, never taken away or given
  * to another Persona here. The save raises the version.
+ *
+ * A boost holds no post of its own: only its start — its mode and date — and
+ * its language are saved, and anything else given is refused. Its start is
+ * no earlier than the post it comments on, and leaves no reply before the
+ * comment already there that it answers (validatePlanDate()).
  */
 final class UpdateStudioPlanAction
 {
@@ -67,6 +72,10 @@ final class UpdateStudioPlanAction
             $this->lockAdministratorAndAuthor($admin, $changes->authorUserId);
             $locked = $this->currentDraft((int) $plan->getKey(), $expectedLockVersion);
 
+            if ($locked->isBoost()) {
+                self::holdsNoPost($changes);
+            }
+
             // On the locked plan, so the discussion and the votes it reads cannot change meanwhile.
             $this->discussionRules->validatePlanDate($locked, $changes->publicationMode, $changes->publishAt);
             $this->voteRules->validatePlanDate($locked, $changes->publicationMode, $changes->publishAt);
@@ -82,5 +91,29 @@ final class UpdateStudioPlanAction
             'studio_plan_id' => $plan->id,
             'admin_id' => $admin->id,
         ]);
+    }
+
+    /**
+     * A boost's save carries nothing of a post: no author, texts, category,
+     * tags or answers.
+     *
+     * @throws ValidationException keyed as the editor's field given
+     */
+    private static function holdsNoPost(StudioPlanData $changes): void
+    {
+        $given = match (true) {
+            $changes->authorUserId !== null => 'authorUserId',
+            $changes->title !== null => 'title',
+            $changes->description !== null => 'description',
+            $changes->sourceUrl !== null => 'sourceUrl',
+            $changes->categoryId !== null => 'categoryId',
+            $changes->tagIds !== [] => 'tagIds',
+            $changes->authorAnswerOptionIds !== [] => 'authorAnswerOptionIds',
+            default => null,
+        };
+
+        if ($given !== null) {
+            throw ValidationException::withMessages([$given => 'Comments for a published post have no post of their own to change.']);
+        }
     }
 }

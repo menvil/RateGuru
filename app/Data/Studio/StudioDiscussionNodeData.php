@@ -12,7 +12,10 @@ use App\Models\StudioDiscussionNode;
  * have a `key` instead, a name that holds within this one save only, so that
  * a new reply can answer a new comment of the same save. A reply names the
  * comment it answers by that comment's `parentId` or `parentKey`, never both.
- * Ids are never taken on trust: one that is not this plan's refuses the save.
+ * A boost's reply may answer a comment already on its post instead, by that
+ * comment's id (`replyToCommentId`) — never with a parent of its own too.
+ * Ids are never taken on trust: one that is not this plan's, or a comment
+ * that is not one its post shows, refuses the save.
  *
  * Nothing here is checked; StudioDiscussionValidationRules is.
  */
@@ -27,6 +30,7 @@ final readonly class StudioDiscussionNodeData
         public string $body = '',
         public int $sortOrder = 0,
         public int $offsetSeconds = 0,
+        public ?int $replyToCommentId = null,
     ) {}
 
     /** A comment as it is saved, named by its id. */
@@ -39,6 +43,7 @@ final readonly class StudioDiscussionNodeData
             body: $node->body,
             sortOrder: $node->sort_order,
             offsetSeconds: $node->offset_seconds,
+            replyToCommentId: $node->reply_to_comment_id,
         );
     }
 
@@ -54,19 +59,38 @@ final readonly class StudioDiscussionNodeData
             body: trim($this->body),
             sortOrder: $this->sortOrder,
             offsetSeconds: $this->offsetSeconds,
+            replyToCommentId: $this->replyToCommentId,
         );
     }
 
-    /** Whether it answers another comment rather than the post. */
+    /** Whether it answers another comment — of its own discussion, or one on the site — rather than the post. */
     public function isReply(): bool
     {
-        return $this->parentId !== null || $this->parentKey !== null;
+        return $this->parentId !== null || $this->parentKey !== null || $this->replyToCommentId !== null;
+    }
+
+    /** Whether it answers a comment already on the site rather than one of its own discussion. */
+    public function answersPosted(): bool
+    {
+        return $this->replyToCommentId !== null;
+    }
+
+    /** The same comment, saying something else. */
+    public function saying(string $body): self
+    {
+        return new self($this->id, $this->key, $this->parentId, $this->parentKey, $this->personaUserId, $body, $this->sortOrder, $this->offsetSeconds, $this->replyToCommentId);
+    }
+
+    /** The same comment, at another moment. */
+    public function at(int $offsetSeconds): self
+    {
+        return new self($this->id, $this->key, $this->parentId, $this->parentKey, $this->personaUserId, $this->body, $this->sortOrder, $offsetSeconds, $this->replyToCommentId);
     }
 
     /**
      * Keyed as the editor's fields and its validation are.
      *
-     * @return array{id: ?int, key: ?string, parentId: ?int, parentKey: ?string, personaUserId: ?int, body: string, sortOrder: int, offsetSeconds: int}
+     * @return array{id: ?int, key: ?string, parentId: ?int, parentKey: ?string, replyToCommentId: ?int, personaUserId: ?int, body: string, sortOrder: int, offsetSeconds: int}
      */
     public function toArray(): array
     {
@@ -75,6 +99,7 @@ final readonly class StudioDiscussionNodeData
             'key' => $this->key,
             'parentId' => $this->parentId,
             'parentKey' => $this->parentKey,
+            'replyToCommentId' => $this->replyToCommentId,
             'personaUserId' => $this->personaUserId,
             'body' => $this->body,
             'sortOrder' => $this->sortOrder,

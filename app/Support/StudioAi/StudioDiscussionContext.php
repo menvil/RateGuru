@@ -5,10 +5,12 @@ namespace App\Support\StudioAi;
 use App\Data\Studio\StudioPlanData;
 use App\Enums\StudioDiscussionGenerationError;
 use App\Enums\StudioDiscussionGenerationMode;
+use App\Models\Post;
 use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanImageAnalysis;
 use App\Models\User;
+use App\Support\Studio\StudioBoostThread;
 
 /**
  * What a thread is written from (docs/architecture/studio-plans.md, "The
@@ -29,6 +31,14 @@ use App\Models\User;
  * habits. Everything the request carries and the code types with is in one
  * of them. A generation keeps them, and is used only while the plan still
  * has the same.
+ *
+ * A boost's post is the one it comments on: its title and description as
+ * that post has them, the analysis of its media, and the comments already
+ * under it (StudioBoostThread) — read live, by the names a generation kept
+ * for them, and in none of the hashes: a member's comment written meanwhile
+ * makes no generation stale; one a new comment answers gone or hidden does
+ * (StudioDiscussionPrompt). There is none while the post no longer takes
+ * comments.
  */
 final readonly class StudioDiscussionContext
 {
@@ -47,6 +57,7 @@ final readonly class StudioDiscussionContext
         public array $nodes,
         public string $discussionHash,
         public string $personasHash,
+        public ?StudioBoostThread $thread = null,
     ) {}
 
     /**
@@ -54,16 +65,27 @@ final readonly class StudioDiscussionContext
      * comments; or why there is none.
      *
      * @param  list<int>  $personaIds
+     * @param  array<int, string>|null  $aliases  a boost's: the names a generation kept for the comments already under the post, by id
      */
-    public static function of(StudioPlan $plan, ?StudioPlanImageAnalysis $analysis, array $personaIds): self|StudioDiscussionGenerationError
+    public static function of(StudioPlan $plan, ?StudioPlanImageAnalysis $analysis, array $personaIds, ?array $aliases = null): self|StudioDiscussionGenerationError
     {
-        $photo = StudioPostTextContext::of($plan->image_asset_id, $analysis);
+        $post = null;
+
+        if ($plan->isBoost()) {
+            $post = $plan->target_post_id !== null ? Post::query()->find($plan->target_post_id) : null;
+
+            if ($post === null || ! $post->canReceiveComments()) {
+                return StudioDiscussionGenerationError::PostUnavailable;
+            }
+        }
+
+        $photo = StudioPostTextContext::of($plan->analysedImageAssetId(), $analysis);
 
         if ($photo === null || ! $photo->complete) {
             return StudioDiscussionGenerationError::AnalysisMissing;
         }
 
-        $title = StudioPlanData::normalizedText($plan->title);
+        $title = StudioPlanData::normalizedText($post !== null ? $post->title : $plan->title);
 
         if ($title === null) {
             return StudioDiscussionGenerationError::IncompletePost;
@@ -79,7 +101,7 @@ final readonly class StudioDiscussionContext
 
         $personas = array_map(fn (int $id): StudioDiscussionPersona => StudioDiscussionPersona::of($accounts->get($id)), $personaIds);
         $nodes = self::ordered($plan->discussionNodes()->get()->all());
-        $description = StudioPlanData::normalizedText($plan->description);
+        $description = StudioPlanData::normalizedText($post !== null ? $post->description : $plan->description);
         $language = $plan->language !== '' ? $plan->language : StudioLanguage::default();
 
         return new self(
@@ -97,9 +119,11 @@ final readonly class StudioDiscussionContext
                 $language,
                 array_map(fn (StudioDiscussionNode $node): array => [
                     $node->id, $node->parent_id, $node->persona_user_id, $node->body, $node->sort_order, $node->offset_seconds,
+                    ...($node->reply_to_comment_id !== null ? [$node->reply_to_comment_id] : []),
                 ], self::byId($nodes)),
             ]),
             personasHash: self::hash(array_map(fn (StudioDiscussionPersona $persona): array => $persona->fingerprint(), $personas)),
+            thread: $post !== null ? StudioBoostThread::of($post, $aliases) : null,
         );
     }
 
@@ -230,8 +254,18 @@ final readonly class StudioDiscussionContext
     }
 
     /**
+     * The name the comment already under a boost's post a comment of the
+     * discussion answers goes by; none for any other comment.
+     */
+    public function postedNameOf(StudioDiscussionNode $node): ?string
+    {
+        return $node->reply_to_comment_id !== null ? ($this->thread?->comment($node->reply_to_comment_id)['alias'] ?? null) : null;
+    }
+
+    /**
      * Each comment on the post, then its replies; each level by its place,
-     * then by id.
+     * then by id — and, last, a boost's replies to comments already under
+     * its post, by their place, then by id.
      *
      * @param  list<StudioDiscussionNode>  $nodes
      * @return list<StudioDiscussionNode>
@@ -250,7 +284,10 @@ final readonly class StudioDiscussionContext
             array_push($ordered, ...$replies);
         }
 
-        return $ordered;
+        $answering = array_values(array_filter($nodes, fn (StudioDiscussionNode $node): bool => $node->reply_to_comment_id !== null));
+        usort($answering, $byPlace);
+
+        return [...$ordered, ...$answering];
     }
 
     /**

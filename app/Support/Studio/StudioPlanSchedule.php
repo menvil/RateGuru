@@ -32,15 +32,29 @@ use Carbon\CarbonImmutable;
  * Each comment and each vote happens its `offset_seconds` after the post, and
  * may run from then, or from the approval when that is later — and never
  * before the action it depends on is done, which the dispatcher asks besides.
+ *
+ * A boost writes no post: its comments are on the post it targets, so a
+ * comment on that post depends on nothing, a reply to one of its own
+ * comments on that comment's action, and a reply to a comment already on
+ * the post on nothing either — that comment, named in its payload
+ * (`reply_to_comment_id`), is asked for when it runs. Its date is the start
+ * its comments are timed from, read as a post's date is.
  */
 final class StudioPlanSchedule
 {
     /**
-     * @return non-empty-list<PlannedStudioAction> the post's first
+     * @return list<PlannedStudioAction> a publication's post first; a boost's comments, none when it has none
      */
     public function of(StudioPlan $plan, CarbonImmutable $approvedAt): array
     {
         [$occursAt, $runAfter] = self::moments($plan, $approvedAt);
+
+        if ($plan->isBoost()) {
+            return [
+                ...self::discussionActions($plan, $occursAt, $approvedAt),
+                ...self::voteActions($plan, $occursAt, $approvedAt),
+            ];
+        }
 
         $post = new PlannedStudioAction('post', null, StudioActionType::CreatePost, $plan->author_user_id, [], $occursAt, $runAfter);
 
@@ -93,10 +107,21 @@ final class StudioPlanSchedule
                 $occursAt = $postOccursAt->addSeconds($node->offset_seconds);
                 $planned[] = new PlannedStudioAction(
                     'node:'.$node->id,
-                    $replies ? 'node:'.$node->parent_id : 'post',
+                    match (true) {
+                        // A comment already on the post: asked for when the reply runs.
+                        $node->reply_to_comment_id !== null => null,
+                        $node->parent_id !== null => 'node:'.$node->parent_id,
+                        // A boost's comment on the post it targets, which no action of it writes.
+                        $plan->isBoost() => null,
+                        default => 'post',
+                    },
                     $replies ? StudioActionType::CreateReply : StudioActionType::CreateComment,
                     $node->persona_user_id,
-                    ['discussion_node_id' => $node->id, 'body' => trim($node->body)],
+                    [
+                        'discussion_node_id' => $node->id,
+                        'body' => trim($node->body),
+                        ...($node->reply_to_comment_id !== null ? ['reply_to_comment_id' => $node->reply_to_comment_id] : []),
+                    ],
                     $occursAt,
                     self::runAfter($occursAt, $approvedAt),
                 );

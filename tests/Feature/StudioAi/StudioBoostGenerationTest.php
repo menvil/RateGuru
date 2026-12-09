@@ -1,0 +1,229 @@
+<?php
+
+use App\Actions\Comments\HideCommentAction;
+use App\Actions\Moderation\HidePostAction;
+use App\Enums\StudioDiscussionGenerationError;
+use App\Enums\StudioDiscussionGenerationMode;
+use App\Enums\StudioDiscussionGenerationStatus;
+use App\Enums\StudioPlanPublicationMode;
+use App\Enums\StudioPlanStatus;
+use App\Enums\StudioSampleKind;
+use App\Exceptions\Studio\CannotRequestStudioDiscussionGenerationException;
+use App\Models\Comment;
+use App\Models\Post;
+use App\Models\StudioDiscussionNode;
+use App\Models\StudioPlan;
+use App\Models\StudioPlanDiscussionGeneration;
+use App\Models\User;
+use App\Support\StudioAi\StudioProjectProfile;
+use App\Support\StudioAi\StudioRandom;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\Client\Request as HttpClientRequest;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
+
+/**
+ * A thread for a post already published — a member's or Content Studio's —
+ * written beside the comments already under it: they go to the request by
+ * name, their writers by an alias only; a new comment may answer one of
+ * them, never before it; no Persona that already commented is given another;
+ * and, for a member's post, the adult register is the administrator's word
+ * for that one request, never the project's confirmation.
+ */
+beforeEach(function () {
+    Queue::fake();
+    Http::preventStrayRequests();
+    configureStudioDiscussionGeneration();
+    app()->instance(StudioRandom::class, StudioRandom::seeded(7));
+    $this->admin = User::factory()->admin()->create();
+    $this->member = User::factory()->create(['username' => 'lakeside_member', 'email' => 'member@example.test']);
+    $this->post = memberPublishedPost('2026-12-01 00:00:00', ['user_id' => $this->member->id]);
+    [$this->anna, $this->boris, $this->carl, $this->dora] = [studioPersonaWithProfile(), studioPersonaWithProfile(), studioPersonaWithProfile(), studioPersonaWithProfile()];
+    $this->first = postedComment($this->post, '2026-12-01 00:15:00', User::factory()->create(['username' => 'early_member']), body: 'Such calm water here.');
+    $this->reply = postedComment($this->post, '2026-12-01 00:20:00', $this->anna, $this->first, 'Thanks, it really was.');
+    $this->second = postedComment($this->post, '2026-12-01 00:40:00', $this->member, body: 'Where was this taken?');
+    // Replies only: every new comment answers one already under the post.
+    keptStudioSamples(array_map(fn (int $i): array => ['text' => "Agreed with you {$i}", 'kind' => StudioSampleKind::Reply, 'intents' => ['reply_to_other']], range(1, 6)));
+    $this->boost = studioBoostOf($this->post, [
+        'created_by_user_id' => $this->admin->id,
+        'publication_mode' => StudioPlanPublicationMode::AtDate,
+        'publish_at' => CarbonImmutable::parse('2026-12-01 00:10:00'),
+    ]);
+});
+
+/** The thread's request, as the model would read it. */
+function boostThreadRequest(): HttpClientRequest
+{
+    $sent = Http::recorded()->map(fn (array $pair): HttpClientRequest => $pair[0])->last();
+
+    expect($sent)->not->toBeNull();
+
+    return $sent;
+}
+
+it('answers the comments already under the post, never before them, by Personas that have not commented', function () {
+    $generation = requestStudioDiscussion($this->admin, $this->boost, ['commentCount' => 3]);
+    $slots = $generation->parameters['slots'];
+    $start = CarbonImmutable::parse('2026-12-01 00:10:00');
+    $answered = ['posted_1' => $this->first, 'posted_3' => $this->second];
+
+    expect($generation->source_image_asset_id)->toBe($this->post->image_asset_id)
+        ->and($generation->parameters)->toMatchArray(['kind' => 'boost', 'target_post_id' => $this->post->id, 'adults_confirmed' => false, 'adults_basis' => 'not_checked'])
+        // Ids and names only, never a comment's text.
+        ->and($generation->parameters['anchors'])->toBe([
+            ['comment_id' => $this->first->id, 'alias' => 'posted_1'],
+            ['comment_id' => $this->reply->id, 'alias' => 'posted_2'],
+            ['comment_id' => $this->second->id, 'alias' => 'posted_3'],
+        ])
+        ->and(json_encode($generation->parameters))->not->toContain('calm water')
+        ->and($slots)->toHaveCount(3)
+        // Anna commented already, and the post's author is a member: neither writes.
+        ->and($generation->persona_user_ids)->not->toContain($this->anna->id);
+
+    foreach ($slots as $slot) {
+        // A reply answers a comment on the post, never a reply.
+        expect($slot['reply_to'])->toBeIn(['posted_1', 'posted_3'])
+            ->and($start->addSeconds($slot['offset_seconds'])->greaterThan(CarbonImmutable::instance($answered[$slot['reply_to']]->created_at)))->toBeTrue();
+    }
+});
+
+it('sends the comments already there by name, their writers by an alias, never a username or an email, and takes the thread in as replies to them', function () {
+    Http::fake(['api.openai.com/*' => studioThreadResponder()]);
+    $generation = requestStudioDiscussion($this->admin, $this->boost, ['commentCount' => 2]);
+
+    runStudioDiscussionJob($generation);
+
+    $request = boostThreadRequest();
+    $data = studioRequestData($request);
+    $body = json_encode($request->data());
+
+    expect($data['post']['title'])->toBe('Sunday at the lake')
+        ->and($data['existing_comments'])->toBe([
+            ['comment' => 'posted_1', 'by' => 'person_1', 'seconds_after_post' => 900, 'text' => 'Such calm water here.'],
+            ['comment' => 'posted_2', 'reply_to' => 'posted_1', 'by' => 'person_2', 'seconds_after_post' => 1200, 'text' => 'Thanks, it really was.'],
+            ['comment' => 'posted_3', 'by' => 'poster', 'seconds_after_post' => 2400, 'text' => 'Where was this taken?'],
+        ])
+        ->and(array_column($data['slots'], 'reply_to'))->each->toBeIn(['posted_1', 'posted_3'])
+        ->and($body)->not->toContain('lakeside_member')->not->toContain('early_member')->not->toContain('member@example.test')
+        ->and($body)->not->toContain('"'.$this->first->id.'"');
+
+    expect($generation->fresh()->status)->toBe(StudioDiscussionGenerationStatus::Completed);
+
+    applyStudioDiscussion($this->admin, $this->boost, $generation->fresh());
+
+    $nodes = StudioDiscussionNode::query()->where('studio_plan_id', $this->boost->id)->orderBy('id')->get();
+
+    expect($nodes)->toHaveCount(2)
+        ->and($nodes->pluck('parent_id')->filter()->all())->toBe([])
+        ->and($nodes->pluck('reply_to_comment_id')->all())->each->toBeIn([$this->first->id, $this->second->id])
+        // Nothing is written under the post while it is a draft.
+        ->and(Comment::query()->where('post_id', $this->post->id)->count())->toBe(3);
+});
+
+it('writes a member\'s post without the adult register unless the administrator checked it for that request, whatever the project confirms', function (?bool $checked, bool $register, string $basis) {
+    confirmStudioVerifiedAdults(true);
+    Http::fake(['api.openai.com/*' => studioThreadResponder()]);
+    Log::spy();
+
+    $generation = requestStudioDiscussion($this->admin, $this->boost, ['commentCount' => 1, 'adultsConfirmed' => $checked]);
+    runStudioDiscussionJob($generation);
+    $instructions = boostThreadRequest()->data()['instructions'];
+
+    expect($generation->parameters)->toMatchArray(['adults_confirmed' => $register, 'adults_basis' => $basis]);
+    $register
+        ? expect($instructions)->toContain(StudioProjectProfile::REGISTER)->toContain(StudioProjectProfile::VERIFIED_ADULTS)
+        : expect($instructions)->not->toContain(StudioProjectProfile::REGISTER)->not->toContain(StudioProjectProfile::VERIFIED_ADULTS);
+
+    Log::shouldHaveReceived('info')->withArgs(fn (string $message, array $context): bool => $message === 'studio.discussion_generation.requested'
+        && $context['kind'] === 'boost' && $context['target_post_id'] === $this->post->id
+        && $context['adults_confirmed'] === $register && $context['adults_basis'] === $basis);
+})->with([
+    'checked' => [true, true, 'admin_checked'],
+    'left unchecked' => [false, false, 'not_checked'],
+    'not asked' => [null, false, 'not_checked'],
+]);
+
+it('writes Content Studio\'s own post with the register the project confirms, never asking', function (bool $confirmed) {
+    confirmStudioVerifiedAdults($confirmed);
+    // The post a completed publication of Content Studio's made from this media.
+    StudioPlan::factory()->status(StudioPlanStatus::Completed)->create(['image_asset_id' => $this->post->image_asset_id]);
+    Http::fake(['api.openai.com/*' => studioThreadResponder()]);
+
+    $generation = requestStudioDiscussion($this->admin, $this->boost, ['commentCount' => 1, 'adultsConfirmed' => false]);
+    runStudioDiscussionJob($generation);
+
+    expect($generation->parameters)->toMatchArray(['adults_confirmed' => null, 'adults_basis' => 'project_setting'])
+        ->and(str_contains(boostThreadRequest()->data()['instructions'], StudioProjectProfile::REGISTER))->toBe($confirmed);
+})->with(['confirmed' => true, 'not confirmed' => false]);
+
+it('sends nothing once a comment its thread answers is hidden, and fails as written for what is no longer there', function () {
+    $generation = requestStudioDiscussion($this->admin, $this->boost, ['commentCount' => 3]);
+    $answered = collect($generation->parameters['slots'])->pluck('reply_to')->unique()->values();
+    $hidden = $answered->contains('posted_1') ? $this->first : $this->second;
+
+    app(HideCommentAction::class)->handle(User::factory()->admin()->create(), $hidden, 'spam');
+    runStudioDiscussionJob($generation);
+
+    Http::assertNothingSent();
+    expect($generation->fresh())
+        ->status->toBe(StudioDiscussionGenerationStatus::Failed)
+        ->error_code->toBe(StudioDiscussionGenerationError::StaleContext);
+});
+
+it('takes a member\'s comment written meanwhile as no change: the thread is written as asked', function () {
+    Http::fake(['api.openai.com/*' => studioThreadResponder()]);
+    $generation = requestStudioDiscussion($this->admin, $this->boost, ['commentCount' => 1]);
+
+    postedComment($this->post, '2026-12-01 01:00:00', body: 'Gorgeous evening.');
+    runStudioDiscussionJob($generation);
+
+    expect($generation->fresh()->status)->toBe(StudioDiscussionGenerationStatus::Completed)
+        // Only the comments it was asked with go with it, by their names.
+        ->and(array_column(studioRequestData(boostThreadRequest())['existing_comments'], 'comment'))->toBe(['posted_1', 'posted_2', 'posted_3']);
+});
+
+it('sends at most the latest comments its configuration allows', function () {
+    config(['content_studio.boost.context_comments' => 2]);
+    Http::fake(['api.openai.com/*' => studioThreadResponder()]);
+
+    runStudioDiscussionJob(requestStudioDiscussion($this->admin, $this->boost, ['commentCount' => 1]));
+
+    expect(array_column(studioRequestData(boostThreadRequest())['existing_comments'], 'text'))->toBe(['Thanks, it really was.', 'Where was this taken?']);
+});
+
+it('asks for nothing for a post no longer published', function () {
+    app(HidePostAction::class)->handle(User::factory()->admin()->create(), $this->post, 'spam');
+
+    expect(fn () => requestStudioDiscussion($this->admin, $this->boost, ['commentCount' => 1]))
+        ->toThrow(fn (CannotRequestStudioDiscussionGenerationException $refusal) => expect($refusal->error)->toBe(StudioDiscussionGenerationError::PostUnavailable));
+
+    expect(StudioPlanDiscussionGeneration::query()->exists())->toBeFalse();
+});
+
+it('writes a reply to a comment already there again, answering that comment by its name', function () {
+    $node = StudioDiscussionNode::factory()->answering($this->first)->create(['studio_plan_id' => $this->boost->id, 'persona_user_id' => $this->boris->id, 'offset_seconds' => 900, 'body' => 'Calm indeed.']);
+    Http::fake(['api.openai.com/*' => studioThreadResponder(['Truly serene.'])]);
+
+    $generation = requestStudioDiscussion($this->admin, $this->boost, ['mode' => StudioDiscussionGenerationMode::RegenerateReply, 'targetNodeId' => $node->id]);
+    runStudioDiscussionJob($generation);
+    $data = studioRequestData(boostThreadRequest());
+
+    expect($generation->parameters['slots'][0]['reply_to'])->toBe('posted_1')
+        ->and($data['slots'][0]['reply_to'])->toBe('posted_1')
+        ->and(array_column($data['existing_comments'], 'comment'))->toBe(['posted_1', 'posted_2', 'posted_3']);
+
+    applyStudioDiscussion($this->admin, $this->boost, $generation->fresh());
+
+    // Typed as its Persona types: its closing stop may go.
+    expect($node->fresh())->body->toStartWith('Truly serene')->reply_to_comment_id->toBe($this->first->id);
+});
+
+it('leaves the post as the boost found it while it prepares nothing but a proposal', function () {
+    Http::fake(['api.openai.com/*' => studioThreadResponder()]);
+    $before = Post::query()->find($this->post->id)->toArray();
+
+    runStudioDiscussionJob(requestStudioDiscussion($this->admin, $this->boost, ['commentCount' => 2]));
+
+    expect(Post::query()->find($this->post->id)->toArray())->toEqual($before);
+});

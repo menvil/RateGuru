@@ -15,7 +15,9 @@ use App\Support\Studio\StudioVerifiedAdults;
  * and the instructions carry the site's register (REGISTER); never before.
  *
  * Read afresh every time, so a profile saved, or the confirmation switched
- * off, changes the very next request.
+ * off, changes the very next request. The confirmation covers Content
+ * Studio's own media only: a request about a member's post carries the one
+ * an administrator gave for it, or none.
  */
 final readonly class StudioProjectProfile
 {
@@ -34,12 +36,15 @@ final readonly class StudioProjectProfile
         public bool $adultsConfirmed,
     ) {}
 
-    public static function current(): self
+    /**
+     * @param  bool|null  $adults  whether everyone in this request's photo was confirmed an adult for it alone — a member's post, which the project's setting does not cover; none for the project's setting
+     */
+    public static function current(?bool $adults = null): self
     {
         $manager = app(ProjectSettingsManager::class);
         $manager->flush();
         $settings = $manager->current();
-        $adults = app(StudioVerifiedAdults::class)->confirmed();
+        $adults ??= app(StudioVerifiedAdults::class)->confirmed();
         $site = trim($settings->englishSiteName());
         $profile = strtr($settings->contentStudioProfile() ?? self::NEUTRAL, ['{site}' => $site]);
 

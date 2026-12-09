@@ -32,6 +32,7 @@ use App\Exceptions\Studio\CannotRequestStudioImageAnalysisException;
 use App\Filament\Resources\StudioPlans\StudioActionPlan;
 use App\Filament\Resources\StudioPlans\StudioPlanFormat;
 use App\Filament\Resources\StudioPlans\StudioPlanResource;
+use App\Filament\Support\AdminTimeZone;
 use App\Livewire\Admin\StudioPlanDiscussionEditor;
 use App\Livewire\Admin\StudioPlanDiscussionVotesEditor;
 use App\Livewire\Admin\StudioPlanPostVotesEditor;
@@ -109,6 +110,14 @@ use Throwable;
  * first option, put in the draft as choosing it would; the draft saved first
  * when it has changes, as Generate tree saves it. A title changed afterwards
  * offers Write the thread again, never writing it by itself.
+ *
+ * Comments for a published post (a boost) have no post of their own: the
+ * editor shows them the Discussion and Publication steps alone, the post
+ * they comment on over both, and their date as the start.
+ *
+ * Dates are shown and typed in the administrator's time zone
+ * (AdminTimeZone) — the browser says it once the page is drawn — and stored
+ * in UTC.
  */
 trait EditsStudioPlan
 {
@@ -211,6 +220,10 @@ trait EditsStudioPlan
     #[Locked]
     public int $planId = 0;
 
+    /** Whether the plan writes comments for a post already published, so holds no post of its own (StudioPlanKind::Boost). */
+    #[Locked]
+    public bool $boost = false;
+
     /** The plan's lock_version as the editor last read or wrote it. */
     #[Locked]
     public int $lockVersion = 0;
@@ -273,7 +286,7 @@ trait EditsStudioPlan
      */
     public function goToStep(mixed $step): void
     {
-        if (! is_string($step) || ! array_key_exists($step, self::STEPS)) {
+        if (! is_string($step) || ! array_key_exists($step, $this->steps())) {
             return;
         }
 
@@ -290,7 +303,7 @@ trait EditsStudioPlan
      */
     public function editPart(mixed $part): void
     {
-        [$step, $tab] = match ($part) {
+        [$step, $tab] = match ($this->boost && in_array($part, ['image', 'texts', 'votes'], true) ? null : $part) {
             'image', 'texts' => ['post', 'texts'],
             'votes' => ['post', 'votes'],
             'discussion' => ['discussion', null],
@@ -347,11 +360,50 @@ trait EditsStudioPlan
             return;
         }
 
-        if ($this->step === 'discussion') {
+        if ($this->step === 'discussion' && ! $this->boost) {
             $this->postTab = 'votes';
         }
 
         $this->goToStep($this->stepAt(-1));
+    }
+
+    /**
+     * The editor's steps for this plan: every one for a publication; the
+     * Discussion and Publication steps for a boost, which has no post of its
+     * own to write.
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    protected function steps(): array
+    {
+        if (! $this->boost) {
+            return self::STEPS;
+        }
+
+        return [
+            'discussion' => ['Discussion', 'Comments & their votes'],
+            'publication' => ['Publication', 'Start & timeline'],
+        ];
+    }
+
+    /**
+     * The time zone the browser says it is in: dates are shown and typed in
+     * it from now on — the draft's date drawn again in it while nothing is
+     * typed — and the parts of the page drawn by others are told.
+     */
+    public function useZone(mixed $zone): void
+    {
+        if (! AdminTimeZone::remember($zone)) {
+            return;
+        }
+
+        if ($this->planId !== 0 && $this->unsavedValues() === 0 && ($plan = StudioPlan::query()->find($this->planId)) !== null) {
+            $data = StudioPlanData::of($plan);
+            $this->publishAt = self::dateInput($data->publicationMode === StudioPlanPublicationMode::AtDate ? $data->publishAt : null);
+            $this->saved = self::savedValuesOf($data);
+        }
+
+        $this->dispatch(AdminTimeZone::EVENT);
     }
 
     /**
@@ -859,7 +911,7 @@ trait EditsStudioPlan
 
             return $data;
         } catch (ValidationException $exception) {
-            $this->step = self::stepOf(array_key_first($exception->errors()) ?? '') ?? $this->step;
+            $this->step = $this->stepOf(array_key_first($exception->errors()) ?? '') ?? $this->step;
             $this->postTab = $this->step === 'post' ? 'texts' : $this->postTab;
 
             throw $exception;
@@ -1254,10 +1306,10 @@ trait EditsStudioPlan
         $detectedPlatform = $linkHost === '' ? null : array_key_first(array_filter(self::PLATFORMS, fn (array $hosts): bool => collect($hosts)->contains(fn (string $host): bool => $linkHost === $host || str_ends_with($linkHost, '.'.$host))));
 
         return [
-            'steps' => collect(self::STEPS)->map(fn (array $step, string $key): array => ['key' => $key, 'label' => $step[0], 'caption' => $step[1]])->values()->all(),
-            'stepNumber' => array_search($this->step, array_keys(self::STEPS), true) + 1,
-            'stepCount' => count(self::STEPS),
-            'stepLabel' => ($this->step === 'post' ? 'Post · '.($this->postTab === 'votes' ? 'Votes' : 'Media & texts') : self::STEPS[$this->step][0] ?? ''),
+            'steps' => collect($this->steps())->map(fn (array $step, string $key): array => ['key' => $key, 'label' => $step[0], 'caption' => $step[1]])->values()->all(),
+            'stepNumber' => array_search($this->step, array_keys($this->steps()), true) + 1,
+            'stepCount' => count($this->steps()),
+            'stepLabel' => ($this->step === 'post' ? 'Post · '.($this->postTab === 'votes' ? 'Votes' : 'Media & texts') : $this->steps()[$this->step][0] ?? ''),
             'shownPhoto' => $photo,
             // The card is about the plan the photo is kept on, and drawn afresh for each photo.
             'analysisPlanId' => $this->planId,
@@ -1287,11 +1339,14 @@ trait EditsStudioPlan
                 'earliest' => self::dateInput(CarbonImmutable::parse(StudioPlanValidationRules::EARLIEST_PUBLISH_AT)),
                 'latest' => self::dateInput(CarbonImmutable::parse(StudioPlanValidationRules::LATEST_PUBLISH_AT)->startOfMinute()),
             ],
-            'modes' => [
+            'modes' => $this->boost ? [
+                StudioPlanPublicationMode::Now->value => ['label' => 'Start when approved', 'help' => 'The comments start once the plan is approved and runs. Saving the draft publishes nothing.'],
+                StudioPlanPublicationMode::AtDate->value => ['label' => 'Start at a chosen moment', 'help' => 'Past or future, no earlier than the post: a past moment is written as a past date, a future one waits for it.'],
+            ] : [
                 StudioPlanPublicationMode::Now->value => ['label' => 'Publish now', 'help' => 'Published when the plan is approved and runs. Saving the draft publishes nothing.'],
                 StudioPlanPublicationMode::AtDate->value => ['label' => 'On a chosen date', 'help' => 'A future or past date the post will carry as its own.'],
             ],
-            'timezone' => (string) config('app.timezone'),
+            'timezone' => AdminTimeZone::current(),
             'publication' => $this->publicationViewData($plan),
             'card' => [
                 'image' => $photo['url'] ?? null,
@@ -1317,30 +1372,35 @@ trait EditsStudioPlan
         $this->dispatch('rg-admin-toast', message: $message, tone: $tone);
     }
 
-    /** The date field's value for a date, in the application's time zone; seconds only when it has them. */
+    /** The date field's value for a date, in the administrator's time zone; seconds only when it has them. */
     protected static function dateInput(?CarbonImmutable $at): string
     {
         if ($at === null) {
             return '';
         }
 
-        $at = $at->setTimezone((string) config('app.timezone'));
+        $at = $at->setTimezone(AdminTimeZone::current());
 
         return $at->format($at->second === 0 ? 'Y-m-d\TH:i' : 'Y-m-d\TH:i:s');
     }
 
-    /** The date field's value as a date in the application's time zone; none for an empty or malformed one. */
+    /**
+     * The date field's value as a date in the administrator's time zone;
+     * none for an empty or malformed one. A moment a change of the clocks
+     * skips is taken as the one after it.
+     */
     protected static function parsedDate(string $value): ?CarbonImmutable
     {
         foreach (['Y-m-d\TH:i:s', 'Y-m-d\TH:i'] as $format) {
             try {
-                $at = CarbonImmutable::createFromFormat('!'.$format, $value, (string) config('app.timezone'));
+                // Read as a wall clock first, where no moment is skipped: a value that is no date — the 30th of February — is refused.
+                $wall = CarbonImmutable::createFromFormat('!'.$format, $value, 'UTC');
             } catch (InvalidFormatException) {
                 continue;
             }
 
-            if ($at !== null && $at->format($format) === $value) {
-                return $at;
+            if ($wall !== null && $wall->format($format) === $value) {
+                return CarbonImmutable::createFromFormat('!'.$format, $value, AdminTimeZone::current()) ?: null;
             }
         }
 
@@ -1401,7 +1461,7 @@ trait EditsStudioPlan
                 'message' => $problem->message(),
                 ...match ($problem->field()) {
                     'photo' => ['part' => 'image', 'where' => 'Post · Media'],
-                    'publishAt' => ['part' => 'publication', 'where' => 'Publication'],
+                    'publishAt', 'target' => ['part' => 'publication', 'where' => 'Publication'],
                     'discussion' => ['part' => 'discussion', 'where' => 'Discussion'],
                     'votes' => ['part' => 'votes', 'where' => 'Post · Votes'],
                     default => ['part' => 'texts', 'where' => 'Post'],
@@ -1412,19 +1472,19 @@ trait EditsStudioPlan
         ];
     }
 
-    /** The step that holds a field, by its key in the error bag. */
-    private static function stepOf(string $field): ?string
+    /** The step that holds a field, by its key in the error bag — a boost's language is over every step it has. */
+    private function stepOf(string $field): ?string
     {
         return match (true) {
             in_array($field, ['publicationMode', 'publishAt'], true) => 'publication',
-            $field === '' => null,
+            $field === '', $this->boost => null,
             default => 'post',
         };
     }
 
     private function stepAt(int $offset): string
     {
-        $keys = array_keys(self::STEPS);
+        $keys = array_keys($this->steps());
         $at = array_search($this->step, $keys, true);
 
         return $keys[max(0, min(count($keys) - 1, ($at === false ? 0 : $at) + $offset))];

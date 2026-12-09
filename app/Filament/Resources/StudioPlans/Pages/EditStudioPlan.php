@@ -4,24 +4,34 @@ namespace App\Filament\Resources\StudioPlans\Pages;
 
 use App\Actions\Studio\ApproveStudioPlanAction;
 use App\Actions\Studio\DeleteStudioPlanDraftAction;
+use App\Actions\Studio\RequestStudioImageAnalysisAction;
 use App\Actions\Studio\UpdateStudioPlanAction;
 use App\Data\Studio\StudioPlanData;
+use App\Enums\StudioImageAnalysisStatus;
 use App\Enums\StudioPlanApprovalRejection;
 use App\Exceptions\Studio\CannotApproveStudioPlanException;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
+use App\Exceptions\Studio\CannotRequestStudioImageAnalysisException;
 use App\Filament\Resources\StudioPlans\Concerns\EditsStudioPlan;
 use App\Filament\Resources\StudioPlans\StudioPlanFormat;
 use App\Filament\Resources\StudioPlans\StudioPlanResource;
+use App\Filament\Support\AdminTimeZone;
 use App\Livewire\Admin\StudioPlanActionPlan;
 use App\Livewire\Admin\StudioPlanDiscussionEditor;
 use App\Livewire\Admin\StudioPlanTextSuggestionsCard;
+use App\Models\Post;
 use App\Models\StudioPlan;
+use App\Support\Media\PostImagePresenter;
+use App\Support\Studio\StudioBoostThread;
 use App\Support\Studio\StudioExecutionSwitch;
 use App\Support\Studio\StudioPlanApprovalPreflight;
+use App\Support\StudioAi\StudioPostWriter;
+use Carbon\CarbonImmutable;
 use Filament\Resources\Pages\Page;
 use Filament\Support\Enums\Width;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
+use Throwable;
 
 /**
  * One publication's editor in Admin v2: its texts and settings saved from the
@@ -41,6 +51,12 @@ use Livewire\Attributes\On;
  * holds, with nothing unsaved on the page and nothing the approval preflight
  * finds in the way — once its confirmation, which says what will be written
  * and how it will run, is confirmed.
+ *
+ * Comments for a published post (a boost) open on their Discussion step,
+ * under the post they are for — its picture, title, author, date, whether it
+ * is a member's or Content Studio's, how many comments it shows, and how far
+ * the analysis of its media has got, with Run analysis again. Their language
+ * is chosen there, and their date is the start.
  */
 final class EditStudioPlan extends Page
 {
@@ -85,11 +101,14 @@ final class EditStudioPlan extends Page
         abort_unless($plan !== null && StudioPlanResource::canEdit($plan), 404);
 
         $this->planId = $plan->id;
+        $this->boost = $plan->isBoost();
         $this->draw($plan);
 
-        // A plan past its Draft is followed where its actions are.
+        // A plan past its Draft is followed where its actions are; a boost's comments are its first step.
         if ($this->closed) {
             $this->step = 'publication';
+        } elseif ($this->boost) {
+            $this->step = 'discussion';
         }
 
         // Created a moment ago, on the page that redirected here.
@@ -403,6 +422,40 @@ final class EditStudioPlan extends Page
         $this->closed = ! $plan->isDraft();
     }
 
+    /**
+     * Run analysis again, for a boost: the analysis of its post's media asked
+     * for anew — replacing the attempt on screen, failed or stopped — so its
+     * thread can be written from it.
+     */
+    public function analyse(mixed $replacing = null): void
+    {
+        $plan = StudioPlan::query()->find($this->planId);
+        $media = $plan?->analysedImageAssetId();
+
+        if ($plan === null || ! $plan->isBoost() || $media === null || $this->closed) {
+            return;
+        }
+
+        try {
+            app(RequestStudioImageAnalysisAction::class)->handle($this->admin(), $plan, $media, is_string($replacing) ? $replacing : null);
+        } catch (CannotManageStudioPlanException $exception) {
+            $this->refuse($exception, 'analysed');
+
+            return;
+        } catch (CannotRequestStudioImageAnalysisException) {
+            $this->toast('The post’s media can’t be analysed right now.', 'error');
+
+            return;
+        } catch (Throwable $exception) {
+            report($exception);
+            $this->toast('The analysis couldn’t be asked for. Try again.', 'error');
+
+            return;
+        }
+
+        $this->toast('The post’s media is being analysed.', 'info');
+    }
+
     public function askToDelete(): void
     {
         $this->confirmingDelete = ! $this->gone && ! $this->closed;
@@ -471,7 +524,51 @@ final class EditStudioPlan extends Page
                 'updated' => $plan->updated_at?->format('d M Y, H:i'),
             ],
             'readOnly' => $this->closed || $this->gone,
+            'target' => $plan !== null && $plan->isBoost() ? $this->targetViewData($plan) : null,
             ...$this->editorViewData($plan),
+        ];
+    }
+
+    /**
+     * The post a boost writes comments for, as the editor shows it over its
+     * steps: what it is, whose, when it was published, how many comments it
+     * shows, and how far the analysis of its media has got.
+     *
+     * @return array<string, mixed>
+     */
+    private function targetViewData(StudioPlan $plan): array
+    {
+        $post = $plan->target_post_id !== null ? Post::withTrashed()->with(['user', 'imageAsset'])->find($plan->target_post_id) : null;
+
+        if ($post === null) {
+            return ['gone' => true];
+        }
+
+        $analysis = $plan->imageAnalysis;
+        $media = $plan->analysedImageAssetId();
+        $now = CarbonImmutable::now();
+        $published = $post->published_at ?? $post->created_at;
+
+        return [
+            'gone' => false,
+            'id' => (int) $post->id,
+            'title' => (string) $post->title,
+            'url' => $post->canReceiveComments() ? route('posts.show', $post) : null,
+            'available' => $post->canReceiveComments(),
+            'thumbnail' => app(PostImagePresenter::class)->forModeration()->thumbnailUrl($post),
+            'author' => $post->user !== null ? StudioPlanFormat::author($post->user) : null,
+            'member' => $plan->targetsMemberPost(),
+            'published' => $published !== null ? CarbonImmutable::instance($published)->setTimezone(AdminTimeZone::current())->format('d M Y, H:i') : null,
+            'comments' => count(StudioBoostThread::of($post)->comments),
+            'analysis' => match (true) {
+                $media === null => 'none',
+                ! app(StudioPostWriter::class)->isConfigured() => 'unconfigured',
+                $analysis === null || ! $analysis->isFor($media) => 'missing',
+                $analysis->isUnderway($now) => 'running',
+                $analysis->status === StudioImageAnalysisStatus::Completed => 'complete',
+                default => 'failed',
+            },
+            'attempt' => $analysis !== null && $analysis->isFor($media) ? $analysis->attempt_id : null,
         ];
     }
 
@@ -497,7 +594,7 @@ final class EditStudioPlan extends Page
      */
     private function refuse(CannotManageStudioPlanException $exception, string $what = 'saved', ?string $subject = null): void
     {
-        if ($exception->isAuthorUnavailable()) {
+        if ($exception->isAuthorUnavailable() && ! $this->boost) {
             $this->step = 'post';
             $this->addError('authorUserId', 'This persona can’t be chosen any more. Choose another one, or no author.');
 

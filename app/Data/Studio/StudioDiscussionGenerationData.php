@@ -15,6 +15,13 @@ use App\Enums\StudioThreadMood;
  * - for one comment written again: that comment — on the post or a reply.
  *   Its author writes it again, so no Persona is chosen.
  *
+ * For comments on a member's post, besides: whether the administrator
+ * checked that everyone shown is an adult (`adultsConfirmed`) — asked for
+ * every request afresh, kept with the generation and logged, and the one
+ * thing that lets this request use the site's adult register: the project's
+ * own confirmation covers Content Studio's media only. None for any other
+ * plan.
+ *
  * Nothing here is checked; RequestStudioDiscussionGenerationAction does.
  */
 final readonly class StudioDiscussionGenerationData
@@ -25,12 +32,13 @@ final readonly class StudioDiscussionGenerationData
         public ?int $targetNodeId = null,
         public int $commentCount = 0,
         public ?StudioThreadMood $mood = null,
+        public ?bool $adultsConfirmed = null,
     ) {}
 
     /**
      * Keyed as the editor's fields and its validation are.
      *
-     * @return array{mode: string, expectedLockVersion: int, targetNodeId: int|null, commentCount: int, mood: string|null}
+     * @return array{mode: string, expectedLockVersion: int, targetNodeId: int|null, commentCount: int, mood: string|null, adultsConfirmed: bool|null}
      */
     public function toArray(): array
     {
@@ -40,6 +48,7 @@ final readonly class StudioDiscussionGenerationData
             'targetNodeId' => $this->targetNodeId,
             'commentCount' => $this->commentCount,
             'mood' => $this->mood?->value,
+            'adultsConfirmed' => $this->adultsConfirmed,
         ];
     }
 }

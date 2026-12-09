@@ -15,6 +15,12 @@ use App\Queries\Studio\StudioSiteMemoryQuery;
  * replaces is told as already used. Real comments of the library in the
  * post's language — of any language when it has too few — and what the site
  * already says, the plan itself left out.
+ *
+ * For a boost, the comments already under its post come first, each by the
+ * name the generation kept for it, its writer by an alias
+ * (StudioBoostThread::forRequest()); a whole thread is written beside them,
+ * never in their place. The site's register is the one confirmed for the
+ * request, when one was (StudioDiscussionPrompt::$adultsConfirmed).
  */
 final class StudioThreadBriefs
 {
@@ -30,7 +36,7 @@ final class StudioThreadBriefs
     {
         $context = $prompt->context;
         $labels = $context->labels();
-        $existing = [];
+        $existing = $context->thread?->forRequest() ?? [];
         $replaced = [];
 
         if ($prompt->mode->isTargeted()) {
@@ -46,9 +52,10 @@ final class StudioThreadBriefs
                     continue;
                 }
 
+                $answers = $node->parent_id !== null ? ($labels[$node->parent_id] ?? null) : $context->postedNameOf($node);
                 $existing[] = [
                     'comment' => $labels[$node->id],
-                    ...($node->parent_id !== null && isset($labels[$node->parent_id]) ? ['reply_to' => $labels[$node->parent_id]] : []),
+                    ...($answers !== null ? ['reply_to' => $answers] : []),
                     'seconds_after_post' => $node->offset_seconds,
                     'text' => $node->body,
                 ];
@@ -56,7 +63,7 @@ final class StudioThreadBriefs
         }
 
         return new StudioThreadBrief(
-            profile: StudioProjectProfile::current(),
+            profile: StudioProjectProfile::current($prompt->adultsConfirmed),
             title: $context->title,
             description: $context->description,
             language: $context->language,

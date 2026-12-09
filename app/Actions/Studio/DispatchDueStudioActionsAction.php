@@ -2,11 +2,15 @@
 
 namespace App\Actions\Studio;
 
+use App\Enums\PostStatus;
 use App\Enums\StudioActionFailure;
 use App\Enums\StudioActionStatus;
 use App\Enums\StudioActionType;
+use App\Enums\StudioPlanKind;
+use App\Enums\StudioPlanStatus;
 use App\Jobs\Studio\ExecuteStudioActionJob;
 use App\Models\StudioAction;
+use App\Models\StudioPlan;
 use App\Support\Observability\DomainLogger;
 use App\Support\Studio\StudioExecutionSwitch;
 use Carbon\CarbonImmutable;
@@ -44,11 +48,17 @@ use Throwable;
  * (ExecuteStudioAction::RUNNABLE) are sent, lost or left behind: any other is
  * never sent, counted or failed, whatever state it is in. Nothing happens
  * while the executor is switched off.
+ *
+ * Before any of it, a boost whose post is no longer published — hidden,
+ * rejected, deleted or purged — with actions still waiting is cancelled
+ * whole (CancelStudioBoostForUnavailablePostAction), at most `batch_size`
+ * of them a run: none of its comments will be sent, whenever they were due.
  */
 final class DispatchDueStudioActionsAction
 {
     public function __construct(
         private readonly StudioExecutionSwitch $switch,
+        private readonly CancelStudioBoostForUnavailablePostAction $cancelBoost,
         private readonly DomainLogger $logger,
     ) {}
 
@@ -85,11 +95,40 @@ final class DispatchDueStudioActionsAction
             && ($action->parent_action_id === null
                 || StudioAction::query()->whereKey($action->parent_action_id)->where('status', StudioActionStatus::Done)->exists());
 
+        $this->cancelBoostsOfUnavailablePosts($batch);
+
         $this->send($this->ids(StudioActionStatus::Dispatched, 'dispatched_at', $lostBefore, $batch), $lost, 'resent', $tally);
         $this->send($this->ids(StudioActionStatus::Running, 'claimed_at', $leftBefore, $batch), $left, 'resent', $tally);
         $this->send($this->dueIds($now, $batch), $due, 'sent', $tally);
 
         return ['enabled' => true, ...$tally];
+    }
+
+    /**
+     * Approved or running boosts whose post no longer takes comments, with
+     * actions still waiting: each cancelled whole, in a transaction of its
+     * own. One that fails is reported and tried again next run.
+     */
+    private function cancelBoostsOfUnavailablePosts(int $batch): void
+    {
+        $plans = StudioPlan::query()
+            ->where('kind', StudioPlanKind::Boost)
+            ->whereIn('status', [StudioPlanStatus::Approved, StudioPlanStatus::Running])
+            ->whereDoesntHave('targetPost', fn (Builder $post) => $post->where('status', PostStatus::Published))
+            ->whereHas('actions', fn (Builder $action) => $action->whereIn('status', [
+                StudioActionStatus::Pending, StudioActionStatus::Held, StudioActionStatus::Failed, StudioActionStatus::Dispatched,
+            ]))
+            ->orderBy('id')
+            ->limit($batch)
+            ->pluck('id');
+
+        foreach ($plans as $planId) {
+            try {
+                $this->cancelBoost->handle((int) $planId);
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        }
     }
 
     /** @return list<int> */

@@ -7,6 +7,7 @@ use App\Data\Studio\StudioDiscussionNodeData;
 use App\Data\Studio\StudioPlanData;
 use App\Enums\MediaKind;
 use App\Enums\MediaStatus;
+use App\Enums\StudioActionType;
 use App\Enums\StudioPlanApprovalProblem;
 use App\Enums\StudioPlanPublicationMode;
 use App\Enums\UserStatus;
@@ -15,6 +16,7 @@ use App\Models\MediaAsset;
 use App\Models\Post;
 use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
+use App\Models\StudioPlanVote;
 use App\Models\User;
 use App\Support\Rating\RatingConfigurationManager;
 use Illuminate\Support\Facades\Validator;
@@ -59,6 +61,13 @@ use Illuminate\Validation\ValidationException;
  *   post, more than thirty days after it or past the dates a post may carry;
  *   an option still an active one of an active rating question, its own.
  *   Each problem is said once, as its own code (`invalid_votes`).
+ *
+ * A boost has no post of its own to check: instead, the post it comments on
+ * is still there and still published; it starts no earlier than that post;
+ * it writes at least one comment; each reply to a comment already under the
+ * post answers one the post still shows, and — once the start is a date —
+ * comes no earlier than it; and it prepares no vote on the post or for a
+ * rating question, which a boost does not cast.
  */
 final class StudioPlanApprovalPreflight
 {
@@ -75,6 +84,15 @@ final class StudioPlanApprovalPreflight
     public function problems(StudioPlan $plan): array
     {
         $failed = $this->failedDraftRules($plan);
+
+        if ($plan->isBoost()) {
+            return [
+                ...$this->targetProblems($plan),
+                ...$this->dateProblems($plan, $failed),
+                ...$this->discussionProblems($plan),
+                ...$this->voteProblems($plan),
+            ];
+        }
 
         return [
             ...$this->authorProblems($plan),
@@ -220,6 +238,34 @@ final class StudioPlanApprovalPreflight
     }
 
     /**
+     * What stands in the way of a boost's post: gone for good, or no longer
+     * one that takes comments; a start before it; and nothing to write.
+     *
+     * @return list<StudioPlanApprovalProblem>
+     */
+    private function targetProblems(StudioPlan $plan): array
+    {
+        $post = $plan->target_post_id !== null ? Post::withTrashed()->find($plan->target_post_id) : null;
+
+        if ($post === null) {
+            return [StudioPlanApprovalProblem::TargetPostMissing];
+        }
+
+        $problems = $post->canReceiveComments() ? [] : [StudioPlanApprovalProblem::TargetPostUnavailable];
+        $floor = StudioDiscussionValidationRules::boostFloor($plan);
+
+        if ($plan->publication_mode === StudioPlanPublicationMode::AtDate && $plan->publish_at !== null && $floor !== null && $plan->publish_at->lessThan($floor)) {
+            $problems[] = StudioPlanApprovalProblem::StartBeforePost;
+        }
+
+        if (! StudioDiscussionNode::query()->where('studio_plan_id', $plan->getKey())->exists()) {
+            $problems[] = StudioPlanApprovalProblem::BoostEmpty;
+        }
+
+        return $problems;
+    }
+
+    /**
      * @param  array<string, array<string, mixed>>  $failed
      * @return list<StudioPlanApprovalProblem>
      */
@@ -255,9 +301,10 @@ final class StudioPlanApprovalPreflight
         }
 
         $problems = [];
+        $data = new StudioDiscussionData($nodes->map(fn (StudioDiscussionNode $node): StudioDiscussionNodeData => StudioDiscussionNodeData::of($node))->values()->all());
 
         try {
-            $this->discussionRules->validated(new StudioDiscussionData($nodes->map(fn (StudioDiscussionNode $node): StudioDiscussionNodeData => StudioDiscussionNodeData::of($node))->values()->all()));
+            $this->discussionRules->validated($data);
         } catch (ValidationException $invalid) {
             foreach (array_keys($invalid->errors()) as $field) {
                 $problems[] = match (true) {
@@ -290,6 +337,16 @@ final class StudioPlanApprovalPreflight
             }
         }
 
+        // Replies to comments already under the post: a boost's own, each
+        // answering a comment the post still shows, no earlier than it.
+        foreach (array_keys(StudioDiscussionValidationRules::replyTargetErrors($data, $plan, $plan->publication_mode, $plan->publish_at)) as $field) {
+            $problems[] = match (true) {
+                ! $plan->isBoost() => StudioPlanApprovalProblem::DiscussionShapeInvalid,
+                str_ends_with($field, '.offsetSeconds') => StudioPlanApprovalProblem::DiscussionReplyTooEarly,
+                default => StudioPlanApprovalProblem::DiscussionReplyTargetUnavailable,
+            };
+        }
+
         return array_values(array_filter(
             StudioPlanApprovalProblem::cases(),
             fn (StudioPlanApprovalProblem $problem): bool => in_array($problem, $problems, true),
@@ -307,6 +364,12 @@ final class StudioPlanApprovalPreflight
     private function voteProblems(StudioPlan $plan): array
     {
         $problems = array_values($this->voteRules->readinessProblems($plan));
+
+        // A boost casts votes on its own comments only: none on the post, nor for a rating question.
+        if ($plan->isBoost() && StudioPlanVote::query()->where('studio_plan_id', $plan->getKey())
+            ->whereIn('type', [StudioActionType::VotePost->value, StudioActionType::VoteRating->value])->exists()) {
+            $problems[] = StudioPlanApprovalProblem::VoteShapeInvalid;
+        }
 
         return array_values(array_filter(
             StudioPlanApprovalProblem::cases(),

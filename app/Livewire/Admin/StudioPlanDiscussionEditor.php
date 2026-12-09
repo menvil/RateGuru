@@ -14,12 +14,15 @@ use App\Enums\StudioActionType;
 use App\Enums\StudioDiscussionGenerationError;
 use App\Enums\StudioDiscussionGenerationMode;
 use App\Enums\StudioDiscussionGenerationStatus;
+use App\Enums\StudioPlanPublicationMode;
 use App\Enums\StudioThreadMood;
 use App\Enums\VoteType;
 use App\Exceptions\Studio\CannotApplyStudioDiscussionGenerationException;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
 use App\Exceptions\Studio\CannotRequestStudioDiscussionGenerationException;
 use App\Filament\Resources\StudioPlans\StudioPlanFormat;
+use App\Filament\Support\AdminTimeZone;
+use App\Models\Post;
 use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanDiscussionGeneration;
@@ -27,10 +30,13 @@ use App\Models\StudioPlanVote;
 use App\Models\User;
 use App\Queries\Personas\PersonasQuery;
 use App\Queries\Studio\StudioFlaggedCommentsQuery;
+use App\Support\Studio\StudioBoostThread;
 use App\Support\Studio\StudioDiscussionValidationRules;
+use App\Support\Studio\StudioThreadTimeline;
 use App\Support\StudioAi\StudioDiscussionContext;
 use App\Support\StudioAi\StudioLanguage;
 use App\Support\StudioAi\StudioPostTextContext;
+use App\Support\StudioAi\StudioRandom;
 use App\Support\StudioAi\StudioThreadWriter;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -85,6 +91,17 @@ use Livewire\Component;
  * written again faded; one that finished while no page waited for it is taken
  * in when the step opens (resume()). It lives as long as the plan's editor
  * page does, hidden on the other steps.
+ *
+ * Comments for a published post (a boost) are drawn among the comments
+ * already under it — E1, E2, … fixed at their own moments, members' and
+ * Personas' alike, never edited, moved or written again here — each comment
+ * on the post with Reply, which answers it from the start on, never before
+ * it. A moment is then after the start, and shown in the administrator's
+ * time zone too. Re-time places every comment of the plan again around
+ * them (StudioThreadTimeline). For a member's post, Generate tree always asks
+ * first, with whether the administrator checked that everyone shown is an
+ * adult — unchecked every time it asks, and what that one request is
+ * written with.
  *
  * One version for the whole plan: every write here or in the editor around
  * it raises it, and each says so with `studio-plan-version-moved` — the plan,
@@ -183,20 +200,28 @@ final class StudioPlanDiscussionEditor extends Component
     #[Locked]
     public ?string $failure = null;
 
-    /** Whether Generate is asking before it replaces the discussion. */
+    /** Whether Generate is asking before it replaces the discussion — or, for a member's post, before it writes any. */
     #[Locked]
     public bool $confirmingGenerate = false;
+
+    /**
+     * For a member's post: whether the administrator checked that everyone
+     * shown is an adult, for the tree Generate asks for now. Unchecked every
+     * time it asks.
+     */
+    public bool $adultsChecked = false;
 
     /** The comment Delete is asking about. */
     #[Locked]
     public ?int $deleting = null;
 
     /**
-     * The comment dialog: what it does — edit a comment, reply to one, or
-     * write a new one on the post — the comment it edits, and the comment it
-     * replies to.
+     * The comment dialog: what it does — edit a comment, reply to one, reply
+     * to a comment already under a boost's post, or write a new one on the
+     * post — the comment it edits, the comment it replies to, and the
+     * comment already there it answers.
      *
-     * @var array{mode: string, id: int|null, parentId: int|null}|null
+     * @var array{mode: string, id: int|null, parentId: int|null, postedId?: int|null}|null
      */
     #[Locked]
     public ?array $dialog = null;
@@ -313,7 +338,9 @@ final class StudioPlanDiscussionEditor extends Component
 
         $plan = StudioPlan::query()->find($this->planId);
 
-        if ($plan !== null && $plan->discussionNodes()->exists()) {
+        // A member's post: asked every time, with whether everyone shown was checked to be an adult.
+        if ($plan !== null && ($plan->discussionNodes()->exists() || $plan->targetsMemberPost())) {
+            $this->adultsChecked = false;
             $this->confirmingGenerate = true;
 
             return;
@@ -388,10 +415,13 @@ final class StudioPlanDiscussionEditor extends Component
             return;
         }
 
+        $plan = StudioPlan::query()->find($this->planId);
         $asked = new StudioDiscussionGenerationData(
-            mode: $node->parentId === null ? StudioDiscussionGenerationMode::RegenerateComment : StudioDiscussionGenerationMode::RegenerateReply,
+            mode: $node->isReply() ? StudioDiscussionGenerationMode::RegenerateReply : StudioDiscussionGenerationMode::RegenerateComment,
             expectedLockVersion: $this->lockVersion,
             targetNodeId: (int) $node->id,
+            // A member's post: written again as its thread was, on the administrator's word for it.
+            adultsConfirmed: $plan?->targetsMemberPost() === true ? (StudioPlanDiscussionGeneration::lastTreeTakenIn($plan->id)?->adultsConfirmed() ?? false) : null,
         );
         $generation = $this->request($asked);
 
@@ -525,12 +555,79 @@ final class StudioPlanDiscussionEditor extends Component
         $this->openDialog(['mode' => 'new', 'id' => null, 'parentId' => null], $this->teamPersonas()[0] ?? null, '', $last + 20 * 60);
     }
 
+    /**
+     * Reply, on a comment already under a boost's post: an answer to it, a
+     * few minutes after it — never before it, and never before the start —
+     * by a Persona that has not commented on the post.
+     */
+    public function openReplyPosted(mixed $commentId): void
+    {
+        $plan = $this->writablePlan();
+        $thread = $plan !== null ? $this->postedThread($plan) : null;
+        $comment = $thread !== null && is_numeric($commentId) ? $thread->comment((int) $commentId) : null;
+
+        if ($plan === null || $thread === null || $comment === null || ! $comment['repliable']) {
+            return;
+        }
+
+        $since = max(0, (int) self::startOf($plan)->diffInSeconds($comment['created_at'], false));
+        $persona = collect($this->teamPersonas())->first(fn (int $persona): bool => ! in_array($persona, $thread->commenters, true));
+        $this->openDialog(['mode' => 'reply-posted', 'id' => null, 'parentId' => null, 'postedId' => (int) $comment['id']], $persona, '', $since + random_int(60, 600));
+    }
+
+    /**
+     * Re-time: every comment of a boost placed again from its start, around
+     * the comments already under the post — which never move — each reply
+     * after what it answers (StudioThreadTimeline), and written at once, its
+     * votes moving with it. Never while a generation is on its way.
+     */
+    public function retime(): void
+    {
+        $plan = $this->writablePlan();
+        $thread = $plan !== null ? $this->postedThread($plan) : null;
+
+        if ($plan === null || $thread === null || $this->awaiting !== null) {
+            return;
+        }
+
+        $rows = self::ordered($this->savedRows($plan));
+        $slots = [];
+
+        foreach ([false, true] as $replies) {
+            foreach ($rows as $entry) {
+                $row = $entry['row'];
+                $answers = match (true) {
+                    $row['parentId'] !== null => 'n'.$row['parentId'],
+                    $row['replyToCommentId'] !== null => $thread->comment((int) $row['replyToCommentId'])['alias'] ?? null,
+                    default => null,
+                };
+
+                if (($answers !== null) === $replies) {
+                    $slots[] = ['key' => 'n'.$row['id'], 'parent' => $answers, 'persona' => (int) $row['personaUserId']];
+                }
+            }
+        }
+
+        $offsets = StudioThreadTimeline::place(
+            self::startOf($plan),
+            $thread->anchors(),
+            $slots,
+            new StudioRandom,
+            max(0, (int) config('content_studio.boost.spread_seconds', 21600)),
+            StudioDiscussionValidationRules::latestOffsetFor($plan->publication_mode, $plan->publish_at),
+        );
+
+        if ($this->write(fn (array $rows): array => array_map(fn (array $row): array => [...$row, 'offsetSeconds' => $offsets['n'.$row['id']] ?? $row['offsetSeconds']], $rows)) !== null) {
+            $this->toast('Comments re-timed from the start, around the comments already under the post.', 'success');
+        }
+    }
+
     /** Reply: an answer to a comment on the post, ten minutes after it, by somebody else. */
     public function openReply(mixed $id): void
     {
         $parent = is_numeric($id) ? $this->savedNode((int) $id) : null;
 
-        if ($parent === null || $parent->parentId !== null || $this->writablePlan() === null) {
+        if ($parent === null || $parent->isReply() || $this->writablePlan() === null) {
             return;
         }
 
@@ -546,7 +643,7 @@ final class StudioPlanDiscussionEditor extends Component
             return;
         }
 
-        $this->openDialog(['mode' => 'edit', 'id' => (int) $node->id, 'parentId' => $node->parentId], $node->personaUserId, $node->body, $node->offsetSeconds);
+        $this->openDialog(['mode' => 'edit', 'id' => (int) $node->id, 'parentId' => $node->parentId, 'postedId' => $node->replyToCommentId], $node->personaUserId, $node->body, $node->offsetSeconds);
     }
 
     public function closeDialog(): void
@@ -588,6 +685,11 @@ final class StudioPlanDiscussionEditor extends Component
         $parent = is_numeric($id) ? $this->savedNode((int) $id) : null;
         $editing = $this->dialog['id'];
 
+        // A reply to a comment already under the post stays its.
+        if (($this->dialog['postedId'] ?? null) !== null) {
+            return;
+        }
+
         if ($parent === null) {
             $this->dialog['parentId'] = null;
 
@@ -627,7 +729,7 @@ final class StudioPlanDiscussionEditor extends Component
                     : $row, $rows);
             }
 
-            return [...$rows, self::row(null, $dialog['parentId'], $persona, $body, $seconds, key: 'new')];
+            return [...$rows, self::row(null, $dialog['parentId'], $persona, $body, $seconds, key: 'new', replyToCommentId: $dialog['postedId'] ?? null)];
         }, focus: $dialog['mode'] === 'edit' ? 'n'.$dialog['id'] : 'new');
 
         if ($saved !== null) {
@@ -781,6 +883,10 @@ final class StudioPlanDiscussionEditor extends Component
         $this->forceRender();
     }
 
+    /** The administrator's time zone became known: the moments shown are drawn again in it. */
+    #[On(AdminTimeZone::EVENT)]
+    public function zoned(): void {}
+
     /** The step on screen again: drawn again if it was waiting for the photo's analysis, which may be complete now. */
     #[On(self::SHOWN_EVENT)]
     #[Renderless]
@@ -815,10 +921,13 @@ final class StudioPlanDiscussionEditor extends Component
             $this->dialogPersona,
         ])));
         $people = User::query()->whereKey($personaIds)->with('avatarAsset.variants')->get()->keyBy('id');
-        $context = $plan !== null ? StudioPostTextContext::of($plan->image_asset_id, $plan->imageAnalysis) : null;
+        $media = $plan?->analysedImageAssetId();
+        $context = $plan !== null ? StudioPostTextContext::of($media, $plan->imageAnalysis) : null;
         $this->waitsForAnalysis = $plan !== null && ($context === null || ! $context->complete);
         $tree = $plan !== null && $rows !== [] ? StudioPlanDiscussionGeneration::lastTreeTakenIn($plan->id) : null;
         $flagged = $plan !== null && $rows !== [] ? array_flip(app(StudioFlaggedCommentsQuery::class)->for($plan)) : [];
+        $thread = $plan !== null ? $this->postedThread($plan) : null;
+        $displayed = array_map(fn (array $entry): array => [...$this->displayRow($entry, $labels, $rows, $people, $votes, $thread), 'flagged' => isset($flagged[$entry['row']['id']])], $ordered);
 
         return view('livewire.admin.studio-plan-discussion-editor', [
             'editable' => $this->writable(),
@@ -826,13 +935,23 @@ final class StudioPlanDiscussionEditor extends Component
             'underway' => $this->awaiting !== null,
             'pollSeconds' => self::POLL_SECONDS,
             'configured' => app(StudioThreadWriter::class)->isConfigured(),
-            'hasTitle' => $plan !== null && trim((string) $plan->title) !== '',
+            'hasTitle' => $plan !== null && ($plan->isBoost() || trim((string) $plan->title) !== ''),
+            'zone' => AdminTimeZone::current(),
+            // Comments for a published post: the comments already under it, among the plan's own.
+            'boost' => $plan !== null && $plan->isBoost() ? [
+                'member' => $plan->targetsMemberPost(),
+                'available' => $thread !== null,
+                'start' => $plan->publication_mode === StudioPlanPublicationMode::AtDate && $plan->publish_at !== null
+                    ? 'the start, '.$plan->publish_at->setTimezone(AdminTimeZone::current())->format('d M Y, H:i').' '.AdminTimeZone::current()
+                    : 'the start, when the plan is approved',
+                'posted' => $thread !== null ? count($thread->comments) : 0,
+            ] : null,
             'analysed' => $context !== null && $context->complete,
             // The photo's analysis on its way: read again until it is there.
             // On its way, not merely marked so: one whose worker died is not
             // waited for, and is said to have stopped.
-            'analysing' => $plan?->imageAnalysis !== null && $plan->imageAnalysis->isFor($plan->image_asset_id) && $plan->imageAnalysis->isUnderway(CarbonImmutable::now()),
-            'analysisStalled' => $plan?->imageAnalysis !== null && $plan->imageAnalysis->isFor($plan->image_asset_id) && $plan->imageAnalysis->status->isInProgress() && $plan->imageAnalysis->isStale(CarbonImmutable::now()),
+            'analysing' => $plan?->imageAnalysis !== null && $plan->imageAnalysis->isFor($media) && $plan->imageAnalysis->isUnderway(CarbonImmutable::now()),
+            'analysisStalled' => $plan?->imageAnalysis !== null && $plan->imageAnalysis->isFor($media) && $plan->imageAnalysis->status->isInProgress() && $plan->imageAnalysis->isStale(CarbonImmutable::now()),
             'mostNodes' => $this->mostNodes(),
             'moods' => ['' => 'Random', ...array_combine(
                 array_map(fn (StudioThreadMood $mood): string => $mood->value, StudioThreadMood::cases()),
@@ -848,9 +967,9 @@ final class StudioPlanDiscussionEditor extends Component
                 : null,
             'language' => $plan !== null ? StudioLanguage::name($plan->language) : null,
             'flaggedCount' => count($flagged),
-            'rows' => array_map(fn (array $entry): array => [...$this->displayRow($entry, $labels, $rows, $people, $votes), 'flagged' => isset($flagged[$entry['row']['id']])], $ordered),
-            'rootTotal' => count(array_filter($rows, fn (array $row): bool => $row['parentId'] === null)),
-            'dialogData' => $this->dialog !== null ? $this->dialogData($rows, $labels, $people) : null,
+            'rows' => $plan !== null && $thread !== null ? $this->amongPosted($plan, $thread, $displayed) : $displayed,
+            'rootTotal' => count(array_filter($rows, fn (array $row): bool => $row['parentId'] === null && $row['replyToCommentId'] === null)),
+            'dialogData' => $this->dialog !== null ? $this->dialogData($rows, $labels, $people, $plan, $thread) : null,
             'deletingRow' => $this->deleting !== null ? $this->deletingData($rows, $ordered, $labels, $people) : null,
         ]);
     }
@@ -1008,12 +1127,16 @@ final class StudioPlanDiscussionEditor extends Component
             return;
         }
 
+        $plan = StudioPlan::query()->find($this->planId);
         $asked = new StudioDiscussionGenerationData(
             mode: StudioDiscussionGenerationMode::FullDiscussion,
             expectedLockVersion: $this->lockVersion,
             commentCount: $this->totalCount,
             mood: $this->chosenMood(),
+            // A member's post: the administrator's word, for this tree alone.
+            adultsConfirmed: $plan?->targetsMemberPost() === true ? $this->adultsChecked : null,
         );
+        $this->adultsChecked = false;
         $generation = $this->request($asked);
 
         if ($generation !== null) {
@@ -1203,7 +1326,7 @@ final class StudioPlanDiscussionEditor extends Component
     private function savedRows(StudioPlan $plan): array
     {
         return array_map(
-            fn (StudioDiscussionNodeData $node): array => self::row((int) $node->id, $node->parentId, $node->personaUserId, $node->body, $node->offsetSeconds, sortOrder: $node->sortOrder),
+            fn (StudioDiscussionNodeData $node): array => self::row((int) $node->id, $node->parentId, $node->personaUserId, $node->body, $node->offsetSeconds, sortOrder: $node->sortOrder, replyToCommentId: $node->replyToCommentId),
             StudioDiscussionData::of($plan)->nodes,
         );
     }
@@ -1270,16 +1393,25 @@ final class StudioPlanDiscussionEditor extends Component
      * @param  array<int, array{up: int, down: int}>  $votes
      * @return array<string, mixed>
      */
-    private function displayRow(array $entry, array $labels, array $rows, Collection $people, array $votes): array
+    private function displayRow(array $entry, array $labels, array $rows, Collection $people, array $votes, ?StudioBoostThread $thread = null): array
     {
         $row = $entry['row'];
         $parent = $row['parentId'] !== null ? collect($rows)->firstWhere('id', $row['parentId']) : null;
+        $posted = $row['replyToCommentId'] !== null ? $thread?->comment((int) $row['replyToCommentId']) : null;
 
         return [
             'id' => $row['id'],
             'label' => $labels[$row['id']] ?? '',
-            'reply' => $parent !== null,
-            'replyTo' => $parent !== null ? ($labels[$parent['id']] ?? '').' · '.self::nameOf($people, $parent['personaUserId']) : null,
+            'reply' => $parent !== null || $row['replyToCommentId'] !== null,
+            'replyTo' => match (true) {
+                $parent !== null => ($labels[$parent['id']] ?? '').' · '.self::nameOf($people, $parent['personaUserId']),
+                $posted !== null => 'E'.substr($posted['alias'], strlen(StudioBoostThread::ALIAS)).' · a comment already under the post',
+                $row['replyToCommentId'] !== null => 'a comment the post no longer shows',
+                default => null,
+            },
+            // The comment already under the post it answers, by id.
+            'postedParent' => $row['replyToCommentId'],
+            'seconds' => (int) $row['offsetSeconds'],
             'persona' => StudioPlanFormat::author($people->get($row['personaUserId'])),
             'body' => $row['body'],
             'offset' => '+'.self::relative((int) $row['offsetSeconds']),
@@ -1316,11 +1448,13 @@ final class StudioPlanDiscussionEditor extends Component
      * @param  Collection<int, User>  $people
      * @return array<string, mixed>
      */
-    private function dialogData(array $rows, array $labels, Collection $people): array
+    private function dialogData(array $rows, array $labels, Collection $people, ?StudioPlan $plan = null, ?StudioBoostThread $thread = null): array
     {
         $dialog = (array) $this->dialog;
         $byId = collect($rows)->keyBy('id');
         $parent = $dialog['parentId'] !== null ? $byId->get($dialog['parentId']) : null;
+        $posted = ($dialog['postedId'] ?? null) !== null ? $thread?->comment((int) $dialog['postedId']) : null;
+        $start = $plan !== null && $plan->isBoost() ? self::startOf($plan) : null;
         $hasReplies = $dialog['id'] !== null && collect($rows)->contains(fn (array $row): bool => $row['parentId'] === $dialog['id']);
         // Active Personas for a new choice; the one chosen is shown whatever its status now.
         $offered = app(PersonasQuery::class)->activeChoices(mb_substr(trim($this->dialogSearch), 0, 100), self::DIALOG_PERSONAS);
@@ -1332,12 +1466,31 @@ final class StudioPlanDiscussionEditor extends Component
 
         $roots = array_values(array_filter(self::ordered($rows), fn (array $entry): bool => $entry['row']['parentId'] === null && $entry['row']['id'] !== $dialog['id']));
 
+        if ($posted !== null && $start !== null) {
+            $name = 'E'.substr($posted['alias'], strlen(StudioBoostThread::ALIAS));
+
+            return [
+                'title' => $dialog['mode'] === 'edit' ? 'Edit '.($labels[$dialog['id']] ?? 'comment') : 'Reply to '.$name,
+                'personas' => $offered->map(fn (User $persona): array => [...(StudioPlanFormat::author($persona) ?? []), 'on' => (int) $persona->id === $this->dialogPersona])->values()->all(),
+                'parentLabel' => $name.' · already under the post · '.$posted['body'],
+                // The comment it answers, in seconds after the start: a reply comes no earlier.
+                'parentOffset' => max(0, (int) $start->diffInSeconds($posted['created_at'], false)),
+                'parentRef' => $name,
+                'parents' => [],
+                'hasReplies' => false,
+                'fixedParent' => true,
+                'after' => 'the start',
+            ];
+        }
+
         return [
             'title' => match ($dialog['mode']) {
                 'edit' => 'Edit '.($labels[$dialog['id']] ?? 'comment'),
                 'reply' => 'Reply to '.($labels[$dialog['parentId']] ?? 'comment'),
                 default => 'New top-level comment',
             },
+            'fixedParent' => false,
+            'after' => $start !== null ? 'the start' : 'the post',
             'personas' => $offered->map(fn (User $persona): array => [...(StudioPlanFormat::author($persona) ?? []), 'on' => (int) $persona->id === $this->dialogPersona])->values()->all(),
             'parentLabel' => $parent !== null
                 ? ($labels[$parent['id']] ?? '').' · '.self::nameOf($people, $parent['personaUserId']).' · '.$parent['body']
@@ -1378,6 +1531,114 @@ final class StudioPlanDiscussionEditor extends Component
             'meta' => self::nameOf($people, $row['personaUserId']).' · +'.self::relative((int) $row['offsetSeconds']),
             'labels' => implode(', ', array_map(fn (array $entry): string => $labels[$entry['row']['id']] ?? '', $branch)),
         ];
+    }
+
+    /**
+     * The comments already under a boost's post, as they are now; none for
+     * a publication, or a boost whose post no longer takes comments.
+     */
+    private function postedThread(StudioPlan $plan): ?StudioBoostThread
+    {
+        if (! $plan->isBoost() || $plan->target_post_id === null) {
+            return null;
+        }
+
+        $post = Post::query()->find($plan->target_post_id);
+
+        return $post !== null && $post->canReceiveComments() ? StudioBoostThread::of($post) : null;
+    }
+
+    /**
+     * A boost's start as it stands: its date, or — published on approval —
+     * now, the earliest it can be.
+     */
+    private static function startOf(StudioPlan $plan): CarbonImmutable
+    {
+        return $plan->publication_mode === StudioPlanPublicationMode::AtDate && $plan->publish_at !== null
+            ? $plan->publish_at->utc()
+            : CarbonImmutable::now('UTC');
+    }
+
+    /**
+     * A boost's tree: the comments already under its post — E1, E2, … fixed
+     * at their own moments — and the plan's own among them, each comment on
+     * the post by when it comes, each followed by the replies under it by
+     * theirs: the comments already there answering it, and the plan's.
+     *
+     * @param  list<array<string, mixed>>  $displayed  the plan's own comments, as displayRow() draws them
+     * @return list<array<string, mixed>>
+     */
+    private function amongPosted(StudioPlan $plan, StudioBoostThread $thread, array $displayed): array
+    {
+        $start = self::startOf($plan);
+        $zone = AdminTimeZone::current();
+        $users = User::query()->whereKey(array_values(array_unique(array_column($thread->comments, 'user_id'))))->with('avatarAsset.variants')->get()->keyBy('id');
+        $names = array_map(fn (string $alias): string => 'E'.substr($alias, strlen(StudioBoostThread::ALIAS)), $thread->aliases());
+        $at = fn (int $seconds): CarbonImmutable => $start->addSeconds($seconds);
+        $roots = [];
+        $under = [];
+
+        foreach ($thread->comments as $comment) {
+            $row = [
+                'posted' => true,
+                'id' => 'p'.$comment['id'],
+                'commentId' => $comment['id'],
+                'label' => $names[$comment['id']] ?? '',
+                'reply' => $comment['parent_id'] !== null,
+                'replyTo' => $comment['parent_id'] !== null ? ($names[$comment['parent_id']] ?? '') : null,
+                'persona' => StudioPlanFormat::author($users->get($comment['user_id'])),
+                'body' => $comment['body'],
+                'offset' => self::signed((int) $start->diffInSeconds($comment['created_at'], false)),
+                'when' => $comment['created_at']->setTimezone($zone)->format('d M Y, H:i'),
+                'repliable' => $comment['repliable'],
+                'flagged' => false,
+                'up' => 0,
+                'down' => 0,
+                'rewriting' => false,
+            ];
+
+            if ($comment['parent_id'] !== null) {
+                $under['p'.$comment['parent_id']][] = [$comment['created_at']->getTimestamp(), $row];
+            } else {
+                $roots[] = [$comment['created_at']->getTimestamp(), $row];
+            }
+        }
+
+        $root = null;
+
+        foreach ($displayed as $row) {
+            $row = [...$row, 'posted' => false, 'when' => $at((int) $row['seconds'])->setTimezone($zone)->format('d M Y, H:i')];
+
+            if (! $row['reply']) {
+                $root = 'n'.$row['id'];
+                $roots[] = [$at((int) $row['seconds'])->getTimestamp(), $row];
+            } elseif ($row['postedParent'] !== null && $thread->comment((int) $row['postedParent']) !== null) {
+                $under['p'.$row['postedParent']][] = [$at((int) $row['seconds'])->getTimestamp(), $row];
+            } elseif ($row['postedParent'] !== null) {
+                // Answering a comment the post no longer shows: drawn on its own, saying so.
+                $roots[] = [$at((int) $row['seconds'])->getTimestamp(), $row];
+            } else {
+                $under[$root][] = [$at((int) $row['seconds'])->getTimestamp(), $row];
+            }
+        }
+
+        usort($roots, fn (array $a, array $b): int => $a[0] <=> $b[0]);
+        $tree = [];
+
+        foreach ($roots as [, $row]) {
+            $tree[] = $row;
+            $replies = $under[$row['posted'] ? $row['id'] : 'n'.$row['id']] ?? [];
+            usort($replies, fn (array $a, array $b): int => $a[0] <=> $b[0]);
+            array_push($tree, ...array_column($replies, 1));
+        }
+
+        return $tree;
+    }
+
+    /** A moment before or after the start, as it is read: `−2 h`, `+8 min`. */
+    private static function signed(int $seconds): string
+    {
+        return ($seconds < 0 ? '−' : '+').self::relative(abs($seconds));
     }
 
     private function admin(): User
@@ -1466,9 +1727,9 @@ final class StudioPlanDiscussionEditor extends Component
      *
      * @return array<string, mixed>
      */
-    private static function row(?int $id, ?int $parentId, ?int $personaUserId, string $body, int $offsetSeconds, ?string $key = null, ?string $parentKey = null, int $sortOrder = 0): array
+    private static function row(?int $id, ?int $parentId, ?int $personaUserId, string $body, int $offsetSeconds, ?string $key = null, ?string $parentKey = null, int $sortOrder = 0, ?int $replyToCommentId = null): array
     {
-        return ['id' => $id, 'key' => $key, 'parentId' => $parentId, 'parentKey' => $parentKey, 'personaUserId' => $personaUserId, 'body' => $body, 'offsetSeconds' => $offsetSeconds, 'sortOrder' => $sortOrder];
+        return ['id' => $id, 'key' => $key, 'parentId' => $parentId, 'parentKey' => $parentKey, 'replyToCommentId' => $replyToCommentId, 'personaUserId' => $personaUserId, 'body' => $body, 'offsetSeconds' => $offsetSeconds, 'sortOrder' => $sortOrder];
     }
 
     /**
@@ -1484,7 +1745,11 @@ final class StudioPlanDiscussionEditor extends Component
         $groups = [];
 
         foreach ($rows as $index => $row) {
-            $groups[$row['parentId'] ?? ($row['parentKey'] !== null ? 'k:'.$row['parentKey'] : 'post')][] = $index;
+            $groups[$row['parentId'] ?? match (true) {
+                $row['parentKey'] !== null => 'k:'.$row['parentKey'],
+                ($row['replyToCommentId'] ?? null) !== null => 'c:'.$row['replyToCommentId'],
+                default => 'post',
+            }][] = $index;
         }
 
         $places = [];
@@ -1511,6 +1776,7 @@ final class StudioPlanDiscussionEditor extends Component
                 body: (string) $row['body'],
                 sortOrder: $places[$index] ?? 0,
                 offsetSeconds: (int) $row['offsetSeconds'],
+                replyToCommentId: $row['replyToCommentId'] ?? null,
             );
         }
 

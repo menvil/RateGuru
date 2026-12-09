@@ -9,6 +9,7 @@ use App\Filament\Resources\StudioPlans\StudioPlanFormat;
 use App\Filament\Resources\StudioPlans\StudioPlanResource;
 use App\Filament\Support\ListPageNumber;
 use App\Filament\Support\ModerationListFormat;
+use App\Models\MediaAsset;
 use App\Models\StudioPlan;
 use App\Models\User;
 use App\Queries\Studio\StudioPlansQuery;
@@ -224,15 +225,21 @@ final class ListStudioPlans extends Page
      */
     private function row(StudioPlan $plan): array
     {
+        // Comments for a published post: that post's picture; no author of their own.
+        $media = $plan->isBoost() ? MediaAsset::query()->find($plan->analysedImageAssetId() ?? 0) : $plan->imageAsset;
+
         return [
             'id' => (int) $plan->id,
             'title' => StudioPlanFormat::title($plan),
-            'untitled' => trim((string) $plan->title) === '',
+            'untitled' => ! $plan->isBoost() && trim((string) $plan->title) === '',
+            'boost' => $plan->isBoost(),
             'editUrl' => EditStudioPlan::getUrl(['record' => $plan]),
             'author' => StudioPlanFormat::author($plan->author),
-            'hasImage' => $plan->imageAsset !== null,
-            'thumbnail' => app(PostImagePresenter::class)->assetThumbnailUrl($plan->imageAsset),
-            'when' => StudioPlanFormat::publication($plan->publication_mode, $plan->publish_at),
+            'hasImage' => $media !== null,
+            'thumbnail' => app(PostImagePresenter::class)->assetThumbnailUrl($media),
+            'when' => $plan->isBoost()
+                ? 'Starts '.lcfirst(StudioPlanFormat::publication($plan->publication_mode, $plan->publish_at))
+                : StudioPlanFormat::publication($plan->publication_mode, $plan->publish_at),
             'state' => StudioPlanFormat::state($plan->status),
             'draft' => $plan->isDraft(),
             'version' => $plan->lock_version,

@@ -5,6 +5,7 @@ namespace App\Support\StudioAi;
 use App\Enums\StudioDiscussionGenerationMode;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanDiscussionGeneration;
+use App\Support\Studio\StudioBoostThread;
 use App\Support\Studio\StudioDiscussionValidationRules;
 
 /**
@@ -12,7 +13,9 @@ use App\Support\Studio\StudioDiscussionValidationRules;
  * asked for: the mode, the context it is written from, its slots — each with
  * its Persona and its time (StudioThreadPlanner) — the latest moment a
  * comment may come, and, for a comment written again, that comment
- * (StudioDiscussionContext::scope()).
+ * (StudioDiscussionContext::scope()). For a boost, besides, the comments
+ * already under the post its slots answer, and whether the adult register
+ * was confirmed for this one request.
  */
 final readonly class StudioDiscussionPrompt
 {
@@ -32,9 +35,24 @@ final readonly class StudioDiscussionPrompt
             return null;
         }
 
+        $posted = [];
+
         foreach ($slots as $slot) {
             if ($context->persona($slot->personaUserId) === null) {
                 return null;
+            }
+
+            // A reply to a comment already under the post answers one the
+            // post still shows, on the post itself: gone, hidden or a reply
+            // now, the thread was written for what is no longer there.
+            if ($slot->replyTo !== null && str_starts_with($slot->replyTo, StudioBoostThread::ALIAS)) {
+                $comment = $context->thread?->named($slot->replyTo);
+
+                if ($comment === null || ! $comment['repliable']) {
+                    return null;
+                }
+
+                $posted[$slot->replyTo] = $comment['id'];
             }
         }
 
@@ -44,12 +62,16 @@ final readonly class StudioDiscussionPrompt
             slots: $slots,
             latestOffsetSeconds: StudioDiscussionValidationRules::latestOffsetFor($plan->publication_mode, $plan->publish_at),
             scope: $scope,
+            posted: $posted,
+            adultsConfirmed: $generation->adultsConfirmed(),
         );
     }
 
     /**
      * @param  list<StudioThreadSlot>  $slots
      * @param  list<int>  $scope  the comment written again, by id
+     * @param  array<string, int>  $posted  the comments already under a boost's post its slots answer, by name
+     * @param  bool|null  $adultsConfirmed  the adult register as confirmed for this request alone; none for the project's own setting
      */
     public function __construct(
         public StudioDiscussionGenerationMode $mode,
@@ -57,5 +79,7 @@ final readonly class StudioDiscussionPrompt
         public array $slots,
         public int $latestOffsetSeconds = 0,
         public array $scope = [],
+        public array $posted = [],
+        public ?bool $adultsConfirmed = null,
     ) {}
 }

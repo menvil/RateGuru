@@ -8,6 +8,9 @@ use App\Models\StudioPlanDiscussionGeneration;
 use App\Models\StudioSample;
 use App\Queries\Personas\PersonasQuery;
 use App\Queries\Studio\StudioSamplesQuery;
+use App\Support\Studio\StudioBoostThread;
+use App\Support\Studio\StudioThreadTimeline;
+use Carbon\CarbonImmutable;
 
 /**
  * Decides a thread before a word of it is written (docs/architecture/
@@ -35,6 +38,10 @@ use App\Queries\Studio\StudioSamplesQuery;
  *
  * While the library has no comment, the built-in profiles stand in
  * (StudioBuiltInProfiles), with no examples.
+ *
+ * For a post already published (boost()), the comments already under it are
+ * part of the thread: a reply may answer one of them, and the timeline
+ * places the new comments around them (StudioThreadTimeline).
  */
 final class StudioThreadPlanner
 {
@@ -66,6 +73,56 @@ final class StudioThreadPlanner
      */
     public function whole(string $language, StudioImageDescription $analysis, int $count, ?StudioThreadMood $mood, array $leftOut, int $latestOffset): array
     {
+        $thread = $this->drafted($language, $analysis, $count, $mood, $leftOut, []);
+
+        return ['mood' => $thread['mood'], 'slots' => $this->timed($thread['slots'], $latestOffset)];
+    }
+
+    /**
+     * A whole thread of up to `$count` new comments for a post already
+     * published, written beside the comments already under it (a boost's):
+     * a reply slot may answer one of those comments on the post as well as
+     * a new one — one posted too late for a reply to fit before the latest
+     * moment is never answered — in that comment's language when it is
+     * known. No Persona that already commented on the post, nor the post's
+     * author, is given one. When each comes is the timeline's
+     * (StudioThreadTimeline), in seconds after the start, around the
+     * comments already there, which never move.
+     *
+     * @param  list<int>  $leftOut  Personas that write none of it: the post's author, and those who already commented on it
+     * @return array{mood: StudioThreadMood, slots: list<StudioThreadSlot>}
+     */
+    public function boost(string $language, StudioImageDescription $analysis, int $count, ?StudioThreadMood $mood, array $leftOut, StudioBoostThread $posted, CarbonImmutable $start, int $latestOffset): array
+    {
+        $latest = $start->addSeconds(max(0, $latestOffset - StudioThreadTimeline::REPLY_GAP[1] - StudioThreadTimeline::PERSONA_GAP));
+        $parents = array_map(
+            fn (array $comment): array => ['key' => $comment['alias'], 'language' => self::knownLanguage($comment['language']) ?? $language],
+            array_values(array_filter($posted->repliable(), fn (array $comment): bool => $comment['created_at']->lessThanOrEqualTo($latest))),
+        );
+        $thread = $this->drafted($language, $analysis, $count, $mood, $leftOut, $parents);
+        $offsets = StudioThreadTimeline::place(
+            $start,
+            $posted->anchors(),
+            array_map(fn (StudioThreadSlot $slot): array => ['key' => $slot->key, 'parent' => $slot->replyTo, 'persona' => $slot->personaUserId], $thread['slots']),
+            $this->random,
+            max(0, (int) config('content_studio.boost.spread_seconds', 21600)),
+            $latestOffset,
+        );
+
+        return ['mood' => $thread['mood'], 'slots' => array_map(fn (StudioThreadSlot $slot): StudioThreadSlot => $slot->at($offsets[$slot->key] ?? 0), $thread['slots'])];
+    }
+
+    /**
+     * The slots of a whole thread, untimed: as many as asked for, by as many
+     * different Personas, none of those left out; a reply under one of the
+     * thread's own comments on the post before it, or one of these.
+     *
+     * @param  list<int>  $leftOut
+     * @param  list<array{key: string, language: string}>  $posted  comments already under the post a reply may answer
+     * @return array{mood: StudioThreadMood, slots: list<StudioThreadSlot>}
+     */
+    private function drafted(string $language, StudioImageDescription $analysis, int $count, ?StudioThreadMood $mood, array $leftOut, array $posted): array
+    {
         $mood ??= $this->random->pick(StudioThreadMood::cases()) ?? StudioThreadMood::Mixed;
         $picker = new StudioPersonaPicker($this->personas, $this->random);
         $pool = $this->pool($language, $count);
@@ -95,9 +152,15 @@ final class StudioThreadPlanner
             array_splice($remaining, $index, 1);
             $profile = $sample['profile'];
 
-            $parents = array_values(array_filter($slots, fn (StudioThreadSlot $slot): bool => ! $slot->isReply() && ! $slot->emojiOnly));
+            $parents = [
+                ...array_map(
+                    fn (StudioThreadSlot $slot): array => ['key' => $slot->key, 'language' => $slot->language],
+                    array_values(array_filter($slots, fn (StudioThreadSlot $slot): bool => ! $slot->isReply() && ! $slot->emojiOnly)),
+                ),
+                ...$posted,
+            ];
             $parent = $profile->kind === StudioSampleKind::Reply ? $this->random->pick($parents) : null;
-            $persona = $picker->pick($parent->language ?? $language, $taken);
+            $persona = $picker->pick($parent['language'] ?? $language, $taken);
 
             if ($persona === null) {
                 break;
@@ -106,18 +169,25 @@ final class StudioThreadPlanner
             $slots[] = $this->slot(
                 key: 'c'.(count($slots) + 1),
                 profile: $profile,
-                language: $parent->language ?? $this->languageOf($persona, $language),
-                parent: $parent,
+                language: $parent['language'] ?? $this->languageOf($persona, $language),
+                parent: null,
                 persona: $persona,
                 hooks: $hooks,
                 analysis: $analysis,
                 pool: $pool,
+                replyTo: $parent['key'] ?? null,
             );
             $taken[] = $persona->userId;
             $rating = $rating || $profile->has('rating');
         }
 
-        return ['mood' => $mood, 'slots' => $this->timed($slots, $latestOffset)];
+        return ['mood' => $mood, 'slots' => $slots];
+    }
+
+    /** A site language a comment was read as, or none. */
+    private static function knownLanguage(?string $language): ?string
+    {
+        return $language !== null && is_array(config("locales.supported.{$language}")) ? $language : null;
     }
 
     /**

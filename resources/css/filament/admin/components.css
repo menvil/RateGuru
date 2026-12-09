@@ -7820,6 +7820,12 @@
         padding-left: 28px;
     }
 
+    /* A comment already under a boost's post: fixed, never edited here. */
+    .rg-admin-studio__node--posted .rg-admin-studio__node-box {
+        border-style: dashed;
+        background: var(--rg-admin-surface-sunken);
+    }
+
     .rg-admin-studio__node--reply::before {
         content: "";
         position: absolute;

@@ -34,6 +34,10 @@ enum StudioPlanApprovalProblem: string
     case AnswerMissing = 'answer_missing';
     case AnswerInactive = 'answer_inactive';
     case AnswerGroupRepeated = 'answer_group_repeated';
+    case TargetPostMissing = 'target_post_missing';
+    case TargetPostUnavailable = 'target_post_unavailable';
+    case StartBeforePost = 'start_before_post';
+    case BoostEmpty = 'boost_empty';
     case PublishAtMissing = 'publish_at_missing';
     case PublishAtOutOfRange = 'publish_at_out_of_range';
     case DiscussionTooLarge = 'discussion_too_large';
@@ -44,6 +48,8 @@ enum StudioPlanApprovalProblem: string
     case DiscussionPersonaRestricted = 'discussion_persona_restricted';
     case DiscussionTimingInvalid = 'discussion_timing_invalid';
     case DiscussionDateOutOfRange = 'discussion_date_out_of_range';
+    case DiscussionReplyTargetUnavailable = 'discussion_reply_target_unavailable';
+    case DiscussionReplyTooEarly = 'discussion_reply_too_early';
     case VotesTooMany = 'votes_too_many';
     case VoteShapeInvalid = 'vote_shape_invalid';
     case VotePersonaDeleted = 'vote_persona_deleted';
@@ -66,10 +72,13 @@ enum StudioPlanApprovalProblem: string
             self::PhotoDeleted, self::PhotoWrongKind, self::PhotoNotReady, self::PhotoInUse => StudioPlanApprovalRejection::InvalidMedia,
             self::CategoryInactive, self::TagMissing, self::TagRepeated, self::TooManyTags,
             self::AnswerMissing, self::AnswerInactive, self::AnswerGroupRepeated => StudioPlanApprovalRejection::InvalidTaxonomy,
-            self::PublishAtMissing, self::PublishAtOutOfRange => StudioPlanApprovalRejection::InvalidPublicationDate,
+            self::TargetPostMissing, self::TargetPostUnavailable => StudioPlanApprovalRejection::TargetUnavailable,
+            self::PublishAtMissing, self::PublishAtOutOfRange, self::StartBeforePost => StudioPlanApprovalRejection::InvalidPublicationDate,
+            self::BoostEmpty => StudioPlanApprovalRejection::IncompletePlan,
             self::DiscussionTooLarge, self::DiscussionShapeInvalid, self::DiscussionTextInvalid,
             self::DiscussionPersonaDeleted, self::DiscussionPersonaNotPersona, self::DiscussionPersonaRestricted,
-            self::DiscussionTimingInvalid, self::DiscussionDateOutOfRange => StudioPlanApprovalRejection::InvalidDiscussion,
+            self::DiscussionTimingInvalid, self::DiscussionDateOutOfRange,
+            self::DiscussionReplyTargetUnavailable, self::DiscussionReplyTooEarly => StudioPlanApprovalRejection::InvalidDiscussion,
             self::VotesTooMany, self::VoteShapeInvalid, self::VotePersonaDeleted, self::VotePersonaNotPersona,
             self::VotePersonaRestricted, self::VoteOwnContent, self::VoteRepeated, self::VoteDirectionInvalid,
             self::VoteCommentMissing, self::VoteTimingInvalid, self::VoteDateOutOfRange,
@@ -89,10 +98,13 @@ enum StudioPlanApprovalProblem: string
             self::CategoryInactive => 'categoryId',
             self::TagMissing, self::TagRepeated, self::TooManyTags => 'tagIds',
             self::AnswerMissing, self::AnswerInactive, self::AnswerGroupRepeated => 'authorAnswerOptionIds',
-            self::PublishAtMissing, self::PublishAtOutOfRange => 'publishAt',
+            self::TargetPostMissing, self::TargetPostUnavailable => 'target',
+            self::PublishAtMissing, self::PublishAtOutOfRange, self::StartBeforePost => 'publishAt',
+            self::BoostEmpty,
             self::DiscussionTooLarge, self::DiscussionShapeInvalid, self::DiscussionTextInvalid,
             self::DiscussionPersonaDeleted, self::DiscussionPersonaNotPersona, self::DiscussionPersonaRestricted,
-            self::DiscussionTimingInvalid, self::DiscussionDateOutOfRange => 'discussion',
+            self::DiscussionTimingInvalid, self::DiscussionDateOutOfRange,
+            self::DiscussionReplyTargetUnavailable, self::DiscussionReplyTooEarly => 'discussion',
             self::VotesTooMany, self::VoteShapeInvalid, self::VotePersonaDeleted, self::VotePersonaNotPersona,
             self::VotePersonaRestricted, self::VoteOwnContent, self::VoteRepeated, self::VoteDirectionInvalid,
             self::VoteCommentMissing, self::VoteTimingInvalid, self::VoteDateOutOfRange, self::VoteOptionUnavailable => 'votes',
@@ -123,6 +135,10 @@ enum StudioPlanApprovalProblem: string
             self::AnswerMissing => 'An author’s answer no longer exists. Choose another one.',
             self::AnswerInactive => 'An author’s answer is not part of the active rating questions. Choose another one.',
             self::AnswerGroupRepeated => 'Choose one author’s answer for each rating question at most.',
+            self::TargetPostMissing => 'The post these comments are for was deleted for good. Delete this draft.',
+            self::TargetPostUnavailable => 'The post these comments are for is no longer published: it was hidden, rejected or deleted. Delete this draft.',
+            self::StartBeforePost => 'The comments would start before the post was published. Choose a later start.',
+            self::BoostEmpty => 'Write at least one comment.',
             self::PublishAtMissing => 'Choose the publication date.',
             self::PublishAtOutOfRange => 'Choose a publication date from 1970 to 2038.',
             self::DiscussionTooLarge => 'Keep the discussion to '.StudioDiscussionValidationRules::MOST_NODES.' comments and replies or fewer.',
@@ -133,6 +149,8 @@ enum StudioPlanApprovalProblem: string
             self::DiscussionPersonaRestricted => 'A comment’s persona is limited, banned or shadowbanned and cannot comment. Choose another one.',
             self::DiscussionTimingInvalid => 'A comment comes before the post or more than 30 days after it, or a reply before the comment it answers. Fix its time.',
             self::DiscussionDateOutOfRange => 'A comment would come after 2038, past the latest date a post may carry. Bring it closer to the post.',
+            self::DiscussionReplyTargetUnavailable => 'A reply answers a comment the post no longer shows: it was deleted or hidden. Reply to another one, or delete the reply.',
+            self::DiscussionReplyTooEarly => 'A reply would come before the comment it answers. Choose a later start, or re-time the comments.',
             self::VotesTooMany => 'Keep the prepared votes to '.number_format(StudioVoteValidationRules::MOST_VOTES).' or fewer.',
             self::VoteShapeInvalid => 'A prepared vote is not one this plan can cast as it is. Reload the plan and save its votes again.',
             self::VotePersonaDeleted => 'A voting persona was deleted. Choose another one.',

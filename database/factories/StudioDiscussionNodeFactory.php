@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Comment;
 use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
 use App\Models\User;
@@ -27,6 +28,15 @@ class StudioDiscussionNodeFactory extends Factory
             'sort_order' => 0,
             'offset_seconds' => 60,
         ];
+    }
+
+    /** A boost's reply to this comment already on its post. */
+    public function answering(Comment $comment): static
+    {
+        return $this->state(fn (): array => [
+            'parent_id' => null,
+            'reply_to_comment_id' => $comment->id,
+        ]);
     }
 
     /** A reply to this comment, on the same plan. */

@@ -7,6 +7,7 @@ use App\Enums\StudioActionFailure;
 use App\Enums\StudioActionStatus;
 use App\Enums\StudioActionType;
 use App\Enums\StudioPlanPublicationMode;
+use App\Filament\Support\AdminTimeZone;
 use App\Livewire\Admin\StudioPlanDiscussionEditor;
 use App\Models\Comment;
 use App\Models\Post;
@@ -17,6 +18,7 @@ use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
 use App\Models\User;
 use App\Queries\Studio\StudioActionsQuery;
+use App\Support\Studio\StudioBoostThread;
 use App\Support\Studio\StudioPlanSchedule;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -72,7 +74,8 @@ final class StudioActionPlan
             array_filter($planned, fn (PlannedStudioAction $item): bool => in_array($item->type, $types, true)),
         )));
         $way = fn (StudioActionType $type, string $way): int => $count(fn (PlannedStudioAction $item): bool => $item->type === $type && ($item->payload['vote_type'] ?? null) === $way);
-        $post = $planned[0];
+        // The post's moment — or, for a boost, the start its comments are timed from.
+        [$start] = StudioPlanSchedule::moments($plan, $now);
 
         return [
             'total' => count($planned),
@@ -86,8 +89,8 @@ final class StudioActionPlan
             'postVoters' => $voters(StudioActionType::VotePost, StudioActionType::VoteRating),
             'commentVotes' => $count(fn (PlannedStudioAction $item): bool => $item->type === StudioActionType::VoteComment),
             'commentVoters' => $voters(StudioActionType::VoteComment),
-            'past' => $plan->publication_mode === StudioPlanPublicationMode::AtDate && $post->occursAt->lessThan($now),
-            'editorial' => $plan->publication_mode === StudioPlanPublicationMode::AtDate && $plan->publish_at !== null ? self::at($post->occursAt) : null,
+            'past' => $plan->publication_mode === StudioPlanPublicationMode::AtDate && $start->lessThan($now),
+            'editorial' => $plan->publication_mode === StudioPlanPublicationMode::AtDate && $plan->publish_at !== null ? self::at($start) : null,
         ];
     }
 
@@ -101,22 +104,51 @@ final class StudioActionPlan
         $now = CarbonImmutable::now('UTC')->startOfSecond();
         $planned = $this->schedule->of($plan, $now);
         $labels = $this->labels($plan, array_map(fn (PlannedStudioAction $item): array => ['actorId' => $item->actorId, 'payload' => $item->payload], $planned));
-        $order = array_flip(array_map(fn (PlannedStudioAction $item): string => $item->key, $planned));
+        // A boost's final timeline: the comments already under its post, which never move, among its own.
+        $posted = $this->posted($plan, $labels);
+        $order = array_flip([...array_map(fn (array $comment): string => $comment['key'], $posted), ...array_map(fn (PlannedStudioAction $item): string => $item->key, $planned)]);
+        $entries = [...$posted, ...$planned];
 
-        // By when each happens, then as approval writes them.
-        usort($planned, fn (PlannedStudioAction $a, PlannedStudioAction $b): int => [$a->occursAt->getTimestamp(), $order[$a->key]] <=> [$b->occursAt->getTimestamp(), $order[$b->key]]);
+        // By when each happens, then the comments already there, then as approval writes them.
+        usort($entries, fn (array|PlannedStudioAction $a, array|PlannedStudioAction $b): int => [self::momentOf($a)->getTimestamp(), $order[self::keyOf($a)]] <=> [self::momentOf($b)->getTimestamp(), $order[self::keyOf($b)]]);
 
-        $timeline = array_map(fn (PlannedStudioAction $item): array => [
+        $timeline = array_map(fn (array|PlannedStudioAction $item): array => is_array($item) ? [
+            'part' => 'discussion',
+            'at' => $item['at'],
+            'tone' => 'done',
+            'title' => self::short($item['at'], $now).' · '.$item['action'],
+        ] : [
             'part' => self::partOf($item->type),
             'at' => $item->occursAt,
             'tone' => self::overdue($plan, $item->key, $item->occursAt, $now) ? 'overdue' : ($item->runAfter->greaterThan($now) ? 'scheduled' : 'ready'),
             'title' => self::short($item->occursAt, $now).' · '.$this->what($item->type, $item->payload, $labels)['action'],
-        ], $planned);
+        ], $entries);
 
-        $shown = array_values(array_filter($planned, fn (PlannedStudioAction $item): bool => $part === 'all' || self::partOf($item->type) === $part));
+        $shown = array_values(array_filter($entries, fn (array|PlannedStudioAction $item): bool => $part === 'all' || (is_array($item) ? 'discussion' : self::partOf($item->type)) === $part));
         [$page, $paginator] = self::page($shown, $page);
 
-        $rows = array_map(function (PlannedStudioAction $item) use ($plan, $labels, $now): array {
+        $rows = array_map(function (array|PlannedStudioAction $item) use ($plan, $labels, $now): array {
+            if (is_array($item)) {
+                return [
+                    'key' => $item['key'],
+                    'planned' => self::short($item['at'], $now),
+                    'overdue' => false,
+                    'flag' => false,
+                    ...self::part(StudioActionType::CreateComment),
+                    'icon' => $item['reply'] ? 'reply' : 'message-square',
+                    'action' => $item['action'],
+                    'title' => $item['text'],
+                    'strong' => false,
+                    'after' => $item['after'],
+                    'executor' => $item['by'],
+                    'runs' => 'Already posted',
+                    'runsNote' => null,
+                    'state' => ['label' => 'Existing', 'tone' => 'neutral', 'dot' => false],
+                    'reason' => null,
+                    'links' => [],
+                ];
+            }
+
             $what = $this->what($item->type, $item->payload, $labels);
             $ready = ! $item->runAfter->greaterThan($now);
 
@@ -144,15 +176,21 @@ final class StudioActionPlan
 
         return [
             'preview' => true,
-            'meta' => 'Calculated '.self::at($now).' · from the post’s date and the times set on the Post and Discussion steps',
+            'meta' => 'Calculated '.self::at($now).($plan->isBoost()
+                ? ' · from the start and the times set on the Discussion step, among the comments already under the post'
+                : ' · from the post’s date and the times set on the Post and Discussion steps'),
             'stats' => [
                 ['label' => 'Total actions', 'value' => count($planned), 'tone' => null],
                 ['label' => 'Overdue', 'value' => $overdue, 'tone' => $overdue > 0 ? 'due' : null],
                 ['label' => 'In the future', 'value' => count(array_filter($timeline, fn (array $mark): bool => $mark['tone'] === 'scheduled')), 'tone' => null],
+                ...($plan->isBoost() ? [['label' => 'Already posted', 'value' => count($posted), 'tone' => null]] : []),
             ],
-            'legend' => [['label' => 'Scheduled', 'tone' => 'scheduled'], ['label' => 'Ready to run', 'tone' => 'ready'], ['label' => 'Overdue', 'tone' => 'overdue']],
+            'legend' => [
+                ['label' => 'Scheduled', 'tone' => 'scheduled'], ['label' => 'Ready to run', 'tone' => 'ready'], ['label' => 'Overdue', 'tone' => 'overdue'],
+                ...($plan->isBoost() ? [['label' => 'Already posted', 'tone' => 'done']] : []),
+            ],
             ...$this->timeline($timeline, $now),
-            'parts' => self::parts($planned, $part, fn (PlannedStudioAction $item): StudioActionType => $item->type),
+            'parts' => self::parts($entries, $part, fn (array|PlannedStudioAction $item): StudioActionType => is_array($item) ? StudioActionType::CreateComment : $item->type),
             'part' => $part,
             'rows' => $rows,
             'paginator' => $paginator,
@@ -234,20 +272,61 @@ final class StudioActionPlan
         ];
     }
 
-    /** A moment as the Action queue and the Publication step's notes show it, in the application's time zone. */
+    /**
+     * The comments already under a boost's post, as its final timeline shows
+     * them: each fixed at its own moment, named as the Discussion step names
+     * it (E1, E2, …), with its writer and its text.
+     *
+     * @param  array{users: array<int, User>, nodes: array<int, string>, bodies: array<int, string>, parents: array<int, int>, posted: array<int, string>, groups: array<int, string>, options: array<int, string>}  $labels
+     * @return list<array{key: string, at: CarbonImmutable, reply: bool, action: string, text: string, after: string, by: string}>
+     */
+    private function posted(StudioPlan $plan, array $labels): array
+    {
+        $post = $plan->isBoost() && $plan->target_post_id !== null ? Post::query()->find($plan->target_post_id) : null;
+
+        if ($post === null) {
+            return [];
+        }
+
+        $thread = StudioBoostThread::of($post);
+        $users = User::query()->whereKey(array_values(array_unique(array_column($thread->comments, 'user_id'))))->get()->keyBy('id');
+
+        return array_map(fn (array $comment): array => [
+            'key' => 'posted:'.$comment['id'],
+            'at' => $comment['created_at'],
+            'reply' => $comment['parent_id'] !== null,
+            'action' => ($comment['parent_id'] !== null ? 'Existing reply · ' : 'Existing comment · ').($labels['posted'][$comment['id']] ?? ''),
+            'text' => Str::limit(trim($comment['body']), self::EXCERPT),
+            'after' => $comment['parent_id'] !== null ? 'Under '.($labels['posted'][$comment['parent_id']] ?? 'its comment') : 'Already on the post',
+            'by' => $this->executor($comment['user_id'], ['users' => $users->all()] + $labels),
+        ], $thread->comments);
+    }
+
+    /** When an entry of a final timeline happens. */
+    private static function momentOf(array|PlannedStudioAction $item): CarbonImmutable
+    {
+        return is_array($item) ? $item['at'] : $item->occursAt;
+    }
+
+    private static function keyOf(array|PlannedStudioAction $item): string
+    {
+        return is_array($item) ? $item['key'] : $item->key;
+    }
+
+    /** A moment as the Action queue and the Publication step's notes show it, in the administrator's time zone. */
     public static function at(CarbonInterface $at): string
     {
-        return $at->copy()->setTimezone((string) config('app.timezone'))->format('d M Y, H:i');
+        return $at->copy()->setTimezone(AdminTimeZone::current())->format('d M Y, H:i');
     }
 
     /**
      * A moment as the Action plan's table shows it, as the prototype's does:
      * Today, Yesterday or Tomorrow with the time, or the day and month — the
-     * year only when it is not this one — in the application's time zone.
+     * year only when it is not this one — in the administrator's time zone.
      */
     public static function short(CarbonInterface $at, CarbonInterface $now): string
     {
-        $zone = (string) config('app.timezone');
+        $zone = AdminTimeZone::current();
         $at = CarbonImmutable::instance($at)->setTimezone($zone);
         $today = CarbonImmutable::instance($now)->setTimezone($zone)->startOfDay();
         $days = (int) $today->diffInDays($at->startOfDay(), false);
@@ -344,7 +423,7 @@ final class StudioActionPlan
      * and options' names the rows need, each read once.
      *
      * @param  list<array{actorId: ?int, payload: array<string, mixed>}>  $items
-     * @return array{users: array<int, User>, nodes: array<int, string>, bodies: array<int, string>, parents: array<int, int>, groups: array<int, string>, options: array<int, string>}
+     * @return array{users: array<int, User>, nodes: array<int, string>, bodies: array<int, string>, parents: array<int, int>, posted: array<int, string>, groups: array<int, string>, options: array<int, string>}
      */
     private function labels(StudioPlan $plan, array $items): array
     {
@@ -362,9 +441,27 @@ final class StudioActionPlan
             'nodes' => StudioPlanDiscussionEditor::labels($ordered),
             'bodies' => $nodes->mapWithKeys(fn (StudioDiscussionNode $node): array => [(int) $node->id => (string) $node->body])->all(),
             'parents' => $nodes->whereNotNull('parent_id')->mapWithKeys(fn (StudioDiscussionNode $node): array => [(int) $node->id => (int) $node->parent_id])->all(),
+            // A boost's comments already under its post, as the Discussion step names them.
+            'posted' => self::postedLabels($plan),
             'groups' => RatingGroup::query()->whereKey($ids('rating_group_id'))->get()->mapWithKeys(fn (RatingGroup $group): array => [(int) $group->id => $group->translatedLabel()])->all(),
             'options' => RatingOption::query()->whereKey($ids('rating_option_id'))->get()->mapWithKeys(fn (RatingOption $option): array => [(int) $option->id => $option->translatedLabel()])->all(),
         ];
+    }
+
+    /**
+     * The names the Discussion step gives the comments already under a
+     * boost's post — E1, E2, … in the order they came — by id.
+     *
+     * @return array<int, string>
+     */
+    public static function postedLabels(StudioPlan $plan): array
+    {
+        $post = $plan->isBoost() && $plan->target_post_id !== null ? Post::query()->find($plan->target_post_id) : null;
+
+        return $post === null ? [] : array_map(
+            fn (string $alias): string => 'E'.substr($alias, strlen(StudioBoostThread::ALIAS)),
+            StudioBoostThread::of($post)->aliases(),
+        );
     }
 
     /**
@@ -373,14 +470,15 @@ final class StudioActionPlan
      * with its icon, and a comment's own text to show when it is pointed at.
      *
      * @param  array<string, mixed>  $payload
-     * @param  array{users: array<int, User>, nodes: array<int, string>, bodies: array<int, string>, parents: array<int, int>, groups: array<int, string>, options: array<int, string>}  $labels
+     * @param  array{users: array<int, User>, nodes: array<int, string>, bodies: array<int, string>, parents: array<int, int>, posted: array<int, string>, groups: array<int, string>, options: array<int, string>}  $labels
      * @return array{icon: string, action: string, title: ?string, strong: bool}
      */
     private function what(StudioActionType $type, array $payload, array $labels): array
     {
         $node = is_int($payload['discussion_node_id'] ?? null) ? $payload['discussion_node_id'] : null;
         $label = $node !== null ? ($labels['nodes'][$node] ?? 'a removed comment') : null;
-        $parent = $node !== null && isset($labels['parents'][$node]) ? ($labels['nodes'][$labels['parents'][$node]] ?? 'its comment') : 'its comment';
+        $posted = is_int($payload['reply_to_comment_id'] ?? null) ? ($labels['posted'][$payload['reply_to_comment_id']] ?? 'a comment on the post') : null;
+        $parent = $posted ?? ($node !== null && isset($labels['parents'][$node]) ? ($labels['nodes'][$labels['parents'][$node]] ?? 'its comment') : 'its comment');
         $up = ($payload['vote_type'] ?? null) === 'up';
         $text = fn (): ?string => ($body = $payload['body'] ?? ($node !== null ? $labels['bodies'][$node] ?? null : null)) !== null ? Str::limit(trim((string) $body), self::EXCERPT) : null;
 
@@ -403,7 +501,7 @@ final class StudioActionPlan
      * What an action waits for, in words.
      *
      * @param  array<string, mixed>  $payload
-     * @param  array{users: array<int, User>, nodes: array<int, string>, bodies: array<int, string>, parents: array<int, int>, groups: array<int, string>, options: array<int, string>}  $labels
+     * @param  array{users: array<int, User>, nodes: array<int, string>, bodies: array<int, string>, parents: array<int, int>, posted: array<int, string>, groups: array<int, string>, options: array<int, string>}  $labels
      */
     private function after(StudioPlan $plan, string $key, StudioActionType $type, array $payload, array $labels, CarbonImmutable $occursAt, CarbonImmutable $now): string
     {
@@ -414,9 +512,20 @@ final class StudioActionPlan
         }
 
         if ($type === StudioActionType::CreateReply) {
+            if (is_int($payload['reply_to_comment_id'] ?? null)) {
+                return 'After '.($labels['posted'][$payload['reply_to_comment_id']] ?? 'the comment it answers');
+            }
+
             $parent = $labels['parents'][(int) ($payload['discussion_node_id'] ?? 0)] ?? null;
 
             return 'After '.($parent !== null ? ($labels['nodes'][$parent] ?? 'its comment') : 'its comment');
+        }
+
+        // A boost writes no post: its comments come after its start.
+        if ($plan->isBoost() && $type !== StudioActionType::VoteComment) {
+            return $plan->publication_mode === StudioPlanPublicationMode::AtDate && $occursAt->lessThan($now)
+                ? 'After the start · keeps its past date'
+                : 'After the start';
         }
 
         if ($type === StudioActionType::VoteComment) {
@@ -426,7 +535,7 @@ final class StudioActionPlan
         return 'After the post';
     }
 
-    /** @param  array{users: array<int, User>, nodes: array<int, string>, bodies: array<int, string>, parents: array<int, int>, groups: array<int, string>, options: array<int, string>}  $labels */
+    /** @param  array{users: array<int, User>, nodes: array<int, string>, bodies: array<int, string>, parents: array<int, int>, posted: array<int, string>, groups: array<int, string>, options: array<int, string>}  $labels */
     private function executor(?int $actorId, array $labels): string
     {
         $user = $actorId !== null ? ($labels['users'][$actorId] ?? null) : null;
@@ -542,8 +651,8 @@ final class StudioActionPlan
     /**
      * One page of a preview — the last there is for a page past the end.
      *
-     * @param  list<PlannedStudioAction>  $items
-     * @return array{0: int, 1: LengthAwarePaginatorContract<int, PlannedStudioAction>}
+     * @param  list<PlannedStudioAction|array<string, mixed>>  $items  the planned actions, and a boost's comments already there
+     * @return array{0: int, 1: LengthAwarePaginatorContract<int, PlannedStudioAction|array<string, mixed>>}
      */
     private static function page(array $items, int $page): array
     {

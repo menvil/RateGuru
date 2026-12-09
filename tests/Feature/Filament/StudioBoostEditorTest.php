@@ -1,0 +1,193 @@
+<?php
+
+use App\Enums\StudioDiscussionGenerationMode;
+use App\Enums\StudioPlanKind;
+use App\Enums\StudioPlanPublicationMode;
+use App\Filament\Resources\Posts\Pages\ListPosts;
+use App\Filament\Resources\StudioPlans\Pages\EditStudioPlan;
+use App\Filament\Support\AdminTimeZone;
+use App\Jobs\Studio\GenerateStudioDiscussionJob;
+use App\Livewire\Admin\StudioPlanActionPlan;
+use App\Models\Post;
+use App\Models\StudioDiscussionNode;
+use App\Models\StudioPlan;
+use App\Models\StudioPlanDiscussionGeneration;
+use App\Models\User;
+use App\Support\StudioAi\StudioRandom;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Livewire\Livewire;
+
+/**
+ * Comments for a published post in Admin v2: Generate comments on a
+ * published post's row opens them in the plan's editor, on Discussion and
+ * Publication alone, under the post they are for; the comments already
+ * under it are drawn fixed among the plan's own, each comment on the post
+ * with Reply; Re-time places the plan's own again around them; a member's
+ * post asks whether everyone shown was checked to be an adult; and the
+ * Action plan shows the final timeline, the comments already there in it.
+ */
+beforeEach(function () {
+    Http::preventStrayRequests();
+    $this->admin = User::factory()->admin()->create();
+    $this->actingAs($this->admin);
+    $this->post = memberPublishedPost('2026-12-01 00:00:00', ['title' => 'Sunday at the lake']);
+    $this->posted = postedComment($this->post, '2026-12-01 00:15:00', User::factory()->create(['username' => 'early_member']), body: 'Such calm water here.');
+    $this->persona = studioPersonaWithProfile();
+});
+
+afterEach(function () {
+    Carbon::setTestNow();
+});
+
+it('offers Generate comments on a published post\'s row to whoever manages plans, and opens its comments in the plan\'s editor', function () {
+    Queue::fake();
+    $page = Livewire::withQueryParams(['status' => 'published'])->test(ListPosts::class);
+
+    expect(listedRow($page, $this->post)['comments'])->toBeTrue();
+    $page->assertSeeHtml('generateComments('.$this->post->id.')');
+
+    $page->call('generateComments', $this->post->id);
+    $boost = StudioPlan::query()->sole();
+
+    expect($boost)->kind->toBe(StudioPlanKind::Boost)->target_post_id->toBe($this->post->id);
+    $page->assertRedirect(EditStudioPlan::getUrl(['record' => $boost->id]));
+});
+
+it('offers it on no other post, and to nobody who may not manage plans', function () {
+    $pending = Post::factory()->pending()->create();
+    $all = Livewire::withQueryParams(['status' => 'all'])->test(ListPosts::class);
+
+    expect(listedRow($all, $pending)['comments'])->toBeFalse();
+
+    $this->actingAs(User::factory()->moderator()->create());
+    $page = Livewire::withQueryParams(['status' => 'published'])->test(ListPosts::class);
+
+    expect(listedRow($page, $this->post)['comments'])->toBeFalse();
+    $page->call('generateComments', $this->post->id)->assertDispatched('rg-admin-toast', tone: 'error');
+    expect(StudioPlan::query()->exists())->toBeFalse();
+});
+
+it('opens a boost on its Discussion step, with Discussion and Publication alone, under the post it is for', function () {
+    $boost = studioBoostOf($this->post);
+
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $boost->id])
+        ->assertSet('step', 'discussion')
+        ->assertSet('boost', true)
+        ->assertSee('Comments · Sunday at the lake (#'.$this->post->id.')')
+        ->assertSee('A member’s post')
+        ->assertSee('Language of the comments');
+
+    expect(array_column($page->viewData('steps'), 'key'))->toBe(['discussion', 'publication']);
+
+    $page->call('goToStep', 'post')->assertSet('step', 'discussion')
+        ->call('nextStep')->assertSet('step', 'publication')
+        ->assertSee('Start when approved')
+        ->assertSee('Final comments card')
+        ->call('previousStep')->assertSet('step', 'discussion');
+});
+
+it('draws the comments already under the post fixed among the plan\'s own, answering one from the start on', function () {
+    $boost = studioBoostOf($this->post, ['publication_mode' => StudioPlanPublicationMode::AtDate, 'publish_at' => CarbonImmutable::parse('2026-12-01 00:10:00')]);
+    $editor = discussionEditor($boost)
+        ->assertSee('Such calm water here.')
+        ->assertSee('Already posted')
+        ->assertSeeHtml('openReplyPosted('.$this->posted->id.')');
+
+    $editor->call('openReplyPosted', $this->posted->id)
+        ->assertSet('dialog.mode', 'reply-posted')
+        ->assertSet('dialog.postedId', $this->posted->id);
+
+    // Four minutes after the start is before the comment posted at 00:15: refused, by its field.
+    $editor->call('choosePersona', $this->persona->id)->set('dialogBody', 'So calm, agreed.')->set('dialogSeconds', 240)->call('saveDialog')
+        ->assertHasErrors('dialogSeconds');
+
+    $editor->set('dialogSeconds', 600)->call('saveDialog')->assertHasNoErrors()->assertSet('dialog', null);
+
+    expect(StudioDiscussionNode::query()->where('studio_plan_id', $boost->id)->sole())
+        ->reply_to_comment_id->toBe($this->posted->id)
+        ->parent_id->toBeNull()
+        ->offset_seconds->toBe(600);
+
+    $editor->assertSee('So calm, agreed.')->assertSee('E1 · a comment already under the post');
+});
+
+it('re-times the plan\'s own comments from the start, each reply after the comment already there it answers', function () {
+    $boost = studioBoostOf($this->post, ['publication_mode' => StudioPlanPublicationMode::AtDate, 'publish_at' => CarbonImmutable::parse('2026-12-01 00:10:00')]);
+    saveStudioDiscussion($this->admin, $boost, [
+        discussionNode(['key' => 'a', 'personaUserId' => $this->persona->id, 'body' => 'Gorgeous light.', 'offsetSeconds' => 20_000]),
+        discussionNode(['key' => 'b', 'replyToCommentId' => $this->posted->id, 'personaUserId' => $this->persona->id, 'body' => 'So calm.', 'offsetSeconds' => 30_000]),
+    ]);
+
+    discussionEditor($boost)->call('retime')->assertDispatched('rg-admin-toast', tone: 'success');
+    $nodes = StudioDiscussionNode::query()->where('studio_plan_id', $boost->id)->get()->keyBy('body');
+
+    expect($nodes['Gorgeous light.']->offset_seconds)->toBeLessThanOrEqual(240)
+        // Not before 00:15, the comment it answers: five minutes after the start, and a gap.
+        ->and($nodes['So calm.']->offset_seconds)->toBeGreaterThanOrEqual(300 + 45)
+        ->and($nodes['So calm.']->offset_seconds)->toBeLessThan(30_000);
+});
+
+it('asks before writing comments for a member\'s post, every time, whether everyone shown was checked to be an adult', function () {
+    Queue::fake();
+    configureStudioDiscussionGeneration();
+    app()->instance(StudioRandom::class, StudioRandom::seeded(3));
+    $boost = studioBoostOf($this->post);
+
+    $editor = discussionEditor($boost)->set('totalCount', 1)
+        ->call('generateTree', 0)
+        ->assertSet('confirmingGenerate', true)
+        ->assertSet('adultsChecked', false)
+        ->assertSee('I checked: everyone shown is an adult');
+
+    expect(StudioPlanDiscussionGeneration::query()->exists())->toBeFalse();
+
+    $editor->set('adultsChecked', true)->call('confirmGenerate', 0);
+    $generation = StudioPlanDiscussionGeneration::query()->sole();
+
+    expect($generation->mode)->toBe(StudioDiscussionGenerationMode::FullDiscussion)
+        ->and($generation->parameters)->toMatchArray(['adults_confirmed' => true, 'adults_basis' => 'admin_checked'])
+        // Unchecked again for the next time it asks.
+        ->and($editor->get('adultsChecked'))->toBeFalse();
+    Queue::assertPushed(GenerateStudioDiscussionJob::class, 1);
+});
+
+it('shows the final timeline before approval: the comments already there among the new ones, each new one after the start', function () {
+    Carbon::setTestNow('2026-12-02 10:00:00');
+    $boost = studioBoostOf($this->post, ['publication_mode' => StudioPlanPublicationMode::AtDate, 'publish_at' => CarbonImmutable::parse('2026-12-01 00:10:00')]);
+    saveStudioDiscussion($this->admin, $boost, [
+        discussionNode(['key' => 'a', 'personaUserId' => $this->persona->id, 'body' => 'Gorgeous light.', 'offsetSeconds' => 120]),
+        discussionNode(['key' => 'b', 'replyToCommentId' => $this->posted->id, 'personaUserId' => $this->persona->id, 'body' => 'So calm.', 'offsetSeconds' => 600]),
+    ]);
+
+    $plan = Livewire::test(StudioPlanActionPlan::class, ['planId' => $boost->id]);
+    $rows = $plan->viewData('data')['rows'];
+
+    expect(array_column($rows, 'action'))->toBe(['Comment · C1', 'Existing comment · E1', 'Reply to E1 · C2'])
+        ->and(array_column($rows, 'runs'))->toBe(['On approval', 'Already posted', 'On approval'])
+        ->and(array_column($rows, 'after'))->toBe(['After the start · keeps its past date', 'Already on the post', 'After E1'])
+        ->and(collect($rows)->pluck('state.label')->all())->toBe(['Ready to run', 'Existing', 'Ready to run']);
+    $plan->assertDontSee('Publish post');
+});
+
+it('shows and takes dates in the administrator\'s own time zone, storing them in UTC', function () {
+    $boost = studioBoostOf($this->post, ['publication_mode' => StudioPlanPublicationMode::AtDate, 'publish_at' => CarbonImmutable::parse('2026-12-01 10:00:00')]);
+
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $boost->id])
+        ->assertSet('publishAt', '2026-12-01T10:00')
+        ->call('useZone', 'Europe/Kyiv')
+        ->assertSet('publishAt', '2026-12-01T12:00')
+        ->assertDispatched(AdminTimeZone::EVENT);
+
+    expect(AdminTimeZone::current())->toBe('Europe/Kyiv');
+
+    $page->set('publishAt', '2026-12-01T13:30')->call('save');
+
+    expect($boost->fresh()->publish_at->toDateTimeString())->toBe('2026-12-01 11:30:00');
+
+    // Anything that is no zone is ignored.
+    $page->call('useZone', 'Mars/Olympus');
+    expect(AdminTimeZone::current())->toBe('Europe/Kyiv');
+});

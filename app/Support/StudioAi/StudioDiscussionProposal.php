@@ -6,6 +6,7 @@ use App\Data\Studio\StudioDiscussionData;
 use App\Data\Studio\StudioDiscussionNodeData;
 use App\Enums\StudioDiscussionGenerationError;
 use App\Enums\StudioDiscussionGenerationMode;
+use App\Support\Studio\StudioBoostThread;
 use App\Support\Studio\StudioDiscussionValidationRules;
 use Illuminate\Validation\ValidationException;
 
@@ -34,7 +35,7 @@ use Illuminate\Validation\ValidationException;
 final readonly class StudioDiscussionProposal
 {
     /**
-     * @param  list<array{key: string, parent_key: string|null, persona_user_id: int, body: string, sort_order: int, offset_seconds: int}>  $nodes  a whole thread
+     * @param  list<array{key: string, parent_key: string|null, reply_to_comment_id?: int|null, persona_user_id: int, body: string, sort_order: int, offset_seconds: int}>  $nodes  a whole thread; a boost's reply to a comment already under its post names it by id
      * @param  array<int, string>  $bodies  the new text of the comment written again, by id
      * @param  list<string>  $flagged  the slots whose text the checks still turned down
      */
@@ -97,6 +98,7 @@ final readonly class StudioDiscussionProposal
             foreach ($nodes as $node) {
                 if (! is_array($node) || ! is_string($node['key'] ?? null)
                     || ! array_key_exists('parent_key', $node) || ! ($node['parent_key'] === null || is_string($node['parent_key']))
+                    || ! (($node['reply_to_comment_id'] ?? null) === null || is_int($node['reply_to_comment_id']))
                     || ! is_int($node['persona_user_id'] ?? null) || ! is_string($node['body'] ?? null)
                     || ! is_int($node['sort_order'] ?? null) || ! is_int($node['offset_seconds'] ?? null)) {
                     return null;
@@ -156,18 +158,12 @@ final readonly class StudioDiscussionProposal
                 body: $node['body'],
                 sortOrder: $node['sort_order'],
                 offsetSeconds: $node['offset_seconds'],
+                replyToCommentId: $node['reply_to_comment_id'] ?? null,
             ), $this->nodes));
         }
 
         return new StudioDiscussionData(array_map(fn (StudioDiscussionNodeData $node): StudioDiscussionNodeData => $node->id !== null && array_key_exists($node->id, $this->bodies)
-            ? new StudioDiscussionNodeData(
-                id: $node->id,
-                parentId: $node->parentId,
-                personaUserId: $node->personaUserId,
-                body: $this->bodies[$node->id],
-                sortOrder: $node->sortOrder,
-                offsetSeconds: $node->offsetSeconds,
-            )
+            ? $node->saying($this->bodies[$node->id])
             : $node, $current->nodes));
     }
 
@@ -239,10 +235,17 @@ final readonly class StudioDiscussionProposal
 
             $place = $places[$slot->replyTo ?? ''] ?? 0;
             $places[$slot->replyTo ?? ''] = $place + 1;
+            // A boost's reply to a comment already under the post: that comment, by id.
+            $posted = $slot->replyTo !== null && str_starts_with($slot->replyTo, StudioBoostThread::ALIAS) ? ($prompt->posted[$slot->replyTo] ?? null) : null;
+
+            if ($slot->replyTo !== null && str_starts_with($slot->replyTo, StudioBoostThread::ALIAS) && $posted === null) {
+                return null;
+            }
 
             $nodes[] = [
                 'key' => $slot->key,
-                'parent_key' => $slot->replyTo,
+                'parent_key' => $posted === null ? $slot->replyTo : null,
+                ...($posted !== null ? ['reply_to_comment_id' => $posted] : []),
                 'persona_user_id' => $slot->personaUserId,
                 'body' => trim($text),
                 'sort_order' => $place,

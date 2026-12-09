@@ -22,6 +22,7 @@ enum StudioPlanApprovalRejection: string
     case InvalidMedia = 'invalid_media';
     case InvalidTaxonomy = 'invalid_taxonomy';
     case InvalidPublicationDate = 'invalid_publication_date';
+    case TargetUnavailable = 'target_unavailable';
     case InvalidDiscussion = 'invalid_discussion';
     case InvalidVotes = 'invalid_votes';
 }

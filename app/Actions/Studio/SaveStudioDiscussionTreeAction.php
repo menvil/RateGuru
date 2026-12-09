@@ -175,6 +175,7 @@ final class SaveStudioDiscussionTreeAction
         self::saved($row->forceFill([
             'studio_plan_id' => $plan->id,
             'parent_id' => $parentId,
+            'reply_to_comment_id' => $node->replyToCommentId,
             'persona_user_id' => $node->personaUserId,
             'body' => $node->body,
             'sort_order' => $node->sortOrder,

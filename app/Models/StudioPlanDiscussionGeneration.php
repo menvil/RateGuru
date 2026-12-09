@@ -118,6 +118,45 @@ class StudioPlanDiscussionGeneration extends Model
     }
 
     /**
+     * A boost's: the names it gave the comments already under the post, by
+     * comment id (`anchors` in its parameters) — ids and names only, never
+     * a comment's text. None for a publication's.
+     *
+     * @return array<int, string>|null
+     */
+    public function postedAliases(): ?array
+    {
+        $anchors = $this->parameters['anchors'] ?? null;
+
+        if (! is_array($anchors)) {
+            return null;
+        }
+
+        $aliases = [];
+
+        foreach ($anchors as $anchor) {
+            if (is_array($anchor) && is_int($anchor['comment_id'] ?? null) && is_string($anchor['alias'] ?? null)) {
+                $aliases[$anchor['comment_id']] = $anchor['alias'];
+            }
+        }
+
+        return $aliases;
+    }
+
+    /**
+     * Whether the thread is to be written with the site's adult register:
+     * what an administrator confirmed for this one request, when it is about
+     * a member's post (`adults_confirmed`); none — the project's own
+     * setting, read afresh — for anything else.
+     */
+    public function adultsConfirmed(): ?bool
+    {
+        $confirmed = $this->parameters['adults_confirmed'] ?? null;
+
+        return is_bool($confirmed) ? $confirmed : null;
+    }
+
+    /**
      * The whole tree of the plan taken in last — the one its discussion was
      * written as, unless it has been changed since — locked when asked.
      */

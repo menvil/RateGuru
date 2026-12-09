@@ -13,6 +13,8 @@ decisions behind it are recorded in `docs/architecture/content-studio-phase-0.md
 | Column | Contract |
 | --- | --- |
 | `status` | `StudioPlanStatus`, `draft` by default |
+| `kind` | `StudioPlanKind`: `publication` (default, a post of its own) or `boost` (comments for a post already published — see "Comments for a published post") |
+| `target_post_id` | a boost's post; none for a publication; set to null when that post is purged |
 | `author_user_id` | the Persona the post is to be published as; nullable, restricted |
 | `created_by_user_id` | the administrator who made the plan; restricted |
 | `approved_by_user_id`, `approved_at` | who approved it and when, in UTC; nullable, written only by its approval; the account restricted |
@@ -161,7 +163,7 @@ written or none of it is.
 A refusal writes nothing and throws `CannotApproveStudioPlanException` with one
 `StudioPlanApprovalRejection` — `access_denied`, `plan_gone`, `not_draft`,
 `stale_version`, or, from the preflight, `author_unavailable`, `incomplete_plan`,
-`invalid_media`, `invalid_taxonomy`, `invalid_publication_date`,
+`invalid_media`, `invalid_taxonomy`, `invalid_publication_date`, `target_unavailable` (a boost's post),
 `invalid_discussion` or `invalid_votes` — and the
 preflight's problems. An approved plan is no Draft, so a second approval, by
 anyone, is `not_draft` and writes no second action. Two administrators
@@ -312,6 +314,7 @@ Each comment is a row of `studio_plan_discussion_nodes` (`StudioDiscussionNode`,
 | --- | --- |
 | `studio_plan_id` | the plan; cascades — the discussion goes with its Draft |
 | `parent_id` | the comment a reply answers, of the same plan; none for a comment on the post; cascades — a comment takes its replies with it |
+| `reply_to_comment_id` | a boost's reply to a comment already under its post, read live; never with `parent_id`; cascades — a comment purged takes the replies prepared to it |
 | `persona_user_id` | the Persona who is to write it; restricted — accounts become tombstones, never deleted |
 | `body` | its text, trimmed, 1 to 1,000 characters — a comment's own bound (`AddCommentAction::MAX_BODY_LENGTH`) |
 | `sort_order` | its place among its siblings, 0 to 65,535; places may be equal, the id then keeping the order |
@@ -1361,7 +1364,7 @@ history.
 ### Errors and logs
 
 `StudioDiscussionGenerationError`: `not_configured`, `analysis_missing`,
-`incomplete_post`, `no_personas`, `invalid_persona`, `invalid_target`,
+`incomplete_post`, `post_unavailable` (a boost's post no longer published), `no_personas`, `invalid_persona`, `invalid_target`,
 `stale_version`, `stale_context`, `plan_closed`, `not_completed`,
 `already_applied`, `authentication_failed`, `rate_limited`, `provider_timeout`,
 `provider_unavailable`, `provider_rejected`, `provider_refused`,
@@ -1810,6 +1813,161 @@ for its moment; a plan published now and one in the future; one larger than a
 batch; the executor switched on after the approval; and a Persona's voting
 limit. The wake on its own (`StudioDispatchWakeTest`) and the Action queue's
 operations (`ManageStudioActionsTest`) are tested beside them.
+
+## Comments for a published post
+
+An administrator may have Personas write comments for a post already on the
+site — a post Content Studio published, or a member's (the "manual boost") —
+with the same editor, schedule, executor, preflight and Action queue as a
+publication. Such a plan is a **boost** (`kind` `boost`, `StudioPlanKind`): it
+names the post (`target_post_id`) and holds no post of its own — no author,
+photo, texts, category, tags or answers — and its date is the **start** its
+comments are timed from: `now` (on approval) or a moment of its own,
+`publish_at`, past or future.
+
+### Opening one
+
+Generate comments, in a published post's row menu of the Posts list, is
+offered to whoever manages plans (`manage-studio-plans`, asked once a
+drawing). It calls `OpenStudioBoostAction`: the administrator's `users` row
+locked, then the post — still published and taking comments
+(`canReceiveComments()`) — so two administrators open one Draft between them:
+the post's Draft boost is opened again, or a new one made at version 1,
+starting on approval, in the post's language when the site has it. Once that
+has committed, the analysis of the post's media is asked for (nothing new
+when it has one) and the editor opens on the Discussion step. A post pending,
+hidden, rejected or deleted is refused (`CannotOpenStudioBoostException`). It
+logs `studio_plan.created` with `kind` and `target_post_id`.
+
+### The editor
+
+A boost shows the Discussion and Publication steps alone (`EditsStudioPlan::steps()`),
+under a card of its post: its picture, title, author, when it was published,
+whether a member or Content Studio published it (`StudioPlan::targetsMemberPost()`:
+its media is no running or completed publication's photo), how many comments
+it shows, how far the analysis of its media has got — with Run analysis again
+— and the language of the comments, saved with the draft. The Publication step
+calls its date the start, and the final card is the comments' own.
+
+The Discussion step draws the comments already under the post
+(`StudioBoostThread`: visible, oldest first) among the plan's own: E1, E2, …
+fixed at their own moments — shown before or after the start and in the
+administrator's time zone — members' and Personas' alike, never edited, moved
+or written again; the plan's own keep C1, C2, …. A comment on the post among
+them has Reply, opening the comment dialog on it (`reply-posted`): its moment
+is after the start, a few minutes after that comment by default, and saving it
+earlier than that comment is refused by the field. A reply to a reply is
+written under its comment, as the site has two levels. Re-time places every
+comment of the plan again from the start around the comments already there
+(`StudioThreadTimeline`) and saves it, votes moving with their comments.
+
+### Times
+
+`StudioThreadTimeline` decides when each new comment comes, never the model.
+It is pure — the same draws give the same times — and holds the comments
+already there fixed:
+
+- the new comments on the post follow the start with live gaps, the first
+  within minutes, each next one a little further apart, shortened to fit
+  `content_studio.boost.spread_seconds` (six hours) when they run longer;
+- a reply comes after what it answers and everything before it in its branch,
+  with a live gap: a comment posted at 00:15 is answered from about 00:16 even
+  when the start is 00:10; never before the start;
+- a Persona that already wrote in the thread writes again no sooner than two
+  minutes after it; nothing past the latest moment the plan leaves.
+
+The start is never earlier than the post (`publishAt` refused otherwise, and
+`start_before_post` in the preflight), so nothing comes before the post; a
+start that would put a reply before the comment it answers is refused too
+("Choose a later start, or re-time the comments"). The comments already there
+never move. Approval writes each comment `start + offset_seconds` as its
+`occurs_at`: a past moment is written as a past date, a future one waits for
+itself (`run_after`), exactly as a publication's comments are.
+
+### Generation
+
+Generate tree writes a thread for the post (`StudioThreadPlanner::boost()`):
+its title and description as the post has them, the analysis of its media,
+and the comments already under it as context — by name, `posted_1`,
+`posted_2`, …, their writers by an alias (`poster` for the post's author,
+`person_1`, … for anybody else, member and Persona alike), never a username,
+an email or an id, at most `content_studio.boost.context_comments` (60) of
+them, the latest. A new comment may answer one of those on the post — never
+one posted too late for a reply to fit — and no Persona that already
+commented on the post, nor its author, is given a comment. The names given are
+kept with the generation (`parameters.anchors`, ids and names only), so the
+request, its answer and its taking in name the same comments. Neither the
+comments nor their texts are part of its hashes: a member's comment written
+meanwhile makes no generation stale; one a slot answers deleted or hidden does
+(`stale_context`), and a post no longer taking comments ends it
+(`post_unavailable`). Taken in, a reply to a comment already there is a node
+with `reply_to_comment_id`.
+
+**Adults.** The project's verified-adults confirmation covers Content Studio's
+own media only. For a member's post, Generate tree asks first, every time,
+whether the administrator checked that everyone shown is an adult — unchecked
+each time — and that answer alone decides the adult register for that request
+(`StudioProjectProfile::current($adults)`): kept as `adults_confirmed` with
+`adults_basis` (`admin_checked`, `not_checked`) and logged in
+`studio.discussion_generation.requested`; a comment written again keeps the
+answer of the tree it belongs to. The analysis of a member's media is asked
+without the register. For Content Studio's own post the project's setting
+applies (`project_setting`).
+
+### Approval and running
+
+The preflight holds a boost to its own rules instead of a post's
+(`StudioPlanApprovalPreflight`): the post still there (`target_post_missing`)
+and still published (`target_post_unavailable`, rejection
+`target_unavailable`); a start no earlier than it (`start_before_post`); at
+least one comment (`boost_empty`); each reply to a comment already there
+answering one the post still shows (`discussion_reply_target_unavailable`)
+and, once the start is a date, no earlier than it (`discussion_reply_too_early`);
+and no vote on the post or for a rating question, which a boost does not cast
+(`vote_shape_invalid`).
+
+`StudioPlanSchedule` writes no `create_post`: a comment on the post depends on
+no action, a reply to one of the boost's own comments on that comment's
+action, and a reply to a comment already there on none — that comment is
+named in its payload (`reply_to_comment_id`). The executor writes each on the
+post the boost targets, in the same lock order as ever (the action, the
+Persona's and the post author's `users` rows, the plan, the post, the comment
+answered); a reply's comment found deleted, hidden or a reply cancels that
+reply alone and its votes (`reply_target_unavailable`). The post found hidden,
+rejected, deleted or purged cancels the action, and then — in a transaction of
+its own, the Stop's lock order — everything of the boost still waiting, held,
+failed or sent (`CancelStudioBoostForUnavailablePostAction`, `post_unavailable`,
+`studio_plan.boost_cancelled`); the dispatcher does the same, before sending
+anything, for an approved or running boost whose post took no comments any
+more, so a future boost is cancelled at once rather than at its moments. A
+post restored afterwards gets nothing of a cancelled boost back. The
+commenting and voting limits defer as they do for any plan, keeping the
+dates. A boost is Completed once it wrote anything, Cancelled when it wrote
+nothing.
+
+The Publication step's Action plan is the final timeline before approval: the
+comments already under the post (Existing, Already posted) among the plan's
+own actions, each new comment after the start ("After the start · keeps its
+past date" for a past start) and each reply after the comment it answers
+("After E1"), on approval or at its own moment.
+
+### Time zone
+
+Every date on Content Studio's screens is shown and typed in the
+administrator's time zone (`AdminTimeZone`): the editor asks the browser once
+it is drawn and keeps the answer in the session; until then, and for anything
+that is no zone, the application's (UTC). Every date is stored, compared and
+run in UTC. A local moment a change of the clocks skips is taken as the one
+after it.
+
+### Later
+
+Votes on the comments already under the post, and votes on the post itself or
+for its rating questions, are not prepared by a boost yet; nor does a Persona
+that already commented answer in its own branch. A boost's comments notify
+the post's author as any comment does, at the moment each runs — a past start
+arrives as a burst. Members' comments are sent to OpenAI as context, by alias
+and capped. Comments raise the post's score as any comment does.
 
 ## The Publication step
 

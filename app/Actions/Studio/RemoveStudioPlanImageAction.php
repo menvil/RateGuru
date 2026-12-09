@@ -44,7 +44,7 @@ final class RemoveStudioPlanImageAction
 
         $removedAssetId = DB::transaction(function () use ($admin, $plan, $expectedLockVersion): ?int {
             $this->lockAdministratorAndAuthor($admin);
-            $locked = $this->currentDraft((int) $plan->getKey(), $expectedLockVersion);
+            $locked = $this->currentPostDraft((int) $plan->getKey(), $expectedLockVersion);
             $previousAssetId = $locked->image_asset_id;
 
             if ($previousAssetId === null) {

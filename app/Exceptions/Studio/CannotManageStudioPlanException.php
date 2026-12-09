@@ -21,6 +21,8 @@ final class CannotManageStudioPlanException extends DomainException
 
     private const REASON_AUTHOR_UNAVAILABLE = 'author_unavailable';
 
+    private const REASON_NO_POST = 'no_post';
+
     private function __construct(string $message, private readonly string $reason)
     {
         parent::__construct($message);
@@ -49,6 +51,17 @@ final class CannotManageStudioPlanException extends DomainException
     public static function becauseAuthorIsUnavailable(): self
     {
         return new self('The chosen author is no longer a persona that can be chosen.', self::REASON_AUTHOR_UNAVAILABLE);
+    }
+
+    public static function becauseKindHoldsNoPost(): self
+    {
+        return new self('Comments for a published post hold no post of their own: no photo, author or texts.', self::REASON_NO_POST);
+    }
+
+    /** Whether the plan is a boost, which holds no post of its own to change. */
+    public function isWithoutPost(): bool
+    {
+        return $this->reason === self::REASON_NO_POST;
     }
 
     /** Whether the administrator may not manage publication plans (any more). */

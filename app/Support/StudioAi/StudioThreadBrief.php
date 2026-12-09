@@ -14,7 +14,7 @@ final readonly class StudioThreadBrief
 {
     /**
      * @param  array<string, mixed>  $analysis
-     * @param  list<array{comment: string, reply_to?: string, seconds_after_post: int, text: string}>  $existing
+     * @param  list<array{comment: string, reply_to?: string, by?: string, seconds_after_post: int, text: string}>  $existing
      * @param  list<StudioThreadSlot>  $slots  those the model writes: never one of emoji alone
      * @param  list<string>  $realComments
      * @param  list<string>  $turnedDown  texts written for this thread and turned down, told as already used
@@ -64,7 +64,7 @@ final readonly class StudioThreadBrief
      * now part of the thread, and the texts turned down told as already used.
      *
      * @param  list<StudioThreadSlot>  $slots
-     * @param  list<array{comment: string, reply_to?: string, seconds_after_post: int, text: string}>  $kept
+     * @param  list<array{comment: string, reply_to?: string, by?: string, seconds_after_post: int, text: string}>  $kept
      * @param  list<string>  $turnedDown
      */
     public function again(array $slots, array $kept, array $turnedDown): self

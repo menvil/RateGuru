@@ -104,6 +104,19 @@ return [
         'default_comments' => 15,
     ],
 
+    // Comments for a post already published — a Studio post or a member's
+    // (docs/architecture/studio-plans.md, "Comments for a published post").
+    'boost' => [
+        // The most comments already under the post a thread is written with,
+        // the latest ones: as context, members' by an alias only.
+        'context_comments' => 60,
+
+        // About how long a thread's new comments spread over after its
+        // start; replies to comments already there come after those, wherever
+        // they fall.
+        'spread_seconds' => 21600,
+    ],
+
     // What `studio:generation:measure` prices a run at, roughly: USD per
     // million tokens, by the model that answered — or the model a dated
     // snapshot is of — written as strings, e.g.
