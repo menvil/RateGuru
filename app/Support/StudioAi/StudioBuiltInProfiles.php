@@ -59,6 +59,28 @@ final class StudioBuiltInProfiles
     ];
 
     /**
+     * The built-in profiles of exactly this kind that need no confirmation
+     * of verified adults (StudioSlotProfile::needsVerifiedAdults()): what
+     * stands in for a profile that does until an administrator confirms.
+     *
+     * @return list<StudioSlotProfile>
+     */
+    public static function neutral(StudioSampleKind $kind): array
+    {
+        $profiles = match ($kind) {
+            StudioSampleKind::Title => self::TITLES,
+            StudioSampleKind::Description => [],
+            StudioSampleKind::Comment => self::COMMENTS,
+            StudioSampleKind::Reply => self::REPLIES,
+        };
+
+        return array_values(array_filter(
+            array_map(fn (array $profile): StudioSlotProfile => StudioSlotProfile::builtIn($kind, $profile), $profiles),
+            fn (StudioSlotProfile $profile): bool => ! $profile->needsVerifiedAdults(),
+        ));
+    }
+
+    /**
      * The built-in profiles of a kind: a comment's take replies too.
      *
      * @return list<StudioSlotProfile>

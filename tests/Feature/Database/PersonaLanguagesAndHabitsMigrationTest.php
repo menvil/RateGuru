@@ -6,6 +6,7 @@ use App\Enums\PersonaCasing;
 use App\Enums\PersonaEmojiFrequency;
 use App\Enums\PersonaTemperament;
 use App\Enums\PersonaTypos;
+use App\Enums\UserRole;
 use App\Models\PersonaProfile;
 use App\Models\User;
 use App\Support\Personas\PersonaFileReader;
@@ -32,12 +33,13 @@ function personaCharacterBeforeLanguages(): void
 }
 
 /**
- * A Persona as the table held it before: its account and a profile with a
- * character and reply settings, written straight into the old columns.
+ * An account and its profile as the table held them before: a character,
+ * how often it uses emoji and reply settings, written straight into the old
+ * columns. A Persona's, unless the account is given another role.
  *
  * @param  array<string, mixed>  $account
  */
-function personaBeforeLanguages(array $account, string $character): User
+function personaBeforeLanguages(array $account, string $character, string $emoji = 'none'): User
 {
     $persona = User::factory()->persona()->create($account);
 
@@ -45,7 +47,7 @@ function personaBeforeLanguages(array $account, string $character): User
         'user_id' => $persona->id,
         'short_description' => 'Old one-liner',
         'character' => $character,
-        'emoji_frequency' => 'none',
+        'emoji_frequency' => $emoji,
         'engagement' => 'low',
         'max_replies_per_day' => 3,
         'created_at' => now(),
@@ -58,11 +60,15 @@ function personaBeforeLanguages(array $account, string $character): User
 it('keeps every persona as it was, writing in English, with the English set’s habits for the ones it describes', function () {
     $set = collect(json_decode((string) file_get_contents(resource_path('studio/personas/tits-guru/en.json')), true))->keyBy('username');
     $gary = $set['pickuplinegary'];
+    $greeter = $set['hiyeshello'];
     personaCharacterBeforeLanguages();
     personaLanguagesMigration()->down();
 
-    $inSet = personaBeforeLanguages(['username' => $gary['username'], 'name' => $gary['displayName'], 'display_name' => $gary['displayName'], 'bio' => $gary['bio']], 'Corny.');
-    $ownMade = personaBeforeLanguages(['username' => 'made_by_hand', 'name' => 'Hand Made', 'display_name' => 'Hand Made', 'bio' => 'Mine.'], 'Calm.');
+    $inSet = personaBeforeLanguages(['username' => $gary['username'], 'name' => $gary['displayName'], 'display_name' => $gary['displayName'], 'bio' => $gary['bio']], 'Corny.', $gary['emojiFrequency']);
+    // Its emoji edited since: the migration leaves what an administrator chose.
+    $ownMade = personaBeforeLanguages(['username' => 'made_by_hand', 'name' => 'Hand Made', 'display_name' => 'Hand Made', 'bio' => 'Mine.'], 'Calm.', 'frequent');
+    // A member who happens to have a username of the set, and a profile row: no Persona of it.
+    $member = personaBeforeLanguages(['username' => $greeter['username'], 'role' => UserRole::User], 'Not a persona.');
     $accounts = User::query()->whereKey([$inSet->id, $ownMade->id])->orderBy('id')->get()->map(fn (User $account): array => $account->getAttributes())->all();
 
     personaLanguagesMigration()->up();
@@ -87,19 +93,24 @@ it('keeps every persona as it was, writing in English, with the English set’s 
     expect(PersonaProfile::query()->where('user_id', $ownMade->id)->firstOrFail())
         ->languages->toBe(['en'])
         ->favourite_emoji->toBe([])
-        ->emoji_frequency->toBe(PersonaEmojiFrequency::None)
+        ->emoji_frequency->toBe(PersonaEmojiFrequency::Frequent)
         ->casing->toBe(PersonaCasing::Normal)
         ->typos->toBe(PersonaTypos::None)
         ->temperament->toBe(PersonaTemperament::Mixed)
         ->activity->toBe(PersonaActivity::Occasional)
         ->character->toBe('Calm.');
 
+    expect($greeter['casing'])->not->toBe('normal')
+        ->and(PersonaProfile::query()->where('user_id', $member->id)->firstOrFail())
+        ->casing->toBe(PersonaCasing::Normal)
+        ->favourite_emoji->toBe([]);
+
     // The English set imported again finds the persona it describes here already.
     $plan = app(ImportPersonasAction::class)->plan(app(PersonaFileReader::class)->read(resource_path('studio/personas/tits-guru/en.json')));
 
     expect(array_map(fn ($persona): ?string => $persona->username, $plan->unchanged))->toBe([$gary['username']])
-        ->and($plan->conflicts)->toBe([])
-        ->and(count($plan->new))->toBe($set->count() - 1);
+        ->and($plan->conflicts)->toBe([$greeter['username'] => 'An account that is not a persona has this username.'])
+        ->and(count($plan->new))->toBe($set->count() - 2);
 });
 
 it('puts the reply settings back and takes the languages and habits off again', function () {

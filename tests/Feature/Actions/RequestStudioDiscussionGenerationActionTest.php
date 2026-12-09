@@ -23,6 +23,7 @@ use App\Models\StudioPlanDiscussionGeneration;
 use App\Models\StudioPlanImageAnalysis;
 use App\Models\User;
 use App\Support\StudioAi\StudioDiscussionContext;
+use App\Support\StudioAi\StudioImageDescription;
 use App\Support\StudioAi\StudioRandom;
 use Carbon\CarbonImmutable;
 use Illuminate\Queue\QueueManager;
@@ -248,9 +249,18 @@ it('asks for nothing until the photo\'s analysis has finished with a valid descr
     Queue::assertNothingPushed();
 })->with([
     'no analysis' => [fn (StudioPlan $plan) => StudioPlanImageAnalysis::query()->where('studio_plan_id', $plan->id)->delete()],
-    'an analysis still running' => [fn (StudioPlan $plan) => StudioPlanImageAnalysis::query()->where('studio_plan_id', $plan->id)->update(['status' => 'running'])],
+    'a first analysis still running' => [fn (StudioPlan $plan) => StudioPlanImageAnalysis::query()->where('studio_plan_id', $plan->id)->update(['status' => 'running', 'result' => null, 'finished_at' => null])],
     'an analysis of another photo' => [fn (StudioPlan $plan) => StudioPlanImageAnalysis::query()->where('studio_plan_id', $plan->id)->update(['source_image_asset_id' => MediaAsset::factory()->postImage()->create()->id])],
 ]);
+
+it('writes from the last finished analysis while a re-run of it is on its way, or after it failed', function (string $status) {
+    StudioPlanImageAnalysis::query()->where('studio_plan_id', $this->plan->id)->update(['status' => $status, 'error_code' => $status === 'failed' ? 'rate_limited' : null]);
+
+    $generation = requestStudioDiscussion($this->admin, $this->plan, ['commentCount' => 2]);
+
+    expect($generation->status)->toBe(StudioDiscussionGenerationStatus::Queued)
+        ->and($generation->source_analysis_hash)->toBe(StudioImageDescription::from(StudioPlanImageAnalysis::query()->sole()->result)->hash());
+})->with(['on its way' => ['running'], 'failed' => ['failed']]);
 
 it('asks for nothing before the post has its final title, never picking one of the suggestions', function () {
     $this->plan->forceFill(['title' => null])->save();

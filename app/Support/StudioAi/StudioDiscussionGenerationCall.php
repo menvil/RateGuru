@@ -21,7 +21,8 @@ final readonly class StudioDiscussionGenerationCall
 
     /**
      * Two requests of one generation as one: the first's model and request
-     * id, the time and the tokens of both, the last one's HTTP status.
+     * id, the time and the tokens of both, the last one's HTTP status — none
+     * when the last one got no answer.
      */
     public function and(self $next): self
     {
@@ -31,7 +32,7 @@ final readonly class StudioDiscussionGenerationCall
             $this->model,
             $this->latencyMs + $next->latencyMs,
             $this->requestId ?? $next->requestId,
-            $next->httpStatus ?? $this->httpStatus,
+            $next->httpStatus,
             $sum($this->inputTokens, $next->inputTokens),
             $sum($this->outputTokens, $next->outputTokens),
             $sum($this->totalTokens, $next->totalTokens),

@@ -2,12 +2,15 @@
 
 namespace App\Support\StudioAi;
 
+use App\Enums\PersonaEmojiFrequency;
 use App\Enums\StudioSampleKind;
 use App\Enums\StudioThreadMood;
 use App\Models\StudioPlanDiscussionGeneration;
 use App\Models\StudioSample;
+use App\Models\User;
 use App\Queries\Personas\PersonasQuery;
 use App\Queries\Studio\StudioSamplesQuery;
+use App\Support\Studio\StudioVerifiedAdults;
 
 /**
  * Decides a thread before a word of it is written (docs/architecture/
@@ -28,13 +31,19 @@ use App\Queries\Studio\StudioSamplesQuery;
  *   when it writes English more often than not. Personas who write the
  *   post's language come first; once none is left, a comment goes to
  *   another Persona, in its own language.
- * - Each carries two real comments of the library that do the same thing.
+ * - Each carries up to two real comments of the library that do the same
+ *   thing, when it has them.
  * - Comments on the post come minutes to hours after it, closer together
  *   at first; a reply after the comment it answers and the replies before
  *   it, with a live gap; none past the latest moment the plan's date leaves.
  *
  * While the library has no comment, the built-in profiles stand in
- * (StudioBuiltInProfiles), with no examples.
+ * (StudioBuiltInProfiles), with no examples — and once it has nothing left
+ * to draw but a second rating, they carry the thread on. Until an administrator has
+ * confirmed that everyone in the photos is a verified adult, no slot is
+ * horny, a proposal or about her body: a neutral built-in profile stands in
+ * for each such sample, and a slot of a whole thread decided before is not
+ * written on again.
  */
 final class StudioThreadPlanner
 {
@@ -68,7 +77,9 @@ final class StudioThreadPlanner
     {
         $mood ??= $this->random->pick(StudioThreadMood::cases()) ?? StudioThreadMood::Mixed;
         $picker = new StudioPersonaPicker($this->personas, $this->random);
-        $pool = $this->pool($language, $count);
+        $adults = self::adultsConfirmed();
+        $pool = $this->pool($language, $count, $adults);
+        $withBuiltIn = false;
         $remaining = $pool;
         $hooks = new StudioHooks($analysis->aboutHer(), $this->random);
         $taken = $leftOut;
@@ -85,6 +96,14 @@ final class StudioThreadPlanner
             if ($index === null) {
                 $remaining = $pool;
                 $index = $this->draw($remaining, $mood, $rating);
+
+                // Nothing left but ratings, and the thread has one: the built-in profiles carry on.
+                if ($index === null && ! $withBuiltIn) {
+                    $pool = [...$pool, ...self::builtIn($adults)];
+                    $withBuiltIn = true;
+                    $remaining = $pool;
+                    $index = $this->draw($remaining, $mood, $rating);
+                }
 
                 if ($index === null) {
                     break;
@@ -105,8 +124,9 @@ final class StudioThreadPlanner
 
             $slots[] = $this->slot(
                 key: 'c'.(count($slots) + 1),
-                profile: $profile,
-                language: $parent->language ?? $this->languageOf($persona, $language),
+                // A reply drawn before there is a comment to answer is a comment on the post.
+                profile: $parent === null ? $profile->onThePost() : $profile,
+                language: $parent !== null ? $this->replyLanguage($persona, $parent->language) : $this->languageOf($persona, $language),
                 parent: $parent,
                 persona: $persona,
                 hooks: $hooks,
@@ -124,9 +144,10 @@ final class StudioThreadPlanner
      * The slot one comment of the plan's discussion is written again on:
      * the one it was written on, when the last whole thread taken in gave
      * its Persona a comment at its level — answering the comment it answers
-     * now, by its Persona, at its time — or else a new one, of the library's
-     * comments or replies as it is one, in the language of the comment it
-     * answers, or of the post.
+     * now, in that comment's language, by its Persona, at its time — or else
+     * a new one, of the library's comments or replies as it is one, in the
+     * language of the comment it answers, or of the post. Either is in a
+     * language its Persona writes now.
      *
      * @param  string|null  $replyTo  the comment it answers, as the thread names it (`existing_2`)
      * @param  int|null  $parentPersonaUserId  that comment's Persona
@@ -136,16 +157,10 @@ final class StudioThreadPlanner
         $last = StudioPlanDiscussionGeneration::lastTreeTakenIn($planId);
         $slots = StudioThreadSlot::listFrom($last?->parameters['slots'] ?? null) ?? [];
         $isReply = $replyTo !== null;
+        $adults = self::adultsConfirmed();
 
-        foreach ($slots as $slot) {
-            if ($slot->personaUserId === $personaUserId && $slot->isReply() === $isReply) {
-                return new StudioThreadSlot(
-                    'c1', $replyTo, $isReply ? ($slot->move ?? $this->random->pick(StudioThreadSlot::MOVES)) : null, $slot->language,
-                    $slot->intents, $slot->abouts, $slot->forms, $slot->tones, $slot->length, $slot->hook, $slot->examples,
-                    $personaUserId, $offsetSeconds, $slot->emojiOnly,
-                );
-            }
-        }
+        $account = User::query()->with('personaProfile')->find($personaUserId);
+        $persona = $account !== null ? StudioDiscussionPersona::of($account) : null;
 
         $parentLanguage = null;
 
@@ -155,18 +170,55 @@ final class StudioThreadPlanner
             }
         }
 
-        $pool = $this->pool($language, 1);
+        foreach ($slots as $slot) {
+            if ($slot->personaUserId !== $personaUserId || $slot->isReply() !== $isReply) {
+                continue;
+            }
+
+            // A slot decided while verified adults were confirmed is not written on once they are not.
+            if (! $adults && StudioSlotProfile::labelsNeedVerifiedAdults($slot->intents, $slot->abouts)) {
+                break;
+            }
+
+            $emojiOnly = $slot->emojiOnly && ! self::typesNoEmoji($persona);
+            $wordsInstead = $slot->emojiOnly && ! $emojiOnly;
+            $intents = $wordsInstead ? self::withoutEmojiOnly($slot->intents) : $slot->intents;
+            // A reply is in the language of the comment it answers now, as a new one would be,
+            // and no comment is in a language its Persona has stopped writing.
+            $slotLanguage = $parentLanguage ?? $slot->language;
+
+            if ($persona !== null && ! $persona->writes($slotLanguage)) {
+                $slotLanguage = $isReply ? $this->replyLanguage($persona, $slotLanguage) : $this->languageOf($persona, $language);
+            }
+
+            return new StudioThreadSlot(
+                'c1', $replyTo, $isReply ? ($slot->move ?? $this->random->pick(StudioThreadSlot::MOVES)) : null, $slotLanguage,
+                $intents, $slot->abouts, $wordsInstead ? ['one_word'] : $slot->forms, $slot->tones,
+                $wordsInstead ? $this->random->int(1, 2) : $slot->length,
+                $slot->hook,
+                // Its examples drawn afresh from what may be written now.
+                $adults ? $slot->examples : $this->examples(
+                    new StudioSlotProfile($isReply ? StudioSampleKind::Reply : StudioSampleKind::Comment, $intents, $slot->abouts, $slot->forms, $slot->tones, $slot->length),
+                    $this->pool($language, 1, $adults),
+                ),
+                $personaUserId, $offsetSeconds, $emojiOnly,
+            );
+        }
+
+        $pool = $this->pool($language, 1, $adults);
         $kind = $isReply ? StudioSampleKind::Reply : StudioSampleKind::Comment;
         $ofKind = array_values(array_filter($pool, fn (array $sample): bool => $sample['profile']->kind === $kind));
         $candidates = $ofKind !== [] ? $ofKind : $pool;
         $index = $this->draw($candidates, StudioThreadMood::Mixed, false) ?? 0;
+        $profile = $candidates[$index]['profile'];
+        $language = $parentLanguage ?? $language;
 
         return $this->slot(
             key: 'c1',
-            profile: $candidates[$index]['profile'],
-            language: $parentLanguage ?? $language,
+            profile: $isReply ? $profile : $profile->onThePost(),
+            language: $persona !== null ? $this->replyLanguage($persona, $language) : $language,
             parent: null,
-            persona: null,
+            persona: $persona,
             hooks: new StudioHooks($analysis->aboutHer(), $this->random),
             analysis: $analysis,
             pool: $pool,
@@ -193,6 +245,9 @@ final class StudioThreadPlanner
         int $offsetSeconds = 0,
     ): StudioThreadSlot {
         $replyTo ??= $parent?->key;
+        // A Persona that types no emoji writes a word or two where the sample was emoji alone.
+        $emojiOnly = $profile->has('emoji_only') && ! self::typesNoEmoji($persona);
+        $wordsInstead = $profile->has('emoji_only') && ! $emojiOnly;
         $hook = match (true) {
             $profile->isAboutHer() => $hooks->next(),
             $profile->isAboutSetting() => $this->random->pick($analysis->inScene()),
@@ -204,17 +259,45 @@ final class StudioThreadPlanner
             replyTo: $replyTo,
             move: $replyTo !== null ? $this->random->pick(StudioThreadSlot::MOVES) : null,
             language: $language,
-            intents: $profile->intents !== [] ? $profile->intents : ['compliment'],
+            intents: $wordsInstead ? self::withoutEmojiOnly($profile->intents) : ($profile->intents !== [] ? $profile->intents : ['compliment']),
             abouts: $profile->abouts !== [] ? $profile->abouts : ['nothing_specific'],
-            forms: $profile->forms,
+            forms: $wordsInstead ? ['one_word'] : $profile->forms,
             tones: $profile->tones,
-            length: $profile->lengthIn($this->random),
+            length: $wordsInstead ? $this->random->int(1, 2) : $profile->lengthIn($this->random),
             hook: $hook,
             examples: $this->examples($profile, $pool),
             personaUserId: $persona->userId ?? (int) $personaUserId,
             offsetSeconds: $offsetSeconds,
-            emojiOnly: $profile->has('emoji_only'),
+            emojiOnly: $emojiOnly,
         );
+    }
+
+    /**
+     * The language a reply is in: the comment's it answers, or — given to a
+     * Persona that does not write it, nobody left who does — its own.
+     */
+    private function replyLanguage(StudioDiscussionPersona $persona, string $language): string
+    {
+        return $persona->writes($language) ? $language : ($persona->languages[0] ?? $language);
+    }
+
+    /** Whether a Persona types no emoji at all. */
+    private static function typesNoEmoji(?StudioDiscussionPersona $persona): bool
+    {
+        return $persona !== null && $persona->emojiFrequency === PersonaEmojiFrequency::None;
+    }
+
+    /**
+     * What a comment of emoji alone does, said in a word or two instead.
+     *
+     * @param  list<string>  $intents
+     * @return list<string>
+     */
+    private static function withoutEmojiOnly(array $intents): array
+    {
+        $left = array_values(array_diff($intents, ['emoji_only']));
+
+        return $left !== [] ? $left : ['compliment'];
     }
 
     /**
@@ -284,11 +367,15 @@ final class StudioThreadPlanner
      * The library's comments and replies a thread in this language is drawn
      * from: in the language first, then of any language when it has fewer
      * than the thread has comments, then the built-in profiles when the
-     * library has none.
+     * library has none. Until an administrator has confirmed that everyone
+     * in the photos is a verified adult, each that is horny, a proposal or
+     * about her body (StudioSlotProfile::needsVerifiedAdults()) is replaced
+     * by a neutral built-in profile of its kind, so neither it nor its text
+     * as an example reaches the model.
      *
      * @return list<array{profile: StudioSlotProfile, id: int|null}>
      */
-    private function pool(string $language, int $least): array
+    private function pool(string $language, int $least, bool $adults): array
     {
         $samples = $this->samples->pick(StudioSampleKind::Comment, $language, [], self::POOL);
 
@@ -303,11 +390,54 @@ final class StudioThreadPlanner
             }
         }
 
-        if ($samples !== []) {
-            return array_map(fn (StudioSample $sample): array => ['profile' => StudioSlotProfile::ofSample($sample), 'id' => $sample->id], $samples);
+        if ($samples === []) {
+            return self::builtIn($adults);
         }
 
-        return array_map(fn (StudioSlotProfile $profile): array => ['profile' => $profile, 'id' => null], StudioBuiltInProfiles::of(StudioSampleKind::Comment));
+        $neutral = [];
+        $turns = [];
+        $pool = [];
+
+        foreach ($samples as $sample) {
+            $profile = StudioSlotProfile::ofSample($sample);
+
+            if ($adults || ! $profile->needsVerifiedAdults()) {
+                $pool[] = ['profile' => $profile, 'id' => $sample->id];
+
+                continue;
+            }
+
+            $kind = $profile->kind->value;
+            $neutral[$kind] ??= $this->random->shuffled(StudioBuiltInProfiles::neutral($profile->kind));
+            $turns[$kind] = ($turns[$kind] ?? -1) + 1;
+
+            if ($neutral[$kind] !== []) {
+                $pool[] = ['profile' => $neutral[$kind][$turns[$kind] % count($neutral[$kind])], 'id' => null];
+            }
+        }
+
+        return $pool;
+    }
+
+    /**
+     * The built-in comments and replies, as a pool: only the neutral ones
+     * until verified adults are confirmed.
+     *
+     * @return list<array{profile: StudioSlotProfile, id: int|null}>
+     */
+    private static function builtIn(bool $adults): array
+    {
+        $profiles = $adults
+            ? StudioBuiltInProfiles::of(StudioSampleKind::Comment)
+            : [...StudioBuiltInProfiles::neutral(StudioSampleKind::Comment), ...StudioBuiltInProfiles::neutral(StudioSampleKind::Reply)];
+
+        return array_map(fn (StudioSlotProfile $profile): array => ['profile' => $profile, 'id' => null], $profiles);
+    }
+
+    /** Whether an administrator has confirmed that everyone in the photos is a verified adult, read afresh. */
+    private static function adultsConfirmed(): bool
+    {
+        return app(StudioVerifiedAdults::class)->confirmed();
     }
 
     /**

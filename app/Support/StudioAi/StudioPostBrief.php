@@ -84,7 +84,7 @@ final readonly class StudioPostBrief
         $runs = [];
 
         foreach ($this->titleSlots as $slot) {
-            $text = isset($titles[$slot->key]) ? $slot->surface($titles[$slot->key]) : '';
+            $text = isset($titles[$slot->key]) && trim($titles[$slot->key]) !== '' ? $slot->surface($titles[$slot->key]) : '';
 
             if (! self::isText($text) || str_contains($text, "\n")
                 || mb_strlen($text) < PostContentRules::TITLE_MIN_LENGTH || mb_strlen($text) > PostContentRules::TITLE_LIMIT

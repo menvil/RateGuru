@@ -31,9 +31,7 @@ use Throwable;
  *   queue worker timeout      120 s
  *
  * so the job is stopped well before Redis would hand it to another worker as
- * if it had been lost. The request is given what is left of the job's time,
- * KEPT_BACK_SECONDS kept back for keeping its answer, and never more than
- * its configured timeout. Exactly once, at most: the job claims its attempt
+ * if it had been lost. Exactly once, at most: the job claims its attempt
  * before anything else (StartStudioImageAnalysisAction), and only a queued
  * attempt with that id can be claimed, so a job delivered twice — or one of
  * an attempt replaced since — sends nothing. It is never retried: a retry
@@ -41,9 +39,14 @@ use Throwable;
  *
  * Once claimed it checks, on the plan as it is now, that the plan is still a
  * Draft whose photo is the one the attempt is for, and that analysis is still
- * configured; then it reads the photo — a video's or a GIF's frames, its
- * poster when they cannot be taken (StudioAnalysisImageReader::media()) —
- * makes the brief and sends them. No transaction is open while it waits for
+ * configured; then it reads the photo — a video's or a GIF's frames, within
+ * their own budget, its poster when they cannot be taken
+ * (StudioAnalysisImageReader::media()) — makes the brief and sends them. One
+ * clock counts it all from the job's start: whatever the claim, the frames
+ * and the brief took, the request is given what is left of the job's time,
+ * MARGIN_SECONDS kept back for keeping its answer — the configured 70 s at
+ * most — and is not sent at all with less than
+ * LEAST_SECONDS_FOR_THE_REQUEST. No transaction is open while it waits for
  * the provider. What comes back is kept through
  * CompleteStudioImageAnalysisAction, which checks the plan again; a failure
  * ends the attempt with its reason (FailStudioImageAnalysisAction).
@@ -58,8 +61,11 @@ final class AnalyzeStudioPlanImageJob implements ShouldQueue
 
     public bool $failOnTimeout = true;
 
-    /** Of the job's own time, what the request is never given: the answer is still to be kept. */
-    public const int KEPT_BACK_SECONDS = 5;
+    /** Seconds of the job's own time kept back for keeping what comes back. */
+    public const MARGIN_SECONDS = 5;
+
+    /** The least time the request is sent with: less, and it is not paid for at all. */
+    public const LEAST_SECONDS_FOR_THE_REQUEST = 15;
 
     public function __construct(
         public readonly int $analysisId,
@@ -74,6 +80,8 @@ final class AnalyzeStudioPlanImageJob implements ShouldQueue
         CompleteStudioImageAnalysisAction $complete,
         FailStudioImageAnalysisAction $fail,
     ): void {
+        // The clock the frames' budget reads too (StudioAnalysisFrameReader),
+        // so the job and the frames count the same seconds.
         $started = now();
         $analysis = $start->handle($this->analysisId, $this->attemptId);
 
@@ -103,7 +111,15 @@ final class AnalyzeStudioPlanImageJob implements ShouldQueue
 
         try {
             $brief = $briefs->for($plan, $reader->media($analysis->source_image_asset_id));
-            $secondsLeft = $this->timeout - self::KEPT_BACK_SECONDS - $started->diffInMilliseconds(now()) / 1000;
+            // What is left of this job's own time once the photo or the frames are read and the brief made.
+            $secondsLeft = $this->timeout - self::MARGIN_SECONDS - $started->diffInMilliseconds(now()) / 1000;
+
+            if ($secondsLeft < self::LEAST_SECONDS_FOR_THE_REQUEST) {
+                $fail->handle($this->analysisId, $this->attemptId, StudioImageAnalysisError::UnexpectedFailure);
+
+                return;
+            }
+
             $draft = $writer->write($brief, $secondsLeft);
         } catch (StudioImageAnalysisFailedException $exception) {
             $fail->handle($this->analysisId, $this->attemptId, $exception->error, $exception->call);

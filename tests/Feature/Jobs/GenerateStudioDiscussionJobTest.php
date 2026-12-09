@@ -164,6 +164,18 @@ it('sends the post, the analysis and the slots as data — never the photo, a Pe
     });
 });
 
+it('sends nothing, and ends the generation, when the brief leaves the job too little time for a request', function () {
+    Http::fake();
+    $generation = requestThreeComments($this);
+    $job = new GenerateStudioDiscussionJob($generation->id, $generation->attempt_id);
+    $job->timeout = GenerateStudioDiscussionJob::MARGIN_SECONDS + GenerateStudioDiscussionJob::LEAST_SECONDS_FOR_THE_REQUEST - 1;
+
+    app()->call([$job, 'handle']);
+
+    Http::assertNothingSent();
+    expect($generation->fresh())->status->toBe(StudioDiscussionGenerationStatus::Failed)->error_code->toBe(StudioDiscussionGenerationError::UnexpectedFailure);
+});
+
 it('sends nothing when the job is delivered again, or after its generation has ended', function () {
     Http::fake(['api.openai.com/*' => studioThreadResponder()]);
     $generation = requestThreeComments($this);
@@ -198,6 +210,20 @@ it('sends nothing, and ends the generation with the reason, when what it is writ
     'the plan approved' => [fn ($test) => $test->plan->forceFill(['status' => StudioPlanStatus::Approved])->save(), StudioDiscussionGenerationError::PlanClosed],
     'the integration switched off' => [fn () => config(['content_studio.image_analysis.enabled' => false]), StudioDiscussionGenerationError::NotConfigured],
 ]);
+
+it('sends nothing, and ends the generation as stale, for a slot in a language its Persona does not write', function () {
+    Http::fake();
+    $generation = requestThreeComments($this);
+    $parameters = $generation->parameters;
+    $persona = User::query()->with('personaProfile')->findOrFail($parameters['slots'][0]['persona_user_id']);
+    $parameters['slots'][0]['language'] = collect(supportedLocales())->first(fn (string $code): bool => ! in_array($code, $persona->personaProfile->languageCodes(), true));
+    $generation->forceFill(['parameters' => $parameters])->save();
+
+    runStudioDiscussionJob($generation);
+
+    Http::assertNothingSent();
+    expect($generation->fresh())->status->toBe(StudioDiscussionGenerationStatus::Failed)->error_code->toBe(StudioDiscussionGenerationError::StaleContext);
+});
 
 it('sends nothing for a plan deleted before the job ran, and leaves nothing behind', function () {
     Http::fake();

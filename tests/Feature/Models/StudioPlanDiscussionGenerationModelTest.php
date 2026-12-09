@@ -43,6 +43,14 @@ it('casts what it keeps, and takes nothing by mass assignment', function () {
         ->and(fn () => (new StudioPlanDiscussionGeneration)->fill(['status' => 'completed']))->toThrow(MassAssignmentException::class);
 });
 
+it('is made in its plan\'s language, as a request records it', function () {
+    $language = collect(supportedLocales())->first(fn (string $code): bool => $code !== config('locales.default'));
+    $plan = StudioPlan::factory()->withImage()->create(['language' => $language]);
+
+    expect(StudioPlanDiscussionGeneration::factory()->create(['studio_plan_id' => $plan->id])->parameters['language'])->toBe($language)
+        ->and(StudioPlanDiscussionGeneration::factory()->create()->parameters['language'])->toBe(config('locales.default'));
+});
+
 it('goes with its plan', function () {
     $generation = StudioPlanDiscussionGeneration::factory()->create();
 

@@ -87,14 +87,20 @@ it('does not search what Content Studio keeps besides, nor anyone who is no pers
         ->and(personasPage('🦘'))->toBe([]);
 });
 
-it('counts every persona and those seen today, and how many write in each language', function () {
+it('counts every persona and those that posted, commented or voted today, and how many write in each language', function () {
     Carbon::setTestNow('2026-12-08 15:00:00');
     [$first, $second] = supportedLocales();
-    listedPersona(['last_seen_at' => now()->subHour()], ['languages' => [$second, $first]]);
-    listedPersona(['last_seen_at' => now()->subDay()], ['languages' => [$first]]);
-    listedPersona(['status' => UserStatus::Limited, 'last_seen_at' => now()->startOfDay()], ['languages' => ['de', $second]]);
-    User::factory()->persona()->create();
-    PersonaProfile::factory()->for(User::factory()->persona()->tombstoned(), 'user')->create(['languages' => ['fr']]);
+    $commented = listedPersona([], ['languages' => [$second, $first]]);
+    $votedYesterday = listedPersona([], ['languages' => [$first]]);
+    $votedAtDawn = listedPersona(['status' => UserStatus::Limited], ['languages' => ['de', $second]]);
+    // Seen on the site today, which a Persona never is, but done nothing.
+    User::factory()->persona()->create(['last_seen_at' => now()->subMinute()]);
+    $gone = PersonaProfile::factory()->for(User::factory()->persona()->tombstoned(), 'user')->create(['languages' => ['fr']])->user;
+    Comment::factory()->for($commented)->create(['created_at' => now()->subHour()]);
+    PostVote::factory()->create(['user_id' => $votedYesterday->id, 'created_at' => now()->subDay()]);
+    CommentVote::factory()->create(['user_id' => $votedAtDawn->id, 'created_at' => now()->startOfDay()]);
+    Post::factory()->for($gone)->create(['created_at' => now()->subMinute()]);
+    Post::factory()->for(User::factory()->create())->create(['created_at' => now()->subMinute()]);
 
     expect(app(PersonasQuery::class)->stats())->toBe(['total' => 4, 'activeToday' => 2])
         ->and(app(PersonasQuery::class)->count())->toBe(4)
@@ -102,13 +108,16 @@ it('counts every persona and those seen today, and how many write in each langua
         ->and(app(PersonasQuery::class)->languages())->toBe([$first => 2, $second => 2, 'de' => 1]);
 });
 
-it('says what each persona has done: its posts, its comments and the votes it cast on both', function () {
-    $busy = listedPersona();
-    $idle = listedPersona();
-    Post::factory()->count(2)->for($busy)->create();
-    Comment::factory()->count(3)->for($busy)->create();
-    PostVote::factory()->count(2)->create(['user_id' => $busy->id]);
-    CommentVote::factory()->create(['user_id' => $busy->id]);
+it('says what each persona has done — its posts, its comments and the votes it cast on both — and when it last did any of it', function () {
+    Carbon::setTestNow('2026-12-08 15:00:00');
+    $busy = listedPersona(['last_seen_at' => now()->subYear()]);
+    $voter = listedPersona();
+    $idle = listedPersona(['last_seen_at' => now()]);
+    Post::factory()->count(2)->for($busy)->create(['created_at' => now()->subDays(3)]);
+    Comment::factory()->count(3)->for($busy)->create(['created_at' => now()->subDays(2)]);
+    PostVote::factory()->count(2)->create(['user_id' => $busy->id, 'created_at' => now()->subDays(5)]);
+    CommentVote::factory()->create(['user_id' => $busy->id, 'created_at' => now()->subHours(6)]);
+    PostVote::factory()->create(['user_id' => $voter->id, 'created_at' => now()->subMinutes(10)]);
 
     $rows = app(PersonasQuery::class)->paginate('', null, null, 1)->keyBy('id');
 
@@ -117,9 +126,13 @@ it('says what each persona has done: its posts, its comments and the votes it ca
         ->comments_count->toBe(3)
         ->post_votes_count->toBe(2)
         ->comment_votes_count->toBe(1)
+        ->and(PersonasQuery::lastActivityOf($rows[$busy->id])?->toDateTimeString())->toBe('2026-12-08 09:00:00')
+        ->and(PersonasQuery::lastActivityOf($rows[$voter->id])?->toDateTimeString())->toBe('2026-12-08 14:50:00')
         ->and($rows[$idle->id])
         ->posts_count->toBe(0)
-        ->comments_count->toBe(0);
+        ->comments_count->toBe(0)
+        // Its last visit is no activity: a Persona never signs in.
+        ->and(PersonasQuery::lastActivityOf($rows[$idle->id]))->toBeNull();
 });
 
 it('keeps personas made at the same moment in their place across pages', function () {

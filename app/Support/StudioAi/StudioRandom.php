@@ -6,10 +6,13 @@ use Random\Engine\Mt19937;
 use Random\Randomizer;
 
 /**
- * The chance Content Studio's generation draws on — which library samples
- * become slots, the thread's mood, which Persona writes what, when a comment
- * comes, and every typing habit — in one place, so a test can make it
- * repeatable (seeded()) and the application draws from a secure engine.
+ * The chance Content Studio's generation draws on itself — how the samples
+ * the library hands over become slots, the thread's mood, which Persona
+ * writes what, when a comment comes, and every typing habit — in one place,
+ * so a test can make it repeatable (seeded()) and the application draws from
+ * a secure engine. Which samples the library hands over is its own uniform
+ * draw (StudioSamplesQuery::pick()), outside a seed: a seeded test makes
+ * that repeatable by what the library holds.
  */
 final class StudioRandom
 {

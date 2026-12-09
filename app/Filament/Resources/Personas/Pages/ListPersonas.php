@@ -196,7 +196,7 @@ final class ListPersonas extends Page
             'posts' => (int) $persona->getAttribute('posts_count'),
             'comments' => (int) $persona->getAttribute('comments_count'),
             'votes' => (int) $persona->getAttribute('post_votes_count') + (int) $persona->getAttribute('comment_votes_count'),
-            'lastActive' => $persona->last_seen_at?->format('d M Y, H:i'),
+            'lastActive' => PersonasQuery::lastActivityOf($persona)?->format('d M Y, H:i'),
             'editUrl' => self::getUrl(['persona' => $persona->id]),
             'profileUrl' => route('profile.show', ['username' => $persona->username]),
             'usersUrl' => UserResource::canEdit($persona) ? ListUsers::getUrl(['user' => $persona->id]) : null,

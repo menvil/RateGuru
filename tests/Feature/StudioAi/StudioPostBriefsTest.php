@@ -11,6 +11,7 @@ use App\Support\StudioAi\StudioPostBrief;
 use App\Support\StudioAi\StudioPostBriefs;
 use App\Support\StudioAi\StudioRandom;
 use App\Support\StudioAi\StudioSiteMemory;
+use App\Support\StudioAi\StudioSlotProfile;
 use App\Support\StudioAi\StudioTitleSlot;
 use Illuminate\Support\Facades\Storage;
 
@@ -63,18 +64,61 @@ it('takes titles of any language when the post\'s has too few, and the built-in 
     $brief = briefOf($this->plan);
     $intents = collect($brief->titleSlots)->pluck('profile.intents');
 
-    expect($intents->filter(fn (array $intents): bool => $intents === ['joke']))->toHaveCount(4)
+    $fromLibrary = collect($brief->titleSlots)->filter(fn (StudioTitleSlot $slot): bool => $slot->profile->text !== null);
+
+    expect($fromLibrary)->toHaveCount(4)
+        ->and($fromLibrary->every(fn (StudioTitleSlot $slot): bool => $slot->profile->intents === ['joke']))->toBeTrue()
         ->and($brief->titleSlots)->toHaveCount(10)
-        ->and($intents->reject(fn (array $intents): bool => $intents === ['joke'])->every(fn (array $intents): bool => in_array($intents, array_column(StudioBuiltInProfiles::TITLES, 'intent'), true)))->toBeTrue()
+        ->and($intents->every(fn (array $intents): bool => $intents === ['joke'] || in_array($intents, array_column(StudioBuiltInProfiles::TITLES, 'intent'), true)))->toBeTrue()
         ->and(briefOf($this->plan)->realTitles)->toHaveCount(4);
 });
 
 it('hooks a slot about her on a detail the model noticed itself, a different one for each', function () {
-    keptTitles(10, ['abouts' => ['breasts']]);
+    keptTitles(10, ['abouts' => ['smile']]);
 
     foreach (briefOf($this->plan)->data()['title_slots'] as $slot) {
         expect($slot['hook'])->toBe(StudioTitleSlot::HOOK);
     }
+});
+
+it('keeps every title slot and real title neutral until verified adults are confirmed, and takes the library as it is once they are', function (bool $adults) {
+    confirmStudioVerifiedAdults($adults);
+    keptTitles(6, ['intents' => ['horny'], 'abouts' => ['nothing_specific']], 'horny');
+    keptTitles(4, ['intents' => ['observation'], 'abouts' => ['breasts']], 'body');
+    keptTitles(4, ['intents' => ['proposal'], 'abouts' => ['smile']], 'proposal');
+    keptTitles(6, ['intents' => ['observation'], 'abouts' => ['smile']], 'plain');
+
+    $briefs = collect(range(1, 5))->map(fn (int $seed): StudioPostBrief => briefOf($this->plan, $seed));
+    $slots = $briefs->flatMap(fn (StudioPostBrief $brief): array => $brief->titleSlots);
+    $real = $briefs->flatMap(fn (StudioPostBrief $brief): array => $brief->realTitles);
+
+    expect($slots)->toHaveCount(50);
+
+    if ($adults) {
+        expect($slots->contains(fn (StudioTitleSlot $slot): bool => $slot->profile->needsVerifiedAdults()))->toBeTrue()
+            ->and($real->contains(fn (string $title): bool => str_contains($title, 'horny')))->toBeTrue();
+
+        return;
+    }
+
+    expect($slots->contains(fn (StudioTitleSlot $slot): bool => $slot->profile->needsVerifiedAdults()))->toBeFalse()
+        // Those it stood in for are neutral built-in profiles, their texts nowhere.
+        ->and($slots->filter(fn (StudioTitleSlot $slot): bool => $slot->profile->text === null))->not->toBeEmpty()
+        ->and($slots->pluck('profile.text')->filter()->every(fn (string $text): bool => str_contains($text, 'plain')))->toBeTrue()
+        ->and($real->every(fn (string $title): bool => str_contains($title, 'plain')))->toBeTrue()
+        ->and($real)->not->toBeEmpty();
+})->with(['verified adults confirmed' => [true], 'not confirmed' => [false]]);
+
+it('makes no title of an empty text: its sample\'s emoticon is never one alone', function () {
+    $slot = new StudioTitleSlot('t1', new StudioSlotProfile(StudioSampleKind::Title, ['observation'], ['nothing_specific'], ['fragment'], ['dry'], 4, 'just look at her ;)'), 4);
+    $brief = briefOf($this->plan);
+    $brief = new StudioPostBrief($brief->media, $brief->profile, 'en', [$slot], [], [], new StudioSiteMemory);
+
+    expect($slot->surface('   '))->toBe('')
+        ->and($slot->surface('.'))->toBe('')
+        ->and($slot->surface('Look at her.'))->toBe('look at her ;)')
+        ->and($brief->options(['t1' => '  '], [])['titles'])->toBe([])
+        ->and($brief->options(['t1' => 'Look at her'], [])['titles'])->toBe(['look at her ;)']);
 });
 
 it('draws three description lengths, and says what the site already has', function () {

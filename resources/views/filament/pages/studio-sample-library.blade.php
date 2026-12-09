@@ -50,7 +50,7 @@
             @include('filament.pages.studio-sample-library.statistics')
         @endif
 
-        <div class="rg-admin-table">
+        <div class="rg-admin-table rg-admin-samples__table">
             <div class="rg-admin-toolbar">
                 <x-admin.ui.search-field
                     class="rg-admin-toolbar__search"
@@ -164,7 +164,11 @@
             wire:key="confirm-discard-studio-samples-{{ $confirmation['id'] }}"
             x-on:dismiss="$wire.closeConfirmation()"
         >
-            <p>Nothing of it joins the library: what was read from it is deleted. To read the file again, upload it again.</p>
+            @if ($confirmation['reading'])
+                <p>Reading stops: the parts still to read are never sent, and what was read from it so far is deleted. Nothing of it joins the library.</p>
+            @else
+                <p>Nothing of it joins the library: what was read from it is deleted. To read the file again, upload it again.</p>
+            @endif
 
             <x-slot:details>
                 <div class="rg-admin-dialog-subject">
