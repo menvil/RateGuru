@@ -85,7 +85,7 @@ it('lets the database itself refuse a level outside the closed sets', function (
     ]))->toThrow(QueryException::class);
 })->with([
     'an emoji frequency' => ['emoji_frequency', 'constant'],
-    'a casing' => ['casing', 'Lower'],
+    'a casing' => ['casing', 'whisper'],
     'typos' => ['typos', 'few'],
     'a temperament' => ['temperament', 'shy'],
     'an activity' => ['activity', 'daily'],
