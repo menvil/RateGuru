@@ -86,7 +86,7 @@ it('tells a video\'s thread what the clip is, and how comments under a clip are,
     Http::assertSent(function (HttpClientRequest $request) use ($clipAnalysis): bool {
         expect(studioRequestData($request)['post']['media'])->toBe(['kind' => 'video', 'seconds' => 24, 'sound' => true])
             ->and(studioRequestData($request)['photo_analysis']['viewer_notes']['motion'])->toBe($clipAnalysis['viewer_notes']['motion'])
-            ->and($request->data()['instructions'])->toBe(OpenAiStudioThreadWriter::instructions(StudioProjectProfile::current(), clip: true))
+            ->and($request->data()['instructions'])->toBe(OpenAiStudioThreadWriter::instructions(StudioProjectProfile::current(true), clip: true))
             ->toContain("way people comment on a shared photo.\n".OpenAiStudioThreadWriter::CLIP_NOTE."\n");
 
         return true;
@@ -102,7 +102,7 @@ it('tells a video\'s thread nothing of the clip when its analysis says nothing o
 
     Http::assertSent(function (HttpClientRequest $request): bool {
         expect(studioRequestData($request)['post'])->not->toHaveKey('media')
-            ->and($request->data()['instructions'])->toBe(OpenAiStudioThreadWriter::instructions(StudioProjectProfile::current()))
+            ->and($request->data()['instructions'])->toBe(OpenAiStudioThreadWriter::instructions(StudioProjectProfile::current(true)))
             ->not->toContain(OpenAiStudioThreadWriter::CLIP_NOTE);
 
         return true;
@@ -161,7 +161,7 @@ it('sends the post, the analysis and the slots as data — never the photo, a Pe
             ->and($body['model'])->toBe('gpt-6.2-sol')
             ->and($body)->not->toHaveKeys(['previous_response_id', 'tools', 'conversation', 'messages', 'temperature'])
             ->and($body['max_output_tokens'])->toBe(8000)
-            ->and($body['instructions'])->toBe(OpenAiStudioThreadWriter::instructions(StudioProjectProfile::current()))
+            ->and($body['instructions'])->toBe(OpenAiStudioThreadWriter::instructions(StudioProjectProfile::current(true)))
             ->and($body['text']['format'])->toBe([
                 'type' => 'json_schema',
                 'name' => 'studio_thread',

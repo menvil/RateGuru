@@ -38,12 +38,6 @@ function suggestionTexts(string $kind): string
     return "[...document.querySelectorAll('[data-suggestion-list=\"{$kind}\"] .rg-admin-studio__suggestion-text')].map((text) => text.lastChild.textContent.trim())";
 }
 
-/** Chooses the option at this place in this list. */
-function useSuggestion(mixed $page, string $kind, int $index): void
-{
-    $page->script("document.querySelectorAll('[data-suggestion-list=\"{$kind}\"] .rg-admin-studio__suggestion')[{$index}].click()");
-}
-
 /** The Generate post button. */
 function suggestionsGenerateButton(): string
 {

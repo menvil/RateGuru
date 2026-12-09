@@ -165,7 +165,8 @@ it('shows the new photo\'s analysis card at once, waiting for the analysis', fun
         ->assertSee('Waiting for analysis…')
         ->assertSee('Analysing')
         ->assertSee('harbour.jpg')
-        ->assertSeeHtml('wire:poll.'.StudioPlanImageAnalysisCard::POLL_SECONDS.'s.visible');
+        ->assertSeeHtml('wire:poll.'.StudioPlanImageAnalysisCard::POLL_SECONDS.'s')
+        ->assertDontSeeHtml('.visible');
 });
 
 it('replaces the photo with the next one chosen, releasing the old one and analysing the new one alone', function () {

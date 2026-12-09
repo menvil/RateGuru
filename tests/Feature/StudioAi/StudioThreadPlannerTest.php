@@ -10,12 +10,14 @@ use App\Models\StudioSample;
 use App\Models\User;
 use App\Queries\Personas\PersonasQuery;
 use App\Queries\Studio\StudioSamplesQuery;
+use App\Support\Studio\StudioBoostThread;
 use App\Support\StudioAi\StudioBuiltInProfiles;
 use App\Support\StudioAi\StudioImageDescription;
 use App\Support\StudioAi\StudioPersonaPicker;
 use App\Support\StudioAi\StudioRandom;
 use App\Support\StudioAi\StudioThreadPlanner;
 use App\Support\StudioAi\StudioThreadSlot;
+use Carbon\CarbonImmutable;
 use Database\Factories\StudioPlanImageAnalysisFactory;
 use Illuminate\Support\Arr;
 
@@ -254,8 +256,6 @@ it('writes a comment again on the slot the thread taken in gave its Persona, ans
     $plan = discussionReadyStudioPlan();
     $persona = $this->personas[3];
     $persona->personaProfile->forceFill(['languages' => [...$persona->personaProfile->languageCodes(), 'de']])->save();
-    // Its examples kept as they were decided: until then they are drawn afresh, neutral.
-    confirmStudioVerifiedAdults();
     // Decided in another language its Persona writes, as a thread once was now and then.
     $kept = new StudioThreadSlot('c4', 'c1', 'tease', 'de', ['joke'], ['title'], ['sentence'], ['funny'], 7, null, ['An example'], $persona->id, 900);
     StudioPlanDiscussionGeneration::factory()->completed()->create([
@@ -264,7 +264,7 @@ it('writes a comment again on the slot the thread taken in gave its Persona, ans
         'applied_at' => now(),
     ]);
 
-    $again = planner()->again($plan->id, 'en', analysedPhoto(), $persona->id, 'existing_2', 1200);
+    $again = planner()->again($plan->id, 'en', analysedPhoto(), $persona->id, 'existing_2', 1200, adults: true);
 
     expect($again->toArray())->toMatchArray([
         'key' => 'c1', 'reply_to' => 'existing_2', 'move' => 'tease', 'language' => 'en', 'intents' => ['joke'],
@@ -273,7 +273,7 @@ it('writes a comment again on the slot the thread taken in gave its Persona, ans
 
     // A Persona the thread did not give a comment at that level: a new slot of the library's replies.
     keptStudioSamples([['text' => 'Agreed with you there', 'kind' => StudioSampleKind::Reply, 'intents' => ['reply_to_other']]]);
-    $fresh = planner()->again($plan->id, 'en', analysedPhoto(), $this->personas[5]->id, 'existing_2', 300);
+    $fresh = planner()->again($plan->id, 'en', analysedPhoto(), $this->personas[5]->id, 'existing_2', 300, adults: true);
 
     expect($fresh->intents)->toBe(['reply_to_other'])
         ->and($fresh->replyTo)->toBe('existing_2')
@@ -298,29 +298,32 @@ it('writes a comment again in the post\'s language, whatever its slot was decide
     ]);
 
     // A reply to the thread's own Russian comment, and the German comment, are in the post's language now.
-    expect(planner()->again($plan->id, 'en', analysedPhoto(), $replier->id, 'c1', 1200)->language)->toBe('en')
-        ->and(planner()->again($plan->id, 'en', analysedPhoto(), $commenter->id, null, 600)->language)->toBe('en')
+    expect(planner()->again($plan->id, 'en', analysedPhoto(), $replier->id, 'c1', 1200, adults: true)->language)->toBe('en')
+        ->and(planner()->again($plan->id, 'en', analysedPhoto(), $commenter->id, null, 600, adults: true)->language)->toBe('en')
         // A boost's reply to a comment already under its post answers in that comment's language, when the site knows it.
-        ->and(planner()->again($plan->id, 'en', analysedPhoto(), $replier->id, 'posted_1', 1200, answeredLanguage: 'ru')->language)->toBe('ru')
-        ->and(planner()->again($plan->id, 'en', analysedPhoto(), $commenter->id, 'posted_1', 1200, answeredLanguage: 'ru')->language)->toBe('ru')
-        ->and(planner()->again($plan->id, 'en', analysedPhoto(), $replier->id, 'posted_1', 1200, answeredLanguage: 'xx')->language)->toBe('en');
+        ->and(planner()->again($plan->id, 'en', analysedPhoto(), $replier->id, 'posted_1', 1200, adults: true, answeredLanguage: 'ru')->language)->toBe('ru')
+        ->and(planner()->again($plan->id, 'en', analysedPhoto(), $commenter->id, 'posted_1', 1200, adults: true, answeredLanguage: 'ru')->language)->toBe('ru')
+        ->and(planner()->again($plan->id, 'en', analysedPhoto(), $replier->id, 'posted_1', 1200, adults: true, answeredLanguage: 'xx')->language)->toBe('en');
 });
 
-it('keeps every slot neutral until verified adults are confirmed, and draws the library as it is once they are', function (bool $adults) {
-    confirmStudioVerifiedAdults($adults);
+it('draws the library as it is for Content Studio\'s own media with no setting at all, and keeps every slot of a member\'s post neutral unless it was checked', function (?bool $adults, bool $drawnAsItIs) {
     keptStudioSamples([
         ...array_map(fn (int $i): array => ['text' => "Horny comment {$i} here", 'intents' => ['horny'], 'abouts' => ['nothing_specific']], range(1, 4)),
         ...array_map(fn (int $i): array => ['text' => "Proposal comment {$i} here", 'intents' => ['proposal'], 'abouts' => ['smile']], range(1, 4)),
         ...array_map(fn (int $i): array => ['text' => "Body comment {$i} here", 'intents' => ['compliment'], 'abouts' => ['butt']], range(1, 4)),
         ...array_map(fn (int $i): array => ['text' => "Plain comment {$i} here", 'intents' => ['compliment'], 'abouts' => ['smile']], range(1, 4)),
     ]);
+    $posted = StudioBoostThread::of(memberPublishedPost());
 
-    $slots = collect(range(1, 5))->flatMap(fn (int $seed): array => plannedSlots(10, StudioThreadMood::Horny, seed: $seed));
+    // A Studio plan's whole thread asks nothing; a member's post's carries the administrator's answer.
+    $slots = collect(range(1, 5))->flatMap(fn (int $seed): array => $adults === null
+        ? plannedSlots(10, StudioThreadMood::Horny, seed: $seed)
+        : planner($seed)->boost('en', analysedPhoto(), 10, StudioThreadMood::Horny, [], $posted, CarbonImmutable::now(), 2_592_000, $adults)['slots']);
     $needsAdults = fn (StudioThreadSlot $slot): bool => array_intersect($slot->intents, ['horny', 'proposal']) !== [] || array_intersect($slot->abouts, ['breasts', 'butt', 'legs', 'figure']) !== [];
 
     expect($slots)->toHaveCount(50);
 
-    if ($adults) {
+    if ($drawnAsItIs) {
         expect($slots->contains($needsAdults))->toBeTrue();
 
         return;
@@ -329,9 +332,13 @@ it('keeps every slot neutral until verified adults are confirmed, and draws the 
     expect($slots->contains($needsAdults))->toBeFalse()
         // No text of such a sample reaches the model as an example either.
         ->and($slots->flatMap(fn (StudioThreadSlot $slot): array => $slot->examples)->every(fn (string $text): bool => str_starts_with($text, 'Plain')))->toBeTrue();
-})->with(['verified adults confirmed' => [true], 'not confirmed' => [false]]);
+})->with([
+    'Content Studio\'s own media' => [null, true],
+    'a member\'s post, checked' => [true, true],
+    'a member\'s post, not checked' => [false, false],
+]);
 
-it('writes a comment again on a new slot, not one decided while verified adults were confirmed, once they are not', function () {
+it('writes a comment again on a new slot, not one decided for verified adults, for a request that has not confirmed them', function () {
     $plan = discussionReadyStudioPlan();
     $persona = $this->personas[3];
     keptStudioSamples([['text' => 'Plain comment here', 'intents' => ['compliment'], 'abouts' => ['smile']]]);
@@ -341,11 +348,10 @@ it('writes a comment again on a new slot, not one decided while verified adults 
         'applied_at' => now(),
     ]);
 
-    confirmStudioVerifiedAdults(true);
-    expect(planner()->again($plan->id, 'en', analysedPhoto(), $persona->id, null, 600)->intents)->toBe(['horny']);
+    // Content Studio's own media, or a member's post checked, keep the slot.
+    expect(planner()->again($plan->id, 'en', analysedPhoto(), $persona->id, null, 600, adults: true)->intents)->toBe(['horny']);
 
-    confirmStudioVerifiedAdults(false);
-    $again = planner()->again($plan->id, 'en', analysedPhoto(), $persona->id, null, 600);
+    $again = planner()->again($plan->id, 'en', analysedPhoto(), $persona->id, null, 600, adults: false);
 
     expect($again->intents)->toBe(['compliment'])
         ->and($again->abouts)->toBe(['smile'])

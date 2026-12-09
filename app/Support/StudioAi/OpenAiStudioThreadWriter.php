@@ -13,9 +13,11 @@ use App\Enums\StudioDiscussionGenerationError;
  *
  * The instructions are the agreed text (INSTRUCTIONS) with the site's name
  * and its profile (StudioProjectProfile) filled in, the site's register said
- * only once an administrator has confirmed that everyone in the photos is a
- * verified adult; until then they say plainly that nothing about the person
- * shown is sexual, and the slots are neutral too (StudioThreadPlanner).
+ * for a photo of verified adults — Content Studio's own media always, a
+ * member's post only when an administrator checked it for the request;
+ * otherwise they say plainly that nothing about the person shown is sexual,
+ * and the slots and the real comments shown are neutral too
+ * (StudioThreadPlanner, StudioThreadBriefs).
  * Under a video or GIF whose analysis says what moves, either way, they say
  * what its media says (CLIP_NOTE). There is no list of words and no number of words in them:
  * a comment's length is its slot's. The model is never told of a Persona or

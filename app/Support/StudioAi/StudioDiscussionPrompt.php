@@ -13,9 +13,9 @@ use App\Support\Studio\StudioDiscussionValidationRules;
  * asked for: the mode, the context it is written from, its slots — each with
  * its Persona and its time (StudioThreadPlanner) — the latest moment a
  * comment may come, and, for a comment written again, that comment
- * (StudioDiscussionContext::scope()). For a boost, besides, the comments
- * already under the post its slots answer, and whether the adult register
- * was confirmed for this one request.
+ * (StudioDiscussionContext::scope()), and whether everyone shown is a
+ * verified adult. For a boost, besides, the comments already under the post
+ * its slots answer.
  */
 final readonly class StudioDiscussionPrompt
 {
@@ -28,6 +28,12 @@ final readonly class StudioDiscussionPrompt
      * discussion holds it; and the latest moment the plan's date leaves. None
      * when the discussion no longer holds that comment, or what the
      * generation keeps is no thread.
+     *
+     * Everyone shown is a verified adult as the generation kept the
+     * administrator's answer about a member's post; with none kept, only
+     * while the plan is about Content Studio's own media — a plan that
+     * targets a member's post now is never written as verified without an
+     * answer.
      */
     public static function for(StudioPlanDiscussionGeneration $generation, StudioDiscussionContext $context, StudioPlan $plan): ?self
     {
@@ -66,26 +72,26 @@ final readonly class StudioDiscussionPrompt
             mode: $generation->mode,
             context: $context,
             slots: $slots,
+            adultsConfirmed: $generation->adultsConfirmed() ?? ! $plan->targetsMemberPost(),
             latestOffsetSeconds: StudioDiscussionValidationRules::latestOffsetFor($plan->publication_mode, $plan->publish_at),
             scope: $scope,
             posted: $posted,
-            adultsConfirmed: $generation->adultsConfirmed(),
         );
     }
 
     /**
      * @param  list<StudioThreadSlot>  $slots
+     * @param  bool  $adultsConfirmed  whether everyone shown is a verified adult: always for Content Studio's own media; for a member's post, the administrator's answer for this request
      * @param  list<int>  $scope  the comment written again, by id
      * @param  array<string, int>  $posted  the comments already under a boost's post its slots answer, by name
-     * @param  bool|null  $adultsConfirmed  the adult register as confirmed for this request alone; none for the project's own setting
      */
     public function __construct(
         public StudioDiscussionGenerationMode $mode,
         public StudioDiscussionContext $context,
         public array $slots,
+        public bool $adultsConfirmed,
         public int $latestOffsetSeconds = 0,
         public array $scope = [],
         public array $posted = [],
-        public ?bool $adultsConfirmed = null,
     ) {}
 }

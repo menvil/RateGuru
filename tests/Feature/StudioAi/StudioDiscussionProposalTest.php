@@ -38,7 +38,7 @@ function wholeThreadPrompt($test, int $latest = StudioDiscussionValidationRules:
         proposalSlot('c1', $test->anna->id, 60),
         proposalSlot('c2', $test->boris->id, 120, 'c1'),
         proposalSlot('c3', $test->clara->id, 90),
-    ], $latest);
+    ], adultsConfirmed: true, latestOffsetSeconds: $latest);
 }
 
 /** What these texts make for that request: a proposal, or the error code. */
@@ -91,7 +91,7 @@ it('writes one comment again as the new text of exactly that comment', function 
     $saved = savedStudioBranchFixture($this->admin, $this->plan, $this->anna, $this->boris);
     $id = $saved->ids[$target];
     $context = StudioDiscussionContext::of($this->plan, StudioPlanImageAnalysis::query()->where('studio_plan_id', $this->plan->id)->first(), [$this->anna->id, $this->boris->id]);
-    $prompt = new StudioDiscussionPrompt($mode, $context, [proposalSlot('c1', $this->anna->id, 60)], StudioDiscussionValidationRules::LATEST_OFFSET_SECONDS, [$id]);
+    $prompt = new StudioDiscussionPrompt($mode, $context, [proposalSlot('c1', $this->anna->id, 60)], adultsConfirmed: true, latestOffsetSeconds: StudioDiscussionValidationRules::LATEST_OFFSET_SECONDS, scope: [$id]);
 
     $proposal = proposalOf($prompt, ['c1' => 'Written again.']);
 
@@ -107,7 +107,7 @@ it('writes one comment again as the new text of exactly that comment', function 
 it('refuses a comment written again that says what its Persona already says in the thread', function () {
     $saved = savedStudioBranchFixture($this->admin, $this->plan, $this->anna, $this->boris);
     $context = StudioDiscussionContext::of($this->plan, StudioPlanImageAnalysis::query()->where('studio_plan_id', $this->plan->id)->first(), [$this->anna->id]);
-    $prompt = new StudioDiscussionPrompt(StudioDiscussionGenerationMode::RegenerateComment, $context, [proposalSlot('c1', $this->anna->id, 60)], StudioDiscussionValidationRules::LATEST_OFFSET_SECONDS, [$saved->ids['a']]);
+    $prompt = new StudioDiscussionPrompt(StudioDiscussionGenerationMode::RegenerateComment, $context, [proposalSlot('c1', $this->anna->id, 60)], adultsConfirmed: true, latestOffsetSeconds: StudioDiscussionValidationRules::LATEST_OFFSET_SECONDS, scope: [$saved->ids['a']]);
 
     // Anna already says “Thank you.” in her reply a2.
     expect(proposalOf($prompt, ['c1' => 'thank you.']))->toBe('invalid_provider_response')

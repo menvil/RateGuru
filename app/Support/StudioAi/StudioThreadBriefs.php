@@ -22,8 +22,16 @@ use App\Queries\Studio\StudioSiteMemoryQuery;
  * For a boost, the comments already under its post come first, each by the
  * name the generation kept for it, its writer by an alias
  * (StudioBoostThread::forRequest()); a whole thread is written beside them,
- * never in their place. The site's register is the one confirmed for the
- * request, when one was (StudioDiscussionPrompt::$adultsConfirmed).
+ * never in their place.
+ *
+ * Whether everyone shown is a verified adult is the prompt's
+ * (StudioDiscussionPrompt::$adultsConfirmed): always so for Content Studio's
+ * own media, for a member's post as the administrator answered. Not so, the
+ * site's register is not said, and no real comment that is horny, a proposal
+ * or about her body (StudioSlotProfile::needsVerifiedAdults()) is shown, as
+ * no slot of the thread is one. What the site already says
+ * (`recently_used_comments`) is a list not to repeat, never an example, and
+ * goes as it is.
  */
 final class StudioThreadBriefs
 {
@@ -75,7 +83,7 @@ final class StudioThreadBriefs
             analysis: $context->image->toArray(),
             existing: $existing,
             slots: array_values(array_filter($prompt->slots, fn (StudioThreadSlot $slot): bool => ! $slot->emojiOnly)),
-            realComments: $this->realComments($context->language),
+            realComments: $this->realComments($context->language, $prompt->adultsConfirmed),
             memory: $memory ?? $this->memory->recall($planId, $context->thread?->postId),
             turnedDown: $replaced,
             // What the clip is, only beside an analysis that says what moves:
@@ -98,17 +106,26 @@ final class StudioThreadBriefs
         return $asset !== null ? StudioAnalysisMedia::clipOf($asset) : null;
     }
 
-    /** @return list<string> */
-    private function realComments(string $language): array
+    /**
+     * Real comments of the library: in the post's language, then of any
+     * language while it has too few — for a photo not known to show verified
+     * adults, none that is horny, a proposal or about her body, left out by
+     * the draw itself, so the language's own neutral comments come first.
+     *
+     * @return list<string>
+     */
+    private function realComments(string $language, bool $adults): array
     {
-        $samples = $this->samples->pick(StudioSampleKind::Comment, $language, [], self::REAL_COMMENTS);
+        $samples = $this->samples->pick(StudioSampleKind::Comment, $language, [], self::REAL_COMMENTS, neutralOnly: ! $adults);
 
         if (count($samples) < self::REAL_COMMENTS) {
             $taken = array_map(fn (StudioSample $sample): int => $sample->id, $samples);
 
-            foreach ($this->samples->pick(StudioSampleKind::Comment, null, [], self::REAL_COMMENTS) as $sample) {
+            // As many more as were taken already: those of the language drawn again are skipped, the rest fill up.
+            foreach ($this->samples->pick(StudioSampleKind::Comment, null, [], self::REAL_COMMENTS + count($taken), neutralOnly: ! $adults) as $sample) {
                 if (count($samples) < self::REAL_COMMENTS && ! in_array($sample->id, $taken, true)) {
                     $samples[] = $sample;
+                    $taken[] = $sample->id;
                 }
             }
         }

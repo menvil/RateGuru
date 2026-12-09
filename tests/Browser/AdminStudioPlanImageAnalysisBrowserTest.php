@@ -39,12 +39,6 @@ beforeEach(function () {
     actingAs(User::factory()->admin()->create());
 });
 
-/** Whether a notice saying this is on screen. */
-function analysisNoticeShown(string $text): string
-{
-    return "[...document.querySelectorAll('.rg-admin-notice')].some((notice) => notice.textContent.includes(".json_encode($text).') && notice.offsetParent !== null)';
-}
-
 /** Pastes a link into the Post step's link field — beside the drop zone, no source to switch to — as a person would. */
 function pasteImageLink(mixed $page, string $url): void
 {
@@ -56,9 +50,9 @@ it('imports a pasted link without Save, analyses the photo, and polls until the 
     $plan = StudioPlan::factory()->create(['title' => 'A harbour']);
     $page = visitAdminEditor("/admin/studio-plans/{$plan->id}/edit");
 
+    // Configured: the line says the analysis waits for a photo, not that it is off.
     waitForScript($page, "document.querySelector('[data-analysis]')?.dataset.analysis", 'no_image');
-    expect($page->script(analysisNoticeShown('Photo analysis is not configured.')))->toBeFalse()
-        ->and($page->script(studioAnalysisLine()))->toBe('The analysis starts as soon as a photo is added.');
+    expect($page->script(studioAnalysisLine()))->toBe('The analysis starts as soon as a photo is added.');
 
     pasteImageLink($page, 'https://images.rateguru.test/harbour.jpg');
 
@@ -75,38 +69,40 @@ it('imports a pasted link without Save, analyses the photo, and polls until the 
         ->and($page->script("document.querySelector('[data-testid=\"studio-plan-media-remove\"]')?.getAttribute('aria-label')"))->toBe('Remove from draft')
         // The sources give way to the photo.
         ->and($page->script("document.querySelector('.rg-admin-studio__chooser') === null"))->toBeTrue()
-        ->and($page->script("document.querySelector('[data-analysis]').hasAttribute('wire:poll.3s.visible')"))->toBeTrue()
+        ->and($page->script("document.querySelector('[data-analysis]').hasAttribute('wire:poll.3s')"))->toBeTrue()
         // The photo is not Save: nothing is unsaved, and the texts are as they were.
         ->and(adminEditorTopBar($page))->toBe(['unsaved' => false, 'discard' => false, 'save' => false])
         ->and($plan->only(['title', 'lock_version']))->toBe(['title' => 'A harbour', 'lock_version' => 2]);
 
-    // A worker takes the job meanwhile. The line reads itself again while it is on screen, under the photo.
+    // A worker takes the job meanwhile, with the line under the photo out of sight: it reads itself again all the same.
+    $page->script('window.scrollTo(0, 0)');
+    expect($page->script("document.querySelector('[data-analysis]').getBoundingClientRect().top > window.innerHeight"))->toBeTrue();
+
     Http::fake(['api.openai.com/*' => Http::response(studioImageDescriptionBody(['summary' => 'Boats rest in a quiet harbour at dawn.']))]);
     runStudioImageAnalysisJob(StudioPlanImageAnalysis::query()->sole());
-    $page->script("document.querySelector('[data-analysis]').scrollIntoView({ block: 'center' })");
 
     waitForScript($page, "document.querySelector('[data-analysis]')?.dataset.analysis", 'completed', 10.0);
 
     // Done: the line counts what it found, and the description waits, folded, until it is opened.
     $details = "document.getElementById('rg-admin-studio-analysis-details')";
-    $toggle = "document.querySelector('[data-testid=\"studio-analysis-toggle\"]')";
+    $fold = "document.querySelector('[data-testid=\"studio-analysis-fold\"]')";
 
     expect($page->script(studioAnalysisLine()))->toBe('3 subjects · 1 action · 2 details')
-        ->and($page->script("{$details}.offsetParent === null && {$toggle}.getAttribute('aria-expanded')"))->toBe('false')
+        ->and($page->script("[! {$details}.checkVisibility(), {$fold}.open]"))->toBe([true, false])
         ->and($page->script("document.querySelector('.rg-admin-studio__analysis-sections').textContent"))->toContain('Boats rest in a quiet harbour at dawn.')
-        ->and($page->script("document.querySelector('[data-analysis]').hasAttribute('wire:poll.3s.visible')"))->toBeFalse()
+        ->and($page->script("document.querySelector('[data-analysis]').hasAttribute('wire:poll.3s')"))->toBeFalse()
         ->and($page->script("[...document.querySelectorAll('.rg-admin-studio__analysis .rg-admin-button')].map((button) => button.textContent.trim())"))->toBe(['Re-run analysis'])
         ->and($page->script("document.querySelector('.rg-admin-studio__analysis .rg-admin-badge')?.textContent.trim()"))->toBe('Done');
 
     // Opened, everything it has is there — the description and Re-run analysis — and folded again the same way.
-    $page->click('[data-testid="studio-analysis-toggle"]');
-    waitForScript($page, "{$details}.offsetParent !== null && {$toggle}.getAttribute('aria-expanded') === 'true'");
+    $page->click('[data-testid="studio-analysis-fold"] > summary');
+    waitForScript($page, "{$details}.checkVisibility() && {$fold}.open");
 
-    expect($page->script("[...{$details}.querySelectorAll('.rg-admin-button')].filter((button) => button.offsetParent !== null).map((button) => button.textContent.trim())"))->toBe(['Re-run analysis'])
-        ->and($page->script("{$details}.querySelector('.rg-admin-studio__analysis-sections').offsetParent !== null"))->toBeTrue();
+    expect($page->script("[...{$details}.querySelectorAll('.rg-admin-button')].filter((button) => button.checkVisibility()).map((button) => button.textContent.trim())"))->toBe(['Re-run analysis'])
+        ->and($page->script("{$details}.querySelector('.rg-admin-studio__analysis-sections').checkVisibility()"))->toBeTrue();
 
-    $page->click('[data-testid="studio-analysis-toggle"]');
-    waitForScript($page, "{$details}.offsetParent === null && {$toggle}.getAttribute('aria-expanded') === 'false'");
+    $page->click('[data-testid="studio-analysis-fold"] > summary');
+    waitForScript($page, "! {$details}.checkVisibility() && ! {$fold}.open");
 
     // The cross takes the photo off the draft, and the sources are back for another.
     $page->click('[data-testid="studio-plan-media-remove"]');

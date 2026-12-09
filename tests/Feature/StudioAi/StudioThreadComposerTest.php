@@ -33,7 +33,7 @@ function composerPrompt($test, array $slots): StudioDiscussionPrompt
 {
     $context = StudioDiscussionContext::of($test->plan, StudioPlanImageAnalysis::query()->where('studio_plan_id', $test->plan->id)->first(), [$test->anna->id, $test->boris->id]);
 
-    return new StudioDiscussionPrompt(StudioDiscussionGenerationMode::FullDiscussion, $context, $slots, 2_592_000);
+    return new StudioDiscussionPrompt(StudioDiscussionGenerationMode::FullDiscussion, $context, $slots, adultsConfirmed: true, latestOffsetSeconds: 2_592_000);
 }
 
 function composerSlot(string $key, int $persona, bool $emojiOnly = false, ?string $replyTo = null): StudioThreadSlot
@@ -102,7 +102,7 @@ it('lets comments of one thread share words — a plain compliment repeated, a r
         composerSlot('c1', $this->anna->id),
         composerSlot('c2', $this->boris->id, replyTo: 'c1'),
         composerSlot('c3', $clara->id),
-    ], 2_592_000);
+    ], adultsConfirmed: true, latestOffsetSeconds: 2_592_000);
     Http::fake(['api.openai.com/*' => Http::response(studioThreadBody([
         'c1' => 'What a gorgeous smile she has',
         'c2' => 'Honestly what a gorgeous smile',
@@ -122,7 +122,7 @@ it('asks again for the replies to a comment written again, so they do not answer
         composerSlot('c1', $this->anna->id),
         composerSlot('c2', $this->boris->id),
         composerSlot('c3', $clara->id, replyTo: 'c2'),
-    ], 2_592_000);
+    ], adultsConfirmed: true, latestOffsetSeconds: 2_592_000);
     Http::fakeSequence('api.openai.com/*')
         // c2 opens as c1 does: c2 is written again, and c3, which quotes it, with it.
         ->push(studioThreadBody(['c1' => 'Lovely light here', 'c2' => 'Lovely boats too', 'c3' => 'Agreed, the boats']))
@@ -164,7 +164,7 @@ it('rechecks what the second request writes with the texts it leaves as they wer
         composerSlot('c1', $this->anna->id),
         composerSlot('c2', $this->boris->id),
         composerSlot('c3', $clara->id, replyTo: 'c2'),
-    ], 2_592_000);
+    ], adultsConfirmed: true, latestOffsetSeconds: 2_592_000);
     Http::fakeSequence('api.openai.com/*')
         ->push(studioThreadBody(['c1' => 'Lovely light here', 'c2' => 'Lovely boats too', 'c3' => 'Agreed, the boats']))
         // Only c2 comes back: c3 keeps its first text.

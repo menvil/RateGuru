@@ -57,6 +57,28 @@ it('narrows a pick by language and by any of the intents asked for', function ()
         ->and(sampleLibraryQuery()->pick(StudioSampleKind::Comment, null, [], 0))->toBe([]);
 });
 
+it('leaves out, before it draws, every sample only a photo of verified adults may be written on — both ways of drawing', function () {
+    $needsAdults = [
+        StudioSample::factory()->create(['intents' => ['horny']]),
+        StudioSample::factory()->create(['intents' => ['compliment', 'proposal']]),
+        StudioSample::factory()->create(['intents' => ['compliment'], 'abouts' => ['smile', 'butt']]),
+    ];
+    $neutral = StudioSample::factory()->count(3)->create(['intents' => ['compliment'], 'abouts' => ['smile']])->pluck('id')->all();
+    $everyId = [...pickedSampleIds($needsAdults), ...$neutral];
+
+    expect(pickedSampleIds(sampleLibraryQuery()->pick(StudioSampleKind::Comment, null, [], 10, neutralOnly: true)))->toEqualCanonicalizing($neutral)
+        // Asked for one, a neutral sample is always the one drawn, however many others there are.
+        ->and(pickedSampleIds(sampleLibraryQuery()->pick(StudioSampleKind::Comment, null, [], 1, neutralOnly: true)))->each->toBeIn($neutral)
+        ->and(pickedSampleIds(sampleLibraryQuery()->pick(StudioSampleKind::Comment, null, [], 10)))->toEqualCanonicalizing($everyId);
+
+    // Past the whole set too, drawn one a time from random points along the key.
+    $query = new StudioSamplesQuery(pickWholeSet: 2);
+
+    for ($draw = 0; $draw < 30; $draw++) {
+        expect(pickedSampleIds($query->pick(StudioSampleKind::Comment, null, [], 2, neutralOnly: true)))->not->toBeEmpty()->each->toBeIn($neutral);
+    }
+});
+
 it('draws every matching sample as likely as any other, however its random key falls', function () {
     // Keys bunched at one end: a walk from a random point would start at the first nineteen times in twenty.
     $samples = collect([0.01, 0.02, 0.03, 0.04, 0.05])->map(fn (float $key): StudioSample => StudioSample::factory()->create(['random_key' => $key]));

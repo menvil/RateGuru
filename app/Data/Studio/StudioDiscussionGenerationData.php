@@ -18,8 +18,8 @@ use App\Enums\StudioThreadMood;
  * For comments on a member's post, besides: whether the administrator
  * checked that everyone shown is an adult (`adultsConfirmed`) — asked for
  * every request afresh, kept with the generation and logged, and the one
- * thing that lets this request use the site's adult register: the project's
- * own confirmation covers Content Studio's media only. None for any other
+ * thing that lets this request use the site's adult register: only Content
+ * Studio's own media are always of verified adults. None for any other
  * plan.
  *
  * A whole thread that replaces, unasked, a discussion nobody changed since

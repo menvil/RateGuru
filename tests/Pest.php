@@ -161,7 +161,6 @@ use App\Support\Locale\LocaleManager;
 use App\Support\Settings\PresetSettingsBuilder;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Studio\StudioExecutionSwitch;
-use App\Support\Studio\StudioVerifiedAdults;
 use App\Support\StudioAi\StudioClock;
 use App\Support\StudioAi\StudioSampleFile;
 use App\Support\Traffic\Capture\ArrivalToken;
@@ -9328,6 +9327,12 @@ function studioAnalysisLine(): string
     return "document.querySelector('[data-testid=\"studio-analysis-state\"]')?.innerText.trim() ?? ''";
 }
 
+/** Chooses the option at this place in this list of the Content Studio editor's Post text card ('titles' or 'descriptions'). */
+function useSuggestion(mixed $page, string $kind, int $index): void
+{
+    $page->script("document.querySelectorAll('[data-suggestion-list=\"{$kind}\"] .rg-admin-studio__suggestion')[{$index}].click()");
+}
+
 /**
  * The languages the product offers, read from config/locales.php — the one
  * place a language is declared. A test reads its languages from here, or from
@@ -15631,21 +15636,6 @@ function switchStudioExecution(bool $on): void
     DB::transaction(function () use ($on): void {
         $row = app(ProjectSettingsManager::class)->lockedRow();
         $row->forceFill(['feature_flags' => [...($row->feature_flags ?? []), StudioExecutionSwitch::FLAG => $on]])->save();
-    });
-
-    app(ProjectSettingsManager::class)->flush();
-}
-
-/**
- * Says, or unsays, that everyone shown in Content Studio's photos is a
- * verified adult, as the project's flag is stored — the confirmation
- * StudioVerifiedAdults reads afresh for every request.
- */
-function confirmStudioVerifiedAdults(bool $confirmed = true): void
-{
-    DB::transaction(function () use ($confirmed): void {
-        $row = app(ProjectSettingsManager::class)->lockedRow();
-        $row->forceFill(['feature_flags' => [...($row->feature_flags ?? []), StudioVerifiedAdults::FLAG => $confirmed]])->save();
     });
 
     app(ProjectSettingsManager::class)->flush();

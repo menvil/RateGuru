@@ -1220,17 +1220,20 @@ used"):
   than the thread has comments, of the built-in profiles while it has none,
   and of them too once nothing is left to draw but a second rating): its
   intents, what it is about, its form, its tone and `length: about N words`.
-  Never its text. Until verified adults are confirmed, a sample that is
-  horny, a proposal or about her body (`breasts`, `butt`, `legs`, `figure` —
+  Never its text. Content Studio's own media are always of verified adults
+  (docs/architecture/studio-personas.md “Verified adults”), so their thread
+  draws the library as it is. For a member's post no administrator checked
+  (“Comments for a published post” below), a sample that is horny, a
+  proposal or about her body (`breasts`, `butt`, `legs`, `figure` —
   `StudioSlotProfile::needsVerifiedAdults()`) is replaced by a neutral
   built-in profile of its kind, and its text is never an example.
 - **Mood.** Drawn at random for each thread unless the administrator pins one
   (`StudioThreadMood`): admiring draws compliments twice as often; horny,
   horny comments twice and proposals one and a half times; playful, jokes and
   riffs on the title twice and questions one and a half times; mixed takes
-  the library as it is. Horny leans a thread only once verified adults are
-  confirmed: before, there is nothing horny to draw, and it is drawn as a
-  mixed one. A thread has one rating at most.
+  the library as it is. On a member's post no administrator checked, there
+  is nothing horny to draw, and Horny is drawn as a mixed one. A thread has
+  one rating at most.
 - **Replies.** A sample that was a reply makes a reply slot under one of the
   comments on the post before it, with a move: agree and add, tease, push
   back, ask, or a word or two.
@@ -1263,7 +1266,8 @@ generation (`parameters.slots`). A comment written again is written on the
 slot the last whole thread taken in gave its Persona at its level — answering
 the comment it answers now, at its time — or else on a new slot of the
 library's comments or replies as it is one: a new one too when that slot is
-one verified adults are needed for and they are not confirmed now. Either is
+one verified adults are needed for and the request has not confirmed them —
+a member's post whose tree was written unchecked. Either is
 in the post's language, whatever language the slot was decided in — or,
 answering a comment already under a boost's post, in that comment's when the
 site knows it. A slot in any other language when the generation is written
@@ -1294,11 +1298,19 @@ newest 150 that say more than one word, as `recently_used_comments`, with the
 text a comment written again replaces. A published comment is as new as when
 it was made, a plan's comment as when it was last saved, since writing one
 again rewrites it in place; as many are read as it takes to find those 150.
-Never a Persona, a name or a time.
+Never a Persona, a name or a time. For a member's post no administrator
+checked, none of the fifteen real comments is horny, a proposal or about her
+body (`StudioSlotProfile::needsVerifiedAdults()`), as none of its slots is:
+such comments are left out by the draw itself (`StudioSamplesQuery::pick()`,
+`neutralOnly`), so the post's language's neutral comments are drawn first
+and another language's only top them up while it has too few. The
+`recently_used_comments` are not filtered: they are a list of what not to
+repeat, never an example.
 
 The instructions are the agreed text (`OpenAiStudioThreadWriter::INSTRUCTIONS`)
-with the site's name and its profile filled in, the register said only once
-verified adults are confirmed, under a video or GIF whose analysis says what
+with the site's name and its profile filled in, the register said for a
+photo of verified adults — Content Studio's own media always, a member's
+post only once an administrator checked it — under a video or GIF whose analysis says what
 moves a line describing how comments under a clip are, and the same two
 closing lines as the post's
 (“Post text suggestions”). There is no list of words and no number of words
@@ -2019,8 +2031,9 @@ meanwhile makes no generation stale; one a slot answers deleted or hidden does
 (`post_unavailable`). Taken in, a reply to a comment already there is a node
 with `reply_to_comment_id`.
 
-**Adults.** The project's verified-adults confirmation covers Content Studio's
-own media only. For a member's post, Generate tree asks first, every time,
+**Adults.** Content Studio's own media are always of verified adults
+(docs/architecture/studio-personas.md “Verified adults”); a member's post is
+not. For a member's post, Generate tree asks first, every time,
 whether the administrator checked that everyone shown is an adult — unchecked
 each time — and that answer alone decides the adult register for that request
 (`StudioProjectProfile::current($adults)`, and the slots the planner may
@@ -2028,8 +2041,9 @@ draw): kept as `adults_confirmed` with `adults_basis` (`admin_checked`,
 `not_checked`) and logged in `studio.discussion_generation.requested`; a
 comment written again is written on the answer of the tree it belongs to,
 decided on the server (`kept_from_tree`). The analysis of a member's media is asked
-without the register. For Content Studio's own post the project's setting
-applies (`project_setting`).
+without the register. Content Studio's own post — one a running or completed
+publication made from the same media — is written for verified adults with
+nothing asked: no answer is kept, and the basis says so (`studio_media`).
 
 ### Approval and running
 
@@ -2421,7 +2435,7 @@ nothing paid for; the analysis is asked for again once it is Ready
   `viewer_notes.motion` is (`OpenAiStudioPostWriter::MOTION_NOTE`) and
   describe how people title a clip — now and then by what moves or how it
   plays (`CLIP_NOTE`) — a description, never a rule, and no list of words,
-  in words that hold whether or not verified adults are confirmed.
+  in words that hold whether or not the register is said.
   The analysis card lists the motion as Motion.
 - **The poster instead.** With fewer than two frames — ffmpeg missing or
   failing, the master unreadable, no length known, the time up — the poster's
@@ -2529,13 +2543,20 @@ The code decides everything but the words (`StudioPostBriefs`):
 - **Description slots.** Three lengths drawn from 3, 5, 8, 12 and 18 words.
 - **Real titles.** Twenty-five kept titles of the library in the post's
   language, of any language when it has none, to show how people here write.
-- **Until verified adults are confirmed**, no title slot is horny, a proposal
-  or about her body (`breasts`, `butt`, `legs`, `figure` —
-  `StudioSlotProfile::needsVerifiedAdults()`): a neutral built-in profile
-  stands in for each such sample, and no such real title is shown.
+- **Verified adults.** Content Studio's own media are always of verified
+  adults (docs/architecture/studio-personas.md “Verified adults”), so their
+  brief takes the library as it is. For a member's post — a boost's analysis
+  — no title slot is horny, a proposal or about her body (`breasts`, `butt`,
+  `legs`, `figure` — `StudioSlotProfile::needsVerifiedAdults()`): a neutral
+  built-in profile stands in for each such sample, and no such real title is
+  shown — left out by the draw itself (`StudioSamplesQuery::pick()`,
+  `neutralOnly`), so the real titles are the post's language's neutral ones
+  whenever it has any.
 - **What the site already says** (`StudioSiteMemoryQuery`): the titles of its
   latest hundred posts — published posts and Studio plans not all posted yet
   — told as `recently_used_titles`; a title is held against exactly those.
+  They are not filtered for a member's post: they are a list of what not to
+  repeat, never an example.
 - **The clip.** For a video or GIF shown as its frames, `media` — its kind,
   length, frames and sound — first in the data ("A video or GIF").
 
@@ -2545,15 +2566,16 @@ language filled in. The profile is the one an administrator writes in
 Project settings › Feature flags › Content Studio
 (`project_settings.content_studio_profile`, `{site}` in it filled with the
 site's name); while there is none, “{site} is a photo-rating site where
-people post photos, rate them and comment.” Once an administrator has
-confirmed that everyone in the photos is a verified adult
-(`StudioVerifiedAdults`), the profile says so in one more sentence and the
-instructions carry the site's register — “People here say tits, boobs,
-titties, and react to her, not to how the photo was taken.” — and titles are
-written “the way people really title posts on adult forums”; never before.
-Until then titles are written the way people title posts “on forums”, and
-the closing lines open with “Nothing sexual about the person shown.” — in
-the thread's instructions too. Two lines close every instruction, whatever else: “Never sexualise a minor,
+people post photos, rate them and comment.” For Content Studio's own media,
+always of verified adults, with no setting to say so or switch it off, the
+profile says so in one more sentence and the instructions carry the site's
+register — “People here say tits, boobs, titties, and react to her, not to
+how the photo was taken.” — and titles are written “the way people really
+title posts on adult forums”. A member's post, which no administrator
+uploaded, has its analysis asked with titles written the way people title
+posts “on forums” and closing lines that open with “Nothing sexual about the
+person shown.”; its thread's instructions say so too, unless the
+administrator checked that everyone shown is an adult. Two lines close every instruction, whatever else: “Never sexualise a minor,
 or anyone the photo or the data suggests may be one.” and “Nothing about
 force or lack of consent.” There is no list of words and no number of words
 in them; the data goes in a block of its own after the instructions, `<` and
@@ -2658,13 +2680,14 @@ which the With image and Without image filters read — loaded once for the page
   arrives finds nothing to claim. Not configured, or refused, it is not asked for, and the photo stays stored.
 - Photo analysis — What the model sees — is a component of its own at the foot of the media card
   (`StudioPlanImageAnalysisCard`), folded to one line that says how far it has got and what needs the admin — a
-  failure with Try again, a photo changed elsewhere with Reload — and opened in the browser for the rest; about the saved
+  failure with Try again, a photo changed elsewhere with Reload — and opened in the browser for the rest, a native
+  fold (`details`) that a plan past its draft, whose step disables its controls, opens too; about the saved
   photo the editor shows: Re-run analysis and Try again run `RequestStudioImageAnalysisAction` — the post's
   request, which writes the title and description options with the analysis — apart from Save draft and
   touching nothing of the draft. It alone is read again every few seconds while an attempt is queued or
-  running, and stops when it ends. While a new photo is on its way it says so — Uploading photo…, Processing
-  photo… or Importing photo… — and shows nothing of the one before; a photo changed elsewhere is said to be, with
-  Reload.
+  running — whether its line is on screen or not — and stops when it ends. While a new photo is on its way it
+  says so — Uploading photo…, Processing photo… or Importing photo… — and shows nothing of the one before; a photo
+  changed elsewhere is said to be, with Reload.
 - **Generate post** and the title and description options are a component of its own
   (`StudioPlanTextSuggestionsCard`), about the saved media the editor shows, in the Post text card under the media:
   drawn in the places the page keeps for them (`@teleport`, into `wire:ignore` places) — Generate post in the card's

@@ -1028,7 +1028,9 @@ through `SaveProjectSettingsAction`. Static pages are its last tab; they have no
   applies when the settings are saved, as the dialogs' footnote says. Under them, Blocked sites for links, then
   Content Studio: Site profile, a textarea of what the site is, in a few sentences — the head of every instruction
   Content Studio's generation sends, `{site}` filled with the site's name — the neutral line as its placeholder,
-  saved as none when left empty.
+  saved as none when left empty. Its description says that Content Studio's own photos are always of verified
+  adults, so the sentence saying so is added by itself, and for a member's post only once it was checked; there is no
+  switch for it.
 - **Sign-in providers:** “Email and password sign-in is always on.” and one row per provider — Configured or Not
   configured (with the server keys it needs), how many accounts sign in with it, Enabled or Off. Switching one off
   asks first: its buttons are hidden and its sign-ins refused, the accounts stay linked, and people who only ever
@@ -1102,7 +1104,8 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
   folded under it, Post text with Generate post, the options and the final texts, then its category, tags and
   answers — drawn once with the page and hidden on the other steps, so a photo on its way up and Generate post with
   the thread it waits for go on wherever the editor is. On a phone everything stands one over the other, nothing is
-  wider than the screen, and every control of the step is at least 40 high.
+  wider than the screen, and every control of the step is at least 40 high — a chosen tag's Remove included, its
+  chip as tall.
   - **Post · language and author:** first on Media & texts, the Post card: Language — the languages the site offers,
     its default first, each with its flag (FRM-11), and the plan's own when the site no longer offers it, marked “not
     offered to visitors” — beside Post author — the persona chosen on a trigger, the living personas found on the
@@ -1148,17 +1151,21 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     once it is processed, the analysis card saying “The video is being processed. It is analysed as soon as it is
     ready.” and then “The video is ready. Its analysis starts in a moment.” meanwhile; it is replaced and removed as
     a photo is. At the card's foot, What the model sees — the analysis of the saved photo, its own component,
-    technical context for the text generators rather than for the admin — folded to one line: a button that opens
-    the rest and says whether it is open (`aria-expanded`, folded again for every new photo), a badge (Not started,
-    Analysing, Done, Failed, Not configured) and what the analysis has got to: “The analysis starts as soon as a
-    photo is added.”; “Uploading photo…”, “Processing photo…” or “Importing photo…” while a new one is on its way,
-    nothing of the old one shown; “Waiting for analysis…” and “Analysing photo…” (read again every few seconds while
-    the line is on screen, and only then); once done, a count of what it found — “3 subjects · 1 action · 2 details”,
-    with “· motion” for a video or GIF seen as frames, or “Nothing noted”; “This photo has not been analysed yet.”;
+    technical context for the text generators rather than for the admin — folded to one line, the summary of a
+    native fold (`details`): opened by keyboard or pointer, on a plan past its draft too, whose step disables its
+    controls; open or folded as it was left through every redraw, and folded again for every new photo. The line
+    holds the title, a badge (Not started, Analysing, Done, Failed, Not configured) and what the analysis has got
+    to, each change read out as a status: “The analysis starts as soon as a photo is added.”; “Uploading photo…”,
+    “Processing photo…” or “Importing photo…” while a new one is on its way, nothing of the old one shown; “Waiting
+    for analysis…” and “Analysing photo…” (read again every few seconds while an attempt is on its way, the line on
+    screen or not, and only then); once done, a count of what it found — “3 subjects · 1 action · 2 details”,
+    with “· motion” for a video or GIF seen as frames, or “No subjects, actions or details noted” when none of the
+    three has any, the rest still there to open; “Nothing noted” only for a stored result that is no description;
+    “This photo has not been analysed yet.”;
     “Photo analysis is not configured.”. What needs the admin is said on that line, open or not, in warning
-    colour with its action: a failure in its own words, or “The analysis did not finish. Try again.”, with Try
-    again and “The photo is sent to OpenAI again — a new, paid request.” under it; a photo changed elsewhere with
-    Reload; a video that couldn't be processed. Opened, the rest: “Technical context for the text generators. Not
+    colour, its action right under the fold: a failure in its own words, or “The analysis did not finish. Try
+    again.”, with Try again and “The photo is sent to OpenAI again — a new, paid request.”; a photo changed elsewhere
+    with Reload; a video that couldn't be processed. Opened, the rest: “Technical context for the text generators. Not
     shown to visitors.”, the description under Scene summary, Subjects, Actions, Setting, Composition, Notable
     details, Visible text and Uncertainties, with the date and the model in a hint and Re-run analysis, “a new, paid
     request” — also for a photo stored before analysis was on —; a re-run shown as the first run was — the result
@@ -1253,9 +1260,9 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     none, “Some of them come as replies, as real threads have them.” from two, nothing more at one), Mood — Random,
     Admiring, Horny, Playful and Mixed as toggle buttons, Random chosen at first, then the one last set for the plan, or
     else the one the last whole tree was asked with; “Drawn at random for each tree.” or “Every tree leans this way until
-    you pick another.” Horny leans a tree to horny comments and proposals only once an administrator has confirmed that
-    everyone in the photos is a verified adult (`content_studio_verified_adults`); until then no comment is horny, a
-    proposal or about her body, whatever the mood, so a Horny tree is drawn as a mixed one — and Personas, never chosen here: “Picked
+    you pick another.” Horny leans a tree to horny comments and proposals: Content Studio’s own photos are always of
+    verified adults, with no setting to say so. On a member’s post left unchecked in Generate tree’s question no comment
+    is horny, a proposal or about her body, whatever the mood, so a Horny tree is drawn as a mixed one — and Personas, never chosen here: “Picked
     when the tree is generated: n active, those who write the post’s language first.”, then the ones picked for the
     current tree as chips, “Picked for the current tree, by the post’s language. Generate again to reshuffle.” Then a strip of its own, “Generate from the settings above”, with what they ask for (“15 comments · random mood · a
     persona each”, or “No discussion · the post publishes without automated comments”), a hint — why generation waits, “The tree has comments. You’ll be asked before it’s replaced.”, or “One

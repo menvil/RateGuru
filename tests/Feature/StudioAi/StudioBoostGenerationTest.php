@@ -10,6 +10,7 @@ use App\Enums\StudioDiscussionGenerationStatus;
 use App\Enums\StudioPlanPublicationMode;
 use App\Enums\StudioPlanStatus;
 use App\Enums\StudioSampleKind;
+use App\Enums\StudioThreadMood;
 use App\Exceptions\Studio\CannotRequestStudioDiscussionGenerationException;
 use App\Models\Comment;
 use App\Models\Post;
@@ -21,6 +22,7 @@ use App\Models\StudioSample;
 use App\Models\User;
 use App\Support\StudioAi\StudioProjectProfile;
 use App\Support\StudioAi\StudioRandom;
+use App\Support\StudioAi\StudioThreadBriefs;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Request as HttpClientRequest;
 use Illuminate\Support\Facades\Http;
@@ -33,7 +35,8 @@ use Illuminate\Support\Facades\Queue;
  * name, their writers by an alias only; a new comment may answer one of
  * them, never before it; no Persona that already commented is given another;
  * and, for a member's post, the adult register is the administrator's word
- * for that one request, never the project's confirmation.
+ * for that one request, while Content Studio's own post, always of verified
+ * adults, is never asked about.
  */
 beforeEach(function () {
     Queue::fake();
@@ -125,8 +128,7 @@ it('sends the comments already there by name, their writers by an alias, never a
         ->and(Comment::query()->where('post_id', $this->post->id)->count())->toBe(3);
 });
 
-it('writes a member\'s post without the adult register unless the administrator checked it for that request, whatever the project confirms', function (?bool $checked, bool $register, string $basis) {
-    confirmStudioVerifiedAdults(true);
+it('writes a member\'s post without the adult register unless the administrator checked it for that request, the two closing lines whatever', function (?bool $checked, bool $register, string $basis) {
     Http::fake(['api.openai.com/*' => studioThreadResponder()]);
     Log::spy();
 
@@ -134,10 +136,11 @@ it('writes a member\'s post without the adult register unless the administrator 
     runStudioDiscussionJob($generation);
     $instructions = boostThreadRequest()->data()['instructions'];
 
-    expect($generation->parameters)->toMatchArray(['adults_confirmed' => $register, 'adults_basis' => $basis]);
+    expect($generation->parameters)->toMatchArray(['adults_confirmed' => $register, 'adults_basis' => $basis])
+        ->and($instructions)->toEndWith("- Never sexualise a minor, or anyone the photo or the data suggests may be one.\n- Nothing about force or lack of consent.");
     $register
-        ? expect($instructions)->toContain(StudioProjectProfile::REGISTER)->toContain(StudioProjectProfile::VERIFIED_ADULTS)
-        : expect($instructions)->not->toContain(StudioProjectProfile::REGISTER)->not->toContain(StudioProjectProfile::VERIFIED_ADULTS);
+        ? expect($instructions)->toContain(StudioProjectProfile::REGISTER)->toContain(StudioProjectProfile::VERIFIED_ADULTS)->not->toContain(StudioProjectProfile::NOTHING_SEXUAL)
+        : expect($instructions)->not->toContain(StudioProjectProfile::REGISTER)->not->toContain(StudioProjectProfile::VERIFIED_ADULTS)->toContain(StudioProjectProfile::NOTHING_SEXUAL);
 
     Log::shouldHaveReceived('info')->withArgs(fn (string $message, array $context): bool => $message === 'studio.discussion_generation.requested'
         && $context['kind'] === 'boost' && $context['target_post_id'] === $this->post->id
@@ -148,18 +151,21 @@ it('writes a member\'s post without the adult register unless the administrator 
     'not asked' => [null, false, 'not_checked'],
 ]);
 
-it('writes Content Studio\'s own post with the register the project confirms, never asking', function (bool $confirmed) {
-    confirmStudioVerifiedAdults($confirmed);
+it('writes Content Studio\'s own post as for verified adults, with no setting at all, never asking', function () {
     // The post a completed publication of Content Studio's made from this media.
     StudioPlan::factory()->status(StudioPlanStatus::Completed)->create(['image_asset_id' => $this->post->image_asset_id]);
     Http::fake(['api.openai.com/*' => studioThreadResponder()]);
 
+    // Whatever the page sends for it: nothing is asked about Studio's own media.
     $generation = requestStudioDiscussion($this->admin, $this->boost, ['commentCount' => 1, 'adultsConfirmed' => false]);
     runStudioDiscussionJob($generation);
+    $instructions = boostThreadRequest()->data()['instructions'];
 
-    expect($generation->parameters)->toMatchArray(['adults_confirmed' => null, 'adults_basis' => 'project_setting'])
-        ->and(str_contains(boostThreadRequest()->data()['instructions'], StudioProjectProfile::REGISTER))->toBe($confirmed);
-})->with(['confirmed' => true, 'not confirmed' => false]);
+    expect($generation->parameters)->toMatchArray(['adults_confirmed' => null, 'adults_basis' => 'studio_media'])
+        ->and($instructions)->toContain(StudioProjectProfile::VERIFIED_ADULTS)->toContain(StudioProjectProfile::REGISTER)
+        ->not->toContain(StudioProjectProfile::NOTHING_SEXUAL)
+        ->toEndWith("- Never sexualise a minor, or anyone the photo or the data suggests may be one.\n- Nothing about force or lack of consent.");
+});
 
 it('sends nothing once a comment its thread answers is hidden, and fails as written for what is no longer there', function () {
     $generation = requestStudioDiscussion($this->admin, $this->boost, ['commentCount' => 3]);
@@ -232,18 +238,31 @@ it('leaves the post as the boost found it while it prepares nothing but a propos
     expect(Post::query()->find($this->post->id)->toArray())->toEqual($before);
 });
 
-it('decides a member\'s post\'s slots on the administrator\'s answer, never the project\'s confirmation: nothing horny unless it was checked', function (bool $project, ?bool $checked, bool $horny) {
-    confirmStudioVerifiedAdults($project);
-    StudioSample::query()->delete();
-    keptStudioSamples(array_map(fn (int $i): array => ['text' => "Want you {$i}", 'kind' => StudioSampleKind::Reply, 'intents' => ['horny']], range(1, 6)));
+it('decides a member\'s post\'s slots and the real comments it shows on the administrator\'s answer: nothing horny unless it was checked', function (?bool $checked, bool $horny) {
+    // The plain replies of the library stay beside the horny ones, so a neutral slot still carries examples.
+    keptStudioSamples(array_map(fn (int $i): array => ['text' => "Want you {$i}", 'kind' => StudioSampleKind::Reply, 'intents' => ['horny']], range(1, 12)));
+    Http::fake(['api.openai.com/*' => studioThreadResponder()]);
 
-    $slots = requestStudioDiscussion($this->admin, $this->boost, ['commentCount' => 2, 'adultsConfirmed' => $checked])->parameters['slots'];
+    $generation = requestStudioDiscussion($this->admin, $this->boost, ['commentCount' => 3, 'mood' => StudioThreadMood::Horny, 'adultsConfirmed' => $checked]);
+    runStudioDiscussionJob($generation);
+    $slots = collect($generation->parameters['slots']);
+    $examples = $slots->flatMap(fn (array $slot): array => $slot['examples']);
+    $real = collect(studioRequestData(boostThreadRequest())['real_comments']);
 
-    expect(collect($slots)->contains(fn (array $slot): bool => in_array('horny', $slot['intents'], true)))->toBe($horny);
+    expect($slots->contains(fn (array $slot): bool => in_array('horny', $slot['intents'], true)))->toBe($horny)
+        ->and($real->contains(fn (string $text): bool => str_starts_with($text, 'Want you')))->toBe($horny);
+
+    if (! $horny) {
+        // The neutral slots carry the plain replies as examples, and the request shows only those: no horny text goes.
+        expect($examples)->not->toBeEmpty()
+            ->and($examples->every(fn (string $text): bool => str_starts_with($text, 'Agreed with you')))->toBeTrue()
+            ->and($real)->not->toBeEmpty()
+            ->and($real->every(fn (string $text): bool => str_starts_with($text, 'Agreed with you')))->toBeTrue();
+    }
 })->with([
-    'checked, the project not confirmed' => [false, true, true],
-    'not checked, the project confirmed' => [true, false, false],
-    'not asked, the project confirmed' => [true, null, false],
+    'checked' => [true, true],
+    'not checked' => [false, false],
+    'not asked' => [null, false],
 ]);
 
 it('gives no new comment to a Persona another approved plan of the post still has one of waiting', function () {
@@ -300,6 +319,27 @@ it('counts the comments of the plan a request carries from the post, as it count
     expect($own['seconds_after_post'])->toBe(1800);
 });
 
+it('shows an unchecked member\'s post only neutral real comments, every one of the post\'s language before any other\'s, however many horny ones the library has', function () {
+    $language = $this->boost->language;
+    $other = collect(supportedLocales())->first(fn (string $code): bool => $code !== $language);
+    StudioSample::query()->delete();
+    keptStudioSamples([
+        ...array_map(fn (int $i): array => ['text' => "Want you {$i}", 'language' => $language, 'intents' => ['horny']], range(1, 40)),
+        ...array_map(fn (int $i): array => ['text' => "Plain one {$i}", 'language' => $language, 'intents' => ['compliment'], 'abouts' => ['smile']], range(1, 5)),
+        ...array_map(fn (int $i): array => ['text' => "Other want {$i}", 'language' => $other, 'intents' => ['proposal']], range(1, 10)),
+        ...array_map(fn (int $i): array => ['text' => "Elsewhere {$i}", 'language' => $other, 'intents' => ['compliment'], 'abouts' => ['smile']], range(1, 20)),
+    ]);
+    Http::fake(['api.openai.com/*' => studioThreadResponder()]);
+
+    runStudioDiscussionJob(requestStudioDiscussion($this->admin, $this->boost, ['commentCount' => 1, 'adultsConfirmed' => false]));
+    $real = collect(studioRequestData(boostThreadRequest())['real_comments']);
+
+    // All five neutral comments of the post's language, then the other language's neutral ones to fill up: never a horny one.
+    expect($real)->toHaveCount(StudioThreadBriefs::REAL_COMMENTS)
+        ->and($real->filter(fn (string $text): bool => str_starts_with($text, 'Plain one'))->sort()->values()->all())->toBe(array_map(fn (int $i): string => "Plain one {$i}", range(1, 5)))
+        ->and($real->reject(fn (string $text): bool => str_starts_with($text, 'Plain one'))->every(fn (string $text): bool => str_starts_with($text, 'Elsewhere')))->toBeTrue();
+});
+
 it('writes a comment of a member\'s post again on the word its tree was written with, saying so', function () {
     Http::fake(['api.openai.com/*' => studioThreadResponder()]);
     $tree = requestStudioDiscussion($this->admin, $this->boost, ['commentCount' => 1, 'adultsConfirmed' => true]);
@@ -311,6 +351,40 @@ it('writes a comment of a member\'s post again on the word its tree was written 
 
     expect($again->parameters)->toMatchArray(['adults_confirmed' => true, 'adults_basis' => 'kept_from_tree']);
 });
+
+it('writes a comment of a member\'s post again without the register when its tree was left unchecked or kept no answer, whatever the page sends', function (bool $treeChecked, bool $answerKept) {
+    keptStudioSamples(array_map(fn (int $i): array => ['text' => "Want you {$i}", 'kind' => StudioSampleKind::Reply, 'intents' => ['horny']], range(1, 12)));
+    Http::fake(['api.openai.com/*' => studioThreadResponder()]);
+    $tree = requestStudioDiscussion($this->admin, $this->boost, ['commentCount' => 1, 'mood' => StudioThreadMood::Horny, 'adultsConfirmed' => $treeChecked]);
+    runStudioDiscussionJob($tree);
+    applyStudioDiscussion($this->admin, $this->boost, $tree->fresh());
+
+    if (! $answerKept) {
+        // A tree taken in with no answer kept beside it: no answer is no.
+        $tree = $tree->fresh();
+        $tree->forceFill(['parameters' => array_diff_key($tree->parameters, ['adults_confirmed' => true, 'adults_basis' => true])])->save();
+    }
+
+    $node = StudioDiscussionNode::query()->where('studio_plan_id', $this->boost->id)->firstOrFail();
+    $again = requestStudioDiscussion($this->admin, $this->boost, ['mode' => StudioDiscussionGenerationMode::RegenerateReply, 'targetNodeId' => $node->id, 'adultsConfirmed' => true]);
+    runStudioDiscussionJob($again);
+    $request = boostThreadRequest();
+    $data = studioRequestData($request);
+
+    expect($again->parameters)->toMatchArray(['adults_confirmed' => false, 'adults_basis' => 'kept_from_tree'])
+        ->and($request->data()['instructions'])->toContain("Always:\n- ".StudioProjectProfile::NOTHING_SEXUAL."\n")
+        ->not->toContain(StudioProjectProfile::REGISTER)->not->toContain(StudioProjectProfile::VERIFIED_ADULTS)
+        ->toEndWith("- Never sexualise a minor, or anyone the photo or the data suggests may be one.\n- Nothing about force or lack of consent.")
+        ->and($data['slots'])->toHaveCount(1)
+        ->and($data['slots'][0]['intent'])->not->toContain('horny')
+        ->and($data['slots'][0]['examples_like_this'])->not->toBeEmpty()
+        ->and(collect($data['slots'][0]['examples_like_this'])->every(fn (string $text): bool => str_starts_with($text, 'Agreed with you')))->toBeTrue()
+        ->and($data['real_comments'])->not->toBeEmpty()
+        ->and(collect($data['real_comments'])->every(fn (string $text): bool => str_starts_with($text, 'Agreed with you')))->toBeTrue();
+})->with([
+    'its tree left unchecked' => [false, true],
+    'its tree checked, but no answer kept with it' => [true, false],
+]);
 
 it('takes no writer\'s email, nor anyone\'s, to the request', function () {
     $this->member->forceFill(['email' => 'lake.owner@example.test'])->save();
