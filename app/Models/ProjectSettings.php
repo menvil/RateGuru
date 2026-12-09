@@ -35,6 +35,7 @@ class ProjectSettings extends Model
         'language_ranking',
         'guest_votes',
         'blocked_import_domains',
+        'content_studio_profile',
     ];
 
     protected $casts = [

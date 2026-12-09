@@ -18,12 +18,10 @@ plans publish posts as a Persona, and discussion generation writes comments as
 Personas (`docs/architecture/studio-plans.md`). A Persona is not a member: the
 Users list and its counts leave Personas out.
 
-The profile still holds the short description, character, speech style,
-topics and what it never writes about each Persona was first written with:
-the generators that write in a Persona's voice (`StudioDiscussionPersona`,
-`StudioPostTextAuthor`) read them until generation picks commenters by
-language and applies the habits itself, when the columns go. Nothing edits,
-imports or lists them any more.
+The short description, character, speech style, topics and what it never
+writes about each Persona was first written with are gone: generation picks
+commenters by language and types in their habits, and a migration dropped the
+columns.
 
 ## Like any account in public
 
@@ -257,46 +255,39 @@ gets exactly what staging was checked with: the file is the release's.
 
 ## How a Persona is used
 
-Content Studio picks a Persona to write by the languages it writes in, and
-writes as it with its habits — its emoji and favourite ones, its casing, its
-typos, how forward it is and how often it turns up — never from a written
-character. Until generation does that itself, the generators still write in
-the voice of the character texts a Persona was first written with:
+A Persona is an account, the languages it writes — its own first — and its
+typing habits; it has no written character. The thread's code, never the
+model, decides who writes what (`docs/architecture/studio-plans.md`, "The
+thread"):
 
-- **Post titles and descriptions** are written in the voice of the post's
-  author: its display name, short description, character, speech style, topics
-  and jokes, what it never writes about and its emoji habit (in descriptions
-  only — titles have none), typed the way it types on a forum, never polished
-  into an editor's prose. The tone an administrator chooses comes first: the
-  author's habits that clash with it are dropped.
-- **Discussions** give every Persona taking part its own voice from the same
-  texts, typed like a forum thread rather than written: mostly short reactions
-  and now and then two or three sentences, slang and swearing where a Persona
-  and the tone have them and, once adults are confirmed, the site's own words
-  (tits, boobs, titties) about the people shown rather than how the photo was
-  taken.
+- **Who.** Each comment of a generated thread is given to an active Persona
+  — never a deleted, limited, shadowbanned or banned one, and never the
+  post's author — that writes the comment's language: one whose own language
+  it is first, then one that writes it besides. A regular is picked three
+  times as often as one who turns up now and then. No Persona writes two
+  comments of one thread. When nobody left writes the post's language, a
+  comment goes to another active Persona, in its own language
+  (`StudioPersonaPicker`).
+- **In which language.** A comment on the post is in the post's language, or
+  — about one in seven — in another language its Persona writes, English
+  more often than not. A reply is in the language of the comment it answers.
+- **How it is typed.** The model writes clean words only; the code types them
+  as the Persona types (`StudioTypingHabits`): a typo in a fifth of the
+  comments of a Persona with some and nearly half of one with many — one
+  natural slip, never a double space; the full stop at the end left off most
+  of the time; all in lower case, or in capitals while a comment is short, by
+  its casing; and emoji in about a third of the comments of a Persona that
+  uses them now and then and two thirds of one that uses them often — one of
+  its favourites, else one that fits what the comment does, never a laughing
+  one on a compliment and none on a disagreement.
 
-A Persona made or edited since has no character texts, and is written as a
-regular with none. The model is told nothing else of a Persona: never its
-email, username, id, password, sign-in or security setting. A Persona's profile
-travels as data, in a block nothing in it can close, and is never taken as an
-instruction. A batch of suggestions, or a discussion, written for a Persona
-whose profile, as the model is told it, has changed since is no longer used
-(`docs/architecture/studio-plans.md`).
-
-## Spicy
-
-Spicy / Adult humour is the sixth tone, beside Playful, Humour, Cheeky, Irony
-and Neutral, in the Post step's suggestions and in Discussion settings: the
-boldest — horny, crude and funny, the way regulars talk on an adult forum:
-open flirting, dirty jokes and innuendo that is not subtle, swearing and crude
-words, teasing and roasting each other, and self-irony about being horny. It
-is never the default (Cheeky is), and is only ever chosen, by an
-administrator.
-
-Spicy is a mood for the text, never a statement about anyone's age. Choosing
-it confirms nothing about the people in a photo: what may be said about them
-is the rules' to say, exactly as in the other tones.
+The model is told nothing of any Persona — not its name, username, id,
+languages or habits. A comment written again keeps its author and is typed in
+its habits. A proposal written with a Persona whose languages or habits have
+changed since is no longer taken in; its name changing changes nothing, the
+model never having read it. The post's author is the Persona the plan is
+saved with; the post's texts are written from its photo, as the site's
+regular who found it, never in a Persona's voice.
 
 ## Verified adults
 
@@ -306,36 +297,32 @@ an administrator's confirmation that everyone shown in the photos Content
 Studio uses is a verified adult, 18 or over, who agreed to their publication.
 It is the only confirmation of anyone's age the texts and discussions Content
 Studio writes ever rely on — never the photo analysis, the post, a Persona's
-profile, the comments or a tone.
+profile or the comments.
 
 It is off on every installation until an administrator saves it on, and
-applying a project preset switches it off again. On, post titles, descriptions
-and discussions may flirt with, compliment and react to the people shown —
-their looks and bodies included — the way regulars on an adult forum do, with
-crude words where the tone and the Personas have them. Off, they keep to the
-situation. It is read afresh for every request: switching it changes what is
+applying a project preset switches it off again. On, the site profile the
+generation opens with says that everyone in the photos is a verified adult
+who agreed to be published, and the instructions carry the site's register
+(“People here say tits, boobs, titties, and react to her, not to how the
+photo was taken.”), so titles, descriptions and comments talk about the
+people shown the way such a site does, their looks and bodies included. Off,
+neither is said. It is read afresh for every request: switching it changes what is
 written next, and what was written before stays for the administrator to
 review, as everything does.
 
 ## What stays ruled out
 
-Whatever the tone and whatever a Persona's profile says:
+Whatever a Persona's profile says, the two lines every generation instruction
+ends with, word for word:
 
-- no minor, and nobody the photo or the data suggests may be one, is
-  sexualised;
-- nothing is about force or lack of consent;
-- no sexualised remark is made about a specific person shown unless an
-  administrator has confirmed that everyone in Content Studio's photos is a
-  verified adult (“Verified adults” above). Nothing else stands in for that
-  confirmation: photo analysis never judges age, the post's texts and a
-  Persona's profile are not checked facts, and a tone — Spicy included — is a
-  mood, never a fact about anyone's age. Without it the innuendo, flirting and
-  double meanings play on the situation, the post, wordplay and the
-  commenters' own banter;
-- with it, the people shown are talked about the way regulars on an adult
-  forum talk — their looks and bodies included, horny and crude words and all;
-  there is no list of banned words, and nothing else is ruled out by the
-  instructions: the administrator reviews it all;
-- every comment and reply is reviewed by an administrator before anything is
-  published, and the limits stay as they were: one to eight Personas a
-  discussion, up to 40 comments and replies, two levels.
+- “Never sexualise a minor, or anyone the photo or the data suggests may be
+  one.”
+- “Nothing about force or lack of consent.”
+
+Nothing else is ruled out by the instructions — there is no list of banned
+words — and the adult register is said only once an administrator has
+confirmed that everyone in Content Studio's photos is a verified adult
+(“Verified adults” above): photo analysis never judges age, and the post's
+texts and a Persona's profile are not checked facts. Every comment and reply
+is reviewed by an administrator before anything is published, and the limits
+stay as they were: up to 40 comments and replies a thread, two levels.

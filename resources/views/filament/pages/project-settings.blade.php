@@ -23,6 +23,7 @@
         in_array(\Illuminate\Support\Str::after($key, 'data.'), array_keys(ProjectSettingsPage::TEXT_FIELDS['labels']), true) => 'labels',
         str_starts_with($key, 'data.feature_flags.') => 'features',
         $key === 'data.blocked_import_domains' => 'features',
+        $key === 'data.content_studio_profile' => 'features',
         str_starts_with($key, 'data.sign_in_providers.') => 'providers',
         str_starts_with($key, 'data.language_ranking.') => 'languages',
         str_starts_with($key, 'data.guest_votes.') => 'guest_votes',

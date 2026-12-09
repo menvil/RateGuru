@@ -14,13 +14,12 @@ use App\Enums\StudioActionType;
 use App\Enums\StudioDiscussionGenerationError;
 use App\Enums\StudioDiscussionGenerationMode;
 use App\Enums\StudioDiscussionGenerationStatus;
-use App\Enums\StudioPostTextTone;
+use App\Enums\StudioThreadMood;
 use App\Enums\VoteType;
 use App\Exceptions\Studio\CannotApplyStudioDiscussionGenerationException;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
 use App\Exceptions\Studio\CannotRequestStudioDiscussionGenerationException;
 use App\Filament\Resources\StudioPlans\StudioPlanFormat;
-use App\Models\PersonaProfile;
 use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanDiscussionGeneration;
@@ -29,8 +28,8 @@ use App\Models\User;
 use App\Queries\Personas\PersonasQuery;
 use App\Support\Studio\StudioDiscussionValidationRules;
 use App\Support\StudioAi\StudioDiscussionContext;
-use App\Support\StudioAi\StudioDiscussionGenerator;
 use App\Support\StudioAi\StudioPostTextContext;
+use App\Support\StudioAi\StudioThreadWriter;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Contracts\View\View;
@@ -47,10 +46,9 @@ use Livewire\Component;
 /**
  * The editor's Discussion step (docs/architecture/studio-plans.md, "The
  * editor"), working as the prototype's does: Discussion settings — how many
- * comments, how many of them on the post, the Personas, active ones,
- * picked at random when the tree is generated or checked one by one, and the
- * tone every generation is asked in — Generate tree under them, and the
- * discussion tree: each comment with
+ * comments, and the thread's mood, drawn at random unless one is pinned;
+ * which Persona writes which comment is the generation's to decide —
+ * Generate tree under them, and the discussion tree: each comment with
  * Reply, Edit, Regenerate and Delete. The votes on the comments are
  * StudioPlanDiscussionVotesEditor's: this editor keeps the places it draws
  * in — its cards beside the settings, a comment's breakdown beside the tree,
@@ -121,17 +119,15 @@ final class StudioPlanDiscussionEditor extends Component
     public const UNITS = ['min' => 60, 'h' => 3600, 'd' => 86400];
 
     /**
-     * Where the Discussion settings as last set here — the counts, and the
-     * Personas random or checked — are kept in the session, by plan: they
+     * Where the Discussion settings as last set here — the count and the
+     * mood — are kept in the session, by plan: they
      * outlive the page, opened again or by a save of a new publication, whose
      * editor opens anew and generates there when Generate tree asked for the
      * save.
      */
     public const SETTINGS_SESSION = 'rg-admin-studio-discussion-settings';
 
-    /** The most Personas listed to check, and offered in a comment's dialog. */
-    private const PERSONA_LIST = 50;
-
+    /** The most Personas offered in a comment's dialog. */
     private const DIALOG_PERSONAS = 12;
 
     #[Locked]
@@ -158,30 +154,10 @@ final class StudioPlanDiscussionEditor extends Component
     public bool $closed = false;
 
     /** How many comments and replies a whole tree is to have; none is no discussion. */
-    public int $totalCount = 14;
+    public int $totalCount = 15;
 
-    /** How many of them are comments on the post; the rest are replies. */
-    public int $rootCount = 5;
-
-    /** random: as many Personas as asked for, picked when the tree is generated; manual: the ones checked. */
-    public string $participantMode = 'random';
-
-    /** How many Personas a random team has. */
-    public int $randomCount = 6;
-
-    /** The tone the next generation is asked in: a whole tree, or a part written again. */
-    public string $tone = StudioPostTextTone::DEFAULT->value;
-
-    /**
-     * The Personas checked to take part.
-     *
-     * @var list<int>
-     */
-    #[Locked]
-    public array $manual = [];
-
-    /** The search over the Personas listed to check. */
-    public string $participantSearch = '';
+    /** The mood a whole tree is pinned to (StudioThreadMood); none draws one at random for each tree. */
+    public string $mood = '';
 
     /** The discussion tree's tab on screen: its comments, their voters, or their timing. */
     public string $tab = 'tree';
@@ -264,6 +240,8 @@ final class StudioPlanDiscussionEditor extends Component
 
         $this->load();
 
+        $this->totalCount = self::defaultComments();
+
         // The settings the last whole tree was asked with.
         $last = StudioPlanDiscussionGeneration::query()
             ->where('studio_plan_id', $planId)
@@ -272,17 +250,14 @@ final class StudioPlanDiscussionEditor extends Component
             ->first();
 
         if ($last !== null) {
-            $roots = (int) ($last->parameters['root_count'] ?? 0);
-            $this->rootCount = max(1, $roots);
-            $this->totalCount = max(1, $roots + (int) ($last->parameters['reply_count'] ?? 0));
-            $this->randomCount = max(1, count($last->persona_user_ids));
-            $this->tone = (StudioPostTextTone::tryFrom((string) ($last->parameters['tone'] ?? '')) ?? StudioPostTextTone::DEFAULT)->value;
+            $asked = $last->parameters['comments_asked'] ?? null;
+            $this->totalCount = is_int($asked) && $asked > 0 ? $asked : $this->totalCount;
+            $this->mood = StudioThreadMood::tryFrom((string) ($last->parameters['mood_asked'] ?? ''))->value ?? '';
         }
 
         // Unless they were set here since, as the session keeps them.
         $this->restoreSettings();
         $this->boundCounts();
-        $this->boundRandomCount();
 
         // A generation on its way, or one finished while nobody was here to take it in.
         $this->resume();
@@ -298,99 +273,15 @@ final class StudioPlanDiscussionEditor extends Component
         $this->rememberSettings();
     }
 
-    public function updatedRootCount(): void
+    public function updatedMood(): void
     {
-        $this->boundCounts();
-        $this->rememberSettings();
-    }
-
-    public function updatedRandomCount(): void
-    {
-        $this->boundRandomCount();
-        $this->rememberSettings();
-    }
-
-    public function updatedParticipantMode(): void
-    {
-        $this->participantMode = $this->participantMode === 'manual' ? 'manual' : 'random';
-        $this->resetErrorBag('participants');
-        $this->rememberSettings();
-    }
-
-    public function updatedTone(): void
-    {
-        $this->tone = $this->chosenTone()->value;
+        $this->mood = $this->chosenMood()->value ?? '';
         $this->rememberSettings();
     }
 
     public function updatedTab(): void
     {
         $this->tab = in_array($this->tab, ['voters', 'timing'], true) ? $this->tab : 'tree';
-    }
-
-    /** Checks an active Persona to take part, or unchecks one, whatever its status now. */
-    public function toggleParticipant(mixed $id): void
-    {
-        if (! is_numeric($id)) {
-            return;
-        }
-
-        $id = (int) $id;
-        $this->resetErrorBag('participants');
-
-        if (in_array($id, $this->manual, true)) {
-            $this->manual = array_values(array_diff($this->manual, [$id]));
-            $this->rememberSettings();
-
-            return;
-        }
-
-        if (count($this->activeManual()) >= $this->mostPersonas()) {
-            $this->addError('participants', "Up to {$this->mostPersonas()} personas take part in one discussion.");
-
-            return;
-        }
-
-        if (app(PersonasQuery::class)->active($id) !== null) {
-            $this->manual[] = $id;
-            $this->rememberSettings();
-        }
-    }
-
-    /** Checks every active Persona the search shows, up to as many as take part — the button says how many. */
-    public function selectShown(): void
-    {
-        $this->resetErrorBag('participants');
-        $taking = count($this->activeManual());
-        $added = 0;
-
-        foreach ($this->personaList() as $persona) {
-            if (in_array((int) $persona->id, $this->manual, true)) {
-                continue;
-            }
-
-            if ($taking >= $this->mostPersonas()) {
-                // The button said how many; only a click that checks nobody is told why.
-                if ($added === 0) {
-                    $this->addError('participants', "Up to {$this->mostPersonas()} personas take part in one discussion.");
-                }
-
-                break;
-            }
-
-            $this->manual[] = (int) $persona->id;
-            $taking++;
-            $added++;
-        }
-
-        $this->rememberSettings();
-    }
-
-    public function clearParticipants(): void
-    {
-        $this->manual = [];
-        $this->resetErrorBag('participants');
-        $this->rememberSettings();
     }
 
     // ------------------------------------------------------------------
@@ -407,7 +298,7 @@ final class StudioPlanDiscussionEditor extends Component
     {
         $this->boundCounts();
 
-        if (! $this->readyToGenerate($postChanges) || ($this->totalCount > 0 && $this->team(pick: false) === null)) {
+        if (! $this->readyToGenerate($postChanges)) {
             return;
         }
 
@@ -467,7 +358,6 @@ final class StudioPlanDiscussionEditor extends Component
             mode: $node->parentId === null ? StudioDiscussionGenerationMode::RegenerateComment : StudioDiscussionGenerationMode::RegenerateReply,
             expectedLockVersion: $this->lockVersion,
             targetNodeId: (int) $node->id,
-            tone: $this->chosenTone(),
         );
         $generation = $this->request($asked);
 
@@ -887,15 +777,11 @@ final class StudioPlanDiscussionEditor extends Component
         $picked = $plan !== null ? $this->pickedForTree($plan) : [];
         $personaIds = array_values(array_unique(array_filter([
             ...array_column($rows, 'personaUserId'),
-            ...$this->manual,
             ...$picked,
             $this->dialogPersona,
         ])));
         $people = User::query()->whereKey($personaIds)->with('avatarAsset.variants')->get()->keyBy('id');
         $context = $plan !== null ? StudioPostTextContext::of($plan->image_asset_id, $plan->imageAnalysis) : null;
-        $listed = $this->participantMode === 'manual' ? $this->personaList() : new EloquentCollection;
-        $checked = $this->activeManual();
-        $most = $this->mostPersonas();
         $this->waitsForAnalysis = $plan !== null && ($context === null || ! $context->complete);
 
         return view('livewire.admin.studio-plan-discussion-editor', [
@@ -903,7 +789,7 @@ final class StudioPlanDiscussionEditor extends Component
             'busy' => $this->awaiting !== null && $this->rewriting === null,
             'underway' => $this->awaiting !== null,
             'pollSeconds' => self::POLL_SECONDS,
-            'configured' => app(StudioDiscussionGenerator::class)->isConfigured(),
+            'configured' => app(StudioThreadWriter::class)->isConfigured(),
             'hasTitle' => $plan !== null && trim((string) $plan->title) !== '',
             'analysed' => $context !== null && $context->complete,
             // The photo's analysis on its way: read again until it is there.
@@ -912,27 +798,15 @@ final class StudioPlanDiscussionEditor extends Component
             'analysing' => $plan?->imageAnalysis !== null && $plan->imageAnalysis->isFor($plan->image_asset_id) && $plan->imageAnalysis->isUnderway(CarbonImmutable::now()),
             'analysisStalled' => $plan?->imageAnalysis !== null && $plan->imageAnalysis->isFor($plan->image_asset_id) && $plan->imageAnalysis->status->isInProgress() && $plan->imageAnalysis->isStale(CarbonImmutable::now()),
             'mostNodes' => $this->mostNodes(),
-            'mostRandom' => $this->mostRandom(),
-            'tones' => array_map(fn (StudioPostTextTone $tone): array => ['value' => $tone->value, 'label' => $tone->label(), 'hint' => $tone->hint()], StudioPostTextTone::cases()),
-            'chosenTone' => $this->chosenTone(),
-            'mostPersonas' => $most,
+            'moods' => ['' => 'Random', ...array_combine(
+                array_map(fn (StudioThreadMood $mood): string => $mood->value, StudioThreadMood::cases()),
+                array_map(fn (StudioThreadMood $mood): string => $mood->label(), StudioThreadMood::cases()),
+            )],
+            'chosenMood' => $this->chosenMood(),
             'available' => app(PersonasQuery::class)->activeCount(),
-            'personaCount' => $this->participantMode === 'random' ? $this->randomCount : count($checked),
             'pickedNames' => array_values(array_filter(array_map(fn (int $id): ?string => StudioPlanFormat::author($people->get($id))['name'] ?? null, $picked))),
-            'chosen' => array_values(array_filter(array_map(fn (int $id): ?array => StudioPlanFormat::author($people->get($id)), $checked))),
-            'selectLabel' => match (true) {
-                $listed->count() > $most => 'Select first '.$most.(trim($this->participantSearch) !== '' ? ' shown' : ''),
-                trim($this->participantSearch) !== '' => 'Select '.$listed->count().' shown',
-                default => 'Select all',
-            },
             'staleTexts' => $plan !== null && $rows !== [] && (StudioPlanDiscussionGeneration::lastTreeTakenIn($plan->id)
                 ?->writtenForOtherTexts(StudioDiscussionContext::textFingerprint($plan->title, $plan->description)) ?? false),
-            'listed' => $listed->map(fn (User $persona): array => [
-                ...(StudioPlanFormat::author($persona) ?? []),
-                'short' => PersonaProfile::summaryOf($persona->personaProfile),
-                'on' => in_array((int) $persona->id, $this->manual, true),
-            ])->values()->all(),
-            'searching' => trim($this->participantSearch) !== '',
             'rows' => array_map(fn (array $entry): array => $this->displayRow($entry, $labels, $rows, $people, $votes), $ordered),
             'rootTotal' => count(array_filter($rows, fn (array $row): bool => $row['parentId'] === null)),
             'dialogData' => $this->dialog !== null ? $this->dialogData($rows, $labels, $people) : null,
@@ -1083,7 +957,7 @@ final class StudioPlanDiscussionEditor extends Component
         return $generation;
     }
 
-    /** A whole tree by the team the settings make: none planned empties the discussion, with no request at all. */
+    /** A whole tree as the settings ask: none planned empties the discussion, with no request at all. */
     private function startGeneration(): void
     {
         if ($this->totalCount === 0) {
@@ -1092,19 +966,11 @@ final class StudioPlanDiscussionEditor extends Component
             return;
         }
 
-        $team = $this->team(pick: true);
-
-        if ($team === null) {
-            return;
-        }
-
         $asked = new StudioDiscussionGenerationData(
             mode: StudioDiscussionGenerationMode::FullDiscussion,
             expectedLockVersion: $this->lockVersion,
-            personaUserIds: $team,
-            rootCount: $this->rootCount,
-            replyCount: $this->totalCount - $this->rootCount,
-            tone: $this->chosenTone(),
+            commentCount: $this->totalCount,
+            mood: $this->chosenMood(),
         );
         $generation = $this->request($asked);
 
@@ -1164,7 +1030,7 @@ final class StudioPlanDiscussionEditor extends Component
         }
     }
 
-    /** Whether a generation is the operation asked for: the same mode and comment, or a whole tree by the same team and counts. */
+    /** Whether a generation is the operation asked for: the same mode and comment, or a whole tree of as many comments in the same mood. */
     private static function isAsked(StudioPlanDiscussionGeneration $generation, StudioDiscussionGenerationData $asked): bool
     {
         if ($generation->mode !== $asked->mode) {
@@ -1175,53 +1041,8 @@ final class StudioPlanDiscussionEditor extends Component
             return $generation->targetNodeId() === $asked->targetNodeId;
         }
 
-        $team = array_values(array_unique(array_map(intval(...), $asked->personaUserIds)));
-        $theirs = array_map(intval(...), $generation->persona_user_ids);
-        sort($team);
-        sort($theirs);
-
-        return $theirs === $team
-            && (int) ($generation->parameters['root_count'] ?? -1) === $asked->rootCount
-            && (int) ($generation->parameters['reply_count'] ?? -1) === $asked->replyCount;
-    }
-
-    /**
-     * Who writes a whole tree: the active Personas checked, or as many active
-     * ones picked at random as asked for — picked only when the tree is
-     * generated (`pick`), never when it is only checked whether it can be.
-     *
-     * @return list<int>|null
-     */
-    private function team(bool $pick): ?array
-    {
-        $this->resetErrorBag('participants');
-
-        if ($this->participantMode === 'manual') {
-            $team = $this->activeManual();
-
-            if ($team === []) {
-                $this->addError('participants', 'Select at least one persona.');
-
-                return null;
-            }
-
-            return $team;
-        }
-
-        $this->boundRandomCount();
-        $available = app(PersonasQuery::class)->activeCount();
-
-        if ($available < $this->randomCount) {
-            $this->addError('participants', $available === 0
-                ? 'There are no active personas to pick from.'
-                : "Only {$available} ".($available === 1 ? 'persona is' : 'personas are').' active. Pick fewer.');
-
-            return null;
-        }
-
-        return $pick
-            ? app(PersonasQuery::class)->randomActive($this->randomCount)->map(fn (User $persona): int => (int) $persona->id)->values()->all()
-            : [];
+        return (int) ($generation->parameters['comments_asked'] ?? -1) === $asked->commentCount
+            && ($generation->parameters['mood_asked'] ?? null) === $asked->mood?->value;
     }
 
     /** Whether a generation may be asked for now: a draft this page may write, the post saved, and none on its way. */
@@ -1297,7 +1118,7 @@ final class StudioPlanDiscussionEditor extends Component
 
     /**
      * The Personas a new comment is offered to first: the active ones of the
-     * current tree's team, the ones checked, or any active one.
+     * current tree, or any active one.
      *
      * @return list<int>
      */
@@ -1307,22 +1128,7 @@ final class StudioPlanDiscussionEditor extends Component
         $team = $plan !== null ? $this->pickedForTree($plan) : [];
         $team = array_values(array_filter($team, fn (int $id): bool => app(PersonasQuery::class)->active($id) !== null));
 
-        if ($team === [] && $this->participantMode === 'manual') {
-            $team = $this->activeManual();
-        }
-
         return $team !== [] ? $team : app(PersonasQuery::class)->activeChoices('', 2)->map(fn (User $persona): int => (int) $persona->id)->values()->all();
-    }
-
-    /**
-     * The Personas checked that are active now: who takes part. One checked
-     * before a sanction stays checked, and takes part again once lifted.
-     *
-     * @return list<int>
-     */
-    private function activeManual(): array
-    {
-        return array_values(array_filter($this->manual, fn (int $id): bool => app(PersonasQuery::class)->active($id) !== null));
     }
 
     /**
@@ -1345,12 +1151,6 @@ final class StudioPlanDiscussionEditor extends Component
         }
 
         return array_map('intval', $generation->persona_user_ids);
-    }
-
-    /** @return EloquentCollection<int, User> the active Personas listed to check, matching the search */
-    private function personaList(): EloquentCollection
-    {
-        return app(PersonasQuery::class)->activeChoices(mb_substr(trim($this->participantSearch), 0, 100), self::PERSONA_LIST)->load('personaProfile');
     }
 
     /**
@@ -1559,30 +1359,21 @@ final class StudioPlanDiscussionEditor extends Component
 
     private function mostNodes(): int
     {
-        return max(1, min(app(StudioDiscussionGenerator::class)->maxNodes(), StudioDiscussionValidationRules::MOST_NODES));
+        return max(1, min(app(StudioThreadWriter::class)->maxNodes(), StudioDiscussionValidationRules::MOST_NODES));
     }
 
-    private function mostPersonas(): int
+    /** How many comments a tree has until an administrator sets another number. */
+    private static function defaultComments(): int
     {
-        return max(1, app(StudioDiscussionGenerator::class)->maxPersonas());
+        $count = config('content_studio.discussion_generation.default_comments');
+
+        return is_int($count) && $count > 0 ? $count : 15;
     }
 
-    /** The most Personas a random team can have: as many as are active, up to the most that take part. */
-    private function mostRandom(): int
-    {
-        return max(1, min($this->mostPersonas(), app(PersonasQuery::class)->activeCount()));
-    }
-
-    /** Total comments within bounds, and as many of them on the post as there are, at least one. */
+    /** Total comments within bounds. */
     private function boundCounts(): void
     {
         $this->totalCount = max(0, min($this->mostNodes(), $this->totalCount));
-        $this->rootCount = $this->totalCount === 0 ? 0 : max(1, min($this->totalCount, $this->rootCount));
-    }
-
-    private function boundRandomCount(): void
-    {
-        $this->randomCount = max(1, min($this->mostRandom(), $this->randomCount));
     }
 
     /** The Discussion settings as the session keeps them for this plan (SETTINGS_SESSION), when it does. */
@@ -1594,22 +1385,13 @@ final class StudioPlanDiscussionEditor extends Component
             return;
         }
 
-        foreach (['total' => 'totalCount', 'root' => 'rootCount', 'random' => 'randomCount'] as $key => $property) {
-            if (is_int($kept[$key] ?? null)) {
-                $this->{$property} = $kept[$key];
-            }
+        if (is_int($kept['total'] ?? null)) {
+            $this->totalCount = $kept['total'];
         }
 
-        if (in_array($kept['mode'] ?? null, ['random', 'manual'], true)) {
-            $this->participantMode = $kept['mode'];
+        if (is_string($kept['mood'] ?? null) && ($kept['mood'] === '' || StudioThreadMood::tryFrom($kept['mood']) !== null)) {
+            $this->mood = $kept['mood'];
         }
-
-        if (is_string($kept['tone'] ?? null) && StudioPostTextTone::tryFrom($kept['tone']) !== null) {
-            $this->tone = $kept['tone'];
-        }
-
-        // Checked once; whether each still takes part is asked as the tree is generated (activeManual()).
-        $this->manual = array_values(array_unique(array_filter(array_map(intval(...), (array) ($kept['manual'] ?? [])), fn (int $id): bool => $id > 0)));
     }
 
     /** The Discussion settings as set now, kept in the session for this plan. */
@@ -1621,18 +1403,14 @@ final class StudioPlanDiscussionEditor extends Component
 
         session()->put(self::SETTINGS_SESSION.'.'.$this->planId, [
             'total' => $this->totalCount,
-            'root' => $this->rootCount,
-            'mode' => $this->participantMode,
-            'random' => $this->randomCount,
-            'manual' => $this->manual,
-            'tone' => $this->tone,
+            'mood' => $this->mood,
         ]);
     }
 
-    /** The tone chosen, or the default for anything that is no tone. */
-    private function chosenTone(): StudioPostTextTone
+    /** The mood pinned, or none — drawn at random for each tree — for anything that is no mood. */
+    private function chosenMood(): ?StudioThreadMood
     {
-        return StudioPostTextTone::tryFrom($this->tone) ?? StudioPostTextTone::DEFAULT;
+        return StudioThreadMood::tryFrom($this->mood);
     }
 
     /** @param Collection<int, User> $people */

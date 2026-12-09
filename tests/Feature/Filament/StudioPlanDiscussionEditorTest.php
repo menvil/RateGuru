@@ -69,7 +69,6 @@ it('keeps the plan, its version and what it acts on where the browser cannot mov
     'the version' => ['lockVersion', 9],
     'the dialog' => ['dialog', ['mode' => 'edit', 'id' => 1, 'parentId' => null]],
     'who writes in it' => ['dialogPersona', 1],
-    'the personas checked' => ['manual', [1]],
     'the generation awaited' => ['awaiting', 1],
     'what Undo puts back' => ['undo', ['token' => 'x', 'rows' => []]],
     'the discussion it holds' => ['treeFingerprint', 'x'],

@@ -25,6 +25,12 @@ function personaLanguagesMigration(): object
     return require database_path('migrations/2026_12_08_100000_add_languages_and_habits_to_persona_profiles_table.php');
 }
 
+/** The written character this migration found still there, dropped since by the migration that drops it: put back first. */
+function personaCharacterBeforeLanguages(): void
+{
+    (require database_path('migrations/2026_12_09_100300_drop_character_columns_from_persona_profiles_table.php'))->down();
+}
+
 /**
  * A Persona as the table held it before: its account and a profile with a
  * character and reply settings, written straight into the old columns.
@@ -52,6 +58,7 @@ function personaBeforeLanguages(array $account, string $character): User
 it('keeps every persona as it was, writing in English, with the English set’s habits for the ones it describes', function () {
     $set = collect(json_decode((string) file_get_contents(resource_path('studio/personas/tits-guru/en.json')), true))->keyBy('username');
     $gary = $set['pickuplinegary'];
+    personaCharacterBeforeLanguages();
     personaLanguagesMigration()->down();
 
     $inSet = personaBeforeLanguages(['username' => $gary['username'], 'name' => $gary['displayName'], 'display_name' => $gary['displayName'], 'bio' => $gary['bio']], 'Corny.');

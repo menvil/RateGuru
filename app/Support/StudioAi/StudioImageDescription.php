@@ -3,8 +3,8 @@
 namespace App\Support\StudioAi;
 
 /**
- * What a photo shows, as the text generators are to read it: technical
- * context, never shown to visitors.
+ * What a photo shows, as the generation is to read it: technical context,
+ * never shown to visitors.
  *
  *  - summary — one or two sentences on what is in the photo;
  *  - subjects — the main people, animals and objects that are visible;
@@ -13,7 +13,13 @@ namespace App\Support\StudioAi;
  *  - composition — framing, viewpoint, light and focus;
  *  - notable_details — small visible details worth knowing;
  *  - visible_text — text readable in the photo, as written;
- *  - uncertainties — what the photo leaves unclear.
+ *  - uncertainties — what the photo leaves unclear;
+ *  - viewer_notes — what a visitor of the site notices: how the person
+ *    presents, body and figure, face, hair and style, pose and mood, the
+ *    things about her a visitor notices first (about_her) and the things
+ *    around her that stand out (in_scene). The thread's slots are built on
+ *    those details. An analysis written before the post and its photo were
+ *    one request has none, and is still a description.
  *
  * Every field is always there: an empty string or list says nothing of the
  * kind is visible. A description is made only from an answer that passes
@@ -38,12 +44,18 @@ final readonly class StudioImageDescription
 
     private const LIST_FIELDS = ['subjects', 'actions', 'notable_details', 'visible_text', 'uncertainties'];
 
+    /** What a visitor notices, its texts and then its lists, in the order the schema lists them. */
+    public const VIEWER_NOTE_TEXTS = ['presentation', 'body', 'face', 'hair_and_style', 'pose_and_mood'];
+
+    public const VIEWER_NOTE_LISTS = ['about_her', 'in_scene'];
+
     /**
      * @param  list<string>  $subjects
      * @param  list<string>  $actions
      * @param  list<string>  $notableDetails
      * @param  list<string>  $visibleText
      * @param  list<string>  $uncertainties
+     * @param  array{presentation: string, body: string, face: string, hair_and_style: string, pose_and_mood: string, about_her: list<string>, in_scene: list<string>}|null  $viewerNotes
      */
     private function __construct(
         public string $summary,
@@ -54,6 +66,7 @@ final readonly class StudioImageDescription
         public array $notableDetails,
         public array $visibleText,
         public array $uncertainties,
+        public ?array $viewerNotes = null,
     ) {}
 
     /**
@@ -64,11 +77,17 @@ final readonly class StudioImageDescription
     public static function from(array $values): ?self
     {
         $keys = array_keys($values);
-        $expected = self::FIELDS;
+        $expected = array_key_exists('viewer_notes', $values) ? [...self::FIELDS, 'viewer_notes'] : self::FIELDS;
         sort($keys);
         sort($expected);
 
         if ($keys !== $expected) {
+            return null;
+        }
+
+        $viewerNotes = array_key_exists('viewer_notes', $values) ? self::viewerNotes($values['viewer_notes']) : null;
+
+        if (array_key_exists('viewer_notes', $values) && $viewerNotes === null) {
             return null;
         }
 
@@ -107,19 +126,29 @@ final readonly class StudioImageDescription
             $lists['notable_details'],
             $lists['visible_text'],
             $lists['uncertainties'],
+            $viewerNotes,
         );
     }
 
     /**
      * The JSON schema the provider's answer must follow, in strict mode:
-     * exactly these fields, every one required, nothing more. The lengths
-     * are asked for in the instructions and checked by from().
+     * exactly these fields, viewer_notes among them, every one required,
+     * nothing more. The lengths are checked by from().
      *
      * @return array<string, mixed>
      */
     public static function schema(): array
     {
         $list = ['type' => 'array', 'items' => ['type' => 'string']];
+        $notes = [];
+
+        foreach (self::VIEWER_NOTE_TEXTS as $field) {
+            $notes[$field] = ['type' => 'string'];
+        }
+
+        foreach (self::VIEWER_NOTE_LISTS as $field) {
+            $notes[$field] = $list;
+        }
 
         return [
             'type' => 'object',
@@ -132,13 +161,19 @@ final readonly class StudioImageDescription
                 'notable_details' => $list,
                 'visible_text' => $list,
                 'uncertainties' => $list,
+                'viewer_notes' => [
+                    'type' => 'object',
+                    'properties' => $notes,
+                    'required' => array_keys($notes),
+                    'additionalProperties' => false,
+                ],
             ],
-            'required' => self::FIELDS,
+            'required' => [...self::FIELDS, 'viewer_notes'],
             'additionalProperties' => false,
         ];
     }
 
-    /** @return array{summary: string, subjects: list<string>, actions: list<string>, setting: string, composition: string, notable_details: list<string>, visible_text: list<string>, uncertainties: list<string>} */
+    /** @return array<string, mixed> every field, viewer_notes only when it has them */
     public function toArray(): array
     {
         return [
@@ -150,16 +185,80 @@ final readonly class StudioImageDescription
             'notable_details' => $this->notableDetails,
             'visible_text' => $this->visibleText,
             'uncertainties' => $this->uncertainties,
+            ...($this->viewerNotes !== null ? ['viewer_notes' => $this->viewerNotes] : []),
         ];
     }
 
     /**
+     * The things about her a visitor notices first, as the analysis lists
+     * them; none for an analysis without viewer notes.
+     *
+     * @return list<string>
+     */
+    public function aboutHer(): array
+    {
+        return $this->viewerNotes['about_her'] ?? [];
+    }
+
+    /**
+     * The things around her that stand out; none for an analysis without
+     * viewer notes.
+     *
+     * @return list<string>
+     */
+    public function inScene(): array
+    {
+        return $this->viewerNotes['in_scene'] ?? [];
+    }
+
+    /**
      * The description in one value, to tell whether two are the same: a hash
-     * of every field, in the fixed order of toArray().
+     * of every field, in the fixed order of toArray() — an analysis without
+     * viewer notes keeps the hash it always had.
      */
     public function hash(): string
     {
         return hash('sha256', json_encode($this->toArray(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    }
+
+    /**
+     * @return array{presentation: string, body: string, face: string, hair_and_style: string, pose_and_mood: string, about_her: list<string>, in_scene: list<string>}|null
+     */
+    private static function viewerNotes(mixed $value): ?array
+    {
+        if (! is_array($value)) {
+            return null;
+        }
+
+        $keys = array_keys($value);
+        $expected = [...self::VIEWER_NOTE_TEXTS, ...self::VIEWER_NOTE_LISTS];
+        sort($keys);
+        sort($expected);
+
+        if ($keys !== $expected) {
+            return null;
+        }
+
+        $notes = [];
+
+        foreach (self::VIEWER_NOTE_TEXTS as $field) {
+            $notes[$field] = self::text($value[$field], self::TEXT_MAX_CHARS);
+
+            if ($notes[$field] === null) {
+                return null;
+            }
+        }
+
+        foreach (self::VIEWER_NOTE_LISTS as $field) {
+            $notes[$field] = self::items($value[$field]);
+
+            if ($notes[$field] === null) {
+                return null;
+            }
+        }
+
+        /** @var array{presentation: string, body: string, face: string, hair_and_style: string, pose_and_mood: string, about_her: list<string>, in_scene: list<string>} $notes */
+        return $notes;
     }
 
     /** A trimmed string within the limit, with no control characters; null when it is not one. */

@@ -15,6 +15,7 @@ use App\Support\Auth\SocialProviderAvailability;
 use App\Support\Import\BlockedImportDomains;
 use App\Support\Languages\LanguageRankingSettings;
 use App\Support\Settings\ProjectSettingsManager;
+use App\Support\StudioAi\StudioProjectProfile;
 use App\Support\Translations\ProjectContentSection;
 use App\Support\Translations\ProjectTranslationCatalog;
 use App\Support\Translations\ProjectTranslationUnit;
@@ -216,6 +217,9 @@ final class ProjectSettingsPage extends Page
             $data['sign_in_providers'][$provider] = (bool) ($stored['sign_in_providers'][$provider] ?? true);
         }
 
+        // What the site is, as Content Studio's generation is told it (StudioProjectProfile); empty until written.
+        $data['content_studio_profile'] = is_string($stored['content_studio_profile'] ?? null) ? $stored['content_studio_profile'] : '';
+
         // One domain a line, as the field shows them; saved as the list BlockedImportDomains reads.
         $data['blocked_import_domains'] = implode("\n", array_filter(is_array($stored['blocked_import_domains'] ?? null) ? $stored['blocked_import_domains'] : [], is_string(...)));
 
@@ -366,6 +370,9 @@ final class ProjectSettingsPage extends Page
             }
         }];
 
+        $rules['data.content_studio_profile'] = ['nullable', 'string', 'max:'.StudioProjectProfile::MAX_CHARS];
+        $messages['data.content_studio_profile.max'] = 'Keep it to '.number_format(StudioProjectProfile::MAX_CHARS).' characters or fewer.';
+
         // A page's title is application text (ui.page_titles): the page gives its content alone.
         [$limit] = $fields['static_pages']['content'];
 
@@ -401,6 +408,8 @@ final class ProjectSettingsPage extends Page
             $validated[$field] = is_string($validated[$field] ?? null) ? trim($validated[$field]) : null;
         }
 
+        $validated['content_studio_profile'] = trim((string) ($validated['content_studio_profile'] ?? ''));
+
         // Kept as typed until it is compared with what was read, so a list
         // that was not touched is not written back.
         $validated['blocked_import_domains'] = implode("\n", BlockedImportDomains::parse((string) ($validated['blocked_import_domains'] ?? ''))['domains']);
@@ -412,6 +421,11 @@ final class ProjectSettingsPage extends Page
 
         if (array_key_exists('blocked_import_domains', $changed)) {
             $changed['blocked_import_domains'] = BlockedImportDomains::parse($changed['blocked_import_domains'])['domains'];
+        }
+
+        if (array_key_exists('content_studio_profile', $changed)) {
+            // Saved as none when left empty: the neutral line stands in for it.
+            $changed['content_studio_profile'] = $changed['content_studio_profile'] !== '' ? $changed['content_studio_profile'] : null;
         }
 
         if (array_key_exists('open_after', $changed['guest_votes'] ?? [])) {

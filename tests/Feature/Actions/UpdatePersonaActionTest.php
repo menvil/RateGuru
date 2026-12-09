@@ -85,18 +85,13 @@ it('saves the public profile and the Content Studio profile together', function 
         ->activity->toBe(PersonaActivity::Regular);
 });
 
-it('leaves the texts generation still reads as they were: an edit no longer writes them', function () {
-    $persona = personaWithProfile([], ['short_description' => 'Old one-liner', 'character' => 'Old character', 'speech_style' => 'Old style', 'topics' => 'Old topics', 'never_writes_about' => 'Old limits']);
+it('keeps no written character: a Persona is its account, its languages and its habits', function () {
+    $persona = personaWithProfile();
 
     updatePersona(User::factory()->admin()->create(), $persona, ['displayName' => 'Renamed', 'temperament' => PersonaTemperament::Horny]);
 
-    expect($persona->fresh()->personaProfile)
-        ->temperament->toBe(PersonaTemperament::Horny)
-        ->short_description->toBe('Old one-liner')
-        ->character->toBe('Old character')
-        ->speech_style->toBe('Old style')
-        ->topics->toBe('Old topics')
-        ->never_writes_about->toBe('Old limits');
+    expect($persona->fresh()->personaProfile->temperament)->toBe(PersonaTemperament::Horny)
+        ->and(array_keys($persona->fresh()->personaProfile->getAttributes()))->not->toContain('character')->not->toContain('short_description');
 });
 
 it('changes nothing the editor has no room for: role, status, trust, address, password, tokens, identities', function () {

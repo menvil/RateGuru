@@ -32,7 +32,7 @@ function describedPersona(): User
 {
     return PersonaProfile::factory()
         ->for(User::factory()->persona()->state(['display_name' => 'Max', 'bio' => 'Dogs, mostly.']), 'user')
-        ->create(['languages' => array_slice(supportedLocales(), 0, 2), 'temperament' => PersonaTemperament::Horny, 'character' => 'Grumpy but kind.'])
+        ->create(['languages' => array_slice(supportedLocales(), 0, 2), 'temperament' => PersonaTemperament::Horny, 'favourite_emoji' => ['🐶']])
         ->user;
 }
 

@@ -112,7 +112,7 @@ final class EditStudioPlan extends Page
             }
 
             if (($resume['suggest'] ?? false) === true) {
-                $this->dispatch(StudioPlanTextSuggestionsCard::GENERATE_EVENT, planId: $plan->id, authorUserId: $plan->author_user_id);
+                $this->dispatch(StudioPlanTextSuggestionsCard::GENERATE_EVENT, planId: $plan->id);
             }
         }
     }
@@ -170,10 +170,10 @@ final class EditStudioPlan extends Page
 
     /**
      * Save draft — or Generate tree, clicked with the post changed (`then`
-     * `generate`), or Generate suggestions, clicked with another author
-     * chosen (`then` `suggest`): the discussion's editor, or the suggestions'
-     * card, is told to generate once the post is saved, or found saved
-     * already.
+     * `generate`), or a Generate of the suggestions' card that asked for the
+     * draft saved first (`then` `suggest`): the discussion's editor, or the
+     * suggestions' card, is told to generate once the post is saved, or
+     * found saved already.
      */
     #[On('save-studio-plan')]
     public function save(mixed $then = null): void
@@ -239,7 +239,7 @@ final class EditStudioPlan extends Page
         }
 
         if ($then === 'suggest') {
-            $this->dispatch(StudioPlanTextSuggestionsCard::GENERATE_EVENT, planId: $this->planId, authorUserId: $this->authorUserId !== '' ? (int) $this->authorUserId : null);
+            $this->dispatch(StudioPlanTextSuggestionsCard::GENERATE_EVENT, planId: $this->planId);
         }
     }
 

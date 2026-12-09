@@ -101,6 +101,30 @@ final class PersonasQuery implements RawSqlPersistenceBoundary, StablePagination
     }
 
     /**
+     * The active Personas that write a language — their own or another — with
+     * their profiles: who a thread's comment in that language may be given to.
+     * Of any language when none is given, at most `$limit` drawn at random —
+     * what a comment falls back on when nobody writes its language.
+     *
+     * @return Collection<int, User>
+     */
+    public function activeWriting(?string $language, int $limit = 200): Collection
+    {
+        $query = $this->personas()
+            ->where('users.status', UserStatus::Active)
+            ->with('personaProfile');
+
+        if ($language === null) {
+            return $query->inRandomOrder()->limit(max(1, $limit))->get(['users.*']);
+        }
+
+        return $query
+            ->whereHas('personaProfile', fn (Builder $profile) => $profile->whereJsonContains('persona_profiles.languages', $language))
+            ->orderBy('users.id')
+            ->get(['users.*']);
+    }
+
+    /**
      * The ids of every active Persona, ascending: what a plan's random post
      * voters are drawn from, on the server. Never sent to a browser.
      *

@@ -2,108 +2,79 @@
 
 namespace App\Support\StudioAi;
 
+use App\Enums\PersonaActivity;
+use App\Enums\PersonaCasing;
 use App\Enums\PersonaEmojiFrequency;
+use App\Enums\PersonaTypos;
 use App\Models\User;
 
 /**
- * One Persona taking part in a discussion generation, as the model is told
- * about it: an alias of the request's own (`persona_1`), its display name,
- * and the parts of its PersonaProfile that say how it writes — its short
- * description, character, speech style, topics, what it never writes about
- * and how often it uses emoji. Nothing else of the account: no email,
- * username, id, password, sign-in or security setting, and not its
- * engagement or daily reply limit, which govern replies it would write on
- * its own and play no part in a discussion an administrator prepares.
+ * One Persona as the thread's code uses it: the languages it writes — its
+ * own first — how often it turns up, and its typing habits — how often it
+ * puts emoji and which it favours, how it capitalises, how many typos it
+ * leaves (StudioTypingHabits). The model is told nothing of any Persona: it
+ * writes the words of a slot, and the code gives the slot a Persona that
+ * writes its language and types the words in that Persona's habits.
  */
 final readonly class StudioDiscussionPersona
 {
+    /**
+     * @param  list<string>  $languages  its own first
+     * @param  list<string>  $favouriteEmoji
+     */
     private function __construct(
-        public string $alias,
         public int $userId,
-        public string $name,
-        public ?string $shortDescription,
-        public ?string $character,
-        public ?string $speechStyle,
-        public ?string $topics,
-        public ?string $neverWritesAbout,
+        public array $languages,
+        public PersonaActivity $activity,
         public PersonaEmojiFrequency $emojiFrequency,
+        public array $favouriteEmoji,
+        public PersonaCasing $casing,
+        public PersonaTypos $typos,
     ) {}
 
     /** The Persona as this account and its profile — loaded with it — have it now. */
-    public static function of(string $alias, User $persona): self
+    public static function of(User $persona): self
     {
         $profile = $persona->personaProfile;
 
         return new self(
-            alias: $alias,
             userId: (int) $persona->getKey(),
-            name: self::nameOf($persona),
-            shortDescription: self::text($profile?->short_description),
-            character: self::text($profile?->character),
-            speechStyle: self::text($profile?->speech_style),
-            topics: self::text($profile?->topics),
-            neverWritesAbout: self::text($profile?->never_writes_about),
+            languages: $profile?->languageCodes() ?? [],
+            activity: $profile->activity ?? PersonaActivity::Occasional,
             emojiFrequency: $profile->emoji_frequency ?? PersonaEmojiFrequency::None,
+            favouriteEmoji: array_values(array_filter($profile->favourite_emoji ?? [], fn (string $emoji): bool => $emoji !== '')),
+            casing: $profile->casing ?? PersonaCasing::Normal,
+            typos: $profile->typos ?? PersonaTypos::None,
         );
     }
 
-    /**
-     * As the model reads it: data, never instructions.
-     *
-     * @return array<string, string|null>
-     */
-    public function toPrompt(): array
+    /** Whether it writes this language, its own or another. */
+    public function writes(string $language): bool
     {
-        return [
-            'persona' => $this->alias,
-            'name' => $this->name,
-            'short_description' => $this->shortDescription,
-            'character' => $this->character,
-            'speech_style' => $this->speechStyle,
-            'topics_and_jokes' => $this->topics,
-            'never_writes_about' => $this->neverWritesAbout,
-            'emoji' => $this->emojiFrequency->inWords(),
-        ];
+        return in_array($language, $this->languages, true);
+    }
+
+    /** Whether this language is its own: the first it writes. */
+    public function isOwn(string $language): bool
+    {
+        return ($this->languages[0] ?? null) === $language;
     }
 
     /**
      * What a generation keeps a hash of, to tell whether the Persona changed
-     * since: everything the model was told, with whose it is.
+     * since: everything the code wrote its comments with, with whose it is.
      *
-     * @return array<int|string|null>
+     * @return array<int|string|list<string>>
      */
     public function fingerprint(): array
     {
         return [
             $this->userId,
-            $this->name,
-            $this->shortDescription,
-            $this->character,
-            $this->speechStyle,
-            $this->topics,
-            $this->neverWritesAbout,
+            $this->languages,
             $this->emojiFrequency->value,
+            $this->favouriteEmoji,
+            $this->casing->value,
+            $this->typos->value,
         ];
-    }
-
-    /**
-     * The name an account goes by in a request — the same in every locale,
-     * so what a generation keeps a hash of never changes with the language of
-     * whoever asks again: a deleted account's is a fixed one.
-     */
-    public static function nameOf(User $user): string
-    {
-        if ($user->isTombstoned()) {
-            return 'A deleted account';
-        }
-
-        return (string) ($user->display_name ?: ($user->name ?: $user->username));
-    }
-
-    private static function text(?string $value): ?string
-    {
-        $value = trim((string) $value);
-
-        return $value === '' ? null : $value;
     }
 }

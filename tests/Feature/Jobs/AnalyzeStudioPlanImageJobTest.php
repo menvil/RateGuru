@@ -4,13 +4,17 @@ use App\Actions\Studio\StartStudioImageAnalysisAction;
 use App\Enums\StudioImageAnalysisError;
 use App\Enums\StudioImageAnalysisStatus;
 use App\Enums\StudioPlanStatus;
+use App\Enums\StudioPostTextGenerationStatus;
 use App\Jobs\Studio\AnalyzeStudioPlanImageJob;
 use App\Models\MediaAsset;
 use App\Models\MediaVariant;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanImageAnalysis;
+use App\Models\StudioPlanTextGeneration;
 use App\Models\User;
+use App\Support\StudioAi\StudioImageDescription;
 use Database\Factories\StudioPlanImageAnalysisFactory;
+use Database\Factories\StudioPlanTextGenerationFactory;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Client\Request as HttpClientRequest;
 use Illuminate\Log\Events\MessageLogged;
@@ -22,11 +26,12 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
- * The queued job behind a photo's analysis: it claims its attempt before
- * anything else, so a job delivered twice — or one of an attempt replaced
- * since — sends nothing; it checks the plan as it is now; it makes one
- * request with no transaction open; and it keeps the result only while it
- * still describes the plan's photo, never touching the plan itself.
+ * The queued job behind the post's request with its photo: it claims its
+ * attempt before anything else, so a job delivered twice — or one of an
+ * attempt replaced since — sends nothing; it checks the plan as it is now; it
+ * makes one request with no transaction open; and it keeps the analysis and
+ * the title and description options only while they still describe the
+ * plan's photo, never touching the plan itself.
  */
 beforeEach(function () {
     Storage::fake('public');
@@ -41,11 +46,13 @@ it('runs within the queue\'s timings, once, failing on its timeout', function ()
 
     expect($job->tries)->toBe(1)
         ->and($job->failOnTimeout)->toBeTrue()
-        ->and(config('content_studio.image_analysis.timeout'))->toBeLessThan($job->timeout)
+        ->and($job->timeout)->toBe(80)
+        ->and(config('content_studio.post_generation.timeout'))->toBe(70)
+        ->and(config('content_studio.post_generation.connect_timeout') + config('content_studio.post_generation.timeout'))->toBeLessThan($job->timeout)
         ->and($job->timeout)->toBeLessThan(config('queue.connections.redis.retry_after'));
 });
 
-it('analyses the photo and keeps the description with the call\'s metadata', function () {
+it('analyses the photo and keeps the description with the call\'s metadata, and the options written with it as a batch', function () {
     Http::fake(['api.openai.com/*' => Http::response(studioImageDescriptionBody())]);
     $plan = studioPlanWithStoredPhoto(['lock_version' => 3]);
     $analysis = requestStudioImageAnalysis($this->admin, $plan);
@@ -53,8 +60,20 @@ it('analyses the photo and keeps the description with the call\'s metadata', fun
     runStudioImageAnalysisJob($analysis);
 
     $analysis->refresh();
+    $batch = StudioPlanTextGeneration::query()->sole();
+
+    expect($batch)
+        ->studio_plan_id->toBe($plan->id)
+        ->source_image_asset_id->toBe($plan->image_asset_id)
+        ->source_analysis_hash->toBe(StudioImageDescription::from($analysis->result)->hash())
+        ->status->toBe(StudioPostTextGenerationStatus::Completed)
+        ->attempt_id->toBe($analysis->attempt_id)
+        ->titles->toBe(StudioPlanTextGenerationFactory::titles())
+        ->descriptions->toBe(array_slice(StudioPlanTextGenerationFactory::descriptions(), 0, 3))
+        ->request_id->toBe('resp_studio_analysis_test');
+
     expect($analysis->status)->toBe(StudioImageAnalysisStatus::Completed)
-        ->and($analysis->result)->toBe(StudioPlanImageAnalysisFactory::description())
+        ->and($analysis->result)->toBe(StudioPlanImageAnalysisFactory::description(['viewer_notes' => StudioPlanImageAnalysisFactory::viewerNotes()]))
         ->and($analysis->model)->toBe('gpt-4.1-mini-2025-04-14')
         ->and($analysis->request_id)->toBe('resp_studio_analysis_test')
         ->and([$analysis->input_tokens, $analysis->output_tokens, $analysis->total_tokens])->toBe([120, 30, 150])

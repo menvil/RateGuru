@@ -90,9 +90,9 @@ itself again for it, and offers Discard. A piece read late for an import discard
 
 ## The provider
 
-`OpenAiStudioSampleReader` (interface `StudioSampleReader`, bound in `AppServiceProvider`) follows
-`OpenAiStudioImageAnalyzer`: one ordinary request to the Responses API with the same key, model, base URL and on/off
-switch as photo analysis (`content_studio.image_analysis.*`), and its own settings,
+`OpenAiStudioSampleReader` (interface `StudioSampleReader`, bound in `AppServiceProvider`) follows the
+generation's requests (`StudioResponsesApi`): one ordinary request to the Responses API with the same key, base URL
+and on/off switch as the generation, and the model of `content_studio.image_analysis.*`, and its own settings,
 `content_studio.sample_library.*`:
 
 | Setting | Default | |
@@ -224,7 +224,11 @@ an integer, `has_emoji` as a boolean, `excluded_at` as an immutable datetime.
   carrying any of the intents when some are given (an intent not on the list matches nothing). Random by
   `random_key`: `where random_key >= ? order by random_key, id limit n`, then — when that runs short — from the
   start (`random_key < ?`), so every sample is as likely to come first and none comes twice; never
-  `ORDER BY RANDOM()`. `$from` fixes where the walk starts (tests); it is drawn at random otherwise.
+  `ORDER BY RANDOM()`. `$from` fixes where the walk starts (tests); it is drawn at random otherwise. The generation
+  picks with it the titles its title slots are made of and the real titles it shows (`StudioPostBriefs`), the
+  comments and replies a thread's slots and their examples are made of (`StudioThreadPlanner`), and the real
+  comments a thread's request shows (`StudioThreadBriefs`) — the post's language first, any language when it has
+  too few, the built-in profiles while the library has none (docs/architecture/studio-plans.md).
 - `languages(): array<string, int>` — the library's samples per language, the most first.
 - `stats(StudioSampleKind $kind, ?string $language, array $intents = [])` — for that kind **alone** (replies apart
   from comments, unlike `pick()`): `total`; `median_words` and `p90_words` (nearest rank, null with no samples);

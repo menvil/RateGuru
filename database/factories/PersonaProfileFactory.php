@@ -21,10 +21,6 @@ class PersonaProfileFactory extends Factory
      * makes one, writing in English with the habits a new one starts with.
      * Production Personas are only ever made by CreatePersonaAction.
      *
-     * The texts generation still reads (short description, character,
-     * speech style, topics, never writes about) are left empty: a test that
-     * needs one says so.
-     *
      * @return array<string, mixed>
      */
     public function definition(): array

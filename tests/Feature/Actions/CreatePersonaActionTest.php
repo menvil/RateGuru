@@ -67,8 +67,6 @@ it('makes an active persona and its profile for an active administrator', functi
         ->typos->toBe(PersonaTypos::Some)
         ->temperament->toBe(PersonaTemperament::Horny)
         ->activity->toBe(PersonaActivity::Regular)
-        ->short_description->toBeNull()
-        ->character->toBeNull()
         ->created_by_user_id->toBe($admin->id);
 });
 
