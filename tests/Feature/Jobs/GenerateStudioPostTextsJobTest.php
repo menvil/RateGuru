@@ -2,7 +2,7 @@
 
 use App\Actions\Studio\StartStudioPostTextGenerationAction;
 use App\Enums\PersonaEmojiFrequency;
-use App\Enums\PersonaEngagement;
+use App\Enums\PersonaTemperament;
 use App\Enums\StudioImageAnalysisStatus;
 use App\Enums\StudioPlanStatus;
 use App\Enums\StudioPostTextGenerationError;
@@ -94,8 +94,9 @@ it('writes in the voice of the post’s author — its name and how it writes, a
         'topics' => 'Double meanings, internet culture',
         'never_writes_about' => 'Politics',
         'emoji_frequency' => PersonaEmojiFrequency::Occasional,
-        'engagement' => PersonaEngagement::High,
-        'max_replies_per_day' => 9,
+        'languages' => ['de', config('locales.default')],
+        'favourite_emoji' => ['🙃'],
+        'temperament' => PersonaTemperament::Horny,
     ], ['display_name' => 'Deadpan Dora', 'username' => 'deadpan_dora']);
     $plan = studioPlanWithFinishedAnalysis(['author_user_id' => $author->id]);
     $generation = requestStudioPostTexts($this->admin, $plan);
@@ -205,7 +206,7 @@ it('keeps the texts when only what the model is not told of the author changed',
     expect($generation->refresh()->status)->toBe(StudioPostTextGenerationStatus::Completed);
 })->with([
     'its public bio' => [fn (User $author) => $author->forceFill(['bio' => 'A new bio.'])->save()],
-    'its engagement and daily replies' => [fn (User $author) => PersonaProfile::query()->where('user_id', $author->id)->update(['engagement' => 'high', 'max_replies_per_day' => 20])],
+    'its languages and habits, which generation does not read yet' => [fn (User $author) => PersonaProfile::query()->where('user_id', $author->id)->update(['languages' => json_encode(['ru']), 'temperament' => 'horny', 'typos' => 'many'])],
 ]);
 
 it('sends a batch asked in Spicy in that tone, with the rule that it is no word about anyone\'s age', function () {

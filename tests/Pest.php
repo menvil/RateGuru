@@ -14744,7 +14744,13 @@ function lockRaceCompetitor(string $barrierDir, string $label, array $job): arra
         try {
             match ($job['action']) {
                 'edit' => app(App\Actions\Personas\UpdatePersonaAction::class)->handle(
-                    $admin, $persona, new App\Data\Personas\PersonaData(displayName: $drawn->displayName, username: $drawn->username, character: 'Raced'), $drawn->fingerprint(),
+                    $admin, $persona, new App\Data\Personas\PersonaData(...[
+                        ...get_object_vars($drawn),
+                        'bio' => 'Raced',
+                        'languages' => $drawn->languages !== [] ? $drawn->languages : ['en'],
+                        // Something the model is told of it, so a proposal written for it no longer fits.
+                        'emojiFrequency' => $drawn->emojiFrequency === App\Enums\PersonaEmojiFrequency::Frequent ? App\Enums\PersonaEmojiFrequency::None : App\Enums\PersonaEmojiFrequency::Frequent,
+                    ]), $drawn->fingerprint(),
                 ),
                 'photo' => app(App\Actions\Personas\SetPersonaAvatarAction::class)->handle(
                     $admin, $persona, $photo(), $drawn->fingerprint(), $persona->avatar_asset_id,

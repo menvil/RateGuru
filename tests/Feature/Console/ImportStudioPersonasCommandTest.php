@@ -2,8 +2,11 @@
 
 use App\Actions\Personas\CreatePersonaAction;
 use App\Data\Personas\PersonaData;
+use App\Enums\PersonaActivity;
+use App\Enums\PersonaCasing;
 use App\Enums\PersonaEmojiFrequency;
-use App\Enums\PersonaEngagement;
+use App\Enums\PersonaTemperament;
+use App\Enums\PersonaTypos;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Models\PersonaProfile;
@@ -35,14 +38,13 @@ function personaFileEntry(array $overrides = []): array
         'displayName' => 'Velvet Footnote',
         'username' => 'velvet_footnote',
         'bio' => 'Reads the small print. Flirts in it too.',
-        'shortDescription' => 'A shy flirt who hides compliments in footnotes.',
-        'character' => 'Warm, bookish and a little evasive. She notices everything and admits to half of it.',
-        'speechStyle' => 'One line, lowercase, ends with a footnote marker.',
-        'topics' => 'Small print, accidental innuendo, library humour',
-        'neverWritesAbout' => 'Anything graphic, guessing anyone’s age',
+        'languages' => ['en'],
         'emojiFrequency' => 'none',
-        'engagement' => 'off',
-        'maxRepliesPerDay' => 0,
+        'favouriteEmoji' => [],
+        'casing' => 'lower',
+        'typos' => 'none',
+        'temperament' => 'mixed',
+        'activity' => 'occasional',
         ...$overrides,
     ];
 }
@@ -69,14 +71,16 @@ function twoPersonaEntries(): array
             'displayName' => 'Mx. Lowkey',
             'username' => 'mx_lowkey',
             'bio' => null,
-            'shortDescription' => 'Deadpan, two words at a time.',
+            // Two of the site's languages, its own first.
+            'languages' => array_reverse(array_slice(supportedLocales(), 0, 2)),
             'emojiFrequency' => 'occasional',
+            'favouriteEmoji' => ['🙃'],
         ]),
     ];
 }
 
-it('creates every persona the project’s file holds, each through the persona action, closed and with its profile as the file has it', function () {
-    $path = 'resources/studio/personas/tits-guru.json';
+it('creates every persona a language file of the project holds, each through the persona action, closed and with its profile as the file has it', function () {
+    $path = 'resources/studio/personas/tits-guru/en.json';
     $entries = json_decode((string) file_get_contents(base_path($path)), true);
 
     $this->artisan('studio:personas:import', ['file' => $path, '--admin' => $this->admin->id])
@@ -97,14 +101,13 @@ it('creates every persona the project’s file holds, each through the persona a
                 displayName: $entry['displayName'],
                 username: $entry['username'],
                 bio: $entry['bio'],
-                shortDescription: $entry['shortDescription'],
-                character: $entry['character'],
-                speechStyle: $entry['speechStyle'],
-                topics: $entry['topics'],
-                neverWritesAbout: $entry['neverWritesAbout'],
+                languages: $entry['languages'],
                 emojiFrequency: PersonaEmojiFrequency::from($entry['emojiFrequency']),
-                engagement: PersonaEngagement::from($entry['engagement']),
-                maxRepliesPerDay: $entry['maxRepliesPerDay'],
+                favouriteEmoji: $entry['favouriteEmoji'],
+                casing: PersonaCasing::from($entry['casing']),
+                typos: PersonaTypos::from($entry['typos']),
+                temperament: PersonaTemperament::from($entry['temperament']),
+                activity: PersonaActivity::from($entry['activity']),
             ))->normalized()->toArray())
             ->and($persona)
             ->status->toBe(UserStatus::Active)
@@ -113,8 +116,7 @@ it('creates every persona the project’s file holds, each through the persona a
             ->email_verified_at->toBeNull()
             ->and($persona->email)->toEndWith('@'.CreatePersonaAction::EMAIL_DOMAIN)
             ->and($persona->personaProfile->created_by_user_id)->toBe($this->admin->id)
-            ->and($persona->personaProfile->engagement)->toBe(PersonaEngagement::Off)
-            ->and($persona->personaProfile->max_replies_per_day)->toBe(0);
+            ->and($persona->personaProfile->languages[0])->toBe('en');
     }
 
     // Nothing to sign in with: no password, no sign-in identity.
@@ -157,7 +159,7 @@ it('creates nothing twice: a second run finds every persona here already', funct
 it('finishes an import cut short: the personas made already are kept, the rest are created', function () {
     $entries = [
         ...twoPersonaEntries(),
-        personaFileEntry(['displayName' => 'Third Wheel', 'username' => 'third_wheel', 'shortDescription' => 'Always arrives late to the joke.']),
+        personaFileEntry(['displayName' => 'Third Wheel', 'username' => 'third_wheel', 'bio' => 'Always arrives late to the joke.']),
     ];
     $path = personaFile($this->scratch, $entries);
     $first = app(PersonaFileReader::class)->read($path)[0];
@@ -209,7 +211,7 @@ it('never overwrites a persona edited since it was imported', function () {
     $this->artisan('studio:personas:import', ['file' => $path, '--admin' => $this->admin->id])->assertSuccessful();
 
     $edited = User::query()->where('username', 'mx_lowkey')->firstOrFail();
-    $edited->personaProfile->forceFill(['character' => 'Rewritten by an editor.'])->save();
+    $edited->personaProfile->forceFill(['temperament' => PersonaTemperament::Horny])->save();
     $before = $edited->personaProfile->fresh()->getAttributes();
 
     $this->artisan('studio:personas:import', ['file' => $path, '--admin' => $this->admin->id])
@@ -249,32 +251,33 @@ it('refuses a file that is not there', function () {
 });
 
 it('lists every problem of every entry, and creates nothing — not even the valid ones', function () {
-    $missing = personaFileEntry(['username' => 'no_topics']);
-    unset($missing['topics'], $missing['engagement']);
+    $missing = personaFileEntry(['username' => 'no_habits']);
+    unset($missing['typos'], $missing['activity']);
 
     $path = personaFile($this->scratch, [
         personaFileEntry(['username' => 'fine_one']),
         $missing,
         personaFileEntry(['username' => 'extra_field', 'avatar' => 'https://example.test/a.png']),
-        personaFileEntry(['username' => 'bad_enums', 'emojiFrequency' => 'always', 'engagement' => 'max']),
-        personaFileEntry(['username' => 'too_much', 'bio' => str_repeat('a', 501), 'character' => str_repeat('b', 2001), 'maxRepliesPerDay' => 51]),
+        personaFileEntry(['username' => 'bad_enums', 'emojiFrequency' => 'always', 'temperament' => 'shy']),
+        personaFileEntry(['username' => 'too_much', 'bio' => str_repeat('a', 501), 'languages' => ['en', 'xx'], 'favouriteEmoji' => ['lol']]),
         personaFileEntry(['username' => 'Not Valid!']),
-        personaFileEntry(['username' => 'wrong_types', 'maxRepliesPerDay' => '0', 'bio' => ['a list']]),
+        personaFileEntry(['username' => 'wrong_types', 'languages' => 'en', 'bio' => ['a list'], 'favouriteEmoji' => [1]]),
         personaFileEntry(['username' => 'no_name', 'displayName' => '   ']),
         'just a string',
     ]);
 
     $this->artisan('studio:personas:import', ['file' => $path, '--admin' => $this->admin->id])
-        ->expectsOutputToContain('Entry 2 (no_topics): missing topics, engagement.')
+        ->expectsOutputToContain('Entry 2 (no_habits): missing typos, activity.')
         ->expectsOutputToContain('Entry 3 (extra_field): no such field as avatar.')
         ->expectsOutputToContain('Entry 4 (bad_enums): emojiFrequency — Choose how often it uses emoji.')
-        ->expectsOutputToContain('Entry 4 (bad_enums): engagement — Choose an engagement level.')
+        ->expectsOutputToContain('Entry 4 (bad_enums): temperament — Choose its temperament.')
         ->expectsOutputToContain('Entry 5 (too_much): bio — Keep the bio to 500 characters or fewer.')
-        ->expectsOutputToContain('Entry 5 (too_much): character — Keep it to 2,000 characters or fewer.')
-        ->expectsOutputToContain('Entry 5 (too_much): maxRepliesPerDay — Enter a whole number from 0 to 50.')
+        ->expectsOutputToContain('Entry 5 (too_much): languages.1 — Choose languages the site is installed with.')
+        ->expectsOutputToContain('Entry 5 (too_much): favouriteEmoji.0 — Enter emoji only, with a space between them.')
         ->expectsOutputToContain('Entry 6 (Not Valid!): username — Use lowercase letters, numbers and underscores.')
         ->expectsOutputToContain('Entry 7 (wrong_types): bio must be text, or null.')
-        ->expectsOutputToContain('Entry 7 (wrong_types): maxRepliesPerDay must be a whole number.')
+        ->expectsOutputToContain('Entry 7 (wrong_types): languages must be a list of texts.')
+        ->expectsOutputToContain('Entry 7 (wrong_types): favouriteEmoji must be a list of texts.')
         ->expectsOutputToContain('Entry 8 (no_name): displayName — Enter a display name.')
         ->expectsOutputToContain('Entry 9: must be an object with a Persona’s fields.')
         ->assertFailed();

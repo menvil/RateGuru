@@ -187,9 +187,9 @@ This section is the target design from the prototype. Production builds it as de
   | Section | Items |
   |---|---|
   | Overview | Dashboard |
-  | Moderation | Posts (pending count, warning) · Comments (reported count, warning) · Reports (open count, warning) · Users |
+  | Moderation | Posts (pending count, warning) · Comments (reported count, warning) · Reports (open count, warning) · Users · Personas |
   | Content | Categories · Tags · Rating groups |
-  | Content Studio | Publications & plans · Action queue · Sample library · Personas |
+  | Content Studio | Publications & plans · Action queue · Sample library |
   | Growth | Games · Experiments (comparisons running, neutral) · Analytics · Traffic sources |
   | Localization | Languages · Translation Center (missing count, neutral) · Translation AI |
   | Configuration | Project settings |
@@ -1054,13 +1054,13 @@ through `SaveProjectSettingsAction`. Static pages are its last tab; they have no
 Content Studio
 ├── Publications & plans
 ├── Action queue
-├── Sample library
-└── Personas
+└── Sample library
 ```
 
-Content Studio is where administrators run the accounts the site's editorial content comes from and prepare what
-they publish. Its section holds only screens that work: the prototype's Reply rules and Reply log arrive with their
-own screens, never as items before them.
+Content Studio is where administrators prepare what the site publishes. The accounts its content comes from, the
+Personas, are kept in the Users area beside the members ([Personas](#personas)), right after Users in Moderation.
+Its section holds only screens that work: the prototype's Reply rules and Reply log arrive with their own screens,
+never as items before them.
 
 ### Publications & plans
 
@@ -1308,45 +1308,6 @@ reviewed.
   Clear filters; and in the imports card “No imports yet”.
 - **Access:** an active administrator's (`manage-studio-plans`): the navigation item, the page, every Livewire request
   and the actions ask.
-
-### Personas
-
-The list (`ListPersonas`) is drawn in Admin v2, with a persona — new or existing — edited in the drawer over it
-(`PersonaEditor`), as the reference draws it; the old addresses of a new persona and of a persona's editor
-(`CreatePersona`, `EditPersona`) lead there. `PersonaResource` is over `User`, narrowed to the Persona role — a
-persona is a regular account, not a second kind of one — and keeps the routes, the navigation item and the access
-check; global search stays with Users, whose result for a persona opens its editor for an administrator.
-
-- **List header band:** “Regular accounts run by Content Studio. They never sign in; their status changes only
-  through moderation in Users.” Stats: Total, Active, Restricted (limited, banned, shadowbanned) and Replies on
-  (engagement other than Off) — figures that can be counted now; none about plans or replies yet.
-- **Toolbar (TBL-02):** the search over the username, the names, the short description and the character; Status
-  (Active, Limited, Banned, Shadowbanned) and Engagement (Off, Low, Normal, High) as filter dropdowns with their
-  chips, in the URL, a value the list does not offer dropped; 25 a page, newest first (`PersonasQuery`, a
-  registered stable pagination boundary).
-- **Table (TBL-01):** the avatar or initials, the display name — which opens the editor — and the username; the
-  short description with the speech style and emoji under it; the status (STS-01); the engagement; Max a day;
-  Edit and the row menu — Edit persona, View public profile, and Moderate in Users (Limit, ban or restore access).
-  Status is changed only there: Content Studio has no moderation of its own and no Deactivate.
-- **Empty states (TBL-05):** “No personas yet” with Create persona; “No personas match” with Clear filters.
-- **The editor (OVL-02, 680):** one drawer over the list for a new persona and for an existing one — opened by
-  Create persona in the top bar or a row's Edit, the address saying which (`?persona=new`, `?persona=12`) — titled
-  “New persona” or “Edit Night Owl”, “A regular account on the site, run by Content Studio”. Its footer counts the
-  unsaved changes, with Cancel and Create persona or Save persona, and the browser asks before a page with unsaved
-  changes is left. Profile — the photo (Upload photo, kept with the draft until Save), Display
-  name (required), Username (made from the display name when left empty on create; the public profile address as
-  its hint) and Public bio; Character — Short description, Character, Speech style, Topics and typical jokes,
-  Never writes about (FRM-03 with counters) and Emoji (FRM-08: None, Occasional, Frequent), internal and never
-  shown on the site; Activity — Engagement (FRM-08: Off, Low, Normal, High, with what each means) and Max replies
-  a day (FRM-05, 0–50), kept as settings that start nothing yet; Account — its status with Moderate in Users, View
-  public profile, and what it never does — sign in, receive mail, administer.
-- **Saving:** through `CreatePersonaAction`, `UpdatePersonaAction` and `SetPersonaAvatarAction`, which check
-  everything again whatever the page sent. Each error stays by its field; a draft drawn before somebody else's
-  save is refused with a toast and a warning notice whose Reload draws the persona as it is; a persona deleted
-  meanwhile can no longer be saved. Saved, the drawer closes on the list showing it; a new persona whose photo
-  could not be kept opens again on itself for the photo to be chosen again.
-- **Access:** an active administrator's (`manage-personas`): the navigation item, every page and every Livewire
-  request ask, and so do the actions. A moderator sees no Content Studio and moderates personas in Users.
 
 ## Growth
 
@@ -1795,7 +1756,8 @@ resource keeps the route, the navigation item — with the open reports, warning
 
 Users (`ListUsers`) is drawn entirely in Admin v2, with a person edited in the drawer over the list
 (`UserEditor`) in the style of a persona's; a person's old address (`EditUser`) leads there. The list reads
-everyone with an account a tab at a time on the server (`ModerationUsersQuery`); status changes only through the
+every member with an account a tab at a time on the server (`ModerationUsersQuery`) — personas are not members, and
+no tab, count, header figure or the dashboard's Suspicious users counts them; status changes only through the
 moderation actions, which go through their actions and log themselves. The resource keeps the routes, the
 navigation item, who may edit whom (`UserPolicy::manage`) and global search, whose results open the person's
 editor — or the list on them where they are not the viewer's to edit.
@@ -1803,13 +1765,15 @@ editor — or the list on them where they are not the viewer's to edit.
 - **List header band:** “Status changes only through moderation actions. Trust decides whether a person’s posts
   skip review.” Stats: Total, Restricted (limited, banned, shadowbanned) and Staff.
 - **Tabs (NAV-03):** All · Active · Limited · Banned · Shadowbanned · Deleted · Trusted (active and at the trusted
-  level), newest accounts first.
-- **Toolbar (TBL-02):** the search over the username, the name and the email address; Role as a filter dropdown;
+  level), newest accounts first, then Personas with how many there are — for an active administrator
+  (`manage-personas`) only — leading to [Personas](#personas), whose page shows the same tabs (`UsersAreaTabs`).
+- **Toolbar (TBL-02):** the search over the username, the name and the email address; Role as a filter dropdown —
+  every role but Persona;
   the Role and Suspicious chips — Suspicious, as the dashboard's Suspicious users opens the list
   (`?suspicious=1`): shadowbanned, or with reported posts or comments.
 - **Table (TBL-01):** the avatar, the username — which opens the person's editor for whoever may edit it — the name
   and when they joined, to the minute; the email address (“Removed on deletion” for a deleted account), with “Not
-  confirmed” under an address nobody confirmed (never a persona’s); Location — the flag, city and country the
+  confirmed” under an address nobody confirmed; Location — the flag, city and country the
   account was made from, and under it “Last visit: …” with its day when the latest visit started somewhere else; the
   role, staff as an outline badge; the status (STS-01); trust as a two-step bar and its word (Trusted, Not trusted); posts,
   post votes, comments, comment votes and reports filed; the reports on their posts and comments (STS-02, “Reports
@@ -1844,6 +1808,60 @@ editor — or the list on them where they are not the viewer's to edit.
   comments, newest first, then when the account was created.
 - **Access:** moderators see the list; editing an account and every moderation action are an administrator's,
   never on their own account nor another administrator's, and never on a deleted one.
+
+### Personas
+
+The list (`ListPersonas`) is drawn in Admin v2 as the last tab of the Users area, with a persona — new or existing —
+edited in the drawer over it (`PersonaEditor`), as the reference draws it; the old addresses of a new persona and of a
+persona's editor (`CreatePersona`, `EditPersona`) lead there. `PersonaResource` is over `User`, narrowed to the Persona
+role — a persona is a regular account, not a second kind of one — and keeps the routes, the navigation item (right
+after Users, in Moderation) and the access check; global search stays with Users, whose result for a persona opens
+its editor for an administrator. A persona is an account, the languages it writes in and its typing habits; it has no
+character of its own to edit.
+
+- **List header band:** “Accounts run by Content Studio, each writing in its own languages. They never sign in, are
+  not counted as users, and their status changes only through moderation in Users.” Stats: Total, Languages covered
+  (the languages some persona writes in) and Active today (posted, commented or voted since the day began — a
+  persona never signs in, so a visit says nothing of it) — figures that can be counted now; none about plans or
+  replies yet.
+- **Tabs (NAV-03):** the Users area's — All · Active · Limited · Banned · Shadowbanned · Deleted · Trusted, each with
+  the members' count and leading back to Users on that tab — then Personas, chosen, with how many there are
+  (`UsersAreaTabs`), so the two read as one area.
+- **Toolbar (TBL-02):** the search over the username and the names, and the language codes exactly (`ru` finds every
+  persona that writes Russian, wherever it has it); Status (Active, Limited, Banned, Shadowbanned) and Language
+  (“Language: ru”, each language some persona writes in, with how many do) as filter dropdowns with their chips, in
+  the URL, a value the list does not offer dropped; 25 a page, newest first (`PersonasQuery`, a registered stable
+  pagination boundary).
+- **Table (TBL-01):** the avatar or initials, the display name — which opens the editor — and the username; the codes
+  of its languages, its own first (their names as a tooltip); the status (STS-01); its posts, its comments and the
+  votes it cast on posts and comments; Last active, to the minute — the newest of its posts, comments and votes — or
+  “—”; Edit and the row menu — Edit persona,
+  View public profile, and Moderate in Users (Limit, ban or restore access). Status is changed only there: Content
+  Studio has no moderation of its own and no Deactivate.
+- **Empty states (TBL-05):** “No personas yet” with Create persona; “No personas match” with Clear filters.
+- **The editor (OVL-02, 680):** one drawer over the list for a new persona and for an existing one — opened by
+  Create persona in the top bar or a row's Edit, the address saying which (`?persona=new`, `?persona=12`) — titled
+  “New persona” or “Edit Night Owl”, “A regular account on the site, run by Content Studio”. Its footer counts the
+  unsaved changes — a language added, taken off or put first included — with Cancel and Create persona or Save
+  persona, and the browser asks before a page with unsaved changes is left. Profile — the photo (Upload photo, kept
+  with the draft until Save), Display name (required), Username (made from the display name when left empty on
+  create; the public profile address as its hint) and Public bio; Languages — Writes in, the chosen languages as
+  removable chips (flag, name, code) in order, the first marked Primary and each other with Make primary, a counter
+  (“2 / 5”), and a search over the site's languages offering the matching ones as chips to add (FRM-03's preset chips),
+  a new persona starting with the site's default language; Habits — Emoji (FRM-08: None, Occasional, Frequent),
+  Favourite emoji (FRM-02, up to six, a space between them), Casing (Normal, Lowercase, Caps), Typos (None, Some,
+  Many), Temperament (Reserved, Mixed, Horny) and Activity (Regular, Occasional), each FRM-08 with what the choice
+  means under it, all internal and never shown on the site; Account — its status with Moderate in Users, View public
+  profile, and what it never does — sign in, receive mail, administer.
+- **Saving:** through `CreatePersonaAction`, `UpdatePersonaAction` and `SetPersonaAvatarAction`, which check
+  everything again whatever the page sent — a language the site has not installed, or something other than an emoji,
+  refused by its field. Each error stays by its field; a draft drawn before somebody else's save is refused with a
+  toast and a warning notice whose Reload draws the persona as it is; a persona deleted meanwhile can no longer be
+  saved. Saved, the drawer closes on the list showing it; a new persona whose photo could not be kept opens again on
+  itself for the photo to be chosen again.
+- **Access:** an active administrator's (`manage-personas`): the navigation item, the Personas tab in Users, every
+  page and every Livewire request ask, and so do the actions. A moderator sees neither the tab nor the page, and
+  global search finds them no persona.
 
 ## System
 
@@ -2025,9 +2043,11 @@ checks the files of the one asset it shows. The page keeps its route, its naviga
 | Sample library | none: the prototype has no such screen | built from the contract's own parts — the header band, a card of imports and one of statistics over the TBL-01 list, OVL-02 drawers to add and review samples, OVL-01 to save or discard | Content Studio's generation needed a library of real writing before a delivery drew one; nothing on it is new except its arrangement |
 | Publication date field | a calendar stepping a month at a time, any date | the same, with its title opening the months of a year, and only the dates a post's timestamps hold, 1970 to 2038 | a past date is as much an editorial choice as a future one, and decades away is too many months to step through |
 | Persona editor fields | City, Country, Active from and until, Generate avatar, Use initials and Try it with Another reply | none of them | geography and an hourly schedule are not part of a persona; generated avatars and sample replies wait for AI, and no button is drawn that does nothing |
-| Personas figures and columns | Inactive, Replies a day, Replies · 7 days; Plans, 7 days and Now a day columns | Total, Active, Restricted and Replies on; no plan or reply columns | nothing records plans or replies yet, and no figure is drawn that cannot be counted |
-| Personas status | Active or Inactive, with Deactivate and Activate in the row | the account's lifecycle status, changed in Users | engagement Off and the account's status are separate things, and there is no inactive account |
-| Personas engagement and limit in the row | segmented control and stepper editable in each row | read-only in the row, edited in the persona's editor | every change is saved from the editor, through the action that checks it |
+| Personas figures and columns | Inactive, Replies a day, Replies · 7 days; Plans, 7 days and Now a day columns | Total, Languages covered and Active today; languages, posts, comments, votes and last active in the row; no plan or reply columns | nothing records plans or replies yet, and no figure is drawn that cannot be counted |
+| Personas status | Active or Inactive, with Deactivate and Activate in the row | the account's lifecycle status, changed in Users | a persona's standing is its account's status alone, and there is no inactive account |
+| Personas engagement and limit | segmented control and stepper editable in each row, and in the editor | none: a persona is an account, its languages and its typing habits | replies of a persona's own were never built, and a setting that starts nothing is not drawn |
+| Persona character | Short description, Character, Speech style, Topics and Never writes about in the editor and the row | none: languages and habits instead | written characters were overacted and the comments read fake; a persona writes as a forum regular in its own languages |
+| Personas place | Content Studio › Personas | Moderation, right after Users, and the last tab of the Users area | a persona is an account; it is kept with the accounts, apart from the members it is never counted with |
 | Games library | a Site filter; Duplicate in the row menu; the status changed from the row's badge | no Site filter; Versions in the row menu instead of Duplicate; the status changed in the editor only | one deployment is one brand; duplicating a game needs a domain action of its own; the library is for finding a game, its editor for running it |
 | Games General | a new game made from it; a Site and a Language select; a mechanic picker over five mechanics; “Round 1 of 5” in the example; the site, round, experience and translation counts under the title | no new game; no Site or Language; the mechanic named in the Example round's badge and sentence; “Round 1”; the mechanic, address and internal name under the title | one deployment is one brand and English is the source text; only Versus is built, and a picker with one choice offers nothing; the example's count would not be the game's; the counts are on the tabs |
 | Game editor Save | “Save draft” beside the tabs, status changed in one click | Save, Discard and the unsaved count in the top bar; every status move asked first | the editor shell every Admin v2 editor uses; a status move changes what visitors see |

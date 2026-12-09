@@ -123,8 +123,8 @@ it('waits for the photo\'s analysis on a draft without one, offering nothing to 
 });
 
 it('writes in the voice of the author on screen: another author chosen is saved first, and the batch asked for once it is', function () {
-    $anna = studioPersonaWithProfile(['short_description' => 'Deadpan to the bone.'], ['display_name' => 'Anna Deadpan']);
-    $boris = studioPersonaWithProfile(['short_description' => 'Flirts with the furniture.'], ['display_name' => 'Boris Swoon']);
+    $anna = studioPersonaWithProfile(['languages' => ['en'], 'temperament' => 'reserved'], ['display_name' => 'Anna Deadpan']);
+    $boris = studioPersonaWithProfile(['languages' => ['it', config('locales.default')], 'temperament' => 'horny'], ['display_name' => 'Boris Swoon']);
     $plan = studioPlanWithFinishedAnalysis(['title' => 'A harbour', 'author_user_id' => $anna->id]);
     $page = visitAdminEditor("/admin/studio-plans/{$plan->id}/edit");
     $voice = "document.querySelector('[data-testid=\"studio-suggestions-voice\"] .rg-admin-studio__context-analysis').textContent.trim()";
@@ -133,7 +133,7 @@ it('writes in the voice of the author on screen: another author chosen is saved 
     $page->click('.rg-admin-studio__footer .rg-admin-button--primary');
     waitForScript($page, "document.querySelector('[data-suggestions]')?.dataset.suggestions", 'ready');
 
-    expect($page->script($voice))->toBe('Anna Deadpan — Deadpan to the bone.')
+    expect($page->script($voice))->toBe('Anna Deadpan — en · Reserved')
         ->and($page->script($warning))->toBe('none');
 
     // Another author chosen in the editor, not saved yet: the card says what Generate will do.
@@ -147,7 +147,7 @@ it('writes in the voice of the author on screen: another author chosen is saved 
     // Generate saves the draft with the new author, then asks for the batch in that author's voice.
     $page->script(suggestionsGenerateButton().'.click()');
     waitForScript($page, "document.querySelector('[data-suggestions]')?.dataset.suggestions", 'queued');
-    waitForScript($page, $voice, 'Boris Swoon — Flirts with the furniture.');
+    waitForScript($page, $voice, 'Boris Swoon — it, '.config('locales.default').' · Horny');
     // Alpine hides the warning on its next tick after the card is drawn with the author saved.
     waitForScript($page, $warning, 'none');
 

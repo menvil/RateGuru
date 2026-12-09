@@ -3,7 +3,7 @@
 use App\Actions\Studio\DeleteStudioPlanDraftAction;
 use App\Actions\Studio\RequestStudioDiscussionGenerationAction;
 use App\Data\Studio\StudioDiscussionGenerationData;
-use App\Enums\PersonaEngagement;
+use App\Enums\PersonaActivity;
 use App\Enums\StudioDiscussionGenerationError;
 use App\Enums\StudioDiscussionGenerationMode;
 use App\Enums\StudioDiscussionGenerationStatus;
@@ -253,7 +253,7 @@ it('wants one to eight Personas chosen, each once, each still one and not delete
     'nobody at all' => [fn () => [2_000_000_000], 'invalid_persona'],
 ]);
 
-it('lets a limited, shadowbanned or banned Persona take part, and one whose replies are switched off', function (Closure $persona) {
+it('lets a limited, shadowbanned or banned Persona take part, and one that seldom turns up', function (Closure $persona) {
     $generation = requestStudioDiscussion($this->admin, $this->plan, ['personaUserIds' => [$persona()->id], 'rootCount' => 2]);
 
     expect($generation->status)->toBe(StudioDiscussionGenerationStatus::Queued);
@@ -261,7 +261,7 @@ it('lets a limited, shadowbanned or banned Persona take part, and one whose repl
     'limited' => [fn () => studioPersonaWithProfile([], ['status' => UserStatus::Limited])],
     'shadowbanned' => [fn () => studioPersonaWithProfile([], ['status' => UserStatus::Shadowbanned])],
     'banned' => [fn () => studioPersonaWithProfile([], ['status' => UserStatus::Banned])],
-    'engagement off, no replies a day' => [fn () => studioPersonaWithProfile(['engagement' => PersonaEngagement::Off, 'max_replies_per_day' => 0])],
+    'an occasional one' => [fn () => studioPersonaWithProfile(['activity' => PersonaActivity::Occasional])],
 ]);
 
 it('keeps a whole discussion within forty comments and replies, with at least one comment on the post', function (int $roots, int $replies, string $field) {

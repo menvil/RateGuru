@@ -48,9 +48,9 @@ use Livewire\Livewire;
 /** Every production destination before the shell, in the Admin v2 order. */
 const ADMIN_SHELL_DESTINATIONS = [
     'Overview' => ['Dashboard'],
-    'Moderation' => ['Posts', 'Comments', 'Reports', 'Users'],
+    'Moderation' => ['Posts', 'Comments', 'Reports', 'Users', 'Personas'],
     'Content' => ['Categories', 'Tags', 'Rating groups'],
-    'Content Studio' => ['Publications & plans', 'Action queue', 'Sample library', 'Personas'],
+    'Content Studio' => ['Publications & plans', 'Action queue', 'Sample library'],
     'Growth' => ['Games', 'Experiments', 'Analytics', 'Traffic sources'],
     'Localization' => ['Languages', 'Translation Center', 'Translation AI'],
     'Configuration' => ['Project settings'],

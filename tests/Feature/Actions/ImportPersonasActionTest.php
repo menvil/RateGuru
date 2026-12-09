@@ -3,8 +3,14 @@
 use App\Actions\Personas\CreatePersonaAction;
 use App\Actions\Personas\ImportPersonasAction;
 use App\Data\Personas\PersonaData;
+use App\Enums\PersonaActivity;
+use App\Enums\PersonaCasing;
+use App\Enums\PersonaEmojiFrequency;
+use App\Enums\PersonaTemperament;
+use App\Enums\PersonaTypos;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
+use App\Models\PersonaProfile;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
 
@@ -25,8 +31,9 @@ function importedPersona(string $username, array $overrides = []): PersonaData
     return new PersonaData(...[
         'displayName' => ucwords(str_replace('_', ' ', $username)),
         'username' => $username,
-        'shortDescription' => "The {$username} one.",
-        'character' => "Wry, and particular about {$username}.",
+        'bio' => "The {$username} one.",
+        'languages' => ['en'],
+        'favouriteEmoji' => ['👀'],
         ...$overrides,
     ]);
 }
@@ -71,6 +78,25 @@ it('says what each persona is to the accounts there are: new, here already, or i
         ])
         ->and($plan->count())->toBe(5);
 });
+
+it('tells a persona whose languages or any habit were edited since apart from one imported as it is', function (array $edit) {
+    app(CreatePersonaAction::class)->handle($this->admin, importedPersona('as_imported'));
+    app(CreatePersonaAction::class)->handle($this->admin, importedPersona('edited_since'));
+    PersonaProfile::query()->whereHas('user', fn ($user) => $user->where('username', 'edited_since'))->firstOrFail()->forceFill($edit)->save();
+
+    $plan = app(ImportPersonasAction::class)->plan([importedPersona('as_imported'), importedPersona('edited_since')]);
+
+    expect(array_map(fn (PersonaData $persona): ?string => $persona->username, $plan->unchanged))->toBe(['as_imported'])
+        ->and(array_keys($plan->conflicts))->toBe(['edited_since']);
+})->with([
+    'its languages' => [fn () => ['languages' => array_slice(supportedLocales(), 0, 2)]],
+    'how often it uses emoji' => [['emoji_frequency' => PersonaEmojiFrequency::Frequent]],
+    'its favourite emoji' => [['favourite_emoji' => ['🔥']]],
+    'its casing' => [['casing' => PersonaCasing::Caps]],
+    'its typos' => [['typos' => PersonaTypos::Many]],
+    'its temperament' => [['temperament' => PersonaTemperament::Horny]],
+    'its activity' => [['activity' => PersonaActivity::Regular]],
+]);
 
 it('stops where it is once the administrator may no longer manage personas, the rest not attempted', function () {
     Log::spy();

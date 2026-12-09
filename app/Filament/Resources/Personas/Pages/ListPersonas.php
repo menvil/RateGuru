@@ -2,14 +2,13 @@
 
 namespace App\Filament\Resources\Personas\Pages;
 
-use App\Enums\PersonaEmojiFrequency;
-use App\Enums\PersonaEngagement;
 use App\Enums\UserStatus;
 use App\Filament\Resources\Personas\PersonaResource;
 use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Filament\Resources\Users\UserResource;
 use App\Filament\Support\ListPageNumber;
 use App\Filament\Support\ModerationListFormat;
+use App\Filament\Support\UsersAreaTabs;
 use App\Models\User;
 use App\Queries\Personas\PersonasQuery;
 use App\Support\Media\AvatarUrlResolver;
@@ -19,10 +18,13 @@ use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 
 /**
- * Content Studio's Personas in Admin v2: every living Persona, searched and
- * narrowed by status and engagement on the server, 25 at a time, each with
- * its public profile and its moderation in Users. Status changes there,
- * through the moderation actions; this list only shows it.
+ * The Personas in Admin v2, the last tab of the Users area: every living
+ * Persona, searched and narrowed by status and by a language it writes in on
+ * the server, 25 at a time, each with its languages, what it has done on the
+ * site, its public profile and its moderation in Users. Status changes
+ * there, through the moderation actions; this list only shows it. The tabs
+ * over it are the Users list's, Personas chosen, so the two read as one
+ * area; the members' tabs lead back there.
  *
  * A Persona is made and edited in the drawer over the list (PersonaEditor),
  * never on a page of its own: Create persona in the top bar opens it empty,
@@ -38,7 +40,7 @@ final class ListPersonas extends Page
     // A screen drawn in Admin v2 brings its own header band and gutter.
     protected Width|string|null $maxContentWidth = 'rg-admin-main';
 
-    /** The search over the username, the names, the short description and the character. */
+    /** The search over the username, the names and the codes of the languages. */
     #[Url(except: '')]
     public mixed $q = '';
 
@@ -46,9 +48,9 @@ final class ListPersonas extends Page
     #[Url(except: '')]
     public mixed $status = '';
 
-    /** An engagement level, or every one. */
+    /** A language some Persona writes in, by its code, or every one. */
     #[Url(except: '')]
-    public mixed $engagement = '';
+    public mixed $language = '';
 
     #[Url(as: 'page', except: 1)]
     public mixed $pageNumber = 1;
@@ -75,7 +77,7 @@ final class ListPersonas extends Page
     /** A new search or filter starts again from the first page. */
     public function updated(string $property): void
     {
-        if (in_array($property, ['q', 'status', 'engagement'], true)) {
+        if (in_array($property, ['q', 'status', 'language'], true)) {
             $this->pageNumber = 1;
         }
 
@@ -118,7 +120,7 @@ final class ListPersonas extends Page
     {
         $this->q = '';
         $this->status = '';
-        $this->engagement = '';
+        $this->language = '';
         $this->pageNumber = 1;
     }
 
@@ -129,33 +131,46 @@ final class ListPersonas extends Page
     {
         $query = app(PersonasQuery::class);
         $stats = $query->stats();
+        $languages = $query->languages();
         $status = UserStatus::tryFrom((string) $this->status);
-        $engagement = PersonaEngagement::tryFrom((string) $this->engagement);
-        $paginator = $query->paginate((string) $this->q, $status, $engagement, (int) $this->pageNumber);
+        $language = array_key_exists((string) $this->language, $languages) ? (string) $this->language : null;
+        // A language no Persona writes in is not offered: the address drops it.
+        $this->language = $language ?? '';
+        $paginator = $query->paginate((string) $this->q, $status, $language, (int) $this->pageNumber);
 
         // A page past the end — an old link, or personas gone since the list
         // was drawn — shows the last one there is instead, and says so in the address.
         if ($paginator->currentPage() > $paginator->lastPage()) {
             $this->pageNumber = $paginator->lastPage();
-            $paginator = $query->paginate((string) $this->q, $status, $engagement, $this->pageNumber);
+            $paginator = $query->paginate((string) $this->q, $status, $language, $this->pageNumber);
         }
 
         return [
-            'stats' => array_map(fn (int $count): string => number_format($count), $stats),
+            'tabs' => app(UsersAreaTabs::class)->items(UsersAreaTabs::PERSONAS, personas: $stats['total']),
+            'stats' => [
+                'total' => number_format($stats['total']),
+                'languages' => number_format(count($languages)),
+                'activeToday' => number_format($stats['activeToday']),
+            ],
             'statuses' => [
                 ['value' => '', 'label' => 'All statuses', 'trigger' => 'All'],
                 ...array_map(fn (UserStatus $status): array => ['value' => $status->value, 'label' => ModerationListFormat::statusBadge($status)['label']], PersonasQuery::STATUSES),
             ],
-            'engagements' => [
-                ['value' => '', 'label' => 'All levels', 'trigger' => 'All'],
-                ...array_map(fn (PersonaEngagement $level): array => ['value' => $level->value, 'label' => $level->label()], PersonaEngagement::cases()),
+            'languageOptions' => [
+                ['value' => '', 'label' => 'All languages', 'trigger' => 'All'],
+                ...array_map(fn (string $code, int $count): array => [
+                    'value' => $code,
+                    'label' => self::languageName($code).' ('.$code.')',
+                    'trigger' => $code,
+                    'count' => number_format($count),
+                ], array_keys($languages), array_values($languages)),
             ],
             'statusName' => $status !== null ? ModerationListFormat::statusBadge($status)['label'] : null,
-            'engagementName' => $engagement?->label(),
+            'languageName' => $language,
             'paginator' => $paginator,
             'rows' => array_map(fn (User $persona): array => $this->row($persona), $paginator->items()),
-            'filtered' => trim((string) $this->q) !== '' || $status !== null || $engagement !== null,
-            'empty' => (int) $stats['total'] === 0,
+            'filtered' => trim((string) $this->q) !== '' || $status !== null || $language !== null,
+            'empty' => $stats['total'] === 0,
             'canCreate' => PersonaResource::canCreate(),
         ];
     }
@@ -167,7 +182,6 @@ final class ListPersonas extends Page
      */
     private function row(User $persona): array
     {
-        $profile = $persona->personaProfile;
         $name = (string) ($persona->display_name ?: $persona->name);
 
         return [
@@ -176,26 +190,33 @@ final class ListPersonas extends Page
             'username' => (string) $persona->username,
             'initials' => ModerationListFormat::initials($name !== '' ? $name : (string) $persona->username),
             'avatar' => app(AvatarUrlResolver::class)->url($persona),
-            'short' => (string) $profile?->short_description,
-            'style' => (string) $profile?->speech_style,
-            'emoji' => ($profile->emoji_frequency ?? PersonaEmojiFrequency::None)->label(),
+            'languages' => $persona->personaProfile?->languageCodes() ?? [],
+            'languageNames' => implode(', ', array_map(self::languageName(...), $persona->personaProfile?->languageCodes() ?? [])),
             'status' => ModerationListFormat::personStatus($persona),
-            'engagement' => ($profile->engagement ?? PersonaEngagement::Off)->label(),
-            'replies' => (int) ($profile->max_replies_per_day ?? 0),
+            'posts' => (int) $persona->getAttribute('posts_count'),
+            'comments' => (int) $persona->getAttribute('comments_count'),
+            'votes' => (int) $persona->getAttribute('post_votes_count') + (int) $persona->getAttribute('comment_votes_count'),
+            'lastActive' => PersonasQuery::lastActivityOf($persona)?->format('d M Y, H:i'),
             'editUrl' => self::getUrl(['persona' => $persona->id]),
             'profileUrl' => route('profile.show', ['username' => $persona->username]),
             'usersUrl' => UserResource::canEdit($persona) ? ListUsers::getUrl(['user' => $persona->id]) : null,
         ];
     }
 
+    /** A language as the list names it: its English name, or its code where the site has no such language. */
+    private static function languageName(string $code): string
+    {
+        return (string) config("locales.supported.{$code}.label", $code);
+    }
+
     /** Whatever a link or a forged update put here, read as something the page offers. */
     private function normalize(): void
     {
         $status = is_string($this->status) ? UserStatus::tryFrom($this->status) : null;
-        $engagement = is_string($this->engagement) ? PersonaEngagement::tryFrom($this->engagement) : null;
 
         $this->status = $status !== null && in_array($status, PersonasQuery::STATUSES, true) ? $status->value : '';
-        $this->engagement = $engagement !== null ? $engagement->value : '';
+        // A code of the site's languages; whether any Persona writes it is the list's to say.
+        $this->language = is_string($this->language) && array_key_exists($this->language, (array) config('locales.supported')) ? $this->language : '';
         $this->q = is_string($this->q) ? mb_substr($this->q, 0, 100) : '';
         $this->pageNumber = ListPageNumber::from($this->pageNumber);
         $this->editing = $this->openable($this->editing);

@@ -9,6 +9,7 @@ use App\Filament\Resources\Users\Concerns\ModeratesUsers;
 use App\Filament\Resources\Users\UserResource;
 use App\Filament\Support\ListPageNumber;
 use App\Filament\Support\ModerationListFormat;
+use App\Filament\Support\UsersAreaTabs;
 use App\Livewire\Admin\UserEditor;
 use App\Models\User;
 use App\Queries\Users\ModerationUsersQuery;
@@ -18,10 +19,13 @@ use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 
 /**
- * Users in Admin v2: everyone with an account, a tab at a time by status or
- * trust, narrowed to a role or to the suspicious and searched on the server,
- * 25 at a time. Status changes only through the moderation actions in each
- * row's menu or in the person's editor.
+ * Users in Admin v2: every member with an account — Personas are not
+ * members, and are neither listed nor counted here — a tab at a time by
+ * status or trust, narrowed to a role or to the suspicious and searched on
+ * the server, 25 at a time. Status changes only through the moderation
+ * actions in each row's menu or in the person's editor. The tab strip ends
+ * with Personas (UsersAreaTabs) for whoever may manage them, which leads to
+ * their own list.
  *
  * A person is edited in the drawer over the list (UserEditor), never on a
  * page of its own: a row's Edit opens it, and the address says on whom
@@ -57,7 +61,7 @@ final class ListUsers extends Page
     #[Url(except: '')]
     public mixed $q = '';
 
-    /** A role, or every role. */
+    /** A member's role, or every role: never Persona, since Personas are not listed here. */
     #[Url(except: '')]
     public mixed $role = '';
 
@@ -171,13 +175,7 @@ final class ListUsers extends Page
         }
 
         return [
-            'tabs' => collect(self::TABS)->map(fn (string $label, string $id): array => [
-                'id' => $id,
-                'label' => $label,
-                'count' => number_format($counts[$id]),
-                'href' => UserResource::getUrl('index', $id === 'all' ? [] : ['status' => $id]),
-                'attributes' => ['wire:click.prevent' => "\$set('status', '{$id}')"],
-            ])->values()->all(),
+            'tabs' => app(UsersAreaTabs::class)->items((string) $this->status, $counts),
             'stats' => [
                 'total' => number_format($counts['all']),
                 'restricted' => number_format($query->restricted()),
@@ -185,7 +183,7 @@ final class ListUsers extends Page
             ],
             'roles' => [
                 ['value' => '', 'label' => 'All roles', 'trigger' => 'All'],
-                ...array_map(fn (UserRole $role): array => ['value' => $role->value, 'label' => $role->label()], UserRole::cases()),
+                ...array_map(fn (UserRole $role): array => ['value' => $role->value, 'label' => $role->label()], self::roles()),
             ],
             'roleName' => UserRole::tryFrom((string) $this->role)?->label(),
             'paginator' => $paginator,
@@ -214,8 +212,8 @@ final class ListUsers extends Page
             'meta' => ($deleted ? 'Deleted account' : (string) $person->name).($person->created_at !== null ? ' · joined '.$person->created_at->format('d M Y, H:i') : ''),
             'email' => $deleted ? 'Removed on deletion' : (string) $person->email,
             ...self::location($person),
-            // A Persona's address is synthetic and never confirmed; nobody else's goes unsaid.
-            'unconfirmed' => ! $deleted && $person->role !== UserRole::Persona && $person->email_verified_at === null,
+            // Members only are listed: a Persona's synthetic address never reaches this column.
+            'unconfirmed' => ! $deleted && $person->email_verified_at === null,
             'role' => (string) $person->role?->label(),
             'staff' => $person->role?->isStaff() ?? false,
             'status' => ModerationListFormat::personStatus($person),
@@ -262,11 +260,21 @@ final class ListUsers extends Page
         ];
     }
 
+    /**
+     * The roles the list is narrowed to: every member's, never Persona.
+     *
+     * @return list<UserRole>
+     */
+    private static function roles(): array
+    {
+        return array_values(array_filter(UserRole::cases(), fn (UserRole $role): bool => $role !== UserRole::Persona));
+    }
+
     /** Whatever a link or a forged update put here, read as something the page offers. */
     private function normalize(): void
     {
         $this->status = is_string($this->status) && array_key_exists($this->status, self::TABS) ? $this->status : 'all';
-        $this->role = is_string($this->role) && UserRole::tryFrom($this->role) !== null ? $this->role : '';
+        $this->role = is_string($this->role) && in_array(UserRole::tryFrom($this->role), self::roles(), true) ? $this->role : '';
         $this->suspicious = filter_var($this->suspicious, FILTER_VALIDATE_BOOL);
         $this->q = is_string($this->q) ? mb_substr($this->q, 0, 100) : '';
         $this->pageNumber = ListPageNumber::from($this->pageNumber);

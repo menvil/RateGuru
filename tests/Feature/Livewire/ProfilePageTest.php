@@ -1,6 +1,6 @@
 <?php
 
-use App\Enums\PersonaEngagement;
+use App\Enums\PersonaTemperament;
 use App\Livewire\Profile\ProfilePage;
 use App\Models\PersonaProfile;
 use App\Models\Post;
@@ -325,8 +325,9 @@ it('shows a persona\'s public profile like anyone\'s, and nothing Content Studio
         'speech_style' => 'INTERNAL-STYLE',
         'topics' => 'INTERNAL-TOPICS',
         'never_writes_about' => 'INTERNAL-LIMITS',
-        'engagement' => PersonaEngagement::High,
-        'max_replies_per_day' => 42,
+        'languages' => ['zh', config('locales.default')],
+        'favourite_emoji' => ['🦘'],
+        'temperament' => PersonaTemperament::Horny,
     ]);
 
     $html = $this->get('/u/night_owl')->assertOk()->getContent();
@@ -336,7 +337,7 @@ it('shows a persona\'s public profile like anyone\'s, and nothing Content Studio
         ->toContain('Up late, every night.')
         ->toContain(Storage::disk('public')->url('avatars/night_owl.jpg'));
 
-    foreach (['INTERNAL-SHORT', 'INTERNAL-CHARACTER', 'INTERNAL-STYLE', 'INTERNAL-TOPICS', 'INTERNAL-LIMITS', 'persona.invalid'] as $internal) {
+    foreach (['INTERNAL-SHORT', 'INTERNAL-CHARACTER', 'INTERNAL-STYLE', 'INTERNAL-TOPICS', 'INTERNAL-LIMITS', 'persona.invalid', '🦘', 'Horny'] as $internal) {
         expect($html)->not->toContain($internal);
     }
 });

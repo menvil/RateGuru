@@ -20,6 +20,7 @@ use App\Exceptions\Studio\CannotApplyStudioDiscussionGenerationException;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
 use App\Exceptions\Studio\CannotRequestStudioDiscussionGenerationException;
 use App\Filament\Resources\StudioPlans\StudioPlanFormat;
+use App\Models\PersonaProfile;
 use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanDiscussionGeneration;
@@ -928,7 +929,7 @@ final class StudioPlanDiscussionEditor extends Component
                 ?->writtenForOtherTexts(StudioDiscussionContext::textFingerprint($plan->title, $plan->description)) ?? false),
             'listed' => $listed->map(fn (User $persona): array => [
                 ...(StudioPlanFormat::author($persona) ?? []),
-                'short' => Str::limit((string) ($persona->personaProfile->short_description ?? ''), 90),
+                'short' => PersonaProfile::summaryOf($persona->personaProfile),
                 'on' => in_array((int) $persona->id, $this->manual, true),
             ])->values()->all(),
             'searching' => trim($this->participantSearch) !== '',
