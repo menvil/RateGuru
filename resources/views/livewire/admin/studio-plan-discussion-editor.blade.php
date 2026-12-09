@@ -9,9 +9,12 @@
     down votes as set on the step, Reply, Edit, Regenerate, Delete and See
     breakdown, which opens the comment's votes beside the tree; Voters; and
     Timing, every comment and vote in one list, drawn by the votes editor. A comment is edited
-    in a dialog, and everything is written to the plan at once. While a
-    generation is on its way the step is read again every few seconds: a
-    whole tree is drawn as placeholders, a comment written again is faded.
+    in a dialog, and everything is written to the plan at once. A comment
+    whose text the generation's checks still turned down is marked Needs a
+    look. While a generation is on its way the step is read again every few
+    seconds — hidden too, so a thread Generate post asked for on the Post step
+    is taken in there: a whole tree is drawn as placeholders, a comment
+    written again is faded.
     While the photo's analysis is, the Generate strip is read again too, so
     Generate tree comes on by itself once the analysis is complete.
     The places the votes editor draws in are kept empty here (wire:ignore),
@@ -23,7 +26,7 @@
     $notReady = match (true) {
         ! $configured => 'Discussion generation is not configured. Comments can still be written by hand.',
         ! $hasTitle => 'Save the post’s final title first: the discussion is written from it.',
-        ! $analysed && $analysisStalled => 'The photo analysis did not finish. Run it again on the Image step; the discussion is written from it.',
+        ! $analysed && $analysisStalled => 'The photo analysis did not finish. Run it again on the Post step; the discussion is written from it.',
         ! $analysed => 'The discussion can be written once the photo’s analysis is complete.',
         default => null,
     };
@@ -52,7 +55,8 @@
     {{-- Said to the votes editor's Timing tab: no comment moves while a generation is on its way. --}}
     x-data
     x-effect="$store.rgCommentVotes && ($store.rgCommentVotes.generating = $wire.awaiting !== null)"
-    @if ($underway) wire:poll.{{ $pollSeconds }}s.visible="check" @endif
+    {{-- Not only while on screen: a thread asked for from the Post step is taken in while this step is hidden. --}}
+    @if ($underway) wire:poll.{{ $pollSeconds }}s="check" @endif
 >
     @if ($gone)
         <x-admin.ui.inline-notice tone="warning">This draft was deleted, so its discussion can’t be changed any more.</x-admin.ui.inline-notice>
@@ -68,7 +72,7 @@
     @endif
 
     <div class="rg-admin-studio__discussion-cards">
-        <x-admin.ui.card title="Discussion settings" description="Comments are mostly written in the post’s language, each by a persona who writes it, on the shape of a real comment from the sample library.">
+        <x-admin.ui.card title="Discussion settings" :description="'Comments are mostly written in the post’s language'.($language !== null ? ', '.$language.',' : '').' each by a persona who writes it, on the shape of a real comment from the sample library.'">
             <div class="rg-admin-studio__discussion-fields">
                 <x-admin.ui.number-stepper
                     label="Total comments"
@@ -153,9 +157,15 @@
         </x-admin.ui.inline-notice>
     @endif
 
-    @if ($staleTexts && ! $busy)
+    @if (($staleTexts || $staleLanguage !== null) && ! $busy)
         <x-admin.ui.inline-notice tone="info">
-            The discussion was generated for an earlier title or description. It isn’t regenerated automatically.
+            @if ($staleLanguage !== null && $staleTexts)
+                The discussion was generated in {{ $staleLanguage }} for an earlier title or description, and the post is in {{ $language }} now. It isn’t regenerated automatically.
+            @elseif ($staleLanguage !== null)
+                The discussion was generated in {{ $staleLanguage }}, and the post is in {{ $language }} now. It isn’t regenerated automatically.
+            @else
+                The discussion was generated for an earlier title or description. It isn’t regenerated automatically.
+            @endif
             @if ($editable)
                 <x-slot:actions>
                     <x-admin.ui.button size="sm" :disabled="$generateBlocked" x-bind:disabled="{{ $generateBlocked ? 'true' : 'false' }} || $store.adminEditor?.changes > 0" x-on:click="$wire.generateTree($store.adminEditor?.changes ?? 0)">Regenerate</x-admin.ui.button>
@@ -168,7 +178,7 @@
     {{-- The tree, and beside it the breakdown of the comment opened from it, which the votes editor draws in the place kept for it. --}}
     <div class="rg-admin-studio__tree-area">
     <div class="rg-admin-studio__tree-layout">
-    <x-admin.ui.card title="Discussion tree" flush :description="count($rows).' '.(count($rows) === 1 ? 'comment' : 'comments').' · '.$rootTotal.' top-level'" class="rg-admin-studio__tree-card">
+    <x-admin.ui.card title="Discussion tree" flush :description="count($rows).' '.(count($rows) === 1 ? 'comment' : 'comments').' · '.$rootTotal.' top-level'.($flaggedCount > 0 ? ' · '.$flaggedCount.' to look at' : '')" class="rg-admin-studio__tree-card">
         <x-slot:aside>
             <x-admin.ui.button size="sm" icon="plus" :disabled="! $editable || $underway" wire:click="openNew">Comment</x-admin.ui.button>
         </x-slot:aside>
@@ -209,6 +219,12 @@
                                     <span class="rg-admin-studio__mono rg-admin-studio__muted">{{ $row['label'] }}</span>
                                     @if ($row['reply'])
                                         <span class="rg-admin-studio__muted">↳ {{ $row['replyTo'] }}</span>
+                                    @endif
+                                    @if ($row['flagged'])
+                                        {{-- The generation's checks still turned this text down: a phrase the site already has, an opening the thread has, or a second rating. --}}
+                                        <span title="It repeats a phrase the site already has, starts like another comment of this thread, or is a second rating. Edit it, or regenerate it." data-flagged="{{ $row['label'] }}">
+                                            <x-admin.ui.badge tone="warning">Needs a look</x-admin.ui.badge>
+                                        </span>
                                     @endif
                                     @if (($row['persona']['problem'] ?? null) === 'deleted')
                                         <x-admin.ui.badge tone="danger">Deleted</x-admin.ui.badge>

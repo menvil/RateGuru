@@ -52,7 +52,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string $language the language its post is written in: a site locale code, the project's default until given another
  * @property int $lock_version
  */
-#[Fillable(['author_user_id', 'title', 'description', 'source_url', 'category_id', 'tag_ids', 'author_answer_option_ids', 'publication_mode', 'publish_at'])]
+#[Fillable(['author_user_id', 'title', 'description', 'source_url', 'category_id', 'tag_ids', 'author_answer_option_ids', 'publication_mode', 'publish_at', 'language'])]
 class StudioPlan extends Model
 {
     /** @use HasFactory<StudioPlanFactory> */

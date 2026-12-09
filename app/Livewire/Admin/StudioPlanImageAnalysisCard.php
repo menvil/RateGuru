@@ -24,7 +24,7 @@ use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
- * Photo analysis, beside the photo on the editor's Image step: whether the
+ * Photo analysis, beside the media on the editor's Post step: whether the
  * saved photo is analysed, the description when it is, what the photo is,
  * and Re-run analysis or Try again — each an explicit, paid request
  * (RequestStudioImageAnalysisAction), apart from Save draft and changing

@@ -40,8 +40,8 @@ function visitDiscussionVotes(StudioPlan $plan, int $width = 1440): mixed
 {
     $page = visitAdminEditor("/admin/studio-plans/{$plan->id}/edit", $width);
 
-    $page->script("[...document.querySelectorAll('.rg-admin-studio__step')][2].click()");
-    waitForScript($page, "document.querySelector('.rg-admin-studio__position').textContent.trim()", 'Step 3 of 4 · Discussion');
+    $page->script("[...document.querySelectorAll('.rg-admin-studio__step')][1].click()");
+    waitForScript($page, "document.querySelector('.rg-admin-studio__position').textContent.trim()", 'Step 2 of 3 · Discussion');
     waitForScript($page, "!! document.querySelector('.rg-admin-studio__comment-votes') && !! document.querySelector('.rg-admin-studio__discussion-cards .rg-admin-studio__comment-voters') && !! document.querySelector('.rg-admin-studio__discussion-cards .rg-admin-studio__comment-vote-settings') && document.querySelector('.rg-admin-studio__discussion-step').hidden === false");
 
     return $page;
@@ -216,13 +216,13 @@ it('goes on from the step at once with every comment vote saved, and asks first 
     $page->script($leave('Keep editing'));
     waitForScript($page, "! document.querySelector('#rg-admin-comment-votes-leave')");
 
-    expect($page->script("document.querySelector('.rg-admin-studio__position').textContent.trim()"))->toBe('Step 3 of 4 · Discussion');
+    expect($page->script("document.querySelector('.rg-admin-studio__position').textContent.trim()"))->toBe('Step 2 of 3 · Discussion');
 
     // Back to three: saved at once, and Continue goes on.
     $page->click('button[aria-label="Fewer up votes on C1"]');
     waitForScript($page, commentVotesSummary(), '· 3 comment votes (+3 / −0)');
     $page->script($continue);
-    waitForScript($page, "document.querySelector('.rg-admin-studio__position').textContent.trim()", 'Step 4 of 4 · Publication');
+    waitForScript($page, "document.querySelector('.rg-admin-studio__position').textContent.trim()", 'Step 3 of 3 · Publication');
 
     expect(StudioPlanVote::query()->where('studio_plan_id', $this->plan->id)->where('type', StudioActionType::VoteComment)->count())->toBe(3);
 });

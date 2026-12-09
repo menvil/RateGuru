@@ -148,6 +148,19 @@ class StudioPlanDiscussionGeneration extends Model
             && ! (is_string($kept) && hash_equals($kept, $textFingerprint));
     }
 
+    /**
+     * Whether a whole tree was written in another language than the post's
+     * now (`language` in its parameters), and was not kept for it. One that
+     * did not keep its language says nothing.
+     */
+    public function writtenInOtherLanguage(string $language): bool
+    {
+        $source = $this->parameters['language'] ?? null;
+        $kept = $this->parameters['kept_language'] ?? null;
+
+        return is_string($source) && $source !== '' && $source !== $language && $kept !== $language;
+    }
+
     /** Whether it was written from this context: the photo, its analysis, the post with its discussion, and the Personas. */
     public function isFor(int $imageAssetId, string $analysisHash, string $discussionHash, string $personasHash): bool
     {

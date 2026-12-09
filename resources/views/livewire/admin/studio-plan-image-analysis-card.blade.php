@@ -10,7 +10,7 @@
     running, and not at all otherwise.
 
     While a new photo is on its way — uploaded, processed or imported, as the
-    Image step announces with `rg-studio-photo-phase` — the card says so, and
+    media announces with `rg-studio-photo-phase` — the card says so, and
     shows nothing of the photo before.
 --}}
 @php

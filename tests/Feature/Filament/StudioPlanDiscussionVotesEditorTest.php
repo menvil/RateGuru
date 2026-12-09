@@ -804,12 +804,13 @@ it('goes on to the step asked once the comment votes are saved or discarded, and
     Livewire::test(EditStudioPlan::class, ['record' => $this->plan->id])->call('goToStep', 'discussion')
         ->assertSeeHtml('$wire.step === &#039;discussion&#039; &amp;&amp; $store.rgCommentVotes?.unsaved ? $dispatch(&#039;studio-comment-votes-leave&#039;, { step: &#039;next&#039; }) : (')
         ->assertSeeHtml('$dispatch(&#039;studio-comment-votes-leave&#039;, { step: &#039;previous&#039; }) : (')
-        ->assertSeeHtml('$dispatch(&#039;studio-comment-votes-leave&#039;, { step: &#039;image&#039; }) : (')
-        ->assertSeeHtml(': $wire.goToStep(&#039;image&#039;))')
+        ->assertSeeHtml('$dispatch(&#039;studio-comment-votes-leave&#039;, { step: &#039;post&#039; }) : (')
+        ->assertSeeHtml(': $wire.goToStep(&#039;post&#039;))')
         ->dispatch(StudioPlanDiscussionVotesEditor::STEP_EVENT, step: 'next')->assertSet('step', 'publication')
         ->call('goToStep', 'discussion')->dispatch(StudioPlanDiscussionVotesEditor::STEP_EVENT, step: 'previous')->assertSet('step', 'post')->assertSet('postTab', 'votes')
-        ->dispatch(StudioPlanDiscussionVotesEditor::STEP_EVENT, step: 'image')->assertSet('step', 'image')
-        ->dispatch(StudioPlanDiscussionVotesEditor::STEP_EVENT, step: 'nowhere')->assertSet('step', 'image');
+        ->dispatch(StudioPlanDiscussionVotesEditor::STEP_EVENT, step: 'publication')->assertSet('step', 'publication')
+        ->dispatch(StudioPlanDiscussionVotesEditor::STEP_EVENT, step: 'image')->assertSet('step', 'publication')
+        ->dispatch(StudioPlanDiscussionVotesEditor::STEP_EVENT, step: 'nowhere')->assertSet('step', 'publication');
 });
 
 it('casts nothing: no vote, action, job or notification', function () {

@@ -625,7 +625,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
      */
     #[On(StudioPlanDiscussionEditor::VERSION_EVENT)]
     #[Renderless]
-    public function followVersion(mixed $planId, mixed $previous, mixed $current, mixed $source = null): void
+    public function followVersion(mixed $planId, mixed $previous, mixed $current, mixed $source = null, mixed $writes = 1): void
     {
         if ($source === self::SOURCE || ! is_numeric($planId) || (int) $planId !== $this->planId || ! is_numeric($previous) || ! is_numeric($current)) {
             return;
@@ -637,7 +637,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
             return;
         }
 
-        if ($previous === $this->lockVersion && $current === $previous + 1 && $this->holdsAt($current, is_string($source) ? $source : null)) {
+        if ($previous === $this->lockVersion && StudioPlanDiscussionEditor::isOneMove($previous, $current, $writes) && $this->holdsAt($current, is_string($source) ? $source : null)) {
             $this->take($current, is_string($source) ? $source : null);
             $this->drawnAgainIf($source !== StudioPlanPostVotesEditor::SOURCE);
 

@@ -6802,7 +6802,7 @@
         gap: var(--rg-admin-space-4);
     }
 
-    /* Post: AI text suggestions — Context, then the titles and the descriptions, side by side until they no longer fit. */
+    /* Post: Generate post, then the titles and the descriptions, side by side until they no longer fit. */
     .rg-admin-studio__texts {
         display: flex;
         flex-wrap: wrap;
@@ -6824,26 +6824,6 @@
         display: flex;
         flex-direction: column;
         gap: 14px;
-    }
-
-    /* The whole photo, never cropped: it fits the frame, whatever its shape. */
-    .rg-admin-studio__context-photo {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        height: 220px;
-        margin: 0;
-        overflow: hidden;
-        border: 1px solid var(--rg-admin-border-default);
-        border-radius: var(--rg-admin-radius-lg);
-        background: var(--rg-admin-surface-sunken);
-    }
-
-    .rg-admin-studio__context-image {
-        display: block;
-        max-width: 100%;
-        max-height: 100%;
-        object-fit: contain;
     }
 
     .rg-admin-studio__context-part {
@@ -6868,13 +6848,12 @@
         -webkit-line-clamp: 5;
     }
 
-    /* The lists were written in another tone than the one now chosen. */
-    .rg-admin-studio__context-warning.rg-admin-hint,
-    .rg-admin-studio__context-warning.rg-admin-card__description {
-        color: var(--rg-admin-status-due-fg);
+    /* No description, first among the descriptions: an option of its own, said quieter than a text. */
+    .rg-admin-studio__suggestion--none .rg-admin-studio__suggestion-text {
+        color: var(--rg-admin-text-secondary);
     }
 
-    /* Step 2 · Post: its two tabs, Titles & texts and Votes, on the step's own band. */
+    /* Step 1 · Post: its two tabs, Media & texts and Votes, on the step's own band. */
     .rg-admin-studio__post-tabs {
         margin-bottom: var(--rg-admin-card-gap);
     }
@@ -7329,7 +7308,7 @@
         margin-left: auto;
     }
 
-    /* Step 3 · Discussion, its comment votes: drawn where the step lays them out, under the tree only what keeps them from being saved. */
+    /* Step 2 · Discussion, its comment votes: drawn where the step lays them out, under the tree only what keeps them from being saved. */
     .rg-admin-studio__comment-votes > .rg-admin-notice {
         margin-top: var(--rg-admin-card-gap);
     }
@@ -7377,7 +7356,7 @@
         min-width: 0;
     }
 
-    /* Step 3 · Discussion: the settings, Generate tree under them, and the discussion tree with its comment dialog */
+    /* Step 2 · Discussion: the settings, Generate tree under them, and the discussion tree with its comment dialog */
     .rg-admin-studio__discussion {
         display: flex;
         flex-direction: column;
@@ -8529,6 +8508,20 @@
     }
 
     .rg-admin-studio__final-source {
+        flex: 1 1 100%;
+    }
+
+    /* The post's language, first: a line of its own above the texts it is written in, the field no wider than a combobox needs. */
+    .rg-admin-studio__final-language {
+        flex: 1 1 100%;
+    }
+
+    .rg-admin-studio__final-language > .rg-admin-field {
+        max-width: 420px;
+    }
+
+    /* Write the thread again, offered under the texts it was written for. */
+    .rg-admin-studio__final-thread {
         flex: 1 1 100%;
     }
 

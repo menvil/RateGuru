@@ -10,6 +10,7 @@ use App\Actions\Studio\RemoveStudioPlanImageAction;
 use App\Actions\Studio\RequestStudioImageAnalysisAction;
 use App\Actions\Studio\SetStudioPlanImageAction;
 use App\Actions\Studio\SetStudioPlanVideoAction;
+use App\Actions\Studio\UpdateStudioPlanAction;
 use App\Data\Studio\StudioPlanData;
 use App\Enums\ContentRating;
 use App\Enums\ContentRatingSource;
@@ -20,6 +21,7 @@ use App\Enums\PostImageContext;
 use App\Enums\StudioPlanApprovalProblem;
 use App\Enums\StudioPlanPublicationMode;
 use App\Enums\StudioPlanStatus;
+use App\Enums\StudioPostTextGenerationStatus;
 use App\Exceptions\Abuse\RateLimitExceededException;
 use App\Exceptions\Import\ImportDomainBlockedException;
 use App\Exceptions\Import\MediaLinkRefusedException;
@@ -34,26 +36,33 @@ use App\Filament\Resources\StudioPlans\StudioPlanResource;
 use App\Livewire\Admin\StudioPlanDiscussionEditor;
 use App\Livewire\Admin\StudioPlanDiscussionVotesEditor;
 use App\Livewire\Admin\StudioPlanPostVotesEditor;
+use App\Livewire\Admin\StudioPlanTextSuggestionsCard;
 use App\Models\Category;
 use App\Models\MediaAsset;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
 use App\Models\StudioPlan;
+use App\Models\StudioPlanImageAnalysis;
+use App\Models\StudioPlanTextGeneration;
 use App\Models\Tag;
 use App\Models\User;
 use App\Queries\Categories\ActiveCategoriesQuery;
 use App\Queries\Personas\PersonasQuery;
+use App\Queries\Studio\StudioPlanThreadQuery;
 use App\Services\Media\Exceptions\ImageIngestException;
 use App\Services\Media\Exceptions\VideoIngestException;
 use App\Services\Media\Exceptions\VideoTooLargeException;
 use App\Services\Media\Exceptions\VideoTooLongException;
 use App\Support\Import\ImportProviderDetector;
+use App\Support\Locale\LocaleManager;
 use App\Support\Media\PostImagePresenter;
 use App\Support\Posts\PostContentRules;
 use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Studio\StudioExecutionSwitch;
 use App\Support\Studio\StudioPlanApprovalPreflight;
 use App\Support\Studio\StudioPlanValidationRules;
+use App\Support\StudioAi\StudioLanguage;
+use App\Support\StudioAi\StudioPostTextContext;
 use App\Support\StudioAi\StudioPostWriter;
 use Carbon\CarbonImmutable;
 use Carbon\Exceptions\InvalidFormatException;
@@ -61,6 +70,7 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Number;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\File;
 use Illuminate\Validation\ValidationException;
@@ -72,11 +82,15 @@ use Throwable;
 
 /**
  * A publication plan as its editor holds it (CreateStudioPlan,
- * EditStudioPlan), in four steps — Image, Post, Discussion and Publication —
- * that only change what is on screen: moving between them saves nothing and
- * loses nothing. The Post step has two tabs, its titles and texts and its
- * votes (StudioPlanPostVotesEditor), which Continue and Back go through in
- * turn, as the prototype does.
+ * EditStudioPlan), in three steps — Post, Discussion and Publication — that
+ * only change what is on screen: moving between them saves nothing and loses
+ * nothing. The Post step has two tabs, its media and texts and its votes
+ * (StudioPlanPostVotesEditor), which Continue and Back go through in turn, as
+ * the prototype does. Its media and texts are one page: the photo or video,
+ * its analysis, Generate post — the post written from its media, then its
+ * thread (StudioPlanTextSuggestionsCard) — the title and description
+ * options, and the post's language, texts, author, category, tags and
+ * answers.
  *
  * What is typed or chosen is a draft until Save in the top bar (NAV-02): the
  * browser compares it to `saved` to count what is unsaved, and Discard puts
@@ -91,16 +105,29 @@ use Throwable;
  * makes its Draft first), and its analysis is asked for at once. Only the
  * photo and the version change: the texts on screen stay as typed, and as
  * unsaved as they were, so the next Save is no conflict with the photo.
+ *
+ * Once the post's request for media just kept here — or Generate post's —
+ * has written the title options, the thread is asked for
+ * (postWritten()): written for the title typed or chosen, or else for the
+ * first option, put in the draft as choosing it would; the draft saved first
+ * when it has changes, as Generate tree saves it. A title changed afterwards
+ * offers Write the thread again, never writing it by itself.
  */
 trait EditsStudioPlan
 {
     /** The editor's steps, in order: key => [label, what it holds]. */
     public const STEPS = [
-        'image' => ['Image', 'Upload & analysis'],
-        'post' => ['Post', 'Texts, author & votes'],
+        'post' => ['Post', 'Media, texts, author & votes'],
         'discussion' => ['Discussion', 'Comments & their votes'],
         'publication' => ['Publication', 'Plan & timeline'],
     ];
+
+    /**
+     * Where the page keeps, by plan, the title Generate post put in the
+     * draft, so a later Generate post replaces that one — and never a title
+     * typed or chosen.
+     */
+    public const FILLED_TITLE_SESSION = 'rg-admin-studio-filled-title';
 
     /** The most Personas, and tags, offered at once to choose from. */
     private const CHOICES = 8;
@@ -131,10 +158,10 @@ trait EditsStudioPlan
      * set from the browser.
      */
     #[Locked]
-    public string $step = 'image';
+    public string $step = 'post';
 
     /**
-     * The Post step's tab on screen: its titles and texts, or its votes
+     * The Post step's tab on screen: its media and texts, or its votes
      * (StudioPlanPostVotesEditor). Changed only through showPostTab() and the
      * steps' Back and Continue, never set from the browser.
      */
@@ -145,6 +172,9 @@ trait EditsStudioPlan
     public string $postTitle = '';
 
     public string $postDescription = '';
+
+    /** The language the post is written in: a site locale code, the project's default until another is chosen. */
+    public string $postLanguage = '';
 
     public string $sourceUrl = '';
 
@@ -215,6 +245,22 @@ trait EditsStudioPlan
     #[Locked]
     public ?string $replacedPhoto = null;
 
+    /**
+     * The media kept on this page last: its post's request, once it has
+     * written the title options, goes on to the thread (postWritten()).
+     * Media found on the plan when the page opens goes on to nothing.
+     */
+    #[Locked]
+    public ?int $keptMediaId = null;
+
+    /** Whether Write the thread again is asking before the new thread replaces the discussion. */
+    #[Locked]
+    public bool $confirmingThread = false;
+
+    /** The discussion as Write the thread again's question showed it: what the answer is about. */
+    #[Locked]
+    public ?string $threadAskedAbout = null;
+
     /** The search over the Personas offered as the author. Not part of the draft. */
     public string $authorSearch = '';
 
@@ -259,8 +305,7 @@ trait EditsStudioPlan
     public function editPart(mixed $part): void
     {
         [$step, $tab] = match ($part) {
-            'image' => ['image', null],
-            'texts' => ['post', 'texts'],
+            'image', 'texts' => ['post', 'texts'],
             'votes' => ['post', 'votes'],
             'discussion' => ['discussion', null],
             'publication' => ['publication', null],
@@ -288,10 +333,6 @@ trait EditsStudioPlan
             $this->postTab = 'votes';
 
             return;
-        }
-
-        if ($this->step === 'image') {
-            $this->postTab = 'texts';
         }
 
         $this->goToStep($this->stepAt(1));
@@ -506,6 +547,7 @@ trait EditsStudioPlan
         $this->importedFrom = '';
         $this->replacedPhoto = null;
         $this->linkedVideoStill = null;
+        $this->keptMediaId = null;
         $this->dispatch('rg-studio-photo-kept', saved: false);
         $this->toast('Photo removed from this draft', 'info');
     }
@@ -553,8 +595,9 @@ trait EditsStudioPlan
 
     /**
      * A text suggestion used from the Post step (StudioPlanTextSuggestionsCard)
-     * becomes the draft's final title or description, as typing it would:
-     * nothing is saved, and the other field stays as it is.
+     * becomes the draft's final title or description, as typing it would —
+     * No description an empty one: nothing is saved, and the other field
+     * stays as it is.
      */
     #[On('use-studio-suggestion')]
     public function useSuggestion(mixed $field, mixed $text): void
@@ -568,7 +611,182 @@ trait EditsStudioPlan
             'description' => $this->postDescription = $text,
             default => null,
         };
+
+        // A title chosen is the administrator's: Generate post leaves it, as one typed.
+        if ($field === 'title' && $this->planId !== 0) {
+            session()->forget(self::FILLED_TITLE_SESSION.'.'.$this->planId);
+        }
     }
+
+    /**
+     * The post's request for the media kept here, or Generate post's, wrote
+     * the title options (StudioPlanTextSuggestionsCard::WRITTEN_EVENT): the
+     * thread is asked for now — written for the title typed or chosen, or
+     * else for the first option this request wrote, put in the draft as
+     * choosing it would; a title an earlier Generate post put in, still as
+     * it put it — kept on the server (FILLED_TITLE_SESSION), forgotten once
+     * a title is chosen — gives way to the new first option. Only a batch of
+     * the media and the analysis the plan has now is taken. A discussion with comments is replaced only when Generate
+     * post asked first: its word is the card's, kept on the server for this
+     * attempt (StudioPlanTextSuggestionsCard::REPLACES_SESSION), never taken
+     * from the browser. Nothing goes on when the options were written in
+     * another language than the post's now, or the title is an option of one
+     * written in another: a thread is never written for a title in another
+     * language than its own.
+     */
+    #[On(StudioPlanTextSuggestionsCard::WRITTEN_EVENT)]
+    public function postWritten(mixed $planId, mixed $attemptId): void
+    {
+        $plan = is_numeric($planId) && (int) $planId === $this->planId && $this->planId !== 0 ? StudioPlan::query()->find($this->planId) : null;
+
+        if ($plan === null || ! $plan->isDraft() || ! is_string($attemptId) || ! Str::isUuid($attemptId)) {
+            return;
+        }
+
+        $replaces = StudioPlanTextSuggestionsCard::replacingConfirmed((int) $plan->id, $attemptId, StudioPlanDiscussionEditor::discussionFingerprint((int) $plan->id));
+
+        if (! $replaces && $plan->discussionNodes()->exists()) {
+            $this->toast('The post is written. Its discussion has comments, so no thread was written: write it again on the Discussion step.', 'info');
+
+            return;
+        }
+
+        // Only for the media and the analysis the plan has now: a request of media replaced, or of an
+        // analysis written again since, writes nothing into the draft.
+        $context = StudioPostTextContext::of($plan->image_asset_id, StudioPlanImageAnalysis::query()->where('studio_plan_id', $plan->id)->first());
+        $batches = StudioPlanTextGeneration::query()
+            ->where('studio_plan_id', $plan->id)
+            ->where('source_image_asset_id', $plan->image_asset_id)
+            ->where('status', StudioPostTextGenerationStatus::Completed)
+            ->orderByDesc('id')
+            ->get();
+        $batch = $batches->firstWhere('attempt_id', $attemptId);
+        $first = is_array($batch?->titles) ? ($batch->titles[0] ?? null) : null;
+        $language = $this->postLanguage !== '' ? $this->postLanguage : $plan->language;
+
+        if ($batch === null || $context === null || ! $batch->isFor($context->imageAssetId, $context->analysisHash)
+            || ! is_string($first) || trim($first) === '') {
+            return;
+        }
+
+        if ($batch->writtenInOtherLanguage($language)) {
+            $this->toast('The post was written in '.StudioLanguage::name((string) $batch->language).', and its language is '.StudioLanguage::name($language).' now, so no thread was written: Generate post again to write it in '.StudioLanguage::name($language).'.', 'info');
+
+            return;
+        }
+
+        $title = trim($this->postTitle);
+        $earlier = $batches->reject(fn (StudioPlanTextGeneration $other): bool => $other->is($batch));
+        // The title an earlier Generate post put in, still as it put it: neither typed over nor chosen since.
+        $filledIn = $title !== '' && session(self::FILLED_TITLE_SESSION.'.'.$plan->id) === $title;
+
+        if ($title !== '' && ! $filledIn && $earlier->contains(fn (StudioPlanTextGeneration $other): bool => $other->writtenInOtherLanguage($language)
+            && is_array($other->titles) && in_array($title, array_map(trim(...), array_filter($other->titles, is_string(...))), true))) {
+            $this->toast('The post is written. Its title is an option written in another language, so no thread was written: choose a title in '.StudioLanguage::name($language).', then Write the thread again.', 'info');
+
+            return;
+        }
+
+        if ($title === '' || $filledIn) {
+            $this->postTitle = $first;
+            session()->put(self::FILLED_TITLE_SESSION.'.'.$plan->id, $first);
+        }
+
+        $this->askForThread();
+    }
+
+    /**
+     * Write the thread again, offered once the post's title, description or
+     * language changed after its thread was written: asks first when the
+     * discussion has comments, since the new thread replaces them all.
+     */
+    public function writeThreadAgain(): void
+    {
+        $this->confirmingThread = false;
+        $plan = $this->planId !== 0 ? StudioPlan::query()->find($this->planId) : null;
+
+        if ($plan === null || ! $plan->isDraft()) {
+            return;
+        }
+
+        if ($plan->discussionNodes()->exists()) {
+            $this->confirmingThread = true;
+            $this->threadAskedAbout = StudioPlanDiscussionEditor::discussionFingerprint((int) $plan->id);
+
+            return;
+        }
+
+        $this->askForThread();
+    }
+
+    /**
+     * The answer to the question Write the thread again asked, and only that
+     * — for the comments it showed: a comment saved meanwhile asks again,
+     * with the discussion as it is now.
+     */
+    public function confirmThread(): void
+    {
+        if (! $this->confirmingThread) {
+            return;
+        }
+
+        $this->confirmingThread = false;
+        $askedAbout = $this->threadAskedAbout;
+        $this->threadAskedAbout = null;
+
+        if ($askedAbout === null || ! hash_equals($askedAbout, StudioPlanDiscussionEditor::discussionFingerprint($this->planId))) {
+            $this->toast('The discussion changed meanwhile, so nothing was asked for: look at it again before its comments are replaced.', 'info');
+            $this->writeThreadAgain();
+
+            return;
+        }
+
+        $this->askForThread();
+    }
+
+    public function closeThreadConfirmation(): void
+    {
+        $this->confirmingThread = false;
+        $this->threadAskedAbout = null;
+    }
+
+    /**
+     * The thread asked for from the post as it is saved — the discussion's
+     * editor asks, without asking again, on the word this page keeps on the
+     * server for the plan (StudioPlanDiscussionEditor::confirmFor()): a
+     * draft with changes, a title just chosen among them, is saved first,
+     * and the thread asked for once it is.
+     */
+    private function askForThread(): void
+    {
+        StudioPlanDiscussionEditor::confirmFor($this->planId);
+
+        if ($this->unsavedValues() > 0) {
+            $this->save('thread');
+
+            return;
+        }
+
+        $this->threadConfirmed();
+    }
+
+    /**
+     * Says to the discussion's editor to write the thread this page asked
+     * for, with the word it kept for it — or, with none kept, as Generate
+     * tree does, asking before it replaces anything.
+     */
+    protected function threadConfirmed(): void
+    {
+        $this->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $this->planId, confirmed: StudioPlanDiscussionEditor::confirmationFor($this->planId) ?? false);
+    }
+
+    /**
+     * Saves the draft, then goes on as `then` asks: Generate tree
+     * (`generate`), the thread of Generate post or Write the thread again
+     * (`thread`), Generate post (`post`), or the title and description
+     * options (`suggest`).
+     */
+    abstract public function save(mixed $then = null): void;
 
     /** Chooses a living Persona as the author. */
     public function chooseAuthor(mixed $id): void
@@ -628,6 +846,7 @@ trait EditsStudioPlan
     {
         $this->postTitle = (string) $data->title;
         $this->postDescription = (string) $data->description;
+        $this->postLanguage = $data->normalized()->language ?? StudioLanguage::default();
         $this->sourceUrl = (string) $data->sourceUrl;
         $this->authorUserId = $data->authorUserId !== null ? (string) $data->authorUserId : '';
         $this->categoryId = $data->categoryId !== null ? (string) $data->categoryId : '';
@@ -665,6 +884,7 @@ trait EditsStudioPlan
         return [
             'title' => (string) $data->title,
             'description' => (string) $data->description,
+            'language' => (string) $data->normalized()->language,
             'sourceUrl' => (string) $data->sourceUrl,
             'authorUserId' => $data->authorUserId !== null ? (string) $data->authorUserId : '',
             'categoryId' => $data->categoryId !== null ? (string) $data->categoryId : '',
@@ -717,7 +937,10 @@ trait EditsStudioPlan
                 'publishAt.*' => 'Enter a date and time.',
             ]);
 
-            return app(StudioPlanValidationRules::class)->validated($this->draftData());
+            $data = app(StudioPlanValidationRules::class)->validated($this->draftData());
+            $this->postLanguage = (string) $data->language;
+
+            return $data;
         } catch (ValidationException $exception) {
             $this->step = self::stepOf(array_key_first($exception->errors()) ?? '') ?? $this->step;
             $this->postTab = $this->step === 'post' ? 'texts' : $this->postTab;
@@ -745,6 +968,7 @@ trait EditsStudioPlan
             )),
             publicationMode: $mode,
             publishAt: $mode === StudioPlanPublicationMode::AtDate ? self::parsedDate($this->publishAt) : null,
+            language: $this->postLanguage,
         );
     }
 
@@ -794,8 +1018,10 @@ trait EditsStudioPlan
         }
 
         // The action keeps the copy it was handed in step with the row it
-        // wrote: only the photo and the version moved.
-        $this->movedVersion($plan->lock_version);
+        // wrote: only the photo and the version moved. Said once the language
+        // chosen for it is saved too, as one move.
+        $from = $this->lockVersion;
+        $this->movedVersion($plan->lock_version, said: false);
 
         // A file replaced whatever a link brought, so that link may bring it back.
         if ($source === ImageInputSource::Upload) {
@@ -805,11 +1031,59 @@ trait EditsStudioPlan
         $this->forgetPhotoInputs();
         $this->linkedVideoStill = null;
         $this->replacedPhoto = $previous;
+        $this->keptMediaId = $plan->image_asset_id;
         $this->dispatch('rg-studio-photo-kept', saved: true);
+        // Its post is written in the language chosen on the page, saved or not.
+        $this->keepChosenLanguage($plan);
+        $this->saidMovedFrom($from);
         $this->analysePhoto($plan);
 
         return true;
     }
+
+    /**
+     * Saves the language chosen on the page and not saved yet — that alone,
+     * the rest of the plan as it is saved — before the post of media just
+     * kept is written, since its request writes in the language the plan is
+     * saved with. Only the language and the version change: everything else
+     * typed stays as typed and as unsaved as it was. A save refused — the
+     * plan changed elsewhere, its author no longer one to save — leaves the
+     * language unsaved, and the post is written in the saved one, which
+     * the options then say.
+     */
+    private function keepChosenLanguage(StudioPlan $plan): void
+    {
+        if ($this->postLanguage === '' || $this->postLanguage === $plan->language) {
+            return;
+        }
+
+        $saved = StudioPlanData::of($plan);
+        $changes = new StudioPlanData(
+            authorUserId: $saved->authorUserId,
+            title: $saved->title,
+            description: $saved->description,
+            sourceUrl: $saved->sourceUrl,
+            categoryId: $saved->categoryId,
+            tagIds: $saved->tagIds,
+            authorAnswerOptionIds: $saved->authorAnswerOptionIds,
+            publicationMode: $saved->publicationMode,
+            publishAt: $saved->publishAt,
+            language: $this->postLanguage,
+        );
+
+        try {
+            app(UpdateStudioPlanAction::class)->handle($this->admin(), $plan, $changes, $this->lockVersion);
+        } catch (CannotManageStudioPlanException|ValidationException) {
+            return;
+        }
+
+        // Said with the media's write it follows, as one move (saidMovedFrom()).
+        $this->movedVersion($plan->lock_version, said: false);
+        $this->languageSaved($plan);
+    }
+
+    /** The language was saved alone on the plan, as it is now: what the page compares the draft with takes it. */
+    abstract protected function languageSaved(StudioPlan $plan): void;
 
     /**
      * Asks for the photo just stored to be analysed — a new attempt for the
@@ -941,7 +1215,8 @@ trait EditsStudioPlan
     /** What keeping a video leaves the editor with, as keeping a photo does — less its analysis, which waits for the poster. */
     private function keptMedia(StudioPlan $plan, ?string $previous, bool $fromUpload): void
     {
-        $this->movedVersion($plan->lock_version);
+        $from = $this->lockVersion;
+        $this->movedVersion($plan->lock_version, said: false);
 
         if ($fromUpload) {
             $this->importedFrom = '';
@@ -950,7 +1225,11 @@ trait EditsStudioPlan
         $this->forgetPhotoInputs();
         $this->linkedVideoStill = null;
         $this->replacedPhoto = $previous;
+        $this->keptMediaId = $plan->image_asset_id;
         $this->dispatch('rg-studio-photo-kept', saved: true);
+        // Its poster's post is written once processed, in the language the plan is saved with by then.
+        $this->keepChosenLanguage($plan);
+        $this->saidMovedFrom($from);
     }
 
     /** Whether an upload is a video or an animated GIF, by what its contents say it is — the upload form's own rule. */
@@ -1083,13 +1362,27 @@ trait EditsStudioPlan
      * other editors on the page, so none takes another's write for somebody
      * else's.
      */
-    protected function movedVersion(int $current): void
+    protected function movedVersion(int $current, bool $said = true): void
     {
         $previous = $this->lockVersion;
         $this->lockVersion = $current;
 
-        if ($this->planId !== 0 && $current !== $previous) {
+        if ($said && $this->planId !== 0 && $current !== $previous) {
             $this->dispatch(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $this->planId, previous: $previous, current: $current, source: 'editor');
+        }
+    }
+
+    /**
+     * Says the writes this editor made one after the other in one request —
+     * media kept, then the language chosen for it — as one move from the
+     * version before the first (StudioPlanDiscussionEditor::isOneMove()): the
+     * other editors take it as they take one write, and never see a version
+     * the plan has already left.
+     */
+    private function saidMovedFrom(int $previous): void
+    {
+        if ($this->planId !== 0 && $this->lockVersion !== $previous) {
+            $this->dispatch(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $this->planId, previous: $previous, current: $this->lockVersion, source: 'editor', writes: $this->lockVersion - $previous);
         }
     }
 
@@ -1113,13 +1406,19 @@ trait EditsStudioPlan
         return [
             'steps' => collect(self::STEPS)->map(fn (array $step, string $key): array => ['key' => $key, 'label' => $step[0], 'caption' => $step[1]])->values()->all(),
             'stepNumber' => array_search($this->step, array_keys(self::STEPS), true) + 1,
-            'stepLabel' => ($this->step === 'post' ? 'Post · '.($this->postTab === 'votes' ? 'Votes' : 'Titles & texts') : self::STEPS[$this->step][0] ?? ''),
+            'stepCount' => count(self::STEPS),
+            'stepLabel' => ($this->step === 'post' ? 'Post · '.($this->postTab === 'votes' ? 'Votes' : 'Media & texts') : self::STEPS[$this->step][0] ?? ''),
             'shownPhoto' => $photo,
             // The card is about the plan the photo is kept on, and drawn afresh for each photo.
             'analysisPlanId' => $this->planId,
             'analysisImageId' => $plan?->image_asset_id,
+            // Media kept on this page goes on to its thread once its post is written.
+            'afterMedia' => $plan?->image_asset_id !== null && $plan->image_asset_id === $this->keptMediaId,
             'replacedPhoto' => $this->replacedPhoto,
             'analysisConfigured' => app(StudioPostWriter::class)->isConfigured(),
+            'languages' => $this->languageOptions(),
+            // The thread taken in, for Write the thread again (StudioPlanThreadQuery).
+            'thread' => app(StudioPlanThreadQuery::class)->takenIn($plan),
             'detectedPlatform' => $detectedPlatform,
             'maxImageSize' => Number::fileSize(self::maxImageKilobytes() * 1024),
             'maxVideoSize' => Number::fileSize(self::maxVideoKilobytes() * 1024),
@@ -1215,6 +1514,7 @@ trait EditsStudioPlan
         $draft = [
             'title' => $this->postTitle,
             'description' => $this->postDescription,
+            'language' => $this->postLanguage,
             'sourceUrl' => $this->sourceUrl,
             'authorUserId' => $this->authorUserId,
             'categoryId' => $this->categoryId,
@@ -1250,7 +1550,7 @@ trait EditsStudioPlan
                 'code' => $problem->value,
                 'message' => $problem->message(),
                 ...match ($problem->field()) {
-                    'photo' => ['part' => 'image', 'where' => 'Image'],
+                    'photo' => ['part' => 'image', 'where' => 'Post · Media'],
                     'publishAt' => ['part' => 'publication', 'where' => 'Publication'],
                     'discussion' => ['part' => 'discussion', 'where' => 'Discussion'],
                     'votes' => ['part' => 'votes', 'where' => 'Post · Votes'],
@@ -1266,7 +1566,6 @@ trait EditsStudioPlan
     private static function stepOf(string $field): ?string
     {
         return match (true) {
-            in_array($field, ['photo', 'imageUrl'], true) => 'image',
             in_array($field, ['publicationMode', 'publishAt'], true) => 'publication',
             $field === '' => null,
             default => 'post',
@@ -1418,6 +1717,37 @@ trait EditsStudioPlan
         }
 
         return [['value' => '', 'label' => 'No category'], ...$options->values()->all()];
+    }
+
+    /**
+     * The languages a post is offered in: those the site offers its
+     * visitors, the project's default first — and the plan's own, as saved
+     * and as chosen now, when the site no longer offers it, kept and marked,
+     * so nothing is swapped for it unseen and it can be chosen back.
+     *
+     * @return list<array{value: string, label: string, leading: string, meta?: string}>
+     */
+    private function languageOptions(): array
+    {
+        $locales = app(LocaleManager::class);
+        $offered = $locales->enabled();
+        $default = $locales->default();
+        $codes = array_values(array_unique([$default, ...array_keys($offered)]));
+
+        // The plan's own as saved, and the one chosen now: either can be chosen again, whatever the site offers.
+        foreach ([$this->saved['language'] ?? '', $this->postLanguage] as $own) {
+            if ($own !== '' && ! in_array($own, $codes, true) && $locales->isSupported($own)) {
+                $codes[] = $own;
+            }
+        }
+
+        return array_map(fn (string $code): array => [
+            'value' => $code,
+            'label' => $locales->label($code),
+            'leading' => $locales->flag($code),
+            ...(! array_key_exists($code, $offered) ? ['meta' => 'not offered to visitors'] : []),
+            'search' => $locales->label($code).' '.$locales->nativeLabel($code).' '.$code,
+        ], $codes);
     }
 
     /**

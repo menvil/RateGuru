@@ -44,7 +44,7 @@ it('stores an uploaded video on the draft the moment it is chosen and hands it t
         ->assertDispatched('rg-studio-photo-kept', saved: true)
         ->assertViewHas('shownPhoto', fn (array $shown): bool => $shown['kind'] === 'video' && $shown['status'] === 'processing' && $shown['url'] === null)
         ->assertSeeHtml('data-testid="studio-plan-video-processing"')
-        ->assertSeeHtml('wire:poll.5s="refreshPhoto"');
+        ->assertSeeHtml('wire:poll.5s.visible="refreshPhoto" data-testid="studio-plan-video-poll"');
 
     expect($plan->fresh()->imageAsset)->media_type->toBe(MediaType::Video)->status->toBe(MediaStatus::Processing);
     Queue::assertPushed(ProcessVideoAssetJob::class, 1);
@@ -115,7 +115,7 @@ it('plays a processed video with its poster, and says so of one that failed', fu
     Livewire::test(EditStudioPlan::class, ['record' => StudioPlan::factory()->create(['image_asset_id' => $failed->id])->id])
         ->assertSeeHtml('data-testid="studio-plan-video-failed"')
         ->assertSee('The video couldn’t be processed. Replace it with another file or link.')
-        ->assertDontSeeHtml('wire:poll.5s="refreshPhoto"');
+        ->assertDontSeeHtml('wire:poll.5s.visible="refreshPhoto"');
 });
 
 it('has the analysis card wait for a video or GIF still being processed, or say it failed, offering nothing to send — calling a GIF a GIF', function (MediaType $type, MediaStatus $status, string $notice) {

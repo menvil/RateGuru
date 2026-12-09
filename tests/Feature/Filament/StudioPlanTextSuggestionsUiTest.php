@@ -1,5 +1,10 @@
 <?php
 
+use App\Actions\Studio\UpdateStudioPlanAction;
+use App\Data\Studio\StudioPlanData;
+use App\Enums\MediaStatus;
+use App\Enums\MediaType;
+use App\Enums\StudioDiscussionGenerationError;
 use App\Enums\StudioImageAnalysisError;
 use App\Enums\StudioImageAnalysisStatus;
 use App\Enums\StudioPlanStatus;
@@ -7,12 +12,16 @@ use App\Filament\Resources\StudioPlans\Pages\CreateStudioPlan;
 use App\Filament\Resources\StudioPlans\Pages\EditStudioPlan;
 use App\Filament\Resources\StudioPlans\StudioPlanResource;
 use App\Jobs\Studio\AnalyzeStudioPlanImageJob;
+use App\Livewire\Admin\StudioPlanDiscussionEditor;
 use App\Livewire\Admin\StudioPlanTextSuggestionsCard;
 use App\Models\MediaAsset;
+use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
+use App\Models\StudioPlanDiscussionGeneration;
 use App\Models\StudioPlanImageAnalysis;
 use App\Models\StudioPlanTextGeneration;
 use App\Models\User;
+use App\Support\StudioAi\StudioRandom;
 use Database\Factories\StudioPlanImageAnalysisFactory;
 use Database\Factories\StudioPlanTextGenerationFactory;
 use Illuminate\Http\UploadedFile;
@@ -25,13 +34,16 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
 /**
- * The post's title and description options on the editor's Post step: what
- * the cards say in each state of the photo's request — the one request that
- * writes its analysis and the options together — Generate, the newest batch
- * alone in view, the polling only while the request is on its way, and
- * choosing a title or a description, which puts it in the draft as typing
- * would, saving nothing, never from a batch written for another photo or
- * analysis.
+ * Generate post and the post's title and description options on the
+ * editor's Post step: what the cards say in each state of the post's request
+ * — the one request that writes its analysis and the options together — and
+ * of its thread; Generate post, which waits for the request and then says so
+ * to the plan's editor, asking first when the thread would replace comments;
+ * Write again of the options alone; the newest batch alone in view, No
+ * description first among its descriptions; the polling only while something
+ * is on its way; and choosing a title or a description, which puts it in the
+ * draft as typing would, saving nothing, never from a batch written for
+ * another photo or analysis.
  */
 beforeEach(function () {
     Storage::fake('public');
@@ -47,46 +59,46 @@ afterEach(function () {
 });
 
 /** The card as the editor of this plan draws it. */
-function suggestionsCard(StudioPlan $plan, ?int $shownImageId = null): Testable
+function suggestionsCard(StudioPlan $plan, ?int $shownImageId = null, bool $afterMedia = false): Testable
 {
-    return Livewire::test(StudioPlanTextSuggestionsCard::class, ['planId' => $plan->id, 'imageAssetId' => $shownImageId ?? $plan->image_asset_id]);
+    return Livewire::test(StudioPlanTextSuggestionsCard::class, ['planId' => $plan->id, 'imageAssetId' => $shownImageId ?? $plan->image_asset_id, 'afterMedia' => $afterMedia]);
 }
 
 /** A Draft whose post was written from its photo: the analysis and a batch of options with it. */
 function writtenStudioPlan(array $attributes = []): array
 {
     $plan = studioPlanWithFinishedAnalysis($attributes);
-    $batch = StudioPlanTextGeneration::factory()->forPlan($plan)->completed(null, array_slice(StudioPlanTextGenerationFactory::descriptions(), 0, 3))->create();
+    $batch = StudioPlanTextGeneration::factory()->forPlan($plan)->completed(null, array_slice(StudioPlanTextGenerationFactory::descriptions(), 0, 3))->create(['language' => 'en']);
 
     return [$plan, $batch];
 }
 
-it('draws the card on the Post step, about the photo the editor shows', function () {
+it('draws the card on the Post step, about the media the editor shows', function () {
     $plan = studioPlanWithFinishedAnalysis();
 
     Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
-        ->call('goToStep', 'post')
         ->assertSeeLivewire(StudioPlanTextSuggestionsCard::class)
+        ->assertSee('Generate post')
         ->assertSee('Final texts');
 });
 
-it('asks for a photo first on a new publication or a draft without one', function () {
+it('asks for media first on a new publication or a draft without one', function () {
     Livewire::test(StudioPlanTextSuggestionsCard::class)
-        ->assertSee('Add a photo on the Image step first')
-        ->assertDontSee('Generate suggestions');
+        ->assertSee('Add a photo or video above first: the post is written from it.')
+        ->assertDontSeeHtml('data-testid="studio-generate-post"');
 
-    suggestionsCard(StudioPlan::factory()->create())->assertSee('Add a photo on the Image step first');
+    suggestionsCard(StudioPlan::factory()->create())->assertSee('Add a photo or video above first');
 });
 
-it('offers Generate for a photo never written for, reading itself again only while the request is on its way', function (Closure $arrange, string $see, bool $polls) {
+it('offers Generate post for media never written for, reading itself again only while the request is on its way', function (Closure $arrange, string $see, bool $polls) {
     $plan = StudioPlan::factory()->withImage()->create();
     $arrange($plan);
 
     $card = suggestionsCard($plan)->assertSee($see);
 
-    $polls ? $card->assertSeeHtml('wire:poll.3s.visible') : $card->assertDontSeeHtml('wire:poll');
+    $polls ? $card->assertSeeHtml('wire:poll.3s="check"') : $card->assertDontSeeHtml('wire:poll');
 })->with([
-    'never asked' => [fn () => null, 'Generate suggestions', false],
+    'never asked' => [fn () => null, 'Generate post', false],
     'on its way' => [fn (StudioPlan $plan) => StudioPlanImageAnalysis::factory()->forPlan($plan)->running()->create(), 'Writing the post’s texts…', true],
     'failed' => [fn (StudioPlan $plan) => StudioPlanImageAnalysis::factory()->forPlan($plan)->failed()->create(), 'Try again', false],
 ]);
@@ -100,29 +112,31 @@ it('says a request that never finished did not, and lets another be asked for', 
 
     suggestionsCard($plan)
         ->assertSee('The texts did not arrive. Try again.')
+        ->assertSee('The post’s request did not finish. Try again.')
         ->assertSee('Try again')
         ->assertDontSeeHtml('wire:poll');
 });
 
-it('says texts are not configured, and offers nothing to send', function () {
+it('says post generation is not configured, and offers nothing to send', function () {
     configureStudioImageAnalysis(['api_key' => null]);
 
     suggestionsCard(studioPlanWithFinishedAnalysis())
-        ->assertSee('Text suggestions are not configured.')
-        ->assertDontSee('Generate suggestions');
+        ->assertSee('Post generation is not configured. The post can still be written by hand.')
+        ->assertDontSeeHtml('data-testid="studio-generate-post"');
 });
 
-it('offers no tone and no author\'s voice: the post is written from its photo alone', function () {
+it('offers no tone and no author\'s voice: the post is written from its media alone, in the post\'s language', function () {
     $author = studioPersonaWithProfile([], ['display_name' => 'Deadpan Dora']);
 
-    suggestionsCard(studioPlanWithFinishedAnalysis(['author_user_id' => $author->id]))
+    suggestionsCard(studioPlanWithFinishedAnalysis(['author_user_id' => $author->id, 'language' => 'ru']))
         ->assertDontSee('Tone of new variants')
         ->assertDontSee('Author’s voice')
         ->assertDontSee('Deadpan Dora')
-        ->assertSee('Generate suggestions');
+        ->assertSee('Generate post')
+        ->assertSee('the post from its media in Russian, the post’s language');
 });
 
-it('writes the post from its photo again on Generate — the analysis with it — polling while it runs, the options before still usable, the draft untouched', function () {
+it('writes the options again on Write again — the analysis with them, no thread — polling while it runs, the options before still usable, the draft untouched', function () {
     [$plan, $batch] = writtenStudioPlan(['title' => 'Saved title']);
     $attempt = $plan->imageAnalysis()->first()->attempt_id;
 
@@ -130,9 +144,10 @@ it('writes the post from its photo again on Generate — the analysis with it �
         ->assertSee('Write again')
         ->call('generate')
         ->assertNotDispatched('rg-admin-toast')
-        ->assertSee('Set 1 · new options on their way')
+        ->assertSet('awaiting', null)
+        ->assertSee('Set 1 · English · new options on their way')
         ->assertSee('Beach zoomies, level expert')
-        ->assertSeeHtml('wire:poll.3s.visible')
+        ->assertSeeHtml('wire:poll.3s="check"')
         ->call('useTitle', $batch->id, 0)
         ->assertDispatched('use-studio-suggestion', field: 'title', text: 'Beach zoomies, level expert');
 
@@ -144,30 +159,260 @@ it('writes the post from its photo again on Generate — the analysis with it �
     Http::assertNothingSent();
 
     $analysis->forceFill(['status' => StudioImageAnalysisStatus::Running, 'started_at' => now()])->save();
-    $card->call('$refresh')->assertSee('Set 1 · new options on their way');
+    $card->call('$refresh')->assertSee('Set 1 · English · new options on their way');
+
+    // The options alone: once they are written, nothing goes on to the thread.
+    $analysis->forceFill(['status' => StudioImageAnalysisStatus::Completed, 'finished_at' => now()])->save();
+    $card->call('check')->assertNotDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT);
 
     expect($plan->fresh()->only(['title', 'lock_version']))->toBe(['title' => 'Saved title', 'lock_version' => 1]);
 });
 
-it('shows the titles and descriptions the request wrote with the analysis, polling no more', function () {
+it('writes the post on Generate post, then says so to the editor once the request has written the options', function () {
+    $plan = studioPlanWithStoredPhoto();
+
+    $card = suggestionsCard($plan)
+        ->assertSee('Generate post')
+        ->call('generatePost')
+        ->assertSet('confirmingPost', false)
+        ->assertSee('Writing the post from its media: the analysis, the titles and the descriptions.')
+        ->assertSeeHtml('wire:poll.3s="check"');
+
+    $analysis = StudioPlanImageAnalysis::query()->sole();
+    $card->assertSet('awaiting', $analysis->attempt_id);
+
+    expect(session(StudioPlanTextSuggestionsCard::REPLACES_SESSION.'.'.$plan->id))->toBeNull();
+    Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 1);
+
+    // Still on its way: nothing is said yet.
+    $card->call('check')->assertNotDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT)->assertSet('awaiting', $analysis->attempt_id);
+
+    Http::fake(['api.openai.com/*' => Http::response(studioImageDescriptionBody())]);
+    runStudioImageAnalysisJob($analysis);
+
+    $card->call('check')
+        ->assertDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $analysis->attempt_id)
+        ->assertSet('awaiting', null)
+        ->assertSee('10 titles and 3 descriptions in English, with the analysis above.')
+        ->assertSee('Generate post again')
+        ->assertDontSeeHtml('wire:poll');
+});
+
+it('waits for a request already on its way rather than paying for another', function () {
+    $plan = StudioPlan::factory()->withImage()->create();
+    $running = StudioPlanImageAnalysis::factory()->forPlan($plan)->running()->create();
+
+    suggestionsCard($plan)->call('generatePost')->assertSet('awaiting', $running->attempt_id);
+
+    Queue::assertNothingPushed();
+});
+
+it('goes on to nothing when the request it waits for fails, or the media changes', function (Closure $meanwhile) {
+    $plan = studioPlanWithStoredPhoto();
+    $card = suggestionsCard($plan)->call('generatePost');
+
+    $meanwhile($plan);
+
+    $card->call('check')->assertSet('awaiting', null)->assertNotDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT);
+})->with([
+    'failed' => [fn () => StudioPlanImageAnalysis::query()->update(['status' => StudioImageAnalysisStatus::Failed->value, 'error_code' => StudioImageAnalysisError::RateLimited->value])],
+    'a new photo' => [fn (StudioPlan $plan) => $plan->forceFill(['image_asset_id' => MediaAsset::factory()->postImage()->create()->id])->save()],
+    'deleted' => [fn (StudioPlan $plan) => StudioPlan::query()->whereKey($plan->id)->delete()],
+]);
+
+it('waits in its place for a newer request of the same media, its answer about comments staying the first one\'s', function () {
+    $plan = studioPlanWithStoredPhoto();
+    StudioDiscussionNode::factory()->create(['studio_plan_id' => $plan->id]);
+    $card = suggestionsCard($plan)->call('generatePost')->call('confirmPost');
+    $first = StudioPlanImageAnalysis::query()->sole()->attempt_id;
+    StudioPlanImageAnalysis::query()->update(['attempt_id' => 'b8c0b3a2-5f3c-4f7e-9d2f-0a9f8c7e6d5b', 'status' => StudioImageAnalysisStatus::Completed->value]);
+
+    $card->call('check')->assertDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: 'b8c0b3a2-5f3c-4f7e-9d2f-0a9f8c7e6d5b');
+
+    // The newer one — perhaps the options alone, from another tab — replaces no comment on it.
+    expect(session(StudioPlanTextSuggestionsCard::REPLACES_SESSION.'.'.$plan->id))->toMatchArray(['attempt' => $first])
+        ->and(StudioPlanTextSuggestionsCard::replacingConfirmed($plan->id, 'b8c0b3a2-5f3c-4f7e-9d2f-0a9f8c7e6d5b', StudioPlanDiscussionEditor::discussionFingerprint($plan->id)))->toBeFalse();
+});
+
+it('joins a request of the options alone on its way, Generate post on, paying for nothing more', function () {
+    $plan = StudioPlan::factory()->withImage()->create();
+    $running = StudioPlanImageAnalysis::factory()->forPlan($plan)->running()->create();
+
+    suggestionsCard($plan)
+        ->assertSeeHtml('x-bind:disabled="false"')
+        ->call('generatePost')
+        ->assertSet('awaiting', $running->attempt_id)
+        // Now waiting for it itself: on until the thread is asked for.
+        ->assertSeeHtml('x-bind:disabled="true"');
+
+    Queue::assertNothingPushed();
+});
+
+it('keeps Write again and Try again when only the thread\'s request is not configured, Generate post off', function () {
+    config(['content_studio.discussion_generation.model' => '']);
+    [$plan] = writtenStudioPlan();
+
+    suggestionsCard($plan)
+        ->assertSee('Thread generation is not configured, so Generate post is off. Write again writes the titles and descriptions alone.')
+        ->assertDontSeeHtml('data-testid="studio-generate-post"')
+        ->assertSee('Write again')
+        ->call('generatePost')
+        ->assertDispatched('rg-admin-toast', message: 'Thread generation is not configured, so Generate post is off. Write again writes the titles and descriptions alone.', tone: 'error')
+        ->call('generate');
+
+    Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 1);
+});
+
+it('asks first when the thread would replace comments, and goes on only once asked', function () {
+    [$plan] = writtenStudioPlan();
+    StudioDiscussionNode::factory()->count(2)->create(['studio_plan_id' => $plan->id]);
+
+    $card = suggestionsCard($plan)
+        ->call('generatePost')
+        ->assertSet('confirmingPost', true)
+        ->assertSee('Write the post again?')
+        ->assertSee('2 current comments are replaced')
+        ->assertSee('Two requests to OpenAI, or three when the thread is asked again for comments the checks turned down — each a paid request');
+
+    Queue::assertNothingPushed();
+
+    $card->call('closeConfirmation')->assertSet('confirmingPost', false)->call('confirmPost');
+    Queue::assertNothingPushed();
+
+    $card->call('generatePost')->call('confirmPost')->assertSet('confirmingPost', false);
+    $attempt = StudioPlanImageAnalysis::query()->sole()->attempt_id;
+
+    // Kept on the server, for that attempt and the comments the question showed: never said by the browser.
+    expect(session(StudioPlanTextSuggestionsCard::REPLACES_SESSION.'.'.$plan->id))->toBe(['attempt' => $attempt, 'discussion' => StudioPlanDiscussionEditor::discussionFingerprint($plan->id)]);
+    Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 1);
+
+    StudioPlanImageAnalysis::query()->update(['status' => StudioImageAnalysisStatus::Completed->value]);
+    $card->call('check')->assertDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $attempt);
+
+    $discussion = StudioPlanDiscussionEditor::discussionFingerprint($plan->id);
+
+    // Another attempt's completion leaves it be; its own takes it, once.
+    expect(StudioPlanTextSuggestionsCard::replacingConfirmed($plan->id, 'b8c0b3a2-5f3c-4f7e-9d2f-0a9f8c7e6d5b', $discussion))->toBeFalse()
+        ->and(StudioPlanTextSuggestionsCard::replacingConfirmed($plan->id, $attempt, $discussion))->toBeTrue()
+        ->and(StudioPlanTextSuggestionsCard::replacingConfirmed($plan->id, $attempt, $discussion))->toBeFalse();
+});
+
+it('goes on to the thread for media just kept on the page, once its own request has written', function () {
+    $plan = studioPlanWithStoredPhoto();
+    $analysis = requestStudioImageAnalysis($this->admin, $plan);
+
+    $card = suggestionsCard($plan, afterMedia: true)->assertSet('awaiting', $analysis->attempt_id)->assertSeeHtml('wire:poll.3s="check"');
+
+    // Media the page found already there goes on to nothing.
+    suggestionsCard($plan)->assertSet('awaiting', null);
+
+    StudioPlanImageAnalysis::query()->update(['status' => StudioImageAnalysisStatus::Completed->value]);
+    $card->call('check')->assertDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $analysis->attempt_id);
+});
+
+it('waits for a video kept on the page to be processed and its poster written for', function () {
+    $plan = StudioPlan::factory()->withImage()->create();
+    MediaAsset::query()->whereKey($plan->image_asset_id)->update(['media_type' => MediaType::Video->value, 'status' => MediaStatus::Processing->value]);
+
+    $card = suggestionsCard($plan, afterMedia: true)
+        ->assertSet('awaiting', '')
+        ->assertSee('The video is being processed. The post can be written once it is ready.')
+        ->assertSeeHtml('wire:poll.3s="check"');
+
+    $card->call('check')->assertSet('awaiting', '');
+
+    MediaAsset::query()->whereKey($plan->image_asset_id)->update(['status' => MediaStatus::Ready->value, 'updated_at' => now()]);
+    $card->call('check')->assertSet('awaiting', '')->assertSee('The video is ready. Its post is written from it in a moment.');
+
+    $analysis = StudioPlanImageAnalysis::factory()->forPlan($plan)->completed()->create();
+    $card->call('check')->assertDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $analysis->attempt_id);
+});
+
+it('says where the thread is: on its way, written, or why not', function () {
+    [$plan] = writtenStudioPlan();
+
+    suggestionsCard($plan)->assertSee('Written once the post is, for its first title unless you type or choose another');
+
+    $generation = StudioPlanDiscussionGeneration::factory()->running()->create(['studio_plan_id' => $plan->id]);
+    suggestionsCard($plan)
+        ->assertSee('Writing the thread for the post as it is saved. It replaces the discussion once it is ready')
+        ->assertSeeHtml('wire:poll.3s="check"')
+        ->assertSeeHtml('data-testid="studio-generate-post"')
+        ->assertSeeHtml('x-bind:disabled="true"');
+
+    // Lost on its way: said as a thread that did not finish — nothing written, to ask for again.
+    Carbon::setTestNow(now()->addMinutes(10));
+    suggestionsCard($plan)
+        ->assertSee('The thread wasn’t written: it did not finish, so no thread was written. It can be asked for again.')
+        ->assertDontSee(StudioDiscussionGenerationError::UnexpectedFailure->message())
+        ->assertDontSeeHtml('wire:poll');
+    Carbon::setTestNow();
+
+    $generation->forceFill(['status' => 'failed', 'error_code' => StudioDiscussionGenerationError::NoPersonas->value])->save();
+    suggestionsCard($plan)->assertSee('The thread wasn’t written: '.StudioDiscussionGenerationError::NoPersonas->message())->assertDontSeeHtml('wire:poll');
+
+    StudioDiscussionNode::factory()->count(3)->create(['studio_plan_id' => $plan->id]);
+    $generation->forceFill(['applied_at' => now()])->save();
+    suggestionsCard($plan)->assertSee('3 comments on the Discussion step.');
+});
+
+it('says a thread written for the post as it was before a save is out of date, with Write the thread again, never hiding the paid thread', function (bool $savedBeforeItRan) {
+    app()->instance(StudioRandom::class, StudioRandom::seeded(9));
+    [studioPersonaWithProfile(), studioPersonaWithProfile(), studioPersonaWithProfile()];
+    $plan = discussionReadyStudioPlan(['created_by_user_id' => $this->admin->id]);
+    Http::fake(['api.openai.com/*' => studioThreadResponder()]);
+    $generation = requestStudioDiscussion($this->admin, $plan, ['commentCount' => 3]);
+    $save = fn () => app(UpdateStudioPlanAction::class)->handle($this->admin, $plan, new StudioPlanData(title: 'Another title for the harbour'), StudioPlan::query()->findOrFail($plan->id)->lock_version);
+
+    if ($savedBeforeItRan) {
+        $save();
+        runStudioDiscussionJob($generation);
+    } else {
+        runStudioDiscussionJob($generation);
+
+        // Written, and the plan could take it in: it is about to be.
+        suggestionsCard($plan)->assertSee('The thread is written. It is taken in on the Discussion step.')->assertDontSeeHtml('wire:poll');
+
+        $save();
+    }
+
+    suggestionsCard($plan->fresh())
+        ->assertSee('The last thread was written for the post as it was before a change — a save, a new analysis or a persona — so it wasn’t taken in.')
+        ->assertSeeHtml('data-testid="studio-thread-out-of-date"')
+        ->assertSeeHtml('x-on:click="$wire.$parent.writeThreadAgain()"')
+        ->assertDontSee('Written once the post is');
+})->with([
+    'saved while it was written' => [true],
+    'saved once it was written, before it was taken in' => [false],
+]);
+
+it('draws itself again when a thread is asked for on the page', function () {
+    [$plan] = writtenStudioPlan();
+    $card = suggestionsCard($plan);
+    StudioPlanDiscussionGeneration::factory()->create(['studio_plan_id' => $plan->id]);
+
+    $card->dispatch(StudioPlanDiscussionEditor::ASKED_EVENT, planId: $plan->id)->assertSee('Writing the thread for the post as it is saved.');
+});
+
+it('shows the titles and descriptions the request wrote with the analysis, No description first, polling no more', function () {
     $plan = studioPlanWithStoredPhoto();
     $card = suggestionsCard($plan)->call('generate');
     Http::fake(['api.openai.com/*' => Http::response(studioImageDescriptionBody())]);
     runStudioImageAnalysisJob(StudioPlanImageAnalysis::query()->sole());
 
     $card->call('$refresh')
-        ->assertSee('Context')
-        ->assertSee('A brown dog runs across a sandy beach towards the sea.')
+        ->assertSee('Generate post')
         ->assertSee('10 Titles')
         ->assertSee('3 Descriptions')
-        ->assertSee('Set 1')
+        ->assertSee('Set 1 · English')
         ->assertSeeInOrder(StudioPlanTextGenerationFactory::titles())
-        ->assertSeeInOrder(array_slice(StudioPlanTextGenerationFactory::descriptions(), 0, 3))
+        ->assertSeeInOrder(['No description', ...array_slice(StudioPlanTextGenerationFactory::descriptions(), 0, 3)])
         ->assertSee('Write again')
         ->assertDontSeeHtml('wire:poll');
 
     expect(substr_count($card->html(), 'Use this title'))->toBe(10)
-        ->and(substr_count($card->html(), 'Use this description'))->toBe(3);
+        ->and(substr_count($card->html(), 'Use this description'))->toBe(3)
+        ->and(StudioPlanTextGeneration::query()->sole()->language)->toBe('en');
 });
 
 it('puts the batch a new request writes in place of the one before, which stays stored', function () {
@@ -194,14 +439,14 @@ it('says why a request failed above the options before, which stay usable, and o
     StudioPlanImageAnalysis::query()->update(['status' => StudioImageAnalysisStatus::Failed->value, 'error_code' => StudioImageAnalysisError::RateLimited->value]);
 
     $card = suggestionsCard($plan)
-        ->assertSee('New options weren’t written: OpenAI is limiting requests right now. Try again in a few minutes. The options below are still the photo’s.')
+        ->assertSee('New options weren’t written: OpenAI is limiting requests right now. Try again in a few minutes. The options beside it are still the media’s.')
         ->assertSee('Try again')
         ->assertSee('Beach zoomies, level expert')
         ->assertDontSeeHtml('wire:poll')
         ->call('useTitle', $batch->id, 0)
         ->assertDispatched('use-studio-suggestion', field: 'title', text: 'Beach zoomies, level expert');
 
-    $card->call('generate')->assertSee('Set 1 · new options on their way');
+    $card->call('generate')->assertSee('Set 1 · English · new options on their way');
     Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 1);
 });
 
@@ -231,11 +476,66 @@ it('waits over as many placeholders as the request writes titles and description
         ->and($placeholders('descriptions'))->toBe(2);
 });
 
-it('says when a request wrote no description at all: most posts have none', function () {
+it('offers No description alone when a request wrote none: most posts have none', function () {
     $plan = studioPlanWithFinishedAnalysis();
     StudioPlanTextGeneration::factory()->forPlan($plan)->completed(null, [])->create();
 
-    suggestionsCard($plan)->assertSee('No descriptions this time: most posts have none.');
+    suggestionsCard($plan)
+        ->assertSee('No descriptions this time: most posts have none.')
+        ->assertSee('No description')
+        ->assertSee('0 Descriptions');
+});
+
+it('marks No description in use while the draft has none, and empties the draft\'s description when chosen', function () {
+    [$plan, $batch] = writtenStudioPlan(['title' => 'A title', 'description' => 'Saved description']);
+
+    suggestionsCard($plan)
+        ->assertSeeHtml('data-testid="studio-no-description"')
+        ->assertSeeHtml('wire:click="useNoDescription('.$batch->id.')"')
+        ->assertSeeHtml('String($wire.$parent?.postDescription ?? \'\').trim() === \'\'')
+        ->call('useNoDescription', $batch->id)
+        ->assertDispatched('use-studio-suggestion', field: 'description', text: '');
+
+    // Chosen from no batch, or one written for an earlier analysis: it empties nothing.
+    suggestionsCard($plan)->call('useNoDescription')->assertNotDispatched('use-studio-suggestion');
+    $card = suggestionsCard($plan);
+    StudioPlanImageAnalysis::query()->update(['result' => json_encode(StudioPlanImageAnalysisFactory::description(['summary' => 'Another reading of it.']))]);
+    $card->call('useNoDescription', $batch->id)
+        ->assertNotDispatched('use-studio-suggestion')
+        ->assertDispatched('rg-admin-toast', message: 'These options were written for an earlier photo or analysis, so nothing was used.', tone: 'error');
+
+    $editor = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
+        ->dispatch('use-studio-suggestion', field: 'description', text: '')
+        ->assertSet('postDescription', '');
+
+    // Unsaved, and the description may stay empty when it is saved.
+    expect($plan->fresh()->description)->toBe('Saved description');
+
+    $editor->call('save')->assertHasNoErrors();
+
+    expect($plan->fresh()->description)->toBeNull();
+});
+
+it('says the options were written in another language once the post is given another', function () {
+    [$plan] = writtenStudioPlan(['language' => 'ru']);
+
+    $html = suggestionsCard($plan)->assertSee('These options were written in English, and the post is in another language now.')->html();
+
+    // Shown at once for the language saved, and as the draft's language changes.
+    expect($html)->toContain('data-testid="studio-options-other-language"')
+        ->toContain('x-show="($wire.$parent?.postLanguage || &#039;ru&#039;) !== \'en\'"')
+        ->not->toMatch('/studio-options-other-language"[^>]*x-cloak/');
+
+    $same = suggestionsCard(writtenStudioPlan()[0])->html();
+    expect($same)->toMatch('/x-cloak[^>]*data-testid="studio-options-other-language"/');
+});
+
+it('saves a language chosen and not saved yet before it writes anything', function () {
+    [$plan] = writtenStudioPlan();
+
+    expect(suggestionsCard($plan)->html())
+        ->toContain('($wire.$parent?.postLanguage || &#039;en&#039;) !== &#039;en&#039; ? $dispatch(\'save-studio-plan\', { then: \'post\' }) : $wire.generatePost()')
+        ->toContain('($wire.$parent?.postLanguage || &#039;en&#039;) !== &#039;en&#039; ? $dispatch(\'save-studio-plan\', { then: \'suggest\' }) : $wire.generate()');
 });
 
 it('puts a used title in the draft, unsaved, and leaves the description as it is', function () {
@@ -246,7 +546,6 @@ it('puts a used title in the draft, unsaved, and leaves the description as it is
         ->assertDispatched('use-studio-suggestion', field: 'title', text: 'Nobody told him it was cloudy');
 
     $editor = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
-        ->call('goToStep', 'post')
         ->dispatch('use-studio-suggestion', field: 'title', text: 'Nobody told him it was cloudy')
         ->assertSet('postTitle', 'Nobody told him it was cloudy')
         ->assertSet('postDescription', 'Saved description');
@@ -304,7 +603,7 @@ it('shows the batches kept for the photo again when the draft is opened again, a
     $html = $this->get(StudioPlanResource::getUrl('edit', ['record' => $plan]))->assertOk()->getContent();
     suggestionsCard($plan)->assertSee('Beach zoomies, level expert')->assertSee('Write again');
 
-    expect($html)->toContain('rg-admin-studio__step');
+    expect($html)->toContain('rg-admin-studio__step')->toContain('Beach zoomies, level expert');
     Http::assertNothingSent();
     Queue::assertNothingPushed();
 });
@@ -318,6 +617,19 @@ it('draws every text escaped', function () {
         ->assertDontSeeHtml('<script>alert(1)</script>');
 });
 
+it('says a plan closed since is no longer a draft, never asking first whether to replace its comments', function () {
+    [$plan] = writtenStudioPlan();
+    StudioDiscussionNode::factory()->count(2)->create(['studio_plan_id' => $plan->id]);
+    $card = suggestionsCard($plan);
+    $plan->forceFill(['status' => StudioPlanStatus::Approved])->save();
+
+    $card->call('generatePost')
+        ->assertSet('confirmingPost', false)
+        ->assertDispatched('rg-admin-toast', message: 'This plan is no longer a draft, so nothing was sent.', tone: 'error');
+
+    Queue::assertNothingPushed();
+});
+
 it('offers nothing to send for a plan past its Draft, showing its batches', function () {
     [$plan] = writtenStudioPlan();
     $plan->forceFill(['status' => StudioPlanStatus::Approved])->save();
@@ -325,25 +637,25 @@ it('offers nothing to send for a plan past its Draft, showing its batches', func
     suggestionsCard($plan)
         ->assertSee('Beach zoomies, level expert')
         ->assertDontSee('Use this title')
-        ->assertDontSee('Write again');
+        ->assertDontSee('Write again')
+        ->assertDontSeeHtml('data-testid="studio-generate-post"');
 });
 
-it('sends nothing for a draft deleted or a photo changed after the card was drawn', function (Closure $change, string $message) {
+it('sends nothing for a draft deleted or a photo changed after the card was drawn', function (string $method, Closure $change, string $message) {
     $plan = studioPlanWithFinishedAnalysis();
     $card = suggestionsCard($plan);
     $change($plan);
 
-    $card->call('generate')->assertDispatched('rg-admin-toast', message: $message, tone: 'error');
+    $card->call($method)->assertDispatched('rg-admin-toast', message: $message, tone: 'error')->assertSet('awaiting', null);
     Queue::assertNothingPushed();
-})->with([
+})->with(['Write again' => 'generate', 'Generate post' => 'generatePost'])->with([
     'deleted' => [fn (StudioPlan $plan) => StudioPlan::query()->whereKey($plan->id)->delete(), 'This draft was deleted, so nothing was sent.'],
     'closed' => [fn (StudioPlan $plan) => $plan->forceFill(['status' => StudioPlanStatus::Approved])->save(), 'This plan is no longer a draft, so nothing was sent.'],
-    'a new photo' => [fn (StudioPlan $plan) => $plan->forceFill(['image_asset_id' => MediaAsset::factory()->postImage()->create()->id])->save(), 'The photo was changed meanwhile, so nothing was sent. Reload the draft to write texts for the photo it has now.'],
+    'a new photo' => [fn (StudioPlan $plan) => $plan->forceFill(['image_asset_id' => MediaAsset::factory()->postImage()->create()->id])->save(), 'The photo was changed meanwhile, so nothing was sent. Reload the draft to write the post for the media it has now.'],
 ]);
 
 it('draws the card on a new publication too, with nothing to write from yet', function () {
     Livewire::test(CreateStudioPlan::class)
-        ->call('goToStep', 'post')
         ->assertSeeLivewire(StudioPlanTextSuggestionsCard::class)
         ->assertSee('Final texts');
 });
@@ -359,41 +671,50 @@ it('is for administrators who may manage plans only — drawn, polled or clicked
     $card = suggestionsCard($plan);
     $this->admin->forceFill(['role' => 'user'])->save();
 
-    $card->call('generate')->assertForbidden();
+    $card->call('generatePost')->assertForbidden();
     Queue::assertNothingPushed();
 });
 
-it('keeps which plan and which photo it is about out of the browser\'s reach', function () {
-    suggestionsCard(studioPlanWithFinishedAnalysis())->set('imageAssetId', 999);
-})->throws(CannotUpdateLockedPropertyException::class);
+it('keeps which plan, which media and what it waits for out of the browser\'s reach', function (string $property, mixed $value) {
+    suggestionsCard(studioPlanWithFinishedAnalysis())->set($property, $value);
+})->with([
+    'the media' => ['imageAssetId', 999],
+    'the request waited for' => ['awaiting', 'forged'],
+    'a question answered unasked' => ['confirmingPost', true],
+])->throws(CannotUpdateLockedPropertyException::class);
 
-it('asks once the editor has saved the draft for it, and only for its own plan', function () {
+it('asks once the editor has saved the draft for it, and only for its own plan', function (string $event, string $then) {
     $plan = studioPlanWithFinishedAnalysis();
     $card = suggestionsCard($plan);
 
-    $card->dispatch(StudioPlanTextSuggestionsCard::GENERATE_EVENT, planId: $plan->id + 1);
+    $card->dispatch($event, planId: $plan->id + 1);
 
     Queue::assertNothingPushed();
 
-    $card->dispatch(StudioPlanTextSuggestionsCard::GENERATE_EVENT, planId: $plan->id)
-        ->assertSee('Waiting for the post’s texts…');
+    $card->dispatch($event, planId: $plan->id)->assertSee('Waiting for the post’s texts…');
 
     Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 1);
-});
+    $card->assertSet('awaiting', $then === 'post' ? StudioPlanImageAnalysis::query()->sole()->attempt_id : null);
+})->with([
+    'Write again' => [StudioPlanTextSuggestionsCard::GENERATE_EVENT, 'suggest'],
+    'Generate post' => [StudioPlanTextSuggestionsCard::POST_EVENT, 'post'],
+]);
 
-it('opens the editor a save on the new publication’s page makes, and asks there when Generate suggestions asked for the save — once', function () {
+it('opens the editor a save on the new publication’s page makes, and goes on there with what asked for the save — once', function (string $then, string $event) {
     $page = Livewire::test(CreateStudioPlan::class)
         ->upload('photo', [UploadedFile::fake()->image('a.jpg', 50, 50)])
-        ->call('goToStep', 'post')
-        ->dispatch('save-studio-plan', then: 'suggest');
+        ->dispatch('save-studio-plan', then: $then);
     $plan = StudioPlan::query()->sole();
 
     $page->assertRedirect(EditStudioPlan::getUrl(['record' => $plan->id]));
-    expect(session(CreateStudioPlan::RESUME))->toMatchArray(['plan' => $plan->id, 'step' => 'post', 'generate' => false, 'suggest' => true]);
+    expect(session(CreateStudioPlan::RESUME))->toMatchArray(['plan' => $plan->id, 'step' => 'post', 'generate' => false, $then => true]);
 
     Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->assertSet('step', 'post')
-        ->assertDispatched(StudioPlanTextSuggestionsCard::GENERATE_EVENT, planId: $plan->id);
+        ->assertDispatched($event, planId: $plan->id);
 
     session()->forget(CreateStudioPlan::RESUME);
-    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->assertNotDispatched(StudioPlanTextSuggestionsCard::GENERATE_EVENT);
-});
+    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])->assertNotDispatched($event);
+})->with([
+    'Write again' => ['suggest', StudioPlanTextSuggestionsCard::GENERATE_EVENT],
+    'Generate post' => ['post', StudioPlanTextSuggestionsCard::POST_EVENT],
+]);

@@ -15174,6 +15174,19 @@ function applyStudioDiscussion(User $admin, StudioPlan $plan, StudioPlanDiscussi
     return app(ApplyStudioDiscussionGenerationAction::class)->handle($admin, $plan, $generation->id, StudioPlan::query()->findOrFail($plan->id)->lock_version);
 }
 
+/**
+ * Whether a dispatch is the plan's editor asking for the thread it confirmed:
+ * the Discussion editor's GENERATE_EVENT for this plan, with the word the
+ * page kept for it on the server — never `true` or anything else the
+ * browser could say (StudioPlanDiscussionEditor::confirmFor()).
+ */
+function threadAskedConfirmed(int $planId): Closure
+{
+    return fn (string $event, array $params): bool => ($params['planId'] ?? null) === $planId
+        && is_string($params['confirmed'] ?? null)
+        && $params['confirmed'] === StudioPlanDiscussionEditor::confirmationFor($planId);
+}
+
 /** The Discussion step's editor of this plan, as the plan's editor page draws it. */
 function discussionEditor(StudioPlan $plan): Testable
 {

@@ -477,13 +477,13 @@ it('asks before the step is left with a change not saved: discarded and on, or k
 
     // Five up votes need five voters: there are four to draw.
     $editor->set('up', 5)->assertHasErrors(['post'])->assertSet('unsaved', true)
-        ->dispatch(StudioPlanPostVotesEditor::LEAVE_EVENT, step: 'image')
-        ->assertNotDispatched(StudioPlanDiscussionVotesEditor::STEP_EVENT)->assertSet('leaving', 'image')
+        ->dispatch(StudioPlanPostVotesEditor::LEAVE_EVENT, step: 'publication')
+        ->assertNotDispatched(StudioPlanDiscussionVotesEditor::STEP_EVENT)->assertSet('leaving', 'publication')
         ->assertSee('Leave the post votes as saved?')->assertHasErrors(['post'])
         ->call('stay')->assertSet('leaving', null)->assertSet('up', 5);
 
-    $editor->dispatch(StudioPlanPostVotesEditor::LEAVE_EVENT, step: 'image')->call('discardAndLeave')
-        ->assertDispatched(StudioPlanDiscussionVotesEditor::STEP_EVENT, step: 'image')
+    $editor->dispatch(StudioPlanPostVotesEditor::LEAVE_EVENT, step: 'publication')->call('discardAndLeave')
+        ->assertDispatched(StudioPlanDiscussionVotesEditor::STEP_EVENT, step: 'publication')
         ->assertSet('leaving', null)->assertSet('up', 2)->assertSet('unsaved', false);
 
     $editor->dispatch(StudioPlanPostVotesEditor::LEAVE_EVENT, step: 'nowhere')->assertSet('leaving', null);

@@ -26,8 +26,10 @@ use App\Models\StudioPlanDiscussionGeneration;
 use App\Models\StudioPlanVote;
 use App\Models\User;
 use App\Queries\Personas\PersonasQuery;
+use App\Queries\Studio\StudioFlaggedCommentsQuery;
 use App\Support\Studio\StudioDiscussionValidationRules;
 use App\Support\StudioAi\StudioDiscussionContext;
+use App\Support\StudioAi\StudioLanguage;
 use App\Support\StudioAi\StudioPostTextContext;
 use App\Support\StudioAi\StudioThreadWriter;
 use Carbon\CarbonImmutable;
@@ -59,7 +61,7 @@ use Livewire\Component;
  * kept in the session for the plan (SETTINGS_SESSION), and with none kept they
  * are the ones the last whole tree was asked with.
  *
- * Every change is written to the plan at once, as the Image step's photo is:
+ * Every change is written to the plan at once, as the Post step's photo is:
  * a comment saved from its dialog, deleted, or given another moment, through
  * SaveStudioDiscussionTreeAction — the one way a discussion is written. What
  * AI writes is taken in through ApplyStudioDiscussionGenerationAction the
@@ -68,18 +70,21 @@ use Livewire\Component;
  * Regenerate can be undone from their toast — the comments deleted come
  * back, the comment written again gets its text back — until the discussion
  * is written or read again. A tree written for an earlier title or
- * description says so, until it is generated again or kept as is. Nothing is
+ * description, or in another language than the post's now, says so, until it
+ * is generated again or kept as is; a comment whose text the generation's
+ * checks still turned down is marked (StudioFlaggedCommentsQuery). Nothing is
  * published.
  *
  * Generations run on the queue, one at a time for a plan. What this page
  * waits for is the generation its request returned — read from that one
  * alone, a whole tree or the comment it names, since it may be one another tab
  * or administrator asked for earlier (follow()). While it is on its way the
- * component is read again every few seconds until it settles — the whole
- * tree drawn as placeholders, or the comment being written again faded; one
- * that finished while no page waited for it is taken in when the step opens
- * (resume()). It lives as long as the plan's editor page does, hidden on the
- * other steps.
+ * component is read again every few seconds until it settles — also while
+ * the step is hidden, so a thread the Post step's Generate post asked for is
+ * taken in there — the whole tree drawn as placeholders, or the comment being
+ * written again faded; one that finished while no page waited for it is taken
+ * in when the step opens (resume()). It lives as long as the plan's editor
+ * page does, hidden on the other steps.
  *
  * One version for the whole plan: every write here or in the editor around
  * it raises it, and each says so with `studio-plan-version-moved` — the plan,
@@ -105,9 +110,22 @@ final class StudioPlanDiscussionEditor extends Component
     /**
      * Said by the plan's editor once it saved the post for Generate tree,
      * clicked while the post had changes: the generation goes on from the
-     * post as saved.
+     * post as saved. Said `confirmed` by Generate post and Write the thread
+     * again on the Post step, which asked before replacing any comment.
      */
     public const GENERATE_EVENT = 'studio-discussion-generate';
+
+    /** Said once a generation is asked for here, so the Post step shows the thread on its way. */
+    public const ASKED_EVENT = 'studio-discussion-asked';
+
+    /**
+     * Where the plan's editor keeps, by plan, its word that the thread it
+     * asks for — Generate post's, or Write the thread again — may replace the
+     * discussion without asking here: asked already on the Post step, or with
+     * nothing to replace there and then — for the discussion as it was then
+     * (discussionFingerprint()), and no other. Taken once (generateSaved()).
+     */
+    public const CONFIRMED_SESSION = 'rg-admin-studio-thread-confirmed';
 
     /** Said by the plan's editor when the Discussion step comes on screen again. */
     public const SHOWN_EVENT = 'studio-discussion-shown';
@@ -230,6 +248,49 @@ final class StudioPlanDiscussionEditor extends Component
         abort_unless(Gate::allows('manage-studio-plans'), 403);
     }
 
+    /**
+     * Keeps the plan's editor's word that its thread may replace the
+     * discussion unasked — the discussion as it is now, which a comment
+     * saved before the thread is asked for makes another — and returns it to
+     * say with the request.
+     */
+    public static function confirmFor(int $planId): string
+    {
+        $token = Str::random(32);
+        session()->put(self::CONFIRMED_SESSION.'.'.$planId, ['token' => $token, 'discussion' => self::discussionFingerprint($planId)]);
+
+        return $token;
+    }
+
+    /**
+     * Whether a move said with VERSION_EVENT is the writes of one editor in
+     * a row and nothing else: one, or — media kept with the language chosen
+     * for it (EditsStudioPlan::keepChosenLanguage()) — two the plan's editor
+     * made one after the other in one request, each from the version the one
+     * before it left, and said once, at the end. Never more.
+     */
+    public static function isOneMove(int $previous, int $current, mixed $writes = 1): bool
+    {
+        $writes = is_numeric($writes) ? max(1, min(2, (int) $writes)) : 1;
+
+        return $current === $previous + $writes;
+    }
+
+    /** The word kept for the plan's thread, while it is not taken. */
+    public static function confirmationFor(int $planId): ?string
+    {
+        $kept = session(self::CONFIRMED_SESSION.'.'.$planId);
+        $token = is_array($kept) ? ($kept['token'] ?? null) : null;
+
+        return is_string($token) && $token !== '' ? $token : null;
+    }
+
+    /** The plan's discussion as it is saved now, in one value: what a word given to replace it was given for. */
+    public static function discussionFingerprint(int $planId): string
+    {
+        return self::fingerprintOf(StudioDiscussionNode::query()->where('studio_plan_id', $planId)->get());
+    }
+
     public function mount(int $planId = 0): void
     {
         $this->planId = $planId;
@@ -313,12 +374,50 @@ final class StudioPlanDiscussionEditor extends Component
         $this->startGeneration();
     }
 
-    /** Generate tree, clicked while the post had changes, once the plan's editor has saved them. */
+    /**
+     * Generate tree, clicked while the post had changes, once the plan's
+     * editor has saved them — or the thread of Generate post, or Write the
+     * thread again, asked for from the Post step (`confirmed`): that one
+     * asked already before it replaces the discussion, so nothing is asked
+     * here, hidden as the step is — but only on the word the page kept on the
+     * server for it (confirmFor()), taken once; what the browser says is
+     * never enough, and without that word Generate tree's own question is
+     * asked. With no comments planned, Generate post writes no thread, and
+     * empties nothing.
+     */
     #[On(self::GENERATE_EVENT)]
-    public function generateSaved(mixed $planId): void
+    public function generateSaved(mixed $planId, mixed $confirmed = false): void
     {
-        if (is_numeric($planId) && (int) $planId === $this->planId) {
+        if (! is_numeric($planId) || (int) $planId !== $this->planId) {
+            return;
+        }
+
+        $key = self::CONFIRMED_SESSION.'.'.$this->planId;
+        $kept = session($key);
+        $sent = is_string($confirmed) && $confirmed !== '' && is_array($kept) && is_string($kept['token'] ?? null) && hash_equals($kept['token'], $confirmed);
+
+        // Taken by the request it was given to alone: a word the browser makes up leaves it be.
+        if ($sent) {
+            session()->forget($key);
+        }
+
+        // The word given, for the discussion as it is still: a comment saved since asks again.
+        if (! $sent || ! is_string($kept['discussion'] ?? null) || ! hash_equals($kept['discussion'], self::discussionFingerprint($this->planId))) {
             $this->generateTree(0);
+
+            return;
+        }
+
+        $this->boundCounts();
+
+        if ($this->totalCount === 0) {
+            $this->toast('No comments are planned on the Discussion step, so no thread was written.', 'info');
+
+            return;
+        }
+
+        if ($this->readyToGenerate(0)) {
+            $this->startGeneration();
         }
     }
 
@@ -721,7 +820,7 @@ final class StudioPlanDiscussionEditor extends Component
      */
     #[On(self::VERSION_EVENT)]
     #[Renderless]
-    public function followVersion(mixed $planId, mixed $previous, mixed $current, mixed $source = null): void
+    public function followVersion(mixed $planId, mixed $previous, mixed $current, mixed $source = null, mixed $writes = 1): void
     {
         if ($source === 'discussion' || ! is_numeric($planId) || (int) $planId !== $this->planId || ! is_numeric($previous) || ! is_numeric($current)) {
             return;
@@ -733,7 +832,7 @@ final class StudioPlanDiscussionEditor extends Component
             return;
         }
 
-        if ($previous === $this->lockVersion && $current === $previous + 1 && $this->holdsSavedAt($current)) {
+        if ($previous === $this->lockVersion && self::isOneMove($previous, $current, $writes) && $this->holdsSavedAt($current)) {
             $this->lockVersion = $current;
 
             if (! in_array($source, [StudioPlanPostVotesEditor::SOURCE, StudioPlanDiscussionVotesEditor::SOURCE], true)) {
@@ -783,6 +882,8 @@ final class StudioPlanDiscussionEditor extends Component
         $people = User::query()->whereKey($personaIds)->with('avatarAsset.variants')->get()->keyBy('id');
         $context = $plan !== null ? StudioPostTextContext::of($plan->image_asset_id, $plan->imageAnalysis) : null;
         $this->waitsForAnalysis = $plan !== null && ($context === null || ! $context->complete);
+        $tree = $plan !== null && $rows !== [] ? StudioPlanDiscussionGeneration::lastTreeTakenIn($plan->id) : null;
+        $flagged = $plan !== null && $rows !== [] ? array_flip(app(StudioFlaggedCommentsQuery::class)->for($plan)) : [];
 
         return view('livewire.admin.studio-plan-discussion-editor', [
             'editable' => $this->writable(),
@@ -805,9 +906,14 @@ final class StudioPlanDiscussionEditor extends Component
             'chosenMood' => $this->chosenMood(),
             'available' => app(PersonasQuery::class)->activeCount(),
             'pickedNames' => array_values(array_filter(array_map(fn (int $id): ?string => StudioPlanFormat::author($people->get($id))['name'] ?? null, $picked))),
-            'staleTexts' => $plan !== null && $rows !== [] && (StudioPlanDiscussionGeneration::lastTreeTakenIn($plan->id)
-                ?->writtenForOtherTexts(StudioDiscussionContext::textFingerprint($plan->title, $plan->description)) ?? false),
-            'rows' => array_map(fn (array $entry): array => $this->displayRow($entry, $labels, $rows, $people, $votes), $ordered),
+            'staleTexts' => $tree?->writtenForOtherTexts(StudioDiscussionContext::textFingerprint($plan?->title, $plan?->description)) ?? false,
+            // The language the tree was written in, while the post is now in another.
+            'staleLanguage' => $plan !== null && $tree?->writtenInOtherLanguage($plan->language) === true
+                ? StudioLanguage::name((string) $tree->parameters['language'])
+                : null,
+            'language' => $plan !== null ? StudioLanguage::name($plan->language) : null,
+            'flaggedCount' => count($flagged),
+            'rows' => array_map(fn (array $entry): array => [...$this->displayRow($entry, $labels, $rows, $people, $votes), 'flagged' => isset($flagged[$entry['row']['id']])], $ordered),
             'rootTotal' => count(array_filter($rows, fn (array $row): bool => $row['parentId'] === null)),
             'dialogData' => $this->dialog !== null ? $this->dialogData($rows, $labels, $people) : null,
             'deletingRow' => $this->deleting !== null ? $this->deletingData($rows, $ordered, $labels, $people) : null,
@@ -953,6 +1059,7 @@ final class StudioPlanDiscussionEditor extends Component
         }
 
         $this->failure = null;
+        $this->dispatch(self::ASKED_EVENT, planId: $this->planId);
 
         return $generation;
     }

@@ -38,6 +38,20 @@ final class StudioSiteMemory
     ) {}
 
     /**
+     * This memory with texts newer than any of it in front of it, newest
+     * first — what a run that keeps nothing (StudioGenerationDryRun) has
+     * written before, so the posts it writes later are held against them as
+     * the site would hold them once kept.
+     *
+     * @param  list<string>  $titles  newest first
+     * @param  list<string>  $comments  newest first
+     */
+    public function withNewer(array $titles, array $comments): self
+    {
+        return new self([...$titles, ...$this->titles], [...$comments, ...$this->comments]);
+    }
+
+    /**
      * The newest titles, each once, as the model is told them.
      *
      * @return list<string>

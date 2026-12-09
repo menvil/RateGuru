@@ -1,5 +1,5 @@
 {{--
-    Step 2 · Post, its Votes tab (StudioPlanPostVotesEditor): the votes on the
+    Step 1 · Post, its Votes tab (StudioPlanPostVotesEditor): the votes on the
     post and the answers to its rating questions, the Personas who cast them,
     and when. Drawn once for the plan and kept for as long as its editor is
     open — hidden on the other steps and tab, never drawn again — so its

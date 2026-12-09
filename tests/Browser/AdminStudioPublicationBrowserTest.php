@@ -31,8 +31,8 @@ it('approves a historical plan from its Publication step once confirmed, runs it
     [$plan] = approvableStudioPlanWithDiscussion(['publication_mode' => StudioPlanPublicationMode::AtDate, 'publish_at' => CarbonImmutable::now()->subDays(5)->startOfMinute()]);
     $page = visitAdminEditor("/admin/studio-plans/{$plan->id}/edit", $width);
 
-    $page->script("[...document.querySelectorAll('.rg-admin-studio__step')][3].click()");
-    waitForScript($page, "document.querySelector('.rg-admin-studio__position')?.textContent.trim()", 'Step 4 of 4 · Publication');
+    $page->script("[...document.querySelectorAll('.rg-admin-studio__step')][2].click()");
+    waitForScript($page, "document.querySelector('.rg-admin-studio__position')?.textContent.trim()", 'Step 3 of 3 · Publication');
     waitForScript($page, "document.querySelectorAll('.rg-admin-studio__plan [role=\"table\"] [role=\"row\"]:not(.rg-admin-table__row--head)').length", 7);
 
     expect($page->script(<<<'JS'
@@ -64,7 +64,7 @@ it('approves a historical plan from its Publication step once confirmed, runs it
             review: !! [...document.querySelectorAll('.rg-admin-studio__footer button')].find((button) => button.textContent.includes('Review and confirm')),
             overflow: document.documentElement.scrollWidth > window.innerWidth,
         }))()
-    JS))->toBe(['step' => 'Step 4 of 4 · Publication', 'status' => true, 'openPost' => true, 'states' => ['Done'], 'review' => false, 'overflow' => false]);
+    JS))->toBe(['step' => 'Step 3 of 3 · Publication', 'status' => true, 'openPost' => true, 'states' => ['Done'], 'review' => false, 'overflow' => false]);
 
     expect($plan->fresh()->status)->toBe(StudioPlanStatus::Completed)
         ->and(Post::query()->sole()->created_at->toDateTimeString())->toBe($plan->publish_at->toDateTimeString());

@@ -122,7 +122,8 @@ it('says each thing that stops a plan from being approved, with the step that ho
         ->call('askToApprove')
         ->assertSet('confirmingApproval', false)
         ->assertDispatched('rg-admin-toast', tone: 'error')
-        ->call('editPart', 'image')->assertSet('step', 'image');
+        ->assertSee('Post · Media')
+        ->call('editPart', 'image')->assertSet('step', 'post')->assertSet('postTab', 'texts');
 
     expect($plan->fresh()->status)->toBe(StudioPlanStatus::Draft);
 });

@@ -1,5 +1,5 @@
 {{--
-    Step 1 · Image. The plan's photo or video — previewed, with what it is and
+    The Post step's media, first on its Media & texts tab. The plan's photo or video — previewed, with what it is and
     a cross over its corner that takes it off the draft and brings the choice
     back, as the site's own upload form has one — or, while there is none,
     where one comes from: the computer, through Upload file or dropped on the drop zone, or a
@@ -29,7 +29,9 @@
     forgets what it sent once a photo is kept or removed.
 
     Beside it, Photo analysis of the saved photo (StudioPlanImageAnalysisCard),
-    drawn afresh for every photo so it is always about the one shown.
+    drawn afresh for every photo so it is always about the one shown. Media
+    kept here goes on to its post's texts and thread once its analysis is
+    written (Generate post, StudioPlanTextSuggestionsCard, under it).
 --}}
 @php
     $hasPhoto = $shownPhoto !== null;
@@ -267,15 +269,20 @@
             x-show="saved || previewing"
             @unless ($hasPhoto) x-cloak @endunless
         >
-            <figure class="rg-admin-studio__preview">
+            {{--
+                A video on its way is drawn again every few seconds until processing settles it —
+                from the frame, which stays on screen while the chosen file's own frame is shown in
+                its place, and only while the step is on screen.
+            --}}
+            <figure class="rg-admin-studio__preview" @if ($hasPhoto && $shownPhoto['status'] === 'processing') wire:poll.5s.visible="refreshPhoto" data-testid="studio-plan-video-poll" @endif>
                 {{-- The browser's own: the server never draws it again, so its address is never taken away mid-upload. --}}
                 <img alt="The chosen file" class="rg-admin-studio__preview-image" wire:key="studio-plan-photo-chosen" wire:ignore x-show="previewing && preview" x-bind:src="preview" x-cloak />
                 <span class="rg-admin-studio__preview-empty" wire:key="studio-plan-photo-chosen-video" wire:ignore x-show="previewing && ! preview" x-cloak><x-admin.ui.icon name="play" :size="32" /><span x-text="name"></span></span>
                 @if ($hasPhoto && $shownPhoto['video'] !== null)
                     <video src="{{ $shownPhoto['video']['src'] }}" @if ($shownPhoto['video']['poster'] !== null) poster="{{ $shownPhoto['video']['poster'] }}" @endif controls playsinline muted preload="metadata" class="rg-admin-studio__preview-image rg-admin-studio__preview-video" wire:key="studio-plan-video-{{ $analysisImageId }}" x-ref="kept" x-show="! previewing" x-init="previewing = false" data-testid="studio-plan-video"></video>
                 @elseif ($hasPhoto && $shownPhoto['status'] === 'processing')
-                    {{-- On its way: drawn again until processing settles it. --}}
-                    <span class="rg-admin-studio__preview-processing" wire:key="studio-plan-video-processing-{{ $analysisImageId }}" wire:poll.5s="refreshPhoto" x-show="! previewing" data-testid="studio-plan-video-processing">
+                    {{-- On its way: drawn again until processing settles it (the frame's poll). --}}
+                    <span class="rg-admin-studio__preview-processing" wire:key="studio-plan-video-processing-{{ $analysisImageId }}" x-show="! previewing" data-testid="studio-plan-video-processing">
                         @if ($shownPhoto['still'] !== null)
                             <img src="{{ $shownPhoto['still'] }}" alt="The linked video's still" class="rg-admin-studio__preview-image" referrerpolicy="no-referrer" x-on:error="$el.remove()" />
                         @endif
@@ -356,7 +363,7 @@
                         x-ref="photo"
                         x-on:change="send($event.target.files[0]); $event.target.value = ''"
                     />
-                    <p id="rg-admin-studio-photo-note" class="rg-admin-hint">Saved to this draft as soon as it is uploaded. A photo is analysed at once; a video once it is processed.</p>
+                    <p id="rg-admin-studio-photo-note" class="rg-admin-hint">Saved to this draft as soon as it is uploaded. With Content Studio AI on, its post is written at once — a video’s once it is processed: its analysis, titles and descriptions, then its thread, unless the discussion already has comments, which are never replaced unasked.</p>
                 </div>
                 <div x-show="refusal" x-cloak data-testid="studio-plan-media-refusal">
                     <x-admin.ui.inline-notice tone="warning" role="alert">
@@ -386,7 +393,7 @@
                         icon="link"
                         :value="$imageUrl"
                         placeholder="https://www.redgifs.com/watch/… or https://example.com/photo.jpg"
-                        hint="A link to a public post — on Instagram, X, RedGifs, Facebook and many other sites — or straight to an image, video or GIF file. Its video, or its picture, is copied into the site's storage as soon as it is pasted; the post's source address is set on the Post step."
+                        hint="A link to a public post — on Instagram, X, RedGifs, Facebook and many other sites — or straight to an image, video or GIF file. Its video, or its picture, is copied into the site's storage as soon as it is pasted; the post's source address is set apart, under Final texts."
                         :error="$errors->first('imageUrl') ?: null"
                         autocomplete="off"
                         spellcheck="false"

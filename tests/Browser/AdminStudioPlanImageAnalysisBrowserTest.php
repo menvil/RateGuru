@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Storage;
 use function Pest\Laravel\actingAs;
 
 /**
- * The publication editor's Image step in a real browser: a link pasted is
+ * The publication editor's Post step, its media, in a real browser: a link pasted is
  * imported on its own once typing pauses — no Save — the photo is shown
  * with a cross that takes it off in place of the sources, its analysis
  * is asked for at once, and the card alone reads itself again until the
@@ -44,7 +44,7 @@ function analysisNoticeShown(string $text): string
     return "[...document.querySelectorAll('.rg-admin-notice')].some((notice) => notice.textContent.includes(".json_encode($text).') && notice.offsetParent !== null)';
 }
 
-/** Pastes a link into the Image step's link field — beside the drop zone, no source to switch to — as a person would. */
+/** Pastes a link into the Post step's link field — beside the drop zone, no source to switch to — as a person would. */
 function pasteImageLink(mixed $page, string $url): void
 {
     waitForScript($page, "!! document.getElementById('rg-admin-studio-image-url')");
@@ -109,15 +109,14 @@ it('lets the Discussion step generate once the photo\'s analysis is complete, wi
     // The Discussion step, drawn with the page, waits for the analysis.
     expect($page->script($generate))->toBe('off · The discussion can be written once the photo’s analysis is complete.');
 
-    // On the Post step, a worker finishes the analysis.
-    $page->click('.rg-admin-studio__footer .rg-admin-button--primary');
-    waitForScript($page, "document.querySelector('.rg-admin-studio__position').textContent.trim()", 'Step 2 of 4 · Post · Titles & texts');
+    // On the Post step, where the media is, a worker finishes the analysis.
+    waitForScript($page, "document.querySelector('.rg-admin-studio__position').textContent.trim()", 'Step 1 of 3 · Post · Media & texts');
     Http::fake(['api.openai.com/*' => Http::response(studioImageDescriptionBody(['summary' => 'Boats rest in a quiet harbour at dawn.']))]);
     runStudioImageAnalysisJob(StudioPlanImageAnalysis::query()->sole());
 
     // On the Discussion step, Generate tree is there without a save.
-    $page->script("[...document.querySelectorAll('.rg-admin-studio__step')][2].click()");
-    waitForScript($page, "document.querySelector('.rg-admin-studio__position').textContent.trim()", 'Step 3 of 4 · Discussion');
+    $page->script("[...document.querySelectorAll('.rg-admin-studio__step')][1].click()");
+    waitForScript($page, "document.querySelector('.rg-admin-studio__position').textContent.trim()", 'Step 2 of 3 · Discussion');
     waitForScript($page, $generate, 'on · One request to OpenAI — a paid call.');
 
     expect(adminEditorTopBar($page))->toBe(['unsaved' => false, 'discard' => false, 'save' => false]);
@@ -126,12 +125,9 @@ it('lets the Discussion step generate once the photo\'s analysis is complete, wi
 it('makes the draft for the first photo on a new publication, and goes on with it with what was typed', function () {
     $page = visitAdminEditor('/admin/studio-plans/create');
 
-    // A title typed first, on the Post step.
-    $page->click('.rg-admin-studio__footer .rg-admin-button--primary');
-    waitForScript($page, "document.querySelector('.rg-admin-studio__position').textContent.trim()", 'Step 2 of 4 · Post · Titles & texts');
+    // A title typed first, on the Post step, beside where the photo goes.
+    waitForScript($page, "document.querySelector('.rg-admin-studio__position').textContent.trim()", 'Step 1 of 3 · Post · Media & texts');
     $page->script("(() => { const field = document.getElementById('rg-admin-studio-title'); field.value = 'Harbour at dawn'; field.dispatchEvent(new Event('input', { bubbles: true })) })()");
-    $page->click('.rg-admin-studio__footer .rg-admin-button--secondary');
-    waitForScript($page, "document.querySelector('.rg-admin-studio__position').textContent.trim()", 'Step 1 of 4 · Image');
 
     pasteImageLink($page, 'https://images.rateguru.test/harbour.jpg');
     waitForScript($page, "document.querySelector('[data-analysis]')?.dataset.analysis", 'queued', 10.0);

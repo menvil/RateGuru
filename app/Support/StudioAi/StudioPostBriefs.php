@@ -35,7 +35,8 @@ final class StudioPostBriefs
         private readonly StudioRandom $random,
     ) {}
 
-    public function for(StudioPlan $plan, StudioAnalysisMedia $media): StudioPostBrief
+    /** @param  StudioSiteMemory|null  $memory  what the site already says, when the caller read it already; the site's own otherwise */
+    public function for(StudioPlan $plan, StudioAnalysisMedia $media, ?StudioSiteMemory $memory = null): StudioPostBrief
     {
         $language = $plan->language !== '' ? $plan->language : StudioLanguage::default();
         $profile = StudioProjectProfile::current();
@@ -68,7 +69,7 @@ final class StudioPostBriefs
             titleSlots: $titles,
             descriptionSlots: $descriptions,
             realTitles: array_map(fn (StudioSample $sample): string => $sample->text, $real),
-            memory: $this->memory->recall((int) $plan->id),
+            memory: $memory ?? $this->memory->recall((int) $plan->id),
         );
     }
 

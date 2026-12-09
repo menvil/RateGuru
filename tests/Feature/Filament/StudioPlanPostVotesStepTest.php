@@ -54,16 +54,16 @@ function savedPostVotesFromEditor(StudioPlan $plan): Testable
     return postVotesEditor($plan)->set('voterCount', 2)->set('postOn', true)->set('up', 2)->assertHasNoErrors();
 }
 
-it('gives the Post step two tabs, Titles & texts and Votes, which Continue and Back go through in turn', function () {
+it('gives the Post step two tabs, Media & texts and Votes, which Continue and Back go through in turn', function () {
     Livewire::test(EditStudioPlan::class, ['record' => $this->plan->id])
-        ->call('goToStep', 'post')
-        ->assertSeeHtml('aria-pressed="true"')->assertSee('Titles & texts')->assertSee('Votes')
-        ->assertSee('Step 2 of 4 · Post · Titles & texts')
-        ->call('nextStep')->assertSet('step', 'post')->assertSet('postTab', 'votes')->assertSee('Step 2 of 4 · Post · Votes')
+        ->assertSeeHtml('aria-pressed="true"')->assertSee('Media & texts')->assertSee('Votes')
+        ->assertSee('Step 1 of 3 · Post · Media & texts')
+        ->call('nextStep')->assertSet('step', 'post')->assertSet('postTab', 'votes')->assertSee('Step 1 of 3 · Post · Votes')
         ->call('nextStep')->assertSet('step', 'discussion')
         ->call('previousStep')->assertSet('step', 'post')->assertSet('postTab', 'votes')
         ->call('previousStep')->assertSet('step', 'post')->assertSet('postTab', 'texts')
-        ->call('previousStep')->assertSet('step', 'image')
+        // The first place there is: Back goes nowhere from it.
+        ->call('previousStep')->assertSet('step', 'post')->assertSet('postTab', 'texts')
         ->call('showPostTab', 'somewhere')->assertSet('postTab', 'texts')
         ->call('showPostTab', 'votes')->assertSet('postTab', 'votes');
 });
@@ -74,15 +74,13 @@ it('keeps one votes editor through every step and tab, drawn hidden but on the V
 
     expect($child)->not->toBeNull()->and(studioWrapperHidden($page, 'rg-admin-studio__votes-step'))->toBeTrue();
 
-    foreach ([['post', 'texts'], ['post', 'votes'], ['discussion', 'votes'], ['image', 'votes'], ['post', 'votes'], ['post', 'texts']] as [$step, $tab]) {
+    foreach ([['post', 'texts'], ['post', 'votes'], ['discussion', 'votes'], ['publication', 'texts'], ['post', 'votes'], ['post', 'texts']] as [$step, $tab]) {
         $page->call('goToStep', $step)->call('showPostTab', $tab);
 
         expect(postVotesChildId($page, $this->plan))->toBe($child)
-            ->and(studioWrapperHidden($page, 'rg-admin-studio__votes-step'))->toBe(! ($step === 'post' && $tab === 'votes'));
-
-        if ($step === 'post') {
-            expect(studioWrapperHidden($page, 'rg-admin-studio__post-texts'))->toBe($tab !== 'texts');
-        }
+            ->and(studioWrapperHidden($page, 'rg-admin-studio__votes-step'))->toBe(! ($step === 'post' && $tab === 'votes'))
+            // The media and texts are drawn on every step too, so a photo on its way up and Generate post live on.
+            ->and(studioWrapperHidden($page, 'rg-admin-studio__post-texts'))->toBe(! ($step === 'post' && $tab === 'texts'));
     }
 
     $page->assertSet('postTitle', 'Typed, not saved');
@@ -137,7 +135,8 @@ it('tells the votes editor of the author picked on the page, and asks it before 
 
     expect($html)->toContain('$store.adminEditor.authorUserId = String($wire.authorUserId ?? \'\')')
         ->toContain('$wire.step === &#039;post&#039; &amp;&amp; $store.rgPostVotes?.unsaved &amp;&amp; ($wire.postTab === &#039;votes&#039;) ? $dispatch(&#039;studio-post-votes-leave&#039;, { step: &#039;next&#039; }) : $wire.nextStep()')
-        ->toContain('$wire.step === &#039;post&#039; &amp;&amp; $store.rgPostVotes?.unsaved &amp;&amp; ($wire.postTab === &#039;texts&#039;) ? $dispatch(&#039;studio-post-votes-leave&#039;, { step: &#039;previous&#039; }) : $wire.previousStep()')
+        // Back goes from the votes to the texts, or nowhere: it never leaves the step.
+        ->toContain('$wire.step === &#039;post&#039; &amp;&amp; $store.rgPostVotes?.unsaved &amp;&amp; (false) ? $dispatch(&#039;studio-post-votes-leave&#039;, { step: &#039;previous&#039; }) : $wire.previousStep()')
         ->toContain('$wire.step === &#039;post&#039; &amp;&amp; $store.rgPostVotes?.unsaved &amp;&amp; (true) ? $dispatch(&#039;studio-post-votes-leave&#039;, { step: &#039;discussion&#039; }) : $wire.goToStep(&#039;discussion&#039;)')
         ->toContain('$wire.step === &#039;post&#039; &amp;&amp; $store.rgPostVotes?.unsaved &amp;&amp; (false) ? $dispatch(&#039;studio-post-votes-leave&#039;, { step: &#039;post&#039; })');
 });
