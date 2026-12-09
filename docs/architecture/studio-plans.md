@@ -2604,8 +2604,10 @@ repository, and tests send nothing to OpenAI.
 Administrators work with plans in Content Studio › Publications & plans (`StudioPlanResource`): a list read
 through `StudioPlansQuery`, a new publication and a publication's editor in three steps — Post, Discussion and
 Publication — described in `docs/design/admin/design-contract.md`. The Post step is the whole post on one page,
-its Media & texts tab: the photo or video and its analysis, Generate post and the title and description options,
-then the post's language, final texts, author, source, category, tags and answers; its Votes tab is the post's
+its Media & texts tab, top to bottom in the order a post is made: the post's language and author, the photo or video
+with its analysis folded under it, the post's text — Generate post, the title options over the final title beside
+the description options over the final description, and the source — then the category, tags and answers; its
+Votes tab is the post's
 votes. Comments for a published post are listed by their post: its title, found by the search too, and its picture,
 which the With image and Without image filters read — loaded once for the page. The pages hold no rule of their own:
 
@@ -2640,15 +2642,21 @@ which the With image and Without image filters read — loaded once for the page
 - A stored photo's analysis is asked for at once through `RequestStudioImageAnalysisAction` — a new attempt for
   the new photo, so nothing of the one before is shown for it, and a result of an earlier attempt that still
   arrives finds nothing to claim. Not configured, or refused, it is not asked for, and the photo stays stored.
-- Photo analysis is a component of its own beside the media (`StudioPlanImageAnalysisCard`), about the saved
+- Photo analysis — What the model sees — is a component of its own at the foot of the media card
+  (`StudioPlanImageAnalysisCard`), folded to one line that says how far it has got and what needs the admin — a
+  failure with Try again, a photo changed elsewhere with Reload — and opened in the browser for the rest, a native
+  fold (`details`) that a plan past its draft, whose step disables its controls, opens too; about the saved
   photo the editor shows: Re-run analysis and Try again run `RequestStudioImageAnalysisAction` — the post's
   request, which writes the title and description options with the analysis — apart from Save draft and
   touching nothing of the draft. It alone is read again every few seconds while an attempt is queued or
-  running, and stops when it ends. While a new photo is on its way it says so — Uploading photo…, Processing
-  photo… or Importing photo… — and shows nothing of the one before; a photo changed elsewhere is said to be, with
-  Reload.
-- **Generate post** and the title and description options are a component of its own under the media
-  (`StudioPlanTextSuggestionsCard`), about the saved media the editor shows. Generate post runs
+  running — whether its line is on screen or not — and stops when it ends. While a new photo is on its way it
+  says so — Uploading photo…, Processing photo… or Importing photo… — and shows nothing of the one before; a photo
+  changed elsewhere is said to be, with Reload.
+- **Generate post** and the title and description options are a component of its own
+  (`StudioPlanTextSuggestionsCard`), about the saved media the editor shows, in the Post text card under the media:
+  drawn in the places the page keeps for them (`@teleport`, into `wire:ignore` places) — Generate post in the card's
+  header, the titles over the page's own Final title and the descriptions over its Final description — so the final
+  fields stay the page's whatever media the component is drawn afresh for. Generate post runs
   `RequestStudioImageAnalysisAction` for that media — replacing the attempt on screen, or waiting for one already
   on its way, so no paid request is made twice — and waits for it (`awaiting`, locked); once the request has
   written the options, the card says so to the plan's editor (`WRITTEN_EVENT`, with the attempt), which puts the
@@ -2699,7 +2707,7 @@ which the With image and Without image filters read — loaded once for the page
   from those who do — one with no vote saved on the post first, so the post votes need not be made again for an
   author among their voters — a change like any other until Save draft, and a toast says who ("Author changed to
   @…, who writes …"); when no active Persona writes it, the author stays. Once a thread was taken in and the post's title, description or language changed since — as saved
-  (`writtenForOtherTexts()`, `writtenInOtherLanguage()`), or as typed — the Final texts offer Write the thread
+  (`writtenForOtherTexts()`, `writtenInOtherLanguage()`), or as typed — Post text offers Write the thread
   again, which saves what is typed first and asks before it replaces comments; nothing is written again by
   itself; a thread kept as is for the post's language since (`kept_language`) is not said to be written in
   another. A thread lost on its way — waiting or running longer than a live one could — is said not to have

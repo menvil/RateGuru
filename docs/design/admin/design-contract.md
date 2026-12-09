@@ -1099,10 +1099,24 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
   only while media is on its way — a photo or a video being uploaded and checked, or a link being imported —
   saying “Wait for the photo or video to finish uploading.”; a video still processed once it is stored holds
   nothing back. The Post step has two tabs,
-  Media & texts and Votes, which Continue and Back go through in turn; Media & texts is the whole post on one page —
-  its media, Generate post, the options and the final texts — drawn once with the page and hidden on the other
-  steps, so a photo on its way up and Generate post with the thread it waits for go on wherever the editor is.
-  - **Post · media:** first on Media & texts, nothing waits for Save. While there is no photo, one block takes it, as the site's own upload form
+  Media & texts and Votes, which Continue and Back go through in turn; Media & texts is the whole post on one page,
+  top to bottom in the order it is made — its language and author, its media with what the model sees of it
+  folded under it, Post text with Generate post, the options and the final texts, then its category, tags and
+  answers — drawn once with the page and hidden on the other steps, so a photo on its way up and Generate post with
+  the thread it waits for go on wherever the editor is. On a phone everything stands one over the other, nothing is
+  wider than the screen, and every control of the step is at least 40 high — a chosen tag's Remove included, its
+  chip as tall.
+  - **Post · language and author:** first on Media & texts, the Post card: Language — the languages the site offers,
+    its default first, each with its flag (FRM-11), and the plan's own when the site no longer offers it, marked “not
+    offered to visitors” — beside Post author — the persona chosen on a trigger, the living personas found on the
+    server in a panel under it, those who write the post's language first, each with its language codes after its
+    username (a restricted one with “This persona cannot publish while restricted.”), Pick at random and Clear
+    author at its foot; a language chosen that the author does not write gives the post an author who does, said
+    in a toast (“Author changed to @…, who writes …”) — one over the other on a phone, and under both one hint
+    naming the language: “The post is written in English, and its author, commenters and voters are drawn from the
+    personas who write it — others only when none is left.” Generate post writes the post in the language chosen
+    here, above it.
+  - **Post · media:** under the Post card, nothing waits for Save. While there is no photo, one block takes it, as the site's own upload form
     does, with no source to switch to first (FRM-08): the drop zone — Upload image, or a file dropped on it, the
     limit read from `uploads.images.max_kilobytes` — and under it, after “or paste a link”, one field for any link:
     a direct link to an image is taken as it is, a public post's or a page's link gives its picture, with the sites
@@ -1126,20 +1140,36 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     processed. Replace it with another file or link.”; its analysis, and its post, are written from frames of it
     once it is processed, the analysis card saying “The video is being processed. It is analysed as soon as it is
     ready.” and then “The video is ready. Its analysis starts in a moment.” meanwhile; it is replaced and removed as
-    a photo is. Beside it, Photo analysis of the saved photo, its own component, with a badge (Not
-    started, Analysing, Done, Failed, Not configured): “The analysis starts as soon as a photo is added.”;
-    “Uploading photo…”, “Processing photo…” or “Importing photo…” while a new one is on its way, nothing of the
-    old one shown; “Waiting for analysis…” and “Analysing photo…” (FBK-02 info, read again every few seconds, and
-    only then); the description under Scene summary, Subjects, Actions, Setting, Composition, Notable details,
-    Visible text and Uncertainties, with the date and the model in a hint and Re-run analysis, “a new, paid
-    request”; a re-run shown as the first run was — the result before it gone from the card at once, three
-    placeholder lines over “Waiting for analysis…” or “Analysing photo…” —, and a failure in its own words (FBK-02
-    warning) with Try again, nothing of the result before it shown; “This
-    photo has not been analysed yet.” with Re-run analysis for a photo stored before analysis was on; “Photo
-    analysis is not configured.”; and the photo's File, Dimensions, Size and Format (LAY-03). Neither is part of
-    Save draft.
-  - **Post · Generate post and the options:** under the media, a component of its own about the saved media, in three
-    cards side by side until they no longer fit. Generate post: The post — “Not written yet.”, “Writing the post from
+    a photo is. At the card's foot, What the model sees — the analysis of the saved photo, its own component,
+    technical context for the text generators rather than for the admin — folded to one line, the summary of a
+    native fold (`details`): opened by keyboard or pointer, on a plan past its draft too, whose step disables its
+    controls; open or folded as it was left through every redraw, and folded again for every new photo. The line
+    holds the title, a badge (Not started, Analysing, Done, Failed, Not configured) and what the analysis has got
+    to, each change read out as a status: “The analysis starts as soon as a photo is added.”; “Uploading photo…”,
+    “Processing photo…” or “Importing photo…” while a new one is on its way, nothing of the old one shown; “Waiting
+    for analysis…” and “Analysing photo…” (read again every few seconds while an attempt is on its way, the line on
+    screen or not, and only then); once done, a count of what it found — “3 subjects · 1 action · 2 details”,
+    with “· motion” for a video or GIF seen as frames, or “No subjects, actions or details noted” when none of the
+    three has any, the rest still there to open; “Nothing noted” only for a stored result that is no description;
+    “This photo has not been analysed yet.”;
+    “Photo analysis is not configured.”. What needs the admin is said on that line, open or not, in warning
+    colour, its action right under the fold: a failure in its own words, or “The analysis did not finish. Try
+    again.”, with Try again and “The photo is sent to OpenAI again — a new, paid request.”; a photo changed elsewhere
+    with Reload; a video that couldn't be processed. Opened, the rest: “Technical context for the text generators. Not
+    shown to visitors.”, the description under Scene summary, Subjects, Actions, Setting, Composition, Notable
+    details, Visible text and Uncertainties, with the date and the model in a hint and Re-run analysis, “a new, paid
+    request” — also for a photo stored before analysis was on —; a re-run shown as the first run was — the result
+    before it gone from the card at once, three placeholder lines while it waits and runs — and a failure shown with
+    nothing of the result before it; and the photo's File, Dimensions, Size and Format (LAY-03). Neither the media
+    nor its analysis is part of Save draft.
+  - **Post · Post text:** under the media, one card: Generate post in its header — the heading “Post text”, “Pick
+    any title and any description; they don’t come in pairs. Both fields stay editable, and nothing is saved until
+    Save draft.”, and the button beside it, under it on a phone — then how far the post and its thread have got,
+    then the title options over Final title beside the description options over Final description, each final field
+    level with the other, the titles and their field over the descriptions and theirs on a phone; under them Write
+    the thread again when it is offered, and Source URL. Generate post and the options are a component of their own
+    about the saved media, drawn afresh for every media in the places the card keeps for them; the final fields are
+    the page's, so a new media leaves what is typed in them as it is. Generate post: The post — “Not written yet.”, “Writing the post from
     its media: the analysis, the titles and the descriptions.” (FBK-02 info), “10 titles and 3 descriptions in
     English, with the analysis above.” — the language the options were written in, the post's when they were —, or
     why not (FBK-02 warning) — and The thread — “Written once the post is, for
@@ -1168,30 +1198,25 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     post is off and Write again still writes the options —
     while a video is processed (“The video is being processed. The post can be written once it is ready.”); read
     again every few seconds while the request or the thread is on its way, on whichever step the editor is, and
-    only then. There is no tone and no author's voice. Then Titles and Descriptions, each card the newest batch for
+    only then. There is no tone and no author's voice. Then Titles and Descriptions, each list the newest batch for
     the media and its analysis as they are now under “Set n · English”, numbered; Titles has Write again — the
     options alone, the analysis with them, a paid request, no thread. Descriptions starts with No description, in
     use while the draft has none — what a new draft has — so the description may stay empty. Choosing one puts it
-    in Final title or Final description as typing would — unsaved, counted in the top bar, editable, saved only by
+    in the final field under its list as typing would — unsaved, counted in the top bar, editable, saved only by
     Save draft — and marks it in use. A batch with no description says “No descriptions this time: most posts have
     none.” A batch written in another language than the post's — saved, or chosen and not saved yet — says “These
     options were written in English, and the post is in another language now.” (FBK-02 info). A new batch takes the
-    place of the one before once it is written. With no batch yet, while the request is on its way both cards wait
+    place of the one before once it is written. With no batch yet, while the request is on its way both lists wait
     for it (“Waiting for the post’s texts…” or “Writing the post’s texts…” over as many placeholders as the request
     writes options), and a failure is said in their place (“Generation failed”, its own words, “The final title and
     description are unchanged.”, Try again). With a batch already there, its options stay shown and usable while a
     new one is on its way (“Set n · English · new options on their way”) and after it failed, the failure said in
-    Generate post (“New options weren’t written: … The options beside it are still the media’s.”). With no media, “Add a photo or video
+    Generate post (“New options weren’t written: … The options below are still the media’s.”). With no media, “Add a photo or video
     above first: the post is written from it.”; unconfigured, “Post generation is not configured. The post can still
     be written by hand.”, the step working as before. Batches written for an earlier photo or analysis are neither
     shown nor used.
-  - **Post · final texts:** Final texts: Language first — the languages the site offers, its default first, each with
-    its flag (FRM-11), and the plan's own when the site no longer offers it, marked “not offered to visitors” — then
-    Final title (3 to 120, with its counter), Final description (up to 2,000) and Post author side by side — the
-    persona chosen on a trigger, the living personas found on the server in a panel under it, those who write the
-    post's language first, each with its language codes after its username (a restricted one with “This persona
-    cannot publish while restricted.”); a language chosen that the author does not write gives the post an author
-    who does, said in a toast (“Author changed to @…, who writes …”) —; once a thread was taken in and the title, description or
+  - **Post · final texts:** in Post text, Final title (3 to 120, with its counter) under the titles and Final
+    description (up to 2,000) under the descriptions; once a thread was taken in and the title, description or
     language changed since — as saved, or as typed — “The thread was written for an earlier title, description or
     language. It isn’t written again by itself.” (FBK-02 info) with Write the thread again, which saves what is typed
     first and asks “Write the thread again?” (OVL-01, warning) before it replaces comments; then Source URL, never the
@@ -2093,7 +2118,7 @@ checks the files of the one asset it shows. The page keeps its route, its naviga
 | Publications & plans columns and states | Date · launch, Comments; Scheduled, Publishing, Published, Plan running, Error; Open plan, Unschedule, View errors, View post | Image, Publication date and Last updated; the plan's own status — Draft, Approved, Running, Completed, Cancelled; Edit draft and Delete draft, or Open | how a plan runs is shown on its Publication step and in the Action queue; Unschedule is Stop remaining actions there, never back to a draft |
 | Publication editor footer | Back, Step n of 4, Continue, and Review and confirm on the last step | Back, Step n of 3 — the Image and Post steps are one, Post — Continue, and Review and confirm, disabled while the approval preflight finds anything and held back with anything unsaved on the page, each said in the footer; Continue waits only for a photo or video on its way up | approval publishes the plan as it is saved, and only once nothing stops it; no step is locked by an incomplete draft |
 | Image sources | Upload, From link and From social post, “up to 20 MB”, Re-run analysis | the prototype's three sources as one block — the drop zone and, after “or paste a link”, one field that tells a file from a post itself, no source switch — the limit `uploads.images.max_kilobytes` sets, a link imported once it is complete instead of Load image or Import image, and the sites the importer reads directly marked; Re-run analysis or Try again after the first analysis, which starts by itself | the upload limit is the site's; a social post's image is found by the site's own import (`ImportFromUrlAction`), which reads four sites directly and any other public page by its preview image |
-| Post texts | Tone of new variants, 10 titles, 10 descriptions, Generate 10 more and a Generate of its own on each column, the first set written on entering the step; Final description up to 500 | the media, its analysis and the texts on one step; one Generate post in place of the Context card — the media's request, which writes the analysis, ten titles and three descriptions together, then the thread for the first title — also once media is kept; Write again of the options alone on the Titles card; No description first and in use by default; the post's language; the newest batch shown, each earlier one kept on the server but no longer in view; Final description up to 2,000 | the owner's one button: a batch is one paid request with the photo, kept on the server so reopening the draft shows it again without another; most posts have no description; a post's description takes 2,000 characters |
+| Post texts | Tone of new variants, 10 titles, 10 descriptions, Generate 10 more and a Generate of its own on each column, the first set written on entering the step; Final description up to 500 | the post’s language and author first, then the media with its analysis folded under it to one line, then the texts, on one step; one Generate post in place of the Context card, in the header of one Post text card — the media's request, which writes the analysis, ten titles and three descriptions together, then the thread for the first title — also once media is kept; the titles over Final title beside the descriptions over Final description; Write again of the options alone on the titles; No description first and in use by default; the newest batch shown, each earlier one kept on the server but no longer in view; Final description up to 2,000 | the owner's one button: a batch is one paid request with the photo, kept on the server so reopening the draft shows it again without another; the owner's order: what the post is written in, and by whom, before what is written from it, and the analysis is the model's context rather than the admin's; most posts have no description; a post's description takes 2,000 characters |
 | Tones, the author's voice and the discussion's team | five tones, on the Post step only; suggestions with no author; Discussion settings with Top-level comments and personas picked at random or checked by hand | no tone and no author's voice anywhere; Discussion settings with Total comments and a Mood (Random, Admiring, Horny, Playful, Mixed), the personas picked by the code by the post's language | the texts are written as the site's regulars write, on the shape of real samples; who writes which comment, and how it is typed, is the code's |
 | Post author picker | Editorial accounts, Users and Personas, Pick random | living personas, searched on the server | a plan's author is a persona and nothing else |
 | Votes tab and Discussion | post votes, voters, timing; Comment votes and Comment voters cards, Comment votes and Voters tabs, priorities Normal, High and Main with a total, a positive share and distribution modes, a reply to a reply | post votes, voters and timing on Post · Votes, saved as each setting moves, every active rating question on, each voter voting and answering in one visit, and every vote listed on its Timing tab with its moment changed in place; the Comment voters and Comment votes cards beside the Discussion settings, each comment of the tree with its up and down votes as set, "Not saved" while a change to them can't be saved, and See breakdown opening the comment's votes, priority, timing and voters beside the tree; the tree's Comments, Voters and Timing tabs, Timing listing every comment, reply and vote in one list by its time, each moment changed in place, a comment moved taking its votes along; the comment votes said in the Generate strip, with "Not saved" while a change can't be; priorities Low, Normal and High, Total up and Total down always what the comments' votes add up to, a total changed giving or taking only the difference by priority, one timing after each comment or one of a comment's own; the votes made and saved at once, as the post's are, and the step left with a change that can't be saved only after asking, what keeps it listed; a reply answers a comment on the post; Generate writes from saved texts only | a vote is one Persona's on one target, so up and down are set as counts of Personas and saved exactly as shown; a discussion has two levels |

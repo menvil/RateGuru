@@ -1,18 +1,24 @@
 {{--
-    Step 1 · Post, its Media & texts tab: the whole post on one page. First its
-    media (studio-plan.media) — the photo or video and its analysis. Then
-    Generate post with the title and description options
-    (StudioPlanTextSuggestionsCard), drawn afresh for every media: one button
-    writes the post from its media, then its thread. Then what the post will
-    be: its language — the site's languages, its default first; another one
-    chosen says the texts written before are in the language they were written
-    in — its final title and description — an option chosen lands here,
-    unsaved, and stays editable — the Persona it is published as, chosen from
-    living Personas found on the server, and its source address; Write the
-    thread again, offered once the title, description or language changed
-    after the thread was written, never done by itself; its category and tags;
-    and the author's own answers to the rating questions. Nothing here is a
-    vote: the votes are the Votes tab's.
+    Step 1 · Post, its Media & texts tab: the whole post on one page, top to
+    bottom in the order it is made. First the Post card: the post's language —
+    the site's languages, its default first; another one chosen says the texts
+    written before are in the language they were written in — beside the
+    Persona it is published as, chosen from living Personas found on the
+    server, and one hint naming the language its author, commenters and voters
+    are drawn by. Then its media (studio-plan.media) — the photo or video, and
+    under it what the model sees of it, folded to one line. Then Post text:
+    Generate post in its header — one button writes the post from its media,
+    then its thread — how far both have got under it, then the title options
+    over Final title beside the description options over Final description,
+    each pair stacked on a phone. Generate post and the options are a card of
+    their own (StudioPlanTextSuggestionsCard), drawn afresh for every media in
+    the places kept for them here; the final fields are this page's, so an
+    option chosen lands in its field, unsaved, and stays editable, and a new
+    media never takes what is typed. Under them, Write the thread again,
+    offered once the title, description or language changed after the thread
+    was written, never done by itself, and the post's source address. Last,
+    its category and tags beside the author's own answers to the rating
+    questions. Nothing here is a vote: the votes are the Votes tab's.
 --}}
 @php
     // The languages the thread stands for: written in, and kept as is for since; the browser compares what is typed with what is saved.
@@ -20,17 +26,9 @@
     $otherLanguage = $thread['languages'] !== [] && ! in_array($postLanguage, $thread['languages'], true);
 @endphp
 <div class="rg-admin-studio__post">
-    @include('filament.pages.studio-plan.media')
-
-    <livewire:admin.studio-plan-text-suggestions-card
-        :plan-id="$analysisPlanId"
-        :image-asset-id="$analysisImageId"
-        :after-media="$afterMedia"
-        :wire:key="'studio-plan-text-suggestions-'.$analysisPlanId.'-'.($analysisImageId ?? 'none')"
-    />
-
-    <x-admin.ui.card title="Final texts" description="Pick any title and any description; they don’t come in pairs. Both fields stay editable, and nothing is saved until Save draft.">
-        <div class="rg-admin-studio__final">
+    {{-- The post's language and its author first: what it is written in, and whom its personas are drawn from. --}}
+    <x-admin.ui.card title="Post" class="rg-admin-studio__post-meta" data-testid="studio-post-meta">
+        <div class="rg-admin-studio__post-meta-fields">
             <div class="rg-admin-studio__final-language">
                 <div class="rg-admin-field">
                     <x-admin.ui.combobox
@@ -42,38 +40,10 @@
                         empty="No language matches."
                         wire:model.live="postLanguage"
                     />
-                    <p class="rg-admin-hint">The post’s titles, description and comments are written in it. Its author, commenters and voters are personas who write it, others only when none is left.</p>
                     @error('language')
                         <p class="rg-admin-error"><x-admin.ui.icon name="circle-alert" :size="12" />{{ $message }}</p>
                     @enderror
                 </div>
-            </div>
-            <div class="rg-admin-studio__final-title">
-                <x-admin.ui.textarea
-                    label="Final title"
-                    id="rg-admin-studio-title"
-                    :value="$postTitle"
-                    :rows="2"
-                    :limit="$limits['title']"
-                    :required="false"
-                    placeholder="Choose a title or write one…"
-                    hint="{{ $limits['titleMin'] }} to {{ $limits['title'] }} characters. A draft may leave it empty for now."
-                    :error="$errors->first('title') ?: null"
-                    wire:model="postTitle"
-                />
-            </div>
-            <div class="rg-admin-studio__final-description">
-                <x-admin.ui.textarea
-                    label="Final description"
-                    id="rg-admin-studio-description"
-                    :value="$postDescription"
-                    :rows="4"
-                    :limit="$limits['description']"
-                    :required="false"
-                    placeholder="Choose a description or write one…"
-                    :error="$errors->first('description') ?: null"
-                    wire:model="postDescription"
-                />
             </div>
             <div class="rg-admin-studio__final-author">
                 {{--
@@ -210,6 +180,65 @@
                     @enderror
                 </div>
             </div>
+        </div>
+        <p class="rg-admin-hint rg-admin-studio__post-meta-hint" data-testid="studio-language-hint">The post is written in {{ $postLanguageName }}, and its author, commenters and voters are drawn from the personas who write it — others only when none is left.</p>
+    </x-admin.ui.card>
+
+    @include('filament.pages.studio-plan.media')
+
+    {{--
+        Post text: Generate post in the header and how far it has got under it,
+        then the title options over Final title beside the description options
+        over Final description. The options are drawn by
+        StudioPlanTextSuggestionsCard in the places kept for them (wire:ignore,
+        so a redraw of this page leaves them be); the final fields stay this
+        page's own.
+    --}}
+    <section class="rg-admin-card rg-admin-studio__post-text" aria-labelledby="rg-admin-studio-post-text-title" data-testid="studio-post-text">
+        <div class="rg-admin-card__header rg-admin-card__header--aside rg-admin-studio__post-text-header">
+            <div class="rg-admin-card__heading">
+                <h2 id="rg-admin-studio-post-text-title" class="rg-admin-card__title">Post text</h2>
+                <p class="rg-admin-card__description">Pick any title and any description; they don’t come in pairs. Both fields stay editable, and nothing is saved until Save draft.</p>
+            </div>
+            <div id="rg-admin-studio-post-generate" class="rg-admin-studio__post-text-action" wire:ignore></div>
+        </div>
+        <div id="rg-admin-studio-post-progress" class="rg-admin-studio__post-text-progress" wire:ignore></div>
+        <div class="rg-admin-card__body rg-admin-studio__post-text-columns">
+            <div class="rg-admin-studio__post-text-column" data-texts="titles">
+                <div id="rg-admin-studio-title-options" class="rg-admin-studio__post-text-options" wire:ignore></div>
+                <div class="rg-admin-studio__final-title">
+                    <x-admin.ui.textarea
+                        label="Final title"
+                        id="rg-admin-studio-title"
+                        :value="$postTitle"
+                        :rows="2"
+                        :limit="$limits['title']"
+                        :required="false"
+                        placeholder="Choose a title or write one…"
+                        hint="{{ $limits['titleMin'] }} to {{ $limits['title'] }} characters. A draft may leave it empty for now."
+                        :error="$errors->first('title') ?: null"
+                        wire:model="postTitle"
+                    />
+                </div>
+            </div>
+            <div class="rg-admin-studio__post-text-column" data-texts="descriptions">
+                <div id="rg-admin-studio-description-options" class="rg-admin-studio__post-text-options" wire:ignore></div>
+                <div class="rg-admin-studio__final-description">
+                    <x-admin.ui.textarea
+                        label="Final description"
+                        id="rg-admin-studio-description"
+                        :value="$postDescription"
+                        :rows="4"
+                        :limit="$limits['description']"
+                        :required="false"
+                        placeholder="Choose a description or write one…"
+                        :error="$errors->first('description') ?: null"
+                        wire:model="postDescription"
+                    />
+                </div>
+            </div>
+        </div>
+        <div class="rg-admin-card__body rg-admin-studio__post-text-more">
             @if ($thread['has'])
                 {{--
                     The thread was written for other texts, or in another language, than the post has —
@@ -252,7 +281,14 @@
                 />
             </div>
         </div>
-    </x-admin.ui.card>
+
+        <livewire:admin.studio-plan-text-suggestions-card
+            :plan-id="$analysisPlanId"
+            :image-asset-id="$analysisImageId"
+            :after-media="$afterMedia"
+            :wire:key="'studio-plan-text-suggestions-'.$analysisPlanId.'-'.($analysisImageId ?? 'none')"
+        />
+    </section>
 
     <div class="rg-admin-studio__columns">
         <x-admin.ui.card title="Category and tags">

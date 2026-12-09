@@ -1591,6 +1591,8 @@ trait EditsStudioPlan
             'replacedPhoto' => $this->replacedPhoto,
             'analysisConfigured' => app(StudioPostWriter::class)->isConfigured(),
             'languages' => $this->languageOptions(),
+            // The post's language as its combobox names it, for the hint saying who is drawn by it.
+            'postLanguageName' => app(LocaleManager::class)->label($this->postLanguage),
             // The thread taken in, for Write the thread again (StudioPlanThreadQuery).
             'thread' => app(StudioPlanThreadQuery::class)->takenIn($plan),
             'detectedPlatform' => $detectedPlatform,

@@ -32,7 +32,9 @@ use Livewire\Component;
 /**
  * Generate post and the title and description options, on the editor's Post
  * step (docs/architecture/studio-plans.md, "Post text suggestions" and "The
- * editor"), about the media the step shows.
+ * editor"), about the media the step shows — drawn in the places the step's
+ * Post text card keeps for them: Generate post in its header, the titles over
+ * the page's Final title and the descriptions over its Final description.
  *
  * Generate post writes the whole post with one button: the post's request
  * from its media — the analysis, and the title and description options, one

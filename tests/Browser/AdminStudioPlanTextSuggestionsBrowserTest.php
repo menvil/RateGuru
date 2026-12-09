@@ -38,12 +38,6 @@ function suggestionTexts(string $kind): string
     return "[...document.querySelectorAll('[data-suggestion-list=\"{$kind}\"] .rg-admin-studio__suggestion-text')].map((text) => text.lastChild.textContent.trim())";
 }
 
-/** Chooses the option at this place in this list. */
-function useSuggestion(mixed $page, string $kind, int $index): void
-{
-    $page->script("document.querySelectorAll('[data-suggestion-list=\"{$kind}\"] .rg-admin-studio__suggestion')[{$index}].click()");
-}
-
 /** The Generate post button. */
 function suggestionsGenerateButton(): string
 {
@@ -58,7 +52,7 @@ it('writes the post from its media on Generate post, polls until it is written, 
     waitForScript($page, "document.querySelector('.rg-admin-studio__position').textContent.trim()", 'Step 1 of 3 · Post · Media & texts');
     waitForScript($page, "document.querySelector('[data-suggestions]')?.dataset.suggestions", 'none');
 
-    expect($page->script("document.querySelectorAll('.rg-admin-studio__texts .rg-admin-studio__tone').length"))->toBe(0)
+    expect($page->script("document.querySelectorAll('.rg-admin-studio__post-text .rg-admin-studio__tone').length"))->toBe(0)
         ->and($page->script("document.querySelector('[data-suggestions]').hasAttribute('wire:poll.3s')"))->toBeFalse()
         ->and($page->script(suggestionsGenerateButton().'.textContent.trim()'))->toBe('Generate post');
 
@@ -118,7 +112,8 @@ it('asks for a photo first on a draft without one, offering nothing to send', fu
 
     waitForScript($page, "document.querySelector('[data-suggestions]')?.dataset.suggestions", 'no_image');
 
-    expect($page->script("document.querySelector('[data-suggestions]').textContent"))->toContain('Add a photo or video above first')
+    // Said under the Post text card's header, where Generate post would be.
+    expect($page->script("document.getElementById('rg-admin-studio-post-progress').textContent"))->toContain('Add a photo or video above first')
         ->and($page->script(suggestionsGenerateButton()))->toBeNull();
 });
 

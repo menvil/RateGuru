@@ -79,7 +79,7 @@ it('draws the card on the Post step, about the media the editor shows', function
     Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
         ->assertSeeLivewire(StudioPlanTextSuggestionsCard::class)
         ->assertSee('Generate post')
-        ->assertSee('Final texts');
+        ->assertSee('Post text');
 });
 
 it('asks for media first on a new publication or a draft without one', function () {
@@ -439,7 +439,7 @@ it('says why a request failed above the options before, which stay usable, and o
     StudioPlanImageAnalysis::query()->update(['status' => StudioImageAnalysisStatus::Failed->value, 'error_code' => StudioImageAnalysisError::RateLimited->value]);
 
     $card = suggestionsCard($plan)
-        ->assertSee('New options weren’t written: OpenAI is limiting requests right now. Try again in a few minutes. The options beside it are still the media’s.')
+        ->assertSee('New options weren’t written: OpenAI is limiting requests right now. Try again in a few minutes. The options below are still the media’s.')
         ->assertSee('Try again')
         ->assertSee('Beach zoomies, level expert')
         ->assertDontSeeHtml('wire:poll')
@@ -657,7 +657,7 @@ it('sends nothing for a draft deleted or a photo changed after the card was draw
 it('draws the card on a new publication too, with nothing to write from yet', function () {
     Livewire::test(CreateStudioPlan::class)
         ->assertSeeLivewire(StudioPlanTextSuggestionsCard::class)
-        ->assertSee('Final texts');
+        ->assertSee('Post text');
 });
 
 it('is for administrators who may manage plans only — drawn, polled or clicked', function () {
