@@ -44,7 +44,8 @@ use RuntimeException;
  * `users` rows of the administrator, the author, every Persona of the
  * discussion and every Persona of the prepared votes, each once, in ascending
  * id order — the order a sanction of one of them, and a save of the votes,
- * takes — then the plan. Who they are is read before any lock; a plan found
+ * takes — then the plan, then its discussion's rows, held until the actions
+ * are written. Who they are is read before any lock; a plan found
  * naming another author, or a discussion or votes found naming other
  * Personas, once it is locked was changed meanwhile and is refused as stale,
  * never followed by locking a user after the plan. On the locked rows
@@ -109,6 +110,11 @@ final class ApproveStudioPlanAction
                     throw CannotManageStudioPlanException::becausePlanChanged();
                 }
 
+                // Its discussion held as it is, from the checks to the actions: a comment purged under a boost
+                // takes a reply prepared to it along (its foreign key), which then waits for this approval —
+                // or, purged first, is found gone by the checks.
+                StudioDiscussionNode::query()->where('studio_plan_id', $locked->id)->orderBy('id')->lockForUpdate()->get(['id']);
+
                 $problems = $this->preflight->problems($locked);
 
                 if ($problems !== []) {
@@ -117,6 +123,11 @@ final class ApproveStudioPlanAction
 
                 $approvedAt = CarbonImmutable::now('UTC')->startOfSecond();
                 $planned = $this->schedule->of($locked, $approvedAt);
+
+                // A boost with nothing to write is never approved: nothing could settle it.
+                if ($planned === []) {
+                    throw CannotApproveStudioPlanException::becauseOf([StudioPlanApprovalProblem::BoostEmpty]);
+                }
 
                 // A save a model event cancels returns false rather than
                 // throwing: either is taken as the whole approval failing, so

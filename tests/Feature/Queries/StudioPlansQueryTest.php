@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\StudioPlanStatus;
+use App\Models\Post;
 use App\Models\StudioPlan;
 use App\Models\User;
 use App\Queries\Studio\StudioPlansQuery;
@@ -114,4 +115,16 @@ it('keeps plans saved at the same moment in one place across pages, none twice a
         ->and($second)->toHaveCount(2)
         ->and(array_intersect($first, $second))->toBe([])
         ->and([...$first, ...$second])->toBe($plans->pluck('id')->sortDesc()->values()->all());
+});
+
+it('narrows and finds comments for a published post by that post: its picture and its title, literally, a deleted post\'s too', function () {
+    $pictured = studioBoostOf(memberPublishedPost(attributes: ['title' => 'Lake 100% calm']), analysed: false);
+    $bare = studioBoostOf(Post::factory()->published()->create(['title' => 'No picture here']), analysed: false);
+    $deleted = studioBoostOf(memberPublishedPost(attributes: ['title' => 'Gone lake']), analysed: false);
+    Post::query()->whereKey($deleted->target_post_id)->firstOrFail()->delete();
+
+    expect(studioPlansPage(withImage: true))->toEqualCanonicalizing([$pictured->id, $deleted->id])
+        ->and(studioPlansPage(withImage: false))->toBe([$bare->id])
+        ->and(studioPlansPage('100%'))->toBe([$pictured->id])
+        ->and(studioPlansPage('gone LAKE'))->toBe([$deleted->id]);
 });

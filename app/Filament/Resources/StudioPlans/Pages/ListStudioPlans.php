@@ -9,7 +9,6 @@ use App\Filament\Resources\StudioPlans\StudioPlanFormat;
 use App\Filament\Resources\StudioPlans\StudioPlanResource;
 use App\Filament\Support\ListPageNumber;
 use App\Filament\Support\ModerationListFormat;
-use App\Models\MediaAsset;
 use App\Models\StudioPlan;
 use App\Models\User;
 use App\Queries\Studio\StudioPlansQuery;
@@ -225,8 +224,8 @@ final class ListStudioPlans extends Page
      */
     private function row(StudioPlan $plan): array
     {
-        // Comments for a published post: that post's picture; no author of their own.
-        $media = $plan->isBoost() ? MediaAsset::query()->find($plan->analysedImageAssetId() ?? 0) : $plan->imageAsset;
+        // Comments for a published post: that post's picture, loaded with the page; no author of their own.
+        $media = $plan->isBoost() ? $plan->targetPost?->imageAsset : $plan->imageAsset;
 
         return [
             'id' => (int) $plan->id,

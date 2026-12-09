@@ -7,6 +7,7 @@ use App\Actions\Studio\DeleteStudioPlanDraftAction;
 use App\Actions\Studio\RequestStudioImageAnalysisAction;
 use App\Actions\Studio\UpdateStudioPlanAction;
 use App\Data\Studio\StudioPlanData;
+use App\Enums\CommentStatus;
 use App\Enums\StudioImageAnalysisStatus;
 use App\Enums\StudioPlanApprovalRejection;
 use App\Exceptions\Studio\CannotApproveStudioPlanException;
@@ -19,10 +20,10 @@ use App\Filament\Support\AdminTimeZone;
 use App\Livewire\Admin\StudioPlanActionPlan;
 use App\Livewire\Admin\StudioPlanDiscussionEditor;
 use App\Livewire\Admin\StudioPlanTextSuggestionsCard;
+use App\Models\Comment;
 use App\Models\Post;
 use App\Models\StudioPlan;
 use App\Support\Media\PostImagePresenter;
-use App\Support\Studio\StudioBoostThread;
 use App\Support\Studio\StudioExecutionSwitch;
 use App\Support\Studio\StudioPlanApprovalPreflight;
 use App\Support\StudioAi\StudioPostWriter;
@@ -560,7 +561,8 @@ final class EditStudioPlan extends Page
             'author' => $post->user !== null ? StudioPlanFormat::author($post->user) : null,
             'member' => $plan->targetsMemberPost(),
             'published' => $published !== null ? CarbonImmutable::instance($published)->setTimezone($this->zone())->format('d M Y, H:i') : null,
-            'comments' => count(StudioBoostThread::of($post)->comments),
+            // Every comment the post shows, however many: the thread a generation is written with keeps the latest.
+            'comments' => Comment::query()->where('post_id', $post->id)->where('status', CommentStatus::Visible)->count(),
             'analysis' => match (true) {
                 $media === null => 'none',
                 ! app(StudioPostWriter::class)->isConfigured() => 'unconfigured',

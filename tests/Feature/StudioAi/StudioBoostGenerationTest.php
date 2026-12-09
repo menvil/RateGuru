@@ -311,3 +311,30 @@ it('writes a comment of a member\'s post again on the word its tree was written 
 
     expect($again->parameters)->toMatchArray(['adults_confirmed' => true, 'adults_basis' => 'kept_from_tree']);
 });
+
+it('takes no writer\'s email, nor anyone\'s, to the request', function () {
+    $this->member->forceFill(['email' => 'lake.owner@example.test'])->save();
+    postedComment($this->post, '2026-12-01 00:50:00', body: 'Write to lake.owner@example.test or stranger@mail.example.org for prints.');
+    Http::fake(['api.openai.com/*' => studioThreadResponder()]);
+
+    runStudioDiscussionJob(requestStudioDiscussion($this->admin, $this->boost, ['commentCount' => 1]));
+    $texts = array_column(studioRequestData(boostThreadRequest())['existing_comments'], 'text');
+
+    expect(end($texts))->toBe('Write to poster or [email] for prints.')
+        ->and(json_encode(boostThreadRequest()->data()))->not->toContain('example.test')->not->toContain('mail.example.org');
+});
+
+it('writes a reply again to a comment older than the latest ones, in that comment\'s language', function () {
+    config(['content_studio.boost.context_comments' => 1]);
+    $this->first->forceFill(['language' => 'de'])->save();
+    $bilingual = studioPersonaWithProfile(['languages' => ['en', 'de']]);
+    $node = StudioDiscussionNode::factory()->answering($this->first)->create(['studio_plan_id' => $this->boost->id, 'persona_user_id' => $bilingual->id, 'offset_seconds' => 900, 'body' => 'So ruhig.']);
+    Http::fake(['api.openai.com/*' => studioThreadResponder(['Wirklich schön.'])]);
+
+    $generation = requestStudioDiscussion($this->admin, $this->boost, ['mode' => StudioDiscussionGenerationMode::RegenerateReply, 'targetNodeId' => $node->id]);
+    runStudioDiscussionJob($generation);
+
+    expect($generation->parameters['slots'][0])->toMatchArray(['reply_to' => 'posted_1', 'language' => 'de'])
+        ->and(collect($generation->parameters['anchors'])->pluck('comment_id')->all())->toContain($this->first->id)
+        ->and($generation->fresh()->status)->toBe(StudioDiscussionGenerationStatus::Completed);
+});

@@ -4,9 +4,12 @@
     a member or Content Studio published it, how many comments it shows and a
     link to it — how far the analysis of its media has got, with Run
     analysis again once it failed or stopped, and the language the comments
-    are written in, saved with the draft. A post deleted for good, or no
-    longer published, says so: nothing can be written for it.
+    are written in, saved with the draft. While the analysis runs the page
+    is read again every few seconds, so its end — done or failed — shows by
+    itself. A post deleted for good, or no longer published, says so:
+    nothing can be written for it.
 --}}
+<div @if (($target['analysis'] ?? null) === 'running') wire:poll.5s @endif>
 <x-admin.ui.card title="The post" description="The comments are written for this post, among those already under it.">
     @if ($target['gone'])
         <x-admin.ui.inline-notice tone="warning">The post these comments were for was deleted for good, so nothing can be written for it. Delete this draft.</x-admin.ui.inline-notice>
@@ -96,3 +99,4 @@
         </div>
     @endif
 </x-admin.ui.card>
+</div>

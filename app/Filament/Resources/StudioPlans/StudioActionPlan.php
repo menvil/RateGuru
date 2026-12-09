@@ -288,7 +288,7 @@ final class StudioActionPlan
             return [];
         }
 
-        $thread = StudioBoostThread::of($post);
+        $thread = StudioBoostThread::forPlan($post, $plan);
         $users = User::query()->whereKey(array_values(array_unique(array_column($thread->comments, 'user_id'))))->get()->keyBy('id');
 
         return array_map(fn (array $comment): array => [
@@ -460,7 +460,7 @@ final class StudioActionPlan
 
         return $post === null ? [] : array_map(
             fn (string $alias): string => 'E'.substr($alias, strlen(StudioBoostThread::ALIAS)),
-            StudioBoostThread::of($post)->aliases(),
+            StudioBoostThread::forPlan($post, $plan)->aliases(),
         );
     }
 

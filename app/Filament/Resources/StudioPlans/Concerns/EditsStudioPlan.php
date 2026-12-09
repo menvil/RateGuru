@@ -439,8 +439,11 @@ trait EditsStudioPlan
 
         $this->timeZone = AdminTimeZone::current();
 
+        // What the field stands for is what was typed: written again in the new zone, it may read as another
+        // moment does in an hour the clocks repeat, and is never taken for it.
         if ($typed !== null) {
             $this->publishAt = $this->dateInput($typed);
+            $this->drawnPublishAt = $typed->utc()->toIso8601String();
         }
 
         $plan = $this->planId !== 0 ? StudioPlan::query()->find($this->planId) : null;
@@ -1557,7 +1560,8 @@ trait EditsStudioPlan
                 'description' => trim($this->postDescription),
                 'author' => StudioPlanFormat::author($author),
                 'category' => $category?->translatedName(),
-                'when' => StudioPlanFormat::publication($mode, $mode === StudioPlanPublicationMode::AtDate ? $this->parsedDate($this->publishAt) : null),
+                // In the form's own zone, as its field shows it.
+                'when' => StudioPlanFormat::publication($mode, $mode === StudioPlanPublicationMode::AtDate ? $this->draftDate() : null, $this->zone()),
             ],
         ];
     }
@@ -1647,7 +1651,19 @@ trait EditsStudioPlan
             'publishAt' => $this->publicationMode === StudioPlanPublicationMode::AtDate->value ? $this->publishAt : '',
         ];
 
-        return count(array_filter($this->saved, fn (string $value, string $key): bool => (string) ($draft[$key] ?? '') !== $value, ARRAY_FILTER_USE_BOTH));
+        $changed = count(array_filter($this->saved, fn (string $value, string $key): bool => (string) ($draft[$key] ?? '') !== $value, ARRAY_FILTER_USE_BOTH));
+
+        // The same wall clock in an hour the clocks repeat may stand for another moment than the one saved.
+        if ($this->planId !== 0 && $this->publicationMode === StudioPlanPublicationMode::AtDate->value
+            && $draft['publishAt'] === ($this->saved['publishAt'] ?? null) && $this->drawnPublishAt !== null) {
+            $saved = StudioPlan::query()->whereKey($this->planId)->value('publish_at');
+
+            if ($saved !== null && ! CarbonImmutable::parse($this->drawnPublishAt)->equalTo(CarbonImmutable::parse((string) $saved, 'UTC'))) {
+                $changed++;
+            }
+        }
+
+        return $changed;
     }
 
     /**

@@ -230,8 +230,9 @@ final class StudioThreadPlanner
      * @param  string|null  $replyTo  the comment it answers, as the thread names it (`existing_2`)
      * @param  int|null  $parentPersonaUserId  that comment's Persona
      * @param  bool|null  $adults  whether everyone shown was confirmed an adult for this request — a member's post; none for the project's confirmation
+     * @param  string|null  $answeredLanguage  the language a comment already under a boost's post it answers was read as, when it was
      */
-    public function again(int $planId, string $language, StudioImageDescription $analysis, int $personaUserId, ?string $replyTo, ?int $parentPersonaUserId, int $offsetSeconds, ?bool $adults = null): StudioThreadSlot
+    public function again(int $planId, string $language, StudioImageDescription $analysis, int $personaUserId, ?string $replyTo, ?int $parentPersonaUserId, int $offsetSeconds, ?bool $adults = null, ?string $answeredLanguage = null): StudioThreadSlot
     {
         $last = StudioPlanDiscussionGeneration::lastTreeTakenIn($planId);
         $slots = StudioThreadSlot::listFrom($last?->parameters['slots'] ?? null) ?? [];
@@ -241,10 +242,11 @@ final class StudioThreadPlanner
         $account = User::query()->with('personaProfile')->find($personaUserId);
         $persona = $account !== null ? StudioDiscussionPersona::of($account) : null;
 
-        $parentLanguage = null;
+        // A comment already under the post is answered in its own language, when the site knows it.
+        $parentLanguage = $isReply ? self::knownLanguage($answeredLanguage) : null;
 
         foreach ($slots as $slot) {
-            if ($isReply && $slot->personaUserId === $parentPersonaUserId && ! $slot->isReply()) {
+            if ($isReply && $answeredLanguage === null && $slot->personaUserId === $parentPersonaUserId && ! $slot->isReply()) {
                 $parentLanguage = $slot->language;
             }
         }

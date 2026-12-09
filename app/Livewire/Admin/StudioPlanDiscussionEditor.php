@@ -5,6 +5,7 @@ namespace App\Livewire\Admin;
 use App\Actions\Studio\ApplyStudioDiscussionGenerationAction;
 use App\Actions\Studio\KeepStudioDiscussionAction;
 use App\Actions\Studio\RequestStudioDiscussionGenerationAction;
+use App\Actions\Studio\RetimeStudioBoostDiscussionAction;
 use App\Actions\Studio\SaveStudioDiscussionTreeAction;
 use App\Data\Studio\SavedStudioDiscussion;
 use App\Data\Studio\StudioDiscussionData;
@@ -36,7 +37,6 @@ use App\Support\Studio\StudioThreadTimeline;
 use App\Support\StudioAi\StudioDiscussionContext;
 use App\Support\StudioAi\StudioLanguage;
 use App\Support\StudioAi\StudioPostTextContext;
-use App\Support\StudioAi\StudioRandom;
 use App\Support\StudioAi\StudioThreadWriter;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -643,55 +643,32 @@ final class StudioPlanDiscussionEditor extends Component
     /**
      * Re-time: every comment of a boost placed again from its start, around
      * the comments already under the post — which never move — each reply
-     * after what it answers (StudioThreadTimeline), and written at once, its
-     * votes moving with it. Never while a generation is on its way.
+     * after what it answers (RetimeStudioBoostDiscussionAction), and written
+     * at once, its votes moving with it. Never while a generation is on its
+     * way; a thread that would not fit is said so, and left as it is.
      */
     public function retime(): void
     {
         $plan = $this->writablePlan();
-        $thread = $plan !== null ? $this->postedThread($plan) : null;
 
-        if ($plan === null || $thread === null || $this->awaiting !== null) {
+        if ($plan === null || $this->awaiting !== null) {
             return;
         }
 
-        $rows = self::ordered($this->savedRows($plan));
-        $slots = [];
+        try {
+            $saved = app(RetimeStudioBoostDiscussionAction::class)->handle($this->admin(), $plan, $this->lockVersion);
+        } catch (CannotManageStudioPlanException $exception) {
+            $this->refuse($exception);
 
-        foreach ([false, true] as $replies) {
-            foreach ($rows as $entry) {
-                $row = $entry['row'];
-                $answers = match (true) {
-                    $row['parentId'] !== null => 'n'.$row['parentId'],
-                    $row['replyToCommentId'] !== null => $thread->comment((int) $row['replyToCommentId'])['alias'] ?? null,
-                    default => null,
-                };
-
-                if (($answers !== null) === $replies) {
-                    $slots[] = ['key' => 'n'.$row['id'], 'parent' => $answers, 'persona' => (int) $row['personaUserId']];
-                }
-            }
-        }
-
-        $offsets = StudioThreadTimeline::place(
-            self::startOf($plan),
-            $thread->anchors(),
-            $slots,
-            new StudioRandom,
-            max(0, (int) config('content_studio.boost.spread_seconds', 21600)),
-            StudioDiscussionValidationRules::latestOffsetFor($plan->publication_mode, $plan->publish_at),
-        );
-
-        // Nothing is moved before what it answers to fit: a thread too long for the time the plan leaves is said so, and left as it is.
-        if (count($offsets) < count($slots)) {
-            $this->toast('Re-timed from the start, some comments would come past the latest moment the plan leaves. Choose an earlier start, or remove some comments.');
+            return;
+        } catch (ValidationException $exception) {
+            $this->toast((string) collect($exception->errors())->flatten()->first());
 
             return;
         }
 
-        if ($this->write(fn (array $rows): array => array_map(fn (array $row): array => [...$row, 'offsetSeconds' => $offsets['n'.$row['id']] ?? $row['offsetSeconds']], $rows)) !== null) {
-            $this->toast('Comments re-timed from the start, around the comments already under the post.', 'success');
-        }
+        $this->settle($saved);
+        $this->toast('Comments re-timed from the start, around the comments already under the post.', 'success');
     }
 
     /** Reply: an answer to a comment on the post, ten minutes after it, by somebody else. */
@@ -770,7 +747,7 @@ final class StudioPlanDiscussionEditor extends Component
 
         $hasReplies = $editing !== null && collect($this->savedRowsNow())->contains(fn (array $row): bool => $row['parentId'] === $editing);
 
-        if ($parent->parentId === null && (int) $parent->id !== $editing && ! $hasReplies) {
+        if (! $parent->isReply() && (int) $parent->id !== $editing && ! $hasReplies) {
             $this->dialog['parentId'] = (int) $parent->id;
         }
     }
@@ -1536,7 +1513,9 @@ final class StudioPlanDiscussionEditor extends Component
             $offered->prepend($chosen);
         }
 
-        $roots = array_values(array_filter(self::ordered($rows), fn (array $entry): bool => $entry['row']['parentId'] === null && $entry['row']['id'] !== $dialog['id']));
+        // Comments on the post alone: a reply to one already there is a reply, never a parent.
+        $roots = array_values(array_filter(self::ordered($rows), fn (array $entry): bool => $entry['row']['parentId'] === null
+            && ($entry['row']['replyToCommentId'] ?? null) === null && $entry['row']['id'] !== $dialog['id']));
 
         if ($posted !== null && $start !== null) {
             $name = 'E'.substr($posted['alias'], strlen(StudioBoostThread::ALIAS));
@@ -1617,7 +1596,7 @@ final class StudioPlanDiscussionEditor extends Component
 
         $post = Post::query()->find($plan->target_post_id);
 
-        return $post !== null && $post->canReceiveComments() ? StudioBoostThread::of($post) : null;
+        return $post !== null && $post->canReceiveComments() ? StudioBoostThread::forPlan($post, $plan) : null;
     }
 
     /**

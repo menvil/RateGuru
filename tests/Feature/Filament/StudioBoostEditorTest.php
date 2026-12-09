@@ -7,6 +7,7 @@ use App\Enums\StudioSampleKind;
 use App\Enums\UserStatus;
 use App\Filament\Resources\Posts\Pages\ListPosts;
 use App\Filament\Resources\StudioPlans\Pages\EditStudioPlan;
+use App\Filament\Resources\StudioPlans\Pages\ListStudioPlans;
 use App\Filament\Support\AdminTimeZone;
 use App\Jobs\Studio\GenerateStudioDiscussionJob;
 use App\Livewire\Admin\StudioPlanActionPlan;
@@ -15,6 +16,7 @@ use App\Models\Post;
 use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanDiscussionGeneration;
+use App\Models\StudioPlanImageAnalysis;
 use App\Models\User;
 use App\Support\StudioAi\StudioRandom;
 use Carbon\CarbonImmutable;
@@ -272,4 +274,75 @@ it('sends a boost\'s vote problems to its Discussion step, the one it has', func
     $problems = Livewire::test(EditStudioPlan::class, ['record' => $boost->id])->call('goToStep', 'publication')->viewData('publication')['problems'];
 
     expect(collect($problems)->firstWhere('code', 'vote_persona_restricted'))->toMatchArray(['part' => 'discussion', 'where' => 'Discussion']);
+});
+
+it('re-times a reply to a comment older than the latest ones after that comment, never as a comment on the post', function () {
+    config(['content_studio.boost.context_comments' => 1]);
+    postedComment($this->post, '2026-12-01 01:00:00', body: 'A later one.');
+    $boost = studioBoostOf($this->post, ['publication_mode' => StudioPlanPublicationMode::AtDate, 'publish_at' => CarbonImmutable::parse('2026-12-01 00:10:00')]);
+    saveStudioDiscussion($this->admin, $boost, [
+        discussionNode(['key' => 'b', 'replyToCommentId' => $this->posted->id, 'personaUserId' => $this->persona->id, 'body' => 'So calm.', 'offsetSeconds' => 30_000]),
+    ]);
+
+    discussionEditor($boost)->assertSee('Such calm water here.')->call('retime')->assertDispatched('rg-admin-toast', tone: 'success');
+
+    expect(StudioDiscussionNode::query()->where('studio_plan_id', $boost->id)->sole())
+        ->reply_to_comment_id->toBe($this->posted->id)
+        ->offset_seconds->toBeGreaterThanOrEqual(300 + 45);
+});
+
+it('offers no reply to a comment already there as a parent', function () {
+    $boost = studioBoostOf($this->post);
+    $saved = saveStudioDiscussion($this->admin, $boost, [
+        discussionNode(['key' => 'a', 'personaUserId' => $this->persona->id, 'body' => 'Gorgeous light.', 'offsetSeconds' => 120]),
+        discussionNode(['key' => 'b', 'replyToCommentId' => $this->posted->id, 'personaUserId' => $this->persona->id, 'body' => 'So calm.', 'offsetSeconds' => 600]),
+    ]);
+
+    $editor = discussionEditor($boost)->call('openNew');
+
+    expect(array_column($editor->viewData('dialogData')['parents'], 'id'))->toBe([$saved->ids['a']]);
+
+    $editor->call('chooseParent', $saved->ids['b'])->assertSet('dialog.parentId', null);
+});
+
+it('shows the post\'s every comment, polls while its media is analysed, and the final card in the form\'s zone', function () {
+    config(['content_studio.boost.context_comments' => 1]);
+    configureStudioImageAnalysis();
+    postedComment($this->post, '2026-12-01 01:00:00');
+    $boost = studioBoostOf($this->post, ['publication_mode' => StudioPlanPublicationMode::AtDate, 'publish_at' => CarbonImmutable::parse('2026-12-01 10:00:00')], analysed: false);
+    StudioPlanImageAnalysis::factory()->forPlan($boost)->running()->create();
+
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $boost->id]);
+
+    expect($page->viewData('target'))->toMatchArray(['comments' => 2, 'analysis' => 'running']);
+    $page->assertSeeHtml('wire:poll.5s');
+
+    // Another tab takes another zone: this form's card still reads its own.
+    AdminTimeZone::remember('Europe/Kyiv');
+    $page->call('goToStep', 'publication');
+
+    expect($page->viewData('card')['when'])->toBe('01 Dec 2026, 10:00');
+});
+
+it('keeps the moment typed when the browser\'s zone reads it as another one in an hour the clocks repeat', function () {
+    // 05:30 and 06:30 UTC on 1 November 2026 are both 01:30 in New York.
+    $boost = studioBoostOf(memberPublishedPost('2026-10-01 00:00:00'), ['publication_mode' => StudioPlanPublicationMode::AtDate, 'publish_at' => CarbonImmutable::parse('2026-11-01 06:30:00')]);
+
+    Livewire::test(EditStudioPlan::class, ['record' => $boost->id])
+        ->set('publishAt', '2026-11-01T05:30')
+        ->call('useZone', 'America/New_York')
+        ->assertSet('publishAt', '2026-11-01T01:30')
+        ->call('save');
+
+    expect($boost->fresh()->publish_at->toDateTimeString())->toBe('2026-11-01 05:30:00');
+});
+
+it('lists a boost by its post: its picture, under With image, and found by its post\'s title', function () {
+    $boost = studioBoostOf($this->post);
+    $list = fn (array $query) => Livewire::withQueryParams($query)->test(ListStudioPlans::class);
+
+    expect(listedRow($list([]), $boost))->toMatchArray(['boost' => true, 'hasImage' => true, 'title' => 'Comments · Sunday at the lake (#'.$this->post->id.')'])
+        ->and(listedRow($list(['image' => 'with']), $boost))->not->toBeNull()
+        ->and(listedRow($list(['image' => 'without']), $boost))->toBeNull()
+        ->and(listedRow($list(['q' => 'sunday at the']), $boost))->not->toBeNull();
 });

@@ -1902,9 +1902,15 @@ or written again; the plan's own keep C1, C2, …. A comment on the post among
 them has Reply, opening the comment dialog on it (`reply-posted`): its moment
 is after the start, a few minutes after that comment by default, and saving it
 earlier than that comment is refused by the field. A reply to a reply is
-written under its comment, as the site has two levels. Re-time places every
-comment of the plan again from the start around the comments already there
-(`StudioThreadTimeline`) and saves it, votes moving with their comments.
+written under its comment, as the site has two levels, and a reply to a
+comment already there is never offered as a parent. Re-time
+(`RetimeStudioBoostDiscussionAction`) places every comment of the plan again
+from the start around the comments already there (`StudioThreadTimeline`)
+and saves it, votes moving with their comments. The comments a plan's replies
+answer are read however old they are, beside the latest ones
+(`StudioBoostThread::forPlan()`), so those replies are drawn, re-timed and
+written again under them. The post's card counts every comment it shows, and
+is read again every few seconds while its media is analysed.
 
 ### Times
 
@@ -1940,8 +1946,9 @@ its title and description as the post has them, the analysis of its media,
 and the comments already under it as context — by name, `posted_1`,
 `posted_2`, …, their writers by an alias (`poster` for the post's author,
 `person_1`, … for anybody else, member and Persona alike), never a username,
-an email or an id — nor in what the comments say: those names, said in a
-text, are replaced by the aliases — at most
+an email or an id — nor in what the comments say: those names and the
+writers' email addresses, said in a text, are replaced by the aliases, and any
+other email address by `[email]` — at most
 `content_studio.boost.context_comments` (60) of them, the latest. They are
 left out of the site's memory the request carries, so no text goes twice. A
 new comment may answer one of those on the post — never one posted too late
@@ -2546,7 +2553,8 @@ through `StudioPlansQuery`, a new publication and a publication's editor in thre
 Publication — described in `docs/design/admin/design-contract.md`. The Post step is the whole post on one page,
 its Media & texts tab: the photo or video and its analysis, Generate post and the title and description options,
 then the post's language, final texts, author, source, category, tags and answers; its Votes tab is the post's
-votes. The pages hold no rule of their own:
+votes. Comments for a published post are listed by their post: its title, found by the search too, and its picture,
+which the With image and Without image filters read — loaded once for the page. The pages hold no rule of their own:
 
 - A new publication exists once Create draft runs `CreateStudioPlanAction`, which an untouched editor may do too —
   or once its first photo arrives, which makes one Draft, empty but for its author, to keep the photo on. The page

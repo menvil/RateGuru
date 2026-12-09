@@ -4,11 +4,13 @@ namespace App\Queries\Studio;
 
 use App\Contracts\Persistence\RawSqlPersistenceBoundary;
 use App\Contracts\Persistence\StablePaginationBoundary;
+use App\Enums\StudioPlanKind;
 use App\Enums\StudioPlanStatus;
 use App\Models\StudioPlan;
 use App\Support\Database\LikePattern;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 /**
  * Content Studio's publication plans, as Publications & plans reads them:
@@ -30,7 +32,8 @@ final class StudioPlansQuery implements RawSqlPersistenceBoundary, StablePaginat
     public function paginate(string $search, ?StudioPlanStatus $status, ?bool $withImage, int $page): LengthAwarePaginator
     {
         return $this->narrowed($search, $status, $withImage)
-            ->with(['author.avatarAsset.variants', 'imageAsset.variants'])
+            // A boost's picture and name are its post's, read once for the page, a post deleted since among them.
+            ->with(['author.avatarAsset.variants', 'imageAsset.variants', 'targetPost' => fn ($post) => $post->withTrashed()->with('imageAsset.variants')])
             // Plans saved at the same moment keep their place across pages.
             ->orderByDesc('studio_plans.updated_at')
             ->orderByDesc('studio_plans.id')
@@ -64,7 +67,13 @@ final class StudioPlansQuery implements RawSqlPersistenceBoundary, StablePaginat
         }
 
         if ($withImage !== null) {
-            $withImage ? $query->whereNotNull('studio_plans.image_asset_id') : $query->whereNull('studio_plans.image_asset_id');
+            // A boost's picture is its post's.
+            $boostPicture = fn (Builder $boosts) => $boosts->where('studio_plans.kind', StudioPlanKind::Boost)
+                ->whereHas('targetPost', fn (Builder $post) => $post->withoutGlobalScope(SoftDeletingScope::class)->whereNotNull('posts.image_asset_id'));
+
+            $withImage
+                ? $query->where(fn (Builder $pictured) => $pictured->whereNotNull('studio_plans.image_asset_id')->orWhere($boostPicture))
+                : $query->whereNull('studio_plans.image_asset_id')->whereNot($boostPicture);
         }
 
         if ($search !== '') {
@@ -75,6 +84,9 @@ final class StudioPlansQuery implements RawSqlPersistenceBoundary, StablePaginat
             $query->where(fn (Builder $matching) => $matching
                 ->when($id !== null, fn (Builder $byId) => $byId->orWhere('studio_plans.id', $id))
                 ->orWhereRaw("LOWER(studio_plans.title) LIKE LOWER(?) ESCAPE '!'", [$title])
+                // A boost goes by its post's title.
+                ->orWhere(fn (Builder $boosts) => $boosts->where('studio_plans.kind', StudioPlanKind::Boost)
+                    ->whereHas('targetPost', fn (Builder $post) => $post->withoutGlobalScope(SoftDeletingScope::class)->whereRaw("LOWER(posts.title) LIKE LOWER(?) ESCAPE '!'", [$title])))
                 ->orWhereHas('author', fn (Builder $author) => $author
                     ->withoutTombstoned()
                     ->where(fn (Builder $called) => $called

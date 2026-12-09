@@ -39,7 +39,8 @@ final class StudioActionsQuery implements RawSqlPersistenceBoundary, StablePagin
         $direction = $oldestFirst ? 'asc' : 'desc';
 
         return $this->narrowed($search, $status, $type, $planId)
-            ->with(['plan', 'actor.avatarAsset.variants'])
+            // A boost is named by its post: read once for the page, a post deleted since among them.
+            ->with(['plan.targetPost' => fn ($post) => $post->withTrashed()->select(['id', 'title']), 'actor.avatarAsset.variants'])
             // Actions planned for the same moment keep their place across pages.
             ->orderBy('studio_plan_actions.occurs_at', $direction)
             ->orderBy('studio_plan_actions.id', $direction)
@@ -109,10 +110,12 @@ final class StudioActionsQuery implements RawSqlPersistenceBoundary, StablePagin
             ->orderByDesc('approved_at')
             ->orderByDesc('id')
             ->limit($most)
-            ->get(['id', 'title', 'status']);
+            ->with(['targetPost' => fn ($post) => $post->withTrashed()->select(['id', 'title'])])
+            ->get(['id', 'title', 'status', 'kind', 'target_post_id']);
 
         if ($chosen !== null && ! $recent->contains('id', $chosen)) {
-            $plan = StudioPlan::query()->find($chosen, ['id', 'title', 'status']);
+            $plan = StudioPlan::query()->with(['targetPost' => fn ($post) => $post->withTrashed()->select(['id', 'title'])])
+                ->find($chosen, ['id', 'title', 'status', 'kind', 'target_post_id']);
 
             if ($plan !== null) {
                 $recent->prepend($plan);

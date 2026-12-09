@@ -11,6 +11,7 @@ use App\Enums\UserRole;
 use App\Models\Comment;
 use App\Models\Post;
 use App\Models\StudioAction;
+use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -58,17 +59,23 @@ final readonly class StudioBoostThread
      * The post's thread as it is now.
      *
      * @param  array<int, string>|null  $aliases  the names a generation kept, by comment id: only those comments, by those names
+     * @param  list<int>  $including  comments read besides the latest, however old, while the post shows them: those a plan's replies answer
      */
-    public static function of(Post $post, ?array $aliases = null): self
+    public static function of(Post $post, ?array $aliases = null, array $including = []): self
     {
         $limit = max(1, (int) config('content_studio.boost.context_comments', 60));
         $columns = ['id', 'post_id', 'parent_id', 'user_id', 'body', 'created_at', 'language'];
         $shown = fn () => Comment::query()->where('post_id', $post->id)->where('status', CommentStatus::Visible);
 
-        // The comments a generation named, by their ids, however many came since; otherwise the latest ones.
+        // The comments a generation named, by their ids, however many came since; otherwise the latest ones,
+        // and those the plan's own replies answer.
         $rows = $aliases !== null
             ? $shown()->whereKey(array_keys($aliases))->orderBy('created_at')->orderBy('id')->get($columns)
-            : $shown()->orderByDesc('created_at')->orderByDesc('id')->limit($limit)->get($columns)->reverse()->values();
+            : $shown()->orderByDesc('created_at')->orderByDesc('id')->limit($limit)->get($columns)
+                ->concat($including !== [] ? $shown()->whereKey($including)->get($columns) : [])
+                ->unique('id')
+                ->sortBy(fn (Comment $comment): array => [$comment->created_at?->getTimestamp() ?? 0, (int) $comment->id])
+                ->values();
 
         $visible = $rows->keyBy('id');
         $people = [];
@@ -124,10 +131,21 @@ final readonly class StudioBoostThread
     }
 
     /**
+     * The post's thread for a plan of it: the latest comments, and every one
+     * the plan's own replies answer, however old, while the post shows it.
+     */
+    public static function forPlan(Post $post, StudioPlan $plan): self
+    {
+        return self::of($post, null, StudioDiscussionNode::query()->where('studio_plan_id', $plan->getKey())->whereNotNull('reply_to_comment_id')
+            ->pluck('reply_to_comment_id')->map(fn (mixed $id): int => (int) $id)->unique()->values()->all());
+    }
+
+    /**
      * Each comment with the text a request carries (`text`): every username
      * and display name of the post's author and of the comments' writers
      * found in it — a whole word, whatever its case, an `@` before it or
-     * not — replaced by that person's alias. Names shorter than three letters
+     * not — and their email addresses replaced by that person's alias, and
+     * any other email address by `[email]`. Names shorter than three letters
      * are left, as they read as ordinary words.
      *
      * @param  list<array<string, mixed>>  $comments
@@ -143,8 +161,8 @@ final readonly class StudioBoostThread
 
         $names = [];
 
-        foreach (User::query()->whereKey(array_keys($aliases))->get(['id', 'username', 'name', 'display_name']) as $user) {
-            foreach ([$user->username, $user->display_name, $user->name] as $name) {
+        foreach (User::query()->whereKey(array_keys($aliases))->get(['id', 'username', 'name', 'display_name', 'email']) as $user) {
+            foreach ([$user->email, $user->username, $user->display_name, $user->name] as $name) {
                 $name = is_string($name) ? trim($name) : '';
 
                 if (mb_strlen($name) >= 3) {
@@ -162,6 +180,9 @@ final readonly class StudioBoostThread
             foreach ($names as $name => $alias) {
                 $text = (string) preg_replace('/(?<![\p{L}\p{N}_])@?'.preg_quote($name, '/').'(?![\p{L}\p{N}_])/iu', $alias, $text);
             }
+
+            // Any other address — nobody's alias, and never sent.
+            $text = (string) preg_replace('/[\p{L}\p{N}._%+\-]+@[\p{L}\p{N}.\-]+\.\p{L}{2,}/u', '[email]', $text);
 
             return [...$comment, 'text' => $text];
         }, $comments);

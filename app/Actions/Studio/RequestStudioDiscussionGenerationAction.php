@@ -215,7 +215,7 @@ final class RequestStudioDiscussionGenerationAction
         }
 
         $language = $current->language;
-        $posted = $post !== null ? StudioBoostThread::of($post) : null;
+        $posted = $post !== null ? StudioBoostThread::forPlan($post, $current) : null;
         // The administrator's word about a member's post counts for this request alone; anything else is the project's setting.
         $adults = match (true) {
             ! $current->targetsMemberPost() => [null, 'project_setting'],
@@ -290,6 +290,7 @@ final class RequestStudioDiscussionGenerationAction
                 $parent !== null ? $parent->persona_user_id : ($answered['user_id'] ?? null),
                 $node->offset_seconds,
                 $adults[0],
+                $answered['language'] ?? null,
             )],
             'mood' => null,
             'analysis' => $photo->analysisHash,
