@@ -119,11 +119,16 @@ return [
 
     // What `studio:generation:measure` prices a run at, roughly: USD per
     // million tokens, by the model that answered — or the model a dated
-    // snapshot is of — written as strings, e.g.
-    // 'gpt-6.2-sol' => ['input' => '1.25', 'output' => '10.00']. None until
-    // a price is read from the provider's own page: a model not listed is
-    // never guessed at, and the run says its cost is unknown.
-    'pricing' => [],
+    // snapshot is of — written as strings, each read from the provider's own
+    // page: a model not listed is never guessed at, and the run says its cost
+    // is unknown.
+    //
+    // gpt-6.2-sol at OpenAI's standard rates, as its model page
+    // (developers.openai.com/api/docs/models/gpt-6.2-sol) lists them on
+    // 2026-12-09; batch, fast and long-context requests are priced otherwise.
+    'pricing' => [
+        'gpt-6.2-sol' => ['input' => '2.00', 'output' => '10.00'],
+    ],
 
     // The sample library: files of real writing — a forum's JSON, a page's
     // HTML, a CSV, plain text or a screenshot — an administrator uploads, read

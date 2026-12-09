@@ -101,6 +101,8 @@ it('asks for the plans by id or the latest ones, and for counts and moods it can
 
 it('writes each plan\'s post and thread, prints them with the totals and the model names, and writes nothing to the database', function () {
     measuredOpenAi();
+    // No rates for the model that answered: its cost is said to be unknown, never guessed at.
+    config(['content_studio.pricing' => []]);
     [$first, $second] = [studioPlanWithStoredPhoto(['language' => 'en']), studioPlanWithStoredPhoto(['language' => 'en'])];
     $rows = fn (): array => collect(['studio_plans', 'studio_plan_image_analyses', 'studio_plan_text_generations', 'studio_plan_discussion_generations', 'studio_plan_discussion_nodes', 'studio_plan_votes', 'studio_plan_actions', 'posts', 'comments'])
         ->mapWithKeys(fn (string $table): array => [$table => DB::table($table)->count()])->all();
@@ -243,6 +245,12 @@ it('prices no call at a rate below zero, and says when a call reported no tokens
     $priced = new StudioGenerationMeasurement([new StudioGenerationSample(1, 'en', threadCall: $first->and($first))]);
     expect($priced->step('thread'))->toMatchArray(['calls' => 2, 'unreported' => 0])
         ->and($priced->step('thread')['cost'])->not->toBeNull();
+});
+
+it('prices gpt-6.2-sol, and a dated snapshot of it, at the rates the configuration ships', function () {
+    // Input and output priced apart: a million in at 2.00, a hundred thousand out at 10.00 a million.
+    expect((string) StudioGenerationMeasurement::cost('gpt-6.2-sol', 1_000_000, 100_000))->toBe('3.000000000000')
+        ->and((string) StudioGenerationMeasurement::cost('gpt-6.2-sol-2026-11-20', 1_000_000, 100_000))->toBe('3.000000000000');
 });
 
 it('holds the run\'s comments newest first by when they come, a reply after a later comment included', function () {
