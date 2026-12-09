@@ -9,9 +9,11 @@ use App\Enums\UserStatus;
 use App\Models\PersonaProfile;
 use App\Models\User;
 use App\Support\Database\LikePattern;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Str;
 
 /**
  * The Personas Content Studio runs, as their list reads them: every account with the
@@ -30,18 +32,29 @@ final class PersonasQuery implements RawSqlPersistenceBoundary, StablePagination
     /** What a language code looks like, as the site's locales name them. */
     private const LANGUAGE_CODE = '/\A[a-z]{2,3}\z/';
 
+    /** What a Persona does on the site: what it posts, comments and votes on, each a row with the moment it was made. */
+    public const ACTIVITY = ['posts', 'comments', 'postVotes', 'commentVotes'];
+
     /**
      * A page of Personas, each with its profile, its avatar, and what it has
-     * done on the site: its posts and comments, and the votes it cast on
-     * each.
+     * done on the site: its posts and comments, the votes it cast on each,
+     * and when it last did any of it (lastActivityOf()). A Persona never
+     * signs in, so its last visit says nothing; what it last wrote or voted
+     * on does.
      *
      * @return LengthAwarePaginator<int, User>
      */
     public function paginate(string $search, ?UserStatus $status, ?string $language, int $page): LengthAwarePaginator
     {
-        return $this->narrowed($search, $status, $language)
+        $query = $this->narrowed($search, $status, $language)
             ->with(['personaProfile', 'avatarAsset.variants'])
-            ->withCount(['posts', 'comments', 'postVotes', 'commentVotes'])
+            ->withCount(self::ACTIVITY);
+
+        foreach (self::ACTIVITY as $relation) {
+            $query->withMax($relation, 'created_at');
+        }
+
+        return $query
             // Personas made at the same moment keep their place across pages.
             ->orderByDesc('users.created_at')
             ->orderByDesc('users.id')
@@ -207,16 +220,39 @@ final class PersonasQuery implements RawSqlPersistenceBoundary, StablePagination
 
     /**
      * The figures the list's header shows besides the languages covered:
-     * every Persona, and the ones seen on the site since today began.
+     * every Persona, and the ones that posted, commented or voted since
+     * today began, in the application's timezone.
      *
      * @return array{total: int, activeToday: int}
      */
     public function stats(): array
     {
+        $since = now()->startOfDay();
+
         return [
             'total' => $this->personas()->count(),
-            'activeToday' => $this->personas()->where('users.last_seen_at', '>=', now()->startOfDay())->count(),
+            'activeToday' => $this->personas()
+                ->where(function (Builder $active) use ($since): void {
+                    foreach (self::ACTIVITY as $relation) {
+                        $active->orWhereHas($relation, fn (Builder $made) => $made->where('created_at', '>=', $since));
+                    }
+                })
+                ->count(),
         ];
+    }
+
+    /**
+     * When a Persona of a page (paginate()) last posted, commented or voted:
+     * the newest of those moments, or none for one that has done nothing yet.
+     */
+    public static function lastActivityOf(User $persona): ?CarbonImmutable
+    {
+        $moments = array_filter(array_map(
+            fn (string $relation): mixed => $persona->getAttribute(Str::snake($relation).'_max_created_at'),
+            self::ACTIVITY,
+        ));
+
+        return $moments === [] ? null : max(array_map(fn (mixed $moment): CarbonImmutable => CarbonImmutable::parse($moment), $moments));
     }
 
     /**

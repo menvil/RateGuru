@@ -3,11 +3,13 @@
 use App\Enums\StudioDiscussionGenerationMode;
 use App\Enums\StudioPlanKind;
 use App\Enums\StudioPlanPublicationMode;
+use App\Enums\StudioSampleKind;
 use App\Filament\Resources\Posts\Pages\ListPosts;
 use App\Filament\Resources\StudioPlans\Pages\EditStudioPlan;
 use App\Filament\Support\AdminTimeZone;
 use App\Jobs\Studio\GenerateStudioDiscussionJob;
 use App\Livewire\Admin\StudioPlanActionPlan;
+use App\Livewire\Admin\StudioPlanDiscussionEditor;
 use App\Models\Post;
 use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
@@ -190,4 +192,35 @@ it('shows and takes dates in the administrator\'s own time zone, storing them in
     // Anything that is no zone is ignored.
     $page->call('useZone', 'Mars/Olympus');
     expect(AdminTimeZone::current())->toBe('Europe/Kyiv');
+});
+
+it('marks a comment of a boost\'s thread the checks still turned down', function () {
+    configureStudioDiscussionGeneration();
+    app()->instance(StudioRandom::class, StudioRandom::seeded(3));
+    studioPersonaWithProfile();
+    keptStudioSamples(array_map(fn (int $i): array => ['text' => "Agreed with you {$i}", 'kind' => StudioSampleKind::Reply, 'intents' => ['reply_to_other']], range(1, 4)));
+    $boost = studioBoostOf($this->post);
+    // Both open with the same word, the second request too: the second slot stays turned down.
+    Http::fake(['api.openai.com/*' => studioThreadResponder(['Gorgeous view', 'Gorgeous light'])]);
+
+    $generation = requestStudioDiscussion($this->admin, $boost, ['commentCount' => 2]);
+    runStudioDiscussionJob($generation);
+    applyStudioDiscussion($this->admin, $boost, $generation->fresh());
+
+    expect($generation->fresh()->result['flagged'])->not->toBe([]);
+    discussionEditor($boost)->assertSee('Needs a look');
+});
+
+it('never writes a member\'s post\'s thread unasked, whatever word the page kept for it', function () {
+    Queue::fake();
+    configureStudioDiscussionGeneration();
+    $boost = studioBoostOf($this->post);
+    $token = StudioPlanDiscussionEditor::confirmFor($boost->id);
+
+    discussionEditor($boost)
+        ->call('generateSaved', $boost->id, $token)
+        ->assertSet('confirmingGenerate', true)
+        ->assertSet('adultsChecked', false);
+
+    expect(StudioPlanDiscussionGeneration::query()->exists())->toBeFalse();
 });

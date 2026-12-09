@@ -12,6 +12,7 @@ use App\Models\StudioPlan;
 use App\Models\StudioPlanImageAnalysis;
 use App\Models\StudioPlanTextGeneration;
 use App\Models\User;
+use App\Support\StudioAi\StudioAnalysisFrameReader;
 use App\Support\StudioAi\StudioImageDescription;
 use Database\Factories\StudioPlanImageAnalysisFactory;
 use Database\Factories\StudioPlanTextGenerationFactory;
@@ -49,6 +50,10 @@ it('runs within the queue\'s timings, once, failing on its timeout', function ()
         ->and($job->timeout)->toBe(80)
         ->and(config('content_studio.post_generation.timeout'))->toBe(70)
         ->and(config('content_studio.post_generation.connect_timeout') + config('content_studio.post_generation.timeout'))->toBeLessThan($job->timeout)
+        // A clip's frames have their own budget ahead of the request, and the answer its time to be kept:
+        // frames that take all of theirs still leave the request its whole configured time.
+        ->and(StudioAnalysisFrameReader::BUDGET_SECONDS + config('content_studio.post_generation.timeout') + AnalyzeStudioPlanImageJob::MARGIN_SECONDS)->toBeLessThanOrEqual($job->timeout)
+        ->and(StudioAnalysisFrameReader::BUDGET_SECONDS + AnalyzeStudioPlanImageJob::LEAST_SECONDS_FOR_THE_REQUEST + AnalyzeStudioPlanImageJob::MARGIN_SECONDS)->toBeLessThan($job->timeout)
         ->and($job->timeout)->toBeLessThan(config('queue.connections.redis.retry_after'));
 });
 
@@ -90,6 +95,19 @@ it('analyses the photo and keeps the description with the call\'s metadata, and 
 
     // The plan is as it was: no field, no version, no time changed.
     expect(StudioPlan::query()->findOrFail($plan->id)->lock_version)->toBe(3);
+});
+
+it('sends nothing, and ends the attempt, when the photo and the brief leave the job too little time for the request', function () {
+    Http::fake();
+    $plan = studioPlanWithStoredPhoto();
+    $analysis = requestStudioImageAnalysis($this->admin, $plan);
+    $job = new AnalyzeStudioPlanImageJob($analysis->id, $analysis->attempt_id);
+    $job->timeout = AnalyzeStudioPlanImageJob::MARGIN_SECONDS + AnalyzeStudioPlanImageJob::LEAST_SECONDS_FOR_THE_REQUEST - 1;
+
+    app()->call([$job, 'handle']);
+
+    Http::assertNothingSent();
+    expect($analysis->refresh())->status->toBe(StudioImageAnalysisStatus::Failed)->error_code->toBe(StudioImageAnalysisError::UnexpectedFailure);
 });
 
 it('sends nothing when the job is delivered again, or after its attempt was replaced', function () {

@@ -6,6 +6,7 @@ use App\Actions\Studio\Concerns\LocksStudioPlanDraft;
 use App\Data\Studio\SavedStudioDiscussion;
 use App\Data\Studio\StudioDiscussionData;
 use App\Enums\StudioDiscussionGenerationError;
+use App\Enums\StudioDiscussionGenerationMode;
 use App\Enums\StudioDiscussionGenerationStatus;
 use App\Exceptions\Studio\CannotApplyStudioDiscussionGenerationException;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
@@ -171,7 +172,13 @@ final class ApplyStudioDiscussionGenerationAction
 
                 $saved = $this->save->handle($lockedAdmin, $plan, $discussion, $expectedLockVersion);
 
-                if (! $generation->forceFill(['applied_at' => CarbonImmutable::now()])->save()) {
+                // Which comment each slot of a whole tree became, so what is said of a slot later
+                // (StudioFlaggedCommentsQuery) finds its comment by id, never by a text an edit can copy.
+                $taken = $generation->mode === StudioDiscussionGenerationMode::FullDiscussion
+                    ? ['parameters' => [...$generation->parameters, 'node_ids' => $saved->ids]]
+                    : [];
+
+                if (! $generation->forceFill(['applied_at' => CarbonImmutable::now(), ...$taken])->save()) {
                     throw new RuntimeException('The discussion generation was not saved as applied.');
                 }
 

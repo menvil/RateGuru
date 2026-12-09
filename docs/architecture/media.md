@@ -146,9 +146,12 @@ uses too — hands it to the media queue after the commit. Processing makes its
 renditions and poster and rates it with the classifiers as for any post; once
 it is Ready, `FinalizePostMediaAction::ready()` — which every video that
 becomes Ready passes through: the job, its last attempt and the sweep — asks
-for the analysis of its poster for every Draft still holding it
-(`AnalyseReadyStudioMediaAction`), and publishes nothing, since no post holds
-it yet. The plan
+for its analysis for every Draft still holding it
+(`AnalyseReadyStudioMediaAction`): frames taken from its master — the
+classifiers' frame run, into a work directory removed after — or its poster
+when they cannot be taken (see "A video or GIF" in
+`docs/architecture/studio-plans.md`). It publishes nothing, since no post
+holds it yet. The plan
 can be approved only once it is Ready, and its post is then made from it as
 it is, published by the rule every post follows rather than waiting for its
 video.

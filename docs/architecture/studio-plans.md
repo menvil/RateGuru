@@ -95,8 +95,9 @@ write goes through one of the actions in `app/Actions/Studio` and nothing else:
 
 `StudioPlanData` holds what an editor may set and nothing more: the author,
 texts, language, category, tags, author answers, mode and date. The language is
-one the site is installed with (`config/locales.php`), the project's default for
-a draft that names none (`StudioPlanValidationRules::languages()`). The status, the creator,
+one the site is installed with (`StudioPlanValidationRules::languages()`,
+`config/locales.php`), and the project's default for a draft that names none
+(`StudioLanguage::default()`, which is `LocaleManager::default()`). The status, the creator,
 the photo and the version are the server's to write; the model leaves them out
 of mass assignment too.
 
@@ -451,15 +452,13 @@ the next write here — or a Reload — leaves nothing to undo, so Undo never pu
 anything back over a later change.
 
 New choices are of active Personas only (`UserStatus::Active`, through
-`PersonasQuery`): the ones offered to check under Manual and counted there, a
-random team and its count, and the Personas a comment's dialog offers. A
-Limited, Shadowbanned or Banned Persona checked earlier stays checked but takes
-no part while restricted; a comment already written by one still shows it,
-and its dialog keeps it as the author. What a Draft may store is unchanged:
-`SaveStudioDiscussionTreeAction` still takes any living Persona. Select all
-checks up to as many as take part in one discussion
-(`content_studio.discussion_generation.max_personas`), and both the button and
-the count say so.
+`PersonasQuery`): the Personas a generated thread is given — picked by the
+code, by the post's language ("Discussion generation"), never checked by
+hand — and those a comment's dialog offers. A comment already written by a
+Limited, Shadowbanned or Banned Persona still shows it, its dialog keeps it
+as the author, and Regenerate writes it again by that author. What a Draft
+may store is unchanged: `SaveStudioDiscussionTreeAction` still takes any
+living Persona.
 
 The plan keeps one `lock_version` for every write, so each write on the page —
 the post's Save draft, a photo, and every change here — tells the other editor
@@ -500,11 +499,13 @@ names both languages, and Keep as is records the language too
 A comment whose text the generation's checks still turned down after asking
 again (“The answer” in "Discussion generation") is marked Needs a look, found
 by `StudioFlaggedCommentsQuery` from what was taken in — never kept apart: the
-slots the whole tree taken in last flagged (`result.flagged`), found in the
-discussion by their Persona and text, a proposal never having one Persona say
-the same text twice; and each comment written again since, by its id, flagged
-or not by its own generation. A comment whose text changed since — edited by
-hand, or written again and passing — is no longer marked.
+slots the whole tree taken in last flagged (`result.flagged`), found by the
+comment each slot became (`node_ids`, kept with the generation when it is taken
+in) — or, for a tree taken in before that was kept, by their Persona and text, a
+proposal never having one Persona say the same text twice; and each comment
+written again since, by its id, flagged or not by its own generation. A comment
+whose text changed since — edited by hand, or written again and passing — is no
+longer marked.
 
 A generation on its way is read again every few seconds also while the step is
 hidden: the thread Generate post asks for from the Post step (see "The
@@ -1172,8 +1173,9 @@ post or action, or runs by itself.
 A comment keeps its shape so that what will later point at it — votes among
 other things — still finds it. Adding, deleting or moving a comment is the
 editor's, by hand. A comment with its replies is no longer written again as
-one branch. A whole thread is a new proposal beside the plan's: asking for one
-deletes nothing.
+one branch: the branch generations kept before were deleted when the mode was
+retired, and rolling that migration back does not bring them back. A whole
+thread is a new proposal beside the plan's: asking for one deletes nothing.
 
 ### How the code decides the thread
 
@@ -1184,21 +1186,28 @@ used"):
 - **Slots.** As many as asked for — fifteen until an administrator sets
   another number — each the profile of a random kept comment or reply of the
   sample library in the post's language (of any language when it has fewer
-  than the thread has comments, of the built-in profiles while it has none):
-  its intents, what it is about, its form, its tone and `length: about N
-  words`. Never its text.
+  than the thread has comments, of the built-in profiles while it has none,
+  and of them too once nothing is left to draw but a second rating): its
+  intents, what it is about, its form, its tone and `length: about N words`.
+  Never its text. Until verified adults are confirmed, a sample that is
+  horny, a proposal or about her body (`breasts`, `butt`, `legs`, `figure` —
+  `StudioSlotProfile::needsVerifiedAdults()`) is replaced by a neutral
+  built-in profile of its kind, and its text is never an example.
 - **Mood.** Drawn at random for each thread unless the administrator pins one
   (`StudioThreadMood`): admiring draws compliments twice as often; horny,
   horny comments twice and proposals one and a half times; playful, jokes and
   riffs on the title twice and questions one and a half times; mixed takes
-  the library as it is. A thread has one rating at most.
+  the library as it is. Horny leans a thread only once verified adults are
+  confirmed: before, there is nothing horny to draw, and it is drawn as a
+  mixed one. A thread has one rating at most.
 - **Replies.** A sample that was a reply makes a reply slot under one of the
   comments on the post before it, in that comment's language, with a move:
   agree and add, tease, push back, ask, or a word or two.
 - **Hooks and examples.** A slot about her is hooked on one of the analysis's
   `viewer_notes.about_her`, each used once before any repeats; one about the
-  setting on one of `in_scene`. Each slot carries two real comments of the
-  library that share an intent, never its own.
+  setting on one of `in_scene`. Each slot carries up to two real comments of
+  the library that share an intent, never its own — none when the library
+  has none.
 - **Languages and Personas.** Each slot is given an active Persona that
   writes its language, its own first, a regular three times as often, none
   twice, never the post's author (`StudioPersonaPicker`); a comment on the
@@ -1208,13 +1217,21 @@ used"):
   together at first; a reply after the comment it answers and the replies
   before it in its branch, with a live gap; none past the latest moment the
   plan's date leaves. The model never writes a time.
-- **A slot of emoji alone** is typed by the code, never sent.
+- **A slot of emoji alone** is typed by the code, never sent — unless its
+  Persona types no emoji, when it is a word or two the model writes. A reply
+  drawn before there is a comment to answer is a comment on the post, its
+  labels of answering another commenter dropped; a reply given to a Persona
+  that does not write the language of the comment it answers — nobody left
+  who does — is in that Persona's own language.
 
 The slots are decided when the thread is asked for and kept with the
 generation (`parameters.slots`). A comment written again is written on the
 slot the last whole thread taken in gave its Persona at its level — answering
-the comment it answers now, at its time — or else on a new slot of the
-library's comments or replies as it is one.
+the comment it answers now, in that comment's language, at its time — or else
+on a new slot of the library's comments or replies as it is one: a new one
+too when that slot is one verified adults are needed for and they are not
+confirmed now. Either is in a language its Persona writes now; a slot that
+is not, when the generation is written, makes it stale (`stale_context`).
 
 ### What it is written from
 
@@ -1228,18 +1245,26 @@ nothing is asked for and nothing is paid for (`analysis_missing`,
 `incomplete_post`).
 
 The request (`StudioThreadBriefs`) carries, as data in a block of its own,
-`<` and `>` escaped: the post (title, description, language), the photo
-analysis, the comments already under the post with their times — none for a
-whole thread, which replaces them; every other comment for one written again,
+`<` and `>` escaped: the post (title, description, language and, for a video
+or GIF whose analysis says what moves, `media` — its kind, length and
+sound), the photo analysis, the comments already under the post with their
+times — none for a whole thread, which replaces them; every other comment for one written again,
 named `existing_1`, `existing_2` in the order the discussion lists them —
 the slots, fifteen real comments of the library, and the comments of the
-site's latest hundred posts and Studio plans (`StudioSiteMemoryQuery`), the
-newest that say more than one word, as `recently_used_comments` — with the
-text a comment written again replaces. Never a Persona, a name or a time.
+site's latest hundred posts and Studio plans not all posted yet — drafts,
+approved and running (`StudioSiteMemoryQuery`); never a comment hidden by
+moderation or deleted, nor the plan's comment it was published from — the
+newest 150 that say more than one word, as `recently_used_comments`, with the
+text a comment written again replaces. A published comment is as new as when
+it was made, a plan's comment as when it was last saved, since writing one
+again rewrites it in place; as many are read as it takes to find those 150.
+Never a Persona, a name or a time.
 
 The instructions are the agreed text (`OpenAiStudioThreadWriter::INSTRUCTIONS`)
 with the site's name and its profile filled in, the register said only once
-verified adults are confirmed, and the same two closing lines as the post's
+verified adults are confirmed, under a video or GIF whose analysis says what
+moves a line describing how comments under a clip are, and the same two
+closing lines as the post's
 (“Post text suggestions”). There is no list of words and no number of words
 in them.
 
@@ -1251,17 +1276,26 @@ strict Structured Output named `studio_thread` against
 `OpenAiStudioThreadWriter::schema()`: one text for each slot, named by it.
 `StudioThreadComposer` then:
 
-1. holds each text, in the thread's order, against what the site already
-   says and the thread so far (`StudioRepetition`, every language alike): a
-   text that shares a run of three words with a comment already used or in
-   the thread, opens with the same word as another comment of the thread, or
-   is a second rating, is turned down — as is a slot left without a text;
-2. asks once more, for the slots turned down alone, the comments kept from
-   the first answer now part of the thread and the texts turned down told as
-   already used — only while the job has time left for a second request (at
-   least 15 s). A text that still fails is kept, and its slot listed in the
-   proposal's `flagged` for the editor; a slot still without a text, or a
-   failed first request, fails the generation;
+1. holds each text, in the thread's order (`StudioRepetition`, words found
+   by the Unicode word rules in every script, those written without spaces
+   included): a text that shares a run of three words with a comment the
+   model was told is already used — the site's, or one this thread no longer
+   wants — opens with the same word as another comment of the thread, or is
+   a second rating (a score out of something, or a number alone or after one
+   word, in any script's digits), is turned down — as is a slot left without
+   a text. Within the thread words may repeat: plain
+   compliments repeat between people, and a reply picks up the words of the
+   comment it answers;
+2. asks once more, for the slots turned down and the replies to a comment
+   among them — which would otherwise answer words it no longer has — the
+   comments kept from the first answer now part of the thread and the texts
+   turned down told as already used, only while the job has 25 s left. A
+   text that still fails is kept, and its slot listed in the proposal's
+   `flagged` for the editor. A slot the second answer leaves out keeps its
+   first text, part of the thread the new texts are held against — flagged
+   when it was turned down, or when it is a reply to a comment written again.
+   A slot still without a text, or a failed first request, fails the
+   generation;
 3. types each comment as its Persona types (`StudioTypingHabits`).
 
 The proposal (`StudioDiscussionProposal::from()`) is made of the slots — their
@@ -1316,8 +1350,9 @@ proposal was written; `applied_at` says it was taken in.
   stays as history and stands in the way of nothing. One on its way longer
   than `stale_after_seconds` is ended as lost.
 - `GenerateStudioDiscussionJob` carries the generation's id and attempt id
-  only; `tries` 1, `timeout` 80, `failOnTimeout`, the first request's own
-  timeout 70 s, the second given only what is left of the job's time. It
+  only; `tries` 1, `timeout` 80, `failOnTimeout`. Each request is given no
+  longer than the job has left once its brief is made, 5 s kept back for
+  keeping the result — 70 s at most — and none is sent with less than 15 s. It
   claims its generation first (`StartStudioDiscussionGenerationAction`): only
   a queued one with that attempt id is claimed, so a job delivered twice sends
   nothing. It sends nothing unless the plan is still a Draft with the same
@@ -1397,7 +1432,11 @@ ready, `--plans=12,14,15` or the latest `--latest=N` (1 to 100), it writes each 
 thread for the first title it wrote (`StudioThreadPlanner`, `StudioThreadBriefs`, `StudioThreadComposer`) — as many
 comments as `--comments` asks, the Discussion step's default otherwise, in the mood `--mood` pins or drawn for
 each thread. The plan's copy with that title and the analysis are held in memory only: nothing is written to the
-database — no analysis, option, generation, comment or field of the plan — and nothing is queued.
+database — no analysis, option, generation, comment or field of the plan — and nothing is queued. Each post is
+held against what the site already says with, in front of it, what the run wrote before — the title each post
+would keep, its first, and its thread's comments, newest first (`StudioSiteMemory::withNewer()`, handed to the
+briefs) — as the site would hold them once kept, so the posts of one run are measured against each other as
+posts written one after another are.
 
 It prints the models of both steps, then each post — its titles, descriptions and thread, every comment with its
 Persona, language and whether the checks flagged it — and the totals (`StudioGenerationMeasurement`): how many
@@ -1405,8 +1444,12 @@ titles, and how many comments, share a run of three words with another post's (`
 own check, every language alike), the words titles and comments open with most often, ratings and flagged
 comments a thread, refusals and other failures by step, and each step's calls, latency and tokens, with a rough
 cost where `content_studio.pricing` prices the model that answered (USD per million tokens, the model or the one a
-dated snapshot is of; none until set, and an unknown cost is never guessed). Every plan is two paid requests, sent
-at once; nothing is sent while Content Studio AI is not configured, and the command says so and fails.
+dated snapshot is of; none until set, a rate below zero none either, and an unknown cost is never guessed); tokens
+are totalled over the calls that reported them, and how many did not is said beside them. Each plan makes one paid
+request for the post and one or two for its thread — the second for the comments the checks turned down — with the
+time budgets the two jobs give them; a step that fails makes fewer. Plans named by id are written for once each
+(`7` and `07` are one), and `--latest` takes the newest by when they were made. Nothing is sent while Content
+Studio AI is not configured, and the command says so and fails.
 
 ## Running a plan
 
@@ -2075,13 +2118,15 @@ the ordinary media lifecycle. See "A publication plan's photo" in
 
 A Draft's saved photo is described by OpenAI in the same request that writes
 the post's title and description options ("Post text suggestions"): one
-request with the photo, written for the editors and the thread — never shown
-to visitors. A photo's first request is made by the editor's Post step the
-moment the photo is stored on the Draft; a video's, of its poster, the moment
-the media queue has made it Ready (`AnalyseReadyStudioMediaAction`), since
-only processing makes the poster; any other is asked for by an administrator,
-through Re-run analysis, Try again, Write again or Generate post on the Post
-step. Every request is a separate, paid call, and nothing is sent while
+request with the photo — a video or an animated GIF shown as frames of
+itself ("A video or GIF" below) — written for the editors and the thread,
+never shown to visitors. A photo's first request is made by the editor's
+Post step the moment the photo is stored on the Draft; a video's or a GIF's,
+the moment the media queue has made it Ready (`AnalyseReadyStudioMediaAction`),
+since only processing makes the master its frames are taken from, and the
+poster; any other is asked for by an administrator, through Re-run analysis,
+Try again, Write again or Generate post on the Post step. Every request is a
+separate, paid call, and nothing is sent while
 generation is not configured.
 
 ### What is kept
@@ -2108,9 +2153,12 @@ ids. `source_image_asset_id` holds nothing: it is no foreign key, and
 purged by the media lifecycle exactly as before.
 
 A photo with no row, or a row about another photo, is *not analysed*. A
-re-run of the same photo keeps its last result until a new one replaces it,
-also through a failed attempt — stored, though the editor shows none of it once
-the re-run is asked for —; an attempt for another photo clears it. Only the
+re-run of the same photo keeps its last result, with the call that gave it,
+until a new one replaces it — also through a failed attempt, whose failure is
+the row's status and error code alone — and that result stays the photo's
+analysis meanwhile (`StudioPostTextContext::complete`): the thread is still
+written from it, and the options written with it stay usable, while a re-run
+is on its way or after it failed. An attempt for another photo clears it. Only the
 validated description and the call's metadata are stored — never the image,
 its base64, the prompt, the API key or the provider's raw answer. The title
 and description options the same call wrote are kept as a batch of their own
@@ -2153,15 +2201,23 @@ in the photo, as written; `uncertainties`, what the photo leaves unclear.
 body and figure, face, expression and where she looks, hair, makeup, clothes
 and accessories, pose and mood; `about_her`, the things about her a visitor
 notices first, and `in_scene`, the things around her that stand out. The
-thread's slots are hooked on those two lists ("Discussion generation").
+thread's slots are hooked on those two lists ("Discussion generation"). The
+request for a video or GIF also asks, and requires, `viewer_notes.motion`:
+what moves across its frames, and how (`StudioImageDescription::schema(true)`,
+`motion()`); a photo's request has no such field.
 
-An answer is kept only when its analysis passes `StudioImageDescription::from()`
-whole: exactly those fields and types, a summary that says something and is
-at most 600 characters, every other text at most 400, lists of at most 12
-entries of at most 200 characters on one line, no control characters — and,
-from the post's request, viewer notes. A description stored before the post
-and its photo were one request has no viewer notes, keeps its hash, and is
-still a description: a thread written from it has no hooks. Nothing is
+An answer is kept only when its analysis has exactly those fields and types
+and a summary that says something — and, from the post's request, viewer
+notes, with `motion` exactly when the request showed a clip's frames
+(`StudioImageDescription::from()`). Lengths are the code's to keep, never
+said in the instructions: a summary past 600 characters, or another text past
+400 — `motion` among them — is cut at a word; a list keeps its first 12
+entries, each on one line and cut at a word to 200 characters, an empty one
+left out; a control character becomes a space. A paid answer is never thrown
+away for being too long. A description stored before the post and its photo
+were one request has no viewer notes, keeps its hash, and is still a
+description: a thread written from it has no hooks. A photo's description has
+no `motion` and keeps the hash it always had; a clip's hashes with it. Nothing is
 recovered from prose or a Markdown fence.
 
 ### Requests, the job and the result
@@ -2175,7 +2231,10 @@ recovered from prose or a Markdown fence.
 | `FailStudioImageAnalysisAction` | ends an unfinished attempt with its reason |
 | `StudioPostBriefs`, `StudioPostBrief` | what the request carries, decided in code ("Post text suggestions") |
 | `OpenAiStudioPostWriter` (`StudioPostWriter`) | the Responses API call and the reading of its answer |
-| `StudioAnalysisImageReader` | reads the stored photo to be sent |
+| `StudioAnalysisImageReader` | reads what is sent: the stored photo, or a clip's frames — its poster when they cannot be taken (`media()`) |
+| `StudioAnalysisFrameReader` | takes a video's or a GIF's frames, within their time budget |
+| `StudioAnalysisMedia` | the photo or the frames, and what the request says of a clip |
+| `StudioClock` | the monotonic clock the job and the frames count their time on |
 
 A request asks `manage-studio-plans`, then locks the administrator's row and the
 plan (`LocksStudioPlanDraft`) and its analysis row, and checks on them that the
@@ -2203,10 +2262,14 @@ now: still a Draft, still that photo, generation still configured. It reads the
 photo — the `post_feed_1280` variant when there is one that can be read, the
 normalized master otherwise, through `MediaStorage` by the asset's disk and
 path, at most `max_image_bytes`, JPEG, PNG or WebP by its own signature, the
-stream closed whatever happens — makes the brief, and sends the photo inline
-as a base64 data URL, never a link to it. No transaction is open while it
-waits. Its timings nest inside the queue's: request 70 s, job 80 s
-(`tries = 1`, `failOnTimeout`), Redis `retry_after` 90 s. It is never retried:
+stream closed whatever happens; a video's or a GIF's frames ("A video or
+GIF") — makes the brief, and sends the photo or the frames inline as base64
+data URLs, never a link to them. No transaction is open while it waits. Its
+timings nest inside the queue's: job 80 s (`tries = 1`, `failOnTimeout`),
+Redis `retry_after` 90 s. One clock counts from the job's start: a clip's
+frames take 5 s at most, and the request is given what the job has left once
+the photo or the frames are read and the brief made, 5 s kept back, 70 s at
+most — and is not sent at all with less than 15 s. It is never retried:
 whether to try again is the administrator's choice.
 
 `CompleteStudioImageAnalysisAction` locks the plan, then the analysis row, and
@@ -2217,6 +2280,75 @@ replaced or taken off meanwhile, or a plan past its Draft, ends the attempt
 (`stale_image`, `plan_closed`) and drops both; a plan deleted meanwhile leaves
 nothing to write. The plan itself is never written.
 
+### A video or GIF
+
+A video or an animated GIF that processing has made Ready is shown to the
+request as frames of itself, so the analysis and the texts see it move
+(`StudioAnalysisImageReader::media()`, `StudioAnalysisFrameReader`). One not
+Ready — still processing, or failed — has no master yet, its asset pointing
+at the original as it arrived: no frame is taken of it, it is read as a photo
+is, and with no picture of it to send the attempt ends `image_unavailable`,
+nothing paid for; the analysis is asked for again once it is Ready
+(`AnalyseReadyStudioMediaAction`).
+
+- **Which frames.** Four to six: one for every five seconds of the clip — four
+  for twenty seconds or less, five up to twenty-five, six for a longer one —
+  spread evenly from a twentieth of the way in to as far from the end, past a
+  fade in, a title card or a fade out. A 24-second video gives five, at 1.2,
+  6.6, 12, 17.4 and 22.8 s. A seek gives the first frame at or after its
+  moment, so a clip of few frames a second can give the same frame for two
+  moments: processing keeps a master's own rate up to 30 frames a second
+  (`-fpsmax 30` caps it, never raises it), so a GIF of two frames a second
+  has a master of two frames a second. A frame the same, byte for byte, as
+  the one before it is left out, and only different frames count. Picking
+  them in one run with a select filter instead would decode the whole clip —
+  longer than the budget for a long video — where a seek decodes from the
+  keyframe before its moment.
+- **How.** From the processed master, by the very ffmpeg run that takes a
+  content classifier's frames (`VideoTranscoder::frame()`, through
+  `FfmpegInput`'s whitelists), as JPEGs no larger than 1280 on either side —
+  the feed's own size — each kept only within `max_image_bytes`. The master is
+  copied from the storage's own stream a megabyte at a time, and the frames
+  written, into a directory of the run's own inside the
+  worker's (`WorkerTemporaryDirectory`, `studio-frames`), removed in a
+  `finally` however the run ends; one a killed job left behind is cleared by a
+  later run after ten minutes. The frames live in memory for the one request:
+  never stored, never variants.
+- **Time.** The frames have 5 s in all, the copy counted in: a copy still
+  going when they run out is given up, with no frame; each ffmpeg run is
+  bounded by what is left of them, none starts with less than a second left,
+  and a frame ffmpeg cannot take, takes too long over, or a signal stops is
+  left out. The request is then given what is left of the job's 80 s, 5 s kept
+  back, never more than its own 70 s and not sent at all with less than 15 s.
+  The job and the frames count on one monotonic clock (`StudioClock`, hrtime)
+  from the job's start, so a wall clock set back or forward changes no budget.
+  Frames that take their whole 5 s still leave the request its 70 s; anything
+  slower before it shortens the request rather than running the job past its
+  timeout.
+- **What the request carries.** After the data block, a line saying what the
+  frames are — “The next 5 images are frames of one 24-second video, in the
+  order they play.”, or “… animated GIF …” — then the frames in that order.
+  The data opens with `media: {kind: "video" | "gif", seconds, frames,
+  sound}` (a GIF never has sound). For a clip only, the instructions say what
+  `viewer_notes.motion` is (`OpenAiStudioPostWriter::MOTION_NOTE`) and
+  describe how people title a clip — now and then by what moves or how it
+  plays (`CLIP_NOTE`) — a description, never a rule, and no list of words,
+  in words that hold whether or not verified adults are confirmed.
+  The analysis card lists the motion as Motion.
+- **The poster instead.** With fewer than two frames — ffmpeg missing or
+  failing, the master unreadable, no length known, the time up — the poster's
+  feed-sized picture is sent as a photo is, with no `media` and no motion, and
+  `studio.image_analysis.frames_unavailable` is logged as a warning.
+- **The thread.** When the analysis it is written from says what moves, a
+  clip's thread request carries what the clip is in its post (`media: {kind,
+  seconds, sound}`) and, in its instructions, a line describing how comments
+  under a clip are (`OpenAiStudioThreadWriter::CLIP_NOTE`). An analysis of
+  the poster alone, or one written before clips were shown as frames, says
+  nothing of what moves, and its thread is told nothing of the clip.
+
+The sample library cannot tell which samples came from posts of videos, so a
+clip's title and comment slots are drawn as a photo's are.
+
 ### Errors
 
 `StudioImageAnalysisError`, each with the sentence the editor shows:
@@ -2225,7 +2357,8 @@ nothing to write. The plan itself is never written.
 connection), `provider_rejected` (another 4xx), `provider_unavailable` (5xx, no
 connection), `provider_refused` (a refusal), `invalid_provider_response` (a
 response that is not `completed`, has no single `output_text`, whose analysis
-is not a valid description with viewer notes, or that has no usable title),
+is not a valid description with viewer notes — with motion exactly when the
+request showed a clip's frames — or that has no usable title),
 `stale_image`, `plan_closed` and `unexpected_failure` (the job itself failed or
 timed out, or the queue could not take it). A failure changes nothing of the
 plan or its photo, and keeps the last result for the photo.
@@ -2274,9 +2407,11 @@ configured.”
 `.completed` (with how many titles and descriptions it kept), `.failed` and
 `.discarded` (a job that claimed nothing, or a result dropped because the plan
 changed), with the plan id, the attempt id, the status, the error code, and
-the call's model, latency, HTTP status, tokens and `provider_request_id`.
-Never the key, the image, the prompt, the description, the texts or the
-provider's answer.
+the call's model, latency, HTTP status, tokens and `provider_request_id`; and
+the warning `.frames_unavailable` (a clip shown by its poster), with the
+asset id, its type, the frames taken and the class of what failed. Never the
+key, the image, the prompt, the description, the texts or the provider's
+answer.
 
 ## Post text suggestions
 
@@ -2297,8 +2432,8 @@ The code decides everything but the words (`StudioPostBriefs`):
 
 - **Title slots.** Ten, each the profile of a random kept title of the sample
   library (`StudioSamplesQuery::pick()`) in the post's language — of any
-  language when it has too few, of the built-in profiles
-  (`StudioBuiltInProfiles`) while the library has none: what it does, what it
+  language when it has too few, the built-in profiles
+  (`StudioBuiltInProfiles`) filling what the library still lacks: what it does, what it
   is about, its form, its tone (`StudioSampleLabels`) and `length: about N
   words`, the sample's words a fifth fewer to a quarter more. A slot about
   her body, face, hair, clothes, pose or gaze is hooked on “a detail about her
@@ -2306,9 +2441,15 @@ The code decides everything but the words (`StudioPostBriefs`):
 - **Description slots.** Three lengths drawn from 3, 5, 8, 12 and 18 words.
 - **Real titles.** Twenty-five kept titles of the library in the post's
   language, of any language when it has none, to show how people here write.
+- **Until verified adults are confirmed**, no title slot is horny, a proposal
+  or about her body (`breasts`, `butt`, `legs`, `figure` —
+  `StudioSlotProfile::needsVerifiedAdults()`): a neutral built-in profile
+  stands in for each such sample, and no such real title is shown.
 - **What the site already says** (`StudioSiteMemoryQuery`): the titles of its
-  latest hundred posts — published posts and Studio plans not run yet — told
-  as `recently_used_titles`.
+  latest hundred posts — published posts and Studio plans not all posted yet
+  — told as `recently_used_titles`; a title is held against exactly those.
+- **The clip.** For a video or GIF shown as its frames, `media` — its kind,
+  length, frames and sound — first in the data ("A video or GIF").
 
 The instructions are the agreed text (`OpenAiStudioPostWriter::INSTRUCTIONS`)
 with the site's name, its profile (`StudioProjectProfile`) and the post's
@@ -2320,8 +2461,11 @@ people post photos, rate them and comment.” Once an administrator has
 confirmed that everyone in the photos is a verified adult
 (`StudioVerifiedAdults`), the profile says so in one more sentence and the
 instructions carry the site's register — “People here say tits, boobs,
-titties, and react to her, not to how the photo was taken.” — never before.
-Two lines close every instruction, whatever else: “Never sexualise a minor,
+titties, and react to her, not to how the photo was taken.” — and titles are
+written “the way people really title posts on adult forums”; never before.
+Until then titles are written the way people title posts “on forums”, and
+the closing lines open with “Nothing sexual about the person shown.” — in
+the thread's instructions too. Two lines close every instruction, whatever else: “Never sexualise a minor,
 or anyone the photo or the data suggests may be one.” and “Nothing about
 force or lack of consent.” There is no list of words and no number of words
 in them; the data goes in a block of its own after the instructions, `<` and
@@ -2337,10 +2481,11 @@ clean text; the code types each title as the sample its slot was made from
 was typed (`StudioTitleSlot::surface()`): starting in lower case when the
 sample did, ending in its emoticon (`;)`, `:3`, `<3`, `:)`, `:P`, `xD`) when
 it had one, never ending in a full stop. A title that is not a post title (3
-to 120 characters on one line), one the batch already has, or one that shares
-a run of three words with a title the site already has (`StudioRepetition`,
-every language alike) is left out — unless every title would be, when they
-are kept rather than none. The model is never asked again for a title: a
+to 120 characters on one line, an empty one never made one by its emoticon) or
+one the batch already has is left out. So is one that shares a run of three
+words with a title the site already has (`StudioRepetition`, every language
+alike) — but when that would leave no title at all, the batch keeps those
+repeated titles rather than none. The model is never asked again for a title: a
 batch is ten options of which one is chosen. A description is kept within a
 post description's bounds, each once; a batch may have none, as most posts
 do.
@@ -2422,19 +2567,31 @@ votes. The pages hold no rule of their own:
   `RequestStudioImageAnalysisAction` for that media — replacing the attempt on screen, or waiting for one already
   on its way, so no paid request is made twice — and waits for it (`awaiting`, locked); once the request has
   written the options, the card says so to the plan's editor (`WRITTEN_EVENT`, with the attempt), which puts the
-  first title the request wrote in the draft's Final title when none is typed or chosen — as choosing it would —
+  first title the request wrote in the draft's Final title when none is typed or chosen — or in place of the one an
+  earlier Generate post put there, still as it put it (kept on the server, `FILLED_TITLE_SESSION`, forgotten once a
+  title is chosen) — as choosing it would, only from a batch of the media and the analysis the plan has now,
   and has the thread asked for: the draft saved first when it has changes (`save('thread')`, the way Generate tree
-  saves it), then the discussion's editor told to generate without asking again
-  (`StudioPlanDiscussionEditor::GENERATE_EVENT`, `confirmed`), as many comments in the mood its settings ask. The
-  thread replaces the discussion's comments only when Generate post asked first (“Write the post again?”); media
-  just kept on the page goes the same way once its own request — asked the moment it was kept, or by the media
-  queue for a video, once processed — has written (`keptMediaId`, the card's `afterMedia`), and replaces no
-  comment: with comments, the post stays written and a toast says to write the thread on the Discussion step.
-  Media found on the plan when the page opens goes on to nothing. All of it happens while the editor is open: the
+  saves it; on a new publication in place, the page staying where it is, nothing left for an editor that may never
+  open), then the discussion's editor told to generate without asking again
+  (`StudioPlanDiscussionEditor::GENERATE_EVENT`), as many comments in the mood its settings ask. Not asking again
+  is never the browser's to say: the page keeps its word for the plan on the server
+  (`StudioPlanDiscussionEditor::confirmFor()`, taken once), and without it the discussion's editor asks as Generate
+  tree does. The thread replaces the discussion's comments only when Generate post asked first (“Write the post
+  again?”) — the card keeps the attempt it was answered for on the server too
+  (`StudioPlanTextSuggestionsCard::REPLACES_SESSION`); media just kept on the page goes the same way once its own
+  request — asked the moment it was kept, or by the media queue for a video, once processed — has written
+  (`keptMediaId`, the card's `afterMedia`), and replaces no comment: with comments, the post stays written and a
+  toast says to write the thread on the Discussion step. Media found on the plan when the page opens goes on to
+  nothing. No thread is asked for options written in another language than the post's now, nor for a title that is
+  an option of a batch written in another: a thread is never written for a title in another language. A thread
+  the plan can no longer take in — written for the post as it was before a save, a new analysis or a change of a
+  Persona, refused when it was kept or when it was to be taken in — is said on the Post step to be out of date,
+  with Write the thread again, so a paid thread is never lost unseen. All of it happens while the editor is open: the
   card, drawn once with the page and hidden on the other steps, is read again every few seconds while the request
   or the thread is on its way, whichever step is on screen, and only then; a request failed or replaced by another
   media goes on to nothing. A language chosen and not saved yet is saved first (`save('post')`): the post is
-  written in the language it is saved with. Write again writes the options alone — the analysis with them, a paid
+  written in the language it is saved with; media kept on the page saves it alone — the rest of the plan as it is
+  saved, what is typed staying unsaved — before its post's request is asked for. Write again writes the options alone — the analysis with them, a paid
   request, no thread — and Try again does after a failure. The card shows the newest batch written for the media
   and the analysis the plan has now, alone; a new one takes its place, the earlier ones staying stored. No
   description comes first among the descriptions, in use while the draft has none, so a post's description may
@@ -2448,8 +2605,10 @@ votes. The pages hold no rule of their own:
   draft. Once a thread was taken in and the post's title, description or language changed since — as saved
   (`writtenForOtherTexts()`, `writtenInOtherLanguage()`), or as typed — the Final texts offer Write the thread
   again, which saves what is typed first and asks before it replaces comments; nothing is written again by
-  itself. What the Post step says of the thread — on its way, failed, written, taken in for other texts — is
-  read through `StudioPlanThreadQuery`, never from the generations by the step's components.
+  itself; a thread kept as is for the post's language since (`kept_language`) is not said to be written in
+  another. What the Post step says of the thread — on its way, ready to be taken in, out of date, failed,
+  written, taken in for other texts — is read through `StudioPlanThreadQuery`, never from the generations by the
+  step's components.
 - The Publication step's Action plan is a component of its own (`StudioPlanActionPlan`), drawing a preview of what
   approval writes (`StudioPlanSchedule`) for a Draft and the plan's own actions once approved; Review and confirm
   runs `ApproveStudioPlanAction` with the version the page showed, only with nothing unsaved on the page, and Stop

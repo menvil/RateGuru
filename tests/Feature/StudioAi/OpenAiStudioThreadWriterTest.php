@@ -98,7 +98,12 @@ it('sends one stateless request — never the photo — with the brief as data a
     });
 });
 
-it('sends the agreed instructions, the register only once verified adults are confirmed', function (bool $adults) {
+it('says what it says of a clip with no number and no quoted word', function () {
+    expect(OpenAiStudioThreadWriter::CLIP_NOTE)->not->toMatch('/\\d/')
+        ->not->toMatch('/["“”«»\']/u');
+});
+
+it('sends the agreed instructions, the register only once verified adults are confirmed and nothing sexual until then', function (bool $adults) {
     ProjectSettings::factory()->create(['site_name' => 'Tits Guru', 'content_studio_profile' => '{site} is an adult photo-rating site.']);
     confirmStudioVerifiedAdults($adults);
     Http::fake(['api.openai.com/*' => Http::response(studioThreadBody(['c1' => 'One', 'c2' => 'Two']))]);
@@ -111,12 +116,14 @@ it('sends the agreed instructions, the register only once verified adults are co
         expect($instructions)->toStartWith("You write the comments people leave under one post on Tits Guru.\nTits Guru is an adult photo-rating site.")
             ->toContain('- The poster shared the photo: comments talk about her — she, her — or to the poster, the way people comment on a shared photo.')
             ->toContain('- No two comments in the thread start with the same word, and at most one is a rating.')
-            ->toContain("Always:\n- Never sexualise a minor, or anyone the photo or the data suggests may be one.\n- Nothing about force or lack of consent.")
+            ->toEndWith("- Never sexualise a minor, or anyone the photo or the data suggests may be one.\n- Nothing about force or lack of consent.")
             ->not->toContain('{');
 
         $adults
             ? expect($instructions)->toContain(StudioProjectProfile::VERIFIED_ADULTS)->toContain('- '.StudioProjectProfile::REGISTER."\n\nYou get as data")
-            : expect($instructions)->not->toContain(StudioProjectProfile::VERIFIED_ADULTS)->not->toContain(StudioProjectProfile::REGISTER)->toContain("shared photo.\n\nYou get as data");
+                ->toContain("Always:\n- Never sexualise a minor")->not->toContain(StudioProjectProfile::NOTHING_SEXUAL)
+            : expect($instructions)->not->toContain(StudioProjectProfile::VERIFIED_ADULTS)->not->toContain(StudioProjectProfile::REGISTER)->toContain("shared photo.\n\nYou get as data")
+                ->toContain("Always:\n- Nothing sexual about the person shown.\n- Never sexualise a minor");
 
         return true;
     });
@@ -156,6 +163,13 @@ it('ends with the provider\'s reason, keeping the call\'s metadata and nothing i
     'a refusal' => [fn () => Http::response(openAiResponseBody('', ['output' => [['type' => 'message', 'content' => [['type' => 'refusal', 'refusal' => 'No.']]]]])), StudioDiscussionGenerationError::ProviderRefused],
     'no list of comments' => [fn () => Http::response(studioDiscussionBody(['text' => 'One'])), StudioDiscussionGenerationError::InvalidProviderResponse],
 ]);
+
+it('stays configured without a most comments setting, at forty comments', function () {
+    config(['content_studio.discussion_generation.max_nodes' => null]);
+
+    expect(app(StudioThreadWriter::class)->isConfigured())->toBeTrue()
+        ->and(app(StudioThreadWriter::class)->maxNodes())->toBe(40);
+});
 
 it('sends nothing while it is not configured', function () {
     configureStudioImageAnalysis(['enabled' => false]);

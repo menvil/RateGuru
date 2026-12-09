@@ -12,10 +12,10 @@ use App\Enums\StudioSampleKind;
  *
  * Reading back keeps what is a sample and drops what is not: an entry with
  * no text, a text longer than StudioSampleText::MAX_LENGTH, a kind or a label
- * not on its list. A reply keeps the place of the sample it answers only
- * when that sample is in the same list, is kept, and is not itself; a
- * language that is not a language code reads as `und`. An answer that is not
- * a list of samples at all is no answer.
+ * not on its list; a NUL is taken out of a text. A reply keeps the place of
+ * the sample it answers only when that sample is in the same list, is kept,
+ * and is not itself; a language that is not a language code reads as `und`.
+ * An answer that is not a list of samples at all is no answer.
  */
 final class StudioSampleAnswer
 {
@@ -74,7 +74,8 @@ final class StudioSampleAnswer
             }
 
             $kind = is_string($entry['kind'] ?? null) ? StudioSampleKind::tryFrom($entry['kind']) : null;
-            $text = is_string($entry['text'] ?? null) ? trim($entry['text']) : '';
+            // NUL is no writing, and no database column takes it.
+            $text = is_string($entry['text'] ?? null) ? trim(str_replace("\0", '', $entry['text'])) : '';
 
             if ($kind === null || $text === '' || mb_strlen($text) > StudioSampleText::MAX_LENGTH) {
                 continue;

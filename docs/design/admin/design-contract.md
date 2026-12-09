@@ -1113,7 +1113,15 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     sources give way to it: the photo, its file name, dimensions, size and type, a Saved or Replaced badge, Replace
     — the sources again, with Cancel — a file dropped on the photo to replace it, and Remove from draft, taken off
     at once. A failed upload or import is said by its source (FBK-02 warning, “Upload failed.”) with Try again,
-    apart from the analysis. Beside it, Photo analysis of the saved photo, its own component, with a badge (Not
+    apart from the analysis. A video or animated GIF — MP4, MOV, WebM or GIF, uploaded or from a link to a file or a
+    post, within the upload form's size and length (`uploads.videos`), a clip refused in the browser before a byte
+    is sent when it is too long or too large — goes through the media queue a member's video takes: its chosen
+    frame, or its link's still, is shown with “Processing the video. It plays here once it is ready.” — read again
+    every few seconds while on screen, and only then — until it plays with its poster, or “The video couldn’t be
+    processed. Replace it with another file or link.”; its analysis, and its post, are written from frames of it
+    once it is processed, the analysis card saying “The video is being processed. It is analysed as soon as it is
+    ready.” and then “The video is ready. Its analysis starts in a moment.” meanwhile; it is replaced and removed as
+    a photo is. Beside it, Photo analysis of the saved photo, its own component, with a badge (Not
     started, Analysing, Done, Failed, Not configured): “The analysis starts as soon as a photo is added.”;
     “Uploading photo…”, “Processing photo…” or “Importing photo…” while a new one is on its way, nothing of the
     old one shown; “Waiting for analysis…” and “Analysing photo…” (FBK-02 info, read again every few seconds, and
@@ -1128,18 +1136,27 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
   - **Post · Generate post and the options:** under the media, a component of its own about the saved media, in three
     cards side by side until they no longer fit. Generate post: The post — “Not written yet.”, “Writing the post from
     its media: the analysis, the titles and the descriptions.” (FBK-02 info), “10 titles and 3 descriptions in
-    English, with the analysis above.”, or why not (FBK-02 warning) — and The thread — “Written once the post is, for
-    its first title unless you type or choose another, as the Discussion step’s settings ask.”, “Writing the thread.
-    It replaces the discussion once it is ready.”, “n comments on the Discussion step.”, or why not — then Generate
+    English, with the analysis above.” — the language the options were written in, the post's when they were —, or
+    why not (FBK-02 warning) — and The thread — “Written once the post is, for
+    its first title unless you type or choose another, as the Discussion step’s settings ask.”, “Writing the thread
+    for the post as it is saved. It replaces the discussion once it is ready — unless the post, its photo’s analysis
+    or a persona changes first, which leaves it out of date.”, “The thread is written. It is taken in on the
+    Discussion step.”, “n comments on the Discussion step.”, why not, or — for a thread the plan can no longer take
+    in — “The last thread was written for the post as it was before a change — a save, a new analysis or a persona —
+    so it wasn’t taken in.” (FBK-02 warning) with Write the thread again — then Generate
     post, Generate post again once anything is written, “Two requests to OpenAI, each a paid request: the post from
     its media in English, the post’s language — the analysis, up to 10 titles and a few descriptions — then its
-    thread. What you typed stays as it is.” It writes the post's request, waits for it — one already on its way is
-    waited for, never sent twice — and then has the thread written for the title typed or chosen, or else for the
-    first option, put in Final title as choosing it would and saved with the draft; with comments in the discussion
+    thread. A title you typed or chose stays; one Generate post put in gives way to the new first option.” It writes
+    the post's request, waits for it — one already on its way is waited for, never sent twice — and then has the
+    thread written for the title typed or chosen, or else for the first option, put in Final title as choosing it
+    would — also in place of the first option an earlier Generate post put there — and saved with the draft, a new
+    publication's in place, the page staying where it is; no thread for options, or a title, written in another
+    language than the post's now (an info toast says so); with comments in the discussion
     it asks “Write the post again?” (OVL-01, warning) first: how many comments are replaced, two paid requests. Media
     just kept on the page goes the same way once its own request has written — a video's once it is processed —
     replacing no comment unasked: with comments, the post stays written and a toast says to write the thread on the
-    Discussion step. A language chosen and not saved yet is saved first. Disabled while anything is on its way, or
+    Discussion step. A language chosen and not saved yet is saved first — on its own when media is kept, the rest
+    typed staying unsaved. Disabled while anything is on its way, or
     while a video is processed (“The video is being processed. The post can be written once it is ready.”); read
     again every few seconds while the request or the thread is on its way, on whichever step the editor is, and
     only then. There is no tone and no author's voice. Then Titles and Descriptions, each card the newest batch for
@@ -1150,9 +1167,12 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     Save draft — and marks it in use. A batch with no description says “No descriptions this time: most posts have
     none.” A batch written in another language than the post's — saved, or chosen and not saved yet — says “These
     options were written in English, and the post is in another language now.” (FBK-02 info). A new batch takes the
-    place of the one before: while the request is on its way both cards wait for it (“Waiting for the post’s texts…”
-    or “Writing the post’s texts…” over placeholders), and a failure is said in their place (“Generation failed”, its
-    own words, “The final title and description are unchanged.”, Try again). With no media, “Add a photo or video
+    place of the one before once it is written. With no batch yet, while the request is on its way both cards wait
+    for it (“Waiting for the post’s texts…” or “Writing the post’s texts…” over as many placeholders as the request
+    writes options), and a failure is said in their place (“Generation failed”, its own words, “The final title and
+    description are unchanged.”, Try again). With a batch already there, its options stay shown and usable while a
+    new one is on its way (“Set n · English · new options on their way”) and after it failed, the failure said in
+    Generate post (“New options weren’t written: … The options beside it are still the media’s.”). With no media, “Add a photo or video
     above first: the post is written from it.”; unconfigured, “Post generation is not configured. The post can still
     be written by hand.”, the step working as before. Batches written for an earlier photo or analysis are neither
     shown nor used.
@@ -1169,11 +1189,15 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     prototype's do.
   - **Discussion:** laid out and working as the prototype's Discussion step, in a component of its own drawn once with
     the page and hidden on the other steps; a new publication says “Save the draft first to prepare its discussion.”
-    until its Draft exists. First, Discussion settings, in the first of three columns: Total comments (0–40, fifteen at first, with
-    “No discussion: the post publishes without automated comments.” at none, “Some of them come as replies, as real
-    threads have them.” otherwise), Mood — Random, Admiring, Horny, Playful and Mixed as toggle buttons, Random chosen
-    at first, then the one last set for the plan, or else the one the last whole tree was asked with; “Drawn at random
-    for each tree.” or “Every tree leans this way until you pick another.” — and Personas, never chosen here: “Picked
+    until its Draft exists. First, Discussion settings — “Comments are mostly written in the post’s language, each by a
+    persona who writes it, on the shape of a real comment from the sample library.” — in the first of three columns:
+    Total comments (0–40, fifteen at first, with “No discussion: the post publishes without automated comments.” at
+    none, “Some of them come as replies, as real threads have them.” from two, nothing more at one), Mood — Random,
+    Admiring, Horny, Playful and Mixed as toggle buttons, Random chosen at first, then the one last set for the plan, or
+    else the one the last whole tree was asked with; “Drawn at random for each tree.” or “Every tree leans this way until
+    you pick another.” Horny leans a tree to horny comments and proposals only once an administrator has confirmed that
+    everyone in the photos is a verified adult (`content_studio_verified_adults`); until then no comment is horny, a
+    proposal or about her body, whatever the mood, so a Horny tree is drawn as a mixed one — and Personas, never chosen here: “Picked
     when the tree is generated: n active, those who write the post’s language first.”, then the ones picked for the
     current tree as chips, “Picked for the current tree, by the post’s language. Generate again to reshuffle.” Then a strip of its own, “Generate from the settings above”, with what they ask for (“15 comments · random mood · a
     persona each”, or “No discussion · the post publishes without automated comments”), a hint — why generation waits, “The tree has comments. You’ll be asked before it’s replaced.”, or “One
@@ -1299,14 +1323,17 @@ reviewed.
   on it — JSON, HTML, CSV, text, Markdown and JPEG, PNG or WebP screenshots, up to the configured size each, twenty at
   a time; the files chosen, each with Remove; then “Or paste text”, a textarea read as one more import. Read queues
   one import a file and one for the text (`RequestStudioSampleImportAction`); a file not taken — of a kind the
-  library does not read, empty or too large — is named by the drop zone with why (FBK-02 warning), and the drawer
-  stays open on it; once everything is read, it closes with a toast.
+  library does not read, empty or too large, or one whose job the queue would not take — is named by the drop zone
+  with why (FBK-02 warning), and the drawer stays open on it, those refused as they were picked included; once
+  everything is read, it closes with a toast. Read waits while any file is on its way; closing the drawer cancels
+  the uploads still on their way, and one finishing after it is dropped.
 - **Imports (LAY-02 with TBL-01):** every import still open — Queued (neutral), Reading (info, with its dot),
   Ready to review (warning) and Failed (danger) — newest first, then the five decided last, Saved (success) and
   Discarded (outline). Each with its file and type, its state with how many pieces are read, how many samples it
-  gave, how many were kept, or why it failed in its own words; when it was added and by whom; Review for one ready,
-  and Discard for one ready, failed, or Stalled (warning) — waiting or reading with nothing moving for longer than
-  any piece could. The page reads itself again every five seconds while an import is being read, and only then.
+  gave, how many were kept, or why it failed in its own words; Stalled (warning) for one waiting or reading with
+  nothing moving for longer than any part could; when it was added and by whom; Review for one ready, and Discard
+  for any not decided yet — one still being read stops there, the dialog saying so. The page reads itself again
+  every five seconds while an import is being read, and only then.
 - **Review (OVL-02, 480):** “Review comments.json”, how many were found; every sample in the order read, each with a
   box (FRM-07) — all ticked, but one whose text the library already has, marked “Already in the library” on a
   sunken row — its kind and place (“Comment 3”), its language, the sample a reply answers (“↳ answers Comment 1”),
@@ -1315,10 +1342,10 @@ reviewed.
   library?” (OVL-01) — those the library already has are left out, the rest of the import dropped — with Keep
   reviewing and Save to library (`SaveStudioSampleImportAction`); Discard asks “Discard this import?” (OVL-01,
   warning) with Keep it and Discard import (`DiscardStudioSampleImportAction`). Each opens over the drawer.
-- **Statistics (LAY-02):** for the samples the filters show, kind by kind — chosen beside the title (FRM-08) when
+- **Statistics (LAY-02):** for the samples the table shows — its search, filters and Show included — kind by kind — chosen beside the title (FRM-08) when
   there are several: the samples, the median and 90th-percentile words of one, the share with an emoji, and, for
   Intent, About, Form and Tone, the share of samples carrying each label, the most common first (STS-03, the figure
-  beside each bar).
+  beside each bar). Kept for a minute for the same filters, and read afresh once the library changes.
 - **Toolbar (TBL-02):** the search over the text; Kind, Language (each with its count), Intent and Show (In the
   library, Removed) as filter dropdowns, with chips for the first three, in the URL, a value the list does not offer
   dropped; 25 a page, newest first (`StudioSamplesQuery`, a registered stable pagination boundary).
@@ -1842,8 +1869,9 @@ character of its own to edit.
 
 - **List header band:** “Accounts run by Content Studio, each writing in its own languages. They never sign in, are
   not counted as users, and their status changes only through moderation in Users.” Stats: Total, Languages covered
-  (the languages some persona writes in) and Active today (seen on the site since the day began,
-  `users.last_seen_at`) — figures that can be counted now; none about plans or replies yet.
+  (the languages some persona writes in) and Active today (posted, commented or voted since the day began — a
+  persona never signs in, so a visit says nothing of it) — figures that can be counted now; none about plans or
+  replies yet.
 - **Tabs (NAV-03):** the Users area's — All · Active · Limited · Banned · Shadowbanned · Deleted · Trusted, each with
   the members' count and leading back to Users on that tab — then Personas, chosen, with how many there are
   (`UsersAreaTabs`), so the two read as one area.
@@ -1854,7 +1882,8 @@ character of its own to edit.
   pagination boundary).
 - **Table (TBL-01):** the avatar or initials, the display name — which opens the editor — and the username; the codes
   of its languages, its own first (their names as a tooltip); the status (STS-01); its posts, its comments and the
-  votes it cast on posts and comments; Last active, to the minute, or “—”; Edit and the row menu — Edit persona,
+  votes it cast on posts and comments; Last active, to the minute — the newest of its posts, comments and votes — or
+  “—”; Edit and the row menu — Edit persona,
   View public profile, and Moderate in Users (Limit, ban or restore access). Status is changed only there: Content
   Studio has no moderation of its own and no Deactivate.
 - **Empty states (TBL-05):** “No personas yet” with Create persona; “No personas match” with Clear filters.

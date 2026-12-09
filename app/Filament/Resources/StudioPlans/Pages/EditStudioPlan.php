@@ -260,7 +260,8 @@ final class EditStudioPlan extends Page
     {
         match ($then) {
             'generate' => $this->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $this->planId),
-            'thread' => $this->dispatch(StudioPlanDiscussionEditor::GENERATE_EVENT, planId: $this->planId, confirmed: true),
+            // Asked without asking again only on the word the page kept for it, never on the browser's.
+            'thread' => $this->threadConfirmed(),
             'post' => $this->dispatch(StudioPlanTextSuggestionsCard::POST_EVENT, planId: $this->planId),
             'suggest' => $this->dispatch(StudioPlanTextSuggestionsCard::GENERATE_EVENT, planId: $this->planId),
             default => null,
@@ -642,6 +643,12 @@ final class EditStudioPlan extends Page
         $this->fillDraft(StudioPlanData::of($plan));
         $this->stale = false;
         $this->closed = ! $plan->isDraft();
+    }
+
+    /** The language was saved alone: what the draft was drawn from is the plan as it is now, what is typed staying as typed. */
+    protected function languageSaved(StudioPlan $plan): void
+    {
+        $this->settle($plan);
     }
 
     /** Takes what is saved now as what the draft was drawn from, keeping the draft as typed. */

@@ -6,8 +6,11 @@ use App\Enums\StudioDiscussionGenerationError;
 use App\Enums\StudioDiscussionGenerationMode;
 use App\Enums\StudioImageAnalysisStatus;
 use App\Enums\StudioThreadMood;
+use App\Jobs\Studio\AnalyzeStudioPlanImageJob;
+use App\Jobs\Studio\GenerateStudioDiscussionJob;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanImageAnalysis;
+use App\Queries\Studio\StudioSiteMemoryQuery;
 use App\Support\Studio\StudioDiscussionValidationRules;
 
 /**
@@ -22,15 +25,22 @@ use App\Support\Studio\StudioDiscussionValidationRules;
  *
  * The plan's own copy, its title set to the first option, and the analysis
  * the request wrote are held in memory only, for the thread's context
- * (StudioDiscussionContext). Both requests are paid ones, sent as the jobs
+ * (StudioDiscussionContext). What the run wrote before — its titles and
+ * comments, newest first — is put in front of what the site already says
+ * (StudioSiteMemory::withNewer()), so the posts it writes later are held
+ * against the earlier ones as the site would hold them once kept. Both requests are paid ones, sent as the jobs
  * send them; the thread is given the time the thread's job gives it.
  */
 final class StudioGenerationDryRun
 {
+    /** Seconds the post's request is given at most: its job's, less what it keeps back for keeping the answer. */
+    public const POST_SECONDS = 80.0 - AnalyzeStudioPlanImageJob::MARGIN_SECONDS;
+
     /** Seconds the thread is written in: the thread job's, less what it keeps back for keeping the result. */
-    public const THREAD_SECONDS = 75.0;
+    public const THREAD_SECONDS = 80.0 - GenerateStudioDiscussionJob::MARGIN_SECONDS;
 
     public function __construct(
+        private readonly StudioSiteMemoryQuery $memory,
         private readonly StudioAnalysisImageReader $reader,
         private readonly StudioPostBriefs $postBriefs,
         private readonly StudioPostWriter $postWriter,
@@ -39,7 +49,11 @@ final class StudioGenerationDryRun
         private readonly StudioThreadComposer $composer,
     ) {}
 
-    public function run(StudioPlan $plan, int $comments, ?StudioThreadMood $mood = null): StudioGenerationSample
+    /**
+     * @param  list<string>  $writtenTitles  the titles this run wrote before, newest first
+     * @param  list<string>  $writtenComments  the comments this run wrote before, newest first
+     */
+    public function run(StudioPlan $plan, int $comments, ?StudioThreadMood $mood = null, array $writtenTitles = [], array $writtenComments = []): StudioGenerationSample
     {
         $language = $plan->language !== '' ? $plan->language : StudioLanguage::default();
 
@@ -47,8 +61,10 @@ final class StudioGenerationDryRun
             return new StudioGenerationSample((int) $plan->id, $language, postError: 'image_missing');
         }
 
+        $memory = $this->memory->recall((int) $plan->id)->withNewer($writtenTitles, $writtenComments);
+
         try {
-            $draft = $this->postWriter->write($this->postBriefs->for($plan, $this->reader->read((int) $plan->image_asset_id)));
+            $draft = $this->postWriter->write($this->postBriefs->for($plan, $this->reader->media((int) $plan->image_asset_id), $memory), self::POST_SECONDS);
         } catch (StudioImageAnalysisFailedException $exception) {
             return new StudioGenerationSample((int) $plan->id, $language, postCall: $exception->call, postError: $exception->error->value);
         }
@@ -88,7 +104,7 @@ final class StudioGenerationDryRun
         $prompt = new StudioDiscussionPrompt(StudioDiscussionGenerationMode::FullDiscussion, $context, $thread['slots'], $latest);
 
         try {
-            $result = $this->composer->compose($prompt, $this->threadBriefs->for($prompt, (int) $plan->id), self::THREAD_SECONDS);
+            $result = $this->composer->compose($prompt, $this->threadBriefs->for($prompt, (int) $plan->id, $memory), self::THREAD_SECONDS);
         } catch (StudioDiscussionGenerationFailedException $exception) {
             return $post(['mood' => $thread['mood']->value, 'threadCall' => $exception->call, 'threadError' => $exception->error->value]);
         }

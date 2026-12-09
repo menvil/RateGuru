@@ -3,6 +3,9 @@
 use App\Enums\MediaStatus;
 use App\Models\MediaAsset;
 use App\Models\StudioPlan;
+use App\Support\StudioAi\StudioGenerationMeasurement;
+use App\Support\StudioAi\StudioGenerationSample;
+use App\Support\StudioAi\StudioImageAnalysisCall;
 use App\Support\StudioAi\StudioRandom;
 use Database\Factories\StudioPlanTextGenerationFactory;
 use Illuminate\Database\Events\QueryExecuted;
@@ -108,8 +111,9 @@ it('writes each plan\'s post and thread, prints them with the totals and the mod
         ->expectsOutputToContain('Thread for "'.StudioPlanTextGenerationFactory::titles()[0].'"')
         ->expectsOutputToContain('Lovely indeed')
         ->expectsOutputToContain('Totals')
-        // The same fake post for both: every title repeats the other post's; no comment of three words does.
-        ->expectsOutputToContain('20 of 20 (100%)')
+        // The same fake post for both: the second leaves out the first one's kept title, the run's memory,
+        // and every other title repeats the other post's; no comment of three words does.
+        ->expectsOutputToContain('18 of 19 (95%)')
         ->expectsOutputToContain('0 of 6 (0%)')
         ->expectsOutputToContain('Titles open with: ')
         ->expectsOutputToContain('Failures: none')
@@ -122,6 +126,23 @@ it('writes each plan\'s post and thread, prints them with the totals and the mod
     // Two requests a plan: the post with its photo, then the thread.
     Http::assertSentCount(4);
     Queue::assertNothingPushed();
+});
+
+it('holds each post against what the run wrote before it, as the site would once kept, still writing nothing', function () {
+    measuredOpenAi();
+    [$first, $second] = [studioPlanWithStoredPhoto(), studioPlanWithStoredPhoto()];
+
+    $this->artisan('studio:generation:measure', ['--plans' => "{$first->id},{$second->id}", '--comments' => 2])->assertSuccessful();
+
+    $data = collect(Http::recorded())->map(fn (array $pair): array => studioRequestData($pair[0]))->values();
+    [$firstPost, $firstThread, $secondPost, $secondThread] = $data->all();
+
+    // The first post is held against the site alone; the second against the first post's title and thread too.
+    expect($firstPost['recently_used_titles'])->not->toContain(StudioPlanTextGenerationFactory::titles()[0])
+        ->and($secondPost['recently_used_titles'][0])->toBe(StudioPlanTextGenerationFactory::titles()[0])
+        ->and($firstThread['recently_used_comments'])->toBe([])
+        ->and($secondThread['recently_used_comments'])->toEqualCanonicalizing(['Lovely indeed', 'Gorgeous indeed'])
+        ->and(DB::table('studio_plan_text_generations')->count())->toBe(0);
 });
 
 it('counts refusals and failures by step, and prices the calls where the model is priced', function () {
@@ -161,4 +182,46 @@ it('sends nothing when no plan has ready media', function () {
         ->assertSuccessful();
 
     Http::assertNothingSent();
+});
+
+it('writes for a plan named twice once, however its id is written', function () {
+    measuredOpenAi();
+    $plan = studioPlanWithStoredPhoto();
+
+    $this->artisan('studio:generation:measure', ['--plans' => "{$plan->id},0{$plan->id}, {$plan->id}", '--comments' => 1])
+        ->expectsOutputToContain("Plans: #{$plan->id} · 1 comments a thread")
+        ->assertSuccessful();
+
+    Http::assertSentCount(2);
+});
+
+it('takes the newest plans by when they were made', function () {
+    measuredOpenAi();
+    $older = studioPlanWithStoredPhoto(['created_at' => now()->subDay()]);
+    $newer = studioPlanWithStoredPhoto(['created_at' => now()->subDays(3)]);
+    $newer->forceFill(['created_at' => now()])->save();
+
+    $this->artisan('studio:generation:measure', ['--latest' => 1, '--comments' => 1])
+        ->expectsOutputToContain("Plans: #{$newer->id} ·")
+        ->assertSuccessful();
+
+    expect($older->id)->toBeLessThan($newer->id);
+});
+
+it('prices no call at a rate below zero, and says when a call reported no tokens', function () {
+    config(['content_studio.pricing' => ['gpt-4.1-mini' => ['input' => '-1.00', 'output' => '2.00']]]);
+
+    expect(StudioGenerationMeasurement::cost('gpt-4.1-mini-2025-04-14', 1000, 1000))->toBeNull()
+        ->and(StudioGenerationMeasurement::cost('gpt-4.1-mini-2025-04-14', -5, 1000))->toBeNull();
+
+    config(['content_studio.pricing' => ['gpt-4.1-mini' => ['input' => '1.00', 'output' => '2.00']]]);
+
+    expect((string) StudioGenerationMeasurement::cost('gpt-4.1-mini-2025-04-14', 1_000_000, 500_000))->toBe('2.000000000000');
+
+    $measurement = new StudioGenerationMeasurement([
+        new StudioGenerationSample(1, 'en', ['A title'], [], new StudioImageAnalysisCall('gpt-4.1-mini', 900, inputTokens: 100, outputTokens: 50)),
+        new StudioGenerationSample(2, 'en', ['B title'], [], new StudioImageAnalysisCall('gpt-4.1-mini', 800)),
+    ]);
+
+    expect($measurement->step('post'))->toMatchArray(['calls' => 2, 'input_tokens' => 100, 'output_tokens' => 50, 'unreported' => 1, 'cost' => null]);
 });

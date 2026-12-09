@@ -37,11 +37,14 @@ final class PersonaValidationRules
     public const USERNAME_LIMIT = 32;
 
     /**
-     * One emoji: a single character as the eye reads it (a grapheme cluster,
-     * a flag or a skin tone included), pictographic, and neither a letter nor
-     * a space.
+     * One emoji, a single character as the eye reads it (a grapheme
+     * cluster): a keycap (1️⃣, #️⃣), a flag (two regional indicators), or a
+     * pictograph shown as an emoji by default (🙈) or asked to be one with
+     * U+FE0F or a skin tone (❤️, 👍🏽) — and whatever joins it into one (😮‍💨).
+     * A symbol that reads as text unless asked otherwise (©, ™, ✔), a digit,
+     * a letter or a space is none.
      */
-    public const EMOJI_PATTERN = '/\A(?=\X\z)(?=.*[\p{Extended_Pictographic}\p{Regional_Indicator}])[^\p{L}\p{Z}\p{Cc}]+\z/u';
+    public const EMOJI_PATTERN = '/\A(?=\X\z)(?:[0-9#*]\x{FE0F}?\x{20E3}|\p{Regional_Indicator}{2}|(?!\p{Regional_Indicator})(?:\p{Emoji_Presentation}|\p{Extended_Pictographic}(?:\x{FE0F}|\p{Emoji_Modifier}))[^\p{L}\p{N}\p{Z}\p{Cc}]*)\z/u';
 
     /**
      * @param  User|null  $persona  the Persona being edited, or null for a new one — which may leave its username to be made from its display name

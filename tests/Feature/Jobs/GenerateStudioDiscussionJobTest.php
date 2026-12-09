@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Studio\DeleteStudioPlanDraftAction;
+use App\Enums\MediaType;
 use App\Enums\PersonaCasing;
 use App\Enums\StudioDiscussionGenerationError;
 use App\Enums\StudioDiscussionGenerationMode;
@@ -10,6 +11,7 @@ use App\Enums\StudioPlanStatus;
 use App\Enums\StudioThreadMood;
 use App\Jobs\Studio\GenerateStudioDiscussionJob;
 use App\Models\Comment;
+use App\Models\MediaAsset;
 use App\Models\Post;
 use App\Models\StudioAction;
 use App\Models\StudioDiscussionNode;
@@ -70,6 +72,40 @@ it('runs within the queue\'s timings, once, failing on its timeout', function ()
         ->and($job->timeout)->toBeLessThanOrEqual(config('queue.connections.redis.retry_after') - 10)
         ->and(config('content_studio.discussion_generation.timeout'))->toBe(70)
         ->and(config('content_studio.discussion_generation.connect_timeout') + config('content_studio.discussion_generation.timeout'))->toBeLessThan($job->timeout);
+});
+
+it('tells a video\'s thread what the clip is, and how comments under a clip are, beside an analysis that says what moves', function () {
+    Http::fake(['api.openai.com/*' => studioThreadResponder()]);
+    MediaAsset::query()->whereKey($this->plan->image_asset_id)->update(['media_type' => MediaType::Video, 'duration_ms' => 24_400, 'has_audio' => true]);
+    $clipAnalysis = StudioPlanImageAnalysisFactory::description(['viewer_notes' => StudioPlanImageAnalysisFactory::viewerNotes(['motion' => 'she turns slowly towards the camera'])]);
+    StudioPlanImageAnalysis::query()->where('studio_plan_id', $this->plan->id)->sole()->forceFill(['result' => $clipAnalysis])->save();
+
+    runStudioDiscussionJob(requestThreeComments($this));
+
+    Http::assertSent(function (HttpClientRequest $request) use ($clipAnalysis): bool {
+        expect(studioRequestData($request)['post']['media'])->toBe(['kind' => 'video', 'seconds' => 24, 'sound' => true])
+            ->and(studioRequestData($request)['photo_analysis']['viewer_notes']['motion'])->toBe($clipAnalysis['viewer_notes']['motion'])
+            ->and($request->data()['instructions'])->toBe(OpenAiStudioThreadWriter::instructions(StudioProjectProfile::current(), clip: true))
+            ->toContain("way people comment on a shared photo.\n".OpenAiStudioThreadWriter::CLIP_NOTE."\n");
+
+        return true;
+    });
+});
+
+it('tells a video\'s thread nothing of the clip when its analysis says nothing of what moves: one of its poster, or written before', function () {
+    Http::fake(['api.openai.com/*' => studioThreadResponder()]);
+    MediaAsset::query()->whereKey($this->plan->image_asset_id)->update(['media_type' => MediaType::Video, 'duration_ms' => 24_400, 'has_audio' => true]);
+    StudioPlanImageAnalysis::query()->where('studio_plan_id', $this->plan->id)->sole()->forceFill(['result' => StudioPlanImageAnalysisFactory::description(['viewer_notes' => StudioPlanImageAnalysisFactory::viewerNotes()])])->save();
+
+    runStudioDiscussionJob(requestThreeComments($this));
+
+    Http::assertSent(function (HttpClientRequest $request): bool {
+        expect(studioRequestData($request)['post'])->not->toHaveKey('media')
+            ->and($request->data()['instructions'])->toBe(OpenAiStudioThreadWriter::instructions(StudioProjectProfile::current()))
+            ->not->toContain(OpenAiStudioThreadWriter::CLIP_NOTE);
+
+        return true;
+    });
 });
 
 it('writes a whole thread on its slots and keeps it as a proposal with the call\'s metadata, the plan and its discussion untouched', function () {
@@ -147,6 +183,18 @@ it('sends the post, the analysis and the slots as data — never the photo, a Pe
     });
 });
 
+it('sends nothing, and ends the generation, when the brief leaves the job too little time for a request', function () {
+    Http::fake();
+    $generation = requestThreeComments($this);
+    $job = new GenerateStudioDiscussionJob($generation->id, $generation->attempt_id);
+    $job->timeout = GenerateStudioDiscussionJob::MARGIN_SECONDS + GenerateStudioDiscussionJob::LEAST_SECONDS_FOR_THE_REQUEST - 1;
+
+    app()->call([$job, 'handle']);
+
+    Http::assertNothingSent();
+    expect($generation->fresh())->status->toBe(StudioDiscussionGenerationStatus::Failed)->error_code->toBe(StudioDiscussionGenerationError::UnexpectedFailure);
+});
+
 it('sends nothing when the job is delivered again, or after its generation has ended', function () {
     Http::fake(['api.openai.com/*' => studioThreadResponder()]);
     $generation = requestThreeComments($this);
@@ -181,6 +229,20 @@ it('sends nothing, and ends the generation with the reason, when what it is writ
     'the plan approved' => [fn ($test) => $test->plan->forceFill(['status' => StudioPlanStatus::Approved])->save(), StudioDiscussionGenerationError::PlanClosed],
     'the integration switched off' => [fn () => config(['content_studio.image_analysis.enabled' => false]), StudioDiscussionGenerationError::NotConfigured],
 ]);
+
+it('sends nothing, and ends the generation as stale, for a slot in a language its Persona does not write', function () {
+    Http::fake();
+    $generation = requestThreeComments($this);
+    $parameters = $generation->parameters;
+    $persona = User::query()->with('personaProfile')->findOrFail($parameters['slots'][0]['persona_user_id']);
+    $parameters['slots'][0]['language'] = collect(supportedLocales())->first(fn (string $code): bool => ! in_array($code, $persona->personaProfile->languageCodes(), true));
+    $generation->forceFill(['parameters' => $parameters])->save();
+
+    runStudioDiscussionJob($generation);
+
+    Http::assertNothingSent();
+    expect($generation->fresh())->status->toBe(StudioDiscussionGenerationStatus::Failed)->error_code->toBe(StudioDiscussionGenerationError::StaleContext);
+});
 
 it('sends nothing for a plan deleted before the job ran, and leaves nothing behind', function () {
     Http::fake();

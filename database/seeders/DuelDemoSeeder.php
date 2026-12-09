@@ -275,7 +275,7 @@ class DuelDemoSeeder extends Seeder
                 break;
             }
 
-            $ids[] = (int) app(CreatePersonaAction::class)->handle($admin, new PersonaData(displayName: $name, bio: 'Has opinions about pictures.'))->id;
+            $ids[] = (int) app(CreatePersonaAction::class)->handle($admin, new PersonaData(displayName: $name, bio: 'Has opinions about pictures.', languages: [(string) config('locales.default')]))->id;
         }
 
         return User::query()->whereKey($ids)->orderBy('id')->get()->all();

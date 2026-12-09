@@ -277,7 +277,7 @@
                     <video src="{{ $shownPhoto['video']['src'] }}" @if ($shownPhoto['video']['poster'] !== null) poster="{{ $shownPhoto['video']['poster'] }}" @endif controls playsinline muted preload="metadata" class="rg-admin-studio__preview-image rg-admin-studio__preview-video" wire:key="studio-plan-video-{{ $analysisImageId }}" x-ref="kept" x-show="! previewing" x-init="previewing = false" data-testid="studio-plan-video"></video>
                 @elseif ($hasPhoto && $shownPhoto['status'] === 'processing')
                     {{-- On its way: drawn again until processing settles it. --}}
-                    <span class="rg-admin-studio__preview-processing" wire:key="studio-plan-video-processing-{{ $analysisImageId }}" wire:poll.5s="refreshPhoto" x-show="! previewing" data-testid="studio-plan-video-processing">
+                    <span class="rg-admin-studio__preview-processing" wire:key="studio-plan-video-processing-{{ $analysisImageId }}" wire:poll.5s.visible="refreshPhoto" x-show="! previewing" data-testid="studio-plan-video-processing">
                         @if ($shownPhoto['still'] !== null)
                             <img src="{{ $shownPhoto['still'] }}" alt="The linked video's still" class="rg-admin-studio__preview-image" referrerpolicy="no-referrer" x-on:error="$el.remove()" />
                         @endif
@@ -358,7 +358,7 @@
                         x-ref="photo"
                         x-on:change="send($event.target.files[0]); $event.target.value = ''"
                     />
-                    <p id="rg-admin-studio-photo-note" class="rg-admin-hint">Saved to this draft as soon as it is uploaded. A photo’s post is written at once — its analysis, titles and descriptions, then its thread; a video’s once it is processed.</p>
+                    <p id="rg-admin-studio-photo-note" class="rg-admin-hint">Saved to this draft as soon as it is uploaded. With Content Studio AI on, its post is written at once — a video’s once it is processed: its analysis, titles and descriptions, then its thread, unless the discussion already has comments, which are never replaced unasked.</p>
                 </div>
                 <div x-show="refusal" x-cloak data-testid="studio-plan-media-refusal">
                     <x-admin.ui.inline-notice tone="warning" role="alert">

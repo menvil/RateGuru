@@ -214,7 +214,8 @@ final class StudioTypingHabits
         $candidates = [];
 
         foreach ($words as $index => $word) {
-            $bare = mb_strtolower(trim($word, ".,!?…:;\"'()"));
+            // Punctuation trimmed by character, never by byte: `…` shares a byte with Cyrillic letters.
+            $bare = mb_strtolower(preg_replace('/^[\p{P}\s]+|[\p{P}\s]+$/u', '', $word) ?? $word);
 
             if (in_array($bare, self::STRETCHABLE, true)) {
                 $candidates[] = $index;

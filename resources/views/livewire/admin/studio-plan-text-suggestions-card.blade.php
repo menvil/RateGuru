@@ -10,8 +10,10 @@
     the options alone, a paid request — and its descriptions in another, No
     description first: what a post has until one is chosen. A batch written in
     another language than the post's says so. A new batch takes the place of
-    the one before — while the request is on its way both lists wait for it,
-    and a failure is said in their place. Choosing a title or a description
+    the one before; while the request is on its way, or after it failed, the
+    batch before stays usable and the failure is said beside it — with no
+    batch yet, both lists wait for the first, and a failure is said in their
+    place. Choosing a title or a description
     puts it in the draft's final field, unsaved, marked here as in use;
     nothing is saved by itself. Read again every few seconds while the request
     or the thread is on its way — on whichever step the editor is — and not at
@@ -27,15 +29,15 @@
     $failed = $phase === 'failed' || $phase === 'stale';
     $lists = match (true) {
         $state !== 'ready' => 'empty',
+        $batch !== null => 'ready',
         $busy => 'loading',
         $failed => 'failed',
-        $batch !== null => 'ready',
         default => 'empty',
     };
     $meta = match ($lists) {
         'loading' => $phase === 'queued' ? 'Waiting for the post’s texts…' : 'Writing the post’s texts…',
         'failed' => 'Generation failed',
-        'ready' => "Set {$batch['set']}".($batch['languageName'] !== null ? ' · '.$batch['languageName'] : ''),
+        'ready' => "Set {$batch['set']}".($batch['languageName'] !== null ? ' · '.$batch['languageName'] : '').($busy ? ' · new options on their way' : ''),
         default => 'Nothing generated yet',
     };
     $mediaReady = $media === 'ready';
@@ -74,11 +76,14 @@
                     @if ($media === 'processing')
                         <x-admin.ui.inline-notice tone="info" icon="clock" role="status">The video is being processed. The post can be written once it is ready.</x-admin.ui.inline-notice>
                     @elseif ($media === 'awaiting')
-                        <x-admin.ui.inline-notice tone="info" icon="clock" role="status">The video is ready. Its post is written from its poster in a moment.</x-admin.ui.inline-notice>
+                        <x-admin.ui.inline-notice tone="info" icon="clock" role="status">The video is ready. Its post is written from it in a moment.</x-admin.ui.inline-notice>
                     @elseif ($media === 'failed')
                         <x-admin.ui.inline-notice tone="warning" role="status">The video couldn’t be processed, so there is nothing to write from. Replace it with another file or link.</x-admin.ui.inline-notice>
                     @elseif ($writing)
                         <x-admin.ui.inline-notice tone="info" icon="clock" role="status">Writing the post from its media: the analysis, the titles and the descriptions.</x-admin.ui.inline-notice>
+                    @elseif ($failed && $batch !== null)
+                        {{-- The batch before stays usable beside it. --}}
+                        <x-admin.ui.inline-notice tone="warning" role="status">New options weren’t written: {{ $phase === 'stale' ? 'the texts did not arrive.' : $error }} The options beside it are still the media’s.</x-admin.ui.inline-notice>
                     @elseif ($phase === 'stale')
                         <x-admin.ui.inline-notice tone="warning" role="status">The post’s request did not finish. Try again.</x-admin.ui.inline-notice>
                     @elseif ($phase === 'failed')
@@ -93,7 +98,19 @@
                 <div class="rg-admin-studio__context-part" data-post-part="thread">
                     <span class="rg-admin-overline">The thread</span>
                     @if ($threadBusy)
-                        <x-admin.ui.inline-notice tone="info" icon="clock" role="status">Writing the thread. It replaces the discussion once it is ready.</x-admin.ui.inline-notice>
+                        <x-admin.ui.inline-notice tone="info" icon="clock" role="status">Writing the thread for the post as it is saved. It replaces the discussion once it is ready — unless the post, its photo’s analysis or a persona changes first, which leaves it out of date.</x-admin.ui.inline-notice>
+                    @elseif ($thread['phase'] === 'ready')
+                        <x-admin.ui.inline-notice tone="info" icon="clock" role="status">The thread is written. It is taken in on the Discussion step.</x-admin.ui.inline-notice>
+                    @elseif ($thread['phase'] === 'stale')
+                        {{-- A paid thread the plan can no longer take in: said here, not only on the hidden Discussion step. --}}
+                        <x-admin.ui.inline-notice tone="warning" role="status" data-testid="studio-thread-out-of-date">
+                            The last thread was written for the post as it was before a change — a save, a new analysis or a persona — so it wasn’t taken in.
+                            @if ($draft)
+                                <x-slot:actions>
+                                    <x-admin.ui.button size="sm" icon="refresh-cw" x-on:click="$wire.$parent.writeThreadAgain()">Write the thread again</x-admin.ui.button>
+                                </x-slot:actions>
+                            @endif
+                        </x-admin.ui.inline-notice>
                     @elseif ($thread['phase'] === 'failed')
                         <x-admin.ui.inline-notice tone="warning" role="status">The thread wasn’t written: {{ $thread['error'] }}</x-admin.ui.inline-notice>
                     @elseif ($thread['comments'] > 0)
@@ -119,7 +136,7 @@
                                 data-testid="studio-generate-post"
                             >{{ $batch !== null || $thread['comments'] > 0 ? 'Generate post again' : 'Generate post' }}</x-admin.ui.button>
                         </div>
-                        <p id="rg-admin-studio-post-note" class="rg-admin-hint">Two requests to OpenAI, each a paid request: the post from its media in {{ $languageName }}, the post’s language — the analysis, up to {{ $titleCount }} titles and a few descriptions — then its thread. What you typed stays as it is.</p>
+                        <p id="rg-admin-studio-post-note" class="rg-admin-hint">Two requests to OpenAI, each a paid request: the post from its media in {{ $languageName }}, the post’s language — the analysis, up to {{ $titleCount }} titles and a few descriptions — then its thread. A title you typed or chose stays; one Generate post put in gives way to the new first option.</p>
                     </div>
                 @endif
             @endif
@@ -157,7 +174,7 @@
 
             @if ($lists === 'loading')
                 <div class="rg-admin-studio__suggestion-waiting" role="status" aria-label="{{ $meta }}">
-                    @foreach (range(1, $kind === 'titles' ? $titleCount : 3) as $placeholder)
+                    @foreach ($kind === 'titles' ? range(1, $titleCount) : ($descriptionCount > 0 ? range(1, $descriptionCount) : []) as $placeholder)
                         <x-admin.ui.skeleton shape="box" tone="soft" :height="$placeholderHeight" />
                     @endforeach
                 </div>
@@ -244,7 +261,7 @@
 
     @if ($confirmingPost)
         <x-admin.ui.confirm-dialog title="Write the post again?" tone="warning" icon="sparkles" id="rg-admin-studio-post-replace" x-on:dismiss="$wire.closeConfirmation()">
-            The post is written from its media again, then its thread, which replaces every comment: its text, persona and timing. The title and description you typed stay as they are.
+            The post is written from its media again, then its thread, which replaces every comment: its text, persona and timing. A title you typed or chose, and the description, stay as they are; a title Generate post put in gives way to the new first option.
             <x-slot:details>
                 <ul class="rg-admin-dialog-facts">
                     <li class="rg-admin-dialog-facts__item"><x-admin.ui.icon name="message-square" :size="16" />{{ $thread['comments'] }} current {{ $thread['comments'] === 1 ? 'comment is' : 'comments are' }} replaced</li>

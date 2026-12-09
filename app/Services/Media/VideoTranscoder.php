@@ -93,13 +93,16 @@ final class VideoTranscoder
 
     /**
      * One frame at $atSeconds as a JPEG no larger than $maxSide on either
-     * side, never scaled up — what a content classifier is shown of a video.
+     * side, never scaled up — what a content classifier is shown of a video,
+     * and what Content Studio's analysis sees of one.
+     *
+     * @param  int|null  $timeoutSeconds  this run's bound in place of a frame's (media.video.frame_timeout_seconds), for a caller with less time than that
      *
      * @throws VideoUnreadableException
      * @throws MediaToolUnavailableException
      * @throws MediaToolTimedOutException
      */
-    public function frame(string $video, float $atSeconds, string $output, int $maxSide): void
+    public function frame(string $video, float $atSeconds, string $output, int $maxSide, ?int $timeoutSeconds = null): void
     {
         $this->run([
             // Before the input: a seek on the input, not a decode up to it.
@@ -112,7 +115,7 @@ final class VideoTranscoder
             '-q:v', '3',
             '-f', 'image2',
             $output,
-        ], (int) config('media.video.frame_timeout_seconds'));
+        ], $timeoutSeconds ?? (int) config('media.video.frame_timeout_seconds'));
     }
 
     /**

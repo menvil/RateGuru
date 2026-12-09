@@ -14,6 +14,7 @@ use App\Models\Post;
 use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanDiscussionGeneration;
+use App\Models\StudioSample;
 use App\Models\User;
 use App\Support\StudioAi\StudioProjectProfile;
 use App\Support\StudioAi\StudioRandom;
@@ -227,3 +228,17 @@ it('leaves the post as the boost found it while it prepares nothing but a propos
 
     expect(Post::query()->find($this->post->id)->toArray())->toEqual($before);
 });
+
+it('decides a member\'s post\'s slots on the administrator\'s answer, never the project\'s confirmation: nothing horny unless it was checked', function (bool $project, ?bool $checked, bool $horny) {
+    confirmStudioVerifiedAdults($project);
+    StudioSample::query()->delete();
+    keptStudioSamples(array_map(fn (int $i): array => ['text' => "Want you {$i}", 'kind' => StudioSampleKind::Reply, 'intents' => ['horny']], range(1, 6)));
+
+    $slots = requestStudioDiscussion($this->admin, $this->boost, ['commentCount' => 2, 'adultsConfirmed' => $checked])->parameters['slots'];
+
+    expect(collect($slots)->contains(fn (array $slot): bool => in_array('horny', $slot['intents'], true)))->toBe($horny);
+})->with([
+    'checked, the project not confirmed' => [false, true, true],
+    'not checked, the project confirmed' => [true, false, false],
+    'not asked, the project confirmed' => [true, null, false],
+]);

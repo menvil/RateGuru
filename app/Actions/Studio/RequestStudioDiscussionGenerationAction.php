@@ -231,6 +231,8 @@ final class RequestStudioDiscussionGenerationAction
                 $posted,
                 $current->publication_mode === StudioPlanPublicationMode::AtDate && $current->publish_at !== null ? $current->publish_at->utc() : CarbonImmutable::now('UTC'),
                 StudioDiscussionValidationRules::latestOffsetFor($current->publication_mode, $current->publish_at),
+                // A member's post: the administrator's answer for this request decides what may be written.
+                $adults[0],
             );
 
             if ($thread['slots'] === []) {
@@ -282,6 +284,7 @@ final class RequestStudioDiscussionGenerationAction
                 $parent !== null ? ($labels[$parent->id] ?? null) : $answered['alias'] ?? null,
                 $parent !== null ? $parent->persona_user_id : ($answered['user_id'] ?? null),
                 $node->offset_seconds,
+                $adults[0],
             )],
             'mood' => null,
             'analysis' => $photo->analysisHash,

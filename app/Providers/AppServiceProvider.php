@@ -57,6 +57,7 @@ use App\Support\Settings\ProjectSettingsManager;
 use App\Support\StudioAi\OpenAiStudioPostWriter;
 use App\Support\StudioAi\OpenAiStudioSampleReader;
 use App\Support\StudioAi\OpenAiStudioThreadWriter;
+use App\Support\StudioAi\StudioClock;
 use App\Support\StudioAi\StudioPostWriter;
 use App\Support\StudioAi\StudioRandom;
 use App\Support\StudioAi\StudioSampleReader;
@@ -167,6 +168,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(StudioSampleReader::class, OpenAiStudioSampleReader::class);
         // A secure engine for every draw the generation makes; a test binds a seeded one.
         $this->app->bind(StudioRandom::class, fn (): StudioRandom => new StudioRandom);
+        // The host's monotonic clock for the generation's time budgets; a test binds a stopped one.
+        $this->app->bind(StudioClock::class, fn (): StudioClock => StudioClock::running());
     }
 
     /**

@@ -69,7 +69,10 @@ it('keeps the settings within bounds: up to forty comments, fifteen at first, th
         ->assertSet('totalCount', 15)
         ->assertSet('mood', '')
         ->assertSee('15 comments · random mood · a persona each')
+        ->assertSee('Some of them come as replies, as real threads have them.')
         ->set('totalCount', 99)->assertSet('totalCount', 40)
+        // One comment answers nothing: no word of replies.
+        ->set('totalCount', 1)->assertDontSee('Some of them come as replies')
         ->set('totalCount', 0)->assertSee('No discussion · the post publishes without automated comments')
         ->set('mood', 'shouty')->assertSet('mood', '');
 });
@@ -695,7 +698,10 @@ it('marks a comment whose text the checks still turned down, until it is written
     $generation = StudioPlanDiscussionGeneration::query()->sole();
     $flagged = collect($generation->result['nodes'])->whereIn('key', $generation->result['flagged']);
 
-    expect($flagged)->not->toBeEmpty();
+    // Taken in, each slot kept with the comment it became.
+    expect($flagged)->not->toBeEmpty()
+        ->and(array_keys($generation->parameters['node_ids']))->toEqualCanonicalizing(array_column($generation->result['nodes'], 'key'))
+        ->and(StudioDiscussionNode::query()->whereKey($generation->parameters['node_ids'])->count())->toBe(3);
 
     $editor->assertSee('Needs a look')->assertSee('to look at')->assertSeeHtml('data-flagged=');
     $node = StudioDiscussionNode::query()->where('body', $flagged->first()['body'])->where('persona_user_id', $flagged->first()['persona_user_id'])->sole();
@@ -707,7 +713,7 @@ it('marks a comment whose text the checks still turned down, until it is written
 
 it('says a tree taken in was written in another language than the post\'s now, until it is kept as is', function () {
     Http::fake(['api.openai.com/*' => studioThreadResponder(WHOLE_TREE_TEXTS)]);
-    $editor = discussionEditor($this->plan)->set('totalCount', 3)->call('generateTree', 0)->assertSee('Comments are written in the post’s language, English,');
+    $editor = discussionEditor($this->plan)->set('totalCount', 3)->call('generateTree', 0)->assertSee('Comments are mostly written in the post’s language, English,');
     runStudioDiscussionJob(StudioPlanDiscussionGeneration::query()->sole());
     $editor->call('check')->assertDontSee('generated in English');
 

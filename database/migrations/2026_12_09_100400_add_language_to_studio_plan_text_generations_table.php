@@ -8,8 +8,8 @@ return new class extends Migration
 {
     /**
      * The language a batch of title and description options was written in:
-     * the plan's when its request was made, so the editor can say once the
-     * post is given another. None for a batch written before the language
+     * the plan's language when its request was made, so the editor can say
+     * once the post is given another. None for a batch written before the language
      * was kept with it — nothing is said of those.
      */
     public function up(): void

@@ -15,8 +15,9 @@
     vote: the votes are the Votes tab's.
 --}}
 @php
-    // The language the thread was written in; the browser compares what is typed with what is saved.
-    $threadLanguage = \Illuminate\Support\Js::from($thread['writtenIn']);
+    // The languages the thread stands for: written in, and kept as is for since; the browser compares what is typed with what is saved.
+    $threadLanguages = \Illuminate\Support\Js::from($thread['languages']);
+    $otherLanguage = $thread['languages'] !== [] && ! in_array($postLanguage, $thread['languages'], true);
 @endphp
 <div class="rg-admin-studio__post">
     @include('filament.pages.studio-plan.media')
@@ -217,13 +218,13 @@
                 <div
                     class="rg-admin-studio__final-thread"
                     {{-- Drawn afresh with every version, so what it compares with is the plan's as it is now. --}}
-                    wire:key="studio-thread-stale-{{ $lockVersion }}-{{ $thread['writtenIn'] ?? 'none' }}-{{ $thread['staleTexts'] ? 'stale' : 'fresh' }}"
-                    x-data="{ writtenIn: {{ $threadLanguage }} }"
+                    wire:key="studio-thread-stale-{{ $lockVersion }}-{{ implode('-', $thread['languages']) }}-{{ $thread['staleTexts'] ? 'stale' : 'fresh' }}"
+                    x-data="{ languages: {{ $threadLanguages }} }"
                     x-show="{{ $thread['staleTexts'] ? 'true' : 'false' }}
-                        || (writtenIn !== null && $wire.postLanguage !== writtenIn)
+                        || (languages.length > 0 && ! languages.includes($wire.postLanguage))
                         || String($wire.postTitle ?? '').trim() !== ($wire.saved?.title ?? '')
                         || String($wire.postDescription ?? '').trim() !== ($wire.saved?.description ?? '')"
-                    @unless ($thread['staleTexts'] || ($thread['writtenIn'] !== null && $thread['writtenIn'] !== $postLanguage)) x-cloak @endunless
+                    @unless ($thread['staleTexts'] || $otherLanguage) x-cloak @endunless
                     data-testid="studio-thread-stale"
                 >
                     <x-admin.ui.inline-notice tone="info">

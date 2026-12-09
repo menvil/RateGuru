@@ -10,10 +10,11 @@ use App\Support\StudioAi\StudioImageAnalysisFailedException;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * What analysis reads of a stored photo: the ~1280 px feed variant when
- * there is one that can be read, the normalized master otherwise — through
- * the media library's own disk and path, within a byte limit, and only when
- * the bytes are an image OpenAI takes. Nothing is written anywhere.
+ * What analysis reads of a stored photo (StudioAnalysisImageReader::media()):
+ * the ~1280 px feed variant when there is one that can be read, the
+ * normalized master otherwise — through the media library's own disk and
+ * path, within a byte limit, and only when the bytes are an image OpenAI
+ * takes. Nothing is written anywhere.
  */
 beforeEach(function () {
     Storage::fake('public');
@@ -22,7 +23,7 @@ beforeEach(function () {
 function readFailure(int $assetId): StudioImageAnalysisError
 {
     try {
-        app(StudioAnalysisImageReader::class)->read($assetId);
+        app(StudioAnalysisImageReader::class)->media($assetId);
     } catch (StudioImageAnalysisFailedException $exception) {
         return $exception->error;
     }
@@ -34,7 +35,7 @@ it('reads the feed variant when the photo has one', function () {
     $plan = studioPlanWithStoredPhoto();
     $variant = MediaVariant::query()->where('media_asset_id', $plan->image_asset_id)->sole();
 
-    $image = app(StudioAnalysisImageReader::class)->read($plan->image_asset_id);
+    $image = app(StudioAnalysisImageReader::class)->media($plan->image_asset_id)->images[0];
 
     expect($image->bytes)->toBe(Storage::disk('public')->get($variant->path))
         ->and($image->mimeType)->toBe('image/jpeg')
@@ -49,7 +50,7 @@ it('reads the master when there is no feed variant, or it cannot be read', funct
         MediaVariant::factory()->named(MediaVariantName::PostFeed1280)->create(['media_asset_id' => $asset->id]);
     }
 
-    $image = app(StudioAnalysisImageReader::class)->read($asset->id);
+    $image = app(StudioAnalysisImageReader::class)->media($asset->id)->images[0];
 
     expect($image->bytes)->toBe(Storage::disk('public')->get($asset->path))
         ->and([$image->width, $image->height])->toBe([$asset->width, $asset->height]);
@@ -61,7 +62,7 @@ it('never reads another variant in place of the feed one', function () {
     $detail = MediaVariant::factory()->named(MediaVariantName::PostDetail1920)->create(['media_asset_id' => $asset->id]);
     Storage::disk('public')->put($detail->path, jpegMarkerBytes(64, 32));
 
-    expect(app(StudioAnalysisImageReader::class)->read($asset->id)->bytes)->toBe(Storage::disk('public')->get($asset->path));
+    expect(app(StudioAnalysisImageReader::class)->media($asset->id)->images[0]->bytes)->toBe(Storage::disk('public')->get($asset->path));
 });
 
 it('says the photo is missing when there is no such asset, or it was released', function () {
@@ -95,7 +96,7 @@ it('takes a PNG or a WebP by its own signature', function (string $format, strin
     $asset = MediaAsset::query()->findOrFail($plan->image_asset_id);
     Storage::disk('public')->put($asset->path, markerBytesWithAlpha($format));
 
-    expect(app(StudioAnalysisImageReader::class)->read($asset->id)->mimeType)->toBe($type);
+    expect(app(StudioAnalysisImageReader::class)->media($asset->id)->images[0]->mimeType)->toBe($type);
 })->with([['png', 'image/png'], ['webp', 'image/webp']]);
 
 it('reads no more than the limit, and says a larger photo is unavailable', function () {
@@ -104,7 +105,7 @@ it('reads no more than the limit, and says a larger photo is unavailable', funct
     $size = strlen(Storage::disk('public')->get($asset->path));
 
     config(['content_studio.image_analysis.max_image_bytes' => $size]);
-    expect(strlen(app(StudioAnalysisImageReader::class)->read($asset->id)->bytes))->toBe($size);
+    expect(strlen(app(StudioAnalysisImageReader::class)->media($asset->id)->images[0]->bytes))->toBe($size);
 
     config(['content_studio.image_analysis.max_image_bytes' => $size - 1]);
     expect(readFailure($asset->id))->toBe(StudioImageAnalysisError::ImageUnavailable);
@@ -121,14 +122,14 @@ it('writes nothing while it reads', function () {
     $plan = studioPlanWithStoredPhoto();
     $before = Storage::disk('public')->allFiles();
 
-    app(StudioAnalysisImageReader::class)->read($plan->image_asset_id);
+    app(StudioAnalysisImageReader::class)->media($plan->image_asset_id);
 
     expect(Storage::disk('public')->allFiles())->toBe($before);
 });
 
 it('keeps the bytes out of a dump of what it read', function () {
     $plan = studioPlanWithStoredPhoto();
-    $image = app(StudioAnalysisImageReader::class)->read($plan->image_asset_id);
+    $image = app(StudioAnalysisImageReader::class)->media($plan->image_asset_id)->images[0];
 
     expect(print_r($image, true))->not->toContain(base64_encode($image->bytes))
         ->and(var_export($image->__debugInfo(), true))->toContain('byteSize');

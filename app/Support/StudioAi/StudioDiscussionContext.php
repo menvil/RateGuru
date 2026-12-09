@@ -13,8 +13,8 @@ use App\Models\User;
 use App\Support\Studio\StudioBoostThread;
 
 /**
- * What a thread is written from (docs/architecture/studio-plans.md, "The
- * thread"): the post as the plan holds it now — its final title and
+ * What a thread is written from (docs/architecture/studio-plans.md,
+ * "Discussion generation", "What it is written from"): the post as the plan holds it now — its final title and
  * description, and its language — the stored analysis of its photo, never
  * the photo; the Personas given its comments, each with the languages and
  * habits it types in; and the plan's discussion as it is, so a comment
@@ -139,7 +139,7 @@ final readonly class StudioDiscussionContext
     }
 
     /**
-     * The Personas comments of the discussion are written by.
+     * The Personas that write the comments of the discussion.
      *
      * @param  list<int>  $nodeIds
      * @return list<int> ascending

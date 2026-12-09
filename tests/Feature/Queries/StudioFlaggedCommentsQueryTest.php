@@ -1,5 +1,6 @@
 <?php
 
+use App\Data\Studio\StudioDiscussionData;
 use App\Enums\StudioDiscussionGenerationMode;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanDiscussionGeneration;
@@ -86,6 +87,27 @@ it('follows a comment written again: flagged by its own generation, or no longer
 it('reads no other plan\'s generations', function () {
     $other = discussionReadyStudioPlan(['created_by_user_id' => $this->admin->id]);
     flaggedTree($other, $this->anna, $this->boris, ['c1', 'c2']);
+
+    expect(app(StudioFlaggedCommentsQuery::class)->for($this->plan))->toBe([]);
+});
+
+it('finds a whole tree\'s flagged slots by the comment each became, never another comment of the same text', function () {
+    $tree = flaggedTree($this->plan, $this->anna, $this->boris, ['c2']);
+    $tree->forceFill(['parameters' => [...$tree->parameters, 'node_ids' => ['c1' => $this->saved->ids['a'], 'c2' => $this->saved->ids['b']]]])->save();
+
+    // Boris says the flagged text again, by hand, in a comment of his own.
+    $copy = saveStudioDiscussion($this->admin, $this->plan, [
+        ...StudioDiscussionData::of($this->plan->fresh())->nodes,
+        discussionNode(['key' => 'copy', 'personaUserId' => $this->boris->id, 'body' => 'Lovely harbour', 'sortOrder' => 2, 'offsetSeconds' => 300]),
+    ]);
+
+    expect(app(StudioFlaggedCommentsQuery::class)->for($this->plan))->toBe([$this->saved->ids['b']])
+        ->and($copy->ids)->toHaveKey('copy');
+});
+
+it('no longer finds a comment written again and passing, even when it came back with the text that was flagged', function () {
+    flaggedTree($this->plan, $this->anna, $this->boris, ['c2']);
+    flaggedComment($this->plan, $this->saved->ids['b'], 'Lovely harbour', false);
 
     expect(app(StudioFlaggedCommentsQuery::class)->for($this->plan))->toBe([]);
 });

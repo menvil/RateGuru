@@ -11,10 +11,15 @@ use App\Queries\Studio\StudioSiteMemoryQuery;
 /**
  * Makes the brief of a plan's post request (StudioPostBrief): its title
  * slots, each the profile of a random kept title of the library in the
- * post's language — of any language when that one has too few, of the
- * built-in profiles (StudioBuiltInProfiles) while the library has none —
+ * post's language — of any language when that one has too few, the built-in
+ * profiles (StudioBuiltInProfiles) filling what the library still lacks —
  * its description slots, each a length drawn from DESCRIPTION_LENGTHS, real
  * titles of the library, and what the site already says.
+ *
+ * Until an administrator has confirmed that everyone in the photos is a
+ * verified adult, no title slot and no real title is horny, a proposal or
+ * about her body (StudioSlotProfile::needsVerifiedAdults()): a neutral
+ * built-in profile stands in for such a slot, and such a title is not shown.
  */
 final class StudioPostBriefs
 {
@@ -30,13 +35,16 @@ final class StudioPostBriefs
         private readonly StudioRandom $random,
     ) {}
 
-    public function for(StudioPlan $plan, StudioAnalysisImage $image): StudioPostBrief
+    /** @param  StudioSiteMemory|null  $memory  what the site already says, when the caller read it already; the site's own otherwise */
+    public function for(StudioPlan $plan, StudioAnalysisMedia $media, ?StudioSiteMemory $memory = null): StudioPostBrief
     {
         $language = $plan->language !== '' ? $plan->language : StudioLanguage::default();
+        // A member's post is no media of Content Studio's own: the project's confirmation of adults does not cover it.
+        $profile = StudioProjectProfile::current($plan->targetsMemberPost() ? false : null);
         $titles = [];
 
-        foreach ($this->titleProfiles($language, self::titleOptions()) as $index => $profile) {
-            $titles[] = new StudioTitleSlot('t'.($index + 1), $profile, $profile->lengthIn($this->random));
+        foreach ($this->titleProfiles($language, self::titleOptions(), $profile->adultsConfirmed) as $index => $slotProfile) {
+            $titles[] = new StudioTitleSlot('t'.($index + 1), $slotProfile, $slotProfile->lengthIn($this->random));
         }
 
         $descriptions = [];
@@ -51,25 +59,30 @@ final class StudioPostBriefs
             $real = $this->samples->pick(StudioSampleKind::Title, null, [], self::REAL_TITLES);
         }
 
+        if (! $profile->adultsConfirmed) {
+            $real = array_values(array_filter($real, fn (StudioSample $sample): bool => ! StudioSlotProfile::ofSample($sample)->needsVerifiedAdults()));
+        }
+
         return new StudioPostBrief(
-            image: $image,
-            // A member's post is no media of Content Studio's own: the project's confirmation of adults does not cover it.
-            profile: StudioProjectProfile::current($plan->targetsMemberPost() ? false : null),
+            media: $media,
+            profile: $profile,
             language: $language,
             titleSlots: $titles,
             descriptionSlots: $descriptions,
             realTitles: array_map(fn (StudioSample $sample): string => $sample->text, $real),
-            memory: $this->memory->recall((int) $plan->id),
+            memory: $memory ?? $this->memory->recall((int) $plan->id),
         );
     }
 
     /**
      * As many profiles as there are titles to write: of kept titles in the
-     * language, then of any language, then built-in ones.
+     * language, then of any language, then built-in ones — a neutral
+     * built-in one in place of each that needs verified adults while they
+     * are not confirmed.
      *
      * @return list<StudioSlotProfile>
      */
-    private function titleProfiles(string $language, int $count): array
+    private function titleProfiles(string $language, int $count, bool $adults): array
     {
         $samples = $this->samples->pick(StudioSampleKind::Title, $language, [], $count);
 
@@ -84,24 +97,32 @@ final class StudioPostBriefs
             }
         }
 
-        $profiles = array_map(fn (StudioSample $sample): StudioSlotProfile => StudioSlotProfile::ofSample($sample), $samples);
-        $builtIn = $this->random->shuffled(StudioBuiltInProfiles::of(StudioSampleKind::Title));
+        $builtIn = $this->random->shuffled($adults ? StudioBuiltInProfiles::of(StudioSampleKind::Title) : StudioBuiltInProfiles::neutral(StudioSampleKind::Title));
+        $index = 0;
+        $profiles = [];
 
-        for ($index = 0; count($profiles) < $count; $index++) {
+        foreach ($samples as $sample) {
+            $profile = StudioSlotProfile::ofSample($sample);
+            $profiles[] = $adults || ! $profile->needsVerifiedAdults() ? $profile : $builtIn[$index++ % count($builtIn)];
+        }
+
+        for (; count($profiles) < $count; $index++) {
             $profiles[] = $builtIn[$index % count($builtIn)];
         }
 
         return $profiles;
     }
 
-    private static function titleOptions(): int
+    /** How many titles a request writes (`post_generation.title_options`), from one to twenty. */
+    public static function titleOptions(): int
     {
         $count = config('content_studio.post_generation.title_options');
 
         return is_int($count) ? max(1, min(20, $count)) : 10;
     }
 
-    private static function descriptionOptions(): int
+    /** How many descriptions a request writes (`post_generation.description_options`), none to one a length. */
+    public static function descriptionOptions(): int
     {
         $count = config('content_studio.post_generation.description_options');
 

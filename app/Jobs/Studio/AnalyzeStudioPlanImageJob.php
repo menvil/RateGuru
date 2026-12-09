@@ -8,6 +8,7 @@ use App\Actions\Studio\StartStudioImageAnalysisAction;
 use App\Enums\StudioImageAnalysisError;
 use App\Models\StudioPlan;
 use App\Support\StudioAi\StudioAnalysisImageReader;
+use App\Support\StudioAi\StudioClock;
 use App\Support\StudioAi\StudioImageAnalysisFailedException;
 use App\Support\StudioAi\StudioPostBriefs;
 use App\Support\StudioAi\StudioPostWriter;
@@ -16,15 +17,16 @@ use Illuminate\Foundation\Queue\Queueable;
 use Throwable;
 
 /**
- * Writes one attempt's post from its photo: one request to OpenAI, at most,
- * through StudioPostWriter — the analysis of the photo and the post's title
- * and description options, on the slots StudioPostBriefs makes from the
- * sample library, in the plan's language.
+ * Writes one attempt's post from its photo — or a video's frames: one
+ * request to OpenAI, at most, through StudioPostWriter — the analysis of the
+ * media and the post's title and description options, on the slots
+ * StudioPostBriefs makes from the sample library, in the plan's language.
  *
  * It carries only the analysis row's id and the attempt id — no model, no
  * image and no key. The timings nest, as Translation AI's jobs' do:
  *
- *   provider request timeout   70 s
+ *   a clip's frames             5 s   in all (StudioAnalysisFrameReader)
+ *   provider request timeout   70 s   at most
  *   this job's timeout         80 s   its own, ahead of the worker's
  *   Redis queue retry_after    90 s
  *   queue worker timeout      120 s
@@ -38,11 +40,18 @@ use Throwable;
  *
  * Once claimed it checks, on the plan as it is now, that the plan is still a
  * Draft whose photo is the one the attempt is for, and that analysis is still
- * configured; then it reads the photo, makes the brief and sends them. No
- * transaction is open while it waits for the provider. What comes back is
- * kept through CompleteStudioImageAnalysisAction, which checks the plan
- * again; a failure ends the attempt with its reason
- * (FailStudioImageAnalysisAction).
+ * configured; then it reads the photo — a video's or a GIF's frames, within
+ * their own budget, its poster when they cannot be taken
+ * (StudioAnalysisImageReader::media()) — makes the brief and sends them. One
+ * monotonic clock (StudioClock) counts it all from the job's start: whatever
+ * the claim, the frames and the brief took, the request is given what is
+ * left of the job's time,
+ * MARGIN_SECONDS kept back for keeping its answer — the configured 70 s at
+ * most — and is not sent at all with less than
+ * LEAST_SECONDS_FOR_THE_REQUEST. No transaction is open while it waits for
+ * the provider. What comes back is kept through
+ * CompleteStudioImageAnalysisAction, which checks the plan again; a failure
+ * ends the attempt with its reason (FailStudioImageAnalysisAction).
  */
 final class AnalyzeStudioPlanImageJob implements ShouldQueue
 {
@@ -53,6 +62,12 @@ final class AnalyzeStudioPlanImageJob implements ShouldQueue
     public int $timeout = 80;
 
     public bool $failOnTimeout = true;
+
+    /** Seconds of the job's own time kept back for keeping what comes back. */
+    public const MARGIN_SECONDS = 5;
+
+    /** The least time the request is sent with: less, and it is not paid for at all. */
+    public const LEAST_SECONDS_FOR_THE_REQUEST = 15;
 
     public function __construct(
         public readonly int $analysisId,
@@ -66,7 +81,11 @@ final class AnalyzeStudioPlanImageJob implements ShouldQueue
         StudioPostWriter $writer,
         CompleteStudioImageAnalysisAction $complete,
         FailStudioImageAnalysisAction $fail,
+        StudioClock $clock,
     ): void {
+        // The clock the frames' budget reads too (StudioAnalysisFrameReader),
+        // so the job and the frames count the same seconds.
+        $started = $clock->seconds();
         $analysis = $start->handle($this->analysisId, $this->attemptId);
 
         if ($analysis === null) {
@@ -94,7 +113,17 @@ final class AnalyzeStudioPlanImageJob implements ShouldQueue
         }
 
         try {
-            $draft = $writer->write($briefs->for($plan, $reader->read($analysis->source_image_asset_id)));
+            $brief = $briefs->for($plan, $reader->media($analysis->source_image_asset_id));
+            // What is left of this job's own time once the photo or the frames are read and the brief made.
+            $secondsLeft = $this->timeout - self::MARGIN_SECONDS - ($clock->seconds() - $started);
+
+            if ($secondsLeft < self::LEAST_SECONDS_FOR_THE_REQUEST) {
+                $fail->handle($this->analysisId, $this->attemptId, StudioImageAnalysisError::UnexpectedFailure);
+
+                return;
+            }
+
+            $draft = $writer->write($brief, $secondsLeft);
         } catch (StudioImageAnalysisFailedException $exception) {
             $fail->handle($this->analysisId, $this->attemptId, $exception->error, $exception->call);
 

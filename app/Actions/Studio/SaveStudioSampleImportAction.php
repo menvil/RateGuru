@@ -11,8 +11,8 @@ use App\Models\StudioSampleImport;
 use App\Models\User;
 use App\Support\Observability\DomainLogger;
 use App\Support\StudioAi\StudioSampleFileStore;
+use App\Support\StudioAi\StudioSampleLibraryCache;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -27,19 +27,16 @@ use Illuminate\Support\Facades\DB;
  * when it was decided.
  *
  * In one transaction, in the project's locking order: the administrator's
- * row — who may still manage Content Studio — then the import, which must
- * still be Ready to review. Saves run one at a time (a lock of the library's
- * own), so two imports saved at the same moment never both keep the same
- * text.
+ * row — who may still manage Content Studio — then every import Ready to
+ * review, one at a time in ascending id order, its own among them, which must
+ * still be Ready to review. Saves therefore run one at a time, for as long as
+ * their transactions last: two saved together each lock the other's import
+ * while it is still waiting for review, so the second waits for the first to
+ * commit and reads what it kept — two imports never both keep the same text.
  */
 final class SaveStudioSampleImportAction
 {
     use ManagesStudioSampleLibrary;
-
-    /** Seconds one save may hold the library's lock, and wait for it. */
-    private const LOCK_SECONDS = 30;
-
-    private const WAIT_SECONDS = 10;
 
     public function __construct(
         private readonly StudioSampleFileStore $files,
@@ -60,9 +57,33 @@ final class SaveStudioSampleImportAction
 
         $ticked = array_flip(array_map(intval(...), array_filter($tickedSampleIds, is_numeric(...))));
 
-        /** @var array{0: StudioSampleImport, 1: array{kept: int, duplicates: int, unticked: int}, 2: string|null} $outcome */
-        $outcome = Cache::lock('studio-sample-library:save', self::LOCK_SECONDS)->block(self::WAIT_SECONDS, fn (): array => DB::transaction(function () use ($admin, $importId, $ticked): array {
+        [$import, $counts, $path] = $this->save($admin, $importId, $ticked);
+
+        $this->files->delete($path);
+        StudioSampleLibraryCache::forget();
+
+        $this->logger->info('studio.sample_import.saved', [
+            'import_id' => $import->id,
+            'admin_id' => $admin->getKey(),
+            'status' => $import->status->value,
+            'found_count' => $import->found_count,
+            'kept_count' => $counts['kept'],
+            'duplicate_count' => $counts['duplicates'],
+            'unticked_count' => $counts['unticked'],
+        ]);
+
+        return $counts;
+    }
+
+    /**
+     * @param  array<int, int>  $ticked  the ticked ids, as keys
+     * @return array{0: StudioSampleImport, 1: array{kept: int, duplicates: int, unticked: int}, 2: string|null}
+     */
+    private function save(User $admin, int $importId, array $ticked): array
+    {
+        return DB::transaction(function () use ($admin, $importId, $ticked): array {
             $this->lockAdministrator($admin);
+            $this->lockImportsWaitingForReview($importId);
 
             $import = StudioSampleImport::query()->whereKey($importId)->lockForUpdate()->first();
 
@@ -129,22 +150,27 @@ final class SaveStudioSampleImportAction
             ])->save();
 
             return [$import, ['kept' => count($keep), 'duplicates' => $duplicates, 'unticked' => $pending->count() - $chosen->count()], $path];
-        }));
+        });
+    }
 
-        [$import, $counts, $path] = $outcome;
+    /**
+     * Every import ready to review, and this one, each locked on its own in
+     * ascending id order — as users are (LocksUsersInOrder) — so the order is
+     * the same for every save.
+     */
+    private function lockImportsWaitingForReview(int $importId): void
+    {
+        $ids = StudioSampleImport::query()
+            ->where('status', StudioSampleImportStatus::Review)
+            ->orderBy('id')
+            ->pluck('id')
+            ->push($importId)
+            ->unique()
+            ->sort()
+            ->values();
 
-        $this->files->delete($path);
-
-        $this->logger->info('studio.sample_import.saved', [
-            'import_id' => $import->id,
-            'admin_id' => $admin->getKey(),
-            'status' => $import->status->value,
-            'found_count' => $import->found_count,
-            'kept_count' => $counts['kept'],
-            'duplicate_count' => $counts['duplicates'],
-            'unticked_count' => $counts['unticked'],
-        ]);
-
-        return $counts;
+        foreach ($ids as $id) {
+            StudioSampleImport::query()->whereKey($id)->lockForUpdate()->first(['id']);
+        }
     }
 }

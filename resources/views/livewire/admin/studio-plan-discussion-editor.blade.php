@@ -84,7 +84,7 @@
     @endif
 
     <div class="rg-admin-studio__discussion-cards">
-        <x-admin.ui.card title="Discussion settings" :description="'Comments are written in the post’s language'.($language !== null ? ', '.$language.',' : '').' each by a persona who writes it, on the shape of a real comment from the sample library.'.($boost !== null ? ' The comments already under the post are part of the thread: new ones may answer them, and come after '.$boost['start'].'.' : '')">
+        <x-admin.ui.card title="Discussion settings" :description="'Comments are mostly written in the post’s language'.($language !== null ? ', '.$language.',' : '').' each by a persona who writes it, on the shape of a real comment from the sample library.'.($boost !== null ? ' The comments already under the post are part of the thread: new ones may answer them, and come after '.$boost['start'].'.' : '')">
             <div class="rg-admin-studio__discussion-fields">
                 <x-admin.ui.number-stepper
                     label="Total comments"
@@ -94,7 +94,7 @@
                     :max="$mostNodes"
                     :range="'0–'.$mostNodes"
                     unit="comments"
-                    :hint="$totalCount === 0 ? 'No discussion: the post publishes without automated comments.' : 'Some of them come as replies, as real threads have them.'"
+                    :hint="$totalCount === 0 ? 'No discussion: the post publishes without automated comments.' : ($totalCount > 1 ? 'Some of them come as replies, as real threads have them.' : null)"
                     wire:model.live.debounce.400ms="totalCount"
                 />
 
@@ -266,7 +266,7 @@
                                     @endif
                                     @if ($row['flagged'])
                                         {{-- The generation's checks still turned this text down: a phrase the site already has, an opening the thread has, or a second rating. --}}
-                                        <span title="It still repeats what the site or this thread already says. Edit it, or regenerate it." data-flagged="{{ $row['label'] }}">
+                                        <span title="It repeats a phrase the site already has, starts like another comment of this thread, or is a second rating. Edit it, or regenerate it." data-flagged="{{ $row['label'] }}">
                                             <x-admin.ui.badge tone="warning">Needs a look</x-admin.ui.badge>
                                         </span>
                                     @endif

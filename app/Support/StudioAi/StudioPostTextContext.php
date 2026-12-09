@@ -14,9 +14,10 @@ use App\Models\StudioPlanImageAnalysis;
  *
  * There is a context only while the plan has a photo and its analysis row
  * is about that photo and holds a valid description. `complete` says that
- * description is the analysis's finished last word: a re-run on its way
- * keeps the description it is replacing, which still tells current options
- * apart, but nothing new is written from it.
+ * description is a finished result — the last a request completed for this
+ * photo. A later request on its way, or one that failed, takes nothing away:
+ * the row keeps its last result, and that attempt's status and error apart,
+ * so the post's options and its thread are still written from it.
  */
 final readonly class StudioPostTextContext
 {
@@ -40,6 +41,6 @@ final readonly class StudioPostTextContext
             return null;
         }
 
-        return new self($imageAssetId, $description, $description->hash(), $analysis->status === StudioImageAnalysisStatus::Completed);
+        return new self($imageAssetId, $description, $description->hash(), $analysis->status === StudioImageAnalysisStatus::Completed || $analysis->finished_at !== null);
     }
 }

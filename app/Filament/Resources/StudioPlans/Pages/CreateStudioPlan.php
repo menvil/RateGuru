@@ -89,8 +89,14 @@ final class CreateStudioPlan extends Page
      * Makes the plan with what the editor holds — or, once a photo has made
      * one, writes what the editor holds to it — and opens its editor on the
      * step this page was on (RESUME), going on there with what asked for the
-     * save (`then`: `generate`, `thread`, `post` or `suggest`). Sent twice,
-     * it makes one plan.
+     * save (`then`: `generate`, `post` or `suggest`). Sent twice, it makes
+     * one plan.
+     *
+     * The thread of Generate post (`then` `thread`), asked for by itself once
+     * the post is written, saves the draft a photo made in place instead:
+     * the page stays where the administrator is — perhaps typing — and the
+     * thread is asked for at once, nothing left waiting for a page that may
+     * never open.
      */
     #[On('save-studio-plan')]
     public function save(mixed $then = null): void
@@ -105,6 +111,12 @@ final class CreateStudioPlan extends Page
 
         $data = $this->validateDraft();
         $created = $plan === null;
+
+        if ($plan !== null && $then === 'thread') {
+            $this->saveInPlace($plan, $data);
+
+            return;
+        }
 
         try {
             if ($plan === null) {
@@ -138,6 +150,33 @@ final class CreateStudioPlan extends Page
         ]);
 
         $this->redirect(EditStudioPlan::getUrl(['record' => $plan->id]));
+    }
+
+    /**
+     * Writes what the editor holds to the Draft a photo made, staying on the
+     * page: what it compares the draft with and its version are the plan's
+     * now, and the thread is asked for (EditsStudioPlan::threadConfirmed()).
+     */
+    private function saveInPlace(StudioPlan $plan, StudioPlanData $data): void
+    {
+        try {
+            app(UpdateStudioPlanAction::class)->handle($this->admin(), $plan, $data, $this->lockVersion);
+        } catch (CannotManageStudioPlanException $exception) {
+            $this->refuse($exception, 'nothing was saved');
+
+            return;
+        }
+
+        $this->movedVersion($plan->lock_version);
+        $this->saved = self::savedValuesOf(StudioPlanData::of($plan));
+        $this->toast('Draft saved');
+        $this->threadConfirmed();
+    }
+
+    /** The language was saved alone: what the page compares the draft with is the plan as it is now. */
+    protected function languageSaved(StudioPlan $plan): void
+    {
+        $this->saved = self::savedValuesOf(StudioPlanData::of($plan));
     }
 
     /** A new publication is approved from its own editor, once its draft is saved. */
