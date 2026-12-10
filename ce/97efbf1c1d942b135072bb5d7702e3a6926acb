@@ -1,0 +1,75 @@
+docs/architecture/push.md
+  s_4b9dc6ab6b25d3::t_048a40d9fa38b2 18-20,43-48,116-119,125-127,144-146,179-181
+app/Support/Push/WebPushEncryption.php
+  s_4b9dc6ab6b25d3::t_e9e546b834264b 7,47
+  s_4b9dc6ab6b25d3::t_269538ba750461 29-34
+tests/Feature/Push/PushNotificationsPageTest.php
+  s_4b9dc6ab6b25d3::t_9fb3520ee129d0 5,14,112,122
+  s_4b9dc6ab6b25d3::t_aef694033a763d 107-111,113-121
+app/Actions/Push/CreatePushKeysAction.php
+  s_4b9dc6ab6b25d3::t_d680b580db9c09 6,21-24,37-39,43-48,54
+resources/views/filament/pages/push-notifications/device-script.blade.php
+  s_4b9dc6ab6b25d3::t_d680b580db9c09 18-27,55-64
+app/Models/PushSetting.php
+  s_4b9dc6ab6b25d3::t_5b4549f9ffe9d1 9,77-78
+  s_4b9dc6ab6b25d3::t_fbb5f662dda41e 83
+  s_4b9dc6ab6b25d3::t_d680b580db9c09 7,65-76,79-82
+app/Services/Push/PushDeliverer.php
+  s_4b9dc6ab6b25d3::t_e9e546b834264b 123
+  s_4b9dc6ab6b25d3::t_269538ba750461 27,47-48,108-114,119-122,128-132,135
+tests/Unit/Support/Push/WebPushEncryptionTest.php
+  s_4b9dc6ab6b25d3::t_269538ba750461 79
+resources/views/filament/pages/push-notifications.blade.php
+  s_4b9dc6ab6b25d3::t_ce1a0ab5ba5c8f 36-39
+app/Console/Commands/PushSendCommand.php
+  s_4b9dc6ab6b25d3::t_d680b580db9c09 12-14
+app/Enums/PushGoneReason.php
+  s_4b9dc6ab6b25d3::t_d680b580db9c09 14-15,23
+public/sw.js
+  s_4b9dc6ab6b25d3::t_d680b580db9c09 10-13,45-48,50
+app/Http/Controllers/Push/OpenPushController.php
+  s_4b9dc6ab6b25d3::t_e9e546b834264b 14-16,24,26,30-32,34
+app/Support/Push/PushServiceHosts.php
+  s_4b9dc6ab6b25d3::t_e9e546b834264b 39-56
+app/Actions/Push/SendQueuedPushesAction.php
+  s_4b9dc6ab6b25d3::t_269538ba750461 110-111
+  s_4b9dc6ab6b25d3::t_d680b580db9c09 33-36,73-79
+tests/Feature/Push/PushSendingTest.php
+  s_4b9dc6ab6b25d3::t_269538ba750461 76
+  s_4b9dc6ab6b25d3::t_ce1a0ab5ba5c8f 330-348,350,352,355-360,363-366,368-394,447
+  s_4b9dc6ab6b25d3::t_aef694033a763d 253-254,256-258,395-446
+app/Filament/Pages/PushNotificationsPage.php
+  s_4b9dc6ab6b25d3::t_e9e546b834264b 25-26,58-59,101
+  s_4b9dc6ab6b25d3::t_ce1a0ab5ba5c8f 147
+app/Support/Push/P256.php
+  s_4b9dc6ab6b25d3::t_e9e546b834264b 7,75,90
+app/Support/Push/PushSubscriptionInput.php
+  s_4b9dc6ab6b25d3::t_e9e546b834264b 6,12-13,23,33-35
+tests/Feature/Observability/NightwatchPrivacyTest.php
+  s_4b9dc6ab6b25d3::t_aef694033a763d 240-250
+app/Exceptions/Import/UnsafeImportUrlException.php
+  s_4b9dc6ab6b25d3::t_269538ba750461 16-23,59-62
+app/Actions/Push/MarkPushOpenedAction.php
+  s_4b9dc6ab6b25d3::t_e9e546b834264b 18-22,24,31-33,39
+app/Actions/Push/SavePushSubscriptionAction.php
+  s_4b9dc6ab6b25d3::t_2998f2ac579be5 87-89,91
+  s_4b9dc6ab6b25d3::t_e9e546b834264b 14,34
+app/Support/Push/VapidToken.php
+  s_4b9dc6ab6b25d3::t_e9e546b834264b 8,34,39,53,57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "ce97efbf1c1d942b135072bb5d7702e3a6926acb",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

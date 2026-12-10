@@ -1,0 +1,38 @@
+docs/design/admin/design-contract.md
+  s_4b9dc6ab6b25d3::t_ffef27520dbafe 193,220
+  s_4b9dc6ab6b25d3::t_e2e36af95fe90b 1781-1791
+tests/Feature/Push/PushNotificationsPageTest.php
+  s_4b9dc6ab6b25d3::t_068e00584c2261 1-104
+tests/Feature/Admin/AdminShellTest.php
+  s_4b9dc6ab6b25d3::t_0cef6e6080bc2a 10,55,311,334
+  s_4b9dc6ab6b25d3::t_1afd0a0975d3d8 282
+app/Filament/Pages/PushNotificationsPage.php
+  s_4b9dc6ab6b25d3::t_e271b942cbd6a6 1-180
+app/Filament/Support/AdminShellNavigation.php
+  s_4b9dc6ab6b25d3::t_0cef6e6080bc2a 11,68
+resources/css/filament/admin/components.css
+  s_4b9dc6ab6b25d3::t_b0d626ccedce0b 22828-22842
+resources/views/filament/pages/push-notifications/device-script.blade.php
+  s_4b9dc6ab6b25d3::t_928a55447aabc1 1-66
+resources/views/filament/pages/push-notifications.blade.php
+  s_4b9dc6ab6b25d3::t_3f7473f9e8277b 1-23,29,34,39,45,47,49,60,72,87-88,91,103,116-117,120,122-124
+  s_4b9dc6ab6b25d3::t_280f0cfa0de6a8 24-28,30-33,35-38,40-44,46,48,50-59,61-71,73-86,89-90,92-102,104-115,118-119,121
+resources/views/components/admin/ui/icon.blade.php
+  s_4b9dc6ab6b25d3::t_0cef6e6080bc2a 117
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "59ea76119f6aa14d1ee6454215a7033cb57ce8cf",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

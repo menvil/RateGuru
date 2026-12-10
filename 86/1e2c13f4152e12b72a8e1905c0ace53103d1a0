@@ -1,0 +1,29 @@
+tests/Unit/Support/Push/WebPushEncryptionTest.php
+  s_4b9dc6ab6b25d3::t_e9e04549f6263c 33-34,47,69,131-132
+  s_4b9dc6ab6b25d3::t_f2ff0eeecc07f0 1-32,35-46,48-68,70-130,133-137
+app/Support/Push/VapidToken.php
+  s_4b9dc6ab6b25d3::t_3b4724967a1c80 1-62
+app/Support/Push/WebPushEncryption.php
+  s_4b9dc6ab6b25d3::t_8d58ad484345bc 1-77
+app/Support/Push/Base64Url.php
+  s_4b9dc6ab6b25d3::t_ffe7d54f30a7a9 1-30
+app/Support/Push/P256.php
+  s_4b9dc6ab6b25d3::t_e19abe3e5299a9 28-32
+  s_4b9dc6ab6b25d3::t_92c37facb13875 1-27,33-132
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "861e2c13f4152e12b72a8e1905c0ace53103d1a0",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
