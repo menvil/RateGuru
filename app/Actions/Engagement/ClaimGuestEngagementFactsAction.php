@@ -8,7 +8,6 @@ use App\Models\EngagementFact;
 use App\Models\User;
 use App\Support\Engagement\EngagementDay;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -94,7 +93,7 @@ final class ClaimGuestEngagementFactsAction
     {
         return EngagementFact::query()
             ->where('owner', $account)
-            ->whereExists(fn (Builder $query) => $query->from('engagement_facts as browser')
+            ->whereExists(fn ($query) => $query->from('engagement_facts as browser')
                 ->where('browser.owner', $browser)
                 ->whereColumn('browser.signal', 'engagement_facts.signal')
                 ->whereColumn('browser.subject', 'engagement_facts.subject')
