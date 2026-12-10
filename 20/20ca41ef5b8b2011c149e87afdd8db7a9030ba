@@ -1,0 +1,87 @@
+tests/Feature/Push/PushNotificationsPageTest.php
+  s_4b9dc6ab6b25d3::t_aef694033a763d 107-111,113-121
+  s_4b9dc6ab6b25d3::t_9fb3520ee129d0 5,14,112,122
+  s_4b9dc6ab6b25d3::t_93d6c3fbdee56d 123-134
+app/Support/Push/WebPushEncryption.php
+  s_4b9dc6ab6b25d3::t_e9e546b834264b 7,47
+  s_4b9dc6ab6b25d3::t_269538ba750461 29-34
+docs/architecture/push.md
+  s_4b9dc6ab6b25d3::t_048a40d9fa38b2 18-20,43-48,116-119,125-127,144-146,179-181
+app/Actions/Push/SendQueuedPushesAction.php
+  s_4b9dc6ab6b25d3::t_d680b580db9c09 33-36,73-79
+  s_4b9dc6ab6b25d3::t_269538ba750461 110-111
+routes/push.php
+  s_4b9dc6ab6b25d3::t_b0f4e65b95193a 8-10
+tests/Unit/Support/Push/WebPushEncryptionTest.php
+  s_4b9dc6ab6b25d3::t_269538ba750461 79
+app/Support/Push/PushServiceHosts.php
+  s_4b9dc6ab6b25d3::t_e9e546b834264b 39-56
+app/Models/PushSetting.php
+  s_4b9dc6ab6b25d3::t_d680b580db9c09 7,65-76,79-82
+  s_4b9dc6ab6b25d3::t_5b4549f9ffe9d1 9,77-78
+  s_4b9dc6ab6b25d3::t_fbb5f662dda41e 83
+resources/views/filament/pages/push-notifications.blade.php
+  s_4b9dc6ab6b25d3::t_ce1a0ab5ba5c8f 36-39
+  s_4b9dc6ab6b25d3::t_388e2810b3af1f 53,55,59
+tests/Feature/Observability/NightwatchPrivacyTest.php
+  s_4b9dc6ab6b25d3::t_aef694033a763d 240-250
+app/Actions/Push/CreatePushKeysAction.php
+  s_4b9dc6ab6b25d3::t_d680b580db9c09 6,21-24,37-39,43-48,54
+resources/views/filament/pages/push-notifications/device-script.blade.php
+  s_4b9dc6ab6b25d3::t_d680b580db9c09 18-27,55-64
+app/Actions/Push/SavePushSubscriptionAction.php
+  s_4b9dc6ab6b25d3::t_81df77a269bb6b 61-62
+  s_4b9dc6ab6b25d3::t_b0f4e65b95193a 39,58-60
+  s_4b9dc6ab6b25d3::t_2998f2ac579be5 92-94,96
+  s_4b9dc6ab6b25d3::t_e9e546b834264b 14,34
+app/Exceptions/Import/UnsafeImportUrlException.php
+  s_4b9dc6ab6b25d3::t_269538ba750461 16-23,59-62
+public/sw.js
+  s_4b9dc6ab6b25d3::t_d680b580db9c09 10-13,45-48,50
+app/Actions/Push/SendPushTestAction.php
+  s_4b9dc6ab6b25d3::t_b0f4e65b95193a 48-49
+app/Actions/Push/MarkPushOpenedAction.php
+  s_4b9dc6ab6b25d3::t_e9e546b834264b 18-22,24,31-33,39
+app/Filament/Pages/PushNotificationsPage.php
+  s_4b9dc6ab6b25d3::t_e9e546b834264b 25-26,58-59,101
+  s_4b9dc6ab6b25d3::t_ce1a0ab5ba5c8f 147
+app/Http/Controllers/Push/OpenPushController.php
+  s_4b9dc6ab6b25d3::t_e9e546b834264b 14-16,24,26,30-32,34
+app/Enums/PushGoneReason.php
+  s_4b9dc6ab6b25d3::t_d680b580db9c09 14-15,23
+app/Support/Push/VapidToken.php
+  s_4b9dc6ab6b25d3::t_e9e546b834264b 8,34,39,53,57
+app/Support/Push/P256.php
+  s_4b9dc6ab6b25d3::t_e9e546b834264b 7,75,90
+routes/console.php
+  s_4b9dc6ab6b25d3::t_b0f4e65b95193a 102-103
+app/Support/Push/PushSubscriptionInput.php
+  s_4b9dc6ab6b25d3::t_e9e546b834264b 6,12-13,23,33-35
+tests/Feature/Push/PushSendingTest.php
+  s_4b9dc6ab6b25d3::t_aef694033a763d 274-275,277-279,408-459
+  s_4b9dc6ab6b25d3::t_269538ba750461 97
+  s_4b9dc6ab6b25d3::t_ce1a0ab5ba5c8f 351,353,358-362,366-374,376-407,478
+  s_4b9dc6ab6b25d3::t_93d6c3fbdee56d 50-70,352,354-357,363-365,375,460-477
+app/Services/Push/PushDeliverer.php
+  s_4b9dc6ab6b25d3::t_269538ba750461 27,50-51,111-117,122,127-129,135-136,139-141,144
+  s_4b9dc6ab6b25d3::t_4903e21b21917d 30-32,123-126,137-138
+  s_4b9dc6ab6b25d3::t_e9e546b834264b 130
+app/Console/Commands/PushSendCommand.php
+  s_4b9dc6ab6b25d3::t_d680b580db9c09 12-14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "2020ca41ef5b8b2011c149e87afdd8db7a9030ba",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": null
+    }
+  }
+}
