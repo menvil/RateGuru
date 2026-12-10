@@ -62,11 +62,12 @@ final class RecordEngagementFactAction
 
     /**
      * @param  array<string, string|int>  $filters
-     * @return bool whether a new fact was written: false for one already there, and for a Persona or staff
+     * @return bool whether a new fact was written: false for one already there, for a Persona or staff, and for a deleted account
      */
     public function forMember(User $user, EngagementSignal $signal, EngagementSubject $subject, CarbonImmutable $at, ?int $value = null, array $filters = []): bool
     {
-        if ($user->role !== UserRole::User) {
+        // A deleted account is a member by role, and its facts went with it: none comes back.
+        if ($user->role !== UserRole::User || $user->anonymized_at !== null) {
             return false;
         }
 

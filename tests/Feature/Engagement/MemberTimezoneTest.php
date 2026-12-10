@@ -19,10 +19,24 @@ it('keeps the time zone a member browser names, and only a real one', function (
         // Not a change to the account the member made.
         ->and($member->fresh()->updated_at->toDateTimeString())->toBe('2026-12-01 10:00:00');
 
-    $this->actingAs($member)->postJson(route('account.timezone'), ['timezone' => 'Mars/Olympus_Mons'])->assertUnprocessable();
+    foreach (['not a zone', 'europe/berlin', 'Europe/../../etc/passwd', str_repeat('A', 30).'/'.str_repeat('b', 40)] as $nonsense) {
+        $this->actingAs($member)->postJson(route('account.timezone'), ['timezone' => $nonsense])->assertUnprocessable();
+    }
+
     $this->actingAs($member)->postJson(route('account.timezone'), [])->assertUnprocessable();
 
     expect($member->fresh()->timezone)->toBe('Europe/Berlin');
+});
+
+it('keeps a zone this server does not know yet, so the page stops sending it, and counts days as if there were none', function () {
+    $member = User::factory()->create();
+    // Where it signed up: a visit's own place is read again from each new visit's address.
+    $member->forceFill(['signup_country' => 'DE'])->save();
+
+    $this->actingAs($member)->postJson(route('account.timezone'), ['timezone' => 'America/Nowhere_New'])->assertNoContent();
+
+    expect($member->fresh()->timezone)->toBe('America/Nowhere_New')
+        ->and(EngagementDay::zoneOf($member->fresh()))->toBe('Europe/Berlin');
 });
 
 it('takes the older names browsers still send', function () {

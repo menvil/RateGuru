@@ -9,16 +9,18 @@ use InvalidArgumentException;
 /**
  * Keeps the time zone a member's browser names (`users.timezone`), the one
  * Engagement counts their days in (docs/architecture/engagement.md, "Days").
- * The page sends it only when it differs from the one kept; a zone PHP does
- * not know is refused, and the same zone again writes nothing. Days already
- * counted keep the day they were counted on.
+ * The page sends it only when it differs from the one kept, and the same zone
+ * again writes nothing. A name shaped like a zone that this server's list
+ * does not know yet is kept too — the page would otherwise send it on every
+ * page — and the member's days are counted as if there were none until it is
+ * known (EngagementDay::zoneOf()). Days already counted keep their day.
  */
 final class SetMemberTimezoneAction
 {
     /** @return bool whether the kept zone changed */
     public function handle(User $user, string $zone): bool
     {
-        if (! EngagementDay::isZone($zone)) {
+        if (! EngagementDay::looksLikeZone($zone)) {
             throw new InvalidArgumentException("[{$zone}] is not a time zone.");
         }
 

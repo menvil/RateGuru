@@ -65,7 +65,8 @@ renamed once facts carry it.
 - **Undoing an action deletes no fact.** A medal is a memory, and the XP of a
   vote taken back is neither returned nor given again.
 - **Only members.** A Persona or a member of staff records nothing, as with
-  the activity days Analytics keeps (`RecordUserActivityAction`).
+  the activity days Analytics keeps (`RecordUserActivityAction`), nor does a
+  deleted account: its facts went with it.
 - **After the commit.** The screens call `record()` or `recordForGuest()`
   beside what the person did. The fact is written once that commits —
   never for something rolled back — and a failure is reported, never in the
@@ -84,9 +85,12 @@ Streaks, daily limits and "today" are counted in the member's own day
   signed-in page carries the zone kept for the member
   (`<meta name="rg-timezone">`, `layouts/app.blade.php`), and
   `resources/js/timezone.js` posts the browser's own (`Intl`) to
-  `POST /account/timezone` only when it differs, once per page. A zone PHP
-  does not know is refused, and the older names browsers still send are
-  accepted. Changing it does not touch the account's `updated_at`.
+  `POST /account/timezone` only when it differs, once per page. The older
+  names browsers still send are accepted. A name shaped like a zone that this
+  server's list does not know yet — a zone newer than its copy — is kept
+  too, so the page stops sending it, and the member's days are counted as if
+  there were none until the server knows it. Anything else is refused.
+  Changing it does not touch the account's `updated_at`.
 - **Before a browser has said**, the member's days are counted in the usual
   zone of the country they visit from, then the one they signed up in. A
   country with several zones uses the one most of its people live in. Only
@@ -113,7 +117,12 @@ should not lose what they did.
   - Where the account already has a fact of the same signal for the same
     subject, the earlier of the two stays.
   - The claim locks the account's row, so an account deleted meanwhile takes
-    nothing.
+    nothing. The facts are written as the account's and then deleted from the
+    browser, rather than moved, so a fact of the account's recorded meanwhile
+    in another tab is kept instead of failing the claim.
+  - The game's own attempt follows the games' rules: it becomes the
+    account's only within the visit (`ClaimGameAttemptsOnSignIn`). The fact is
+    the account's either way.
   - A failure is reported and never stops the sign-in. The facts wait for the
     next one.
 - **Unlike a waiting vote, a fact goes to an unconfirmed account at once.** A
@@ -134,6 +143,10 @@ The journal is in `docs/legal/data-inventory.md`.
   community contribution.
 - **Purging an account that never confirmed** (`PurgeUnconfirmedAccountAction`)
   deletes its facts.
+- **An account taken back by the owner of its address** — a password reset by
+  someone not signed in to it, or a provider that proves the address — loses
+  the facts and the time zone its creator's browser gave it, as it loses the
+  votes its creator left waiting (`docs/architecture/guest-votes.md`).
 - **A browser whose hash is replaced** once the last account known by it is
   deleted (`ForgetAccountBrowsersAction`) loses the guest facts kept under
   it. Otherwise the next account signing in there would take them.

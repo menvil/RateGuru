@@ -1,16 +1,20 @@
 <?php
 
+use App\Actions\Auth\ClaimAccountWithVerifiedEmailAction;
+use App\Actions\Auth\ResetPasswordAction;
 use App\Actions\Engagement\ClaimGuestEngagementFactsAction;
 use App\Actions\Engagement\PurgeGuestEngagementFactsAction;
 use App\Actions\Engagement\RecordEngagementFactAction;
 use App\Actions\Profile\AnonymizeUserAccountAction;
 use App\Actions\Users\PurgeUnconfirmedAccountAction;
 use App\Enums\EngagementSignal;
+use App\Enums\SocialProvider;
 use App\Enums\UnconfirmedAccountPurgeOutcome;
 use App\Models\AccountBrowser;
 use App\Models\EngagementFact;
 use App\Models\User;
 use App\Queries\Users\UnconfirmedAccountsQuery;
+use App\Support\Auth\SocialIdentityNormalizer;
 use App\Support\Engagement\EngagementSubject;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Login;
@@ -18,6 +22,7 @@ use Illuminate\Auth\Events\Registered;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Password;
 
 /*
  * A guest's game and duel facts wait under their browser and become the
@@ -123,7 +128,7 @@ it('never stops a sign-in it cannot give the facts to, and leaves them waiting',
     guestFact($browser, EngagementSignal::GameStarted, EngagementSubject::of('attempt', 1));
     // The claim's write fails once it has run: the claim is rolled back with it.
     DB::listen(function (QueryExecuted $query): void {
-        if (preg_match('/\Aupdate\W+engagement_facts\W/i', $query->sql) === 1) {
+        if (preg_match('/\Ainsert\b.*?\binto\W+engagement_facts\W/i', $query->sql) === 1) {
             throw new RuntimeException('The database went away.');
         }
     });
@@ -184,5 +189,31 @@ it('deletes the facts of an account purged for never confirming', function () {
     $this->travelTo(CarbonImmutable::parse('2026-12-10 10:00:00'));
 
     expect(app(PurgeUnconfirmedAccountAction::class)->handle((int) $unconfirmed->id, UnconfirmedAccountsQuery::cutoff()))->toBe(UnconfirmedAccountPurgeOutcome::Purged)
+        ->and(EngagementFact::query()->exists())->toBeFalse();
+});
+
+it('lets go what a creator browser gathered, and the zone it named, when the owner of the address takes the account back', function (Closure $takeBack) {
+    $account = User::factory()->unverified()->create(['email' => 'ivan@example.com']);
+    $account->forceFill(['timezone' => 'Asia/Tokyo'])->save();
+    app(RecordEngagementFactAction::class)->forMember($account, EngagementSignal::GameStarted, EngagementSubject::of('attempt', 1), CarbonImmutable::now(), null, ['game' => 'eagle-eye']);
+
+    $takeBack($account);
+
+    expect(EngagementFact::query()->exists())->toBeFalse()
+        ->and($account->fresh()->timezone)->toBeNull();
+})->with([
+    'with Google' => [fn (User $account) => app(ClaimAccountWithVerifiedEmailAction::class)->execute($account, app(SocialIdentityNormalizer::class)->normalize(
+        SocialProvider::Google,
+        fakeSocialiteUser(['id' => 'g-1', 'email' => 'ivan@example.com', 'email_verified' => true, 'hd' => 'example.com']),
+    ))],
+    'by a password reset' => [fn (User $account) => app(ResetPasswordAction::class)->execute(['token' => Password::createToken($account), 'email' => $account->email, 'password' => 'a-long-new-password'])],
+]);
+
+it('records nothing more for an account once it is deleted', function () {
+    $member = User::factory()->create();
+    app(AnonymizeUserAccountAction::class)->execute($member);
+
+    // A vote on a post the deleted member left, say: no fact comes back for them.
+    expect(app(RecordEngagementFactAction::class)->forMember($member->fresh(), EngagementSignal::MyPostVoted, EngagementSubject::of('vote', 1), CarbonImmutable::now(), null, ['category' => 'General']))->toBeFalse()
         ->and(EngagementFact::query()->exists())->toBeFalse();
 });

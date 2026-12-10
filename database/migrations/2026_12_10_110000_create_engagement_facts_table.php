@@ -34,8 +34,8 @@ return new class extends Migration
             $table->unique(['owner', 'signal', 'subject'], 'engagement_facts_owner_signal_subject_unique');
             // How every condition reads a member's facts: by signal, over a run of their days.
             $table->index(['user_id', 'signal', 'local_day'], 'engagement_facts_user_signal_day_index');
-            // How a guest's facts that waited too long are found.
-            $table->index('occurred_at', 'engagement_facts_occurred_index');
+            // How a guest's facts that waited too long are found: no account, and old.
+            $table->index(['user_id', 'occurred_at'], 'engagement_facts_user_occurred_index');
         });
     }
 

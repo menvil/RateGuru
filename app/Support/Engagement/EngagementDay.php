@@ -100,6 +100,15 @@ final class EngagementDay
         return $zones[0] ?? null;
     }
 
+    /**
+     * Whether a browser's name could be a zone, known here or not: one this server's zone list does not have yet —
+     * newer than its copy, say — is kept all the same, so the page stops sending it, and counts once it is known.
+     */
+    public static function looksLikeZone(string $zone): bool
+    {
+        return self::isZone($zone) || (strlen($zone) <= 64 && preg_match('#\A[A-Z][A-Za-z_]*(?:/[A-Za-z0-9_+-]+){1,2}\z#', $zone) === 1);
+    }
+
     /** Whether a browser's name for a zone is one PHP knows, the older names browsers still send included. */
     public static function isZone(string $zone): bool
     {

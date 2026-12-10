@@ -20,11 +20,14 @@ use Illuminate\Support\Facades\DB;
  *
  * Unlike a waiting vote, a fact goes to an account not confirmed yet at once:
  * it changes nothing anybody else sees, and an account that never confirms is
- * purged with its facts. A Persona or a member of staff takes none.
+ * purged with its facts. A Persona, a member of staff or a deleted account
+ * takes none.
  */
 final class ClaimGuestEngagementFactsAction
 {
     use LocksActorForWrite;
+
+    private const int CHUNK = 500;
 
     /** @return int the facts the account has now that were the browser's */
     public function handle(User $user, string $browserHash): int
@@ -50,27 +53,32 @@ final class ClaimGuestEngagementFactsAction
                 return 0;
             }
 
-            // The browser's facts the account has an earlier or equal one of go; then the account's the browser has
-            // an earlier one of. Read by id first and deleted by id: no engine is asked to delete from a table its
-            // own subquery reads.
-            $this->deleteByIds($this->sameAs($browser, $account, '<='));
-            $this->deleteByIds($this->sameAs($account, $browser, '<'));
-
-            $zone = EngagementDay::zoneOf($locked);
-            $byDay = [];
-
-            foreach (EngagementFact::query()->where('owner', $browser)->get(['id', 'occurred_at']) as $fact) {
-                $byDay[EngagementDay::of(CarbonImmutable::instance($fact->occurred_at), $zone)][] = (int) $fact->id;
+            // The account's facts the browser has an earlier one of give way to it. Read by id and deleted by id: no
+            // engine is asked to delete from a table its own subquery reads.
+            foreach (array_chunk($this->laterThanTheBrowsers($account, $browser), self::CHUNK) as $ids) {
+                EngagementFact::query()->whereKey($ids)->delete();
             }
 
+            $zone = EngagementDay::zoneOf($locked);
+            $facts = EngagementFact::query()->where('owner', $browser)->orderBy('id')->get();
             $claimed = 0;
 
-            // One update for each of the account's days: a week of a guest's games is a handful of them.
-            foreach ($byDay as $day => $ids) {
-                foreach (array_chunk($ids, 1000) as $chunk) {
-                    $claimed += EngagementFact::query()->whereKey($chunk)->where('owner', $browser)
-                        ->update(['owner' => $account, 'user_id' => (int) $locked->id, 'local_day' => (string) $day]);
-                }
+            // Written as the account's and then gone from the browser, rather than moved: a fact of the account's
+            // that another tab records meanwhile is kept, never a reason for the claim to fail.
+            foreach ($facts->chunk(self::CHUNK) as $chunk) {
+                $claimed += EngagementFact::query()->insertOrIgnore($chunk->map(fn (EngagementFact $fact): array => [
+                    'owner' => $account,
+                    'user_id' => (int) $locked->id,
+                    'signal' => $fact->signal->value,
+                    'subject' => $fact->subject,
+                    'occurred_at' => $fact->occurred_at->utc(),
+                    'local_day' => EngagementDay::of(CarbonImmutable::instance($fact->occurred_at), $zone),
+                    'value' => $fact->value,
+                    'filters' => $fact->filters === null ? null : json_encode($fact->filters, JSON_THROW_ON_ERROR),
+                    'created_at' => $fact->created_at->utc(),
+                ])->values()->all());
+
+                EngagementFact::query()->whereKey($chunk->modelKeys())->where('owner', $browser)->delete();
             }
 
             return $claimed;
@@ -78,30 +86,21 @@ final class ClaimGuestEngagementFactsAction
     }
 
     /**
-     * The ids of `$owner`'s facts that `$other` has a fact of the same signal and subject for, at `$operator` their
-     * moment.
+     * The ids of the account's facts the browser has a fact of the same signal and subject for from before them.
      *
      * @return list<int>
      */
-    private function sameAs(string $owner, string $other, string $operator): array
+    private function laterThanTheBrowsers(string $account, string $browser): array
     {
         return EngagementFact::query()
-            ->where('owner', $owner)
-            ->whereExists(fn (Builder $query) => $query->from('engagement_facts as other')
-                ->where('other.owner', $other)
-                ->whereColumn('other.signal', 'engagement_facts.signal')
-                ->whereColumn('other.subject', 'engagement_facts.subject')
-                ->whereColumn('other.occurred_at', $operator, 'engagement_facts.occurred_at'))
+            ->where('owner', $account)
+            ->whereExists(fn (Builder $query) => $query->from('engagement_facts as browser')
+                ->where('browser.owner', $browser)
+                ->whereColumn('browser.signal', 'engagement_facts.signal')
+                ->whereColumn('browser.subject', 'engagement_facts.subject')
+                ->whereColumn('browser.occurred_at', '<', 'engagement_facts.occurred_at'))
             ->pluck('id')
             ->map(fn (mixed $id): int => (int) $id)
             ->all();
-    }
-
-    /** @param  list<int>  $ids */
-    private function deleteByIds(array $ids): void
-    {
-        foreach (array_chunk($ids, 1000) as $chunk) {
-            EngagementFact::query()->whereKey($chunk)->delete();
-        }
     }
 }

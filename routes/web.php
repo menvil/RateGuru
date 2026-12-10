@@ -168,7 +168,7 @@ Route::middleware('auth')->group(function () {
         ->name('profile.connected-accounts.destroy');
 
     // The member's time zone, sent by the page when their browser's differs from the one kept (resources/js/timezone.js).
-    Route::post('/account/timezone', MemberTimezoneController::class)->middleware('throttle:10,1')->name('account.timezone');
+    Route::post('/account/timezone', MemberTimezoneController::class)->middleware('throttle:10,1,account-timezone')->name('account.timezone');
 
     Route::get('/saved', SavedPostsPage::class)->name('saved-posts.index');
 

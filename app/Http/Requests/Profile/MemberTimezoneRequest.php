@@ -19,7 +19,7 @@ final class MemberTimezoneRequest extends FormRequest
     {
         return [
             'timezone' => ['required', 'string', 'max:64', function (string $attribute, mixed $value, Closure $fail): void {
-                if (! is_string($value) || ! EngagementDay::isZone($value)) {
+                if (! is_string($value) || ! EngagementDay::looksLikeZone($value)) {
                     $fail('The :attribute is not a time zone.');
                 }
             }],
