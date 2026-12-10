@@ -1,0 +1,36 @@
+tests/Feature/Push/PushSendingTest.php
+  s_4b9dc6ab6b25d3::t_ee3ac9ded76e92 50-55,249-250,263,312,316-318,330,422,429,475,478,482,485-495
+resources/views/filament/pages/push-notifications/device-script.blade.php
+  s_4b9dc6ab6b25d3::t_ee3ac9ded76e92 70
+docs/architecture/push.md
+  s_4b9dc6ab6b25d3::t_dfee9e65d8daa7 72-74
+app/Filament/Pages/PushNotificationsPage.php
+  s_4b9dc6ab6b25d3::t_ee3ac9ded76e92 101,112,133-138
+tests/Feature/Push/PushNotificationsPageTest.php
+  s_4b9dc6ab6b25d3::t_7495447845d5ad 142-143,145-150
+  s_4b9dc6ab6b25d3::t_ee3ac9ded76e92 62,83,135-141,144
+resources/views/filament/pages/push-notifications.blade.php
+  s_4b9dc6ab6b25d3::t_5f87465060c926 61
+  s_4b9dc6ab6b25d3::t_7495447845d5ad 55,59
+  s_4b9dc6ab6b25d3::t_ee3ac9ded76e92 63-65
+app/Actions/Push/SavePushSubscriptionAction.php
+  s_4b9dc6ab6b25d3::t_d06199a3c95647 40
+  s_4b9dc6ab6b25d3::t_ee3ac9ded76e92 31,35,37,47-49
+  s_4b9dc6ab6b25d3::t_379ba4a098b589 38-39,41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "f87b1f886ec91e8d786eab4ab96d30fd262d2248",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
