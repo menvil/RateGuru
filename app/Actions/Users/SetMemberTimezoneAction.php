@@ -24,8 +24,10 @@ final class SetMemberTimezoneAction
             throw new InvalidArgumentException("[{$zone}] is not a time zone.");
         }
 
-        // Not a change to the account the member made: its updated_at stays.
+        // Not a change to the account the member made: its updated_at stays. A deleted account keeps none, however late
+        // the request that sends it arrives.
         $changed = User::query()->whereKey($user->getKey())
+            ->whereNull('anonymized_at')
             ->where(fn ($query) => $query->whereNull('timezone')->orWhere('timezone', '!=', $zone))
             ->toBase()
             ->update(['timezone' => $zone]) > 0;

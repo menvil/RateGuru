@@ -71,7 +71,17 @@ final class RecordEngagementFactAction
             return false;
         }
 
-        return $this->write(EngagementFact::ownerOfUser((int) $user->id), (int) $user->id, $signal, $subject, $at, EngagementDay::forUser($user, $at), $value, $filters);
+        return DB::transaction(function () use ($user, $signal, $subject, $at, $value, $filters): bool {
+            // The account as it is now, held while the fact is written: a deletion committed meanwhile, through another
+            // copy of the account, is seen, and one under way waits for the fact and then deletes it with the rest.
+            $current = User::query()->whereKey($user->getKey())->sharedLock()->first();
+
+            if ($current === null || $current->role !== UserRole::User || $current->anonymized_at !== null) {
+                return false;
+            }
+
+            return $this->write(EngagementFact::ownerOfUser((int) $current->id), (int) $current->id, $signal, $subject, $at, EngagementDay::forUser($current, $at), $value, $filters);
+        });
     }
 
     /**

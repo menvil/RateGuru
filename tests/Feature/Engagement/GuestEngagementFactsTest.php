@@ -14,13 +14,16 @@ use App\Models\AccountBrowser;
 use App\Models\EngagementFact;
 use App\Models\User;
 use App\Queries\Users\UnconfirmedAccountsQuery;
+use App\Support\Auth\RecordMemberPlaceOnSignIn;
 use App\Support\Auth\SocialIdentityNormalizer;
+use App\Support\Engagement\ClaimGuestEngagementFactsOnSignIn;
 use App\Support\Engagement\EngagementSubject;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Password;
 
@@ -216,4 +219,33 @@ it('records nothing more for an account once it is deleted', function () {
     // A vote on a post the deleted member left, say: no fact comes back for them.
     expect(app(RecordEngagementFactAction::class)->forMember($member->fresh(), EngagementSignal::MyPostVoted, EngagementSubject::of('vote', 1), CarbonImmutable::now(), null, ['category' => 'General']))->toBeFalse()
         ->and(EngagementFact::query()->exists())->toBeFalse();
+});
+
+it('records nothing for an account deleted through another copy of it', function () {
+    $member = User::factory()->create();
+    $stale = User::query()->findOrFail($member->id);
+
+    app(AnonymizeUserAccountAction::class)->execute($member);
+
+    expect(app(RecordEngagementFactAction::class)->forMember($stale, EngagementSignal::AuthorFollowed, EngagementSubject::user(5), CarbonImmutable::now()))->toBeFalse()
+        ->and(EngagementFact::query()->exists())->toBeFalse();
+});
+
+it('leaves the account its own fact when the browser one went before the claim', function () {
+    $browser = browserHashOf('GuestBrowserToken00000000000000000000001');
+    $member = User::factory()->create();
+    app(RecordEngagementFactAction::class)->forMember($member, EngagementSignal::GameCompleted, EngagementSubject::of('attempt', 1), CarbonImmutable::parse('2026-12-09 09:00:00'), null, ['game' => 'eagle-eye']);
+    guestFact($browser, EngagementSignal::GameCompleted, EngagementSubject::of('attempt', 1), '2026-12-02 09:00:00');
+
+    // The purge takes the browser's earlier fact first.
+    app(PurgeGuestEngagementFactsAction::class)->handle(CarbonImmutable::now(), 7);
+
+    expect(app(ClaimGuestEngagementFactsAction::class)->handle($member, $browser))->toBe(0)
+        ->and(EngagementFact::query()->sole()->owner)->toBe('u:'.$member->id);
+});
+
+it('claims after the sign-in has recorded where the account is, so its facts are dated in that country', function () {
+    $order = collect(Event::getRawListeners()[Registered::class])->map(fn (mixed $listener): mixed => is_string($listener) ? $listener : null)->filter()->values();
+
+    expect($order->search(RecordMemberPlaceOnSignIn::class))->toBeLessThan($order->search(ClaimGuestEngagementFactsOnSignIn::class));
 });

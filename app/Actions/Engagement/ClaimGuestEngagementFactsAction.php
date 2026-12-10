@@ -8,6 +8,7 @@ use App\Models\EngagementFact;
 use App\Models\User;
 use App\Support\Engagement\EngagementDay;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -52,14 +53,20 @@ final class ClaimGuestEngagementFactsAction
                 return 0;
             }
 
-            // The account's facts the browser has an earlier one of give way to it. Read by id and deleted by id: no
-            // engine is asked to delete from a table its own subquery reads.
-            foreach (array_chunk($this->laterThanTheBrowsers($account, $browser), self::CHUNK) as $ids) {
+            // The browser's facts, held for the rest of the claim and the one list it works from: a purge or a browser
+            // forgotten meanwhile either deletes them first — and the account keeps what it had — or waits for the claim.
+            $facts = EngagementFact::query()->where('owner', $browser)->orderBy('id')->lockForUpdate()->get();
+
+            if ($facts->isEmpty()) {
+                return 0;
+            }
+
+            // The account's facts the browser has an earlier one of give way to it.
+            foreach (array_chunk($this->laterThan($facts, $account), self::CHUNK) as $ids) {
                 EngagementFact::query()->whereKey($ids)->delete();
             }
 
             $zone = EngagementDay::zoneOf($locked);
-            $facts = EngagementFact::query()->where('owner', $browser)->orderBy('id')->get();
             $claimed = 0;
 
             // Written as the account's and then gone from the browser, rather than moved: a fact of the account's
@@ -77,7 +84,7 @@ final class ClaimGuestEngagementFactsAction
                     'created_at' => $fact->created_at->utc(),
                 ])->values()->all());
 
-                EngagementFact::query()->whereKey($chunk->modelKeys())->where('owner', $browser)->delete();
+                EngagementFact::query()->whereKey($chunk->modelKeys())->delete();
             }
 
             return $claimed;
@@ -85,21 +92,39 @@ final class ClaimGuestEngagementFactsAction
     }
 
     /**
-     * The ids of the account's facts the browser has a fact of the same signal and subject for from before them.
+     * The ids of the account's facts that one of the browser's, of the same signal and subject, happened before.
      *
+     * @param  Collection<int, EngagementFact>  $facts  the browser's
      * @return list<int>
      */
-    private function laterThanTheBrowsers(string $account, string $browser): array
+    private function laterThan(Collection $facts, string $account): array
     {
-        return EngagementFact::query()
-            ->where('owner', $account)
-            ->whereExists(fn ($query) => $query->from('engagement_facts as browser')
-                ->where('browser.owner', $browser)
-                ->whereColumn('browser.signal', 'engagement_facts.signal')
-                ->whereColumn('browser.subject', 'engagement_facts.subject')
-                ->whereColumn('browser.occurred_at', '<', 'engagement_facts.occurred_at'))
-            ->pluck('id')
-            ->map(fn (mixed $id): int => (int) $id)
-            ->all();
+        $browsers = [];
+
+        foreach ($facts as $fact) {
+            $browsers[$fact->signal->value."\n".$fact->subject] = $fact->occurred_at;
+        }
+
+        $signals = $facts->map(fn (EngagementFact $fact): string => $fact->signal->value)->unique()->values()->all();
+        $later = [];
+
+        foreach ($facts->pluck('subject')->unique()->chunk(self::CHUNK) as $subjects) {
+            $theirs = EngagementFact::query()
+                ->where('owner', $account)
+                ->whereIn('signal', $signals)
+                ->whereIn('subject', $subjects->values()->all())
+                ->lockForUpdate()
+                ->get(['id', 'signal', 'subject', 'occurred_at']);
+
+            foreach ($theirs as $fact) {
+                $browserAt = $browsers[$fact->signal->value."\n".$fact->subject] ?? null;
+
+                if ($browserAt !== null && $browserAt->lessThan($fact->occurred_at)) {
+                    $later[] = (int) $fact->id;
+                }
+            }
+        }
+
+        return $later;
     }
 }

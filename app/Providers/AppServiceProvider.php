@@ -190,14 +190,15 @@ class AppServiceProvider extends ServiceProvider
         // The votes that waited for an account: counted once it may vote, taken over to wait for its confirmation
         // until then (docs/architecture/guest-votes.md).
         Event::listen([Registered::class, Login::class, Verified::class], CountWaitingVotesOnSignIn::class);
-        // What a guest's browser gathered for Engagement — games, duels — becomes the account's
-        // (docs/architecture/engagement.md, "Guests").
-        Event::listen([Registered::class, Login::class], ClaimGuestEngagementFactsOnSignIn::class);
         // After the claim: a new account is credited to the play the claim
         // has just made its own (docs/architecture/traffic.md, "Accounts").
         Event::listen([Registered::class, Login::class], AttributeAccountOnSignIn::class);
         Event::listen(Verified::class, ConfirmAttributionOnVerified::class);
         Event::listen([Registered::class, Login::class], RecordMemberPlaceOnSignIn::class);
+        // What a guest's browser gathered for Engagement — games, duels — becomes the account's
+        // (docs/architecture/engagement.md, "Guests"): after the place, so a new account's facts are dated on the
+        // days of the country it signed up in.
+        Event::listen([Registered::class, Login::class], ClaimGuestEngagementFactsOnSignIn::class);
         Event::listen([Registered::class, Login::class], SyncContentModeOnSignIn::class);
         // A moment of a play becomes its visit's mark, conversion and
         // postbacks, inside the game action's own transaction.

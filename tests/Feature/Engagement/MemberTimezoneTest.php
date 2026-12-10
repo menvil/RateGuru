@@ -1,5 +1,7 @@
 <?php
 
+use App\Actions\Profile\AnonymizeUserAccountAction;
+use App\Actions\Users\SetMemberTimezoneAction;
 use App\Models\User;
 use App\Support\Engagement\EngagementDay;
 use Carbon\CarbonImmutable;
@@ -89,4 +91,12 @@ it('knows a country with one zone by it, and a code it does not know as none', f
         ->and(EngagementDay::ofCountry('ZZ'))->toBeNull()
         ->and(EngagementDay::ofCountry('USA'))->toBeNull()
         ->and(EngagementDay::ofCountry(null))->toBeNull();
+});
+
+it('keeps no time zone for an account deleted while the page sent it', function () {
+    $member = User::factory()->create();
+    app(AnonymizeUserAccountAction::class)->execute(User::query()->findOrFail($member->id));
+
+    expect(app(SetMemberTimezoneAction::class)->handle($member, 'Europe/Berlin'))->toBeFalse()
+        ->and($member->fresh()->timezone)->toBeNull();
 });

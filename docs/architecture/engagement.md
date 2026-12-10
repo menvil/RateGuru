@@ -66,7 +66,9 @@ renamed once facts carry it.
   vote taken back is neither returned nor given again.
 - **Only members.** A Persona or a member of staff records nothing, as with
   the activity days Analytics keeps (`RecordUserActivityAction`), nor does a
-  deleted account: its facts went with it.
+  deleted account: its facts went with it. The account is read again, under a
+  shared lock, as the fact is written: a deletion through another copy of it
+  is seen, and one under way waits and then deletes the fact with the rest.
 - **After the commit.** The screens call `record()` or `recordForGuest()`
   beside what the person did. The fact is written once that commits —
   never for something rolled back — and a failure is reported, never in the
@@ -90,7 +92,10 @@ Streaks, daily limits and "today" are counted in the member's own day
   server's list does not know yet — a zone newer than its copy — is kept
   too, so the page stops sending it, and the member's days are counted as if
   there were none until the server knows it. Anything else is refused.
-  Changing it does not touch the account's `updated_at`.
+  Changing it does not touch the account's `updated_at`, and a deleted
+  account takes none, however late the request arrives. A zone not taken —
+  the request failed — is sent again by the next page, as is the browser's
+  zone when a later page carries another (one set from another device).
 - **Before a browser has said**, the member's days are counted in the usual
   zone of the country they visit from, then the one they signed up in. A
   country with several zones uses the one most of its people live in. Only
@@ -117,9 +122,15 @@ should not lose what they did.
   - Where the account already has a fact of the same signal for the same
     subject, the earlier of the two stays.
   - The claim locks the account's row, so an account deleted meanwhile takes
-    nothing. The facts are written as the account's and then deleted from the
-    browser, rather than moved, so a fact of the account's recorded meanwhile
-    in another tab is kept instead of failing the claim.
+    nothing, then the browser's facts, and works from that one list. A purge,
+    or the browser forgotten with a deleted account, either deletes them first
+    — and the account keeps what it had — or waits for the claim.
+  - The facts are written as the account's and then deleted from the browser,
+    rather than moved, so a fact of the account's recorded meanwhile in another
+    tab is kept instead of failing the claim.
+  - It runs after the sign-in has recorded where the account is
+    (`RecordMemberPlaceOnSignIn`), so a new account's facts are dated in the
+    zone of the country it signed up in.
   - The game's own attempt follows the games' rules: it becomes the
     account's only within the visit (`ClaimGameAttemptsOnSignIn`). The fact is
     the account's either way.
