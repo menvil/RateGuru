@@ -19,7 +19,7 @@ enum EngagementSignalStatus: string
         return match ($this) {
             self::Recorded => 'Recorded',
             self::NotYetRecorded => 'Not recorded yet',
-            self::WithFriendDuels => 'Arrives with duels against friends',
+            self::WithFriendDuels => 'Arrives with friend duels',
             self::WithReferrals => 'Not planned · no referrals',
         };
     }

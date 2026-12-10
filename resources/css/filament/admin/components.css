@@ -22824,6 +22824,31 @@
         text-decoration-color: var(--rg-admin-border-strong);
         text-underline-offset: 3px;
     }
+
+    /* Engagement → Signals: a reference table whose sentences wrap inside their cells. */
+    .rg-admin-engagement-signals__row {
+        align-items: start;
+    }
+
+    .rg-admin-engagement-signals__row > .rg-admin-table__cell {
+        padding-block: var(--rg-admin-space-3);
+    }
+
+    /* A signal's name and key wrap rather than run under the next column. */
+    .rg-admin-engagement-signals__row .rg-admin-table__primary {
+        white-space: normal;
+    }
+
+    .rg-admin-engagement-signals__key {
+        overflow-wrap: anywhere;
+    }
+
+    .rg-admin-engagement-signals__text {
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        color: var(--rg-admin-text-secondary);
+        overflow-wrap: anywhere;
+    }
 }
 
 @layer components {

@@ -2,6 +2,7 @@
 
 use App\Enums\GameStatus;
 use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\EngagementSignalsPage;
 use App\Filament\Pages\ExperimentsPage;
 use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Filament\Pages\LanguagesPage;
@@ -53,6 +54,7 @@ const ADMIN_SHELL_DESTINATIONS = [
     'Content' => ['Categories', 'Tags', 'Rating groups'],
     'Content Studio' => ['Publications & plans', 'Action queue', 'Sample library'],
     'Growth' => ['Games', 'Experiments', 'Analytics', 'Traffic sources', 'Notifications'],
+    'Engagement' => ['Signals'],
     'Localization' => ['Languages', 'Translation Center', 'Translation AI'],
     'Configuration' => ['Project settings'],
     'System' => ['Media diagnostics'],
@@ -169,6 +171,7 @@ it('marks the destination of the current page', function (string $path, string $
     'action queue' => ['/admin/studio-actions', 'Action queue'],
     'sample library' => ['/admin/studio-samples', 'Sample library'],
     'analytics' => ['/admin/analytics', 'Analytics'],
+    'engagement signals' => ['/admin/engagement/signals', 'Signals'],
 ]);
 
 it('keeps a resource marked on its create and edit pages, with a breadcrumb back to its list', function (Closure $url, string $active) {
@@ -257,6 +260,7 @@ it('shows a moderator only the destinations Filament lets a moderator open', fun
         'Personas' => PersonaResource::canAccess(),
         'Experiments' => ExperimentsPage::canAccess(),
         'Analytics' => GrowthAnalyticsPage::canAccess(),
+        'Signals' => EngagementSignalsPage::canAccess(),
         'Languages' => LanguagesPage::canAccess(),
         'Project settings' => ProjectSettingsPage::canAccess(),
         'Media diagnostics' => MediaDiagnosticsPage::canAccess(),
@@ -280,6 +284,7 @@ it('shows a moderator only the destinations Filament lets a moderator open', fun
     $this->get(ExperimentsPage::getUrl())->assertForbidden();
     $this->get(GrowthAnalyticsPage::getUrl())->assertForbidden();
     $this->get(PushNotificationsPage::getUrl())->assertForbidden();
+    $this->get(EngagementSignalsPage::getUrl())->assertForbidden();
 });
 
 it('lets nobody past the panel\'s own access check', function () {
@@ -308,7 +313,7 @@ it('has an Admin v2 icon for every production destination', function () {
 
     $keys = collect(AdminShellNavigation::sections())->flatMap(fn (array $section): array => $section['items'])->pluck('key');
 
-    expect($keys)->toHaveCount(22);
+    expect($keys)->toHaveCount(23);
 
     foreach ($keys as $key) {
         expect(array_key_exists($key, AdminShellNavigation::ICONS))->toBeTrue("{$key} has no Admin v2 icon");
@@ -332,6 +337,7 @@ it('has an Admin v2 icon for every production destination', function () {
         GrowthAnalyticsPage::class => 'chart-no-axes-column',
         TrafficSourcesPage::class => 'megaphone',
         PushNotificationsPage::class => 'bell-ring',
+        EngagementSignalsPage::class => 'radio',
         LanguagesPage::class => 'globe',
         TranslationCenterPage::class => 'languages',
         TranslationAiPage::class => 'bot',
