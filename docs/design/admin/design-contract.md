@@ -191,6 +191,7 @@ This section is the target design from the prototype. Production builds it as de
   | Content | Categories · Tags · Rating groups |
   | Content Studio | Publications & plans · Action queue · Sample library |
   | Growth | Games · Experiments (comparisons running, neutral) · Analytics · Traffic sources · Notifications |
+  | Engagement | Signals |
   | Localization | Languages · Translation Center (missing count, neutral) · Translation AI |
   | Configuration | Project settings |
   | System | Media diagnostics (critical count, danger) |
@@ -1794,6 +1795,32 @@ a preview of the notification in the chosen language with example values (and a 
 how many languages it is translated into with the first missing ones, and a link to Translation Center's Push
 Notifications. Every change answers with a toast; a refused one (no keys, a stale save, too many tests) names why.
 
+## Engagement
+
+Engagement is a section of its own, built from the Engagement prototype one working screen at a time, like Growth;
+each screen brings its navigation item, and no item comes before its screen. The architecture is
+`docs/architecture/engagement.md`; the operator guide is `docs/admin/engagement.md`.
+
+### Signals
+
+`EngagementSignalsPage` (`/admin/engagement/signals`, `radio`), drawn in Admin v2 from the start: everything
+Engagement can count, read from code (`App\Enums\EngagementSignal`, `EngagementSignalsReference`), nothing asked of
+the database and nothing to edit.
+
+- **Header band:** “Signals” and “Everything Engagement can count. Signals come from code: a new kind of action needs
+  a developer once, then works in every rule built from it.”, with Recorded and Not recorded yet as its figures.
+- **Notice (FBK-02, info):** that nothing records a fact yet, and that a signal says Not recorded yet until its action
+  is connected.
+- **Toolbar (TBL-02):** the search over the name, the key and the meaning (FRM-01, “Search signal name, key or
+  meaning”); Group (FRM-10, All groups and each group); the count of signals shown. Both run in the browser over the
+  rows on the page and are kept in the address (`?q=`, `?group=`) with replaceState; a group the page does not offer
+  is read as all of them.
+- **Table (TBL-01):** Signal — its name, and its key in mono, breaking after a dot or an underscore; One fact is;
+  Group; Counted as; Filters; Guests (Yes or a dash); Status (STS-01: Recorded success, Not recorded yet neutral,
+  Arrives with friend duels and Not planned · no referrals outline). In the enum's order; the grid scrolls inside its
+  card below 1440. Empty: “No signal matches these filters” with Clear filters. The footer says what Guests means.
+- **Access:** an active administrator's (`manage-engagement`): the navigation item and the page.
+
 ## Moderation
 
 ### Posts
@@ -2054,7 +2081,7 @@ checks the files of the one asset it shows. The page keeps its route, its naviga
 
 - Verified widths: 1440, 1280 and 1024; Translation AI, Posts, Comments, Reports, Users, Categories, Tags, Rating
   groups and Project settings also at 768 and 390; Personas and the persona editor, and Publications & plans with
-  every step of the publication editor, also at 390.
+  every step of the publication editor, also at 390; Engagement → Signals also at 768 and 390.
 - At 1280 px and wider the sidebar is 300; below it collapses to the 68 rail.
 - Tables keep every column and scroll horizontally inside their card — except Languages, whose rows tighten and then
   stack into labelled blocks (see Localization), so it never scrolls at all.
