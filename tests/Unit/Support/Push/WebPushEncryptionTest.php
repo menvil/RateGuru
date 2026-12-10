@@ -76,7 +76,7 @@ it('refuses a browser key off the curve, a short auth secret and a message past 
     expect(fn () => WebPushEncryption::encrypt('hi', $offCurve, random_bytes(16)))->toThrow(InvalidArgumentException::class)
         ->and(fn () => WebPushEncryption::encrypt('hi', $browser['public_raw'], random_bytes(15)))->toThrow(InvalidArgumentException::class)
         ->and(fn () => WebPushEncryption::encrypt(str_repeat('a', WebPushEncryption::MAX_PLAINTEXT + 1), $browser['public_raw'], random_bytes(16)))->toThrow(InvalidArgumentException::class)
-        ->and(strlen(WebPushEncryption::encrypt(str_repeat('a', WebPushEncryption::MAX_PLAINTEXT), $browser['public_raw'], random_bytes(16))))->toBe(16 + 4 + 1 + 65 + WebPushEncryption::RECORD_SIZE);
+        ->and(strlen(WebPushEncryption::encrypt(str_repeat('a', WebPushEncryption::MAX_PLAINTEXT), $browser['public_raw'], random_bytes(16))))->toBe(4096);
 });
 
 it('knows a public key on the curve from one that is not, and pads every coordinate to 32 bytes', function () {

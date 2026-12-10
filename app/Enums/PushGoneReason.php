@@ -11,6 +11,8 @@ enum PushGoneReason: string
     case Unsubscribed = 'unsubscribed';
     // A newer subscription of the same account took its place past the account's limit.
     case Replaced = 'replaced';
+    // The site's keys were made anew — the old private key could no longer be read — and every subscription was made with the old ones.
+    case KeysReplaced = 'keys_replaced';
 
     public function label(): string
     {
@@ -18,6 +20,7 @@ enum PushGoneReason: string
             self::Service => 'Ended by the push service',
             self::Unsubscribed => 'Turned off on the device',
             self::Replaced => 'Replaced by a newer one',
+            self::KeysReplaced => 'Made with keys since replaced',
         };
     }
 }

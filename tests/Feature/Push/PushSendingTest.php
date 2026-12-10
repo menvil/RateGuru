@@ -13,6 +13,7 @@ use App\Models\PushDelivery;
 use App\Models\PushSetting;
 use App\Models\PushSubscription;
 use App\Models\User;
+use App\Support\Import\Dns\HostResolver;
 use App\Support\Push\Base64Url;
 use App\Support\Push\P256;
 use App\Support\Push\PushServiceHosts;
@@ -46,6 +47,27 @@ function pushReady(PushMode $mode = PushMode::On): PushSetting
     return app(SetPushModeAction::class)->handle($admin, $mode, $settings->lock_version);
 }
 
+/** The fake resolver, counting its lookups. */
+function countingHostResolver(): object
+{
+    $counted = new class(app(HostResolver::class)) implements HostResolver
+    {
+        public int $lookups = 0;
+
+        public function __construct(private readonly HostResolver $inner) {}
+
+        public function resolve(string $host): array
+        {
+            $this->lookups++;
+
+            return $this->inner->resolve($host);
+        }
+    };
+    app()->instance(HostResolver::class, $counted);
+
+    return $counted;
+}
+
 function queuedPush(array $subscription = [], array $delivery = []): PushDelivery
 {
     return PushDelivery::factory()->for(PushSubscription::factory()->create($subscription), 'subscription')->create($delivery);
@@ -72,7 +94,7 @@ it('sends a queued push encrypted, signed for its push service, pinned and in ti
         return $request->url() === $push->subscription->endpoint
             && $request->method() === 'POST'
             && $request->header('Content-Encoding')[0] === 'aes128gcm'
-            && (int) $request->header('TTL')[0] > 0 && (int) $request->header('TTL')[0] <= 4 * 3600
+            && preg_match('/\A[1-9]\d*\z/', $request->header('TTL')[0]) === 1 && (int) $request->header('TTL')[0] <= 4 * 3600
             && $request->header('Topic')[0] === 'test'
             && str_starts_with($request->header('Authorization')[0], 'vapid t=')
             && str_ends_with($request->header('Authorization')[0], ', k='.$settings->vapid_public_key)
@@ -249,7 +271,12 @@ it('reads only a usable subscription from what a browser sends', function (mixed
         'Mozilla' => [$at('https://updates.push.services.mozilla.com/wpush/v2/abc'), true],
         'Apple' => [$at('https://web.push.apple.com/QK1z'), true],
         'Microsoft' => [$at('https://wns2-par02p.notify.windows.com/w/?token=abc'), true],
+        'the host in capitals' => [$at('HTTPS://FCM.googleapis.com/fcm/send/abc'), true],
+        'the default port spelt out' => [$at('https://fcm.googleapis.com:443/fcm/send/abc'), true],
         'another host' => [$at('https://example.com/fcm/send/abc'), false],
+        'a trailing dot' => [$at('https://fcm.googleapis.com./fcm/send/abc'), false],
+        'an IPv6 address' => [$at('https://[2a00:1450:4001::200a]/fcm/send/abc'), false],
+        'a punycode lookalike' => [$at('https://xn--fcm-googleapis-0ub.com/fcm/send/abc'), false],
         'a lookalike' => [$at('https://fcm.googleapis.com.evil.example/abc'), false],
         'the suffix alone' => [$at('https://notify.windows.com/w/'), false],
         'plain http' => [$at('http://fcm.googleapis.com/fcm/send/abc'), false],
@@ -320,4 +347,132 @@ it('makes the keys once, never again while browsers are subscribed, and needs th
         // A change saved meanwhile is never overwritten.
         ->and(fn () => app(SetPushModeAction::class)->handle($admin, PushMode::On, $settings->lock_version - 1))->toThrow(CannotManagePushException::class)
         ->and(fn () => app(SetPushModeAction::class)->handle(User::factory()->create(), PushMode::On, $settings->lock_version))->toThrow(CannotManagePushException::class);
+});
+
+it('tries again when a push service\'s name could not be looked up, rather than giving the push up, and looks it up once for the run', function () {
+    pushReady();
+    $apple = ['endpoint' => 'https://web.push.apple.com/QK1z', 'endpoint_hash' => PushSubscription::hashOf('https://web.push.apple.com/QK1z'), 'platform' => 'ios', 'browser' => 'safari'];
+    $push = queuedPush($apple);
+    $another = queuedPush([...$apple, 'endpoint' => 'https://web.push.apple.com/QK2z', 'endpoint_hash' => PushSubscription::hashOf('https://web.push.apple.com/QK2z')]);
+    $counted = countingHostResolver();
+    Http::fake();
+
+    app(SendQueuedPushesAction::class)->handle();
+
+    expect($push->refresh()->status)->toBe(PushDeliveryStatus::Pending)
+        ->and($push->attempts)->toBe(1)
+        ->and($another->refresh()->status)->toBe(PushDeliveryStatus::Pending)
+        ->and($counted->lookups)->toBe(1);
+
+    Http::assertNothingSent();
+});
+
+it('looks a push service up once for a run and pins every push to it to the same address', function () {
+    pushReady();
+    queuedPush();
+    queuedPush();
+    Http::fake(['https://fcm.googleapis.com/*' => Http::response('', 201)]);
+    $counted = countingHostResolver();
+
+    $outcomes = app(SendQueuedPushesAction::class)->handle();
+
+    expect(array_values(array_unique(array_map(fn ($status) => $status->value, $outcomes))))->toBe(['sent'])
+        ->and($counted->lookups)->toBe(1);
+});
+
+it('sends nothing with a private key that can no longer be read, and lets new keys end every subscription made with the old', function () {
+    pushReady();
+    $push = queuedPush();
+    PushSetting::query()->whereKey(1)->update(['vapid_private_key' => 'eyJpdiI6Im5vdCBvdXJzIn0=']);
+    Http::fake();
+
+    expect(app(SendQueuedPushesAction::class)->handle())->toBeNull()
+        ->and($push->refresh()->status)->toBe(PushDeliveryStatus::Pending);
+
+    app(CreatePushKeysAction::class)->handle(User::factory()->admin()->create(), PushSetting::current()->lock_version);
+
+    expect(PushSetting::current()->readablePrivateKey())->not->toBeNull()
+        ->and($push->subscription->refresh()->gone_reason)->toBe(PushGoneReason::KeysReplaced);
+
+    Http::assertNothingSent();
+});
+
+it('still sends an administrator\'s test while web push is off, and cancels anything else', function () {
+    pushReady(PushMode::Off);
+    $test = queuedPush();
+    Http::fake(['https://fcm.googleapis.com/*' => Http::response('', 201)]);
+
+    $this->artisan('push:send')->assertSuccessful();
+
+    expect($test->refresh()->status)->toBe(PushDeliveryStatus::Sent);
+});
+
+it('keeps an address in one spelling, so another spelling of the same device is still known by its own keys', function () {
+    pushReady();
+    $admin = User::factory()->admin()->create();
+    $keys = ['p256dh' => Base64Url::encode(P256::generate()['public_raw']), 'auth' => Base64Url::encode(random_bytes(16))];
+    $read = fn (string $endpoint, array $with): ?array => PushSubscriptionInput::read(['endpoint' => $endpoint, 'keys' => $with], 'UTC', app(PushServiceHosts::class), 'UTC');
+
+    $kept = app(SavePushSubscriptionAction::class)->handle($admin, $read('https://fcm.googleapis.com/fcm/send/device', $keys), 'en', '', false);
+
+    expect($kept->endpoint)->toBe('https://fcm.googleapis.com/fcm/send/device')
+        ->and($read('HTTPS://FCM.GOOGLEAPIS.COM:443/fcm/send/device', $keys)['endpoint'])->toBe('https://fcm.googleapis.com/fcm/send/device')
+        ->and(fn () => app(SavePushSubscriptionAction::class)->handle(
+            User::factory()->admin()->create(),
+            $read('https://FCM.googleapis.com:443/fcm/send/device', ['p256dh' => Base64Url::encode(P256::generate()['public_raw']), 'auth' => Base64Url::encode(random_bytes(16))]),
+            'en', '', false,
+        ))->toThrow(PushSubscriptionRefusedException::class);
+});
+
+it('never shows a subscription\'s address or auth secret in its array form', function () {
+    $subscription = PushSubscription::factory()->create();
+
+    expect($subscription->toArray())->not->toHaveKeys(['endpoint', 'auth'])
+        ->and(json_encode($subscription))->not->toContain('fcm.googleapis.com');
+});
+
+it('refuses a receipt or an open whose signature was tampered with or has run out', function () {
+    $push = queuedPush(delivery: ['status' => PushDeliveryStatus::Sent]);
+    $shown = URL::temporarySignedRoute('push.receipts.shown', now()->addHour(), ['delivery' => $push->id], absolute: false);
+    $open = URL::temporarySignedRoute('push.open', now()->addHour(), ['delivery' => $push->id], absolute: false);
+    $other = queuedPush(delivery: ['status' => PushDeliveryStatus::Sent]);
+
+    $this->post(str_replace('/'.$push->id.'/', '/'.$other->id.'/', $shown))->assertForbidden();
+    $this->get(str_replace('/'.$push->id.'?', '/'.$other->id.'?', $open))->assertForbidden();
+
+    $this->travel(2)->hours();
+
+    $this->post($shown)->assertForbidden();
+    $this->get($open)->assertForbidden();
+
+    expect($push->refresh()->shown_at)->toBeNull()->and($other->refresh()->opened_at)->toBeNull();
+});
+
+it('credits a session to a push only on its first open, so a link passed on credits nobody else', function () {
+    $push = queuedPush(delivery: ['status' => PushDeliveryStatus::Sent, 'url' => '/']);
+    $open = URL::temporarySignedRoute('push.open', now()->addDay(), ['delivery' => $push->id], absolute: false);
+
+    $this->get($open)->assertSessionHas('push.opened.delivery', $push->id);
+
+    $this->flushSession();
+
+    $this->get($open)->assertRedirect('/')->assertSessionMissing('push.opened');
+});
+
+it('never brings back a subscription made with keys since replaced', function () {
+    $settings = pushReady();
+    $admin = User::factory()->admin()->create();
+    $input = PushSubscriptionInput::read([
+        'endpoint' => 'https://fcm.googleapis.com/fcm/send/old-keys',
+        'keys' => ['p256dh' => Base64Url::encode(P256::generate()['public_raw']), 'auth' => Base64Url::encode(random_bytes(16))],
+    ], 'UTC', app(PushServiceHosts::class), 'UTC');
+    $old = app(SavePushSubscriptionAction::class)->handle($admin, $input, 'en', '', false);
+    PushSetting::query()->whereKey(1)->update(['vapid_private_key' => 'eyJpdiI6Im5vdCBvdXJzIn0=']);
+
+    expect(fn () => app(SavePushSubscriptionAction::class)->handle($admin, $input, 'en', '', false))->toThrow(PushSubscriptionRefusedException::class);
+
+    app(CreatePushKeysAction::class)->handle($admin, $settings->lock_version);
+
+    expect(fn () => app(SavePushSubscriptionAction::class)->handle($admin, $input, 'en', '', false))->toThrow(PushSubscriptionRefusedException::class)
+        ->and($old->refresh()->gone_reason)->toBe(PushGoneReason::KeysReplaced);
 });

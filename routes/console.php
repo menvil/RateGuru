@@ -99,8 +99,8 @@ Schedule::command('traffic:work-out-worth --when-groups-changed')->everyFiveMinu
 Schedule::command('traffic:send-postbacks')->everyMinute()->withoutOverlapping(5)->runInBackground();
 
 // The pushes waiting in the outbox, sent by a process of their own — never by
-// the one queue worker (docs/architecture/push.md, "Sending"). Nothing while
-// web push is off.
+// the one queue worker (docs/architecture/push.md, "Sending"). While web push
+// is off only an administrator's tests go.
 Schedule::command('push:send')->everyMinute()->withoutOverlapping(5)->runInBackground();
 
 // The languages of posts and comments (docs/architecture/language-ranking.md):

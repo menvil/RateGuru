@@ -2,6 +2,7 @@
 
 use App\Enums\PushDeliveryStatus;
 use App\Enums\PushMode;
+use App\Enums\UserRole;
 use App\Filament\Pages\PushNotificationsPage;
 use App\Models\PushDelivery;
 use App\Models\PushSetting;
@@ -10,6 +11,7 @@ use App\Models\User;
 use App\Support\Push\Base64Url;
 use App\Support\Push\P256;
 use Illuminate\Support\Facades\Http;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 
 /*
@@ -101,4 +103,32 @@ it('says so when no device of the administrator is subscribed to test', function
         ->call('sendTest')->assertDispatched('rg-admin-toast', message: 'None of your devices is subscribed. Subscribe this browser first.');
 
     Http::assertNothingSent();
+});
+
+it('refuses every call of an administrator who has lost the role since the page was drawn', function () {
+    $admin = User::factory()->admin()->create();
+    $page = Livewire::actingAs($admin)->test(PushNotificationsPage::class);
+
+    $admin->forceFill(['role' => UserRole::User])->save();
+
+    $page->call('createKeys')->assertForbidden();
+
+    expect(PushSetting::current()->hasKeys())->toBeFalse();
+});
+
+it('keeps the settings version out of the browser\'s reach', function () {
+    Livewire::actingAs(User::factory()->admin()->create())->test(PushNotificationsPage::class)
+        ->set('lockVersion', 99);
+})->throws(CannotUpdateLockedPropertyException::class);
+
+it('sends no test and offers no subscribing while the private key can\'t be read', function () {
+    $admin = User::factory()->admin()->create();
+    $page = Livewire::actingAs($admin)->test(PushNotificationsPage::class)->call('createKeys');
+    PushSubscription::factory()->create(['user_id' => $admin->id]);
+    PushSetting::query()->whereKey(1)->update(['vapid_private_key' => 'eyJpdiI6Im5vdCBvdXJzIn0=']);
+
+    $page->call('sendTest')->assertDispatched('rg-admin-toast', message: 'There are no keys to sign with: create them first.');
+
+    expect($page->html())->toContain('Create new keys')->not->toContain('Subscribe this browser')
+        ->and(PushDelivery::query()->count())->toBe(0);
 });

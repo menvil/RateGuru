@@ -15,8 +15,9 @@ push, the duel pushes and installing the site as an app build on it.
 
 `push_settings`, one row (`PushSetting::current()`), holds `mode`:
 
-- **Off.** Nothing is asked and nothing is sent. `push:send` returns at once.
-  No browser can subscribe.
+- **Off.** Nothing is asked, no browser can subscribe, and nothing is sent
+  but an administrator's own test. Anything else that comes up in the outbox
+  is cancelled.
 - **Test.** Only an active administrator's devices subscribe and are sent
   anything. Anything queued for someone else is cancelled when it comes up.
   This is how to try it on the real site, and behind staging's Basic Auth,
@@ -39,8 +40,12 @@ key that browser subscribed with (VAPID, RFC 8292).
 - Once any subscription is active the keys are never made again: every
   subscription belongs to the public key it was made with.
 
-Restoring the database without the old `APP_KEY` loses the private key. Make
-new keys then, and every browser has to subscribe again.
+Restoring the database without the old `APP_KEY` loses the private key.
+Nothing is sent while it can't be read (`push.keys.unreadable` is logged),
+and the page says so. New keys can be made then, and every subscription made
+with the old ones ends (`keys_replaced`): each browser has to subscribe
+again. "Subscribe this browser" drops a browser's subscription made with
+other keys and makes a new one.
 
 ## Subscriptions
 
@@ -108,15 +113,18 @@ after batch:
    sender as the contact.
 4. **Send** (`PushDeliverer`), as safely as a postback goes out:
    - only to a known push service, https on 443;
-   - to a host whose DNS answers are all public, checked once per host for
-     the run (`UrlImportValidator` under `OutboundUrlPolicy::push()`);
+   - to a host whose DNS answers are all public, looked up once per host for
+     the run (`UrlImportValidator` under `OutboundUrlPolicy::push()`), every
+     push to it pinned to the same IP. A name that can't be looked up is
+     tried again like a timeout, so a resolver hiccup never fails a push;
    - on a connection pinned to the IP checked, with no redirect and no proxy;
    - 3 seconds to connect and 8 in all, fifty at a time, never inside a
      transaction.
 
    The headers say:
-   - `TTL`: what is left of the push's time, at most four hours, so a push
-     meant for the evening never reaches a phone in the night;
+   - `TTL`: what is left of the push's time in whole seconds, at most four
+     hours, so a push meant for the evening never reaches a phone in the
+     night;
    - `Urgency: normal`;
    - `Topic`: the kind, so a newer push of a kind replaces an older one still
      waiting at the service.
@@ -133,8 +141,9 @@ after batch:
    Every try is logged as `push.delivery.attempt` with its id, outcome and
    status, never with an address.
 
-What a push carries for the service worker (`PushPayload`) is JSON well
-inside one record:
+What a push carries for the service worker (`PushPayload`) is JSON of at
+most 3,800 bytes, inside the 3,993 a 4,096-byte body leaves
+(`WebPushEncryption::MAX_PLAINTEXT`):
 
 - the title and text;
 - `lang` and `dir`, for languages written right to left;
@@ -167,8 +176,9 @@ so it is never cached forever. Its scope is the whole site.
   - It is outside the web middleware: no session, no cookie, no CSRF token.
   - It is not counted as a visit, because a push arriving is not its person
     coming back.
-  - The worker sends it with no credentials. The first receipt counts, and a
-    repeat changes nothing.
+  - The worker sends it once the notification is up, with same-origin
+    credentials only so that Basic Auth on staging lets it in; no cookie is
+    read there. The first receipt counts, and a repeat changes nothing.
 - **Opened.** `GET /push/open/{delivery}` is signed and good for 30 days
   after the push's time. It sits in the web middleware but outside the
   guest-viewing check, so a push always opens.

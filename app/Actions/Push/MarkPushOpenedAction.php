@@ -15,23 +15,28 @@ use Illuminate\Support\Facades\DB;
  */
 final class MarkPushOpenedAction
 {
-    /** @return string|null the site's own path the push leads to; null when there is no such push */
-    public function handle(int $deliveryId): ?string
+    /**
+     * @return array{path: string, first: bool}|null the site's own path the push leads to, and whether this was its
+     *                                               first open; null when there is no such push
+     */
+    public function handle(int $deliveryId): ?array
     {
-        return DB::transaction(function () use ($deliveryId): ?string {
+        return DB::transaction(function () use ($deliveryId): ?array {
             $delivery = PushDelivery::query()->whereKey($deliveryId)->lockForUpdate()->first();
 
             if ($delivery === null) {
                 return null;
             }
 
-            if ($delivery->opened_at === null) {
+            $first = $delivery->opened_at === null;
+
+            if ($first) {
                 $now = CarbonImmutable::now();
                 $delivery->forceFill(['opened_at' => $now, 'shown_at' => $delivery->shown_at ?? $now])->save();
                 PushSubscription::query()->whereKey($delivery->subscription_id)->update(['unopened_in_row' => 0]);
             }
 
-            return $delivery->url;
+            return ['path' => $delivery->url, 'first' => $first];
         });
     }
 }

@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Support\Push\PushDevice;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use SensitiveParameter;
 
 /**
  * Keeps a browser's subscription (docs/architecture/push.md,
@@ -30,12 +31,12 @@ final class SavePushSubscriptionAction
      *
      * @throws PushSubscriptionRefusedException
      */
-    public function handle(?User $user, array $subscription, string $locale, string $userAgent, bool $installedApp): PushSubscription
+    public function handle(?User $user, #[SensitiveParameter] array $subscription, string $locale, string $userAgent, bool $installedApp): PushSubscription
     {
         return DB::transaction(function () use ($user, $subscription, $locale, $userAgent, $installedApp): PushSubscription {
             $settings = PushSetting::current();
 
-            if (! $settings->hasKeys() || $settings->mode === PushMode::Off) {
+            if ($settings->readablePrivateKey() === null || $settings->mode === PushMode::Off) {
                 throw new PushSubscriptionRefusedException('Notifications are off.');
             }
 
@@ -52,6 +53,11 @@ final class SavePushSubscriptionAction
 
             if ($kept !== null && (! hash_equals($kept->auth, $subscription['auth']) || ! hash_equals($kept->p256dh, $subscription['p256dh']))) {
                 throw new PushSubscriptionRefusedException('This subscription is known by other keys.');
+            }
+
+            // Made with the site's keys before they were replaced: no push service takes a push for it any more.
+            if ($kept?->gone_reason === PushGoneReason::KeysReplaced) {
+                throw new PushSubscriptionRefusedException('This browser subscribed with keys that have since been replaced. Subscribe it again.');
             }
 
             $kept ??= new PushSubscription([
@@ -83,12 +89,10 @@ final class SavePushSubscriptionAction
 
     private function retireBeyondLimit(int $userId, int $keep, CarbonImmutable $now): void
     {
-        $limit = max(1, (int) config('push.subscriptions_per_account'));
-        $older = PushSubscription::query()->active()->where('user_id', $userId)->whereKeyNot($keep)
-            ->orderByDesc('last_seen_at')->orderByDesc('id')->offset($limit - 1)->pluck('id')->all();
+        $active = fn () => PushSubscription::query()->active()->where('user_id', $userId)->whereKeyNot($keep);
+        // The newest the limit leaves room for beside the one just kept; any other active one is retired.
+        $newest = $active()->orderByDesc('last_seen_at')->orderByDesc('id')->limit(max(1, (int) config('push.subscriptions_per_account')) - 1)->pluck('id')->all();
 
-        if ($older !== []) {
-            PushSubscription::query()->whereKey($older)->update(['gone_at' => $now, 'gone_reason' => PushGoneReason::Replaced]);
-        }
+        $active()->whereKeyNot($newest)->update(['gone_at' => $now, 'gone_reason' => PushGoneReason::Replaced]);
     }
 }

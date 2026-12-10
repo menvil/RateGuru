@@ -24,8 +24,11 @@ use Illuminate\Support\Facades\Http;
  */
 final class PushDeliverer
 {
-    /** @var array<string, string|false> the IP checked for each host, false when refused */
+    /** @var array<string, string|false> the IP checked for each host, false when refused for good */
     private array $checked = [];
+
+    /** @var array<string, true> the hosts whose name could not be looked up this run: tried again next run, not every push */
+    private array $unresolved = [];
 
     public function __construct(
         private readonly UrlImportValidator $validator,
@@ -44,8 +47,8 @@ final class PushDeliverer
         foreach ($pushes as $key => $push) {
             $target = $this->target($push['endpoint']);
 
-            if ($target === null) {
-                $results[$key] = new PushAttempt(PushSendOutcome::BlockedUrl, null);
+            if ($target instanceof PushAttempt) {
+                $results[$key] = $target;
             } else {
                 $targets[$key] = $target;
             }
@@ -105,20 +108,40 @@ final class PushDeliverer
         return $at === false ? null : max(0, $at - time());
     }
 
-    private function target(string $endpoint): ?ResolvedImportTarget
+    /**
+     * Where a push may go, or why it may not: the host checked once for the
+     * run and every later push to it pinned to the same IP. A name that could
+     * not be looked up is a failure to try again, not a refusal — a resolver
+     * hiccup at seven in the evening must not fail the evening's pushes.
+     */
+    private function target(string $endpoint): ResolvedImportTarget|PushAttempt
     {
         $host = $this->hosts->host($endpoint);
 
         if ($host === null || ! $this->hosts->allows($endpoint) || ($this->checked[$host] ?? null) === false) {
-            return null;
+            return new PushAttempt(PushSendOutcome::BlockedUrl, null);
+        }
+
+        if (isset($this->unresolved[$host])) {
+            return new PushAttempt(PushSendOutcome::TryAgain, null);
+        }
+
+        if (is_string($this->checked[$host] ?? null)) {
+            return new ResolvedImportTarget((string) $this->hosts->canonical($endpoint), 'https', $host, 443, $this->checked[$host]);
         }
 
         try {
             $target = $this->validator->validateFor($endpoint, OutboundUrlPolicy::push());
-        } catch (UnsafeImportUrlException) {
+        } catch (UnsafeImportUrlException $exception) {
+            if ($exception->isUnresolved()) {
+                $this->unresolved[$host] = true;
+
+                return new PushAttempt(PushSendOutcome::TryAgain, null);
+            }
+
             $this->checked[$host] = false;
 
-            return null;
+            return new PushAttempt(PushSendOutcome::BlockedUrl, null);
         }
 
         $this->checked[$host] = $target->ip;

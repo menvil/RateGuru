@@ -7,9 +7,10 @@
  *
  * A push always shows something — Safari takes the permission back from a
  * site whose pushes show nothing — then tells the site it was shown, at the
- * signed address the push carries, with no cookie: a push arriving is not
- * its person coming back. Opening it goes through its signed open address,
- * which counts the open and leads on to the page it is about.
+ * signed address the push carries, which reads no cookie and starts no
+ * session: a push arriving is not its person coming back. Opening it goes
+ * through its signed open address, which counts the open and leads on to
+ * the page it is about.
  */
 
 self.addEventListener('install', () => self.skipWaiting())
@@ -41,11 +42,12 @@ self.addEventListener('push', (event) => {
         data: { open: onSite(data.open) },
     })
 
-    const receipt = typeof data.shown === 'string' && data.shown.startsWith('/push/receipts/')
-        ? fetch(data.shown, { method: 'POST', credentials: 'omit', keepalive: true }).catch(() => undefined)
-        : Promise.resolve()
+    // Said once the notification is up. Same-origin credentials only so a site behind Basic Auth (staging) lets it in.
+    const receipt = shown.then(() => (typeof data.shown === 'string' && data.shown.startsWith('/push/receipts/')
+        ? fetch(data.shown, { method: 'POST', credentials: 'same-origin', keepalive: true }).catch(() => undefined)
+        : undefined))
 
-    event.waitUntil(Promise.all([shown, receipt]))
+    event.waitUntil(receipt)
 })
 
 self.addEventListener('notificationclick', (event) => {

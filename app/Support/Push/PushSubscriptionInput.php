@@ -3,12 +3,14 @@
 namespace App\Support\Push;
 
 use DateTimeZone;
+use SensitiveParameter;
 
 /**
  * A subscription as a browser hands it over — PushSubscription.toJSON():
  * the push service's address and the two keys — and the browser's time
  * zone, checked before anything is stored: the address at a known push
- * service, the public key a point on P-256, the auth secret 16 bytes. The
+ * service, in its one spelling, the public key a point on P-256, the auth
+ * secret 16 bytes. The
  * time zone is any name PHP knows, old ones included — Chrome still says
  * Asia/Calcutta and Europe/Kiev — and the default when it is none.
  */
@@ -18,7 +20,7 @@ final class PushSubscriptionInput
      * @param  mixed  $subscription  what the browser sent
      * @return array{endpoint: string, p256dh: string, auth: string, timezone: string}|null null when it is no usable subscription
      */
-    public static function read(mixed $subscription, mixed $timezone, PushServiceHosts $hosts, string $defaultTimezone): ?array
+    public static function read(#[SensitiveParameter] mixed $subscription, mixed $timezone, PushServiceHosts $hosts, string $defaultTimezone): ?array
     {
         if (! is_array($subscription) || ! is_array($subscription['keys'] ?? null)) {
             return null;
@@ -28,7 +30,9 @@ final class PushSubscriptionInput
         $p256dh = $subscription['keys']['p256dh'] ?? null;
         $auth = $subscription['keys']['auth'] ?? null;
 
-        if (! is_string($endpoint) || ! is_string($p256dh) || ! is_string($auth) || ! $hosts->allows($endpoint)) {
+        $endpoint = is_string($endpoint) ? $hosts->canonical($endpoint) : null;
+
+        if ($endpoint === null || ! is_string($p256dh) || ! is_string($auth)) {
             return null;
         }
 

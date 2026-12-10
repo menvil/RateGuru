@@ -36,6 +36,24 @@ final readonly class PushServiceHosts
         return 'https://'.strtolower((string) parse_url($url, PHP_URL_HOST)).'/'.$filtered;
     }
 
+    /**
+     * The one spelling an address is kept and sent by — https, the host in
+     * lower case, no port — so two spellings of one device's address are
+     * never two subscriptions; null when it could not be a push service's.
+     */
+    public function canonical(string $endpoint): ?string
+    {
+        $host = $this->host($endpoint);
+
+        if ($host === null || ! $this->allows($endpoint)) {
+            return null;
+        }
+
+        $parts = (array) parse_url($endpoint);
+
+        return 'https://'.$host.($parts['path'] ?? '/').(isset($parts['query']) ? '?'.$parts['query'] : '');
+    }
+
     public function allows(string $endpoint): bool
     {
         $host = $this->host($endpoint);

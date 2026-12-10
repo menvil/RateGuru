@@ -3,15 +3,15 @@
 namespace App\Console\Commands;
 
 use App\Actions\Push\SendQueuedPushesAction;
-use App\Enums\PushMode;
-use App\Models\PushSetting;
 use Illuminate\Console\Command;
 
 /**
  * Sends the pushes waiting in the outbox (docs/architecture/push.md,
  * "Sending") — the table itself, not the job queue its one worker shares
  * with media and translations. Every minute, for up to 45 seconds, batch
- * after batch until nothing is due. While web push is off it does nothing.
+ * after batch until nothing is due. While web push is off only an
+ * administrator's tests go — tried again and dropped in time like any push —
+ * and anything else that comes up is cancelled.
  */
 final class PushSendCommand extends Command
 {
@@ -23,10 +23,6 @@ final class PushSendCommand extends Command
 
     public function handle(SendQueuedPushesAction $send): int
     {
-        if (PushSetting::current()->mode === PushMode::Off) {
-            return self::SUCCESS;
-        }
-
         $deadline = microtime(true) + self::SECONDS;
         $handled = 0;
 

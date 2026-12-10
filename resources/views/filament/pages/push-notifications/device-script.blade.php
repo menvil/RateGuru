@@ -15,6 +15,16 @@
             return Uint8Array.from(atob(base64), (character) => character.charCodeAt(0))
         }
 
+        const sameKey = (buffer, key) => {
+            if (! buffer) {
+                return false
+            }
+
+            const bytes = new Uint8Array(buffer)
+
+            return bytes.length === key.length && bytes.every((byte, index) => byte === key[index])
+        }
+
         const register = () => window.Alpine.data('rgAdminPushDevice', (publicKey) => ({
             busy: false,
             message: '',
@@ -42,11 +52,16 @@
                     const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' })
                     await navigator.serviceWorker.ready
 
-                    const existing = await registration.pushManager.getSubscription()
-                    const subscription = existing ?? await registration.pushManager.subscribe({
-                        userVisibleOnly: true,
-                        applicationServerKey: keyBytes(publicKey),
-                    })
+                    const key = keyBytes(publicKey)
+                    let subscription = await registration.pushManager.getSubscription()
+
+                    // One made with keys since replaced can't be sent to: it is dropped and made again with these.
+                    if (subscription !== null && ! sameKey(subscription.options?.applicationServerKey, key)) {
+                        await subscription.unsubscribe()
+                        subscription = null
+                    }
+
+                    subscription ??= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
 
                     await this.$wire.subscribeBrowser(
                         subscription.toJSON(),

@@ -5,6 +5,7 @@ namespace App\Support\Push;
 use Carbon\CarbonInterface;
 use Firebase\JWT\JWT;
 use InvalidArgumentException;
+use SensitiveParameter;
 
 /**
  * What tells a push service the message comes from this site (RFC 8292,
@@ -30,12 +31,12 @@ final class VapidToken
      * @param  string  $privatePem  the site's VAPID private key
      * @param  string  $publicRaw  the site's VAPID public key, as its raw point
      */
-    public static function header(string $endpoint, string $subject, string $privatePem, string $publicRaw, CarbonInterface $now): string
+    public static function header(#[SensitiveParameter] string $endpoint, string $subject, #[SensitiveParameter] string $privatePem, string $publicRaw, CarbonInterface $now): string
     {
         return 'vapid t='.self::token($endpoint, $subject, $privatePem, $now).', k='.Base64Url::encode($publicRaw);
     }
 
-    public static function token(string $endpoint, string $subject, string $privatePem, CarbonInterface $now): string
+    public static function token(#[SensitiveParameter] string $endpoint, string $subject, #[SensitiveParameter] string $privatePem, CarbonInterface $now): string
     {
         if (! str_starts_with($subject, 'mailto:') && ! str_starts_with($subject, 'https://')) {
             throw new InvalidArgumentException('A VAPID subject is a mailto: or https: address.');
@@ -49,11 +50,11 @@ final class VapidToken
     }
 
     /** The scheme and host a token is signed for: the push service's origin. */
-    public static function origin(string $endpoint): string
+    public static function origin(#[SensitiveParameter] string $endpoint): string
     {
         $parts = parse_url($endpoint);
 
-        if (! is_array($parts) || ($parts['scheme'] ?? '') !== 'https' || ! is_string($parts['host'] ?? null) || $parts['host'] === '') {
+        if (! is_array($parts) || strtolower($parts['scheme'] ?? '') !== 'https' || ! is_string($parts['host'] ?? null) || $parts['host'] === '') {
             throw new InvalidArgumentException('A push endpoint is an https address.');
         }
 

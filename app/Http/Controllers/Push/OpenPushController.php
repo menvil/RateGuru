@@ -11,7 +11,9 @@ use Illuminate\Http\Request;
  * Where opening a push leads first: its open is counted, the session keeps
  * which push brought its person — what they do next is credited to it —
  * and they go on to the page the push is about. Signed, so a link nobody
- * was sent counts nothing; only ever onward to a path of this site.
+ * was sent counts nothing; only the first open marks a session, so a link
+ * passed on credits nobody else's visit to the push; only ever onward to a
+ * path of this site.
  */
 final class OpenPushController extends Controller
 {
@@ -19,15 +21,17 @@ final class OpenPushController extends Controller
 
     public function __invoke(Request $request, int $delivery, MarkPushOpenedAction $mark): RedirectResponse
     {
-        $path = $mark->handle($delivery);
+        $opened = $mark->handle($delivery);
 
-        if ($path === null) {
+        if ($opened === null) {
             return redirect('/');
         }
 
-        $request->session()->put(self::SESSION_KEY, ['delivery' => $delivery, 'at' => now()->getTimestamp()]);
+        if ($opened['first']) {
+            $request->session()->put(self::SESSION_KEY, ['delivery' => $delivery, 'at' => now()->getTimestamp()]);
+        }
 
-        return redirect(self::onward($path));
+        return redirect(self::onward($opened['path']));
     }
 
     /** A path of this site — one slash, then anything but a second one — or the home page. */

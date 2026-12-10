@@ -45,8 +45,8 @@ final class SendPushTestAction
         $ids = DB::transaction(function () use ($admin, $path): array {
             $locked = $this->lockAdministrator($admin);
 
-            if (! $this->lockSettings()->hasKeys()) {
-                throw CannotManagePushException::because('Create the keys first.');
+            if ($this->lockSettings()->readablePrivateKey() === null) {
+                throw CannotManagePushException::because('There are no keys to sign with: create them first.');
             }
 
             $now = CarbonImmutable::now();

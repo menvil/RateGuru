@@ -4,7 +4,9 @@ namespace App\Models;
 
 use App\Enums\PushMode;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Crypt;
 
 /**
  * Web push's own settings, one row (docs/architecture/push.md): who it
@@ -58,6 +60,27 @@ class PushSetting extends Model
             'updated_by_user_id' => null,
             'lock_version' => 1,
         ]);
+    }
+
+    /**
+     * The private key, or null when there is none or it can't be read — the
+     * database was restored without the application key it was encrypted
+     * with, and only new keys help.
+     */
+    public function readablePrivateKey(): ?string
+    {
+        if (! $this->hasKeys()) {
+            return null;
+        }
+
+        try {
+            // What the encrypted cast does, said here so the failure is the one this asks about.
+            $key = Crypt::decryptString((string) $this->getAttributes()['vapid_private_key']);
+        } catch (DecryptException) {
+            return null;
+        }
+
+        return $key !== '' ? $key : null;
     }
 
     public function hasKeys(): bool

@@ -22,6 +22,8 @@ use App\Support\Push\PushSubscriptionInput;
 use Filament\Pages\Page;
 use Filament\Support\Enums\Width;
 use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\Locked;
+use SensitiveParameter;
 use UnitEnum;
 
 /**
@@ -53,7 +55,8 @@ final class PushNotificationsPage extends Page
 
     protected static ?int $navigationSort = 5;
 
-    /** The settings row's version when the page drew it. */
+    /** The settings row's version when the page drew it; never set by the browser. */
+    #[Locked]
     public int $lockVersion = 1;
 
     public static function canAccess(): bool
@@ -95,7 +98,7 @@ final class PushNotificationsPage extends Page
      *
      * @param  mixed  $subscription  PushSubscription.toJSON()
      */
-    public function subscribeBrowser(mixed $subscription, mixed $timezone = null, mixed $standalone = false): void
+    public function subscribeBrowser(#[SensitiveParameter] mixed $subscription, mixed $timezone = null, mixed $standalone = false): void
     {
         $input = PushSubscriptionInput::read($subscription, $timezone, app(PushServiceHosts::class), (string) config('push.default_timezone'));
 
@@ -141,6 +144,7 @@ final class PushNotificationsPage extends Page
             'mode' => $settings->mode,
             'modes' => collect(PushMode::cases())->mapWithKeys(fn (PushMode $mode): array => [$mode->value => $mode->label()])->all(),
             'hasKeys' => $settings->hasKeys(),
+            'keysReadable' => $settings->readablePrivateKey() !== null,
             'publicKey' => $settings->vapid_public_key,
             'keysCreatedAt' => $settings->vapid_created_at,
             'activeSubscriptions' => PushSubscription::query()->active()->count(),

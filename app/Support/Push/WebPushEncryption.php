@@ -4,6 +4,7 @@ namespace App\Support\Push;
 
 use InvalidArgumentException;
 use OpenSSLAsymmetricKey;
+use SensitiveParameter;
 
 /**
  * The body of a push message, encrypted for one browser as RFC 8291 says
@@ -25,8 +26,12 @@ final class WebPushEncryption
     /** The record size the header announces; one record holds the whole message. */
     public const int RECORD_SIZE = 4096;
 
-    /** The longest text one record carries: the size, less the padding delimiter and the 16-byte tag. */
-    public const int MAX_PLAINTEXT = self::RECORD_SIZE - 17;
+    /**
+     * The longest text a push may carry: RFC 8291 §4 has push services take a
+     * body of 4096 bytes, of which the header takes 86 (salt 16, record size 4,
+     * key length 1, key 65), the tag 16 and the padding delimiter 1.
+     */
+    public const int MAX_PLAINTEXT = 4096 - 86 - 16 - 1;
 
     public const int AUTH_SECRET_BYTES = 16;
 
@@ -39,7 +44,7 @@ final class WebPushEncryption
      * @param  OpenSSLAsymmetricKey|null  $serverKey  the server's one-off key pair; made afresh when none is given
      * @param  string|null  $salt  16 random bytes; made afresh when none is given
      */
-    public static function encrypt(string $plaintext, string $browserKey, string $authSecret, ?OpenSSLAsymmetricKey $serverKey = null, ?string $salt = null): string
+    public static function encrypt(string $plaintext, string $browserKey, #[SensitiveParameter] string $authSecret, ?OpenSSLAsymmetricKey $serverKey = null, ?string $salt = null): string
     {
         if (strlen($plaintext) > self::MAX_PLAINTEXT) {
             throw new InvalidArgumentException('A push message holds at most '.self::MAX_PLAINTEXT.' bytes.');

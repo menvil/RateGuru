@@ -33,7 +33,10 @@
         </x-admin.ui.card>
 
         <x-admin.ui.card title="Keys" description="The site’s VAPID key pair. Every browser subscribes with the public key, and every notification is signed with the private one, which is stored encrypted.">
-            @if ($hasKeys)
+            @if ($hasKeys && ! $keysReadable)
+                <x-admin.ui.inline-notice tone="danger">The private key can’t be read: the application key has changed since it was made. Nothing can be sent until there are new keys, and every browser then subscribes again.</x-admin.ui.inline-notice>
+                <x-admin.ui.button variant="primary" icon="key-round" wire:click="createKeys" wire:loading.attr="disabled">Create new keys</x-admin.ui.button>
+            @elseif ($hasKeys)
                 <p class="rg-admin-table__meta">Created {{ $when($keysCreatedAt) }}. {{ $activeSubscriptions }} active {{ str('subscription')->plural($activeSubscriptions) }}.</p>
                 <x-admin.ui.locked-identifier id="rg-admin-push-public-key" label="Public key" :value="$publicKey" locked locked-note="Made once" />
 
@@ -47,11 +50,13 @@
             @endif
         </x-admin.ui.card>
 
-        @if ($hasKeys)
+        @if ($hasKeys && $keysReadable)
             <x-admin.ui.card title="My devices" description="Subscribe the browsers and installed apps you use, then send them a test: it arrives within seconds, whatever the mode.">
+                {{-- Keyed by the public key, so new keys draw the buttons afresh with them. --}}
                 <div
                     class="rg-admin-push__actions"
                     x-data="rgAdminPushDevice(@js($publicKey))"
+                    wire:key="push-device-actions-{{ $publicKey }}"
                 >
                     <x-admin.ui.button variant="secondary" icon="smartphone" x-on:click="subscribe()" x-bind:disabled="busy">Subscribe this browser</x-admin.ui.button>
                     <x-admin.ui.button variant="primary" icon="play" wire:click="sendTest" wire:loading.attr="disabled" :disabled="$devices->isEmpty()">Send a test to my devices</x-admin.ui.button>

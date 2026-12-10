@@ -4,6 +4,7 @@ namespace App\Support\Push;
 
 use InvalidArgumentException;
 use OpenSSLAsymmetricKey;
+use SensitiveParameter;
 
 /**
  * Keys on the NIST P-256 curve, the only one web push uses, between the
@@ -71,7 +72,7 @@ final class P256
         }
     }
 
-    public static function privateKey(string $pem): OpenSSLAsymmetricKey
+    public static function privateKey(#[SensitiveParameter] string $pem): OpenSSLAsymmetricKey
     {
         $key = openssl_pkey_get_private($pem);
 
@@ -86,7 +87,7 @@ final class P256
      * A private key from its raw scalar and point, as a SEC1 "EC PRIVATE KEY"
      * PEM: how a key given as bytes — a test vector's — reaches openssl.
      */
-    public static function privateKeyPem(string $scalar, string $point): string
+    public static function privateKeyPem(#[SensitiveParameter] string $scalar, string $point): string
     {
         if (strlen($scalar) !== self::SCALAR_BYTES || strlen($point) !== self::POINT_BYTES) {
             throw new InvalidArgumentException('A P-256 private key is a 32-byte scalar with its 65-byte point.');

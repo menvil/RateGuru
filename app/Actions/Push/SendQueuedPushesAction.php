@@ -30,9 +30,10 @@ use Throwable;
  * is done; an administrator's test sends its own pushes through it at once.
  *
  * A claim not written back within two minutes is taken up again: delivery
- * is at least once. A push out of time is dropped, never sent late. In the
- * Test mode only an administrator's devices are sent to; anything else
- * queued is cancelled.
+ * is at least once. A push out of time is dropped, never sent late. An
+ * administrator's test goes whatever the mode; anything else goes in the On
+ * mode, to an administrator's devices alone in the Test mode, and is
+ * cancelled while web push is off.
  */
 final class SendQueuedPushesAction
 {
@@ -69,8 +70,14 @@ final class SendQueuedPushesAction
     public function handle(?array $only = null): ?array
     {
         $settings = PushSetting::current();
+        // Read before anything is claimed: a key that can't be read sends nothing, and leaves nothing half claimed.
+        $privateKey = $settings->readablePrivateKey();
 
-        if (! $settings->hasKeys()) {
+        if ($privateKey === null) {
+            if ($settings->hasKeys()) {
+                $this->log->warning('push.keys.unreadable');
+            }
+
             return null;
         }
 
@@ -84,7 +91,6 @@ final class SendQueuedPushesAction
         $pushes = [];
         $now = CarbonImmutable::now();
         $subject = self::subject();
-        $privateKey = (string) $settings->vapid_private_key;
         $publicKey = (string) Base64Url::decode((string) $settings->vapid_public_key);
         $authorizations = [];
 
@@ -101,7 +107,8 @@ final class SendQueuedPushesAction
                         (string) Base64Url::decode($delivery->subscription->auth),
                     ),
                     'headers' => [
-                        'TTL' => (string) max(0, min((int) config('push.ttl_seconds'), $now->diffInSeconds($delivery->expires_at, false))),
+                        // Whole seconds: a push service refuses a fraction.
+                        'TTL' => (string) max(0, min((int) config('push.ttl_seconds'), (int) floor($now->diffInSeconds($delivery->expires_at, false)))),
                         'Urgency' => 'normal',
                         'Topic' => $delivery->kind->value,
                         'Content-Encoding' => 'aes128gcm',
