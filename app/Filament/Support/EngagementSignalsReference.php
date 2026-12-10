@@ -17,14 +17,6 @@ use App\Enums\EngagementSignalStatus;
  */
 final class EngagementSignalsReference
 {
-    /** The tone each status is drawn in (STS-01), decided here and nowhere else on the screen. */
-    private const array TONES = [
-        'recorded' => 'success',
-        'not_yet_recorded' => 'neutral',
-        'with_friend_duels' => 'outline',
-        'with_referrals' => 'outline',
-    ];
-
     /**
      * @return array{
      *     rows: list<array{key: string, label: string, description: string, group: string, groupLabel: string, counts: string, filters: string, guests: bool, status: string, statusTone: string, search: string}>,
@@ -34,19 +26,30 @@ final class EngagementSignalsReference
      */
     public function build(): array
     {
-        $rows = array_map(fn (EngagementSignal $signal): array => [
-            'key' => $signal->value,
-            'label' => $signal->label(),
-            'description' => $signal->description(),
-            'group' => $signal->group()->value,
-            'groupLabel' => $signal->group()->label(),
-            'counts' => implode(', ', array_map(fn (EngagementCount $count): string => $count->label(), $signal->counts())),
-            'filters' => implode(', ', array_map(fn (EngagementFilter $filter): string => $filter->label(), $signal->filters())),
-            'guests' => $signal->guestsToo(),
-            'status' => $signal->status()->label(),
-            'statusTone' => self::TONES[$signal->status()->value],
-            'search' => mb_strtolower($signal->label().' '.$signal->value.' '.$signal->description()),
-        ], EngagementSignal::cases());
+        $rows = [];
+        $recorded = 0;
+        $waiting = 0;
+
+        foreach (EngagementSignal::cases() as $signal) {
+            $status = $signal->status();
+            $group = $signal->group();
+            $recorded += $status->isRecorded() ? 1 : 0;
+            $waiting += $status === EngagementSignalStatus::NotYetRecorded ? 1 : 0;
+
+            $rows[] = [
+                'key' => $signal->value,
+                'label' => $signal->label(),
+                'description' => $signal->description(),
+                'group' => $group->value,
+                'groupLabel' => $group->label(),
+                'counts' => implode(', ', array_map(fn (EngagementCount $count): string => $count->label(), $signal->counts())),
+                'filters' => implode(', ', array_map(fn (EngagementFilter $filter): string => $filter->label(), $signal->filters())),
+                'guests' => $signal->guestsToo(),
+                'status' => $status->label(),
+                'statusTone' => self::tone($status),
+                'search' => self::searchable($signal->label().' '.$signal->value.' '.$signal->description().' '.$group->label()),
+            ];
+        }
 
         $groups = [['value' => '', 'label' => 'All groups', 'trigger' => 'All']];
 
@@ -54,13 +57,36 @@ final class EngagementSignalsReference
             $groups[] = ['value' => $group->value, 'label' => $group->label()];
         }
 
-        $recorded = count(array_filter(EngagementSignal::cases(), fn (EngagementSignal $signal): bool => $signal->status() === EngagementSignalStatus::Recorded));
-
         return [
             'rows' => $rows,
             'groups' => $groups,
-            'stats' => ['recorded' => $recorded, 'waiting' => count($rows) - $recorded],
+            'stats' => ['recorded' => $recorded, 'waiting' => $waiting],
         ];
+    }
+
+    /** The tone each status is drawn in (STS-01), decided here and nowhere else on the screen. */
+    public static function tone(EngagementSignalStatus $status): string
+    {
+        return match ($status) {
+            EngagementSignalStatus::Recorded => 'success',
+            EngagementSignalStatus::NotYetRecorded => 'neutral',
+            EngagementSignalStatus::WithFriendDuels, EngagementSignalStatus::WithReferrals => 'outline',
+        };
+    }
+
+    /**
+     * Text as the search compares it: lower case, a typographic apostrophe read as the one a keyboard types. The page's
+     * script reads what is typed the same way.
+     */
+    public static function searchable(string $text): string
+    {
+        return str_replace('’', "'", mb_strtolower($text));
+    }
+
+    /** The search the address names, as the page reads it. */
+    public static function query(mixed $value): string
+    {
+        return is_string($value) ? mb_substr(trim($value), 0, 100) : '';
     }
 
     /** A group named in the address, read as one the page offers: anything else is all of them. */

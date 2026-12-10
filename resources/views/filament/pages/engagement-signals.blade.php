@@ -31,12 +31,15 @@
     {{--
         The search and the group filter run over the rows already on the page and
         keep themselves in the address (?q=, ?group=) with replaceState, so a link
-        or a reload opens the same view without a request per keystroke.
+        or a reload opens the same view without a request per keystroke. Nothing
+        here talks to the server (wire:ignore), so a re-render leaves the rows as
+        the browser filtered them.
     --}}
     <div
         class="rg-admin-screen__body"
+        wire:ignore
         x-data="{
-            query: new URLSearchParams(location.search).get('q') ?? '',
+            query: @js($query),
             group: @js($group),
             rows: [],
             init() {
@@ -44,7 +47,7 @@
                 this.$watch('group', () => this.remember())
             },
             get needle() {
-                return this.query.trim().toLowerCase()
+                return this.query.trim().toLowerCase().replaceAll('’', &quot;'&quot;)
             },
             matches(search, group) {
                 return (this.needle === '' || search.includes(this.needle)) && (this.group === '' || group === this.group)
@@ -70,9 +73,11 @@
             },
         }"
     >
-        <x-admin.ui.inline-notice tone="info">
-            Nothing records a fact yet: the site starts writing each signal as its action is connected. Until then a signal says Not recorded yet, and rules can already be planned with it.
-        </x-admin.ui.inline-notice>
+        @if ($stats['recorded'] === 0)
+            <x-admin.ui.inline-notice tone="info">
+                Nothing records a fact yet: the site starts writing each signal as its action is connected. Until then a signal says Not recorded yet, and rules can already be planned with it.
+            </x-admin.ui.inline-notice>
+        @endif
 
         {{-- One effect shows and hides every row, reading the search and the group each time either changes. --}}
         <div
@@ -119,15 +124,15 @@
                             data-search="{{ $row['search'] }}"
                             data-group="{{ $row['group'] }}"
                         >
-                            <div class="rg-admin-table__cell rg-admin-table__cell--padded" role="cell">
+                            <div class="rg-admin-table__cell" role="cell">
                                 <div class="rg-admin-table__primary">{{ $row['label'] }}</div>
                                 {{-- A long key breaks after a dot or an underscore before it breaks inside a word. --}}
                                 <div class="rg-admin-table__meta rg-admin-mono rg-admin-engagement-signals__key">{!! str_replace(['.', '_'], ['.<wbr>', '_<wbr>'], e($row['key'])) !!}</div>
                             </div>
-                            <div class="rg-admin-table__cell rg-admin-table__cell--padded rg-admin-engagement-signals__text" role="cell">{{ $row['description'] }}</div>
+                            <div class="rg-admin-table__cell rg-admin-engagement-signals__text" role="cell">{{ $row['description'] }}</div>
                             <div class="rg-admin-table__cell rg-admin-engagement-signals__text" role="cell">{{ $row['groupLabel'] }}</div>
-                            <div class="rg-admin-table__cell rg-admin-table__cell--padded rg-admin-engagement-signals__text" role="cell">{{ $row['counts'] }}</div>
-                            <div class="rg-admin-table__cell rg-admin-table__cell--padded rg-admin-engagement-signals__text" role="cell">
+                            <div class="rg-admin-table__cell rg-admin-engagement-signals__text" role="cell">{{ $row['counts'] }}</div>
+                            <div class="rg-admin-table__cell rg-admin-engagement-signals__text" role="cell">
                                 @if ($row['filters'] === '')
                                     <span class="rg-admin-table__none">—</span>
                                 @else

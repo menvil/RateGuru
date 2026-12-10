@@ -45,11 +45,10 @@ final class EngagementSignalsPage extends Page
     protected function getViewData(): array
     {
         $request = request();
-        $query = $request->query('q');
 
         return [
             ...app(EngagementSignalsReference::class)->build(),
-            'query' => is_string($query) ? mb_substr(trim($query), 0, 100) : '',
+            'query' => EngagementSignalsReference::query($request->query('q')),
             'group' => EngagementSignalsReference::group($request->query('group')),
         ];
     }

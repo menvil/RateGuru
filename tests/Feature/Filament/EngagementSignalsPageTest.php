@@ -1,8 +1,10 @@
 <?php
 
 use App\Enums\EngagementSignal;
+use App\Enums\EngagementSignalStatus;
 use App\Filament\Pages\EngagementSignalsPage;
 use App\Filament\Support\AdminNavigationGroup;
+use App\Filament\Support\EngagementSignalsReference;
 use App\Models\User;
 
 /*
@@ -21,15 +23,13 @@ it('lists every signal with its key, meaning, counts, filters, guests and status
 
     expect($dom->query('//*[@role="row"][@data-search]')->length)->toBe(count(EngagementSignal::cases()));
 
-    $response
-        ->assertSee('Voted on a post')
-        ->assertSee('vote.cast')
-        ->assertSee('A vote on someone else’s post, once a post: taken back and cast again, it is still one.')
-        ->assertSee('Count, Distinct days, Distinct posts, Distinct categories, First time')
-        ->assertSee('Game, Round type, Outcome, Tag')
-        ->assertSee('Arrives with friend duels')
-        ->assertSee('Not planned · no referrals')
-        ->assertSee('Not recorded yet');
+    $row = fn (string $key): string => trim(preg_replace('/\s+/', ' ', $dom->query('//*[@role="row"][@data-search][.//*[contains(@class, "rg-admin-engagement-signals__key")][normalize-space()="'.$key.'"]]')->item(0)?->textContent ?? ''));
+
+    // The key reads whole, however it breaks across lines.
+    expect($row('vote.cast'))->toBe('Voted on a post vote.cast A vote on someone else’s post, once a post: taken back and cast again, it is still one. Content Count, Distinct days, Distinct posts, Distinct categories, First time Category — Not recorded yet')
+        ->and($row('round.answered'))->toContain('Game, Round type, Outcome, Tag')
+        ->and($row('duel.sent'))->toEndWith('Yes Arrives with friend duels')
+        ->and($row('invite.registered'))->toEndWith('— Not planned · no referrals');
 
     // A guest can have a game's facts, never a vote's.
     expect($dom->query('//*[@data-search][.//*[normalize-space()="game.completed"]]//*[@role="cell"][6][normalize-space()="Yes"]')->length)->toBe(1)
@@ -41,8 +41,12 @@ it('counts the signals recorded and those not recorded yet', function () {
     $dom = livewireDom($html);
     $stat = fn (string $label): string => trim($dom->query('//div[@class="rg-admin-stat"][dt[normalize-space()="'.$label.'"]]/dd')->item(0)?->textContent ?? '');
 
+    // Only the signals waiting to be connected: friend duels and referrals are neither.
+    $waiting = collect(EngagementSignal::cases())->filter(fn (EngagementSignal $signal): bool => $signal->status() === EngagementSignalStatus::NotYetRecorded)->count();
+
     expect($stat('Recorded'))->toBe('0')
-        ->and($stat('Not recorded yet'))->toBe((string) count(EngagementSignal::cases()));
+        ->and($stat('Not recorded yet'))->toBe((string) $waiting)
+        ->and($waiting)->toBe(count(EngagementSignal::cases()) - 4);
 });
 
 it('opens on the group the address names, and on all of them for one it does not offer', function () {
@@ -67,4 +71,11 @@ it('is closed to anyone but an active administrator', function (Closure $make) {
 
 it('sends a guest to sign in', function () {
     $this->get('/admin/engagement/signals')->assertRedirect(route('filament.admin.auth.login'));
+});
+
+it('finds a signal by what a keyboard types and by its group', function () {
+    $rows = app(EngagementSignalsReference::class)->build()['rows'];
+    $vote = collect($rows)->firstWhere('key', 'vote.cast');
+
+    expect($vote['search'])->toContain("someone else's post")->toContain('content');
 });
