@@ -69,6 +69,9 @@ allowed notifications (`SavePushSubscriptionAction`).
 - **The address alone is not enough.** When a browser subscribes again, the
   keys it sends must be the ones kept. Someone who learnt an address can
   neither swap in their own key nor tie it to their account.
+- **The site's keys of now.** The page hands over the public key the browser
+  subscribed with; one other than the site's own now — a page opened before
+  new keys were made — is refused, and the page asks for a reload.
 - **What is kept with it:**
   - the language the site was shown in;
   - the browser's time zone, any name PHP knows (old ones included, as Chrome

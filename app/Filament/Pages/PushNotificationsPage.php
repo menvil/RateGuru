@@ -98,7 +98,7 @@ final class PushNotificationsPage extends Page
      *
      * @param  mixed  $subscription  PushSubscription.toJSON()
      */
-    public function subscribeBrowser(#[SensitiveParameter] mixed $subscription, mixed $timezone = null, mixed $standalone = false): void
+    public function subscribeBrowser(#[SensitiveParameter] mixed $subscription, mixed $timezone = null, mixed $standalone = false, mixed $subscribedWith = ''): void
     {
         $input = PushSubscriptionInput::read($subscription, $timezone, app(PushServiceHosts::class), (string) config('push.default_timezone'));
 
@@ -109,7 +109,7 @@ final class PushNotificationsPage extends Page
         }
 
         try {
-            app(SavePushSubscriptionAction::class)->handle($this->admin(), $input, app()->getLocale(), (string) request()->userAgent(), $standalone === true);
+            app(SavePushSubscriptionAction::class)->handle($this->admin(), $input, app()->getLocale(), (string) request()->userAgent(), $standalone === true, is_string($subscribedWith) ? $subscribedWith : '');
             $this->toast('This browser is subscribed', 'success');
         } catch (PushSubscriptionRefusedException $exception) {
             $this->toast($exception->getMessage(), 'danger');
@@ -130,7 +130,12 @@ final class PushNotificationsPage extends Page
             $sent = count(array_filter($results, fn (PushDeliveryStatus $status): bool => $status === PushDeliveryStatus::Sent));
             $total = count($results);
 
-            $this->toast($sent === $total ? "Test sent to {$total} ".str('device')->plural($total) : "Test sent to {$sent} of {$total} devices", $sent === $total ? 'success' : 'warning');
+            match (true) {
+                // Taken up meanwhile by push:send, which sends it within the minute.
+                $total === 0 => $this->toast('The test is on its way: it goes out within a minute.', 'info'),
+                $sent === $total => $this->toast("Test sent to {$total} ".str('device')->plural($total), 'success'),
+                default => $this->toast("Test sent to {$sent} of {$total} devices", 'warning'),
+            };
         });
     }
 

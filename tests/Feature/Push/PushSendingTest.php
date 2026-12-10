@@ -47,6 +47,12 @@ function pushReady(PushMode $mode = PushMode::On): PushSetting
     return app(SetPushModeAction::class)->handle($admin, $mode, $settings->lock_version);
 }
 
+/** The public key a browser subscribes with now, as the page hands it over. */
+function pushKey(): string
+{
+    return (string) PushSetting::current()->vapid_public_key;
+}
+
 /** The fake resolver, counting its lookups. */
 function countingHostResolver(): object
 {
@@ -240,8 +246,8 @@ it('keeps a subscription only with its own keys, refreshed when the same browser
     $input = PushSubscriptionInput::read($sent, 'Asia/Calcutta', app(PushServiceHosts::class), 'UTC');
     $ua = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
 
-    $first = app(SavePushSubscriptionAction::class)->handle($admin, $input, 'en', $ua, false);
-    $again = app(SavePushSubscriptionAction::class)->handle($admin, [...$input, 'timezone' => 'Europe/Kiev'], 'ru', $ua, true);
+    $first = app(SavePushSubscriptionAction::class)->handle($admin, $input, 'en', $ua, false, pushKey());
+    $again = app(SavePushSubscriptionAction::class)->handle($admin, [...$input, 'timezone' => 'Europe/Kiev'], 'ru', $ua, true, pushKey());
 
     expect($again->id)->toBe($first->id)
         ->and($again->timezone)->toBe('Europe/Kiev')
@@ -254,7 +260,7 @@ it('keeps a subscription only with its own keys, refreshed when the same browser
 
     $someoneElse = User::factory()->admin()->create();
 
-    expect(fn () => app(SavePushSubscriptionAction::class)->handle($someoneElse, [...$input, 'auth' => Base64Url::encode(random_bytes(16))], 'en', $ua, false))
+    expect(fn () => app(SavePushSubscriptionAction::class)->handle($someoneElse, [...$input, 'auth' => Base64Url::encode(random_bytes(16))], 'en', $ua, false, pushKey()))
         ->toThrow(PushSubscriptionRefusedException::class)
         ->and($first->refresh()->user_id)->toBe($admin->id);
 });
@@ -303,13 +309,13 @@ it('keeps no subscription while web push is off, and only administrators\' in th
         'keys' => ['p256dh' => Base64Url::encode(P256::generate()['public_raw']), 'auth' => Base64Url::encode(random_bytes(16))],
     ], 'UTC', app(PushServiceHosts::class), 'UTC');
 
-    expect(fn () => app(SavePushSubscriptionAction::class)->handle(User::factory()->admin()->create(), $input, 'en', '', false))->toThrow(PushSubscriptionRefusedException::class);
+    expect(fn () => app(SavePushSubscriptionAction::class)->handle(User::factory()->admin()->create(), $input, 'en', '', false, pushKey()))->toThrow(PushSubscriptionRefusedException::class);
 
     pushReady(PushMode::Test);
 
-    expect(fn () => app(SavePushSubscriptionAction::class)->handle(User::factory()->create(), $input, 'en', '', false))->toThrow(PushSubscriptionRefusedException::class)
-        ->and(fn () => app(SavePushSubscriptionAction::class)->handle(null, $input, 'en', '', false))->toThrow(PushSubscriptionRefusedException::class)
-        ->and(app(SavePushSubscriptionAction::class)->handle(User::factory()->admin()->create(), $input, 'en', '', false)->exists)->toBeTrue();
+    expect(fn () => app(SavePushSubscriptionAction::class)->handle(User::factory()->create(), $input, 'en', '', false, pushKey()))->toThrow(PushSubscriptionRefusedException::class)
+        ->and(fn () => app(SavePushSubscriptionAction::class)->handle(null, $input, 'en', '', false, pushKey()))->toThrow(PushSubscriptionRefusedException::class)
+        ->and(app(SavePushSubscriptionAction::class)->handle(User::factory()->admin()->create(), $input, 'en', '', false, pushKey())->exists)->toBeTrue();
 });
 
 it('keeps ten active subscriptions an account at most, retiring the one seen longest ago', function () {
@@ -321,7 +327,7 @@ it('keeps ten active subscriptions an account at most, retiring the one seen lon
         'keys' => ['p256dh' => Base64Url::encode(P256::generate()['public_raw']), 'auth' => Base64Url::encode(random_bytes(16))],
     ], 'UTC', app(PushServiceHosts::class), 'UTC');
 
-    app(SavePushSubscriptionAction::class)->handle($admin, $input, 'en', '', false);
+    app(SavePushSubscriptionAction::class)->handle($admin, $input, 'en', '', false, pushKey());
 
     expect(PushSubscription::query()->active()->where('user_id', $admin->id)->count())->toBe(10)
         ->and($kept->first()->refresh()->gone_reason)->toBe(PushGoneReason::Replaced)
@@ -413,14 +419,14 @@ it('keeps an address in one spelling, so another spelling of the same device is 
     $keys = ['p256dh' => Base64Url::encode(P256::generate()['public_raw']), 'auth' => Base64Url::encode(random_bytes(16))];
     $read = fn (string $endpoint, array $with): ?array => PushSubscriptionInput::read(['endpoint' => $endpoint, 'keys' => $with], 'UTC', app(PushServiceHosts::class), 'UTC');
 
-    $kept = app(SavePushSubscriptionAction::class)->handle($admin, $read('https://fcm.googleapis.com/fcm/send/device', $keys), 'en', '', false);
+    $kept = app(SavePushSubscriptionAction::class)->handle($admin, $read('https://fcm.googleapis.com/fcm/send/device', $keys), 'en', '', false, pushKey());
 
     expect($kept->endpoint)->toBe('https://fcm.googleapis.com/fcm/send/device')
         ->and($read('HTTPS://FCM.GOOGLEAPIS.COM:443/fcm/send/device', $keys)['endpoint'])->toBe('https://fcm.googleapis.com/fcm/send/device')
         ->and(fn () => app(SavePushSubscriptionAction::class)->handle(
             User::factory()->admin()->create(),
             $read('https://FCM.googleapis.com:443/fcm/send/device', ['p256dh' => Base64Url::encode(P256::generate()['public_raw']), 'auth' => Base64Url::encode(random_bytes(16))]),
-            'en', '', false,
+            'en', '', false, pushKey(),
         ))->toThrow(PushSubscriptionRefusedException::class);
 });
 
@@ -466,13 +472,25 @@ it('never brings back a subscription made with keys since replaced', function ()
         'endpoint' => 'https://fcm.googleapis.com/fcm/send/old-keys',
         'keys' => ['p256dh' => Base64Url::encode(P256::generate()['public_raw']), 'auth' => Base64Url::encode(random_bytes(16))],
     ], 'UTC', app(PushServiceHosts::class), 'UTC');
-    $old = app(SavePushSubscriptionAction::class)->handle($admin, $input, 'en', '', false);
+    $old = app(SavePushSubscriptionAction::class)->handle($admin, $input, 'en', '', false, pushKey());
     PushSetting::query()->whereKey(1)->update(['vapid_private_key' => 'eyJpdiI6Im5vdCBvdXJzIn0=']);
 
-    expect(fn () => app(SavePushSubscriptionAction::class)->handle($admin, $input, 'en', '', false))->toThrow(PushSubscriptionRefusedException::class);
+    expect(fn () => app(SavePushSubscriptionAction::class)->handle($admin, $input, 'en', '', false, pushKey()))->toThrow(PushSubscriptionRefusedException::class);
 
     app(CreatePushKeysAction::class)->handle($admin, $settings->lock_version);
 
-    expect(fn () => app(SavePushSubscriptionAction::class)->handle($admin, $input, 'en', '', false))->toThrow(PushSubscriptionRefusedException::class)
+    expect(fn () => app(SavePushSubscriptionAction::class)->handle($admin, $input, 'en', '', false, pushKey()))->toThrow(PushSubscriptionRefusedException::class)
         ->and($old->refresh()->gone_reason)->toBe(PushGoneReason::KeysReplaced);
+});
+
+it('refuses a subscription made with keys other than the site\'s own now, so a page opened before new keys asks for a reload', function () {
+    pushReady();
+    $input = PushSubscriptionInput::read([
+        'endpoint' => 'https://fcm.googleapis.com/fcm/send/stale-page',
+        'keys' => ['p256dh' => Base64Url::encode(P256::generate()['public_raw']), 'auth' => Base64Url::encode(random_bytes(16))],
+    ], 'UTC', app(PushServiceHosts::class), 'UTC');
+
+    expect(fn () => app(SavePushSubscriptionAction::class)->handle(User::factory()->admin()->create(), $input, 'en', '', false, Base64Url::encode(P256::generate()['public_raw'])))
+        ->toThrow(PushSubscriptionRefusedException::class, 'The keys changed after this page was opened. Reload it and subscribe again.')
+        ->and(PushSubscription::query()->count())->toBe(0);
 });

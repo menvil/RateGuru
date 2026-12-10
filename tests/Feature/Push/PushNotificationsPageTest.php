@@ -59,7 +59,7 @@ it('subscribes this browser and sends a test to every device of the administrato
     $page = Livewire::actingAs($admin)->test(PushNotificationsPage::class)->call('createKeys')->call('setMode', 'test');
     Http::fake(['https://fcm.googleapis.com/*' => Http::response('', 201)]);
 
-    $page->call('subscribeBrowser', browserSubscription(), 'Europe/Kiev', false)->assertDispatched('rg-admin-toast', message: 'This browser is subscribed');
+    $page->call('subscribeBrowser', browserSubscription(), 'Europe/Kiev', false, PushSetting::current()->vapid_public_key)->assertDispatched('rg-admin-toast', message: 'This browser is subscribed');
 
     $subscription = PushSubscription::query()->sole();
 
@@ -80,7 +80,7 @@ it('subscribes this browser and sends a test to every device of the administrato
 it('refuses a browser whose push service is not one notifications are sent to', function () {
     $page = Livewire::actingAs(User::factory()->admin()->create())->test(PushNotificationsPage::class)->call('createKeys')->call('setMode', 'test');
 
-    $page->call('subscribeBrowser', [...browserSubscription(), 'endpoint' => 'https://push.example.com/abc'], 'UTC', false)
+    $page->call('subscribeBrowser', [...browserSubscription(), 'endpoint' => 'https://push.example.com/abc'], 'UTC', false, PushSetting::current()->vapid_public_key)
         ->assertDispatched('rg-admin-toast', tone: 'danger');
 
     expect(PushSubscription::query()->count())->toBe(0);
@@ -131,4 +131,21 @@ it('sends no test and offers no subscribing while the private key can\'t be read
 
     expect($page->html())->toContain('Create new keys')->not->toContain('Subscribe this browser')
         ->and(PushDelivery::query()->count())->toBe(0);
+});
+
+it('offers no subscribing while web push is off, and still a test to the devices already subscribed', function () {
+    $admin = User::factory()->admin()->create();
+    $page = Livewire::actingAs($admin)->test(PushNotificationsPage::class)->call('createKeys');
+    PushSubscription::factory()->create(['user_id' => $admin->id]);
+
+    expect($page->html())->toContain('Choose Test or On above to subscribe a device.')
+        // Alpine binds disabled once it starts: the binding keeps it while the mode is off.
+        ->and($page->html())->toContain('x-bind:disabled="busy || true"')
+        ->and($page->html())->toMatch('/<button[^>]*disabled[^>]*>\s*(<!--.*?-->\s*)*<svg[^>]*>.*?<\/svg>\s*(<!--.*?-->\s*)*Subscribe this browser/s');
+});
+
+it('lets a browser subscribe once the mode is Test', function () {
+    $page = Livewire::actingAs(User::factory()->admin()->create())->test(PushNotificationsPage::class)->call('createKeys')->call('setMode', 'test');
+
+    expect($page->html())->toContain('x-bind:disabled="busy || false"')->not->toContain('Choose Test or On above to subscribe a device.');
 });

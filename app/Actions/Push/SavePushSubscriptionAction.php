@@ -28,19 +28,26 @@ final class SavePushSubscriptionAction
 {
     /**
      * @param  array{endpoint: string, p256dh: string, auth: string, timezone: string}  $subscription  as PushSubscriptionInput read it
+     * @param  string  $subscribedWith  the public key the browser subscribed with, as the page that asked had it
      *
      * @throws PushSubscriptionRefusedException
      */
-    public function handle(?User $user, #[SensitiveParameter] array $subscription, string $locale, string $userAgent, bool $installedApp): PushSubscription
+    public function handle(?User $user, #[SensitiveParameter] array $subscription, string $locale, string $userAgent, bool $installedApp, string $subscribedWith): PushSubscription
     {
-        return DB::transaction(function () use ($user, $subscription, $locale, $userAgent, $installedApp): PushSubscription {
-            $settings = PushSetting::current();
+        return DB::transaction(function () use ($user, $subscription, $locale, $userAgent, $installedApp, $subscribedWith): PushSubscription {
+            // The account, then the settings, as the key and mode actions take them. The settings are only shared: two
+            // browsers subscribe side by side, and new keys still can't come between this check and the save.
+            $owner = $user === null ? null : User::query()->whereKey($user->getKey())->lockForUpdate()->first();
+            $settings = PushSetting::query()->whereKey(1)->sharedLock()->first() ?? PushSetting::current();
 
             if ($settings->readablePrivateKey() === null || $settings->mode === PushMode::Off) {
                 throw new PushSubscriptionRefusedException('Notifications are off.');
             }
 
-            $owner = $user === null ? null : User::query()->whereKey($user->getKey())->lockForUpdate()->first();
+            // A page opened before new keys were made subscribes with the old ones, which no push service takes a push for.
+            if (! hash_equals((string) $settings->vapid_public_key, $subscribedWith)) {
+                throw new PushSubscriptionRefusedException('The keys changed after this page was opened. Reload it and subscribe again.');
+            }
 
             if ($settings->mode === PushMode::Test && ($owner === null || ! $owner->can('manage-push-notifications'))) {
                 throw new PushSubscriptionRefusedException('Notifications are being tried out by administrators.');

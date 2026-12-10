@@ -52,14 +52,17 @@
 
         @if ($hasKeys && $keysReadable)
             <x-admin.ui.card title="My devices" description="Subscribe the browsers and installed apps you use, then send them a test: it arrives within seconds, whatever the mode.">
-                {{-- Keyed by the public key, so new keys draw the buttons afresh with them. --}}
+                {{-- Keyed by the public key and the mode, so new keys or another mode draw the buttons afresh with them. --}}
                 <div
                     class="rg-admin-push__actions"
                     x-data="rgAdminPushDevice(@js($publicKey))"
-                    wire:key="push-device-actions-{{ $publicKey }}"
+                    wire:key="push-device-actions-{{ $publicKey }}-{{ $mode->value }}"
                 >
-                    <x-admin.ui.button variant="secondary" icon="smartphone" x-on:click="subscribe()" x-bind:disabled="busy">Subscribe this browser</x-admin.ui.button>
+                    <x-admin.ui.button variant="secondary" icon="smartphone" x-on:click="subscribe()" x-bind:disabled="busy || {{ $mode === \App\Enums\PushMode::Off ? 'true' : 'false' }}" :disabled="$mode === \App\Enums\PushMode::Off">Subscribe this browser</x-admin.ui.button>
                     <x-admin.ui.button variant="primary" icon="play" wire:click="sendTest" wire:loading.attr="disabled" :disabled="$devices->isEmpty()">Send a test to my devices</x-admin.ui.button>
+                    @if ($mode === \App\Enums\PushMode::Off)
+                        <p class="rg-admin-table__meta">Choose Test or On above to subscribe a device. A test still goes to the devices already subscribed.</p>
+                    @endif
                     <p class="rg-admin-table__meta" x-show="message !== ''" x-text="message" role="status"></p>
                 </div>
 

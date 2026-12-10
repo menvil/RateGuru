@@ -67,6 +67,7 @@
                         subscription.toJSON(),
                         Intl.DateTimeFormat().resolvedOptions().timeZone ?? null,
                         window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true,
+                        publicKey,
                     )
                 } catch (error) {
                     this.message = 'The browser couldn’t subscribe: ' + (error?.message ?? 'unknown error')
