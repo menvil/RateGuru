@@ -1,0 +1,42 @@
+docs/architecture/studio-plans.md
+  s_7f3b20ddfe5511::t_8dba520c0c0041 2764-2769,2808-2815
+app/Filament/Resources/StudioPlans/Concerns/EditsStudioPlan.php
+  s_7f3b20ddfe5511::t_30452320a2e005 988,1011
+  s_7f3b20ddfe5511::t_732e355d160aa8 997-1007,1016,1021-1031,1033,1039-1041,1046-1048,1051,1055-1056,1063
+  s_7f3b20ddfe5511::t_beb1d9b0f05ae4 1251-1259,1265-1271
+  s_7f3b20ddfe5511::t_6ac3cb872b4b51 976-981
+  s_7f3b20ddfe5511::t_5d74e568f10602 1240,1242-1245
+  s_7f3b20ddfe5511::t_a01ddfca2cd2dd 1081-1083
+resources/views/livewire/admin/studio-plan-text-suggestions-card.blade.php
+  s_7f3b20ddfe5511::t_d4a25f75653f36 206
+tests/Feature/Filament/StudioPostLanguageRewriteTest.php
+  s_7f3b20ddfe5511::t_dda6da687a9867 545-546,686
+  s_7f3b20ddfe5511::t_0d0c43853fd80a 21
+  s_7f3b20ddfe5511::t_73d35246925e75 578-581,598-671
+  s_7f3b20ddfe5511::t_3ff7464727d3c1 8-9,13
+  s_7f3b20ddfe5511::t_e2e59f5f72670c 841
+app/Livewire/Admin/StudioPlanTextSuggestionsCard.php
+  s_7f3b20ddfe5511::t_61e1ac9c56affe 586-588
+  s_7f3b20ddfe5511::t_4d285aa985ee5b 623
+tests/Feature/Filament/StudioPlanGeneratePostTest.php
+  s_7f3b20ddfe5511::t_e2e59f5f72670c 216
+docs/design/admin/design-contract.md
+  s_7f3b20ddfe5511::t_dee0320d779db3 1204-1205
+  s_7f3b20ddfe5511::t_8dba520c0c0041 1238-1240
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "bcf9e4630b27ec31c02790e7869e1253b8b95e32",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

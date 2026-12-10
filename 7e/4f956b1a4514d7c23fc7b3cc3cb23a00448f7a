@@ -1,0 +1,51 @@
+tests/Browser/AdminStudioPlanPostStepLayoutBrowserTest.php
+  s_7f3b20ddfe5511::t_5ebd08d05b4e10 21-24
+  s_7f3b20ddfe5511::t_09743f96d38ce2 59,110,116,167,169-170
+  s_7f3b20ddfe5511::t_82e8c25e63da9a 3
+  s_7f3b20ddfe5511::t_fdb5913a2e4b2e 107-108,115,120-156,162-166,168
+  s_7f3b20ddfe5511::t_882b3b9999a995 157-161
+tests/Pest.php
+  s_7f3b20ddfe5511::t_d93773bbd73f54 9328-9333
+resources/views/livewire/admin/studio-plan-image-analysis-card.blade.php
+  s_7f3b20ddfe5511::t_409c806e3dbf93 58,60-61,63-72,74-79,81,83-84
+  s_7f3b20ddfe5511::t_aec324a91e062e 8-21
+  s_7f3b20ddfe5511::t_9d1ab53e2d4777 86-94,96-112,115,117-143,147-150,152-162,164-170
+app/Livewire/Admin/StudioPlanImageAnalysisCard.php
+  s_7f3b20ddfe5511::t_aed8adb531dff4 39-42
+tests/Feature/Filament/StudioPlanImageAnalysisUiTest.php
+  s_7f3b20ddfe5511::t_aaac157c931a62 193-198
+  s_7f3b20ddfe5511::t_7cb75d93d3a93a 207,216
+  s_7f3b20ddfe5511::t_b90489db9d6ac7 134-135
+  s_7f3b20ddfe5511::t_f87536cd508f29 355-371
+docs/design/admin/design-contract.md
+  s_7f3b20ddfe5511::t_94070057a0023b 1143-1150,1153-1155
+tests/Feature/Filament/StudioPlanPostStepLayoutTest.php
+  s_7f3b20ddfe5511::t_d3449c3cbb1c33 81-98,100
+  s_7f3b20ddfe5511::t_3b2d1d2e16ac7f 135-137,142-144,148
+tests/Feature/Filament/StudioPlanImageUiTest.php
+  s_7f3b20ddfe5511::t_b90489db9d6ac7 168-169
+resources/css/filament/admin/components.css
+  s_7f3b20ddfe5511::t_a56f237de4443d 8819-8821,8827,8831-8834,8842-8843,8845,8849-8853,8857,8862-8868,8875,8913-8918,8929
+tests/Browser/AdminStudioPlanImageAnalysisBrowserTest.php
+  s_7f3b20ddfe5511::t_09743f96d38ce2 91,99,101-102,105
+  s_7f3b20ddfe5511::t_5c75e7f27fb192 53,55,72,77-80,88,93,98,104
+docs/architecture/studio-plans.md
+  s_7f3b20ddfe5511::t_cb8bf41174b3d4 2647-2648
+  s_7f3b20ddfe5511::t_97ec681454e091 2652-2654
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "7e4f956b1a4514d7c23fc7b3cc3cb23a00448f7a",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

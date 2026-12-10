@@ -1,0 +1,38 @@
+app/Jobs/Studio/AnalyzeStudioPlanImageJob.php
+  s_7f3b20ddfe5511::t_77eec789171b09 29
+app/Support/StudioAi/StudioThreadBriefs.php
+  s_7f3b20ddfe5511::t_7d65541774f00b 18-20,73-76,80-91
+app/Support/StudioAi/OpenAiStudioThreadWriter.php
+  s_7f3b20ddfe5511::t_a605cb0a71babf 53
+app/Support/StudioAi/StudioAnalysisImageReader.php
+  s_7f3b20ddfe5511::t_f6be692deb5017 6,13,17-19,21,23-24,27-37,41-42,44-48,51-54,56,58-62,64-70,73-93,117,123
+app/Livewire/Admin/StudioPlanImageAnalysisCard.php
+  s_7f3b20ddfe5511::t_bf2d58211defa2 232-233
+app/Support/StudioAi/OpenAiStudioPostWriter.php
+  s_7f3b20ddfe5511::t_4780cfe954fba9 11-16,24-28,44,51,58-63,127-128,133-135,141,159,172,184-185,194,201-203,211
+app/Providers/AppServiceProvider.php
+  s_7f3b20ddfe5511::t_c18f9366fac97c 171-172
+app/Support/StudioAi/StudioPostBrief.php
+  s_7f3b20ddfe5511::t_d4a6f6bb0a2e74 9-13
+app/Services/Media/VideoTranscoder.php
+  s_7f3b20ddfe5511::t_7394b69f495251 96-99,105
+  s_7f3b20ddfe5511::t_4f0474a9395e54 118
+app/Support/StudioAi/StudioAnalysisImage.php
+  s_7f3b20ddfe5511::t_0f5f3cf9796d22 5-6,8-10,14-16,24-47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "f002143444714e4c599aedfee8bf2801e740b271",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

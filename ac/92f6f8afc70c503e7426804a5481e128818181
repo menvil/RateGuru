@@ -1,0 +1,26 @@
+tests/Unit/Support/Personas/OneEmojiTest.php
+  s_7f3b20ddfe5511::t_6224b82618cf39 1-37,49
+  s_7f3b20ddfe5511::t_278d251252fd46 38-48
+app/Support/Personas/PersonaValidationRules.php
+  s_7f3b20ddfe5511::t_dcf974f82e7298 126-133
+  s_7f3b20ddfe5511::t_5844972e3a0ef9 66
+  s_7f3b20ddfe5511::t_4fc47cd24d4915 14
+app/Support/Personas/OneEmoji.php
+  s_7f3b20ddfe5511::t_0bdb2ed66d51de 1-110
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "ac92f6f8afc70c503e7426804a5481e128818181",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

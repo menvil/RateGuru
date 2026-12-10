@@ -1,0 +1,60 @@
+resources/views/livewire/admin/studio-plan-text-suggestions-card.blade.php
+  s_7f3b20ddfe5511::t_bbfab4bb1cec50 146
+  s_7f3b20ddfe5511::t_7be316bc034cb9 71-77
+  s_7f3b20ddfe5511::t_c8323c4d323967 88
+  s_7f3b20ddfe5511::t_950a30a00d8d0d 276
+  s_7f3b20ddfe5511::t_c66035674d3417 22-28
+  s_7f3b20ddfe5511::t_c5b9c1248651d7 259-264
+  s_7f3b20ddfe5511::t_4e379cbc0d1f45 303
+  s_7f3b20ddfe5511::t_ed6965d32666b4 324
+  s_7f3b20ddfe5511::t_1388456f3b30ad 258
+  s_7f3b20ddfe5511::t_b66f7baaa7285e 215-220
+tests/Browser/AdminStudioPlanPostStepLayoutBrowserTest.php
+  s_7f3b20ddfe5511::t_b4383f4bc7a55f 16-25,56-62,77,83-104,115-118,126-127
+tests/Feature/Filament/StudioPlanPostStepLayoutTest.php
+  s_7f3b20ddfe5511::t_e4a38b2d8b94a1 108
+  s_7f3b20ddfe5511::t_2f16a4ff8bb26d 126-142
+tests/Browser/AdminStudioPlanTextSuggestionsBrowserTest.php
+  s_7f3b20ddfe5511::t_e41c104dd5a9c5 136-140,142-169
+  s_7f3b20ddfe5511::t_2f406256b849a3 141
+docs/architecture/studio-plans.md
+  s_7f3b20ddfe5511::t_b54d0bdf76e3aa 2643-2649
+app/Livewire/Admin/StudioPlanTextSuggestionsCard.php
+  s_7f3b20ddfe5511::t_534cca88d547e1 797-803
+  s_7f3b20ddfe5511::t_5a2f3aa071850c 778-779
+  s_7f3b20ddfe5511::t_3c517a33abb1a1 80-83
+tests/Feature/Filament/StudioPlanTextSuggestionsUiTest.php
+  s_7f3b20ddfe5511::t_dc4cf9afae955e 724-772
+  s_7f3b20ddfe5511::t_b3ffac27900b24 133,144,146,148-149
+docs/design/admin/design-contract.md
+  s_7f3b20ddfe5511::t_b54d0bdf76e3aa 1103-1107,1177,1181-1188
+  s_7f3b20ddfe5511::t_c74dca4357e46a 1124
+resources/views/filament/pages/studio-plan/post.blade.php
+  s_7f3b20ddfe5511::t_9955a3d4b5b3dc 8-18,219-224,344
+  s_7f3b20ddfe5511::t_3e335dfc6d0490 247-248,260-261
+  s_7f3b20ddfe5511::t_6584080663e845 268,279-280
+  s_7f3b20ddfe5511::t_d328804125092a 41-42,45
+resources/views/filament/pages/studio-plan/media.blade.php
+  s_7f3b20ddfe5511::t_b81b6389764f3d 2-3
+resources/css/filament/admin/components.css
+  s_7f3b20ddfe5511::t_8c7a71547b672d 6998-7004,7012,7014
+  s_7f3b20ddfe5511::t_b70ed2242fdc20 6866-6882
+  s_7f3b20ddfe5511::t_778635d042d0bf 6982,6989-6997,7005-7011,7013,7015-7037
+  s_7f3b20ddfe5511::t_6d110d3ce2f9fc 6903-6908
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "9230283d8575e1d95735c6e72a4665f03c3d8a8a",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

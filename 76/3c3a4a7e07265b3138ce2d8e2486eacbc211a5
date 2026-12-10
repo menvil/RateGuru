@@ -1,0 +1,37 @@
+tests/Feature/Filament/StudioPlanGeneratePostTest.php
+  s_7f3b20ddfe5511::t_87307d5e9ddc4f 1-167,169-258,264-301
+tests/Feature/Filament/StudioPlanTextSuggestionsUiTest.php
+  s_7f3b20ddfe5511::t_94258ef2297b17 3-5,13,16,18,34-43,59,61,68,73,78,82,84-85,87,90,96,98,112,117,121-122,125,128,132-133,136,144,147,159-162,166-306,313,316,318,323-324,361,365-398,400-409,479,500-501,504,509,511,514,534,538-545,547,551,555,558-562,564,567,571,574,577-581
+app/Support/StudioAi/StudioGenerationDryRun.php
+  s_7f3b20ddfe5511::t_089230d38435db 1-55,62,64-109
+app/Console/Commands/StudioGenerationMeasureCommand.php
+  s_7f3b20ddfe5511::t_4d2dcd71714d34 1-54,56-91,93-170,172-243
+app/Support/StudioAi/StudioGenerationSample.php
+  s_7f3b20ddfe5511::t_fda329536da94c 1-47
+tests/Feature/Console/StudioGenerationMeasureCommandTest.php
+  s_7f3b20ddfe5511::t_b3ff43a7e2da8f 1-164
+app/Support/StudioAi/StudioGenerationMeasurement.php
+  s_7f3b20ddfe5511::t_d38c5c92e1c388 1-43,53-174
+resources/views/livewire/admin/studio-plan-text-suggestions-card.blade.php
+  s_7f3b20ddfe5511::t_2d6dc74db0f9bd 2-16,18-22,38,41-46,52,56,58-91,93-104,106-122,124,138-148,151-157,173,175-201,228-230,234,236,244-259
+app/Livewire/Admin/StudioPlanTextSuggestionsCard.php
+  s_7f3b20ddfe5511::t_bbe5b48d5c6630 6-7,13,18-19,22,32-54,62-65,73-74,78-91,95,99-115,121-125,129-137,141-143,145,147-150,154-155,157-158,160-166,170-171,173-201,205,214-264,267,274,299-304,307,311,329-330,336,339-343,349-351,353,378-401,409-466
+app/Queries/Studio/StudioPlanThreadQuery.php
+  s_7f3b20ddfe5511::t_f2c2d52702047b 1-70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "763c3a4a7e07265b3138ce2d8e2486eacbc211a5",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

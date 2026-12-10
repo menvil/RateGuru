@@ -1,0 +1,110 @@
+app/Support/Games/Play/GamePlayView.php
+  s_b888557d4d545d::t_d788d09c5f45f9 587
+  s_b888557d4d545d::t_8309d4389d6bb7 59-61
+  s_b888557d4d545d::t_108ef4fd87ece4 275
+  s_b888557d4d545d::t_75ae19bf9b089f 711-716
+tests/Feature/Games/GameResultPageTest.php
+  s_b888557d4d545d::t_f1c3fcef773561 11
+  s_b888557d4d545d::t_97112b006141cd 43-61
+resources/views/livewire/games/steps/share-buttons.blade.php
+  s_b888557d4d545d::t_d0be655bf112b9 60
+tests/Feature/StudioAi/OpenAiStudioDiscussionGeneratorTest.php
+  s_7f3b20ddfe5511::t_2e6e01657bc2be 125-126,197,201-203
+  s_7f3b20ddfe5511::t_cdc22aa6a331ab 122
+app/Support/Games/Duel/DuelPlayView.php
+  s_b888557d4d545d::t_88fa2405133db9 285
+  s_b888557d4d545d::t_54075c9691b91a 250-254,257,261
+  s_b888557d4d545d::t_435c9724c138ee 263-267
+  s_b888557d4d545d::t_2c23541ffbaacb 292-293
+  s_b888557d4d545d::t_b11f40eb8d46dc 294
+  s_b888557d4d545d::t_36099be3a97c53 23,25
+  s_b888557d4d545d::t_e9c9e8fc72b2b2 11
+  s_b888557d4d545d::t_1f814ac8050ef5 284,291,295-296
+  s_b888557d4d545d::t_6443b358712873 17
+resources/views/livewire/games/steps/full-result.blade.php
+  s_b888557d4d545d::t_7be863347876e6 32-35,37
+  s_b888557d4d545d::t_bcb6a56a478499 24
+app/Support/StudioAi/StudioDiscussionProposal.php
+  s_7f3b20ddfe5511::t_6414715b1b564b 218-226,245
+  s_7f3b20ddfe5511::t_6b2b68d7a5a704 27-28,227-230,233-238,241-244,247
+  s_7f3b20ddfe5511::t_41f3ba77d7e072 95,211-217,231-232,239-240,246
+tests/Feature/StudioAi/StudioDiscussionProposalTest.php
+  s_7f3b20ddfe5511::t_4dfe11675dc7f8 200-201
+  s_7f3b20ddfe5511::t_fad53bc736e03f 152-153,160-169
+app/Support/StudioAi/OpenAiStudioPostTextGenerator.php
+  s_7f3b20ddfe5511::t_c548a67122d1c3 77
+  s_7f3b20ddfe5511::t_ed47c031d50ec3 95
+  s_7f3b20ddfe5511::t_138650caee7ef3 65-66
+resources/css/app.css
+  s_b888557d4d545d::t_ad66e013f6adfd 1780-1781,1792
+  s_b888557d4d545d::t_e928859a5a89c5 1778-1779,1785
+  s_b888557d4d545d::t_d0be655bf112b9 1846-1851
+  s_b888557d4d545d::t_80fb9f962ef715 1861
+  s_b888557d4d545d::t_29d6137b192edb 1842-1843
+  s_b888557d4d545d::t_6b07e96d695013 1852-1855
+  s_b888557d4d545d::t_fcee23af024ef3 1858
+  s_b888557d4d545d::t_ec3379378d32c9 1777,1782,1788-1791
+app/Support/Games/Snapshot/GameVersionSnapshot.php
+  s_b888557d4d545d::t_bb28f6956a0a93 133
+  s_b888557d4d545d::t_db58499e0e3b4d 184
+app/Support/StudioAi/OpenAiStudioDiscussionGenerator.php
+  s_7f3b20ddfe5511::t_f9851aa0543599 95
+  s_7f3b20ddfe5511::t_cdc22aa6a331ab 64
+  s_7f3b20ddfe5511::t_1f96ea899f0b0b 78-79
+app/Filament/Pages/ProjectSettingsPage.php
+  s_7f3b20ddfe5511::t_19a2c177606011 123
+tests/Feature/StudioAi/OpenAiStudioPostTextGeneratorTest.php
+  s_7f3b20ddfe5511::t_6e7da5e284fd46 111-112,114-115,182-184
+resources/views/dev/ui-kit.blade.php
+  s_b888557d4d545d::t_5e7205ad9027bd 88-109
+app/Support/Games/Snapshot/SnapshotRound.php
+  s_b888557d4d545d::t_d146333d96dec7 27-54
+tests/Feature/DevUiKitRouteTest.php
+  s_b888557d4d545d::t_87bc45152135d5 71
+  s_b888557d4d545d::t_70c0c39cb25c82 67-70,72
+app/Support/Games/Snapshot/SnapshotDuelSet.php
+  s_b888557d4d545d::t_045edfc9ea6327 94-96,98-102,104-105
+  s_b888557d4d545d::t_c73fa115d39d80 97,103
+resources/views/components/games/result-card.blade.php
+  s_b888557d4d545d::t_7e71d7f529d6b6 30
+  s_b888557d4d545d::t_d2cfd51cf46d55 1-29,31-36
+app/Queries/Games/GameResultQuery.php
+  s_b888557d4d545d::t_149c0874addcc9 69-70,76
+resources/views/games/result.blade.php
+  s_b888557d4d545d::t_d5c8726c8d931a 46-48
+docs/architecture/studio-plans.md
+  s_7f3b20ddfe5511::t_36949b2211d1ea 2032-2034
+  s_7f3b20ddfe5511::t_6b2b68d7a5a704 2029-2031
+  s_7f3b20ddfe5511::t_19a2c177606011 2017
+  s_7f3b20ddfe5511::t_a30f089de0d522 1203-1206,2153-2154
+  s_7f3b20ddfe5511::t_6535199f480d7c 1191-1193,1202,1207,2132-2134,2150-2152
+tests/Feature/Filament/StudioPlanDiscussionGenerationUiTest.php
+  s_7f3b20ddfe5511::t_19a2c177606011 426
+resources/views/livewire/games/steps/duel.blade.php
+  s_b888557d4d545d::t_7fe1060d1fc712 79-80,82,84-86
+docs/architecture/studio-personas.md
+  s_7f3b20ddfe5511::t_a30f089de0d522 271
+  s_7f3b20ddfe5511::t_6535199f480d7c 275-277,324-326
+tests/Feature/Games/PlayDuelTest.php
+  s_b888557d4d545d::t_6bf18d8938854b 9-10,13
+  s_b888557d4d545d::t_a17b7b1f09fff8 153-165
+  s_b888557d4d545d::t_6c1cdcbf14995c 139-152,166-182
+tests/Browser/GamePlayBrowserTest.php
+  s_b888557d4d545d::t_8e692148b95e40 249-280
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "b684cf6c793d36e8f2935ebd4d0b9cb3d2526d90",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,34 @@
+tests/Feature/Support/Studio/StudioAuthorForLanguageTest.php
+  s_7f3b20ddfe5511::t_6fcd428af59dab 7
+  s_7f3b20ddfe5511::t_beb2bb9de4a57f 1-6,8-84,86-98
+  s_7f3b20ddfe5511::t_92eff38da88243 85
+docs/architecture/studio-plans.md
+  s_7f3b20ddfe5511::t_47a36234ae73a9 2712-2713
+app/Filament/Resources/StudioPlans/Concerns/EditsStudioPlan.php
+  s_7f3b20ddfe5511::t_ab0bc06a089853 934-941,952-958
+  s_7f3b20ddfe5511::t_1187fd60cd917f 63
+tests/Feature/Support/Studio/BuildStudioPostVotesDataTest.php
+  s_7f3b20ddfe5511::t_44c0a104cf23aa 125,127-131,133-135,141-145,156-160
+tests/Feature/Support/Studio/BuildStudioDiscussionVotesDataTest.php
+  s_7f3b20ddfe5511::t_23c752d332cbe2 181-186,188,195-198,202-206
+app/Support/Studio/StudioAuthorForLanguage.php
+  s_7f3b20ddfe5511::t_0c802bfe139a21 1-82
+docs/architecture/studio-personas.md
+  s_7f3b20ddfe5511::t_1e6b645dc452dd 320-324
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "a771640239888eeabbdfbbb0f26e937935e7bd4a",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

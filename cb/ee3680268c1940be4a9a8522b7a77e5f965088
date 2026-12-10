@@ -1,0 +1,21 @@
+app/Support/StudioAi/StudioClock.php
+  s_7f3b20ddfe5511::t_93bae86a6f5afb 1-49
+app/Providers/AppServiceProvider.php
+  s_7f3b20ddfe5511::t_c18f9366fac97c 171-172
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "cbee3680268c1940be4a9a8522b7a77e5f965088",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

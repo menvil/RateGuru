@@ -1,0 +1,19 @@
+app/Support/StudioAi/StudioGenerationSample.php
+  s_7f3b20ddfe5511::t_fda329536da94c 17,38-55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "b34461bb9dc24ddf813960270ac090d2032d10e8",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

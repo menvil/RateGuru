@@ -1,0 +1,33 @@
+app/Filament/Pages/ProjectSettingsPage.php
+  s_7f3b20ddfe5511::t_19a2c177606011 123
+app/Support/StudioAi/OpenAiStudioPostTextGenerator.php
+  s_7f3b20ddfe5511::t_19a2c177606011 66
+docs/architecture/studio-plans.md
+  s_7f3b20ddfe5511::t_19a2c177606011 1188,2013,2124
+docs/architecture/studio-personas.md
+  s_7f3b20ddfe5511::t_19a2c177606011 310
+app/Support/StudioAi/OpenAiStudioDiscussionGenerator.php
+  s_7f3b20ddfe5511::t_19a2c177606011 79
+tests/Feature/Filament/StudioPlanDiscussionGenerationUiTest.php
+  s_7f3b20ddfe5511::t_19a2c177606011 407
+tests/Feature/StudioAi/OpenAiStudioDiscussionGeneratorTest.php
+  s_7f3b20ddfe5511::t_19a2c177606011 126,203
+tests/Feature/StudioAi/OpenAiStudioPostTextGeneratorTest.php
+  s_7f3b20ddfe5511::t_19a2c177606011 112,184
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "f851a16cbbd133f5ebecc57bc0bec12997c9e42a",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
