@@ -1,0 +1,276 @@
+<?php
+
+namespace App\Actions\Push;
+
+use App\Enums\PushDeliveryStatus;
+use App\Enums\PushGoneReason;
+use App\Enums\PushMode;
+use App\Enums\PushSendOutcome;
+use App\Models\PushDelivery;
+use App\Models\PushSetting;
+use App\Models\PushSubscription;
+use App\Services\Push\PushAttempt;
+use App\Services\Push\PushDeliverer;
+use App\Support\Locale\LocaleManager;
+use App\Support\Observability\DomainLogger;
+use App\Support\Push\Base64Url;
+use App\Support\Push\PushPayload;
+use App\Support\Push\VapidToken;
+use App\Support\Push\WebPushEncryption;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\URL;
+use Throwable;
+
+/**
+ * Sends one batch of the pushes waiting in the outbox
+ * (docs/architecture/push.md, "Sending"): claimed under a lock, encrypted
+ * for each browser, sent outside any transaction, and each answer written
+ * back only if the claim still stands. push:send calls it until the queue
+ * is done; an administrator's test sends its own pushes through it at once.
+ *
+ * A claim not written back within two minutes is taken up again: delivery
+ * is at least once. A push out of time is dropped, never sent late. In the
+ * Test mode only an administrator's devices are sent to; anything else
+ * queued is cancelled.
+ */
+final class SendQueuedPushesAction
+{
+    /** A claim older than this is taken to have died with its process. */
+    public const int CLAIM_SECONDS = 120;
+
+    /** Tries in all before a push that keeps failing is given up. */
+    public const int MAX_ATTEMPTS = 4;
+
+    /** How long after each failed try the next waits, by the tries so far. */
+    private const array BACKOFF_SECONDS = [1 => 60, 2 => 300, 3 => 900];
+
+    public function __construct(
+        private readonly PushDeliverer $deliverer,
+        private readonly LocaleManager $locales,
+        private readonly DomainLogger $log,
+    ) {}
+
+    /** Claims that died with their process, queued again. */
+    public function requeueStale(): void
+    {
+        PushDelivery::query()
+            ->where('status', PushDeliveryStatus::Sending)
+            ->where('claimed_at', '<=', CarbonImmutable::now()->subSeconds(self::CLAIM_SECONDS))
+            ->update(['status' => PushDeliveryStatus::Pending]);
+    }
+
+    /**
+     * Sends the next batch: only these pushes when ids are given.
+     *
+     * @param  list<int>|null  $only
+     * @return array<int, PushDeliveryStatus>|null where each push of the batch ended up, by id; null when none was due
+     */
+    public function handle(?array $only = null): ?array
+    {
+        $settings = PushSetting::current();
+
+        if (! $settings->hasKeys()) {
+            return null;
+        }
+
+        $claimed = $this->claim($settings->mode, $only);
+
+        if ($claimed === null) {
+            return null;
+        }
+
+        $outcomes = $claimed['settled'];
+        $pushes = [];
+        $now = CarbonImmutable::now();
+        $subject = self::subject();
+        $privateKey = (string) $settings->vapid_private_key;
+        $publicKey = (string) Base64Url::decode((string) $settings->vapid_public_key);
+        $authorizations = [];
+
+        foreach ($claimed['sending'] as $id => $delivery) {
+            try {
+                $endpoint = $delivery->subscription->endpoint;
+                $origin = VapidToken::origin($endpoint);
+                $authorizations[$origin] ??= VapidToken::header($endpoint, $subject, $privateKey, $publicKey, $now);
+                $pushes[$id] = [
+                    'endpoint' => $endpoint,
+                    'body' => WebPushEncryption::encrypt(
+                        $this->plaintext($delivery),
+                        (string) Base64Url::decode($delivery->subscription->p256dh),
+                        (string) Base64Url::decode($delivery->subscription->auth),
+                    ),
+                    'headers' => [
+                        'TTL' => (string) max(0, min((int) config('push.ttl_seconds'), $now->diffInSeconds($delivery->expires_at, false))),
+                        'Urgency' => 'normal',
+                        'Topic' => $delivery->kind->value,
+                        'Content-Encoding' => 'aes128gcm',
+                        'Authorization' => $authorizations[$origin],
+                    ],
+                ];
+            } catch (Throwable $exception) {
+                // A subscription whose keys can't be used — never sent, whatever the rest of the batch does.
+                report($exception);
+                $outcomes[$id] = $this->record($id, $delivery->attempts, new PushAttempt(PushSendOutcome::Refused, null));
+            }
+        }
+
+        foreach ($this->deliverer->send($pushes, (int) config('push.concurrency')) as $id => $attempt) {
+            try {
+                $outcomes[(int) $id] = $this->record((int) $id, $claimed['sending'][$id]->attempts, $attempt);
+            } catch (Throwable $exception) {
+                report($exception);
+
+                continue;
+            }
+
+            $this->log->info('push.delivery.attempt', ['delivery_id' => (int) $id, 'outcome' => $attempt->outcome->value, 'http_status' => $attempt->httpStatus]);
+        }
+
+        return $outcomes;
+    }
+
+    /**
+     * The next batch, claimed: each row locked and checked again — those out
+     * of time expired, those whose subscription is gone marked so, those the
+     * Test mode keeps from people cancelled — the rest marked as being sent.
+     *
+     * @param  list<int>|null  $only
+     * @return array{sending: array<int, PushDelivery>, settled: array<int, PushDeliveryStatus>}|null null when nothing was due
+     */
+    private function claim(PushMode $mode, ?array $only): ?array
+    {
+        return DB::transaction(function () use ($mode, $only): ?array {
+            $now = CarbonImmutable::now();
+            $ids = PushDelivery::query()
+                ->where('status', PushDeliveryStatus::Pending)
+                ->where('due_at', '<=', $now)
+                ->when($only !== null, fn ($query) => $query->whereIn('id', $only))
+                ->orderBy('due_at')
+                ->orderBy('id')
+                ->limit(max(1, (int) config('push.concurrency')))
+                ->pluck('id')
+                ->all();
+
+            if ($ids === []) {
+                return null;
+            }
+
+            $sending = [];
+            $settled = [];
+            $deliveries = PushDelivery::query()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->with('subscription.user')->get();
+
+            foreach ($deliveries as $delivery) {
+                if ($delivery->status !== PushDeliveryStatus::Pending || $delivery->due_at->greaterThan($now)) {
+                    continue;
+                }
+
+                $status = match (true) {
+                    $now->greaterThanOrEqualTo($delivery->expires_at) => PushDeliveryStatus::Expired,
+                    $delivery->subscription->gone_at !== null => PushDeliveryStatus::Gone,
+                    ! $delivery->kind->ignoresMode() && ! $this->reaches($mode, $delivery->subscription) => PushDeliveryStatus::Cancelled,
+                    default => PushDeliveryStatus::Sending,
+                };
+
+                if ($status !== PushDeliveryStatus::Sending) {
+                    $delivery->forceFill(['status' => $status])->save();
+                    $settled[(int) $delivery->id] = $status;
+
+                    continue;
+                }
+
+                $delivery->forceFill(['status' => PushDeliveryStatus::Sending, 'attempts' => $delivery->attempts + 1, 'claimed_at' => $now])->save();
+                $sending[(int) $delivery->id] = $delivery;
+            }
+
+            return ['sending' => $sending, 'settled' => $settled];
+        });
+    }
+
+    /** Whether the mode lets a push other than a test reach this subscription. */
+    private function reaches(PushMode $mode, PushSubscription $subscription): bool
+    {
+        return match ($mode) {
+            PushMode::On => true,
+            PushMode::Test => $subscription->user !== null && $subscription->user->isAdmin() && $subscription->user->canAccessPrivilegedPanel(),
+            PushMode::Off => false,
+        };
+    }
+
+    /** The answer written back, if the claim still stands, with what follows from it. */
+    private function record(int $id, int $attempts, PushAttempt $attempt): PushDeliveryStatus
+    {
+        return DB::transaction(function () use ($id, $attempts, $attempt): PushDeliveryStatus {
+            $now = CarbonImmutable::now();
+            $delivery = PushDelivery::query()->whereKey($id)->lockForUpdate()->first();
+
+            if ($delivery === null) {
+                return PushDeliveryStatus::Failed;
+            }
+
+            if ($delivery->status !== PushDeliveryStatus::Sending || $delivery->attempts !== $attempts) {
+                return $delivery->status;
+            }
+
+            $retryAt = $now->addSeconds(max($attempt->retryAfter ?? 0, self::BACKOFF_SECONDS[$attempts] ?? 0));
+            $status = match ($attempt->outcome) {
+                PushSendOutcome::Accepted => PushDeliveryStatus::Sent,
+                PushSendOutcome::Gone => PushDeliveryStatus::Gone,
+                PushSendOutcome::TryAgain => match (true) {
+                    $attempts >= self::MAX_ATTEMPTS => PushDeliveryStatus::Failed,
+                    $retryAt->greaterThanOrEqualTo($delivery->expires_at) => PushDeliveryStatus::Expired,
+                    default => PushDeliveryStatus::Pending,
+                },
+                PushSendOutcome::Refused, PushSendOutcome::BlockedUrl => PushDeliveryStatus::Failed,
+            };
+
+            $delivery->forceFill([
+                'status' => $status,
+                'http_status' => $attempt->httpStatus,
+                'sent_at' => $status === PushDeliveryStatus::Sent ? $now : $delivery->sent_at,
+                'due_at' => $status === PushDeliveryStatus::Pending ? $retryAt : $delivery->due_at,
+            ])->save();
+
+            if ($status === PushDeliveryStatus::Sent) {
+                $subscription = PushSubscription::query()->whereKey($delivery->subscription_id);
+
+                $delivery->kind->countsWhenUnopened()
+                    ? $subscription->increment('unopened_in_row', 1, ['last_sent_at' => $now])
+                    : $subscription->update(['last_sent_at' => $now]);
+            }
+
+            if ($status === PushDeliveryStatus::Gone) {
+                PushSubscription::query()->whereKey($delivery->subscription_id)->whereNull('gone_at')
+                    ->update(['gone_at' => $now, 'gone_reason' => PushGoneReason::Service]);
+            }
+
+            return $status;
+        });
+    }
+
+    /** What the service worker gets: the text, and the two addresses it leads through, signed so nobody else can make them. */
+    private function plaintext(PushDelivery $delivery): string
+    {
+        return PushPayload::json(
+            $delivery->title,
+            $delivery->body,
+            $delivery->locale,
+            $this->locales->direction($delivery->locale),
+            $delivery->kind->value,
+            URL::temporarySignedRoute('push.open', $delivery->expires_at->addDays(30), ['delivery' => $delivery->id], absolute: false),
+            URL::temporarySignedRoute('push.receipts.shown', $delivery->expires_at->addHour(), ['delivery' => $delivery->id], absolute: false),
+        );
+    }
+
+    /** Whom a push service may write to about this site's pushes: its mail sender, otherwise the site itself. */
+    private static function subject(): string
+    {
+        $address = config('mail.from.address');
+
+        if (is_string($address) && filter_var($address, FILTER_VALIDATE_EMAIL) !== false) {
+            return 'mailto:'.$address;
+        }
+
+        return 'https://'.(parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'localhost');
+    }
+}

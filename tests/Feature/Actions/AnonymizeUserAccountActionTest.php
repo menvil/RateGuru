@@ -19,6 +19,8 @@ use App\Models\PasswordResetToken;
 use App\Models\Post;
 use App\Models\PostSave;
 use App\Models\PostVote;
+use App\Models\PushDelivery;
+use App\Models\PushSubscription;
 use App\Models\RatingVote;
 use App\Models\Report;
 use App\Models\Session;
@@ -441,4 +443,17 @@ it('forgets the browsers the tracker knew a deleted account by, and keeps its co
         ->and($other->fresh())->not->toBeNull()
         ->and($attribution->fresh()->visitor_hash)->toBeNull()
         ->and($attribution->fresh()->confirmed_at)->not->toBeNull();
+});
+
+it('deletes the account\'s permissions to be sent pushes, with the pushes they were sent', function () {
+    $user = User::factory()->create();
+    $device = PushSubscription::factory()->create(['user_id' => $user->id]);
+    PushDelivery::factory()->for($device, 'subscription')->create();
+    $someoneElse = PushSubscription::factory()->create(['user_id' => User::factory()->create()->id]);
+
+    app(AnonymizeUserAccountAction::class)->execute($user);
+
+    expect(PushSubscription::query()->whereKey($device->id)->exists())->toBeFalse()
+        ->and(PushDelivery::query()->where('subscription_id', $device->id)->exists())->toBeFalse()
+        ->and($someoneElse->refresh()->exists)->toBeTrue();
 });

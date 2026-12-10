@@ -16,6 +16,7 @@ use App\Policies\MediaDiagnosticsPolicy;
 use App\Policies\ModerationPolicy;
 use App\Policies\PersonaPolicy;
 use App\Policies\ProjectSettingsPolicy;
+use App\Policies\PushNotificationPolicy;
 use App\Policies\StudioPlanPolicy;
 use App\Policies\TrafficSourcePolicy;
 use App\Queries\Analytics\AnalyticsRollupGate;
@@ -53,6 +54,7 @@ use App\Support\Import\ImportHttpTransport;
 use App\Support\Import\Net\PublicIpClassifier;
 use App\Support\Import\PinnedImportHttpTransport;
 use App\Support\Observability\DomainLogger;
+use App\Support\Push\PushServiceHosts;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\StudioAi\OpenAiStudioPostWriter;
 use App\Support\StudioAi\OpenAiStudioSampleReader;
@@ -94,6 +96,9 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(SendEmailVerificationNotification::class, SendConfirmationMailOnSignUp::class);
+
+        // The push services a subscription may point at, read from config/push.php wherever one is checked.
+        $this->app->bind(PushServiceHosts::class, fn (): PushServiceHosts => PushServiceHosts::fromConfig());
 
         // The package's own binding, with a list that cannot stop sign-ups.
         // Its cache stays off (config/disposable-email.php).
@@ -206,6 +211,10 @@ class AppServiceProvider extends ServiceProvider
                 : Limit::perMinute(120)->by('address:'.$request->ip());
         });
 
+        // What service workers say about pushes and where opening one leads (docs/architecture/push.md): signed, so
+        // only ever pushes that were sent; limited per address all the same, as nothing else tells the senders apart.
+        RateLimiter::for('push-receipt', fn (Request $request): Limit => Limit::perMinute(120)->by('address:'.$request->ip()));
+
         // A component drawn on the feed, a post or a profile keeps that
         // page's guest check on every later request it makes.
         Livewire::addPersistentMiddleware([RequireSignInWhileGuestViewingIsOff::class, EnsureGamesAreEnabled::class]);
@@ -221,6 +230,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-studio-plans', [StudioPlanPolicy::class, 'manage']);
         Gate::define('manage-games', [GamePolicy::class, 'manage']);
         Gate::define('manage-traffic-sources', [TrafficSourcePolicy::class, 'manage']);
+        Gate::define('manage-push-notifications', [PushNotificationPolicy::class, 'manage']);
 
         View::composer(['layouts.app', 'layouts.guest'], function ($view): void {
             $themeManager = app(ThemeManager::class);

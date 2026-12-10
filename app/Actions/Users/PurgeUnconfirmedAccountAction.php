@@ -24,6 +24,7 @@ use App\Models\GameEmailCapture;
 use App\Models\GameEvent;
 use App\Models\Post;
 use App\Models\PostVote;
+use App\Models\PushSubscription;
 use App\Models\RatingVote;
 use App\Models\Report;
 use App\Models\TrafficConversion;
@@ -148,6 +149,8 @@ final class PurgeUnconfirmedAccountAction
         AccountBrowser::query()->where('user_id', $id)->delete();
         UserActivityDay::query()->where('user_id', $id)->delete();
         WaitingVote::query()->where('user_id', $id)->delete();
+        // A device that subscribed keeps its permission as the browser it is: only its tie to the account goes.
+        PushSubscription::query()->where('user_id', $id)->update(['user_id' => null]);
     }
 
     /**

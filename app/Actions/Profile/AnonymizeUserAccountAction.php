@@ -16,6 +16,7 @@ use App\Models\GameEmailCapture;
 use App\Models\PasswordResetToken;
 use App\Models\PersonaProfile;
 use App\Models\PostSave;
+use App\Models\PushSubscription;
 use App\Models\Session;
 use App\Models\SocialAccount;
 use App\Models\User;
@@ -156,6 +157,8 @@ final class AnonymizeUserAccountAction
             AccountAttribution::query()->where('user_id', $locked->id)->update(['visitor_hash' => null]);
             // Votes still waiting for the account never counted, and name the browser they were cast in.
             WaitingVote::query()->where('user_id', $locked->id)->delete();
+            // Its devices' permissions to be sent pushes, and the pushes they were sent, go with it.
+            PushSubscription::query()->where('user_id', $locked->id)->delete();
 
             // What Content Studio kept about a Persona — its character, how it
             // speaks, what it never writes about — is internal to the account

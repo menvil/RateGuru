@@ -1,0 +1,190 @@
+# Web push
+
+The site can send notifications to people who allow them: at most one a day,
+in the evening of each person's own time, in their language. A person allows
+them in the browser. On an iPhone they allow them in the site installed on
+the Home Screen. Growth → Notifications sets whom they reach. Nothing is sent
+on any installation until an administrator makes the keys and chooses who
+gets them.
+
+This page covers the sending. It also covers what a browser's permission is
+kept as, and what the site learns back. Asking people, the daily choice of a
+push, the duel pushes and installing the site as an app build on it.
+
+## The mode
+
+`push_settings`, one row (`PushSetting::current()`), holds `mode`:
+
+- **Off.** Nothing is asked and nothing is sent. `push:send` returns at once.
+  No browser can subscribe.
+- **Test.** Only an active administrator's devices subscribe and are sent
+  anything. Anything queued for someone else is cancelled when it comes up.
+  This is how to try it on the real site, and behind staging's Basic Auth,
+  before anyone else gets a thing.
+- **On.** Everyone who subscribed.
+
+No mode but Off can be chosen before the keys exist.
+
+## Keys
+
+A push service takes a message for a browser only if it is signed with the
+key that browser subscribed with (VAPID, RFC 8292).
+
+- `CreatePushKeysAction` makes the site's P-256 key pair.
+- The public key, as the raw point in URL-safe Base64, is what every browser
+  subscribes with.
+- The private key is kept as PEM in `vapid_private_key`, encrypted with the
+  application key. It is hidden from the row's array and JSON forms and read
+  only by the sender.
+- Once any subscription is active the keys are never made again: every
+  subscription belongs to the public key it was made with.
+
+Restoring the database without the old `APP_KEY` loses the private key. Make
+new keys then, and every browser has to subscribe again.
+
+## Subscriptions
+
+`push_subscriptions` keeps one row for each browser or installed app that
+allowed notifications (`SavePushSubscriptionAction`).
+
+- **The address.** `endpoint` is the push service's address for the browser.
+  Its path or query is the token that reaches the device, so it is stored
+  encrypted and found by `endpoint_hash`. The `auth` secret is encrypted too.
+  Neither appears in a log, nor in an array or JSON form of the row.
+- **Only known push services.** An address is accepted only at a host listed
+  in `config/push.php` `services` (`PushServiceHosts`):
+  - Google for Chrome, Opera, Samsung Internet, Brave and Edge on Android;
+  - Mozilla for Firefox;
+  - Apple for Safari on macOS and iOS;
+  - Microsoft for Edge on Windows.
+
+  The address must be https on port 443, with no user name, and its host must
+  be a name rather than an IP. The browser's key must be a point on P-256 and
+  the auth secret 16 bytes (`PushSubscriptionInput`).
+- **The address alone is not enough.** When a browser subscribes again, the
+  keys it sends must be the ones kept. Someone who learnt an address can
+  neither swap in their own key nor tie it to their account.
+- **What is kept with it:**
+  - the language the site was shown in;
+  - the browser's time zone, any name PHP knows (old ones included, as Chrome
+    still says `Asia/Calcutta`), otherwise `default_timezone`;
+  - the system and browser, from the User-Agent (`PushDevice`);
+  - whether it was made in an installed app.
+- **Limits.** An account keeps ten active subscriptions. A new one past that
+  retires the one seen longest ago.
+- **Ending.** A subscription the push service says no longer exists, or that
+  its person turned off, is kept with `gone_at` and the reason. It is never
+  sent to again unless the browser subscribes anew.
+
+Administrators subscribe their own browsers from Growth → Notifications
+("Subscribe this browser"). Guests and members subscribe from the site, which
+comes with asking.
+
+## Sending
+
+`push_deliveries` is the outbox: one push for one subscription. Its title,
+text and the site's own path it opens are fixed in the subscription's
+language when it is queued.
+
+`push:send` runs every minute, in a process of its own rather than on the one
+queue worker. For up to 45 seconds it calls `SendQueuedPushesAction` batch
+after batch:
+
+1. **Claim.** A batch of due pushes is claimed under a lock and each row is
+   checked again:
+   - a push past `expires_at` is dropped as Out of time, never sent late;
+   - one whose subscription is gone is marked so;
+   - one the Test mode keeps from someone is cancelled;
+   - the rest are marked as being sent.
+
+   A claim not written back within two minutes is taken up again, so
+   delivery is at least once.
+2. **Encrypt.** The text goes to the browser as RFC 8291 says, in the
+   aes128gcm coding of RFC 8188 (`WebPushEncryption`). A one-off key pair and
+   salt are used for every message, so the push service sees only
+   ciphertext. The RFC's own example is checked byte for byte in the tests.
+3. **Sign.** One VAPID token per push service per batch (`VapidToken`, ES256
+   with `firebase/php-jwt`). It is good for 12 hours and names the mail
+   sender as the contact.
+4. **Send** (`PushDeliverer`), as safely as a postback goes out:
+   - only to a known push service, https on 443;
+   - to a host whose DNS answers are all public, checked once per host for
+     the run (`UrlImportValidator` under `OutboundUrlPolicy::push()`);
+   - on a connection pinned to the IP checked, with no redirect and no proxy;
+   - 3 seconds to connect and 8 in all, fifty at a time, never inside a
+     transaction.
+
+   The headers say:
+   - `TTL`: what is left of the push's time, at most four hours, so a push
+     meant for the evening never reaches a phone in the night;
+   - `Urgency: normal`;
+   - `Topic`: the kind, so a newer push of a kind replaces an older one still
+     waiting at the service.
+5. **Answer.** What the push service said is written back only if the claim
+   still stands:
+   - **2xx:** Sent.
+   - **404 or 410:** the subscription is no more; the push and the
+     subscription are marked gone.
+   - **429, a 5xx, a timeout or a broken connection:** tried again after 1, 5
+     and 15 minutes, or after what `Retry-After` asks if that is longer. It
+     stops at four tries, or sooner when the next try would come too late.
+   - **Anything else:** Failed.
+
+   Every try is logged as `push.delivery.attempt` with its id, outcome and
+   status, never with an address.
+
+What a push carries for the service worker (`PushPayload`) is JSON well
+inside one record:
+
+- the title and text;
+- `lang` and `dir`, for languages written right to left;
+- the tag;
+- two signed addresses of the site's own.
+
+A text too long for the record is cut; the addresses never are.
+
+An administrator's test (`SendPushTestAction`) queues a push for each of
+their own active devices and sends it through the same steps at once,
+whatever the mode. It allows five a minute.
+
+## Service worker
+
+`public/sw.js` is served by nginx as a plain file, outside the asset build,
+so it is never cached forever. Its scope is the whole site.
+
+- **No fetch handler and no cache.** Every page, Livewire request and asset
+  goes to the network exactly as it would without it.
+- **A push always shows a notification.** If its data can't be read it shows
+  a generic title, because Safari takes the permission back from a site whose
+  pushes show nothing. Only then does it say "shown".
+- **Opening a push** goes through the push's own open address.
+
+## Receipts
+
+- **Shown.** `POST /push/receipts/{delivery}/shown` (`routes/push.php`) is
+  signed with the push's own address and limited per address
+  (`push-receipt`).
+  - It is outside the web middleware: no session, no cookie, no CSRF token.
+  - It is not counted as a visit, because a push arriving is not its person
+    coming back.
+  - The worker sends it with no credentials. The first receipt counts, and a
+    repeat changes nothing.
+- **Opened.** `GET /push/open/{delivery}` is signed and good for 30 days
+  after the push's time. It sits in the web middleware but outside the
+  guest-viewing check, so a push always opens.
+  - It counts the open, and an open counts as shown too, since iOS often
+    doesn't say.
+  - It ends the subscription's run of pushes left unopened.
+  - It keeps in the session (`push.opened`) which push brought its person, so
+    what they do next can be credited to it.
+  - It then leads on to the push's path, only ever a path of this site.
+
+## Privacy and accounts
+
+- **Sentry and Nightwatch.** An outgoing request to a push service is
+  recorded by its host alone (`PushServiceHosts::redacted`, used by both
+  `SentryPrivacy` and `NightwatchPrivacy`).
+- **Deleting an account** (`AnonymizeUserAccountAction`) deletes its
+  subscriptions and the pushes they were sent.
+- **Purging an unconfirmed account** (`PurgeUnconfirmedAccountAction`) keeps
+  a subscription as the browser it is and drops only its tie to the account.

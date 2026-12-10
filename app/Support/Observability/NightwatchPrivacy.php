@@ -2,6 +2,7 @@
 
 namespace App\Support\Observability;
 
+use App\Support\Push\PushServiceHosts;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Laravel\Nightwatch\Records\CacheEvent;
 use Laravel\Nightwatch\Records\Command;
@@ -174,7 +175,8 @@ final class NightwatchPrivacy
      */
     public function redactOutgoingRequest(OutgoingRequest $record): void
     {
-        $record->url = $this->withoutQueryOrFragment($record->url);
+        // A push service's path is the token that reaches a device: only its host is kept.
+        $record->url = PushServiceHosts::redacted($this->withoutQueryOrFragment($record->url));
     }
 
     /**
