@@ -8,6 +8,7 @@ use App\Http\Controllers\Locale\ChangeLocaleController;
 use App\Http\Controllers\Moderation\WithdrawnMediaController;
 use App\Http\Controllers\Privacy\MeasurementChoiceController;
 use App\Http\Controllers\Profile\ConnectedAccountController;
+use App\Http\Controllers\Profile\MemberTimezoneController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Push\OpenPushController;
 use App\Http\Controllers\Sharing\SharePostController;
@@ -165,6 +166,9 @@ Route::middleware('auth')->group(function () {
         ->whereIn('provider', SocialProvider::values())
         ->middleware('throttle:10,1')
         ->name('profile.connected-accounts.destroy');
+
+    // The member's time zone, sent by the page when their browser's differs from the one kept (resources/js/timezone.js).
+    Route::post('/account/timezone', MemberTimezoneController::class)->middleware('throttle:10,1')->name('account.timezone');
 
     Route::get('/saved', SavedPostsPage::class)->name('saved-posts.index');
 

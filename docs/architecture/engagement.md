@@ -1,0 +1,139 @@
+# Engagement
+
+Engagement gives members reasons to come back and take part: XP and levels,
+medals, streaks, quests, leaderboards, titles and challenges. All of it rests
+on one journal of facts. Each meaningful thing a member does — or that
+happens to them — is written to the journal once, and every rule only reads
+the journal. Nothing in Engagement looks at votes, comments or games
+directly.
+
+This page describes the foundation: the signals, the journal, the member's
+own days and a guest's facts. The parts built on it are added below as they
+arrive.
+
+## Signals
+
+A signal is a kind of fact: "voted on a post", "game completed", "duel won".
+They are listed in code, in `App\Enums\EngagementSignal`. An administrator
+builds a rule from signals without a release, while a new kind of action
+needs a developer once: a signal in the enum and the line that records it.
+
+Each signal says:
+
+- **its group** (`EngagementSignalGroup`): the part of the site it comes
+  from: Account, Content, Recognition (what others do with the member's
+  things), Games, Duels, Invites, Engine (facts Engagement records about
+  itself);
+- **how a condition may count it** (`EngagementCount`): how many, on how
+  many distinct days, posts, games or categories, the longest run of days,
+  the sum or best of the values, the share that came out right, or whether
+  there is one at all;
+- **the details its facts carry** (`EngagementFilter`), so a condition can
+  count only some of them: the post's category, the game, the kind of round
+  and how it came out, a tag of the picture, the days the member was away;
+- **whether a guest's browser can have it** (`guestsToo()`): only games and
+  duels;
+- **whether the site records it yet** (`EngagementSignalStatus`). A signal is
+  listed before anything records it, so rules can be planned with it.
+  Challenging a friend to a duel arrives with duels against friends, and the
+  invite signals wait for referrals, which are not planned.
+
+A signal's value (`vote.cast`) is the key facts and rules store. It is never
+renamed once facts carry it.
+
+## The journal
+
+`engagement_facts` holds one row per fact:
+
+| Column | What |
+|---|---|
+| `owner` | `u:` and the account's id, or `b:` and a guest browser's hash |
+| `user_id` | the account, when it is one |
+| `signal` | the signal's key |
+| `subject` | what it is about: `post:12`, `attempt:7:round:3`, or empty for a fact a person has once |
+| `occurred_at` | when it happened, UTC |
+| `local_day` | the day it happened on in the person's own time zone |
+| `value` | a number it carries, such as a game's points |
+| `filters` | the details it carries, `filter => value` |
+
+`RecordEngagementFactAction` writes it.
+
+- **One fact of a signal for a subject.** The pair is unique per owner and the
+  write is an insert that ignores a duplicate. Recording the same thing again
+  writes nothing: a vote taken back and cast again, a job run twice, two
+  requests racing.
+- **Undoing an action deletes no fact.** A medal is a memory, and the XP of a
+  vote taken back is neither returned nor given again.
+- **Only members.** A Persona or a member of staff records nothing, as with
+  the activity days Analytics keeps (`RecordUserActivityAction`).
+- **After the commit.** The screens call `record()` or `recordForGuest()`
+  beside what the person did. The fact is written once that commits —
+  never for something rolled back — and a failure is reported, never in the
+  person's way. `forMember()` and `forGuest()` write at once, for jobs and
+  tests.
+- **Strict about details.** A detail the signal does not carry, or a guest
+  fact of a signal only an account has, is a programming error and throws;
+  through `record()` it is reported.
+
+## Days
+
+Streaks, daily limits and "today" are counted in the member's own day
+(`App\Support\Engagement\EngagementDay`): midnight where they are, not in UTC.
+
+- **The zone** is the one the member's browser names (`users.timezone`). A
+  signed-in page carries the zone kept for the member
+  (`<meta name="rg-timezone">`, `layouts/app.blade.php`), and
+  `resources/js/timezone.js` posts the browser's own (`Intl`) to
+  `POST /account/timezone` only when it differs, once per page. A zone PHP
+  does not know is refused, and the older names browsers still send are
+  accepted. Changing it does not touch the account's `updated_at`.
+- **Before a browser has said**, the member's days are counted in the usual
+  zone of the country they visit from, then the one they signed up in. A
+  country with several zones uses the one most of its people live in. Only
+  if both are unknown is UTC used.
+- **A fact keeps the day it was recorded on.** A later change of zone does not
+  move it, just as the XP rules apply from the moment they are saved.
+- Analytics keeps counting its activity days in UTC (`user_activity_days`).
+  This does not change them.
+
+## Guests
+
+A guest who plays a game or a duel and signs up later, on another visit,
+should not lose what they did.
+
+- **Kept under the browser.** A guest's game and duel facts are recorded under
+  their browser, by the hash of the visitor cookie (`GameVisitorResolver`),
+  dated in UTC.
+- **Claimed on sign-up or sign-in.** When somebody signs up or signs in from
+  that browser (`ClaimGuestEngagementFactsOnSignIn`, on `Registered` and
+  `Login`), the browser's facts become the account's
+  (`ClaimGuestEngagementFactsAction`). This happens whenever they were
+  gathered, while the browser kept them, not only within the same visit.
+  - Each fact is dated again on the account's own day.
+  - Where the account already has a fact of the same signal for the same
+    subject, the earlier of the two stays.
+  - The claim locks the account's row, so an account deleted meanwhile takes
+    nothing.
+  - A failure is reported and never stops the sign-in. The facts wait for the
+    next one.
+- **Unlike a waiting vote, a fact goes to an unconfirmed account at once.** A
+  vote waits for confirmation because it changes what everyone sees. A fact
+  changes nothing anybody else sees, and an account that never confirms is
+  purged with its facts.
+- **Kept as long as a guest's votes are.** Facts no account takes within the
+  days Settings → Guest votes keeps a guest's waiting votes (7 by default)
+  are deleted by `engagement:purge-guest-facts` (daily). It works in small
+  batches by primary key, so a backlog never holds one long lock.
+
+## Privacy and the account's life
+
+The journal is in `docs/legal/data-inventory.md`.
+
+- **Deleting an account** (`AnonymizeUserAccountAction`) deletes its facts
+  and empties its time zone. Its XP and medals are about the person, not
+  community contribution.
+- **Purging an account that never confirmed** (`PurgeUnconfirmedAccountAction`)
+  deletes its facts.
+- **A browser whose hash is replaced** once the last account known by it is
+  deleted (`ForgetAccountBrowsersAction`) loses the guest facts kept under
+  it. Otherwise the next account signing in there would take them.

@@ -39,6 +39,7 @@ use App\Support\Auth\RecordMemberPlaceOnSignIn;
 use App\Support\Auth\RememberSessionGenerationOnLogin;
 use App\Support\Auth\SendConfirmationMailOnSignUp;
 use App\Support\Auth\SocialProviderAvailability;
+use App\Support\Engagement\ClaimGuestEngagementFactsOnSignIn;
 use App\Support\Feed\FeedAddress;
 use App\Support\Feed\SyncContentModeOnSignIn;
 use App\Support\Games\Play\ClaimGameAttemptsOnSignIn;
@@ -189,6 +190,9 @@ class AppServiceProvider extends ServiceProvider
         // The votes that waited for an account: counted once it may vote, taken over to wait for its confirmation
         // until then (docs/architecture/guest-votes.md).
         Event::listen([Registered::class, Login::class, Verified::class], CountWaitingVotesOnSignIn::class);
+        // What a guest's browser gathered for Engagement — games, duels — becomes the account's
+        // (docs/architecture/engagement.md, "Guests").
+        Event::listen([Registered::class, Login::class], ClaimGuestEngagementFactsOnSignIn::class);
         // After the claim: a new account is credited to the play the claim
         // has just made its own (docs/architecture/traffic.md, "Accounts").
         Event::listen([Registered::class, Login::class], AttributeAccountOnSignIn::class);

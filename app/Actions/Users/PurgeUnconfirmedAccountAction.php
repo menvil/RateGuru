@@ -17,6 +17,7 @@ use App\Models\AccountAttribution;
 use App\Models\AccountBrowser;
 use App\Models\Comment;
 use App\Models\CommentVote;
+use App\Models\EngagementFact;
 use App\Models\GameAnswer;
 use App\Models\GameAssignment;
 use App\Models\GameAttempt;
@@ -144,13 +145,15 @@ final class PurgeUnconfirmedAccountAction
         // the days it did something on the site: an account that was never
         // confirmed was never counted, nor its activation. The visit it signed
         // up on keeps its sign-up, as one that never confirmed. Its votes
-        // that waited for the confirmation never counted either.
+        // that waited for the confirmation never counted either, and what it
+        // gathered for Engagement goes with it.
         AccountAttribution::query()->where('user_id', $id)->delete();
         AccountBrowser::query()->where('user_id', $id)->delete();
         UserActivityDay::query()->where('user_id', $id)->delete();
         WaitingVote::query()->where('user_id', $id)->delete();
         // A device that subscribed keeps its permission as the browser it is: only its tie to the account goes.
         PushSubscription::query()->where('user_id', $id)->update(['user_id' => null]);
+        EngagementFact::query()->where('user_id', $id)->delete();
     }
 
     /**
