@@ -10,6 +10,7 @@ use App\Models\Concerns\LocksActorForWrite;
 use App\Models\SocialAccount;
 use App\Models\User;
 use App\Notifications\SocialAccountConnectedNotification;
+use App\Support\Engagement\SiteFacts;
 use App\Support\Games\Play\GameVisitorResolver;
 use App\Support\Votes\CountWaitingVotesOnSignIn;
 use Carbon\CarbonImmutable;
@@ -128,6 +129,7 @@ final class LinkSocialAccountAction
             // Confirmed first: a repeat finds the link already there and would never confirm it.
             $this->confirmNewAccount($user);
             $user->notify(new SocialAccountConnectedNotification($identity->provider, $identity->email));
+            app(SiteFacts::class)->socialLinked($user, $identity->provider, CarbonImmutable::now());
         }
 
         return $account;

@@ -1,0 +1,165 @@
+<?php
+
+namespace App\Support\Engagement;
+
+use App\Actions\Engagement\RecordEngagementFactAction;
+use App\Enums\EngagementFilter;
+use App\Enums\EngagementSignal;
+use App\Enums\SocialProvider;
+use App\Enums\UserRole;
+use App\Models\Comment;
+use App\Models\Post;
+use App\Models\Report;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+
+/**
+ * What the site's own actions record for Engagement (docs/architecture/engagement.md,
+ * "What the site records"): one method for each thing a member does, naming
+ * the facts it gives — the member's own, the author's whose post or comment
+ * it was about, and the member's active day — so a screen or an action calls
+ * one line and the shape of every fact lives here.
+ *
+ * Every fact is written once what the member did commits, and never in their
+ * way (RecordEngagementFactAction::record()). A Persona or a member of staff
+ * has none; nor does anybody else get one for what a Persona or staff did —
+ * an author is recognised for what members do with their posts.
+ */
+final class SiteFacts
+{
+    public function __construct(private readonly RecordEngagementFactAction $facts) {}
+
+    /** A new account: signed up, and, for one made with Google or Facebook, confirmed and linked at once. */
+    public function signedUp(User $user, CarbonImmutable $at): void
+    {
+        $this->facts->record($user, EngagementSignal::AccountRegistered, EngagementSubject::once(), $at);
+
+        if ($user->hasVerifiedEmail()) {
+            $this->emailConfirmed($user, $at);
+        }
+
+        foreach ($user->socialAccounts()->pluck('provider') as $provider) {
+            $provider = $provider instanceof SocialProvider ? $provider : SocialProvider::tryFrom((string) $provider);
+
+            if ($provider !== null) {
+                $this->socialLinked($user, $provider, $at);
+            }
+        }
+    }
+
+    /** The account's address confirmed: once, whichever address and however many times it is confirmed again. */
+    public function emailConfirmed(User $user, CarbonImmutable $at): void
+    {
+        $this->facts->record($user, EngagementSignal::AccountEmailConfirmed, EngagementSubject::once(), $at);
+    }
+
+    /** A Google or Facebook account linked: once a provider. */
+    public function socialLinked(User $user, SocialProvider $provider, CarbonImmutable $at): void
+    {
+        $this->facts->record($user, EngagementSignal::AccountSocialLinked, EngagementSubject::of('provider', $provider->value), $at);
+    }
+
+    /** A new vote on someone else's post: the voter's, and the author's for the vote on their post. */
+    public function votedOnPost(User $voter, Post $post, CarbonImmutable $at): void
+    {
+        $filters = $this->category($post);
+
+        $this->facts->record($voter, EngagementSignal::VoteCast, EngagementSubject::post((int) $post->id), $at, null, $filters);
+        $this->recognise($voter, $post->user, EngagementSignal::MyPostVoted, EngagementSubject::of('post', (int) $post->id, 'user', (int) $voter->id), $at, $filters);
+        $this->activeDay($voter, $at);
+    }
+
+    /** A first answer to a rating question on a post: once a question, however often it is changed. */
+    public function answeredRating(User $voter, Post $post, int $groupId, CarbonImmutable $at): void
+    {
+        $this->facts->record($voter, EngagementSignal::RatingAnswered, EngagementSubject::of('post', (int) $post->id, 'question', $groupId), $at, null, $this->category($post));
+        $this->activeDay($voter, $at);
+    }
+
+    /**
+     * A comment or a reply. A reply is a fact of its own, and the author of the comment replied to — someone else —
+     * is recognised. A comment kept through moderation is counted later, once it has stayed up.
+     */
+    public function commented(User $author, Comment $comment, CarbonImmutable $at): void
+    {
+        $parent = $comment->parent_id === null ? null : $comment->parent;
+
+        if ($parent !== null) {
+            $this->facts->record($author, EngagementSignal::CommentReplied, EngagementSubject::comment((int) $comment->id), $at);
+            $this->recognise($author, $parent->user, EngagementSignal::MyCommentReplied, EngagementSubject::comment((int) $comment->id), $at);
+        }
+
+        $this->activeDay($author, $at);
+    }
+
+    /** A new upvote on someone else's comment, for its author: once a voter, however often it is turned. */
+    public function upvotedComment(User $voter, Comment $comment, CarbonImmutable $at): void
+    {
+        $this->recognise($voter, $comment->user, EngagementSignal::MyCommentUpvoted, EngagementSubject::of('comment', (int) $comment->id, 'user', (int) $voter->id), $at);
+    }
+
+    /** A post made, whatever becomes of it: the author's active day. */
+    public function posted(User $author, CarbonImmutable $at): void
+    {
+        $this->activeDay($author, $at);
+    }
+
+    /** A post gone live for the first time — at once, approved by a moderator, or its video ready. */
+    public function postPublished(Post $post, CarbonImmutable $at): void
+    {
+        $author = $post->user;
+
+        if ($author instanceof User) {
+            $this->facts->record($author, EngagementSignal::PostPublished, EngagementSubject::post((int) $post->id), $at, null, $this->category($post));
+        }
+    }
+
+    /** A post saved: once a post, however often it is unsaved and saved again. */
+    public function savedPost(User $user, Post $post, CarbonImmutable $at): void
+    {
+        $this->facts->record($user, EngagementSignal::PostSaved, EngagementSubject::post((int) $post->id), $at);
+    }
+
+    /** A member followed: the follower's, and a new follower for the author. */
+    public function followed(User $follower, User $author, CarbonImmutable $at): void
+    {
+        $this->facts->record($follower, EngagementSignal::AuthorFollowed, EngagementSubject::user((int) $author->id), $at);
+        $this->recognise($follower, $author, EngagementSignal::FollowerGained, EngagementSubject::user((int) $follower->id), $at);
+    }
+
+    /** A report a moderator agreed with, for the member who sent it: once a report, however often it is reopened. */
+    public function reportUpheld(Report $report, CarbonImmutable $at): void
+    {
+        $reporter = $report->reporter;
+
+        if ($reporter instanceof User) {
+            $this->facts->record($reporter, EngagementSignal::ReportUpheld, EngagementSubject::of('report', (int) $report->id), $at);
+        }
+    }
+
+    /** The member's day counted as active: once a day of their own. */
+    public function activeDay(User $user, CarbonImmutable $at): void
+    {
+        $this->facts->record($user, EngagementSignal::DayActive, EngagementSubject::day(EngagementDay::forUser($user, $at)), $at);
+    }
+
+    /**
+     * A fact for the author of what a member did: never for what a Persona or staff did, never for their own.
+     *
+     * @param  array<string, string>  $filters
+     */
+    private function recognise(User $actor, ?User $author, EngagementSignal $signal, EngagementSubject $subject, CarbonImmutable $at, array $filters = []): void
+    {
+        if ($author === null || $actor->role !== UserRole::User || (int) $author->id === (int) $actor->id) {
+            return;
+        }
+
+        $this->facts->record($author, $signal, $subject, $at, null, $filters);
+    }
+
+    /** @return array<string, string> */
+    private function category(Post $post): array
+    {
+        return $post->category_id === null ? [] : [EngagementFilter::Category->value => (string) $post->category_id];
+    }
+}

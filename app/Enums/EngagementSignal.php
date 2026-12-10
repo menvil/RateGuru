@@ -216,10 +216,15 @@ enum EngagementSignal: string
         return in_array($this->group(), [EngagementSignalGroup::Games, EngagementSignalGroup::Duels], true);
     }
 
-    /** Whether the site records it yet. */
+    /** Whether the site records it yet: the actions that record each are in App\Support\Engagement\SiteFacts. */
     public function status(): EngagementSignalStatus
     {
         return match ($this) {
+            self::AccountRegistered, self::AccountEmailConfirmed, self::AccountSocialLinked,
+            self::VoteCast, self::RatingAnswered, self::CommentReplied, self::PostPublished, self::PostSaved,
+            self::AuthorFollowed, self::ReportUpheld,
+            self::MyPostVoted, self::MyCommentUpvoted, self::MyCommentReplied, self::FollowerGained,
+            self::DayActive => EngagementSignalStatus::Recorded,
             self::DuelSent, self::DuelAccepted => EngagementSignalStatus::WithFriendDuels,
             self::InviteRegistered, self::InviteActivated => EngagementSignalStatus::WithReferrals,
             default => EngagementSignalStatus::NotYetRecorded,

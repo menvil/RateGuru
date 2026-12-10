@@ -12,6 +12,7 @@ use App\Models\Post;
 use App\Models\User;
 use App\Notifications\PostApprovedNotification;
 use App\Services\Notifications\LifecycleSafeDatabaseNotifier;
+use App\Support\Engagement\SiteFacts;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -58,6 +59,7 @@ final class ApprovePostAction
 
             if ($firstPublished) {
                 app(RecordAccountBonusAction::class)->firstPostQuietly((int) $locked->user_id, CarbonImmutable::instance($locked->published_at));
+                app(SiteFacts::class)->postPublished($locked, CarbonImmutable::instance($locked->published_at));
             }
 
             $this->createModerationLog->handle(

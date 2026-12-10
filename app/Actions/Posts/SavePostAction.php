@@ -8,8 +8,10 @@ use App\Models\Concerns\LocksActorForWrite;
 use App\Models\Post;
 use App\Models\PostSave;
 use App\Models\User;
+use App\Support\Engagement\SiteFacts;
 use App\Support\Observability\DomainLogger;
 use App\Support\Settings\ProjectSettingsManager;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 final class SavePostAction
@@ -62,6 +64,7 @@ final class SavePostAction
 
         if ($postSave->wasRecentlyCreated) {
             $this->logger->info('saved_posts.saved', ['user_id' => $user->id, 'post_id' => $post->id]);
+            app(SiteFacts::class)->savedPost($user, $post, CarbonImmutable::now());
         }
     }
 }

@@ -7,9 +7,9 @@ happens to them — is written to the journal once, and every rule only reads
 the journal. Nothing in Engagement looks at votes, comments or games
 directly.
 
-This page describes the foundation: the signals, the journal, the member's
-own days and a guest's facts. The parts built on it are added below as they
-arrive.
+This page describes the foundation: the signals, the journal, what the site
+records, the member's own days and a guest's facts. The parts built on it are
+added below as they arrive.
 
 ## Signals
 
@@ -77,6 +77,42 @@ renamed once facts carry it.
 - **Strict about details.** A detail the signal does not carry, or a guest
   fact of a signal only an account has, is a programming error and throws;
   through `record()` it is reported.
+
+## What the site records
+
+`App\Support\Engagement\SiteFacts` names the facts each of the site's own
+actions gives. A screen or an action calls one line beside the activity day
+Analytics records, and the shape of every fact lives in that one class.
+
+| What the member does | Their facts | The author's |
+|---|---|---|
+| Signs up | `account.registered`; with Google or Facebook, `account.email_confirmed` and `account.social_linked` too | — |
+| Confirms an address | `account.email_confirmed`, once whatever address | — |
+| Links Google or Facebook | `account.social_linked`, once a provider | — |
+| A new vote on a post | `vote.cast`, once a post, with its category | `my_post.voted`, once a voter |
+| A first answer to a rating question | `rating.answered`, once a question | — |
+| A reply | `comment.replied` | `my_comment.replied`, unless it is their own comment |
+| An upvote on a comment, a down vote turned up included | — | `my_comment.upvoted`, once a voter |
+| A post goes live — at once, approved, or its video ready | `post.published`, once a post | — |
+| Saves a post | `post.saved`, once a post | — |
+| Follows someone | `author.followed` | `follower.gained` |
+| A report a moderator upholds | `report.upheld`, once a report | — |
+
+- **The active day.** A vote, an answer, a comment, a reply or a post also
+  makes the member's day active (`day.active`, once a day of their own). These
+  are the same actions Analytics counts as coming back (`UserActivity`).
+- **Waiting votes keep their moment.** A vote that waited for the account is
+  dated when it was cast once it counts (`CountWaitingVotesAction`), so it
+  counts on the day it happened.
+- **A top-level comment is not a fact of its own.** It counts once it has
+  stayed up through moderation (`comment.kept`), and this is written later by a
+  scheduled job.
+- **What a Persona or staff does gives nobody a fact.** The facts are recorded
+  where members act — the screens, and the actions only members reach — so
+  Content Studio's votes, comments and replies, run as Personas through the
+  same actions, record nothing. An author is recognised for what members do
+  with their posts. A member's post approved by a moderator is the member's
+  `post.published`.
 
 ## Days
 

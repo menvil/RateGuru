@@ -42,7 +42,7 @@ const POST_AUTHOR_RACE_SKIP = 'PostgreSQL only: the competitors find each other 
 /**
  * Removes what a race of a write on a post and a follow committed, for real:
  * the post and all written on it, the follow, the notifications, the
- * moderation logged, the settings row and the users.
+ * moderation logged, the Engagement facts, the settings row and the users.
  *
  * @param  list<int>  $userIds
  */
@@ -57,6 +57,8 @@ function forgetPostAuthorRace(ConnectionInterface $db, array $userIds, string $d
     $db->table('follows')->whereIn('follower_id', $userIds)->delete();
     $db->table('notifications')->whereIn('notifiable_id', $userIds)->delete();
     $db->table('moderation_logs')->whereIn('moderator_id', $userIds)->delete();
+    // The facts the vote, the comment and the follow gave for Engagement.
+    $db->table('engagement_facts')->whereIn('user_id', $userIds)->delete();
     $db->table('project_settings')->where('id', 1)->delete();
     $db->table('users')->whereIn('id', $userIds)->delete();
     File::deleteDirectory($directory);
