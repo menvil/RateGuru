@@ -131,8 +131,8 @@ final class PushNotificationsPage extends Page
             $total = count($results);
 
             match (true) {
-                // Taken up meanwhile by push:send, which sends it within the minute.
-                $total === 0 => $this->toast('The test is on its way: it goes out within a minute.', 'info'),
+                // Taken up meanwhile by push:send, or not sent at all: what became of it shows under Recent tests.
+                $total === 0 => $this->toast('The test is queued. Recent tests shows how it went.', 'info'),
                 $sent === $total => $this->toast("Test sent to {$total} ".str('device')->plural($total), 'success'),
                 default => $this->toast("Test sent to {$sent} of {$total} devices", 'warning'),
             };
