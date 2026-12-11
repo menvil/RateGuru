@@ -224,6 +224,8 @@ enum EngagementSignal: string
             self::VoteCast, self::RatingAnswered, self::CommentReplied, self::PostPublished, self::PostSaved,
             self::AuthorFollowed, self::ReportUpheld,
             self::MyPostVoted, self::MyCommentUpvoted, self::MyCommentReplied, self::FollowerGained,
+            self::SiteOpened, self::GameStarted, self::GameCompleted, self::GamePerfect, self::RoundAnswered,
+            self::GamePoints, self::GameResultShared, self::DuelWon, self::DuelLost, self::DuelLadderCompleted,
             self::DayActive => EngagementSignalStatus::Recorded,
             self::DuelSent, self::DuelAccepted => EngagementSignalStatus::WithFriendDuels,
             self::InviteRegistered, self::InviteActivated => EngagementSignalStatus::WithReferrals,

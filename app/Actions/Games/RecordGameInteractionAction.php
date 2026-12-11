@@ -6,7 +6,9 @@ use App\Enums\GameEventType;
 use App\Enums\GameMilestone;
 use App\Models\Game;
 use App\Models\GameAttempt;
+use App\Support\Engagement\SiteFacts;
 use App\Support\Games\Play\GameVisitor;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use InvalidArgumentException;
@@ -49,6 +51,7 @@ final class RecordGameInteractionAction
             // A share of the attempt's own result is the play's share.
             if ($type === GameEventType::ShareClicked && $attempt !== null && $attempt->isCompleted()) {
                 $this->milestones->reach(GameMilestone::Shared, $attempt, $visitor);
+                app(SiteFacts::class)->resultShared($visitor, $attempt, CarbonImmutable::now());
             }
         });
     }

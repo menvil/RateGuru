@@ -97,6 +97,12 @@ Analytics records, and the shape of every fact lives in that one class.
 | Saves a post | `post.saved`, once a post | — |
 | Follows someone | `author.followed` | `follower.gained` |
 | A report a moderator upholds | `report.upheld`, once a report | — |
+| Opens a page of the site, signed in | `site.opened`, once a day of their own (`TrackMemberVisit`) | — |
+| Starts a game | `game.started`, with the game | — |
+| Answers a round | `round.answered`, once a round, with the game, the kind of round (`objective` or `crowd`) and, for a scored round, how it came out (`right`, `wrong`, `with_crowd`, `against_crowd`) | — |
+| Plays a game through | `game.completed` and `game.points`, both carrying the score; `game.perfect` too when every scored round came out right | — |
+| Shares a finished game's result | `game.result_shared`, once a play | — |
+| Fights a duel to its end | `duel.won` or `duel.lost`, once a duel; `duel.ladder_completed` with the ladder's last win | — |
 
 - **Replies count once each way.** A back-and-forth between two members gives
   each one reply fact and one recognition, however long it runs, as votes and
@@ -112,8 +118,12 @@ Analytics records, and the shape of every fact lives in that one class.
   comment's parent — is read inside the same guard as the write, so a failure
   there is reported and never undoes or refuses what the member did.
 
-- **The active day.** A vote, an answer, a comment, a reply or a post also
-  makes the member's day active (`day.active`, once a day of their own). These
+- **Games and duels are a guest's too.** A guest's game, round, share and duel
+  facts are recorded under their browser and become the account's when it
+  signs up or in there (see "Guests"). Only a member's game makes a day active.
+  A round's tags are not carried yet.
+- **The active day.** A vote, an answer, a comment, a reply, a post or a game
+  started also makes the member's day active (`day.active`, once a day of their own). These
   are the same actions Analytics counts as coming back (`UserActivity`), but
   recorded on their own: Analytics' day is UTC and counts a waiting vote when it
   counts, while Engagement's is the member's and dates it when it was cast. The

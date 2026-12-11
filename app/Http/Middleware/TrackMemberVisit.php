@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Actions\Users\TouchMemberVisitAction;
 use App\Models\User;
+use App\Support\Engagement\SiteFacts;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Http\Request;
@@ -22,7 +23,10 @@ final class TrackMemberVisit
 
     private const int EVERY_SECONDS = 300;
 
-    public function __construct(private readonly TouchMemberVisitAction $visits) {}
+    public function __construct(
+        private readonly TouchMemberVisitAction $visits,
+        private readonly SiteFacts $facts,
+    ) {}
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -36,6 +40,8 @@ final class TrackMemberVisit
                 if (! is_int($touched) || $now->getTimestamp() - $touched >= self::EVERY_SECONDS) {
                     $this->visits->handle($user, $now, $request->ip());
                     $request->session()->put(self::SESSION_KEY, $now->getTimestamp());
+                    // For Engagement: the site opened today, once a day of the member's own.
+                    $this->facts->siteOpened($user, $now);
                 }
             }
         } catch (Throwable $exception) {

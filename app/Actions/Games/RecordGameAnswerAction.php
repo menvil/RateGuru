@@ -14,9 +14,11 @@ use App\Models\GameAttempt;
 use App\Queries\Games\GameFlowVisitorQuery;
 use App\Support\AbuseGuards\ActionRateLimiter;
 use App\Support\AbuseGuards\RateLimitKey;
+use App\Support\Engagement\SiteFacts;
 use App\Support\Games\Flow\GameFlowRunner;
 use App\Support\Games\Play\GameVisitor;
 use App\Support\Games\Scoring\GameScorer;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -83,6 +85,7 @@ final class RecordGameAnswerAction
             ])->save();
 
             $locked->forceFill(['rounds_answered' => $roundIndex + 1, 'last_activity_at' => now()]);
+            app(SiteFacts::class)->roundAnswered($visitor, $locked, $roundIndex, $round->mode, $judged->outcome, CarbonImmutable::now());
             $this->events->record(GameEventType::RoundAnswered, (int) $locked->game_id, $visitor, attempt: $locked, detail: ['round_index' => $roundIndex]);
 
             if ($locked->traffic_visit_id !== null) {
@@ -113,6 +116,7 @@ final class RecordGameAnswerAction
                     'current_step_key' => $next?->key,
                 ]);
                 $this->events->record(GameEventType::Completed, (int) $locked->game_id, $visitor, attempt: $locked);
+                app(SiteFacts::class)->gameCompleted($visitor, $locked, $result, CarbonImmutable::now());
                 $this->periodHours->ofAttempt($locked);
                 $this->milestones->reach(GameMilestone::Completed, $locked, $visitor);
 
