@@ -12,7 +12,6 @@ use App\Actions\Reports\ResolveReportAction;
 use App\Actions\Votes\CountWaitingVotesAction;
 use App\Data\Auth\SocialIdentity;
 use App\Enums\CommentStatus;
-use App\Enums\EngagementSignal;
 use App\Enums\PostStatus;
 use App\Enums\ReportStatus;
 use App\Enums\SocialProvider;
@@ -53,12 +52,6 @@ beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-12-10 10:00:00'));
 });
 
-/** @return list<string> the signals a person has facts of, sorted */
-function factsOf(User $user): array
-{
-    return EngagementFact::query()->where('user_id', $user->id)->orderBy('signal')->pluck('signal')->map(fn (EngagementSignal $signal): string => $signal->value)->all();
-}
-
 it('records a member vote on a post, the author recognised, and the day active, once however often it is taken back and cast again', function () {
     $voter = User::factory()->create();
     $author = User::factory()->create();
@@ -71,8 +64,8 @@ it('records a member vote on a post, the author recognised, and the day active, 
     $voting->call('vote', 'down'); // takes it back
     $voting->call('vote', 'down');
 
-    expect(factsOf($voter))->toBe(['day.active', 'vote.cast'])
-        ->and(factsOf($author))->toBe(['my_post.voted'])
+    expect(engagementSignalsOf($voter))->toBe(['day.active', 'vote.cast'])
+        ->and(engagementSignalsOf($author))->toBe(['my_post.voted'])
         ->and(EngagementFact::query()->where('signal', 'vote.cast')->sole()->filters)->toBe(['category' => (string) $category->id]);
 });
 
@@ -85,7 +78,7 @@ it('records a first answer to a rating question once, however often it is change
     Livewire::actingAs($member)->test(RatingVoting::class, ['post' => $post, 'groupKey' => 'type'])->call('vote', $first->id);
     Livewire::actingAs($member)->test(RatingVoting::class, ['post' => $post, 'groupKey' => 'type'])->call('vote', $second->id);
 
-    expect(factsOf($member))->toBe(['day.active', 'rating.answered'])
+    expect(engagementSignalsOf($member))->toBe(['day.active', 'rating.answered'])
         ->and(EngagementFact::query()->where('signal', 'rating.answered')->sole()->subject)->toBe("post:{$post->id}:question:{$group->id}");
 });
 
@@ -111,8 +104,8 @@ it('records a reply and recognises the author of the comment replied to, but not
     Livewire::actingAs($author)->test(CommentsSection::class, ['postId' => $post->id])
         ->call('startReply', $comment->id)->set('replyBody', 'My own reply')->call('submitReply')->assertHasNoErrors();
 
-    expect(factsOf($replier))->toBe(['comment.replied', 'day.active'])
-        ->and(factsOf($author))->toBe(['day.active', 'my_comment.replied']);
+    expect(engagementSignalsOf($replier))->toBe(['comment.replied', 'day.active'])
+        ->and(engagementSignalsOf($author))->toBe(['day.active', 'my_comment.replied']);
 });
 
 it('counts a back-and-forth once each way: one reply fact a comment replied to, one recognition a replier', function () {
@@ -136,7 +129,7 @@ it('counts a top-level comment as an active day alone: the comment counts once i
 
     Livewire::actingAs($member)->test(CommentForm::class, ['postId' => $post->id])->set('body', 'A comment')->call('submit')->assertHasNoErrors();
 
-    expect(factsOf($member))->toBe(['day.active']);
+    expect(engagementSignalsOf($member))->toBe(['day.active']);
 });
 
 it('recognises the author of a comment upvoted, once a voter however often it is turned', function () {
@@ -149,8 +142,8 @@ it('recognises the author of a comment upvoted, once a voter however often it is
     $voting->call('vote', VoteType::Down->value);
     $voting->call('vote', VoteType::Up->value);
 
-    expect(factsOf($author))->toBe(['my_comment.upvoted'])
-        ->and(factsOf($voter))->toBe([]);
+    expect(engagementSignalsOf($author))->toBe(['my_comment.upvoted'])
+        ->and(engagementSignalsOf($voter))->toBe([]);
 });
 
 it('records a post going live for its author, once, and nothing for a Persona post', function () {
@@ -163,9 +156,9 @@ it('records a post going live for its author, once, and nothing for a Persona po
     app(ApprovePostAction::class)->handle($moderator, $post);
     app(ApprovePostAction::class)->handle($moderator, $personaPost);
 
-    expect(factsOf($author))->toBe(['post.published'])
-        ->and(factsOf($persona))->toBe([])
-        ->and(factsOf($moderator))->toBe([]);
+    expect(engagementSignalsOf($author))->toBe(['post.published'])
+        ->and(engagementSignalsOf($persona))->toBe([])
+        ->and(engagementSignalsOf($moderator))->toBe([]);
 });
 
 it('records a post saved once, however often it is unsaved and saved again', function () {
@@ -177,7 +170,7 @@ it('records a post saved once, however often it is unsaved and saved again', fun
     app(UnsavePostAction::class)->handle($member, $post);
     app(SavePostAction::class)->handle($member, $post);
 
-    expect(factsOf($member))->toBe(['post.saved']);
+    expect(engagementSignalsOf($member))->toBe(['post.saved']);
 });
 
 it('records a follow for the follower and a new follower for the author, once however often it is undone', function () {
@@ -188,8 +181,8 @@ it('records a follow for the follower and a new follower for the author, once ho
     app(UnfollowAuthorAction::class)->handle($follower, $author);
     app(FollowAuthorAction::class)->handle($follower, $author);
 
-    expect(factsOf($follower))->toBe(['author.followed'])
-        ->and(factsOf($author))->toBe(['follower.gained']);
+    expect(engagementSignalsOf($follower))->toBe(['author.followed'])
+        ->and(engagementSignalsOf($author))->toBe(['follower.gained']);
 });
 
 it('records a report upheld for the member who sent it, and takes it back with the decision', function () {
@@ -199,13 +192,13 @@ it('records a report upheld for the member who sent it, and takes it back with t
 
     app(ResolveReportAction::class)->handle($moderator, $report, 'Handled.');
 
-    expect(factsOf($reporter))->toBe(['report.upheld'])
+    expect(engagementSignalsOf($reporter))->toBe(['report.upheld'])
         ->and(EngagementFact::query()->sole()->subject)->toBe("report:{$report->id}");
 
     // Resolved by mistake and undone, the report is open again: no longer upheld.
     app(ReopenReportAction::class)->handle($moderator, $report->fresh());
 
-    expect(factsOf($reporter))->toBe([]);
+    expect(engagementSignalsOf($reporter))->toBe([]);
 });
 
 it('records a post restored to the feed for its author, once a post', function () {
@@ -215,7 +208,7 @@ it('records a post restored to the feed for its author, once a post', function (
 
     app(RestorePostAction::class)->handle($moderator, $post);
 
-    expect(factsOf($author))->toBe(['post.published']);
+    expect(engagementSignalsOf($author))->toBe(['post.published']);
 });
 
 it('records signing up, and an address confirmed once', function () {
@@ -226,7 +219,7 @@ it('records signing up, and an address confirmed once', function () {
     event(new Verified($member));
     event(new Verified($member));
 
-    expect(factsOf($member))->toBe(['account.email_confirmed', 'account.registered']);
+    expect(engagementSignalsOf($member))->toBe(['account.email_confirmed', 'account.registered']);
 });
 
 it('records an account made with Google as signed up, confirmed and linked at once', function () {
@@ -235,7 +228,7 @@ it('records an account made with Google as signed up, confirmed and linked at on
 
     event(new Registered($member));
 
-    expect(factsOf($member))->toBe(['account.email_confirmed', 'account.registered', 'account.social_linked'])
+    expect(engagementSignalsOf($member))->toBe(['account.email_confirmed', 'account.registered', 'account.social_linked'])
         ->and(EngagementFact::query()->where('signal', 'account.social_linked')->sole()->subject)->toBe('provider:google');
 });
 
@@ -244,7 +237,7 @@ it('records a provider linked later, once a provider', function () {
 
     app(LinkSocialAccountAction::class)->execute($member, new SocialIdentity(SocialProvider::Google, 'g-2', (string) $member->email, 'Member', null, true));
 
-    expect(factsOf($member))->toBe(['account.social_linked']);
+    expect(engagementSignalsOf($member))->toBe(['account.social_linked']);
 });
 
 it('records nothing for what staff do on the site', function () {

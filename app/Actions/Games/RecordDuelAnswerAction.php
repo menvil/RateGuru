@@ -35,6 +35,7 @@ final class RecordDuelAnswerAction
     public function __construct(
         private readonly ActionRateLimiter $limiter,
         private readonly GameEventRecorder $events,
+        private readonly SiteFacts $facts,
     ) {}
 
     /** @throws CannotPlayGameException */
@@ -92,7 +93,7 @@ final class RecordDuelAnswerAction
                     $this->events->record(GameEventType::LadderCompleted, (int) $locked->game_id, $visitor, attempt: $locked, detail: ['round_index' => $duel->rung]);
                 }
 
-                app(SiteFacts::class)->duelFinished($visitor, $locked, (int) $duel->id, $won, $ladderCompleted, CarbonImmutable::now());
+                $this->facts->duelFinished($visitor, $locked, (int) $duel->id, $won, $ladderCompleted, CarbonImmutable::now());
             }
 
             $duel->save();

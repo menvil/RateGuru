@@ -39,6 +39,7 @@ final class RecordGameAnswerAction
         private readonly GameMilestoneRecorder $milestones,
         private readonly MarkTrafficVisitAction $visits,
         private readonly MarkAnalyticsPeriodHourAction $periodHours,
+        private readonly SiteFacts $facts,
     ) {}
 
     /** @throws CannotPlayGameException */
@@ -85,7 +86,7 @@ final class RecordGameAnswerAction
             ])->save();
 
             $locked->forceFill(['rounds_answered' => $roundIndex + 1, 'last_activity_at' => now()]);
-            app(SiteFacts::class)->roundAnswered($visitor, $locked, $roundIndex, $round->mode, $judged->outcome, CarbonImmutable::now());
+            $this->facts->roundAnswered($visitor, $locked, $roundIndex, $round->mode, $judged->outcome, CarbonImmutable::now());
             $this->events->record(GameEventType::RoundAnswered, (int) $locked->game_id, $visitor, attempt: $locked, detail: ['round_index' => $roundIndex]);
 
             if ($locked->traffic_visit_id !== null) {
@@ -116,7 +117,7 @@ final class RecordGameAnswerAction
                     'current_step_key' => $next?->key,
                 ]);
                 $this->events->record(GameEventType::Completed, (int) $locked->game_id, $visitor, attempt: $locked);
-                app(SiteFacts::class)->gameCompleted($visitor, $locked, $result, CarbonImmutable::now());
+                $this->facts->gameCompleted($visitor, $locked, $result, CarbonImmutable::now());
                 $this->periodHours->ofAttempt($locked);
                 $this->milestones->reach(GameMilestone::Completed, $locked, $visitor);
 

@@ -19,6 +19,7 @@ use App\Support\Games\Play\GameVisitor;
 use App\Support\Games\Scoring\GameResult;
 use Carbon\CarbonImmutable;
 use Closure;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
@@ -213,33 +214,29 @@ final class SiteFacts
     public function gameStarted(GameVisitor $visitor, GameAttempt $attempt, CarbonImmutable $at): void
     {
         $this->quietly(function () use ($visitor, $attempt, $at): void {
-            $player = $this->player($visitor, EngagementSignal::GameStarted, EngagementSubject::of('attempt', (int) $attempt->id), $at, null, $this->game($attempt));
+            $member = $this->member($visitor);
+            $this->player($visitor, $member, EngagementSignal::GameStarted, EngagementSubject::of('attempt', (int) $attempt->id), $at, null, $this->game($attempt));
 
-            if ($player !== null) {
-                $this->activeDay($player, $at);
+            if ($member !== null) {
+                $this->facts->record($member, EngagementSignal::DayActive, EngagementSubject::theDay(), $at);
             }
         });
     }
 
     /**
-     * A round answered: what kind of round and how it came out — right or wrong, with the crowd or against it. An
-     * unscored round carries no outcome.
+     * A round answered: what kind of round — a right answer or the crowd's pick — and, when it scored, whether it
+     * came out right. Against the crowd is a crowd round that came out wrong.
      */
     public function roundAnswered(GameVisitor $visitor, GameAttempt $attempt, int $roundIndex, GameRoundMode $mode, GameAnswerOutcome $outcome, CarbonImmutable $at): void
     {
         $this->quietly(function () use ($visitor, $attempt, $roundIndex, $mode, $outcome, $at): void {
             $filters = [...$this->game($attempt), EngagementFilter::RoundType->value => $mode->value];
-            $result = match (true) {
-                $outcome === GameAnswerOutcome::Neutral => null,
-                $mode === GameRoundMode::Crowd => $outcome === GameAnswerOutcome::Correct ? 'with_crowd' : 'against_crowd',
-                default => $outcome === GameAnswerOutcome::Correct ? 'right' : 'wrong',
-            };
 
-            if ($result !== null) {
-                $filters[EngagementFilter::Outcome->value] = $result;
+            if ($outcome !== GameAnswerOutcome::Neutral) {
+                $filters[EngagementFilter::Outcome->value] = $outcome === GameAnswerOutcome::Correct ? 'right' : 'wrong';
             }
 
-            $this->player($visitor, EngagementSignal::RoundAnswered, EngagementSubject::of('attempt', (int) $attempt->id, 'round', $roundIndex), $at, null, $filters);
+            $this->player($visitor, $this->member($visitor), EngagementSignal::RoundAnswered, EngagementSubject::of('attempt', (int) $attempt->id, 'round', $roundIndex), $at, null, $filters);
         });
     }
 
@@ -247,23 +244,33 @@ final class SiteFacts
     public function gameCompleted(GameVisitor $visitor, GameAttempt $attempt, GameResult $result, CarbonImmutable $at): void
     {
         $this->quietly(function () use ($visitor, $attempt, $result, $at): void {
+            $member = $this->member($visitor);
             $subject = EngagementSubject::of('attempt', (int) $attempt->id);
             $game = $this->game($attempt);
 
-            $this->player($visitor, EngagementSignal::GameCompleted, $subject, $at, $result->score, $game);
-            $this->player($visitor, EngagementSignal::GamePoints, $subject, $at, $result->score, $game);
+            $this->player($visitor, $member, EngagementSignal::GameCompleted, $subject, $at, $result->score, $game);
+            $this->player($visitor, $member, EngagementSignal::GamePoints, $subject, $at, $result->score, $game);
 
             if ($result->scored > 0 && $result->matches === $result->scored) {
-                $this->player($visitor, EngagementSignal::GamePerfect, $subject, $at, $result->score, $game);
+                $this->player($visitor, $member, EngagementSignal::GamePerfect, $subject, $at, $result->score, $game);
             }
         });
     }
 
-    /** The result of a game finished shared: once a play. */
+    /**
+     * The player's own finished game shared: once a play. Someone sharing a result they opened from another player's
+     * link shares that player's game, not a game of theirs, and gets nothing for it.
+     */
     public function resultShared(GameVisitor $visitor, GameAttempt $attempt, CarbonImmutable $at): void
     {
         $this->quietly(function () use ($visitor, $attempt, $at): void {
-            $this->player($visitor, EngagementSignal::GameResultShared, EngagementSubject::of('attempt', (int) $attempt->id), $at, null, $this->game($attempt));
+            $theirs = $visitor->userId !== null
+                ? (int) $attempt->user_id === $visitor->userId
+                : $visitor->visitorHash !== null && $attempt->user_id === null && $attempt->visitor_hash === $visitor->visitorHash;
+
+            if ($theirs) {
+                $this->player($visitor, $this->member($visitor), EngagementSignal::GameResultShared, EngagementSubject::of('attempt', (int) $attempt->id), $at, null, $this->game($attempt));
+            }
         });
     }
 
@@ -271,39 +278,35 @@ final class SiteFacts
     public function duelFinished(GameVisitor $visitor, GameAttempt $attempt, int $duelId, bool $won, bool $ladderCompleted, CarbonImmutable $at): void
     {
         $this->quietly(function () use ($visitor, $attempt, $duelId, $won, $ladderCompleted, $at): void {
+            $member = $this->member($visitor);
             $game = $this->game($attempt);
 
-            $this->player($visitor, $won ? EngagementSignal::DuelWon : EngagementSignal::DuelLost, EngagementSubject::of('duel', $duelId), $at, null, $game);
+            $this->player($visitor, $member, $won ? EngagementSignal::DuelWon : EngagementSignal::DuelLost, EngagementSubject::of('duel', $duelId), $at, null, $game);
 
             if ($ladderCompleted) {
-                $this->player($visitor, EngagementSignal::DuelLadderCompleted, EngagementSubject::of('attempt', (int) $attempt->id), $at, null, $game);
+                $this->player($visitor, $member, EngagementSignal::DuelLadderCompleted, EngagementSubject::of('attempt', (int) $attempt->id), $at, null, $game);
             }
         });
+    }
+
+    /** The member who plays, read once for all the facts of one moment; none for a guest. */
+    private function member(GameVisitor $visitor): ?User
+    {
+        return $visitor->userId === null ? null : User::query()->find($visitor->userId);
     }
 
     /**
      * A fact of whoever plays: a member's, or, for a guest, their browser's until an account takes it.
      *
      * @param  array<string, string>  $filters
-     * @return User|null the member, when it is one
      */
-    private function player(GameVisitor $visitor, EngagementSignal $signal, EngagementSubject $subject, CarbonImmutable $at, ?int $value, array $filters): ?User
+    private function player(GameVisitor $visitor, ?User $member, EngagementSignal $signal, EngagementSubject $subject, CarbonImmutable $at, ?int $value, array $filters): void
     {
-        if ($visitor->userId !== null) {
-            $member = User::query()->find($visitor->userId);
-
-            if ($member instanceof User) {
-                $this->facts->record($member, $signal, $subject, $at, $value, $filters);
-            }
-
-            return $member;
-        }
-
-        if ($visitor->visitorHash !== null) {
+        if ($member !== null) {
+            $this->facts->record($member, $signal, $subject, $at, $value, $filters);
+        } elseif ($visitor->userId === null && $visitor->visitorHash !== null) {
             $this->facts->recordForGuest($visitor->visitorHash, $signal, $subject, $at, $value, $filters);
         }
-
-        return null;
     }
 
     /** @return array<string, string> */
@@ -326,14 +329,20 @@ final class SiteFacts
         $this->facts->record($author, $signal, $subject, $at, null, $filters);
     }
 
-    /** What a fact needs from the site — a post's author, a comment's parent — read without ever being in the way. */
+    /**
+     * What a fact needs from the site — a post's author, a comment's parent, the member playing — read once what the
+     * member did commits, outside its transaction, and never in the way: a read that fails there cannot spoil the
+     * transaction, nor anything the member did.
+     */
     private function quietly(Closure $record): void
     {
-        try {
-            $record();
-        } catch (Throwable $exception) {
-            report($exception);
-        }
+        DB::afterCommit(function () use ($record): void {
+            try {
+                $record();
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        });
     }
 
     /** @return array<string, string> */

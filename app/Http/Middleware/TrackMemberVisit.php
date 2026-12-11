@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Actions\Users\TouchMemberVisitAction;
 use App\Models\User;
+use App\Support\Engagement\EngagementDay;
 use App\Support\Engagement\SiteFacts;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -15,13 +16,16 @@ use Throwable;
  * Keeps when a signed-in member was last seen, and so where their previous visit ended (TouchMemberVisitAction):
  * before the page is drawn, so the feed of the first page of a visit already counts what came out since the last
  * one. Any request — a Livewire update included — but at most once every few minutes a session, and never in the
- * member's way.
+ * member's way. It also tells Engagement the member opened the site, once a day of their own a session
+ * (docs/architecture/engagement.md, "What the site records").
  */
 final class TrackMemberVisit
 {
     private const string SESSION_KEY = 'visit.touched_at';
 
     private const int EVERY_SECONDS = 300;
+
+    private const string OPENED_KEY = 'engagement.opened_day';
 
     public function __construct(
         private readonly TouchMemberVisitAction $visits,
@@ -40,8 +44,15 @@ final class TrackMemberVisit
                 if (! is_int($touched) || $now->getTimestamp() - $touched >= self::EVERY_SECONDS) {
                     $this->visits->handle($user, $now, $request->ip());
                     $request->session()->put(self::SESSION_KEY, $now->getTimestamp());
-                    // For Engagement: the site opened today, once a day of the member's own.
+                }
+
+                // For Engagement, the site opened on the member's own day: once a day a session, whatever the visit's
+                // few minutes say — the first page after midnight counts.
+                $day = EngagementDay::forUser($user, $now);
+
+                if ($request->session()->get(self::OPENED_KEY) !== $day) {
                     $this->facts->siteOpened($user, $now);
+                    $request->session()->put(self::OPENED_KEY, $day);
                 }
             }
         } catch (Throwable $exception) {

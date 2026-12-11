@@ -48,6 +48,7 @@ final class StartGameAttemptAction
         private readonly RecordUserActivityAction $activity,
         private readonly MarkAnalyticsDayAction $analytics,
         private readonly MarkAnalyticsPeriodHourAction $periodHours,
+        private readonly SiteFacts $facts,
     ) {}
 
     /**
@@ -156,7 +157,7 @@ final class StartGameAttemptAction
         }
 
         // A member's game, or a guest's kept under their browser until an account takes it.
-        app(SiteFacts::class)->gameStarted($visitor, $attempt, CarbonImmutable::now());
+        $this->facts->gameStarted($visitor, $attempt, CarbonImmutable::now());
 
         return $attempt;
     }

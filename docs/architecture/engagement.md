@@ -97,11 +97,11 @@ Analytics records, and the shape of every fact lives in that one class.
 | Saves a post | `post.saved`, once a post | — |
 | Follows someone | `author.followed` | `follower.gained` |
 | A report a moderator upholds | `report.upheld`, once a report | — |
-| Opens a page of the site, signed in | `site.opened`, once a day of their own (`TrackMemberVisit`) | — |
+| Opens a page of the site, signed in | `site.opened`, once a day of their own (`TrackMemberVisit`), the first page after their midnight included | — |
 | Starts a game | `game.started`, with the game | — |
-| Answers a round | `round.answered`, once a round, with the game, the kind of round (`objective` or `crowd`) and, for a scored round, how it came out (`right`, `wrong`, `with_crowd`, `against_crowd`) | — |
+| Answers a round | `round.answered`, once a round, with the game, the kind of round (`objective` or `crowd`) and, for a scored round, how it came out (`right` or `wrong`; against the crowd is a crowd round that came out wrong) | — |
 | Plays a game through | `game.completed` and `game.points`, both carrying the score; `game.perfect` too when every scored round came out right | — |
-| Shares a finished game's result | `game.result_shared`, once a play | — |
+| Shares their own finished game's result | `game.result_shared`, once a play; nothing for sharing someone else's result | — |
 | Fights a duel to its end | `duel.won` or `duel.lost`, once a duel; `duel.ladder_completed` with the ladder's last win | — |
 
 - **Replies count once each way.** A back-and-forth between two members gives
@@ -115,8 +115,10 @@ Analytics records, and the shape of every fact lives in that one class.
   (see "Privacy and the account's life") and is the owner's from then on:
   `account.registered` is recorded for them again.
 - **Never in the way.** Whatever a fact needs to read — a post's author, a
-  comment's parent — is read inside the same guard as the write, so a failure
-  there is reported and never undoes or refuses what the member did.
+  comment's parent, the member playing — is read once what the member did
+  commits, outside its transaction, inside the same guard as the write. A read
+  that fails is reported and never spoils the transaction or refuses what the
+  member did.
 
 - **Games and duels are a guest's too.** A guest's game, round, share and duel
   facts are recorded under their browser and become the account's when it

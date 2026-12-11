@@ -4,6 +4,7 @@ use App\Actions\Games\RecordDuelAnswerAction;
 use App\Actions\Games\RecordGameAnswerAction;
 use App\Actions\Games\RecordGameInteractionAction;
 use App\Actions\Games\StartDuelAction;
+use App\Enums\GameAnswerOutcome;
 use App\Enums\GameAudience;
 use App\Enums\GameEventType;
 use App\Enums\GameStatus;
@@ -14,6 +15,7 @@ use App\Models\GameDuel;
 use App\Models\ProjectSettings;
 use App\Models\User;
 use App\Support\Games\Play\GameVisitor;
+use App\Support\Games\Scoring\GameScorer;
 use Carbon\CarbonImmutable;
 use Livewire\Livewire;
 
@@ -27,12 +29,6 @@ use Livewire\Livewire;
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-12-10 10:00:00'));
 });
-
-/** @return list<string> */
-function gameSignalsOf(string $owner): array
-{
-    return EngagementFact::query()->where('owner', $owner)->orderBy('signal')->pluck('signal')->map->value->unique()->values()->all();
-}
 
 /** Plays every round of the attempt, picking the option at $position each time. */
 function answerEveryRound(GameAttempt $attempt, GameVisitor $visitor, int $position = 0): GameAttempt
@@ -62,7 +58,7 @@ it('records a member game from its start to its result, the day active, and noth
 
     $owner = 'u:'.$member->id;
 
-    expect(gameSignalsOf($owner))->toContain('game.started', 'day.active', 'round.answered', 'game.completed', 'game.points')
+    expect(engagementSignalsOf($owner))->toContain('game.started', 'day.active', 'round.answered', 'game.completed', 'game.points')
         ->and(EngagementFact::query()->where('owner', $owner)->where('signal', 'round.answered')->count())->toBe(2)
         ->and(EngagementFact::query()->where('signal', 'game.completed')->sole()->value)->toBe($attempt->fresh()->score)
         ->and(EngagementFact::query()->where('signal', 'game.started')->sole()->filters)->toBe(['game' => (string) $draft['game']->id]);
@@ -73,19 +69,33 @@ it('records a member game from its start to its result, the day active, and noth
         ->and($round->filters['round_type'])->toBeIn(['crowd', 'objective']);
 });
 
-it('marks a game perfect only when every scored round came out right', function () {
+it('marks a game perfect when every scored round came out right, and not otherwise', function (bool $allRight) {
     ProjectSettings::factory()->create();
     $draft = publishableGameDraft(2);
     liveGame($draft);
     $member = User::factory()->create();
     Livewire::actingAs($member)->test(PlayGame::class, ['slug' => $draft['game']->slug])->call('init')->call('continue');
     $attempt = GameAttempt::query()->sole();
+    $snapshot = $attempt->version->read();
+    $visitor = new GameVisitor(GameAudience::Authenticated, $member->id, null);
 
-    $done = answerEveryRound($attempt, new GameVisitor(GameAudience::Authenticated, $member->id, null));
-    $perfect = EngagementFact::query()->where('signal', 'game.perfect')->exists();
+    // The right pick of each round, by the game's own judge; the last round answered wrong when not all are to be right.
+    for ($round = 0; $round < $snapshot->roundCount(); $round++) {
+        $options = $snapshot->round($round);
+        $right = collect(range(0, 9))->first(fn (int $position): bool => $options->option($position) !== null && GameScorer::judge($options, $position, $snapshot->pointsPerRound)->outcome === GameAnswerOutcome::Correct);
+        $wrong = collect(range(0, 9))->first(fn (int $position): bool => $options->option($position) !== null && GameScorer::judge($options, $position, $snapshot->pointsPerRound)->outcome === GameAnswerOutcome::Incorrect);
+        $last = $round === $snapshot->roundCount() - 1;
 
-    expect($perfect)->toBe($done->matches > 0 && EngagementFact::query()->where('signal', 'round.answered')->get()->every(fn (EngagementFact $fact): bool => in_array($fact->filters['outcome'] ?? 'right', ['right', 'with_crowd'], true)));
-});
+        app(RecordGameAnswerAction::class)->handle($attempt, $visitor, $round, $allRight || ! $last ? $right : $wrong);
+    }
+
+    expect(EngagementFact::query()->where('signal', 'game.perfect')->exists())->toBe($allRight)
+        ->and(EngagementFact::query()->where('signal', 'round.answered')->get()->pluck('filters.outcome')->unique()->sort()->values()->all())
+        ->toBe($allRight ? ['right'] : ['right', 'wrong']);
+})->with([
+    'every round right' => [true],
+    'the last round wrong' => [false],
+]);
 
 it('keeps a guest game under their browser, and counts no active day for it', function () {
     ProjectSettings::factory()->create();
@@ -100,7 +110,7 @@ it('keeps a guest game under their browser, and counts no active day for it', fu
     $attempt = GameAttempt::query()->sole();
     answerEveryRound($attempt, new GameVisitor(GameAudience::Anonymous, null, browserHashOf($token), browserHashOf($token)));
 
-    expect(gameSignalsOf($owner))->toContain('game.started', 'round.answered', 'game.completed')
+    expect(engagementSignalsOf($owner))->toContain('game.started', 'round.answered', 'game.completed')
         ->not->toContain('day.active')
         ->and(EngagementFact::query()->whereNotNull('user_id')->exists())->toBeFalse();
 });
@@ -118,7 +128,11 @@ it('records a finished game result shared, once a play', function () {
     $this->travel(5)->minutes();
     app(RecordGameInteractionAction::class)->handle(GameEventType::ShareClicked, $draft['game'], $visitor, $attempt, detail: 'copy');
 
-    expect(EngagementFact::query()->where('signal', 'game.result_shared')->count())->toBe(1);
+    // Someone else opening that result and sharing it shares a game that is not theirs.
+    $other = User::factory()->create();
+    app(RecordGameInteractionAction::class)->handle(GameEventType::ShareClicked, $draft['game'], new GameVisitor(GameAudience::Authenticated, $other->id, null), $attempt, detail: 'copy');
+
+    expect(EngagementFact::query()->where('signal', 'game.result_shared')->sole()->user_id)->toBe($member->id);
 });
 
 it('records duels won and lost, and the ladder completed with its last win', function () {
@@ -148,7 +162,17 @@ it('records duels won and lost, and the ladder completed with its last win', fun
     $bossDuel = app(StartDuelAction::class)->handle($attempt, $visitor);
     $fight($bossDuel, 2);
 
-    expect(EngagementFact::query()->where('signal', 'duel.won')->count())->toBe(2)
+    // A second play of the version, its first duel lost.
+    $other = GameAttempt::factory()->completed()->create(['version_id' => $version->id, 'visitor_hash' => $hash, 'current_step_key' => $step->key()]);
+    $lost = app(StartDuelAction::class)->handle($other, $visitor);
+    $rounds = count($other->version->read()->duel->set($lost->set_key)->rounds);
+
+    for ($round = 0; $round < $rounds; $round++) {
+        app(RecordDuelAnswerAction::class)->handle($other, $visitor, $lost->id, $round, 1);
+    }
+
+    expect(EngagementFact::query()->where('signal', 'duel.lost')->sole()->subject)->toBe("duel:{$lost->id}")
+        ->and(EngagementFact::query()->where('signal', 'duel.won')->count())->toBe(2)
         ->and(EngagementFact::query()->where('signal', 'duel.ladder_completed')->sole()->subject)->toBe("attempt:{$attempt->id}")
         ->and(EngagementFact::query()->where('signal', 'duel.won')->pluck('owner')->unique()->all())->toBe(['b:'.$hash]);
 });
@@ -161,4 +185,14 @@ it('records the site opened once a day of the member own', function () {
     $this->actingAs($member)->get('/')->assertOk();
 
     expect(EngagementFact::query()->where('signal', 'site.opened')->sole()->subject)->toBe('day:2026-12-10');
+});
+
+it('counts the first page after the member midnight as the site opened that day, whatever the visit throttle says', function () {
+    $member = User::factory()->create();
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 23:58:00'));
+    $this->actingAs($member)->get('/')->assertOk();
+    $this->travelTo(CarbonImmutable::parse('2026-12-11 00:01:00'));
+    $this->actingAs($member)->get('/')->assertOk();
+
+    expect(EngagementFact::query()->where('signal', 'site.opened')->orderBy('subject')->pluck('subject')->all())->toBe(['day:2026-12-10', 'day:2026-12-11']);
 });
