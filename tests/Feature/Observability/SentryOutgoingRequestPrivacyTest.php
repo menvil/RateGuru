@@ -1,6 +1,7 @@
 <?php
 
 use App\Support\Observability\SentryPrivacy;
+use App\Support\Push\PushServiceHosts;
 use Sentry\Breadcrumb;
 use Sentry\Event;
 use Sentry\ExceptionDataBag;
@@ -68,4 +69,23 @@ it('is the callback the Sentry client is built with', function () {
     expect(config('sentry.before_send'))->toBe([SentryPrivacy::class, 'beforeSend'])
         ->and(config('sentry.before_breadcrumb'))->toBe([SentryPrivacy::class, 'beforeBreadcrumb'])
         ->and(config('sentry.before_send_transaction'))->toBe([SentryPrivacy::class, 'beforeSendTransaction']);
+});
+
+it('records a push sent to a push service by its host alone: the path is the token that reaches a device', function () {
+    $breadcrumb = new Breadcrumb(Breadcrumb::LEVEL_INFO, Breadcrumb::TYPE_HTTP, 'http', null, [
+        'url' => 'https://fcm.googleapis.com/fcm/send/DEVICE-TOKEN',
+        'http.request.method' => 'POST',
+    ]);
+    $span = new Span;
+    $span->setDescription('POST https://wns2-par02p.notify.windows.com/w/');
+    $span->setData(['url' => 'https://updates.push.services.mozilla.com/wpush/v2/DEVICE-TOKEN', 'http.request.method' => 'POST']);
+    $event = Event::createTransaction();
+    $event->setSpans([$span]);
+
+    $sent = SentryPrivacy::beforeSendTransaction($event)->getSpans()[0];
+
+    expect(SentryPrivacy::beforeBreadcrumb($breadcrumb)->getMetadata()['url'])->toBe('https://fcm.googleapis.com/[Filtered]')
+        ->and($sent->getData()['url'])->toBe('https://updates.push.services.mozilla.com/[Filtered]')
+        ->and($sent->getDescription())->toBe('POST https://wns2-par02p.notify.windows.com/[Filtered]')
+        ->and(PushServiceHosts::redacted('https://img.example/photo.jpg'))->toBe('https://img.example/photo.jpg');
 });

@@ -5,9 +5,10 @@ namespace App\Support\Import;
 /**
  * Which schemes and ports an outbound request to an address someone typed may
  * use. The import of a post reads its own from config/import.php; a postback
- * to an ad network allows http and https on 80 and 443. Everything else
+ * to an ad network allows http and https on 80 and 443; a push to a push
+ * service, https on 443 alone. Everything else
  * UrlImportValidator checks — the host, its DNS answers all public, the IP
- * the connection is pinned to — is the same for both.
+ * the connection is pinned to — is the same for all of them.
  */
 final readonly class OutboundUrlPolicy
 {
@@ -31,5 +32,10 @@ final readonly class OutboundUrlPolicy
     public static function postback(): self
     {
         return new self(['http', 'https'], [80, 443]);
+    }
+
+    public static function push(): self
+    {
+        return new self(['https'], [443]);
     }
 }

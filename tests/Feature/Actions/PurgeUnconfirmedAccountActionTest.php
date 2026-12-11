@@ -16,6 +16,7 @@ use App\Models\GameAttempt;
 use App\Models\GameEvent;
 use App\Models\Post;
 use App\Models\PostVote;
+use App\Models\PushSubscription;
 use App\Models\RatingVote;
 use App\Models\Report;
 use App\Models\SocialAccount;
@@ -279,4 +280,14 @@ it('marks the days of the visits its attempts were played on, and of those whose
             substr((string) $sharedOn->network_day, 0, 10),
             substr((string) $played->network_day, 0, 10),
         ]);
+});
+
+it('keeps a device\'s permission to be sent pushes as the browser it is, without the account', function () {
+    $user = unconfirmedMember();
+    $device = PushSubscription::factory()->create(['user_id' => $user->id]);
+
+    purgeUnconfirmed($user);
+
+    expect($device->refresh()->user_id)->toBeNull()
+        ->and($device->gone_at)->toBeNull();
 });

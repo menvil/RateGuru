@@ -7,6 +7,7 @@ use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Filament\Pages\LanguagesPage;
 use App\Filament\Pages\MediaDiagnosticsPage;
 use App\Filament\Pages\ProjectSettingsPage;
+use App\Filament\Pages\PushNotificationsPage;
 use App\Filament\Pages\StudioActionQueue;
 use App\Filament\Pages\StudioSampleLibrary;
 use App\Filament\Pages\TrafficSourcesPage;
@@ -51,7 +52,7 @@ const ADMIN_SHELL_DESTINATIONS = [
     'Moderation' => ['Posts', 'Comments', 'Reports', 'Users', 'Personas'],
     'Content' => ['Categories', 'Tags', 'Rating groups'],
     'Content Studio' => ['Publications & plans', 'Action queue', 'Sample library'],
-    'Growth' => ['Games', 'Experiments', 'Analytics', 'Traffic sources'],
+    'Growth' => ['Games', 'Experiments', 'Analytics', 'Traffic sources', 'Notifications'],
     'Localization' => ['Languages', 'Translation Center', 'Translation AI'],
     'Configuration' => ['Project settings'],
     'System' => ['Media diagnostics'],
@@ -278,6 +279,7 @@ it('shows a moderator only the destinations Filament lets a moderator open', fun
     $this->get(StudioSampleLibrary::getUrl())->assertForbidden();
     $this->get(ExperimentsPage::getUrl())->assertForbidden();
     $this->get(GrowthAnalyticsPage::getUrl())->assertForbidden();
+    $this->get(PushNotificationsPage::getUrl())->assertForbidden();
 });
 
 it('lets nobody past the panel\'s own access check', function () {
@@ -306,7 +308,7 @@ it('has an Admin v2 icon for every production destination', function () {
 
     $keys = collect(AdminShellNavigation::sections())->flatMap(fn (array $section): array => $section['items'])->pluck('key');
 
-    expect($keys)->toHaveCount(21);
+    expect($keys)->toHaveCount(22);
 
     foreach ($keys as $key) {
         expect(array_key_exists($key, AdminShellNavigation::ICONS))->toBeTrue("{$key} has no Admin v2 icon");
@@ -329,6 +331,7 @@ it('has an Admin v2 icon for every production destination', function () {
         ExperimentsPage::class => 'flask-conical',
         GrowthAnalyticsPage::class => 'chart-no-axes-column',
         TrafficSourcesPage::class => 'megaphone',
+        PushNotificationsPage::class => 'bell-ring',
         LanguagesPage::class => 'globe',
         TranslationCenterPage::class => 'languages',
         TranslationAiPage::class => 'bot',

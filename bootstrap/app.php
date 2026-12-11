@@ -18,6 +18,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Exceptions\InvalidSignatureException;
 use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Support\Facades\Route;
 use Sentry\Laravel\Integration;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -26,6 +27,8 @@ return Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        // What service workers tell the site about pushes: no session, no cookie, no visit (routes/push.php).
+        then: fn () => Route::group([], __DIR__.'/../routes/push.php'),
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // That the visitor dismissed the cookie notice, written by the page's own script, which cannot encrypt it.

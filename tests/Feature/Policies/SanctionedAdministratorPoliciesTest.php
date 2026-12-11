@@ -27,6 +27,7 @@ function administratorOnlyAbilities(): array
             return ExperimentsPage::canAccess();
         },
         'manage traffic sources' => fn (User $user): bool => Gate::forUser($user)->allows('manage-traffic-sources'),
+        'manage push notifications' => fn (User $user): bool => Gate::forUser($user)->allows('manage-push-notifications'),
         'open Growth → Analytics' => function (User $user): bool {
             auth()->setUser($user);
 

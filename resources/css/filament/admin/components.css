@@ -22825,3 +22825,18 @@
         text-underline-offset: 3px;
     }
 }
+
+@layer components {
+    /* Growth → Notifications: the device buttons in a row, wrapping on a phone. */
+    .rg-admin-push__actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 16px;
+    }
+
+    .rg-admin-push__notice {
+        margin-top: 16px;
+    }
+}

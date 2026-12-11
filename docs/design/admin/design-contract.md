@@ -190,7 +190,7 @@ This section is the target design from the prototype. Production builds it as de
   | Moderation | Posts (pending count, warning) · Comments (reported count, warning) · Reports (open count, warning) · Users · Personas |
   | Content | Categories · Tags · Rating groups |
   | Content Studio | Publications & plans · Action queue · Sample library |
-  | Growth | Games · Experiments (comparisons running, neutral) · Analytics · Traffic sources |
+  | Growth | Games · Experiments (comparisons running, neutral) · Analytics · Traffic sources · Notifications |
   | Localization | Languages · Translation Center (missing count, neutral) · Translation AI |
   | Configuration | Project settings |
   | System | Media diagnostics (critical count, danger) |
@@ -217,7 +217,7 @@ until each page is migrated, so a page can show both the shell's breadcrumb and 
 Languages, Translation Center, Translation AI, Posts, Comments, Reports, Users with a person's editor, Categories,
 Tags, Rating groups, Project settings and Media diagnostics are migrated: their content is Admin v2 too. Content
 Studio's Publications & plans and Personas were built in Admin v2 from the start, and so was Growth: Games,
-Experiments, Analytics and Traffic sources.
+Experiments, Analytics, Traffic sources and Notifications.
 
 - **Components:** `App\Livewire\Admin\Sidebar` and `App\Livewire\Admin\Topbar`, registered with the panel's
   `sidebarLivewireComponent()` and `topbarLivewireComponent()`. Filament keeps everything else: routing,
@@ -1777,6 +1777,17 @@ Deviations from the fifth delivery, each for the reason given:
 | Likely bots after 30 clicks, below one share of pages opened | from 100 clicks, below both the general share and a share of the source's own average (50 %), or below a floor whatever the average (5 %) | pop traffic opens the page far less often than banners, and a few dozen clicks say too little; below the floor a site can't pay back on pop prices |
 | Losing once the minimum spend or clicks are reached | not before 3 days after the site's first click in the rule's 30 days, and with a target price of an account (the campaign's, else the source's) once it has cost twice the target | an account takes days to confirm, and a target says what losing means for that traffic |
 | One block rule for every source | the general rule in Report → Worth blocking, and any threshold set for one network in its editor's Blocking pane, empty keeping the general one | sources differ too much for one line |
+
+### Notifications
+
+`PushNotificationsPage` (`/admin/notifications`, `bell-ring`), for active administrators
+(`manage-push-notifications`); web push is described in `docs/architecture/push.md`. Cards, top to bottom: Who
+gets notifications — FRM-08 Off, Test (administrators' devices only) and On, every option off until the keys
+exist; Keys — Create keys, then the creation time, the count of active subscriptions and the public key as a
+locked identifier, with Replace keys only while no browser is subscribed; My devices — Subscribe this browser,
+which asks the browser's permission from the click itself, and Send a test to my devices, over a table of the
+administrator's own subscriptions with Remove; Recent tests — each test's state and when it was sent, shown and
+opened. Every change answers with a toast; a refused one (no keys, a stale save, too many tests) names why.
 
 ## Moderation
 

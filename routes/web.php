@@ -9,6 +9,7 @@ use App\Http\Controllers\Moderation\WithdrawnMediaController;
 use App\Http\Controllers\Privacy\MeasurementChoiceController;
 use App\Http\Controllers\Profile\ConnectedAccountController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\Push\OpenPushController;
 use App\Http\Controllers\Sharing\SharePostController;
 use App\Http\Controllers\SiteManifestController;
 use App\Http\Controllers\StaticPageController;
@@ -40,6 +41,14 @@ Route::post('/visit/signal', VisitSignalController::class)->name('traffic.signal
 
 // Named from the project's settings, so not a static file in public/.
 Route::get('/site.webmanifest', SiteManifestController::class)->name('site-manifest');
+
+// Where opening a push leads first (docs/architecture/push.md, "Receipts"):
+// signed with the push's own address, outside the guest-viewing check, so a
+// push always opens.
+Route::get('/push/open/{delivery}', OpenPushController::class)
+    ->whereNumber('delivery')
+    ->middleware(['signed:relative', 'throttle:push-receipt'])
+    ->name('push.open');
 
 Route::middleware(RequireSignInWhileGuestViewingIsOff::class)->group(function () {
     Route::get('/', FeedPage::class)->name('feed');
