@@ -202,8 +202,9 @@ it('lets go what a creator browser gathered, and the zone it named, when the own
 
     $takeBack($account);
 
-    // What the owner does from now on is theirs: confirming the address, linking Google.
+    // What the owner does from now on is theirs: the account signed up, the address confirmed, Google linked.
     expect(EngagementFact::query()->where('signal', 'game.started')->exists())->toBeFalse()
+        ->and(EngagementFact::query()->where('signal', 'account.registered')->where('user_id', $account->id)->exists())->toBeTrue()
         ->and($account->fresh()->timezone)->toBeNull();
 })->with([
     'with Google' => [fn (User $account) => app(ClaimAccountWithVerifiedEmailAction::class)->execute($account, app(SocialIdentityNormalizer::class)->normalize(

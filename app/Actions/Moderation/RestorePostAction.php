@@ -9,6 +9,8 @@ use App\Enums\PostStatus;
 use App\Exceptions\Moderation\CannotModeratePostException;
 use App\Models\Post;
 use App\Models\User;
+use App\Support\Engagement\SiteFacts;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 final class RestorePostAction
@@ -48,6 +50,9 @@ final class RestorePostAction
             if ($persisted !== true) {
                 throw CannotModeratePostException::becausePostStatusIsInvalid();
             }
+
+            // Live again, or live for the first time: the author's fact, once a post.
+            app(SiteFacts::class)->postPublished($locked, CarbonImmutable::instance($locked->published_at));
 
             $this->createModerationLog->handle(
                 moderator: $lockedActor,

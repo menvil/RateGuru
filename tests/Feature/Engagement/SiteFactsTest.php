@@ -4,13 +4,16 @@ use App\Actions\Auth\LinkSocialAccountAction;
 use App\Actions\Follows\FollowAuthorAction;
 use App\Actions\Follows\UnfollowAuthorAction;
 use App\Actions\Moderation\ApprovePostAction;
+use App\Actions\Moderation\RestorePostAction;
 use App\Actions\Posts\SavePostAction;
 use App\Actions\Posts\UnsavePostAction;
+use App\Actions\Reports\ReopenReportAction;
 use App\Actions\Reports\ResolveReportAction;
 use App\Actions\Votes\CountWaitingVotesAction;
 use App\Data\Auth\SocialIdentity;
 use App\Enums\CommentStatus;
 use App\Enums\EngagementSignal;
+use App\Enums\PostStatus;
 use App\Enums\ReportStatus;
 use App\Enums\SocialProvider;
 use App\Enums\VoteType;
@@ -28,10 +31,15 @@ use App\Models\RatingGroup;
 use App\Models\RatingOption;
 use App\Models\Report;
 use App\Models\User;
+use App\Support\Auth\RecordMemberPlaceOnSignIn;
+use App\Support\Engagement\RecordAccountFactsOnSignUp;
+use App\Support\Engagement\SiteFacts;
+use App\Support\Votes\CountWaitingVotesOnSignIn;
 use App\Support\Votes\WaitingVoter;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Events\Verified;
+use Illuminate\Support\Facades\Event;
 use Livewire\Livewire;
 
 /*
@@ -104,7 +112,22 @@ it('records a reply and recognises the author of the comment replied to, but not
         ->call('startReply', $comment->id)->set('replyBody', 'My own reply')->call('submitReply')->assertHasNoErrors();
 
     expect(factsOf($replier))->toBe(['comment.replied', 'day.active'])
-        ->and(factsOf($author))->toBe(['comment.replied', 'day.active', 'my_comment.replied']);
+        ->and(factsOf($author))->toBe(['day.active', 'my_comment.replied']);
+});
+
+it('counts a back-and-forth once each way: one reply fact a comment replied to, one recognition a replier', function () {
+    $post = Post::factory()->published()->create();
+    $author = User::factory()->create();
+    $replier = User::factory()->create();
+    $comment = Comment::factory()->for($post)->for($author)->create(['status' => CommentStatus::Visible]);
+
+    foreach (['One', 'Two', 'Three'] as $body) {
+        Livewire::actingAs($replier)->test(CommentsSection::class, ['postId' => $post->id])
+            ->call('startReply', $comment->id)->set('replyBody', $body)->call('submitReply')->assertHasNoErrors();
+    }
+
+    expect(EngagementFact::query()->where('signal', 'comment.replied')->count())->toBe(1)
+        ->and(EngagementFact::query()->where('signal', 'my_comment.replied')->sole()->subject)->toBe("comment:{$comment->id}:user:{$replier->id}");
 });
 
 it('counts a top-level comment as an active day alone: the comment counts once it has stayed up', function () {
@@ -169,14 +192,30 @@ it('records a follow for the follower and a new follower for the author, once ho
         ->and(factsOf($author))->toBe(['follower.gained']);
 });
 
-it('records a report upheld for the member who sent it, and nothing for one dismissed', function () {
+it('records a report upheld for the member who sent it, and takes it back with the decision', function () {
     $reporter = User::factory()->create();
+    $moderator = User::factory()->moderator()->create();
     $report = Report::factory()->create(['reporter_id' => $reporter->id, 'status' => ReportStatus::Open, 'resolved_by' => null, 'resolved_at' => null]);
 
-    app(ResolveReportAction::class)->handle(User::factory()->moderator()->create(), $report, 'Handled.');
+    app(ResolveReportAction::class)->handle($moderator, $report, 'Handled.');
 
     expect(factsOf($reporter))->toBe(['report.upheld'])
         ->and(EngagementFact::query()->sole()->subject)->toBe("report:{$report->id}");
+
+    // Resolved by mistake and undone, the report is open again: no longer upheld.
+    app(ReopenReportAction::class)->handle($moderator, $report->fresh());
+
+    expect(factsOf($reporter))->toBe([]);
+});
+
+it('records a post restored to the feed for its author, once a post', function () {
+    $moderator = User::factory()->moderator()->create();
+    $author = User::factory()->create();
+    $post = Post::factory()->for($author)->create(['status' => PostStatus::Hidden, 'published_at' => null]);
+
+    app(RestorePostAction::class)->handle($moderator, $post);
+
+    expect(factsOf($author))->toBe(['post.published']);
 });
 
 it('records signing up, and an address confirmed once', function () {
@@ -217,4 +256,26 @@ it('records nothing for what staff do on the site', function () {
     app(FollowAuthorAction::class)->handle($moderator, $author);
 
     expect(EngagementFact::query()->exists())->toBeFalse();
+});
+
+it('dates the active day on the zone of the account as the fact is written, not as a screen last read it', function () {
+    $member = User::factory()->create();
+    $stale = User::query()->findOrFail($member->id);
+    // Set by the browser in another request after this one read the account.
+    $member->forceFill(['timezone' => 'America/Los_Angeles'])->save();
+
+    app(SiteFacts::class)->activeDay($stale, CarbonImmutable::parse('2026-12-10 03:00:00'));
+
+    $fact = EngagementFact::query()->sole();
+
+    expect($fact->local_day)->toBe('2026-12-09')
+        ->and($fact->subject)->toBe('day:2026-12-09');
+});
+
+it('records where the account is before anything is dated for Engagement at sign-in', function () {
+    $order = collect(Event::getRawListeners()[Registered::class])->filter(fn (mixed $listener): bool => is_string($listener))->values();
+
+    expect($order->search(RecordMemberPlaceOnSignIn::class))
+        ->toBeLessThan($order->search(CountWaitingVotesOnSignIn::class))
+        ->toBeLessThan($order->search(RecordAccountFactsOnSignUp::class));
 });

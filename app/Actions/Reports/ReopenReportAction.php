@@ -7,6 +7,7 @@ use App\Exceptions\Reports\CannotReopenReportException;
 use App\Models\Concerns\LocksActorForWrite;
 use App\Models\Report;
 use App\Models\User;
+use App\Support\Engagement\SiteFacts;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -41,7 +42,7 @@ final class ReopenReportAction
                 throw CannotReopenReportException::becauseUserIsNotAllowed();
             }
 
-            return Report::query()
+            $updated = Report::query()
                 ->whereKey($report->getKey())
                 ->where('status', '!=', ReportStatus::Open->value)
                 ->update([
@@ -50,6 +51,13 @@ final class ReopenReportAction
                     'resolved_at' => null,
                     'resolution_note' => null,
                 ]);
+
+            // A decision taken back takes its Engagement fact with it: upheld again, the report gives it again.
+            if ($updated > 0) {
+                app(SiteFacts::class)->reportReopened($report);
+            }
+
+            return $updated;
         });
 
         if ($updated === 0) {

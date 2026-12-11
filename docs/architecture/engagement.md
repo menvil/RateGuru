@@ -91,16 +91,34 @@ Analytics records, and the shape of every fact lives in that one class.
 | Links Google or Facebook | `account.social_linked`, once a provider | — |
 | A new vote on a post | `vote.cast`, once a post, with its category | `my_post.voted`, once a voter |
 | A first answer to a rating question | `rating.answered`, once a question | — |
-| A reply | `comment.replied` | `my_comment.replied`, unless it is their own comment |
+| A reply to someone else's comment | `comment.replied`, once a comment replied to | `my_comment.replied`, once a replier |
 | An upvote on a comment, a down vote turned up included | — | `my_comment.upvoted`, once a voter |
-| A post goes live — at once, approved, or its video ready | `post.published`, once a post | — |
+| A post goes live — at once, approved, its video ready, or restored | `post.published`, once a post | — |
 | Saves a post | `post.saved`, once a post | — |
 | Follows someone | `author.followed` | `follower.gained` |
 | A report a moderator upholds | `report.upheld`, once a report | — |
 
+- **Replies count once each way.** A back-and-forth between two members gives
+  each one reply fact and one recognition, however long it runs, as votes and
+  follows count once a voter.
+- **A moderator's decision taken back takes its fact with it.** A report
+  reopened loses its `report.upheld`, and gets it again if it is upheld again.
+  This is a correction. A member undoing what they did — a vote taken back —
+  keeps its fact.
+- **An account the owner of its address takes back** loses its creator's facts
+  (see "Privacy and the account's life") and is the owner's from then on:
+  `account.registered` is recorded for them again.
+- **Never in the way.** Whatever a fact needs to read — a post's author, a
+  comment's parent — is read inside the same guard as the write, so a failure
+  there is reported and never undoes or refuses what the member did.
+
 - **The active day.** A vote, an answer, a comment, a reply or a post also
   makes the member's day active (`day.active`, once a day of their own). These
-  are the same actions Analytics counts as coming back (`UserActivity`).
+  are the same actions Analytics counts as coming back (`UserActivity`), but
+  recorded on their own: Analytics' day is UTC and counts a waiting vote when it
+  counts, while Engagement's is the member's and dates it when it was cast. The
+  day is worked out as the fact is written, from the account as it is then, so
+  the day it is about and the day it is dated on are the same one.
 - **Waiting votes keep their moment.** A vote that waited for the account is
   dated when it was cast once it counts (`CountWaitingVotesAction`), so it
   counts on the day it happened.
