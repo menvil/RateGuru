@@ -18,12 +18,14 @@ use App\Models\User;
 use App\Queries\Games\GameDraftQuery;
 use App\Queries\Games\GameFlowFactsQuery;
 use App\Queries\Games\GameTrafficQuery;
+use App\Support\Engagement\SiteFacts;
 use App\Support\Games\Drafts\ContentSetReport;
 use App\Support\Games\Publishing\GamePublishReadiness;
 use App\Support\Games\Publishing\VersionSnapshotBuilder;
 use App\Support\Games\Snapshot\GameVersionSnapshot;
 use App\Support\Games\Snapshot\SnapshotDuelSet;
 use App\Support\Observability\DomainLogger;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -132,6 +134,9 @@ final class PublishGameVersionAction
         });
 
         $this->logger->info('game.version.published', ['game_id' => $game->id, 'version_id' => $version->id, 'number' => $version->number, 'admin_id' => $admin->id]);
+
+        // The members whose post pictures it uses, for Engagement: once a post and game.
+        app(SiteFacts::class)->picturesInGame((int) $game->id, GameVersionPost::query()->where('version_id', $version->id)->pluck('post_id')->map(fn (mixed $id): int => (int) $id)->all(), CarbonImmutable::now());
 
         return $version;
     }

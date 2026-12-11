@@ -37,6 +37,9 @@ use Throwable;
  */
 final class SiteFacts
 {
+    /** The days away a return is filtered by: it counts as the longest it reached. */
+    public const array AWAY_DAYS = [14, 30, 60];
+
     public function __construct(private readonly RecordEngagementFactAction $facts) {}
 
     /** A new account: signed up, and, for one made with Google or Facebook, confirmed and linked at once. */
@@ -213,6 +216,84 @@ final class SiteFacts
     {
         $this->quietly(function () use ($user, $at): void {
             $this->facts->record($user, EngagementSignal::DayActive, EngagementSubject::theDay(), $at);
+        });
+    }
+
+    /** A profile saved: once it has an avatar, a display name and a few words about the member, completed — once. */
+    public function profileSaved(User $user, CarbonImmutable $at): void
+    {
+        $this->quietly(function () use ($user, $at): void {
+            if ($user->avatar_asset_id !== null && filled($user->display_name) && filled($user->bio)) {
+                $this->facts->record($user, EngagementSignal::AccountProfileCompleted, EngagementSubject::once(), $at);
+            }
+        });
+    }
+
+    /**
+     * A member back after days away, as their new visit starts: once a visit, with how long they were gone — the
+     * longest of 14, 30 and 60 days it reached — to filter by.
+     */
+    public function cameBack(User $user, CarbonImmutable $lastSeen, CarbonImmutable $at): void
+    {
+        $this->quietly(function () use ($user, $lastSeen, $at): void {
+            $away = (int) floor($lastSeen->diffInDays($at, true));
+            $reached = collect(self::AWAY_DAYS)->filter(fn (int $days): bool => $away >= $days)->last();
+
+            if ($reached !== null) {
+                $this->facts->record($user, EngagementSignal::AccountReturned, EngagementSubject::of('visit', $at->getTimestamp()), $at, $away, [EngagementFilter::DaysAway->value => (string) $reached]);
+            }
+        });
+    }
+
+    /** A top-level comment that stayed up through moderation for 48 hours, for its author: once a comment. */
+    public function commentKept(Comment $comment, CarbonImmutable $at): void
+    {
+        $this->quietly(function () use ($comment, $at): void {
+            $author = $comment->user;
+            $post = $comment->post;
+
+            if ($author instanceof User && $post instanceof Post) {
+                $this->facts->record($author, EngagementSignal::CommentKept, EngagementSubject::comment((int) $comment->id), $at, null, $this->category($post));
+            }
+        });
+    }
+
+    /** A post on the first page of Hot for the first time, for its author: once a post. */
+    public function postWentHot(Post $post, CarbonImmutable $at): void
+    {
+        $this->quietly(function () use ($post, $at): void {
+            $author = $post->user;
+
+            if ($author instanceof User) {
+                $this->facts->record($author, EngagementSignal::MyPostHot, EngagementSubject::post((int) $post->id), $at, null, $this->category($post));
+            }
+        });
+    }
+
+    /**
+     * The pictures of members' posts a published game version uses, for each post's author: once a post and game,
+     * however many versions use it.
+     *
+     * @param  list<int>  $postIds
+     */
+    public function picturesInGame(int $gameId, array $postIds, CarbonImmutable $at): void
+    {
+        $this->quietly(function () use ($gameId, $postIds, $at): void {
+            foreach (array_chunk($postIds, 200) as $chunk) {
+                foreach (Post::query()->whereKey($chunk)->with('user')->get() as $post) {
+                    if ($post->user instanceof User) {
+                        $this->facts->record($post->user, EngagementSignal::MyPostInGame, EngagementSubject::of('post', (int) $post->id, 'game', $gameId), $at, null, [EngagementFilter::Game->value => (string) $gameId]);
+                    }
+                }
+            }
+        });
+    }
+
+    /** A year since signing up, every year: the year it is to filter by and to count. */
+    public function anniversary(User $user, int $years, CarbonImmutable $at): void
+    {
+        $this->quietly(function () use ($user, $years, $at): void {
+            $this->facts->record($user, EngagementSignal::AccountAnniversary, EngagementSubject::of('year', $years), $at, $years);
         });
     }
 

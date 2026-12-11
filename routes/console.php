@@ -82,6 +82,16 @@ Schedule::command('votes:purge-waiting')->daily()->withoutOverlapping();
 // waiting votes are.
 Schedule::command('engagement:purge-guest-facts')->daily()->withoutOverlapping();
 
+// What Engagement learns from the site over time rather than from one action
+// (docs/architecture/engagement.md, "What the site records"): comments kept
+// through moderation for 48 hours, looking back a week so a missed run is made
+// up; the posts on the first page of Hot, after the hourly recount of hot
+// scores; and sign-up anniversaries, within the hour each member's own day
+// starts. Each records a fact once, however often it runs.
+Schedule::command('engagement:record-kept-comments')->hourly()->withoutOverlapping(60);
+Schedule::command('engagement:record-hot-posts')->hourlyAt(20)->withoutOverlapping(60);
+Schedule::command('engagement:record-anniversaries')->hourlyAt(5)->withoutOverlapping(60);
+
 // What the tracker recorded (docs/architecture/traffic.md, "Retention"):
 // visits after traffic.retention_days.visits (400) with their conversions,
 // click details and postbacks after 90, spend figures and the block log after

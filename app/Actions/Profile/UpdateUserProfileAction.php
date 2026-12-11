@@ -8,9 +8,11 @@ use App\Jobs\GenerateMediaVariantsJob;
 use App\Models\User;
 use App\Services\Media\MediaStoreRequest;
 use App\Services\Media\StoredMediaCleaner;
+use App\Support\Engagement\SiteFacts;
 use App\Support\Media\ImageUploadStorer;
 use App\Support\Media\MediaAssetCreator;
 use App\Support\Observability\DomainLogger;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -96,6 +98,9 @@ final class UpdateUserProfileAction
             $avatar !== null ? 'profile.avatar.updated' : 'profile.updated',
             ['user_id' => $user->id],
         );
+
+        // Complete — an avatar, a name and a few words — for Engagement, once.
+        app(SiteFacts::class)->profileSaved($user, CarbonImmutable::now());
 
         if ($newAvatarAssetId !== null) {
             try {

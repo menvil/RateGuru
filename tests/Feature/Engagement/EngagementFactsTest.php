@@ -153,5 +153,6 @@ it('lets a guest have only game and duel facts, and lists referrals and friend d
         ->and(EngagementSignal::InviteRegistered->status())->toBe(EngagementSignalStatus::WithReferrals)
         ->and(EngagementSignal::DuelSent->status())->toBe(EngagementSignalStatus::WithFriendDuels)
         ->and(EngagementSignal::VoteCast->status())->toBe(EngagementSignalStatus::Recorded)
-        ->and(EngagementSignal::CommentKept->status())->toBe(EngagementSignalStatus::NotYetRecorded);
+        // Every signal the site's own actions give is recorded now.
+        ->and(collect(EngagementSignal::cases())->filter(fn (EngagementSignal $signal): bool => $signal->status() === EngagementSignalStatus::NotYetRecorded)->all())->toBe([]);
 });

@@ -120,6 +120,19 @@ Analytics records, and the shape of every fact lives in that one class.
   that fails is reported and never spoils the transaction or refuses what the
   member did.
 
+- **What the site learns over time.** Some facts come from the site as it
+  stands rather than from one action:
+
+  | Fact | When | How |
+  |---|---|---|
+  | `account.profile_completed` | a profile saved with an avatar, a display name and a few words, once | `UpdateUserProfileAction` |
+  | `account.returned` | a new visit after 14 days away or more, once a visit, filtered by the longest of 14, 30 and 60 days it reached, the days away as its value | `TouchMemberVisitAction` |
+  | `comment.kept` | a top-level comment still visible 48 hours on, never removed nor deleted, on a post still published, dated when the 48 hours ran out | `engagement:record-kept-comments`, hourly, looking back a week |
+  | `my_post.hot` | a post on the first page of Hot — a page of the published posts by hot score, before any viewer's languages or content mode — that has gathered as much as a feed's hit needs, the first time | `engagement:record-hot-posts`, hourly after the hot scores are recounted |
+  | `my_post.in_game` | a member's post whose picture a published game version uses, once a post and game | `PublishGameVersionAction` |
+  | `account.anniversary` | the member's own date is the date they signed up on, a year or more before — 29 February kept on 28 February in other years — once a year, the year as its value | `engagement:record-anniversaries`, hourly, so it comes within the hour the member's day starts |
+
+  A Persona's comments and posts give nothing, as everywhere else.
 - **Games and duels are a guest's too.** A guest's game, round, share and duel
   facts are recorded under their browser and become the account's when it
   signs up or in there (see "Guests"). Only a member's game makes a day active.
@@ -135,8 +148,7 @@ Analytics records, and the shape of every fact lives in that one class.
   dated when it was cast once it counts (`CountWaitingVotesAction`), so it
   counts on the day it happened.
 - **A top-level comment is not a fact of its own.** It counts once it has
-  stayed up through moderation (`comment.kept`), and this is written later by a
-  scheduled job.
+  stayed up through moderation (`comment.kept`, below).
 - **What a Persona or staff does gives nobody a fact.** The facts are recorded
   where members act — the screens, and the actions only members reach — so
   Content Studio's votes, comments and replies, run as Personas through the

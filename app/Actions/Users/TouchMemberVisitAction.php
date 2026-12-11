@@ -3,6 +3,7 @@
 namespace App\Actions\Users;
 
 use App\Models\User;
+use App\Support\Engagement\SiteFacts;
 use Carbon\CarbonImmutable;
 
 /**
@@ -36,6 +37,11 @@ final class TouchMemberVisitAction
             if ($started > 0) {
                 $this->remember($user, $seen, $now);
                 $this->places->visitStarted($user, $ip, $now);
+
+                // Back after days away, for Engagement: the gap since the previous visit ended.
+                if ($seen !== null) {
+                    app(SiteFacts::class)->cameBack($user, $seen, $now);
+                }
 
                 return;
             }
