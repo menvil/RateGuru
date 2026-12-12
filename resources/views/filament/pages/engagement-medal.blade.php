@@ -18,7 +18,6 @@
 
     $tones = ['active' => 'success', 'draft' => 'neutral', 'archived' => 'outline'];
     $tiers = $data['type'] === 'tiers';
-    $first = $byTier[1] ?? 0;
 @endphp
 
 <div
@@ -39,12 +38,12 @@
         </div>
         <dl class="rg-admin-stats">
             <div class="rg-admin-stat">
-                <dt class="rg-admin-stat__label">{{ $tiers ? 'Have Bronze or higher' : 'Have it now' }}</dt>
-                <dd class="rg-admin-stat__value">{{ number_format($tiers ? $first : $have) }}</dd>
+                <dt class="rg-admin-stat__label">{{ $tiers ? 'Have a tier of it' : 'Have it now' }}</dt>
+                <dd class="rg-admin-stat__value">{{ number_format($have) }}</dd>
             </div>
             <div class="rg-admin-stat">
                 <dt class="rg-admin-stat__label">Of members</dt>
-                <dd class="rg-admin-stat__value">{{ $members > 0 ? round(($tiers ? $first : $have) * 100 / $members, 1) : 0 }}%</dd>
+                <dd class="rg-admin-stat__value">{{ $members > 0 ? round($have * 100 / $members, 1) : 0 }}%</dd>
             </div>
         </dl>
     </section>

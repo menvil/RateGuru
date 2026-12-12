@@ -1885,8 +1885,8 @@ dozen at most, so the tabs, search and filter run in the browser.
 the breadcrumb:
 
 - **Top bar:** the unsaved state, Discard and Save (`save-engagement-medal`).
-- **Header band:** the name and its status badge, the description; Have it now (Have Bronze or higher for tiers)
-  and Of members.
+- **Header band:** the name and its status badge, the description; Have it now (Have a tier of it, for tiers) and
+  Of members.
 - **Tabs (NAV-03, links):** General · Condition (Condition and tiers for a medal in tiers), kept in `?tab=`.
 - **General:** two cards side by side — Medal (FRM-01 Name, 40; FRM-04 Key, locked with “Fixed: members have it”
   once given; textarea Description, 160; Collection) and How it is given (FRM-09 Once · Tiers · Again, with Each

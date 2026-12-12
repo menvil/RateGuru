@@ -31,6 +31,12 @@ final class EngagementMedalAwardsQuery implements RawSqlPersistenceBoundary
             ->all();
     }
 
+    /** The members who have a medal, any tier or period of it. */
+    public function membersOf(int $medalId): int
+    {
+        return EngagementMedalAward::query()->where('medal_id', $medalId)->whereNull('revoked_at')->distinct()->count('user_id');
+    }
+
     /**
      * The members who have each tier of a medal, by tier; a tier nobody has is left out.
      *

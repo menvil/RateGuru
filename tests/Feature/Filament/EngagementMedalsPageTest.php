@@ -124,6 +124,18 @@ it('saves the condition the editor holds', function () {
     expect(EngagementMedal::query()->where('key', 'game-on')->sole()->parsedCondition()->describe())->toBe('Game completed: count at least 3, this week.');
 });
 
+it('refuses a condition that is none, unless the medal is given by hand only', function () {
+    editMedal('game-on')->set('data.condition', 'none')->dispatch('save-engagement-medal')->assertHasErrors(['data.condition']);
+});
+
+it('counts the members with any tier of a medal in tiers in its figures', function () {
+    $voter = EngagementMedal::query()->where('key', 'voter')->sole();
+    // Given Gold by hand, without Bronze.
+    EngagementMedalAward::query()->create(['user_id' => User::factory()->create()->id, 'medal_id' => $voter->id, 'tier' => 3, 'source' => 'manual', 'awarded_at' => now()]);
+
+    editMedal('voter')->assertSeeInOrder(['Have a tier of it', '1']);
+});
+
 it('is for administrators', function () {
     $this->actingAs(User::factory()->moderator()->create());
 

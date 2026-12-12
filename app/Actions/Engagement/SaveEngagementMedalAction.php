@@ -3,7 +3,6 @@
 namespace App\Actions\Engagement;
 
 use App\Enums\EngagementCount;
-use App\Enums\EngagementSignalStatus;
 use App\Exceptions\Engagement\CannotManageEngagementException;
 use App\Jobs\Engagement\AwardMedalFromHistoryJob;
 use App\Models\Concerns\LocksActorForWrite;
@@ -74,7 +73,7 @@ final class SaveEngagementMedalAction
                 throw ValidationException::withMessages(['data.key' => 'Another medal has this key.']);
             }
 
-            if ($data['status'] === EngagementMedal::ACTIVE && $condition !== null && self::waiting($condition)) {
+            if ($data['status'] === EngagementMedal::ACTIVE && $condition !== null && $condition->readsUnrecorded()) {
                 throw ValidationException::withMessages(['data.status' => 'Its condition reads a signal the site does not record yet: it stays a draft until the site does.']);
             }
 
@@ -116,7 +115,7 @@ final class SaveEngagementMedalAction
 
         // On now, and taking in members it did not before: those whose history earns it get it, without a word each.
         if ($saved->status === EngagementMedal::ACTIVE && ($switchedOn || $changed)) {
-            AwardMedalFromHistoryJob::dispatch((int) $saved->id);
+            AwardMedalFromHistoryJob::dispatch((int) $saved->id)->afterCommit();
         }
 
         return $saved->refresh();
@@ -162,11 +161,5 @@ final class SaveEngagementMedalAction
         }
 
         return $tiers;
-    }
-
-    /** Whether the condition reads a signal the site does not record yet. */
-    public static function waiting(EngagementCondition $condition): bool
-    {
-        return collect($condition->rows)->contains(fn (ConditionRow $row): bool => $row->signal->status() !== EngagementSignalStatus::Recorded);
     }
 }

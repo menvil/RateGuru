@@ -3,7 +3,6 @@
 namespace App\Filament\Pages;
 
 use App\Actions\Engagement\ManageMedalsAction;
-use App\Enums\EngagementSignalStatus;
 use App\Enums\UserRole;
 use App\Exceptions\Engagement\CannotManageEngagementException;
 use App\Filament\Support\AdminNavigationGroup;
@@ -167,11 +166,9 @@ final class EngagementMedalsPage extends Page
     public static function waiting(EngagementMedal $medal): bool
     {
         try {
-            $condition = $medal->parsedCondition();
+            return $medal->parsedCondition()?->readsUnrecorded() ?? false;
         } catch (InvalidArgumentException) {
             return false;
         }
-
-        return collect($condition->rows ?? [])->contains(fn (ConditionRow $row): bool => $row->signal->status() !== EngagementSignalStatus::Recorded);
     }
 }

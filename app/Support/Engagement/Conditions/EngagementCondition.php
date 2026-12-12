@@ -2,6 +2,7 @@
 
 namespace App\Support\Engagement\Conditions;
 
+use App\Enums\EngagementSignalStatus;
 use InvalidArgumentException;
 
 /**
@@ -56,6 +57,18 @@ final readonly class EngagementCondition
             is_string($data['match'] ?? null) ? $data['match'] : self::ALL,
             array_values(array_map(fn (mixed $row): ConditionRow => ConditionRow::fromArray(is_array($row) ? $row : []), $rows)),
         );
+    }
+
+    /** Whether it reads a signal the site does not record yet: it can be saved, and counts nothing until the site does. */
+    public function readsUnrecorded(): bool
+    {
+        foreach ($this->rows as $row) {
+            if ($row->signal->status() !== EngagementSignalStatus::Recorded) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @return array{match: string, rows: list<array<string, mixed>>} */

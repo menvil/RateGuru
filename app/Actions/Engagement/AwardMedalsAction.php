@@ -12,7 +12,9 @@ use App\Queries\Engagement\EngagementConditionQuery;
 use App\Support\Engagement\EngagementDay;
 use App\Support\Engagement\EngagementSubject;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use LogicException;
 
 /**
  * Gives a member the medals their facts have earned (docs/architecture/engagement.md,
@@ -79,6 +81,23 @@ final class AwardMedalsAction
      */
     public function give(User $user, EngagementMedal $medal, int $tier, string $period, CarbonImmutable $now, string $source, ?User $by = null, ?string $reason = null): bool
     {
+        return DB::transaction(function () use ($user, $medal, $tier, $period, $now, $source, $by, $reason): bool {
+            // The medal as it is now, held while it is given: its key — which the fact names it by — cannot change
+            // under the award, as its editor changes it only while nobody has it.
+            $current = EngagementMedal::query()->whereKey($medal->id)->sharedLock()->first();
+
+            if ($current === null) {
+                return false;
+            }
+
+            $current->setRelation('tiers', $medal->tiers)->setRelation('collection', $medal->collection);
+
+            return $this->giveLocked($user, $current, $tier, $period, $now, $source, $by, $reason);
+        });
+    }
+
+    private function giveLocked(User $user, EngagementMedal $medal, int $tier, string $period, CarbonImmutable $now, string $source, ?User $by, ?string $reason): bool
+    {
         // Built first: a medal its fact cannot name is never given without its fact.
         $subject = self::subject($medal, $tier, $period);
         $given = EngagementMedalAward::query()->insertOrIgnore([
@@ -117,9 +136,9 @@ final class AwardMedalsAction
 
     private function once(User $user, EngagementMedal $medal, CarbonImmutable $now, string $source): int
     {
-        $condition = $medal->parsedCondition();
+        $condition = $medal->parsedCondition() ?? throw new LogicException('A medal given by hand only is never checked: handle() leaves it out.');
 
-        if ($condition === null || $this->has($user, $medal, 0, '') || ! $this->conditions->met($user, $condition, $now)) {
+        if ($this->has($user, $medal, 0, '') || ! $this->conditions->met($user, $condition, $now)) {
             return 0;
         }
 
@@ -151,9 +170,9 @@ final class AwardMedalsAction
     {
         $period = self::period($medal, EngagementDay::forUser($user, $now));
 
-        $condition = $medal->parsedCondition();
+        $condition = $medal->parsedCondition() ?? throw new LogicException('A medal given by hand only is never checked: handle() leaves it out.');
 
-        if ($condition === null || $this->has($user, $medal, 0, $period) || ! $this->conditions->met($user, $condition, $now)) {
+        if ($this->has($user, $medal, 0, $period) || ! $this->conditions->met($user, $condition, $now)) {
             return 0;
         }
 

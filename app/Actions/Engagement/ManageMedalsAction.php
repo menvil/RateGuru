@@ -15,6 +15,7 @@ use App\Models\EngagementMedalAward;
 use App\Models\User;
 use App\Support\Engagement\EngagementDay;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
@@ -41,25 +42,38 @@ final class ManageMedalsAction
      */
     public function create(User $admin): EngagementMedal
     {
-        return DB::transaction(function () use ($admin): EngagementMedal {
-            $this->allowed($admin);
-            $taken = EngagementMedal::query()->where('key', 'like', 'new-medal%')->pluck('key')->all();
-            $key = 'new-medal';
+        DB::transaction(fn () => $this->allowed($admin));
 
-            for ($number = 2; in_array($key, $taken, true); $number++) {
-                $key = 'new-medal-'.$number;
+        // Two made at once take the next number each: a key taken meanwhile is tried past.
+        for ($attempt = 0; ; $attempt++) {
+            try {
+                return DB::transaction(fn (): EngagementMedal => $this->createDraft($attempt));
+            } catch (UniqueConstraintViolationException $exception) {
+                if ($attempt >= 5) {
+                    throw $exception;
+                }
             }
+        }
+    }
 
-            return EngagementMedal::query()->create([
-                'key' => $key,
-                'collection_id' => EngagementCollection::query()->where('key', 'special')->value('id'),
-                'name' => 'New medal',
-                'type' => EngagementMedal::ONCE,
-                'status' => EngagementMedal::DRAFT,
-                'condition' => ['match' => 'all', 'rows' => [['signal' => EngagementSignal::VoteCast->value, 'count' => 'count', 'op' => 'gte', 'value' => 10, 'period' => ['type' => 'all']]]],
-                'xp' => 25,
-            ]);
-        });
+    private function createDraft(int $skip): EngagementMedal
+    {
+        $taken = EngagementMedal::query()->where('key', 'like', 'new-medal%')->pluck('key')->all();
+        $key = 'new-medal';
+
+        for ($number = 2; in_array($key, $taken, true) || $skip-- > 0; $number++) {
+            $key = 'new-medal-'.$number;
+        }
+
+        return EngagementMedal::query()->create([
+            'key' => $key,
+            'collection_id' => EngagementCollection::query()->where('key', 'special')->value('id'),
+            'name' => 'New medal',
+            'type' => EngagementMedal::ONCE,
+            'status' => EngagementMedal::DRAFT,
+            'condition' => ['match' => 'all', 'rows' => [['signal' => EngagementSignal::VoteCast->value, 'count' => 'count', 'op' => 'gte', 'value' => 10, 'period' => ['type' => 'all']]]],
+            'xp' => 25,
+        ]);
     }
 
     /** Switches a medal on, and gives it from the members' history in the background. */

@@ -2,9 +2,7 @@
 
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -13,11 +11,6 @@ return new class extends Migration
 
     public function up(): void
     {
-        // A medal with no condition is given by hand only (docs/architecture/engagement.md, "Medals").
-        Schema::table('engagement_medals', function (Blueprint $table) {
-            $table->json('condition')->nullable()->change();
-        });
-
         // The brief's five collections and the medals it describes that the site can already count, as drafts: an
         // administrator reads each and switches it on (docs/admin/engagement.md, "Medals").
         $now = CarbonImmutable::now();
@@ -61,11 +54,6 @@ return new class extends Migration
         $ids = DB::table('engagement_medals')->whereIn('key', $keys)->whereNotIn('id', DB::table('engagement_medal_awards')->distinct()->pluck('medal_id'))->pluck('id');
         DB::table('engagement_medal_tiers')->whereIn('medal_id', $ids)->delete();
         DB::table('engagement_medals')->whereIn('id', $ids)->delete();
-        DB::table('engagement_medals')->whereNull('condition')->update(['condition' => json_encode(['match' => 'all', 'rows' => []])]);
-
-        Schema::table('engagement_medals', function (Blueprint $table) {
-            $table->json('condition')->nullable(false)->change();
-        });
     }
 
     /**

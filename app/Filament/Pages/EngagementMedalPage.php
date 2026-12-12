@@ -147,7 +147,7 @@ final class EngagementMedalPage extends Page
                 'from' => $validated['available'] === 'period' ? $validated['from'] : null,
                 'to' => $validated['available'] === 'period' ? $validated['to'] : null,
                 'status' => $validated['status'],
-                'condition' => $this->data['by_hand'] ? null : $this->data['condition'],
+                'condition' => $validated['by_hand'] ? null : $validated['condition'],
                 'tiers' => array_map(fn (array $tier): array => ['threshold' => (int) $tier['threshold'], 'xp' => (int) $tier['xp']], array_values($validated['tiers'] ?? [])),
             ]);
         } catch (CannotManageEngagementException $exception) {
@@ -170,8 +170,9 @@ final class EngagementMedalPage extends Page
     protected function getViewData(): array
     {
         $members = User::query()->where('role', UserRole::User->value)->whereNull('anonymized_at')->count();
-        $byTier = app(EngagementMedalAwardsQuery::class)->membersByTier($this->medalId);
-        $have = app(EngagementMedalAwardsQuery::class)->membersByMedal()[$this->medalId] ?? 0;
+        $awards = app(EngagementMedalAwardsQuery::class);
+        $byTier = $this->data['type'] === EngagementMedal::TIERS ? $awards->membersByTier($this->medalId) : [];
+        $have = $awards->membersOf($this->medalId);
 
         return [
             'members' => $members,
@@ -228,6 +229,8 @@ final class EngagementMedalPage extends Page
             'data.from' => [$this->data['available'] === 'period' ? 'required' : 'nullable', 'date_format:Y-m-d'],
             'data.to' => [$this->data['available'] === 'period' ? 'required' : 'nullable', 'date_format:Y-m-d', 'after_or_equal:data.from'],
             'data.status' => ['required', 'in:draft,active,archived'],
+            'data.by_hand' => ['required', 'boolean'],
+            'data.condition' => [$this->data['by_hand'] === true ? 'nullable' : 'required', 'array'],
             'data.tiers' => [$tiers ? 'required' : 'nullable', 'array'],
             'data.tiers.*.threshold' => [$tiers ? 'required' : 'nullable', 'integer', 'between:1,1000000'],
             'data.tiers.*.xp' => [$tiers ? 'required' : 'nullable', 'integer', 'between:0,'.SaveEngagementMedalAction::MOST_XP],
@@ -244,6 +247,7 @@ final class EngagementMedalPage extends Page
             'data.to.*' => 'Pick the last day.',
             'data.tiers.*.threshold.*' => 'Enter a whole number from 1 to 1,000,000.',
             'data.tiers.*.xp.*' => 'Enter a whole number from 0 to '.number_format(SaveEngagementMedalAction::MOST_XP).'.',
+            'data.condition.*' => 'Build the condition, or give the medal by hand only.',
         ];
 
         return [$rules, $messages];

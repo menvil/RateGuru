@@ -138,8 +138,10 @@
                                 @endif
                             </div>
                             <div class="rg-admin-table__cell rg-admin-table__cell--end" role="cell">
-                                <div class="rg-admin-table__primary rg-admin-tabular">{{ number_format($row['awarded']) }}</div>
-                                <div class="rg-admin-table__meta">{{ $row['share'] }}% of members</div>
+                                <div>
+                                    <div class="rg-admin-table__primary rg-admin-tabular">{{ number_format($row['awarded']) }}</div>
+                                    <div class="rg-admin-table__meta">{{ $row['share'] }}% of members</div>
+                                </div>
                             </div>
                             <div class="rg-admin-table__cell" role="cell">
                                 <x-admin.ui.badge :tone="$tones[$row['status']] ?? 'neutral'">{{ $statusLabels[$row['status']] ?? $row['status'] }}</x-admin.ui.badge>
