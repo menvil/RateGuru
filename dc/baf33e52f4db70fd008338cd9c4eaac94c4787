@@ -1,0 +1,56 @@
+resources/css/filament/admin/components.css
+  s_b888557d4d545d::t_eb47e118874052 1597-1601
+app/Actions/Auth/ResetPasswordAction.php
+  s_b888557d4d545d::t_5dce2ca6c1fb0a 5,95
+tests/Feature/Filament/EngagementLevelsPageTest.php
+  s_b888557d4d545d::t_b20212b53f7387 316,334
+  s_b888557d4d545d::t_5b207a66bf3368 333
+  s_b888557d4d545d::t_0510a783281027 331-332,335-341
+app/Actions/Auth/ClaimAccountWithVerifiedEmailAction.php
+  s_b888557d4d545d::t_5dce2ca6c1fb0a 7,111
+app/Actions/Engagement/EvaluateEngagementAction.php
+  s_b888557d4d545d::t_8cd87687f7f1da 16,55
+  s_b888557d4d545d::t_5dce2ca6c1fb0a 43-45,52-54,56-63,65-67,69-88,91-110,135,137
+app/Actions/Engagement/RecordKeptCommentsAction.php
+  s_b888557d4d545d::t_5dce2ca6c1fb0a 52-53,69,75-79
+tests/Feature/Engagement/BackfillTest.php
+  s_b888557d4d545d::t_8003b83172a93c 90-100
+resources/views/filament/pages/engagement-levels.blade.php
+  s_b888557d4d545d::t_cd6a4dc27d9946 55-58
+app/Support/Engagement/SiteFacts.php
+  s_b888557d4d545d::t_5dce2ca6c1fb0a 5,205-206,208-217,269-275,277-278,280-292
+tests/Feature/Engagement/DerivedFactsTest.php
+  s_b888557d4d545d::t_8003b83172a93c 17,63-66,73-77
+  s_b888557d4d545d::t_b20212b53f7387 18,67-72
+tests/Feature/Engagement/XpTest.php
+  s_b888557d4d545d::t_8003b83172a93c 150-156
+app/Filament/Pages/EngagementLevelsPage.php
+  s_b888557d4d545d::t_7c869670dc19e8 94-97,122
+  s_b888557d4d545d::t_a3705f28176aff 133-135,139-142,147-152
+resources/views/filament/pages/engagement-signals.blade.php
+  s_b888557d4d545d::t_eb47e118874052 84,94
+app/Console/Commands/EngagementEvaluateCommand.php
+  s_b888557d4d545d::t_a3705f28176aff 8,28-30
+tests/Browser/AdminEngagementLevelsBrowserTest.php
+  s_b888557d4d545d::t_d1917e643b2665 55-56
+app/Console/Commands/EngagementBackfillCommand.php
+  s_b888557d4d545d::t_68cf11f5f84d1c 23-24
+app/Actions/Engagement/BackfillEngagementFactsAction.php
+  s_b888557d4d545d::t_e4d9d8a191d1ab 16,32,117,138-143,271-278
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "dcbaf33e52f4db70fd008338cd9c4eaac94c4787",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": null
+    }
+  }
+}
