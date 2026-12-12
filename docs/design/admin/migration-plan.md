@@ -352,8 +352,13 @@ contract's [Engagement](design-contract.md#engagement) section describes what ru
 | Order | Screen | Status |
 |---|---|---|
 | 1 | Signals — everything Engagement can count, read from code | **done** |
+| 2 | Levels and XP — the XP rules for actions, games and duels, and the site's levels | **done** |
 
 **Signals. Status: done.** `docs/architecture/engagement.md`; the operator guide is `docs/admin/engagement.md`.
+
+**Levels and XP. Status: done.** Saved through `SaveEngagementXpSettingsAction`; the operator guide is
+`docs/admin/engagement.md`. The prototype's Ranks in games and Try the numbers tabs, a game's own weight and a duel's
+XP by the opponent's rating wait for the features they describe.
 
 ### Content Studio
 

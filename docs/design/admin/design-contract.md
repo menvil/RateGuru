@@ -191,7 +191,7 @@ This section is the target design from the prototype. Production builds it as de
   | Content | Categories · Tags · Rating groups |
   | Content Studio | Publications & plans · Action queue · Sample library |
   | Growth | Games · Experiments (comparisons running, neutral) · Analytics · Traffic sources · Notifications |
-  | Engagement | Signals |
+  | Engagement | Levels and XP · Signals |
   | Localization | Languages · Translation Center (missing count, neutral) · Translation AI |
   | Configuration | Project settings |
   | System | Media diagnostics (critical count, danger) |
@@ -418,7 +418,10 @@ In production the locked identifier, the number stepper and the switch are Blade
   within min and max and tell the input it changed, so `wire:model` and `x-model` see a step as typing. The number
   is typed straight in: focusing it selects it, so typing replaces it, and ↑ and ↓ step it as the buttons do; a
   whole number typed is the server's to validate. Anything else — the field emptied to type another number, a sign
-  alone — is never told to `wire:model`, and a field left without a number gets back the last one it held.
+  alone — is never told to `wire:model`, and a field left without a number gets back the last one it held. In a
+  table's cell or a settings row, `hide-label` keeps its label for assistive technology alone, an `aria-describedby`
+  given joins its own hint or error, and its `unit` may be a slot whose attributes go to it, for a unit that follows
+  the number (“a day”, “No limit” at 0). `x-admin.ui.text-field` takes `hide-label` too.
 - **`x-admin.ui.switch` (FRM-06):** a real button with `role="switch"` and `aria-checked`, named by its label, the
   state in words beside it and a hint for each state; really disabled when disabled; its value exposed to
   `wire:model` and `x-model` (`x-modelable`).
@@ -1801,6 +1804,42 @@ Engagement is a section of its own, built from the Engagement prototype one work
 each screen brings its navigation item, and no item comes before its screen. The architecture is
 `docs/architecture/engagement.md`; the operator guide is `docs/admin/engagement.md`.
 
+### Levels and XP
+
+`EngagementLevelsPage` (`/admin/engagement/levels`, `trophy`), drawn in Admin v2 from the start: what each fact is
+worth in XP and the site's levels, the rows `engagement_xp_rules`, `engagement_xp_groups` and the site's
+`engagement_ladder_steps` hold, in one draft over four tabs, saved together from the top bar through
+`SaveEngagementXpSettingsAction`.
+
+- **Header band:** “Levels and XP” and “XP measures taking part and only grows. It comes from games, duels and actions
+  on the site, and sets the site level.”, with Members with XP and Median level (“Level 4”, or a dash while nobody has
+  one) as its figures.
+- **Tabs (NAV-03):** Actions on the site, Games, Duels and Site levels — links, so a tab has an address (`?tab=games`),
+  switched in place; what is typed on one tab stays in the draft while another is open.
+- **Save from the top bar (NAV-02):** “n unsaved changes” in the due colour, Discard and Save, enabled only while the
+  draft differs from the server's `saved` copy. Save validates every tab — whole numbers in range (XP to 10,000, a
+  daily limit to 1,000, the daily cap to 100,000, the replay share to 100), names of 1 to 40 characters, each level
+  above the one before — and a refused value shows its error on its tab, with a warning notice above the tabs naming
+  the tabs that hold one. Only the values changed are written, so one another administrator saved meanwhile keeps
+  theirs. Saved: “XP rules saved. They apply from now on; XP already given stays.” Saving never counts XP again.
+- **Actions on the site (TBL-01):** the rules of the `actions` group in the signals' order — Action (the signal's name
+  and what one fact is), XP and Daily limit, each a number stepper (FRM-05) labelled for assistive technology alone;
+  the limit's unit follows it, “a day” or “No limit” at 0, and a rule given once says “Once · In an account's life”.
+  The footer: a change applies from now on, a limit counts in the member's own day and 0 is none.
+- **Games:** an info notice (FBK-02) that a game turns a play into one score, 0 to 100% of the best possible, and is
+  paid on it; then two flush cards side by side, one above the other where both do not fit, of settings rows
+  (FRM-06, the stepper on the right, under the text on a phone): XP in a game — Finished the game, Full score,
+  Perfect game, Beat your own best — and Replays and the daily cap — Replaying a version already finished (% of the
+  XP) and Daily cap from games and duels (“No cap” at 0).
+- **Duels:** an info notice that every win gives the same until duels keep a rating for each player, and that duel XP
+  shares the games' cap; a flush card of settings rows, Duel won and Duel lost, every round played.
+- **Site levels (TBL-01):** Level, Name (FRM-02, English, 40 characters), From (a number stepper; level 1 says “0 XP ·
+  Every member” and is never edited), Members and Share, counted on this tab only. The footer: names are English
+  reference text translated in Translation Center, and a member's level is looked at again when they next get XP, a
+  level once reached staying. Every table's grid scrolls inside its card where it is narrower; the page never does.
+- **Access:** an active administrator's (`manage-engagement`): the navigation item, the page on every request, and
+  the action, which asks again on the administrator's locked row.
+
 ### Signals
 
 `EngagementSignalsPage` (`/admin/engagement/signals`, `radio`), drawn in Admin v2 from the start: everything
@@ -2081,7 +2120,8 @@ checks the files of the one asset it shows. The page keeps its route, its naviga
 
 - Verified widths: 1440, 1280 and 1024; Translation AI, Posts, Comments, Reports, Users, Categories, Tags, Rating
   groups and Project settings also at 768 and 390; Personas and the persona editor, and Publications & plans with
-  every step of the publication editor, also at 390; Engagement → Signals also at 768 and 390.
+  every step of the publication editor, also at 390; Engagement → Signals also at 768 and 390, and Levels and XP at
+  390.
 - At 1280 px and wider the sidebar is 300; below it collapses to the 68 rail.
 - Tables keep every column and scroll horizontally inside their card — except Languages, whose rows tighten and then
   stack into labelled blocks (see Localization), so it never scrolls at all.
