@@ -46,7 +46,10 @@ final class PublishGameVersionAction
     use AppliesTrafficShares;
     use LocksGameDraft;
 
-    public function __construct(private readonly DomainLogger $logger) {}
+    public function __construct(
+        private readonly DomainLogger $logger,
+        private readonly SiteFacts $facts,
+    ) {}
 
     /** @throws CannotManageGameException */
     public function handle(User $admin, Game $game, int $contentSetId, int $flowId, ?int $takeOverFromVersionId = null): GameVersion
@@ -136,7 +139,7 @@ final class PublishGameVersionAction
         $this->logger->info('game.version.published', ['game_id' => $game->id, 'version_id' => $version->id, 'number' => $version->number, 'admin_id' => $admin->id]);
 
         // The members whose post pictures it uses, for Engagement: once a post and game.
-        app(SiteFacts::class)->picturesInGame((int) $game->id, GameVersionPost::query()->where('version_id', $version->id)->pluck('post_id')->map(fn (mixed $id): int => (int) $id)->all(), CarbonImmutable::now());
+        $this->facts->picturesInGame((int) $game->id, (int) $version->id, CarbonImmutable::now());
 
         return $version;
     }

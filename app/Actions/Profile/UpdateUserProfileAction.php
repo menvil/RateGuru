@@ -25,6 +25,7 @@ final class UpdateUserProfileAction
         private readonly ImageUploadStorer $imageUploadStorer,
         private readonly MediaAssetCreator $mediaAssetCreator,
         private readonly StoredMediaCleaner $storedMediaCleaner,
+        private readonly SiteFacts $facts,
     ) {}
 
     public function execute(User $user, array $validatedData, ?UploadedFile $avatar): void
@@ -100,7 +101,7 @@ final class UpdateUserProfileAction
         );
 
         // Complete — an avatar, a name and a few words — for Engagement, once.
-        app(SiteFacts::class)->profileSaved($user, CarbonImmutable::now());
+        $this->facts->profileSaved($user, CarbonImmutable::now());
 
         if ($newAvatarAssetId !== null) {
             try {

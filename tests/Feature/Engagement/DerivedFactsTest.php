@@ -61,7 +61,7 @@ it('records a member back after days away, with the longest of 14, 30 and 60 day
 it('records a top-level comment kept through moderation for 48 hours, dated when they ran out, once', function () {
     $member = User::factory()->create();
     $post = Post::factory()->published()->create();
-    $kept = Comment::factory()->for($post)->for($member)->create(['status' => CommentStatus::Visible, 'created_at' => '2026-12-08 09:00:00']);
+    $kept = Comment::factory()->for($post)->for($member)->create(['status' => CommentStatus::Visible, 'created_at' => '2026-12-08 07:00:00']);
     // Not 48 hours old yet; hidden by a moderator.
     Comment::factory()->for($post)->for($member)->create(['status' => CommentStatus::Visible, 'created_at' => '2026-12-09 09:00:00']);
     Comment::factory()->for($post)->for($member)->create(['status' => CommentStatus::Hidden, 'created_at' => '2026-12-08 09:00:00']);
@@ -72,13 +72,14 @@ it('records a top-level comment kept through moderation for 48 hours, dated when
     Comment::factory()->for($post)->for(User::factory()->persona())->create(['status' => CommentStatus::Visible, 'created_at' => '2026-12-08 09:00:00']);
     Comment::factory()->for($post)->for($member)->create(['status' => CommentStatus::Visible, 'created_at' => '2026-11-20 09:00:00']);
 
-    expect(app(RecordKeptCommentsAction::class)->handle(CarbonImmutable::now()))->toBe(1);
-    app(RecordKeptCommentsAction::class)->handle(CarbonImmutable::now());
+    expect(app(RecordKeptCommentsAction::class)->handle(CarbonImmutable::now()))->toBe(1)
+        // The next run reads only what came of age since the last stopped, an hour over: nothing new.
+        ->and(app(RecordKeptCommentsAction::class)->handle(CarbonImmutable::now()->addMinutes(10)))->toBe(0);
 
     $fact = EngagementFact::query()->where('signal', 'comment.kept')->sole();
 
     expect($fact->subject)->toBe("comment:{$kept->id}")
-        ->and($fact->occurred_at->toDateTimeString())->toBe('2026-12-10 09:00:00');
+        ->and($fact->occurred_at->toDateTimeString())->toBe('2026-12-10 07:00:00');
 });
 
 it('records a post on the first page of Hot for its author once, and no fresh post nobody has voted on', function () {
@@ -128,7 +129,7 @@ it('records a sign-up anniversary on the member own date, once a year, and the l
         ->and(RecordAnniversariesAction::yearsToday($leap, CarbonImmutable::parse('2028-02-28 12:00:00')))->toBeNull();
 });
 
-it('looks for them every hour, and never runs one twice at once', function (string $command, string $expression) {
+it('looks for kept comments every hour and anniversaries at noon UTC, never one run twice at once', function (string $command, string $expression) {
     $events = collect(app(Schedule::class)->events())->filter(fn ($event): bool => str_contains((string) $event->command, $command));
 
     expect($events)->toHaveCount(1)
@@ -136,9 +137,20 @@ it('looks for them every hour, and never runs one twice at once', function (stri
         ->and($events->first()->withoutOverlapping)->toBeTrue();
 })->with([
     'kept comments' => ['engagement:record-kept-comments', '0 * * * *'],
-    'hot posts' => ['engagement:record-hot-posts', '20 * * * *'],
-    'anniversaries' => ['engagement:record-anniversaries', '5 * * * *'],
+    'anniversaries' => ['engagement:record-anniversaries', '0 12 * * *'],
 ]);
+
+it('reads the first page of Hot once the hourly recount of hot scores has finished, never on a schedule of its own', function () {
+    $events = collect(app(Schedule::class)->events());
+
+    expect($events->filter(fn ($event): bool => str_contains((string) $event->command, 'engagement:record-hot-posts')))->toHaveCount(0);
+
+    $post = Post::factory()->published()->for(User::factory())->create(['upvotes_count' => 12, 'hot_score' => 5.0]);
+    $recount = $events->first(fn ($event): bool => str_contains((string) $event->command, 'posts:recalculate-hot-scores'));
+    $recount->run(app());
+
+    expect(EngagementFact::query()->where('signal', 'my_post.hot')->sole()->subject)->toBe("post:{$post->id}");
+});
 
 it('says what each run found', function () {
     $this->artisan('engagement:record-kept-comments')->expectsOutput('Found 0 comments kept.')->assertSuccessful();

@@ -22,7 +22,10 @@ final class TouchMemberVisitAction
     /** A member away for longer than this is on a new visit when they come back. */
     public const VISIT_GAP_MINUTES = 60;
 
-    public function __construct(private readonly RecordMemberPlaceAction $places) {}
+    public function __construct(
+        private readonly RecordMemberPlaceAction $places,
+        private readonly SiteFacts $facts,
+    ) {}
 
     public function handle(User $user, CarbonImmutable $now, ?string $ip = null): void
     {
@@ -40,7 +43,7 @@ final class TouchMemberVisitAction
 
                 // Back after days away, for Engagement: the gap since the previous visit ended.
                 if ($seen !== null) {
-                    app(SiteFacts::class)->cameBack($user, $seen, $now);
+                    $this->facts->cameBack($user, $seen, $now);
                 }
 
                 return;

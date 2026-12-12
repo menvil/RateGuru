@@ -8,15 +8,17 @@ use App\Enums\UserRole;
 use App\Models\Comment;
 use App\Support\Engagement\SiteFacts;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * The comments members wrote that stayed up through moderation for 48 hours
  * (docs/architecture/engagement.md, "What the site records"): a top-level
  * comment still visible, never removed nor deleted by its author, on a post
  * still published, gives its author `comment.kept`, dated when the 48 hours
- * ran out. A reply is counted when it is written. Looks back a week, newest
- * first, in small batches by primary key: a run missed is made up by the
- * next, and a comment recorded already is recorded no second time.
+ * ran out. A reply is counted when it is written. Each run reads only the
+ * comments whose 48 hours ran out since the last one stopped — a week back at
+ * most, so missed runs are made up for — newest first, in small batches by
+ * primary key; a comment recorded already is recorded no second time.
  */
 final class RecordKeptCommentsAction
 {
@@ -28,6 +30,9 @@ final class RecordKeptCommentsAction
 
     private const int CHUNK = 500;
 
+    /** Where the last run stopped: the moment comments written before had had their 48 hours. */
+    private const string THROUGH_KEY = 'engagement.kept_comments_through';
+
     public function __construct(private readonly SiteFacts $facts) {}
 
     /** @return int the comments found kept */
@@ -35,6 +40,12 @@ final class RecordKeptCommentsAction
     {
         $keptBy = $now->subHours(self::KEPT_HOURS);
         $from = $now->subDays(self::LOOK_BACK_DAYS);
+        $through = Cache::get(self::THROUGH_KEY);
+
+        // From where the last run stopped, an hour over for a comment written as it ran; a week back at most.
+        if (is_string($through)) {
+            $from = $from->max(CarbonImmutable::parse($through)->subHour());
+        }
         $found = 0;
         $before = null;
 
@@ -58,6 +69,8 @@ final class RecordKeptCommentsAction
                 $found++;
             }
         } while ($comments->count() === self::CHUNK);
+
+        Cache::forever(self::THROUGH_KEY, $keptBy->toIso8601String());
 
         return $found;
     }

@@ -217,8 +217,9 @@ enum EngagementSignal: string
     }
 
     /**
-     * Whether the site records it yet: the actions that record each are in App\Support\Engagement\SiteFacts. A new
-     * signal is listed here as Not recorded yet until its action writes it: the match names every one.
+     * Whether the site records it yet: the actions that record each are in App\Support\Engagement\SiteFacts. The
+     * match names every signal, so a new one needs an arm: `EngagementSignalStatus::NotYetRecorded` of its own until
+     * its action writes it.
      */
     public function status(): EngagementSignalStatus
     {

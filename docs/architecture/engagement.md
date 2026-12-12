@@ -126,11 +126,11 @@ Analytics records, and the shape of every fact lives in that one class.
   | Fact | When | How |
   |---|---|---|
   | `account.profile_completed` | a profile saved with an avatar, a display name and a few words, once | `UpdateUserProfileAction` |
-  | `account.returned` | a new visit after 14 days away or more, once a visit, filtered by the longest of 14, 30 and 60 days it reached, the days away as its value | `TouchMemberVisitAction` |
-  | `comment.kept` | a top-level comment still visible 48 hours on, never removed nor deleted, on a post still published, dated when the 48 hours ran out | `engagement:record-kept-comments`, hourly, looking back a week |
-  | `my_post.hot` | a post on the first page of Hot — a page of the published posts by hot score, before any viewer's languages or content mode — that has gathered as much as a feed's hit needs, the first time | `engagement:record-hot-posts`, hourly after the hot scores are recounted |
+  | `account.returned` | a new visit after 14 days away or more, once a visit, filtered by the longest of 14, 30 and 60 days it reached, the days away as its value — a condition on "at least N days" reads the value | `TouchMemberVisitAction` |
+  | `comment.kept` | a top-level comment visible 48 hours on — neither removed nor deleted then; one a moderator hid and restored counts, the moderator having had their say — on a post still published, dated when the 48 hours ran out | `engagement:record-kept-comments`, hourly, from where the last run stopped, a week back at most |
+  | `my_post.hot` | a post on the first page of Hot — a page of the published posts by hot score, before any viewer's languages or content mode — that has gathered as much as a feed's hit needs (`FeedQuery::gathered()`), the first time | `engagement:record-hot-posts`, run once the hourly recount of hot scores has finished |
   | `my_post.in_game` | a member's post whose picture a published game version uses, once a post and game | `PublishGameVersionAction` |
-  | `account.anniversary` | the member's own date is the date they signed up on, a year or more before — 29 February kept on 28 February in other years — once a year, the year as its value | `engagement:record-anniversaries`, hourly, so it comes within the hour the member's day starts |
+  | `account.anniversary` | the member's own date is the date they signed up on, a year or more before — 29 February kept on 28 February in other years — once a year, the year as its value | `engagement:record-anniversaries`, daily at noon UTC: every member's own date contains that moment once |
 
   A Persona's comments and posts give nothing, as everywhere else.
 - **Games and duels are a guest's too.** A guest's game, round, share and duel

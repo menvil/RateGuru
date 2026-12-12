@@ -20,6 +20,12 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
     /** A hit has gathered at least this much: 1 + three net votes up. */
     public const HIT_LEAST_GATHERED = 4.0;
 
+    /** What a post has gathered, as a hit is measured by it: 1 + its net votes up + half its comments. */
+    public static function gathered(Post $post): float
+    {
+        return 1 + max(0, (int) $post->upvotes_count - (int) $post->downvotes_count) + 0.5 * (int) $post->comments_count;
+    }
+
     /** @return Builder<Post> */
     public function base(): Builder
     {
@@ -239,7 +245,7 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
             return [];
         }
 
-        $gathered = fn (Post $post): float => 1 + max(0, (int) $post->upvotes_count - (int) $post->downvotes_count) + 0.5 * (int) $post->comments_count;
+        $gathered = self::gathered(...);
         $scores = $week->map($gathered)->sort()->values();
         $threshold = max(self::HIT_LEAST_GATHERED, $scores[(int) floor((100 - max(0, min(100, $topPercent))) / 100 * ($scores->count() - 1))]);
         $twoDays = $now->subDays(2);

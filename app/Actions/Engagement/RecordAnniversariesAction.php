@@ -14,9 +14,10 @@ use Illuminate\Database\Eloquent\Builder;
  * records"): a member whose own date today — in their own time zone — is the
  * date they signed up on, a year or more before, gets `account.anniversary`
  * for that year. One who signed up on 29 February keeps it on 28 February in
- * other years. Run every hour, so each member gets it within the hour their
- * day starts; the accounts read are only those whose sign-up date is near
- * today's, by month and day on every engine.
+ * other years. Run once a day at noon UTC: every member's own date contains
+ * that moment exactly once — a day is 24 hours wherever it is — so each gets
+ * it on their own date. The accounts read are only those whose sign-up date is
+ * near today's, by month and day on every engine.
  */
 final class RecordAnniversariesAction
 {

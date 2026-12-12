@@ -13,6 +13,7 @@ use App\Enums\UserRole;
 use App\Models\Comment;
 use App\Models\EngagementFact;
 use App\Models\GameAttempt;
+use App\Models\GameVersionPost;
 use App\Models\Post;
 use App\Models\Report;
 use App\Models\User;
@@ -223,7 +224,7 @@ final class SiteFacts
     public function profileSaved(User $user, CarbonImmutable $at): void
     {
         $this->quietly(function () use ($user, $at): void {
-            if ($user->avatar_asset_id !== null && filled($user->display_name) && filled($user->bio)) {
+            if ($user->avatar_asset_id !== null && $user->avatarAsset()->exists() && filled($user->display_name) && filled($user->bio)) {
                 $this->facts->record($user, EngagementSignal::AccountProfileCompleted, EngagementSubject::once(), $at);
             }
         });
@@ -273,12 +274,12 @@ final class SiteFacts
     /**
      * The pictures of members' posts a published game version uses, for each post's author: once a post and game,
      * however many versions use it.
-     *
-     * @param  list<int>  $postIds
      */
-    public function picturesInGame(int $gameId, array $postIds, CarbonImmutable $at): void
+    public function picturesInGame(int $gameId, int $versionId, CarbonImmutable $at): void
     {
-        $this->quietly(function () use ($gameId, $postIds, $at): void {
+        $this->quietly(function () use ($gameId, $versionId, $at): void {
+            $postIds = GameVersionPost::query()->where('version_id', $versionId)->pluck('post_id')->map(fn (mixed $id): int => (int) $id)->all();
+
             foreach (array_chunk($postIds, 200) as $chunk) {
                 foreach (Post::query()->whereKey($chunk)->with('user')->get() as $post) {
                     if ($post->user instanceof User) {
