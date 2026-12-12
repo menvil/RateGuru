@@ -7,9 +7,9 @@ happens to them — is written to the journal once, and every rule only reads
 the journal. Nothing in Engagement looks at votes, comments or games
 directly.
 
-This page describes the foundation: the signals, the journal, the member's
-own days and a guest's facts. The parts built on it are added below as they
-arrive.
+This page describes the foundation: the signals, the journal, what the site
+records, the member's own days and a guest's facts. The parts built on it are
+added below as they arrive.
 
 ## Signals
 
@@ -77,6 +77,72 @@ renamed once facts carry it.
 - **Strict about details.** A detail the signal does not carry, or a guest
   fact of a signal only an account has, is a programming error and throws;
   through `record()` it is reported.
+
+## What the site records
+
+`App\Support\Engagement\SiteFacts` names the facts each of the site's own
+actions gives. A screen or an action calls one line beside the activity day
+Analytics records, and the shape of every fact lives in that one class.
+
+| What the member does | Their facts | The author's |
+|---|---|---|
+| Signs up | `account.registered`; with Google or Facebook, `account.email_confirmed` and `account.social_linked` too | — |
+| Confirms an address | `account.email_confirmed`, once whatever address | — |
+| Links Google or Facebook | `account.social_linked`, once a provider | — |
+| A new vote on a post | `vote.cast`, once a post, with its category | `my_post.voted`, once a voter |
+| A first answer to a rating question | `rating.answered`, once a question | — |
+| A reply to someone else's comment | `comment.replied`, once a comment replied to | `my_comment.replied`, once a replier |
+| An upvote on a comment, a down vote turned up included | — | `my_comment.upvoted`, once a voter |
+| A post goes live — at once, approved, its video ready, or restored | `post.published`, once a post | — |
+| Saves a post | `post.saved`, once a post | — |
+| Follows someone | `author.followed` | `follower.gained` |
+| A report a moderator upholds | `report.upheld`, once a report | — |
+| Opens a page of the site, signed in | `site.opened`, once a day of their own (`TrackMemberVisit`), the first page after their midnight included | — |
+| Starts a game | `game.started`, with the game | — |
+| Answers a round | `round.answered`, once a round, with the game, the kind of round (`objective` or `crowd`) and, for a scored round, how it came out (`right` or `wrong`; against the crowd is a crowd round that came out wrong) | — |
+| Plays a game through | `game.completed`, carrying the score as a share of the best possible (0 to 100, whatever the game counts), and `game.points`, carrying the points; `game.perfect` too when every scored round came out right | — |
+| Shares their own finished game's result | `game.result_shared`, once a play; nothing for sharing someone else's result | — |
+| Fights a duel to its end | `duel.won` or `duel.lost`, once a duel; `duel.ladder_completed` with the ladder's last win | — |
+
+- **Replies count once each way.** A back-and-forth between two members gives
+  each one reply fact and one recognition, however long it runs, as votes and
+  follows count once a voter.
+- **A moderator's decision taken back takes its fact with it.** A report
+  reopened loses its `report.upheld`, and gets it again if it is upheld again.
+  This is a correction. A member undoing what they did — a vote taken back —
+  keeps its fact.
+- **An account the owner of its address takes back** loses its creator's facts
+  (see "Privacy and the account's life") and is the owner's from then on:
+  `account.registered` is recorded for them again.
+- **Never in the way.** Whatever a fact needs to read — a post's author, a
+  comment's parent, the member playing — is read once what the member did
+  commits, outside its transaction, inside the same guard as the write. A read
+  that fails is reported and never spoils the transaction or refuses what the
+  member did.
+
+- **Games and duels are a guest's too.** A guest's game, round, share and duel
+  facts are recorded under their browser and become the account's when it
+  signs up or in there (see "Guests"). Only a member's game makes a day active.
+  A round's tags are not carried yet.
+- **The active day.** A vote, an answer, a comment, a reply, a post or a game
+  started also makes the member's day active (`day.active`, once a day of their own). These
+  are the same actions Analytics counts as coming back (`UserActivity`), but
+  recorded on their own: Analytics' day is UTC and counts a waiting vote when it
+  counts, while Engagement's is the member's and dates it when it was cast. The
+  day is worked out as the fact is written, from the account as it is then, so
+  the day it is about and the day it is dated on are the same one.
+- **Waiting votes keep their moment.** A vote that waited for the account is
+  dated when it was cast once it counts (`CountWaitingVotesAction`), so it
+  counts on the day it happened.
+- **A top-level comment is not a fact of its own.** It counts once it has
+  stayed up through moderation (`comment.kept`), and this is written later by a
+  scheduled job.
+- **What a Persona or staff does gives nobody a fact.** The facts are recorded
+  where members act — the screens, and the actions only members reach — so
+  Content Studio's votes, comments and replies, run as Personas through the
+  same actions, record nothing. An author is recognised for what members do
+  with their posts. A member's post approved by a moderator is the member's
+  `post.published`.
 
 ## Days
 

@@ -12,6 +12,7 @@ use App\Models\Post;
 use App\Models\RatingOption;
 use App\Models\User;
 use App\Models\WaitingVote;
+use App\Support\Engagement\SiteFacts;
 use App\Support\Votes\WaitingVoter;
 use App\Support\Votes\WaitingVotesCounted;
 use Carbon\CarbonImmutable;
@@ -42,6 +43,7 @@ final class CountWaitingVotesAction
         private readonly VoteRatingOptionAction $answers,
         private readonly RecordUserActivityAction $activity,
         private readonly CreditGameSiteActivityAction $games,
+        private readonly SiteFacts $facts,
     ) {}
 
     public function handle(User $user, ?string $browserHash = null): WaitingVotesCounted
@@ -92,6 +94,9 @@ final class CountWaitingVotesAction
     /** @return self::COUNTED|self::LET_GO|self::KEPT */
     private function count(User $user, WaitingVote $vote): string
     {
+        // The question a counted answer was to; none for a vote on the post itself.
+        $question = null;
+
         try {
             $post = Post::query()->find($vote->post_id);
 
@@ -112,6 +117,8 @@ final class CountWaitingVotesAction
                 if ($option === null || ! $this->answers->answerUnlessAnswered($user, $post, $option, $castAt)) {
                     return self::LET_GO;
                 }
+
+                $question = (int) $option->rating_group_id;
             }
         } catch (CannotVoteException|CannotVoteForRatingOptionException) {
             return self::LET_GO;
@@ -124,6 +131,11 @@ final class CountWaitingVotesAction
 
         // The member's day; the vote counted on its visit already, when it started to wait.
         $this->activity->quietly($user, UserActivity::Voted, (int) $post->id, null, CarbonImmutable::now());
+
+        // For Engagement, a vote is what it was when it was cast (docs/architecture/engagement.md).
+        $question === null
+            ? $this->facts->votedOnPost($user, $post, $castAt ?? CarbonImmutable::now())
+            : $this->facts->answeredRating($user, $post, $question, $castAt ?? CarbonImmutable::now());
 
         return self::COUNTED;
     }

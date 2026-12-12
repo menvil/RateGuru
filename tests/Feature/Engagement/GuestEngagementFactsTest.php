@@ -90,7 +90,7 @@ it('gives the browser facts to a new account at sign-up, confirmed or not', func
 
     event(new Registered($new));
 
-    expect(EngagementFact::query()->sole()->user_id)->toBe($new->id);
+    expect(EngagementFact::query()->where('signal', 'game.started')->sole()->user_id)->toBe($new->id);
 });
 
 it('keeps the earlier of two facts alike when the browser and the account both have one', function () {
@@ -202,7 +202,9 @@ it('lets go what a creator browser gathered, and the zone it named, when the own
 
     $takeBack($account);
 
-    expect(EngagementFact::query()->exists())->toBeFalse()
+    // What the owner does from now on is theirs: the account signed up, the address confirmed, Google linked.
+    expect(EngagementFact::query()->where('signal', 'game.started')->exists())->toBeFalse()
+        ->and(EngagementFact::query()->where('signal', 'account.registered')->where('user_id', $account->id)->exists())->toBeTrue()
         ->and($account->fresh()->timezone)->toBeNull();
 })->with([
     'with Google' => [fn (User $account) => app(ClaimAccountWithVerifiedEmailAction::class)->execute($account, app(SocialIdentityNormalizer::class)->normalize(

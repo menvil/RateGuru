@@ -13,6 +13,9 @@ use InvalidArgumentException;
  */
 final readonly class EngagementSubject
 {
+    /** Stands for the day until the fact is written; no part of a real subject can hold an @. */
+    private const string THE_DAY = '@day';
+
     private function __construct(public string $key) {}
 
     /** For a fact a person has once: signing up, confirming their address. */
@@ -66,5 +69,19 @@ final readonly class EngagementSubject
     public static function day(string $localDay): self
     {
         return self::of('day', $localDay);
+    }
+
+    /**
+     * The person's day the fact falls on, worked out where it is written — from the account as it is then, its zone
+     * included — so the day it is about and the day it is dated on are always the same one.
+     */
+    public static function theDay(): self
+    {
+        return new self(self::THE_DAY);
+    }
+
+    public function isTheDay(): bool
+    {
+        return $this->key === self::THE_DAY;
     }
 }

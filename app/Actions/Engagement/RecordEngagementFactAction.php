@@ -72,6 +72,13 @@ final class RecordEngagementFactAction
             return false;
         }
 
+        // Most facts recorded again — the day already active, a vote cast again — are there already: no lock for them.
+        $known = $subject->isTheDay() ? EngagementSubject::day(EngagementDay::forUser($user, $at)) : $subject;
+
+        if (EngagementFact::query()->where('owner', EngagementFact::ownerOfUser((int) $user->id))->where('signal', $signal->value)->where('subject', $known->key)->exists()) {
+            return false;
+        }
+
         return DB::transaction(function () use ($user, $signal, $subject, $at, $value, $filters): bool {
             // The account as it is now, held while the fact is written: a deletion committed meanwhile, through another
             // copy of the account, is seen, and one under way waits for the fact and then deletes it with the rest.
@@ -81,7 +88,9 @@ final class RecordEngagementFactAction
                 return false;
             }
 
-            return $this->write(EngagementFact::ownerOfUser((int) $current->id), (int) $current->id, $signal, $subject, $at, EngagementDay::forUser($current, $at), $value, $filters);
+            $day = EngagementDay::forUser($current, $at);
+
+            return $this->write(EngagementFact::ownerOfUser((int) $current->id), (int) $current->id, $signal, $subject->isTheDay() ? EngagementSubject::day($day) : $subject, $at, $day, $value, $filters);
         });
     }
 
@@ -101,7 +110,9 @@ final class RecordEngagementFactAction
         }
 
         // In UTC until it is an account's: dated again in the account's zone then (ClaimGuestEngagementFactsAction).
-        return $this->write(EngagementFact::ownerOfBrowser($browserHash), null, $signal, $subject, $at, EngagementDay::of($at, 'UTC'), $value, $filters);
+        $day = EngagementDay::of($at, 'UTC');
+
+        return $this->write(EngagementFact::ownerOfBrowser($browserHash), null, $signal, $subject->isTheDay() ? EngagementSubject::day($day) : $subject, $at, $day, $value, $filters);
     }
 
     /** @param  array<string, string|int>  $filters */

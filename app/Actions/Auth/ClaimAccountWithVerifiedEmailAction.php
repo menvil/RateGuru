@@ -13,7 +13,9 @@ use App\Models\User;
 use App\Models\WaitingVote;
 use App\Support\Auth\SessionGeneration;
 use App\Support\Auth\SocialIdentityNormalizer;
+use App\Support\Engagement\SiteFacts;
 use App\Support\Observability\DomainLogger;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -107,6 +109,8 @@ final class ClaimAccountWithVerifiedEmailAction
                 // Nor what its creator's browser gathered for Engagement, nor the time zone that browser named.
                 EngagementFact::query()->where('user_id', $locked->id)->delete();
                 $locked->forceFill(['timezone' => null])->save();
+                // The account is the owner's from now on, signed up as far as Engagement counts.
+                app(SiteFacts::class)->accountTakenBack($locked, CarbonImmutable::now());
             }
 
             // Every linking rule still applies to what is left: the identity is

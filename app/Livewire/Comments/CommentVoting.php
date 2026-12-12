@@ -6,9 +6,12 @@ use App\Enums\AuthTrigger;
 use App\Enums\VoteType;
 use App\Exceptions\Votes\CannotVoteCommentException;
 use App\Livewire\Concerns\OpensAuthModal;
+use App\Models\User;
 use App\Services\Comments\CommentVotingService;
+use App\Support\Engagement\SiteFacts;
 use App\Support\Observability\GuestVoteAttemptLog;
 use App\Support\Settings\ProjectSettingsManager;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -94,6 +97,13 @@ final class CommentVoting extends Component
             }
 
             return;
+        }
+
+        // An upvote where there was none — a down vote turned up included — recognises the comment's author.
+        $voter = auth()->user();
+
+        if ($voter instanceof User && $voteType === VoteType::Up && $currentVote !== VoteType::Up) {
+            app(SiteFacts::class)->upvotedComment($voter, $comment, CarbonImmutable::now());
         }
 
         $this->dispatch('comment-voted', commentId: $this->commentId);

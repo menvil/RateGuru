@@ -17,6 +17,7 @@ use App\Models\RatingGroup;
 use App\Models\RatingOption;
 use App\Models\RatingVote;
 use App\Queries\Votes\WaitingVotesQuery;
+use App\Support\Engagement\SiteFacts;
 use App\Support\Games\Play\GameVisitorResolver;
 use App\Support\Observability\GuestVoteAttemptLog;
 use App\Support\Rating\RatingConfigurationManager;
@@ -174,7 +175,9 @@ class RatingVoting extends Component
         $this->creditGame(fn (CreditGameSiteActivityAction $credit) => $credit->ratingAnswered($user, $postId, $this->groupKey, app(GameVisitorResolver::class)->browserHash()));
 
         if (! $answered) {
-            app(RecordUserActivityAction::class)->quietly($user, UserActivity::Voted, $postId, app(GameVisitorResolver::class)->browserHash(), CarbonImmutable::now());
+            $now = CarbonImmutable::now();
+            app(RecordUserActivityAction::class)->quietly($user, UserActivity::Voted, $postId, app(GameVisitorResolver::class)->browserHash(), $now);
+            app(SiteFacts::class)->answeredRating($user, $this->post, (int) $option->rating_group_id, $now);
         }
         $this->dispatch($this->votedEventName, postId: $this->post->id, groupKey: $this->groupKey);
     }

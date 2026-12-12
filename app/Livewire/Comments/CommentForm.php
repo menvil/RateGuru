@@ -8,6 +8,7 @@ use App\Enums\UserActivity;
 use App\Exceptions\Comments\CannotCommentException;
 use App\Models\Post;
 use App\Models\User;
+use App\Support\Engagement\SiteFacts;
 use App\Support\Games\Play\GameVisitorResolver;
 use App\Support\Settings\ProjectSettingsManager;
 use Carbon\CarbonImmutable;
@@ -60,7 +61,9 @@ final class CommentForm extends Component
         $user = auth()->user();
 
         if ($user instanceof User) {
-            app(RecordUserActivityAction::class)->quietly($user, UserActivity::Commented, $this->postId, app(GameVisitorResolver::class)->browserHash(), CarbonImmutable::now());
+            $now = CarbonImmutable::now();
+            app(RecordUserActivityAction::class)->quietly($user, UserActivity::Commented, $this->postId, app(GameVisitorResolver::class)->browserHash(), $now);
+            app(SiteFacts::class)->commented($user, $comment, $now);
         }
 
         $this->dispatch('comment-created', postId: $this->postId, commentId: $comment->id);

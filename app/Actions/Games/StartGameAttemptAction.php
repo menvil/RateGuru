@@ -21,6 +21,7 @@ use App\Models\User;
 use App\Queries\Games\GameTrafficQuery;
 use App\Support\AbuseGuards\ActionRateLimiter;
 use App\Support\AbuseGuards\RateLimitKey;
+use App\Support\Engagement\SiteFacts;
 use App\Support\Games\Flow\GameFlowRunner;
 use App\Support\Games\Play\GameVisitor;
 use App\Support\Games\Traffic\TrafficScope;
@@ -47,6 +48,7 @@ final class StartGameAttemptAction
         private readonly RecordUserActivityAction $activity,
         private readonly MarkAnalyticsDayAction $analytics,
         private readonly MarkAnalyticsPeriodHourAction $periodHours,
+        private readonly SiteFacts $facts,
     ) {}
 
     /**
@@ -153,6 +155,9 @@ final class StartGameAttemptAction
         if ($player !== null) {
             $this->activity->quietly($player, UserActivity::Played, null, $visitor->browserHash, CarbonImmutable::now());
         }
+
+        // A member's game, or a guest's kept under their browser until an account takes it.
+        $this->facts->gameStarted($visitor, $attempt, CarbonImmutable::now());
 
         return $attempt;
     }

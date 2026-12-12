@@ -12,9 +12,11 @@ use App\Models\GameDuel;
 use App\Models\GameDuelAnswer;
 use App\Support\AbuseGuards\ActionRateLimiter;
 use App\Support\AbuseGuards\RateLimitKey;
+use App\Support\Engagement\SiteFacts;
 use App\Support\Games\Duel\DuelLadderState;
 use App\Support\Games\Play\GameVisitor;
 use App\Support\Games\Scoring\GameScorer;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -33,6 +35,7 @@ final class RecordDuelAnswerAction
     public function __construct(
         private readonly ActionRateLimiter $limiter,
         private readonly GameEventRecorder $events,
+        private readonly SiteFacts $facts,
     ) {}
 
     /** @throws CannotPlayGameException */
@@ -84,9 +87,13 @@ final class RecordDuelAnswerAction
                 $duel->forceFill(['status' => $won ? GameDuelStatus::Won : GameDuelStatus::Lost, 'completed_at' => now()]);
                 $this->events->record(GameEventType::DuelFinished, (int) $locked->game_id, $visitor, attempt: $locked, detail: ['round_index' => $duel->rung, 'provider' => $won ? 'won' : 'lost']);
 
-                if ($won && $duel->rung === count($ladder->rungs) - 1) {
+                $ladderCompleted = $won && $duel->rung === count($ladder->rungs) - 1;
+
+                if ($ladderCompleted) {
                     $this->events->record(GameEventType::LadderCompleted, (int) $locked->game_id, $visitor, attempt: $locked, detail: ['round_index' => $duel->rung]);
                 }
+
+                $this->facts->duelFinished($visitor, $locked, (int) $duel->id, $won, $ladderCompleted, CarbonImmutable::now());
             }
 
             $duel->save();
