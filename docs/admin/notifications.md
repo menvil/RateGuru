@@ -100,6 +100,21 @@ On it, someone chooses which kinds they get, pauses for 7 days, or turns
 notifications off on that device. Every notification opens the site; turning
 it off in the browser works as well.
 
+## What it brings
+
+**Stats** counts over 7, 30 or 90 days:
+
+- the devices subscribed now;
+- what became of the asking window and the install offer at each moment —
+  the share that said yes, and how often Chrome's quiet mode swallowed the
+  browser's question;
+- each kind of notification: sent, shown, opened;
+- how many people opened the installed app.
+
+What people did next is in **Analytics**: a visit a notification opened
+shows as the source **Notifications**, and one the installed app started as
+**Installed app**, never as Direct.
+
 ## For the privacy page
 
 Turning notifications on stores, per device, until it is turned off or stops

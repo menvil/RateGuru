@@ -1,0 +1,101 @@
+<?php
+
+use App\Enums\PushDeliveryStatus;
+use App\Enums\PushKind;
+use App\Enums\TrafficChannel;
+use App\Filament\Pages\PushNotificationsPage;
+use App\Http\Controllers\Push\OpenPushController;
+use App\Models\AppOpen;
+use App\Models\PushAsk;
+use App\Models\PushDelivery;
+use App\Models\PushSubscription;
+use App\Models\User;
+use App\Queries\Push\PushStatsQuery;
+use App\Support\Analytics\AnalyticsSource;
+use App\Support\Traffic\Capture\ArrivalToken;
+use Carbon\CarbonImmutable;
+use Livewire\Livewire;
+
+/*
+ * What notifications and the installed app bring (docs/architecture/push.md,
+ * "Statistics"): their visits as channels of their own, and Growth →
+ * Notifications → Stats.
+ */
+
+const STATS_BROWSER = 'statsbrowser0000000000000000000000000001';
+
+/** The arrival a site page hands its script, read back. */
+function arrivalOn(string $address): ?array
+{
+    $page = test()->withCookie((string) config('games.visitor_cookie.name'), STATS_BROWSER)->get($address)->assertOk();
+    preg_match('/<meta name="rg-arrival" content="([^"]+)">/', $page->getContent(), $meta);
+
+    return ArrivalToken::read($meta[1] ?? null, browserHashOf(STATS_BROWSER), now()->getTimestamp());
+}
+
+it('counts the installed app\'s start, and the page a notification opened, as channels of their own', function () {
+    recordTraffic(site: true);
+
+    // The app starts on the feed, whose own component takes the token; any page reads the address the same way.
+    expect(arrivalOn('/about?source=app')['channel'] ?? null)->toBe('app');
+
+    session()->put(OpenPushController::SESSION_KEY, ['delivery' => 1, 'kind' => 'rematch', 'at' => now()->getTimestamp()]);
+
+    expect(arrivalOn('/about'))->toMatchArray(['channel' => 'push', 'origin' => 'rematch'])
+        // Once: the next page of the visit is the site's own.
+        ->and(arrivalOn('/about')['channel'] ?? null)->not->toBe('push');
+
+    session()->put(OpenPushController::SESSION_KEY, ['delivery' => 2, 'kind' => 'come_back', 'at' => now()->subMinutes(5)->getTimestamp()]);
+
+    expect(arrivalOn('/about')['channel'] ?? null)->not->toBe('push');
+});
+
+it('names the two channels as sources of their own in Analytics', function () {
+    expect(AnalyticsSource::keyFor(TrafficChannel::Push, null, null))->toBe('push')
+        ->and(AnalyticsSource::keyFor(TrafficChannel::App, null, 'example.com'))->toBe('app')
+        ->and(AnalyticsSource::label('push'))->toBe('Notifications')
+        ->and(AnalyticsSource::label('app'))->toBe('Installed app')
+        ->and(AnalyticsSource::medium('push'))->toBe('push')
+        ->and(AnalyticsSource::group('app'))->toBe('Installed app')
+        ->and(AnalyticsSource::read('push'))->toBe('push')
+        ->and(AnalyticsSource::networkType('app'))->toBeNull();
+});
+
+it('counts subscribers, asks, pushes and the app\'s opens for the days chosen', function () {
+    $now = CarbonImmutable::now();
+    $member = User::factory()->create();
+    $phone = PushSubscription::factory()->create(['platform' => 'android', 'locale' => 'ru', 'installed_app' => true]);
+    PushSubscription::factory()->create(['platform' => 'ios', 'locale' => 'en', 'user_id' => $member->id]);
+    PushSubscription::factory()->create(['platform' => 'ios', 'locale' => 'en', 'gone_at' => $now]);
+    foreach ([['push', 'result', 'shown'], ['push', 'result', 'shown'], ['push', 'result', 'accepted'], ['push', 'result', 'allowed'], ['install', 'visit', 'shown'], ['push', 'votes', 'shown']] as [$offer, $moment, $step]) {
+        PushAsk::query()->create(['occurred_at' => $now->subDay(), 'offer' => $offer, 'moment' => $moment, 'step' => $step, 'platform' => 'android', 'browser' => 'chrome']);
+    }
+    PushAsk::query()->create(['occurred_at' => $now->subDays(40), 'offer' => 'push', 'moment' => 'result', 'step' => 'shown', 'platform' => 'android', 'browser' => 'chrome']);
+    PushDelivery::factory()->create(['subscription_id' => $phone->id, 'kind' => PushKind::Rematch, 'status' => PushDeliveryStatus::Sent, 'shown_at' => $now, 'opened_at' => $now]);
+    PushDelivery::factory()->create(['subscription_id' => $phone->id, 'kind' => PushKind::Rematch, 'status' => PushDeliveryStatus::Sent, 'shown_at' => $now]);
+    PushDelivery::factory()->create(['subscription_id' => $phone->id, 'kind' => PushKind::Rematch, 'status' => PushDeliveryStatus::Cancelled]);
+    PushDelivery::factory()->create(['subscription_id' => $phone->id, 'kind' => PushKind::Test, 'status' => PushDeliveryStatus::Sent]);
+    AppOpen::query()->insert([
+        ['day' => $now->toDateString(), 'owner_key' => 'b:one', 'platform' => 'ios', 'created_at' => $now],
+        ['day' => $now->subDay()->toDateString(), 'owner_key' => 'b:one', 'platform' => 'ios', 'created_at' => $now],
+    ]);
+    $stats = app(PushStatsQuery::class);
+    $since = $now->subDays(30);
+
+    expect($stats->subscribers())->toMatchArray(['total' => 2, 'members' => 1, 'inApp' => 1, 'platforms' => ['android' => 1, 'ios' => 1]])
+        ->and($stats->asks($since)['push']['result'])->toEqualCanonicalizing(['accepted' => 1, 'allowed' => 1, 'shown' => 2])
+        ->and($stats->asks($since)['install']['visit']['shown'])->toBe(1)
+        ->and($stats->pushes($since))->toBe(['rematch' => ['queued' => 3, 'waiting' => 0, 'sent' => 2, 'shown' => 2, 'opened' => 1, 'dropped' => 1]])
+        ->and($stats->appOpens($since))->toBe(['ios' => ['opens' => 2, 'people' => 1]]);
+
+    $this->actingAs(User::factory()->admin()->create());
+
+    Livewire::test(PushNotificationsPage::class, ['tab' => 'stats'])
+        ->assertSeeHtml('data-testid="push-stats"')
+        ->assertSee('33% of those shown said yes')
+        ->assertSeeHtml('data-testid="push-stats-pushes"')
+        ->set('statsDays', 7)
+        ->assertSee('The last 7 days')
+        ->set('statsDays', 12)
+        ->assertSee('The last 30 days');
+});

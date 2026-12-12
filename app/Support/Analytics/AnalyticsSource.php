@@ -33,6 +33,15 @@ final class AnalyticsSource
 
     public const string INTERNAL = 'internal';
 
+    /** A visit a notification of the site's opened. */
+    public const string PUSH = 'push';
+
+    /** A visit the installed app started. */
+    public const string APP = 'app';
+
+    /** @var list<string> the keys that stand for themselves, never a network's */
+    private const array FIXED = [self::SHARED, self::DIRECT, self::INTERNAL, self::PUSH, self::APP];
+
     public const int MAX_LENGTH = 140;
 
     private const string PAID = 'paid';
@@ -137,6 +146,14 @@ final class AnalyticsSource
             return self::INTERNAL;
         }
 
+        if ($channel === TrafficChannel::Push) {
+            return self::PUSH;
+        }
+
+        if ($channel === TrafficChannel::App) {
+            return self::APP;
+        }
+
         $tag = self::clean($utmSource);
         $medium = self::clean($utmMedium);
         $host = self::host($referrerHost);
@@ -179,19 +196,25 @@ final class AnalyticsSource
             self::SHARED => 'Shared results',
             self::DIRECT => 'Direct / Unknown',
             self::INTERNAL => 'Inside the site',
+            self::PUSH => 'Notifications',
+            self::APP => 'Installed app',
             default => self::networkLabel(...self::split($key)),
         };
     }
 
-    /** The medium a key stands for: paid_search, paid_social, paid_ads, organic_search, organic_social, email, referral or (none). */
+    /** The medium a key stands for: paid_search, paid_social, paid_ads, organic_search, organic_social, email, push, referral or (none). */
     public static function medium(string $key): string
     {
         if (self::paidSourceId($key) !== null) {
             return 'paid_ads';
         }
 
-        if (in_array($key, [self::DIRECT, self::INTERNAL], true)) {
+        if (in_array($key, [self::DIRECT, self::INTERNAL, self::APP], true)) {
             return '(none)';
+        }
+
+        if ($key === self::PUSH) {
+            return 'push';
         }
 
         if ($key === self::SHARED) {
@@ -210,7 +233,7 @@ final class AnalyticsSource
         };
     }
 
-    /** The group a key falls in: Paid, Organic, Email, Referral, Unattributed or Inside the site. */
+    /** The group a key falls in: Paid, Organic, Email, Referral, Unattributed, Inside the site, or the site's own — Notifications, Installed app. */
     public static function group(string $key): string
     {
         if (self::paidSourceId($key) !== null) {
@@ -221,6 +244,8 @@ final class AnalyticsSource
             self::SHARED => 'Referral',
             self::DIRECT => 'Unattributed',
             self::INTERNAL => 'Inside the site',
+            self::PUSH => 'Notifications',
+            self::APP => 'Installed app',
             default => match (self::medium($key)) {
                 'paid_search', 'paid_social', 'paid_ads' => 'Paid',
                 'email' => 'Email',
@@ -232,7 +257,7 @@ final class AnalyticsSource
     /** The type of a known network a key names — search, social or email — or none for any other key. */
     public static function networkType(string $key): ?string
     {
-        if (self::paidSourceId($key) !== null || in_array($key, [self::SHARED, self::DIRECT, self::INTERNAL], true)) {
+        if (self::paidSourceId($key) !== null || in_array($key, self::FIXED, true)) {
             return null;
         }
 
@@ -256,6 +281,8 @@ final class AnalyticsSource
             self::SHARED => 'Shared result link',
             self::DIRECT => 'No tags or referrer',
             self::INTERNAL => 'Another page of the site',
+            self::PUSH => 'Opened a notification',
+            self::APP => 'Started from the installed app',
             default => self::share($visits, $tagged),
         };
     }
@@ -301,7 +328,7 @@ final class AnalyticsSource
             return null;
         }
 
-        if (self::paidSourceId($value) !== null || in_array($value, [self::SHARED, self::DIRECT, self::INTERNAL], true)) {
+        if (self::paidSourceId($value) !== null || in_array($value, self::FIXED, true)) {
             return $value;
         }
 

@@ -163,6 +163,9 @@ The reviewed boundaries are:
   Personas that write that language, and the Language filter narrows to them:
   both match the languages a Persona writes in with `whereJsonContains`, which
   every engine supports, never raw SQL.
+- `PushStatsQuery` for Growth → Notifications, Stats: grouped counts of
+  subscriptions, of the asking and install windows' steps, of each kind of
+  push by how far it got, and of the installed app's opens and people.
 - `RatingVoteCountsQuery` for grouped rating counts.
 - `RetentionQuery` for Analytics → Retention, which follows new accounts in
   weekly cohorts: per source and game, conditional sums of the confirmed

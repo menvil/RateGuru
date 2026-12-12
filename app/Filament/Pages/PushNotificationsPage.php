@@ -15,6 +15,8 @@ use App\Enums\PushAskMoment;
 use App\Enums\PushDeliveryStatus;
 use App\Enums\PushKind;
 use App\Enums\PushMode;
+use App\Enums\PushOffer;
+use App\Enums\PushPlatform;
 use App\Exceptions\Push\CannotManagePushException;
 use App\Exceptions\Push\PushSubscriptionRefusedException;
 use App\Filament\Support\AdminNavigationGroup;
@@ -23,11 +25,13 @@ use App\Models\PushMessage;
 use App\Models\PushSetting;
 use App\Models\PushSubscription;
 use App\Models\User;
+use App\Queries\Push\PushStatsQuery;
 use App\Support\Locale\LocaleManager;
 use App\Support\Push\PushServiceHosts;
 use App\Support\Push\PushSubscriptionInput;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Translations\TranslatableField;
+use Carbon\CarbonImmutable;
 use Filament\Pages\Page;
 use Filament\Support\Enums\Width;
 use Illuminate\Support\Facades\Gate;
@@ -106,6 +110,10 @@ final class PushNotificationsPage extends Page
     /** Days of quiet after "Not now", as being edited. */
     public mixed $askAgainDays = 14;
 
+    /** The days the Stats tab counts over: 7, 30 or 90. */
+    #[Url(as: 'days', except: 30)]
+    public int $statsDays = 30;
+
     /** Whom the site offers to be installed to, as being edited: a PushMode value. */
     public string $installMode = 'off';
 
@@ -157,7 +165,7 @@ final class PushNotificationsPage extends Page
 
     public function updated(string $property): void
     {
-        if (in_array($property, ['tab', 'previewLocale'], true)) {
+        if (in_array($property, ['tab', 'previewLocale', 'statsDays'], true)) {
             $this->normalize();
         }
     }
@@ -271,7 +279,10 @@ final class PushNotificationsPage extends Page
                 ['id' => 'setup', 'label' => 'Setup', 'attributes' => ['wire:click' => "\$set('tab', 'setup')"]],
                 ['id' => 'messages', 'label' => 'Messages', 'attributes' => ['wire:click' => "\$set('tab', 'messages')"]],
                 ['id' => 'asking', 'label' => 'Asking', 'attributes' => ['wire:click' => "\$set('tab', 'asking')"]],
+                ['id' => 'stats', 'label' => 'Stats', 'attributes' => ['wire:click' => "\$set('tab', 'stats')"]],
             ],
+            // Read only on its own tab: the other tabs pay nothing for it.
+            'stats' => $this->tab === 'stats' ? $this->stats() : null,
             'kinds' => PushKind::messages(),
             'askChoices' => PushAskMoment::cases(),
             'installChoices' => InstallPlatform::cases(),
@@ -305,6 +316,45 @@ final class PushNotificationsPage extends Page
         ];
     }
 
+    /**
+     * The Stats tab (docs/architecture/push.md, "Statistics"), over the days
+     * chosen.
+     *
+     * @return array<string, mixed>
+     */
+    private function stats(): array
+    {
+        $query = app(PushStatsQuery::class);
+        $since = CarbonImmutable::now()->subDays($this->statsDays);
+        $asks = $query->asks($since);
+        $steps = ['shown', 'accepted', 'how_to', 'dismissed', 'allowed', 'blocked', 'no_answer'];
+        $offers = [];
+
+        foreach (PushOffer::cases() as $offer) {
+            $byMoment = $asks[$offer->value] ?? [];
+            $offers[$offer->value] = [
+                'label' => $offer === PushOffer::Push ? 'Turn on notifications' : 'Install the app',
+                'moments' => collect(PushAskMoment::cases())->mapWithKeys(fn (PushAskMoment $moment): array => [$moment->label() => array_map(fn (string $step): int => $byMoment[$moment->value][$step] ?? 0, array_combine($steps, $steps))])->all(),
+                'total' => array_map(fn (string $step): int => array_sum(array_map(fn (array $counts): int => $counts[$step] ?? 0, $byMoment)), array_combine($steps, $steps)),
+            ];
+        }
+
+        $subscribers = $query->subscribers();
+
+        return [
+            'days' => $this->statsDays,
+            'subscribers' => [
+                ...$subscribers,
+                'platforms' => collect($subscribers['platforms'])->mapWithKeys(fn (int $count, string $platform): array => [PushPlatform::tryFrom($platform)?->label() ?? $platform => $count])->all(),
+                'locales' => collect(array_slice($subscribers['locales'], 0, 8, true))->mapWithKeys(fn (int $count, string $locale): array => [(app(LocaleManager::class)->supported()[$locale]['label'] ?? $locale) => $count])->all(),
+            ],
+            'offers' => $offers,
+            'pushes' => collect(PushKind::messages())->mapWithKeys(fn (PushKind $kind): array => [$kind->label() => $query->pushes($since)[$kind->value] ?? ['queued' => 0, 'waiting' => 0, 'sent' => 0, 'shown' => 0, 'opened' => 0, 'dropped' => 0]])->all(),
+            'app' => collect(InstallPlatform::cases())->mapWithKeys(fn (InstallPlatform $platform): array => [$platform->label() => $query->appOpens($since)[$platform->value] ?? ['opens' => 0, 'people' => 0]])->all(),
+            'analyticsUrl' => GrowthAnalyticsPage::canAccess() ? GrowthAnalyticsPage::getUrl() : null,
+        ];
+    }
+
     /** Each kind's English and switch as saved, for its card to edit. */
     private function loadDrafts(): void
     {
@@ -317,7 +367,8 @@ final class PushNotificationsPage extends Page
     /** Whatever a link or a forged update put in the URL, read as something the page offers. */
     private function normalize(): void
     {
-        $this->tab = in_array($this->tab, ['setup', 'messages', 'asking'], true) ? $this->tab : 'setup';
+        $this->tab = in_array($this->tab, ['setup', 'messages', 'asking', 'stats'], true) ? $this->tab : 'setup';
+        $this->statsDays = in_array($this->statsDays, [7, 30, 90], true) ? $this->statsDays : 30;
         $this->previewLocale = is_string($this->previewLocale) && array_key_exists($this->previewLocale, app(LocaleManager::class)->supported())
             ? $this->previewLocale
             : TranslatableField::REFERENCE_LOCALE;

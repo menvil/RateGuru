@@ -3,6 +3,8 @@
 namespace App\Http\Middleware;
 
 use App\Actions\Traffic\RecordPaidClickAction;
+use App\Enums\TrafficChannel;
+use App\Http\Controllers\Push\OpenPushController;
 use App\Models\Post;
 use App\Models\TrafficSetting;
 use App\Models\TrafficSource;
@@ -159,7 +161,7 @@ final class CaptureTrafficArrival
         $referrer = $request->headers->get('referer');
         $referrer = is_string($referrer) ? $referrer : null;
         $landsOnResult = in_array($route, self::RESULT_ROUTES, true);
-        $found = ChannelClassifier::classify(
+        $found = self::ownChannel($request) ?? ChannelClassifier::classify(
             $referrer,
             (string) $request->getHost(),
             $landsOnResult,
@@ -187,6 +189,28 @@ final class CaptureTrafficArrival
         ], $this->visitors->ensureBrowserHash(), CarbonImmutable::now('UTC')->getTimestamp()));
 
         return ! $onGame;
+    }
+
+    /**
+     * The site's own channels (docs/architecture/push.md, "Statistics"): the
+     * page a notification just opened — once, by the mark its open left in
+     * the session, its origin the kind of push — and the installed app's
+     * start address. Null for any other arrival.
+     *
+     * @return array{channel: TrafficChannel, origin: string|null}|null
+     */
+    private static function ownChannel(Request $request): ?array
+    {
+        $opened = $request->hasSession() ? $request->session()->get(OpenPushController::SESSION_KEY) : null;
+
+        // Two minutes is the redirects from the open to the page, never a later visit of the same session.
+        if (is_array($opened) && ! isset($opened['arrived']) && is_int($opened['at'] ?? null) && $opened['at'] >= CarbonImmutable::now()->getTimestamp() - 120) {
+            $request->session()->put(OpenPushController::SESSION_KEY, [...$opened, 'arrived' => true]);
+
+            return ['channel' => TrafficChannel::Push, 'origin' => is_string($opened['kind'] ?? null) ? $opened['kind'] : null];
+        }
+
+        return $request->query('source') === 'app' ? ['channel' => TrafficChannel::App, 'origin' => null] : null;
     }
 
     /**

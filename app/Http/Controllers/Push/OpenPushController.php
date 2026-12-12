@@ -28,7 +28,8 @@ final class OpenPushController extends Controller
         }
 
         if ($opened['first']) {
-            $request->session()->put(self::SESSION_KEY, ['delivery' => $delivery, 'at' => now()->getTimestamp()]);
+            // The kind too: the visit it starts is a notification's, of this kind (CaptureTrafficArrival).
+            $request->session()->put(self::SESSION_KEY, ['delivery' => $delivery, 'kind' => $opened['kind'], 'at' => now()->getTimestamp()]);
         }
 
         return redirect(self::onward($opened['path']));

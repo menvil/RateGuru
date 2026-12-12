@@ -691,6 +691,38 @@ so it is never cached forever. Its scope is the whole site.
     what they do next can be credited to it.
   - It then leads on to the push's path, only ever a path of this site.
 
+## Statistics
+
+**Their own channels.** A visit a notification opened, or the installed app
+started, is a channel of its own in Traffic and Analytics
+(`TrafficChannel::Push`, `TrafficChannel::App`; sources `push` —
+Notifications — and `app` — Installed app — in `AnalyticsSource`), never
+Direct:
+
+- **Push.** Opening a push leaves a mark in the session (`push.opened`, with
+  the push's kind). The first site page within two minutes takes it once
+  (`CaptureTrafficArrival`), its origin the kind.
+- **App.** The installed app starts on its start address (`source=app`).
+
+So what people did after a notification or the app — played, voted, signed
+up — is read in Analytics like any source's.
+
+**Growth → Notifications → Stats** (`PushStatsQuery`) counts over 7, 30 or
+90 days (`?days=`):
+
+- **Subscribed now** — devices with notifications on: members' and guests',
+  in the installed app, by device and by language;
+- **the asking window and the install offer** — each step by moment, with
+  the share of those shown who said yes, and, for notifications, the share
+  of Notify me the browser never answered: Chrome's quiet mode;
+- **pushes** by kind — sent, shown, opened, opened of sent, waiting, and
+  those that didn't go;
+- **the installed app** — the people who opened it and the days they did,
+  by kind of device.
+
+Grouped counts, a handful of queries whatever the numbers, read only on that
+tab.
+
 ## Privacy and accounts
 
 - **Sentry and Nightwatch.** An outgoing request to a push service is
