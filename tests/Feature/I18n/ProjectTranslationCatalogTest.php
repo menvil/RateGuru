@@ -470,7 +470,7 @@ it('reads all content with one query per section, however much of it there is', 
     };
     $queries = function (): int {
         // As a request reads them: the project's settings once, for whether members see the site's levels.
-        app(App\Support\Settings\ProjectSettingsManager::class)->flush();
+        app(ProjectSettingsManager::class)->flush();
         DB::flushQueryLog();
         DB::enableQueryLog();
         translationCatalog()->units();
