@@ -222,6 +222,14 @@ it('records signing up, and an address confirmed once', function () {
     expect(engagementSignalsOf($member))->toBe(['account.email_confirmed', 'account.registered']);
 });
 
+it('records a sign-up through the form, the new account read again for its role', function () {
+    $this->post('/register', screenedSignUp())->assertRedirect();
+
+    $member = User::query()->where('email', 'new@example.com')->sole();
+
+    expect(engagementSignalsOf($member))->toContain('account.registered');
+});
+
 it('records an account made with Google as signed up, confirmed and linked at once', function () {
     $member = User::factory()->create();
     $member->socialAccounts()->create(['provider' => SocialProvider::Google, 'provider_user_id' => 'g-1', 'provider_email' => $member->email, 'provider_email_verified' => true]);
