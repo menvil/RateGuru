@@ -1,30 +1,56 @@
-tests/Feature/Console/GamesPurgeExpiredCommandTest.php
-  s_4b9dc6ab6b25d3::t_298a9c60c1547b 1-125
+resources/views/filament/pages/game-analytics.blade.php
+  s_4b9dc6ab6b25d3::t_e3450445a5125a 1-122,124,126-159,161,163-165,167,169-181
+  s_4b9dc6ab6b25d3::t_f9008a22bb090e 123,125,160,162,166,168
+resources/views/filament/pages/game-traffic.blade.php
+  s_4b9dc6ab6b25d3::t_3fe673b8a17709 1-76,78-86
+  s_4b9dc6ab6b25d3::t_1ec40c8324e828 77
+docs/architecture/http-and-database-boundaries.md
+  s_4b9dc6ab6b25d3::t_43029d9d0d21fa 68-70
+  s_4b9dc6ab6b25d3::t_ec8a180c0e9515 71
+  s_4b9dc6ab6b25d3::t_6b40963e1bc7b4 72
+routes/console.php
+  s_4b9dc6ab6b25d3::t_f6117fa06db485 48-53
 tests/Feature/Games/Admin/GamesLibraryPageTest.php
   s_4b9dc6ab6b25d3::t_5ce24be27de00a 1-5,7-84,108
   s_4b9dc6ab6b25d3::t_4d24d62a6ff69c 6,86-91,94-107
   s_4b9dc6ab6b25d3::t_36eb3491d90d84 92-93
-tests/Feature/Games/Admin/GameAnalyticsPageTest.php
-  s_4b9dc6ab6b25d3::t_eae10b13d817d5 1-44,46-102
-  s_4b9dc6ab6b25d3::t_5b7e651ab57990 45
-app/Console/Commands/GamesPurgeExpiredCommand.php
-  s_4b9dc6ab6b25d3::t_ed14649308fa82 1-34,40-57,72-91
-  s_4b9dc6ab6b25d3::t_f6117fa06db485 35-39,58-71
-tests/Feature/Queries/GameMetricsQueryTest.php
-  s_4b9dc6ab6b25d3::t_3b75649b662281 1-80,82-238
-  s_4b9dc6ab6b25d3::t_61c90a5686f286 81
+tests/Feature/Console/GamesPurgeExpiredCommandTest.php
+  s_4b9dc6ab6b25d3::t_298a9c60c1547b 1-125
 app/Filament/Resources/Games/Pages/GameAnalytics.php
   s_4b9dc6ab6b25d3::t_46196b9d28677b 1-74,77-349
   s_4b9dc6ab6b25d3::t_389b0a30141899 75-76
+app/Support/Games/Analytics/GameFunnel.php
+  s_4b9dc6ab6b25d3::t_19ed9b4cf17c03 1-44
+resources/views/filament/pages/games/row.blade.php
+  s_4b9dc6ab6b25d3::t_7e0db597199354 1-3,7-22,24-26,28-40,51-62,64-67
+  s_4b9dc6ab6b25d3::t_b3680b990a8c62 4-6,23,42-50
+  s_4b9dc6ab6b25d3::t_08c2c2b26b1b98 63
 composer.json
   s_4b9dc6ab6b25d3::t_43029d9d0d21fa 82
   s_4b9dc6ab6b25d3::t_ec8a180c0e9515 83
-routes/console.php
-  s_4b9dc6ab6b25d3::t_f6117fa06db485 48-53
-tools/phpstan/architecture.neon
-  s_4b9dc6ab6b25d3::t_6b40963e1bc7b4 93-98,190-194
-  s_4b9dc6ab6b25d3::t_ec8a180c0e9515 99-102,104,127,196-200
-  s_4b9dc6ab6b25d3::t_43029d9d0d21fa 103,105,126,128-133,201
+app/Filament/Resources/Games/GameResource.php
+  s_4b9dc6ab6b25d3::t_677363a225fab0 1-5,8,12,14-57,64-107,114-139
+  s_4b9dc6ab6b25d3::t_a1abcd0998bf3a 6,58,108
+  s_4b9dc6ab6b25d3::t_2982114370e021 7,59,109
+  s_4b9dc6ab6b25d3::t_8472c5a870f265 10-11,60-61,110-111
+  s_4b9dc6ab6b25d3::t_c888d2f7ff1d46 13,63,113
+  s_4b9dc6ab6b25d3::t_53ebbc53443364 9
+  s_4b9dc6ab6b25d3::t_ff196ff6b1e30c 62,112
+app/Support/Games/Analytics/GameMetricsScope.php
+  s_4b9dc6ab6b25d3::t_2914a7e786b74e 1-27
+tests/Feature/Queries/GameMetricsQueryTest.php
+  s_4b9dc6ab6b25d3::t_3b75649b662281 1-80,82-238
+  s_4b9dc6ab6b25d3::t_61c90a5686f286 81
+resources/views/filament/pages/games.blade.php
+  s_4b9dc6ab6b25d3::t_7e0db597199354 1-9,11-80,84-118
+  s_4b9dc6ab6b25d3::t_b3680b990a8c62 10,81-83
+app/Filament/Resources/Games/Pages/ListGames.php
+  s_4b9dc6ab6b25d3::t_3a9120d6354696 1-15,17-18,21-34,38-178,180-183,185-188,210-229,233,237,241,243-251
+  s_4b9dc6ab6b25d3::t_b3680b990a8c62 16,19-20,35-37,195-199,201,206,209,230-232,236,238-240,242
+  s_4b9dc6ab6b25d3::t_41362d11bbb233 179,189-194,202-205,207-208
+  s_4b9dc6ab6b25d3::t_824d2eea57534e 184
+app/Queries/Games/GameMetricsQuery.php
+  s_4b9dc6ab6b25d3::t_14edc0104aec4e 1-383
 resources/css/filament/admin/components.css
   s_4b9dc6ab6b25d3::t_d3458d7347e975 11044-11108,11111-11176
   s_4b9dc6ab6b25d3::t_0b679bc7e15a93 11109-11110
@@ -34,46 +60,20 @@ resources/css/filament/admin/components.css
   s_4b9dc6ab6b25d3::t_3fe673b8a17709 11212,11216,11246,11256,11273,11290,11311,11316,11320-11321,11323-11324,11331,11335,11343,11394,11418,11424,11429,11448,11464,11521,11547,11552,11557,11565-11566,11569-11570,11574,11578,11602,11677,11706,11710-11711,11713-11714,11717,11719,11722,11724-11725,11728,11733-11734,11736,11739-11740,11742-11744,11747-11748,11753,11759,11768
   s_4b9dc6ab6b25d3::t_a205c14a6c5e21 11213,11226,11247,11294,11360,11392,11427,11430,11513,11517,11550,11556,11588-11589,11592-11597,11599-11601,11603-11605,11608-11611,11614-11617,11620-11621,11623,11628-11630,11633-11634,11639,11644,11651-11653,11656,11660,11664,11668-11669,11672-11673,11676,11680,11683,11686,11690-11691,11696-11697,11700-11701,11704,11956
   s_4b9dc6ab6b25d3::t_e1e92db00ad98f 11860,11867,11873
-app/Filament/Resources/Games/GameResource.php
-  s_4b9dc6ab6b25d3::t_677363a225fab0 1-5,8,12,14-57,64-107,114-139
-  s_4b9dc6ab6b25d3::t_a1abcd0998bf3a 6,58,108
-  s_4b9dc6ab6b25d3::t_2982114370e021 7,59,109
-  s_4b9dc6ab6b25d3::t_8472c5a870f265 10-11,60-61,110-111
-  s_4b9dc6ab6b25d3::t_c888d2f7ff1d46 13,63,113
-  s_4b9dc6ab6b25d3::t_53ebbc53443364 9
-  s_4b9dc6ab6b25d3::t_ff196ff6b1e30c 62,112
-app/Support/Games/Analytics/GameFunnel.php
-  s_4b9dc6ab6b25d3::t_19ed9b4cf17c03 1-44
-app/Support/Games/Analytics/GameMetricsScope.php
-  s_4b9dc6ab6b25d3::t_2914a7e786b74e 1-27
-resources/views/filament/pages/games.blade.php
-  s_4b9dc6ab6b25d3::t_7e0db597199354 1-9,11-80,84-118
-  s_4b9dc6ab6b25d3::t_b3680b990a8c62 10,81-83
-app/Filament/Resources/Games/Pages/ListGames.php
-  s_4b9dc6ab6b25d3::t_3a9120d6354696 1-15,17-18,21-34,38-178,180-183,185-188,210-229,233,237,241,243-251
-  s_4b9dc6ab6b25d3::t_b3680b990a8c62 16,19-20,35-37,195-199,201,206,209,230-232,236,238-240,242
-  s_4b9dc6ab6b25d3::t_41362d11bbb233 179,189-194,202-205,207-208
-  s_4b9dc6ab6b25d3::t_824d2eea57534e 184
-docs/architecture/http-and-database-boundaries.md
-  s_4b9dc6ab6b25d3::t_43029d9d0d21fa 68-70
-  s_4b9dc6ab6b25d3::t_ec8a180c0e9515 71
-  s_4b9dc6ab6b25d3::t_6b40963e1bc7b4 72
-resources/views/filament/pages/game-analytics.blade.php
-  s_4b9dc6ab6b25d3::t_e3450445a5125a 1-122,124,126-159,161,163-165,167,169-181
-  s_4b9dc6ab6b25d3::t_f9008a22bb090e 123,125,160,162,166,168
-resources/views/filament/pages/game-traffic.blade.php
-  s_4b9dc6ab6b25d3::t_3fe673b8a17709 1-76,78-86
-  s_4b9dc6ab6b25d3::t_1ec40c8324e828 77
+app/Console/Commands/GamesPurgeExpiredCommand.php
+  s_4b9dc6ab6b25d3::t_ed14649308fa82 1-34,40-57,72-91
+  s_4b9dc6ab6b25d3::t_f6117fa06db485 35-39,58-71
+tools/phpstan/architecture.neon
+  s_4b9dc6ab6b25d3::t_6b40963e1bc7b4 93-98,190-194
+  s_4b9dc6ab6b25d3::t_ec8a180c0e9515 99-102,104,127,196-200
+  s_4b9dc6ab6b25d3::t_43029d9d0d21fa 103,105,126,128-133,201
 app/Filament/Resources/Games/Pages/GameTraffic.php
   s_4b9dc6ab6b25d3::t_8472c5a870f265 1-13,15-23,26-84,86-175,177-189,192-196
   s_4b9dc6ab6b25d3::t_1ec40c8324e828 14,24-25,176,190-191
   s_4b9dc6ab6b25d3::t_e4bdb06dc63d37 85
-resources/views/filament/pages/games/row.blade.php
-  s_4b9dc6ab6b25d3::t_7e0db597199354 1-3,7-22,24-26,28-40,51-62,64-67
-  s_4b9dc6ab6b25d3::t_b3680b990a8c62 4-6,23,42-50
-  s_4b9dc6ab6b25d3::t_08c2c2b26b1b98 63
-app/Queries/Games/GameMetricsQuery.php
-  s_4b9dc6ab6b25d3::t_14edc0104aec4e 1-383
+tests/Feature/Games/Admin/GameAnalyticsPageTest.php
+  s_4b9dc6ab6b25d3::t_eae10b13d817d5 1-44,46-102
+  s_4b9dc6ab6b25d3::t_5b7e651ab57990 45
 ---
 {
   "schema_version": "authorship/3.0.0",
