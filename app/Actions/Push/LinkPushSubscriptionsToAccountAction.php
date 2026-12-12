@@ -4,6 +4,7 @@ namespace App\Actions\Push;
 
 use App\Models\PushSubscription;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -17,14 +18,20 @@ use Illuminate\Database\Eloquent\Builder;
  */
 final class LinkPushSubscriptionsToAccountAction
 {
-    public function __construct(private readonly AdoptMemberPushChoicesAction $adopt) {}
+    public function __construct(private readonly TiePushDeviceToMemberAction $tie) {}
 
-    /** @param  list<int>  $sessionSubscriptions */
+    /**
+     * The browser's devices — a handful at most, one a push service each —
+     * tied to the member, each whole or not at all.
+     *
+     * @param  list<int>  $sessionSubscriptions
+     */
     public function link(?string $visitorHash, array $sessionSubscriptions, User $user): void
     {
+        $now = CarbonImmutable::now();
+
         foreach ($this->found($visitorHash, $sessionSubscriptions)->where(fn ($query) => $query->whereNull('user_id')->orWhere('user_id', '!=', $user->getKey()))->get() as $device) {
-            PushSubscription::query()->whereKey($device->id)->update(['user_id' => $user->getKey()]);
-            $this->adopt->handle($device, $user);
+            $this->tie->handle($device, $user, $now);
         }
     }
 
@@ -40,8 +47,12 @@ final class LinkPushSubscriptionsToAccountAction
      */
     private function found(?string $visitorHash, array $sessionSubscriptions)
     {
-        return PushSubscription::query()->active()->where(function ($query) use ($visitorHash, $sessionSubscriptions): void {
-            $query->whereKey($sessionSubscriptions === [] ? [0] : $sessionSubscriptions);
+        $remembered = $sessionSubscriptions === [] ? [0] : $sessionSubscriptions;
+
+        return PushSubscription::query()->active()->where(function ($query) use ($visitorHash, $remembered): void {
+            // What the session remembers, and what took its place when its browser renewed it.
+            $query->whereKey($remembered)
+                ->orWhereIn('id', PushSubscription::query()->whereKey($remembered)->whereNotNull('replaced_by_id')->select('replaced_by_id'));
 
             if ($visitorHash !== null) {
                 $query->orWhere('visitor_hash', $visitorHash);

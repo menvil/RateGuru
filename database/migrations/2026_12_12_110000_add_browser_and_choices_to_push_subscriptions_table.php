@@ -16,6 +16,9 @@ return new class extends Migration
             $table->char('visitor_hash', 64)->nullable()->after('user_id');
             $table->json('kinds_off')->nullable()->after('installed_app');
             $table->dateTime('paused_until')->nullable()->after('kinds_off');
+            // The subscription that took this one's place when its browser renewed it to an address the page had
+            // already subscribed: what a session remembers of this one leads there.
+            $table->foreignId('replaced_by_id')->nullable()->after('gone_reason')->constrained('push_subscriptions')->nullOnDelete();
 
             $table->index('visitor_hash', 'push_subscriptions_visitor_index');
         });
@@ -24,8 +27,9 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('push_subscriptions', function (Blueprint $table) {
+            $table->dropForeign(['replaced_by_id']);
             $table->dropIndex('push_subscriptions_visitor_index');
-            $table->dropColumn(['visitor_hash', 'kinds_off', 'paused_until']);
+            $table->dropColumn(['visitor_hash', 'kinds_off', 'paused_until', 'replaced_by_id']);
         });
     }
 };

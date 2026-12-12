@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Support\Push\PushServiceHosts;
 use App\Support\Push\PushSubscriptionInput;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use SensitiveParameter;
 
 /**
@@ -20,7 +21,7 @@ final class MarkPushSubscriptionSeenAction
 {
     public function __construct(
         private readonly PushServiceHosts $hosts,
-        private readonly AdoptMemberPushChoicesAction $adopt,
+        private readonly TiePushDeviceToMemberAction $tie,
     ) {}
 
     /** @return int|null the subscription found for what the browser said, or null */
@@ -34,20 +35,23 @@ final class MarkPushSubscriptionSeenAction
         }
 
         $newlyTied = $user !== null && $subscription->user_id !== (int) $user->getKey();
+        $now = CarbonImmutable::now();
 
-        $subscription->forceFill([
-            'locale' => $locale,
-            'user_id' => $user->id ?? $subscription->user_id,
-            'visitor_hash' => $visitorHash,
-            // An installed app and its browser share one subscription on Android: once seen in the app, it is the app's.
-            'installed_app' => $subscription->installed_app || $standalone,
-            'timezone' => PushSubscriptionInput::timezone($timezone, $subscription->timezone),
-            'last_seen_at' => CarbonImmutable::now(),
-        ])->save();
+        // Seen and newly tied together, or neither: a retry finds it untied still and ties it then.
+        DB::transaction(function () use ($subscription, $user, $locale, $visitorHash, $standalone, $timezone, $newlyTied, $now): void {
+            $subscription->forceFill([
+                'locale' => $locale,
+                'visitor_hash' => $visitorHash,
+                // An installed app and its browser share one subscription on Android: once seen in the app, it is the app's.
+                'installed_app' => $subscription->installed_app || $standalone,
+                'timezone' => PushSubscriptionInput::timezone($timezone, $subscription->timezone),
+                'last_seen_at' => $now,
+            ])->save();
 
-        if ($newlyTied) {
-            $this->adopt->handle($subscription, $user);
-        }
+            if ($newlyTied) {
+                $this->tie->handle($subscription, $user, $now);
+            }
+        });
 
         return (int) $subscription->id;
     }

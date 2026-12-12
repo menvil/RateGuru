@@ -14,7 +14,7 @@
  */
 
 self.addEventListener('install', () => self.skipWaiting())
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
+self.addEventListener('activate', (event) => event.waitUntil(Promise.all([self.clients.claim(), retryRenewal()])))
 
 const read = (event) => {
     try {
@@ -47,11 +47,42 @@ self.addEventListener('push', (event) => {
         ? fetch(data.shown, { method: 'POST', credentials: 'same-origin', keepalive: true }).catch(() => undefined)
         : undefined))
 
-    event.waitUntil(receipt)
+    // A renewal the site never heard of is told again while the worker is awake anyway.
+    event.waitUntil(Promise.all([receipt, retryRenewal()]))
 })
 
 // The browser replaced the subscription on its own — its push service renewed it: the site is told, so pushes keep
 // coming to the new one with everything the old one carried. The old one's auth secret proves it is this browser's.
+//
+// Until the site answers, the report is kept in the worker's own cache and told again: on the next push, when the worker
+// starts, and when a page of the site asks it to. A network error, a refusal for too many requests or a server error is
+// tried again; any other answer settles it.
+const PENDING = new Request('/push/subscriptions/renew/pending')
+
+const tell = async (report) => {
+    const response = await fetch('/push/subscriptions/renew', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(report),
+    }).catch(() => null)
+
+    return response !== null && response.status !== 429 && response.status < 500
+}
+
+const retryRenewal = async () => {
+    try {
+        const cache = await caches.open('rg-push')
+        const kept = await cache.match(PENDING)
+
+        if (kept && await tell(await kept.json())) {
+            await cache.delete(PENDING)
+        }
+    } catch {
+        // Kept for the next time.
+    }
+}
+
 self.addEventListener('pushsubscriptionchange', (event) => {
     event.waitUntil((async () => {
         const old = event.oldSubscription
@@ -63,14 +94,20 @@ self.addEventListener('pushsubscriptionchange', (event) => {
 
         const fresh = event.newSubscription ?? await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
         const previous = old.toJSON()
+        const report = { old: { endpoint: previous.endpoint, auth: previous.keys?.auth ?? '' }, subscription: fresh.toJSON() }
 
-        await fetch('/push/subscriptions/renew', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-            body: JSON.stringify({ old: { endpoint: previous.endpoint, auth: previous.keys?.auth ?? '' }, subscription: fresh.toJSON() }),
-        }).catch(() => undefined)
+        if (! await tell(report)) {
+            const cache = await caches.open('rg-push')
+
+            await cache.put(PENDING, new Response(JSON.stringify(report), { headers: { 'Content-Type': 'application/json' } }))
+        }
     })())
+})
+
+self.addEventListener('message', (event) => {
+    if (event.data === 'rg-retry-renewal') {
+        event.waitUntil(retryRenewal())
+    }
 })
 
 self.addEventListener('notificationclick', (event) => {

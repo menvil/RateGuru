@@ -14,10 +14,15 @@ use SensitiveParameter;
 /**
  * A subscription the browser replaced on its own — its push service renewed
  * it — told by the service worker (docs/architecture/push.md, "Service
- * worker"): the new one takes everything the old carried — account,
- * browser, language, time zone, choices — and the old one ends. Only the
- * worker that held the old one can say so: its address and auth secret
- * together.
+ * worker"). Only the worker that held the old one can say so: its address
+ * and auth secret together.
+ *
+ * The device keeps its row, with the new address and keys: its id — what a
+ * session remembers of it — its account, browser, choices and every push
+ * queued or being sent stay as they were. When the page had already
+ * subscribed the new address with the same keys, that row is the device:
+ * it takes the old one's choices and pushes, and the old one ends, pointing
+ * at it. An address known by other keys is never taken over.
  */
 final class RenewPushSubscriptionAction
 {
@@ -36,37 +41,37 @@ final class RenewPushSubscriptionAction
         }
 
         return DB::transaction(function () use ($old, $fresh): bool {
-            $now = CarbonImmutable::now();
             $hash = PushSubscription::hashOf($fresh['endpoint']);
             // Two renewals at once — or a renewal and the page's own subscribing — take turns on the old row.
             $old = PushSubscription::query()->active()->whereKey($old->id)->lockForUpdate()->first();
 
-            // An address already kept is someone's: it is never taken over this way.
-            if ($old === null || PushSubscription::query()->where('endpoint_hash', $hash)->exists()) {
+            if ($old === null) {
                 return false;
             }
 
-            $renewed = PushSubscription::query()->create([
-                'endpoint' => $fresh['endpoint'],
-                'endpoint_hash' => $hash,
-                'p256dh' => $fresh['p256dh'],
-                'auth' => $fresh['auth'],
-                'user_id' => $old->user_id,
-                'visitor_hash' => $old->visitor_hash,
-                'locale' => $old->locale,
-                'timezone' => $old->timezone,
-                'platform' => $old->platform,
-                'browser' => $old->browser,
-                'installed_app' => $old->installed_app,
+            $taken = PushSubscription::query()->where('endpoint_hash', $hash)->lockForUpdate()->first();
+
+            if ($taken === null) {
+                $old->forceFill(['endpoint' => $fresh['endpoint'], 'endpoint_hash' => $hash, 'p256dh' => $fresh['p256dh'], 'auth' => $fresh['auth']])->save();
+
+                return true;
+            }
+
+            if ($taken->gone_at !== null || ! hash_equals($taken->auth, $fresh['auth']) || ! hash_equals($taken->p256dh, $fresh['p256dh'])) {
+                return false;
+            }
+
+            $taken->forceFill([
+                'user_id' => $taken->user_id ?? $old->user_id,
+                'visitor_hash' => $taken->visitor_hash ?? $old->visitor_hash,
                 'kinds_off' => $old->kinds_off,
                 'paused_until' => $old->paused_until,
                 'unopened_in_row' => $old->unopened_in_row,
-                'last_seen_at' => $old->last_seen_at,
                 'last_sent_at' => $old->last_sent_at,
-            ]);
-            PushSubscription::query()->whereKey($old->id)->update(['gone_at' => $now, 'gone_reason' => PushGoneReason::Replaced]);
-            // What was queued for the old one goes to the new one.
-            PushDelivery::query()->where('subscription_id', $old->id)->where('status', PushDeliveryStatus::Pending)->update(['subscription_id' => $renewed->id]);
+            ])->save();
+            PushSubscription::query()->whereKey($old->id)->update(['gone_at' => CarbonImmutable::now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $taken->id]);
+            // Queued or being sent: a send that fails and is tried again goes to the address that works.
+            PushDelivery::query()->where('subscription_id', $old->id)->whereIn('status', [PushDeliveryStatus::Pending, PushDeliveryStatus::Sending])->update(['subscription_id' => $taken->id]);
 
             return true;
         });

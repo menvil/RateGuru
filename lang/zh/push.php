@@ -26,7 +26,7 @@ return [
     ],
     'kinds' => [
         'new_duel' => ['title' => '新对决', 'description' => '有新对决时通知你。'],
-        'rematch' => ['title' => '再战一场', 'description' => '输给过你的对手准备好再战时通知你。'],
+        'rematch' => ['title' => '再战一场', 'description' => '你输给过的对手准备好再战时通知你。'],
         'votes_waiting' => ['title' => '待关联的投票', 'description' => '你以访客身份投的票还未关联到账号时通知你。'],
         'come_back' => ['title' => '新鲜事', 'description' => '你有几天没来时通知你。'],
         'top_of_day' => ['title' => '今日热门', 'description' => '当天获得最多投票的帖子。'],

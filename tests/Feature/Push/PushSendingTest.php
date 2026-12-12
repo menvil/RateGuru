@@ -123,6 +123,22 @@ it('marks the subscription gone when its push service says it no longer exists',
         ->and($push->subscription->gone_reason)->toBe(PushGoneReason::Service);
 })->with([404, 410]);
 
+it('tries a push again, and keeps the subscription, when its old address went because the browser renewed it meanwhile', function () {
+    pushReady();
+    $push = queuedPush();
+    Http::fake(['https://fcm.googleapis.com/*' => function () use ($push) {
+        // The worker's renewal lands while the push is on its way to the old address.
+        PushSubscription::query()->whereKey($push->subscription_id)->update(['endpoint' => 'https://fcm.googleapis.com/fcm/send/renewed-meanwhile', 'endpoint_hash' => PushSubscription::hashOf('https://fcm.googleapis.com/fcm/send/renewed-meanwhile')]);
+
+        return Http::response('', 410);
+    }]);
+
+    app(SendQueuedPushesAction::class)->handle();
+
+    expect($push->refresh()->status)->toBe(PushDeliveryStatus::Pending)
+        ->and($push->subscription->refresh()->gone_at)->toBeNull();
+});
+
 it('tries again when the service asks, as long as it asks for, then gives up after four tries', function () {
     pushReady();
     $push = queuedPush(delivery: ['expires_at' => now()->addHours(4)]);

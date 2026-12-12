@@ -1,0 +1,47 @@
+<?php
+
+namespace App\Actions\Push;
+
+use App\Enums\PushGoneReason;
+use App\Models\PushSubscription;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * A device tied to a member (docs/architecture/push.md, "The Notifications
+ * page"), however it came to them — subscribed, seen, or signed in on: it
+ * takes the member's choices — the kinds they turned off and their rest —
+ * from their device seen last, so one member's choices stay one set across
+ * their devices, and the account keeps within its devices, the ones seen
+ * longest ago retired, never this one. All of it or none.
+ */
+final class TiePushDeviceToMemberAction
+{
+    public function handle(PushSubscription $device, User $member, CarbonImmutable $now): void
+    {
+        DB::transaction(function () use ($device, $member, $now): void {
+            $model = PushSubscription::query()->active()->where('user_id', $member->getKey())->whereKeyNot($device->id)
+                ->orderByDesc('last_seen_at')->orderByDesc('id')->first();
+
+            PushSubscription::query()->whereKey($device->id)->update([
+                'user_id' => $member->getKey(),
+                ...($model === null ? [] : [
+                    'kinds_off' => $model->kinds_off === null || $model->kinds_off === [] ? null : json_encode($model->kinds_off, JSON_THROW_ON_ERROR),
+                    'paused_until' => $model->paused_until,
+                ]),
+            ]);
+
+            $this->keepWithinLimit((int) $member->getKey(), (int) $device->id, $now);
+        });
+    }
+
+    /** The account keeps within its devices: the newest the limit leaves room for beside this one; any other active one is retired. */
+    public function keepWithinLimit(int $userId, int $keep, CarbonImmutable $now): void
+    {
+        $active = fn () => PushSubscription::query()->active()->where('user_id', $userId)->whereKeyNot($keep);
+        $newest = $active()->orderByDesc('last_seen_at')->orderByDesc('id')->limit(max(1, (int) config('push.subscriptions_per_account')) - 1)->pluck('id')->all();
+
+        $active()->whereKeyNot($newest)->update(['gone_at' => $now, 'gone_reason' => PushGoneReason::Replaced]);
+    }
+}

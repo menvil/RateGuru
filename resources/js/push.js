@@ -105,10 +105,22 @@ window.rgPush = {
     },
 }
 
-// What was last said, so the site is told once a day, or when the language changes.
+// What was last said, so the site is told once a day, when the language changes, and in every new session of the
+// site's — which a new CSRF token stands for, kept only as a short fingerprint — so a session always knows this
+// browser's subscription, and a sign-out on a shared computer unties it.
 const SEEN_KEY = 'rg.push.seen'
 
-const today = () => `${new Date().toISOString().slice(0, 10)}|${document.documentElement.lang}`
+const fingerprint = (text) => {
+    let hash = 0x811c9dc5
+
+    for (let index = 0; index < text.length; index++) {
+        hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193)
+    }
+
+    return (hash >>> 0).toString(16)
+}
+
+const today = () => `${new Date().toISOString().slice(0, 10)}|${document.documentElement.lang}|${fingerprint(csrf())}`
 
 const remember = () => {
     try {
@@ -128,8 +140,11 @@ const seen = async () => {
             return
         }
     } catch {
-        return
+        // No storage to remember it in: said on every page instead, one at a time.
     }
+
+    // A renewal the worker couldn't tell the site is told again now.
+    navigator.serviceWorker.controller?.postMessage('rg-retry-renewal')
 
     const subscription = await window.rgPush.current().catch(() => null)
 

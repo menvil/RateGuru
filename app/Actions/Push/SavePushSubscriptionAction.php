@@ -26,7 +26,7 @@ use SensitiveParameter;
  */
 final class SavePushSubscriptionAction
 {
-    public function __construct(private readonly AdoptMemberPushChoicesAction $adopt) {}
+    public function __construct(private readonly TiePushDeviceToMemberAction $tie) {}
 
     /**
      * @param  array{endpoint: string, p256dh: string, auth: string, timezone: string}  $subscription  as PushSubscriptionInput read it
@@ -91,25 +91,14 @@ final class SavePushSubscriptionAction
                 'gone_reason' => null,
             ])->save();
 
-            if ($kept->user_id !== null) {
-                $this->retireBeyondLimit((int) $kept->user_id, (int) $kept->id, $now);
-            }
-
-            // A device newly tied to a member takes the member's choices.
+            // A device newly tied to a member takes the member's choices; either way the account keeps within its devices.
             if ($owner !== null && $tiedBefore !== (int) $owner->id) {
-                $this->adopt->handle($kept, $owner);
+                $this->tie->handle($kept, $owner, $now);
+            } elseif ($kept->user_id !== null) {
+                $this->tie->keepWithinLimit((int) $kept->user_id, (int) $kept->id, $now);
             }
 
             return $kept;
         });
-    }
-
-    private function retireBeyondLimit(int $userId, int $keep, CarbonImmutable $now): void
-    {
-        $active = fn () => PushSubscription::query()->active()->where('user_id', $userId)->whereKeyNot($keep);
-        // The newest the limit leaves room for beside the one just kept; any other active one is retired.
-        $newest = $active()->orderByDesc('last_seen_at')->orderByDesc('id')->limit(max(1, (int) config('push.subscriptions_per_account')) - 1)->pluck('id')->all();
-
-        $active()->whereKeyNot($newest)->update(['gone_at' => $now, 'gone_reason' => PushGoneReason::Replaced]);
     }
 }

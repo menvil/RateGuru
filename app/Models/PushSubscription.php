@@ -41,6 +41,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $last_sent_at
  * @property CarbonImmutable|null $gone_at
  * @property PushGoneReason|null $gone_reason
+ * @property int|null $replaced_by_id the subscription that took its place, when its browser renewed it to one the page had already subscribed
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */

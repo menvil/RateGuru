@@ -1,7 +1,9 @@
 <?php
 
 use App\Actions\Push\CreatePushKeysAction;
+use App\Actions\Push\LinkPushSubscriptionsToAccountAction;
 use App\Actions\Push\SetPushModeAction;
+use App\Enums\PushDeliveryStatus;
 use App\Enums\PushGoneReason;
 use App\Enums\PushKind;
 use App\Enums\PushMode;
@@ -137,6 +139,22 @@ it('ties a browser\'s subscriptions to the account signed in on it, and unties t
     expect($device->refresh()->user_id)->toBeNull();
 });
 
+it('lets a device turn notifications off while nobody new may subscribe', function () {
+    sitePush();
+    $sent = browserPushSubscription();
+    $device = PushSubscription::factory()->create(['endpoint' => $sent['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($sent['endpoint']), 'auth' => $sent['keys']['auth']]);
+    PushSetting::query()->whereKey(1)->update(['mode' => PushMode::Off]);
+
+    Livewire::test(NotificationSettingsPage::class)
+        ->assertSeeHtml('data-testid="push-settings-unavailable"')
+        ->assertDontSeeHtml('data-testid="push-settings-turn-on"')
+        ->call('identify', $sent)
+        ->assertSeeHtml('data-testid="push-settings-turn-off"')
+        ->call('turnOff');
+
+    expect($device->refresh()->gone_at)->not->toBeNull();
+});
+
 it('shows a guest this device\'s choices once the browser says which subscription is its own, and keeps them', function () {
     sitePush();
     $sent = browserPushSubscription();
@@ -210,7 +228,7 @@ it('offers the Notifications page in the menus only where notifications are offe
     $this->actingAs(User::factory()->create())->get('/about')->assertSee('data-testid="nav-push-settings"', false);
 });
 
-it('hands everything an old subscription carried to the one the browser replaced it with, on the old one\'s auth secret alone', function () {
+it('renews a subscription in place when its browser replaces it, on the old one\'s auth secret alone', function () {
     sitePush();
     $member = User::factory()->create();
     $old = browserPushSubscription();
@@ -224,12 +242,53 @@ it('hands everything an old subscription carried to the one the browser replaced
     $response = $this->postJson('/push/subscriptions/renew', ['old' => ['endpoint' => $old['endpoint'], 'auth' => $old['keys']['auth']], 'subscription' => $fresh])->assertNoContent();
     $renewed = PushSubscription::query()->where('endpoint_hash', PushSubscription::hashOf($fresh['endpoint']))->sole();
 
+    // The same row — what a session remembers of it — with the new address and keys, everything else kept.
     expect($response->headers->getCookies())->toBe([])
+        ->and($renewed->id)->toBe($kept->id)
         ->and($renewed->user_id)->toBe($member->id)
         ->and($renewed->locale)->toBe('ru')
         ->and($renewed->kinds_off)->toBe(['rematch'])
         ->and($renewed->auth)->toBe($fresh['keys']['auth'])
-        ->and($kept->refresh()->gone_reason)->toBe(PushGoneReason::Replaced);
+        ->and($renewed->gone_at)->toBeNull();
+});
+
+it('hands a renewed subscription\'s choices and pushes to the page\'s own subscription of the new address, and leads the session there', function () {
+    sitePush();
+    $member = User::factory()->create();
+    $old = browserPushSubscription();
+    $fresh = browserPushSubscription('https://fcm.googleapis.com/fcm/send/renewed-by-page');
+    $kept = PushSubscription::factory()->create(['user_id' => $member->id, 'kinds_off' => ['rematch'], 'endpoint' => $old['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($old['endpoint']), 'auth' => $old['keys']['auth']]);
+    $page = PushSubscription::factory()->create(['endpoint' => $fresh['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($fresh['endpoint']), 'auth' => $fresh['keys']['auth'], 'p256dh' => $fresh['keys']['p256dh']]);
+    $queued = PushDelivery::factory()->create(['subscription_id' => $kept->id, 'status' => PushDeliveryStatus::Sending]);
+
+    $this->postJson('/push/subscriptions/renew', ['old' => ['endpoint' => $old['endpoint'], 'auth' => $old['keys']['auth']], 'subscription' => $fresh])->assertNoContent();
+
+    expect($page->refresh()->kinds_off)->toBe(['rematch'])
+        ->and($page->user_id)->toBe($member->id)
+        ->and($kept->refresh()->gone_reason)->toBe(PushGoneReason::Replaced)
+        ->and($kept->replaced_by_id)->toBe($page->id)
+        ->and($queued->refresh()->subscription_id)->toBe($page->id);
+
+    // A sign-out in the session that remembered the old one unties the new one.
+    app(LinkPushSubscriptionsToAccountAction::class)->unlink(null, [$kept->id], $member);
+
+    expect($page->refresh()->user_id)->toBeNull();
+});
+
+it('keeps an account within its devices when a browser\'s are tied to it on sign-in', function () {
+    sitePush();
+    config(['push.subscriptions_per_account' => 2]);
+    $member = User::factory()->create();
+    $older = PushSubscription::factory()->create(['user_id' => $member->id, 'last_seen_at' => now()->subDays(3)]);
+    $newer = PushSubscription::factory()->create(['user_id' => $member->id, 'last_seen_at' => now()->subDay(), 'kinds_off' => ['come_back']]);
+    $guest = PushSubscription::factory()->create(['visitor_hash' => browserHashOf('tiedonsignintoken0000000000000000000001'), 'last_seen_at' => now()]);
+
+    app(LinkPushSubscriptionsToAccountAction::class)->link(browserHashOf('tiedonsignintoken0000000000000000000001'), [], $member);
+
+    expect($guest->refresh()->user_id)->toBe($member->id)
+        ->and($guest->kinds_off)->toBe(['come_back'])
+        ->and($older->refresh()->gone_at)->not->toBeNull()
+        ->and($newer->refresh()->gone_at)->toBeNull();
 });
 
 it('unties a shared computer that lets the site measure nothing from its last person on sign-out, by what the session saw', function () {

@@ -129,8 +129,10 @@ allowed notifications (`SavePushSubscriptionAction`).
     still says `Asia/Calcutta`), otherwise `default_timezone`;
   - the system and browser, from the User-Agent (`PushDevice`);
   - whether it was made in an installed app.
-- **Limits.** An account keeps ten active subscriptions. A new one past that
-  retires the one seen longest ago.
+- **Limits.** An account keeps ten active subscriptions. A device tied to it
+  past that — subscribed, seen or signed in on — retires the one seen
+  longest ago, never itself (`TiePushDeviceToMemberAction`, which also gives
+  it the member's choices, all in one transaction).
 - **Ending.** A subscription the push service says no longer exists, or that
   its person turned off, is kept with `gone_at` and the reason. It is never
   sent to again unless the browser subscribes anew.
@@ -151,9 +153,12 @@ subscription to `POST /push/subscriptions` (`PushSubscriptionController`).
   visitor cookie) only while it lets the site measure. Pushes about a guest's
   own plays and votes need it. With measurement off the subscription carries
   no browser.
-- **Seen.** A subscribed browser says it was seen once a day, and again when
-  the site is shown to it in another language
-  (`POST /push/subscriptions/seen`). This brings its language, account,
+- **Seen.** A subscribed browser says it was seen once a day, again when the
+  site is shown to it in another language, and in every new session of the
+  site's — a new CSRF token, kept in the browser only as a short fingerprint
+  — so a session always knows the browser's subscription and a sign-out
+  unties it (`POST /push/subscriptions/seen`). A browser that can't store
+  what it said says it on every page, one at a time. This brings its language, account,
   browser, time zone and app flag up to date, and its `last_seen_at`, which
   "come back" pushes are timed by.
 - **Off.** `DELETE /push/subscriptions` turns notifications off on the device.
@@ -170,7 +175,10 @@ subscription to `POST /push/subscriptions` (`PushSubscriptionController`).
 ### The Notifications page
 
 `/notifications` (`NotificationSettingsPage`) is open to guests and outside the
-guest-viewing check: notifications can always be turned off. It is linked from
+guest-viewing check: notifications can always be turned off — while the mode
+is Off, or Test for someone who isn't an administrator, nobody new subscribes
+there, but a device that has notifications on still chooses, rests or turns
+them off. It is linked from
 the user menu and the sidebar wherever notifications are offered
 (`PushSetting::offeredTo`, read from the cache, so a page costs no query).
 
@@ -274,9 +282,21 @@ so it is never cached forever. Its scope is the whole site.
 - **A subscription the browser replaced on its own** (`pushsubscriptionchange`,
   a push service renewing it) is told to `POST /push/subscriptions/renew`
   (`routes/push.php`, no session or CSRF token — a worker has neither). The old
-  subscription's address and auth secret stand for both. The new one takes
-  everything the old carried, and the old one ends as replaced. An address
-  already kept is never taken over this way.
+  subscription's address and auth secret stand for both.
+  - The device keeps its row with the new address and keys: its id — what a
+    session remembers — account, choices, and pushes queued or being sent
+    stay. A push that was on its way to the old address and finds it gone is
+    tried again at the new one; the old address ends a subscription only
+    while the subscription still has it.
+  - When the page had already subscribed the new address with the same keys,
+    that row is the device: it takes the old one's choices and pushes, and
+    the old one ends as replaced, pointing at it (`replaced_by_id`), so a
+    session that remembers the old one finds the new one on sign-out.
+  - An address known by other keys is never taken over.
+  - Until the site answers, the report is kept in the worker's cache and told
+    again — on the next push, when the worker starts, and when a page asks
+    it to with its daily seen. A network error, 429 or a server error is
+    tried again; any other answer settles it.
 
 ## Receipts
 
