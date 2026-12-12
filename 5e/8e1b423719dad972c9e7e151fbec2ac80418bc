@@ -1,0 +1,179 @@
+database/migrations/2026_12_12_110000_add_browser_and_choices_to_push_subscriptions_table.php
+  s_4b9dc6ab6b25d3::t_fd5581125ad92a 1-31
+lang/fi/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+lang/lv/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+resources/views/livewire/push/notification-settings-page.blade.php
+  s_4b9dc6ab6b25d3::t_2dcbc9aa1cd170 1-10,12-75
+  s_4b9dc6ab6b25d3::t_d6f64e423304fe 11
+app/Http/Controllers/Push/RenewPushSubscriptionController.php
+  s_4b9dc6ab6b25d3::t_5665500a12098d 1-29
+lang/nb/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+lang/mk/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+app/Actions/Push/SetPushChoicesAction.php
+  s_4b9dc6ab6b25d3::t_d75b34d56b13b5 1-9,11-44,46-52
+  s_4b9dc6ab6b25d3::t_011e32c89179bd 10,45
+lang/et/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+lang/sr/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+lang/ro/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+app/Actions/Push/UnsubscribeFromPushAction.php
+  s_4b9dc6ab6b25d3::t_701a63b3109e0f 1-33
+app/Support/Push/LinkPushSubscriptionsOnSignIn.php
+  s_4b9dc6ab6b25d3::t_701a63b3109e0f 1-38
+lang/cnr/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+app/Livewire/Push/NotificationSettingsPage.php
+  s_4b9dc6ab6b25d3::t_d75b34d56b13b5 1-133
+app/Models/PushSubscription.php
+  s_4b9dc6ab6b25d3::t_fd5581125ad92a 7,10,31,37-38,70-71,88-103
+lang/cs/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+lang/fil/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+lang/bg/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+app/Http/Controllers/Push/PushSubscriptionController.php
+  s_4b9dc6ab6b25d3::t_934b3360e1f9bf 1-37,39-47,49-72
+  s_4b9dc6ab6b25d3::t_c34ff753f0c53a 38,48
+routes/web.php
+  s_4b9dc6ab6b25d3::t_934b3360e1f9bf 13,55-64
+  s_4b9dc6ab6b25d3::t_011e32c89179bd 27
+lang/da/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+lang/fr/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+lang/pt/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+lang/vi/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+app/Actions/Profile/ForgetAccountBrowsersAction.php
+  s_4b9dc6ab6b25d3::t_9c3d7c775e3695 14,30-31,157-158
+routes/push.php
+  s_4b9dc6ab6b25d3::t_5665500a12098d 4,19-24
+lang/id/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+public/sw.js
+  s_4b9dc6ab6b25d3::t_5665500a12098d 53-75
+lang/sl/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+app/Actions/Push/RenewPushSubscriptionAction.php
+  s_4b9dc6ab6b25d3::t_5665500a12098d 1-66
+lang/ms/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+lang/es/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+lang/it/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+lang/zh/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+lang/nl/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+app/Providers/AppServiceProvider.php
+  s_4b9dc6ab6b25d3::t_701a63b3109e0f 57,81,200-201,221-223
+lang/sv/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+lang/he/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+lang/lt/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+lang/el/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+lang/is/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+lang/sk/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+lang/de/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+lang/ja/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+lang/tr/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+lang/hr/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+app/Actions/Push/LinkPushSubscriptionsToAccountAction.php
+  s_4b9dc6ab6b25d3::t_701a63b3109e0f 1-25
+lang/bn/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+lang/bs/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+lang/pl/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+lang/th/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+resources/views/layouts/partials/app-sidebar-content.blade.php
+  s_4b9dc6ab6b25d3::t_146007881fcf3e 78-80
+resources/js/app.js
+  s_4b9dc6ab6b25d3::t_d6f64e423304fe 12
+app/Http/Requests/Push/RenewPushSubscriptionRequest.php
+  s_4b9dc6ab6b25d3::t_5665500a12098d 1-33
+lang/uk/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+tests/Feature/Push/PushSubscriptionsFromSiteTest.php
+  s_4b9dc6ab6b25d3::t_b608948a957235 45-46,102
+  s_4b9dc6ab6b25d3::t_3f78fa45a3adbb 1-16,18-42,44,47-101,103-197
+  s_4b9dc6ab6b25d3::t_5665500a12098d 198-219
+  s_4b9dc6ab6b25d3::t_011e32c89179bd 17,43
+lang/sq/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+lang/ka/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+resources/views/layouts/app.blade.php
+  s_4b9dc6ab6b25d3::t_146007881fcf3e 214-223
+app/Actions/Push/SavePushSubscriptionAction.php
+  s_4b9dc6ab6b25d3::t_5ed446dc9a5a3e 32,36,38,80
+app/Models/PushSetting.php
+  s_4b9dc6ab6b25d3::t_146007881fcf3e 9,53-69,71-80
+  s_4b9dc6ab6b25d3::t_c34ff753f0c53a 70
+  s_4b9dc6ab6b25d3::t_011e32c89179bd 11
+app/Http/Requests/Push/IdentifyPushSubscriptionRequest.php
+  s_4b9dc6ab6b25d3::t_5ed446dc9a5a3e 1-30
+lang/ru/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+app/Http/Requests/Push/SubscribeToPushRequest.php
+  s_4b9dc6ab6b25d3::t_b608948a957235 32-33
+  s_4b9dc6ab6b25d3::t_5ed446dc9a5a3e 1-31,34-36
+resources/js/push.js
+  s_4b9dc6ab6b25d3::t_518efce9ee00c3 1-226
+lang/en/push.php
+  s_4b9dc6ab6b25d3::t_0132984663fb7a 1-34
+lang/hi/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+lang/ar/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+app/Actions/Push/MarkPushSubscriptionSeenAction.php
+  s_4b9dc6ab6b25d3::t_c34ff753f0c53a 35
+  s_4b9dc6ab6b25d3::t_701a63b3109e0f 1-34,36-45
+lang/hu/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+lang/ur/push.php
+  s_4b9dc6ab6b25d3::t_c13ffecc1d0b8f 1-34
+tests/Feature/Actions/ForgetAccountBrowsersTest.php
+  s_4b9dc6ab6b25d3::t_9c3d7c775e3695 81
+  s_4b9dc6ab6b25d3::t_011e32c89179bd 16
+  s_4b9dc6ab6b25d3::t_3420086506e1ab 98-100,111
+docs/architecture/push.md
+  s_4b9dc6ab6b25d3::t_2c9b37415f028c 139-190,309-310
+  s_4b9dc6ab6b25d3::t_5bb0642b98f416 274-279
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "5e8e1b423719dad972c9e7e151fbec2ac80418bc",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
