@@ -14,6 +14,12 @@ use Illuminate\Database\Eloquent\Model;
  */
 class EngagementXpGroup extends Model
 {
+    /** The site's actions: each rule limited by itself, the group not capped. */
+    public const string ACTIONS = 'actions';
+
+    /** Games and duels, capped together. */
+    public const string GAMES = 'games';
+
     protected $guarded = ['id'];
 
     protected function casts(): array

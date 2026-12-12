@@ -10,6 +10,7 @@
     'unit' => null,
     // Read-only where nothing may be changed: the field and both buttons.
     'disabled' => false,
+    'hideLabel' => false,
 ])
 
 @php
@@ -27,20 +28,29 @@
      * without one gets back the last number it held.
      *
      * Optional: `range`, the bounds said at the right of the label (“0–40”),
-     * and `unit`, what the number counts, after the control (“comments”).
+     * and `unit`, what the number counts, after the control (“comments”) —
+     * a slot instead where the unit follows the number, its attributes going
+     * to it (x-text="… ? 'No limit' : 'a day'"). `hide-label` keeps the label
+     * for assistive technology only, where a column header or a settings
+     * row says it on screen; an `aria-describedby` given joins the field's
+     * own hint or error.
      */
-    $describedBy = $error !== null ? "{$id}-error" : ($hint !== null ? "{$id}-hint" : null);
+    $describedBy = collect([
+        $attributes->get('aria-describedby'),
+        $error !== null ? "{$id}-error" : ($hint !== null ? "{$id}-hint" : null),
+    ])->reject(fn (mixed $part): bool => $part === null || $part === '')->implode(' ');
     $name = \Illuminate\Support\Str::lower($label);
+    $unitAttributes = $unit instanceof \Illuminate\View\ComponentSlot ? $unit->attributes : new \Illuminate\View\ComponentAttributeBag;
 @endphp
 
 <div class="rg-admin-field rg-admin-stepper-field">
-    @if ($range !== null)
+    @if ($range !== null && ! $hideLabel)
         <div class="rg-admin-stepper-field__head">
             <label for="{{ $id }}" class="rg-admin-label">{{ $label }}</label>
             <span class="rg-admin-stepper-field__range">{{ $range }}</span>
         </div>
     @else
-        <label for="{{ $id }}" class="rg-admin-label">{{ $label }}</label>
+        <label for="{{ $id }}" @class(['rg-admin-label', 'rg-admin-sr-only' => $hideLabel])>{{ $label }}</label>
     @endif
 
     <div class="rg-admin-stepper-field__row">
@@ -100,15 +110,15 @@
                 x-on:keydown.arrow-up.prevent="step(1)"
                 x-on:keydown.arrow-down.prevent="step(-1)"
                 @if ($error !== null) aria-invalid="true" @endif
-                @if ($describedBy !== null) aria-describedby="{{ $describedBy }}" @endif
-                {{ $attributes }}
+                @if ($describedBy !== '') aria-describedby="{{ $describedBy }}" @endif
+                {{ $attributes->except('aria-describedby') }}
             />
             <button type="button" class="rg-admin-stepper__button" aria-label="Increase {{ $name }}" title="Increase {{ $name }}" x-on:click="step(1)" @disabled($disabled)>
                 <x-admin.ui.icon name="plus" :size="14" />
             </button>
         </div>
         @if ($unit !== null)
-            <span class="rg-admin-stepper-field__unit">{{ $unit }}</span>
+            <span {{ $unitAttributes->class(['rg-admin-stepper-field__unit']) }}>{{ $unit }}</span>
         @endif
     </div>
 

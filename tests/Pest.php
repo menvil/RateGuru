@@ -76,6 +76,7 @@ use App\Models\AnalyticsRollupState;
 use App\Models\Category;
 use App\Models\Comment;
 use App\Models\EngagementFact;
+use App\Models\EngagementLadderStep;
 use App\Models\Game;
 use App\Models\GameAssignment;
 use App\Models\GameAttempt;
@@ -17086,4 +17087,10 @@ function engagementSignalsOf(User|string $owner): array
 function engagementFact(User $user, EngagementSignal $signal, EngagementSubject $subject, string $at = '2026-12-10 10:00:00', ?int $value = null, array $filters = []): bool
 {
     return app(RecordEngagementFactAction::class)->forMember($user, $signal, $subject, CarbonImmutable::parse($at), $value, $filters);
+}
+
+/** The site's level at a position, as stored (the `site` ladder is the only one). */
+function siteLevelStep(int $position): EngagementLadderStep
+{
+    return EngagementLadderStep::query()->where('position', $position)->sole();
 }

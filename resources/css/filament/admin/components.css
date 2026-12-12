@@ -22849,6 +22849,38 @@
         color: var(--rg-admin-text-secondary);
         overflow-wrap: anywhere;
     }
+
+    /* Engagement → Levels and XP: tables whose rows hold a stepper or a field, and what an action is wraps. */
+    .rg-admin-engagement-levels__row > .rg-admin-table__cell {
+        padding-block: var(--rg-admin-space-3);
+    }
+
+    .rg-admin-engagement-levels__row .rg-admin-table__primary {
+        white-space: normal;
+    }
+
+    .rg-admin-engagement-levels__once {
+        font-weight: var(--rg-admin-weight-regular);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    /* The settings of a tab in flush cards side by side, one above the other where two would not fit. */
+    .rg-admin-engagement-levels__cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr));
+        align-items: start;
+        gap: var(--rg-admin-space-6);
+    }
+
+    /* A settings row whose control is a stepper: it goes under the text where both would not fit beside it. */
+    .rg-admin-engagement-levels__setting {
+        flex-wrap: wrap;
+        row-gap: var(--rg-admin-space-3);
+    }
+
+    .rg-admin-engagement-levels__setting > .rg-admin-switch-row__text {
+        flex-basis: 220px;
+    }
 }
 
 @layer components {
