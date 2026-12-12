@@ -41,7 +41,7 @@ return [
     'install' => [
         'title' => 'Instaliraj aplikaciju',
         'body' => 'Novi dueli i objave na jedan dodir, preko cijelog ekrana, bez okvira pregledača.',
-        'ios_body' => 'Dodaj sajt na Početni ekran: otvara se jednim dodirom, preko cijelog ekrana i može da ti šalje obavještenja.',
+        'ios_body' => 'Dodaj sajt na početni ekran: otvara se jednim dodirom, preko cijelog ekrana, kao aplikacija.',
         'mac_body' => 'Dodaj sajt u Dock: otvara se jednim dodirom, u zasebnom prozoru.',
         'install' => 'Instaliraj',
         'ios_open' => 'Zatim otvori sajt sa Početnog ekrana.',

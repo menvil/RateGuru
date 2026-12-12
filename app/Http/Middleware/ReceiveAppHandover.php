@@ -16,9 +16,11 @@ use Symfony\Component\HttpFoundation\Response;
  * code (docs/architecture/push.md, "Installing the app"): it takes Safari's
  * place — the visitor token its games and waiting votes are kept by, the
  * cookie choices and the language — and goes on to the same address without
- * the code. Never the session or a sign-in. A code that is spent, out of
- * time or unknown only goes on without it; a browser that already has a
- * visitor token of its own keeps it.
+ * the code. Never the session or a sign-in. Only a start the browser made
+ * by itself — no other site led there (`Sec-Fetch-Site` none, or not sent)
+ * — and only into a browser with no visitor token of its own: a link with
+ * someone's code, passed on, plants nothing. A code that is spent, out of
+ * time or unknown only goes on without it.
  */
 final class ReceiveAppHandover
 {
@@ -34,7 +36,14 @@ final class ReceiveAppHandover
         }
 
         $onward = redirect($request->fullUrlWithoutQuery(['handover']));
-        $payload = is_string($code) ? $this->redeem->handle($code, CarbonImmutable::now()) : null;
+        $fetchSite = $request->headers->get('Sec-Fetch-Site');
+        $fresh = preg_match('/\A[A-Za-z0-9]{40}\z/', (string) $request->cookie((string) config('games.visitor_cookie.name'))) !== 1;
+
+        if (! is_string($code) || ! $fresh || ($fetchSite !== null && $fetchSite !== 'none')) {
+            return $onward;
+        }
+
+        $payload = $this->redeem->handle($code, CarbonImmutable::now());
 
         return $payload === null ? $onward : $this->takeOver($request, $onward, $payload);
     }
@@ -46,7 +55,7 @@ final class ReceiveAppHandover
         $off = $payload['measurement'] === 'off';
         $token = $payload['visitor'];
 
-        if (is_string($token) && preg_match('/\A[A-Za-z0-9]{40}\z/', $token) === 1 && preg_match('/\A[A-Za-z0-9]{40}\z/', (string) $request->cookie($visitorCookie)) !== 1) {
+        if (is_string($token) && preg_match('/\A[A-Za-z0-9]{40}\z/', $token) === 1) {
             // Measurement off keeps the token for the session alone, as the browser did.
             $onward->withCookie(Cookie::make($visitorCookie, $token, $off ? 0 : (int) config('games.visitor_cookie.lifetime_minutes'), httpOnly: true, sameSite: 'lax'));
         }

@@ -41,7 +41,7 @@ return [
     'install' => [
         'title' => 'I-install ang app',
         'body' => 'Mga bagong duel at post, isang tap lang ang layo—full screen, walang browser.',
-        'ios_body' => 'Idagdag ang site sa Home Screen mo: bubukas ito sa isang tap, full screen, at puwede ka nitong padalhan ng mga notification.',
+        'ios_body' => 'Idagdag ang site sa Home Screen mo: bubukas ito sa isang tap lang, full screen, parang app.',
         'mac_body' => 'Idagdag ang site sa Dock mo: bubukas ito sa isang tap, sa sarili nitong window.',
         'install' => 'I-install',
         'ios_open' => 'Buksan ang site mula sa Home Screen mo.',

@@ -41,7 +41,7 @@ return [
     'install' => [
         'title' => 'Asenna sovellus',
         'body' => 'Uudet duelit ja postaukset yhden napautuksen päässä – koko näytöllä ilman selainta.',
-        'ios_body' => 'Lisää sivusto Koti-valikkoon: se avautuu yhdellä napautuksella koko näytölle ja voi lähettää sinulle ilmoituksia.',
+        'ios_body' => 'Lisää sivusto Koti-valikkoon: se avautuu yhdellä napautuksella koko näytön tilassa, kuin sovellus.',
         'mac_body' => 'Lisää sivusto Dockiin: se avautuu yhdellä napautuksella omaan ikkunaansa.',
         'install' => 'Asenna',
         'ios_open' => 'Avaa sitten sivusto Koti-valikosta.',

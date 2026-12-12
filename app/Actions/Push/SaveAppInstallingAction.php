@@ -26,6 +26,10 @@ final class SaveAppInstallingAction
      */
     public function handle(User $admin, PushMode $mode, array $platforms, int $expectedLockVersion): PushSetting
     {
+        if ($mode !== PushMode::Off && $platforms === []) {
+            throw CannotManagePushException::because('Choose at least one kind of device, or turn the offer Off.');
+        }
+
         return DB::transaction(function () use ($admin, $mode, $platforms, $expectedLockVersion): PushSetting {
             $locked = $this->lockAdministrator($admin);
             $settings = $this->lockSettings($expectedLockVersion);

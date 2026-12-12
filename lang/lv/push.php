@@ -41,7 +41,7 @@ return [
     'install' => [
         'title' => 'Instalē lietotni',
         'body' => 'Jauni dueļi un ieraksti viena pieskāriena attālumā — pilnekrānā, bez pārlūka.',
-        'ios_body' => 'Pievieno vietni sākuma ekrānam: tā atvērsies ar vienu pieskārienu pilnekrānā un varēs tev sūtīt paziņojumus.',
+        'ios_body' => 'Pievieno vietni sākuma ekrānam: tā atvērsies ar vienu pieskārienu pilnekrāna režīmā, kā lietotne.',
         'mac_body' => 'Pievieno vietni Dock: tā atvērsies ar vienu pieskārienu savā logā.',
         'install' => 'Instalē',
         'ios_open' => 'Pēc tam atver vietni sākuma ekrānā.',

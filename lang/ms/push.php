@@ -41,7 +41,7 @@ return [
     'install' => [
         'title' => 'Pasang apl',
         'body' => 'Duel dan siaran baharu, satu ketikan saja—skrin penuh tanpa bar pelayar.',
-        'ios_body' => 'Tambah laman ini ke Skrin Utama: buka dengan satu ketikan, skrin penuh, dan boleh hantar pemberitahuan.',
+        'ios_body' => 'Tambahkan laman ini ke Skrin Utama: buka dengan satu ketikan, skrin penuh seperti aplikasi.',
         'mac_body' => 'Tambah laman ini ke Dock: buka dengan satu ketikan, dalam tetingkap sendiri.',
         'install' => 'Pasang',
         'ios_open' => 'Kemudian buka laman ini dari Skrin Utama.',

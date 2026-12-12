@@ -41,7 +41,7 @@ return [
     'install' => [
         'title' => 'Nainstalovat aplikaci',
         'body' => 'Nové duely a příspěvky na jedno klepnutí, přes celou obrazovku a bez lišt prohlížeče.',
-        'ios_body' => 'Přidej si web na plochu: otevře se jedním klepnutím, přes celou obrazovku a může ti posílat oznámení.',
+        'ios_body' => 'Přidej si web na plochu: otevře se jedním klepnutím a přes celou obrazovku jako aplikace.',
         'mac_body' => 'Přidej si web do Docku: otevře se jedním klepnutím ve vlastním okně.',
         'install' => 'Nainstalovat',
         'ios_open' => 'Pak web otevři z plochy.',

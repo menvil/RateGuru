@@ -41,7 +41,7 @@ return [
     'install' => [
         'title' => 'App installieren',
         'body' => 'Neue Duelle und Posts mit einem Fingertipp – im Vollbild, ohne Browser.',
-        'ios_body' => 'Füge die Website zum Home-Bildschirm hinzu: Sie öffnet sich mit einem Fingertipp im Vollbild und kann dir Mitteilungen senden.',
+        'ios_body' => 'Füg die Website zu deinem Home-Bildschirm hinzu: Sie öffnet sich mit einem Fingertipp im Vollbildmodus wie eine App.',
         'mac_body' => 'Füge die Website zum Dock hinzu: Sie öffnet sich mit einem Fingertipp in einem eigenen Fenster.',
         'install' => 'Installieren',
         'ios_open' => 'Öffne die Website danach über deinen Home-Bildschirm.',

@@ -41,7 +41,7 @@ return [
     'install' => [
         'title' => 'Setja upp appið',
         'body' => 'Ný einvígi og færslur með einum smelli, á öllum skjánum og án vafrans.',
-        'ios_body' => 'Bættu síðunni á heimaskjáinn: hún opnast með einum smelli, á öllum skjánum og getur sent þér tilkynningar.',
+        'ios_body' => 'Bættu síðunni við heimaskjáinn: hún opnast með einni snertingu, á öllum skjánum, eins og app.',
         'mac_body' => 'Bættu síðunni í Dock: hún opnast með einum smelli í sínum eigin glugga.',
         'install' => 'Setja upp',
         'ios_open' => 'Opnaðu svo síðuna af heimaskjánum.',

@@ -41,7 +41,7 @@ return [
     'install' => [
         'title' => 'Installer appen',
         'body' => 'Nye dueller og innlegg ett trykk unna, i fullskjerm og uten nettleserrammer.',
-        'ios_body' => 'Legg nettstedet til på Hjem-skjermen: åpne det med ett trykk, i fullskjerm, og få varsler.',
+        'ios_body' => 'Legg til nettstedet på Hjem-skjermen, så åpnes det med ett trykk i fullskjerm – som en app.',
         'mac_body' => 'Legg nettstedet til i Dock: åpne det med ett trykk, i sitt eget vindu.',
         'install' => 'Installer',
         'ios_open' => 'Åpne deretter nettstedet fra Hjem-skjermen.',

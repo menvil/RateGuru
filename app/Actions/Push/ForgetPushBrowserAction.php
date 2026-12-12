@@ -2,6 +2,7 @@
 
 namespace App\Actions\Push;
 
+use App\Models\AppOpen;
 use App\Models\PushSubscription;
 
 /**
@@ -9,7 +10,7 @@ use App\Models\PushSubscription;
  * the site measure, or its account is deleted — so no subscription leads
  * back to what the browser did. The subscriptions keep their pushes; the
  * browser comes back only with its next "seen", while it lets the site
- * measure again.
+ * measure again. The installed app's opens in it are forgotten too.
  */
 final class ForgetPushBrowserAction
 {
@@ -20,5 +21,6 @@ final class ForgetPushBrowserAction
         }
 
         PushSubscription::query()->where('visitor_hash', $visitorHash)->update(['visitor_hash' => null]);
+        AppOpen::query()->where('owner_key', 'b:'.$visitorHash)->delete();
     }
 }

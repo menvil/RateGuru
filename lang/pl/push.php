@@ -41,7 +41,7 @@ return [
     'install' => [
         'title' => 'Zainstaluj aplikację',
         'body' => 'Nowe pojedynki i posty na wyciągnięcie ręki, na pełnym ekranie, bez elementów przeglądarki.',
-        'ios_body' => 'Dodaj stronę do ekranu początkowego: otworzy się jednym stuknięciem, na pełnym ekranie, i może wysyłać Ci powiadomienia.',
+        'ios_body' => 'Dodaj stronę do ekranu początkowego: otworzy się jednym stuknięciem, na pełnym ekranie, jak aplikacja.',
         'mac_body' => 'Dodaj stronę do Docka: otworzy się jednym stuknięciem we własnym oknie.',
         'install' => 'Zainstaluj',
         'ios_open' => 'Potem otwórz stronę z ekranu początkowego.',

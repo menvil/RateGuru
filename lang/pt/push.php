@@ -41,7 +41,7 @@ return [
     'install' => [
         'title' => 'Instala o app',
         'body' => 'Novos duelos e posts a um toque, em tela cheia e sem o navegador.',
-        'ios_body' => 'Adiciona o site à Tela de Início: abre com um toque, em tela cheia, e pode enviar notificações.',
+        'ios_body' => 'Adicione o site à Tela de Início: ele abre com um toque, em tela cheia, como um app.',
         'mac_body' => 'Adiciona o site ao Dock: abre com um toque, numa janela própria.',
         'install' => 'Instalar',
         'ios_open' => 'Depois, abre o site pela Tela de Início.',

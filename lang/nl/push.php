@@ -41,7 +41,7 @@ return [
     'install' => [
         'title' => 'Installeer de app',
         'body' => 'Nieuwe duels en posts binnen één tik, op volledig scherm en zonder browser eromheen.',
-        'ios_body' => 'Zet de site op je beginscherm: open ’m met één tik op volledig scherm en ontvang meldingen.',
+        'ios_body' => 'Zet de site op je beginscherm: open ’m met één tik, schermvullend, net als een app.',
         'mac_body' => 'Zet de site in je Dock: open ’m met één tik in een eigen venster.',
         'install' => 'Installeer',
         'ios_open' => 'Open de site daarna vanaf je beginscherm.',

@@ -41,7 +41,7 @@ return [
     'install' => [
         'title' => 'Installer appen',
         'body' => 'Nye dueller og opslag ét tryk væk, i fuld skærm og uden browserens ramme.',
-        'ios_body' => 'Føj webstedet til din hjemmeskærm: Så åbner det med ét tryk i fuld skærm og kan sende dig notifikationer.',
+        'ios_body' => 'Føj siden til din hjemmeskærm: Så åbner den med ét tryk i fuld skærm, som en app.',
         'mac_body' => 'Føj webstedet til din Dock: Så åbner det med ét tryk i sit eget vindue.',
         'install' => 'Installer',
         'ios_open' => 'Åbn derefter webstedet fra din hjemmeskærm.',

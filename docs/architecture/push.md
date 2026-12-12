@@ -293,20 +293,25 @@ one of the two shows on a page — the asking window first. It is offered:
   the site there itself.
 
 What it shows depends on the browser. Chrome and Edge have their own
-Install: the site keeps it from `beforeinstallprompt` and opens it from the
-offer's Install. Safari on an iPhone or iPad shows how to add the site to the
-Home Screen, and Safari 17 or later on a Mac how to add it to the Dock. A
+Install: where the page offers it, the site keeps it from
+`beforeinstallprompt` and opens it from the offer's Install; elsewhere the
+browser shows its own as it likes. Safari on an iPhone or iPad shows how to
+add the site to the Home Screen, and Safari 26 or later on a Mac — Sonoma or
+later, which Add to Dock needs — how to add it to the Dock. A
 browser with none of these is never offered. Its steps are counted in
 `push_asks` with the asking window's: shown, Install, Not now, Show me how,
 then installed or cancelled.
 
 **Who has it.** The installed app says once a day that it opened
-(`POST /app/opens`, `RecordAppOpenAction`). That writes one row in
-`app_opens` per person per day — the account's, else the browser's — and
-nothing for a browser that doesn't let the site measure. A person with an
-open in the last 90 days has the app (`AppInstallQuery`, `GET /app/installed`),
-and the offer asks before it shows. The opens also count how much the app is
-used.
+(`POST /app/opens`, `RecordAppOpenAction`) and on which kind of device, as
+its script tells it — the server can't, an iPad reading as a Mac. That
+writes one row in `app_opens` per person per day per kind of device — the
+account's, else the browser's — and nothing for a browser that doesn't let
+the site measure. A person with an open on this kind of device in the last
+90 days has the app here (`AppInstallQuery`, `GET /app/installed`): an app
+on a computer is no app on a phone. The offer asks before it shows, and stays
+quiet for the quiet days when the answer is yes. The opens also count how
+much the app is used.
 
 **The hand-over.** An iPhone's Home Screen app starts with cookies of its
 own: without help it would be a new browser, its games and waiting votes
@@ -319,12 +324,21 @@ a hand-over code (`POST /app/handover`, `IssueAppHandoverAction`):
   notice choices and its language — never the session or a sign-in;
 - it lives 30 minutes and is taken once.
 
-The page then swaps the manifest's address for one with the code, which the
-manifest puts in the app's start address. On the app's first start,
-`ReceiveAppHandover` takes the code (`RedeemAppHandoverAction`), sets those
-cookies — keeping a visitor token the app already has — and goes on to the
-same address without it. A code that is spent, out of time or unknown only
-goes on without it; signing in brings an account along anyway.
+The session keeps the code for its half hour, so every page the browser draws
+meanwhile names the manifest with it, and the page that asked swaps its own
+link at once; the manifest puts the code in the app's start address. On the
+app's first start, `ReceiveAppHandover` takes the code
+(`RedeemAppHandoverAction`), sets those cookies and goes on to the same
+address without it. It takes a code only:
+
+- on the start address (`source=app`);
+- in a browser with no visitor token of its own;
+- on a start the browser made by itself — `Sec-Fetch-Site` none, or not sent.
+
+So a link with someone's code, passed on, plants nothing. A code that is
+spent, out of time or unknown only goes on without it; signing in brings an
+account along anyway. Whether Safari reads the swapped manifest is for a
+real iPhone to show.
 
 ## The daily push
 
@@ -629,9 +643,14 @@ so it is never cached forever. Its scope is the whole site.
   recorded by its host alone (`PushServiceHosts::redacted`, used by both
   `SentryPrivacy` and `NightwatchPrivacy`).
 - **Deleting an account** (`AnonymizeUserAccountAction`) deletes its
-  subscriptions and the pushes they were sent.
-  A guest subscription made in the same browser is kept, its browser
-  re-hashed with every other table's (`ForgetAccountBrowsersAction`).
+  subscriptions, the pushes they were sent and the installed app's opens
+  under the account. A guest subscription made in the same browser is kept,
+  its browser dropped; the app's opens in that browser are re-hashed with
+  every other table's (`ForgetAccountBrowsersAction`).
+- **Measurement turned off** drops the browser from its subscriptions and
+  deletes the app's opens in it (`ForgetPushBrowserAction`).
+- **Hand-over codes** stay out of Sentry, Nightwatch and the logs: the query
+  of a request is never recorded.
 - **Purging an unconfirmed account** (`PurgeUnconfirmedAccountAction`) keeps
   a subscription as the browser it is and drops only its tie to the account.
 
@@ -639,5 +658,6 @@ so it is never cached forever. Its scope is the whole site.
 
 `push:purge` runs daily (`PurgePushRecordsAction`). It deletes the counts of
 asks (`push_asks`) and the app's daily opens (`app_opens`) after 400 days,
-and hand-over codes (`app_handovers`) a day after they ran out. Deliveries are kept for the statistics
+and hand-over codes (`app_handovers`) a day after they ran out. Deliveries
+are kept for the statistics
 until those are rolled up by day.

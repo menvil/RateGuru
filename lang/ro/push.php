@@ -41,7 +41,7 @@ return [
     'install' => [
         'title' => 'Instalează aplicația',
         'body' => 'Dueluri și postări noi la o atingere distanță, pe tot ecranul, fără interfața browserului.',
-        'ios_body' => 'Adaugă site-ul pe ecranul principal: se deschide dintr-o atingere, pe tot ecranul, și îți poate trimite notificări.',
+        'ios_body' => 'Adaugă site-ul pe ecranul principal: se deschide cu o singură atingere, pe tot ecranul, ca o aplicație.',
         'mac_body' => 'Adaugă site-ul în Dock: se deschide dintr-o atingere, într-o fereastră separată.',
         'install' => 'Instalează',
         'ios_open' => 'Apoi deschide site-ul de pe ecranul principal.',

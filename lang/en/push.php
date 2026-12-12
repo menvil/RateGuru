@@ -41,7 +41,7 @@ return [
     'install' => [
         'title' => 'Install the app',
         'body' => 'New duels and posts one tap away, full screen, without the browser around them.',
-        'ios_body' => 'Add the site to your Home Screen: it opens in one tap, full screen, and can send you notifications.',
+        'ios_body' => 'Add the site to your Home Screen: it opens in one tap, full screen, like an app.',
         'mac_body' => 'Add the site to your Dock: it opens in one tap, in a window of its own.',
         'install' => 'Install',
         'ios_open' => 'Then open the site from your Home Screen.',

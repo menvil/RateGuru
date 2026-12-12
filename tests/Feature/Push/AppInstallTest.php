@@ -1,5 +1,7 @@
 <?php
 
+use App\Actions\Profile\AnonymizeUserAccountAction;
+use App\Actions\Push\ForgetPushBrowserAction;
 use App\Actions\Push\PurgePushRecordsAction;
 use App\Enums\PushMode;
 use App\Enums\PushOffer;
@@ -70,6 +72,9 @@ it('hands an iPhone\'s Home Screen app the browser\'s place once, and never its 
         ->and(AppHandover::query()->sole()->code_hash)->toBe(hash('sha256', $code))
         ->and(AppHandover::query()->sole()->getRawOriginal('payload'))->not->toContain(INSTALL_BROWSER);
 
+    // Every page this browser draws in the code's half hour names the manifest with it.
+    $this->get('/about')->assertSee('/site.webmanifest?handover='.$code, false);
+
     // The app starts with cookies of its own: none of Safari's.
     $this->defaultCookies = [];
     $this->unencryptedCookies = [];
@@ -86,7 +91,7 @@ it('hands an iPhone\'s Home Screen app the browser\'s place once, and never its 
         ->assertCookieMissing((string) config('games.visitor_cookie.name'));
 });
 
-it('keeps a browser\'s own visitor token, and gives nothing for a code out of time or no code at all', function () {
+it('plants nothing in a browser with a token of its own or led there by another site, nor for a code out of time', function () {
     offerInstalling();
     $code = $this->withCookie((string) config('games.visitor_cookie.name'), INSTALL_BROWSER)->withCredentials()->postJson('/app/handover')->json('code');
     $this->defaultCookies = [];
@@ -94,7 +99,18 @@ it('keeps a browser\'s own visitor token, and gives nothing for a code out of ti
     $this->withCookie((string) config('games.visitor_cookie.name'), 'appsowntoken0000000000000000000000000001')
         ->get('/?source=app&handover='.$code)
         ->assertRedirect(url('/').'/?source=app')
+        ->assertCookieMissing((string) config('games.visitor_cookie.name'))
+        ->assertCookieMissing(MeasurementChoice::MEASUREMENT_COOKIE);
+    $this->defaultCookies = [];
+
+    $this->withHeader('Sec-Fetch-Site', 'cross-site')->get('/?source=app&handover='.$code)
+        ->assertRedirect(url('/').'/?source=app')
         ->assertCookieMissing((string) config('games.visitor_cookie.name'));
+
+    // Neither took the code: the app's own start still can.
+    $this->withHeader('Sec-Fetch-Site', 'none')->get('/?source=app&handover='.$code)
+        ->assertCookie((string) config('games.visitor_cookie.name'), INSTALL_BROWSER);
+    $this->flushHeaders();
 
     $late = $this->withCredentials()->postJson('/app/handover')->json('code');
     $this->travel(31)->minutes();
@@ -112,22 +128,24 @@ it('counts the app\'s opens once a person a day, knows who has it, and counts no
     $member = User::factory()->create();
     $this->withCookie((string) config('games.visitor_cookie.name'), INSTALL_BROWSER);
 
-    expect($this->withCredentials()->getJson('/app/installed')->json('installed'))->toBeFalse();
+    expect($this->withCredentials()->getJson('/app/installed?platform=ios')->json('installed'))->toBeFalse();
 
-    $this->withHeader('User-Agent', 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1');
-    $this->withCredentials()->postJson('/app/opens')->assertNoContent();
-    $this->withCredentials()->postJson('/app/opens')->assertNoContent();
+    $this->withCredentials()->postJson('/app/opens', ['platform' => 'ios'])->assertNoContent();
+    $this->withCredentials()->postJson('/app/opens', ['platform' => 'ios'])->assertNoContent();
+    $this->withCredentials()->postJson('/app/opens', ['platform' => 'pager'])->assertUnprocessable();
 
     expect(AppOpen::query()->sole()->owner_key)->toBe('b:'.hash('sha256', INSTALL_BROWSER))
         ->and(AppOpen::query()->sole()->platform->value)->toBe('ios')
-        ->and($this->withCredentials()->getJson('/app/installed')->json('installed'))->toBeTrue();
+        ->and($this->withCredentials()->getJson('/app/installed?platform=ios')->json('installed'))->toBeTrue()
+        // An app on an iPhone is no app on a computer.
+        ->and($this->withCredentials()->getJson('/app/installed?platform=desktop')->json('installed'))->toBeFalse();
 
-    $this->actingAs($member)->withCredentials()->postJson('/app/opens')->assertNoContent();
+    $this->actingAs($member)->withCredentials()->postJson('/app/opens', ['platform' => 'desktop'])->assertNoContent();
 
     expect(AppOpen::query()->where('owner_key', 'u:'.$member->id)->exists())->toBeTrue();
 
     AppOpen::query()->delete();
-    $this->withCookie(MeasurementChoice::MEASUREMENT_COOKIE, 'off')->withCredentials()->postJson('/app/opens')->assertNoContent();
+    $this->withCookie(MeasurementChoice::MEASUREMENT_COOKIE, 'off')->withCredentials()->postJson('/app/opens', ['platform' => 'ios'])->assertNoContent();
 
     expect(AppOpen::query()->count())->toBe(0);
 });
@@ -155,4 +173,29 @@ it('forgets the app\'s opens after 400 days and spent codes after a day', functi
     expect(app(PurgePushRecordsAction::class)->handle($now))->toBe(2)
         ->and(AppOpen::query()->pluck('owner_key')->all())->toBe(['b:new'])
         ->and(AppHandover::query()->count())->toBe(0);
+});
+
+it('refuses to offer the app on no device at all', function () {
+    $this->actingAs(User::factory()->admin()->create());
+
+    Livewire::test(PushNotificationsPage::class, ['tab' => 'asking'])
+        ->set('installMode', 'on')
+        ->set('installPlatforms', ['android' => false, 'ios' => false, 'desktop' => false])
+        ->call('saveInstalling')
+        ->assertDispatched('rg-admin-toast', message: 'Choose at least one kind of device, or turn the offer Off.');
+
+    expect(PushSetting::current()->install_mode)->toBe(PushMode::Off);
+});
+
+it('forgets the app\'s opens with the account, and with a browser that stops letting the site measure', function () {
+    $member = User::factory()->create();
+    AppOpen::query()->insert([
+        ['day' => '2026-12-12', 'owner_key' => 'u:'.$member->id, 'platform' => 'ios', 'created_at' => now()],
+        ['day' => '2026-12-12', 'owner_key' => 'b:'.hash('sha256', INSTALL_BROWSER), 'platform' => 'ios', 'created_at' => now()],
+    ]);
+
+    app(ForgetPushBrowserAction::class)->handle(hash('sha256', INSTALL_BROWSER));
+    app(AnonymizeUserAccountAction::class)->execute($member);
+
+    expect(AppOpen::query()->count())->toBe(0);
 });

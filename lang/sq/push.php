@@ -41,7 +41,7 @@ return [
     'install' => [
         'title' => 'Instalo aplikacionin',
         'body' => 'Duele dhe postime të reja, një prekje larg, në ekran të plotë, pa kornizën e shfletuesit.',
-        'ios_body' => 'Shtoje faqen në Ekranin kryesor: hapet me një prekje, në ekran të plotë, dhe mund të të dërgojë njoftime.',
+        'ios_body' => 'Shtoje faqen në ekranin bazë: hapet me një prekje, në ekran të plotë, si aplikacion.',
         'mac_body' => 'Shtoje faqen në Dock: hapet me një prekje, në një dritare më vete.',
         'install' => 'Instalo',
         'ios_open' => 'Pastaj hape faqen nga Ekrani kryesor.',

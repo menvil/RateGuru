@@ -41,7 +41,7 @@ return [
     'install' => [
         'title' => 'Installe l’app',
         'body' => 'Nouveaux duels et posts en un geste, en plein écran, sans navigateur.',
-        'ios_body' => 'Ajoute le site à ton écran d’accueil : il s’ouvre d’un geste, en plein écran, et peut t’envoyer des notifications.',
+        'ios_body' => 'Ajoute le site à ton écran d’accueil : il s’ouvre en un geste, en plein écran, comme une app.',
         'mac_body' => 'Ajoute le site à ton Dock : il s’ouvre d’un geste, dans sa propre fenêtre.',
         'install' => 'Installer',
         'ios_open' => 'Ouvre ensuite le site depuis ton écran d’accueil.',

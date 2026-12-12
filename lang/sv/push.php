@@ -41,7 +41,7 @@ return [
     'install' => [
         'title' => 'Installera appen',
         'body' => 'Nya dueller och inlägg ett tryck bort, i helskärm utan webbläsaren i vägen.',
-        'ios_body' => 'Lägg till webbplatsen på hemskärmen: den öppnas med ett tryck i helskärm och kan skicka notiser till dig.',
+        'ios_body' => 'Lägg till webbplatsen på hemskärmen så öppnas den med ett tryck, i helskärm, som en app.',
         'mac_body' => 'Lägg till webbplatsen i Dock: den öppnas med ett tryck i ett eget fönster.',
         'install' => 'Installera',
         'ios_open' => 'Öppna sedan webbplatsen från hemskärmen.',

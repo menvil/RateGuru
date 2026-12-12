@@ -35,9 +35,9 @@ return new class extends Migration
             $table->index('expires_at');
         });
 
-        // The installed app opened: one row a person a day, by platform —
-        // how much the app is used, and that this person has it. Kept 400
-        // days (push:purge).
+        // The installed app opened: one row a person a day on each kind of
+        // device — how much the app is used, and that this person has it
+        // there. Kept 400 days (push:purge).
         Schema::create('app_opens', function (Blueprint $table) {
             $table->id();
             $table->date('day');
@@ -45,7 +45,7 @@ return new class extends Migration
             $table->string('platform', 16);
             $table->timestamp('created_at');
 
-            $table->unique(['owner_key', 'day'], 'app_opens_owner_day_unique');
+            $table->unique(['owner_key', 'day', 'platform'], 'app_opens_owner_day_platform_unique');
             $table->index('day');
         });
     }

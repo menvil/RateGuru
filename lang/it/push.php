@@ -41,7 +41,7 @@ return [
     'install' => [
         'title' => 'Installa l’app',
         'body' => 'Nuovi duelli e post a un tocco di distanza, a schermo intero e senza browser.',
-        'ios_body' => 'Aggiungi il sito alla schermata Home: si apre con un tocco, a schermo intero, e può inviarti notifiche.',
+        'ios_body' => 'Aggiungi il sito alla schermata Home: si apre con un tocco, a schermo intero, come un’app.',
         'mac_body' => 'Aggiungi il sito al Dock: si apre con un tocco, in una finestra tutta sua.',
         'install' => 'Installa',
         'ios_open' => 'Poi apri il sito dalla schermata Home.',

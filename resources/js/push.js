@@ -277,6 +277,16 @@ const quietFor = (milliseconds) => store(QUIET_KEY, String(Date.now() + millisec
 const RESULT = '[data-testid="game-step-full_result"]:not([data-result-locked])'
 const DUEL_WON = '[data-duel-phase="won"], [data-duel-phase="champion"]'
 
+// A visit's votes, counted once whichever offers watch them: each watcher is told the count.
+const voteWatchers = new Set()
+
+window.addEventListener('post-voted', () => {
+    const votes = Number(stored(VOTES_KEY, 'sessionStorage') ?? 0) + 1
+
+    store(VOTES_KEY, String(votes), 'sessionStorage')
+    voteWatchers.forEach((watcher) => watcher(votes))
+})
+
 // The good moments both offers wait for — to turn notifications on, and to install the site — calling back with each
 // as it comes. Returns what stops watching: a page swapped by wire:navigate takes its offers with it.
 const watchMoments = (moments, onMoment) => {
@@ -307,17 +317,13 @@ const watchMoments = (moments, onMoment) => {
     }
 
     if (moments.includes('votes')) {
-        onVote = () => {
-            const votes = Number(stored(VOTES_KEY, 'sessionStorage') ?? 0) + 1
-
-            store(VOTES_KEY, String(votes), 'sessionStorage')
-
+        onVote = (votes) => {
             // The 3rd vote of a guest already opens the window about their waiting votes: this asks later.
             if (votes === 5) {
                 onMoment('votes')
             }
         }
-        window.addEventListener('post-voted', onVote)
+        voteWatchers.add(onVote)
     }
 
     // A visit on another day, asked away from a game: a game's screens are the game's.
@@ -337,7 +343,7 @@ const watchMoments = (moments, onMoment) => {
         clearTimeout(timer)
 
         if (onVote) {
-            window.removeEventListener('post-voted', onVote)
+            voteWatchers.delete(onVote)
         }
     }
 }
@@ -500,10 +506,23 @@ const INSTALL_QUIET_KEY = 'rg.install.quiet-until'
 
 let installPrompt = null
 
+const platform = () => (/Android/.test(navigator.userAgent) ? 'android' : (appleTouch() ? 'ios' : 'desktop'))
+
+// Whether this page offers to install the site on this device now: drawn here, for this kind of device, outside the
+// app, not installed on this device, not in the quiet days.
+const offeringInstall = () => {
+    const offer = document.querySelector('[data-testid="app-install"]')
+
+    return offer !== null && (offer.dataset.platforms ?? '').split(',').includes(platform()) && ! standalone()
+        && stored(INSTALLED_KEY) === null && Number(stored(INSTALL_QUIET_KEY) ?? 0) <= Date.now()
+}
+
 window.addEventListener('beforeinstallprompt', (event) => {
-    // The browser's own Install waits for a good moment, offered by the site.
-    event.preventDefault()
-    installPrompt = event
+    // Kept for a good moment only where the site offers it; elsewhere the browser shows its own as it likes.
+    if (offeringInstall()) {
+        event.preventDefault()
+        installPrompt = event
+    }
 })
 
 window.addEventListener('appinstalled', () => {
@@ -515,13 +534,14 @@ const macSafari = () => {
     const agent = navigator.userAgent
     const version = Number(agent.match(/Version\/(\d+)/)?.[1] ?? 0)
 
-    // Add to Dock came with Safari 17.
-    return /Macintosh/.test(agent) && ! appleTouch() && /Safari\//.test(agent) && ! /Chrome|Chromium|Edg|OPR|Firefox/.test(agent) && version >= 17
+    // Add to Dock needs macOS Sonoma, which the address of Safari 17 or 18 can't tell apart from older ones: Safari 26
+    // runs on Sonoma or later only.
+    return /Macintosh/.test(agent) && ! appleTouch() && /Safari\//.test(agent) && ! /Chrome|Chromium|Edg|OPR|Firefox/.test(agent) && version >= 26
 }
 
 window.rgApp = {
     standalone,
-    platform: () => (/Android/.test(navigator.userAgent) ? 'android' : (appleTouch() ? 'ios' : 'desktop')),
+    platform,
     canPrompt: () => installPrompt !== null,
     macSafari,
 
@@ -540,10 +560,11 @@ window.rgApp = {
         return (await event.userChoice).outcome
     },
 
-    // Whether this person has the app: an iPhone's Home Screen app, opened with this browser's place, is known to the site.
+    // Whether this person has the app on this kind of device: an iPhone's Home Screen app, opened with this browser's
+    // place, is known to the site.
     async installed() {
         try {
-            const response = await fetch('/app/installed', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+            const response = await fetch(`/app/installed?platform=${platform()}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
 
             return response.ok && (await response.json()).installed === true
         } catch {
@@ -551,6 +572,8 @@ window.rgApp = {
         }
     },
 
+    // A hand-over code for the Home Screen app about to be added. The session keeps it for its half hour, so every page
+    // drawn meanwhile names the manifest with it — a page swapped by wire:navigate too; this page's link takes it now.
     async handover() {
         try {
             const response = await post('/app/handover', {})
@@ -581,7 +604,7 @@ const opened = () => {
 
     if (stored(OPENED_KEY) !== day) {
         store(OPENED_KEY, day)
-        post('/app/opens', {}).catch(() => undefined)
+        post('/app/opens', { platform: platform() }).catch(() => undefined)
     }
 }
 
@@ -601,13 +624,10 @@ document.addEventListener('alpine:init', () => {
         moment: null,
         asked: false,
         stopWatching: null,
+        destroyed: false,
 
         init() {
-            if (standalone() || stored(INSTALLED_KEY) !== null || ! platforms.includes(window.rgApp.platform())) {
-                return
-            }
-
-            if (Number(stored(INSTALL_QUIET_KEY) ?? 0) > Date.now()) {
+            if (! offeringInstall() || ! platforms.includes(platform())) {
                 return
             }
 
@@ -618,7 +638,9 @@ document.addEventListener('alpine:init', () => {
             this.stopWatching = watchMoments(moments, (moment) => this.offer(moment))
         },
 
+        // A page swapped by wire:navigate takes the offer with it, and an offer still waiting on the site's answer.
         destroy() {
+            this.destroyed = true
             this.stopWatching?.()
         },
 
@@ -644,13 +666,15 @@ document.addEventListener('alpine:init', () => {
 
             this.asked = true
 
+            // Installed on this kind of device under this account or browser: asked again only after the quiet days.
             if (await window.rgApp.installed()) {
-                store(INSTALLED_KEY, '1')
+                store(INSTALL_QUIET_KEY, String(Date.now() + againDays * DAY))
 
                 return
             }
 
-            if (! claimOffer()) {
+            // Still offered once the site has answered: another tab may have installed it, or been told Not now.
+            if (this.destroyed || ! offeringInstall() || ! claimOffer()) {
                 return
             }
 

@@ -41,7 +41,7 @@ return [
     'install' => [
         'title' => 'Telepítsd az appot',
         'body' => 'Új párbajok és posztok egy koppintásra, teljes képernyőn, böngészőkeret nélkül.',
-        'ios_body' => 'Add hozzá az oldalt a Főképernyőhöz: egy koppintással, teljes képernyőn nyílik meg, és értesítéseket is küldhet.',
+        'ios_body' => 'Add hozzá az oldalt a Főképernyőhöz: egy koppintással, teljes képernyőn nyílik meg, mint egy app.',
         'mac_body' => 'Add hozzá az oldalt a Dockhoz: egy koppintással, saját ablakában nyílik meg.',
         'install' => 'Telepítés',
         'ios_open' => 'Ezután nyisd meg az oldalt a Főképernyőről.',

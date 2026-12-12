@@ -41,7 +41,7 @@ return [
     'install' => [
         'title' => 'Instala la app',
         'body' => 'Nuevos duelos y publicaciones a un toque, a pantalla completa y sin la interfaz del navegador.',
-        'ios_body' => 'Añade el sitio a tu pantalla de inicio: se abre con un toque, a pantalla completa, y puede enviarte notificaciones.',
+        'ios_body' => 'Añade el sitio a tu pantalla de inicio: se abre con un toque, a pantalla completa, como una app.',
         'mac_body' => 'Añade el sitio al Dock: se abre con un toque, en su propia ventana.',
         'install' => 'Instalar',
         'ios_open' => 'Luego, abre el sitio desde tu pantalla de inicio.',

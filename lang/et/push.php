@@ -41,7 +41,7 @@ return [
     'install' => [
         'title' => 'Paigalda rakendus',
         'body' => 'Uued duellid ja postitused ühe puudutuse kaugusel – täisekraanil, ilma brauseri raamita.',
-        'ios_body' => 'Lisa sait avaekraanile: see avaneb ühe puudutusega täisekraanil ja saab sulle teavitusi saata.',
+        'ios_body' => 'Lisa sait avaekraanile: see avaneb ühe puudutusega täisekraanil nagu rakendus.',
         'mac_body' => 'Lisa sait dokki: see avaneb ühe klõpsuga oma aknas.',
         'install' => 'Paigalda',
         'ios_open' => 'Seejärel ava sait avaekraanilt.',

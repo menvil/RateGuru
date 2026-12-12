@@ -41,7 +41,7 @@ return [
     'install' => [
         'title' => 'Uygulamayı yükle',
         'body' => 'Yeni düellolar ve gönderiler tek dokunuş uzağında; tam ekranda, tarayıcı arayüzü olmadan.',
-        'ios_body' => 'Siteyi Ana Ekranına ekle: tek dokunuşla açılır, tam ekranda çalışır ve sana bildirim gönderebilir.',
+        'ios_body' => 'Siteyi Ana Ekranına ekle: tek dokunuşla uygulama gibi tam ekran açılır.',
         'mac_body' => 'Siteyi Dock\'a ekle: tek dokunuşla kendi penceresinde açılır.',
         'install' => 'Yükle',
         'ios_open' => 'Ardından siteyi Ana Ekranından aç.',

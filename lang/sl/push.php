@@ -41,7 +41,7 @@ return [
     'install' => [
         'title' => 'Namesti aplikacijo',
         'body' => 'Novi dvoboji in objave na en dotik, celozaslonsko in brez brskalnika.',
-        'ios_body' => 'Dodaj spletno mesto na začetni zaslon: odpre se z enim dotikom, celozaslonsko in ti lahko pošilja obvestila.',
+        'ios_body' => 'Dodaj spletno mesto na začetni zaslon: odpre se z enim dotikom, čez cel zaslon, kot aplikacija.',
         'mac_body' => 'Dodaj spletno mesto v Dock: odpre se z enim dotikom v svojem oknu.',
         'install' => 'Namesti',
         'ios_open' => 'Nato spletno mesto odpri z začetnega zaslona.',

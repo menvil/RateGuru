@@ -41,7 +41,7 @@ return [
     'install' => [
         'title' => 'Cài ứng dụng',
         'body' => 'Lượt đấu và bài đăng mới chỉ cách bạn một lần chạm, toàn màn hình, không vướng trình duyệt.',
-        'ios_body' => 'Thêm trang web vào Màn hình chính: mở chỉ với một lần chạm, toàn màn hình và có thể gửi thông báo cho bạn.',
+        'ios_body' => 'Thêm trang web vào Màn hình chính: mở chỉ với một lần chạm, toàn màn hình như ứng dụng.',
         'mac_body' => 'Thêm trang web vào Dock: mở chỉ với một lần chạm, trong cửa sổ riêng.',
         'install' => 'Cài đặt',
         'ios_open' => 'Sau đó, mở trang web từ Màn hình chính.',

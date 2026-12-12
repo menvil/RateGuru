@@ -41,7 +41,7 @@ return [
     'install' => [
         'title' => 'Įdiek programėlę',
         'body' => 'Naujos dvikovos ir įrašai – vos vienu bakstelėjimu, per visą ekraną ir be naršyklės.',
-        'ios_body' => 'Įtrauk svetainę į pradžios ekraną: atsidarys vienu bakstelėjimu, per visą ekraną ir galės tau siųsti pranešimus.',
+        'ios_body' => 'Pridėk svetainę prie pradžios ekrano: ji atsidarys vienu palietimu, per visą ekraną, kaip programėlė.',
         'mac_body' => 'Įtrauk svetainę į Dock: atsidarys vienu bakstelėjimu, atskirame lange.',
         'install' => 'Įdiegti',
         'ios_open' => 'Tada atidaryk svetainę iš pradžios ekrano.',

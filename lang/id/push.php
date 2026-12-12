@@ -41,7 +41,7 @@ return [
     'install' => [
         'title' => 'Instal aplikasi',
         'body' => 'Duel dan postingan baru tinggal sekali ketuk, layar penuh tanpa bilah browser.',
-        'ios_body' => 'Tambahkan situs ke Layar Utama: buka dengan sekali ketuk, dalam layar penuh, dan bisa mengirim notifikasi.',
+        'ios_body' => 'Tambahkan situs ini ke Layar Utama: buka dengan sekali ketuk, layar penuh seperti aplikasi.',
         'mac_body' => 'Tambahkan situs ke Dock: buka dengan sekali ketuk, di jendelanya sendiri.',
         'install' => 'Instal',
         'ios_open' => 'Lalu buka situs dari Layar Utama.',

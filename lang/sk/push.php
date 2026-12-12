@@ -41,7 +41,7 @@ return [
     'install' => [
         'title' => 'Nainštalovať aplikáciu',
         'body' => 'Nové duely a príspevky na jedno ťuknutie, na celej obrazovke a bez rozhrania prehliadača.',
-        'ios_body' => 'Pridaj si stránku na plochu: otvoríš ju jedným ťuknutím, na celej obrazovke, a môže ti posielať upozornenia.',
+        'ios_body' => 'Pridaj si stránku na plochu: otvorí sa jedným klepnutím na celej obrazovke ako aplikácia.',
         'mac_body' => 'Pridaj si stránku do Docku: otvoríš ju jedným ťuknutím vo vlastnom okne.',
         'install' => 'Nainštalovať',
         'ios_open' => 'Potom stránku otvor z plochy.',

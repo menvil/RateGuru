@@ -19,6 +19,8 @@
         aria-live="polite"
         x-on:keydown.escape.window="open && notNow()"
         data-testid="app-install"
+        {{-- Read before Alpine starts: the browser's own Install is kept for the offer only on these devices. --}}
+        data-platforms="{{ implode(',', $installing['platforms']) }}"
         {{-- Where the asking window sits: over the open post's panel (z-50), under the toasts (z-70). --}}
         class="fixed inset-x-3 bottom-[var(--rg-toast-bottom,1rem)] z-[55] mx-auto max-w-md rounded-rgCard border border-rg-border bg-rg-card p-4 shadow-rgPopover sm:inset-x-auto sm:end-4"
     >
