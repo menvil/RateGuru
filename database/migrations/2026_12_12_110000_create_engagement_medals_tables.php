@@ -38,8 +38,7 @@ return new class extends Migration
             $table->dateTime('available_to')->nullable();
             // draft, active or archived.
             $table->string('status', 10)->default('draft');
-            // Null for a medal given by hand only.
-            $table->json('condition')->nullable();
+            $table->json('condition');
             // The XP an award gives, a tier's own where it has one.
             $table->unsignedInteger('xp')->default(0);
             $table->timestamps();
