@@ -1,15 +1,19 @@
 <?php
 
 use App\Enums\EngagementSignal;
+use App\Enums\MediaKind;
 use App\Filament\Pages\EngagementMedalPage;
 use App\Filament\Pages\EngagementMedalsPage;
 use App\Filament\Pages\TranslationCenterPage;
 use App\Jobs\Engagement\AwardMedalFromHistoryJob;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
+use App\Models\MediaAsset;
 use App\Models\User;
 use App\Support\Engagement\EngagementSubject;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
@@ -167,6 +171,41 @@ it('previews who would have a medal switched on now, each tier of one in tiers',
         ->and($preview['rows'][0]['label'])->toBe('Bronze · 10');
 
     expect(Livewire::test(EngagementMedalPage::class, ['medal' => 'bug-hunter'])->set('tab', 'preview')->viewData('preview')['byHand'])->toBeTrue();
+});
+
+it('stores a medal picture the moment it is chosen, a tier its own, and releases one removed', function () {
+    Storage::fake('public');
+    $medal = EngagementMedal::query()->where('key', 'game-on')->sole();
+
+    $page = editMedal('game-on')->set('tab', 'artwork')
+        ->assertSee('Placeholder')
+        ->set('artUploads.0', UploadedFile::fake()->image('game-on.png', 256, 256))
+        ->assertHasNoErrors()
+        ->assertDispatched('rg-admin-toast', message: 'Picture saved.', tone: 'success')
+        ->assertSee('game-on.png');
+
+    $asset = MediaAsset::query()->find($medal->fresh()->art_asset_id);
+
+    expect($asset)->kind->toBe(MediaKind::Medal);
+
+    $page->call('removeArt', 0);
+
+    expect($medal->fresh()->art_asset_id)->toBeNull()
+        ->and($asset->fresh()->trashed())->toBeTrue();
+
+    $voter = EngagementMedal::query()->where('key', 'voter')->sole();
+    editMedal('voter')->set('tab', 'artwork')->assertSee('Diamond')->set('artUploads.3', UploadedFile::fake()->image('gold.png', 256, 256))->assertHasNoErrors();
+
+    expect($voter->tiers()->where('position', 3)->value('art_asset_id'))->not->toBeNull()
+        ->and($voter->fresh()->art_asset_id)->toBeNull();
+});
+
+it('refuses a file that is no picture', function () {
+    Storage::fake('public');
+
+    editMedal('game-on')->set('tab', 'artwork')->set('artUploads.0', UploadedFile::fake()->create('notes.pdf', 10, 'application/pdf'))->assertHasErrors(['artUploads.0']);
+
+    expect(EngagementMedal::query()->where('key', 'game-on')->value('art_asset_id'))->toBeNull();
 });
 
 it('opens a medal linked by its id at its key', function () {

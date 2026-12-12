@@ -4,6 +4,8 @@ namespace App\Services\Media;
 
 use App\Enums\PostStatus;
 use App\Enums\StudioPlanStatus;
+use App\Models\EngagementMedal;
+use App\Models\EngagementMedalTier;
 use App\Models\Game;
 use App\Models\GameResultProfile;
 use App\Models\GameRoundOption;
@@ -46,6 +48,8 @@ class MediaReferenceChecker
             || Game::query()->where('cover_asset_id', $asset->id)->exists()
             || GameRoundOption::query()->where('asset_id', $asset->id)->exists()
             || GameResultProfile::query()->where('share_asset_id', $asset->id)->exists()
+            || EngagementMedal::query()->where('art_asset_id', $asset->id)->exists()
+            || EngagementMedalTier::query()->where('art_asset_id', $asset->id)->exists()
             || $asset->gameVersions()->exists();
     }
 
@@ -67,6 +71,8 @@ class MediaReferenceChecker
             || Game::query()->where('cover_asset_id', $asset->id)->exists()
             || GameRoundOption::query()->where('asset_id', $asset->id)->exists()
             || GameResultProfile::query()->where('share_asset_id', $asset->id)->exists()
+            || EngagementMedal::query()->where('art_asset_id', $asset->id)->exists()
+            || EngagementMedalTier::query()->where('art_asset_id', $asset->id)->exists()
             || $asset->gameVersions()->exists();
     }
 
@@ -94,6 +100,8 @@ class MediaReferenceChecker
             ->merge(Game::query()->whereIn('cover_asset_id', $assetIds)->pluck('cover_asset_id'))
             ->merge(GameRoundOption::query()->whereIn('asset_id', $assetIds)->pluck('asset_id'))
             ->merge(GameResultProfile::query()->whereIn('share_asset_id', $assetIds)->pluck('share_asset_id'))
+            ->merge(EngagementMedal::query()->whereIn('art_asset_id', $assetIds)->pluck('art_asset_id'))
+            ->merge(EngagementMedalTier::query()->whereIn('art_asset_id', $assetIds)->pluck('art_asset_id'))
             ->merge(MediaAsset::withTrashed()->whereIn('id', $assetIds)->whereHas('gameVersions')->pluck('id'))
             ->unique()
             ->flip();

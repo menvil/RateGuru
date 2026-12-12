@@ -2,9 +2,10 @@
 
 ## MediaAsset is the master identity
 
-Every uploaded file — a post image or a user avatar — is represented by one
-`media_assets` row. There is a single table for both kinds (`app/Enums/MediaKind.php`:
-`post_image` or `avatar`), not separate `post_images`/`avatar_images` models. A
+Every uploaded file — a post image, a user avatar or a medal's picture — is
+represented by one `media_assets` row. There is a single table for every kind
+(`app/Enums/MediaKind.php`: `post_image`, `avatar` or `medal`), not separate
+`post_images`/`avatar_images` models. A
 `MediaAsset` records `disk`, `path`, `original_filename`, `mime_type`,
 `extension`, `byte_size`, `width`, `height`, `aspect_ratio`, `orientation`,
 `status`, `visibility`, and an optional `owner_user_id` (the uploader — not a
@@ -758,9 +759,12 @@ PR-05 generates five fixed variants from the master image, stores them as
 (`post_feed_640`, `post_feed_1280`, `post_detail_1920`, all `Contain` mode —
 scaled down to fit within bounds preserving aspect ratio, capped at the
 source's own size, never upscaled), a fourth post-image-only variant
-(`open_graph`, see below), and two avatar variants (`avatar_128`,
-`avatar_256`, both `CoverSquare` mode — the largest centered square cropped
-out of the source, then resized to an exact size). A `CoverSquare`/`Cover`
+(`open_graph`, see below), two avatar variants (`avatar_128`,
+`avatar_256`) and two medal variants (`medal_96`, `medal_192`, a medal's
+showcase size and twice it), all four `CoverSquare` mode — the largest
+centered square cropped out of the source, then resized to an exact size. A
+medal's picture is uploaded by an administrator to `media/medals`
+(`SetMedalArtAction`, docs/architecture/engagement.md, "Medals"). A `CoverSquare`/`Cover`
 spec is skipped entirely when the source is smaller than the target size in
 either dimension (`MediaVariantSpecification::wouldUpscale()` — never
 upscaled, never generated undersized-but-mislabeled); a `Contain` spec always
@@ -1104,12 +1108,15 @@ play in every browser.
 
 **`MediaReferenceChecker`** (`app/Services/Media/MediaReferenceChecker.php`)
 is the single source of truth for "is this asset still owned by anything" —
-checked against the only three real FK usages that exist anywhere in this app:
-`posts.image_asset_id`, `users.avatar_asset_id` and
-`studio_plans.image_asset_id` (a publication plan's photo). No
-reflection/schema scanning, no invented future relations. Its batched form,
-`referencedAssetIds()`, issues one query per source — three for any number of
-asset ids, and none for no ids at all. Critically, the post check uses
+checked against the real FK usages that exist in this app:
+`posts.image_asset_id`, `users.avatar_asset_id`,
+`studio_plans.image_asset_id` (a publication plan's photo), a game's cover,
+round uploads and result share images, `engagement_medals.art_asset_id` and
+`engagement_medal_tiers.art_asset_id` (a medal's and a tier's picture), and
+the pictures a published game version keeps. No reflection/schema scanning,
+no invented future relations. Its batched form, `referencedAssetIds()`,
+issues one query per source, for any number of asset ids, and none for no
+ids at all. Critically, the post check uses
 `Post::withTrashed()`: a soft-deleted-but-restorable post must still count
 as referencing its image, or every soft-deleted post's image would look
 orphaned the instant the post itself is soft-deleted, even though both may

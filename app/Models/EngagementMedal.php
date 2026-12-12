@@ -38,6 +38,8 @@ use LogicException;
  * @property string $status
  * @property array<string, mixed>|null $condition
  * @property int $xp
+ * @property int|null $art_asset_id
+ * @property-read MediaAsset|null $artAsset
  * @property-read EngagementCollection|null $collection
  */
 class EngagementMedal extends Model
@@ -63,18 +65,18 @@ class EngagementMedal extends Model
     {
         return [
             'collection_id' => 'integer', 'hidden' => 'boolean', 'condition' => 'array', 'xp' => 'integer',
-            'name_translations' => 'array', 'description_translations' => 'array',
+            'name_translations' => 'array', 'description_translations' => 'array', 'art_asset_id' => 'integer',
             'available_from' => 'immutable_datetime', 'available_to' => 'immutable_datetime',
         ];
     }
 
-    /** What Translation Center writes: a medal's texts in other languages, nothing the engine reads. */
-    private const array TRANSLATIONS = ['name_translations', 'description_translations', 'updated_at'];
+    /** What is written beside how a medal is given — its texts in other languages, its picture — nothing the engine reads. */
+    private const array BESIDE_THE_ENGINE = ['name_translations', 'description_translations', 'art_asset_id', 'updated_at'];
 
     protected static function booted(): void
     {
-        // A translation saved is no change to how the medal is given: it is checked, and read again, only when it is.
-        static::saving(fn (self $medal) => $medal->onlyTranslationsChanged() ? null : $medal->ensureValid());
+        // A translation or a picture saved is no change to how the medal is given: it is checked only when that changes.
+        static::saving(fn (self $medal) => $medal->onlyTextsOrPictureChanged() ? null : $medal->ensureValid());
         // Once what saved it commits: a read before then would keep what came before for minutes.
         static::saved(fn (self $medal) => $medal->wasChanged(['status', 'condition']) || $medal->wasRecentlyCreated ? DB::afterCommit(fn () => Cache::forget(self::SIGNALS_KEY)) : null);
         static::deleted(fn () => DB::afterCommit(fn () => Cache::forget(self::SIGNALS_KEY)));
@@ -125,9 +127,9 @@ class EngagementMedal extends Model
             ->flatMap(fn (self $medal): array => $medal->readsSignals())->unique()->values()->all());
     }
 
-    private function onlyTranslationsChanged(): bool
+    private function onlyTextsOrPictureChanged(): bool
     {
-        return $this->exists && array_diff(array_keys($this->getDirty()), self::TRANSLATIONS) === [];
+        return $this->exists && array_diff(array_keys($this->getDirty()), self::BESIDE_THE_ENGINE) === [];
     }
 
     /** @param  Builder<self>  $query */
@@ -140,6 +142,12 @@ class EngagementMedal extends Model
     public function collection(): BelongsTo
     {
         return $this->belongsTo(EngagementCollection::class, 'collection_id');
+    }
+
+    /** @return BelongsTo<MediaAsset, $this> */
+    public function artAsset(): BelongsTo
+    {
+        return $this->belongsTo(MediaAsset::class, 'art_asset_id');
     }
 
     /** @return HasMany<EngagementMedalAward, $this> */

@@ -143,6 +143,16 @@ A medal's page has two tabs, saved together from the top bar:
     have each now. A member who reaches Gold at once gets Bronze, Silver and
     Gold together, with the XP of all three.
 
+- **Artwork**: a picture for the medal — or one for each tier of a medal in
+  tiers — square, PNG, JPG or WebP, at least 256 × 256. It is saved as soon as
+  it is chosen, and can be replaced or removed. Without one, members see the
+  placeholder: a medal on a ribbon in the tier's metal. The tab shows the first
+  picture at the sizes the site uses: the showcase (96), a notification (48)
+  and next to a nickname (20).
+- **Preview**: who would have the medal were it switched on now, as it is
+  saved — each tier for a medal in tiers — and what share of members that is.
+  An estimate, as the condition editor's is.
+
 ## Condition editor
 
 Medals — and later quests and challenges — say who earns them with a

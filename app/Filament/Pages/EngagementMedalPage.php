@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Actions\Engagement\SaveEngagementMedalAction;
+use App\Actions\Engagement\SetMedalArtAction;
 use App\Enums\UserRole;
 use App\Exceptions\Engagement\CannotManageEngagementException;
 use App\Filament\Support\ContentTranslationStatus;
@@ -14,6 +15,8 @@ use App\Models\EngagementMedalTier;
 use App\Models\User;
 use App\Queries\Engagement\EngagementConditionPreviewQuery;
 use App\Queries\Engagement\EngagementMedalAwardsQuery;
+use App\Services\Media\Exceptions\ImageIngestException;
+use App\Support\Media\MedalArtPresenter;
 use App\Support\Translations\ProjectContentSection;
 use App\Support\Translations\ProjectTranslationCatalog;
 use App\Support\Translations\ProjectTranslationUnit;
@@ -23,10 +26,14 @@ use Filament\Panel;
 use Filament\Support\Enums\Width;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\File;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
 
 /**
  * Engagement → Medals → one medal (docs/admin/engagement.md, "Medals"): its
@@ -40,7 +47,9 @@ use Livewire\Attributes\Url;
  */
 final class EngagementMedalPage extends Page
 {
-    public const array TABS = ['general' => 'General', 'condition' => 'Condition', 'preview' => 'Preview'];
+    use WithFileUploads;
+
+    public const array TABS = ['general' => 'General', 'condition' => 'Condition', 'artwork' => 'Artwork', 'preview' => 'Preview'];
 
     /** The tiers a new medal in tiers starts from: thresholds and XP, Bronze to Diamond. */
     private const array STARTING_TIERS = [[5, 10], [25, 25], [100, 50], [500, 100], [1000, 250]];
@@ -63,6 +72,9 @@ final class EngagementMedalPage extends Page
 
     /** @var array<string, mixed> the draft */
     public array $data = [];
+
+    /** @var array<int|string, mixed> a picture chosen for the medal (0) or a tier (its position), stored at once */
+    public array $artUploads = [];
 
     /** @var array<string, mixed> what is saved, as the draft holds it */
     #[Locked]
@@ -132,6 +144,72 @@ final class EngagementMedalPage extends Page
         }
     }
 
+    /** A picture chosen is stored at once — the medal's or a tier's — as a game's cover is. */
+    public function updatedArtUploads(mixed $value, string $key): void
+    {
+        $tier = (int) $key;
+
+        try {
+            $this->validate(["artUploads.{$key}" => ['required', File::image()->types(['jpg', 'jpeg', 'png', 'webp'])->max((int) config('uploads.images.max_kilobytes', 5120))]], [], ["artUploads.{$key}" => 'picture']);
+        } catch (ValidationException $exception) {
+            $this->artUploads = [];
+
+            throw $exception;
+        }
+
+        $file = $this->artUploads[$key] ?? null;
+        $this->artUploads = [];
+        $medal = EngagementMedal::query()->find($this->medalId);
+
+        if ($medal === null || ! $file instanceof TemporaryUploadedFile) {
+            return;
+        }
+
+        try {
+            app(SetMedalArtAction::class)->handle($this->admin(), $medal, $tier, $file);
+        } catch (ImageIngestException $exception) {
+            $this->addError("artUploads.{$key}", $exception->getMessage());
+
+            return;
+        } catch (CannotManageEngagementException $exception) {
+            $this->dispatch('rg-admin-toast', message: $exception->isNotAllowed() ? 'You can no longer manage Engagement.' : $exception->getMessage(), tone: 'danger');
+
+            return;
+        }
+
+        $this->dispatch('rg-admin-toast', message: 'Picture saved.', tone: 'success');
+    }
+
+    public function removeArt(int $tier): void
+    {
+        $medal = EngagementMedal::query()->find($this->medalId);
+
+        if ($medal === null) {
+            return;
+        }
+
+        try {
+            app(SetMedalArtAction::class)->remove($this->admin(), $medal, $tier);
+        } catch (CannotManageEngagementException $exception) {
+            $this->dispatch('rg-admin-toast', message: $exception->isNotAllowed() ? 'You can no longer manage Engagement.' : $exception->getMessage(), tone: 'danger');
+
+            return;
+        }
+
+        $this->dispatch('rg-admin-toast', message: 'Picture removed: members see the placeholder.', tone: 'success');
+    }
+
+    private function admin(): User
+    {
+        $admin = auth()->user();
+
+        if (! $admin instanceof User) {
+            abort(403);
+        }
+
+        return $admin;
+    }
+
     #[On('discard-engagement-medal')]
     public function discard(): void
     {
@@ -147,14 +225,9 @@ final class EngagementMedalPage extends Page
         $this->data['description'] = trim((string) ($this->data['description'] ?? ''));
         $validated = $this->validate(...$this->validation())['data'];
         $medal = EngagementMedal::query()->find($this->medalId) ?? abort(404);
-        $admin = auth()->user();
-
-        if (! $admin instanceof User) {
-            abort(403);
-        }
 
         try {
-            $saved = app(SaveEngagementMedalAction::class)->handle($admin, $medal, [
+            $saved = app(SaveEngagementMedalAction::class)->handle($this->admin(), $medal, [
                 'name' => $validated['name'],
                 'key' => $validated['key'],
                 'description' => $validated['description'] === '' ? null : $validated['description'],
@@ -197,6 +270,7 @@ final class EngagementMedalPage extends Page
             // Its footer is on General alone.
             'translations' => $this->tab === 'general' ? $this->translations() : null,
             'preview' => $this->tab === 'preview' ? $this->preview() : null,
+            'art' => $this->tab === 'artwork' ? $this->art() : null,
             'members' => $members,
             'have' => $have,
             'byTier' => $byTier,
@@ -204,6 +278,29 @@ final class EngagementMedalPage extends Page
             'collections' => EngagementCollection::query()->orderBy('position')->pluck('name', 'key')->all(),
             'tierNames' => SaveEngagementMedalAction::TIERS,
         ];
+    }
+
+    /**
+     * The pictures the medal has: its own, or each tier's for a medal in tiers — the address to draw each from, null
+     * for the placeholder.
+     *
+     * @return list<array{tier: int, label: string, url: ?string, name: ?string}>
+     */
+    private function art(): array
+    {
+        $medal = EngagementMedal::query()->with(['artAsset.variants', 'tiers.artAsset.variants'])->find($this->medalId) ?? abort(404);
+        $presenter = app(MedalArtPresenter::class);
+
+        if ($medal->type !== EngagementMedal::TIERS) {
+            return [['tier' => 0, 'label' => 'Medal', 'url' => $presenter->url($medal->artAsset), 'name' => $medal->artAsset?->original_filename]];
+        }
+
+        return $medal->tiers->map(fn (EngagementMedalTier $tier): array => [
+            'tier' => $tier->position,
+            'label' => SaveEngagementMedalAction::TIERS[$tier->position - 1] ?? 'Tier '.$tier->position,
+            'url' => $presenter->url($tier->artAsset),
+            'name' => $tier->artAsset?->original_filename,
+        ])->values()->all();
     }
 
     /**

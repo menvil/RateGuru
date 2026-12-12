@@ -1887,7 +1887,8 @@ the breadcrumb:
 - **Top bar:** the unsaved state, Discard and Save (`save-engagement-medal`).
 - **Header band:** the name and its status badge, the description; Have it now (Have a tier of it, for tiers) and
   Of members.
-- **Tabs (NAV-03, links):** General · Condition (Condition and tiers for a medal in tiers), kept in `?tab=`.
+- **Tabs (NAV-03, links):** General · Condition (Condition and tiers for a medal in tiers) · Artwork · Preview, kept
+  in `?tab=`.
 - **General:** two cards side by side — Medal (FRM-01 Name, 40; FRM-04 Key, locked with “Fixed: members have it”
   once given; textarea Description, 160; Collection; its footer the translations status line, as Project settings
   has it, with Translate → and Update →, or that a draft's texts are translated once it is switched on) and How it
@@ -1897,6 +1898,11 @@ the breadcrumb:
   (FRM-08 Draft · Active · Archived, with what switching it on or archiving it does).
 - **Condition:** Given by hand only (FRM-06, not for tiers), the condition editor; for tiers, a table of Bronze to
   Diamond — FRM-05 threshold and XP, members now — with what reaching a tier at once does in its footer.
+- **Artwork:** a slot a picture — the medal's, or Bronze to Diamond — each the picture at 88 or the placeholder (a
+  medal on a ribbon in the tier's metal), its name or “Placeholder”, Upload or Replace (BTN secondary sm over a
+  hidden file input, stored on choosing) and Remove (icon button); then Sizes on the site: 96 Showcase, 48
+  Notification, 20 Next to a nickname.
+- **Preview:** a bar a tier (or Would have it), members and their share, with what switching it on does.
 - **Access:** an active administrator's (`manage-engagement`).
 
 **Condition editor** (`EngagementConditionEditor`, a Livewire component bound to its screen's condition with
