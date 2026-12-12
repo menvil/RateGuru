@@ -39,6 +39,7 @@ use App\Support\Auth\RecordMemberPlaceOnSignIn;
 use App\Support\Auth\RememberSessionGenerationOnLogin;
 use App\Support\Auth\SendConfirmationMailOnSignUp;
 use App\Support\Auth\SocialProviderAvailability;
+use App\Support\Engagement\ClaimGuestEngagementFactsOnSignIn;
 use App\Support\Feed\FeedAddress;
 use App\Support\Feed\SyncContentModeOnSignIn;
 use App\Support\Games\Play\ClaimGameAttemptsOnSignIn;
@@ -194,6 +195,10 @@ class AppServiceProvider extends ServiceProvider
         Event::listen([Registered::class, Login::class], AttributeAccountOnSignIn::class);
         Event::listen(Verified::class, ConfirmAttributionOnVerified::class);
         Event::listen([Registered::class, Login::class], RecordMemberPlaceOnSignIn::class);
+        // What a guest's browser gathered for Engagement — games, duels — becomes the account's
+        // (docs/architecture/engagement.md, "Guests"): after the place, so a new account's facts are dated on the
+        // days of the country it signed up in.
+        Event::listen([Registered::class, Login::class], ClaimGuestEngagementFactsOnSignIn::class);
         Event::listen([Registered::class, Login::class], SyncContentModeOnSignIn::class);
         // A moment of a play becomes its visit's mark, conversion and
         // postbacks, inside the game action's own transaction.
