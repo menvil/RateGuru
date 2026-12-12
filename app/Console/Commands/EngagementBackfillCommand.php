@@ -20,7 +20,8 @@ final class EngagementBackfillCommand extends Command
 
     public function handle(BackfillEngagementFactsAction $backfill): int
     {
-        $only = array_values(array_filter(array_map('strval', (array) $this->option('source'))));
+        // Only an empty name is dropped: "0" is a name, and an unknown one.
+        $only = array_values(array_filter(array_map('strval', (array) $this->option('source')), fn (string $source): bool => $source !== ''));
         $unknown = array_diff($only, BackfillEngagementFactsAction::SOURCES);
 
         if ($unknown !== []) {

@@ -13,6 +13,7 @@ use App\Models\GameAttempt;
 use App\Models\User;
 use App\Support\Engagement\EngagementSubject;
 use Carbon\CarbonImmutable;
+use Illuminate\Cache\Lock;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -39,49 +40,75 @@ final class EvaluateEngagementAction
     /** The facts one run looks at; a member with more is run again. */
     public const int BATCH = 500;
 
+    /** How long one run holds a member, in seconds: well past a run's longest, a job's own limit being 60. */
+    private const int LEASE = 120;
+
     public function __construct(private readonly RecordEngagementFactAction $facts) {}
 
     /** @return bool whether facts are left for another run */
     public function handle(int $userId): bool
     {
         // One run a member at a time, so two never give the same day's limit twice; the member's own requests are
-        // never held up by it, as a lock on their row would.
-        return Cache::lock('engagement-evaluate:'.$userId, 60)->block(20, function () use ($userId): bool {
-            $user = User::query()->find($userId);
+        // never held up by it, as a lock on their row would. A run that outlives its lease writes nothing more: it
+        // stops before each entry once another run may hold the member.
+        $lock = Cache::lock('engagement-evaluate:'.$userId, self::LEASE);
+        assert($lock instanceof Lock);
+        $lock->block(20);
 
-            if ($user === null || $user->role !== UserRole::User || $user->anonymized_at !== null) {
-                return false;
+        try {
+            return $this->evaluate($userId, $lock);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /** @return bool whether facts are left for another run */
+    private function evaluate(int $userId, Lock $lock): bool
+    {
+
+        $user = User::query()->find($userId);
+
+        if ($user === null || $user->role !== UserRole::User || $user->anonymized_at !== null) {
+            return false;
+        }
+
+        $rules = EngagementXpRule::query()->with('group')->get()->keyBy('signal');
+        $facts = EngagementFact::query()
+            ->where('user_id', $userId)
+            // Only the signals worth XP: the rest — a round answered, a level reached — are never looked at.
+            ->whereIn('signal', $rules->keys()->all())
+            ->whereNotExists(fn ($query) => $query->from('engagement_xp_entries')->whereColumn('engagement_xp_entries.fact_id', 'engagement_facts.id'))
+            ->orderBy('occurred_at')
+            ->orderBy('id')
+            ->limit(self::BATCH + 1)
+            ->get();
+
+        foreach ($facts->take(self::BATCH) as $fact) {
+            if (! $lock->isOwnedByCurrentProcess()) {
+                return true;
             }
 
-            $rules = EngagementXpRule::query()->with('group')->get()->keyBy('signal');
-            $facts = EngagementFact::query()
-                ->where('user_id', $userId)
-                // Only the signals worth XP: the rest — a round answered, a level reached — are never looked at.
-                ->whereIn('signal', $rules->keys()->all())
-                ->whereNotExists(fn ($query) => $query->from('engagement_xp_entries')->whereColumn('engagement_xp_entries.fact_id', 'engagement_facts.id'))
-                ->orderBy('occurred_at')
-                ->orderBy('id')
-                ->limit(self::BATCH + 1)
-                ->get();
+            $rule = $rules->get($fact->signal->value);
 
-            foreach ($facts->take(self::BATCH) as $fact) {
-                $rule = $rules->get($fact->signal->value);
+            EngagementXpEntry::query()->insertOrIgnore([
+                'user_id' => $userId,
+                'fact_id' => $fact->id,
+                'signal' => $fact->signal->value,
+                'group_id' => $rule?->group_id,
+                'xp' => $rule === null ? 0 : $this->xpFor($fact, $rule, $rules, $userId),
+                'local_day' => $fact->local_day,
+                'created_at' => CarbonImmutable::now()->utc(),
+            ]);
+        }
 
-                EngagementXpEntry::query()->insertOrIgnore([
-                    'user_id' => $userId,
-                    'fact_id' => $fact->id,
-                    'signal' => $fact->signal->value,
-                    'group_id' => $rule?->group_id,
-                    'xp' => $rule === null ? 0 : $this->xpFor($fact, $rule, $rules, $userId),
-                    'local_day' => $fact->local_day,
-                    'created_at' => CarbonImmutable::now()->utc(),
-                ]);
-            }
+        if (! $lock->isOwnedByCurrentProcess()) {
+            return true;
+        }
 
-            $this->settle($userId);
+        $this->settle($userId);
 
-            return $facts->count() > self::BATCH;
-        });
+        return $facts->count() > self::BATCH;
+
     }
 
     /**
@@ -105,8 +132,9 @@ final class EvaluateEngagementAction
 
             $profile->forceFill(['xp' => $total, 'level' => $level])->save();
 
+            // Written in this transaction, so a level and its fact stand or fall together.
             for ($reached = $before + 1; $reached <= $level; $reached++) {
-                $this->facts->record($user, EngagementSignal::LevelReached, EngagementSubject::of('level', $reached), CarbonImmutable::now(), $reached);
+                $this->facts->forMember($user, EngagementSignal::LevelReached, EngagementSubject::of('level', $reached), CarbonImmutable::now(), $reached);
             }
         });
     }

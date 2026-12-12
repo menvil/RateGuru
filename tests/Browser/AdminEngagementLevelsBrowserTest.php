@@ -52,7 +52,8 @@ it('makes Save live once a value is stepped, and saves it', function () {
     expect(adminEditorTopBar($page))->toBe(['unsaved' => false, 'discard' => false, 'save' => false]);
 
     $page->click('button[aria-label="Increase voted on a post xp"]');
-    waitForScript($page, "document.querySelector('.rg-admin-topbar__unsaved').textContent.trim()", '1 unsaved change');
+    // Its words and its showing change a moment apart: both are waited for.
+    waitForScript($page, "(() => { const unsaved = document.querySelector('.rg-admin-topbar__unsaved'); return unsaved.textContent.trim() === '1 unsaved change' && getComputedStyle(unsaved).display !== 'none' })()");
 
     expect(adminEditorTopBar($page))->toBe(['unsaved' => true, 'discard' => true, 'save' => true])
         ->and($page->script("document.getElementById('rg-admin-engagement-levels-xp-vote-cast').value"))->toBe('2');

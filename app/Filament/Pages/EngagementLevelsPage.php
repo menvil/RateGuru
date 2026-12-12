@@ -91,6 +91,10 @@ final class EngagementLevelsPage extends Page
     public array $data = [];
 
     /** @var array{actions: array<string, array{xp: int, daily_limit?: int}>, games: array<string, int>, duels: array<string, int>, levels: array<int, array{name: string, threshold: int}>} what is saved, as the draft holds it */
+    /** Why the last save was refused, kept on the page until the draft is saved or let go. */
+    #[Locked]
+    public ?string $refusal = null;
+
     #[Locked]
     public array $saved = ['actions' => [], 'games' => [], 'duels' => [], 'levels' => []];
 
@@ -115,6 +119,7 @@ final class EngagementLevelsPage extends Page
     public function discard(): void
     {
         $this->data = $this->saved;
+        $this->refusal = null;
         $this->resetErrorBag();
     }
 
@@ -125,17 +130,28 @@ final class EngagementLevelsPage extends Page
         [$rules, $messages] = $this->validation();
         $validated = $this->validate($rules, $messages)['data'] ?? [];
 
+        $sent = $this->data;
+        $this->refusal = null;
+
         try {
             app(SaveEngagementXpSettingsAction::class)->handle($this->admin(), $this->changesIn($validated));
         } catch (CannotManageEngagementException $exception) {
-            // Refused on the administrator's own row, or by the levels as another administrator left them.
-            $this->dispatch('rg-admin-toast', message: $exception->isNotAllowed() ? 'You can no longer manage Engagement.' : $exception->getMessage(), tone: 'danger');
+            // Refused on the administrator's own row, or by the levels as another administrator left them: said in a
+            // toast, and kept on the page until the draft is saved or let go — a toast is never the only record.
+            $this->refusal = $exception->isNotAllowed() ? 'You can no longer manage Engagement.' : $exception->getMessage();
+            $this->dispatch('rg-admin-toast', message: $this->refusal, tone: 'error');
 
             return;
         }
 
-        // The draft becomes what is stored now — this save, and what anyone else saved since the page was read.
-        $this->data = $this->saved = self::draft();
+        // What is stored now — this save, and what anyone else saved since the page was read. The draft becomes it only
+        // where it is still what was sent: an edit made while the save was on its way stays an unsaved change.
+        $this->saved = self::draft();
+
+        if ($this->data == $sent) {
+            $this->data = $this->saved;
+        }
+
         $this->dispatch('rg-admin-toast', message: 'XP rules saved. They apply from now on; XP already given stays.', tone: 'success');
     }
 

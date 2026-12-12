@@ -1594,6 +1594,11 @@
         background: var(--rg-admin-surface-card);
     }
 
+    /* A table whose toolbar opens a menu: the menu may reach past the card, the table itself still scrolling in its own row. */
+    .rg-admin-table--menus {
+        overflow: visible;
+    }
+
     /*
      * Never hide a column the moderator needs: the card scrolls instead. It is
      * positioned so that screen-reader-only text in the cells, absolutely

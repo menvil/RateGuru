@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Actions\Engagement\EvaluateEngagementAction;
 use App\Enums\UserRole;
 use App\Models\EngagementFact;
+use App\Models\EngagementXpRule;
 use Illuminate\Console\Command;
 
 /**
@@ -24,6 +25,9 @@ final class EngagementEvaluateCommand extends Command
         $members = 0;
         $query = EngagementFact::query()
             ->whereNotNull('user_id')
+            // Only facts worth XP: the rest — a round answered, a level reached — are never looked at, so a member with
+            // only those left is not run again and again.
+            ->whereIn('signal', EngagementXpRule::signals())
             // Members only: an account no longer one keeps facts no run gives XP for.
             ->whereHas('user', fn ($query) => $query->where('role', UserRole::User->value)->whereNull('anonymized_at'))
             ->whereNotExists(fn ($query) => $query->from('engagement_xp_entries')->whereColumn('engagement_xp_entries.fact_id', 'engagement_facts.id'))

@@ -49,6 +49,8 @@ final class RecordKeptCommentsAction
         $found = 0;
         $before = null;
 
+        $written = true;
+
         do {
             $comments = Comment::query()
                 ->whereNull('parent_id')
@@ -64,13 +66,17 @@ final class RecordKeptCommentsAction
                 ->get();
 
             foreach ($comments as $comment) {
-                $this->facts->commentKept($comment, CarbonImmutable::instance($comment->created_at)->addHours(self::KEPT_HOURS));
+                $written = $this->facts->commentKept($comment, CarbonImmutable::instance($comment->created_at)->addHours(self::KEPT_HOURS)) && $written;
                 $before = (int) $comment->id;
                 $found++;
             }
         } while ($comments->count() === self::CHUNK);
 
-        Cache::forever(self::THROUGH_KEY, $keptBy->toIso8601String());
+        // Moved on only past a run whose facts were all written: one that failed is read again next time — what was
+        // written then is there already.
+        if ($written) {
+            Cache::forever(self::THROUGH_KEY, $keptBy->toIso8601String());
+        }
 
         return $found;
     }

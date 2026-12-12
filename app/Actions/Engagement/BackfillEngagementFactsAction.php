@@ -13,6 +13,7 @@ use App\Enums\UserRole;
 use App\Enums\VoteType;
 use App\Models\Comment;
 use App\Models\CommentVote;
+use App\Models\EngagementFact;
 use App\Models\Follow;
 use App\Models\GameAnswer;
 use App\Models\GameAttempt;
@@ -28,6 +29,7 @@ use App\Models\SocialAccount;
 use App\Models\User;
 use App\Models\UserActivityDay;
 use App\Support\Engagement\BackfillWriter;
+use App\Support\Engagement\EngagementDay;
 use App\Support\Engagement\EngagementSubject;
 use App\Support\Engagement\SiteFacts;
 use App\Support\Games\Snapshot\GameVersionSnapshot;
@@ -112,7 +114,7 @@ final class BackfillEngagementFactsAction
             ->whereNull('users.anonymized_at')
             ->leftJoin('media_assets', 'media_assets.id', '=', 'users.avatar_asset_id');
 
-        $this->read($query, ['users.id', 'users.created_at', 'users.email_verified_at', 'users.email_first_verified_at', 'users.avatar_asset_id', 'users.display_name', 'users.bio', 'media_assets.created_at as avatar_at'], function (object $user) use ($facts, $now): void {
+        $this->read($query, ['users.id', 'users.created_at', 'users.email_verified_at', 'users.email_first_verified_at', 'users.avatar_asset_id', 'users.display_name', 'users.bio', 'users.timezone', 'users.visit_country', 'users.signup_country', 'media_assets.created_at as avatar_at'], function (object $user) use ($facts, $now): void {
             $id = (int) $user->id;
             $signedUp = self::at($user->created_at);
 
@@ -133,9 +135,12 @@ final class BackfillEngagementFactsAction
                 $facts->add($id, EngagementSignal::AccountProfileCompleted, EngagementSubject::once(), self::at($user->getAttribute('avatar_at')) ?? $signedUp);
             }
 
-            // On the date of each year, 29 February kept on 28 February in other years.
-            for ($years = 1; $signedUp->addYearsNoOverflow($years)->lessThanOrEqualTo($now); $years++) {
-                $facts->add($id, EngagementSignal::AccountAnniversary, EngagementSubject::of('year', $years), $signedUp->addYearsNoOverflow($years), $years);
+            // On the date of each year in the member's own zone, as the live recorder finds it — 29 February kept on 28
+            // February in other years.
+            $local = $signedUp->setTimezone(EngagementDay::zoneOf($user instanceof User ? $user : new User((array) $user)));
+
+            for ($years = 1; $local->addYearsNoOverflow($years)->lessThanOrEqualTo($now); $years++) {
+                $facts->add($id, EngagementSignal::AccountAnniversary, EngagementSubject::of('year', $years), $local->addYearsNoOverflow($years)->utc(), $years);
             }
         }, 'users.id');
     }
@@ -263,6 +268,14 @@ final class BackfillEngagementFactsAction
         $this->read($query, ['reports.id', 'reports.reporter_id', 'reports.resolved_at', 'reports.updated_at'], function (object $row) use ($facts): void {
             $facts->add((int) $row->reporter_id, EngagementSignal::ReportUpheld, EngagementSubject::of('report', (int) $row->id), self::at($row->resolved_at ?? $row->updated_at) ?? CarbonImmutable::now());
         }, 'reports.id');
+
+        // A decision taken back while the history was read — reopened as its fact was on its way — takes its fact with it,
+        // as a reopening does.
+        $facts->flush();
+        $upheld = EngagementFact::query()->where('signal', EngagementSignal::ReportUpheld->value)->pluck('subject', 'id');
+        $resolved = Report::query()->whereIn('id', $upheld->map(fn (string $subject): int => (int) substr($subject, strlen('report:')))->values())
+            ->where('status', ReportStatus::Resolved->value)->pluck('id')->map(fn (mixed $id): string => 'report:'.$id)->all();
+        EngagementFact::query()->whereKey($upheld->reject(fn (string $subject): bool => in_array($subject, $resolved, true))->keys())->delete();
     }
 
     /**

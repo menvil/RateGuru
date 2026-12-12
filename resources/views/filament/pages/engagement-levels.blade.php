@@ -52,6 +52,10 @@
     </section>
 
     <div class="rg-admin-screen__body">
+        @if ($refusal !== null)
+            <x-admin.ui.inline-notice tone="warning" data-testid="levels-refusal">{{ $refusal }} Your changes are kept: reload to see what is stored now, or change them and save again.</x-admin.ui.inline-notice>
+        @endif
+
         @if ($refused->isNotEmpty())
             <x-admin.ui.inline-notice tone="warning">
                 Some values can’t be saved yet: {{ $refused->join(', ', ' and ') }}. Each field says what to change.

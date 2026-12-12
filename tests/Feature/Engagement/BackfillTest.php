@@ -87,6 +87,17 @@ it('reads only the parts asked for, and names the parts it does not know', funct
         ->assertSuccessful();
 
     $this->artisan('engagement:backfill', ['--source' => ['nonsense']])->assertExitCode(2);
+    // "0" is a name too, not none.
+    $this->artisan('engagement:backfill', ['--source' => ['0']])->assertExitCode(2);
+});
+
+it('dates an anniversary from history on the member’s own date, as the live recorder finds it', function () {
+    // 23:30 UTC on 28 February 2024 was 29 February in Berlin: its anniversary falls on 28 February in Berlin.
+    $member = User::factory()->create(['created_at' => '2024-02-28 23:30:00', 'timezone' => 'Europe/Berlin']);
+
+    app(BackfillEngagementFactsAction::class)->handle(CarbonImmutable::parse('2025-03-05 12:00:00'), ['accounts']);
+
+    expect(EngagementFact::query()->where('user_id', $member->id)->where('signal', 'account.anniversary')->sole()->local_day)->toBe('2025-02-28');
 });
 
 it('brings in a member game as the site recorded it when it was played', function () {

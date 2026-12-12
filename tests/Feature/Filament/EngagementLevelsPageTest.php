@@ -313,7 +313,7 @@ it('refuses a save from an administrator made a moderator since the page opened,
 
     $page->set('data.actions.vote-cast.xp', 9)
         ->dispatch('save-engagement-levels')
-        ->assertDispatched('rg-admin-toast', message: 'You can no longer manage Engagement.', tone: 'danger');
+        ->assertDispatched('rg-admin-toast', message: 'You can no longer manage Engagement.', tone: 'error');
 
     expect(xpRule('vote.cast')->xp)->toBe(1);
 });
@@ -327,4 +327,15 @@ it('refuses a moderator\'s forged save on the page itself, opened before the acc
     $page->call('save')->assertForbidden();
 
     expect(xpRule('vote.cast')->xp)->toBe(1);
+});
+
+it('keeps a refused save’s reason on the page after its toast is gone, until the draft is saved or let go', function () {
+    $page = Livewire::test(EngagementLevelsPage::class)->set('data.actions.vote-cast.xp', '3');
+    User::query()->whereKey($this->admin->id)->update(['role' => 'moderator']);
+
+    $page->dispatch('save-engagement-levels')
+        ->assertSet('refusal', 'You can no longer manage Engagement.')
+        ->assertSee('You can no longer manage Engagement.')
+        ->dispatch('discard-engagement-levels')
+        ->assertSet('refusal', null);
 });

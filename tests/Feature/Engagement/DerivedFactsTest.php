@@ -14,6 +14,8 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /*
@@ -57,6 +59,22 @@ it('records a member back after days away, with the longest of 14, 30 and 60 day
     'over a month' => [45, '30'],
     'over two months' => [70, '60'],
 ]);
+
+it('reads a run whose fact could not be written again next time, never moving past it', function () {
+    $member = User::factory()->create();
+    $post = Post::factory()->published()->create();
+    Comment::factory()->for($post)->for($member)->create(['status' => CommentStatus::Visible, 'created_at' => '2026-12-08 07:00:00']);
+    // The journal refuses the write.
+    DB::listen(function ($query): void {
+        if (str_contains($query->sql, 'insert') && str_contains($query->sql, 'engagement_facts')) {
+            throw new RuntimeException('The journal is away.');
+        }
+    });
+
+    app(RecordKeptCommentsAction::class)->handle(CarbonImmutable::now());
+
+    expect(Cache::get('engagement.kept_comments_through'))->toBeNull();
+});
 
 it('records a top-level comment kept through moderation for 48 hours, dated when they ran out, once', function () {
     $member = User::factory()->create();

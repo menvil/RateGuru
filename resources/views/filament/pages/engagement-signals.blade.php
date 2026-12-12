@@ -81,7 +81,7 @@
 
         {{-- One effect shows and hides every row, reading the search and the group each time either changes. --}}
         <div
-            class="rg-admin-table"
+            class="rg-admin-table rg-admin-table--menus"
             x-init="rows = [...$el.querySelectorAll('[data-search]')].map((row) => ({ search: row.dataset.search, group: row.dataset.group }))"
             x-effect="[needle, group]; $el.querySelectorAll('[data-search]').forEach((row) => row.style.display = matches(row.dataset.search, row.dataset.group) ? '' : 'none')"
         >
@@ -91,6 +91,7 @@
                     placeholder="Search signal name, key or meaning"
                     name="q"
                     id="rg-admin-engagement-signals-search"
+                    maxlength="100"
                     x-model="query"
                     clearable
                 />

@@ -147,3 +147,10 @@ it('looks at the history brought in for every member, once', function () {
 
     expect(xpOf($member))->toBe(1);
 });
+
+it('runs again only members with facts worth XP not looked at yet', function () {
+    $member = User::factory()->create();
+    engagementFact($member, EngagementSignal::RoundAnswered, EngagementSubject::of('attempt', 1, 'round', 0), '2026-12-10 10:00:00', null, ['game' => '1', 'outcome' => 'right', 'round_type' => 'objective']);
+
+    $this->artisan('engagement:evaluate')->expectsOutput('Looked at 0 members.')->assertSuccessful();
+});

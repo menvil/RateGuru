@@ -2,6 +2,7 @@
 
 namespace App\Support\Engagement;
 
+use App\Actions\Engagement\EvaluateEngagementAction;
 use App\Actions\Engagement\RecordEngagementFactAction;
 use App\Enums\EngagementFilter;
 use App\Enums\EngagementSignal;
@@ -201,9 +202,19 @@ final class SiteFacts
             ->where('subject', EngagementSubject::of('report', (int) $report->id)->key)
             ->delete();
 
-        // Its XP went with it: the reporter's total is counted again.
+        // Its XP went with it: the reporter's total is counted again once the reopening commits — at once where the
+        // queue cannot be reached, the failure reported, never the reopening's.
         if ($deleted > 0) {
-            EvaluateEngagementJob::dispatch((int) $report->reporter_id)->afterCommit();
+            $reporter = (int) $report->reporter_id;
+
+            DB::afterCommit(function () use ($reporter): void {
+                try {
+                    EvaluateEngagementJob::dispatch($reporter);
+                } catch (Throwable $exception) {
+                    report($exception);
+                    $this->quietly(fn () => app(EvaluateEngagementAction::class)->settle($reporter));
+                }
+            });
         }
     }
 
@@ -255,16 +266,30 @@ final class SiteFacts
     }
 
     /** A top-level comment that stayed up through moderation for 48 hours, for its author: once a comment. */
-    public function commentKept(Comment $comment, CarbonImmutable $at): void
+    /**
+     * A comment kept, for its author: written at once, outside any transaction — the scheduled scan's.
+     *
+     * @return bool whether its fact is there now — written, there already, or not one to write; false where it could
+     *              not be written, so the scan does not move past it
+     */
+    public function commentKept(Comment $comment, CarbonImmutable $at): bool
     {
-        $this->quietly(function () use ($comment, $at): void {
-            $author = $comment->user;
-            $post = $comment->post;
+        $author = $comment->user;
+        $post = $comment->post;
 
-            if ($author instanceof User && $post instanceof Post) {
-                $this->facts->record($author, EngagementSignal::CommentKept, EngagementSubject::comment((int) $comment->id), $at, null, $this->category($post));
-            }
-        });
+        if (! $author instanceof User || ! $post instanceof Post) {
+            return true;
+        }
+
+        try {
+            $this->facts->forMember($author, EngagementSignal::CommentKept, EngagementSubject::comment((int) $comment->id), $at, null, $this->category($post));
+
+            return true;
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return false;
+        }
     }
 
     /** A post on the first page of Hot for the first time, for its author: once a post. */
