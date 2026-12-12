@@ -1,0 +1,39 @@
+app/Jobs/Engagement/EvaluateEngagementJob.php
+  s_b888557d4d545d::t_decf19b1bc263c 25-27
+app/Support/Engagement/SiteFacts.php
+  s_b888557d4d545d::t_3f2c7b28888ce1 204-205
+tests/Feature/Engagement/XpTest.php
+  s_b888557d4d545d::t_9ee2afee18c689 97,99-105,107,110-128
+  s_b888557d4d545d::t_3f2c7b28888ce1 32,35,44-45,57,62,71,81,84,88
+tests/Pest.php
+  s_b888557d4d545d::t_3f2c7b28888ce1 6,147,17072-17076
+app/Actions/Engagement/RecordEngagementFactAction.php
+  s_b888557d4d545d::t_3f2c7b28888ce1 10,126-127
+app/Actions/Engagement/EvaluateEngagementAction.php
+  s_b888557d4d545d::t_b78c8f82e00527 213-215
+  s_b888557d4d545d::t_decf19b1bc263c 17,34-35,47-50,59-60,70,75,77,81,87-92,94-99,101-104,106-111,132-133,144-151,174-175,190-193,196-198,202,204-212,216-224
+app/Console/Commands/EngagementEvaluateCommand.php
+  s_b888557d4d545d::t_decf19b1bc263c 6,27-28
+app/Models/EngagementXpRule.php
+  s_b888557d4d545d::t_3f2c7b28888ce1 7,38-48
+tests/Feature/Engagement/EngagementFactsTest.php
+  s_b888557d4d545d::t_3f2c7b28888ce1 27,29-30,47-49,62-63,72,116
+docs/architecture/engagement.md
+  ai_agent 194-199,202-203,206-209
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "f97685db330ca446771fdacbaf5433e19893390b",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

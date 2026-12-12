@@ -1,0 +1,37 @@
+app/Support/Engagement/BackfillWriter.php
+  s_b888557d4d545d::t_8cd421f780a197 1-25,29-46,50,56,76,80-81,109-110
+app/Actions/Engagement/RecordEngagementFactAction.php
+  s_b888557d4d545d::t_2a84b0a7e3e0e1 121,138-139,144
+app/Actions/Engagement/BackfillEngagementFactsAction.php
+  s_b888557d4d545d::t_0c259ad0369e5b 1-13,20,30-32,34-35,38-77,96-105,107-108,114,118,120,126,130,136-139,143-144,146-147,152-166,168-169,171-173,175-176,178,181-190,192-193,195-196,198-213,215,218-227,229,231-234,236,238-242,246-254,256,258-259,261-262,264-267,269-283,285-289,291-299,304-312,316-321,323-325,327-333,335-336,339,344-345,373-377,379-401,409-416
+  s_b888557d4d545d::t_77a824a8ac8d5a 14-19,21-29,36-37,378,402
+  s_b888557d4d545d::t_70dbf0d4ae6dbf 33,141,300-303,322,403-408
+  s_b888557d4d545d::t_7bd559ac3b4163 78-95
+  s_b888557d4d545d::t_86c2bef2968391 122,342-343
+  s_b888557d4d545d::t_6f9d2c487fe54f 326
+app/Console/Commands/EngagementBackfillCommand.php
+  s_b888557d4d545d::t_f0ce67e5e234e0 1-38
+docs/architecture/engagement.md
+  ai_agent 11,159-164,169-172,175
+tests/Feature/Engagement/BackfillTest.php
+  s_b888557d4d545d::t_491bdc849873a7 1-3,5,7,9,11-14,16-18,20-22,24,26-39,41-53,55-57,59-80,83-88
+  s_b888557d4d545d::t_8c6537bbe56dfa 4,6,10,15,19,23,25,89-103,105-110
+  s_b888557d4d545d::t_9600909f276e9c 8,40,54
+  s_b888557d4d545d::t_d26e3ec8cbb658 81-82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "48f17eb10edbc0936130922116959d598af1abd6",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
