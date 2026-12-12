@@ -18,7 +18,8 @@ final class EvaluateEngagementJob implements ShouldBeUniqueUntilProcessing, Shou
 
     public int $tries = 3;
 
-    public int $timeout = 120;
+    /** Inside the default connection's retry window (90 s) with a margin: a run is one batch of a member's facts. */
+    public int $timeout = 60;
 
     public bool $failOnTimeout = true;
 

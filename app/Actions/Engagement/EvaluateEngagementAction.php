@@ -46,7 +46,7 @@ final class EvaluateEngagementAction
     {
         // One run a member at a time, so two never give the same day's limit twice; the member's own requests are
         // never held up by it, as a lock on their row would.
-        return Cache::lock('engagement-evaluate:'.$userId, 120)->block(30, function () use ($userId): bool {
+        return Cache::lock('engagement-evaluate:'.$userId, 60)->block(20, function () use ($userId): bool {
             $user = User::query()->find($userId);
 
             if ($user === null || $user->role !== UserRole::User || $user->anonymized_at !== null) {
