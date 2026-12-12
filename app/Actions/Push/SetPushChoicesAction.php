@@ -46,8 +46,10 @@ final class SetPushChoicesAction
     {
         DB::transaction(function () use ($subscription, $user, $resting): void {
             $this->lockMember($user);
+            // Read again under its lock: a sign-out meanwhile makes it this device's choice alone.
+            $locked = PushSubscription::query()->whereKey($subscription->id)->lockForUpdate()->firstOrFail();
             $now = CarbonImmutable::now();
-            $this->devices($subscription, $user)->update(['paused_until' => $resting ? $now->addDays(self::PAUSE_DAYS) : null, 'choices_set_at' => $now]);
+            $this->devices($locked, $user)->update(['paused_until' => $resting ? $now->addDays(self::PAUSE_DAYS) : null, 'choices_set_at' => $now]);
         });
     }
 
@@ -64,11 +66,17 @@ final class SetPushChoicesAction
             ->update(['gone_at' => CarbonImmutable::now(), 'gone_reason' => PushGoneReason::Unsubscribed]);
     }
 
-    /** @return Builder<PushSubscription> this device, and every other of a member's */
+    /**
+     * This device, and every other of a member's — those a renewal could
+     * still bring back too, so one comes back with the member's choices of
+     * now.
+     *
+     * @return Builder<PushSubscription>
+     */
     private function devices(PushSubscription $subscription, ?User $user)
     {
         return $user !== null && $subscription->user_id === (int) $user->getKey()
-            ? PushSubscription::query()->active()->where('user_id', $user->getKey())
+            ? PushSubscription::query()->renewable()->where('user_id', $user->getKey())
             : PushSubscription::query()->whereKey($subscription->id);
     }
 }

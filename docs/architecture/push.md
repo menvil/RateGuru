@@ -132,9 +132,11 @@ allowed notifications (`SavePushSubscriptionAction`).
 - **Limits.** An account keeps ten active subscriptions. A device tied to it
   past that — subscribed, seen or signed in on — retires the one seen
   longest ago, never itself (`TiePushDeviceToMemberAction`, which also gives
-  it the member's choices, all in one transaction). Ties and a member's
-  choice changes take the member's row lock first, so two devices tied at
-  once both count, and the choices copied are the member's of now.
+  it the member's choices, all in one transaction). Ties, renewals, seen and
+  a member's choice changes take the member's row lock first, then the
+  devices', so two devices tied or brought back at once both count, the
+  choices copied are the member's of now, and nothing deadlocks. A member's
+  choices reach their devices a renewal could still bring back too.
 - **Ending.** A subscription the push service says no longer exists, or that
   its person turned off, is kept with `gone_at` and the reason. It is never
   sent to again unless the browser subscribes anew — or, for one its push

@@ -211,23 +211,35 @@ final class SendQueuedPushesAction
      */
     private function record(int $id, int $attempts, PushAttempt $attempt, string $sentTo): PushDeliveryStatus
     {
-        return DB::transaction(function () use ($id, $attempts, $attempt, $sentTo): PushDeliveryStatus {
+        // A renewal may move the push to the device's new row between the read and the locks: the whole answer is
+        // tried again then, in a fresh transaction holding nothing, never while still holding the push.
+        for ($try = 1; ; $try++) {
+            $status = $this->recordOnce($id, $attempts, $attempt, $sentTo, $try === 3);
+
+            if ($status !== null) {
+                return $status;
+            }
+        }
+    }
+
+    /** One try at writing the answer back; null when the push moved to another subscription meanwhile and it may be tried again. */
+    private function recordOnce(int $id, int $attempts, PushAttempt $attempt, string $sentTo, bool $last): ?PushDeliveryStatus
+    {
+        return DB::transaction(function () use ($id, $attempts, $attempt, $sentTo, $last): ?PushDeliveryStatus {
             $now = CarbonImmutable::now();
             // The subscription first, then the push — the order a renewal takes them in — so whether the address changed
             // and what becomes of the push are decided together, never between a renewal's reads and writes.
-            // A renewal may move the push to the device's new row between the read and the locks: read again then.
-            for ($try = 0; $try < 3; $try++) {
-                $subscriptionId = PushDelivery::query()->whereKey($id)->value('subscription_id');
-                $subscription = $subscriptionId === null ? null : PushSubscription::query()->whereKey($subscriptionId)->lockForUpdate()->first();
-                $delivery = PushDelivery::query()->whereKey($id)->lockForUpdate()->first();
+            $subscriptionId = PushDelivery::query()->whereKey($id)->value('subscription_id');
+            $subscription = $subscriptionId === null ? null : PushSubscription::query()->whereKey($subscriptionId)->lockForUpdate()->first();
+            $delivery = PushDelivery::query()->whereKey($id)->lockForUpdate()->first();
 
-                if ($delivery === null || $subscription === null || (int) $delivery->subscription_id === (int) $subscription->id) {
-                    break;
-                }
+            if ($delivery === null) {
+                return PushDeliveryStatus::Failed;
             }
 
-            if ($delivery === null || $subscription === null || (int) $delivery->subscription_id !== (int) $subscription->id) {
-                return $delivery->status ?? PushDeliveryStatus::Failed;
+            if ($subscription === null || (int) $delivery->subscription_id !== (int) $subscription->id) {
+                // Left as it is after the last try: the stale-claim recovery sends it again.
+                return $last ? $delivery->status : null;
             }
 
             if ($delivery->status !== PushDeliveryStatus::Sending || $delivery->attempts !== $attempts) {

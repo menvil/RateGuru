@@ -409,13 +409,16 @@ it('keeps a guest\'s choices made back to all on when a renewal reaches their pa
     sitePush();
     $old = browserPushSubscription();
     $fresh = browserPushSubscription('https://fcm.googleapis.com/fcm/send/renewed-to-all-on');
-    PushSubscription::factory()->create(['kinds_off' => ['rematch'], 'endpoint' => $old['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($old['endpoint']), 'auth' => $old['keys']['auth']]);
+    $kept = PushSubscription::factory()->create(['kinds_off' => ['rematch'], 'endpoint' => $old['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($old['endpoint']), 'auth' => $old['keys']['auth']]);
     $page = PushSubscription::factory()->create(['kinds_off' => ['rematch'], 'endpoint' => $fresh['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($fresh['endpoint']), 'auth' => $fresh['keys']['auth'], 'p256dh' => $fresh['keys']['p256dh']]);
     app(SetPushChoicesAction::class)->toggle($page, null, PushKind::Rematch);
 
     $this->postJson('/push/subscriptions/renew', ['old' => ['endpoint' => $old['endpoint'], 'auth' => $old['keys']['auth']], 'subscription' => $fresh])->assertNoContent();
 
-    expect($page->refresh()->kinds_off)->toBeNull()
+    // The renewal went through to the page's row — and left its choices as its person made them.
+    expect($kept->refresh()->gone_reason)->toBe(PushGoneReason::Replaced)
+        ->and($kept->replaced_by_id)->toBe($page->id)
+        ->and($page->refresh()->kinds_off)->toBeNull()
         ->and($page->choices_set_at)->not->toBeNull();
 });
 
@@ -457,4 +460,23 @@ it('unties an ended subscription on sign-out, so a renewal brings it back to nob
     app(CreatePushKeysAction::class)->handle($admin, PushSetting::current()->lock_version);
 
     expect($kept->refresh()->gone_reason)->toBe(PushGoneReason::KeysReplaced);
+});
+
+it('gives a member\'s choices to their devices a renewal could still bring back, and pauses only this device once it is untied', function () {
+    sitePush();
+    $member = User::factory()->create();
+    $here = PushSubscription::factory()->create(['user_id' => $member->id]);
+    $ended = PushSubscription::factory()->create(['user_id' => $member->id, 'gone_at' => now(), 'gone_reason' => PushGoneReason::Service]);
+
+    app(SetPushChoicesAction::class)->toggle($here, $member, PushKind::Rematch);
+
+    expect($ended->refresh()->kinds_off)->toBe(['rematch']);
+
+    // Signed out on another tab after this page read the device: the pause is this device's alone.
+    $stale = $here->fresh();
+    PushSubscription::query()->whereKey($here->id)->update(['user_id' => null]);
+    app(SetPushChoicesAction::class)->pause($stale, $member, true);
+
+    expect($here->refresh()->paused_until)->not->toBeNull()
+        ->and($ended->refresh()->paused_until)->toBeNull();
 });

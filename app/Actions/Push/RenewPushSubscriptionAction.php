@@ -6,6 +6,7 @@ use App\Enums\PushDeliveryStatus;
 use App\Enums\PushGoneReason;
 use App\Models\PushDelivery;
 use App\Models\PushSubscription;
+use App\Models\User;
 use App\Support\Push\PushServiceHosts;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -46,6 +47,15 @@ final class RenewPushSubscriptionAction
 
         return DB::transaction(function () use ($old, $fresh): bool {
             $hash = PushSubscription::hashOf($fresh['endpoint']);
+            // The members whose devices this may bring back or join take their locks first, as every tie does, so two
+            // renewals of one member's devices count against their limit one after the other, and nothing deadlocks.
+            $members = array_values(array_unique(array_filter([$old->user_id, PushSubscription::query()->where('endpoint_hash', $hash)->value('user_id')])));
+            sort($members);
+
+            foreach ($members as $member) {
+                User::query()->whereKey($member)->lockForUpdate()->first();
+            }
+
             // Two renewals at once — or a renewal and the page's own subscribing — take turns on the old row, and the
             // second finds it renewed already: still at the old address, or nothing to do.
             $old = PushSubscription::query()->renewable()->whereKey($old->id)->where('endpoint_hash', $old->endpoint_hash)->lockForUpdate()->first();
