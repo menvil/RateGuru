@@ -129,8 +129,12 @@ final readonly class ConditionRow
         };
     }
 
-    /** The row in words: "Comment kept after moderation (48 h): count at least 25, all time". */
-    public function describe(): string
+    /**
+     * The row in words: "Comment kept after moderation (48 h): count at least 25, all time".
+     *
+     * @param  string|null  $threshold  words in place of the threshold, where tiers set it
+     */
+    public function describe(?string $threshold = null): string
     {
         $what = $this->count === EngagementCount::First
             ? match (true) {
@@ -138,7 +142,7 @@ final readonly class ConditionRow
                 $this->meets(0) && ! $this->meets(1) => 'never',
                 default => 'whether or not',
             }
-        : mb_strtolower($this->count->label()).' '.self::OPS[$this->op].' '.number_format($this->value).($this->count === EngagementCount::Accuracy ? '%' : '');
+        : mb_strtolower($this->count->label()).' '.self::OPS[$this->op].' '.($threshold ?? number_format($this->value).($this->count === EngagementCount::Accuracy ? '%' : ''));
         $filters = array_map(fn (string $key, string $value): string => (EngagementFilter::tryFrom($key)?->label() ?? $key).' '.$value, array_keys($this->filters), $this->filters);
         $extra = array_filter([
             $this->period->describe(),

@@ -103,19 +103,35 @@ final class EngagementConditionQuery
 
         if (! $row->perPlay) {
             // Counted in the database where one figure is all that is wanted; the rest from the facts themselves.
+            // As the preview counts every member (EngagementConditionPreviewQuery).
             return match ($row->count) {
                 EngagementCount::Count => $query->count(),
                 EngagementCount::First => $query->exists() ? 1 : 0,
                 EngagementCount::DistinctDays => $query->distinct()->count('local_day'),
                 EngagementCount::Sum => (int) $query->sum('value'),
                 EngagementCount::Best => (int) ($query->max('value') ?? 0),
-                default => self::counted($row, $query->get(['local_day', 'subject', 'value', 'filters'])),
+                default => self::fromFacts($row, $query->get(['local_day', 'subject', 'value', 'filters'])),
             };
+        }
+
+        return self::fromFacts($row, $query->get(['local_day', 'subject', 'value', 'filters']));
+    }
+
+    /**
+     * What a row counts from one member's facts of its signal over its days, narrowed by its details: null where it
+     * cannot be judged yet — accuracy on too few facts.
+     *
+     * @param  Collection<int, EngagementFact>  $facts
+     */
+    public static function fromFacts(ConditionRow $row, Collection $facts): ?int
+    {
+        if (! $row->perPlay) {
+            return self::counted($row, $facts);
         }
 
         // Within one play at a time: the play that decides the row counts — the most for "at least", the fewest for
         // "at most", one that matches for "exactly".
-        $counts = $query->get(['local_day', 'subject', 'value', 'filters'])
+        $counts = $facts
             ->groupBy(fn (EngagementFact $fact): string => preg_match('/\A((?:attempt|duel):\d+)/', $fact->subject, $match) === 1 ? $match[1] : $fact->subject)
             ->map(fn (Collection $play): ?int => self::counted($row, $play))
             ->filter(fn (?int $count): bool => $count !== null)

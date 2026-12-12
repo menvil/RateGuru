@@ -21,11 +21,6 @@ beforeEach(function () {
     $this->member = User::factory()->create(['created_at' => '2026-12-01 09:00:00']);
 });
 
-function condition(array $rows, string $match = 'all'): EngagementCondition
-{
-    return EngagementCondition::fromArray(['match' => $match, 'rows' => $rows]);
-}
-
 function conditionMet(User $member, EngagementCondition $condition): bool
 {
     return app(EngagementConditionQuery::class)->met($member, $condition, CarbonImmutable::now());
@@ -36,7 +31,7 @@ it('counts a signal against a threshold, all time and over the member own recent
         engagementFact($this->member, EngagementSignal::VoteCast, EngagementSubject::post($post), "2026-12-0{$post} 10:00:00");
     }
 
-    $atLeast = fn (int $value, array $period) => condition([['signal' => 'vote.cast', 'count' => 'count', 'op' => 'gte', 'value' => $value, 'period' => $period]]);
+    $atLeast = fn (int $value, array $period) => engagementCondition([['signal' => 'vote.cast', 'count' => 'count', 'op' => 'gte', 'value' => $value, 'period' => $period]]);
 
     expect(conditionMet($this->member, $atLeast(3, ['type' => 'all'])))->toBeTrue()
         ->and(conditionMet($this->member, $atLeast(4, ['type' => 'all'])))->toBeFalse()
@@ -72,12 +67,12 @@ it('judges accuracy only on enough rounds, and narrows by the details facts carr
         engagementFact($this->member, EngagementSignal::RoundAnswered, EngagementSubject::of('attempt', 1, 'round', $round), filters: ['game' => '7', 'round_type' => 'objective', 'outcome' => $round <= 9 ? 'right' : 'wrong']);
     }
 
-    $accuracy = fn (int $sample) => condition([['signal' => 'round.answered', 'count' => 'accuracy', 'op' => 'gte', 'value' => 85, 'period' => ['type' => 'all'], 'filters' => ['round_type' => 'objective'], 'sample' => $sample]]);
+    $accuracy = fn (int $sample) => engagementCondition([['signal' => 'round.answered', 'count' => 'accuracy', 'op' => 'gte', 'value' => 85, 'period' => ['type' => 'all'], 'filters' => ['round_type' => 'objective'], 'sample' => $sample]]);
 
     // 9 of 10 right is 90%, on 10 rounds.
     expect(conditionMet($this->member, $accuracy(10)))->toBeTrue()
         ->and(conditionMet($this->member, $accuracy(100)))->toBeFalse()
-        ->and(conditionMet($this->member, condition([['signal' => 'round.answered', 'count' => 'count', 'op' => 'gte', 'value' => 1, 'period' => ['type' => 'all'], 'filters' => ['round_type' => 'crowd']]])))->toBeFalse();
+        ->and(conditionMet($this->member, engagementCondition([['signal' => 'round.answered', 'count' => 'count', 'op' => 'gte', 'value' => 1, 'period' => ['type' => 'all'], 'filters' => ['round_type' => 'crowd']]])))->toBeFalse();
 });
 
 it('counts within one play at a time, the best play counting', function () {
@@ -87,19 +82,19 @@ it('counts within one play at a time, the best play counting', function () {
         }
     }
 
-    $inOnePlay = fn (int $value) => condition([['signal' => 'round.answered', 'count' => 'count', 'op' => 'gte', 'value' => $value, 'period' => ['type' => 'all'], 'filters' => ['outcome' => 'wrong'], 'per_play' => true]]);
+    $inOnePlay = fn (int $value) => engagementCondition([['signal' => 'round.answered', 'count' => 'count', 'op' => 'gte', 'value' => $value, 'period' => ['type' => 'all'], 'filters' => ['outcome' => 'wrong'], 'per_play' => true]]);
 
     expect(conditionMet($this->member, $inOnePlay(6)))->toBeTrue()
         ->and(conditionMet($this->member, $inOnePlay(7)))->toBeFalse()
         // At most 4 wrong in one play: the second play is that play.
-        ->and(conditionMet($this->member, condition([['signal' => 'round.answered', 'count' => 'count', 'op' => 'lte', 'value' => 4, 'period' => ['type' => 'all'], 'filters' => ['outcome' => 'wrong'], 'per_play' => true]])))->toBeTrue();
+        ->and(conditionMet($this->member, engagementCondition([['signal' => 'round.answered', 'count' => 'count', 'op' => 'lte', 'value' => 4, 'period' => ['type' => 'all'], 'filters' => ['outcome' => 'wrong'], 'per_play' => true]])))->toBeTrue();
 });
 
 it('holds a condition back on a row of what must not be true that cannot be judged yet', function () {
     engagementFact($this->member, EngagementSignal::VoteCast, EngagementSubject::post(1));
     engagementFact($this->member, EngagementSignal::RoundAnswered, EngagementSubject::of('attempt', 1, 'round', 1), filters: ['game' => '7', 'outcome' => 'wrong']);
 
-    $condition = condition([
+    $condition = engagementCondition([
         ['signal' => 'vote.cast', 'count' => 'first', 'op' => 'gte', 'value' => 1, 'period' => ['type' => 'all']],
         ['signal' => 'round.answered', 'count' => 'accuracy', 'op' => 'lte', 'value' => 40, 'period' => ['type' => 'all'], 'sample' => 20, 'not' => true],
     ]);
@@ -123,13 +118,13 @@ it('matches all rows or any one, and never a row of what must not be true', func
     $commented = ['signal' => 'comment.kept', 'count' => 'first', 'op' => 'gte', 'value' => 1, 'period' => ['type' => 'all']];
     $saved = ['signal' => 'post.saved', 'count' => 'first', 'op' => 'gte', 'value' => 1, 'period' => ['type' => 'all'], 'not' => true];
 
-    expect(conditionMet($this->member, condition([$voted, $commented])))->toBeFalse()
-        ->and(conditionMet($this->member, condition([$voted, $commented], 'any')))->toBeTrue()
-        ->and(conditionMet($this->member, condition([$voted, $saved])))->toBeFalse();
+    expect(conditionMet($this->member, engagementCondition([$voted, $commented])))->toBeFalse()
+        ->and(conditionMet($this->member, engagementCondition([$voted, $commented], 'any')))->toBeTrue()
+        ->and(conditionMet($this->member, engagementCondition([$voted, $saved])))->toBeFalse();
 });
 
 it('says a condition in words', function () {
-    $condition = condition([
+    $condition = engagementCondition([
         ['signal' => 'comment.kept', 'count' => 'count', 'op' => 'gte', 'value' => 25, 'period' => ['type' => 'all']],
         ['signal' => 'round.answered', 'count' => 'accuracy', 'op' => 'gte', 'value' => 85, 'period' => ['type' => 'rolling', 'days' => 30], 'filters' => ['round_type' => 'objective'], 'sample' => 100],
     ]);

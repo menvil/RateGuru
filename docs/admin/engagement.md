@@ -89,6 +89,44 @@ Search finds a signal by its name, key or meaning. **Group** narrows the list
 to one part of the site. Both are kept in the page's address, so a link opens
 the same list.
 
+## Condition editor
+
+Medals — and later quests and challenges — say who earns them with a
+**condition**, built in the condition editor. It opens on the medal's
+Condition tab.
+
+- **The condition in words** heads the editor and follows every change:
+  “Comment kept after moderation (48 h): count at least 25, all time.” Until
+  every row is complete it says “Not complete yet”, and the row says what to
+  change.
+- **A row** is a signal, how it is counted, a comparison and a threshold, and a
+  period. Pick the signal first: the ways to count and the details to narrow by
+  follow it, and the line under the row says what one fact of it is. A signal
+  not recorded yet can be chosen, and counts nothing until the site records it.
+  - **Whether there is one at all** has no threshold: at least once.
+  - **Accuracy** is a share of the answers that came out right, judged only on
+    at least the number of answers the row names (20 to start with).
+  - **In one play** (games and duels) counts within a single play, the play that
+    decides the row counting.
+  - **Periods** are the member's own days: all time, today, this week from
+    Monday, this month, the last N days, the first N days after sign-up, or
+    between two dates.
+  - **+ Detail** narrows a row to a category, a game, a kind of round, how a
+    round came out, the days away a return counts, or a collection of medals.
+- **All or Any** appears with two rows or more of what must be true.
+- **Exclude members who…** adds a row of what must not be true. A member a row
+  like this cannot be judged for yet — accuracy on too few answers — is left
+  out too.
+- A condition has 1 to 10 rows, at least one of them of what must be true.
+- **For a medal in tiers**, the first row's threshold is each tier's own, set
+  with the tiers.
+
+Under the rows, **Matches about N members now** estimates how many members meet
+the condition, reading every member's days as UTC days — one member's today
+may be a day off. A chart shows how the first row's values spread among the
+members who have any, to choose a threshold by. Both are recounted at most once
+a minute.
+
 ## A member's day
 
 Streaks, daily limits and "today" are counted in each member's own time zone,

@@ -65,11 +65,12 @@ final readonly class EngagementCondition
     }
 
     /** The condition in words: "At least 25 comments kept after moderation, all time, and …". */
-    public function describe(): string
+    /** @param  string|null  $tiers  the words for the first row's threshold where tiers set it: "each tier's threshold" */
+    public function describe(?string $tiers = null): string
     {
         $positive = array_values(array_filter($this->rows, fn (ConditionRow $row): bool => ! $row->not));
         $negative = array_values(array_filter($this->rows, fn (ConditionRow $row): bool => $row->not));
-        $joined = implode($this->match === self::ALL ? '; and ' : '; or ', array_map(fn (ConditionRow $row): string => $row->describe(), $positive));
+        $joined = implode($this->match === self::ALL ? '; and ' : '; or ', array_map(fn (ConditionRow $row, int $index): string => $row->describe($index === 0 ? $tiers : null), $positive, array_keys($positive)));
         $except = $negative === [] ? '' : '; except '.implode('; or ', array_map(fn (ConditionRow $row): string => $row->describe(), $negative));
 
         return ucfirst($joined.$except).'.';

@@ -13899,7 +13899,8 @@
      * edge — the browser's arrow sits flush against it.
      */
     .rg-admin-games__select,
-    .rg-admin-traffic__select {
+    .rg-admin-traffic__select,
+    .rg-admin-condition__select {
         width: 100%;
         min-width: 0;
         height: var(--rg-admin-input-md);
@@ -13919,14 +13920,16 @@
     }
 
     .rg-admin-games__select:focus-visible,
-    .rg-admin-traffic__select:focus-visible {
+    .rg-admin-traffic__select:focus-visible,
+    .rg-admin-condition__select:focus-visible {
         border-color: var(--rg-admin-focus-ring);
         outline: none;
         box-shadow: var(--rg-admin-focus-halo);
     }
 
     .rg-admin-games__select:disabled,
-    .rg-admin-traffic__select:disabled {
+    .rg-admin-traffic__select:disabled,
+    .rg-admin-condition__select:disabled {
         background-color: var(--rg-admin-surface-sunken);
         color: var(--rg-admin-text-tertiary);
         cursor: not-allowed;
@@ -22885,6 +22888,241 @@
 
     .rg-admin-engagement-levels__setting > .rg-admin-switch-row__text {
         flex-basis: 220px;
+    }
+
+    /*
+     * Engagement → the condition editor: the condition in words, then a row
+     * each — its controls on one line that wraps where the card is narrow,
+     * its details under them — a row of what must not be true marked in the
+     * danger tone, and the preview under the rows.
+     */
+    .rg-admin-condition {
+        display: grid;
+        gap: var(--rg-admin-space-4);
+        min-width: 0;
+    }
+
+    .rg-admin-condition__summary {
+        margin: 0;
+        padding: var(--rg-admin-space-3) var(--rg-admin-space-4);
+        border-radius: var(--rg-admin-radius-control);
+        background: var(--rg-admin-surface-sunken);
+        font-size: var(--rg-admin-text-body);
+        line-height: var(--rg-admin-leading-body);
+        color: var(--rg-admin-text-strong);
+        text-wrap: pretty;
+    }
+
+    .rg-admin-condition__lead,
+    .rg-admin-condition__muted {
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-condition__match {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--rg-admin-space-3);
+    }
+
+    .rg-admin-condition__label {
+        font-size: var(--rg-admin-text-caption);
+        font-weight: var(--rg-admin-weight-medium);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-condition__rows {
+        display: grid;
+        gap: var(--rg-admin-space-3);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .rg-admin-condition__row {
+        display: grid;
+        grid-template-columns: 32px minmax(0, 1fr);
+        column-gap: var(--rg-admin-space-3);
+        row-gap: var(--rg-admin-space-2);
+        padding: var(--rg-admin-space-3);
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-control);
+        background: var(--rg-admin-surface-card);
+    }
+
+    .rg-admin-condition__row > :not(.rg-admin-condition__index) {
+        grid-column: 2;
+    }
+
+    .rg-admin-condition__row--not {
+        border-color: var(--rg-admin-status-danger-dot);
+    }
+
+    .rg-admin-condition__index {
+        grid-row: 1 / span 4;
+        display: grid;
+        place-items: center;
+        align-self: start;
+        height: var(--rg-admin-input-md);
+        font-size: var(--rg-admin-text-caption);
+        font-weight: var(--rg-admin-weight-medium);
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-condition__row--not .rg-admin-condition__index {
+        color: var(--rg-admin-status-danger-fg);
+    }
+
+    .rg-admin-condition__line,
+    .rg-admin-condition__details,
+    .rg-admin-condition__add {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--rg-admin-space-2);
+        min-width: 0;
+    }
+
+    .rg-admin-condition__line > .rg-admin-condition__select {
+        flex: 1 1 150px;
+        width: auto;
+    }
+
+    .rg-admin-condition__line > .rg-admin-condition__select--wide {
+        flex: 2 1 220px;
+    }
+
+    .rg-admin-condition__line > .rg-admin-condition__select--narrow {
+        flex: 0 1 120px;
+    }
+
+    .rg-admin-condition__select--auto,
+    .rg-admin-condition__date > .rg-admin-condition__select {
+        width: auto;
+    }
+
+    .rg-admin-condition__fixed {
+        padding-inline: var(--rg-admin-space-2);
+        font-size: var(--rg-admin-text-caption);
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-condition__date,
+    .rg-admin-condition__check {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--rg-admin-space-2);
+        font-size: var(--rg-admin-text-caption);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-condition__chip {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--rg-admin-space-1);
+        min-height: 28px;
+        padding: 0 var(--rg-admin-space-1) 0 var(--rg-admin-space-3);
+        border-radius: 999px;
+        background: var(--rg-admin-surface-sunken);
+        font-size: var(--rg-admin-text-caption);
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-condition__chip > button {
+        display: grid;
+        place-items: center;
+        width: 24px;
+        height: 24px;
+        border: 0;
+        border-radius: 999px;
+        background: transparent;
+        color: var(--rg-admin-text-tertiary);
+        cursor: pointer;
+    }
+
+    .rg-admin-condition__chip > button:focus-visible {
+        outline: none;
+        box-shadow: var(--rg-admin-focus-halo);
+    }
+
+    .rg-admin-condition__hint,
+    .rg-admin-condition__error {
+        margin: 0;
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        color: var(--rg-admin-text-tertiary);
+        text-wrap: pretty;
+    }
+
+    .rg-admin-condition__error {
+        color: var(--rg-admin-status-danger-fg);
+    }
+
+    .rg-admin-condition__preview {
+        display: grid;
+        gap: var(--rg-admin-space-3);
+        padding-top: var(--rg-admin-space-3);
+        border-top: 1px solid var(--rg-admin-border-default);
+        transition: opacity var(--rg-admin-transition-fast);
+    }
+
+    .rg-admin-condition__preview--busy {
+        opacity: 0.6;
+    }
+
+    .rg-admin-condition__matching {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--rg-admin-space-2);
+        margin: 0;
+        font-size: var(--rg-admin-text-body);
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-condition__histogram {
+        display: grid;
+        gap: var(--rg-admin-space-2);
+        margin: 0;
+    }
+
+    .rg-admin-condition__histogram > figcaption {
+        font-size: var(--rg-admin-text-caption);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-condition__histogram > dl {
+        display: grid;
+        gap: var(--rg-admin-space-1);
+        margin: 0;
+    }
+
+    .rg-admin-condition__bar {
+        display: grid;
+        grid-template-columns: 96px minmax(0, 1fr);
+        align-items: center;
+        gap: var(--rg-admin-space-3);
+        font-size: var(--rg-admin-text-caption);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .rg-admin-condition__bar > dt {
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-condition__bar > dd {
+        display: flex;
+        align-items: center;
+        gap: var(--rg-admin-space-2);
+        margin: 0;
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-condition__bar > dd > span {
+        min-inline-size: 2px;
+        block-size: 10px;
+        border-radius: 2px;
+        background: var(--rg-admin-data-progress);
     }
 }
 

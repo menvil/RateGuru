@@ -247,6 +247,10 @@ JSON shape:
   by its details in the database — a count, whether there is one, distinct days, a sum or a best are counted there,
   the rest from the facts — and what each row counts is its progress towards its threshold. Checking whether a
   condition is met reads no further than decides it.
+- **Editing:** the admin builds a condition in the condition editor (`EngagementConditionEditor`, see
+  docs/admin/engagement.md); its preview (`EngagementConditionPreviewQuery`) counts every member at once — a grouped
+  `COUNT`, `SUM` or `MAX` where one figure will do, the facts a few hundred members at a time otherwise — reading
+  each member's days as UTC days.
 
 ## Medals
 

@@ -1865,6 +1865,25 @@ the database and nothing to edit.
   card below 1440. Empty: “No signal matches these filters” with Clear filters. The footer says what Guests means.
 - **Access:** an active administrator's (`manage-engagement`): the navigation item and the page.
 
+**Condition editor** (`EngagementConditionEditor`, a Livewire component bound to its screen's condition with
+`wire:model`; the screen saves it):
+
+- **Summary:** the condition in words on the sunken surface (“Earned for: …”), or “Not complete yet.” with what is
+  wrong where a row or the whole is.
+- **Match:** FRM-08 compact, All conditions / Any condition, where there are two rows or more of what must be true.
+- **Rows:** a numbered card each (“Not” for a row of what must not be true, edged in the danger tone): the signal
+  (grouped by part of the site, a signal not recorded yet marked so), how it is counted, the comparison and FRM-05
+  threshold (a share in %, “at least once” for whether there is one, “each tier’s threshold” for a medal in tiers),
+  the period, and Remove — off for the last row of what must be true. Under them the period's days (FRM-05) or
+  dates, the least number of answers for a share, In one play for a game's signals, the details as chips with a
+  remove button and a “+ Detail” choice of the signal's own, the signal's meaning, and the row's problem in the
+  danger tone.
+- **Add:** Add condition and Exclude members who… (BTN ghost sm), off at 10 rows.
+- **Preview:** “Matches about N members now · x% of M · each member’s days read as UTC days”
+  (`EngagementConditionPreviewQuery`, held a minute), none for a medal in tiers; and how the first row's values
+  spread, a bar a step among the members who have any.
+- **Access:** an active administrator's (`manage-engagement`).
+
 ## Moderation
 
 ### Posts
