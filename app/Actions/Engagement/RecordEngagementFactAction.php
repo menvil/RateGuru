@@ -119,7 +119,7 @@ final class RecordEngagementFactAction
     /** @param  array<string, string|int>  $filters */
     private function write(string $owner, ?int $userId, EngagementSignal $signal, EngagementSubject $subject, CarbonImmutable $at, string $localDay, ?int $value, array $filters): bool
     {
-        $filters = $this->filters($signal, $filters);
+        $filters = self::filters($signal, $filters);
 
         // One fact of a signal for a subject, however many requests race to write it.
         return EngagementFact::query()->insertOrIgnore([
@@ -136,12 +136,13 @@ final class RecordEngagementFactAction
     }
 
     /**
-     * The details, each one the signal carries, as short strings in a fixed order.
+     * The details, each one the signal carries, as short strings in a fixed order: what every writer of facts
+     * stores, the history brought in included (BackfillEngagementFactsAction).
      *
      * @param  array<string, string|int>  $filters
      * @return array<string, string>
      */
-    private function filters(EngagementSignal $signal, array $filters): array
+    public static function filters(EngagementSignal $signal, array $filters): array
     {
         $allowed = array_map(fn (EngagementFilter $filter): string => $filter->value, $signal->filters());
         $kept = [];

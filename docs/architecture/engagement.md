@@ -8,7 +8,7 @@ the journal. Nothing in Engagement looks at votes, comments or games
 directly.
 
 This page describes the foundation: the signals, the journal, what the site
-records, the member's own days and a guest's facts. The parts built on it are
+records, the history brought in, the member's own days and a guest's facts. The parts built on it are
 added below as they arrive.
 
 ## Signals
@@ -155,6 +155,23 @@ Analytics records, and the shape of every fact lives in that one class.
   same actions, record nothing. An author is recognised for what members do
   with their posts. A member's post approved by a moderator is the member's
   `post.published`.
+
+## The history
+
+`php artisan engagement:backfill` (`BackfillEngagementFactsAction`) brings in what members did before Engagement:
+the facts the site would have recorded had it been there all along, each dated when it happened, on the member's
+own day. Run it once before XP, medals or streaks are switched on, so they count what came before them.
+
+- **What it reads:** accounts (signed up, confirmed, a profile completed, every anniversary passed), Google and
+  Facebook links, votes and the authors' recognition, rating answers, replies, comments kept 48 hours, comment
+  upvotes, posts published, saves, follows, upheld reports, members' games and every round answered, duels,
+  Analytics' activity days as active days, and members' pictures in published game versions.
+- **What it cannot read:** whatever the site never kept — the days a member opened the site without doing
+  anything, the returns after days away, the posts once on the first page of Hot, and a guest's games.
+- **Once:** it writes in batches and ignores a fact already there, so it can run again — after a failure, or
+  to pick up what came since — and adds only what is new. `--source=votes` reads one part.
+- **Only members, only what members did:** a Persona's, staff's or deleted account's facts are skipped, and so is
+  recognition for what a Persona or staff did. It sends no notification.
 
 ## Days
 
