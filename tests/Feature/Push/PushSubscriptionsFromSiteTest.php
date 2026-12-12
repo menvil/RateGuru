@@ -483,7 +483,6 @@ it('gives a member\'s choices to their devices a renewal could still bring back,
         ->and($ended->refresh()->paused_until)->toBeNull();
 });
 
-
 it('tells the worker to try a renewal again later when its rows kept changing', function () {
     sitePush();
     $old = browserPushSubscription();
