@@ -5,6 +5,7 @@ namespace App\Actions\Engagement;
 use App\Enums\EngagementFilter;
 use App\Enums\EngagementSignal;
 use App\Enums\UserRole;
+use App\Jobs\Engagement\EvaluateEngagementJob;
 use App\Models\EngagementFact;
 use App\Models\User;
 use App\Support\Engagement\EngagementDay;
@@ -120,7 +121,14 @@ final class RecordEngagementFactAction
     private function write(string $owner, ?int $userId, EngagementSignal $signal, EngagementSubject $subject, CarbonImmutable $at, string $localDay, ?int $value, array $filters): bool
     {
         // One fact of a signal for a subject, however many requests race to write it.
-        return EngagementFact::query()->insertOrIgnore(self::row($owner, $userId, $signal, $subject, $at, $localDay, $value, $filters)) === 1;
+        $written = EngagementFact::query()->insertOrIgnore(self::row($owner, $userId, $signal, $subject, $at, $localDay, $value, $filters)) === 1;
+
+        // A member's new fact is looked at for XP and the level, once what wrote it commits.
+        if ($written && $userId !== null) {
+            EvaluateEngagementJob::dispatch($userId)->afterCommit();
+        }
+
+        return $written;
     }
 
     /**

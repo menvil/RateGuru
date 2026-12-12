@@ -10,6 +10,7 @@ use App\Enums\GameRoundMode;
 use App\Enums\ReportStatus;
 use App\Enums\SocialProvider;
 use App\Enums\UserRole;
+use App\Jobs\Engagement\EvaluateEngagementJob;
 use App\Models\Comment;
 use App\Models\EngagementFact;
 use App\Models\GameAttempt;
@@ -195,10 +196,15 @@ final class SiteFacts
      */
     public function reportReopened(Report $report): void
     {
-        EngagementFact::query()
+        $deleted = EngagementFact::query()
             ->where('signal', EngagementSignal::ReportUpheld->value)
             ->where('subject', EngagementSubject::of('report', (int) $report->id)->key)
             ->delete();
+
+        // Its XP went with it: the reporter's total is counted again.
+        if ($deleted > 0) {
+            EvaluateEngagementJob::dispatch((int) $report->reporter_id)->afterCommit();
+        }
     }
 
     /**

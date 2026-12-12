@@ -178,6 +178,32 @@ own day. Run it once before XP, medals or streaks are switched on, so they count
 - **Only what members did:** recognition for what a Persona or staff did is skipped too. It sends no
   notification.
 
+## XP and levels
+
+XP measures taking part and only grows: a member is given it for their facts, and its total sets their level on
+the site's ladder (`EvaluateEngagementAction`).
+
+- **Rules** (`engagement_xp_rules`): a signal's XP, how many of the member's day give it (`daily_limit`), and
+  whether it is given once in an account's life (`once`). The starting rules: signed up 25 and email confirmed 25
+  once, profile completed 20 once, a vote 1 (30 a day), a comment kept 5 (5 a day), a post published 20 (3 a day),
+  an active day 10 (1 a day), a perfect game 15, a duel won 20, a duel lost 5.
+- **Groups** (`engagement_xp_groups`) cap a day's XP together: games and duels at 300 a day; the site's actions
+  are not capped beyond their rules.
+- **A finished game** (`game.completed`) is worth 10 for finishing and up to 30 for the score — as much of it as
+  the score is a share of the best possible — plus 10 for a new best in the game, and a quarter of all that when the
+  member had finished that version before (the rule's `options`: `finished`, `best`, `replay_percent`).
+- **Entries** (`engagement_xp_entries`): every fact is looked at once, oldest first, and gets an entry with the XP
+  it was given — zero past its limit, its cap, or what is given once. The total is the sum of the entries, kept as
+  one row in `engagement_profiles` with the level.
+- **Levels** (`engagement_ladders`, `engagement_ladder_steps`): the site's ladder, from Newbie at 0 to Supreme Guru
+  at 50,000. The level is the highest step the total reaches; each level reached is a fact (`level.reached`).
+- **When:** a member's new fact queues `EvaluateEngagementJob` once it commits — one waiting per member, however
+  many facts come meanwhile — and so does a guest's facts claimed. The history brought in is looked at with
+  `engagement:evaluate`. The member's row is locked while their facts are looked at, so two runs never give the same
+  day's limit twice. A fact a decision takes back — a report reopened — takes its XP with it.
+- **Only members:** a Persona, staff or a deleted account gets none. Deleting an account deletes its profile; its
+  entries go with its facts.
+
 ## Days
 
 Streaks, daily limits and "today" are counted in the member's own day
