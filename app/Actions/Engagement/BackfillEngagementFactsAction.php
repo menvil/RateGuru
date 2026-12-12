@@ -29,6 +29,7 @@ use App\Models\User;
 use App\Models\UserActivityDay;
 use App\Support\Engagement\BackfillWriter;
 use App\Support\Engagement\EngagementSubject;
+use App\Support\Engagement\SiteFacts;
 use App\Support\Games\Snapshot\GameVersionSnapshot;
 use BackedEnum;
 use Carbon\CarbonImmutable;
@@ -272,7 +273,7 @@ final class BackfillEngagementFactsAction
     {
         $query = self::byMembers(GameAttempt::query(), 'game_attempts.user_id');
 
-        $this->read($query, ['game_attempts.id', 'game_attempts.user_id', 'game_attempts.game_id', 'game_attempts.version_id', 'game_attempts.matches', 'game_attempts.score', 'game_attempts.started_at', 'game_attempts.completed_at', 'game_attempts.created_at'], function (object $row) use ($facts): void {
+        $this->read($query, ['game_attempts.id', 'game_attempts.user_id', 'game_attempts.game_id', 'game_attempts.version_id', 'game_attempts.matches', 'game_attempts.score', 'game_attempts.max_score', 'game_attempts.started_at', 'game_attempts.completed_at', 'game_attempts.created_at'], function (object $row) use ($facts): void {
             $user = (int) $row->user_id;
             $subject = EngagementSubject::of('attempt', (int) $row->id);
             $game = [EngagementFilter::Game->value => (string) $row->game_id];
@@ -288,7 +289,7 @@ final class BackfillEngagementFactsAction
             }
 
             $score = (int) $row->score;
-            $facts->add($user, EngagementSignal::GameCompleted, $subject, $completed, $score, $game);
+            $facts->add($user, EngagementSignal::GameCompleted, $subject, $completed, SiteFacts::share($score, (int) $row->max_score), $game);
             $facts->add($user, EngagementSignal::GamePoints, $subject, $completed, $score, $game);
             $scored = $this->snapshot((int) $row->version_id)?->scoredRoundCount() ?? 0;
 
