@@ -25,6 +25,7 @@ enum ProjectContentSection: string
     case EngagementLevels = 'engagement_levels';
     case EngagementCollections = 'engagement_collections';
     case EngagementQuests = 'engagement_quests';
+    case EngagementBoards = 'engagement_boards';
 
     public function label(): string
     {
@@ -45,6 +46,7 @@ enum ProjectContentSection: string
             self::EngagementLevels => 'Levels',
             self::EngagementCollections => 'Medal Collections',
             self::EngagementQuests => 'Quests',
+            self::EngagementBoards => 'Leaderboards',
         };
     }
 

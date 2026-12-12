@@ -2,8 +2,6 @@
 
 namespace App\Queries\Engagement;
 
-use App\Enums\UserRole;
-use App\Enums\UserStatus;
 use App\Models\EngagementBoard;
 use App\Models\EngagementBoardOvertake;
 use App\Models\EngagementBoardScore;
@@ -15,8 +13,8 @@ use Illuminate\Support\Facades\Route;
  * Who passed members on the leaderboards since a moment (docs/architecture/
  * engagement.md, "Leaderboards") — what the "overtaken" push tells. Only what
  * still holds: on an active board, in its running period, by someone still
- * ahead; and only between active members, so a sanctioned or deleted account
- * is never named. A handful of queries a batch, however many members it has.
+ * ahead; and only between the members a board ranks (EngagementBoard::ranked()),
+ * so a sanctioned or deleted account is never named. A handful of queries a batch, however many members it has.
  */
 final class OvertakesQuery
 {
@@ -50,8 +48,7 @@ final class OvertakesQuery
         }
 
         $people = $overtakes->pluck('user_id')->merge($overtakes->pluck('by_user_id'))->unique()->values();
-        $members = User::query()->whereKey($people)->where('role', UserRole::User->value)->whereNull('anonymized_at')->where('status', UserStatus::Active->value)
-            ->get(['id', 'username', 'display_name', 'name'])->keyBy('id');
+        $members = EngagementBoard::ranked(User::query()->whereKey($people))->get(['id', 'username', 'display_name', 'name'])->keyBy('id');
         $scores = EngagementBoardScore::query()->whereIn('board_id', $boards->keys())->whereIn('user_id', $people)->get(['board_id', 'period', 'user_id', 'score'])
             ->filter(fn (EngagementBoardScore $row): bool => $row->period === $boards[$row->board_id]['period'])
             ->mapWithKeys(fn (EngagementBoardScore $row): array => [$row->board_id.'|'.$row->user_id => (int) $row->score]);
@@ -96,11 +93,10 @@ final class OvertakesQuery
 
         foreach (collect($rows)->groupBy('board_id') as $boardId => $onBoard) {
             $mine = $onBoard->map(fn (EngagementBoardOvertake $row): int => $scores[$boardId.'|'.$row->user_id])->all();
-            // Active members' scores, as a close places them.
-            $above = EngagementBoardScore::query()->join('users', 'users.id', '=', 'engagement_board_scores.user_id')
+            // The ranked members' scores, as a close places them.
+            $above = EngagementBoard::ranked(EngagementBoardScore::query()->join('users', 'users.id', '=', 'engagement_board_scores.user_id'))
                 ->where('engagement_board_scores.board_id', $boardId)->where('engagement_board_scores.period', $boards[$boardId]['period'])
                 ->where('engagement_board_scores.score', '>', min($mine))
-                ->where('users.role', UserRole::User->value)->whereNull('users.anonymized_at')->where('users.status', UserStatus::Active->value)
                 ->pluck('engagement_board_scores.score')->map(fn (mixed $score): int => (int) $score)->all();
 
             foreach ($onBoard as $row) {

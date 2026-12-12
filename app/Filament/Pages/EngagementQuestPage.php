@@ -13,6 +13,7 @@ use App\Support\Engagement\Conditions\ConditionRow;
 use App\Support\Engagement\Conditions\EngagementCondition;
 use App\Support\Engagement\QuestRewards;
 use App\Support\Translations\ProjectContentSection;
+use App\Support\Translations\ProjectTranslationCatalog;
 use App\Support\Translations\TranslatableField;
 use Carbon\CarbonImmutable;
 use Filament\Pages\Page;
@@ -233,7 +234,9 @@ final class EngagementQuestPage extends Page
             'savedReward' => QuestRewards::describe($this->saved['rewards']),
             'translations' => [
                 'text' => $translated === 0 ? 'Its name is in English only.' : "Its name is in {$translated} other ".($translated === 1 ? 'language' : 'languages').'.',
-                'href' => TranslationCenterPage::getUrl(['section' => ProjectContentSection::EngagementQuests->value, 'unit' => "engagement_quests:{$this->questId}:name"]),
+                // Translation Center lists a quest's name once it is active and members see Engagement.
+                'href' => app(ProjectTranslationCatalog::class)->find("engagement_quests:{$this->questId}:name") === null ? null
+                    : TranslationCenterPage::getUrl(['section' => ProjectContentSection::EngagementQuests->value, 'unit' => "engagement_quests:{$this->questId}:name"]),
             ],
         ];
     }

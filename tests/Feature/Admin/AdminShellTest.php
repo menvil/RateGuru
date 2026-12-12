@@ -2,6 +2,7 @@
 
 use App\Enums\GameStatus;
 use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\EngagementBoardsPage;
 use App\Filament\Pages\EngagementLevelsPage;
 use App\Filament\Pages\EngagementMedalsPage;
 use App\Filament\Pages\EngagementQuestsPage;
@@ -60,7 +61,7 @@ const ADMIN_SHELL_DESTINATIONS = [
     'Content' => ['Categories', 'Tags', 'Rating groups'],
     'Content Studio' => ['Publications & plans', 'Action queue', 'Sample library'],
     'Growth' => ['Games', 'Experiments', 'Analytics', 'Traffic sources', 'Notifications'],
-    'Engagement' => ['Levels and XP', 'Medals', 'Streaks', 'Quests', 'Signals'],
+    'Engagement' => ['Levels and XP', 'Medals', 'Streaks', 'Quests', 'Leaderboards', 'Signals'],
     'Localization' => ['Languages', 'Translation Center', 'Suggestions', 'Glossary', 'Translation AI'],
     'Configuration' => ['Project settings'],
     'System' => ['Media diagnostics'],
@@ -184,6 +185,7 @@ it('marks the destination of the current page', function (string $path, string $
     'engagement streaks' => ['/admin/engagement/streaks', 'Streaks'],
     'engagement quests' => ['/admin/engagement/quests', 'Quests'],
     'one engagement quest' => ['/admin/engagement/quests/daily-set', 'Quests'],
+    'engagement leaderboards' => ['/admin/engagement/boards', 'Leaderboards'],
     'engagement signals' => ['/admin/engagement/signals', 'Signals'],
 ]);
 
@@ -277,6 +279,7 @@ it('shows a moderator only the destinations Filament lets a moderator open', fun
         'Medals' => EngagementMedalsPage::canAccess(),
         'Streaks' => EngagementStreaksPage::canAccess(),
         'Quests' => EngagementQuestsPage::canAccess(),
+        'Leaderboards' => EngagementBoardsPage::canAccess(),
         'Signals' => EngagementSignalsPage::canAccess(),
         'Languages' => LanguagesPage::canAccess(),
         'Project settings' => ProjectSettingsPage::canAccess(),
@@ -305,6 +308,7 @@ it('shows a moderator only the destinations Filament lets a moderator open', fun
     $this->get(EngagementMedalsPage::getUrl())->assertForbidden();
     $this->get(EngagementStreaksPage::getUrl())->assertForbidden();
     $this->get(EngagementQuestsPage::getUrl())->assertForbidden();
+    $this->get(EngagementBoardsPage::getUrl())->assertForbidden();
     $this->get(EngagementSignalsPage::getUrl())->assertForbidden();
 });
 
@@ -334,7 +338,7 @@ it('has an Admin v2 icon for every production destination', function () {
 
     $keys = collect(AdminShellNavigation::sections())->flatMap(fn (array $section): array => $section['items'])->pluck('key');
 
-    expect($keys)->toHaveCount(28);
+    expect($keys)->toHaveCount(29);
 
     foreach ($keys as $key) {
         expect(array_key_exists($key, AdminShellNavigation::ICONS))->toBeTrue("{$key} has no Admin v2 icon");
@@ -362,6 +366,7 @@ it('has an Admin v2 icon for every production destination', function () {
         EngagementMedalsPage::class => 'award',
         EngagementStreaksPage::class => 'flame',
         EngagementQuestsPage::class => 'list-checks',
+        EngagementBoardsPage::class => 'trophy',
         EngagementSignalsPage::class => 'radio',
         LanguagesPage::class => 'globe',
         TranslationCenterPage::class => 'languages',

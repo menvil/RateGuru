@@ -4,8 +4,6 @@ namespace App\Actions\Engagement;
 
 use App\Enums\EngagementFilter;
 use App\Enums\EngagementSignal;
-use App\Enums\UserRole;
-use App\Enums\UserStatus;
 use App\Models\EngagementBoard;
 use App\Models\EngagementBoardOvertake;
 use App\Models\EngagementBoardPeriod;
@@ -82,14 +80,10 @@ final class CloseBoardsAction
                 return false;
             }
 
-            // Active members only: a sanctioned or deleted account holds no place.
-            $scores = EngagementBoardScore::query()
-                ->join('users', 'users.id', '=', 'engagement_board_scores.user_id')
+            // The members a board ranks only (EngagementBoard::ranked()): a sanctioned or deleted account holds no place.
+            $scores = EngagementBoard::ranked(EngagementBoardScore::query()->join('users', 'users.id', '=', 'engagement_board_scores.user_id'))
                 ->where('engagement_board_scores.board_id', $board->id)
                 ->where('engagement_board_scores.period', $period)
-                ->where('users.role', UserRole::User->value)
-                ->whereNull('users.anonymized_at')
-                ->where('users.status', UserStatus::Active->value)
                 ->orderByDesc('engagement_board_scores.score')
                 ->orderBy('engagement_board_scores.user_id')
                 ->get(['engagement_board_scores.user_id', 'engagement_board_scores.score']);

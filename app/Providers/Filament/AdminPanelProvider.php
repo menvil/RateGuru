@@ -3,6 +3,8 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\EngagementBoardPage;
+use App\Filament\Pages\EngagementBoardsPage;
 use App\Filament\Pages\EngagementLevelsPage;
 use App\Filament\Pages\EngagementMedalPage;
 use App\Filament\Pages\EngagementMedalsPage;
@@ -145,6 +147,16 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::TOPBAR_END,
                 fn (): string => self::editorActions('Save', 'Unsaved quest changes', 'discard-engagement-quest', 'save-engagement-quest'),
                 scopes: EngagementQuestPage::class,
+            )
+            ->renderHook(
+                PanelsRenderHook::TOPBAR_END,
+                fn (): string => self::createAction(EngagementBoardsPage::canAccess(), 'Create leaderboard', 'create-board'),
+                scopes: EngagementBoardsPage::class,
+            )
+            ->renderHook(
+                PanelsRenderHook::TOPBAR_END,
+                fn (): string => self::editorActions('Save', 'Unsaved leaderboard changes', 'discard-engagement-board', 'save-engagement-board'),
+                scopes: EngagementBoardPage::class,
             )
             // A Persona is made and edited in the drawer over the list.
             ->renderHook(

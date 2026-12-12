@@ -221,6 +221,28 @@ reward stay as they were, and its status moves only between Active and
 Archived: **Duplicate** copies it into a new draft to change. A task asks for
 at least one of something — never "at most", never none.
 
+## Leaderboards
+
+Engagement → **Leaderboards** (`/admin/engagement/boards`) lists every board —
+what it ranks by, its period, how many play its running period, its awards and
+status. **Create leaderboard** in the top bar makes a draft and opens it.
+
+A board's page edits, saved together from the top bar:
+
+- **Leaderboard**: its name (the English; Translation Center has the others)
+  and its status — Draft, Active (members are ranked and its periods close) or
+  Archived (no longer ranked; its closed periods stay).
+- **What it ranks**: a game or all games; game points summed, accuracy (a game's,
+  once a member answered the least rounds set in the period) or XP; the period —
+  a week from Monday, a month, two dates, or all time — in UTC days, the same
+  for everyone; the countries (two letters each, empty for every country).
+- **Awards at close**: places 1 to N given a medal (once, or each week or
+  month) when a period closes.
+
+Under them: the running period's standings, and the periods closed with their
+winners. Once a board is switched on, what its scores are made of stays:
+**Duplicate** copies it into a new draft to change it.
+
 ## Names in other languages
 
 Medal, level and collection names are translated in Translation Center. For a

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Support;
 
+use App\Filament\Pages\EngagementBoardPage;
 use App\Filament\Pages\EngagementLevelsPage;
 use App\Filament\Pages\EngagementMedalPage;
 use App\Filament\Pages\EngagementMedalsPage;
@@ -71,6 +72,7 @@ final class TranslationSourceEditor
             ProjectContentSection::EngagementCollections => EngagementMedalsPage::getUrl(),
             // A quest's name opens on its page — by its id, which never changes.
             ProjectContentSection::EngagementQuests => EngagementQuestPage::getUrl(['quest' => $unit->recordId]),
+            ProjectContentSection::EngagementBoards => EngagementBoardPage::getUrl(['board' => $unit->recordId]),
         };
     }
 }

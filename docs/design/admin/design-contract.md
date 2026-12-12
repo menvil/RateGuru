@@ -191,7 +191,7 @@ This section is the target design from the prototype. Production builds it as de
   | Content | Categories · Tags · Rating groups |
   | Content Studio | Publications & plans · Action queue · Sample library |
   | Growth | Games · Experiments (comparisons running, neutral) · Analytics · Traffic sources · Notifications |
-  | Engagement | Levels and XP · Medals · Streaks · Quests · Signals |
+  | Engagement | Levels and XP · Medals · Streaks · Quests · Leaderboards · Signals |
   | Localization | Languages · Translation Center (missing count, neutral) · Glossary · Translation AI |
   | Configuration | Project settings |
   | System | Media diagnostics (critical count, danger) |
@@ -1936,6 +1936,24 @@ the breadcrumb:
   editor) for a personal quest not for everyone; Tasks (the condition editor in its tasks mode: every row required,
   no Exclude, the period the kind sets hidden); Reward — a row a reward: its kind, its value, remove; Add reward.
 - **Offered already:** an info notice with Duplicate; the kind, schedule, audience, tasks and reward read as text.
+
+`EngagementBoardsPage` (`/admin/engagement/boards`, `trophy`): every leaderboard.
+
+- **Top bar:** Create leaderboard — a draft, opened.
+- **Header band:** “Leaderboards” with Active.
+- **Table (TBL-01):** Board (opens it; its game and countries under it), Ranks by, Period, Players (the running
+  period's), Awards, Status.
+
+`EngagementBoardPage` (`/admin/engagement/boards/{key}`): one board, one draft saved from the top bar
+(`save-engagement-board`).
+
+- **Header band:** the name with its status badge, what it ranks by and its period, a link to its page on the site
+  while active; Playing now, Periods closed.
+- **Cards:** Leaderboard — Name, Status, the translations footer; What it ranks — Game, Ranks by (segmented), Least
+  rounds for accuracy, Period, a season's From and To, Countries; Awards at close — a row an award: places 1 to N and
+  the medal, remove; Add award.
+- **Tables (TBL-01):** Standings — Place, Member, Score; Closed periods — Period, Winner, Score, Members.
+- **Switched on:** an info notice with Duplicate; what it ranks is read-only.
 
 `TranslationGlossaryPage` (`/admin/translation-glossary`, `book-a`): the terms machine translations give a set form.
 

@@ -402,6 +402,8 @@ A board (`engagement_boards`) ranks members by one measure over a period.
   season between two dates (named by its first day), or all time, which never closes
   (`EngagementBoard::currentPeriod()`, `bounds()`).
 - **Who**: members only, of the board's countries (`signup_country`, else `visit_country`; none for every country).
+  A board ranks — places at a close, shows on its page, names in the overtaken push — by one rule
+  (`EngagementBoard::ranked()`): active members with a handle; a member sanctioned since is not named as a past winner.
 - **Scores** (`engagement_board_scores`) are read again as a member's facts are evaluated
   (`UpdateBoardScoresAction`, in `EvaluateEngagementJob` after quests) — an active member's, where something the board
   counts came since the score was kept — for the running period and, until it closes, the one just over, so a fact of
@@ -421,7 +423,15 @@ A board (`engagement_boards`) ranks members by one measure over a period.
   that stopped part of the way is taken up again; a board that fails is reported and the others still close.
   Overtakes of a period are let go 7 days after it closed, and on a running period — all time, a long season — after
   14 days.
-- Personas never hold a place: they fill a board's page until the number of members it says play (`personas_until`).
+- **On the site** (`SiteBoards`, while members see Engagement): `/boards` (`boards.index`) lists the boards running
+  now — the game, the period and how long it has left, how many play, the viewer's place — and `/boards/{key}`
+  (`boards.show`) a board's first 50 places, active members only, ties sharing a place, the viewer's own row marked or
+  their place under the list, and the winners of the six periods closed before. My Guru Journey links to the list.
+  Board names are translated in Translation Center (Leaderboards) while members see Engagement, active boards only.
+- **A board switched on** keeps what its scores are made of — its game, measure, least rounds, period and countries —
+  and moves only between active and archived; its name and awards change. Duplicate copies it into a new draft.
+- Personas never hold a place. Filling a board's page with them until a number of members play (`personas_until`) is
+  not drawn yet: personas do not play games, so what their scores would be is still to be decided.
 - Deleting an account deletes its scores, places and overtakes, either side.
 
 ## Names and plural forms

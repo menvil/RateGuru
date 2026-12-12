@@ -3,6 +3,7 @@
 namespace App\Actions\Engagement;
 
 use App\Actions\Engagement\Concerns\LocksEngagementAdministrator;
+use App\Actions\Engagement\Concerns\MakesEngagementRecords;
 use App\Exceptions\Engagement\CannotManageEngagementException;
 use App\Models\EngagementQuest;
 use App\Models\User;
@@ -25,6 +26,7 @@ use InvalidArgumentException;
 final class SaveEngagementQuestAction
 {
     use LocksEngagementAdministrator;
+    use MakesEngagementRecords;
 
     /** What an active or archived quest keeps. */
     private const array KEPT = ['kind', 'days', 'starts_on', 'ends_on', 'audience', 'tasks', 'rewards'];
@@ -42,8 +44,8 @@ final class SaveEngagementQuestAction
             $season = $kind === EngagementQuest::SEASONAL ? [$today->format('Y-m-d'), $today->addDays(29)->format('Y-m-d')] : [null, null];
             $name = 'New '.strtolower(EngagementQuest::KINDS[$kind]).' quest';
 
-            return EngagementQuest::query()->create([
-                'key' => self::freeKey($name),
+            return self::madeWithFreeKey(EngagementQuest::class, $name, 'quest', fn (string $key): EngagementQuest => EngagementQuest::query()->create([
+                'key' => $key,
                 'kind' => $kind,
                 'name' => $name,
                 'status' => EngagementQuest::DRAFT,
@@ -56,7 +58,7 @@ final class SaveEngagementQuestAction
                 ]]],
                 'rewards' => [['type' => QuestRewards::XP, 'xp' => 50]],
                 'position' => (int) EngagementQuest::query()->max('position') + 1,
-            ]);
+            ]));
         });
     }
 
@@ -104,13 +106,13 @@ final class SaveEngagementQuestAction
             $this->lockAdministrator($admin);
             $name = Str::limit($quest->name, 52, '').' (copy)';
 
-            return EngagementQuest::query()->create([
+            return self::madeWithFreeKey(EngagementQuest::class, $name, 'quest', fn (string $key): EngagementQuest => EngagementQuest::query()->create([
                 ...$quest->only(['kind', 'days', 'starts_on', 'ends_on', 'audience', 'tasks', 'rewards']),
-                'key' => self::freeKey($name),
+                'key' => $key,
                 'name' => $name,
                 'status' => EngagementQuest::DRAFT,
                 'position' => (int) EngagementQuest::query()->max('position') + 1,
-            ]);
+            ]));
         });
     }
 
@@ -223,32 +225,5 @@ final class SaveEngagementQuestAction
         }
 
         return $value;
-    }
-
-    private static function day(mixed $value): ?string
-    {
-        if (! is_string($value) || preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) !== 1) {
-            return null;
-        }
-
-        // A day of the calendar: 2026-02-31 is not one.
-        [$year, $month, $day] = array_map(intval(...), explode('-', $value));
-
-        return checkdate($month, $day, $year) ? $value : null;
-    }
-
-    private static function freeKey(string $name): string
-    {
-        // Short enough, with a number after it, for a fact to name it by (EngagementSubject: 40 characters a part).
-        $base = Str::limit(Str::slug($name), 36, '') ?: 'quest';
-        // Never only digits: a quest's page opens by its id too, as Translation Center links it.
-        $base = ctype_digit($base) ? "quest-{$base}" : $base;
-        $key = $base;
-
-        for ($n = 2; EngagementQuest::query()->where('key', $key)->exists(); $n++) {
-            $key = "{$base}-{$n}";
-        }
-
-        return $key;
     }
 }

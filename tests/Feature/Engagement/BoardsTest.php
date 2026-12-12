@@ -219,7 +219,7 @@ it('tells the overtaken push who passed a member and is still ahead, between act
     expect($told)->toHaveKey($ann->id)
         ->and(array_column($told[$ann->id], 'by_user_id'))->toBe([$bob->id])
         // Second: only Bob is above her among active members, as a close would place her.
-        ->and($told[$ann->id][0])->toMatchArray(['board_key' => $board->key, 'name' => $board->name, 'place' => 2, 'url' => null])
+        ->and($told[$ann->id][0])->toMatchArray(['board_key' => $board->key, 'name' => $board->name, 'place' => 2, 'url' => route('boards.show', $board->key)])
         // Nothing for a board not active any more.
         ->and(tap($board)->update(['status' => EngagementBoard::ARCHIVED]) && app(OvertakesQuery::class)->since([$ann->id], $since) === [])->toBeTrue();
 });

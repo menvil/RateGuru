@@ -3,6 +3,7 @@
 namespace App\Filament\Support;
 
 use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\EngagementBoardsPage;
 use App\Filament\Pages\EngagementLevelsPage;
 use App\Filament\Pages\EngagementMedalsPage;
 use App\Filament\Pages\EngagementQuestsPage;
@@ -77,6 +78,7 @@ final class AdminShellNavigation
         EngagementMedalsPage::class => 'award',
         EngagementStreaksPage::class => 'flame',
         EngagementQuestsPage::class => 'list-checks',
+        EngagementBoardsPage::class => 'trophy',
         EngagementSignalsPage::class => 'radio',
         LanguagesPage::class => 'globe',
         TranslationCenterPage::class => 'languages',

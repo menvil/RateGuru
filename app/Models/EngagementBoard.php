@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\EngagementSignal;
+use App\Enums\UserRole;
+use App\Enums\UserStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -115,6 +117,23 @@ class EngagementBoard extends Model
     public function game(): BelongsTo
     {
         return $this->belongsTo(Game::class);
+    }
+
+    /**
+     * The accounts a board ranks, on a query of users — `users.` its columns where `$table` says: active members with a
+     * handle to name them by. A close places them, the site shows them, the overtaken push names them: one rule.
+     *
+     * @template TModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
+    public static function ranked(Builder $query, string $table = 'users'): Builder
+    {
+        return $query->where("{$table}.role", UserRole::User->value)
+            ->whereNull("{$table}.anonymized_at")
+            ->where("{$table}.status", UserStatus::Active->value)
+            ->whereNotNull("{$table}.username");
     }
 
     /** The period running at a moment, by its key — or null for a season not running then. */

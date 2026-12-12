@@ -88,6 +88,11 @@
         @endif
     </section>
 
+    <a href="{{ route('boards.index') }}" wire:navigate class="mt-4 flex items-center justify-between rounded-xl border border-rg-border bg-rg-card p-4 text-sm font-semibold text-rg-text hover:bg-rg-card2" data-testid="journey-boards">
+        <span>{{ __('engagement.boards.title') }}</span>
+        <span aria-hidden="true" class="text-rg-muted">→</span>
+    </a>
+
     <dl class="mt-4 grid grid-cols-2 gap-4">
         <div class="rounded-xl border border-rg-border bg-rg-card p-4">
             <dt class="text-xs text-rg-muted">{{ __('engagement.journey.active_days') }}</dt>

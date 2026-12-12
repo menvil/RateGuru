@@ -75,7 +75,11 @@
                 <x-slot:footer class="rg-admin-settings__translations">
                     <x-admin.ui.icon name="languages" :size="16" />
                     <span class="rg-admin-settings__translations-text">{{ $translations['text'] }}</span>
-                    <a href="{{ $translations['href'] }}" class="rg-admin-link rg-admin-link--arrow">Translate <x-admin.ui.icon name="arrow-right" :size="14" /></a>
+                    @if ($translations['href'] !== null)
+                        <a href="{{ $translations['href'] }}" class="rg-admin-link rg-admin-link--arrow">Translate <x-admin.ui.icon name="arrow-right" :size="14" /></a>
+                    @else
+                        <span class="rg-admin-hint">Translation Center lists it once it is active and members see Engagement.</span>
+                    @endif
                 </x-slot:footer>
             </x-admin.ui.card>
 
