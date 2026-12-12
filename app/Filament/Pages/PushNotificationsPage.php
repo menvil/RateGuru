@@ -22,6 +22,7 @@ use App\Models\User;
 use App\Support\Locale\LocaleManager;
 use App\Support\Push\PushServiceHosts;
 use App\Support\Push\PushSubscriptionInput;
+use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Translations\TranslatableField;
 use Filament\Pages\Page;
 use Filament\Support\Enums\Width;
@@ -226,6 +227,8 @@ final class PushNotificationsPage extends Page
             'locales' => array_map(fn (array $locale): string => $locale['label'].' · '.$locale['native'], $locales),
             'previewLocale' => (string) $this->previewLocale,
             'previewDirection' => app(LocaleManager::class)->direction((string) $this->previewLocale),
+            // A push shows the site's name above its title, as the installed app or the browser names it.
+            'siteName' => app(ProjectSettingsManager::class)->current()->siteName(),
             'previews' => $messages->map(fn (PushMessage $message): array => [
                 'title' => strtr($message->textIn('title', (string) $this->previewLocale), self::EXAMPLES),
                 'body' => strtr($message->textIn('body', (string) $this->previewLocale), self::EXAMPLES),

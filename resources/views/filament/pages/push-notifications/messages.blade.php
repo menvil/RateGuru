@@ -65,7 +65,7 @@
             <div class="rg-admin-push__side">
                 @if ($preview !== null)
                     <div class="rg-admin-push__preview" lang="{{ $previewLocale }}" dir="{{ $previewDirection }}" aria-label="Preview">
-                        <span class="rg-admin-push__preview-app">RateGuru · now</span>
+                        <span class="rg-admin-push__preview-app">{{ $siteName }} · now</span>
                         <strong class="rg-admin-push__preview-title">{{ $preview['title'] }}</strong>
                         <span class="rg-admin-push__preview-body">{{ $preview['body'] }}</span>
                     </div>
