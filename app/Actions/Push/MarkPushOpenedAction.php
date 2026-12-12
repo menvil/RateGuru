@@ -43,6 +43,9 @@ final class MarkPushOpenedAction
         return DB::transaction(function () use ($deliveryId, $last): array|false|null {
             $subscriptionId = PushDelivery::query()->whereKey($deliveryId)->value('subscription_id');
             $subscription = $subscriptionId === null ? null : PushSubscription::query()->whereKey($subscriptionId)->lockForUpdate()->first();
+            // A push sent to a row a renewal has since replaced: the device's unopened run is the replacement's — locked
+            // after the old row, as the renewal takes them.
+            $device = $subscription?->replaced_by_id === null ? $subscription : PushSubscription::query()->whereKey($subscription->replaced_by_id)->lockForUpdate()->first();
             $delivery = PushDelivery::query()->whereKey($deliveryId)->lockForUpdate()->first();
 
             if ($delivery === null) {
@@ -62,7 +65,7 @@ final class MarkPushOpenedAction
                 $delivery->forceFill(['opened_at' => $now, 'shown_at' => $delivery->shown_at ?? $now])->save();
 
                 if (! $moved) {
-                    $subscription->forceFill(['unopened_in_row' => 0])->save();
+                    $device?->forceFill(['unopened_in_row' => 0])->save();
                 }
             }
 

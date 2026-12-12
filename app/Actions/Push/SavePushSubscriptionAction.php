@@ -89,7 +89,12 @@ final class SavePushSubscriptionAction
                 'auth' => $subscription['auth'],
             ]);
 
-            // The account is the tie's to set (below), with the choices that come with it.
+            // The account is the tie's to set (below), with the choices that come with it. A device brought back with
+            // nobody signed in comes back untied: whoever was signed in on it last has signed out since.
+            if ($owner === null && $kept->exists && $kept->gone_at !== null) {
+                $kept->user_id = null;
+            }
+
             $kept->forceFill([
                 'visitor_hash' => $visitorHash,
                 'locale' => $locale,

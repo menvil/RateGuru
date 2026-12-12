@@ -546,7 +546,7 @@ it('writes a push\'s answer to the row a renewal moved it to while the answer wa
 
     app(SendQueuedPushesAction::class)->handle();
 
-    // The first try ended — committed, holding nothing — before the second asked for the new row's lock.
+    // The first try ended in its own transaction before the second asked for the new row's lock.
     expect($commitsAtLocks[1] ?? null)->toBeGreaterThan($commitsAtLocks[0])
         ->and($moved)->toBeTrue()
         ->and($push->refresh()->status)->toBe(PushDeliveryStatus::Sent)
@@ -554,9 +554,9 @@ it('writes a push\'s answer to the row a renewal moved it to while the answer wa
         ->and($renewed->refresh()->last_sent_at)->not->toBeNull();
 });
 
-it('resets the unopened run of the row a renewal moved the push to while it was opened', function () {
+it('resets the unopened run of the row a renewal moved a waiting push to while it was opened', function () {
     pushReady();
-    $push = queuedPush([], ['status' => PushDeliveryStatus::Sent]);
+    $push = queuedPush([], ['status' => PushDeliveryStatus::Sending]);
     $renewed = PushSubscription::factory()->create(['unopened_in_row' => 3]);
     $moved = false;
     PushSubscription::retrieved(function () use (&$moved, $push, $renewed): void {
@@ -571,4 +571,15 @@ it('resets the unopened run of the row a renewal moved the push to while it was 
     expect($moved)->toBeTrue()
         ->and($push->refresh()->opened_at)->not->toBeNull()
         ->and($renewed->refresh()->unopened_in_row)->toBe(0);
+});
+
+it('resets the unopened run of the device\'s row of now when a push sent to a row since replaced is opened', function () {
+    pushReady();
+    $renewed = PushSubscription::factory()->create(['unopened_in_row' => 4]);
+    $push = queuedPush(['gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $renewed->id, 'unopened_in_row' => 2], ['status' => PushDeliveryStatus::Sent]);
+
+    app(MarkPushOpenedAction::class)->handle($push->id);
+
+    expect($renewed->refresh()->unopened_in_row)->toBe(0)
+        ->and($push->refresh()->opened_at)->not->toBeNull();
 });
