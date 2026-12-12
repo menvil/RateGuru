@@ -38,6 +38,16 @@ return [
         'ios_open' => 'Buksan ang site mula sa Home Screen mo at i-on doon ang mga notification.',
         'done' => 'Tapos na. Hindi hihigit sa isang notification kada araw; puwede mo itong baguhin anumang oras sa Mga Notification.',
     ],
+    'install' => [
+        'title' => 'I-install ang app',
+        'body' => 'Mga bagong duel at post, isang tap lang ang layo—full screen, walang browser.',
+        'ios_body' => 'Idagdag ang site sa Home Screen mo: bubukas ito sa isang tap, full screen, at puwede ka nitong padalhan ng mga notification.',
+        'mac_body' => 'Idagdag ang site sa Dock mo: bubukas ito sa isang tap, sa sarili nitong window.',
+        'install' => 'I-install',
+        'ios_open' => 'Buksan ang site mula sa Home Screen mo.',
+        'mac_steps' => 'Sa menu bar ng Safari, piliin ang File, tapos ang Add to Dock.',
+        'done' => 'Naka-install na. Makikita mo ito kasama ng iba mong app.',
+    ],
     'kinds' => [
         'new_duel' => ['title' => 'Mga bagong duel', 'description' => 'Kapag may bagong duel.'],
         'rematch' => ['title' => 'Mga rematch', 'description' => 'Kapag handa nang makipag-rematch ang karibal na tumalo sa iyo.'],

@@ -38,6 +38,16 @@ return [
         'ios_open' => 'Mở trang web từ Màn hình chính rồi bật thông báo tại đó.',
         'done' => 'Xong. Mỗi ngày nhiều nhất một thông báo; bạn có thể đổi cài đặt bất cứ lúc nào trong mục Thông báo.',
     ],
+    'install' => [
+        'title' => 'Cài ứng dụng',
+        'body' => 'Lượt đấu và bài đăng mới chỉ cách bạn một lần chạm, toàn màn hình, không vướng trình duyệt.',
+        'ios_body' => 'Thêm trang web vào Màn hình chính: mở chỉ với một lần chạm, toàn màn hình và có thể gửi thông báo cho bạn.',
+        'mac_body' => 'Thêm trang web vào Dock: mở chỉ với một lần chạm, trong cửa sổ riêng.',
+        'install' => 'Cài đặt',
+        'ios_open' => 'Sau đó, mở trang web từ Màn hình chính.',
+        'mac_steps' => 'Trong thanh menu của Safari, chọn Tệp, rồi chọn Thêm vào Dock.',
+        'done' => 'Đã cài đặt. Bạn sẽ tìm thấy ứng dụng trong danh sách ứng dụng.',
+    ],
     'kinds' => [
         'new_duel' => ['title' => 'Đối đầu mới', 'description' => 'Khi có một trận đối đầu mới.'],
         'rematch' => ['title' => 'Tái đấu', 'description' => 'Khi đối thủ từng thắng bạn sẵn sàng tái đấu.'],

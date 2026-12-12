@@ -38,6 +38,16 @@ return [
         'ios_open' => 'Åbn webstedet fra hjemmeskærmen, og slå notifikationer til dér.',
         'done' => 'Færdig. Højst én notifikation om dagen. Du kan altid ændre det under Notifikationer.',
     ],
+    'install' => [
+        'title' => 'Installer appen',
+        'body' => 'Nye dueller og opslag ét tryk væk, i fuld skærm og uden browserens ramme.',
+        'ios_body' => 'Føj webstedet til din hjemmeskærm: Så åbner det med ét tryk i fuld skærm og kan sende dig notifikationer.',
+        'mac_body' => 'Føj webstedet til din Dock: Så åbner det med ét tryk i sit eget vindue.',
+        'install' => 'Installer',
+        'ios_open' => 'Åbn derefter webstedet fra din hjemmeskærm.',
+        'mac_steps' => 'Vælg Arkiv og derefter Føj til Dock i Safaris menulinje.',
+        'done' => 'Installeret. Du finder den blandt dine apps.',
+    ],
     'kinds' => [
         'new_duel' => ['title' => 'Nye dueller', 'description' => 'Når en ny duel er klar.'],
         'rematch' => ['title' => 'Revanchekampe', 'description' => 'Når en rival, du har tabt til, er klar på revanche.'],

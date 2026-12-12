@@ -38,6 +38,16 @@ return [
         'ios_open' => 'Ava veebisait avaekraanilt ja lülita seal teavitused sisse.',
         'done' => 'Valmis. Kuni üks teavitus päevas; saad seda igal ajal Teavituste alt muuta.',
     ],
+    'install' => [
+        'title' => 'Paigalda rakendus',
+        'body' => 'Uued duellid ja postitused ühe puudutuse kaugusel – täisekraanil, ilma brauseri raamita.',
+        'ios_body' => 'Lisa sait avaekraanile: see avaneb ühe puudutusega täisekraanil ja saab sulle teavitusi saata.',
+        'mac_body' => 'Lisa sait dokki: see avaneb ühe klõpsuga oma aknas.',
+        'install' => 'Paigalda',
+        'ios_open' => 'Seejärel ava sait avaekraanilt.',
+        'mac_steps' => 'Vali Safari menüüribal Fail ja seejärel Lisa dokki.',
+        'done' => 'Paigaldatud. Leiad selle oma rakenduste seast.',
+    ],
     'kinds' => [
         'new_duel' => ['title' => 'Uued duellid', 'description' => 'Kui uus duell on saadaval.'],
         'rematch' => ['title' => 'Kordusduellid', 'description' => 'Kui rivaal, kellele kaotasid, on kordusduelliks valmis.'],

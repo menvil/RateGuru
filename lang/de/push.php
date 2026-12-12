@@ -38,6 +38,16 @@ return [
         'ios_open' => 'Öffne die Website über deinen Home-Bildschirm und schalte dort die Benachrichtigungen ein.',
         'done' => 'Fertig. Höchstens eine Benachrichtigung pro Tag. Du kannst das jederzeit unter „Benachrichtigungen“ ändern.',
     ],
+    'install' => [
+        'title' => 'App installieren',
+        'body' => 'Neue Duelle und Posts mit einem Fingertipp – im Vollbild, ohne Browser.',
+        'ios_body' => 'Füge die Website zum Home-Bildschirm hinzu: Sie öffnet sich mit einem Fingertipp im Vollbild und kann dir Mitteilungen senden.',
+        'mac_body' => 'Füge die Website zum Dock hinzu: Sie öffnet sich mit einem Fingertipp in einem eigenen Fenster.',
+        'install' => 'Installieren',
+        'ios_open' => 'Öffne die Website danach über deinen Home-Bildschirm.',
+        'mac_steps' => 'Wähle in der Safari-Menüleiste Ablage > Zum Dock hinzufügen.',
+        'done' => 'Installiert. Du findest die App unter deinen Apps.',
+    ],
     'kinds' => [
         'new_duel' => ['title' => 'Neue Duelle', 'description' => 'Wenn ein neues Duell verfügbar ist.'],
         'rematch' => ['title' => 'Revanchen', 'description' => 'Wenn ein Gegner, gegen den du verloren hast, zur Revanche bereit ist.'],

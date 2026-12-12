@@ -38,6 +38,16 @@ return [
         'ios_open' => 'Åpne nettstedet fra Hjem-skjermen og slå på varsler der.',
         'done' => 'Ferdig. Maks ett varsel om dagen; du kan endre dette når som helst under Varsler.',
     ],
+    'install' => [
+        'title' => 'Installer appen',
+        'body' => 'Nye dueller og innlegg ett trykk unna, i fullskjerm og uten nettleserrammer.',
+        'ios_body' => 'Legg nettstedet til på Hjem-skjermen: åpne det med ett trykk, i fullskjerm, og få varsler.',
+        'mac_body' => 'Legg nettstedet til i Dock: åpne det med ett trykk, i sitt eget vindu.',
+        'install' => 'Installer',
+        'ios_open' => 'Åpne deretter nettstedet fra Hjem-skjermen.',
+        'mac_steps' => 'Velg Arkiv i Safaris menylinje, og deretter Legg til i Dock.',
+        'done' => 'Installert. Du finner den blant appene dine.',
+    ],
     'kinds' => [
         'new_duel' => ['title' => 'Nye dueller', 'description' => 'Når en ny duell er klar.'],
         'rematch' => ['title' => 'Omkamper', 'description' => 'Når en rival du har tapt mot, er klar for omkamp.'],

@@ -38,6 +38,16 @@ return [
         'ios_open' => 'Otvori stranicu s početnog zaslona i ondje uključi obavijesti.',
         'done' => 'Gotovo. Najviše jedna obavijest dnevno; promijeni to kad god želiš u odjeljku Obavijesti.',
     ],
+    'install' => [
+        'title' => 'Instaliraj aplikaciju',
+        'body' => 'Novi dueli i objave na jedan dodir, preko cijelog zaslona, bez preglednika.',
+        'ios_body' => 'Dodaj stranicu na početni zaslon: otvara se jednim dodirom, preko cijelog zaslona i može ti slati obavijesti.',
+        'mac_body' => 'Dodaj stranicu u Dock: otvara se jednim dodirom u vlastitom prozoru.',
+        'install' => 'Instaliraj',
+        'ios_open' => 'Zatim otvori stranicu s početnog zaslona.',
+        'mac_steps' => 'Na traci izbornika Safarija odaberi Datoteka, a zatim Dodaj u Dock.',
+        'done' => 'Instalirano. Pronaći ćeš je među aplikacijama.',
+    ],
     'kinds' => [
         'new_duel' => ['title' => 'Novi dueli', 'description' => 'Kad stigne novi duel.'],
         'rematch' => ['title' => 'Revanši', 'description' => 'Kad je protivnik od kojeg si izgubio spreman za revanš.'],

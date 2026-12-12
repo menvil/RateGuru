@@ -38,6 +38,16 @@ return [
         'ios_open' => 'Hape faqen nga ekrani kryesor dhe aktivizo njoftimet aty.',
         'done' => 'U krye. Maksimumi një njoftim në ditë; mund ta ndryshosh kurdo te Njoftimet.',
     ],
+    'install' => [
+        'title' => 'Instalo aplikacionin',
+        'body' => 'Duele dhe postime të reja, një prekje larg, në ekran të plotë, pa kornizën e shfletuesit.',
+        'ios_body' => 'Shtoje faqen në Ekranin kryesor: hapet me një prekje, në ekran të plotë, dhe mund të të dërgojë njoftime.',
+        'mac_body' => 'Shtoje faqen në Dock: hapet me një prekje, në një dritare më vete.',
+        'install' => 'Instalo',
+        'ios_open' => 'Pastaj hape faqen nga Ekrani kryesor.',
+        'mac_steps' => 'Në shiritin e menusë së Safari-t, zgjidh Skedar, pastaj Shto në Dock.',
+        'done' => 'U instalua. Do ta gjesh mes aplikacioneve të tua.',
+    ],
     'kinds' => [
         'new_duel' => ['title' => 'Duele të reja', 'description' => 'Kur del një duel i ri.'],
         'rematch' => ['title' => 'Revanshe', 'description' => 'Kur një rival që të mundi është gati për revansh.'],

@@ -38,6 +38,16 @@ return [
         'ios_open' => 'Odpri spletno mesto z začetnega zaslona in tam vklopi obvestila.',
         'done' => 'Končano. Največ eno obvestilo na dan; to lahko kadar koli spremeniš v razdelku Obvestila.',
     ],
+    'install' => [
+        'title' => 'Namesti aplikacijo',
+        'body' => 'Novi dvoboji in objave na en dotik, celozaslonsko in brez brskalnika.',
+        'ios_body' => 'Dodaj spletno mesto na začetni zaslon: odpre se z enim dotikom, celozaslonsko in ti lahko pošilja obvestila.',
+        'mac_body' => 'Dodaj spletno mesto v Dock: odpre se z enim dotikom v svojem oknu.',
+        'install' => 'Namesti',
+        'ios_open' => 'Nato spletno mesto odpri z začetnega zaslona.',
+        'mac_steps' => 'V menijski vrstici Safarija izberi Datoteka in nato Dodaj v Dock.',
+        'done' => 'Nameščeno. Najdeš ga med svojimi aplikacijami.',
+    ],
     'kinds' => [
         'new_duel' => ['title' => 'Novi dvoboji', 'description' => 'Ko je na voljo nov dvoboj.'],
         'rematch' => ['title' => 'Povratni dvoboji', 'description' => 'Ko je nasprotnik, ki te je premagal, pripravljen na povratni dvoboj.'],

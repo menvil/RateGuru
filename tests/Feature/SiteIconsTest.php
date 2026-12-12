@@ -39,10 +39,13 @@ it('names the web manifest after the project in its settings', function () {
     $this->get('/site.webmanifest')
         ->assertOk()
         ->assertHeader('Content-Type', 'application/manifest+json')
+        ->assertHeader('Cache-Control', 'no-store, private')
         ->assertJson([
             'name' => 'Crown Club',
             'short_name' => 'Crown Club',
-            'start_url' => '/',
+            'id' => '/',
+            'scope' => '/',
+            'start_url' => '/?source=app',
             'display' => 'standalone',
             'background_color' => '#FFFFFF',
             'theme_color' => '#FFFFFF',
@@ -68,4 +71,9 @@ it('lists only icons the site really has, at the sizes the manifest gives', func
 
         expect("{$width}x{$height}")->toBe($icon['sizes'], $icon['src']);
     }
+});
+
+it('starts the installed app with a hand-over code only when it looks like one', function () {
+    expect($this->get('/site.webmanifest?handover=AAAAAAAAAAAAAAAAAAAAAA')->json('start_url'))->toBe('/?source=app&handover=AAAAAAAAAAAAAAAAAAAAAA')
+        ->and($this->get('/site.webmanifest?handover=..%2Fevil')->json('start_url'))->toBe('/?source=app');
 });

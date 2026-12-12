@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\SocialProvider;
+use App\Http\Controllers\App\AppInstallController;
 use App\Http\Controllers\Games\GameResultController;
 use App\Http\Controllers\Games\PlayGamePageController;
 use App\Http\Controllers\Games\ShareGameResultController;
@@ -55,6 +56,15 @@ Route::get('/push/open/{delivery}', OpenPushController::class)
     ->whereNumber('delivery')
     ->middleware(['signed:relative', 'throttle:push-receipt'])
     ->name('push.open');
+
+// What the site's script says and asks about installing it
+// (docs/architecture/push.md, "Installing the app"). Outside the guest-viewing
+// check, like the subscriptions.
+Route::middleware('throttle:app-install')->group(function () {
+    Route::get('/app/installed', [AppInstallController::class, 'installed'])->name('app.installed');
+    Route::post('/app/handover', [AppInstallController::class, 'handover'])->name('app.handover');
+    Route::post('/app/opens', [AppInstallController::class, 'opened'])->name('app.opens');
+});
 
 // Where a rematch push leads (docs/architecture/push.md, "Duel pushes"): the
 // game, the lost attempt resumed only when the link is signed and in time —

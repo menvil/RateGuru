@@ -38,6 +38,16 @@ return [
         'ios_open' => 'Buka situs dari Layar Utama, lalu aktifkan notifikasi di sana.',
         'done' => 'Selesai. Maksimal satu notifikasi sehari; kamu bisa mengubahnya kapan saja di Notifikasi.',
     ],
+    'install' => [
+        'title' => 'Instal aplikasi',
+        'body' => 'Duel dan postingan baru tinggal sekali ketuk, layar penuh tanpa bilah browser.',
+        'ios_body' => 'Tambahkan situs ke Layar Utama: buka dengan sekali ketuk, dalam layar penuh, dan bisa mengirim notifikasi.',
+        'mac_body' => 'Tambahkan situs ke Dock: buka dengan sekali ketuk, di jendelanya sendiri.',
+        'install' => 'Instal',
+        'ios_open' => 'Lalu buka situs dari Layar Utama.',
+        'mac_steps' => 'Di bar menu Safari, pilih File, lalu Tambahkan ke Dock.',
+        'done' => 'Terinstal. Kamu bisa menemukannya di antara aplikasi.',
+    ],
     'kinds' => [
         'new_duel' => ['title' => 'Duel baru', 'description' => 'Saat duel baru tersedia.'],
         'rematch' => ['title' => 'Tanding ulang', 'description' => 'Saat rival yang mengalahkanmu siap untuk tanding ulang.'],

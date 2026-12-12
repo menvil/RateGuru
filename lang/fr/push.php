@@ -38,6 +38,16 @@ return [
         'ios_open' => 'Ouvre le site depuis ton écran d’accueil et active les notifications.',
         'done' => 'C’est fait. Une notification par jour maximum ; tu peux changer ça quand tu veux dans Notifications.',
     ],
+    'install' => [
+        'title' => 'Installe l’app',
+        'body' => 'Nouveaux duels et posts en un geste, en plein écran, sans navigateur.',
+        'ios_body' => 'Ajoute le site à ton écran d’accueil : il s’ouvre d’un geste, en plein écran, et peut t’envoyer des notifications.',
+        'mac_body' => 'Ajoute le site à ton Dock : il s’ouvre d’un geste, dans sa propre fenêtre.',
+        'install' => 'Installer',
+        'ios_open' => 'Ouvre ensuite le site depuis ton écran d’accueil.',
+        'mac_steps' => 'Dans la barre des menus de Safari, choisis Fichier, puis Ajouter au Dock.',
+        'done' => 'Installée. Tu la trouveras parmi tes apps.',
+    ],
     'kinds' => [
         'new_duel' => ['title' => 'Nouveaux duels', 'description' => 'Quand un nouveau duel est disponible.'],
         'rematch' => ['title' => 'Revanche', 'description' => 'Quand un adversaire qui t’a battu est prêt pour une revanche.'],

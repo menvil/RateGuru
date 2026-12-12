@@ -277,6 +277,88 @@ const quietFor = (milliseconds) => store(QUIET_KEY, String(Date.now() + millisec
 const RESULT = '[data-testid="game-step-full_result"]:not([data-result-locked])'
 const DUEL_WON = '[data-duel-phase="won"], [data-duel-phase="champion"]'
 
+// The good moments both offers wait for — to turn notifications on, and to install the site — calling back with each
+// as it comes. Returns what stops watching: a page swapped by wire:navigate takes its offers with it.
+const watchMoments = (moments, onMoment) => {
+    const present = (selector) => document.querySelector(selector) !== null
+    let observer = null
+    let timer = null
+    let onVote = null
+
+    if (moments.includes('result') || moments.includes('duel')) {
+        // What the page came with is no moment: only what appears after.
+        let result = present(RESULT)
+        let won = present(DUEL_WON)
+
+        observer = new MutationObserver(() => {
+            const nowResult = present(RESULT)
+            const nowWon = present(DUEL_WON)
+
+            if (moments.includes('duel') && nowWon && ! won) {
+                onMoment('duel')
+            } else if (moments.includes('result') && nowResult && ! result) {
+                onMoment('result')
+            }
+
+            result = nowResult
+            won = nowWon
+        })
+        observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-duel-phase', 'data-testid'] })
+    }
+
+    if (moments.includes('votes')) {
+        onVote = () => {
+            const votes = Number(stored(VOTES_KEY, 'sessionStorage') ?? 0) + 1
+
+            store(VOTES_KEY, String(votes), 'sessionStorage')
+
+            // The 3rd vote of a guest already opens the window about their waiting votes: this asks later.
+            if (votes === 5) {
+                onMoment('votes')
+            }
+        }
+        window.addEventListener('post-voted', onVote)
+    }
+
+    // A visit on another day, asked away from a game: a game's screens are the game's.
+    if (moments.includes('visit')) {
+        const today = new Date().toISOString().slice(0, 10)
+        const first = stored(FIRST_DAY_KEY)
+
+        if (first === null) {
+            store(FIRST_DAY_KEY, today)
+        } else if (first < today && ! present('[data-testid="game-page"]')) {
+            timer = setTimeout(() => onMoment('visit'), 8000)
+        }
+    }
+
+    return () => {
+        observer?.disconnect()
+        clearTimeout(timer)
+
+        if (onVote) {
+            window.removeEventListener('post-voted', onVote)
+        }
+    }
+}
+
+// One offer a page, whichever moment comes first: the asking window, drawn first, before the install offer.
+let offered = false
+
+const claimOffer = () => {
+    if (offered) {
+        return false
+    }
+
+    offered = true
+
+    return true
+}
+
+document.addEventListener('livewire:navigated', () => {
+    offered = false
+})
+
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('rgPushAsk', ({ publicKey, moments, againDays, texts }) => ({
         open: false,
@@ -287,14 +369,12 @@ document.addEventListener('alpine:init', () => {
         moment: null,
         asked: false,
         texts,
-        observer: null,
-        timer: null,
-        onVote: null,
+        stopWatching: null,
         destroyed: false,
 
         init() {
             if (this.eligible()) {
-                this.watch()
+                this.stopWatching = watchMoments(moments, (moment) => this.ask(moment))
             }
         },
 
@@ -319,64 +399,7 @@ document.addEventListener('alpine:init', () => {
         // still waiting on the browser.
         destroy() {
             this.destroyed = true
-            this.observer?.disconnect()
-            clearTimeout(this.timer)
-
-            if (this.onVote) {
-                window.removeEventListener('post-voted', this.onVote)
-            }
-        },
-
-        watch() {
-            const present = (selector) => document.querySelector(selector) !== null
-
-            if (moments.includes('result') || moments.includes('duel')) {
-                // What the page came with is no moment: only what appears after.
-                let result = present(RESULT)
-                let won = present(DUEL_WON)
-
-                this.observer = new MutationObserver(() => {
-                    const nowResult = present(RESULT)
-                    const nowWon = present(DUEL_WON)
-
-                    if (moments.includes('duel') && nowWon && ! won) {
-                        this.ask('duel')
-                    } else if (moments.includes('result') && nowResult && ! result) {
-                        this.ask('result')
-                    }
-
-                    result = nowResult
-                    won = nowWon
-                })
-                this.observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-duel-phase', 'data-testid'] })
-            }
-
-            if (moments.includes('votes')) {
-                this.onVote = () => {
-                    const votes = Number(stored(VOTES_KEY, 'sessionStorage') ?? 0) + 1
-
-                    store(VOTES_KEY, String(votes), 'sessionStorage')
-
-                    // The 3rd vote of a guest already opens the window about their waiting votes: this asks later.
-                    if (votes === 5) {
-                        this.ask('votes')
-                    }
-                }
-                window.addEventListener('post-voted', this.onVote)
-            }
-
-            // A visit on another day, asked away from a game: a game's screens are the game's. The first day is kept
-            // wherever it came, a game's screen too.
-            if (moments.includes('visit')) {
-                const today = new Date().toISOString().slice(0, 10)
-                const first = stored(FIRST_DAY_KEY)
-
-                if (first === null) {
-                    store(FIRST_DAY_KEY, today)
-                } else if (first < today && ! present('[data-testid="game-page"]')) {
-                    this.timer = setTimeout(() => this.ask('visit'), 8000)
-                }
-            }
+            this.stopWatching?.()
         },
 
         async ask(moment) {
@@ -391,7 +414,7 @@ document.addEventListener('alpine:init', () => {
                 return
             }
 
-            if (this.destroyed || ! this.eligible()) {
+            if (this.destroyed || ! this.eligible() || ! claimOffer()) {
                 return
             }
 
@@ -426,6 +449,8 @@ document.addEventListener('alpine:init', () => {
         showHow() {
             this.how = true
             this.record('how_to')
+            // The Home Screen app this is about to add starts with this browser's place.
+            window.rgApp.handover()
         },
 
         async notify() {
@@ -460,6 +485,238 @@ document.addEventListener('alpine:init', () => {
 
         record(step) {
             post('/push/asks', { moment: this.moment, step }).catch(() => undefined)
+        },
+    }))
+})
+
+// Installing the site as an app (docs/architecture/push.md, "Installing the app").
+//
+// window.rgApp is what a page asks about it: whether it runs installed, the browser's own Install — Chrome's and Edge's,
+// kept from beforeinstallprompt for a good moment — and the hand-over code an iPhone's Home Screen app starts with, put in
+// the manifest's start address while Safari shows how to add the site. The installed app says once a day that it opened.
+const INSTALLED_KEY = 'rg.app.installed'
+const OPENED_KEY = 'rg.app.opened'
+const INSTALL_QUIET_KEY = 'rg.install.quiet-until'
+
+let installPrompt = null
+
+window.addEventListener('beforeinstallprompt', (event) => {
+    // The browser's own Install waits for a good moment, offered by the site.
+    event.preventDefault()
+    installPrompt = event
+})
+
+window.addEventListener('appinstalled', () => {
+    installPrompt = null
+    store(INSTALLED_KEY, '1')
+})
+
+const macSafari = () => {
+    const agent = navigator.userAgent
+    const version = Number(agent.match(/Version\/(\d+)/)?.[1] ?? 0)
+
+    // Add to Dock came with Safari 17.
+    return /Macintosh/.test(agent) && ! appleTouch() && /Safari\//.test(agent) && ! /Chrome|Chromium|Edg|OPR|Firefox/.test(agent) && version >= 17
+}
+
+window.rgApp = {
+    standalone,
+    platform: () => (/Android/.test(navigator.userAgent) ? 'android' : (appleTouch() ? 'ios' : 'desktop')),
+    canPrompt: () => installPrompt !== null,
+    macSafari,
+
+    // The browser's own Install: "accepted", "dismissed", or "unavailable" when it has none to show.
+    async prompt() {
+        const event = installPrompt
+
+        installPrompt = null
+
+        if (event === null) {
+            return 'unavailable'
+        }
+
+        event.prompt()
+
+        return (await event.userChoice).outcome
+    },
+
+    // Whether this person has the app: an iPhone's Home Screen app, opened with this browser's place, is known to the site.
+    async installed() {
+        try {
+            const response = await fetch('/app/installed', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+
+            return response.ok && (await response.json()).installed === true
+        } catch {
+            return false
+        }
+    },
+
+    async handover() {
+        try {
+            const response = await post('/app/handover', {})
+            const code = response.ok ? (await response.json()).code : null
+            const link = document.querySelector('link[data-rg-manifest]')
+
+            if (code && link) {
+                const manifest = new URL(link.href, window.location.href)
+
+                manifest.searchParams.set('handover', code)
+                link.href = manifest.toString()
+            }
+        } catch {
+            // Without it the app starts as a browser of its own: a sign-in brings the account along.
+        }
+    },
+}
+
+// The installed app opened: said once a day.
+const opened = () => {
+    if (! standalone()) {
+        return
+    }
+
+    store(INSTALLED_KEY, '1')
+
+    const day = new Date().toISOString().slice(0, 10)
+
+    if (stored(OPENED_KEY) !== day) {
+        store(OPENED_KEY, day)
+        post('/app/opens', {}).catch(() => undefined)
+    }
+}
+
+document.addEventListener('livewire:navigated', opened)
+
+// The offer to install the site (resources/views/layouts/partials/app-install.blade.php), at the asking window's good
+// moments and on the devices the administrator chose: the browser's own Install where it has one, how to add the site
+// in Safari elsewhere. Never in the app itself, never to someone who has it, never in the quiet days after "Not now" or
+// the day after it was shown and left — and on an iPhone, never beside the asking window, which asks the same there.
+document.addEventListener('alpine:init', () => {
+    window.Alpine.data('rgAppInstall', ({ platforms, moments, againDays }) => ({
+        open: false,
+        how: false,
+        busy: false,
+        done: false,
+        variant: 'prompt',
+        moment: null,
+        asked: false,
+        stopWatching: null,
+
+        init() {
+            if (standalone() || stored(INSTALLED_KEY) !== null || ! platforms.includes(window.rgApp.platform())) {
+                return
+            }
+
+            if (Number(stored(INSTALL_QUIET_KEY) ?? 0) > Date.now()) {
+                return
+            }
+
+            if (appleTouch() && document.querySelector('[data-testid="push-ask"]') !== null) {
+                return
+            }
+
+            this.stopWatching = watchMoments(moments, (moment) => this.offer(moment))
+        },
+
+        destroy() {
+            this.stopWatching?.()
+        },
+
+        variantNow() {
+            if (window.rgApp.canPrompt()) {
+                return 'prompt'
+            }
+
+            if (appleTouch()) {
+                return 'ios'
+            }
+
+            return macSafari() ? 'mac' : null
+        },
+
+        async offer(moment) {
+            const variant = this.variantNow()
+
+            // A browser with no Install to offer yet — Chrome decides when it has one — waits for the next moment.
+            if (this.asked || variant === null) {
+                return
+            }
+
+            this.asked = true
+
+            if (await window.rgApp.installed()) {
+                store(INSTALLED_KEY, '1')
+
+                return
+            }
+
+            if (! claimOffer()) {
+                return
+            }
+
+            this.moment = moment
+            this.variant = variant
+            this.lift()
+            this.open = true
+            store(INSTALL_QUIET_KEY, String(Date.now() + DAY))
+            this.record('shown')
+        },
+
+        // Above the cookie notice while it shows at the bottom of the screen.
+        lift() {
+            const notice = document.querySelector('[data-testid="cookie-notice"]')
+            const rect = notice?.getBoundingClientRect()
+
+            if (rect && rect.height > 0 && rect.bottom > window.innerHeight - 200) {
+                this.$el.style.bottom = `${Math.ceil(window.innerHeight - rect.top + 8)}px`
+            }
+        },
+
+        async install() {
+            this.busy = true
+            this.record('accepted')
+
+            const outcome = await window.rgApp.prompt()
+
+            this.busy = false
+
+            if (outcome === 'accepted') {
+                this.record('allowed')
+                store(INSTALLED_KEY, '1')
+                this.done = true
+                setTimeout(() => (this.open = false), 4000)
+
+                return
+            }
+
+            if (outcome === 'dismissed') {
+                this.record('blocked')
+            }
+
+            store(INSTALL_QUIET_KEY, String(Date.now() + againDays * DAY))
+            this.open = false
+        },
+
+        showHow() {
+            this.how = true
+            this.record('how_to')
+
+            if (this.variant === 'ios') {
+                window.rgApp.handover()
+            }
+        },
+
+        notNow() {
+            if (! this.how && ! this.done) {
+                this.record('dismissed')
+            }
+
+            store(INSTALL_QUIET_KEY, String(Date.now() + againDays * DAY))
+            this.open = false
+        },
+
+        record(step) {
+            post('/push/asks', { offer: 'install', moment: this.moment, step }).catch(() => undefined)
         },
     }))
 })

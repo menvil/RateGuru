@@ -619,5 +619,6 @@
         </div>
 
         @include('layouts.partials.push-ask')
+        @include('layouts.partials.app-install')
     </body>
 </html>

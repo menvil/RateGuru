@@ -38,6 +38,16 @@ return [
         'ios_open' => 'Deschide site-ul de pe ecranul principal și activează notificările acolo.',
         'done' => 'Gata. Cel mult o notificare pe zi; poți schimba setarea oricând din Notificări.',
     ],
+    'install' => [
+        'title' => 'Instalează aplicația',
+        'body' => 'Dueluri și postări noi la o atingere distanță, pe tot ecranul, fără interfața browserului.',
+        'ios_body' => 'Adaugă site-ul pe ecranul principal: se deschide dintr-o atingere, pe tot ecranul, și îți poate trimite notificări.',
+        'mac_body' => 'Adaugă site-ul în Dock: se deschide dintr-o atingere, într-o fereastră separată.',
+        'install' => 'Instalează',
+        'ios_open' => 'Apoi deschide site-ul de pe ecranul principal.',
+        'mac_steps' => 'În bara de meniu din Safari, alege Fișier, apoi Adaugă în Dock.',
+        'done' => 'Instalat. Îl găsești printre aplicațiile tale.',
+    ],
     'kinds' => [
         'new_duel' => ['title' => 'Dueluri noi', 'description' => 'Când apare un duel nou.'],
         'rematch' => ['title' => 'Revanșe', 'description' => 'Când un rival care te-a învins e gata de revanșă.'],

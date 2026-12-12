@@ -38,6 +38,16 @@ return [
         'ios_open' => 'Apri il sito dalla schermata Home e attiva le notifiche lì.',
         'done' => 'Fatto. Al massimo una notifica al giorno; puoi cambiarlo quando vuoi in Notifiche.',
     ],
+    'install' => [
+        'title' => 'Installa l’app',
+        'body' => 'Nuovi duelli e post a un tocco di distanza, a schermo intero e senza browser.',
+        'ios_body' => 'Aggiungi il sito alla schermata Home: si apre con un tocco, a schermo intero, e può inviarti notifiche.',
+        'mac_body' => 'Aggiungi il sito al Dock: si apre con un tocco, in una finestra tutta sua.',
+        'install' => 'Installa',
+        'ios_open' => 'Poi apri il sito dalla schermata Home.',
+        'mac_steps' => 'Nella barra dei menu di Safari, scegli File, poi Aggiungi al Dock.',
+        'done' => 'Installata. La trovi tra le tue app.',
+    ],
     'kinds' => [
         'new_duel' => ['title' => 'Nuovi duelli', 'description' => 'Quando esce un nuovo duello.'],
         'rematch' => ['title' => 'Rivincite', 'description' => 'Quando un rivale contro cui hai perso è pronto per la rivincita.'],

@@ -6,6 +6,7 @@ use App\Http\Middleware\AttachVisitorLogContext;
 use App\Http\Middleware\CaptureTrafficArrival;
 use App\Http\Middleware\EnsureAccountIsNotTombstoned;
 use App\Http\Middleware\EnsureSessionGenerationIsCurrent;
+use App\Http\Middleware\ReceiveAppHandover;
 use App\Http\Middleware\RecordAccountReturn;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\TrackMemberVisit;
@@ -45,6 +46,8 @@ return Application::configure(basePath: dirname(__DIR__))
             // Accept-Language survive, so resolving first is the difference
             // between the visitor's language and the project default.
             SetLocale::class,
+            // An iPhone's Home Screen app starting with Safari's place: on to the same address without the code.
+            ReceiveAppHandover::class,
             EnsureAccountIsNotTombstoned::class,
             EnsureSessionGenerationIsCurrent::class,
             // Last, so the user and the locale it adds to the log context

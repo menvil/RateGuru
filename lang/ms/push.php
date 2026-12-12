@@ -38,6 +38,16 @@ return [
         'ios_open' => 'Buka laman itu dari Skrin Utama anda dan hidupkan pemberitahuan di sana.',
         'done' => 'Selesai. Paling banyak satu pemberitahuan sehari; tukar bila-bila masa di bawah Pemberitahuan.',
     ],
+    'install' => [
+        'title' => 'Pasang apl',
+        'body' => 'Duel dan siaran baharu, satu ketikan saja—skrin penuh tanpa bar pelayar.',
+        'ios_body' => 'Tambah laman ini ke Skrin Utama: buka dengan satu ketikan, skrin penuh, dan boleh hantar pemberitahuan.',
+        'mac_body' => 'Tambah laman ini ke Dock: buka dengan satu ketikan, dalam tetingkap sendiri.',
+        'install' => 'Pasang',
+        'ios_open' => 'Kemudian buka laman ini dari Skrin Utama.',
+        'mac_steps' => 'Dalam bar menu Safari, pilih Fail, kemudian Tambah ke Dock.',
+        'done' => 'Dah dipasang. Cari dalam senarai apl.',
+    ],
     'kinds' => [
         'new_duel' => ['title' => 'Duel baharu', 'description' => 'Apabila duel baharu tersedia.'],
         'rematch' => ['title' => 'Duel semula', 'description' => 'Apabila pencabar yang pernah mengalahkan awak sedia untuk berlawan semula.'],

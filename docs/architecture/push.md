@@ -254,14 +254,77 @@ site's interface and shipped translated with the code:
 The window is not modal: it takes no focus, is announced to screen readers,
 closes with Escape, and sits above the cookie notice and an open post's panel.
 
-What became of each ask is counted in `push_asks` by moment, step and device,
-with nothing about who (`RecordPushAskAction`, `POST /push/asks`, limited
-apart from the subscriptions and refused where the site doesn't ask):
+What became of each ask is counted in `push_asks` by offer — this window's,
+or the offer to install the site (see "Installing the app") — moment, step
+and device, with nothing about who (`RecordPushAskAction`, `POST /push/asks`,
+limited apart from the subscriptions and refused where the site doesn't make
+that offer):
 
 1. **Shown**, then Notify me, Not now or Show me how.
 2. After Notify me, what the browser answered: **Allowed**, **Blocked** or
    **No answer**. No answer means its question closed, or was never shown at
    all — Chrome's quiet mode.
+
+## Installing the app
+
+Installed, the site opens on its own, in a window without the browser's
+address bar — from a phone's Home Screen, a computer's apps or a Mac's Dock.
+On an iPhone or iPad that is the only way to get notifications, and an
+installed app keeps a notification permission Chrome might take back from a
+site in a tab.
+
+**The manifest** (`SiteManifestController`) names the app `id` and `scope`
+`/` and starts it on the feed with `source=app`. It is never cached, and the
+page asks for it with its credentials, so an address behind a password
+installs too.
+
+**The offer** (`layouts/partials/app-install.blade.php`, `rgAppInstall` in
+`resources/js/push.js`) comes at the asking window's good moments, and only
+one of the two shows on a page — the asking window first. It is offered:
+
+- only where an administrator turned it on — Off, Test (administrators'
+  devices) or On — and on the kinds of device chosen: Android, iPhone and
+  iPad, computers (Growth → Notifications, Asking; `SaveAppInstallingAction`,
+  `PushSetting::installingFor`, read from the same cache as the asking
+  window);
+- never in the app itself, never to someone who has it, never in the quiet
+  days after Not now, nor the day after it was shown and left;
+- on an iPhone the asking window already asks about, never: it asks to add
+  the site there itself.
+
+What it shows depends on the browser. Chrome and Edge have their own
+Install: the site keeps it from `beforeinstallprompt` and opens it from the
+offer's Install. Safari on an iPhone or iPad shows how to add the site to the
+Home Screen, and Safari 17 or later on a Mac how to add it to the Dock. A
+browser with none of these is never offered. Its steps are counted in
+`push_asks` with the asking window's: shown, Install, Not now, Show me how,
+then installed or cancelled.
+
+**Who has it.** The installed app says once a day that it opened
+(`POST /app/opens`, `RecordAppOpenAction`). That writes one row in
+`app_opens` per person per day — the account's, else the browser's — and
+nothing for a browser that doesn't let the site measure. A person with an
+open in the last 90 days has the app (`AppInstallQuery`, `GET /app/installed`),
+and the offer asks before it shows. The opens also count how much the app is
+used.
+
+**The hand-over.** An iPhone's Home Screen app starts with cookies of its
+own: without help it would be a new browser, its games and waiting votes
+left in Safari. So while Safari shows how to add the site, the page asks for
+a hand-over code (`POST /app/handover`, `IssueAppHandoverAction`):
+
+- the code is 128 random bits; `app_handovers` keeps only its hash, with what
+  it carries encrypted;
+- it carries the browser's own visitor token, its measurement and cookie
+  notice choices and its language — never the session or a sign-in;
+- it lives 30 minutes and is taken once.
+
+The page then swaps the manifest's address for one with the code, which the
+manifest puts in the app's start address. On the app's first start,
+`ReceiveAppHandover` takes the code (`RedeemAppHandoverAction`), sets those
+cookies — keeping a visitor token the app already has — and goes on to the
+same address without it. A code that is spent, out of time or unknown only
+goes on without it; signing in brings an account along anyway.
 
 ## The daily push
 
@@ -574,6 +637,7 @@ so it is never cached forever. Its scope is the whole site.
 
 ## Retention
 
-`push:purge` runs daily and deletes the counts of asks (`push_asks`) after
-400 days (`PurgePushRecordsAction`). Deliveries are kept for the statistics
+`push:purge` runs daily (`PurgePushRecordsAction`). It deletes the counts of
+asks (`push_asks`) and the app's daily opens (`app_opens`) after 400 days,
+and hand-over codes (`app_handovers`) a day after they ran out. Deliveries are kept for the statistics
 until those are rolled up by day.
