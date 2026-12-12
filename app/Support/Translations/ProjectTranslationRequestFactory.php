@@ -37,28 +37,84 @@ final class ProjectTranslationRequestFactory
      */
     public const CONTEXT_TRANSLATIONS_BUDGET = 20_000;
 
-    public function __construct(private readonly LocaleManager $locales) {}
+    /**
+     * The versions a creative name is offered in, by number: what each asks of the translator, after the unit's own
+     * context.
+     */
+    public const array VARIANTS = [
+        1 => 'version 1 of 3 — close to what the English name means, as natural in the language as an original would be.',
+        2 => 'version 2 of 3 — free: the name a native speaker would coin for this, not a word-for-word translation.',
+        3 => 'version 3 of 3 — short and playful, the way a game names an achievement or a rank.',
+    ];
+
+    public function __construct(
+        private readonly LocaleManager $locales,
+        private readonly TranslationGlossary $glossary,
+    ) {}
 
     /**
      * One logical batch: every unit, in the order given, into one target
      * language. Project content is public content — what visitors read.
      *
-     * The glossary is the caller's: none exists for project content yet, and
-     * a later source of one is passed here without the engine changing.
+     * The glossary is the language's (TranslationGlossary): the terms the
+     * units' English uses, each with the form the translation must give it.
      *
      * @param  list<ProjectTranslationUnit>  $units
-     * @param  array<string, string>  $glossary  source term => required target form
      *
      * @throws InvalidTranslationRequestException when a unit cannot be described to the engine — blank English, for instance
      */
-    public function make(array $units, string $targetLocale, array $glossary = []): TranslationBatchRequest
+    public function make(array $units, string $targetLocale): TranslationBatchRequest
+    {
+        return $this->request(array_map(fn (ProjectTranslationUnit $unit): TranslationItem => $this->item($unit, $targetLocale), $units), $units, $targetLocale);
+    }
+
+    /** What AI translate sends for one unit: a creative name in its versions, any other text alone. */
+    public function forSuggestion(ProjectTranslationUnit $unit, string $targetLocale): TranslationBatchRequest
+    {
+        return $unit->isCreativeName() ? $this->makeVariants($unit, $targetLocale) : $this->make([$unit], $targetLocale);
+    }
+
+    /**
+     * A creative name in a few versions at once (ProjectTranslationUnit::isCreativeName()): the unit as an item for
+     * each of VARIANTS, its id followed by `#` and the variant's number, its context saying which version it is.
+     * The administrator picks one; nothing is kept of the others.
+     *
+     * @throws InvalidTranslationRequestException
+     */
+    public function makeVariants(ProjectTranslationUnit $unit, string $targetLocale): TranslationBatchRequest
+    {
+        $items = [];
+
+        foreach (self::VARIANTS as $number => $version) {
+            $item = $this->item($unit, $targetLocale);
+            $items[] = new TranslationItem(
+                id: "{$unit->id}#{$number}",
+                sourceLocale: $item->sourceLocale,
+                sourceText: $item->sourceText,
+                contentType: $item->contentType,
+                multiline: $item->multiline,
+                context: $item->context."\nCreative name: {$version}",
+                maxLength: $item->maxLength,
+                placeholders: $item->placeholders,
+                existingTranslations: $item->existingTranslations,
+            );
+        }
+
+        return $this->request($items, [$unit], $targetLocale);
+    }
+
+    /**
+     * @param  list<TranslationItem>  $items
+     * @param  list<ProjectTranslationUnit>  $units
+     */
+    private function request(array $items, array $units, string $targetLocale): TranslationBatchRequest
     {
         return new TranslationBatchRequest(
             // Named so a translator cannot mistake the script or variant: Serbian is sr-Cyrl, not Latin.
             LanguageRules::translationLocale($targetLocale),
             TranslationDataClassification::PublicContent,
-            array_map(fn (ProjectTranslationUnit $unit): TranslationItem => $this->item($unit, $targetLocale), $units),
-            $glossary,
+            $items,
+            $this->glossary->for($targetLocale, array_map(fn (ProjectTranslationUnit $unit): string => $unit->reference, $units)),
         );
     }
 

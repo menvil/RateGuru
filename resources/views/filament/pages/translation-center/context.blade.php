@@ -129,6 +129,16 @@
                             <dt>Context</dt>
                             <dd class="rg-admin-translation-context__payload-text" x-text="context.ai.context ?? 'None'"></dd>
                         </div>
+                        <div class="rg-admin-translation-context__payload-row" x-show="context.ai.versions.length > 0">
+                            <dt>Versions</dt>
+                            <dd>
+                                <ul class="rg-admin-translation-context__payload-list" aria-label="Versions asked for, one item each">
+                                    <template x-for="version in context.ai.versions" x-bind:key="version">
+                                        <li x-text="version"></li>
+                                    </template>
+                                </ul>
+                            </dd>
+                        </div>
                         <div class="rg-admin-translation-context__payload-row">
                             <dt>Maximum length</dt>
                             <dd x-text="context.ai.max"></dd>

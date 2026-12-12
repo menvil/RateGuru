@@ -10449,6 +10449,79 @@
         margin-top: 2px;
     }
 
+    /* Glossary: the term's fields side by side where they fit, one under another on a phone. */
+    .rg-admin-glossary__form {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: var(--rg-admin-space-4);
+        align-items: start;
+    }
+
+    .rg-admin-glossary__actions {
+        display: flex;
+        grid-column: 1 / -1;
+        justify-content: flex-end;
+        gap: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-glossary__list-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: var(--rg-admin-space-3);
+    }
+
+    .rg-admin-glossary__note {
+        color: var(--rg-admin-text-secondary);
+    }
+
+    /* A creative name's versions from its last suggestion, under the field: the one in the field pressed. */
+    .rg-admin-translation-row__variants {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--rg-admin-space-1);
+    }
+
+    .rg-admin-translation-row__variants-label {
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-translation-row__variant {
+        min-height: 28px;
+        padding: 2px var(--rg-admin-space-2);
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-full);
+        background: var(--rg-admin-surface-card);
+        color: var(--rg-admin-text-strong);
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+        cursor: pointer;
+    }
+
+    .rg-admin-translation-row__variant:hover:not(:disabled) {
+        background: var(--rg-admin-surface-hover);
+    }
+
+    .rg-admin-translation-row__variant:focus-visible {
+        outline: 2px solid var(--rg-admin-focus-ring);
+        outline-offset: 1px;
+    }
+
+    .rg-admin-translation-row__variant[aria-pressed="true"] {
+        border-color: var(--rg-admin-status-info-border);
+        background: var(--rg-admin-status-info-bg);
+        color: var(--rg-admin-status-info-fg);
+    }
+
+    .rg-admin-translation-row__variant:disabled {
+        cursor: default;
+        opacity: 0.6;
+    }
+
     /* An AI suggestion nobody has saved: the target cell takes the info tint under its info field. */
     .rg-admin-translation-row__target--generated {
         background: var(--rg-admin-status-info-cell);

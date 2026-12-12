@@ -354,6 +354,15 @@ happens after, unless an administrator takes it back by hand.
 - An account deleted, never confirmed, or taken back by the owner of its address from whoever created it loses
   what it gathered for Engagement — facts, XP and level, medals (`ForgetAccountEngagementAction`).
 
+## Names and plural forms
+
+- Medal, level and collection names are creative names in Translation Center: AI offers each in three versions to
+  choose from, the glossary's terms kept (docs/architecture/translation-engine.md). A change to the English marks
+  every translation of it outdated, as for any text.
+- A tiered medal's description may give a form for each number, separated by `|` as Laravel's plural lines are —
+  `Cast one vote|Cast {count} votes` — in English or any language: the site picks the form for the tier's threshold
+  by the reader's language (`SiteMedals::counted()`), then fills in `{count}`.
+
 ## Streaks
 
 A member's streak is the days in a row — their own days — on which they did at least one thing the streak counts.

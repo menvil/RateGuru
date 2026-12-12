@@ -58,6 +58,20 @@ final readonly class ProjectTranslationUnit
         };
     }
 
+    /**
+     * Whether it is a creative name — a medal's, a level's, a collection's — rather than a text: a translation of it
+     * is the name a native speaker would give the thing, so AI offers it in a few versions to choose from
+     * (ProjectTranslationRequestFactory::makeVariants()).
+     */
+    public function isCreativeName(): bool
+    {
+        return $this->field === 'name' && in_array($this->section, [
+            ProjectContentSection::EngagementMedals,
+            ProjectContentSection::EngagementLevels,
+            ProjectContentSection::EngagementCollections,
+        ], true);
+    }
+
     /** A blank English text needs no translation, and has none counted (TranslatableField::isPresent()). */
     public function requiresTranslation(): bool
     {

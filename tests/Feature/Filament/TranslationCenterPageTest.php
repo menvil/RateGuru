@@ -6,6 +6,7 @@ use App\Filament\Pages\TranslationCenterPage;
 use App\Filament\Resources\Categories\Pages\ManageCategories;
 use App\Filament\Resources\Tags\Pages\ManageTags;
 use App\Models\Category;
+use App\Models\EngagementMedal;
 use App\Models\GameRound;
 use App\Models\GameRoundOption;
 use App\Models\ProjectSettings;
@@ -13,10 +14,14 @@ use App\Models\RatingGroup;
 use App\Models\RatingOption;
 use App\Models\Tag;
 use App\Models\User;
+use App\Support\TranslationEngine\Data\TranslationBatchRequest;
+use App\Support\TranslationEngine\Data\TranslationItem;
+use App\Support\TranslationEngine\Data\TranslationProviderResponse;
 use App\Support\TranslationEngine\Enums\TranslationErrorCode;
 use App\Support\Translations\ProjectContentSection;
 use App\Support\Translations\ProjectTranslationCatalog;
 use App\Support\Translations\ProjectTranslationCompleteness;
+use App\Support\Translations\ProjectTranslationRequestFactory;
 use App\Support\Translations\ProjectTranslationUnit;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -694,8 +699,10 @@ it('suggests a translation for one missing unit and answers the browser without 
     $stats = translationCenterStats($page);
 
     $page->call('suggest', $unit, $target)
-        ->assertReturned(fn (array $result): bool => array_keys($result) === ['generated', 'unit', 'locale', 'text', 'provider', 'model', 'generatedAt']
+        ->assertReturned(fn (array $result): bool => array_keys($result) === ['generated', 'unit', 'locale', 'text', 'variants', 'provider', 'model', 'generatedAt']
             && $result['generated'] === true
+            // A text, not a creative name: no versions to choose from.
+            && $result['variants'] === []
             && $result['unit'] === $unit
             && $result['locale'] === $target
             && $result['text'] === 'Грузинская кухня'
@@ -705,6 +712,27 @@ it('suggests a translation for one missing unit and answers the browser without 
     expect($category->fresh()->name_translations)->toBeNull()
         ->and(translationRow($page, $unit))->toContain('value=""')
         ->and(translationCenterStats($page))->toBe($stats);
+});
+
+it('hands the browser a creative name’s versions, offered under its field', function () {
+    [$target] = twoTranslatedLocales();
+    $medal = EngagementMedal::query()->where('key', 'getting-warm')->sole();
+    $medal->update(['status' => EngagementMedal::ACTIVE]);
+    $unit = "engagement_medals:{$medal->id}:name";
+    useScriptedTranslationProvider(new ScriptedTranslationProvider(
+        fn (TranslationBatchRequest $request): TranslationProviderResponse => scriptedTranslationResponse($request, array_map(
+            fn (TranslationItem $item): array => ['id' => $item->id, 'text' => 'Версия '.substr($item->id, -1)],
+            $request->items,
+        )),
+    ));
+    $page = translationCenter($target);
+
+    $page->call('suggest', $unit, $target)
+        ->assertReturned(fn (array $result): bool => $result['text'] === 'Версия 1' && $result['variants'] === ['Версия 1', 'Версия 2', 'Версия 3']);
+
+    expect((string) translationRow($page, $unit))->toContain('x-for="version in units[unit].variants"')
+        // The context drawer shows the request sent: the unit's context, and each version it asks for.
+        ->and($page->instance()->context($unit, $target)['ai']['versions'])->toBe(array_map(fn (string $version): string => "Creative name: {$version}", array_values(ProjectTranslationRequestFactory::VARIANTS)));
 });
 
 it('builds what it sends from the server alone, whatever else a forged call carries', function () {

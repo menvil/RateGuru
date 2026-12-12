@@ -87,7 +87,8 @@ place project content is described to it.
   lines of context (section, entity, field, business key and the catalog's own usage text), the unit's maximum
   length, line mode and placeholders exactly as the catalog has them, and what the other installed languages
   store — enabled or not, never English or the target, never a value that is not text — as context only, within
-  20,000 characters in installed order. The glossary is empty for now and is the caller's to pass.
+  20,000 characters in installed order. The glossary is the target language's (see Glossary below): only the terms
+  the units' English uses.
 - **What comes back stays a suggestion.** The action returns a `ProjectTranslationSuggestion` to the browser and
   stores nothing; neither does the engine. A suggestion becomes project content only when an administrator saves
   it, through `UpdateProjectTranslationAction` like any other draft. Reloading the page drops it. Only the provider
@@ -98,6 +99,11 @@ place project content is described to it.
   translation is never context. Before the engine is asked, the action refuses a target that is English or not
   installed, a unit the catalog no longer lists or whose English text is blank, and a stored translation that was
   saved, changed or removed since the page showed it.
+- **A creative name comes in versions.** A medal's, a level's or a collection's name
+  (`ProjectTranslationUnit::isCreativeName()`) is sent as three items of one request (`makeVariants()`), ids
+  `{unit}#1` to `#3`, each context ending with what that version asks for: close to the English, free, short and
+  playful. The suggestion carries the distinct versions that came back — some are enough, none is a failure — the
+  first in the field, the others offered under it; nothing is kept of the ones not chosen.
 - **The context drawer shows the same request.** Translation Center's “What AI translate sends” is read from the
   request the factory builds, so the preview and what is sent cannot drift.
 - **Bulk generation reuses it.** The factory takes a list: translating every missing unit of a language is the
@@ -328,8 +334,11 @@ chosen, let alone paid.
 | `existingTranslations` | `locale => translation`, **context only** | locale keys, non-blank text values |
 
 The batch's `glossary` maps a source term to the form it must take in the translation (`Post => Beitrag`); a term
-mapped to itself (`RateGuru => RateGuru`) stays untranslated. It is a plain array today — there is no glossary
-storage or UI — and consumers may pass `[]`.
+mapped to itself (`RateGuru => RateGuru`) stays untranslated. Project content takes it from the glossary
+(`translation_glossary_terms`, Localization → Glossary): each term is for one language or for every language
+(`*`), a language's own over one for every language, and only the terms a request's English uses go along — as a
+word of its own, in any case (`TranslationGlossary`). Translation Center's suggestions, Generate missing and the
+context drawer all read it through `ProjectTranslationRequestFactory`.
 
 ### Data classification
 

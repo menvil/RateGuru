@@ -3,7 +3,9 @@
 use App\Actions\Engagement\AwardMedalsAction;
 use App\Actions\Engagement\ManageMedalsAction;
 use App\Actions\Engagement\TellMedalSummariesAction;
+use App\Actions\Translations\UpdateProjectTranslationAction;
 use App\Enums\EngagementSignal;
+use App\Filament\Pages\TranslationCenterPage;
 use App\Jobs\Engagement\AwardMedalFromHistoryJob;
 use App\Livewire\Account\GuruJourneyPage;
 use App\Livewire\Engagement\EngagementMoment;
@@ -365,4 +367,38 @@ it('gives quietly a medal a member’s facts earn while its history is still bei
 
     expect(EngagementMedalAward::query()->where('medal_id', $firstImpression->id)->pluck('source')->all())->toBe([EngagementMedalAward::FROM_HISTORY])
         ->and($this->member->notifications()->exists())->toBeFalse();
+});
+
+it('gives a tier’s description the form for its number, by the rules of the language it is in', function () {
+    $russian = 'Отдайте {count} голос|Отдайте {count} голоса|Отдайте {count} голосов';
+
+    expect(SiteMedals::counted($russian, 1, 'ru'))->toBe('Отдайте 1 голос')
+        ->and(SiteMedals::counted($russian, 3, 'ru'))->toBe('Отдайте 3 голоса')
+        ->and(SiteMedals::counted($russian, 25, 'ru'))->toBe('Отдайте 25 голосов')
+        ->and(SiteMedals::counted('Cast one vote|Cast {count} votes', 1, 'en'))->toBe('Cast one vote')
+        ->and(SiteMedals::counted('Cast one vote|Cast {count} votes', 1000, 'en'))->toBe('Cast 1,000 votes')
+        ->and(SiteMedals::counted('Cast {count} votes', 10, 'en'))->toBe('Cast 10 votes');
+});
+
+it('reads an English description by English rules for a reader whose language has none', function () {
+    $medal = EngagementMedal::query()->where('key', 'getting-warm')->sole();
+    $medal->forceFill(['type' => EngagementMedal::TIERS, 'description' => 'Cast one vote|Cast {count} votes', 'description_translations' => null])->save();
+    $medal->tiers()->create(['position' => 1, 'threshold' => 5]);
+    app()->setLocale('ru');
+
+    expect(app(SiteMedals::class)->present($medal->fresh(['tiers']), 1)['description'])->toBe('Cast 5 votes');
+});
+
+it('marks every translation of a medal’s name to check again when its English changes', function () {
+    [$target] = twoTranslatedLocales();
+    $medal = EngagementMedal::query()->where('key', 'getting-warm')->sole();
+    $medal->update(['status' => EngagementMedal::ACTIVE]);
+    $unit = "engagement_medals:{$medal->id}:name";
+    app(UpdateProjectTranslationAction::class)->handle(User::factory()->admin()->create(), $unit, $target, 'Разогрев');
+
+    $medal->update(['name' => 'Warming up']);
+    $this->actingAs(User::factory()->admin()->create());
+
+    expect(collect(Livewire::withQueryParams(['locale' => $target])->test(TranslationCenterPage::class)->viewData('rows'))->firstWhere('id', $unit))
+        ->toMatchArray(['stored' => 'Разогрев', 'outdated' => true]);
 });

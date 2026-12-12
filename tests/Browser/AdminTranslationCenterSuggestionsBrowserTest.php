@@ -1,5 +1,9 @@
 <?php
 
+use App\Models\EngagementMedal;
+use App\Support\TranslationEngine\Data\TranslationBatchRequest;
+use App\Support\TranslationEngine\Data\TranslationItem;
+use App\Support\TranslationEngine\Data\TranslationProviderResponse;
 use App\Support\TranslationEngine\Enums\TranslationErrorCode;
 
 /*
@@ -48,6 +52,32 @@ function focusAiButton(mixed $page, string $unit): mixed
 beforeEach(fn () => setUpTranslationCenterScreen($this));
 
 afterEach(fn () => removeCatalogScratchDirectory($this));
+
+// A creative name --------------------------------------------------------------------
+
+it('offers a creative name in versions under its field, and puts the one clicked in it', function () {
+    $medal = EngagementMedal::query()->where('key', 'getting-warm')->sole();
+    $medal->update(['status' => EngagementMedal::ACTIVE]);
+    $unit = "engagement_medals:{$medal->id}:name";
+    useScriptedTranslationProvider(new ScriptedTranslationProvider(
+        fn (TranslationBatchRequest $request): TranslationProviderResponse => scriptedTranslationResponse($request, array_map(
+            fn (TranslationItem $item): array => ['id' => $item->id, 'text' => 'Version '.substr($item->id, -1)],
+            $request->items,
+        )),
+    ));
+    $page = visitTranslationCenter('/admin/translation-center?section=engagement_medals', 1440, 900);
+    $versions = sprintf("[...document.querySelectorAll('[data-unit=\"%s\"] .rg-admin-translation-row__variant')]", $unit);
+
+    suggestTranslationIn($page, $unit, 'Version 1');
+
+    expect($page->script("{$versions}.map((button) => [button.textContent.trim(), button.getAttribute('aria-pressed')])"))
+        ->toBe([['Version 1', 'true'], ['Version 2', 'false'], ['Version 3', 'false']]);
+
+    $page->script("{$versions}[1].click()");
+
+    eventually(fn () => expect(translationAiState($page, $unit))->toMatchArray(['state' => ['AI suggestion · not saved'], 'value' => 'Version 2']));
+    expect($page->script("{$versions}.map((button) => button.getAttribute('aria-pressed'))"))->toBe(['false', 'true', 'false']);
+});
 
 // The screen -------------------------------------------------------------------------
 

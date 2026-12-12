@@ -193,6 +193,16 @@ A medal's page has two tabs, saved together from the top bar:
   saved — each tier for a medal in tiers — and what share of members that is.
   An estimate, as the condition editor's is.
 
+## Names in other languages
+
+Medal, level and collection names are translated in Translation Center. For a
+name, **AI translate** offers three versions — close to the English, free, and
+short and playful — the first in the field and the others under it: one click
+puts one in the field, and nothing is saved until **Save**. Terms in the
+glossary (Localization → **Glossary**) keep their set form in every
+suggestion. A tiered medal's description can give a form for each number,
+separated by `|`: `Cast one vote|Cast {count} votes`.
+
 ## Streaks
 
 Engagement → **Streaks** (`/admin/engagement/streaks`) sets what makes a

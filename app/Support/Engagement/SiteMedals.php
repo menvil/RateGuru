@@ -14,6 +14,7 @@ use App\Support\Translations\TranslatableField;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Translation\MessageSelector;
 use InvalidArgumentException;
 
 /**
@@ -50,12 +51,14 @@ final class SiteMedals
         $tierRow = $tier > 0 ? $medal->tiers->firstWhere('position', $tier) : null;
         $threshold = $tierRow->threshold ?? $medal->tiers->first()?->threshold;
         $description = TranslatableField::resolve($medal->description_translations, (string) $medal->description);
+        // The language the description is in: the reader's, or English where it has none.
+        $in = $description === (string) $medal->description ? TranslatableField::REFERENCE_LOCALE : app()->getLocale();
 
         return [
             'id' => (int) $medal->id,
             'key' => $medal->key,
             'name' => TranslatableField::resolve($medal->name_translations, $medal->name),
-            'description' => $threshold === null ? $description : str_replace('{count}', number_format($threshold), $description),
+            'description' => $threshold === null ? $description : self::counted($description, (int) $threshold, $in),
             'tier' => $tier,
             'tierName' => $tier > 0 ? __('engagement.medals.tier.'.$tier) : null,
             'art' => $this->art->url($tierRow->artAsset ?? $medal->artAsset, $size),
@@ -66,6 +69,20 @@ final class SiteMedals
 
     /** How long the members who have each medal, and how many members there are, are held: a share moves slowly. */
     private const int RARITY_HELD_FOR = 300;
+
+    /**
+     * A tier's description with its threshold: the form for the number where the text gives several, separated by |
+     * as Laravel's own plural lines are — "Cast one vote|Cast {count} votes" — by the rules of the language the text
+     * is in, then `{count}` filled in.
+     */
+    public static function counted(string $text, int $count, string $locale): string
+    {
+        if (str_contains($text, '|')) {
+            $text = (new MessageSelector)->choose($text, $count, $locale);
+        }
+
+        return str_replace('{count}', number_format($count), $text);
+    }
 
     /** The share of members who have a medal, any tier of it, to one decimal. */
     public function rarity(int $medalId): float
