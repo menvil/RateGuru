@@ -205,6 +205,16 @@
                                         {{ __('ui.nav.profile') }}
                                     </a>
 
+                                    @if($projectSettings->featureFlag('allow_engagement'))
+                                    <a
+                                        href="{{ route('account.journey') }}"
+                                        data-testid="nav-guru-journey"
+                                        class="flex items-center gap-2 rounded-rgSm px-3 py-2 text-sm font-medium text-rg-text2 transition hover:bg-rg-card2 hover:text-rg-text"
+                                    >
+                                        {{ __('engagement.journey.title') }}
+                                    </a>
+                                    @endif
+
                                     @if($projectSettings->featureFlag('show_saved_posts'))
                                     <a
                                         href="{{ route('saved-posts.index') }}"
@@ -563,6 +573,13 @@
         @if (! $focused && app(\App\Support\Votes\WaitingVoters::class)->waits(auth()->user()))
             <livewire:votes.waiting-votes-bar />
         @endif
+
+        {{-- A new level's moment, once, while members see Engagement (LevelMoment). --}}
+        @auth
+            @if ($projectSettings->featureFlag('allow_engagement'))
+                <livewire:engagement.level-moment />
+            @endif
+        @endauth
 
         @if ($cookieNoticeDue)
             <x-cookie-notice />

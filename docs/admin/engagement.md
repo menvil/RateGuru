@@ -47,10 +47,27 @@ gives 2 XP for the next vote; the votes before keep their 1.
 - **Site levels**: each level's name and the XP it starts at, with how many
   members are at it now. Level 1 always starts at 0, so every member has a
   level. Each level has to start above the one before. A name is the English
-  reference, up to 40 characters; other languages come with Translation
-  Center's levels section, which is not there yet. A member's
+  reference, up to 40 characters; other languages are Translation
+  Center's, in its **Levels** section, listed once Engagement is on the
+  site. A member's
   level is looked at again the next time they get XP, and a level once reached
   stays: moving a level higher never takes it away from anyone.
+
+## On the site
+
+Nothing of Engagement is shown to members until **Project settings → Show
+Engagement on the site** is switched on. Engagement records and counts all the
+while. Once it is on:
+
+- **A member's level by their name** — in posts, the post page, the post drawer,
+  comments and their profile — as a small "Lv 4" pill, "Level 4 · Connoisseur"
+  when pointed at. Not for a member without XP yet, nor for one who hides it
+  (their profile's settings: **Show my level**).
+- **My Guru Journey** (`/account/journey`, in the member's menu): their level,
+  XP and how far to the next level, their active days and games played.
+- **A new level's moment**: a notice in the bell, and once, over the next page
+  they open, a card saying so with the way to their journey. Never for the
+  levels a member's first count gives them, nor while Engagement is off.
 
 ## Signals
 

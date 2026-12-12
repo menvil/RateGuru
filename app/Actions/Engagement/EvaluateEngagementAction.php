@@ -11,6 +11,8 @@ use App\Models\EngagementXpEntry;
 use App\Models\EngagementXpRule;
 use App\Models\GameAttempt;
 use App\Models\User;
+use App\Notifications\LevelReachedNotification;
+use App\Support\Engagement\EngagementOnSite;
 use App\Support\Engagement\EngagementSubject;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\Lock;
@@ -142,7 +144,8 @@ final class EvaluateEngagementAction
             }
 
             $profile = EngagementProfile::query()->lockForUpdate()->firstOrNew(['user_id' => $userId], ['xp' => 0, 'level' => 1]);
-            $before = $profile->exists ? (int) $profile->level : 1;
+            $existed = $profile->exists;
+            $before = $existed ? (int) $profile->level : 1;
             $total = (int) EngagementXpEntry::query()->where('user_id', $userId)->sum('xp');
             $level = max($before, self::levelOf($total, self::siteSteps()));
 
@@ -151,6 +154,11 @@ final class EvaluateEngagementAction
             // Written in this transaction, so a level and its fact stand or fall together.
             for ($reached = $before + 1; $reached <= $level; $reached++) {
                 $this->facts->forMember($user, EngagementSignal::LevelReached, EngagementSubject::of('level', $reached), CarbonImmutable::now(), $reached);
+            }
+
+            // Told once, of the highest, while members see Engagement — never of the levels a first count gives.
+            if ($level > $before && $existed && app(EngagementOnSite::class)->isOn()) {
+                DB::afterCommit(fn () => $user->notify(new LevelReachedNotification($level)));
             }
         });
     }

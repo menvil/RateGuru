@@ -214,6 +214,21 @@ the site's ladder (`EvaluateEngagementAction`).
   are written. A change applies from now on: entries already written keep their XP, and a level is looked at again
   only when the member is next given XP.
 
+## On the site
+
+Members see Engagement only while the project's `allow_engagement` flag is on (`EngagementOnSite`, Project
+settings → Show Engagement on the site), off on every installation until an administrator switches it on.
+
+- **The level by the name** (`x-user.level`): the member's level number, its name in the reader's language
+  (`SiteLevels`, from `engagement_ladder_steps.name_translations`, Translation Center's Levels section, listed while
+  Engagement is on), for a member with XP who shows it (`users.show_level`, on by default). Lists load the authors'
+  profiles only while it is on.
+- **My Guru Journey** (`/account/journey`, `GuruJourneyPage`): level, XP and the way to the next, active days and
+  games played, from the member's own facts. Not found while Engagement is off.
+- **A new level** (`LevelReachedNotification`): told once, of the highest level a count reaches, after it commits —
+  never for the levels a first count gives (the member had no profile before: a backfill's), nor while Engagement
+  is off. The site shows it once over the next page (`LevelMoment`), and closing it marks the bell's notice read.
+
 ## Conditions
 
 Medals, quests, challenges and leaderboards decide by one kind of condition (`EngagementCondition`), kept as one

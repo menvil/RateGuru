@@ -16,7 +16,7 @@
     @php
         $named = __('engagement.level_named', ['level' => $level['level'], 'name' => $level['name']]);
     @endphp
-    <span {{ $attributes->class('inline-flex shrink-0 items-center rounded-full border border-rg-accent-border bg-rg-accent-soft px-1.5 align-middle text-[11px] font-semibold leading-4 text-rg-accent') }} title="{{ $named }}" data-testid="user-level">
+    <span {{ $attributes->class('inline-flex shrink-0 items-center rounded-full border border-rg-accentBorder bg-rg-accentSoft px-1.5 align-middle text-[11px] font-semibold leading-4 text-rg-accent') }} title="{{ $named }}" data-testid="user-level">
         <span aria-hidden="true">{{ __('engagement.level_short', ['level' => $level['level']]) }}</span>
         <span class="sr-only">{{ $named }}</span>
     </span>

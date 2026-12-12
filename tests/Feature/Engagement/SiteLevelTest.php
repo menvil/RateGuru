@@ -1,0 +1,148 @@
+<?php
+
+use App\Actions\Engagement\EvaluateEngagementAction;
+use App\Enums\CommentStatus;
+use App\Enums\EngagementSignal;
+use App\Livewire\Account\GuruJourneyPage;
+use App\Livewire\Engagement\LevelMoment;
+use App\Livewire\Settings\LevelVisibilityForm;
+use App\Models\Comment;
+use App\Models\EngagementLadderStep;
+use App\Models\EngagementProfile;
+use App\Models\EngagementXpEntry;
+use App\Models\Post;
+use App\Models\ProjectSettings;
+use App\Models\User;
+use App\Notifications\LevelReachedNotification;
+use App\Support\Engagement\EngagementSubject;
+use App\Support\Notifications\NotificationMessage;
+use Illuminate\Support\Facades\Blade;
+use Livewire\Livewire;
+
+/*
+ * Engagement on the site (docs/architecture/engagement.md, "On the site"):
+ * a member's level by their name, My Guru Journey, a new level's moment and
+ * the setting to hide one's level — none of it while the switch is off.
+ */
+beforeEach(function () {
+    ProjectSettings::factory()->create();
+    $this->member = User::factory()->create();
+    EngagementProfile::query()->create(['user_id' => $this->member->id, 'xp' => 800, 'level' => 4]);
+});
+
+function levelPillOf(User $user): string
+{
+    return Blade::render('<x-user.level :user="$user" />', ['user' => $user->fresh()]);
+}
+
+it('shows a member level by their name once Engagement is on the site, its name in the reader language', function () {
+    expect(levelPillOf($this->member))->not->toContain('user-level');
+
+    allowEngagementOnSite();
+    EngagementLadderStep::query()->where('position', 4)->update(['name_translations' => json_encode(['ru' => 'Знаток'])]);
+
+    expect(levelPillOf($this->member))->toContain('Lv 4')->toContain('Level 4 · Connoisseur');
+
+    app()->setLocale('ru');
+
+    expect(levelPillOf($this->member))->toContain('Ур. 4')->toContain('Уровень 4 · Знаток');
+});
+
+it('shows no level for a member who hides it, staff, or a member without XP', function () {
+    allowEngagementOnSite();
+    $hidden = User::factory()->create(['show_level' => false]);
+    EngagementProfile::query()->create(['user_id' => $hidden->id, 'xp' => 800, 'level' => 4]);
+    $moderator = User::factory()->moderator()->create();
+    EngagementProfile::query()->create(['user_id' => $moderator->id, 'xp' => 800, 'level' => 4]);
+
+    expect(levelPillOf($hidden))->not->toContain('user-level')
+        ->and(levelPillOf($moderator))->not->toContain('user-level')
+        ->and(levelPillOf(User::factory()->create()))->not->toContain('user-level');
+});
+
+it('shows a commenter level in the thread', function () {
+    allowEngagementOnSite();
+    $post = Post::factory()->published()->create();
+    Comment::factory()->for($post)->for($this->member)->create(['status' => CommentStatus::Visible]);
+
+    $this->get(route('posts.show', $post))->assertOk()->assertSee('Level 4 · Connoisseur');
+});
+
+it('keeps My Guru Journey away while Engagement is off, and shows the member level, XP and what they did once on', function () {
+    $this->actingAs($this->member)->get(route('account.journey'))->assertNotFound();
+
+    allowEngagementOnSite();
+    // An active day: its 10 XP counted, the level once reached kept.
+    engagementFact($this->member, EngagementSignal::DayActive, EngagementSubject::theDay());
+
+    Livewire::actingAs($this->member)->test(GuruJourneyPage::class)
+        ->assertSee('Level 4 · Connoisseur')
+        ->assertSee('10 XP')
+        // Expert starts at 1,500.
+        ->assertSee('1,490 XP to level 5 · Expert')
+        ->assertSeeHtml('data-testid="journey-active-days">1<');
+
+    $this->actingAs($this->member)->get('/')->assertSee(route('account.journey'));
+});
+
+it('tells a member of a new level once, while Engagement is on, never of the levels a first count gives', function () {
+    allowEngagementOnSite();
+    $newcomer = User::factory()->create();
+    engagementFact($newcomer, EngagementSignal::VoteCast, EngagementSubject::post(1));
+    $entry = EngagementXpEntry::query()->where('user_id', $newcomer->id)->sole();
+
+    // A first count, as one over a member's history: level 5 at once, without a word.
+    EngagementProfile::query()->where('user_id', $newcomer->id)->delete();
+    $entry->forceFill(['xp' => 1600])->save();
+    app(EvaluateEngagementAction::class)->settle($newcomer->id);
+
+    expect(EngagementProfile::query()->find($newcomer->id)->level)->toBe(5)
+        ->and($newcomer->notifications()->count())->toBe(0);
+
+    // Then Master at 3,000: told once, of it.
+    $entry->forceFill(['xp' => 3100])->save();
+    app(EvaluateEngagementAction::class)->settle($newcomer->id);
+
+    $notice = $newcomer->notifications()->sole();
+
+    expect($notice->type)->toBe(LevelReachedNotification::class)
+        ->and($notice->data['level'])->toBe(6)
+        ->and(NotificationMessage::for($notice))->toBe('You reached level 6');
+});
+
+it('tells nobody of a new level while Engagement is off', function () {
+    $entry = fn () => EngagementXpEntry::query()->where('user_id', $this->member->id)->sole();
+    engagementFact($this->member, EngagementSignal::VoteCast, EngagementSubject::post(1));
+    $entry()->forceFill(['xp' => 3100])->save();
+    app(EvaluateEngagementAction::class)->settle($this->member->id);
+
+    expect(EngagementProfile::query()->find($this->member->id)->level)->toBe(6)
+        ->and($this->member->notifications()->count())->toBe(0);
+});
+
+it('shows a new level moment once, and marks its notice read when closed', function () {
+    allowEngagementOnSite();
+    $this->member->notify(new LevelReachedNotification(4));
+
+    Livewire::actingAs($this->member)->test(LevelMoment::class)
+        ->assertSee('New level!')
+        ->assertSee('You are now level 4 · Connoisseur.')
+        ->call('seen')
+        ->assertDontSee('New level!');
+
+    expect($this->member->unreadNotifications()->count())->toBe(0);
+
+    Livewire::actingAs($this->member)->test(LevelMoment::class)->assertDontSee('New level!');
+});
+
+it('lets a member hide their level', function () {
+    allowEngagementOnSite();
+
+    Livewire::actingAs($this->member)->test(LevelVisibilityForm::class)
+        ->set('show_level', false)
+        ->call('save')
+        ->assertSet('saved', true);
+
+    expect($this->member->fresh()->show_level)->toBeFalse()
+        ->and(levelPillOf($this->member))->not->toContain('user-level');
+});

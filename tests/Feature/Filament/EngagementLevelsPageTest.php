@@ -78,7 +78,7 @@ it('draws the games, the duels and the site levels on their tabs', function () {
         ->and($levels->query('//input[@id="rg-admin-engagement-levels-from-1"]')->length)->toBe(0)
         ->and($levels->query('//input[@id="rg-admin-engagement-levels-from-10"]')->item(0)?->getAttribute('value'))->toBe('50000')
         ->and(trim(preg_replace('/\s+/', ' ', $levels->query('//*[contains(@class, "rg-admin-card__footer")]')->item(0)?->textContent ?? '')))
-        ->toStartWith('Level names are the English reference; other languages come with Translation Center’s levels section.');
+        ->toStartWith('Level names are the English reference; other languages are Translation Center’s, in its Levels section once Engagement is on the site.');
 });
 
 it('counts the members with XP, the median level, and the members at each level with their share, in one query', function () {
