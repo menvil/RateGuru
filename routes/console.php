@@ -77,6 +77,11 @@ Schedule::command('games:purge-expired')->daily()->withoutOverlapping();
 // account's after the week such an account itself is kept.
 Schedule::command('votes:purge-waiting')->daily()->withoutOverlapping();
 
+// What guests' browsers gathered for Engagement that no account took
+// (docs/architecture/engagement.md, "Guests"): kept as long as a guest's
+// waiting votes are.
+Schedule::command('engagement:purge-guest-facts')->daily()->withoutOverlapping();
+
 // What the tracker recorded (docs/architecture/traffic.md, "Retention"):
 // visits after traffic.retention_days.visits (400) with their conversions,
 // click details and postbacks after 90, spend figures and the block log after

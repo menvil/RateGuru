@@ -8,6 +8,7 @@ use App\Models\AnalyticsGamePid;
 use App\Models\AnalyticsPerson;
 use App\Models\AnalyticsPid;
 use App\Models\AnalyticsVisit;
+use App\Models\EngagementFact;
 use App\Models\GameAssignment;
 use App\Models\GameAttempt;
 use App\Models\GameEvent;
@@ -157,5 +158,7 @@ final class ForgetAccountBrowsersAction
         // A guest's push subscription made in the same browser keeps its pushes, and loses the browser altogether: a
         // subscription its browser still names would lead straight to the new hash, and so to the history.
         PushSubscription::query()->where('visitor_hash', $old)->update(['visitor_hash' => null]);
+        // What the browser gathered for Engagement as a guest would go to the next account signing in there: gone.
+        EngagementFact::query()->where('owner', EngagementFact::ownerOfBrowser($old))->delete();
     }
 }

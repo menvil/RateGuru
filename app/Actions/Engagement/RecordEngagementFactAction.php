@@ -1,0 +1,155 @@
+<?php
+
+namespace App\Actions\Engagement;
+
+use App\Enums\EngagementFilter;
+use App\Enums\EngagementSignal;
+use App\Enums\UserRole;
+use App\Models\EngagementFact;
+use App\Models\User;
+use App\Support\Engagement\EngagementDay;
+use App\Support\Engagement\EngagementSubject;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+use LogicException;
+use Throwable;
+
+/**
+ * Writes a fact to the journal Engagement reads (docs/architecture/engagement.md):
+ * a member's, dated on their own day, or a guest's, kept under their browser
+ * until an account signs up or in from it. One fact of a signal for one
+ * subject: recording it again — a vote taken back and cast again, a job run
+ * twice — writes nothing. A Persona or a member of staff has none.
+ *
+ * The screens call `record()` and `recordForGuest()` beside what the person
+ * did: the fact is written once that is committed — never for something
+ * rolled back — and a failure here is reported, never in their way.
+ */
+final class RecordEngagementFactAction
+{
+    /**
+     * A member's fact, once the transaction it is called in commits; at once outside one.
+     *
+     * @param  array<string, string|int>  $filters  the details it carries, by EngagementFilter value
+     */
+    public function record(User $user, EngagementSignal $signal, EngagementSubject $subject, CarbonImmutable $at, ?int $value = null, array $filters = []): void
+    {
+        DB::afterCommit(function () use ($user, $signal, $subject, $at, $value, $filters): void {
+            try {
+                $this->forMember($user, $signal, $subject, $at, $value, $filters);
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        });
+    }
+
+    /**
+     * A guest's fact under their browser, once the transaction it is called in commits; at once outside one.
+     *
+     * @param  array<string, string|int>  $filters  the details it carries, by EngagementFilter value
+     */
+    public function recordForGuest(string $browserHash, EngagementSignal $signal, EngagementSubject $subject, CarbonImmutable $at, ?int $value = null, array $filters = []): void
+    {
+        DB::afterCommit(function () use ($browserHash, $signal, $subject, $at, $value, $filters): void {
+            try {
+                $this->forGuest($browserHash, $signal, $subject, $at, $value, $filters);
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        });
+    }
+
+    /**
+     * @param  array<string, string|int>  $filters
+     * @return bool whether a new fact was written: false for one already there, for a Persona or staff, and for a deleted account
+     */
+    public function forMember(User $user, EngagementSignal $signal, EngagementSubject $subject, CarbonImmutable $at, ?int $value = null, array $filters = []): bool
+    {
+        // A deleted account is a member by role, and its facts went with it: none comes back. An account just made
+        // carries no role until it is read again; the read below settles it.
+        if (($user->role !== null && $user->role !== UserRole::User) || $user->anonymized_at !== null) {
+            return false;
+        }
+
+        return DB::transaction(function () use ($user, $signal, $subject, $at, $value, $filters): bool {
+            // The account as it is now, held while the fact is written: a deletion committed meanwhile, through another
+            // copy of the account, is seen, and one under way waits for the fact and then deletes it with the rest.
+            $current = User::query()->whereKey($user->getKey())->sharedLock()->first();
+
+            if ($current === null || $current->role !== UserRole::User || $current->anonymized_at !== null) {
+                return false;
+            }
+
+            return $this->write(EngagementFact::ownerOfUser((int) $current->id), (int) $current->id, $signal, $subject, $at, EngagementDay::forUser($current, $at), $value, $filters);
+        });
+    }
+
+    /**
+     * @param  string  $browserHash  the hash of the browser's visitor cookie (GameVisitorResolver)
+     * @param  array<string, string|int>  $filters
+     * @return bool whether a new fact was written
+     */
+    public function forGuest(string $browserHash, EngagementSignal $signal, EngagementSubject $subject, CarbonImmutable $at, ?int $value = null, array $filters = []): bool
+    {
+        if (! $signal->guestsToo()) {
+            throw new LogicException("A guest has no [{$signal->value}] fact: only an account has.");
+        }
+
+        if (preg_match('/\A[0-9a-f]{64}\z/', $browserHash) !== 1) {
+            throw new InvalidArgumentException('A browser is named by the SHA-256 of its visitor cookie.');
+        }
+
+        // In UTC until it is an account's: dated again in the account's zone then (ClaimGuestEngagementFactsAction).
+        return $this->write(EngagementFact::ownerOfBrowser($browserHash), null, $signal, $subject, $at, EngagementDay::of($at, 'UTC'), $value, $filters);
+    }
+
+    /** @param  array<string, string|int>  $filters */
+    private function write(string $owner, ?int $userId, EngagementSignal $signal, EngagementSubject $subject, CarbonImmutable $at, string $localDay, ?int $value, array $filters): bool
+    {
+        $filters = $this->filters($signal, $filters);
+
+        // One fact of a signal for a subject, however many requests race to write it.
+        return EngagementFact::query()->insertOrIgnore([
+            'owner' => $owner,
+            'user_id' => $userId,
+            'signal' => $signal->value,
+            'subject' => $subject->key,
+            'occurred_at' => $at->utc(),
+            'local_day' => $localDay,
+            'value' => $value,
+            'filters' => $filters === [] ? null : json_encode($filters, JSON_THROW_ON_ERROR),
+            'created_at' => CarbonImmutable::now()->utc(),
+        ]) === 1;
+    }
+
+    /**
+     * The details, each one the signal carries, as short strings in a fixed order.
+     *
+     * @param  array<string, string|int>  $filters
+     * @return array<string, string>
+     */
+    private function filters(EngagementSignal $signal, array $filters): array
+    {
+        $allowed = array_map(fn (EngagementFilter $filter): string => $filter->value, $signal->filters());
+        $kept = [];
+
+        foreach ($filters as $key => $value) {
+            if (! in_array($key, $allowed, true)) {
+                throw new InvalidArgumentException("A [{$signal->value}] fact carries no [{$key}].");
+            }
+
+            $value = (string) $value;
+
+            if ($value === '' || mb_strlen($value) > 64) {
+                throw new InvalidArgumentException("A fact's [{$key}] is 1 to 64 characters.");
+            }
+
+            $kept[$key] = $value;
+        }
+
+        ksort($kept);
+
+        return $kept;
+    }
+}

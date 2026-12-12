@@ -31,7 +31,9 @@ one, the line says so.
   email (and, for Gmail, the mailbox without dots and +tags), password hash
   (bcrypt), remember token, verification dates, role, status, trust level,
   locale (the page's language at sign-up), theme, notification and rating
-  activity choices, bio, website, avatar, last seen and previous visit. Kept
+  activity choices, bio, website, avatar, last seen and previous visit, and
+  the time zone the member's browser names (sent by the page only when it
+  differs from the one kept; Engagement counts the member's days in it). Kept
   while the account is; anonymised on deletion. Public: username, display
   name, avatar, bio, website, published posts, follow counts; votes and rating
   activity are private unless the member makes them public, saved posts always
@@ -61,9 +63,9 @@ one, the line says so.
   game plays and attribution, then anonymised.
 - **Deleting an account** (`app/Actions/Profile/AnonymizeUserAccountAction.php`,
   `docs/architecture/user-lifecycle.md`): name, username and email replaced;
-  profile, preferences, verification, places and IPs emptied; password
-  replaced; follows, saves, social accounts, browsers, notifications, sessions
-  and reset tokens deleted; the avatar's files purged after 7 days. Kept and
+  profile, preferences, verification, places, time zone and IPs emptied; password
+  replaced; follows, saves, social accounts, browsers, notifications, sessions,
+  Engagement facts and reset tokens deleted; the avatar's files purged after 7 days. Kept and
   shown as "Deleted user": posts, comments, votes, reports, post media, game
   plays (with their user), attribution (browser hash emptied), activity days
   (400 days), moderation logs. The hash of each browser only this account
@@ -158,6 +160,18 @@ one, the line says so.
   events 400 days; emails left in a game 365 days, with the consent wording
   shown — nothing is ever sent to them. A member's result page shows their
   username.
+- **Engagement facts** (`engagement_facts`, `docs/architecture/engagement.md`):
+  each thing a member did, or that happened to them, that Engagement counts —
+  the kind of thing, when, the member's own day, what it was about (a post,
+  a game, a comment), a number and a few details (category, game, kind of
+  round, outcome). Recorded whatever the Engagement switch says, so XP and
+  medals can count history once they are on. A guest's game and duel facts
+  are kept under the browser hash and become the account's that signs up or
+  in from that browser. Those no account takes within the days Settings →
+  Guest votes keeps a guest's waiting votes (7 by default) are deleted
+  (`engagement:purge-guest-facts`, daily). An account's are kept
+  while the account is, and deleted when it is deleted or purged unconfirmed;
+  a guest browser's go when the browser's hash is replaced.
 - **Postbacks to ad networks** (`app/Support/Traffic/Postbacks/PostbackTemplate.php`;
   only with Send postbacks and a rule): a server-side GET to the network
   saying which of its clicks reached which step (a confirmed account among

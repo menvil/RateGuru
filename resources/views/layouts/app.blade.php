@@ -4,6 +4,10 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        @auth
+            {{-- The zone Engagement counts the member's days in; the page sends their browser's when it differs (resources/js/timezone.js). --}}
+            <meta name="rg-timezone" content="{{ auth()->user()->timezone ?? '' }}">
+        @endauth
         @include('layouts.partials.google-sign-in')
         @if ($trafficArrival = app(\App\Support\Traffic\Capture\TrafficArrival::class)->pending())
             <meta name="rg-arrival" content="{{ $trafficArrival }}">

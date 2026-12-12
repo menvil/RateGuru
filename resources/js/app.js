@@ -10,6 +10,7 @@ import './games.js';
 import './post-video.js';
 import './traffic.js';
 import './push.js';
+import './timezone.js';
 
 // Shows a theme preference on the page, and remembers nothing.
 function rgApplyTheme(pref) {

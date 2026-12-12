@@ -6,6 +6,7 @@ use App\Data\Auth\AccountClaim;
 use App\Data\Auth\SocialIdentity;
 use App\Exceptions\Auth\SocialAuthenticationException;
 use App\Models\Concerns\LocksActorForWrite;
+use App\Models\EngagementFact;
 use App\Models\PasswordResetToken;
 use App\Models\Session;
 use App\Models\User;
@@ -103,6 +104,9 @@ final class ClaimAccountWithVerifiedEmailAction
                 $this->revokeUnprovenIdentities->execute($locked, (string) $this->normalizer->normalizeEmail($identity->email), $identity);
                 // The votes its creator left waiting are not the owner's, and the link below would count them as theirs.
                 WaitingVote::query()->where('user_id', $locked->id)->delete();
+                // Nor what its creator's browser gathered for Engagement, nor the time zone that browser named.
+                EngagementFact::query()->where('user_id', $locked->id)->delete();
+                $locked->forceFill(['timezone' => null])->save();
             }
 
             // Every linking rule still applies to what is left: the identity is
