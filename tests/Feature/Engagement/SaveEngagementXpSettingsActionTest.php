@@ -5,7 +5,6 @@ use App\Enums\EngagementSignal;
 use App\Exceptions\Engagement\CannotManageEngagementException;
 use App\Models\EngagementProfile;
 use App\Models\EngagementXpEntry;
-use App\Models\EngagementXpRule;
 use App\Models\User;
 use App\Support\Engagement\EngagementSubject;
 use Carbon\CarbonImmutable;
@@ -28,10 +27,8 @@ it('writes only the values it is given, leaving the rest as stored', function ()
         'levels' => [2 => ['name' => 'Scout']],
     ]);
 
-    $rule = fn (string $signal): EngagementXpRule => EngagementXpRule::query()->where('signal', $signal)->sole();
-
-    expect($rule('vote.cast'))->xp->toBe(2)->daily_limit->toBe(30)
-        ->and($rule('game.completed')->options)->toBe(['finished' => 10, 'best' => 12, 'replay_percent' => 25])
+    expect(xpRule('vote.cast'))->xp->toBe(2)->daily_limit->toBe(30)
+        ->and(xpRule('game.completed')->options)->toBe(['finished' => 10, 'best' => 12, 'replay_percent' => 25])
         ->and(siteLevelStep(2))->name->toBe('Scout')->threshold->toBe(100);
 });
 
@@ -58,7 +55,7 @@ it('refuses an administrator made a moderator since, and writes nothing', functi
     expect(fn () => app(SaveEngagementXpSettingsAction::class)->handle($this->admin, ['rules' => ['vote.cast' => ['xp' => 9]]]))
         ->toThrow(CannotManageEngagementException::class, 'You can’t manage Engagement any more, so nothing was saved.');
 
-    expect(EngagementXpRule::query()->where('signal', 'vote.cast')->value('xp'))->toBe(1);
+    expect(xpRule('vote.cast')->xp)->toBe(1);
 });
 
 it('refuses levels that would not climb once read with what another administrator saved, and writes nothing', function () {
@@ -71,7 +68,7 @@ it('refuses levels that would not climb once read with what another administrato
     ]))->toThrow(CannotManageEngagementException::class);
 
     expect(siteLevelStep(3)->threshold)->toBe(300)
-        ->and(EngagementXpRule::query()->where('signal', 'vote.cast')->value('xp'))->toBe(1);
+        ->and(xpRule('vote.cast')->xp)->toBe(1);
 });
 
 it('refuses what no administrator could enter', function (array $changes) {

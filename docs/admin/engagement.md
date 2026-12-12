@@ -46,9 +46,9 @@ gives 2 XP for the next vote; the votes before keep their 1.
   Duel XP counts towards the same daily cap as games.
 - **Site levels**: each level's name and the XP it starts at, with how many
   members are at it now. Level 1 always starts at 0, so every member has a
-  level. Each level has to start above the one before. A name is English, up
-  to 40 characters. Other languages are Translation Center's, which does not
-  list level names yet. A member's
+  level. Each level has to start above the one before. A name is the English
+  reference, up to 40 characters; other languages come with Translation
+  Center's levels section, which is not there yet. A member's
   level is looked at again the next time they get XP, and a level once reached
   stays: moving a level higher never takes it away from anyone.
 

@@ -7,7 +7,8 @@ use App\Models\EngagementProfile;
 use App\Models\EngagementXpGroup;
 use App\Models\EngagementXpRule;
 use App\Models\User;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
 /*
@@ -75,24 +76,49 @@ it('draws the games, the duels and the site levels on their tabs', function () {
         ->and($levels->query('//input[@id="rg-admin-engagement-levels-name-1"]')->item(0)?->getAttribute('value'))->toBe('Newbie')
         // Level 1 starts at 0, never edited.
         ->and($levels->query('//input[@id="rg-admin-engagement-levels-from-1"]')->length)->toBe(0)
-        ->and($levels->query('//input[@id="rg-admin-engagement-levels-from-10"]')->item(0)?->getAttribute('value'))->toBe('50000');
+        ->and($levels->query('//input[@id="rg-admin-engagement-levels-from-10"]')->item(0)?->getAttribute('value'))->toBe('50000')
+        ->and(trim(preg_replace('/\s+/', ' ', $levels->query('//*[contains(@class, "rg-admin-card__footer")]')->item(0)?->textContent ?? '')))
+        ->toStartWith('Level names are the English reference; other languages come with Translation Center’s levels section.');
 });
 
-it('counts the members with XP, the median level, and the members at each level with their share', function () {
-    foreach ([1, 1, 2, 2, 7] as $level) {
-        EngagementProfile::query()->create(['user_id' => User::factory()->create()->id, 'xp' => 10, 'level' => $level]);
+it('counts the members with XP, the median level, and the members at each level with their share, in one query', function () {
+    foreach ([[1, 10], [1, 10], [2, 120], [2, 150], [7, 6000], [1, 0], [9, 0]] as [$level, $xp]) {
+        EngagementProfile::query()->create(['user_id' => User::factory()->create()->id, 'xp' => $xp, 'level' => $level]);
     }
+
+    $profileReads = 0;
+    DB::listen(function (QueryExecuted $query) use (&$profileReads): void {
+        $profileReads += str_contains($query->sql, 'engagement_profiles') ? 1 : 0;
+    });
 
     $dom = livewireDom($this->get('/admin/engagement/levels?tab=levels')->getContent());
     $stat = fn (string $label): string => trim($dom->query('//div[@class="rg-admin-stat"][dt[normalize-space()="'.$label.'"]]/dd')->item(0)?->textContent ?? '');
     $cells = fn (int $position): array => collect($dom->query('//*[@role="row"][.//input[@id="rg-admin-engagement-levels-name-'.$position.'"]]/*[@role="cell"]'))->map(fn (DOMNode $cell): string => trim($cell->textContent))->all();
 
+    // A profile with no XP is no member with XP: it counts nowhere.
     expect($stat('Members with XP'))->toBe('5')
         ->and($stat('Median level'))->toBe('Level 2')
         ->and(array_slice($cells(1), -2))->toBe(['2', '40%'])
         ->and(array_slice($cells(7), -2))->toBe(['1', '20%'])
-        ->and(array_slice($cells(3), -2))->toBe(['0', '0%']);
+        ->and(array_slice($cells(3), -2))->toBe(['0', '0%'])
+        ->and(array_slice($cells(9), -2))->toBe(['0', '0%'])
+        ->and($profileReads)->toBe(1);
 });
+
+it('takes the level of the member in the middle, the lower of the two for an even count', function (array $levels, string $median) {
+    foreach ($levels as $level) {
+        EngagementProfile::query()->create(['user_id' => User::factory()->create()->id, 'xp' => 10, 'level' => $level]);
+    }
+
+    $dom = livewireDom($this->get('/admin/engagement/levels')->getContent());
+
+    expect(trim($dom->query('//div[@class="rg-admin-stat"][dt[normalize-space()="Median level"]]/dd')->item(0)?->textContent ?? ''))->toBe($median);
+})->with([
+    'one member' => [[4], 'Level 4'],
+    'an odd count' => [[5, 1, 3], 'Level 3'],
+    'an even count' => [[1, 3, 3, 5], 'Level 3'],
+    'an even count split between two levels' => [[1, 1, 3, 5], 'Level 1'],
+]);
 
 it('says there is no median level while nobody has XP', function () {
     $dom = livewireDom($this->get('/admin/engagement/levels')->getContent());
@@ -125,7 +151,7 @@ it('refuses the page to a moderator on every request', function () {
 });
 
 it('saves every tab together, and has nothing unsaved after', function () {
-    $finished = EngagementXpRule::query()->where('signal', 'game.completed')->sole()->option('finished');
+    $finished = xpRule('game.completed')->option('finished');
 
     Livewire::test(EngagementLevelsPage::class)
         ->set('data.actions.vote-cast.xp', '2')
@@ -146,18 +172,16 @@ it('saves every tab together, and has nothing unsaved after', function () {
         ->assertSet('data.levels.3.name', 'Fan')
         ->assertSet('saved.levels.3.name', 'Fan');
 
-    $rule = fn (string $signal): EngagementXpRule => EngagementXpRule::query()->where('signal', $signal)->sole();
-
-    expect($rule('vote.cast'))->xp->toBe(2)->daily_limit->toBeNull()
-        ->and($rule('comment.kept')->daily_limit)->toBe(8)
-        ->and($rule('account.registered'))->xp->toBe(30)->once->toBeTrue()->daily_limit->toBeNull()
-        ->and($rule('game.completed')->xp)->toBe(40)
-        ->and($rule('game.completed')->option('replay_percent'))->toBe(30)
+    expect(xpRule('vote.cast'))->xp->toBe(2)->daily_limit->toBeNull()
+        ->and(xpRule('comment.kept')->daily_limit)->toBe(8)
+        ->and(xpRule('account.registered'))->xp->toBe(30)->once->toBeTrue()->daily_limit->toBeNull()
+        ->and(xpRule('game.completed')->xp)->toBe(40)
+        ->and(xpRule('game.completed')->option('replay_percent'))->toBe(30)
         // A value left as it was keeps what is stored.
-        ->and($rule('game.completed')->option('finished'))->toBe($finished)
-        ->and($rule('game.perfect')->xp)->toBe(20)
-        ->and($rule('duel.won')->xp)->toBe(25)
-        ->and($rule('duel.lost')->xp)->toBe(5)
+        ->and(xpRule('game.completed')->option('finished'))->toBe($finished)
+        ->and(xpRule('game.perfect')->xp)->toBe(20)
+        ->and(xpRule('duel.won')->xp)->toBe(25)
+        ->and(xpRule('duel.lost')->xp)->toBe(5)
         ->and(EngagementXpGroup::query()->where('key', 'games')->sole()->daily_cap)->toBeNull()
         ->and(siteLevelStep(3))->name->toBe('Fan')->threshold->toBe(350)
         ->and(siteLevelStep(4)->threshold)->toBe(750);
@@ -178,8 +202,8 @@ it('writes only what this draft changed, keeping what another administrator save
         ->assertSet('data.actions.post-published.xp', 40)
         ->assertSet('data.levels.2.name', 'Scout');
 
-    expect(EngagementXpRule::query()->where('signal', 'post.published')->value('xp'))->toBe(40)
-        ->and(EngagementXpRule::query()->where('signal', 'vote.cast')->value('xp'))->toBe(3)
+    expect(xpRule('post.published')->xp)->toBe(40)
+        ->and(xpRule('vote.cast')->xp)->toBe(3)
         ->and(siteLevelStep(2)->name)->toBe('Scout')
         ->and(siteLevelStep(5)->name)->toBe('Pro');
 });
@@ -194,8 +218,42 @@ it('refuses a level that does not start above the one before, and saves nothing'
         ->assertSee('Enter more than 300: each level starts above the one before.')
         ->assertNotDispatched('rg-admin-toast');
 
-    expect(EngagementXpRule::query()->where('signal', 'vote.cast')->value('xp'))->toBe(1)
+    expect(xpRule('vote.cast')->xp)->toBe(1)
         ->and(siteLevelStep(4)->threshold)->toBe(750);
+});
+
+it('says an out-of-order level on the threshold that moved', function (array $thresholds, string $refused, string $message, string $untouched) {
+    $page = Livewire::withQueryParams(['tab' => 'levels'])->test(EngagementLevelsPage::class);
+
+    foreach ($thresholds as $position => $threshold) {
+        $page->set("data.levels.{$position}.threshold", $threshold);
+    }
+
+    $page->dispatch('save-engagement-levels')
+        ->assertHasErrors([$refused])
+        ->assertHasNoErrors([$untouched]);
+
+    expect($page->errors()->first($refused))->toBe($message);
+})->with([
+    // Level 5 starts at 1,500 and level 4 at 750.
+    'level 4 raised past level 5' => [[4 => 2000], 'data.levels.4.threshold', 'Enter less than 1,500: each level starts below the one after.', 'data.levels.5.threshold'],
+    'level 5 lowered under level 4' => [[5 => 700], 'data.levels.5.threshold', 'Enter more than 750: each level starts above the one before.', 'data.levels.4.threshold'],
+    'both moved' => [[4 => 2000, 5 => 1800], 'data.levels.5.threshold', 'Enter more than 2,000: each level starts above the one before.', 'data.levels.4.threshold'],
+]);
+
+it('trims a level’s name before it is checked, compared and saved', function () {
+    $this->travelTo(now()->addMinute());
+
+    Livewire::test(EngagementLevelsPage::class)
+        // Its own name between spaces is no change; forty letters between spaces are forty letters.
+        ->set('data.levels.2.name', '  Explorer  ')
+        ->set('data.levels.3.name', '  '.str_repeat('a', 40).'  ')
+        ->dispatch('save-engagement-levels')
+        ->assertHasNoErrors()
+        ->assertSet('data.levels.2.name', 'Explorer');
+
+    expect(siteLevelStep(2)->updated_at->lessThan(now()))->toBeTrue()
+        ->and(siteLevelStep(3)->name)->toBe(str_repeat('a', 40));
 });
 
 it('refuses a value out of its range, and says what to enter', function (string $path, mixed $value, string $message) {
@@ -238,18 +296,6 @@ it('reads nothing a request adds beside the values', function () {
         ->and(EngagementXpRule::query()->where('xp', 999)->exists())->toBeFalse();
 });
 
-it('forgets the cached signals worth XP when it saves', function () {
-    Cache::put(EngagementXpRule::SIGNALS_KEY, ['stale.signal'], 300);
-
-    Livewire::test(EngagementLevelsPage::class)
-        ->set('data.actions.vote-cast.xp', 2)
-        ->dispatch('save-engagement-levels')
-        ->assertHasNoErrors();
-
-    expect(Cache::has(EngagementXpRule::SIGNALS_KEY))->toBeFalse()
-        ->and(EngagementXpRule::signals())->toContain('vote.cast')->not->toContain('stale.signal');
-});
-
 it('puts the saved values back on Discard', function () {
     Livewire::test(EngagementLevelsPage::class)
         ->set('data.actions.vote-cast.xp', 7)
@@ -267,9 +313,9 @@ it('refuses a save from an administrator made a moderator since the page opened,
 
     $page->set('data.actions.vote-cast.xp', 9)
         ->dispatch('save-engagement-levels')
-        ->assertDispatched('rg-admin-toast', message: 'You can’t manage Engagement any more, so nothing was saved.', tone: 'danger');
+        ->assertDispatched('rg-admin-toast', message: 'You can no longer manage Engagement.', tone: 'danger');
 
-    expect(EngagementXpRule::query()->where('signal', 'vote.cast')->value('xp'))->toBe(1);
+    expect(xpRule('vote.cast')->xp)->toBe(1);
 });
 
 it('refuses a moderator\'s forged save on the page itself, opened before the account was demoted', function () {
@@ -280,5 +326,5 @@ it('refuses a moderator\'s forged save on the page itself, opened before the acc
 
     $page->call('save')->assertForbidden();
 
-    expect(EngagementXpRule::query()->where('signal', 'vote.cast')->value('xp'))->toBe(1);
+    expect(xpRule('vote.cast')->xp)->toBe(1);
 });

@@ -211,8 +211,8 @@ the site's ladder (`EvaluateEngagementAction`).
   entries go with its facts.
 - **Edited** in Engagement → Levels and XP (`SaveEngagementXpSettingsAction`): a rule's XP and daily limit, a
   finished game's options, the games' daily cap, and the site's level names and thresholds. Only the values changed
-  are written, and the signals worth XP are read afresh. A change applies from now on: entries already written
-  keep their XP, and a level is looked at again only when the member is next given XP.
+  are written. A change applies from now on: entries already written keep their XP, and a level is looked at again
+  only when the member is next given XP.
 
 ## Days
 

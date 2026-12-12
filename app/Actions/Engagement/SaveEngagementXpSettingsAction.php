@@ -10,7 +10,6 @@ use App\Models\EngagementLadderStep;
 use App\Models\EngagementXpGroup;
 use App\Models\EngagementXpRule;
 use App\Models\User;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
@@ -80,9 +79,6 @@ final class SaveEngagementXpSettingsAction
                 $this->saveLevels($changes['levels']);
             }
         });
-
-        // Every fact recorded reads the signals worth XP from this cache.
-        Cache::forget(EngagementXpRule::SIGNALS_KEY);
     }
 
     /** @param  array{xp?: int, daily_limit?: int|null, options?: array<string, int>}  $values */

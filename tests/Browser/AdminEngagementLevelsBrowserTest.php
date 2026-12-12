@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\EngagementXpGroup;
-use App\Models\EngagementXpRule;
 use App\Models\User;
 
 use function Pest\Laravel\actingAs;
@@ -67,8 +66,8 @@ it('makes Save live once a value is stepped, and saves it', function () {
     waitForScript($page, "getComputedStyle(document.querySelector('.rg-admin-topbar__unsaved')).display === 'none'");
 
     expect(adminEditorTopBar($page))->toBe(['unsaved' => false, 'discard' => false, 'save' => false])
-        ->and(EngagementXpRule::query()->where('signal', 'vote.cast')->value('xp'))->toBe(2)
-        ->and(EngagementXpRule::query()->where('signal', 'comment.kept')->value('daily_limit'))->toBeNull();
+        ->and(xpRule('vote.cast')->xp)->toBe(2)
+        ->and(xpRule('comment.kept')->daily_limit)->toBeNull();
 
     $page->assertNoJavaScriptErrors();
 });

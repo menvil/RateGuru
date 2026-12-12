@@ -77,6 +77,7 @@ use App\Models\Category;
 use App\Models\Comment;
 use App\Models\EngagementFact;
 use App\Models\EngagementLadderStep;
+use App\Models\EngagementXpRule;
 use App\Models\Game;
 use App\Models\GameAssignment;
 use App\Models\GameAttempt;
@@ -17093,4 +17094,10 @@ function engagementFact(User $user, EngagementSignal $signal, EngagementSubject 
 function siteLevelStep(int $position): EngagementLadderStep
 {
     return EngagementLadderStep::query()->where('position', $position)->sole();
+}
+
+/** The XP rule of a signal, as stored. */
+function xpRule(string $signal): EngagementXpRule
+{
+    return EngagementXpRule::query()->where('signal', $signal)->sole();
 }

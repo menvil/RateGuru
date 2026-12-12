@@ -7,14 +7,15 @@ use App\Enums\EngagementSignal;
 use App\Exceptions\Engagement\CannotManageEngagementException;
 use App\Filament\Support\AdminNavigationGroup;
 use App\Models\EngagementLadder;
-use App\Models\EngagementProfile;
 use App\Models\EngagementXpGroup;
 use App\Models\EngagementXpRule;
 use App\Models\User;
+use App\Queries\Engagement\EngagementLevelMembersQuery;
 use Closure;
 use Filament\Pages\Page;
 use Filament\Support\Enums\Width;
 use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
@@ -31,6 +32,8 @@ use UnitEnum;
  * Only what the draft changed is written, so a value another administrator
  * saved meanwhile keeps theirs. A change applies from now on: saving never
  * counts anyone's XP again.
+ *
+ * @property-read array<int, int> $membersByLevel
  */
 final class EngagementLevelsPage extends Page
 {
@@ -118,13 +121,15 @@ final class EngagementLevelsPage extends Page
     #[On('save-engagement-levels')]
     public function save(): void
     {
+        $this->trimLevelNames();
         [$rules, $messages] = $this->validation();
         $validated = $this->validate($rules, $messages)['data'] ?? [];
 
         try {
             app(SaveEngagementXpSettingsAction::class)->handle($this->admin(), $this->changesIn($validated));
         } catch (CannotManageEngagementException $exception) {
-            $this->dispatch('rg-admin-toast', message: $exception->getMessage(), tone: 'danger');
+            // Refused on the administrator's own row, or by the levels as another administrator left them.
+            $this->dispatch('rg-admin-toast', message: $exception->isNotAllowed() ? 'You can no longer manage Engagement.' : $exception->getMessage(), tone: 'danger');
 
             return;
         }
@@ -157,7 +162,7 @@ final class EngagementLevelsPage extends Page
 
         $game = $rules->get(EngagementSignal::GameCompleted->value);
         $perfect = $rules->get(EngagementSignal::GamePerfect->value);
-        $cap = EngagementXpGroup::query()->where('key', EngagementXpGroup::GAMES)->first();
+        $cap = $rules->first(fn (EngagementXpRule $rule): bool => $rule->group->key === EngagementXpGroup::GAMES)?->group;
 
         // As EvaluateEngagementAction reads them: an option not set gives nothing, a replay all of the XP.
         $draft['games'] = array_filter([
@@ -187,8 +192,23 @@ final class EngagementLevelsPage extends Page
     }
 
     /**
+     * A level's name as it is checked, compared and saved: without the spaces around it, so a name of spaces alone is
+     * none.
+     */
+    private function trimLevelNames(): void
+    {
+        foreach (array_keys($this->saved['levels']) as $position) {
+            $name = $this->data['levels'][$position]['name'] ?? null;
+
+            if (is_string($name)) {
+                $this->data['levels'][$position]['name'] = trim($name);
+            }
+        }
+    }
+
+    /**
      * What Save checks, from what is saved rather than what a request sends, so nothing a request adds beside the
-     * values is ever read: whole numbers in their range, a level's name, and each level from above the one before.
+     * values is ever read: whole numbers in their range, a level's name, and each level between its neighbours.
      *
      * @return array{0: array<string, list<mixed>>, 1: array<string, string>}
      */
@@ -239,15 +259,51 @@ final class EngagementLevelsPage extends Page
 
             $number("data.levels.{$position}.threshold", 1, SaveEngagementXpSettingsAction::MOST_THRESHOLD);
             $rules["data.levels.{$position}.threshold"][] = function (string $attribute, mixed $value, Closure $fail) use ($positions, $index): void {
-                $before = $this->data['levels'][$positions[$index - 1]]['threshold'] ?? null;
+                $reason = $this->thresholdOutOfOrder($positions, $index);
 
-                if (is_numeric($before) && is_numeric($value) && (int) $value <= (int) $before) {
-                    $fail('Enter more than '.number_format((int) $before).': each level starts above the one before.');
+                if ($reason !== null) {
+                    $fail($reason);
                 }
             };
         }
 
         return [$rules, $messages];
+    }
+
+    /**
+     * Why a level's threshold is out of order with a neighbour, said on the threshold that moved: a level raised to or
+     * past the one after it is told to stay below it, one lowered to or under the one before it to stay above it.
+     * Where both of a pair moved, or neither did, the upper one is told. Level 1 is never edited.
+     *
+     * @param  list<int>  $positions
+     */
+    private function thresholdOutOfOrder(array $positions, int $index): ?string
+    {
+        $at = function (int $i) use ($positions): ?int {
+            $value = $i === 0 ? $this->saved['levels'][$positions[0]]['threshold'] : ($this->data['levels'][$positions[$i]]['threshold'] ?? null);
+
+            return is_numeric($value) ? (int) $value : null;
+        };
+        $moved = fn (int $i): bool => $at($i) !== $this->saved['levels'][$positions[$i]]['threshold'];
+        $value = $at($index);
+
+        if ($value === null) {
+            return null;
+        }
+
+        $before = $at($index - 1);
+
+        if ($before !== null && $value <= $before && ! ($moved($index - 1) && ! $moved($index))) {
+            return 'Enter more than '.number_format($before).': each level starts above the one before.';
+        }
+
+        $after = $index + 1 < count($positions) ? $at($index + 1) : null;
+
+        if ($after !== null && $after <= $value && $moved($index) && ! $moved($index + 1)) {
+            return 'Enter less than '.number_format($after).': each level starts below the one after.';
+        }
+
+        return null;
     }
 
     /**
@@ -297,7 +353,7 @@ final class EngagementLevelsPage extends Page
         }
 
         foreach ($validated['levels'] ?? [] as $position => $values) {
-            $name = trim((string) $values['name']);
+            $name = (string) $values['name'];
 
             if ($name !== $this->saved['levels'][$position]['name']) {
                 $changes['levels'][$position]['name'] = $name;
@@ -316,12 +372,12 @@ final class EngagementLevelsPage extends Page
      */
     protected function getViewData(): array
     {
-        $tab = self::tabOf($this->tab);
-        $members = EngagementProfile::query()->count();
+        $byLevel = $this->membersByLevel;
+        $members = array_sum($byLevel);
         $signals = self::actionSignals();
 
         return [
-            'tab' => $tab,
+            'tab' => self::tabOf($this->tab),
             'actions' => array_map(fn (string $key): array => [
                 'key' => $key,
                 'label' => $signals[$key]->label(),
@@ -329,33 +385,58 @@ final class EngagementLevelsPage extends Page
                 'once' => ! array_key_exists('daily_limit', $this->saved['actions'][$key]),
             ], array_keys($this->saved['actions'])),
             'members' => $members,
-            'median' => self::medianLevel($members),
-            // Counted only on their own tab: one count a level.
-            'atLevel' => $tab === 'levels' ? self::membersAtLevels(array_keys($this->saved['levels']), $members) : [],
+            'median' => self::medianLevel($byLevel, $members),
+            'atLevel' => self::membersAtLevels(array_keys($this->saved['levels']), $byLevel, $members),
         ];
     }
 
     /**
-     * The level of the member in the middle when every member with a level is ordered by it — the lower of the two
-     * for an even count — or null while nobody has one.
+     * The members with XP at each level, lowest first: read once a request, in one query, for the header's figures
+     * and the Site levels tab alike.
+     *
+     * @return array<int, int>
      */
-    private static function medianLevel(int $members): ?int
+    #[Computed]
+    public function membersByLevel(): array
     {
-        return $members === 0 ? null : (int) EngagementProfile::query()->orderBy('level')->offset(intdiv($members - 1, 2))->value('level');
+        return app(EngagementLevelMembersQuery::class)->byLevel();
     }
 
     /**
-     * How many members are at each level, and their share of everyone with a level.
+     * The level of the member in the middle when the members with XP are lined up by level — the lower of the two for
+     * an even count — or null while nobody has XP.
+     *
+     * @param  array<int, int>  $byLevel  members by level, lowest first
+     */
+    private static function medianLevel(array $byLevel, int $members): ?int
+    {
+        $middle = intdiv($members + 1, 2);
+        $counted = 0;
+
+        foreach ($byLevel as $level => $count) {
+            $counted += $count;
+
+            if ($counted >= $middle) {
+                return $level;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * How many members with XP are at each level, and their share of all of them.
      *
      * @param  list<int>  $positions
+     * @param  array<int, int>  $byLevel
      * @return array<int, array{members: int, share: string}>
      */
-    private static function membersAtLevels(array $positions, int $total): array
+    private static function membersAtLevels(array $positions, array $byLevel, int $total): array
     {
         $levels = [];
 
         foreach ($positions as $position) {
-            $count = EngagementProfile::query()->where('level', $position)->count();
+            $count = $byLevel[$position] ?? 0;
             $share = $total === 0 ? 0 : 100 * $count / $total;
 
             $levels[$position] = [

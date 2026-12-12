@@ -64,6 +64,6 @@
     </div>
 
     <div class="rg-admin-card__footer">
-        Level names are English reference text; other languages are translated in Translation Center. A member’s level is looked at again the next time they get XP, and a level once reached stays.
+        Level names are the English reference; other languages come with Translation Center’s levels section. A member’s level is looked at again the next time they get XP, and a level once reached stays.
     </div>
 </div>

@@ -1813,15 +1813,18 @@ worth in XP and the site's levels, the rows `engagement_xp_rules`, `engagement_x
 
 - **Header band:** “Levels and XP” and “XP measures taking part and only grows. It comes from games, duels and actions
   on the site, and sets the site level.”, with Members with XP and Median level (“Level 4”, or a dash while nobody has
-  one) as its figures.
+  XP) as its figures — both over the members with more than 0 XP, read with the Members column in one grouped count
+  (`EngagementLevelMembersQuery`) once a request.
 - **Tabs (NAV-03):** Actions on the site, Games, Duels and Site levels — links, so a tab has an address (`?tab=games`),
   switched in place; what is typed on one tab stays in the draft while another is open.
 - **Save from the top bar (NAV-02):** “n unsaved changes” in the due colour, Discard and Save, enabled only while the
   draft differs from the server's `saved` copy. Save validates every tab — whole numbers in range (XP to 10,000, a
-  daily limit to 1,000, the daily cap to 100,000, the replay share to 100), names of 1 to 40 characters, each level
-  above the one before — and a refused value shows its error on its tab, with a warning notice above the tabs naming
-  the tabs that hold one. Only the values changed are written, so one another administrator saved meanwhile keeps
-  theirs. Saved: “XP rules saved. They apply from now on; XP already given stays.” Saving never counts XP again.
+  daily limit to 1,000, the daily cap to 100,000, the replay share to 100), names of 1 to 40 characters once trimmed,
+  each level between its neighbours, said on the threshold that moved (“Enter more than 300”, “Enter less than
+  1,500”) — and a refused value shows its error on its tab, with a warning notice above the tabs naming the tabs that
+  hold one. Only the values changed are written, so one another administrator saved meanwhile keeps theirs. Saved:
+  “XP rules saved. They apply from now on; XP already given stays.” Saving never counts XP again. Refused, a danger
+  toast: “You can no longer manage Engagement.”, or why the levels as another administrator left them do not climb.
 - **Actions on the site (TBL-01):** the rules of the `actions` group in the signals' order — Action (the signal's name
   and what one fact is), XP and Daily limit, each a number stepper (FRM-05) labelled for assistive technology alone;
   the limit's unit follows it, “a day” or “No limit” at 0, and a rule given once says “Once · In an account's life”.
@@ -1834,9 +1837,9 @@ worth in XP and the site's levels, the rows `engagement_xp_rules`, `engagement_x
 - **Duels:** an info notice that every win gives the same until duels keep a rating for each player, and that duel XP
   shares the games' cap; a flush card of settings rows, Duel won and Duel lost, every round played.
 - **Site levels (TBL-01):** Level, Name (FRM-02, English, 40 characters), From (a number stepper; level 1 says “0 XP ·
-  Every member” and is never edited), Members and Share, counted on this tab only. The footer: names are English
-  reference text translated in Translation Center, and a member's level is looked at again when they next get XP, a
-  level once reached staying. Every table's grid scrolls inside its card where it is narrower; the page never does.
+  Every member” and is never edited), Members and Share. The footer: names are the English reference, other
+  languages coming with Translation Center's levels section, and a member's level is looked at again when they next
+  get XP, a level once reached staying. Every table's grid scrolls inside its card where it is narrower; the page never does.
 - **Access:** an active administrator's (`manage-engagement`): the navigation item, the page on every request, and
   the action, which asks again on the administrator's locked row.
 
