@@ -517,14 +517,16 @@ final class ProjectTranslationCatalog
     }
 
     /**
-     * The medals members can see: switched on, or archived and still on the profiles of those who have one. A draft is
-     * seen by nobody, and is listed once it is switched on.
+     * The medals members can see: switched on, or archived and still on the profiles of those who have one. A draft
+     * is seen by nobody, and is listed once it is switched on; one archived without ever being given, never.
      *
      * @return Builder<EngagementMedal>
      */
     private function medals(): Builder
     {
-        return EngagementMedal::query()->where('status', '!=', EngagementMedal::DRAFT);
+        return EngagementMedal::query()->where(fn (Builder $query) => $query
+            ->where('status', EngagementMedal::ACTIVE)
+            ->orWhere(fn (Builder $archived) => $archived->where('status', EngagementMedal::ARCHIVED)->whereHas('awards', fn (Builder $awards) => $awards->whereNull('revoked_at'))));
     }
 
     /** @return Builder<Tag> */

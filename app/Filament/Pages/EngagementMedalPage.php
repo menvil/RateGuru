@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Queries\Engagement\EngagementMedalAwardsQuery;
 use App\Support\Translations\ProjectContentSection;
 use App\Support\Translations\ProjectTranslationCatalog;
+use App\Support\Translations\ProjectTranslationUnit;
 use Filament\Pages\Page;
 use Filament\Panel;
 use Filament\Support\Enums\Width;
@@ -75,7 +76,17 @@ final class EngagementMedalPage extends Page
 
     public function mount(string $medal): void
     {
-        $found = EngagementMedal::query()->where('key', $medal)->first() ?? abort(404);
+        $found = EngagementMedal::query()->where('key', $medal)->first();
+
+        // Opened by its id, as Translation Center links it: at its key's own address.
+        if ($found === null && ctype_digit($medal)) {
+            $byId = EngagementMedal::query()->find((int) $medal) ?? abort(404);
+            $this->redirect(self::getUrl(['medal' => $byId->key]));
+
+            return;
+        }
+
+        $found ??= abort(404);
         $this->medalId = (int) $found->id;
         $this->tab = array_key_exists((string) (is_string($this->tab) ? $this->tab : ''), self::TABS) ? $this->tab : 'general';
         $this->data = $this->saved = self::draft($found);
@@ -179,7 +190,8 @@ final class EngagementMedalPage extends Page
         $have = $awards->membersOf($this->medalId);
 
         return [
-            'translations' => $this->translations(),
+            // Its footer is on General alone.
+            'translations' => $this->tab === 'general' ? $this->translations() : null,
             'members' => $members,
             'have' => $have,
             'byTier' => $byTier,
@@ -199,26 +211,27 @@ final class EngagementMedalPage extends Page
     private function translations(): array
     {
         $status = app(ContentTranslationStatus::class);
-        $medal = EngagementMedal::query()->find($this->medalId) ?? abort(404);
 
-        // Translation Center lists the medals members can see.
-        if ($medal->status === EngagementMedal::DRAFT) {
-            return ['text' => 'A draft is seen by nobody: its texts are translated in Translation Center once it is switched on.', 'translate' => null, 'update' => null];
+        if ($status->languages() === []) {
+            return ['text' => $status->summary([], fn (string $unit): string => $unit), 'translate' => null, 'update' => null];
         }
 
-        $units = [];
+        // Translation Center lists the medals members can see: one read of the medal, through it.
+        $units = array_filter(
+            app(ProjectTranslationCatalog::class)->findMany(["engagement_medals:{$this->medalId}:name", "engagement_medals:{$this->medalId}:description"]),
+            fn (ProjectTranslationUnit $unit): bool => $unit->reference !== '',
+        );
 
-        foreach (['name', 'description'] as $field) {
-            if (filled($medal->{$field})) {
-                $units["engagement_medals:{$medal->id}:{$field}"] = $status->chips($medal->{"{$field}_translations"});
-            }
+        if ($units === []) {
+            return ['text' => 'Nobody sees this medal yet: its texts are translated in Translation Center once it is switched on.', 'translate' => null, 'update' => null];
         }
 
-        $outdated = $units === [] || $status->languages() === [] ? [] : $status->outdatedUnits(array_values(app(ProjectTranslationCatalog::class)->findMany(array_keys($units))));
+        $chips = array_map(fn (ProjectTranslationUnit $unit): array => $status->chips($unit->translations), $units);
+        $outdated = $status->outdatedUnits(array_values($units));
 
         return [
-            'text' => $status->summary($units, fn (string $unit): string => Str::afterLast($unit, ':'), $outdated),
-            'translate' => $units === [] || $status->languages() === [] || ! $status->canTranslate() ? null : $status->translateUnitsUrl(ProjectContentSection::EngagementMedals, $units),
+            'text' => $status->summary($chips, fn (string $unit): string => Str::afterLast($unit, ':'), $outdated),
+            'translate' => $status->canTranslate() ? $status->translateUnitsUrl(ProjectContentSection::EngagementMedals, $chips) : null,
             'update' => $status->canTranslate() ? $status->updateUrl(ProjectContentSection::EngagementMedals, $outdated) : null,
         ];
     }

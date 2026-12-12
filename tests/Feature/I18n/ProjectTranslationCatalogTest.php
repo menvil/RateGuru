@@ -8,6 +8,7 @@ use App\Filament\Resources\RatingGroups\Pages\EditRatingGroup;
 use App\Filament\Resources\Tags\Pages\ManageTags;
 use App\Models\Category;
 use App\Models\EngagementMedal;
+use App\Models\EngagementMedalAward;
 use App\Models\ProjectSettings;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
@@ -18,6 +19,7 @@ use App\Support\Translations\ProjectContentSection;
 use App\Support\Translations\ProjectTranslationCatalog;
 use App\Support\Translations\ProjectTranslationUnit;
 use App\Support\Translations\RepositoryTranslations;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
@@ -165,6 +167,32 @@ it('lists the name and description of a medal members can see, a medal in tiers 
         ->and(unitLimits($units["engagement_medals:{$voter->id}:description"]))->toBe([160, true])
         ->and($units["engagement_medals:{$voter->id}:description"]->usage)->toContain('{count} is the tier’s threshold')
         ->and($units)->not->toHaveKey("engagement_medals:{$draft->id}:name");
+});
+
+it('lists an archived medal only while members have it', function () {
+    ProjectSettings::factory()->create();
+    $medal = EngagementMedal::query()->where('key', 'game-on')->sole();
+    $medal->forceFill(['status' => EngagementMedal::ARCHIVED])->save();
+
+    expect(catalogUnits())->not->toHaveKey("engagement_medals:{$medal->id}:name");
+
+    EngagementMedalAward::query()->create(['user_id' => User::factory()->create()->id, 'medal_id' => $medal->id, 'source' => 'rule', 'awarded_at' => now()]);
+
+    expect(catalogUnits())->toHaveKey("engagement_medals:{$medal->id}:name");
+});
+
+it('saves a medal translation whatever its condition, without telling the engine anything changed', function () {
+    ProjectSettings::factory()->create();
+    $medal = EngagementMedal::query()->where('key', 'game-on')->sole();
+    $medal->forceFill(['status' => EngagementMedal::ACTIVE])->save();
+    // A condition the engine can no longer read, as a signal retired would leave one.
+    EngagementMedal::query()->whereKey($medal->id)->update(['condition' => json_encode(['rows' => [['signal' => 'gone.away', 'count' => 'count']]])]);
+    Cache::put(EngagementMedal::SIGNALS_KEY, ['game.completed']);
+
+    DB::transaction(fn () => app(ProjectTranslationCatalog::class)->write("engagement_medals:{$medal->id}:name", 'ru', 'Играем!', function (): void {}));
+
+    expect($medal->fresh()->name_translations)->toBe(['ru' => 'Играем!'])
+        ->and(Cache::get(EngagementMedal::SIGNALS_KEY))->toBe(['game.completed']);
 });
 
 it('lists the label and description of an active rating group', function () {

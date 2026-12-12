@@ -38,8 +38,8 @@ final class TranslationSourceEditor
             ProjectContentSection::GameFlowSteps => GameResource::getUrl('flow', ['record' => $unit->parentId, 'flow' => $unit->location['flow'] ?? null, 'step' => $unit->location['step'] ?? null]),
             // A push's texts open on Growth → Notifications' Messages, at its own card.
             ProjectContentSection::PushMessages => PushNotificationsPage::getUrl(['tab' => 'messages']).'#push-message-'.$unit->key,
-            // A medal's texts open on its page, by its key.
-            ProjectContentSection::EngagementMedals => EngagementMedalPage::getUrl(['medal' => $unit->key]),
+            // A medal's texts open on its page — by its id, which never changes, as its key may until it is given.
+            ProjectContentSection::EngagementMedals => EngagementMedalPage::getUrl(['medal' => $unit->recordId]),
         };
     }
 }

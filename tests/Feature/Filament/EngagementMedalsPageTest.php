@@ -142,13 +142,19 @@ it('says which offered languages miss which of a medal texts, once members can s
     offerLocales([$first, $second]);
     $medal = EngagementMedal::query()->where('key', 'game-on')->sole();
 
-    expect(editMedal('game-on')->viewData('translations')['text'])->toStartWith('A draft is seen by nobody');
+    expect(editMedal('game-on')->viewData('translations')['text'])->toStartWith('Nobody sees this medal yet');
 
     $medal->forceFill(['status' => EngagementMedal::ACTIVE, 'name_translations' => [$first => 'A', $second => 'B'], 'description_translations' => [$first => 'C']])->save();
     $translations = editMedal('game-on')->viewData('translations');
 
     expect($translations['text'])->toBe('Translations: '.config("locales.supported.{$first}.native").' complete · '.config("locales.supported.{$second}.native").' missing the description.')
         ->and($translations['translate'])->toBe(TranslationCenterPage::getUrl(['locale' => $second, 'section' => 'engagement_medals', 'unit' => "engagement_medals:{$medal->id}:description"]));
+});
+
+it('opens a medal linked by its id at its key', function () {
+    $medal = EngagementMedal::query()->where('key', 'game-on')->sole();
+
+    Livewire::test(EngagementMedalPage::class, ['medal' => (string) $medal->id])->assertRedirect(EngagementMedalPage::getUrl(['medal' => 'game-on']));
 });
 
 it('is for administrators', function () {

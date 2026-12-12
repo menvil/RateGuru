@@ -230,12 +230,16 @@ final class ContentTranslationStatus
     }
 
     /**
-     * “A”, “A and B”, “A, B and C” — or past LISTED_LANGUAGES, “A, B, C and 17 more”.
+     * “A”, “A and B”, “A, B and C” — or past LISTED_LANGUAGES, “A, B, C and 17 more”; nothing for none.
      *
      * @param  list<string>  $names
      */
     public static function inWords(array $names): string
     {
+        if ($names === []) {
+            return '';
+        }
+
         $named = array_slice($names, 0, self::LISTED_LANGUAGES);
         $more = count($names) - count($named);
 

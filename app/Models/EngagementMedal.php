@@ -68,11 +68,15 @@ class EngagementMedal extends Model
         ];
     }
 
+    /** What Translation Center writes: a medal's texts in other languages, nothing the engine reads. */
+    private const array TRANSLATIONS = ['name_translations', 'description_translations', 'updated_at'];
+
     protected static function booted(): void
     {
-        static::saving(fn (self $medal) => $medal->ensureValid());
+        // A translation saved is no change to how the medal is given: it is checked, and read again, only when it is.
+        static::saving(fn (self $medal) => $medal->onlyTranslationsChanged() ? null : $medal->ensureValid());
         // Once what saved it commits: a read before then would keep what came before for minutes.
-        static::saved(fn () => DB::afterCommit(fn () => Cache::forget(self::SIGNALS_KEY)));
+        static::saved(fn (self $medal) => $medal->wasChanged(['status', 'condition']) || $medal->wasRecentlyCreated ? DB::afterCommit(fn () => Cache::forget(self::SIGNALS_KEY)) : null);
         static::deleted(fn () => DB::afterCommit(fn () => Cache::forget(self::SIGNALS_KEY)));
     }
 
@@ -121,6 +125,11 @@ class EngagementMedal extends Model
             ->flatMap(fn (self $medal): array => $medal->readsSignals())->unique()->values()->all());
     }
 
+    private function onlyTranslationsChanged(): bool
+    {
+        return $this->exists && array_diff(array_keys($this->getDirty()), self::TRANSLATIONS) === [];
+    }
+
     /** @param  Builder<self>  $query */
     public function scopeActive(Builder $query): void
     {
@@ -131,6 +140,12 @@ class EngagementMedal extends Model
     public function collection(): BelongsTo
     {
         return $this->belongsTo(EngagementCollection::class, 'collection_id');
+    }
+
+    /** @return HasMany<EngagementMedalAward, $this> */
+    public function awards(): HasMany
+    {
+        return $this->hasMany(EngagementMedalAward::class, 'medal_id');
     }
 
     /** @return HasMany<EngagementMedalTier, $this> */
