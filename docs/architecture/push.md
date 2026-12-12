@@ -7,9 +7,10 @@ the Home Screen. Growth → Notifications sets whom they reach. Nothing is sent
 on any installation until an administrator makes the keys and chooses who
 gets them.
 
-This page covers the sending. It also covers what a browser's permission is
-kept as, and what the site learns back. Asking people, the daily choice of a
-push, the duel pushes and installing the site as an app build on it.
+This page covers the sending and the pushes' texts. It also covers what a
+browser's permission is kept as, and what the site learns back. Asking
+people, the daily choice of a push, the duel pushes and installing the site
+as an app build on it.
 
 ## The mode
 
@@ -25,6 +26,49 @@ push, the duel pushes and installing the site as an app build on it.
 - **On.** Everyone who subscribed.
 
 No mode but Off can be chosen before the keys exist.
+
+## Texts
+
+Each kind of push a person can be sent has its texts in `push_messages`, one
+row per kind (`PushKind::messages()`, listed in priority order):
+
+1. new duel;
+2. rematch;
+3. votes waiting;
+4. come back;
+5. top of the day, which is off until an administrator switches it on.
+
+A row holds a title of up to 60 characters and a text of up to 160, in
+English, with the translations beside them. Placeholders in braces are filled
+when a push is sent:
+
+- `{game}` — the game's title;
+- `{rival}` — the rival's name;
+- `{score}` — the last fight's score.
+
+A language a row has no text for is sent in English (`PushMessage::textIn`).
+
+- **English.** Growth → Notifications, Messages edits each kind's English and
+  whether it is sent at all (`SavePushMessageAction`, under the row's
+  `lock_version`). A preview shows it in any installed language, with the
+  placeholders filled by examples. Each kind also shows how many languages it
+  is translated into.
+- **Translations.** They live in Translation Center, in the Push Notifications
+  section (`ProjectContentSection::PushMessages`), beside the rest of the
+  project's content, with the same AI translation, Generate missing and
+  "English changed". Edit source there opens the kind's card on Messages.
+- **Shipped translated.** The standard texts arrive in every installed
+  language (`config/push_messages.php`). This is the one piece of project
+  content the repository ships translated, on purpose: a push reaches people
+  in their own language before anyone has opened Translation Center.
+  `RepositoryProjectContentLanguageTest` holds every shipped language to the
+  English text's placeholders and to the length limits.
+- **How they reach a project.** The migration that makes the rows writes them
+  with every language. A language a later release adds reaches existing rows
+  through the deploy's translation backfill
+  (`rateguru:translations:backfill`). The backfill writes a language only
+  where the row has none and its English is still exactly the shipped one,
+  so the project's own changes are never overwritten.
 
 ## Keys
 

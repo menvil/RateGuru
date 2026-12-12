@@ -4,6 +4,7 @@ namespace App\Actions\Translations;
 
 use App\Models\Category;
 use App\Models\ProjectSettings;
+use App\Models\PushMessage;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
 use App\Models\Tag;
@@ -23,9 +24,11 @@ use Illuminate\Support\Facades\DB;
  * have yet — for every installed language, enabled or not, so a language a
  * release adds is filled in before anyone offers it.
  *
- * The repository ships its project content in English alone today (a project
- * translates its own, in Translation Center), so on a deploy this lends no
- * translation: what it still does is give a built-in page with no English the
+ * The repository ships its project content in English alone (a project
+ * translates its own, in Translation Center) — all but the pushes' standard
+ * texts, which arrive translated into every installed language
+ * (docs/architecture/push.md, "Texts"). So on a deploy this lends the pushes
+ * their languages, and gives a built-in page with no English the
  * repository's English, below. The rules stand for whatever it finds.
  *
  * The database owns project content; the repository only lends what is
@@ -106,6 +109,11 @@ final class BackfillProjectTranslationsAction
 
         foreach ($bySection->get(ProjectContentSection::Tags->value, collect()) as $entry) {
             $this->model($entry, $locales, fn (): Builder => Tag::query()->where('slug', $entry->identity['slug']));
+        }
+
+        // Whatever the preset: a push's texts are the same for every project.
+        foreach ($this->repository->pushMessages() as $entry) {
+            $this->model($entry, $locales, fn (): Builder => PushMessage::query()->where('kind', $entry->identity['kind']));
         }
 
         $this->settings->flush();

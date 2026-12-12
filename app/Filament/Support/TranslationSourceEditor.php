@@ -3,6 +3,7 @@
 namespace App\Filament\Support;
 
 use App\Filament\Pages\ProjectSettingsPage;
+use App\Filament\Pages\PushNotificationsPage;
 use App\Filament\Resources\Categories\Pages\ManageCategories;
 use App\Filament\Resources\Games\GameResource;
 use App\Filament\Resources\RatingGroups\RatingGroupResource;
@@ -34,6 +35,8 @@ final class TranslationSourceEditor
             ProjectContentSection::GameRounds, ProjectContentSection::GameRoundOptions => GameResource::getUrl('content', ['record' => $unit->parentId, 'set' => $unit->location['set'] ?? null, 'round' => $unit->location['round'] ?? null]),
             ProjectContentSection::GameResultProfiles => GameResource::getUrl('content', ['record' => $unit->parentId, 'set' => $unit->location['set'] ?? null, 'view' => 'results']),
             ProjectContentSection::GameFlowSteps => GameResource::getUrl('flow', ['record' => $unit->parentId, 'flow' => $unit->location['flow'] ?? null, 'step' => $unit->location['step'] ?? null]),
+            // A push's texts open on Growth → Notifications' Messages, at its own card.
+            ProjectContentSection::PushMessages => PushNotificationsPage::getUrl(['tab' => 'messages']).'#push-message-'.$unit->key,
         };
     }
 }

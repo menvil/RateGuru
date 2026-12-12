@@ -7,8 +7,8 @@ use Illuminate\Support\Str;
 
 /**
  * The translatable project content the repository itself ships, read from the
- * two places it already lives — config/project_presets.php and
- * config/static-pages.php — and nowhere else.
+ * places it already lives — config/project_presets.php,
+ * config/static-pages.php and config/push_messages.php — and nowhere else.
  *
  * Each value carries the identity that finds the same content in a project's
  * database, the same one preset application uses: a category by slug, a rating
@@ -61,6 +61,28 @@ final class RepositoryTranslations
                     $field,
                     collect(is_array($locales) ? $locales : [])->map(fn (mixed $localized): mixed => is_array($localized) ? ($localized[$field] ?? null) : null)->all(),
                 );
+            }
+        }
+
+        return $entries;
+    }
+
+    /**
+     * The pushes' standard texts, each kind's title and text in every
+     * installed language: the one content the repository ships translated
+     * (docs/architecture/push.md, "Texts"). A push reaches a person who may
+     * never open Translation Center's work, so its texts arrive ready, and
+     * stay the project's to change. Found by kind.
+     *
+     * @return list<RepositoryTranslation>
+     */
+    public function pushMessages(): array
+    {
+        $entries = [];
+
+        foreach ((array) config('push_messages', []) as $kind => $message) {
+            foreach (['title', 'body'] as $field) {
+                $entries[] = $this->entry(ProjectContentSection::PushMessages, "push_messages.{$kind}.{$field}", ['kind' => (string) $kind], $field, is_array($message) ? ($message[$field] ?? null) : null);
             }
         }
 
