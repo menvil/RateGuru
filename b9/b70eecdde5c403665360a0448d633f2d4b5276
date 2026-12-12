@@ -1,0 +1,180 @@
+lang/cs/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+app/Filament/Support/AdminShellNavigation.php
+  s_b888557d4d545d::t_d8dfb32488798e 9,75
+lang/lt/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+resources/views/filament/pages/engagement-streaks/setting.blade.php
+  s_b888557d4d545d::t_d8dfb32488798e 1-22
+docs/architecture/engagement.md
+  s_b888557d4d545d::t_d1e79c1a6276e6 334-354
+tests/Feature/Engagement/EngagementFactsTest.php
+  s_b888557d4d545d::t_f42407707329e8 21-22
+lang/uk/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+lang/fi/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+lang/tr/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+docs/design/admin/design-contract.md
+  s_b888557d4d545d::t_d1e79c1a6276e6 194,1911-1919
+lang/nl/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+tests/Feature/Engagement/GuestEngagementFactsTest.php
+  s_b888557d4d545d::t_f42407707329e8 38-39
+lang/ro/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+lang/vi/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+app/Actions/Engagement/SaveStreakSettingsAction.php
+  s_b888557d4d545d::t_acd8e9602b733b 1-26
+lang/ka/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+app/Filament/Pages/EngagementStreaksPage.php
+  s_b888557d4d545d::t_acd8e9602b733b 1-157
+tests/Feature/Engagement/StreaksTest.php
+  s_b888557d4d545d::t_695fea4d8448a6 1-144
+lang/hu/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+database/migrations/2026_12_12_170000_create_engagement_streaks.php
+  s_b888557d4d545d::t_f77a9f9a02de38 1-69
+app/Livewire/Notifications/NotificationBell.php
+  s_b888557d4d545d::t_00b5a2d24cca79 8,62
+lang/ur/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+lang/bn/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+lang/zh/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+lang/ar/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+lang/bs/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+app/Models/EngagementSetting.php
+  s_b888557d4d545d::t_f77a9f9a02de38 1-28
+resources/views/filament/pages/engagement-streaks.blade.php
+  s_b888557d4d545d::t_e88585328c017a 1-135
+tests/Feature/Engagement/SiteFactsTest.php
+  s_b888557d4d545d::t_f42407707329e8 71-72,86,112-114,132,138
+routes/console.php
+  s_b888557d4d545d::t_271db5dd43ddd7 101-105
+lang/pl/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+app/Support/Engagement/SiteFacts.php
+  s_b888557d4d545d::t_173ed1d54fbae6 112-113,133-134,136-138
+app/Notifications/StreakAtRiskNotification.php
+  s_b888557d4d545d::t_64246b53df6913 1-35
+lang/it/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+lang/en/engagement.php
+  s_b888557d4d545d::t_50a6efa1363c23 24
+  s_b888557d4d545d::t_00b5a2d24cca79 11,20-23
+lang/pt/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+lang/fr/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+app/Support/Engagement/StreakTracker.php
+  s_b888557d4d545d::t_64246b53df6913 36-37
+  s_b888557d4d545d::t_d4a27b8ef6a488 38,41,55
+  s_b888557d4d545d::t_2a2c6f87a83f98 1-35,39-40,42-54,56-85
+lang/sk/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+lang/da/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+app/Livewire/Feed/UploadPostForm.php
+  s_b888557d4d545d::t_173ed1d54fbae6 364
+lang/nb/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+app/Support/Engagement/StreakSettings.php
+  s_b888557d4d545d::t_71a871ddbfecc0 1-101
+lang/hr/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+lang/sq/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+app/Actions/Engagement/ForgetAccountEngagementAction.php
+  s_b888557d4d545d::t_d1e79c1a6276e6 8,12-13,24
+lang/de/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+lang/mk/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+tests/Pest.php
+  s_b888557d4d545d::t_f42407707329e8 152,16332-16335
+lang/bg/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+tests/Feature/Admin/AdminShellTest.php
+  s_b888557d4d545d::t_d8dfb32488798e 8,60,180,272,299,329,355
+lang/is/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+lang/es/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+app/Models/EngagementMedal.php
+  s_b888557d4d545d::t_6e5881e2c3d806 126,128-136
+app/Actions/Engagement/RecordEngagementFactAction.php
+  s_b888557d4d545d::t_d4a27b8ef6a488 15-16,135-139,143-149
+lang/th/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+lang/ru/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+lang/sr/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+lang/el/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+lang/sv/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+docs/legal/data-inventory.md
+  s_b888557d4d545d::t_d1e79c1a6276e6 175-176
+app/Console/Commands/EngagementStreaksCommand.php
+  s_b888557d4d545d::t_271db5dd43ddd7 1-32
+resources/views/livewire/account/guru-journey-page.blade.php
+  s_b888557d4d545d::t_00b5a2d24cca79 30-39
+lang/et/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+app/Enums/EngagementSignal.php
+  s_b888557d4d545d::t_76b71b7fd0d259 224
+  s_b888557d4d545d::t_e6c50a2d329ff1 34,36,67-68,75-76,83,264-265
+  s_b888557d4d545d::t_173ed1d54fbae6 127-130,175-178,204-206
+lang/lv/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+lang/ms/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+lang/he/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+app/Actions/Engagement/RunStreaksAction.php
+  s_b888557d4d545d::t_64246b53df6913 1-103
+app/Livewire/Account/GuruJourneyPage.php
+  s_b888557d4d545d::t_00b5a2d24cca79 7,9,13,39,47-48
+lang/cnr/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+lang/sl/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+app/Models/EngagementStreak.php
+  s_b888557d4d545d::t_f77a9f9a02de38 1-31
+lang/hi/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+lang/id/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+app/Providers/Filament/AdminPanelProvider.php
+  s_b888557d4d545d::t_d8dfb32488798e 9,132-135
+docs/admin/engagement.md
+  s_b888557d4d545d::t_d1e79c1a6276e6 193-216
+lang/fil/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+lang/ja/engagement.php
+  s_b888557d4d545d::t_45bed0c0c503c8 9,18-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "b9b70eecdde5c403665360a0448d633f2d4b5276",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
