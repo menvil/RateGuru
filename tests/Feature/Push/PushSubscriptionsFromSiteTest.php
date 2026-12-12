@@ -18,6 +18,8 @@ use App\Support\Push\Base64Url;
 use App\Support\Push\P256;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
 
@@ -479,4 +481,38 @@ it('gives a member\'s choices to their devices a renewal could still bring back,
 
     expect($here->refresh()->paused_until)->not->toBeNull()
         ->and($ended->refresh()->paused_until)->toBeNull();
+});
+
+it('keeps a member\'s devices within their limit when a guest in their browser brings one back', function () {
+    sitePush();
+    config(['push.subscriptions_per_account' => 1]);
+    $member = User::factory()->create();
+    $other = PushSubscription::factory()->create(['user_id' => $member->id, 'last_seen_at' => now()->subDay()]);
+    $sent = browserPushSubscription();
+    $ended = PushSubscription::factory()->create(['user_id' => $member->id, 'endpoint' => $sent['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($sent['endpoint']), 'auth' => $sent['keys']['auth'], 'p256dh' => $sent['keys']['p256dh'], 'gone_at' => now(), 'gone_reason' => PushGoneReason::Service]);
+
+    subscribeFromSite($sent)->assertOk();
+
+    expect($ended->refresh()->gone_at)->toBeNull()
+        ->and($other->refresh()->gone_at)->not->toBeNull();
+});
+
+it('tells the worker to try a renewal again later when its rows kept changing', function () {
+    sitePush();
+    $old = browserPushSubscription();
+    $kept = PushSubscription::factory()->create(['endpoint' => $old['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($old['endpoint']), 'auth' => $old['keys']['auth']]);
+    $members = User::factory()->count(3)->create()->modelKeys();
+    // Each try reads the row's member, then another sign-in ties the row to someone else before its lock.
+    DB::listen(function (QueryExecuted $query) use ($kept, &$members): void {
+        if (str_starts_with(strtolower($query->sql), 'select') && str_contains($query->sql, 'user_id') && in_array($kept->id, $query->bindings, false) && $members !== []) {
+            PushSubscription::query()->whereKey($kept->id)->update(['user_id' => array_shift($members)]);
+        }
+    });
+
+    $this->postJson('/push/subscriptions/renew', ['old' => ['endpoint' => $old['endpoint'], 'auth' => $old['keys']['auth']], 'subscription' => browserPushSubscription('https://fcm.googleapis.com/fcm/send/busy')])
+        ->assertStatus(503)
+        ->assertHeader('Retry-After', '60');
+
+    // Nothing written: the worker keeps the renewal and tells it again.
+    expect($kept->refresh()->endpoint_hash)->toBe(PushSubscription::hashOf($old['endpoint']));
 });

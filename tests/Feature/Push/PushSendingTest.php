@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Push\CreatePushKeysAction;
+use App\Actions\Push\MarkPushOpenedAction;
 use App\Actions\Push\SavePushSubscriptionAction;
 use App\Actions\Push\SendQueuedPushesAction;
 use App\Actions\Push\SetPushModeAction;
@@ -18,7 +19,9 @@ use App\Support\Push\Base64Url;
 use App\Support\Push\P256;
 use App\Support\Push\PushServiceHosts;
 use App\Support\Push\PushSubscriptionInput;
+use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\URL;
 
@@ -522,9 +525,20 @@ it('writes a push\'s answer to the row a renewal moved it to while the answer wa
 
         return Http::response('', 201);
     }]);
+    $commits = 0;
+    $commitsAtLocks = [];
+    Event::listen(TransactionCommitted::class, function () use (&$commits): void {
+        $commits++;
+    });
     // The renewal lands between the answer's read of the push and its locks.
-    PushSubscription::retrieved(function () use (&$answered, &$moved, $push, $renewed): void {
-        if ($answered && ! $moved) {
+    PushSubscription::retrieved(function () use (&$answered, &$moved, &$commits, &$commitsAtLocks, $push, $renewed): void {
+        if (! $answered) {
+            return;
+        }
+
+        $commitsAtLocks[] = $commits;
+
+        if (! $moved) {
             $moved = true;
             PushDelivery::query()->whereKey($push->id)->update(['subscription_id' => $renewed->id]);
         }
@@ -532,8 +546,29 @@ it('writes a push\'s answer to the row a renewal moved it to while the answer wa
 
     app(SendQueuedPushesAction::class)->handle();
 
-    expect($moved)->toBeTrue()
+    // The first try ended — committed, holding nothing — before the second asked for the new row's lock.
+    expect($commitsAtLocks[1] ?? null)->toBeGreaterThan($commitsAtLocks[0])
+        ->and($moved)->toBeTrue()
         ->and($push->refresh()->status)->toBe(PushDeliveryStatus::Sent)
         ->and($push->subscription_id)->toBe($renewed->id)
         ->and($renewed->refresh()->last_sent_at)->not->toBeNull();
+});
+
+it('resets the unopened run of the row a renewal moved the push to while it was opened', function () {
+    pushReady();
+    $push = queuedPush([], ['status' => PushDeliveryStatus::Sent]);
+    $renewed = PushSubscription::factory()->create(['unopened_in_row' => 3]);
+    $moved = false;
+    PushSubscription::retrieved(function () use (&$moved, $push, $renewed): void {
+        if (! $moved) {
+            $moved = true;
+            PushDelivery::query()->whereKey($push->id)->update(['subscription_id' => $renewed->id]);
+        }
+    });
+
+    app(MarkPushOpenedAction::class)->handle($push->id);
+
+    expect($moved)->toBeTrue()
+        ->and($push->refresh()->opened_at)->not->toBeNull()
+        ->and($renewed->refresh()->unopened_in_row)->toBe(0);
 });

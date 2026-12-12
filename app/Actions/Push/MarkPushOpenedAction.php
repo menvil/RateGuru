@@ -21,11 +21,38 @@ final class MarkPushOpenedAction
      */
     public function handle(int $deliveryId): ?array
     {
-        $opened = DB::transaction(function () use ($deliveryId): ?array {
+        // A renewal may move the push to its device's new row before the locks are taken: tried again then, afresh.
+        for ($try = 1; ; $try++) {
+            $opened = $this->openOnce($deliveryId, $try >= 3);
+
+            if ($opened !== false) {
+                return $opened;
+            }
+        }
+    }
+
+    /**
+     * The subscription, then the push — the order sending and renewals take
+     * them in — so the open and the reset of its device's unopened run are
+     * written together, on the row the device has now.
+     *
+     * @return array{path: string, first: bool}|false|null false when the push moved to another row meanwhile and it may be tried again
+     */
+    private function openOnce(int $deliveryId, bool $last): array|false|null
+    {
+        return DB::transaction(function () use ($deliveryId, $last): array|false|null {
+            $subscriptionId = PushDelivery::query()->whereKey($deliveryId)->value('subscription_id');
+            $subscription = $subscriptionId === null ? null : PushSubscription::query()->whereKey($subscriptionId)->lockForUpdate()->first();
             $delivery = PushDelivery::query()->whereKey($deliveryId)->lockForUpdate()->first();
 
             if ($delivery === null) {
                 return null;
+            }
+
+            $moved = $subscription === null || (int) $delivery->subscription_id !== (int) $subscription->id;
+
+            if ($moved && ! $last) {
+                return false;
             }
 
             $first = $delivery->opened_at === null;
@@ -33,21 +60,13 @@ final class MarkPushOpenedAction
             if ($first) {
                 $now = CarbonImmutable::now();
                 $delivery->forceFill(['opened_at' => $now, 'shown_at' => $delivery->shown_at ?? $now])->save();
+
+                if (! $moved) {
+                    $subscription->forceFill(['unopened_in_row' => 0])->save();
+                }
             }
 
-            return ['path' => $delivery->url, 'first' => $first, 'subscription' => (int) $delivery->subscription_id];
+            return ['path' => $delivery->url, 'first' => $first];
         });
-
-        if ($opened === null) {
-            return null;
-        }
-
-        // Only once the push's lock is let go: the subscription is never locked after a push here, the reverse of the
-        // order sending and renewals take them in.
-        if ($opened['first']) {
-            PushSubscription::query()->whereKey($opened['subscription'])->update(['unopened_in_row' => 0]);
-        }
-
-        return ['path' => $opened['path'], 'first' => $opened['first']];
     }
 }

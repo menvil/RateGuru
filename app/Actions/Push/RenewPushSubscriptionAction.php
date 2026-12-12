@@ -4,6 +4,7 @@ namespace App\Actions\Push;
 
 use App\Enums\PushDeliveryStatus;
 use App\Enums\PushGoneReason;
+use App\Exceptions\Push\PushRenewalContendedException;
 use App\Models\PushDelivery;
 use App\Models\PushSubscription;
 use App\Models\User;
@@ -34,6 +35,8 @@ final class RenewPushSubscriptionAction
 
     /**
      * @param  array{endpoint: string, p256dh: string, auth: string, timezone: string}  $fresh  as PushSubscriptionInput read it
+     *
+     * @throws PushRenewalContendedException when its rows kept changing under it: nothing was written, and it may be told again
      */
     public function handle(#[SensitiveParameter] string $oldEndpoint, #[SensitiveParameter] string $oldAuth, #[SensitiveParameter] array $fresh): bool
     {
@@ -55,7 +58,7 @@ final class RenewPushSubscriptionAction
             }
         }
 
-        return false;
+        throw new PushRenewalContendedException('The subscription kept changing while it was renewed.');
     }
 
     /**

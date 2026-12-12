@@ -297,7 +297,8 @@ so it is never cached forever. Its scope is the whole site.
     session remembers — account, choices, and pushes queued or being sent
     stay. A push that was on its way to the old address and finds it gone is
     tried again at the new one; the old address ends a subscription only
-    while the subscription still has it.
+    while the subscription still has it. Opening a push resets the unopened
+    run of the row its device has now, in the same transaction.
   - When the page had already subscribed the new address with the same keys,
     that row is the device: it takes the old one's choices and pushes, and
     the old one ends as replaced, pointing at it (`replaced_by_id`), so a
@@ -318,7 +319,9 @@ so it is never cached forever. Its scope is the whole site.
     the push's, as a renewal takes them: a Gone from an address renewed
     meanwhile is tried again at the new one.
   - Two reports of the same renewal at once take turns: the second finds the
-    row renewed and changes nothing.
+    row renewed and changes nothing. One whose rows kept changing under it
+    — their member tied elsewhere three times over — writes nothing and
+    answers 503 with Retry-After, so the worker keeps it.
   - The page's row keeps choices of its own — a member's, or ones made there,
     all on again included (`choices_set_at`) — and takes the old one's
     otherwise.

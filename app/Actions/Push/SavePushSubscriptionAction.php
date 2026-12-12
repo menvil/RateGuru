@@ -40,7 +40,18 @@ final class SavePushSubscriptionAction
         return DB::transaction(function () use ($user, $subscription, $locale, $userAgent, $installedApp, $subscribedWith, $visitorHash): PushSubscription {
             // The account, then the settings, as the key and mode actions take them. The settings are only shared: two
             // browsers subscribe side by side, and new keys still can't come between this check and the save.
-            $owner = $user === null ? null : User::query()->whereKey($user->getKey())->lockForUpdate()->first();
+            // The member the kept row may already be tied to takes their lock too, before any subscription's, so a device
+            // of theirs brought back here counts against their devices as every tie does.
+            $tiedTo = PushSubscription::query()->where('endpoint_hash', PushSubscription::hashOf($subscription['endpoint']))->value('user_id');
+            $members = array_values(array_unique(array_filter([$user?->getKey(), $tiedTo])));
+            sort($members);
+            $locked = [];
+
+            foreach ($members as $member) {
+                $locked[(int) $member] = User::query()->whereKey($member)->lockForUpdate()->first();
+            }
+
+            $owner = $user === null ? null : ($locked[(int) $user->getKey()] ?? null);
             $settings = PushSetting::query()->whereKey(1)->sharedLock()->first() ?? PushSetting::current();
 
             if ($settings->readablePrivateKey() === null || $settings->mode === PushMode::Off) {
@@ -94,8 +105,9 @@ final class SavePushSubscriptionAction
             // A device newly tied to a member takes the member's choices; either way the account keeps within its devices.
             if ($owner !== null && $tiedBefore !== (int) $owner->id) {
                 $this->tie->handle($kept, $owner, $now);
-            } elseif ($owner !== null && $kept->user_id === (int) $owner->id) {
-                // Their own device subscribed again: the account keeps within its devices, under the lock taken above.
+            } elseif ($kept->user_id !== null && isset($locked[(int) $kept->user_id])) {
+                // A member's device subscribed again — by them, or by a guest in their browser: the account keeps within
+                // its devices, under the lock taken above.
                 $this->tie->keepWithinLimit((int) $kept->user_id, (int) $kept->id, $now);
             }
 
