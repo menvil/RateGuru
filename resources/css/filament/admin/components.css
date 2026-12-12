@@ -23007,6 +23007,47 @@
         margin: 0;
     }
 
+    /* Engagement → Medals → Collections: a row a collection, its name and its actions, what is in it under them. */
+    .rg-admin-engagement-collections {
+        display: grid;
+        gap: var(--rg-admin-space-3);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .rg-admin-engagement-collections__row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: var(--rg-admin-space-2);
+        padding-bottom: var(--rg-admin-space-3);
+        border-bottom: 1px solid var(--rg-admin-border-default);
+    }
+
+    .rg-admin-engagement-collections__name {
+        display: grid;
+        gap: var(--rg-admin-space-1);
+        min-width: 0;
+    }
+
+    .rg-admin-engagement-collections__actions {
+        display: flex;
+        align-items: flex-start;
+        gap: var(--rg-admin-space-1);
+    }
+
+    .rg-admin-engagement-collections__about {
+        grid-column: 1 / -1;
+        margin: 0;
+    }
+
+    .rg-admin-engagement-collections__new {
+        display: grid;
+        gap: var(--rg-admin-space-3);
+        justify-items: start;
+        margin-top: var(--rg-admin-space-5);
+    }
+
     .rg-admin-engagement-medal__preview-row {
         grid-template-columns: 160px minmax(0, 1fr);
     }

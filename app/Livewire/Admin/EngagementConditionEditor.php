@@ -51,6 +51,9 @@ class EngagementConditionEditor extends Component
     /** The days a period of the last or the first days starts at. */
     private const array DAYS = ['rolling' => 30, 'signup' => 7];
 
+    /** Where the lists a row can be narrowed by are held. */
+    private const string FILTER_VALUES_KEY = 'engagement.condition_filter_values';
+
     /** The least number of facts a share is judged on, as a new row of accuracy starts. */
     private const int SAMPLE = 20;
 
@@ -252,7 +255,13 @@ class EngagementConditionEditor extends Component
      */
     public static function filterValues(): array
     {
-        return Cache::remember('engagement.condition_filter_values', 300, self::readFilterValues(...));
+        return Cache::remember(self::FILTER_VALUES_KEY, 300, self::readFilterValues(...));
+    }
+
+    /** Read the lists again on the next draw: a collection was made, renamed or deleted. */
+    public static function forgetFilterValues(): void
+    {
+        Cache::forget(self::FILTER_VALUES_KEY);
     }
 
     /** @return array<string, array{label: string, values: array<string, string>}> */

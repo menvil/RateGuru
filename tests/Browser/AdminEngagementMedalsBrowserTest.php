@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\EngagementCollection;
 use App\Models\EngagementMedal;
 use App\Models\User;
 
@@ -45,6 +46,20 @@ it('saves the condition built in the editor with the medal', function () {
     waitForScript($page, "document.querySelector('.rg-admin-toast .rg-admin-toast__text')?.textContent.trim()", 'Saved Game On.');
 
     expect(EngagementMedal::query()->where('key', 'game-on')->sole()->parsedCondition()->describe())->toBe('Game completed: count at least 1, this week.');
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('opens the collections from the list, and moves one', function () {
+    $page = visitAdminEditor('/admin/engagement/medals');
+
+    $page->click('Collections');
+    waitForScript($page, "document.getElementById('rg-admin-engagement-collections-title')?.textContent.trim()", 'Collections');
+
+    $page->click('button[aria-label="Move Loyalty up"]');
+    waitForScript($page, "document.querySelector('button[aria-label=\"Move Loyalty up\"]')?.disabled", true);
+
+    expect(EngagementCollection::query()->orderBy('position')->pluck('key')->take(2)->all())->toBe(['loyalty', 'welcome']);
 
     $page->assertNoJavaScriptErrors();
 });

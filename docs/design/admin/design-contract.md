@@ -1873,13 +1873,18 @@ dozen at most, so the tabs, search and filter run in the browser.
   medal already given.”, with Active and Drafts as its figures.
 - **Tabs (NAV-03, toggles):** All · Active · Draft · Archived, each with its count.
 - **Toolbar (TBL-02):** the search over the name and the key (“Search medal name or key”); Collection (FRM-10, All
-  collections and each); the count of medals shown. All three kept in the address (`?status=`, `?q=`, `?collection=`)
+  collections and each); Collections (BTN secondary sm, opens the collections drawer); the count of medals shown. All three kept in the address (`?status=`, `?q=`, `?collection=`)
   with replaceState.
 - **Table (TBL-01):** Medal — its name, a link to its page, and its key in mono; Collection; Given (Once, 5 tiers,
   Each week or Each month); Condition — its first row in words, a medal in tiers' thresholds under it, and “Waits for
   a signal not recorded yet” in the warning tone where it does; Members have it, with the share of members; Status
   (STS-01: Active success, Draft neutral, Archived outline). By collection, then as made; the grid scrolls inside
   its card below 960. Empty: “No medal matches these filters” with Clear filters.
+
+- **Collections drawer (OVL-02, wide):** a row a collection in order — FRM-01 name, saved on leaving it, its key in
+  mono, Up, Down and Delete (icon buttons; Delete off while a medal is in it), and under them how many medals are in
+  it and each medal earned by collecting it with how many it asks for, in the warning tone where that is not all;
+  then New collection with Add collection. Closing draws the list again where anything changed.
 
 `EngagementMedalPage` (`/admin/engagement/medals/{key}`), one medal, the Medals item active in the navigation and
 the breadcrumb:

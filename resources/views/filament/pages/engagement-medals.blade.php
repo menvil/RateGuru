@@ -99,6 +99,7 @@
                     clearable
                 />
                 <x-admin.ui.filter-dropdown label="Collection" id="rg-admin-engagement-medals-collection" :options="$collectionOptions" :value="$collection" x-model="collection" />
+                <x-admin.ui.button variant="secondary" size="sm" icon="layers" x-on:click="$wire.openCollections()">Collections</x-admin.ui.button>
                 <span class="rg-admin-toolbar__count" role="status" x-text="`${shown} of {{ $total }} medals`">{{ $total }} of {{ $total }} medals</span>
             </div>
 
@@ -165,4 +166,8 @@
             </div>
         </div>
     </div>
+
+    @if ($collectionsOpen)
+        @include('filament.pages.engagement-medals.collections')
+    @endif
 </div>

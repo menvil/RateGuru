@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Actions\Engagement\ManageCollectionsAction;
 use App\Actions\Engagement\ManageMedalsAction;
 use App\Enums\UserRole;
 use App\Exceptions\Engagement\CannotManageEngagementException;
@@ -14,6 +15,7 @@ use App\Support\Engagement\Conditions\ConditionRow;
 use Filament\Pages\Page;
 use Filament\Support\Enums\Width;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
@@ -75,6 +77,123 @@ final class EngagementMedalsPage extends Page
         $this->collection = is_string($this->collection) && EngagementCollection::query()->where('key', $this->collection)->exists() ? $this->collection : '';
     }
 
+    /** Whether the collections are open in their drawer, and whether anything in them changed since. */
+    public bool $collectionsOpen = false;
+
+    public bool $collectionsChanged = false;
+
+    /** @var array<int, string> each collection's name as typed, by id */
+    public array $collectionNames = [];
+
+    public string $collectionName = '';
+
+    public function openCollections(): void
+    {
+        $this->collectionsOpen = true;
+        $this->collectionNames = EngagementCollection::query()->pluck('name', 'id')->all();
+        $this->resetErrorBag();
+    }
+
+    /** Closed: the list is drawn again where a collection changed, as it filters in the browser. */
+    public function closeCollections(): void
+    {
+        $this->collectionsOpen = false;
+
+        if ($this->collectionsChanged) {
+            $this->redirect(self::getUrl());
+        }
+    }
+
+    public function addCollection(): void
+    {
+        $this->collecting(fn (User $admin) => app(ManageCollectionsAction::class)->create($admin, $this->collectionName));
+        $this->collectionName = '';
+    }
+
+    public function renameCollection(int $id): void
+    {
+        $collection = EngagementCollection::query()->find($id);
+
+        if ($collection !== null && ($this->collectionNames[$id] ?? null) !== $collection->name) {
+            $this->collecting(fn (User $admin) => app(ManageCollectionsAction::class)->rename($admin, $collection, (string) ($this->collectionNames[$id] ?? '')), "collectionNames.{$id}");
+        }
+    }
+
+    public function moveCollection(int $id, int $by): void
+    {
+        $collection = EngagementCollection::query()->find($id);
+
+        if ($collection !== null) {
+            $this->collecting(fn (User $admin) => app(ManageCollectionsAction::class)->move($admin, $collection, $by));
+        }
+    }
+
+    public function deleteCollection(int $id): void
+    {
+        $collection = EngagementCollection::query()->find($id);
+
+        if ($collection !== null) {
+            $this->collecting(fn (User $admin) => app(ManageCollectionsAction::class)->delete($admin, $collection));
+        }
+    }
+
+    /** A change to the collections, refused in a toast or on the field it came from. */
+    private function collecting(callable $change, string $field = 'collectionName'): void
+    {
+        $admin = auth()->user();
+
+        if (! $admin instanceof User) {
+            abort(403);
+        }
+
+        try {
+            $change($admin);
+        } catch (ValidationException $exception) {
+            $this->addError($field, (string) collect($exception->errors())->flatten()->first());
+
+            return;
+        } catch (CannotManageEngagementException $exception) {
+            $this->dispatch('rg-admin-toast', message: $exception->isNotAllowed() ? 'You can no longer manage Engagement.' : $exception->getMessage(), tone: 'danger');
+
+            return;
+        }
+
+        $this->resetErrorBag();
+        $this->collectionsChanged = true;
+        $this->collectionNames = EngagementCollection::query()->pluck('name', 'id')->all();
+    }
+
+    /**
+     * The collections in order, each with how many medals are in it and the medals that are earned by collecting it:
+     * how many of its medals they ask for, against how many there are besides them.
+     *
+     * @return list<array{id: int, key: string, medals: int, collectedBy: list<array{name: string, needs: int}>}>
+     */
+    private function collections(): array
+    {
+        $medals = EngagementMedal::query()->get(['id', 'name', 'collection_id', 'condition', 'status']);
+
+        return EngagementCollection::query()->orderBy('position')->orderBy('id')->get()->map(function (EngagementCollection $collection) use ($medals): array {
+            $collectedBy = $medals->map(function (EngagementMedal $medal) use ($collection): ?array {
+                foreach ($medal->condition['rows'] ?? [] as $row) {
+                    if (is_array($row) && ($row['signal'] ?? null) === 'medal.earned' && ($row['filters']['collection'] ?? null) === $collection->key && empty($row['not'])) {
+                        return ['id' => $medal->id, 'name' => $medal->name, 'needs' => (int) ($row['value'] ?? 0)];
+                    }
+                }
+
+                return null;
+            })->filter()->values();
+            $inIt = $medals->where('collection_id', $collection->id)->whereNotIn('id', $collectedBy->pluck('id'))->count();
+
+            return [
+                'id' => $collection->id,
+                'key' => $collection->key,
+                'medals' => $inIt,
+                'collectedBy' => $collectedBy->map(fn (array $meta): array => ['name' => $meta['name'], 'needs' => $meta['needs']])->all(),
+            ];
+        })->all();
+    }
+
     /** A new draft medal, opened in its editor. */
     #[On('create-medal')]
     public function create(): void
@@ -128,6 +247,7 @@ final class EngagementMedalsPage extends Page
         })->all();
 
         return [
+            'collectionRows' => $this->collectionsOpen ? $this->collections() : [],
             'rows' => $rows,
             'counts' => collect(self::STATUSES)->keys()->mapWithKeys(fn (string $status): array => [$status => $status === 'all' ? count($rows) : count(array_filter($rows, fn (array $row): bool => $row['status'] === $status))])->all(),
             'collections' => EngagementCollection::query()->orderBy('position')->get(['key', 'name'])->map(fn (EngagementCollection $collection): array => ['value' => $collection->key, 'label' => $collection->name])->all(),

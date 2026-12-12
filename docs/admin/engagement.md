@@ -106,6 +106,14 @@ referrals come with those.
 
 **Create medal** makes a draft — once, for ten votes, in Special — and opens it.
 
+**Collections** opens the collections a profile groups medals by, in their
+order: rename one (saved as you leave the field), move it up or down, add one,
+or delete one no medal is in. Each says how many medals are in it, and which
+medal is earned by collecting it and how many of its medals that asks for —
+in the warning colour when that is not all of them, as when a medal was added
+to the collection after. A collection's key is made from its first name and
+never changes: a medal earned records it.
+
 A medal's page has two tabs, saved together from the top bar:
 
 - **General**

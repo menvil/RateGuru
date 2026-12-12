@@ -6,6 +6,7 @@ use App\Filament\Pages\EngagementMedalPage;
 use App\Filament\Pages\EngagementMedalsPage;
 use App\Filament\Pages\TranslationCenterPage;
 use App\Jobs\Engagement\AwardMedalFromHistoryJob;
+use App\Models\EngagementCollection;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
 use App\Models\MediaAsset;
@@ -42,6 +43,32 @@ it('lists every medal by collection, with how it is given, its condition in word
         ->assertSee('Voted on a post: count at least each tier’s threshold, all time', false)
         ->assertSee('10 · 50 · 250 · 1,000 · 5,000')
         ->assertSee('Given by hand');
+});
+
+it('makes, renames, orders and deletes collections in their drawer, and says what collecting one asks for', function () {
+    $page = Livewire::test(EngagementMedalsPage::class)->call('openCollections')
+        ->assertSee('The Initiation is earned by collecting 7 of them.')
+        ->set('collectionName', 'Seasonal')->call('addCollection')->assertHasNoErrors();
+
+    $seasonal = EngagementCollection::query()->where('key', 'seasonal')->sole();
+    $page->set("collectionNames.{$seasonal->id}", 'Seasons')->call('renameCollection', $seasonal->id)
+        ->call('moveCollection', $seasonal->id, -1);
+
+    expect($seasonal->fresh()->name)->toBe('Seasons')
+        ->and(EngagementCollection::query()->orderBy('position')->pluck('key')->all())->toBe(['welcome', 'loyalty', 'activity', 'expertise', 'seasonal', 'special']);
+
+    $page->call('deleteCollection', EngagementCollection::query()->where('key', 'welcome')->value('id'))
+        ->assertDispatched('rg-admin-toast', message: 'Medals are in this collection: move them to another first.', tone: 'danger')
+        ->call('deleteCollection', $seasonal->id)
+        ->call('closeCollections')
+        ->assertRedirect(EngagementMedalsPage::getUrl());
+
+    expect(EngagementCollection::query()->where('key', 'seasonal')->exists())->toBeFalse()
+        ->and(EngagementCollection::query()->where('key', 'welcome')->exists())->toBeTrue();
+});
+
+it('refuses a collection with no name', function () {
+    Livewire::test(EngagementMedalsPage::class)->call('openCollections')->set('collectionName', '  ')->call('addCollection')->assertHasErrors(['collectionName']);
 });
 
 it('makes a new draft medal and opens it', function () {
