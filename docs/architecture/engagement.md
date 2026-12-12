@@ -227,7 +227,11 @@ settings → Show Engagement on the site), off on every installation until an ad
   games played, from the member's own facts. Not found while Engagement is off.
 - **A new level** (`LevelReachedNotification`): told once, of the highest level a count reaches, after it commits —
   never for the levels a first count gives (the member had no profile before: a backfill's), nor while Engagement
-  is off. The site shows it once over the next page (`LevelMoment`), and closing it marks the bell's notice read.
+  is off. The site shows the highest unread one once over the next page (`LevelMoment`), and closing it marks every
+  level notice read. The bell leaves level notices out while Engagement is off.
+- **Members only:** the journey, its menu link, the moment and Show my level are a member's
+  (`EngagementOnSite::isForMember()`); staff and a Persona have no level. Lists read the authors' levels through one
+  scope (`withAuthorLevels()` on posts and comments), and the site's levels once a request (`SiteLevels`, scoped).
 
 ## Conditions
 
