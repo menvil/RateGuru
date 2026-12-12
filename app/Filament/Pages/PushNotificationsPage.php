@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Actions\Push\CreatePushKeysAction;
 use App\Actions\Push\RemovePushSubscriptionAction;
+use App\Actions\Push\SavePushMessageAction;
 use App\Actions\Push\SavePushSubscriptionAction;
 use App\Actions\Push\SendPushTestAction;
 use App\Actions\Push\SetPushModeAction;
@@ -14,25 +15,32 @@ use App\Exceptions\Push\CannotManagePushException;
 use App\Exceptions\Push\PushSubscriptionRefusedException;
 use App\Filament\Support\AdminNavigationGroup;
 use App\Models\PushDelivery;
+use App\Models\PushMessage;
 use App\Models\PushSetting;
 use App\Models\PushSubscription;
 use App\Models\User;
+use App\Support\Locale\LocaleManager;
 use App\Support\Push\PushServiceHosts;
 use App\Support\Push\PushSubscriptionInput;
+use App\Support\Settings\ProjectSettingsManager;
+use App\Support\Translations\TranslatableField;
 use Filament\Pages\Page;
 use Filament\Support\Enums\Width;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 use SensitiveParameter;
 use UnitEnum;
 
 /**
- * Growth → Notifications: web push (docs/architecture/push.md). Whom it
- * reaches — nobody, the administrators' own devices, everyone subscribed —
- * the site's VAPID keys, and the administrator's own devices: this browser
- * subscribed from here, and a test sent to every one of them at once, which
- * shows the keys, the encryption and the push services all work before
- * anyone else gets a thing.
+ * Growth → Notifications: web push (docs/architecture/push.md). Setup: whom
+ * it reaches — nobody, the administrators' own devices, everyone
+ * subscribed — the site's VAPID keys, and the administrator's own devices:
+ * this browser subscribed from here, and a test sent to every one of them
+ * at once, which shows the keys, the encryption and the push services all
+ * work before anyone else gets a thing. Messages: each kind of push's
+ * English texts and whether it is sent, previewed in any language, with how
+ * far its translations — Translation Center's — have come.
  *
  * Every change is an Action under the administrator's lock; the settings
  * row is saved under its lock_version, so a change someone made meanwhile
@@ -59,6 +67,34 @@ final class PushNotificationsPage extends Page
     #[Locked]
     public int $lockVersion = 1;
 
+    /** Setup or Messages. */
+    #[Url]
+    public mixed $tab = 'setup';
+
+    /** The language the messages are previewed in. */
+    #[Url(as: 'preview')]
+    public mixed $previewLocale = 'en';
+
+    /**
+     * Each kind's English texts and switch as they are being edited, by kind:
+     * title, body and enabled — or whatever the browser sent, which saving
+     * validates first.
+     *
+     * @var array<string, array<string, mixed>>
+     */
+    public array $drafts = [];
+
+    /**
+     * Each kind's row version when its card was drawn, by kind; never set by the browser.
+     *
+     * @var array<string, int>
+     */
+    #[Locked]
+    public array $messageVersions = [];
+
+    /** Example values the previews fill the placeholders with. */
+    private const array EXAMPLES = ['{game}' => 'Trust Your Taste', '{rival}' => '@mia', '{score}' => '5 : 7'];
+
     public static function canAccess(): bool
     {
         return Gate::allows('manage-push-notifications');
@@ -67,6 +103,38 @@ final class PushNotificationsPage extends Page
     public function mount(): void
     {
         $this->lockVersion = PushSetting::current()->lock_version;
+        $this->normalize();
+        $this->loadDrafts();
+    }
+
+    public function updated(string $property): void
+    {
+        if (in_array($property, ['tab', 'previewLocale'], true)) {
+            $this->normalize();
+        }
+    }
+
+    public function saveMessage(mixed $kind): void
+    {
+        $chosen = is_string($kind) ? PushKind::tryFrom($kind) : null;
+
+        if ($chosen === null || ! in_array($chosen, PushKind::messages(), true) || ! isset($this->drafts[$chosen->value])) {
+            return;
+        }
+
+        $this->validate([
+            "drafts.{$chosen->value}.title" => ['required', 'string', 'max:60'],
+            "drafts.{$chosen->value}.body" => ['required', 'string', 'max:160'],
+            "drafts.{$chosen->value}.enabled" => ['required', 'boolean'],
+        ], attributes: ["drafts.{$chosen->value}.title" => 'title', "drafts.{$chosen->value}.body" => 'text']);
+
+        $draft = $this->drafts[$chosen->value];
+
+        $this->attempt(function () use ($chosen, $draft): void {
+            $message = app(SavePushMessageAction::class)->handle($this->admin(), $chosen, (string) $draft['title'], (string) $draft['body'], (bool) ($draft['enabled'] ?? false), $this->messageVersions[$chosen->value] ?? 0);
+            $this->messageVersions[$chosen->value] = $message->lock_version;
+            $this->toast($chosen->label().' saved', 'success');
+        });
     }
 
     public function setMode(mixed $mode): void
@@ -145,7 +213,33 @@ final class PushNotificationsPage extends Page
         $settings = PushSetting::current();
         $admin = $this->admin();
 
+        $locales = app(LocaleManager::class)->supported();
+        $messages = PushMessage::query()->get()->keyBy(fn (PushMessage $message): string => $message->kind->value);
+        $others = array_values(array_diff(array_keys($locales), [TranslatableField::REFERENCE_LOCALE]));
+
         return [
+            'tab' => (string) $this->tab,
+            'tabItems' => [
+                ['id' => 'setup', 'label' => 'Setup', 'attributes' => ['wire:click' => "\$set('tab', 'setup')"]],
+                ['id' => 'messages', 'label' => 'Messages', 'attributes' => ['wire:click' => "\$set('tab', 'messages')"]],
+            ],
+            'kinds' => PushKind::messages(),
+            'locales' => array_map(fn (array $locale): string => $locale['label'].' · '.$locale['native'], $locales),
+            'previewLocale' => (string) $this->previewLocale,
+            'previewDirection' => app(LocaleManager::class)->direction((string) $this->previewLocale),
+            // A push shows the site's name above its title, as the installed app or the browser names it.
+            'siteName' => app(ProjectSettingsManager::class)->current()->siteName(),
+            'previews' => $messages->map(fn (PushMessage $message): array => [
+                'title' => strtr($message->textIn('title', (string) $this->previewLocale), self::EXAMPLES),
+                'body' => strtr($message->textIn('body', (string) $this->previewLocale), self::EXAMPLES),
+                'translated' => $this->previewLocale === TranslatableField::REFERENCE_LOCALE
+                    || (TranslatableField::isPresent($message->title_translations[(string) $this->previewLocale] ?? null) && TranslatableField::isPresent($message->body_translations[(string) $this->previewLocale] ?? null)),
+            ])->all(),
+            'translations' => $messages->map(fn (PushMessage $message): array => [
+                'done' => count(array_filter($others, fn (string $locale): bool => TranslatableField::isPresent($message->title_translations[$locale] ?? null) && TranslatableField::isPresent($message->body_translations[$locale] ?? null))),
+                'missing' => array_values(array_filter($others, fn (string $locale): bool => ! TranslatableField::isPresent($message->title_translations[$locale] ?? null) || ! TranslatableField::isPresent($message->body_translations[$locale] ?? null))),
+            ])->all(),
+            'languageCount' => count($others),
             'mode' => $settings->mode,
             'modes' => collect(PushMode::cases())->mapWithKeys(fn (PushMode $mode): array => [$mode->value => $mode->label()])->all(),
             'hasKeys' => $settings->hasKeys(),
@@ -157,6 +251,24 @@ final class PushNotificationsPage extends Page
             'tests' => PushDelivery::query()->where('kind', PushKind::Test)->where('sent_by_user_id', $admin->id)
                 ->with('subscription')->orderByDesc('id')->limit(10)->get(),
         ];
+    }
+
+    /** Each kind's English and switch as saved, for its card to edit. */
+    private function loadDrafts(): void
+    {
+        foreach (PushMessage::query()->get() as $message) {
+            $this->drafts[$message->kind->value] = ['title' => $message->title, 'body' => $message->body, 'enabled' => $message->enabled];
+            $this->messageVersions[$message->kind->value] = $message->lock_version;
+        }
+    }
+
+    /** Whatever a link or a forged update put in the URL, read as something the page offers. */
+    private function normalize(): void
+    {
+        $this->tab = in_array($this->tab, ['setup', 'messages'], true) ? $this->tab : 'setup';
+        $this->previewLocale = is_string($this->previewLocale) && array_key_exists($this->previewLocale, app(LocaleManager::class)->supported())
+            ? $this->previewLocale
+            : TranslatableField::REFERENCE_LOCALE;
     }
 
     private function admin(): User

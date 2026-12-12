@@ -14,8 +14,11 @@ use App\Support\Translations\ProjectTranslationUnit;
 /**
  * Project content completeness reads the database as it is: what an
  * administrator created counts, what no visitor sees does not, and a blank
- * reference text needs nothing.
+ * reference text needs nothing. The pushes' shipped texts are left out: the
+ * counts here are of the content each test makes.
  */
+beforeEach(fn () => withoutShippedPushTexts());
+
 function projectCompleteness(string $locale): ProjectTranslationReport
 {
     return app(ProjectTranslationCompleteness::class)->report($locale);

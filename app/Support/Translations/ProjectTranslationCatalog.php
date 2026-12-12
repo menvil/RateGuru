@@ -3,6 +3,7 @@
 namespace App\Support\Translations;
 
 use App\Enums\GameStatus;
+use App\Enums\PushKind;
 use App\Models\Category;
 use App\Models\Game;
 use App\Models\GameContentSet;
@@ -12,6 +13,7 @@ use App\Models\GameResultProfile;
 use App\Models\GameRound;
 use App\Models\GameRoundOption;
 use App\Models\ProjectSettings;
+use App\Models\PushMessage;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
 use App\Models\Tag;
@@ -133,6 +135,10 @@ final class ProjectTranslationCatalog
             'locked_prompt' => [160, false],
             'locked_more' => [60, false],
         ],
+        'push_messages' => [
+            'title' => [60, false],
+            'body' => [160, true],
+        ],
     ];
 
     /** Where a visitor meets each project setting, for whoever translates it. */
@@ -156,8 +162,9 @@ final class ProjectTranslationCatalog
      * per section: the settings row once, then one query for categories, one
      * for rating groups, one for options with their groups, one for tags, and
      * one for each kind of game content with the set or flow and the game it
-     * belongs to. A game's content is in the order its editor shows it: game by
-     * game, set by set, round by round.
+     * belongs to, and one for the pushes' texts. A game's content is in the
+     * order its editor shows it: game by game, set by set, round by round; the
+     * pushes' in the order of their priority.
      *
      * @return list<ProjectTranslationUnit>
      */
@@ -184,6 +191,9 @@ final class ProjectTranslationCatalog
             ...$this->gameFlowSteps()->get()
                 ->sortBy(fn (GameFlowStep $step): array => [(int) $step->flow->game_id, (int) $step->flow->position, (int) $step->flow_id, (int) $step->position, (int) $step->id])
                 ->flatMap(fn (GameFlowStep $step): array => $this->gameFlowStepUnits($step))->all(),
+            ...$this->pushMessages()->get()
+                ->sortBy(fn (PushMessage $message): int => (int) array_search($message->kind, PushKind::messages(), true))
+                ->flatMap(fn (PushMessage $message): array => $this->pushMessageUnits($message))->all(),
         ];
     }
 
@@ -343,6 +353,12 @@ final class ProjectTranslationCatalog
             $row->setAttribute($column, $this->withText($row->getAttribute($column), $locale, $text));
         }
 
+        // A push's language the project has written — saved or removed — is the project's: the deploy's backfill never
+        // lends it again (docs/architecture/push.md, "Texts").
+        if ($row instanceof PushMessage) {
+            $row->setAttribute('lent_locales', array_values(array_unique([...($row->lent_locales ?? []), "{$address['field']}:{$locale}"])));
+        }
+
         $row->save();
 
         return $unit->withTranslation($locale, $text);
@@ -395,6 +411,13 @@ final class ProjectTranslationCatalog
             return array_values(array_filter($this->settingsUnits(ProjectSettings::query()->find(1)), fn (ProjectTranslationUnit $unit): bool => $unit->section === $section));
         }
 
+        // The pushes' texts in the order of their priority, as units() lists them.
+        if ($section === ProjectContentSection::PushMessages) {
+            return $this->pushMessages()->get()
+                ->sortBy(fn (PushMessage $message): int => (int) array_search($message->kind, PushKind::messages(), true))
+                ->flatMap(fn (PushMessage $message): array => $this->pushMessageUnits($message))->values()->all();
+        }
+
         return $this->records($section)->orderBy('id')->get()->flatMap(fn (Model $row): array => $this->rowUnits($section, $row))->values()->all();
     }
 
@@ -429,6 +452,7 @@ final class ProjectTranslationCatalog
             $row instanceof GameRoundOption => $this->gameRoundOptionUnits($row),
             $row instanceof GameResultProfile => $this->gameResultProfileUnits($row),
             $row instanceof GameFlowStep => $this->gameFlowStepUnits($row),
+            $row instanceof PushMessage => $this->pushMessageUnits($row),
             default => [],
         };
     }
@@ -436,7 +460,7 @@ final class ProjectTranslationCatalog
     /**
      * The records of a model section that the catalog lists.
      *
-     * @return Builder<Category>|Builder<RatingGroup>|Builder<RatingOption>|Builder<Tag>|Builder<Game>|Builder<GameRound>|Builder<GameRoundOption>|Builder<GameResultProfile>|Builder<GameFlowStep>
+     * @return Builder<Category>|Builder<RatingGroup>|Builder<RatingOption>|Builder<Tag>|Builder<Game>|Builder<GameRound>|Builder<GameRoundOption>|Builder<GameResultProfile>|Builder<GameFlowStep>|Builder<PushMessage>
      */
     private function records(ProjectContentSection $section): Builder
     {
@@ -450,6 +474,7 @@ final class ProjectTranslationCatalog
             ProjectContentSection::GameRoundOptions => $this->gameRoundOptions(),
             ProjectContentSection::GameResultProfiles => $this->gameResultProfiles(),
             ProjectContentSection::GameFlowSteps => $this->gameFlowSteps(),
+            ProjectContentSection::PushMessages => $this->pushMessages(),
             default => throw new InvalidArgumentException("[{$section->value}] is not stored on records of its own."),
         };
     }
@@ -474,6 +499,12 @@ final class ProjectTranslationCatalog
             ->whereNull('archived_at')
             ->whereHas('group', fn (Builder $group) => $group->where('is_active', true))
             ->with('group');
+    }
+
+    /** @return Builder<PushMessage> the texts of every kind of push a person can be sent */
+    private function pushMessages(): Builder
+    {
+        return PushMessage::query()->whereIn('kind', array_map(fn (PushKind $kind): string => $kind->value, PushKind::messages()));
     }
 
     /** @return Builder<Tag> */
@@ -644,6 +675,18 @@ final class ProjectTranslationCatalog
     {
         return [
             $this->unit(ProjectContentSection::Tags, "tags:{$tag->id}:name", $tag->id, null, (string) $tag->slug, (string) $tag->name, 'name', $tag->name, $tag->name_translations, 'The tag’s name on posts and in the feed’s tag tabs.'),
+        ];
+    }
+
+    /** @return list<ProjectTranslationUnit> */
+    private function pushMessageUnits(PushMessage $message): array
+    {
+        $kind = $message->kind->label();
+        $fill = ' Words in braces are filled when it is sent: {game} the game’s title, {rival} the rival’s name, {score} the last fight’s score.';
+
+        return [
+            $this->unit(ProjectContentSection::PushMessages, "push_messages:{$message->id}:title", $message->id, null, $message->kind->value, $kind, 'title', $message->title, $message->title_translations, "The title of the “{$kind}” push, in bold on the lock screen and in the notification shade. Short: phones cut it.".$fill),
+            $this->unit(ProjectContentSection::PushMessages, "push_messages:{$message->id}:body", $message->id, null, $message->kind->value, $kind, 'body', $message->body, $message->body_translations, "The line under the title of the “{$kind}” push.".$fill),
         ];
     }
 

@@ -344,6 +344,7 @@ it('counts every missing project translation except English\'s, disabled languag
 });
 
 it('calls project translations complete when there is nothing to translate', function () {
+    withoutShippedPushTexts();
     ProjectSettings::query()->update([
         ...collect(PresetSettingsBuilder::TRANSLATABLE)->mapWithKeys(fn (string $field): array => [$field => ''])->all(),
         'static_pages' => json_encode([]),

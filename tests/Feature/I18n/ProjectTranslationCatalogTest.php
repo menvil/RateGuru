@@ -1,6 +1,7 @@
 <?php
 
 use App\Filament\Pages\ProjectSettingsPage;
+use App\Filament\Pages\PushNotificationsPage;
 use App\Filament\Resources\Categories\Pages\ManageCategories;
 use App\Filament\Resources\RatingGroups\Pages\EditRatingGroup;
 use App\Filament\Resources\Tags\Pages\ManageTags;
@@ -347,6 +348,19 @@ it('holds every translation to the limits of the English field it translates', f
         ->and($fields['rating_options']['description'][1])->toBeTrue()
         ->and($fields['rating_groups']['label'][1])->toBeFalse()
         ->and($fields['rating_options']['label'][1])->toBeFalse();
+
+    // A push's English, on Growth → Notifications' Messages: one character over each limit is refused, the limit itself saved.
+    $messages = Livewire::test(PushNotificationsPage::class);
+
+    foreach (['title', 'body'] as $field) {
+        [$limit] = $fields['push_messages'][$field];
+
+        $messages->set("drafts.new_duel.{$field}", str_repeat('m', $limit + 1))->call('saveMessage', 'new_duel')->assertHasErrors(["drafts.new_duel.{$field}" => 'max'])
+            ->set("drafts.new_duel.{$field}", str_repeat('m', $limit))->call('saveMessage', 'new_duel')->assertHasNoErrors();
+    }
+
+    expect($fields['push_messages']['body'][1])->toBeTrue()
+        ->and($fields['push_messages']['title'][1])->toBeFalse();
 });
 
 it('translates the same settings and page fields the repository ships', function () {
@@ -394,8 +408,8 @@ it('reads all content with one query per section, however much of it there is', 
     $many = $queries();
 
     // The settings row, categories, rating groups, options and their groups, tags;
-    // games, then rounds, options, results and flow steps with what they belong to.
+    // games, then rounds, options, results and flow steps with what they belong to; the pushes' texts.
     expect($few)->toBe($many)
-        ->and($many)->toBeLessThanOrEqual(20)
+        ->and($many)->toBeLessThanOrEqual(21)
         ->and(count(catalogUnits()))->toBeGreaterThan(13 * 5);
 });

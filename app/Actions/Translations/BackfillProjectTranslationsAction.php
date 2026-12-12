@@ -4,6 +4,7 @@ namespace App\Actions\Translations;
 
 use App\Models\Category;
 use App\Models\ProjectSettings;
+use App\Models\PushMessage;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
 use App\Models\Tag;
@@ -23,16 +24,19 @@ use Illuminate\Support\Facades\DB;
  * have yet — for every installed language, enabled or not, so a language a
  * release adds is filled in before anyone offers it.
  *
- * The repository ships its project content in English alone today (a project
- * translates its own, in Translation Center), so on a deploy this lends no
- * translation: what it still does is give a built-in page with no English the
+ * The repository ships its project content in English alone (a project
+ * translates its own, in Translation Center) — all but the pushes' standard
+ * texts, which arrive translated into every installed language
+ * (docs/architecture/push.md, "Texts"). So on a deploy this lends the pushes
+ * their languages, and gives a built-in page with no English the
  * repository's English, below. The rules stand for whatever it finds.
  *
  * The database owns project content; the repository only lends what is
  * missing. A translation is written only when all of these hold:
  *
  *  - the content already exists, found by the identity preset application
- *    uses — no category, tag, group or option is ever created;
+ *    uses — no category, tag, group or option is ever created (a push's
+ *    texts are the exception: a kind with no row yet gets one, below);
  *  - that language has no text for the field — nothing is ever overwritten,
  *    so a translation the repository changes later does not reach a project
  *    that already has one;
@@ -107,6 +111,9 @@ final class BackfillProjectTranslationsAction
         foreach ($bySection->get(ProjectContentSection::Tags->value, collect()) as $entry) {
             $this->model($entry, $locales, fn (): Builder => Tag::query()->where('slug', $entry->identity['slug']));
         }
+
+        // Whatever the preset: a push's texts are the same for every project.
+        $this->pushMessages($locales);
 
         $this->settings->flush();
 
@@ -262,6 +269,84 @@ final class BackfillProjectTranslationsAction
                 $model->forceFill([$column => $filled])->save();
             }
         });
+    }
+
+    /**
+     * The pushes' texts (docs/architecture/push.md, "Texts"). A kind with no
+     * row yet — one a later release adds — gets its row as shipped, English
+     * and every language, the one content made here. A row there is follows
+     * the rules for a field, with one more: a language the repository lent
+     * once is never lent again, so a translation the project removes stays
+     * removed.
+     *
+     * @param  list<string>  $locales
+     */
+    private function pushMessages(array $locales): void
+    {
+        $byKind = collect($this->repository->pushMessages())->groupBy(fn (RepositoryTranslation $entry): string => $entry->identity['kind']);
+
+        foreach ($byKind as $kind => $entries) {
+            DB::transaction(function () use ($kind, $entries, $locales): void {
+                $row = PushMessage::query()->where('kind', $kind)->lockForUpdate()->first();
+                $shipped = $entries->keyBy('field');
+
+                if ($row === null) {
+                    $this->createPushMessage((string) $kind, $shipped->all(), $locales);
+
+                    return;
+                }
+
+                $lent = is_array($row->lent_locales) ? $row->lent_locales : [];
+                $changes = [];
+
+                foreach ($shipped as $field => $entry) {
+                    $open = array_values(array_filter($locales, fn (string $locale): bool => ! in_array("{$field}:{$locale}", $lent, true)));
+                    $this->tally('already_present', count($locales) - count($open));
+                    $filled = $this->fill($entry, $row->getAttribute($field), $row->getAttribute("{$field}_translations"), $open);
+
+                    if ($filled !== null) {
+                        $changes["{$field}_translations"] = $filled;
+                        $before = is_array($row->getAttribute("{$field}_translations")) ? $row->getAttribute("{$field}_translations") : [];
+                        $lent = [...$lent, ...array_map(fn (string $locale): string => "{$field}:{$locale}", array_keys(array_diff_key($filled, $before)))];
+                    }
+                }
+
+                if ($changes !== []) {
+                    $row->forceFill([...$changes, 'lent_locales' => array_values(array_unique($lent))])->save();
+                }
+            });
+        }
+    }
+
+    /**
+     * @param  array<string, RepositoryTranslation>  $shipped  by field
+     * @param  list<string>  $locales
+     */
+    private function createPushMessage(string $kind, array $shipped, array $locales): void
+    {
+        $attributes = ['kind' => $kind, 'enabled' => (bool) config("push_messages.{$kind}.enabled", true), 'lent_locales' => []];
+
+        foreach (PushMessage::FIELDS as $field) {
+            $entry = $shipped[$field] ?? null;
+            $translations = [];
+
+            foreach ($locales as $locale) {
+                $text = $entry?->value($locale);
+
+                if ($text !== null) {
+                    $translations[$locale] = $text;
+                    $attributes['lent_locales'][] = "{$field}:{$locale}";
+                    $this->tally('filled');
+                } else {
+                    $this->tally('skipped_unknown');
+                }
+            }
+
+            $attributes[$field] = (string) $entry?->reference();
+            $attributes["{$field}_translations"] = $translations === [] ? null : $translations;
+        }
+
+        PushMessage::query()->create($attributes);
     }
 
     /**

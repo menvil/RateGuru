@@ -94,6 +94,7 @@ use App\Models\PersonaProfile;
 use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Models\ProjectTranslationSource;
+use App\Models\PushMessage;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
 use App\Models\Report;
@@ -9526,6 +9527,17 @@ function shipRepositoryContentTranslatedInto(array $locales): void
 function unsupportedLocale(): string
 {
     return 'xx';
+}
+
+/**
+ * A project without the pushes' shipped texts, for a test that counts every
+ * piece of project content there is: the migration gives every project those
+ * ten fields, already translated into every language
+ * (docs/architecture/push.md, "Texts"), and their own tests count them.
+ */
+function withoutShippedPushTexts(): void
+{
+    PushMessage::query()->delete();
 }
 
 /**
