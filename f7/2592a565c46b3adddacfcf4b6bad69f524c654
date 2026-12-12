@@ -1,0 +1,46 @@
+app/Support/Push/DailySlot.php
+  s_4b9dc6ab6b25d3::t_90e2ec74631dc0 1-59
+app/Queries/Push/DailyPushFactsQuery.php
+  s_4b9dc6ab6b25d3::t_0cd88a49ca5aa6 1-56
+app/Models/PushDelivery.php
+  s_4b9dc6ab6b25d3::t_d118bdd9235d81 20-21
+app/Actions/Push/SendQueuedPushesAction.php
+  s_4b9dc6ab6b25d3::t_22d765fdb7d0c0 7,180,198-210
+app/Support/Push/DailyPushChooser.php
+  s_4b9dc6ab6b25d3::t_0cd88a49ca5aa6 1-57
+app/Console/Commands/PushPlanCommand.php
+  s_4b9dc6ab6b25d3::t_22d765fdb7d0c0 1-26
+tests/Unit/Support/Push/DailyPushChooserTest.php
+  s_4b9dc6ab6b25d3::t_51378a9ed3e5eb 1-47
+app/Actions/Push/PlanDailyPushesAction.php
+  s_4b9dc6ab6b25d3::t_cd84532d75451a 1-129,131-170
+  s_4b9dc6ab6b25d3::t_6dbc1c8c6c6358 130
+tests/Unit/Support/Push/DailySlotTest.php
+  s_4b9dc6ab6b25d3::t_90e2ec74631dc0 1-42
+routes/console.php
+  s_4b9dc6ab6b25d3::t_22d765fdb7d0c0 105-107
+tests/Feature/Push/PushDailyPlanTest.php
+  s_4b9dc6ab6b25d3::t_51378a9ed3e5eb 1-150
+config/push.php
+  s_4b9dc6ab6b25d3::t_d118bdd9235d81 36-41
+docs/architecture/push.md
+  ai_agent 247-281,407-408
+database/migrations/2026_12_12_130000_add_person_and_day_to_push_deliveries_table.php
+  s_4b9dc6ab6b25d3::t_d118bdd9235d81 1-30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "f72592a565c46b3adddacfcf4b6bad69f524c654",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

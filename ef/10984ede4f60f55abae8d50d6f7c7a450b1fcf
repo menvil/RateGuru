@@ -1,0 +1,45 @@
+tests/Feature/Push/AppInstallTest.php
+  ai_agent 12,166,173-174,176-178
+app/Filament/Resources/Games/Analytics/GameAnalyticsView.php
+  s_4b9dc6ab6b25d3::t_9905454e6d18e6 367-368
+app/Http/Controllers/Push/ResumeRematchController.php
+  s_4b9dc6ab6b25d3::t_e6bcd9f8a294b5 24-28
+app/Support/Analytics/JourneyTimeline.php
+  s_4b9dc6ab6b25d3::t_9905454e6d18e6 288-289,859-860
+app/Http/Middleware/CaptureTrafficArrival.php
+  s_4b9dc6ab6b25d3::t_e6bcd9f8a294b5 69-71,117-121,172,205-208,212,218,223
+app/Support/Analytics/SessionRule.php
+  s_4b9dc6ab6b25d3::t_9905454e6d18e6 40-41
+app/Actions/Push/PurgePushRecordsAction.php
+  s_4b9dc6ab6b25d3::t_8d4cccddb0ec6c 5,9,16-17,27-28
+app/Queries/Push/PushStatsQuery.php
+  s_4b9dc6ab6b25d3::t_9905454e6d18e6 77
+app/Filament/Pages/TrafficSources/TrafficSourcesView.php
+  s_4b9dc6ab6b25d3::t_9905454e6d18e6 1871-1873
+app/Filament/Pages/PushNotificationsPage.php
+  s_4b9dc6ab6b25d3::t_9905454e6d18e6 350-351,361-362
+docs/architecture/push.md
+  s_4b9dc6ab6b25d3::t_a6c50e119a15dc 545-552
+  s_4b9dc6ab6b25d3::t_8d4cccddb0ec6c 593-595
+tests/Feature/Push/PushStatsTest.php
+  s_4b9dc6ab6b25d3::t_5ad3a55d0d5d78 9,16,37-38,51-61
+  s_4b9dc6ab6b25d3::t_7881b1f6448922 31
+tests/Pest.php
+  s_4b9dc6ab6b25d3::t_7881b1f6448922 16478-16485
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "ef10984ede4f60f55abae8d50d6f7c7a450b1fcf",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
