@@ -5,6 +5,7 @@ namespace App\Jobs\Engagement;
 use App\Actions\Engagement\AwardMedalsAction;
 use App\Actions\Engagement\CompleteQuestsAction;
 use App\Actions\Engagement\EvaluateEngagementAction;
+use App\Actions\Engagement\UpdateBoardScoresAction;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
@@ -13,7 +14,8 @@ use Illuminate\Foundation\Queue\Queueable;
 
 /**
  * A member's facts looked at for XP and their level (EvaluateEngagementAction),
- * then their medals (AwardMedalsAction) and quests (CompleteQuestsAction), queued as a fact is written: one waiting per member however many facts come
+ * then their medals (AwardMedalsAction), quests (CompleteQuestsAction) and leaderboard scores
+ * (UpdateBoardScoresAction), queued as a fact is written: one waiting per member however many facts come
  * meanwhile, and run again while facts are left.
  */
 final class EvaluateEngagementJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
@@ -37,7 +39,7 @@ final class EvaluateEngagementJob implements ShouldBeUniqueUntilProcessing, Shou
         return (string) $this->userId;
     }
 
-    public function handle(EvaluateEngagementAction $evaluate, AwardMedalsAction $medals, CompleteQuestsAction $quests): void
+    public function handle(EvaluateEngagementAction $evaluate, AwardMedalsAction $medals, CompleteQuestsAction $quests, UpdateBoardScoresAction $boards): void
     {
         if ($evaluate->handle($this->userId)) {
             self::dispatch($this->userId);
@@ -50,8 +52,9 @@ final class EvaluateEngagementJob implements ShouldBeUniqueUntilProcessing, Shou
 
         if ($user !== null) {
             $medals->handle($user, CarbonImmutable::now());
-            // Then their quests: a medal just earned may be a task of one.
+            // Then their quests: a medal just earned may be a task of one. Then their scores on the leaderboards.
             $quests->handle($user, CarbonImmutable::now());
+            $boards->handle($user, CarbonImmutable::now());
         }
     }
 }

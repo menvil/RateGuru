@@ -37,6 +37,9 @@ class EngagementMedalAward extends Model
     /** Given as a quest's reward (CompleteQuestsAction). */
     public const string FROM_QUEST = 'quest';
 
+    /** Given for a place on a leaderboard when its period closed (CloseBoardsAction). */
+    public const string FROM_BOARD = 'board';
+
     protected $guarded = ['id'];
 
     protected function casts(): array

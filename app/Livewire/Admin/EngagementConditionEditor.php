@@ -2,12 +2,14 @@
 
 namespace App\Livewire\Admin;
 
+use App\Actions\Engagement\CloseBoardsAction;
 use App\Enums\EngagementCount;
 use App\Enums\EngagementFilter;
 use App\Enums\EngagementSignal;
 use App\Enums\EngagementSignalGroup;
 use App\Enums\EngagementSignalStatus;
 use App\Models\Category;
+use App\Models\EngagementBoard;
 use App\Models\EngagementCollection;
 use App\Models\Game;
 use App\Queries\Engagement\EngagementConditionPreviewQuery;
@@ -331,6 +333,8 @@ class EngagementConditionEditor extends Component
             EngagementFilter::Outcome->value => ['right' => 'Right', 'wrong' => 'Wrong'],
             EngagementFilter::DaysAway->value => collect(SiteFacts::AWAY_DAYS)->mapWithKeys(fn (int $days): array => [(string) $days => $days.' days or more'])->all(),
             EngagementFilter::Collection->value => EngagementCollection::query()->orderBy('position')->get(['key', 'name'])->mapWithKeys(fn (EngagementCollection $collection): array => [$collection->key => $collection->name])->all(),
+            EngagementFilter::Board->value => EngagementBoard::query()->orderBy('position')->orderBy('id')->get(['key', 'name'])->mapWithKeys(fn (EngagementBoard $board): array => [$board->key => $board->name])->all(),
+            EngagementFilter::Top->value => collect(CloseBoardsAction::TOPS)->mapWithKeys(fn (int $top): array => [(string) $top => $top === 1 ? '1st' : "Top {$top}"])->all(),
         ];
 
         return collect($values)

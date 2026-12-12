@@ -176,7 +176,8 @@ one, the line says so.
   level (`engagement_profiles`) with the account — and whether the member
   shows their level by their name (`users.show_level`), a preference of theirs, and
   their streak (`engagement_streaks`), the quests they were offered and completed
-  (`engagement_quest_offers`) — as do the medals it was
+  (`engagement_quest_offers`), their leaderboard scores and places and who passed
+  whom (`engagement_board_scores`, `engagement_board_places`, `engagement_board_overtakes`) — as do the medals it was
   given (`engagement_medal_awards`, with who gave or took one back by hand and
   why). An account's are kept
   while the account is, and deleted when it is deleted or purged unconfirmed;

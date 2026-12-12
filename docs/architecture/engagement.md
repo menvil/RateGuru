@@ -391,6 +391,39 @@ A quest asks a member to do something specific, offered in advance, for a reward
 - Four starter quests come as drafts: Daily set, Weekly set, Try the games, Confirm your email.
 - Deleting an account deletes its offers.
 
+## Leaderboards
+
+A board (`engagement_boards`) ranks members by one measure over a period.
+
+- **Measures** (`BoardScoreQuery`): a game's points (the `game.points` facts' values), a game's accuracy — the share
+  of `round.answered` facts that came out right, in hundredths of a percent, once a member answered the board's least
+  number of rounds — or XP (their XP entries, by their facts' time); of one game, or the whole site.
+- **Periods are UTC days**, the same for everyone on a board: a week from Monday (`2026-w50`), a month (`2026-12`), a
+  season between two dates (named by its first day), or all time, which never closes
+  (`EngagementBoard::currentPeriod()`, `bounds()`).
+- **Who**: members only, of the board's countries (`signup_country`, else `visit_country`; none for every country).
+- **Scores** (`engagement_board_scores`) are read again as a member's facts are evaluated
+  (`UpdateBoardScoresAction`, in `EvaluateEngagementJob` after quests) — an active member's, where something the board
+  counts came since the score was kept — for the running period and, until it closes, the one just over, so a fact of
+  its last moments still counts. A fact of a signal an active board reads queues the evaluation. A place is one more
+  than the active members' scores above it.
+- **Overtakes** (`engagement_board_overtakes`): when a score rises, every member whose score was at or above the old
+  one and below the new is recorded as passed by them — the nearest 1,000 at most, a pair once a day. The
+  "overtaken" push reads them through `OvertakesQuery::since()`: on active boards' running periods, by someone still
+  ahead, between active members only, with the member's place now and the board's address once it has a page.
+- **Closing** (`engagement:boards`, hourly, `CloseBoardsAction`): a period is closed half an hour past its end, once —
+  its record kept (`engagement_board_periods`, with how many it placed), active members' places fixed
+  (`engagement_board_places`), ties sharing a place (1, 2, 2, 4), its scores let go. Then the first 100 places are told
+  as facts dated at the period's last moment: `board.placed` (its value the place, filtered by board) and `board.top`
+  for each of 1st, top 3, top 10 and top 100 a place is within (filtered by board and top) — what medals' conditions
+  count; and the board's awards give places 1 to N a medal (given once, or each week or month — the period's own, by
+  its UTC days). Each fact and medal is written once, and a period is marked told (`told_at`) when all were, so a run
+  that stopped part of the way is taken up again; a board that fails is reported and the others still close.
+  Overtakes of a period are let go 7 days after it closed, and on a running period — all time, a long season — after
+  14 days.
+- Personas never hold a place: they fill a board's page until the number of members it says play (`personas_until`).
+- Deleting an account deletes its scores, places and overtakes, either side.
+
 ## Names and plural forms
 
 - Medal, level and collection names are creative names in Translation Center: AI offers each in three versions to
