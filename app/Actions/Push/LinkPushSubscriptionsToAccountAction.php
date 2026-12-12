@@ -6,6 +6,7 @@ use App\Models\PushSubscription;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Ties a browser's subscriptions to the account it signs in to, and back
@@ -38,8 +39,12 @@ final class LinkPushSubscriptionsToAccountAction
     /** @param  list<int>  $sessionSubscriptions */
     public function unlink(?string $visitorHash, array $sessionSubscriptions, User $user): void
     {
-        // Ended ones a renewal could still bring back too: they come back untied.
-        $this->found($visitorHash, $sessionSubscriptions, renewable: true)->where('user_id', $user->getKey())->update(['user_id' => null]);
+        // Ended ones a renewal could still bring back too: they come back untied. Under the member's lock, as every
+        // change to a member's devices is made.
+        DB::transaction(function () use ($visitorHash, $sessionSubscriptions, $user): void {
+            User::query()->whereKey($user->getKey())->lockForUpdate()->first();
+            $this->found($visitorHash, $sessionSubscriptions, renewable: true)->where('user_id', $user->getKey())->update(['user_id' => null]);
+        });
     }
 
     /**

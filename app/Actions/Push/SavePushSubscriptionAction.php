@@ -94,7 +94,8 @@ final class SavePushSubscriptionAction
             // A device newly tied to a member takes the member's choices; either way the account keeps within its devices.
             if ($owner !== null && $tiedBefore !== (int) $owner->id) {
                 $this->tie->handle($kept, $owner, $now);
-            } elseif ($kept->user_id !== null) {
+            } elseif ($owner !== null && $kept->user_id === (int) $owner->id) {
+                // Their own device subscribed again: the account keeps within its devices, under the lock taken above.
                 $this->tie->keepWithinLimit((int) $kept->user_id, (int) $kept->id, $now);
             }
 

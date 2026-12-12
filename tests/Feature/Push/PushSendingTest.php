@@ -510,3 +510,30 @@ it('refuses a subscription made with keys other than the site\'s own now, so a p
         ->toThrow(PushSubscriptionRefusedException::class, 'The keys changed after this page was opened. Reload it and subscribe again.')
         ->and(PushSubscription::query()->count())->toBe(0);
 });
+
+it('writes a push\'s answer to the row a renewal moved it to while the answer was on its way', function () {
+    pushReady();
+    $push = queuedPush();
+    $renewed = PushSubscription::factory()->create();
+    $answered = false;
+    $moved = false;
+    Http::fake(['https://fcm.googleapis.com/*' => function () use (&$answered) {
+        $answered = true;
+
+        return Http::response('', 201);
+    }]);
+    // The renewal lands between the answer's read of the push and its locks.
+    PushSubscription::retrieved(function () use (&$answered, &$moved, $push, $renewed): void {
+        if ($answered && ! $moved) {
+            $moved = true;
+            PushDelivery::query()->whereKey($push->id)->update(['subscription_id' => $renewed->id]);
+        }
+    });
+
+    app(SendQueuedPushesAction::class)->handle();
+
+    expect($moved)->toBeTrue()
+        ->and($push->refresh()->status)->toBe(PushDeliveryStatus::Sent)
+        ->and($push->subscription_id)->toBe($renewed->id)
+        ->and($renewed->refresh()->last_sent_at)->not->toBeNull();
+});

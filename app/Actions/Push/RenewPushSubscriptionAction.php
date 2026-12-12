@@ -45,11 +45,31 @@ final class RenewPushSubscriptionAction
             return false;
         }
 
-        return DB::transaction(function () use ($old, $fresh): bool {
+        // The members whose devices this may bring back or join take their locks first, as every tie does: read
+        // before the locks, so a member who changed meanwhile has the whole renewal tried again, holding nothing.
+        for ($try = 1; $try <= 3; $try++) {
+            $renewed = $this->renewOnce($old, $fresh);
+
+            if ($renewed !== null) {
+                return $renewed;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array{endpoint: string, p256dh: string, auth: string, timezone: string}  $fresh
+     * @return bool|null whether it was renewed; null when a member of the rows changed before their locks were taken
+     */
+    private function renewOnce(PushSubscription $old, #[SensitiveParameter] array $fresh): ?bool
+    {
+        return DB::transaction(function () use ($old, $fresh): ?bool {
             $hash = PushSubscription::hashOf($fresh['endpoint']);
-            // The members whose devices this may bring back or join take their locks first, as every tie does, so two
-            // renewals of one member's devices count against their limit one after the other, and nothing deadlocks.
-            $members = array_values(array_unique(array_filter([$old->user_id, PushSubscription::query()->where('endpoint_hash', $hash)->value('user_id')])));
+            $members = array_values(array_unique(array_filter([
+                PushSubscription::query()->whereKey($old->id)->value('user_id'),
+                PushSubscription::query()->where('endpoint_hash', $hash)->value('user_id'),
+            ])));
             sort($members);
 
             foreach ($members as $member) {
@@ -65,6 +85,13 @@ final class RenewPushSubscriptionAction
             }
 
             $taken = PushSubscription::query()->where('endpoint_hash', $hash)->lockForUpdate()->first();
+
+            // A member the locks above don't cover: tried again from the start.
+            foreach ([$old->user_id, $taken?->user_id] as $member) {
+                if ($member !== null && ! in_array((int) $member, array_map(intval(...), $members), true)) {
+                    return null;
+                }
+            }
 
             if ($taken === null) {
                 // Back to work if the old address had already come back gone.

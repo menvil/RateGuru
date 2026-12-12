@@ -21,7 +21,7 @@ final class MarkPushOpenedAction
      */
     public function handle(int $deliveryId): ?array
     {
-        return DB::transaction(function () use ($deliveryId): ?array {
+        $opened = DB::transaction(function () use ($deliveryId): ?array {
             $delivery = PushDelivery::query()->whereKey($deliveryId)->lockForUpdate()->first();
 
             if ($delivery === null) {
@@ -33,10 +33,21 @@ final class MarkPushOpenedAction
             if ($first) {
                 $now = CarbonImmutable::now();
                 $delivery->forceFill(['opened_at' => $now, 'shown_at' => $delivery->shown_at ?? $now])->save();
-                PushSubscription::query()->whereKey($delivery->subscription_id)->update(['unopened_in_row' => 0]);
             }
 
-            return ['path' => $delivery->url, 'first' => $first];
+            return ['path' => $delivery->url, 'first' => $first, 'subscription' => (int) $delivery->subscription_id];
         });
+
+        if ($opened === null) {
+            return null;
+        }
+
+        // Only once the push's lock is let go: the subscription is never locked after a push here, the reverse of the
+        // order sending and renewals take them in.
+        if ($opened['first']) {
+            PushSubscription::query()->whereKey($opened['subscription'])->update(['unopened_in_row' => 0]);
+        }
+
+        return ['path' => $opened['path'], 'first' => $opened['first']];
     }
 }

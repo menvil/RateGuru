@@ -214,7 +214,7 @@ final class SendQueuedPushesAction
         // A renewal may move the push to the device's new row between the read and the locks: the whole answer is
         // tried again then, in a fresh transaction holding nothing, never while still holding the push.
         for ($try = 1; ; $try++) {
-            $status = $this->recordOnce($id, $attempts, $attempt, $sentTo, $try === 3);
+            $status = $this->recordOnce($id, $attempts, $attempt, $sentTo, $try >= 3);
 
             if ($status !== null) {
                 return $status;
@@ -270,7 +270,8 @@ final class SendQueuedPushesAction
             if ($status === PushDeliveryStatus::Sent) {
                 $subscription = PushSubscription::query()->whereKey($delivery->subscription_id);
 
-                $delivery->kind->countsWhenUnopened()
+                // One its person opened before its answer was written back counts as the open it was.
+                $delivery->kind->countsWhenUnopened() && $delivery->opened_at === null
                     ? $subscription->increment('unopened_in_row', 1, ['last_sent_at' => $now])
                     : $subscription->update(['last_sent_at' => $now]);
             }

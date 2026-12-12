@@ -30,7 +30,7 @@ final class SetPushChoicesAction
             // on each of a member's devices in its own list, which keeps every other choice there as it is.
             $turningOff = ! in_array($kind->value, $locked->kinds_off ?? [], true);
 
-            foreach ($this->devices($locked, $user)->lockForUpdate()->get() as $device) {
+            foreach ($this->devices($locked, $user)->orderBy('id')->lockForUpdate()->get() as $device) {
                 $off = array_values(array_diff($device->kinds_off ?? [], [$kind->value]));
 
                 if ($turningOff) {
