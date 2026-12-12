@@ -1,0 +1,37 @@
+app/Filament/Pages/PushNotificationsPage.php
+  s_4b9dc6ab6b25d3::t_b82bbee52e5a2e 78-80,82
+  s_4b9dc6ab6b25d3::t_4e677df8702c8c 127,133,232-233
+app/Actions/Translations/BackfillProjectTranslationsAction.php
+  s_4b9dc6ab6b25d3::t_20631cf6fa5455 38-39
+  s_4b9dc6ab6b25d3::t_4e677df8702c8c 116,274-349
+docs/architecture/push.md
+  s_4b9dc6ab6b25d3::t_20631cf6fa5455 67-78
+app/Support/Translations/ProjectTranslationCatalog.php
+  s_4b9dc6ab6b25d3::t_4e677df8702c8c 408-409,413-414
+  s_4b9dc6ab6b25d3::t_b82bbee52e5a2e 410-412
+app/Models/PushMessage.php
+  s_4b9dc6ab6b25d3::t_4e677df8702c8c 23,46
+database/migrations/2026_12_12_100000_create_push_messages_table.php
+  s_4b9dc6ab6b25d3::t_4e677df8702c8c 25-27,42-45,55
+tests/Feature/Push/PushMessagesTest.php
+  s_4b9dc6ab6b25d3::t_cb8225ebdf7e11 43-44
+  s_4b9dc6ab6b25d3::t_20631cf6fa5455 142-185
+resources/views/filament/pages/push-notifications/messages.blade.php
+  s_4b9dc6ab6b25d3::t_4e677df8702c8c 54,56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "e5f306cf9552dca73e91965739747b2778ffad84",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
