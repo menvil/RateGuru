@@ -108,11 +108,12 @@ referrals come with those.
 
 **Collections** opens the collections a profile groups medals by, in their
 order: rename one (saved as you leave the field), move it up or down, add one,
-or delete one no medal is in. Each says how many medals are in it, and which
+or delete one no medal is in and no medal is earned by collecting. Each says how many medals are in it, and which
 medal is earned by collecting it and how many of its medals that asks for —
 in the warning colour when that is not all of them, as when a medal was added
 to the collection after. A collection's key is made from its first name and
-never changes: a medal earned records it.
+never changes: a medal earned records it, so a collection made later under the
+name of one deleted gets a key of its own.
 
 A medal's page has two tabs, saved together from the top bar:
 
@@ -152,7 +153,9 @@ A medal's page has two tabs, saved together from the top bar:
     Gold together, with the XP of all three.
 
 - **Artwork**: a picture for the medal — or one for each tier of a medal in
-  tiers — square, PNG, JPG or WebP, at least 256 × 256. It is saved as soon as
+  tiers — PNG, JPG or WebP, at least 256 × 256; one that is not square is cut
+  to its centre square. A tier the medal no longer has takes its picture with
+  it. It is saved as soon as
   it is chosen, and can be replaced or removed. Without one, members see the
   placeholder: a medal on a ribbon in the tier's metal. The tab shows the first
   picture at the sizes the site uses: the showcase (96), a notification (48)

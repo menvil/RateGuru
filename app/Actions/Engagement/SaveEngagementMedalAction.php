@@ -2,19 +2,20 @@
 
 namespace App\Actions\Engagement;
 
+use App\Actions\Engagement\Concerns\LocksEngagementAdministrator;
 use App\Enums\EngagementCount;
 use App\Exceptions\Engagement\CannotManageEngagementException;
 use App\Jobs\Engagement\AwardMedalFromHistoryJob;
-use App\Models\Concerns\LocksActorForWrite;
 use App\Models\EngagementCollection;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
+use App\Models\EngagementMedalTier;
 use App\Models\User;
+use App\Services\Media\MediaLifecycleService;
 use App\Support\Engagement\Conditions\ConditionRow;
 use App\Support\Engagement\Conditions\EngagementCondition;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
@@ -33,7 +34,9 @@ use InvalidArgumentException;
  */
 final class SaveEngagementMedalAction
 {
-    use LocksActorForWrite;
+    use LocksEngagementAdministrator;
+
+    public function __construct(private readonly MediaLifecycleService $lifecycle) {}
 
     /** A tiered medal's steps, lowest first. */
     public const array TIERS = ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond'];
@@ -50,11 +53,7 @@ final class SaveEngagementMedalAction
         $changed = false;
 
         $saved = DB::transaction(function () use ($admin, $medal, $data, &$switchedOn, &$changed): EngagementMedal {
-            $locked = $this->lockActor($admin);
-
-            if ($locked === null || ! Gate::forUser($locked)->allows('manage-engagement')) {
-                throw CannotManageEngagementException::becauseUserIsNotAllowed();
-            }
+            $this->lockAdministrator($admin);
 
             $current = EngagementMedal::query()->whereKey($medal->id)->lockForUpdate()->first() ?? throw CannotManageEngagementException::because('This medal was deleted meanwhile.');
             $given = EngagementMedalAward::query()->where('medal_id', $current->id)->exists();
@@ -106,7 +105,11 @@ final class SaveEngagementMedalAction
                 $current->tiers()->updateOrCreate(['position' => $index + 1], ['threshold' => $tier['threshold'], 'xp' => $tier['xp']]);
             }
 
-            $current->tiers()->where('position', '>', count($tiers))->delete();
+            // Tiers it no longer has go, and their pictures with them once nothing else shows them.
+            $gone = fn () => EngagementMedalTier::query()->where('medal_id', $current->id)->where('position', '>', count($tiers));
+            $pictures = $gone()->whereNotNull('art_asset_id')->pluck('art_asset_id')->map(fn (mixed $id): int => (int) $id);
+            $gone()->delete();
+            $this->lifecycle->releaseUnreferenced($pictures);
             $after = [$current->condition, array_map(fn (array $tier, int $index): array => [$index + 1, $tier['threshold']], $tiers, array_keys($tiers))];
             $changed = $before !== $after;
 

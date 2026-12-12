@@ -2,14 +2,17 @@
 
 namespace App\Actions\Engagement;
 
+use App\Actions\Engagement\Concerns\LocksEngagementAdministrator;
+use App\Enums\EngagementFilter;
+use App\Enums\EngagementSignal;
 use App\Exceptions\Engagement\CannotManageEngagementException;
 use App\Livewire\Admin\EngagementConditionEditor;
-use App\Models\Concerns\LocksActorForWrite;
 use App\Models\EngagementCollection;
+use App\Models\EngagementFact;
 use App\Models\EngagementMedal;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -22,7 +25,7 @@ use Illuminate\Validation\ValidationException;
  */
 final class ManageCollectionsAction
 {
-    use LocksActorForWrite;
+    use LocksEngagementAdministrator;
 
     /** The longest a collection's name is. */
     public const int MOST_NAME = 40;
@@ -31,16 +34,38 @@ final class ManageCollectionsAction
     {
         $name = self::name($name);
 
-        return $this->changing($admin, function () use ($name): EngagementCollection {
-            $base = Str::limit(Str::slug($name), 34, '') ?: 'collection';
-            $key = $base;
-
-            for ($number = 2; EngagementCollection::query()->where('key', $key)->exists(); $number++) {
-                $key = $base.'-'.$number;
+        // Two made at once take the next number each: a key taken meanwhile is tried past.
+        for ($attempt = 0; ; $attempt++) {
+            try {
+                return $this->changing($admin, fn (): EngagementCollection => $this->createNamed($name, $attempt));
+            } catch (UniqueConstraintViolationException $exception) {
+                if ($attempt >= 5) {
+                    throw $exception;
+                }
             }
+        }
+    }
 
-            return EngagementCollection::query()->create(['key' => $key, 'name' => $name, 'position' => (int) EngagementCollection::query()->max('position') + 1]);
-        });
+    /**
+     * A key no collection has, nor ever had where a medal earned in it records it: a collection made again under an
+     * old name never counts the medals of the one it replaces.
+     */
+    private function createNamed(string $name, int $skip): EngagementCollection
+    {
+        $base = Str::limit(Str::slug($name), 34, '') ?: 'collection';
+        $key = $base;
+
+        for ($number = 2; self::taken($key) || $skip-- > 0; $number++) {
+            $key = $base.'-'.$number;
+        }
+
+        return EngagementCollection::query()->create(['key' => $key, 'name' => $name, 'position' => (int) EngagementCollection::query()->max('position') + 1]);
+    }
+
+    private static function taken(string $key): bool
+    {
+        return EngagementCollection::query()->where('key', $key)->exists()
+            || EngagementFact::query()->where('signal', EngagementSignal::MedalEarned->value)->where('filters->'.EngagementFilter::Collection->value, $key)->exists();
     }
 
     public function rename(User $admin, EngagementCollection $collection, string $name): void
@@ -85,8 +110,32 @@ final class ManageCollectionsAction
                 throw CannotManageEngagementException::because('Medals are in this collection: move them to another first.');
             }
 
+            if (self::countedBy($locked->key) !== []) {
+                throw CannotManageEngagementException::because('A medal is earned by collecting this collection: change its condition first.');
+            }
+
             $locked->delete();
         });
+    }
+
+    /**
+     * The medals whose condition counts the medals earned in a collection, each with that row as it is stored.
+     *
+     * @return list<array{medal: EngagementMedal, row: array<string, mixed>, match: string}>
+     */
+    public static function countedBy(string $key): array
+    {
+        $counting = [];
+
+        foreach (EngagementMedal::query()->whereNotNull('condition')->get() as $medal) {
+            foreach ($medal->condition['rows'] ?? [] as $row) {
+                if (is_array($row) && ($row['signal'] ?? null) === EngagementSignal::MedalEarned->value && ($row['filters'][EngagementFilter::Collection->value] ?? null) === $key) {
+                    $counting[] = ['medal' => $medal, 'row' => $row, 'match' => (string) ($medal->condition['match'] ?? 'all')];
+                }
+            }
+        }
+
+        return $counting;
     }
 
     /**
@@ -98,11 +147,7 @@ final class ManageCollectionsAction
     private function changing(User $admin, callable $change): mixed
     {
         $result = DB::transaction(function () use ($admin, $change): mixed {
-            $locked = $this->lockActor($admin);
-
-            if ($locked === null || ! Gate::forUser($locked)->allows('manage-engagement')) {
-                throw CannotManageEngagementException::becauseUserIsNotAllowed();
-            }
+            $this->lockAdministrator($admin);
 
             return $change();
         });

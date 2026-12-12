@@ -2,12 +2,12 @@
 
 namespace App\Actions\Engagement;
 
+use App\Actions\Engagement\Concerns\LocksEngagementAdministrator;
 use App\Enums\EngagementSignal;
 use App\Enums\UserRole;
 use App\Exceptions\Engagement\CannotManageEngagementException;
 use App\Jobs\Engagement\AwardMedalFromHistoryJob;
 use App\Jobs\Engagement\EvaluateEngagementJob;
-use App\Models\Concerns\LocksActorForWrite;
 use App\Models\EngagementCollection;
 use App\Models\EngagementFact;
 use App\Models\EngagementMedal;
@@ -17,7 +17,6 @@ use App\Support\Engagement\EngagementDay;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
 
 /**
@@ -29,7 +28,7 @@ use InvalidArgumentException;
  */
 final class ManageMedalsAction
 {
-    use LocksActorForWrite;
+    use LocksEngagementAdministrator;
 
     /** The fewest characters a reason to give or take back a medal by hand holds. */
     public const int LEAST_REASON = 5;
@@ -42,7 +41,7 @@ final class ManageMedalsAction
      */
     public function create(User $admin): EngagementMedal
     {
-        DB::transaction(fn () => $this->allowed($admin));
+        DB::transaction(fn () => $this->lockAdministrator($admin));
 
         // Two made at once take the next number each: a key taken meanwhile is tried past.
         for ($attempt = 0; ; $attempt++) {
@@ -80,7 +79,7 @@ final class ManageMedalsAction
     public function activate(User $admin, EngagementMedal $medal): void
     {
         DB::transaction(function () use ($admin, $medal): void {
-            $this->allowed($admin);
+            $this->lockAdministrator($admin);
             $medal->forceFill(['status' => EngagementMedal::ACTIVE])->save();
         });
 
@@ -93,7 +92,7 @@ final class ManageMedalsAction
         self::ensureReason($reason);
 
         return DB::transaction(function () use ($admin, $member, $medal, $tier, $reason): bool {
-            $locked = $this->allowed($admin);
+            $locked = $this->lockAdministrator($admin);
             $recipient = User::query()->whereKey($member->id)->sharedLock()->first();
 
             if ($recipient === null || $recipient->role !== UserRole::User || $recipient->anonymized_at !== null) {
@@ -118,7 +117,7 @@ final class ManageMedalsAction
         self::ensureReason($reason);
 
         DB::transaction(function () use ($admin, $award, $reason): void {
-            $locked = $this->allowed($admin);
+            $locked = $this->lockAdministrator($admin);
             $current = EngagementMedalAward::query()->whereKey($award->id)->whereNull('revoked_at')->lockForUpdate()->first();
 
             if ($current === null) {
@@ -139,16 +138,5 @@ final class ManageMedalsAction
         if (mb_strlen(trim($reason)) < self::LEAST_REASON) {
             throw new InvalidArgumentException('Say why, in '.self::LEAST_REASON.' characters at least.');
         }
-    }
-
-    private function allowed(User $admin): User
-    {
-        $locked = $this->lockActor($admin);
-
-        if ($locked === null || ! Gate::forUser($locked)->allows('manage-engagement')) {
-            throw CannotManageEngagementException::becauseUserIsNotAllowed();
-        }
-
-        return $locked;
     }
 }

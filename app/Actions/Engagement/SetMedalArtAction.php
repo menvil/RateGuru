@@ -2,11 +2,11 @@
 
 namespace App\Actions\Engagement;
 
+use App\Actions\Engagement\Concerns\LocksEngagementAdministrator;
 use App\Enums\ImageInputSource;
 use App\Enums\MediaKind;
 use App\Exceptions\Engagement\CannotManageEngagementException;
 use App\Jobs\GenerateMediaVariantsJob;
-use App\Models\Concerns\LocksActorForWrite;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalTier;
 use App\Models\User;
@@ -32,7 +32,7 @@ use Throwable;
  */
 final class SetMedalArtAction
 {
-    use LocksActorForWrite;
+    use LocksEngagementAdministrator;
 
     public function __construct(
         private readonly ImageUploadStorer $imageUploadStorer,
@@ -57,7 +57,7 @@ final class SetMedalArtAction
 
         try {
             $assetId = DB::transaction(function () use ($admin, $medal, $tier, $stored): int {
-                $locked = $this->allowed($admin);
+                $locked = $this->lockAdministrator($admin);
                 $holder = $this->holder($medal, $tier);
                 $previous = $holder->art_asset_id;
                 $asset = $this->mediaAssetCreator->create($stored, MediaKind::Medal, $locked);
@@ -86,7 +86,7 @@ final class SetMedalArtAction
     public function remove(User $admin, EngagementMedal $medal, int $tier): void
     {
         DB::transaction(function () use ($admin, $medal, $tier): void {
-            $this->allowed($admin);
+            $this->lockAdministrator($admin);
             $holder = $this->holder($medal, $tier);
             $previous = $holder->art_asset_id;
             $holder->forceFill(['art_asset_id' => null])->save();
@@ -95,17 +95,6 @@ final class SetMedalArtAction
                 $this->lifecycleService->releaseUnreferenced(collect([$previous]));
             }
         });
-    }
-
-    private function allowed(User $admin): User
-    {
-        $locked = $this->lockActor($admin);
-
-        if ($locked === null || ! Gate::forUser($locked)->allows('manage-engagement')) {
-            throw CannotManageEngagementException::becauseUserIsNotAllowed();
-        }
-
-        return $locked;
     }
 
     /** The medal, or its tier, locked: what the picture belongs to. */

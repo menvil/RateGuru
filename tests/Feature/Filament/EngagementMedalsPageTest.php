@@ -1,7 +1,9 @@
 <?php
 
+use App\Actions\Engagement\ManageCollectionsAction;
 use App\Enums\EngagementSignal;
 use App\Enums\MediaKind;
+use App\Exceptions\Engagement\CannotManageEngagementException;
 use App\Filament\Pages\EngagementMedalPage;
 use App\Filament\Pages\EngagementMedalsPage;
 use App\Filament\Pages\TranslationCenterPage;
@@ -60,11 +62,27 @@ it('makes, renames, orders and deletes collections in their drawer, and says wha
     $page->call('deleteCollection', EngagementCollection::query()->where('key', 'welcome')->value('id'))
         ->assertDispatched('rg-admin-toast', message: 'Medals are in this collection: move them to another first.', tone: 'danger')
         ->call('deleteCollection', $seasonal->id)
+        // Closed, the page reloads at the address the browser keeps, its filters with it.
         ->call('closeCollections')
-        ->assertRedirect(EngagementMedalsPage::getUrl());
+        ->assertSet('collectionsOpen', false)
+        ->assertSet('collectionsChanged', true);
 
     expect(EngagementCollection::query()->where('key', 'seasonal')->exists())->toBeFalse()
         ->and(EngagementCollection::query()->where('key', 'welcome')->exists())->toBeTrue();
+});
+
+it('never deletes a collection a medal is earned by collecting, nor gives a new one the key of one medals were earned in', function () {
+    $admin = User::factory()->admin()->create();
+    $manage = app(ManageCollectionsAction::class);
+    $seasonal = $manage->create($admin, 'Seasonal');
+    EngagementMedal::query()->where('key', 'the-initiation')->sole()->forceFill(['condition' => ['match' => 'all', 'rows' => [['signal' => 'medal.earned', 'count' => 'count', 'op' => 'gte', 'value' => 2, 'period' => ['type' => 'all'], 'filters' => ['collection' => 'seasonal']]]]])->save();
+
+    expect(fn () => $manage->delete($admin, $seasonal))->toThrow(CannotManageEngagementException::class);
+
+    // A medal earned in a collection since deleted records its key.
+    engagementFact(User::factory()->create(), EngagementSignal::MedalEarned, EngagementSubject::of('medal', 'old'), filters: ['collection' => 'summer']);
+
+    expect($manage->create($admin, 'Summer')->key)->toBe('summer-2');
 });
 
 it('refuses a collection with no name', function () {
@@ -225,6 +243,26 @@ it('stores a medal picture the moment it is chosen, a tier its own, and releases
 
     expect($voter->tiers()->where('position', 3)->value('art_asset_id'))->not->toBeNull()
         ->and($voter->fresh()->art_asset_id)->toBeNull();
+});
+
+it('refuses a picture smaller than 256 square', function () {
+    Storage::fake('public');
+
+    editMedal('game-on')->set('tab', 'artwork')->set('artUploads.0', UploadedFile::fake()->image('tiny.png', 40, 40))->assertHasErrors(['artUploads.0']);
+
+    expect(EngagementMedal::query()->where('key', 'game-on')->value('art_asset_id'))->toBeNull();
+});
+
+it('releases the pictures of tiers a medal no longer has', function () {
+    Storage::fake('public');
+    $voter = EngagementMedal::query()->where('key', 'voter')->sole();
+    editMedal('voter')->set('tab', 'artwork')->set('artUploads.2', UploadedFile::fake()->image('silver.png', 256, 256))->assertHasNoErrors();
+    $asset = MediaAsset::query()->find($voter->tiers()->where('position', 2)->value('art_asset_id'));
+
+    editMedal('voter')->set('data.type', 'once')->dispatch('save-engagement-medal')->assertHasNoErrors();
+
+    expect($voter->tiers()->count())->toBe(0)
+        ->and($asset->fresh()->trashed())->toBeTrue();
 });
 
 it('refuses a file that is no picture', function () {

@@ -6,6 +6,7 @@ use App\Actions\Engagement\SaveEngagementMedalAction;
 use App\Actions\Engagement\SetMedalArtAction;
 use App\Enums\UserRole;
 use App\Exceptions\Engagement\CannotManageEngagementException;
+use App\Filament\Pages\Concerns\ChangesEngagement;
 use App\Filament\Support\ContentTranslationStatus;
 use App\Livewire\Admin\EngagementConditionEditor;
 use App\Models\EngagementCollection;
@@ -24,8 +25,10 @@ use Carbon\CarbonImmutable;
 use Filament\Pages\Page;
 use Filament\Panel;
 use Filament\Support\Enums\Width;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\File;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -47,9 +50,13 @@ use Livewire\WithFileUploads;
  */
 final class EngagementMedalPage extends Page
 {
+    use ChangesEngagement;
     use WithFileUploads;
 
     public const array TABS = ['general' => 'General', 'condition' => 'Condition', 'artwork' => 'Artwork', 'preview' => 'Preview'];
+
+    /** The least width and height of a medal's picture, in pixels: well past twice the largest size the site draws it at. */
+    public const int LEAST_ART = 256;
 
     /** The tiers a new medal in tiers starts from: thresholds and XP, Bronze to Diamond. */
     private const array STARTING_TIERS = [[5, 10], [25, 25], [100, 50], [500, 100], [1000, 250]];
@@ -150,7 +157,11 @@ final class EngagementMedalPage extends Page
         $tier = (int) $key;
 
         try {
-            $this->validate(["artUploads.{$key}" => ['required', File::image()->types(['jpg', 'jpeg', 'png', 'webp'])->max((int) config('uploads.images.max_kilobytes', 5120))]], [], ["artUploads.{$key}" => 'picture']);
+            $this->validate(
+                ["artUploads.{$key}" => ['required', File::image()->types(['jpg', 'jpeg', 'png', 'webp'])->max((int) config('uploads.images.max_kilobytes', 5120))->dimensions(Rule::dimensions()->minWidth(self::LEAST_ART)->minHeight(self::LEAST_ART))]],
+                ["artUploads.{$key}.dimensions" => 'A medal’s picture is at least '.self::LEAST_ART.' × '.self::LEAST_ART.' pixels.'],
+                ["artUploads.{$key}" => 'picture'],
+            );
         } catch (ValidationException $exception) {
             $this->artUploads = [];
 
@@ -166,13 +177,13 @@ final class EngagementMedalPage extends Page
         }
 
         try {
-            app(SetMedalArtAction::class)->handle($this->admin(), $medal, $tier, $file);
+            app(SetMedalArtAction::class)->handle($this->engagementAdmin(), $medal, $tier, $file);
         } catch (ImageIngestException $exception) {
             $this->addError("artUploads.{$key}", $exception->getMessage());
 
             return;
         } catch (CannotManageEngagementException $exception) {
-            $this->dispatch('rg-admin-toast', message: $exception->isNotAllowed() ? 'You can no longer manage Engagement.' : $exception->getMessage(), tone: 'danger');
+            $this->refused($exception);
 
             return;
         }
@@ -189,25 +200,14 @@ final class EngagementMedalPage extends Page
         }
 
         try {
-            app(SetMedalArtAction::class)->remove($this->admin(), $medal, $tier);
+            app(SetMedalArtAction::class)->remove($this->engagementAdmin(), $medal, $tier);
         } catch (CannotManageEngagementException $exception) {
-            $this->dispatch('rg-admin-toast', message: $exception->isNotAllowed() ? 'You can no longer manage Engagement.' : $exception->getMessage(), tone: 'danger');
+            $this->refused($exception);
 
             return;
         }
 
         $this->dispatch('rg-admin-toast', message: 'Picture removed: members see the placeholder.', tone: 'success');
-    }
-
-    private function admin(): User
-    {
-        $admin = auth()->user();
-
-        if (! $admin instanceof User) {
-            abort(403);
-        }
-
-        return $admin;
     }
 
     #[On('discard-engagement-medal')]
@@ -227,7 +227,7 @@ final class EngagementMedalPage extends Page
         $medal = EngagementMedal::query()->find($this->medalId) ?? abort(404);
 
         try {
-            $saved = app(SaveEngagementMedalAction::class)->handle($this->admin(), $medal, [
+            $saved = app(SaveEngagementMedalAction::class)->handle($this->engagementAdmin(), $medal, [
                 'name' => $validated['name'],
                 'key' => $validated['key'],
                 'description' => $validated['description'] === '' ? null : $validated['description'],
@@ -243,7 +243,7 @@ final class EngagementMedalPage extends Page
                 'tiers' => array_map(fn (array $tier): array => ['threshold' => (int) $tier['threshold'], 'xp' => (int) $tier['xp']], array_values($validated['tiers'] ?? [])),
             ]);
         } catch (CannotManageEngagementException $exception) {
-            $this->dispatch('rg-admin-toast', message: $exception->isNotAllowed() ? 'You can no longer manage Engagement.' : $exception->getMessage(), tone: 'danger');
+            $this->refused($exception);
 
             return;
         }
@@ -321,6 +321,13 @@ final class EngagementMedalPage extends Page
         $query = app(EngagementConditionPreviewQuery::class);
         $now = CarbonImmutable::now();
 
+        // Held a minute for the medal as saved: a toast or an error drawing the tab again reads nothing again.
+        return Cache::remember('engagement.medal_preview.'.$medal->id.'.'.md5(json_encode([$medal->condition, $medal->type, $medal->tiers->pluck('threshold')], JSON_THROW_ON_ERROR)), 60, fn (): array => $this->previewRows($medal, $query, $now));
+    }
+
+    /** @return array{byHand: bool, rows: list<array{label: string, members: int}>, error: ?string} */
+    private function previewRows(EngagementMedal $medal, EngagementConditionPreviewQuery $query, CarbonImmutable $now): array
+    {
         try {
             $rows = $medal->type === EngagementMedal::TIERS
                 ? $medal->tiers->map(fn (EngagementMedalTier $tier): array => [

@@ -6,6 +6,7 @@ use App\Actions\Engagement\ManageCollectionsAction;
 use App\Actions\Engagement\ManageMedalsAction;
 use App\Enums\UserRole;
 use App\Exceptions\Engagement\CannotManageEngagementException;
+use App\Filament\Pages\Concerns\ChangesEngagement;
 use App\Filament\Support\AdminNavigationGroup;
 use App\Models\EngagementCollection;
 use App\Models\EngagementMedal;
@@ -32,6 +33,8 @@ use UnitEnum;
  */
 final class EngagementMedalsPage extends Page
 {
+    use ChangesEngagement;
+
     public const array STATUSES = ['all' => 'All', EngagementMedal::ACTIVE => 'Active', EngagementMedal::DRAFT => 'Draft', EngagementMedal::ARCHIVED => 'Archived'];
 
     protected string $view = 'filament.pages.engagement-medals';
@@ -99,8 +102,9 @@ final class EngagementMedalsPage extends Page
     {
         $this->collectionsOpen = false;
 
+        // At the address the browser keeps — the tab, search and collection it filters by.
         if ($this->collectionsChanged) {
-            $this->redirect(self::getUrl());
+            $this->js('window.location.reload()');
         }
     }
 
@@ -140,20 +144,14 @@ final class EngagementMedalsPage extends Page
     /** A change to the collections, refused in a toast or on the field it came from. */
     private function collecting(callable $change, string $field = 'collectionName'): void
     {
-        $admin = auth()->user();
-
-        if (! $admin instanceof User) {
-            abort(403);
-        }
-
         try {
-            $change($admin);
+            $change($this->engagementAdmin());
         } catch (ValidationException $exception) {
             $this->addError($field, (string) collect($exception->errors())->flatten()->first());
 
             return;
         } catch (CannotManageEngagementException $exception) {
-            $this->dispatch('rg-admin-toast', message: $exception->isNotAllowed() ? 'You can no longer manage Engagement.' : $exception->getMessage(), tone: 'danger');
+            $this->refused($exception);
 
             return;
         }
@@ -167,29 +165,25 @@ final class EngagementMedalsPage extends Page
      * The collections in order, each with how many medals are in it and the medals that are earned by collecting it:
      * how many of its medals they ask for, against how many there are besides them.
      *
-     * @return list<array{id: int, key: string, medals: int, collectedBy: list<array{name: string, needs: int}>}>
+     * @return list<array{id: int, key: string, medals: int, collectedBy: list<array{name: string, needs: int|null}>}>
      */
     private function collections(): array
     {
-        $medals = EngagementMedal::query()->get(['id', 'name', 'collection_id', 'condition', 'status']);
+        $medals = EngagementMedal::query()->get(['id', 'collection_id']);
 
         return EngagementCollection::query()->orderBy('position')->orderBy('id')->get()->map(function (EngagementCollection $collection) use ($medals): array {
-            $collectedBy = $medals->map(function (EngagementMedal $medal) use ($collection): ?array {
-                foreach ($medal->condition['rows'] ?? [] as $row) {
-                    if (is_array($row) && ($row['signal'] ?? null) === 'medal.earned' && ($row['filters']['collection'] ?? null) === $collection->key && empty($row['not'])) {
-                        return ['id' => $medal->id, 'name' => $medal->name, 'needs' => (int) ($row['value'] ?? 0)];
-                    }
-                }
-
-                return null;
-            })->filter()->values();
-            $inIt = $medals->where('collection_id', $collection->id)->whereNotIn('id', $collectedBy->pluck('id'))->count();
+            $counting = ManageCollectionsAction::countedBy($collection->key);
+            $inIt = $medals->where('collection_id', $collection->id)->whereNotIn('id', array_map(fn (array $each): int => $each['medal']->id, $counting))->count();
 
             return [
                 'id' => $collection->id,
                 'key' => $collection->key,
                 'medals' => $inIt,
-                'collectedBy' => $collectedBy->map(fn (array $meta): array => ['name' => $meta['name'], 'needs' => $meta['needs']])->all(),
+                'collectedBy' => array_map(fn (array $each): array => [
+                    'name' => $each['medal']->name,
+                    // "Collecting N of them" only where the row asks for at least N, and the condition for all its rows.
+                    'needs' => ($each['row']['op'] ?? 'gte') === 'gte' && ($each['match'] === 'all' || count($each['medal']->condition['rows'] ?? []) === 1) ? (int) ($each['row']['value'] ?? 0) : null,
+                ], $counting),
             ];
         })->all();
     }
@@ -198,16 +192,10 @@ final class EngagementMedalsPage extends Page
     #[On('create-medal')]
     public function create(): void
     {
-        $admin = auth()->user();
-
-        if (! $admin instanceof User) {
-            abort(403);
-        }
-
         try {
-            $medal = app(ManageMedalsAction::class)->create($admin);
-        } catch (CannotManageEngagementException) {
-            $this->dispatch('rg-admin-toast', message: 'You can no longer manage Engagement.', tone: 'danger');
+            $medal = app(ManageMedalsAction::class)->create($this->engagementAdmin());
+        } catch (CannotManageEngagementException $exception) {
+            $this->refused($exception);
 
             return;
         }

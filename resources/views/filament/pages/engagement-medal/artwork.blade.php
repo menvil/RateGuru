@@ -4,7 +4,7 @@
     without one, members see the placeholder. Then the first picture at the
     sizes the site shows it at.
 --}}
-<x-admin.ui.card title="Artwork" description="Square PNG, JPG or WebP, at least 256 × 256. Without a picture, members see the placeholder. A picture is saved as soon as it is chosen.">
+<x-admin.ui.card title="Artwork" description="PNG, JPG or WebP, at least 256 × 256; one that is not square is cut to its centre square. Without a picture, members see the placeholder. A picture is saved as soon as it is chosen.">
     <div class="rg-admin-engagement-medal__art-grid">
         @foreach ($art as $slot)
             <div class="rg-admin-engagement-medal__art-slot" wire:key="art-{{ $slot['tier'] }}">

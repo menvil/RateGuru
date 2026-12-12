@@ -31,9 +31,13 @@
                 <p class="rg-admin-hint rg-admin-engagement-collections__about">
                     {{ $collection['medals'] === 1 ? '1 medal' : $collection['medals'].' medals' }} in it.
                     @foreach ($collection['collectedBy'] as $meta)
-                        <span @class(['rg-admin-engagement-medals__waiting' => $meta['needs'] !== $collection['medals']])>
-                            {{ $meta['name'] }} is earned by collecting {{ $meta['needs'] }} of them{{ $meta['needs'] !== $collection['medals'] ? ' — not all '.$collection['medals'] : '' }}.
-                        </span>
+                        @if ($meta['needs'] === null)
+                            <span>{{ $meta['name'] }} counts the medals earned in it.</span>
+                        @else
+                            <span @class(['rg-admin-engagement-medals__waiting' => $meta['needs'] !== $collection['medals']])>
+                                {{ $meta['name'] }} is earned by collecting {{ $meta['needs'] }} of them{{ $meta['needs'] !== $collection['medals'] ? ' — not all '.$collection['medals'] : '' }}.
+                            </span>
+                        @endif
                     @endforeach
                 </p>
             </li>
