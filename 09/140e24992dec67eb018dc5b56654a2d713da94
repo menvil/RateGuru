@@ -1,0 +1,176 @@
+lang/cnr/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+lang/ru/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+lang/fi/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+lang/th/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+lang/sl/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+resources/views/livewire/account/guru-journey-page.blade.php
+  s_b888557d4d545d::t_cdd0f97429e885 52
+  s_b888557d4d545d::t_5342c2f5684d13 40-51,53-63
+tests/Feature/Engagement/SiteMedalsTest.php
+  s_b888557d4d545d::t_cdd0f97429e885 84-85
+  s_b888557d4d545d::t_63de4fb00b31c0 1-83,86-125
+app/Actions/Engagement/TellMedalSummariesAction.php
+  s_b888557d4d545d::t_e5243c1d9dd00f 1-68
+tests/Browser/GuruJourneyBrowserTest.php
+  s_b888557d4d545d::t_133bc6ed787fea 38,41-42
+lang/lv/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+app/Support/Engagement/SiteMedals.php
+  s_b888557d4d545d::t_172ce3cd907ecc 48,58
+  s_b888557d4d545d::t_753efb0e7dbb6a 1-9,11-13,15,18-36,38-47,49-57,59-98,100-116,173-182
+  s_b888557d4d545d::t_5342c2f5684d13 10,14,16-17,37,117-172
+  s_b888557d4d545d::t_35b8119de83d4b 99
+lang/mk/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+app/Console/Commands/EngagementTellMedalSummariesCommand.php
+  s_b888557d4d545d::t_e5243c1d9dd00f 1-25
+lang/de/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+routes/console.php
+  s_b888557d4d545d::t_e5243c1d9dd00f 97-100
+lang/bg/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+app/Models/EngagementCollection.php
+  s_b888557d4d545d::t_35b8119de83d4b 15,22-25
+app/Support/Translations/ProjectTranslationCatalog.php
+  s_b888557d4d545d::t_35b8119de83d4b 8,153-155,214,432-436,486,494,511,741-755
+resources/views/livewire/profile/profile-page.blade.php
+  s_b888557d4d545d::t_c04eafb21f7a45 126-135,226-261
+lang/et/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+lang/is/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+lang/sk/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+resources/views/layouts/app.blade.php
+  s_b888557d4d545d::t_133bc6ed787fea 567,569
+lang/lt/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+lang/en/engagement.php
+  s_b888557d4d545d::t_2b59fb7e9fdf54 9-10,20-44,50-52
+resources/views/livewire/engagement/medal-page.blade.php
+  s_b888557d4d545d::t_867460e1552f3b 49
+  s_b888557d4d545d::t_b2e986a16f7e49 1-48,50-57
+lang/ka/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+app/Livewire/Notifications/NotificationBell.php
+  s_b888557d4d545d::t_9db97de922ec65 6-7,51-52,61
+lang/cs/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+routes/web.php
+  s_b888557d4d545d::t_b2e986a16f7e49 23,64-65
+lang/ro/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+lang/sv/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+app/Support/Translations/ProjectContentSection.php
+  s_b888557d4d545d::t_35b8119de83d4b 26,45
+tests/Feature/I18n/ProjectTranslationCatalogTest.php
+  s_b888557d4d545d::t_9af97d59c95203 10,188-200,502,504
+lang/bn/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+lang/fil/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+lang/ar/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+app/Notifications/LevelReachedNotification.php
+  s_b888557d4d545d::t_133bc6ed787fea 10
+lang/bs/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+lang/tr/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+app/Livewire/Profile/ProfilePage.php
+  s_b888557d4d545d::t_838b4883329b0c 69
+  s_b888557d4d545d::t_9db97de922ec65 33-34
+  s_b888557d4d545d::t_c04eafb21f7a45 14-15,70-72,76-89
+lang/hr/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+lang/it/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+lang/ms/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+database/migrations/2026_12_12_160000_add_collection_translations.php
+  s_b888557d4d545d::t_35b8119de83d4b 1-23
+lang/hi/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+lang/hu/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+lang/ur/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+app/Notifications/MedalsSummaryNotification.php
+  s_b888557d4d545d::t_6020924b49d41b 1-36
+resources/views/livewire/engagement/engagement-moment.blade.php
+  s_b888557d4d545d::t_cdd0f97429e885 23
+  s_b888557d4d545d::t_2b59fb7e9fdf54 27
+  s_b888557d4d545d::t_9db97de922ec65 1-22,24-26,28-36
+lang/es/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+app/Livewire/Engagement/EngagementMoment.php
+  s_b888557d4d545d::t_e44159c937a76b 1-118
+lang/pt/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+lang/nb/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+lang/el/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+resources/views/engagement/medal-art.blade.php
+  s_b888557d4d545d::t_b2e986a16f7e49 1-26
+lang/pl/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+lang/sq/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+app/Livewire/Engagement/MedalPage.php
+  s_b888557d4d545d::t_b2e986a16f7e49 1-45,47-60
+  s_b888557d4d545d::t_838b4883329b0c 46
+lang/nl/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+lang/fr/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+app/Notifications/MedalEarnedNotification.php
+  s_b888557d4d545d::t_6020924b49d41b 1-36
+app/Filament/Support/TranslationSourceEditor.php
+  s_b888557d4d545d::t_35b8119de83d4b 7,47-48
+app/Livewire/Account/GuruJourneyPage.php
+  s_b888557d4d545d::t_5342c2f5684d13 10,12,19-20,42
+lang/he/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+app/Actions/Engagement/AwardMedalsAction.php
+  s_b888557d4d545d::t_6020924b49d41b 11,14,124-133
+lang/id/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+lang/ja/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+lang/da/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+lang/zh/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+lang/uk/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+tests/Feature/Engagement/SiteLevelTest.php
+  s_b888557d4d545d::t_133bc6ed787fea 7,128,136,144
+lang/vi/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+lang/sr/engagement.php
+  s_b888557d4d545d::t_9e87ec3b007320 7-8,18-42,48-50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "09140e24992dec67eb018dc5b56654a2d713da94",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
