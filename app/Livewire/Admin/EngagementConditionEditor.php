@@ -16,10 +16,11 @@ use App\Support\Engagement\Conditions\EngagementCondition;
 use App\Support\Engagement\SiteFacts;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
-use Livewire\Attributes\Locked;
 use Livewire\Attributes\Modelable;
+use Livewire\Attributes\Reactive;
 use Livewire\Component;
 
 /**
@@ -31,7 +32,11 @@ use Livewire\Component;
  * row where something is, and about how many members meet it now with how
  * the first row's values spread, to choose a threshold by.
  *
- * Bound to its screen's condition (`wire:model`): the screen saves it.
+ * Bound to its screen's condition (`wire:model`): the screen saves it. The
+ * screen's value is what the editor starts from on the page — the binding
+ * copies it in — so every request takes it as the editor holds it again
+ * (`hydrate()`): a row for each, every field a row binds, one row where there
+ * is none. Whether tiers set the first row's threshold follows the screen.
  */
 class EngagementConditionEditor extends Component
 {
@@ -39,8 +44,8 @@ class EngagementConditionEditor extends Component
     #[Modelable]
     public array $condition = ['match' => EngagementCondition::ALL, 'rows' => []];
 
-    /** Whether tiers set the first row's threshold: a medal in tiers. */
-    #[Locked]
+    /** Whether tiers set the first row's threshold: a medal in tiers, as the screen says now. */
+    #[Reactive]
     public bool $tiers = false;
 
     /** The days a period of the last or the first days starts at. */
@@ -65,13 +70,19 @@ class EngagementConditionEditor extends Component
         $this->condition = self::normalized($this->condition);
     }
 
+    /** The screen's condition as the editor holds it, whatever the screen handed over. */
+    public function hydrate(): void
+    {
+        $this->condition = self::normalized($this->condition);
+    }
+
     /**
      * A condition as the screen holds it, every field a row binds there: one row to start from where it has none.
      *
      * @param  array<mixed>  $given
      * @return array{match: string, rows: list<array<string, mixed>>}
      */
-    private static function normalized(array $given): array
+    public static function normalized(array $given): array
     {
         $rows = is_array($given['rows'] ?? null) ? array_values(array_filter($given['rows'], is_array(...))) : [];
 
@@ -113,15 +124,15 @@ class EngagementConditionEditor extends Component
         $row['signal'] = $picked->value;
         $row['count'] = $count !== null && in_array($count, $picked->counts(), true) ? $count->value : $picked->counts()[0]->value;
         $row['filters'] = array_intersect_key($row['filters'], array_flip(array_map(fn (EngagementFilter $filter): string => $filter->value, $picked->filters())));
-        $row['per_play'] = $row['per_play'] && self::playable($picked);
-        $this->condition['rows'][$index] = self::counting($row);
+        $row['per_play'] = $row['per_play'] && $picked->countsPerPlay();
+        $this->condition['rows'][$index] = self::counting($row, $this->isTierRow($index));
     }
 
     public function pickCount(int $index, string $count): void
     {
         if (isset($this->condition['rows'][$index]) && EngagementCount::tryFrom($count) !== null) {
             $this->condition['rows'][$index]['count'] = $count;
-            $this->condition['rows'][$index] = self::counting($this->condition['rows'][$index]);
+            $this->condition['rows'][$index] = self::counting($this->condition['rows'][$index], $this->isTierRow($index));
         }
     }
 
@@ -167,6 +178,12 @@ class EngagementConditionEditor extends Component
             }
         }
 
+        $tierRow = $this->tiers ? $this->tierRow() : null;
+
+        if ($tierRow !== null && $this->condition['rows'][$tierRow]['count'] === EngagementCount::First->value) {
+            $errors[$tierRow] = 'Tiers climb this row’s threshold: count it a way that can climb, not whether there is one at all.';
+        }
+
         if ($errors === []) {
             try {
                 $parsed = EngagementCondition::fromArray($this->condition);
@@ -179,6 +196,8 @@ class EngagementConditionEditor extends Component
         $first = $parsed === null ? null : collect($parsed->rows)->first(fn (ConditionRow $row): bool => ! $row->not);
 
         return view('livewire.admin.engagement-condition-editor', [
+            'rows' => $this->condition['rows'],
+            'tierRow' => $tierRow,
             'signals' => self::signals(),
             'filterValues' => self::filterValues(),
             'errorsByRow' => $errors,
@@ -213,7 +232,7 @@ class EngagementConditionEditor extends Component
                     'description' => $signal->description(),
                     'counts' => collect($signal->counts())->mapWithKeys(fn (EngagementCount $count): array => [$count->value => $count->label()])->all(),
                     'filters' => array_map(fn (EngagementFilter $filter): string => $filter->value, $signal->filters()),
-                    'playable' => self::playable($signal),
+                    'playable' => $signal->countsPerPlay(),
                     'waiting' => $signal->status() === EngagementSignalStatus::Recorded ? null : $signal->status()->label(),
                 ];
             }
@@ -227,9 +246,17 @@ class EngagementConditionEditor extends Component
      * names, the kinds and outcomes of a round, the days away a return counts. A detail with no list yet is not
      * offered.
      *
+     * Held a few minutes: the lists change seldom, and every change to a row draws the editor again.
+     *
      * @return array<string, array{label: string, values: array<string, string>}>
      */
     public static function filterValues(): array
+    {
+        return Cache::remember('engagement.condition_filter_values', 300, self::readFilterValues(...));
+    }
+
+    /** @return array<string, array{label: string, values: array<string, string>}> */
+    private static function readFilterValues(): array
     {
         $values = [
             EngagementFilter::Category->value => Category::query()->ordered()->get(['id', 'name'])->mapWithKeys(fn (Category $category): array => [(string) $category->id => $category->name])->all(),
@@ -282,8 +309,13 @@ class EngagementConditionEditor extends Component
      * @param  array<string, mixed>  $row
      * @return array<string, mixed>
      */
-    private static function counting(array $row): array
+    private static function counting(array $row, bool $tierRow = false): array
     {
+        // The row tiers climb: a threshold to climb, never whether there is one at all.
+        if ($tierRow && $row['count'] === EngagementCount::First->value) {
+            $row['count'] = EngagementCount::Count->value;
+        }
+
         if ($row['count'] === EngagementCount::First->value) {
             $row['op'] = 'gte';
             $row['value'] = 1;
@@ -299,8 +331,20 @@ class EngagementConditionEditor extends Component
         return $row;
     }
 
-    private static function playable(EngagementSignal $signal): bool
+    /** The index of the row tiers climb: the first of what must be true. */
+    private function tierRow(): ?int
     {
-        return in_array($signal->group(), [EngagementSignalGroup::Games, EngagementSignalGroup::Duels], true);
+        foreach ($this->condition['rows'] as $index => $row) {
+            if (! $row['not']) {
+                return $index;
+            }
+        }
+
+        return null;
+    }
+
+    private function isTierRow(int $index): bool
+    {
+        return $this->tiers && $this->tierRow() === $index;
     }
 }

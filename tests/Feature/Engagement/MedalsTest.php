@@ -167,6 +167,7 @@ it('refuses a medal the engine cannot give, and still gives the others when one 
     'a repeated medal with no period' => [['type' => EngagementMedal::REPEAT]],
     'a period for a medal given once' => [['repeat' => 'week']],
     'tiers of any one row' => [['type' => EngagementMedal::TIERS, 'condition' => ['match' => 'any', 'rows' => [['signal' => 'vote.cast', 'count' => 'count', 'op' => 'gte', 'value' => 2]]]]],
+    'tiers of whether there is one' => [['type' => EngagementMedal::TIERS, 'condition' => ['match' => 'all', 'rows' => [['signal' => 'vote.cast', 'count' => 'first', 'op' => 'gte', 'value' => 1]]]]],
     'a condition it cannot read' => [['condition' => ['rows' => [['signal' => 'vote.cast', 'count' => 'sum', 'op' => 'gte', 'value' => 2]]]]],
 ]);
 

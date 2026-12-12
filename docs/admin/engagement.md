@@ -119,7 +119,8 @@ Condition tab.
   out too.
 - A condition has 1 to 10 rows, at least one of them of what must be true.
 - **For a medal in tiers**, the first row's threshold is each tier's own, set
-  with the tiers.
+  with the tiers, so that row counts a way a threshold can climb — never
+  whether there is one at all.
 
 Under the rows, **Matches about N members now** estimates how many members meet
 the condition, reading every member's days as UTC days — one member's today

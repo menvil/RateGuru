@@ -9,7 +9,6 @@
      */
     use App\Livewire\Admin\EngagementConditionEditor;
 
-    $rows = $condition['rows'];
     $positive = collect($rows)->reject(fn (array $row): bool => (bool) $row['not'])->count();
     $bySignal = collect($signals)->flatten(1)->keyBy('value');
 @endphp
@@ -36,7 +35,7 @@
                 $signal = $bySignal->get($row['signal']);
                 $first = $row['count'] === 'first';
                 $share = $row['count'] === 'accuracy';
-                $isTierRow = $tiers && ! $row['not'] && collect($rows)->search(fn (array $other): bool => ! $other['not']) === $index;
+                $isTierRow = $tierRow === $index;
                 $removable = $row['not'] || $positive > 1;
                 $path = 'condition.rows.'.$index;
                 $id = 'rg-admin-condition-'.$index;
@@ -59,6 +58,7 @@
                     <label class="rg-admin-sr-only" for="{{ $id }}-count">Count row {{ $index + 1 }} by</label>
                     <select id="{{ $id }}-count" class="rg-admin-condition__select" wire:change="pickCount({{ $index }}, $event.target.value)">
                         @foreach ($signal['counts'] ?? [] as $value => $label)
+                            @continue($isTierRow && $value === 'first')
                             <option value="{{ $value }}" @selected($value === $row['count'])>{{ $label }}</option>
                         @endforeach
                     </select>

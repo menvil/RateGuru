@@ -65,6 +65,34 @@ it('shows each tier threshold in place of the first row', function () {
         ->assertDontSee('Matches about');
 });
 
+it('takes the screen condition as it holds one on every request, whatever the screen handed over', function () {
+    Livewire::test(EngagementConditionEditor::class)
+        // As the binding copies a screen's raw condition in: no rows at all.
+        ->set('condition', ['rows' => []])
+        ->call('pickSignal', 0, 'post.saved')
+        ->assertSet('condition.rows.0.signal', 'post.saved')
+        ->assertSet('condition.match', 'all');
+
+    // A row as stored, its empty fields left out.
+    Livewire::test(EngagementConditionEditor::class, ['condition' => ['match' => 'all', 'rows' => [['signal' => 'vote.cast', 'count' => 'count', 'op' => 'gte', 'value' => 3, 'period' => ['type' => 'all']]]]])
+        ->assertSet('condition.rows.0.filters', [])
+        ->assertSee('Voted on a post: count at least 3, all time.');
+});
+
+it('keeps the row tiers climb to a way of counting that can climb', function () {
+    Livewire::test(EngagementConditionEditor::class, ['tiers' => true])
+        ->call('pickCount', 0, 'first')
+        ->assertSet('condition.rows.0.count', 'count')
+        // A row of what must not be true is no row tiers climb.
+        ->call('addRow', true)
+        ->call('pickCount', 1, 'first')
+        ->assertSet('condition.rows.1.count', 'first');
+
+    Livewire::test(EngagementConditionEditor::class)
+        ->call('pickCount', 0, 'first')
+        ->assertSet('condition.rows.0.count', 'first');
+});
+
 it('is for administrators', function () {
     $this->actingAs(User::factory()->moderator()->create());
 

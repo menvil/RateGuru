@@ -220,6 +220,12 @@ enum EngagementSignal: string
      * Whether a guest's browser can have it before there is an account: playing a game and its duels. The facts
      * wait under the browser and become the account's when it signs up or in from there.
      */
+    /** Whether it can be counted within one play at a time: a game's or a duel's, which carry the play. */
+    public function countsPerPlay(): bool
+    {
+        return in_array($this->group(), [EngagementSignalGroup::Games, EngagementSignalGroup::Duels], true);
+    }
+
     public function guestsToo(): bool
     {
         return in_array($this->group(), [EngagementSignalGroup::Games, EngagementSignalGroup::Duels], true);

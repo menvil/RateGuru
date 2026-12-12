@@ -10,6 +10,7 @@ use App\Support\Engagement\Conditions\EngagementCondition;
 use App\Support\Engagement\EngagementDay;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
+use LogicException;
 
 /**
  * Checks a member's facts against a condition (docs/architecture/engagement.md,
@@ -101,20 +102,28 @@ final class EngagementConditionQuery
             $query->where('filters->'.$key, $value);
         }
 
-        if (! $row->perPlay) {
-            // Counted in the database where one figure is all that is wanted; the rest from the facts themselves.
-            // As the preview counts every member (EngagementConditionPreviewQuery).
-            return match ($row->count) {
-                EngagementCount::Count => $query->count(),
-                EngagementCount::First => $query->exists() ? 1 : 0,
-                EngagementCount::DistinctDays => $query->distinct()->count('local_day'),
-                EngagementCount::Sum => (int) $query->sum('value'),
-                EngagementCount::Best => (int) ($query->max('value') ?? 0),
-                default => self::fromFacts($row, $query->get(['local_day', 'subject', 'value', 'filters'])),
-            };
+        if (! self::countedInDatabase($row)) {
+            return self::fromFacts($row, $query->get(['local_day', 'subject', 'value', 'filters']));
         }
 
-        return self::fromFacts($row, $query->get(['local_day', 'subject', 'value', 'filters']));
+        return match ($row->count) {
+            EngagementCount::Count => $query->count(),
+            EngagementCount::First => $query->exists() ? 1 : 0,
+            EngagementCount::DistinctDays => $query->distinct()->count('local_day'),
+            EngagementCount::Sum => (int) $query->sum('value'),
+            EngagementCount::Best => (int) ($query->max('value') ?? 0),
+            default => throw new LogicException("[{$row->count->value}] is not counted in the database."),
+        };
+    }
+
+    /**
+     * Whether a row is counted in the database, one figure all that is wanted — how many, whether any, on how many
+     * days, the sum or the best of the values — rather than from the facts themselves. The preview, counting every
+     * member at once (EngagementConditionPreviewQuery), goes by the same.
+     */
+    public static function countedInDatabase(ConditionRow $row): bool
+    {
+        return ! $row->perPlay && in_array($row->count, [EngagementCount::Count, EngagementCount::First, EngagementCount::DistinctDays, EngagementCount::Sum, EngagementCount::Best], true);
     }
 
     /**

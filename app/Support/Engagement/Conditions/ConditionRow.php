@@ -60,7 +60,7 @@ final readonly class ConditionRow
             throw new InvalidArgumentException('Accuracy is judged on at least one fact: give the least number of facts.');
         }
 
-        if ($perPlay && $signal->group()->value !== 'games' && $signal->group()->value !== 'duels') {
+        if ($perPlay && ! $signal->countsPerPlay()) {
             throw new InvalidArgumentException('Only a game\'s signals are counted within one play.');
         }
     }

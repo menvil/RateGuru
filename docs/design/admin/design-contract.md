@@ -1866,7 +1866,7 @@ the database and nothing to edit.
 - **Access:** an active administrator's (`manage-engagement`): the navigation item and the page.
 
 **Condition editor** (`EngagementConditionEditor`, a Livewire component bound to its screen's condition with
-`wire:model`; the screen saves it):
+`wire:model`, taking it as it holds one on every request, and following the screen's tiers; the screen saves it):
 
 - **Summary:** the condition in words on the sunken surface (“Earned for: …”), or “Not complete yet.” with what is
   wrong where a row or the whole is.
@@ -1874,7 +1874,8 @@ the database and nothing to edit.
 - **Rows:** a numbered card each (“Not” for a row of what must not be true, edged in the danger tone): the signal
   (grouped by part of the site, a signal not recorded yet marked so), how it is counted, the comparison and FRM-05
   threshold (a share in %, “at least once” for whether there is one, “each tier’s threshold” for a medal in tiers),
-  the period, and Remove — off for the last row of what must be true. Under them the period's days (FRM-05) or
+  the period, and Remove — off for the last row of what must be true. The row tiers climb is never counted as
+  whether there is one. Under them the period's days (FRM-05) or
   dates, the least number of answers for a share, In one play for a game's signals, the details as chips with a
   remove button and a “+ Detail” choice of the signal's own, the signal's meaning, and the row's problem in the
   danger tone.

@@ -64,8 +64,11 @@ final readonly class EngagementCondition
         return ['match' => $this->match, 'rows' => array_map(fn (ConditionRow $row): array => $row->toArray(), $this->rows)];
     }
 
-    /** The condition in words: "At least 25 comments kept after moderation, all time, and …". */
-    /** @param  string|null  $tiers  the words for the first row's threshold where tiers set it: "each tier's threshold" */
+    /**
+     * The condition in words: "At least 25 comments kept after moderation, all time, and …".
+     *
+     * @param  string|null  $tiers  the words for the first row's threshold where tiers set it: "each tier's threshold"
+     */
     public function describe(?string $tiers = null): string
     {
         $positive = array_values(array_filter($this->rows, fn (ConditionRow $row): bool => ! $row->not));

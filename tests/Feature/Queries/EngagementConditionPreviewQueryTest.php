@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\EngagementSignal;
+use App\Enums\UserRole;
 use App\Models\User;
 use App\Queries\Engagement\EngagementConditionPreviewQuery;
 use App\Support\Engagement\Conditions\ConditionRow;
@@ -46,6 +47,24 @@ it('counts the members who meet a condition, in one grouped read a row where one
     expect(DB::getQueryLog())->toHaveCount(2)
         ->and($matching)->toBe(2)
         ->and($preview->members())->toBe(4);
+});
+
+it('reads what a row counts once whatever its threshold, comparing a new threshold in memory', function () {
+    app(EngagementConditionPreviewQuery::class)->matching(engagementCondition([votesRow('gte', 3)]), CarbonImmutable::now());
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    $matching = app(EngagementConditionPreviewQuery::class)->matching(engagementCondition([votesRow('gte', 6)]), CarbonImmutable::now());
+
+    // The members alone: the votes are held from the first threshold.
+    expect(DB::getQueryLog())->toHaveCount(1)
+        ->and($matching)->toBe(1);
+});
+
+it('spreads only members values, as it counts who matches among members', function () {
+    $this->voters[2]->forceFill(['role' => UserRole::Moderator])->save();
+
+    expect(collect(app(EngagementConditionPreviewQuery::class)->histogram(ConditionRow::fromArray(votesRow('gte', 1)), CarbonImmutable::now()))->sum('members'))->toBe(2);
 });
 
 it('counts the members with none where none meets the row too', function () {

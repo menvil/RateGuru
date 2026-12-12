@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\EngagementCount;
 use App\Support\Engagement\Conditions\ConditionRow;
 use App\Support\Engagement\Conditions\EngagementCondition;
 use Carbon\CarbonImmutable;
@@ -93,6 +94,10 @@ class EngagementMedal extends Model
             throw new InvalidArgumentException('A medal in tiers needs all its rows: one of any would give every tier at once.');
         }
 
+        if ($this->type === self::TIERS && ! self::takesTiers($this->parsedCondition())) {
+            throw new InvalidArgumentException('A medal in tiers counts its first row a way a threshold can climb: not whether there is one at all.');
+        }
+
         $this->parsedCondition();
     }
 
@@ -147,6 +152,18 @@ class EngagementMedal extends Model
         }
 
         return new EngagementCondition($condition->match, $rows);
+    }
+
+    /** Whether the first row of what must be true counts a way tiers can climb: anything but whether there is one. */
+    public static function takesTiers(EngagementCondition $condition): bool
+    {
+        foreach ($condition->rows as $row) {
+            if (! $row->not) {
+                return $row->count !== EngagementCount::First;
+            }
+        }
+
+        return false;
     }
 
     /** @return list<string> */

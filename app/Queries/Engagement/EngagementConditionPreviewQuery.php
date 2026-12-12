@@ -21,14 +21,16 @@ use Illuminate\Support\Facades\Cache;
  * An estimate, as the editor says: every member's days are read as UTC days —
  * one member's "today" or "this week" may be a day off — and the first days
  * after signing up from the UTC day of the sign-up. A row is counted in the
- * database where one figure per member will do (a COUNT, SUM or MAX grouped by
- * member, without hydrating a fact); the rest from the facts, a few hundred
- * members at a time, as EngagementConditionQuery counts them for one. Held for
- * a minute, so an editor typing does not read the facts on every key.
+ * database where the engine counts it there (EngagementConditionQuery::
+ * countedInDatabase(): a COUNT, SUM or MAX grouped by member, without hydrating
+ * a fact); otherwise from the facts, a few hundred members at a time, as the
+ * engine counts them for one. What a row counts for each member is held for a
+ * minute whatever its threshold, so stepping a threshold compares in memory
+ * rather than reading the facts again; the members are read once a request.
  */
 final class EngagementConditionPreviewQuery implements RawSqlPersistenceBoundary
 {
-    /** How long a preview is held, in seconds. */
+    /** How long what a row counts is held, in seconds. */
     private const int HELD_FOR = 60;
 
     /** How many members' facts are read at a time where a row is counted from the facts. */
@@ -37,44 +39,45 @@ final class EngagementConditionPreviewQuery implements RawSqlPersistenceBoundary
     /** The lower bound of each step of a histogram of counts: 1, 2–4, 5–9 … 10,000 and more. */
     private const array STEPS = [1, 2, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
 
+    /** @var array<int, string|null>|null each member's UTC day of signing up, by id: read once a request */
+    private ?array $members = null;
+
+    /** @var array<string, array<int, int|null>> what each row counted, by its cache key: read once a request */
+    private array $counted = [];
+
     /** The members a preview counts among: members, not deleted. */
     public function members(): int
     {
-        return self::memberQuery()->count();
+        return count($this->memberDays());
     }
 
     /** About how many members meet the condition now. */
     public function matching(EngagementCondition $condition, CarbonImmutable $now): int
     {
         $today = $now->utc()->format('Y-m-d');
+        $members = $this->memberDays();
+        $met = null;
+        $blocked = [];
 
-        return Cache::remember(self::key('matching', $condition->toArray(), $today), self::HELD_FOR, function () use ($condition, $today): int {
-            $members = self::memberQuery()->pluck('created_at', 'id')
-                ->map(fn (mixed $at): ?string => $at === null ? null : CarbonImmutable::parse($at)->utc()->format('Y-m-d'))
-                ->all();
-            $met = null;
-            $blocked = [];
+        foreach ($condition->rows as $row) {
+            $values = $this->values($row, $today);
 
-            foreach ($condition->rows as $row) {
-                $values = $this->values($row, $today, $members);
+            if ($row->not) {
+                // One that cannot be judged yet holds a member back, as it does when a medal is given.
+                $blocked += $this->meeting($row, $values, $members, judgedOnly: false);
 
-                if ($row->not) {
-                    // One that cannot be judged yet holds a member back, as it does when a medal is given.
-                    $blocked += $this->meeting($row, $values, $members, judgedOnly: false);
-
-                    continue;
-                }
-
-                $meeting = $this->meeting($row, $values, $members, judgedOnly: true);
-                $met = match (true) {
-                    $met === null => $meeting,
-                    $condition->match === EngagementCondition::ALL => array_intersect_key($met, $meeting),
-                    default => $met + $meeting,
-                };
+                continue;
             }
 
-            return count(array_diff_key($met ?? [], $blocked));
-        });
+            $meeting = $this->meeting($row, $values, $members, judgedOnly: true);
+            $met = match (true) {
+                $met === null => $meeting,
+                $condition->match === EngagementCondition::ALL => array_intersect_key($met, $meeting),
+                default => $met + $meeting,
+            };
+        }
+
+        return count(array_diff_key($met ?? [], $blocked));
     }
 
     /**
@@ -89,48 +92,61 @@ final class EngagementConditionPreviewQuery implements RawSqlPersistenceBoundary
             return [];
         }
 
-        $today = $now->utc()->format('Y-m-d');
+        $share = $row->count === EngagementCount::Accuracy;
+        // The members only, as who matches is counted among.
+        $values = array_filter(
+            array_intersect_key($this->values($row, $now->utc()->format('Y-m-d')), $this->memberDays()),
+            fn (?int $value): bool => $value !== null && ($value > 0 || $share),
+        );
 
-        return Cache::remember(self::key('histogram', $row->toArray(), $today), self::HELD_FOR, function () use ($row, $today): array {
-            $members = self::memberQuery()->pluck('created_at', 'id')
-                ->map(fn (mixed $at): ?string => $at === null ? null : CarbonImmutable::parse($at)->utc()->format('Y-m-d'))
-                ->all();
-            $values = array_filter($this->values($row, $today, $members), fn (?int $value): bool => $value !== null && ($value > 0 || $row->count === EngagementCount::Accuracy));
+        if ($values === []) {
+            return [];
+        }
 
-            if ($values === []) {
-                return [];
+        $steps = $share ? range(0, 90, 10) : self::STEPS;
+        $highest = max($values);
+        $histogram = [];
+
+        foreach ($steps as $index => $from) {
+            if ($from > $highest) {
+                break;
             }
 
-            $steps = $row->count === EngagementCount::Accuracy ? range(0, 90, 10) : self::STEPS;
-            $highest = max($values);
-            $histogram = [];
+            $next = $steps[$index + 1] ?? null;
+            $to = $share ? ($next === null ? 100 : $next - 1) : ($next === null ? null : $next - 1);
+            $histogram[] = [
+                'label' => self::label($from, $to, $share),
+                'from' => $from,
+                'to' => $to,
+                'members' => count(array_filter($values, fn (int $value): bool => $value >= $from && ($to === null || $value <= $to))),
+            ];
+        }
 
-            foreach ($steps as $index => $from) {
-                if ($from > $highest) {
-                    break;
-                }
-
-                $next = $steps[$index + 1] ?? null;
-                $to = $row->count === EngagementCount::Accuracy ? ($next === null ? 100 : $next - 1) : ($next === null ? null : $next - 1);
-                $histogram[] = [
-                    'label' => self::label($from, $to, $row->count === EngagementCount::Accuracy),
-                    'from' => $from,
-                    'to' => $to,
-                    'members' => count(array_filter($values, fn (int $value): bool => $value >= $from && ($to === null || $value <= $to))),
-                ];
-            }
-
-            return $histogram;
-        });
+        return $histogram;
     }
 
     /**
      * What the row counts for each member with a fact of its signal over its days: null where it cannot be judged.
+     * Held whatever the row's threshold and comparison, which decide nothing here — but within one play, where they
+     * choose the play that counts.
      *
-     * @param  array<int, string|null>  $members  each member's UTC day of signing up, by id
      * @return array<int, int|null>
      */
-    private function values(ConditionRow $row, string $today, array $members): array
+    private function values(ConditionRow $row, string $today): array
+    {
+        $what = $row->toArray();
+
+        if (! $row->perPlay) {
+            unset($what['op'], $what['value'], $what['not']);
+        }
+
+        $key = self::key($what, $today);
+
+        return $this->counted[$key] ??= Cache::remember($key, self::HELD_FOR, fn (): array => $this->read($row, $today));
+    }
+
+    /** @return array<int, int|null> */
+    private function read(ConditionRow $row, string $today): array
     {
         $signup = $row->period->type === 'signup';
         [$from, $to] = $signup ? [null, null] : $row->period->days($today, null);
@@ -145,7 +161,7 @@ final class EngagementConditionPreviewQuery implements RawSqlPersistenceBoundary
                 }
             });
 
-        $grouped = ! $signup && ! $row->perPlay ? match ($row->count) {
+        $grouped = ! $signup && EngagementConditionQuery::countedInDatabase($row) ? match ($row->count) {
             EngagementCount::Count, EngagementCount::First => $query()->selectRaw('COUNT(*) AS counted'),
             EngagementCount::DistinctDays => $query()->selectRaw('COUNT(DISTINCT local_day) AS counted'),
             EngagementCount::Sum => $query()->selectRaw('SUM(value) AS counted'),
@@ -162,6 +178,7 @@ final class EngagementConditionPreviewQuery implements RawSqlPersistenceBoundary
                 ->all();
         }
 
+        $members = $this->memberDays();
         $values = [];
 
         foreach (array_chunk($query()->distinct()->pluck('user_id')->map(fn (mixed $id): int => (int) $id)->all(), self::MEMBERS_AT_A_TIME) as $batch) {
@@ -194,7 +211,7 @@ final class EngagementConditionPreviewQuery implements RawSqlPersistenceBoundary
         $true = fn (?int $value): bool => $value === null ? ! $judgedOnly : $row->meets($value);
         $meeting = [];
 
-        foreach ($members as $id => $signedUp) {
+        foreach (array_keys($members) as $id) {
             if ($true(array_key_exists($id, $values) ? $values[$id] : $none)) {
                 $meeting[$id] = true;
             }
@@ -203,10 +220,12 @@ final class EngagementConditionPreviewQuery implements RawSqlPersistenceBoundary
         return $meeting;
     }
 
-    /** @return Builder<User> */
-    private static function memberQuery(): Builder
+    /** @return array<int, string|null> each member's UTC day of signing up, by id: members, not deleted */
+    private function memberDays(): array
     {
-        return User::query()->where('role', UserRole::User->value)->whereNull('anonymized_at');
+        return $this->members ??= User::query()->where('role', UserRole::User->value)->whereNull('anonymized_at')->pluck('created_at', 'id')
+            ->map(fn (mixed $at): ?string => $at === null ? null : CarbonImmutable::parse($at)->utc()->format('Y-m-d'))
+            ->all();
     }
 
     private static function label(int $from, ?int $to, bool $share): string
@@ -223,8 +242,8 @@ final class EngagementConditionPreviewQuery implements RawSqlPersistenceBoundary
     }
 
     /** @param  array<string, mixed>  $what */
-    private static function key(string $kind, array $what, string $today): string
+    private static function key(array $what, string $today): string
     {
-        return 'engagement.preview.'.$kind.'.'.md5(json_encode([$what, $today], JSON_THROW_ON_ERROR));
+        return 'engagement.preview.values.'.md5(json_encode([$what, $today], JSON_THROW_ON_ERROR));
     }
 }
