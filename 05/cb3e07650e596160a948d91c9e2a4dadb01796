@@ -1,0 +1,193 @@
+docs/legal/data-inventory.md
+  s_b888557d4d545d::t_4f6d435eb36484 176-177
+lang/nb/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+app/Filament/Pages/EngagementQuestsPage.php
+  s_b888557d4d545d::t_8890a793f69b3d 1-19,21-57,64-73,76-155,157-158
+  s_b888557d4d545d::t_ad56eccc76c38c 156
+  s_b888557d4d545d::t_52dbfd88f61a5e 20,74-75
+  s_b888557d4d545d::t_a27ab2811c3996 58-63
+lang/vi/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+lang/th/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+lang/sq/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+resources/css/filament/admin/components.css
+  s_b888557d4d545d::t_1f687ad7189947 10447-10515
+resources/views/livewire/admin/engagement-condition-editor.blade.php
+  s_b888557d4d545d::t_22d5f51ca7ed74 25,87-94,100-102,164-167
+app/Support/Translations/ProjectTranslationCatalog.php
+  s_b888557d4d545d::t_b97ea9613e3c64 11,157-159,219,442-446,497,505,523,763-779
+lang/sr/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+app/Support/Engagement/QuestTasks.php
+  s_b888557d4d545d::t_22d5f51ca7ed74 1-46
+app/Filament/Support/AdminShellNavigation.php
+  s_b888557d4d545d::t_b97ea9613e3c64 8,78
+app/Actions/Engagement/ForgetAccountEngagementAction.php
+  s_b888557d4d545d::t_807de6fe98294b 8,14,26
+app/Actions/Engagement/CompleteQuestsAction.php
+  s_b888557d4d545d::t_807de6fe98294b 1-137,139-169
+  s_b888557d4d545d::t_13d18570cc60a1 138
+lang/da/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+resources/views/filament/pages/engagement-quest.blade.php
+  s_b888557d4d545d::t_dc9ca7b9ed7753 1-187
+app/Support/Engagement/SiteQuests.php
+  s_b888557d4d545d::t_e9676cd5f925ea 1-105,109,111-112
+  s_b888557d4d545d::t_6c8dae069d12fc 106-108,110
+lang/ru/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+app/Actions/Engagement/RecordEngagementFactAction.php
+  s_b888557d4d545d::t_807de6fe98294b 11,132
+docs/architecture/engagement.md
+  s_b888557d4d545d::t_4f6d435eb36484 334-364
+lang/et/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+resources/views/livewire/account/guru-journey-page.blade.php
+  s_b888557d4d545d::t_c825801b7039e1 40-86
+lang/tr/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+lang/cnr/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+docs/admin/engagement.md
+  s_b888557d4d545d::t_4f6d435eb36484 193-218
+lang/el/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+lang/uk/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+app/Support/Translations/ProjectContentSection.php
+  s_b888557d4d545d::t_b97ea9613e3c64 27,47
+lang/hi/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+app/Providers/Filament/AdminPanelProvider.php
+  s_b888557d4d545d::t_52dbfd88f61a5e 9-10,139-147
+lang/ro/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+lang/fr/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+lang/ka/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+lang/bn/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+app/Enums/EngagementSignal.php
+  s_b888557d4d545d::t_3eb514fc1944a7 69,84,132,181,210,269
+lang/lt/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+lang/lv/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+lang/zh/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+resources/views/filament/pages/engagement-quests.blade.php
+  s_b888557d4d545d::t_382ca81f092be5 1-2,4-64
+  s_b888557d4d545d::t_52dbfd88f61a5e 3
+lang/nl/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+docs/design/admin/design-contract.md
+  s_b888557d4d545d::t_4f6d435eb36484 194,1911-1928
+app/Notifications/QuestCompletedNotification.php
+  s_b888557d4d545d::t_807de6fe98294b 1-34
+tests/Feature/I18n/ProjectTranslationCatalogTest.php
+  s_b888557d4d545d::t_a27ab2811c3996 502,504
+lang/pt/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+app/Models/EngagementQuestOffer.php
+  s_b888557d4d545d::t_da810591d3267a 1-4,6-15,18-33
+  s_b888557d4d545d::t_90ebf6301d4cc6 5,16-17
+lang/sv/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+app/Livewire/Admin/EngagementConditionEditor.php
+  s_b888557d4d545d::t_d519010ef47ccd 106-108
+  s_b888557d4d545d::t_22d5f51ca7ed74 16,52-62,85,91-105,109-115,136-137,157,180,240,283-293
+tests/Feature/Admin/AdminShellTest.php
+  s_b888557d4d545d::t_b97ea9613e3c64 7,62,184-185,278,306,336,363
+app/Models/EngagementQuest.php
+  s_b888557d4d545d::t_da810591d3267a 1-138,140-159
+  s_b888557d4d545d::t_13d18570cc60a1 139
+lang/de/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+lang/ur/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+lang/fi/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+lang/fil/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+lang/ja/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+app/Support/Engagement/QuestRewards.php
+  s_b888557d4d545d::t_da810591d3267a 1-112
+app/Models/EngagementMedalAward.php
+  s_b888557d4d545d::t_807de6fe98294b 37-39
+tests/Feature/Engagement/QuestsTest.php
+  s_b888557d4d545d::t_c293afd95a1ee5 1-261
+lang/en/engagement.php
+  s_b888557d4d545d::t_c825801b7039e1 12,26-38,78-96
+lang/hr/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+lang/mk/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+lang/bg/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+app/Filament/Pages/EngagementQuestPage.php
+  s_b888557d4d545d::t_540862df29abb4 1-269,271-280
+  s_b888557d4d545d::t_13d18570cc60a1 270
+app/Actions/Engagement/SaveEngagementQuestAction.php
+  s_b888557d4d545d::t_9e92f56a655376 1-81,83-197,214-232
+  s_b888557d4d545d::t_935173ae052303 82,198-213
+app/Livewire/Notifications/NotificationBell.php
+  s_b888557d4d545d::t_807de6fe98294b 8,63
+lang/bs/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+lang/sl/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+app/Support/Engagement/StreakTracker.php
+  s_b888557d4d545d::t_807de6fe98294b 34-35,77-105
+lang/ar/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+lang/cs/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+lang/he/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+lang/ms/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+app/Livewire/Account/GuruJourneyPage.php
+  s_b888557d4d545d::t_c825801b7039e1 13,49
+lang/hu/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+lang/id/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+lang/sk/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+lang/it/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+database/migrations/2026_12_12_190000_create_engagement_quests.php
+  s_b888557d4d545d::t_d8255122f49129 1-12,16-41,45-49,52-110,112-116
+  s_b888557d4d545d::t_da810591d3267a 13-15,42-44,50-51,111
+lang/pl/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+app/Filament/Support/TranslationSourceEditor.php
+  s_b888557d4d545d::t_b97ea9613e3c64 8,50-51
+app/Jobs/Engagement/EvaluateEngagementJob.php
+  s_b888557d4d545d::t_807de6fe98294b 6,16,40,53-54
+lang/is/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+lang/es/engagement.php
+  s_b888557d4d545d::t_102bfccdebb787 10,24-36,76-92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "05cb3e07650e596160a948d91c9e2a4dadb01796",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "unknown"
+      },
+      "human_author": null
+    }
+  }
+}
