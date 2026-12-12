@@ -1,0 +1,9 @@
+tests/Feature/I18n/ProjectTranslationCatalogTest.php
+  ai_agent 473
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "75f01558adcb211321f86aac52fe0f22758a9762",
+  "prompts": {}
+}
