@@ -364,6 +364,8 @@ final class GameAnalyticsView
             'referral' => ['Other sites', 'A link on another site'],
             'search' => ['Search', 'A search engine'],
             'direct' => ['Direct', 'No referrer'],
+            'push' => ['Notifications', 'Opened from one of the site’s notifications'],
+            'app' => ['Installed app', 'Started from the site’s icon'],
         ];
         $report = fn (array $filters): string => TrafficSourcesPage::getUrl(array_filter(['game' => $game->id, ...$links, ...$filters]));
         $groups = [];

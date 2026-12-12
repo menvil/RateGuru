@@ -27,7 +27,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Cache\Events\RetrievingKey;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Testing\TestResponse;
 
 /**
  * A paid click is recorded when its page is asked for, before anything is
@@ -54,14 +53,6 @@ beforeEach(function () {
 afterEach(function () {
     CarbonImmutable::setTestNow();
 });
-
-/** The arrival a page printed for its script, as the tracker reads it back; null when it printed none. */
-function printedArrival(TestResponse $page, string $token = 'browserAbrowserAbrowserAbrowserAbrowserA'): ?array
-{
-    preg_match('/<meta name="rg-arrival" content="([^"]+)">/', (string) $page->getContent(), $meta);
-
-    return isset($meta[1]) ? ArrivalToken::read(html_entity_decode($meta[1]), browserHashOf($token), now()->getTimestamp()) : null;
-}
 
 /**
  * What the capture middleware itself costs a request for the page: the reads

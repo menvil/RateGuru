@@ -15,6 +15,7 @@ use App\Filament\Pages\PushNotificationsPage;
 use App\Models\AppHandover;
 use App\Models\AppOpen;
 use App\Models\PushAsk;
+use App\Models\PushDelivery;
 use App\Models\PushSetting;
 use App\Models\User;
 use App\Queries\Users\UnconfirmedAccountsQuery;
@@ -249,15 +250,19 @@ it('counts the install offer\'s steps apart from the asking window\'s, only wher
     expect(PushAsk::query()->sole()->offer)->toBe(PushOffer::Install);
 });
 
-it('forgets the app\'s opens after 400 days and spent codes after a day', function () {
+it('forgets pushes and the app\'s opens after 400 days, and spent codes after a day', function () {
     $now = CarbonImmutable::parse('2026-12-12 12:00', 'UTC');
     AppOpen::query()->insert([
         ['day' => '2025-11-01', 'owner_key' => 'b:old', 'platform' => 'ios', 'created_at' => $now],
         ['day' => '2026-12-01', 'owner_key' => 'b:new', 'platform' => 'ios', 'created_at' => $now],
     ]);
     AppHandover::query()->create(['device' => 'phone', 'code_hash' => str_repeat('a', 64), 'payload' => [], 'expires_at' => $now->subDays(2), 'created_at' => $now->subDays(2)]);
+    $old = PushDelivery::factory()->create(['created_at' => $now->subDays(401)]);
+    PushDelivery::factory()->create(['created_at' => $now->subDays(30)]);
 
-    expect(app(PurgePushRecordsAction::class)->handle($now))->toBe(2)
+    expect(app(PurgePushRecordsAction::class)->handle($now))->toBe(3)
+        ->and(PushDelivery::query()->whereKey($old->id)->exists())->toBeFalse()
+        ->and(PushDelivery::query()->count())->toBe(1)
         ->and(AppOpen::query()->pluck('owner_key')->all())->toBe(['b:new'])
         ->and(AppHandover::query()->count())->toBe(0);
 });

@@ -702,7 +702,14 @@ Direct:
 - **Push.** Opening a push leaves a mark in the session (`push.opened`, with
   the push's kind). The first site page within two minutes takes it once
   (`CaptureTrafficArrival`), its origin the kind.
-- **App.** The installed app starts on its start address (`source=app`).
+- **App.** The installed app starts on the feed with `source=app`. Like
+  campaign tags, the address says so of itself: a link could claim it, and
+  only the feed reads it. Started again within a session, it continues that
+  session, as a bookmark would.
+
+The mark is spent only on a page: a redirect on the way — the guest-viewing
+check, a sign-in — keeps it for the page after, and a member sent to sign in
+by a rematch link has ten minutes more.
 
 So what people did after a notification or the app — played, voted, signed
 up — is read in Analytics like any source's.
@@ -745,7 +752,6 @@ tab.
 ## Retention
 
 `push:purge` runs daily (`PurgePushRecordsAction`). It deletes the counts of
-asks (`push_asks`) and the app's daily opens (`app_opens`) after 400 days,
-and hand-over codes (`app_handovers`) a day after they ran out. Deliveries
-are kept for the statistics
-until those are rolled up by day.
+asks (`push_asks`), the pushes sent (`push_deliveries`) and the app's daily
+opens (`app_opens`) after 400 days, and hand-over codes (`app_handovers`) a
+day after they ran out. Stats and the daily push read far less than that.

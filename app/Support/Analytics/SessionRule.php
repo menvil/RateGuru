@@ -37,7 +37,8 @@ final class SessionRule
         }
 
         return match ($channel) {
-            TrafficChannel::Internal, TrafficChannel::Direct => true,
+            // The installed app started again within the session is the same session, as a bookmark would be; a notification is a new touch.
+            TrafficChannel::Internal, TrafficChannel::Direct, TrafficChannel::App => true,
             // Shared lands on a result page only from outside; off one, it is a game reached from the site's own result page.
             TrafficChannel::Shared => ! $onResultPage,
             default => false,

@@ -6,13 +6,14 @@ use App\Enums\TrafficChannel;
 use App\Filament\Pages\PushNotificationsPage;
 use App\Http\Controllers\Push\OpenPushController;
 use App\Models\AppOpen;
+use App\Models\ProjectSettings;
 use App\Models\PushAsk;
 use App\Models\PushDelivery;
 use App\Models\PushSubscription;
 use App\Models\User;
 use App\Queries\Push\PushStatsQuery;
 use App\Support\Analytics\AnalyticsSource;
-use App\Support\Traffic\Capture\ArrivalToken;
+use App\Support\Settings\ProjectSettingsManager;
 use Carbon\CarbonImmutable;
 use Livewire\Livewire;
 
@@ -27,17 +28,14 @@ const STATS_BROWSER = 'statsbrowser0000000000000000000000000001';
 /** The arrival a site page hands its script, read back. */
 function arrivalOn(string $address): ?array
 {
-    $page = test()->withCookie((string) config('games.visitor_cookie.name'), STATS_BROWSER)->get($address)->assertOk();
-    preg_match('/<meta name="rg-arrival" content="([^"]+)">/', $page->getContent(), $meta);
-
-    return ArrivalToken::read($meta[1] ?? null, browserHashOf(STATS_BROWSER), now()->getTimestamp());
+    return printedArrival(test()->withCookie((string) config('games.visitor_cookie.name'), STATS_BROWSER)->get($address)->assertOk(), STATS_BROWSER);
 }
 
 it('counts the installed app\'s start, and the page a notification opened, as channels of their own', function () {
     recordTraffic(site: true);
 
-    // The app starts on the feed, whose own component takes the token; any page reads the address the same way.
-    expect(arrivalOn('/about?source=app')['channel'] ?? null)->toBe('app');
+    // The app starts on the feed; its page prints the arrival like any other.
+    expect(arrivalOn('/?source=app')['channel'] ?? null)->toBe('app');
 
     session()->put(OpenPushController::SESSION_KEY, ['delivery' => 1, 'kind' => 'rematch', 'at' => now()->getTimestamp()]);
 
@@ -48,6 +46,19 @@ it('counts the installed app\'s start, and the page a notification opened, as ch
     session()->put(OpenPushController::SESSION_KEY, ['delivery' => 2, 'kind' => 'come_back', 'at' => now()->subMinutes(5)->getTimestamp()]);
 
     expect(arrivalOn('/about')['channel'] ?? null)->not->toBe('push');
+});
+
+it('keeps a notification\'s mark through a redirect for the page after, and reads the app only on the feed', function () {
+    recordTraffic(site: true);
+    $settings = ProjectSettings::factory()->create();
+    $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'allow_guest_viewing' => false]])->save();
+    app(ProjectSettingsManager::class)->flush();
+    session()->put(OpenPushController::SESSION_KEY, ['delivery' => 1, 'kind' => 'votes_waiting', 'at' => now()->getTimestamp()]);
+
+    $this->get('/')->assertRedirect(route('login'));
+
+    expect(arrivalOn('/about'))->toMatchArray(['channel' => 'push', 'origin' => 'votes_waiting'])
+        ->and(arrivalOn('/about?source=app')['channel'] ?? null)->not->toBe('app');
 });
 
 it('names the two channels as sources of their own in Analytics', function () {

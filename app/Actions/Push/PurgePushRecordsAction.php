@@ -2,17 +2,19 @@
 
 namespace App\Actions\Push;
 
+use App\Enums\PushKind;
 use App\Models\AppHandover;
 use App\Models\AppOpen;
 use App\Models\PushAsk;
+use App\Models\PushDelivery;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /**
  * Web push's records past their keeping (docs/architecture/push.md,
- * "Retention"): the counts of asks and the app's daily opens after 400
- * days, hand-over codes a day after they ran out.
+ * "Retention"): the counts of asks, the pushes sent and the app's daily
+ * opens after 400 days, hand-over codes a day after they ran out.
  */
 final class PurgePushRecordsAction
 {
@@ -22,6 +24,8 @@ final class PurgePushRecordsAction
     public function handle(CarbonImmutable $now): int
     {
         return self::inBatches(PushAsk::query()->where('occurred_at', '<', $now->subDays(self::KEEP_DAYS)))
+            // By kind and time, as their index runs.
+            + self::inBatches(PushDelivery::query()->whereIn('kind', array_map(fn (PushKind $kind): string => $kind->value, PushKind::cases()))->where('created_at', '<', $now->subDays(self::KEEP_DAYS)))
             + self::inBatches(AppOpen::query()->where('day', '<', $now->subDays(self::KEEP_DAYS)->toDateString()))
             + self::inBatches(AppHandover::query()->where('expires_at', '<', $now->subDay()));
     }

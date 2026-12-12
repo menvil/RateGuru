@@ -74,7 +74,7 @@ final class PushStatsQuery
     public function pushes(CarbonImmutable $since): array
     {
         $found = [];
-        $rows = PushDelivery::query()->where('created_at', '>=', $since)->where('kind', '!=', PushKind::Test->value)
+        $rows = PushDelivery::query()->whereIn('kind', array_map(fn (PushKind $kind): string => $kind->value, PushKind::messages()))->where('created_at', '>=', $since)
             ->selectRaw('kind, status, count(*) as total, count(shown_at) as shown, count(opened_at) as opened')
             ->groupBy('kind', 'status')
             ->get();

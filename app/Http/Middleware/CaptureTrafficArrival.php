@@ -66,6 +66,9 @@ final class CaptureTrafficArrival
     /** @var list<string> */
     private const array SITE_ROUTES = ['feed', 'posts.show', 'profile.show', 'pages.about', 'pages.privacy', 'pages.terms', 'pages.cookies', 'pages.guidelines', 'pages.copyright', 'pages.contact', 'login', 'register', 'saved-posts.index'];
 
+    /** @var array<string, mixed>|null the notification's mark this request's page takes, once it is a page */
+    private ?array $pushMark = null;
+
     public function __construct(
         private readonly GameVisitorResolver $visitors,
         private readonly TrafficArrival $arrival,
@@ -109,6 +112,11 @@ final class CaptureTrafficArrival
 
         if ($onSitePage && ! self::isPage($response)) {
             $this->takeBackCookie();
+        }
+
+        // A notification's mark is spent only on the page it credited: a redirect on the way keeps it for the next.
+        if ($this->pushMark !== null && self::isPage($response) && $request->hasSession()) {
+            $request->session()->put(OpenPushController::SESSION_KEY, [...$this->pushMark, 'arrived' => true]);
         }
 
         return $response;
@@ -161,7 +169,7 @@ final class CaptureTrafficArrival
         $referrer = $request->headers->get('referer');
         $referrer = is_string($referrer) ? $referrer : null;
         $landsOnResult = in_array($route, self::RESULT_ROUTES, true);
-        $found = self::ownChannel($request) ?? ChannelClassifier::classify(
+        $found = $this->ownChannel($request, $route) ?? ChannelClassifier::classify(
             $referrer,
             (string) $request->getHost(),
             $landsOnResult,
@@ -194,23 +202,25 @@ final class CaptureTrafficArrival
     /**
      * The site's own channels (docs/architecture/push.md, "Statistics"): the
      * page a notification just opened — once, by the mark its open left in
-     * the session, its origin the kind of push — and the installed app's
-     * start address. Null for any other arrival.
+     * the session, spent when the page is drawn; its origin the kind of push
+     * — and the installed app's start address, the feed with `source=app`,
+     * which says so of itself as campaign tags do. Null for any other
+     * arrival.
      *
      * @return array{channel: TrafficChannel, origin: string|null}|null
      */
-    private static function ownChannel(Request $request): ?array
+    private function ownChannel(Request $request, ?string $route): ?array
     {
         $opened = $request->hasSession() ? $request->session()->get(OpenPushController::SESSION_KEY) : null;
 
         // Two minutes is the redirects from the open to the page, never a later visit of the same session.
         if (is_array($opened) && ! isset($opened['arrived']) && is_int($opened['at'] ?? null) && $opened['at'] >= CarbonImmutable::now()->getTimestamp() - 120) {
-            $request->session()->put(OpenPushController::SESSION_KEY, [...$opened, 'arrived' => true]);
+            $this->pushMark = $opened;
 
             return ['channel' => TrafficChannel::Push, 'origin' => is_string($opened['kind'] ?? null) ? $opened['kind'] : null];
         }
 
-        return $request->query('source') === 'app' ? ['channel' => TrafficChannel::App, 'origin' => null] : null;
+        return $route === 'feed' && $request->query('source') === 'app' ? ['channel' => TrafficChannel::App, 'origin' => null] : null;
     }
 
     /**

@@ -285,8 +285,8 @@ final class JourneyTimeline
             AnalyticsSource::DIRECT => ['log-in', $verb.' with no attribution', 'No tags and no referrer. Counted as Direct / Unknown.'.$kept],
             AnalyticsSource::SHARED => ['share-2', $verb.' from a shared result', 'Opened a result another player shared.'.$kept],
             AnalyticsSource::INTERNAL => ['log-in', $verb.' from inside the site', 'Came from another page of the site.'],
-            AnalyticsSource::PUSH => ['bell-ring', $verb.' from a notification', 'Opened one of the site’s notifications.'],
-            AnalyticsSource::APP => ['log-in', $verb.' from the installed app', 'Started the site from its icon.'],
+            AnalyticsSource::PUSH => ['bell-ring', $verb.' from a notification', 'Opened one of the site’s notifications.'.$kept],
+            AnalyticsSource::APP => ['smartphone', $verb.' from the installed app', 'Started the site from its icon.'.$kept],
             default => [AnalyticsSource::medium($key) === 'email' ? 'mail' : 'log-in', $verb.' from '.AnalyticsSource::label($key, $this->sourceNames), $this->recognised($visit).$kept],
         };
     }
@@ -856,6 +856,8 @@ final class JourneyTimeline
             $key === AnalyticsSource::DIRECT => 'no tags and no referrer, so no source is assumed',
             $key === AnalyticsSource::SHARED => 'a result another player shared',
             $key === AnalyticsSource::INTERNAL => 'another page of the site',
+            $key === AnalyticsSource::PUSH => 'one of the site’s notifications, opened',
+            $key === AnalyticsSource::APP => 'the installed app’s start address',
             default => $host === null ? 'no tags' : 'inferred from referrer '.$host.', no tags',
         };
     }

@@ -340,6 +340,8 @@ final class PushNotificationsPage extends Page
         }
 
         $subscribers = $query->subscribers();
+        $pushes = $query->pushes($since);
+        $opens = $query->appOpens($since);
 
         return [
             'days' => $this->statsDays,
@@ -349,8 +351,8 @@ final class PushNotificationsPage extends Page
                 'locales' => collect(array_slice($subscribers['locales'], 0, 8, true))->mapWithKeys(fn (int $count, string $locale): array => [(app(LocaleManager::class)->supported()[$locale]['label'] ?? $locale) => $count])->all(),
             ],
             'offers' => $offers,
-            'pushes' => collect(PushKind::messages())->mapWithKeys(fn (PushKind $kind): array => [$kind->label() => $query->pushes($since)[$kind->value] ?? ['queued' => 0, 'waiting' => 0, 'sent' => 0, 'shown' => 0, 'opened' => 0, 'dropped' => 0]])->all(),
-            'app' => collect(InstallPlatform::cases())->mapWithKeys(fn (InstallPlatform $platform): array => [$platform->label() => $query->appOpens($since)[$platform->value] ?? ['opens' => 0, 'people' => 0]])->all(),
+            'pushes' => collect(PushKind::messages())->mapWithKeys(fn (PushKind $kind): array => [$kind->label() => $pushes[$kind->value] ?? ['queued' => 0, 'waiting' => 0, 'sent' => 0, 'shown' => 0, 'opened' => 0, 'dropped' => 0]])->all(),
+            'app' => collect(InstallPlatform::cases())->mapWithKeys(fn (InstallPlatform $platform): array => [$platform->label() => $opens[$platform->value] ?? ['opens' => 0, 'people' => 0]])->all(),
             'analyticsUrl' => GrowthAnalyticsPage::canAccess() ? GrowthAnalyticsPage::getUrl() : null,
         ];
     }
