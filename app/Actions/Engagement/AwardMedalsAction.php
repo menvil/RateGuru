@@ -1,0 +1,153 @@
+<?php
+
+namespace App\Actions\Engagement;
+
+use App\Enums\EngagementFilter;
+use App\Enums\EngagementSignal;
+use App\Enums\UserRole;
+use App\Models\EngagementMedal;
+use App\Models\EngagementMedalAward;
+use App\Models\User;
+use App\Queries\Engagement\EngagementConditionQuery;
+use App\Support\Engagement\EngagementDay;
+use App\Support\Engagement\EngagementSubject;
+use Carbon\CarbonImmutable;
+
+/**
+ * Gives a member the medals their facts have earned (docs/architecture/engagement.md,
+ * "Medals"): each active medal, within its window, checked against its
+ * condition — once; each tier in turn, at its own threshold; or again each
+ * week or month of the member's own — and given when met and not given
+ * before. A medal taken back by hand is not given again by its condition.
+ * Each award is a fact of its own (`medal.earned`), carrying the medal's XP,
+ * with its collection to count by. Only members.
+ */
+final class AwardMedalsAction
+{
+    public function __construct(
+        private readonly EngagementConditionQuery $conditions,
+        private readonly RecordEngagementFactAction $facts,
+    ) {}
+
+    /**
+     * @param  int|null  $onlyMedalId  one medal alone — one just switched on — rather than every active one
+     * @return int the awards given
+     */
+    public function handle(User $user, CarbonImmutable $now, string $source = EngagementMedalAward::BY_RULE, ?int $onlyMedalId = null): int
+    {
+        if ($user->role !== UserRole::User || $user->anonymized_at !== null) {
+            return 0;
+        }
+
+        $given = 0;
+        $medals = EngagementMedal::query()->active()->with(['tiers', 'collection'])
+            ->when($onlyMedalId !== null, fn ($query) => $query->whereKey($onlyMedalId))
+            ->get()
+            ->filter(fn (EngagementMedal $medal): bool => $medal->availableAt($now));
+
+        foreach ($medals as $medal) {
+            $given += match ($medal->type) {
+                EngagementMedal::TIERS => $this->tiers($user, $medal, $now, $source),
+                EngagementMedal::REPEAT => $this->repeat($user, $medal, $now, $source),
+                default => $this->once($user, $medal, $now, $source),
+            };
+        }
+
+        return $given;
+    }
+
+    /**
+     * Gives a member a medal, a tier or a period of it, unless they have it — taken back or not — and records the
+     * fact of it.
+     *
+     * @return bool whether it was given now
+     */
+    public function give(User $user, EngagementMedal $medal, int $tier, string $period, CarbonImmutable $now, string $source, ?User $by = null, ?string $reason = null): bool
+    {
+        $given = EngagementMedalAward::query()->insertOrIgnore([
+            'user_id' => $user->id,
+            'medal_id' => $medal->id,
+            'tier' => $tier,
+            'period' => $period,
+            'source' => $source,
+            'awarded_by_user_id' => $by?->id,
+            'reason' => $reason,
+            'awarded_at' => $now->utc(),
+            'created_at' => $now->utc(),
+            'updated_at' => $now->utc(),
+        ]) === 1;
+
+        if ($given) {
+            $xp = $tier > 0 ? ($medal->tiers->firstWhere('position', $tier)->xp ?? $medal->xp) : $medal->xp;
+            $filters = $medal->collection === null ? [] : [EngagementFilter::Collection->value => $medal->collection->key];
+
+            $this->facts->record($user, EngagementSignal::MedalEarned, self::subject($medal, $tier, $period), $now, $xp, $filters);
+        }
+
+        return $given;
+    }
+
+    /** What a medal's fact is about: the medal, and its tier or period where it has one. */
+    public static function subject(EngagementMedal $medal, int $tier, string $period): EngagementSubject
+    {
+        return match (true) {
+            $tier > 0 => EngagementSubject::of('medal', $medal->key, 'tier', $tier),
+            $period !== '' => EngagementSubject::of('medal', $medal->key, 'period', $period),
+            default => EngagementSubject::of('medal', $medal->key),
+        };
+    }
+
+    private function once(User $user, EngagementMedal $medal, CarbonImmutable $now, string $source): int
+    {
+        if ($this->has($user, $medal, 0, '') || ! $this->conditions->met($user, $medal->parsedCondition(), $now)) {
+            return 0;
+        }
+
+        return $this->give($user, $medal, 0, '', $now, $source) ? 1 : 0;
+    }
+
+    /** Each tier in turn, lowest first: a tier not reached leaves the ones above it. */
+    private function tiers(User $user, EngagementMedal $medal, CarbonImmutable $now, string $source): int
+    {
+        $given = 0;
+
+        foreach ($medal->tiers as $tier) {
+            if ($this->has($user, $medal, $tier->position, '')) {
+                continue;
+            }
+
+            if (! $this->conditions->met($user, $medal->conditionAt($tier->threshold), $now)) {
+                break;
+            }
+
+            $given += $this->give($user, $medal, $tier->position, '', $now, $source) ? 1 : 0;
+        }
+
+        return $given;
+    }
+
+    /** Once in each week or month of the member's own. */
+    private function repeat(User $user, EngagementMedal $medal, CarbonImmutable $now, string $source): int
+    {
+        $period = self::period($medal, EngagementDay::forUser($user, $now));
+
+        if ($this->has($user, $medal, 0, $period) || ! $this->conditions->met($user, $medal->parsedCondition(), $now)) {
+            return 0;
+        }
+
+        return $this->give($user, $medal, 0, $period, $now, $source) ? 1 : 0;
+    }
+
+    /** The member's week (`2026-w50`) or month (`2026-12`) a repeated medal is given once in. */
+    public static function period(EngagementMedal $medal, string $localDay): string
+    {
+        $day = CarbonImmutable::parse($localDay, 'UTC');
+
+        return $medal->repeat === 'month' ? $day->format('Y-m') : $day->format('o').'-w'.$day->format('W');
+    }
+
+    private function has(User $user, EngagementMedal $medal, int $tier, string $period): bool
+    {
+        return EngagementMedalAward::query()->where('user_id', $user->id)->where('medal_id', $medal->id)->where('tier', $tier)->where('period', $period)->exists();
+    }
+}

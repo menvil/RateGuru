@@ -61,6 +61,7 @@ enum EngagementSignal: string
 
     case DayActive = 'day.active';
     case LevelReached = 'level.reached';
+    case MedalEarned = 'medal.earned';
 
     public function group(): EngagementSignalGroup
     {
@@ -75,7 +76,7 @@ enum EngagementSignal: string
             self::GameResultShared => EngagementSignalGroup::Games,
             self::DuelWon, self::DuelLost, self::DuelLadderCompleted, self::DuelSent, self::DuelAccepted => EngagementSignalGroup::Duels,
             self::InviteRegistered, self::InviteActivated => EngagementSignalGroup::Invites,
-            self::DayActive, self::LevelReached => EngagementSignalGroup::Engine,
+            self::DayActive, self::LevelReached, self::MedalEarned => EngagementSignalGroup::Engine,
         };
     }
 
@@ -118,6 +119,7 @@ enum EngagementSignal: string
             self::InviteActivated => 'Invited friend activated',
             self::DayActive => 'Active day',
             self::LevelReached => 'Level reached',
+            self::MedalEarned => 'Medal earned',
         };
     }
 
@@ -161,6 +163,7 @@ enum EngagementSignal: string
             self::InviteActivated => 'A friend the member invited came back and took part.',
             self::DayActive => 'The first counted action of the member’s day, in their own time zone.',
             self::LevelReached => 'Reached a level of the site, once a level; its value is the level.',
+            self::MedalEarned => 'Earned a medal, a tier of one, or a week or month of a repeated one; its value is the medal’s XP.',
         };
     }
 
@@ -185,6 +188,7 @@ enum EngagementSignal: string
             self::DuelWon => [EngagementCount::Count, EngagementCount::Streak, EngagementCount::First],
             self::DayActive => [EngagementCount::Count, EngagementCount::Streak, EngagementCount::First],
             self::LevelReached => [EngagementCount::Best, EngagementCount::First],
+            self::MedalEarned => [EngagementCount::Count, EngagementCount::First],
             self::AccountAnniversary, self::MyPostVoted, self::MyCommentUpvoted, self::MyCommentReplied, self::FollowerGained,
             self::DuelLost => [EngagementCount::Count],
             self::CommentReplied, self::PostSaved, self::AuthorFollowed, self::ReportUpheld, self::MyPostHot, self::MyPostInGame,
@@ -207,6 +211,7 @@ enum EngagementSignal: string
             self::RoundAnswered => [EngagementFilter::Game, EngagementFilter::RoundType, EngagementFilter::Outcome, EngagementFilter::Tag],
             self::MyPostInGame, self::GameStarted, self::GameCompleted, self::GamePerfect, self::GamePoints, self::GameResultShared,
             self::DuelWon, self::DuelLost, self::DuelLadderCompleted, self::DuelSent, self::DuelAccepted => [EngagementFilter::Game],
+            self::MedalEarned => [EngagementFilter::Collection],
             default => [],
         };
     }
@@ -235,7 +240,7 @@ enum EngagementSignal: string
             self::MyPostVoted, self::MyCommentUpvoted, self::MyCommentReplied, self::FollowerGained,
             self::SiteOpened, self::GameStarted, self::GameCompleted, self::GamePerfect, self::RoundAnswered,
             self::GamePoints, self::GameResultShared, self::DuelWon, self::DuelLost, self::DuelLadderCompleted,
-            self::DayActive, self::LevelReached => EngagementSignalStatus::Recorded,
+            self::DayActive, self::LevelReached, self::MedalEarned => EngagementSignalStatus::Recorded,
             self::DuelSent, self::DuelAccepted => EngagementSignalStatus::WithFriendDuels,
             self::InviteRegistered, self::InviteActivated => EngagementSignalStatus::WithReferrals,
         };

@@ -1,0 +1,25 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * One step of a tiered medal (engagement_medal_tiers): Bronze to Diamond, each
+ * reached at its own threshold, with its own XP where it has one.
+ *
+ * @property int $id
+ * @property int $medal_id
+ * @property int $position
+ * @property int $threshold
+ * @property int|null $xp
+ */
+class EngagementMedalTier extends Model
+{
+    protected $guarded = ['id'];
+
+    protected function casts(): array
+    {
+        return ['medal_id' => 'integer', 'position' => 'integer', 'threshold' => 'integer', 'xp' => 'integer'];
+    }
+}

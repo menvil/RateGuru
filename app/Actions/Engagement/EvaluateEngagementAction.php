@@ -191,7 +191,8 @@ final class EvaluateEngagementAction
             EngagementSignal::GamePerfect => $this->replayed($fact, $userId)
                 ? (int) round($rule->xp * ($rules->get(EngagementSignal::GameCompleted->value)?->option('replay_percent', 100) ?? 100) / 100)
                 : $rule->xp,
-            default => $rule->xp,
+            // A rule whose XP is the fact's own: a medal's.
+            default => $rule->option('from_value') === 1 ? max(0, (int) $fact->value) : $rule->xp,
         };
         $cap = $rule->group->daily_cap;
 

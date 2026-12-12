@@ -10,6 +10,7 @@ use App\Enums\UserStatus;
 use App\Models\AccountAttribution;
 use App\Models\AccountBrowser;
 use App\Models\EngagementFact;
+use App\Models\EngagementMedalAward;
 use App\Models\EngagementProfile;
 use App\Models\Follow;
 use App\Models\GameAssignment;
@@ -166,6 +167,7 @@ final class AnonymizeUserAccountAction
             // person, and goes with them.
             EngagementFact::query()->where('user_id', $locked->id)->delete();
             EngagementProfile::query()->where('user_id', $locked->id)->delete();
+            EngagementMedalAward::query()->where('user_id', $locked->id)->delete();
 
             // What Content Studio kept about a Persona — its character, how it
             // speaks, what it never writes about — is internal to the account

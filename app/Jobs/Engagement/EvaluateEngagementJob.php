@@ -2,14 +2,17 @@
 
 namespace App\Jobs\Engagement;
 
+use App\Actions\Engagement\AwardMedalsAction;
 use App\Actions\Engagement\EvaluateEngagementAction;
+use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
 /**
  * A member's facts looked at for XP and their level (EvaluateEngagementAction),
- * queued as a fact is written: one waiting per member however many facts come
+ * then their medals (AwardMedalsAction), queued as a fact is written: one waiting per member however many facts come
  * meanwhile, and run again while facts are left.
  */
 final class EvaluateEngagementJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
@@ -33,10 +36,19 @@ final class EvaluateEngagementJob implements ShouldBeUniqueUntilProcessing, Shou
         return (string) $this->userId;
     }
 
-    public function handle(EvaluateEngagementAction $evaluate): void
+    public function handle(EvaluateEngagementAction $evaluate, AwardMedalsAction $medals): void
     {
         if ($evaluate->handle($this->userId)) {
             self::dispatch($this->userId);
+
+            return;
+        }
+
+        // The member's facts all looked at: the medals they earn now.
+        $user = User::query()->find($this->userId);
+
+        if ($user !== null) {
+            $medals->handle($user, CarbonImmutable::now());
         }
     }
 }

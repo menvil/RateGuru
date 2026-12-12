@@ -248,6 +248,32 @@ JSON shape:
   the rest from the facts — and what each row counts is its progress towards its threshold. Checking whether a
   condition is met reads no further than decides it.
 
+## Medals
+
+A medal is a memory: a condition on the member's facts (see Conditions), given when it is met and kept, whatever
+happens after, unless an administrator takes it back by hand.
+
+- **Kinds** (`engagement_medals.type`): given **once**; in **tiers** (`engagement_medal_tiers`), each reached at its
+  own threshold of the condition's first row of what must be true, lowest first — a tier not reached leaves the
+  ones above it; or **again** each week (`2026-w50`) or month (`2026-12`) of the member's own.
+- **Availability:** only an active medal is given, and one with a window (`available_from`, `available_to`) only
+  within it. A hidden medal is given as any other; it is the showcase that hides it until earned.
+- **Collections** (`engagement_collections`) group medals for a profile; the collection is the detail
+  `medal.earned` carries, so a condition can count the medals of one.
+- **Awards** (`engagement_medal_awards`): one row a member and medal, tier or period, saying how it came —
+  `rule`, `history` or `manual` — who gave it by hand and why, when the member was told, and when, by whom and why
+  it was taken back. Each award is a fact, `medal.earned`, whose value is the medal's XP (a tier's own where it has
+  one), so the XP rule for it gives that.
+- **When:** a member's new fact of a signal an active medal reads queues the same job as XP
+  (`EvaluateEngagementJob`); once their facts are all looked at for XP, their medals are checked
+  (`AwardMedalsAction`).
+- **From history:** switching a medal on (`ManageMedalsAction::activate()`) gives it in the background to the
+  members whose facts already earn it (`AwardMedalFromHistoryJob`, a few hundred members a run), marked `history`
+  and not told one by one.
+- **By hand:** an administrator can give a medal, or a tier of one, with why, and take one back with why — five
+  characters at least. Taken back, its fact goes and its XP with it, and its condition never gives it again.
+- Deleting an account deletes its awards.
+
 ## Days
 
 Streaks, daily limits and "today" are counted in the member's own day
