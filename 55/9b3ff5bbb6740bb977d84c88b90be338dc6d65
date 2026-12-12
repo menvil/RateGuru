@@ -1,0 +1,87 @@
+database/migrations/2026_12_10_110100_add_timezone_to_users_table.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 1-24
+app/Actions/Profile/AnonymizeUserAccountAction.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 12,121,164-166
+app/Providers/AppServiceProvider.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 42,200-203
+routes/console.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 80-84
+tests/Feature/Engagement/GuestEngagementFactsTest.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 1-271
+routes/web.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 11,183-184
+app/Enums/EngagementSignalStatus.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 1-31
+app/Actions/Auth/ClaimAccountWithVerifiedEmailAction.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 9,107-109
+app/Actions/Engagement/ClaimGuestEngagementFactsAction.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 1-131
+app/Actions/Auth/ResetPasswordAction.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 6,91-93
+tests/Feature/Engagement/EngagementFactsTest.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 1-157
+app/Enums/EngagementSignalGroup.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 1-45
+app/Http/Requests/Profile/MemberTimezoneRequest.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 1-28
+app/Support/Engagement/EngagementDay.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 1-119
+app/Actions/Engagement/PurgeGuestEngagementFactsAction.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 1-38
+app/Actions/Users/SetMemberTimezoneAction.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 1-41
+app/Enums/EngagementCount.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 1-39
+app/Enums/EngagementFilter.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 1-32
+app/Support/Engagement/ClaimGuestEngagementFactsOnSignIn.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 1-42
+tests/Browser/MemberTimezoneBrowserTest.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 1-28
+app/Http/Controllers/Profile/MemberTimezoneController.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 1-27
+app/Support/Engagement/EngagementSubject.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 1-70
+resources/views/layouts/app.blade.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 7-10
+resources/js/app.js
+  s_4b9dc6ab6b25d3::t_e58b567646265e 13
+app/Actions/Users/PurgeUnconfirmedAccountAction.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 20,148-149,156
+app/Enums/EngagementSignal.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 1-228
+tests/Feature/Engagement/MemberTimezoneTest.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 1-102
+app/Models/EngagementFact.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 1-64
+app/Models/User.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 53
+docs/legal/data-inventory.md
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 34-36,66-68,163-174
+app/Console/Commands/EngagementPurgeGuestFactsCommand.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 1-29
+database/migrations/2026_12_10_110000_create_engagement_facts_table.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 1-46
+app/Actions/Engagement/RecordEngagementFactAction.php
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 1-155
+docs/architecture/engagement.md
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 1-164
+resources/js/timezone.js
+  s_4b9dc6ab6b25d3::t_34a80058e9af9c 1-54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "559b3ff5bbb6740bb977d84c88b90be338dc6d65",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
