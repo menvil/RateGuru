@@ -1,0 +1,26 @@
+docs/design/admin/migration-plan.md
+  s_b888557d4d545d::t_309ad747e30996 346-356
+  s_b888557d4d545d::t_19fa5bfa2853dd 357
+tests/Feature/Filament/PersonaResourceTest.php
+  s_b888557d4d545d::t_cb25f6e71dd24b 40,123-125,314-315
+docs/design/admin/design-contract.md
+  s_b888557d4d545d::t_309ad747e30996 194,1793-1818,2079
+docs/admin/engagement.md
+  s_b888557d4d545d::t_70281798609088 1-54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "982bcb3ca7c0fc7f03f3f7b28b9c449a23f4989a",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

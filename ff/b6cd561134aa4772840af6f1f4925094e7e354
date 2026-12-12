@@ -1,0 +1,50 @@
+app/Console/Commands/EngagementRecordHotPostsCommand.php
+  s_b888557d4d545d::t_fe9b1a77a855e6 1-22,24-27
+  s_b888557d4d545d::t_3f095bb4df98a0 23
+docs/architecture/engagement.md
+  ai_agent 123-135,151
+app/Console/Commands/EngagementRecordAnniversariesCommand.php
+  s_b888557d4d545d::t_fe9b1a77a855e6 1-27
+app/Console/Commands/EngagementRecordKeptCommentsCommand.php
+  s_b888557d4d545d::t_fe9b1a77a855e6 1-27
+app/Actions/Profile/UpdateUserProfileAction.php
+  s_b888557d4d545d::t_9bb9ee42befe35 11,15,102-103
+app/Actions/Engagement/RecordHotPostsAction.php
+  s_b888557d4d545d::t_affaa9e1033cae 1-48
+app/Actions/Engagement/RecordAnniversariesAction.php
+  s_b888557d4d545d::t_affaa9e1033cae 1-76
+app/Actions/Users/TouchMemberVisitAction.php
+  s_b888557d4d545d::t_9bb9ee42befe35 6,41-44
+app/Actions/Games/PublishGameVersionAction.php
+  s_b888557d4d545d::t_9bb9ee42befe35 21,28,138-139
+app/Actions/Engagement/RecordKeptCommentsAction.php
+  s_b888557d4d545d::t_affaa9e1033cae 1-64
+app/Support/Engagement/SiteFacts.php
+  s_b888557d4d545d::t_9bb9ee42befe35 39-41,208-282
+routes/console.php
+  s_b888557d4d545d::t_3f095bb4df98a0 85-94
+tests/Feature/Engagement/EngagementFactsTest.php
+  s_b888557d4d545d::t_9bb9ee42befe35 156-157
+tests/Feature/Engagement/DerivedFactsTest.php
+  s_b888557d4d545d::t_efd0359beb8ada 1-64,68-69,71-80,82-147
+  ai_agent 65-67,70,81
+app/Enums/EngagementSignal.php
+  s_b888557d4d545d::t_94bb36150bc1cd 219-222
+  s_b888557d4d545d::t_9bb9ee42befe35 226-227
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "ffb6cd561134aa4772840af6f1f4925094e7e354",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
