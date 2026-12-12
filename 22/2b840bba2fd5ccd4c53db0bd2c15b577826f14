@@ -1,0 +1,29 @@
+database/migrations/2026_12_12_100000_create_push_messages_table.php
+  s_4b9dc6ab6b25d3::t_d195af4ba42269 25-26
+app/Models/PushMessage.php
+  s_4b9dc6ab6b25d3::t_d195af4ba42269 23
+app/Support/Translations/ProjectTranslationCatalog.php
+  s_4b9dc6ab6b25d3::t_d195af4ba42269 356-361
+resources/views/filament/pages/push-notifications/messages.blade.php
+  s_4b9dc6ab6b25d3::t_d195af4ba42269 57,74
+tests/Feature/Push/PushMessagesTest.php
+  s_4b9dc6ab6b25d3::t_d195af4ba42269 137,184-198
+config/push_messages.php
+  s_4b9dc6ab6b25d3::t_d195af4ba42269 72,87,108,169,184,205,242,316,331,352,363,378,399,460,475,496
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "222b840bba2fd5ccd4c53db0bd2c15b577826f14",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
