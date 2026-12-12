@@ -25,9 +25,13 @@
         role="dialog"
         aria-modal="false"
         aria-labelledby="rg-push-ask-title"
+        {{-- Not modal, so it takes no focus: it is announced instead, and Escape closes it. --}}
+        aria-live="polite"
+        x-on:keydown.escape.window="open && notNow()"
         data-testid="push-ask"
         {{-- Above the bar of waiting votes while it shows, as the toasts are (it sets the room it takes). --}}
-        class="fixed inset-x-3 bottom-[var(--rg-toast-bottom,1rem)] z-40 mx-auto max-w-md rounded-rgCard border border-rg-border bg-rg-card p-4 shadow-rgPopover sm:inset-x-auto sm:end-4"
+        {{-- Over the open post's panel (z-50), under the toasts (z-70). --}}
+        class="fixed inset-x-3 bottom-[var(--rg-toast-bottom,1rem)] z-[55] mx-auto max-w-md rounded-rgCard border border-rg-border bg-rg-card p-4 shadow-rgPopover sm:inset-x-auto sm:end-4"
     >
         <div class="flex items-start gap-3">
             <x-ui.icon name="bell" class="mt-0.5 size-5 shrink-0 text-rg-accent" />

@@ -246,28 +246,36 @@ document.addEventListener('alpine:init', () => {
 })
 
 // The window that asks a person to turn notifications on (resources/views/layouts/partials/push-ask.blade.php), at a good
-// moment only (docs/architecture/push.md, "Asking"): a game's result or a duel won appearing on the page, the 5th vote in
-// the feed, a visit on another day. Never on a page's load, never twice on one page, never in the days after "Not now",
-// and never to a browser that has answered the browser's own question either way.
+// moment only (docs/architecture/push.md, "Asking"): a game's result or a duel won appearing on the page — not one already
+// there when the page came — the 5th vote, a visit on another day away from a game. Never on a page's load, never twice on
+// one page, never in the quiet days after "Not now" or the day after it was shown and left, and never to a browser that has
+// answered the browser's own question either way.
 const QUIET_KEY = 'rg.push.quiet-until'
 const FIRST_DAY_KEY = 'rg.push.first-day'
 const VOTES_KEY = 'rg.push.votes'
+const DAY = 86400000
 
-const stored = (key) => {
+const stored = (key, storage = 'localStorage') => {
     try {
-        return localStorage.getItem(key)
+        return window[storage].getItem(key)
     } catch {
         return null
     }
 }
 
-const store = (key, value) => {
+const store = (key, value, storage = 'localStorage') => {
     try {
-        localStorage.setItem(key, value)
+        window[storage].setItem(key, value)
     } catch {
         // Private browsing: the window may ask again on another page, which is all it costs.
     }
 }
+
+const quietFor = (milliseconds) => store(QUIET_KEY, String(Date.now() + milliseconds))
+
+// A result a person may see — not the card locked behind sign-up, where the sign-up is what is asked — and a duel won.
+const RESULT = '[data-testid="game-step-full_result"]:not([data-result-locked])'
+const DUEL_WON = '[data-duel-phase="won"], [data-duel-phase="champion"]'
 
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('rgPushAsk', ({ publicKey, moments, againDays, texts }) => ({
@@ -279,6 +287,9 @@ document.addEventListener('alpine:init', () => {
         moment: null,
         asked: false,
         texts,
+        observer: null,
+        timer: null,
+        onVote: null,
 
         init() {
             const push = window.rgPush
@@ -299,42 +310,63 @@ document.addEventListener('alpine:init', () => {
             this.watch()
         },
 
+        // A page swapped by wire:navigate takes the window with it: nothing it set up outlives it.
+        destroy() {
+            this.observer?.disconnect()
+            clearTimeout(this.timer)
+
+            if (this.onVote) {
+                window.removeEventListener('post-voted', this.onVote)
+            }
+        },
+
         watch() {
-            const seen = (selector) => document.querySelector(selector) !== null
+            const present = (selector) => document.querySelector(selector) !== null
 
             if (moments.includes('result') || moments.includes('duel')) {
-                const look = () => {
-                    if (moments.includes('duel') && seen('[data-duel-phase="won"], [data-duel-phase="champion"]')) {
+                // What the page came with is no moment: only what appears after.
+                let result = present(RESULT)
+                let won = present(DUEL_WON)
+
+                this.observer = new MutationObserver(() => {
+                    const nowResult = present(RESULT)
+                    const nowWon = present(DUEL_WON)
+
+                    if (moments.includes('duel') && nowWon && ! won) {
                         this.ask('duel')
-                    } else if (moments.includes('result') && seen('[data-testid="game-step-full_result"]')) {
+                    } else if (moments.includes('result') && nowResult && ! result) {
                         this.ask('result')
                     }
-                }
 
-                new MutationObserver(look).observe(document.body, { childList: true, subtree: true })
+                    result = nowResult
+                    won = nowWon
+                })
+                this.observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-duel-phase', 'data-testid'] })
             }
 
             if (moments.includes('votes')) {
-                window.addEventListener('post-voted', () => {
-                    const votes = Number(sessionStorage.getItem(VOTES_KEY) ?? 0) + 1
+                this.onVote = () => {
+                    const votes = Number(stored(VOTES_KEY, 'sessionStorage') ?? 0) + 1
 
-                    sessionStorage.setItem(VOTES_KEY, String(votes))
+                    store(VOTES_KEY, String(votes), 'sessionStorage')
 
                     // The 3rd vote of a guest already opens the window about their waiting votes: this asks later.
                     if (votes === 5) {
                         this.ask('votes')
                     }
-                })
+                }
+                window.addEventListener('post-voted', this.onVote)
             }
 
-            if (moments.includes('visit')) {
+            // A visit on another day, asked away from a game: a game's screens are the game's.
+            if (moments.includes('visit') && ! present('[data-testid="game-page"]')) {
                 const today = new Date().toISOString().slice(0, 10)
                 const first = stored(FIRST_DAY_KEY)
 
                 if (first === null) {
                     store(FIRST_DAY_KEY, today)
                 } else if (first < today) {
-                    setTimeout(() => this.ask('visit'), 8000)
+                    this.timer = setTimeout(() => this.ask('visit'), 8000)
                 }
             }
         },
@@ -353,16 +385,29 @@ document.addEventListener('alpine:init', () => {
 
             this.moment = moment
             this.variant = window.rgPush.needsHomeScreen() ? 'ios' : ({ result: 'game', duel: 'game', votes: 'feed' })[moment] ?? 'any'
+            this.lift()
             this.open = true
+            // Shown and left alone, it doesn't come back on every page: a day of quiet, longer after "Not now".
+            quietFor(DAY)
             this.record('shown')
         },
 
+        // Above the cookie notice while it shows at the bottom of the screen.
+        lift() {
+            const notice = document.querySelector('[data-testid="cookie-notice"]')
+            const rect = notice?.getBoundingClientRect()
+
+            if (rect && rect.height > 0 && rect.bottom > window.innerHeight - 200) {
+                this.$el.style.bottom = `${Math.ceil(window.innerHeight - rect.top + 8)}px`
+            }
+        },
+
         notNow() {
-            if (! this.done) {
+            if (! this.done && ! this.how) {
                 this.record('dismissed')
             }
 
-            store(QUIET_KEY, String(Date.now() + againDays * 86400000))
+            quietFor(againDays * DAY)
             this.open = false
         },
 
@@ -375,27 +420,30 @@ document.addEventListener('alpine:init', () => {
             this.busy = true
             this.record('accepted')
 
+            let subscription = null
+
             try {
-                const subscription = await window.rgPush.subscribe(publicKey)
-                const answer = Notification.permission
-
-                this.record(answer === 'granted' ? 'allowed' : (answer === 'denied' ? 'blocked' : 'no_answer'))
-
-                if (subscription === null) {
-                    // Not now in the browser's own question, or Chrome's quiet mode: asked again after the quiet days.
-                    store(QUIET_KEY, String(Date.now() + againDays * 86400000))
-                    this.open = false
-
-                    return
-                }
-
-                this.done = true
-                setTimeout(() => (this.open = false), 4000)
+                subscription = await window.rgPush.subscribe(publicKey)
             } catch {
-                this.open = false
-            } finally {
-                this.busy = false
+                subscription = null
             }
+
+            // What the browser's own question was answered, whether or not the site then kept the subscription.
+            const answer = Notification.permission
+
+            this.record(answer === 'granted' ? 'allowed' : (answer === 'denied' ? 'blocked' : 'no_answer'))
+            this.busy = false
+
+            if (subscription === null) {
+                // Not now in the browser's question, Chrome's quiet mode, or a save that failed: asked again after the quiet days.
+                quietFor(againDays * DAY)
+                this.open = false
+
+                return
+            }
+
+            this.done = true
+            setTimeout(() => (this.open = false), 4000)
         },
 
         record(step) {

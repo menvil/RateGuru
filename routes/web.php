@@ -62,8 +62,9 @@ Route::middleware('throttle:push-subscription')->group(function () {
     Route::post('/push/subscriptions', [PushSubscriptionController::class, 'store'])->name('push.subscriptions.store');
     Route::post('/push/subscriptions/seen', [PushSubscriptionController::class, 'seen'])->name('push.subscriptions.seen');
     Route::delete('/push/subscriptions', [PushSubscriptionController::class, 'destroy'])->name('push.subscriptions.destroy');
-    Route::post('/push/asks', RecordPushAskController::class)->name('push.asks.store');
 });
+// What became of an ask, limited apart from the subscriptions, so counts never crowd out a subscribing browser.
+Route::post('/push/asks', RecordPushAskController::class)->middleware('throttle:push-ask')->name('push.asks.store');
 Route::get('/notifications', NotificationSettingsPage::class)->name('push.settings');
 
 Route::middleware(RequireSignInWhileGuestViewingIsOff::class)->group(function () {

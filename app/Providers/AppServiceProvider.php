@@ -230,6 +230,8 @@ class AppServiceProvider extends ServiceProvider
         // What a page's script says about this browser's subscription: subscribed, seen, turned off. A handful a day is
         // a lot for one browser; a café's many share an address.
         RateLimiter::for('push-subscription', fn (Request $request): Limit => Limit::perMinute(30)->by('address:'.$request->ip()));
+        // What became of an ask: a few per page at most, many pages behind one carrier's address.
+        RateLimiter::for('push-ask', fn (Request $request): Limit => Limit::perMinute(120)->by('address:'.$request->ip()));
 
         // A component drawn on the feed, a post or a profile keeps that
         // page's guest check on every later request it makes.

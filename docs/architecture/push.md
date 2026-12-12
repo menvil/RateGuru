@@ -220,12 +220,19 @@ The moments (`PushAskMoment`):
 - **Result** — a game's result appears on the page
   (`data-testid="game-step-full_result"`);
 - **Duel** — a duel is won (`data-duel-phase="won|champion"`);
-- **Votes** — the 5th vote in the feed (`post-voted`). The 3rd already opens
-  the window about a guest's waiting votes, so this asks later;
-- **Visit** — a visit on another day than the browser's first.
+- **Votes** — the 5th vote of a session, in the feed or on a post
+  (`post-voted`). The 3rd already opens the window about a guest's waiting
+  votes, so this asks later;
+- **Visit** — a visit on another day than the browser's first, away from a
+  game's screens.
+
+A result or a duel won counts only when it appears on the page, not when the
+page came with it — a reload, a return from sign-up. The card locked behind
+sign-up is no moment either: the sign-up is what is asked there.
 
 **Never:**
 - twice on one page;
+- the day after it was shown and left alone;
 - in the days after "Not now" (`ask_again_days`, 14 by default);
 - to a browser that answered the browser's own question either way;
 - to one already subscribed.
@@ -244,8 +251,12 @@ site's interface and shipped translated with the code:
 - an iPhone's or iPad's outside the Home Screen app, where "Show me how" lists
   the two steps instead of asking.
 
+The window is not modal: it takes no focus, is announced to screen readers,
+closes with Escape, and sits above the cookie notice and an open post's panel.
+
 What became of each ask is counted in `push_asks` by moment, step and device,
-with nothing about who (`RecordPushAskAction`, `POST /push/asks`):
+with nothing about who (`RecordPushAskAction`, `POST /push/asks`, limited
+apart from the subscriptions and refused where the site doesn't ask):
 
 1. **Shown**, then Notify me, Not now or Show me how.
 2. After Notify me, what the browser answered: **Allowed**, **Blocked** or
@@ -414,3 +425,8 @@ so it is never cached forever. Its scope is the whole site.
   re-hashed with every other table's (`ForgetAccountBrowsersAction`).
 - **Purging an unconfirmed account** (`PurgeUnconfirmedAccountAction`) keeps
   a subscription as the browser it is and drops only its tie to the account.
+
+## Retention
+
+`push:purge` runs daily and deletes the counts of asks (`push_asks`) after
+400 days (`PurgePushRecordsAction`).

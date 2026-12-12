@@ -17,7 +17,8 @@ return new class extends Migration
         });
 
         // What became of each time the site asked: shown, then Notify me or
-        // Not now, then what the browser answered. Kept 400 days, as counts.
+        // Not now, then what the browser answered. Kept 400 days, as counts
+        // (push:purge).
         Schema::create('push_asks', function (Blueprint $table) {
             $table->id();
             $table->dateTime('occurred_at');
