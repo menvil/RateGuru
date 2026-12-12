@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\EngagementCollection;
 use App\Models\EngagementLadderStep;
 use App\Models\EngagementMedal;
+use App\Models\EngagementQuest;
 use App\Models\Game;
 use App\Models\GameContentSet;
 use App\Models\GameFlow;
@@ -153,6 +154,9 @@ final class ProjectTranslationCatalog
         'engagement_collections' => [
             'name' => [40, false],
         ],
+        'engagement_quests' => [
+            'name' => [60, false],
+        ],
     ];
 
     /** Where a visitor meets each project setting, for whoever translates it. */
@@ -212,6 +216,7 @@ final class ProjectTranslationCatalog
             ...$this->medals()->orderBy('id')->get()->flatMap(fn (EngagementMedal $medal): array => $this->medalUnits($medal))->all(),
             ...$this->levels()->orderBy('position')->get()->flatMap(fn (EngagementLadderStep $step): array => $this->levelUnits($step))->all(),
             ...$this->collections()->orderBy('position')->orderBy('id')->get()->flatMap(fn (EngagementCollection $collection): array => $this->collectionUnits($collection))->all(),
+            ...$this->quests()->orderBy('position')->orderBy('id')->get()->flatMap(fn (EngagementQuest $quest): array => $this->questUnits($quest))->all(),
         ];
     }
 
@@ -434,6 +439,11 @@ final class ProjectTranslationCatalog
             return $this->collections()->orderBy('position')->orderBy('id')->get()->flatMap(fn (EngagementCollection $collection): array => $this->collectionUnits($collection))->values()->all();
         }
 
+        // The quests in their order, as units() lists them.
+        if ($section === ProjectContentSection::EngagementQuests) {
+            return $this->quests()->orderBy('position')->orderBy('id')->get()->flatMap(fn (EngagementQuest $quest): array => $this->questUnits($quest))->values()->all();
+        }
+
         // The site's levels in their order, as units() lists them.
         if ($section === ProjectContentSection::EngagementLevels) {
             return $this->levels()->orderBy('position')->get()->flatMap(fn (EngagementLadderStep $step): array => $this->levelUnits($step))->values()->all();
@@ -484,6 +494,7 @@ final class ProjectTranslationCatalog
             $row instanceof EngagementMedal => $this->medalUnits($row),
             $row instanceof EngagementLadderStep => $this->levelUnits($row),
             $row instanceof EngagementCollection => $this->collectionUnits($row),
+            $row instanceof EngagementQuest => $this->questUnits($row),
             default => [],
         };
     }
@@ -491,7 +502,7 @@ final class ProjectTranslationCatalog
     /**
      * The records of a model section that the catalog lists.
      *
-     * @return Builder<Category>|Builder<RatingGroup>|Builder<RatingOption>|Builder<Tag>|Builder<Game>|Builder<GameRound>|Builder<GameRoundOption>|Builder<GameResultProfile>|Builder<GameFlowStep>|Builder<PushMessage>|Builder<EngagementMedal>|Builder<EngagementLadderStep>|Builder<EngagementCollection>
+     * @return Builder<Category>|Builder<RatingGroup>|Builder<RatingOption>|Builder<Tag>|Builder<Game>|Builder<GameRound>|Builder<GameRoundOption>|Builder<GameResultProfile>|Builder<GameFlowStep>|Builder<PushMessage>|Builder<EngagementMedal>|Builder<EngagementLadderStep>|Builder<EngagementCollection>|Builder<EngagementQuest>
      */
     private function records(ProjectContentSection $section): Builder
     {
@@ -509,6 +520,7 @@ final class ProjectTranslationCatalog
             ProjectContentSection::EngagementMedals => $this->medals(),
             ProjectContentSection::EngagementLevels => $this->levels(),
             ProjectContentSection::EngagementCollections => $this->collections(),
+            ProjectContentSection::EngagementQuests => $this->quests(),
             default => throw new InvalidArgumentException("[{$section->value}] is not stored on records of its own."),
         };
     }
@@ -746,6 +758,25 @@ final class ProjectTranslationCatalog
     private function collections(): Builder
     {
         return EngagementCollection::query()->when(! app(EngagementOnSite::class)->isOn(), fn (Builder $query) => $query->whereIn('id', []));
+    }
+
+    /**
+     * The quests members are offered — switched on — while they see Engagement (EngagementOnSite). A draft or an
+     * archived quest is offered to nobody, and no language misses its name.
+     *
+     * @return Builder<EngagementQuest>
+     */
+    private function quests(): Builder
+    {
+        return EngagementQuest::query()->active()->when(! app(EngagementOnSite::class)->isOn(), fn (Builder $query) => $query->whereIn('id', []));
+    }
+
+    /** @return list<ProjectTranslationUnit> */
+    private function questUnits(EngagementQuest $quest): array
+    {
+        return [
+            $this->unit(ProjectContentSection::EngagementQuests, "engagement_quests:{$quest->id}:name", $quest->id, null, $quest->key, $quest->name, 'name', $quest->name, $quest->name_translations, 'The name of a quest, over its tasks on a member’s journey. Short: a heading of a few words.'),
+        ];
     }
 
     /** @return list<ProjectTranslationUnit> */

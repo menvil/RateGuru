@@ -354,6 +354,40 @@ happens after, unless an administrator takes it back by hand.
 - An account deleted, never confirmed, or taken back by the owner of its address from whoever created it loses
   what it gathered for Engagement — facts, XP and level, medals (`ForgetAccountEngagementAction`).
 
+## Quests
+
+A quest asks a member to do something specific, offered in advance, for a reward.
+
+- **Kinds and schedule** (`engagement_quests.kind`): **daily** on the weekdays chosen, **weekly** each week from
+  Monday, **seasonal** every day between two dates — all by the member's own days — and **personal**, offered to a
+  member once its audience (a condition; none for everyone) matches them, and once only.
+- **Tasks** are a condition in the format medals use, every row to be done — at least once or more, never "at
+  most" or none — no row of what must not be; each row a
+  signal a member can be asked to do (`QuestTasks::SIGNALS`), counted over the quest's day, week or season — a
+  personal quest's rows each over their own period. Members read each task from `engagement.quest_tasks.*`, its
+  threshold beside it as progress, never in the words.
+- **Rewards** (`QuestRewards`): XP, a medal given once or each week or month (never one in tiers), streak freezes up
+  to the most a member holds — each kind once.
+- **Offers** (`engagement_quest_offers`): a quest offered to a member for a period — the day, the week's Monday, the
+  season's first day, `once` — and when they completed it. A personal quest is offered when its audience matches as
+  the member's facts are evaluated, or when it is shown to them on their journey, and stays offered: doing its tasks
+  may well change who matches ("Try the games" is for members who have played none). A member who did a personal
+  quest's tasks before it was ever offered to them — its audience no longer matching by then — is not offered it:
+  it is there to steer a member to what they have not done.
+- **Completing** (`CompleteQuestsAction`, in `EvaluateEngagementJob` after XP and medals): each active quest of the
+  member's period whose tasks are met is completed once — the offer's `completed_at` set under a guard — with a
+  `quest.completed` fact carrying the quest's XP (its own uncapped XP group, `from_value`), the medal and the
+  freezes, and a notice in the bell (`QuestCompletedNotification`) while members see Engagement. A fact of a signal
+  an active quest reads queues the evaluation.
+- **A quest members were offered** — active or archived — keeps its kind, schedule, audience, tasks and reward; its
+  name changes, and its status between active and archived, never back to a draft. Duplicate copies it into a new draft to change the rest.
+- **On the journey** (`SiteQuests`): today's, this week's, the season's and the member's own quests, each with its
+  name in their language, its reward, each task's progress, and how long until new ones (their own midnight or
+  Monday) or until a season ends, in their language (Carbon's; Montenegrin as `sr_Latn_ME`).
+- Quest names are translated in Translation Center (Quests) while members see Engagement, active quests only.
+- Four starter quests come as drafts: Daily set, Weekly set, Try the games, Confirm your email.
+- Deleting an account deletes its offers.
+
 ## Names and plural forms
 
 - Medal, level and collection names are creative names in Translation Center: AI offers each in three versions to

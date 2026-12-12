@@ -191,7 +191,7 @@ This section is the target design from the prototype. Production builds it as de
   | Content | Categories · Tags · Rating groups |
   | Content Studio | Publications & plans · Action queue · Sample library |
   | Growth | Games · Experiments (comparisons running, neutral) · Analytics · Traffic sources · Notifications |
-  | Engagement | Levels and XP · Medals · Streaks · Signals |
+  | Engagement | Levels and XP · Medals · Streaks · Quests · Signals |
   | Localization | Languages · Translation Center (missing count, neutral) · Glossary · Translation AI |
   | Configuration | Project settings |
   | System | Media diagnostics (critical count, danger) |
@@ -1917,6 +1917,25 @@ the breadcrumb:
   Notification, 20 Next to a nickname.
 - **Preview:** a bar a tier (or Would have it), members and their share, with what switching it on does.
 - **Access:** an active administrator's (`manage-engagement`).
+
+`EngagementQuestsPage` (`/admin/engagement/quests`, `list-checks`): the quests by kind.
+
+- **Top bar:** Create quest — a draft of the kind shown, opened.
+- **Header band:** “Quests” with Completed, 7 days and Members who played from a quest, 7 days.
+- **Tabs:** Daily · Weekly · Seasonal · Personal, each with its count.
+- **Table (TBL-01):** Quest (opens it), Tasks, Reward, When — Offered to for personal quests — Completed, 7 days,
+  Status.
+
+`EngagementQuestPage` (`/admin/engagement/quests/{key}`): one quest, one draft saved from the top bar
+(`save-engagement-quest`).
+
+- **Header band:** the name with its status badge, its kind and reward; Offered to (personal), Completed, Completed,
+  7 days.
+- **Cards:** Quest — Name, Status (Draft · Active · Archived), the translations footer; When it is offered — Kind,
+  then the weekdays as pill toggles, the season's From and To, or Offered to everyone; Offered to (the condition
+  editor) for a personal quest not for everyone; Tasks (the condition editor in its tasks mode: every row required,
+  no Exclude, the period the kind sets hidden); Reward — a row a reward: its kind, its value, remove; Add reward.
+- **Offered already:** an info notice with Duplicate; the kind, schedule, audience, tasks and reward read as text.
 
 `TranslationGlossaryPage` (`/admin/translation-glossary`, `book-a`): the terms machine translations give a set form.
 

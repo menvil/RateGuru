@@ -10449,6 +10449,75 @@
         margin-top: 2px;
     }
 
+    /* Quests: long cells wrap; weekday toggles; the season's dates side by side; rewards one a line. */
+    .rg-admin-quests__wrap {
+        white-space: normal;
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-quests__days {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--rg-admin-space-1);
+    }
+
+    .rg-admin-quests__day {
+        min-width: 48px;
+        min-height: 32px;
+        padding: 4px var(--rg-admin-space-2);
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-full);
+        background: var(--rg-admin-surface-card);
+        color: var(--rg-admin-text-secondary);
+        font-size: var(--rg-admin-text-caption);
+        cursor: pointer;
+    }
+
+    .rg-admin-quests__day[aria-pressed="true"] {
+        border-color: var(--rg-admin-text-strong);
+        background: var(--rg-admin-surface-pressed);
+        color: var(--rg-admin-text-strong);
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-quests__day:focus-visible {
+        outline: 2px solid var(--rg-admin-focus-ring);
+        outline-offset: 1px;
+    }
+
+    .rg-admin-quests__day:disabled {
+        cursor: default;
+        opacity: 0.6;
+    }
+
+    .rg-admin-quests__dates {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: var(--rg-admin-space-3);
+    }
+
+    .rg-admin-quests__rows {
+        display: grid;
+        gap: var(--rg-admin-space-1);
+        margin: 0;
+        padding-left: var(--rg-admin-space-4);
+    }
+
+    .rg-admin-quests__rewards {
+        display: grid;
+        gap: var(--rg-admin-space-2);
+        margin: 0 0 var(--rg-admin-space-2);
+        padding: 0;
+        list-style: none;
+    }
+
+    .rg-admin-quests__reward {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--rg-admin-space-2);
+    }
+
     /* Glossary: the term's fields side by side where they fit, one under another on a phone. */
     .rg-admin-glossary__form {
         display: grid;

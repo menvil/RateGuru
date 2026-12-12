@@ -521,8 +521,8 @@ it('reads all content with one query per section, however much of it there is', 
 
     // The settings row, categories, rating groups, options and their groups, tags;
     // games, then rounds, options, results and flow steps with what they belong to; the pushes' texts; the medals;
-    // the project's settings, for whether members see the site's levels and the medals' collections, and those.
+    // the project's settings, for whether members see the site's levels, the medals' collections and the quests, and those.
     expect($few)->toBe($many)
-        ->and($many)->toBeLessThanOrEqual(25)
+        ->and($many)->toBeLessThanOrEqual(26)
         ->and(count(catalogUnits()))->toBeGreaterThan(13 * 5);
 });

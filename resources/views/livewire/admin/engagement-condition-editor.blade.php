@@ -16,13 +16,13 @@
 <div class="rg-admin-condition" data-condition-editor>
     <p class="rg-admin-condition__summary" aria-live="polite">
         @if ($summary !== null)
-            <span class="rg-admin-condition__lead">Earned for:</span> {{ $summary }}
+            <span class="rg-admin-condition__lead">{{ $tasks ? 'Done when:' : 'Earned for:' }}</span> {{ $summary }}
         @else
             <span class="rg-admin-condition__lead">Not complete yet.</span> {{ $errorsByRow[-1] ?? 'Each row says what to change.' }}
         @endif
     </p>
 
-    @if ($positive > 1)
+    @if ($positive > 1 && ! $tasks)
         <div class="rg-admin-condition__match">
             <span class="rg-admin-condition__label">Match</span>
             <x-admin.ui.segmented label="Match" compact :value="$condition['match']" :options="['all' => 'All conditions', 'any' => 'Any condition']" wire:model.live="condition.match" />
@@ -84,18 +84,22 @@
                         </x-admin.ui.number-stepper>
                     @endif
 
-                    <label class="rg-admin-sr-only" for="{{ $id }}-period">Period of row {{ $index + 1 }}</label>
-                    <select id="{{ $id }}-period" class="rg-admin-condition__select" wire:change="pickPeriod({{ $index }}, $event.target.value)">
-                        @foreach (EngagementConditionEditor::PERIODS as $value => $label)
-                            <option value="{{ $value }}" @selected($value === $row['period']['type'])>{{ $label }}</option>
-                        @endforeach
-                    </select>
+                    @if ($period === null)
+                        <label class="rg-admin-sr-only" for="{{ $id }}-period">Period of row {{ $index + 1 }}</label>
+                        <select id="{{ $id }}-period" class="rg-admin-condition__select" wire:change="pickPeriod({{ $index }}, $event.target.value)">
+                            @foreach (EngagementConditionEditor::PERIODS as $value => $label)
+                                <option value="{{ $value }}" @selected($value === $row['period']['type'])>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    @endif
 
                     <x-admin.ui.icon-button variant="ghost" icon="trash-2" :label="'Remove row '.($index + 1)" :disabled="! $removable" wire:click="removeRow({{ $index }})" />
                 </div>
 
                 <div class="rg-admin-condition__details">
-                    @if (in_array($row['period']['type'], ['rolling', 'signup'], true))
+                    @if ($period !== null)
+                        {{-- The screen sets the period: its quest's day, week or season. --}}
+                    @elseif (in_array($row['period']['type'], ['rolling', 'signup'], true))
                         <x-admin.ui.number-stepper :label="'Days'" :id="$id.'-days'" :value="$row['period']['days'] ?? null" :min="1" :max="3660" wire:model.live.debounce.400ms="{{ $path }}.period.days" />
                     @elseif ($row['period']['type'] === 'season')
                         <label class="rg-admin-condition__date">From <input type="date" class="rg-admin-condition__select" wire:model.live="{{ $path }}.period.from"></label>
@@ -157,8 +161,10 @@
     </ol>
 
     <div class="rg-admin-condition__add">
-        <x-admin.ui.button variant="ghost" size="sm" icon="plus" :disabled="count($rows) >= App\Support\Engagement\Conditions\EngagementCondition::MOST_ROWS" wire:click="addRow">Add condition</x-admin.ui.button>
-        <x-admin.ui.button variant="ghost" size="sm" icon="ban" :disabled="count($rows) >= App\Support\Engagement\Conditions\EngagementCondition::MOST_ROWS" wire:click="addRow(true)">Exclude members who…</x-admin.ui.button>
+        <x-admin.ui.button variant="ghost" size="sm" icon="plus" :disabled="count($rows) >= App\Support\Engagement\Conditions\EngagementCondition::MOST_ROWS" wire:click="addRow">{{ $tasks ? 'Add task' : 'Add condition' }}</x-admin.ui.button>
+        @unless ($tasks)
+            <x-admin.ui.button variant="ghost" size="sm" icon="ban" :disabled="count($rows) >= App\Support\Engagement\Conditions\EngagementCondition::MOST_ROWS" wire:click="addRow(true)">Exclude members who…</x-admin.ui.button>
+        @endunless
     </div>
 
     @if ($members !== null)

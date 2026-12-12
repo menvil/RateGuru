@@ -9,6 +9,7 @@ return [
     'medal_earned' => 'You earned a new medal',
     'medals_earned' => 'New medals: :count',
     'streak_at_risk' => 'Your streak ends at midnight: do something today to keep it. Days in a row: :days',
+    'quest_completed' => 'Quest done: its reward is yours.',
     'journey' => [
         'title' => 'My Guru Journey',
         'description' => 'Your level and XP, and what you have done on the site.',
@@ -31,6 +32,19 @@ return [
             'duel' => 'finished duels',
             'visit' => 'visits',
         ],
+        'quests' => 'Quests',
+        'quests_none' => 'No quests right now. New ones come each day and each week.',
+        'quests_daily' => 'Today',
+        'quests_weekly' => 'This week',
+        'quests_seasonal' => 'Season',
+        'quests_personal' => 'For you',
+        'quests_refresh' => 'New in :time',
+        'quest_ends' => 'Ends in :time',
+        'quest_done' => 'Done',
+        'quest_reward' => 'Reward: :reward',
+        'quest_reward_xp' => '+:xp XP',
+        'quest_reward_freezes' => 'Streak freezes: :count',
+        'quest_reward_medal' => 'Medal: :name',
     ],
     'medals' => [
         'title' => 'Medals',
@@ -69,5 +83,25 @@ return [
     'settings' => [
         'show_level' => 'Show my level',
         'show_level_description' => 'Your level appears by your name for everyone. Off, nobody sees it but you.',
+    ],
+
+    // A quest's task as a member reads it; how far they are is shown beside it, never in the words.
+    'quest_tasks' => [
+        'vote_cast' => 'Vote on posts',
+        'rating_answered' => 'Answer rating questions',
+        'comment_posted' => 'Comment on posts',
+        'comment_replied' => 'Reply to comments',
+        'post_submitted' => 'Share a post',
+        'author_followed' => 'Follow authors',
+        'game_completed' => 'Finish games',
+        'game_perfect' => 'Finish a game without a mistake',
+        'round_answered' => 'Answer game rounds',
+        'duel_won' => 'Win duels',
+        'duel_ladder_completed' => 'Climb a duel ladder to the top',
+        'day_active' => 'Take part on different days',
+        'medal_earned' => 'Earn medals',
+        'account_email_confirmed' => 'Confirm your email',
+        'account_profile_completed' => 'Complete your profile',
+        'streak_day' => 'Keep your streak going',
     ],
 ];

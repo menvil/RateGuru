@@ -34,6 +34,9 @@ class EngagementMedalAward extends Model
 
     public const string BY_HAND = 'manual';
 
+    /** Given as a quest's reward (CompleteQuestsAction). */
+    public const string FROM_QUEST = 'quest';
+
     protected $guarded = ['id'];
 
     protected function casts(): array

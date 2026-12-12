@@ -66,6 +66,7 @@ enum EngagementSignal: string
     case MedalEarned = 'medal.earned';
     case StreakDay = 'streak.day';
     case DayFrozen = 'day.frozen';
+    case QuestCompleted = 'quest.completed';
 
     public function group(): EngagementSignalGroup
     {
@@ -80,7 +81,7 @@ enum EngagementSignal: string
             self::GameResultShared => EngagementSignalGroup::Games,
             self::DuelWon, self::DuelLost, self::DuelLadderCompleted, self::DuelSent, self::DuelAccepted => EngagementSignalGroup::Duels,
             self::InviteRegistered, self::InviteActivated => EngagementSignalGroup::Invites,
-            self::DayActive, self::LevelReached, self::MedalEarned, self::StreakDay, self::DayFrozen => EngagementSignalGroup::Engine,
+            self::DayActive, self::LevelReached, self::MedalEarned, self::StreakDay, self::DayFrozen, self::QuestCompleted => EngagementSignalGroup::Engine,
         };
     }
 
@@ -128,6 +129,7 @@ enum EngagementSignal: string
             self::PostSubmitted => 'Post sent',
             self::StreakDay => 'Streak day',
             self::DayFrozen => 'Day frozen',
+            self::QuestCompleted => 'Quest completed',
         };
     }
 
@@ -176,6 +178,7 @@ enum EngagementSignal: string
             self::PostSubmitted => 'Sent a post, published at once or for moderation, once a post.',
             self::StreakDay => 'A day of the member’s streak: one an action the streak counts was done on, or one a freeze kept.',
             self::DayFrozen => 'A day a freeze kept the member’s streak over, once a day.',
+            self::QuestCompleted => 'Did every task of a quest, once a quest’s day, week or season — a personal one once; its value is the quest’s XP.',
         };
     }
 
@@ -204,6 +207,7 @@ enum EngagementSignal: string
             self::CommentPosted, self::PostSubmitted => [EngagementCount::Count, EngagementCount::DistinctDays, EngagementCount::First],
             self::StreakDay => [EngagementCount::Count, EngagementCount::Streak, EngagementCount::First],
             self::DayFrozen => [EngagementCount::Count, EngagementCount::First],
+            self::QuestCompleted => [EngagementCount::Count, EngagementCount::DistinctDays, EngagementCount::First],
             self::AccountAnniversary, self::MyPostVoted, self::MyCommentUpvoted, self::MyCommentReplied, self::FollowerGained,
             self::DuelLost => [EngagementCount::Count],
             self::CommentReplied, self::PostSaved, self::AuthorFollowed, self::ReportUpheld, self::MyPostHot, self::MyPostInGame,
@@ -262,7 +266,7 @@ enum EngagementSignal: string
             self::SiteOpened, self::GameStarted, self::GameCompleted, self::GamePerfect, self::RoundAnswered,
             self::GamePoints, self::GameResultShared, self::DuelWon, self::DuelLost, self::DuelLadderCompleted,
             self::DayActive, self::LevelReached, self::MedalEarned, self::CommentPosted, self::PostSubmitted, self::StreakDay,
-            self::DayFrozen => EngagementSignalStatus::Recorded,
+            self::DayFrozen, self::QuestCompleted => EngagementSignalStatus::Recorded,
             self::DuelSent, self::DuelAccepted => EngagementSignalStatus::WithFriendDuels,
             self::InviteRegistered, self::InviteActivated => EngagementSignalStatus::WithReferrals,
         };

@@ -10,6 +10,7 @@ use App\Support\Engagement\EngagementDay;
 use App\Support\Engagement\EngagementOnSite;
 use App\Support\Engagement\SiteLevels;
 use App\Support\Engagement\SiteMedals;
+use App\Support\Engagement\SiteQuests;
 use App\Support\Engagement\StreakSettings;
 use App\Support\Engagement\StreakTracker;
 use App\Support\View\AppLayoutData;
@@ -42,6 +43,7 @@ final class GuruJourneyPage extends Component
             'gamesPlayed' => $count(EngagementSignal::GameCompleted),
             'next' => app(SiteMedals::class)->nextFor($user, CarbonImmutable::now()),
             'streak' => $streak,
+            'quests' => app(SiteQuests::class)->for($user, CarbonImmutable::now()),
             // Both read on one day of the member's: never a midnight between them.
             'streakDays' => StreakTracker::standing($streak, $today),
             'streakFreezes' => StreakTracker::freezesLeft($streak, $today),

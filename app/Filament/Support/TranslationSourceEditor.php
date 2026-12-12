@@ -5,6 +5,7 @@ namespace App\Filament\Support;
 use App\Filament\Pages\EngagementLevelsPage;
 use App\Filament\Pages\EngagementMedalPage;
 use App\Filament\Pages\EngagementMedalsPage;
+use App\Filament\Pages\EngagementQuestPage;
 use App\Filament\Pages\ProjectSettingsPage;
 use App\Filament\Pages\PushNotificationsPage;
 use App\Filament\Resources\Categories\Pages\ManageCategories;
@@ -68,6 +69,8 @@ final class TranslationSourceEditor
             ProjectContentSection::EngagementLevels => EngagementLevelsPage::getUrl(['tab' => 'levels']),
             // A collection's name opens on Medals, where the collections are edited.
             ProjectContentSection::EngagementCollections => EngagementMedalsPage::getUrl(),
+            // A quest's name opens on its page — by its id, which never changes.
+            ProjectContentSection::EngagementQuests => EngagementQuestPage::getUrl(['quest' => $unit->recordId]),
         };
     }
 }

@@ -41,6 +41,53 @@
         @endif
     </section>
 
+    <section class="mt-4 rounded-xl border border-rg-border bg-rg-card p-5" aria-labelledby="journey-quests" data-testid="journey-quests">
+        <h2 id="journey-quests" class="text-base font-semibold text-rg-text">{{ __('engagement.journey.quests') }}</h2>
+        @if ($quests === [])
+            <p class="mt-2 text-sm text-rg-muted">{{ __('engagement.journey.quests_none') }}</p>
+        @else
+            @foreach ($quests as $group)
+                <div class="mt-4" data-testid="journey-quests-{{ $group['kind'] }}">
+                    <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                        <h3 class="text-sm font-semibold text-rg-text">{{ __('engagement.journey.quests_'.$group['kind']) }}</h3>
+                        @if ($group['refreshesIn'] !== null)
+                            <p class="text-xs text-rg-muted">{{ __('engagement.journey.quests_refresh', ['time' => $group['refreshesIn']]) }}</p>
+                        @endif
+                    </div>
+                    @foreach ($group['quests'] as $quest)
+                        <article class="mt-2 rounded-lg border border-rg-border p-3 {{ $quest['done'] ? 'bg-rg-accentSoft' : '' }}" data-testid="journey-quest">
+                            <div class="flex items-start justify-between gap-2">
+                                <h4 class="min-w-0 text-sm font-semibold text-rg-text">{{ $quest['name'] }}</h4>
+                                @if ($quest['done'])
+                                    <span class="shrink-0 rounded-full border border-rg-accentBorder px-2 py-0.5 text-xs font-semibold text-rg-accent">{{ __('engagement.journey.quest_done') }}</span>
+                                @endif
+                            </div>
+                            <p class="mt-0.5 text-xs text-rg-muted">
+                                {{ __('engagement.journey.quest_reward', ['reward' => $quest['reward']]) }}
+                                @if ($quest['endsIn'] !== null)
+                                    · {{ __('engagement.journey.quest_ends', ['time' => $quest['endsIn']]) }}
+                                @endif
+                            </p>
+                            <ul class="mt-2 space-y-2">
+                                @foreach ($quest['tasks'] as $task)
+                                    <li>
+                                        <div class="flex items-baseline justify-between gap-2 text-xs">
+                                            <span class="min-w-0 {{ $task['done'] ? 'text-rg-text2 line-through' : 'text-rg-text' }}">{{ $task['text'] }}</span>
+                                            <span class="shrink-0 tabular-nums text-rg-muted">{{ __('engagement.medals.progress', ['counted' => number_format($task['counted']), 'needed' => number_format($task['needed'])]) }}</span>
+                                        </div>
+                                        <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-rg-card2" aria-hidden="true">
+                                            <div class="h-full rounded-full bg-rg-accent" style="inline-size: {{ (int) floor($task['counted'] * 100 / max(1, $task['needed'])) }}%"></div>
+                                        </div>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </article>
+                    @endforeach
+                </div>
+            @endforeach
+        @endif
+    </section>
+
     <dl class="mt-4 grid grid-cols-2 gap-4">
         <div class="rounded-xl border border-rg-border bg-rg-card p-4">
             <dt class="text-xs text-rg-muted">{{ __('engagement.journey.active_days') }}</dt>

@@ -4,6 +4,7 @@ use App\Enums\GameStatus;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\EngagementLevelsPage;
 use App\Filament\Pages\EngagementMedalsPage;
+use App\Filament\Pages\EngagementQuestsPage;
 use App\Filament\Pages\EngagementSignalsPage;
 use App\Filament\Pages\EngagementStreaksPage;
 use App\Filament\Pages\ExperimentsPage;
@@ -59,7 +60,7 @@ const ADMIN_SHELL_DESTINATIONS = [
     'Content' => ['Categories', 'Tags', 'Rating groups'],
     'Content Studio' => ['Publications & plans', 'Action queue', 'Sample library'],
     'Growth' => ['Games', 'Experiments', 'Analytics', 'Traffic sources', 'Notifications'],
-    'Engagement' => ['Levels and XP', 'Medals', 'Streaks', 'Signals'],
+    'Engagement' => ['Levels and XP', 'Medals', 'Streaks', 'Quests', 'Signals'],
     'Localization' => ['Languages', 'Translation Center', 'Suggestions', 'Glossary', 'Translation AI'],
     'Configuration' => ['Project settings'],
     'System' => ['Media diagnostics'],
@@ -181,6 +182,8 @@ it('marks the destination of the current page', function (string $path, string $
     'engagement medals' => ['/admin/engagement/medals', 'Medals'],
     'one engagement medal' => ['/admin/engagement/medals/voter', 'Medals'],
     'engagement streaks' => ['/admin/engagement/streaks', 'Streaks'],
+    'engagement quests' => ['/admin/engagement/quests', 'Quests'],
+    'one engagement quest' => ['/admin/engagement/quests/daily-set', 'Quests'],
     'engagement signals' => ['/admin/engagement/signals', 'Signals'],
 ]);
 
@@ -273,6 +276,7 @@ it('shows a moderator only the destinations Filament lets a moderator open', fun
         'Levels and XP' => EngagementLevelsPage::canAccess(),
         'Medals' => EngagementMedalsPage::canAccess(),
         'Streaks' => EngagementStreaksPage::canAccess(),
+        'Quests' => EngagementQuestsPage::canAccess(),
         'Signals' => EngagementSignalsPage::canAccess(),
         'Languages' => LanguagesPage::canAccess(),
         'Project settings' => ProjectSettingsPage::canAccess(),
@@ -300,6 +304,7 @@ it('shows a moderator only the destinations Filament lets a moderator open', fun
     $this->get(EngagementLevelsPage::getUrl())->assertForbidden();
     $this->get(EngagementMedalsPage::getUrl())->assertForbidden();
     $this->get(EngagementStreaksPage::getUrl())->assertForbidden();
+    $this->get(EngagementQuestsPage::getUrl())->assertForbidden();
     $this->get(EngagementSignalsPage::getUrl())->assertForbidden();
 });
 
@@ -356,6 +361,7 @@ it('has an Admin v2 icon for every production destination', function () {
         EngagementLevelsPage::class => 'trophy',
         EngagementMedalsPage::class => 'award',
         EngagementStreaksPage::class => 'flame',
+        EngagementQuestsPage::class => 'list-checks',
         EngagementSignalsPage::class => 'radio',
         LanguagesPage::class => 'globe',
         TranslationCenterPage::class => 'languages',

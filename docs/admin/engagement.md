@@ -193,6 +193,34 @@ A medal's page has two tabs, saved together from the top bar:
   saved — each tier for a medal in tiers — and what share of members that is.
   An estimate, as the condition editor's is.
 
+## Quests
+
+Engagement → **Quests** (`/admin/engagement/quests`) lists the quests of one
+kind at a time — Daily, Weekly, Seasonal, Personal — with their tasks, reward,
+when they are offered or to whom, how many members completed them in the last
+7 days, and their status. **Create quest** in the top bar makes a draft of the
+kind shown and opens it. The header counts the quests completed in the last 7
+days and the members who completed one about games or duels.
+
+A quest's page edits, saved together from the top bar:
+
+- **Quest**: its name (the English; Translation Center has the others) and its
+  status — Draft, Active (offered to members) or Archived (no longer offered;
+  what members got stays).
+- **When it is offered**: the kind; a daily quest's weekdays, a seasonal one's
+  dates, a personal one's audience — everyone, or the members a condition
+  matches, offered once they match and kept after.
+- **Tasks**: built in the condition editor, every one to be done, over the
+  quest's day, week or season — a personal quest's each over its own period.
+  Only what a member can be asked to do is offered.
+- **Reward**: XP, a medal given once or each week or month, streak freezes (up
+  to the most a member holds) — each kind once.
+
+Once members were offered a quest, its kind, schedule, audience, tasks and
+reward stay as they were, and its status moves only between Active and
+Archived: **Duplicate** copies it into a new draft to change. A task asks for
+at least one of something — never "at most", never none.
+
 ## Names in other languages
 
 Medal, level and collection names are translated in Translation Center. For a
