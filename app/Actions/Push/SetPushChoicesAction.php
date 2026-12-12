@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Actions\Push;
+
+use App\Enums\PushGoneReason;
+use App\Enums\PushKind;
+use App\Models\PushSubscription;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * What a person chooses to get (docs/architecture/push.md, "Subscriptions"):
+ * the kinds they turn off, a rest of seven days, or no more pushes on this
+ * device. A guest's choices are the device's; a member's follow them to
+ * every device they are signed in on — all but turning one device off.
+ */
+final class SetPushChoicesAction
+{
+    public const int PAUSE_DAYS = 7;
+
+    public function toggle(PushSubscription $subscription, ?User $user, PushKind $kind): void
+    {
+        DB::transaction(function () use ($subscription, $user, $kind): void {
+            $locked = PushSubscription::query()->whereKey($subscription->id)->lockForUpdate()->firstOrFail();
+            $off = $locked->kinds_off ?? [];
+            $off = in_array($kind->value, $off, true) ? array_values(array_diff($off, [$kind->value])) : [...$off, $kind->value];
+
+            $this->devices($locked, $user)->update(['kinds_off' => $off === [] ? null : json_encode($off, JSON_THROW_ON_ERROR)]);
+        });
+    }
+
+    public function pause(PushSubscription $subscription, ?User $user, bool $resting): void
+    {
+        $this->devices($subscription, $user)->update(['paused_until' => $resting ? CarbonImmutable::now()->addDays(self::PAUSE_DAYS) : null]);
+    }
+
+    public function turnOff(PushSubscription $subscription): void
+    {
+        PushSubscription::query()->whereKey($subscription->id)->whereNull('gone_at')
+            ->update(['gone_at' => CarbonImmutable::now(), 'gone_reason' => PushGoneReason::Unsubscribed]);
+    }
+
+    /** @return Builder<PushSubscription> this device, and every other of a member's */
+    private function devices(PushSubscription $subscription, ?User $user)
+    {
+        return $user !== null && $subscription->user_id === (int) $user->getKey()
+            ? PushSubscription::query()->active()->where('user_id', $user->getKey())
+            : PushSubscription::query()->whereKey($subscription->id);
+    }
+}

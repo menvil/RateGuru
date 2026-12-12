@@ -211,6 +211,16 @@
                                     </a>
                                     @endif
 
+                                    @if(\App\Models\PushSetting::offeredTo(auth()->user()))
+                                    <a
+                                        href="{{ route('push.settings') }}"
+                                        data-testid="nav-push-settings"
+                                        class="flex items-center gap-2 rounded-rgSm px-3 py-2 text-sm font-medium text-rg-text2 transition hover:bg-rg-card2 hover:text-rg-text"
+                                    >
+                                        {{ __('push.menu') }}
+                                    </a>
+                                    @endif
+
                                     <a
                                         href="{{ route('posts.recently-deleted') }}"
                                         data-testid="nav-recently-deleted"

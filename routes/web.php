@@ -10,6 +10,7 @@ use App\Http\Controllers\Privacy\MeasurementChoiceController;
 use App\Http\Controllers\Profile\ConnectedAccountController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Push\OpenPushController;
+use App\Http\Controllers\Push\PushSubscriptionController;
 use App\Http\Controllers\Sharing\SharePostController;
 use App\Http\Controllers\SiteManifestController;
 use App\Http\Controllers\StaticPageController;
@@ -23,6 +24,7 @@ use App\Livewire\Games\PreviewGame;
 use App\Livewire\Posts\PostShow;
 use App\Livewire\Posts\RecentlyDeletedPostsPage;
 use App\Livewire\Profile\ProfilePage;
+use App\Livewire\Push\NotificationSettingsPage;
 use App\Livewire\SavedPosts\SavedPostsPage;
 use App\Models\Post;
 use App\Models\RatingGroup;
@@ -49,6 +51,17 @@ Route::get('/push/open/{delivery}', OpenPushController::class)
     ->whereNumber('delivery')
     ->middleware(['signed:relative', 'throttle:push-receipt'])
     ->name('push.open');
+
+// What the site's script says about this browser's subscription, and the page
+// where its person chooses what they get (docs/architecture/push.md,
+// "Subscriptions"). Outside the guest-viewing check: notifications can always
+// be turned off.
+Route::middleware('throttle:push-subscription')->group(function () {
+    Route::post('/push/subscriptions', [PushSubscriptionController::class, 'store'])->name('push.subscriptions.store');
+    Route::post('/push/subscriptions/seen', [PushSubscriptionController::class, 'seen'])->name('push.subscriptions.seen');
+    Route::delete('/push/subscriptions', [PushSubscriptionController::class, 'destroy'])->name('push.subscriptions.destroy');
+});
+Route::get('/notifications', NotificationSettingsPage::class)->name('push.settings');
 
 Route::middleware(RequireSignInWhileGuestViewingIsOff::class)->group(function () {
     Route::get('/', FeedPage::class)->name('feed');

@@ -50,6 +50,29 @@ self.addEventListener('push', (event) => {
     event.waitUntil(receipt)
 })
 
+// The browser replaced the subscription on its own — its push service renewed it: the site is told, so pushes keep
+// coming to the new one with everything the old one carried. The old one's auth secret proves it is this browser's.
+self.addEventListener('pushsubscriptionchange', (event) => {
+    event.waitUntil((async () => {
+        const old = event.oldSubscription
+        const key = old?.options?.applicationServerKey
+
+        if (! old || ! key) {
+            return
+        }
+
+        const fresh = event.newSubscription ?? await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
+        const previous = old.toJSON()
+
+        await fetch('/push/subscriptions/renew', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ old: { endpoint: previous.endpoint, auth: previous.keys?.auth ?? '' }, subscription: fresh.toJSON() }),
+        }).catch(() => undefined)
+    })())
+})
+
 self.addEventListener('notificationclick', (event) => {
     event.notification.close()
 

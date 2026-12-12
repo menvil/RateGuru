@@ -11,6 +11,7 @@ use App\Models\AnalyticsVisit;
 use App\Models\GameAssignment;
 use App\Models\GameAttempt;
 use App\Models\GameEvent;
+use App\Models\PushSubscription;
 use App\Models\TrafficVisit;
 use App\Models\User;
 use App\Support\Analytics\AnalyticsVisitRow;
@@ -26,7 +27,8 @@ use App\Support\Analytics\AnalyticsVisitRow;
  * join the deleted person's history. So each browser the account is known by
  * — through the tracker, its credited sign-up, or the games it played — is
  * given a new hash, random and never issued to any browser, everywhere it is
- * stored: attempts, events, assignments, visits and Analytics' own copies.
+ * stored: attempts, events, assignments, visits, push subscriptions and
+ * Analytics' own copies.
  *
  * One new hash for each old one, the same in every table: one browser stays
  * one visitor in every count, every distinct number Analytics shows stays as
@@ -152,5 +154,7 @@ final class ForgetAccountBrowsersAction
         // An open assignment is held by its browser's key.
         GameAssignment::query()->where('visitor_hash', $old)->whereNotNull('active_key')->update(['active_key' => 'v:'.$new]);
         GameAssignment::query()->where('visitor_hash', $old)->update(['visitor_hash' => $new]);
+        // A guest's push subscription made in the same browser keeps its pushes, without the way back to the history.
+        PushSubscription::query()->where('visitor_hash', $old)->update(['visitor_hash' => $new]);
     }
 }

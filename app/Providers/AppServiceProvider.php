@@ -54,6 +54,7 @@ use App\Support\Import\ImportHttpTransport;
 use App\Support\Import\Net\PublicIpClassifier;
 use App\Support\Import\PinnedImportHttpTransport;
 use App\Support\Observability\DomainLogger;
+use App\Support\Push\LinkPushSubscriptionsOnSignIn;
 use App\Support\Push\PushServiceHosts;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\StudioAi\OpenAiStudioPostWriter;
@@ -77,6 +78,7 @@ use App\Support\VisualRegression\PestVisualScreenshotRunner;
 use App\Support\VisualRegression\VisualScreenshotRunner;
 use App\Support\Votes\CountWaitingVotesOnSignIn;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Auth\Listeners\SendEmailVerificationNotification;
@@ -195,6 +197,8 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(Verified::class, ConfirmAttributionOnVerified::class);
         Event::listen([Registered::class, Login::class], RecordMemberPlaceOnSignIn::class);
         Event::listen([Registered::class, Login::class], SyncContentModeOnSignIn::class);
+        // A browser's push subscriptions follow who is signed in on it (docs/architecture/push.md).
+        Event::listen([Registered::class, Login::class, Logout::class], LinkPushSubscriptionsOnSignIn::class);
         // A moment of a play becomes its visit's mark, conversion and
         // postbacks, inside the game action's own transaction.
         Event::listen(GameMilestoneReached::class, RecordGameMilestoneOnVisit::class);
@@ -214,6 +218,9 @@ class AppServiceProvider extends ServiceProvider
         // What service workers say about pushes and where opening one leads (docs/architecture/push.md): signed, so
         // only ever pushes that were sent; limited per address all the same, as nothing else tells the senders apart.
         RateLimiter::for('push-receipt', fn (Request $request): Limit => Limit::perMinute(120)->by('address:'.$request->ip()));
+        // What a page's script says about this browser's subscription: subscribed, seen, turned off. A handful a day is
+        // a lot for one browser; a café's many share an address.
+        RateLimiter::for('push-subscription', fn (Request $request): Limit => Limit::perMinute(30)->by('address:'.$request->ip()));
 
         // A component drawn on the feed, a post or a profile keeps that
         // page's guest check on every later request it makes.

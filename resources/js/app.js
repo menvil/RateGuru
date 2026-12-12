@@ -9,6 +9,7 @@ import './feed-links.js';
 import './games.js';
 import './post-video.js';
 import './traffic.js';
+import './push.js';
 
 // Shows a theme preference on the page, and remembers nothing.
 function rgApplyTheme(pref) {

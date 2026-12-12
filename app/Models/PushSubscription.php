@@ -4,8 +4,10 @@ namespace App\Models;
 
 use App\Enums\PushBrowser;
 use App\Enums\PushGoneReason;
+use App\Enums\PushKind;
 use App\Enums\PushPlatform;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Database\Factories\PushSubscriptionFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -26,11 +28,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $p256dh the browser's public key, URL-safe Base64 of the raw point
  * @property string $auth the subscription's auth secret, URL-safe Base64
  * @property int|null $user_id
+ * @property string|null $visitor_hash the browser's, only while it lets the site measure
  * @property string $locale
  * @property string $timezone
  * @property PushPlatform $platform
  * @property PushBrowser $browser
  * @property bool $installed_app
+ * @property list<string>|null $kinds_off the PushKind values its person turned off
+ * @property CarbonImmutable|null $paused_until
  * @property int $unopened_in_row
  * @property CarbonImmutable $last_seen_at
  * @property CarbonImmutable|null $last_sent_at
@@ -62,6 +67,8 @@ class PushSubscription extends Model
             'platform' => PushPlatform::class,
             'browser' => PushBrowser::class,
             'installed_app' => 'boolean',
+            'kinds_off' => 'array',
+            'paused_until' => 'immutable_datetime',
             'unopened_in_row' => 'integer',
             'last_seen_at' => 'immutable_datetime',
             'last_sent_at' => 'immutable_datetime',
@@ -76,6 +83,24 @@ class PushSubscription extends Model
     public static function hashOf(string $endpoint): string
     {
         return hash('sha256', $endpoint);
+    }
+
+    /** Whether its person wants this kind of push: not turned off, and not resting. */
+    public function wants(PushKind $kind, CarbonInterface $now): bool
+    {
+        return ! in_array($kind->value, $this->kinds_off ?? [], true)
+            && ($this->paused_until === null || $this->paused_until->lessThanOrEqualTo($now));
+    }
+
+    /**
+     * The subscription a browser's address and auth secret name, still sent to:
+     * knowing the address alone finds nothing.
+     */
+    public static function identified(string $endpoint, string $auth): ?self
+    {
+        $subscription = self::query()->active()->where('endpoint_hash', self::hashOf($endpoint))->first();
+
+        return $subscription !== null && hash_equals($subscription->auth, $auth) ? $subscription : null;
     }
 
     /** @param  Builder<self>  $query */
