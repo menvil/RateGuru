@@ -26,15 +26,18 @@ use SensitiveParameter;
  */
 final class SavePushSubscriptionAction
 {
+    public function __construct(private readonly AdoptMemberPushChoicesAction $adopt) {}
+
     /**
      * @param  array{endpoint: string, p256dh: string, auth: string, timezone: string}  $subscription  as PushSubscriptionInput read it
      * @param  string  $subscribedWith  the public key the browser subscribed with, as the page that asked had it
+     * @param  string|null  $visitorHash  the browser's, while it lets the site measure; null otherwise, and then none is kept
      *
      * @throws PushSubscriptionRefusedException
      */
-    public function handle(?User $user, #[SensitiveParameter] array $subscription, string $locale, string $userAgent, bool $installedApp, string $subscribedWith): PushSubscription
+    public function handle(?User $user, #[SensitiveParameter] array $subscription, string $locale, string $userAgent, bool $installedApp, string $subscribedWith, ?string $visitorHash = null): PushSubscription
     {
-        return DB::transaction(function () use ($user, $subscription, $locale, $userAgent, $installedApp, $subscribedWith): PushSubscription {
+        return DB::transaction(function () use ($user, $subscription, $locale, $userAgent, $installedApp, $subscribedWith, $visitorHash): PushSubscription {
             // The account, then the settings, as the key and mode actions take them. The settings are only shared: two
             // browsers subscribe side by side, and new keys still can't come between this check and the save.
             $owner = $user === null ? null : User::query()->whereKey($user->getKey())->lockForUpdate()->first();
@@ -67,6 +70,7 @@ final class SavePushSubscriptionAction
                 throw new PushSubscriptionRefusedException('This browser subscribed with keys that have since been replaced. Subscribe it again.');
             }
 
+            $tiedBefore = $kept?->user_id;
             $kept ??= new PushSubscription([
                 'endpoint' => $subscription['endpoint'],
                 'endpoint_hash' => $hash,
@@ -76,6 +80,7 @@ final class SavePushSubscriptionAction
 
             $kept->forceFill([
                 'user_id' => $owner->id ?? $kept->user_id,
+                'visitor_hash' => $visitorHash,
                 'locale' => $locale,
                 'timezone' => $subscription['timezone'],
                 'platform' => $device['platform'],
@@ -88,6 +93,11 @@ final class SavePushSubscriptionAction
 
             if ($kept->user_id !== null) {
                 $this->retireBeyondLimit((int) $kept->user_id, (int) $kept->id, $now);
+            }
+
+            // A device newly tied to a member takes the member's choices.
+            if ($owner !== null && $tiedBefore !== (int) $owner->id) {
+                $this->adopt->handle($kept, $owner);
             }
 
             return $kept;

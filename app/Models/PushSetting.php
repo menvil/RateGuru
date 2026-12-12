@@ -6,7 +6,9 @@ use App\Enums\PushMode;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Web push's own settings, one row (docs/architecture/push.md): who it
@@ -46,6 +48,37 @@ class PushSetting extends Model
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
+    }
+
+    /** Where every page reads whom notifications are offered to, without a query; a save stores it afresh. */
+    private const string OFFER_KEY = 'push-settings-offer';
+
+    /**
+     * Whether the site offers notifications to this person — a link to the
+     * Notifications page, an ask — read from the cache, so a page that asks
+     * costs no query: everyone in the On mode, administrators in the Test
+     * mode, nobody without keys.
+     */
+    public static function offeredTo(?User $user): bool
+    {
+        // Five minutes at most: a read that raced a save can only keep an old offer that long.
+        $offer = Cache::remember(self::OFFER_KEY, now()->addMinutes(5), function (): array {
+            $settings = self::current();
+
+            return ['mode' => $settings->mode->value, 'keys' => $settings->hasKeys()];
+        });
+
+        return $offer['keys'] && match ($offer['mode']) {
+            PushMode::On->value => true,
+            PushMode::Test->value => $user?->can('manage-push-notifications') ?? false,
+            default => false,
+        };
+    }
+
+    protected static function booted(): void
+    {
+        // Whoever saves the row, every page reads the new offer once it is committed.
+        static::saved(fn () => DB::afterCommit(fn () => Cache::forget(self::OFFER_KEY)));
     }
 
     /** The row, or the defaults — off, no keys — while nobody has saved one; never written here. */

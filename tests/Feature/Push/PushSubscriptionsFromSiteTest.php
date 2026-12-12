@@ -1,0 +1,285 @@
+<?php
+
+use App\Actions\Push\CreatePushKeysAction;
+use App\Actions\Push\SetPushModeAction;
+use App\Enums\PushGoneReason;
+use App\Enums\PushKind;
+use App\Enums\PushMode;
+use App\Livewire\Push\NotificationSettingsPage;
+use App\Models\PushDelivery;
+use App\Models\PushSetting;
+use App\Models\PushSubscription;
+use App\Models\User;
+use App\Support\Privacy\MeasurementChoice;
+use App\Support\Push\Base64Url;
+use App\Support\Push\P256;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
+use Illuminate\Testing\TestResponse;
+use Livewire\Livewire;
+
+/*
+ * Subscribing from the site (docs/architecture/push.md, "Subscriptions"):
+ * guests and members alike while web push is on, the browser kept with a
+ * subscription only while it lets the site measure, what a browser says
+ * about its own subscription heard only with its auth secret, subscriptions
+ * following who is signed in, and the Notifications page where a person
+ * chooses what this device gets.
+ */
+
+function sitePush(PushMode $mode = PushMode::On): PushSetting
+{
+    $admin = User::factory()->admin()->create();
+    $settings = app(CreatePushKeysAction::class)->handle($admin, PushSetting::current()->lock_version);
+
+    return app(SetPushModeAction::class)->handle($admin, $mode, $settings->lock_version);
+}
+
+/** @return array{endpoint: string, keys: array{p256dh: string, auth: string}} */
+function browserPushSubscription(string $endpoint = 'https://fcm.googleapis.com/fcm/send/site-browser'): array
+{
+    return ['endpoint' => $endpoint, 'keys' => ['p256dh' => Base64Url::encode(P256::generate()['public_raw']), 'auth' => Base64Url::encode(random_bytes(16))]];
+}
+
+function subscribeFromSite(array $subscription, array $extra = []): TestResponse
+{
+    // A page's script sends the browser's cookies with it.
+    return test()->withCredentials()->postJson('/push/subscriptions', [
+        'subscription' => $subscription,
+        'timezone' => 'Europe/Berlin',
+        'standalone' => false,
+        'key' => (string) PushSetting::current()->vapid_public_key,
+        ...$extra,
+    ]);
+}
+
+it('keeps a guest\'s subscription with the browser it was made in, while web push is on', function () {
+    sitePush();
+    $hash = asGuestBrowser();
+    $sent = browserPushSubscription();
+
+    subscribeFromSite($sent)->assertOk()->assertJson(['subscribed' => true]);
+
+    $kept = PushSubscription::query()->sole();
+
+    expect($kept->user_id)->toBeNull()
+        ->and($kept->visitor_hash)->toBe($hash)
+        ->and($kept->timezone)->toBe('Europe/Berlin')
+        ->and($kept->locale)->toBe('en')
+        ->and($kept->auth)->toBe($sent['keys']['auth']);
+});
+
+it('keeps no browser with a subscription when it doesn\'t let the site measure', function () {
+    sitePush();
+    $this->withCookie(MeasurementChoice::MEASUREMENT_COOKIE, 'off');
+
+    subscribeFromSite(browserPushSubscription())->assertOk();
+
+    expect(PushSubscription::query()->sole()->visitor_hash)->toBeNull();
+});
+
+it('keeps nothing while web push is off, from a guest in the Test mode, with other keys, or at an unknown service', function () {
+    subscribeFromSite(browserPushSubscription())->assertStatus(409);
+
+    sitePush(PushMode::Test);
+    subscribeFromSite(browserPushSubscription())->assertStatus(409);
+
+    sitePush();
+    subscribeFromSite(browserPushSubscription(), ['key' => Base64Url::encode(P256::generate()['public_raw'])])->assertStatus(409);
+    subscribeFromSite(browserPushSubscription('https://push.example.com/abc'))->assertStatus(422);
+    subscribeFromSite(['endpoint' => 'https://fcm.googleapis.com/x'])->assertStatus(422);
+
+    expect(PushSubscription::query()->count())->toBe(0);
+});
+
+it('hears a browser say it was seen, and turned notifications off, only with its own auth secret', function () {
+    sitePush();
+    $sent = browserPushSubscription();
+    subscribeFromSite($sent)->assertOk();
+    $kept = PushSubscription::query()->sole();
+    $kept->forceFill(['last_seen_at' => now()->subDays(4), 'locale' => 'en'])->save();
+    $member = User::factory()->create();
+
+    $this->actingAs($member)->withCredentials()
+        ->postJson('/push/subscriptions/seen', ['endpoint' => $sent['endpoint'], 'auth' => Base64Url::encode(random_bytes(16)), 'standalone' => true])->assertNoContent();
+
+    expect($kept->refresh()->last_seen_at->isToday())->toBeFalse()->and($kept->user_id)->toBeNull();
+
+    $this->actingAs($member)->postJson('/push/subscriptions/seen', ['endpoint' => strtoupper('https://FCM.googleapis.com').'/fcm/send/site-browser', 'auth' => $sent['keys']['auth'], 'standalone' => true, 'timezone' => 'Asia/Calcutta'])->assertNoContent();
+
+    expect($kept->refresh()->last_seen_at->isToday())->toBeTrue()
+        ->and($kept->user_id)->toBe($member->id)
+        ->and($kept->installed_app)->toBeTrue()
+        ->and($kept->timezone)->toBe('Asia/Calcutta');
+
+    $this->deleteJson('/push/subscriptions', ['endpoint' => $sent['endpoint'], 'auth' => Base64Url::encode(random_bytes(16))])->assertNoContent();
+
+    expect($kept->refresh()->gone_at)->toBeNull();
+
+    $this->deleteJson('/push/subscriptions', ['endpoint' => $sent['endpoint'], 'auth' => $sent['keys']['auth']])->assertNoContent();
+
+    expect($kept->refresh()->gone_reason)->toBe(PushGoneReason::Unsubscribed);
+});
+
+it('ties a browser\'s subscriptions to the account signed in on it, and unties them on sign-out', function () {
+    $hash = asGuestBrowser();
+    $device = PushSubscription::factory()->create(['visitor_hash' => $hash]);
+    $elsewhere = PushSubscription::factory()->create(['visitor_hash' => browserHashOf('AnotherBrowserToken000000000000000000001')]);
+    $member = User::factory()->create();
+
+    event(new Login('web', $member, false));
+
+    expect($device->refresh()->user_id)->toBe($member->id)
+        ->and($elsewhere->refresh()->user_id)->toBeNull();
+
+    event(new Logout('web', $member));
+
+    expect($device->refresh()->user_id)->toBeNull();
+});
+
+it('shows a guest this device\'s choices once the browser says which subscription is its own, and keeps them', function () {
+    sitePush();
+    $sent = browserPushSubscription();
+    $device = PushSubscription::factory()->create(['endpoint' => $sent['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($sent['endpoint']), 'auth' => $sent['keys']['auth']]);
+
+    $page = Livewire::test(NotificationSettingsPage::class)
+        ->call('identify', [...$sent, 'keys' => [...$sent['keys'], 'auth' => Base64Url::encode(random_bytes(16))]])
+        ->assertSet('subscriptionId', null)
+        ->call('identify', $sent, true)
+        ->assertSet('subscriptionId', $device->id)
+        ->assertSee(__('push.kinds.rematch.title'))
+        ->assertDontSee(__('push.kinds.top_of_day.title'))
+        ->assertSee(__('push.settings.guest'));
+
+    $page->call('toggleKind', 'rematch')->assertDispatched('push-settings-saved');
+
+    expect($device->refresh()->kinds_off)->toBe(['rematch'])
+        ->and($device->wants(PushKind::Rematch, now()))->toBeFalse()
+        ->and($device->wants(PushKind::NewDuel, now()))->toBeTrue()
+        ->and($device->installed_app)->toBeTrue();
+
+    $page->call('toggleKind', 'rematch')->call('pause');
+
+    expect($device->refresh()->kinds_off)->toBeNull()
+        ->and($device->paused_until->isAfter(now()->addDays(6)))->toBeTrue()
+        ->and($device->wants(PushKind::NewDuel, now()))->toBeFalse();
+
+    $page->call('resume')->call('turnOff')->assertSet('subscriptionId', null)->assertDispatched('push-turned-off');
+
+    expect($device->refresh()->paused_until)->toBeNull()
+        ->and($device->gone_reason)->toBe(PushGoneReason::Unsubscribed);
+});
+
+it('carries a member\'s choice to every device they are signed in on, keeping each device\'s other choices', function () {
+    sitePush();
+    $member = User::factory()->create();
+    $sent = browserPushSubscription();
+    $phone = PushSubscription::factory()->create(['user_id' => $member->id, 'kinds_off' => ['rematch'], 'endpoint' => $sent['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($sent['endpoint']), 'auth' => $sent['keys']['auth']]);
+    $laptop = PushSubscription::factory()->create(['user_id' => $member->id, 'kinds_off' => ['top_of_day']]);
+    $someoneElse = PushSubscription::factory()->create(['user_id' => User::factory()->create()->id]);
+
+    Livewire::actingAs($member)->test(NotificationSettingsPage::class)->call('identify', $sent)->call('toggleKind', 'come_back')->call('pause');
+
+    expect($laptop->refresh()->kinds_off)->toBe(['top_of_day', 'come_back'])
+        ->and($laptop->paused_until)->not->toBeNull()
+        ->and($phone->refresh()->kinds_off)->toBe(['rematch', 'come_back'])
+        ->and($someoneElse->refresh()->kinds_off)->toBeNull();
+});
+
+it('gives a device newly tied to a member the member\'s choices', function () {
+    sitePush();
+    $member = User::factory()->create();
+    PushSubscription::factory()->create(['user_id' => $member->id, 'kinds_off' => ['rematch'], 'last_seen_at' => now()->subHour()]);
+    $hash = asGuestBrowser();
+    $guestDevice = PushSubscription::factory()->create(['visitor_hash' => $hash, 'kinds_off' => ['new_duel']]);
+
+    event(new Login('web', $member, false));
+
+    expect($guestDevice->refresh()->user_id)->toBe($member->id)
+        ->and($guestDevice->kinds_off)->toBe(['rematch']);
+});
+
+it('offers the Notifications page in the menus only where notifications are offered, and says so on the page itself', function () {
+    $this->get('/notifications')->assertOk()->assertSee(__('push.settings.unavailable'));
+    $this->get('/about')->assertOk()->assertDontSee('data-testid="sidebar-push-settings"', false);
+
+    sitePush();
+
+    $this->get('/about')->assertOk()->assertSee('data-testid="sidebar-push-settings"', false);
+    $this->get('/notifications')->assertOk()->assertDontSee(__('push.settings.unavailable'))->assertSee(__('push.settings.turn_on'));
+    $this->actingAs(User::factory()->create())->get('/about')->assertSee('data-testid="nav-push-settings"', false);
+});
+
+it('hands everything an old subscription carried to the one the browser replaced it with, on the old one\'s auth secret alone', function () {
+    sitePush();
+    $member = User::factory()->create();
+    $old = browserPushSubscription();
+    $fresh = browserPushSubscription('https://fcm.googleapis.com/fcm/send/renewed');
+    $kept = PushSubscription::factory()->create(['user_id' => $member->id, 'locale' => 'ru', 'kinds_off' => ['rematch'], 'endpoint' => $old['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($old['endpoint']), 'auth' => $old['keys']['auth']]);
+
+    $this->postJson('/push/subscriptions/renew', ['old' => ['endpoint' => $old['endpoint'], 'auth' => Base64Url::encode(random_bytes(16))], 'subscription' => $fresh])->assertNoContent();
+
+    expect(PushSubscription::query()->count())->toBe(1);
+
+    $response = $this->postJson('/push/subscriptions/renew', ['old' => ['endpoint' => $old['endpoint'], 'auth' => $old['keys']['auth']], 'subscription' => $fresh])->assertNoContent();
+    $renewed = PushSubscription::query()->where('endpoint_hash', PushSubscription::hashOf($fresh['endpoint']))->sole();
+
+    expect($response->headers->getCookies())->toBe([])
+        ->and($renewed->user_id)->toBe($member->id)
+        ->and($renewed->locale)->toBe('ru')
+        ->and($renewed->kinds_off)->toBe(['rematch'])
+        ->and($renewed->auth)->toBe($fresh['keys']['auth'])
+        ->and($kept->refresh()->gone_reason)->toBe(PushGoneReason::Replaced);
+});
+
+it('unties a shared computer that lets the site measure nothing from its last person on sign-out, by what the session saw', function () {
+    sitePush();
+    $member = User::factory()->create();
+    $this->withCookie(MeasurementChoice::MEASUREMENT_COOKIE, 'off');
+    subscribeFromSite(browserPushSubscription())->assertOk();
+    $device = PushSubscription::query()->sole();
+    $request = request();
+    $request->setLaravelSession($session = app('session')->driver());
+    $session->put('push.subscriptions', [$device->id]);
+
+    event(new Login('web', $member, false));
+
+    expect($device->refresh()->user_id)->toBe($member->id)->and($device->visitor_hash)->toBeNull();
+
+    event(new Logout('web', $member));
+
+    expect($device->refresh()->user_id)->toBeNull();
+});
+
+it('drops the browser from its subscriptions the moment it stops letting the site measure', function () {
+    sitePush();
+    $hash = asGuestBrowser();
+    $device = PushSubscription::factory()->create(['visitor_hash' => $hash]);
+    $other = PushSubscription::factory()->create(['visitor_hash' => browserHashOf('AnotherBrowserToken000000000000000000001')]);
+
+    $this->post('/cookies/measurement', ['measuring' => '0'])->assertNoContent();
+
+    expect($device->refresh()->visitor_hash)->toBeNull()
+        ->and($device->gone_at)->toBeNull()
+        ->and($other->refresh()->visitor_hash)->not->toBeNull();
+});
+
+it('moves what was queued for a renewed subscription, and how many went unopened, to the new one', function () {
+    sitePush();
+    $old = browserPushSubscription();
+    $fresh = browserPushSubscription('https://fcm.googleapis.com/fcm/send/renewed-again');
+    $kept = PushSubscription::factory()->create(['unopened_in_row' => 3, 'last_sent_at' => now()->subDay(), 'endpoint' => $old['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($old['endpoint']), 'auth' => $old['keys']['auth']]);
+    $queued = PushDelivery::factory()->for($kept, 'subscription')->create();
+
+    $this->postJson('/push/subscriptions/renew', ['old' => ['endpoint' => $old['endpoint'], 'auth' => $old['keys']['auth']], 'subscription' => $fresh])->assertNoContent();
+    $renewed = PushSubscription::query()->where('endpoint_hash', PushSubscription::hashOf($fresh['endpoint']))->sole();
+
+    expect($renewed->unopened_in_row)->toBe(3)
+        ->and($renewed->last_sent_at)->not->toBeNull()
+        ->and($queued->refresh()->subscription_id)->toBe($renewed->id);
+
+    // Said again — the old one is gone now — it changes nothing.
+    $this->postJson('/push/subscriptions/renew', ['old' => ['endpoint' => $old['endpoint'], 'auth' => $old['keys']['auth']], 'subscription' => browserPushSubscription('https://fcm.googleapis.com/fcm/send/third')])->assertNoContent();
+
+    expect(PushSubscription::query()->active()->count())->toBe(1);
+});

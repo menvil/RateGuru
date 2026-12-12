@@ -136,8 +136,58 @@ allowed notifications (`SavePushSubscriptionAction`).
   sent to again unless the browser subscribes anew.
 
 Administrators subscribe their own browsers from Growth → Notifications
-("Subscribe this browser"). Guests and members subscribe from the site, which
-comes with asking.
+("Subscribe this browser").
+
+### From the site
+
+Guests and members subscribe from the site's own pages (`resources/js/push.js`,
+imported by `app.js`). `window.rgPush` asks the browser — from the click
+itself, as Safari requires — subscribes with the site's key and sends the
+subscription to `POST /push/subscriptions` (`PushSubscriptionController`).
+
+- **Who.** Everyone while the mode is On, administrators while it is Test,
+  nobody while it is Off.
+- **The browser.** It is kept with the subscription (`visitor_hash`, its
+  visitor cookie) only while it lets the site measure. Pushes about a guest's
+  own plays and votes need it. With measurement off the subscription carries
+  no browser.
+- **Seen.** A subscribed browser says it was seen once a day, and again when
+  the site is shown to it in another language
+  (`POST /push/subscriptions/seen`). This brings its language, account,
+  browser, time zone and app flag up to date, and its `last_seen_at`, which
+  "come back" pushes are timed by.
+- **Off.** `DELETE /push/subscriptions` turns notifications off on the device.
+- **Proof.** Both calls name the subscription by its address *and* its auth
+  secret (`PushSubscription::identified`); knowing an address alone does
+  nothing.
+- **Routes.** All three sit outside the guest-viewing check and are limited
+  per address (`push-subscription`).
+- **Accounts.** A browser's subscriptions follow who is signed in on it
+  (`LinkPushSubscriptionsOnSignIn`). On sign-up and sign-in they are tied to
+  the account, and on sign-out untied, so a shared computer stops getting its
+  last person's pushes.
+
+### The Notifications page
+
+`/notifications` (`NotificationSettingsPage`) is open to guests and outside the
+guest-viewing check: notifications can always be turned off. It is linked from
+the user menu and the sidebar wherever notifications are offered
+(`PushSetting::offeredTo`, read from the cache, so a page costs no query).
+
+The browser says which subscription is its own, and the page shows that
+device's choices:
+
+- the kinds it gets, among those an administrator left on;
+- Pause for 7 days;
+- Turn off on this device.
+
+The browser's own state comes first: a browser that can't receive
+notifications, an iPhone outside its Home Screen app, notifications blocked,
+or off, with Turn on notifications.
+
+A guest's choices are the device's (`kinds_off`, `paused_until`). A member's
+follow them to every device they are signed in on, all but turning one device
+off.
 
 ## Sending
 
@@ -221,6 +271,12 @@ so it is never cached forever. Its scope is the whole site.
   a generic title, because Safari takes the permission back from a site whose
   pushes show nothing. Only then does it say "shown".
 - **Opening a push** goes through the push's own open address.
+- **A subscription the browser replaced on its own** (`pushsubscriptionchange`,
+  a push service renewing it) is told to `POST /push/subscriptions/renew`
+  (`routes/push.php`, no session or CSRF token — a worker has neither). The old
+  subscription's address and auth secret stand for both. The new one takes
+  everything the old carried, and the old one ends as replaced. An address
+  already kept is never taken over this way.
 
 ## Receipts
 
@@ -250,5 +306,7 @@ so it is never cached forever. Its scope is the whole site.
   `SentryPrivacy` and `NightwatchPrivacy`).
 - **Deleting an account** (`AnonymizeUserAccountAction`) deletes its
   subscriptions and the pushes they were sent.
+  A guest subscription made in the same browser is kept, its browser
+  re-hashed with every other table's (`ForgetAccountBrowsersAction`).
 - **Purging an unconfirmed account** (`PurgeUnconfirmedAccountAction`) keeps
   a subscription as the browser it is and drops only its tie to the account.
