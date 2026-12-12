@@ -8,6 +8,8 @@ return [
     'medals_earned' => 'Nove medalje: :count',
     'streak_at_risk' => 'Vaš niz se konča ob polnoči: naredite danes nekaj, da ga ohranite. Dni zapored: :days',
     'quest_completed' => 'Naloga je opravljena: nagrada je vaša.',
+    'title_unlocked' => 'Odklenili ste nov naziv: izberite ga na svoji poti, da bo prikazan ob vašem imenu.',
+    'title_named' => 'Naziv: :name',
     'journey' => [
         'title' => 'Moja pot guruja',
         'description' => 'Vaša raven in XP ter to, kar ste naredili na strani.',
@@ -43,6 +45,10 @@ return [
         'quest_reward_xp' => '+:xp XP',
         'quest_reward_freezes' => 'Zamrznitve niza: :count',
         'quest_reward_medal' => 'Medalja: :name',
+        'titles' => 'Nazivi',
+        'titles_hint' => 'Izbrani naziv je prikazan ob vašem imenu.',
+        'titles_none' => 'Še brez naziva: odklenejo jih medalje, ravni in lestvice.',
+        'title_show_none' => 'Brez naziva',
     ],
     'medals' => [
         'title' => 'Medalje',

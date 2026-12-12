@@ -8,6 +8,8 @@ return [
     'medals_earned' => 'Nya medaljer: :count',
     'streak_at_risk' => 'Din svit tar slut vid midnatt: gör något i dag för att behålla den. Dagar i rad: :days',
     'quest_completed' => 'Uppdraget klart: belöningen är din.',
+    'title_unlocked' => 'Du har låst upp en ny titel: välj den på din resa för att visa den vid ditt namn.',
+    'title_named' => 'Titel: :name',
     'journey' => [
         'title' => 'Min gururesa',
         'description' => 'Din nivå och dina XP, och vad du har gjort på sajten.',
@@ -43,6 +45,10 @@ return [
         'quest_reward_xp' => '+:xp XP',
         'quest_reward_freezes' => 'Svitfrysningar: :count',
         'quest_reward_medal' => 'Medalj: :name',
+        'titles' => 'Titlar',
+        'titles_hint' => 'Titeln du väljer visas vid ditt namn.',
+        'titles_none' => 'Ingen titel än: medaljer, nivåer och topplistor låser upp dem.',
+        'title_show_none' => 'Visa ingen titel',
     ],
     'medals' => [
         'title' => 'Medaljer',

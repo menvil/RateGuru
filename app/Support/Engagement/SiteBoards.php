@@ -68,8 +68,10 @@ final class SiteBoards
         $scores = self::ranked($board, $period);
         $top = (clone $scores)->orderByDesc('engagement_board_scores.score')->orderBy('engagement_board_scores.user_id')->limit(self::SHOWN)
             ->get(['engagement_board_scores.user_id', 'engagement_board_scores.score']);
-        // Their levels with them, as the pill by each name reads one.
-        $users = User::query()->whereKey($top->pluck('user_id'))->with('engagementProfile')->when($avatars, fn ($query) => $query->with('avatarAsset.variants'))->get()->keyBy('id');
+        // What a name reads beside it on the page: its picture, its level and its title — the level and title always, as
+        // the admin's standings show names too.
+        $users = User::query()->whereKey($top->pluck('user_id'))->with(['engagementProfile', 'shownTitle'])
+            ->when($avatars, fn ($query) => $query->with('avatarAsset.variants'))->get()->keyBy('id');
         $rows = [];
         $place = 0;
         $previous = null;

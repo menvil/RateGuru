@@ -10,6 +10,8 @@ return [
     'medals_earned' => 'New medals: :count',
     'streak_at_risk' => 'Your streak ends at midnight: do something today to keep it. Days in a row: :days',
     'quest_completed' => 'Quest done: its reward is yours.',
+    'title_unlocked' => 'You unlocked a new title: choose it on your journey to show it by your name.',
+    'title_named' => 'Title: :name',
     'journey' => [
         'title' => 'My Guru Journey',
         'description' => 'Your level and XP, and what you have done on the site.',
@@ -45,6 +47,10 @@ return [
         'quest_reward_xp' => '+:xp XP',
         'quest_reward_freezes' => 'Streak freezes: :count',
         'quest_reward_medal' => 'Medal: :name',
+        'titles' => 'Titles',
+        'titles_hint' => 'The one you choose is shown by your name.',
+        'titles_none' => 'No title yet: medals, levels and leaderboards unlock them.',
+        'title_show_none' => 'Show no title',
     ],
     'medals' => [
         'title' => 'Medals',

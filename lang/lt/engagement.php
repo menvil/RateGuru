@@ -8,6 +8,8 @@ return [
     'medals_earned' => 'Nauji medaliai: :count',
     'streak_at_risk' => 'Jūsų serija baigsis vidurnaktį: padarykite ką nors šiandien, kad ją išlaikytumėte. Dienų iš eilės: :days',
     'quest_completed' => 'Užduotis įvykdyta: prizas jūsų.',
+    'title_unlocked' => 'Atrakinote naują titulą: pasirinkite jį savo kelyje, kad jis būtų rodomas prie jūsų vardo.',
+    'title_named' => 'Titulas: :name',
     'journey' => [
         'title' => 'Mano guru kelionė',
         'description' => 'Jūsų lygis ir XP bei tai, ką nuveikėte svetainėje.',
@@ -43,6 +45,10 @@ return [
         'quest_reward_xp' => '+:xp XP',
         'quest_reward_freezes' => 'Serijos užšaldymai: :count',
         'quest_reward_medal' => 'Medalis: :name',
+        'titles' => 'Titulai',
+        'titles_hint' => 'Pasirinktas titulas rodomas prie jūsų vardo.',
+        'titles_none' => 'Titulų dar nėra: juos atrakina medaliai, lygiai ir reitingai.',
+        'title_show_none' => 'Be titulo',
     ],
     'medals' => [
         'title' => 'Medaliai',

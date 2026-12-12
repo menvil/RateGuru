@@ -191,7 +191,7 @@ This section is the target design from the prototype. Production builds it as de
   | Content | Categories · Tags · Rating groups |
   | Content Studio | Publications & plans · Action queue · Sample library |
   | Growth | Games · Experiments (comparisons running, neutral) · Analytics · Traffic sources · Notifications |
-  | Engagement | Levels and XP · Medals · Streaks · Quests · Leaderboards · Signals |
+  | Engagement | Levels and XP · Medals · Streaks · Quests · Leaderboards · Titles · Signals |
   | Localization | Languages · Translation Center (missing count, neutral) · Glossary · Translation AI |
   | Configuration | Project settings |
   | System | Media diagnostics (critical count, danger) |
@@ -1954,6 +1954,18 @@ the breadcrumb:
   the medal, remove; Add award.
 - **Tables (TBL-01):** Standings — Place, Member, Score; Closed periods — Period, Winner, Score, Members.
 - **Switched on:** an info notice with Duplicate; what it ranks is read-only.
+
+`EngagementTitlesPage` (`/admin/engagement/titles`, `crown`): every title.
+
+- **Top bar:** Create title — a draft, opened.
+- **Header band:** “Titles” with Titles and Members showing a title.
+- **Table (TBL-01):** Title (opens it; who holds a holder title under it), Unlocked by, Kind, Holders, Showing it,
+  Status.
+
+`EngagementTitlePage` (`/admin/engagement/titles/{key}`): one title, one draft saved from the top bar
+(`save-engagement-title`). Cards: Title — Name (24), Status, the translations footer; Unlocked by — A medal · A level
+· A place on a leaderboard (segmented), then the medal and its tier, the level, or the board and the place; Kind —
+Kept once unlocked · Held by one at a time. Switched on: an info notice, what unlocks it read-only.
 
 `TranslationGlossaryPage` (`/admin/translation-glossary`, `book-a`): the terms machine translations give a set form.
 

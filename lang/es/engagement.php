@@ -8,6 +8,8 @@ return [
     'medals_earned' => 'Medallas nuevas: :count',
     'streak_at_risk' => 'Tu racha termina a medianoche: haz algo hoy para mantenerla. Días seguidos: :days',
     'quest_completed' => 'Misión completada: la recompensa es tuya.',
+    'title_unlocked' => 'Has desbloqueado un título nuevo: elígelo en tu recorrido para mostrarlo junto a tu nombre.',
+    'title_named' => 'Título: :name',
     'journey' => [
         'title' => 'Mi camino de gurú',
         'description' => 'Tu nivel y tus XP, y lo que has hecho en el sitio.',
@@ -43,6 +45,10 @@ return [
         'quest_reward_xp' => '+:xp XP',
         'quest_reward_freezes' => 'Congelaciones de racha: :count',
         'quest_reward_medal' => 'Medalla: :name',
+        'titles' => 'Títulos',
+        'titles_hint' => 'El título que elijas se muestra junto a tu nombre.',
+        'titles_none' => 'Aún no tienes títulos: las medallas, los niveles y las clasificaciones los desbloquean.',
+        'title_show_none' => 'Sin título',
     ],
     'medals' => [
         'title' => 'Medallas',

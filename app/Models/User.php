@@ -52,6 +52,7 @@ use SensitiveParameter;
  * @property string|null $visit_city
  * @property string|null $timezone
  * @property bool $show_level
+ * @property int|null $shown_title_id
  * @property-read EngagementProfile|null $engagementProfile
  */
 #[Fillable(['name', 'display_name', 'username', 'email', 'locale', 'theme_preference', 'content_mode', 'notify_followed_author_posts', 'avatar_asset_id', 'bio', 'profile_website_url', 'rating_activity_visibility', 'role', 'status', 'trust_level', 'password', 'terms_accepted_at'])]
@@ -473,6 +474,12 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference,
     public function personaProfile(): HasOne
     {
         return $this->hasOne(PersonaProfile::class);
+    }
+
+    /** The title the member chose to show by their nickname (docs/architecture/engagement.md, "Titles"). */
+    public function shownTitle(): BelongsTo
+    {
+        return $this->belongsTo(EngagementTitle::class, 'shown_title_id');
     }
 
     /**

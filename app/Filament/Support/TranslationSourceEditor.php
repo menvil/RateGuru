@@ -7,6 +7,7 @@ use App\Filament\Pages\EngagementLevelsPage;
 use App\Filament\Pages\EngagementMedalPage;
 use App\Filament\Pages\EngagementMedalsPage;
 use App\Filament\Pages\EngagementQuestPage;
+use App\Filament\Pages\EngagementTitlePage;
 use App\Filament\Pages\ProjectSettingsPage;
 use App\Filament\Pages\PushNotificationsPage;
 use App\Filament\Resources\Categories\Pages\ManageCategories;
@@ -73,6 +74,7 @@ final class TranslationSourceEditor
             // A quest's name opens on its page — by its id, which never changes.
             ProjectContentSection::EngagementQuests => EngagementQuestPage::getUrl(['quest' => $unit->recordId]),
             ProjectContentSection::EngagementBoards => EngagementBoardPage::getUrl(['board' => $unit->recordId]),
+            ProjectContentSection::EngagementTitles => EngagementTitlePage::getUrl(['title' => $unit->recordId]),
         };
     }
 }

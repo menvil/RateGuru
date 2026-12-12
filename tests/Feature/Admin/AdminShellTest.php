@@ -8,6 +8,7 @@ use App\Filament\Pages\EngagementMedalsPage;
 use App\Filament\Pages\EngagementQuestsPage;
 use App\Filament\Pages\EngagementSignalsPage;
 use App\Filament\Pages\EngagementStreaksPage;
+use App\Filament\Pages\EngagementTitlesPage;
 use App\Filament\Pages\ExperimentsPage;
 use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Filament\Pages\LanguagesPage;
@@ -61,7 +62,7 @@ const ADMIN_SHELL_DESTINATIONS = [
     'Content' => ['Categories', 'Tags', 'Rating groups'],
     'Content Studio' => ['Publications & plans', 'Action queue', 'Sample library'],
     'Growth' => ['Games', 'Experiments', 'Analytics', 'Traffic sources', 'Notifications'],
-    'Engagement' => ['Levels and XP', 'Medals', 'Streaks', 'Quests', 'Leaderboards', 'Signals'],
+    'Engagement' => ['Levels and XP', 'Medals', 'Streaks', 'Quests', 'Leaderboards', 'Titles', 'Signals'],
     'Localization' => ['Languages', 'Translation Center', 'Suggestions', 'Glossary', 'Translation AI'],
     'Configuration' => ['Project settings'],
     'System' => ['Media diagnostics'],
@@ -186,6 +187,7 @@ it('marks the destination of the current page', function (string $path, string $
     'engagement quests' => ['/admin/engagement/quests', 'Quests'],
     'one engagement quest' => ['/admin/engagement/quests/daily-set', 'Quests'],
     'engagement leaderboards' => ['/admin/engagement/boards', 'Leaderboards'],
+    'engagement titles' => ['/admin/engagement/titles', 'Titles'],
     'engagement signals' => ['/admin/engagement/signals', 'Signals'],
 ]);
 
@@ -280,6 +282,7 @@ it('shows a moderator only the destinations Filament lets a moderator open', fun
         'Streaks' => EngagementStreaksPage::canAccess(),
         'Quests' => EngagementQuestsPage::canAccess(),
         'Leaderboards' => EngagementBoardsPage::canAccess(),
+        'Titles' => EngagementTitlesPage::canAccess(),
         'Signals' => EngagementSignalsPage::canAccess(),
         'Languages' => LanguagesPage::canAccess(),
         'Project settings' => ProjectSettingsPage::canAccess(),
@@ -309,6 +312,7 @@ it('shows a moderator only the destinations Filament lets a moderator open', fun
     $this->get(EngagementStreaksPage::getUrl())->assertForbidden();
     $this->get(EngagementQuestsPage::getUrl())->assertForbidden();
     $this->get(EngagementBoardsPage::getUrl())->assertForbidden();
+    $this->get(EngagementTitlesPage::getUrl())->assertForbidden();
     $this->get(EngagementSignalsPage::getUrl())->assertForbidden();
 });
 
@@ -338,7 +342,7 @@ it('has an Admin v2 icon for every production destination', function () {
 
     $keys = collect(AdminShellNavigation::sections())->flatMap(fn (array $section): array => $section['items'])->pluck('key');
 
-    expect($keys)->toHaveCount(29);
+    expect($keys)->toHaveCount(30);
 
     foreach ($keys as $key) {
         expect(array_key_exists($key, AdminShellNavigation::ICONS))->toBeTrue("{$key} has no Admin v2 icon");
@@ -367,6 +371,7 @@ it('has an Admin v2 icon for every production destination', function () {
         EngagementStreaksPage::class => 'flame',
         EngagementQuestsPage::class => 'list-checks',
         EngagementBoardsPage::class => 'trophy',
+        EngagementTitlesPage::class => 'crown',
         EngagementSignalsPage::class => 'radio',
         LanguagesPage::class => 'globe',
         TranslationCenterPage::class => 'languages',

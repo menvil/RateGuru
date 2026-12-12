@@ -10,11 +10,13 @@ use App\Models\EngagementMedalAward;
 use App\Models\EngagementProfile;
 use App\Models\EngagementQuestOffer;
 use App\Models\EngagementStreak;
+use App\Models\EngagementTitleHolder;
+use App\Models\User;
 
 /**
  * What an account gathered for Engagement, gone (docs/architecture/engagement.md):
  * its facts — and with them their XP — its XP and level, the medals it was
- * given, its streak, its quests, and its places on the leaderboards. For an account deleted, never confirmed, or taken back by the owner
+ * given, its streak, its quests, its places on the leaderboards, and its titles. For an account deleted, never confirmed, or taken back by the owner
  * of its address from whoever created it. Called inside the caller's
  * transaction, with the account locked.
  */
@@ -30,5 +32,7 @@ final class ForgetAccountEngagementAction
         EngagementBoardScore::query()->where('user_id', $userId)->delete();
         EngagementBoardPlace::query()->where('user_id', $userId)->delete();
         EngagementBoardOvertake::query()->where('user_id', $userId)->orWhere('by_user_id', $userId)->delete();
+        EngagementTitleHolder::query()->where('user_id', $userId)->delete();
+        User::query()->whereKey($userId)->update(['shown_title_id' => null]);
     }
 }

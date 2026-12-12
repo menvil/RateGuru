@@ -44,6 +44,7 @@ final class CloseBoardsAction
     public function __construct(
         private readonly RecordEngagementFactAction $facts,
         private readonly AwardMedalsAction $medals,
+        private readonly GiveTitlesAction $titles,
     ) {}
 
     /** @return int the periods closed */
@@ -59,14 +60,15 @@ final class CloseBoardsAction
                     EngagementBoardScore::query()->where('board_id', $board->id)->delete();
                 }
 
-                foreach (EngagementBoardScore::query()->where('board_id', $board->id)->distinct()->pluck('period') as $period) {
+                // Oldest first, so a holder title ends with the latest period's winners.
+                foreach (EngagementBoardScore::query()->where('board_id', $board->id)->distinct()->orderBy('period')->pluck('period') as $period) {
                     if ($board->isOver((string) $period, $now) && $this->close($board, (string) $period, $now)) {
                         $closed++;
                     }
                 }
 
                 // A period closed whose telling stopped part of the way: taken up again where it stopped.
-                foreach (EngagementBoardPeriod::query()->where('board_id', $board->id)->whereNull('told_at')->pluck('period') as $period) {
+                foreach (EngagementBoardPeriod::query()->where('board_id', $board->id)->whereNull('told_at')->orderBy('period')->pluck('period') as $period) {
                     $this->tell($board, (string) $period, $now);
                 }
             } catch (Throwable $exception) {
@@ -182,6 +184,9 @@ final class CloseBoardsAction
                     }
                 }
             });
+
+        // The titles its places unlock: a holder title passing to the period's winners.
+        $this->titles->forPlaces($board, $period, $now);
 
         EngagementBoardPeriod::query()->where('board_id', $board->id)->where('period', $period)->update(['told_at' => $now->utc()]);
     }

@@ -8,6 +8,8 @@ return [
     'medals_earned' => 'Nye medaljer: :count',
     'streak_at_risk' => 'Din stime slutter ved midnat: gør noget i dag for at holde den. Dage i træk: :days',
     'quest_completed' => 'Opgave klaret: belønningen er din.',
+    'title_unlocked' => 'Du har låst en ny titel op: vælg den på din rejse for at vise den ved dit navn.',
+    'title_named' => 'Titel: :name',
     'journey' => [
         'title' => 'Min guru-rejse',
         'description' => 'Dit niveau og dine XP, og hvad du har lavet på siden.',
@@ -43,6 +45,10 @@ return [
         'quest_reward_xp' => '+:xp XP',
         'quest_reward_freezes' => 'Stimefrys: :count',
         'quest_reward_medal' => 'Medalje: :name',
+        'titles' => 'Titler',
+        'titles_hint' => 'Den titel, du vælger, vises ved dit navn.',
+        'titles_none' => 'Ingen titel endnu: medaljer, niveauer og ranglister låser dem op.',
+        'title_show_none' => 'Vis ingen titel',
     ],
     'medals' => [
         'title' => 'Medaljer',

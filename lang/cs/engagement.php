@@ -8,6 +8,8 @@ return [
     'medals_earned' => 'Nové medaile: :count',
     'streak_at_risk' => 'Vaše série skončí o půlnoci: udělejte dnes něco, ať ji udržíte. Dní v řadě: :days',
     'quest_completed' => 'Úkol splněn: odměna je vaše.',
+    'title_unlocked' => 'Odemkli jste nový titul: vyberte ho na své cestě, aby se zobrazoval u vašeho jména.',
+    'title_named' => 'Titul: :name',
     'journey' => [
         'title' => 'Moje cesta guru',
         'description' => 'Vaše úroveň a XP a to, co jste na webu udělali.',
@@ -43,6 +45,10 @@ return [
         'quest_reward_xp' => '+:xp XP',
         'quest_reward_freezes' => 'Zmrazení série: :count',
         'quest_reward_medal' => 'Medaile: :name',
+        'titles' => 'Tituly',
+        'titles_hint' => 'Vybraný titul se zobrazuje u vašeho jména.',
+        'titles_none' => 'Zatím žádný titul: odemykají je medaile, úrovně a žebříčky.',
+        'title_show_none' => 'Bez titulu',
     ],
     'medals' => [
         'title' => 'Medaile',

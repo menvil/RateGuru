@@ -8,6 +8,8 @@ return [
     'medals_earned' => 'Nowe medale: :count',
     'streak_at_risk' => 'Twoja seria skończy się o północy: zrób dziś coś, aby ją utrzymać. Dni z rzędu: :days',
     'quest_completed' => 'Zadanie wykonane: nagroda jest Twoja.',
+    'title_unlocked' => 'Odblokowano nowy tytuł: wybierz go na swojej ścieżce, aby pokazywać go przy imieniu.',
+    'title_named' => 'Tytuł: :name',
     'journey' => [
         'title' => 'Moja droga guru',
         'description' => 'Twój poziom i XP oraz to, co zrobiłeś na stronie.',
@@ -43,6 +45,10 @@ return [
         'quest_reward_xp' => '+:xp XP',
         'quest_reward_freezes' => 'Zamrożenia serii: :count',
         'quest_reward_medal' => 'Medal: :name',
+        'titles' => 'Tytuły',
+        'titles_hint' => 'Wybrany tytuł jest widoczny przy Twoim imieniu.',
+        'titles_none' => 'Jeszcze brak tytułów: odblokowują je medale, poziomy i rankingi.',
+        'title_show_none' => 'Bez tytułu',
     ],
     'medals' => [
         'title' => 'Medale',

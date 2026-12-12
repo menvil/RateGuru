@@ -8,6 +8,8 @@ return [
     'medals_earned' => 'Yeni madalyalar: :count',
     'streak_at_risk' => 'Seriniz gece yarısı bitiyor: korumak için bugün bir şey yapın. Art arda gün: :days',
     'quest_completed' => 'Görev tamamlandı: ödül senin.',
+    'title_unlocked' => 'Yeni bir unvanın kilidini açtın: adının yanında göstermek için yolculuğunda seç.',
+    'title_named' => 'Unvan: :name',
     'journey' => [
         'title' => 'Guru Yolculuğum',
         'description' => 'Seviyeniz, XP’niz ve sitede yaptıklarınız.',
@@ -43,6 +45,10 @@ return [
         'quest_reward_xp' => '+:xp XP',
         'quest_reward_freezes' => 'Seri dondurmaları: :count',
         'quest_reward_medal' => 'Madalya: :name',
+        'titles' => 'Unvanlar',
+        'titles_hint' => 'Seçtiğin unvan adının yanında görünür.',
+        'titles_none' => 'Henüz unvan yok: madalyalar, seviyeler ve sıralamalar açar.',
+        'title_show_none' => 'Unvan gösterme',
     ],
     'medals' => [
         'title' => 'Madalyalar',

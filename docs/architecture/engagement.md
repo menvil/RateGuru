@@ -458,6 +458,30 @@ A board (`engagement_boards`) ranks members by one measure over a period.
     longer a Persona's leaves the boards it filled at the next run.
 - Deleting an account deletes its scores, places and overtakes, either side.
 
+## Titles
+
+A title is status, not points — no XP, no money — a word by a member's nickname (`engagement_titles`).
+
+- **Unlocked by** (`unlock`): a medal, or a tier of one or higher; reaching a site level; or a place on a leaderboard
+  at a close, that place or better. A medal's and a level's are given as a member's facts are evaluated
+  (`GiveTitlesAction`, in `EvaluateEngagementJob` after quests); a place's when the board's period is told
+  (`CloseBoardsAction`).
+- **Kept or held** (`kind`): kept once unlocked, or held by one at a time — only a place unlocks such a title — which
+  passes to the next period's winners: whoever held it and is not among them loses it (`lost_at`) and it leaves their
+  name. Unlocked again, a lost title is held again.
+- **Holders** (`engagement_title_holders`) and the one a member **chose to show** (`users.shown_title_id`,
+  `ChooseTitleAction`, on My Guru Journey: one they hold, active, or none). It is drawn beside their level wherever a
+  name carries one (`x-user.level`), read with it (`Post`/`Comment::scopeWithAuthorLevels()`, the board's standings);
+  an archived title is shown by nobody.
+- A title unlocked is told in the bell (`TitleUnlockedNotification`) while members see Engagement.
+- Titles are creative names in Translation Center (Titles): AI offers three versions; active titles only, while
+  members see Engagement.
+- A title switched on keeps what unlocks it and its kind — never checked again, so a medal archived since does not stop
+  it being renamed or archived — and its name and status change. Switched on, a medal's or a level's title is given at
+  once, without a word each, to the members who already meet it (`toThoseWhoMeet()`). A holder title follows the latest
+  period closed: an earlier one told late gives its places, not the title. Deleting an account deletes its titles and
+  the one it showed.
+
 ## Names and plural forms
 
 - Medal, level and collection names are creative names in Translation Center: AI offers each in three versions to

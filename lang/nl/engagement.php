@@ -8,6 +8,8 @@ return [
     'medals_earned' => 'Nieuwe medailles: :count',
     'streak_at_risk' => 'Je reeks eindigt om middernacht: doe vandaag iets om hem te houden. Dagen op rij: :days',
     'quest_completed' => 'Opdracht voltooid: de beloning is van jou.',
+    'title_unlocked' => 'Je hebt een nieuwe titel vrijgespeeld: kies hem op je reis om hem bij je naam te tonen.',
+    'title_named' => 'Titel: :name',
     'journey' => [
         'title' => 'Mijn guru-reis',
         'description' => 'Je level en XP, en wat je op de site hebt gedaan.',
@@ -43,6 +45,10 @@ return [
         'quest_reward_xp' => '+:xp XP',
         'quest_reward_freezes' => 'Reeksbevriezingen: :count',
         'quest_reward_medal' => 'Medaille: :name',
+        'titles' => 'Titels',
+        'titles_hint' => 'De titel die je kiest staat bij je naam.',
+        'titles_none' => 'Nog geen titel: medailles, niveaus en ranglijsten spelen ze vrij.',
+        'title_show_none' => 'Geen titel',
     ],
     'medals' => [
         'title' => 'Medailles',

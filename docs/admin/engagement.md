@@ -247,6 +247,20 @@ Under them: the running period's standings, the Personas marked, and the
 periods closed with their winners. Once a board is switched on, what its scores are made of stays:
 **Duplicate** copies it into a new draft to change it.
 
+## Titles
+
+Engagement → **Titles** (`/admin/engagement/titles`) lists every title — what
+unlocks it, kept or held by one at a time (and who holds it), how many hold it
+and show it, its status. **Create title** in the top bar makes a draft.
+
+A title's page: its **name** (24 characters at most: it sits by a nickname;
+Translation Center offers its translations in versions), its **status**, what
+**unlocks** it — a medal or a tier of one, a level, or a place on a leaderboard
+when a period closes — and its **kind**: kept once unlocked, or held by one at a
+time (only by a place), passing to the next winners. Once switched on, what
+unlocks it and its kind stay. Members choose the title they show on My Guru
+Journey.
+
 ## Names in other languages
 
 Medal, level and collection names are translated in Translation Center. For a

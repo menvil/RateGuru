@@ -8,6 +8,8 @@ return [
     'medals_earned' => 'Uued medalid: :count',
     'streak_at_risk' => 'Sinu seeria lõpeb keskööl: tee täna midagi, et seda hoida. Päevi järjest: :days',
     'quest_completed' => 'Ülesanne tehtud: auhind on sinu.',
+    'title_unlocked' => 'Avasid uue tiitli: vali see oma teekonnal, et see paistaks su nime juures.',
+    'title_named' => 'Tiitel: :name',
     'journey' => [
         'title' => 'Minu guru teekond',
         'description' => 'Sinu tase ja XP ning see, mida oled saidil teinud.',
@@ -43,6 +45,10 @@ return [
         'quest_reward_xp' => '+:xp XP',
         'quest_reward_freezes' => 'Seeria külmutused: :count',
         'quest_reward_medal' => 'Medal: :name',
+        'titles' => 'Tiitlid',
+        'titles_hint' => 'Valitud tiitel paistab su nime juures.',
+        'titles_none' => 'Tiitleid veel pole: neid avavad medalid, tasemed ja edetabelid.',
+        'title_show_none' => 'Ära näita tiitlit',
     ],
     'medals' => [
         'title' => 'Medalid',

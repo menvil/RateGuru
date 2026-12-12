@@ -8,6 +8,8 @@ return [
     'medals_earned' => 'Huy chương mới: :count',
     'streak_at_risk' => 'Chuỗi của bạn kết thúc lúc nửa đêm: hãy làm gì đó hôm nay để giữ nó. Số ngày liên tiếp: :days',
     'quest_completed' => 'Hoàn thành nhiệm vụ: phần thưởng là của bạn.',
+    'title_unlocked' => 'Bạn đã mở khóa một danh hiệu mới: chọn nó trong hành trình để hiện cạnh tên bạn.',
+    'title_named' => 'Danh hiệu: :name',
     'journey' => [
         'title' => 'Hành trình guru của tôi',
         'description' => 'Cấp độ và XP của bạn, cùng những gì bạn đã làm trên trang.',
@@ -43,6 +45,10 @@ return [
         'quest_reward_xp' => '+:xp XP',
         'quest_reward_freezes' => 'Lượt đóng băng chuỗi: :count',
         'quest_reward_medal' => 'Huy chương: :name',
+        'titles' => 'Danh hiệu',
+        'titles_hint' => 'Danh hiệu bạn chọn hiện cạnh tên bạn.',
+        'titles_none' => 'Chưa có danh hiệu: huy chương, cấp độ và bảng xếp hạng sẽ mở khóa.',
+        'title_show_none' => 'Không hiện danh hiệu',
     ],
     'medals' => [
         'title' => 'Huy chương',

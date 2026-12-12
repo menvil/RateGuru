@@ -8,6 +8,8 @@ return [
     'medals_earned' => 'Medali baru: :count',
     'streak_at_risk' => 'Rentetanmu berakhir tengah malam: lakukan sesuatu hari ini untuk mempertahankannya. Hari berturut-turut: :days',
     'quest_completed' => 'Misi selesai: hadiahnya milikmu.',
+    'title_unlocked' => 'Kamu membuka gelar baru: pilih di perjalananmu agar tampil di samping namamu.',
+    'title_named' => 'Gelar: :name',
     'journey' => [
         'title' => 'Perjalanan Guru Saya',
         'description' => 'Level dan XP kamu, serta apa yang sudah kamu lakukan di situs.',
@@ -43,6 +45,10 @@ return [
         'quest_reward_xp' => '+:xp XP',
         'quest_reward_freezes' => 'Pembekuan rentetan: :count',
         'quest_reward_medal' => 'Medali: :name',
+        'titles' => 'Gelar',
+        'titles_hint' => 'Gelar yang kamu pilih tampil di samping namamu.',
+        'titles_none' => 'Belum ada gelar: medali, level, dan papan peringkat membukanya.',
+        'title_show_none' => 'Tanpa gelar',
     ],
     'medals' => [
         'title' => 'Medali',

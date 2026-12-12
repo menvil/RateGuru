@@ -8,6 +8,8 @@ return [
     'medals_earned' => 'Nouvelles médailles : :count',
     'streak_at_risk' => 'Votre série s’arrête à minuit : faites quelque chose aujourd’hui pour la garder. Jours d’affilée : :days',
     'quest_completed' => 'Quête terminée : la récompense est à vous.',
+    'title_unlocked' => 'Vous avez débloqué un nouveau titre : choisissez-le sur votre parcours pour l’afficher près de votre nom.',
+    'title_named' => 'Titre : :name',
     'journey' => [
         'title' => 'Mon parcours de guru',
         'description' => 'Votre niveau et vos XP, et ce que vous avez fait sur le site.',
@@ -43,6 +45,10 @@ return [
         'quest_reward_xp' => '+:xp XP',
         'quest_reward_freezes' => 'Gels de série : :count',
         'quest_reward_medal' => 'Médaille : :name',
+        'titles' => 'Titres',
+        'titles_hint' => 'Le titre choisi s’affiche près de votre nom.',
+        'titles_none' => 'Pas encore de titre : les médailles, les niveaux et les classements en débloquent.',
+        'title_show_none' => 'Aucun titre',
     ],
     'medals' => [
         'title' => 'Médailles',

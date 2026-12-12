@@ -8,6 +8,8 @@ return [
     'medals_earned' => '新しいメダル：:count',
     'streak_at_risk' => '連続記録は今夜0時に途切れます。続けるには今日何かしましょう。連続日数：:days',
     'quest_completed' => 'クエスト達成！報酬を受け取りました。',
+    'title_unlocked' => '新しい称号を獲得しました。名前の横に表示するには、あなたの歩みで選んでください。',
+    'title_named' => '称号：:name',
     'journey' => [
         'title' => 'わたしのグル・ジャーニー',
         'description' => 'あなたのレベルとXP、そしてサイトでしてきたこと。',
@@ -43,6 +45,10 @@ return [
         'quest_reward_xp' => '+:xp XP',
         'quest_reward_freezes' => '連続記録のフリーズ：:count',
         'quest_reward_medal' => 'メダル：:name',
+        'titles' => '称号',
+        'titles_hint' => '選んだ称号が名前の横に表示されます。',
+        'titles_none' => 'まだ称号はありません。メダル・レベル・ランキングで獲得できます。',
+        'title_show_none' => '称号を表示しない',
     ],
     'medals' => [
         'title' => 'メダル',

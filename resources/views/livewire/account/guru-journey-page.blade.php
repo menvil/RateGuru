@@ -88,6 +88,24 @@
         @endif
     </section>
 
+    <section class="mt-4 rounded-xl border border-rg-border bg-rg-card p-5" aria-labelledby="journey-titles" data-testid="journey-titles">
+        <h2 id="journey-titles" class="text-base font-semibold text-rg-text">{{ __('engagement.journey.titles') }}</h2>
+        @if ($titles === [])
+            <p class="mt-2 text-sm text-rg-muted">{{ __('engagement.journey.titles_none') }}</p>
+        @else
+            <p class="mt-1 text-xs text-rg-muted">{{ __('engagement.journey.titles_hint') }}</p>
+            <fieldset class="mt-3 flex flex-wrap gap-2">
+                <legend class="sr-only">{{ __('engagement.journey.titles') }}</legend>
+                @foreach ([['id' => null, 'name' => __('engagement.journey.title_show_none')], ...$titles] as $title)
+                    <label class="inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1 text-sm {{ $shownTitle === $title['id'] ? 'border-rg-accentBorder bg-rg-accentSoft font-semibold text-rg-accent' : 'border-rg-border text-rg-text2 hover:bg-rg-card2' }}">
+                        <input type="radio" name="journey-title" class="sr-only" value="{{ $title['id'] ?? '' }}" @checked($shownTitle === $title['id']) wire:click="chooseTitle({{ $title['id'] ?? 'null' }})">
+                        {{ $title['name'] }}
+                    </label>
+                @endforeach
+            </fieldset>
+        @endif
+    </section>
+
     <a href="{{ route('boards.index') }}" wire:navigate class="mt-4 flex items-center justify-between rounded-xl border border-rg-border bg-rg-card p-4 text-sm font-semibold text-rg-text hover:bg-rg-card2" data-testid="journey-boards">
         <span>{{ __('engagement.boards.title') }}</span>
         <span aria-hidden="true" class="text-rg-muted">→</span>

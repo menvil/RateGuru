@@ -8,6 +8,8 @@ return [
     'medals_earned' => 'Nýjar medalíur: :count',
     'streak_at_risk' => 'Röðin þín endar á miðnætti: gerðu eitthvað í dag til að halda henni. Dagar í röð: :days',
     'quest_completed' => 'Verkefni lokið: verðlaunin eru þín.',
+    'title_unlocked' => 'Þú opnaðir nýjan titil: veldu hann á vegferð þinni til að sýna hann við nafnið þitt.',
+    'title_named' => 'Titill: :name',
     'journey' => [
         'title' => 'Gúrúferðin mín',
         'description' => 'Stigið þitt og XP, og það sem þú hefur gert á vefnum.',
@@ -43,6 +45,10 @@ return [
         'quest_reward_xp' => '+:xp XP',
         'quest_reward_freezes' => 'Frystingar raðar: :count',
         'quest_reward_medal' => 'Medalía: :name',
+        'titles' => 'Titlar',
+        'titles_hint' => 'Titillinn sem þú velur birtist við nafnið þitt.',
+        'titles_none' => 'Enginn titill enn: medalíur, stig og stigatöflur opna þá.',
+        'title_show_none' => 'Enginn titill',
     ],
     'medals' => [
         'title' => 'Medalíur',

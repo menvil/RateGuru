@@ -8,6 +8,8 @@ return [
     'medals_earned' => 'Medalii noi: :count',
     'streak_at_risk' => 'Seria ta se încheie la miezul nopții: fă ceva azi ca s-o păstrezi. Zile la rând: :days',
     'quest_completed' => 'Misiune îndeplinită: recompensa este a ta.',
+    'title_unlocked' => 'Ai deblocat un titlu nou: alege-l în parcursul tău ca să apară lângă nume.',
+    'title_named' => 'Titlu: :name',
     'journey' => [
         'title' => 'Drumul meu de guru',
         'description' => 'Nivelul și XP-ul tău și ce ai făcut pe site.',
@@ -43,6 +45,10 @@ return [
         'quest_reward_xp' => '+:xp XP',
         'quest_reward_freezes' => 'Înghețări ale seriei: :count',
         'quest_reward_medal' => 'Medalie: :name',
+        'titles' => 'Titluri',
+        'titles_hint' => 'Titlul ales apare lângă numele tău.',
+        'titles_none' => 'Încă niciun titlu: medaliile, nivelurile și clasamentele le deblochează.',
+        'title_show_none' => 'Fără titlu',
     ],
     'medals' => [
         'title' => 'Medalii',

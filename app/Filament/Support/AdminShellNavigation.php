@@ -9,6 +9,7 @@ use App\Filament\Pages\EngagementMedalsPage;
 use App\Filament\Pages\EngagementQuestsPage;
 use App\Filament\Pages\EngagementSignalsPage;
 use App\Filament\Pages\EngagementStreaksPage;
+use App\Filament\Pages\EngagementTitlesPage;
 use App\Filament\Pages\ExperimentsPage;
 use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Filament\Pages\LanguagesPage;
@@ -79,6 +80,7 @@ final class AdminShellNavigation
         EngagementStreaksPage::class => 'flame',
         EngagementQuestsPage::class => 'list-checks',
         EngagementBoardsPage::class => 'trophy',
+        EngagementTitlesPage::class => 'crown',
         EngagementSignalsPage::class => 'radio',
         LanguagesPage::class => 'globe',
         TranslationCenterPage::class => 'languages',

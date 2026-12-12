@@ -8,6 +8,8 @@ return [
     'medals_earned' => 'Mga bagong medalya: :count',
     'streak_at_risk' => 'Matatapos ang streak mo sa hatinggabi: gumawa ng kahit ano ngayon para mapanatili ito. Sunod-sunod na araw: :days',
     'quest_completed' => 'Tapos na ang misyon: iyo na ang gantimpala.',
+    'title_unlocked' => 'Nag-unlock ka ng bagong titulo: piliin ito sa iyong journey para lumabas sa tabi ng pangalan mo.',
+    'title_named' => 'Titulo: :name',
     'journey' => [
         'title' => 'Ang Aking Guru Journey',
         'description' => 'Ang level at XP mo, at ang mga nagawa mo sa site.',
@@ -43,6 +45,10 @@ return [
         'quest_reward_xp' => '+:xp XP',
         'quest_reward_freezes' => 'Mga freeze ng streak: :count',
         'quest_reward_medal' => 'Medalya: :name',
+        'titles' => 'Mga titulo',
+        'titles_hint' => 'Ang titulong pipiliin mo ay lalabas sa tabi ng pangalan mo.',
+        'titles_none' => 'Wala pang titulo: binubuksan ito ng mga medalya, level at leaderboard.',
+        'title_show_none' => 'Walang titulo',
     ],
     'medals' => [
         'title' => 'Mga medalya',

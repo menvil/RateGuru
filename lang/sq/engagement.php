@@ -8,6 +8,8 @@ return [
     'medals_earned' => 'Medalje të reja: :count',
     'streak_at_risk' => 'Seria juaj mbaron në mesnatë: bëni diçka sot për ta mbajtur. Ditë radhazi: :days',
     'quest_completed' => 'Misioni u krye: shpërblimi është yti.',
+    'title_unlocked' => 'Zhbllokove një titull të ri: zgjidhe në rrugëtimin tënd që të shfaqet pranë emrit.',
+    'title_named' => 'Titulli: :name',
     'journey' => [
         'title' => 'Rrugëtimi im si guru',
         'description' => 'Niveli dhe XP-të tuaja, dhe çfarë keni bërë në faqe.',
@@ -43,6 +45,10 @@ return [
         'quest_reward_xp' => '+:xp XP',
         'quest_reward_freezes' => 'Ngrirje të serisë: :count',
         'quest_reward_medal' => 'Medalja: :name',
+        'titles' => 'Titujt',
+        'titles_hint' => 'Titulli që zgjedh shfaqet pranë emrit tënd.',
+        'titles_none' => 'Ende pa tituj: i zhbllokojnë medaljet, nivelet dhe renditjet.',
+        'title_show_none' => 'Pa titull',
     ],
     'medals' => [
         'title' => 'Medaljet',

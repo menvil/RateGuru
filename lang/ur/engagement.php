@@ -8,6 +8,8 @@ return [
     'medals_earned' => 'نئے تمغے: :count',
     'streak_at_risk' => 'آپ کا تسلسل آدھی رات کو ٹوٹ جائے گا: اسے قائم رکھنے کے لیے آج کچھ کریں۔ مسلسل دن: :days',
     'quest_completed' => 'مشن مکمل: انعام آپ کا ہے۔',
+    'title_unlocked' => 'آپ نے ایک نیا خطاب کھولا: اسے اپنے نام کے ساتھ دکھانے کے لیے اپنے سفر میں منتخب کریں۔',
+    'title_named' => 'خطاب: :name',
     'journey' => [
         'title' => 'میرا گرو سفر',
         'description' => 'آپ کا لیول اور XP، اور جو آپ نے سائٹ پر کیا۔',
@@ -43,6 +45,10 @@ return [
         'quest_reward_xp' => '+:xp XP',
         'quest_reward_freezes' => 'تسلسل کے فریز: :count',
         'quest_reward_medal' => 'تمغہ: :name',
+        'titles' => 'خطابات',
+        'titles_hint' => 'منتخب خطاب آپ کے نام کے ساتھ دکھتا ہے۔',
+        'titles_none' => 'ابھی کوئی خطاب نہیں: تمغے، لیول اور لیڈر بورڈ انہیں کھولتے ہیں۔',
+        'title_show_none' => 'کوئی خطاب نہیں',
     ],
     'medals' => [
         'title' => 'تمغے',

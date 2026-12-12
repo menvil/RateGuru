@@ -8,6 +8,8 @@ return [
     'medals_earned' => 'Neue Medaillen: :count',
     'streak_at_risk' => 'Deine Serie endet um Mitternacht: Tu heute etwas, um sie zu halten. Tage in Folge: :days',
     'quest_completed' => 'Aufgabe erledigt: Die Belohnung gehört dir.',
+    'title_unlocked' => 'Du hast einen neuen Titel freigeschaltet: Wähle ihn auf deiner Reise, um ihn neben deinem Namen zu zeigen.',
+    'title_named' => 'Titel: :name',
     'journey' => [
         'title' => 'Meine Guru-Reise',
         'description' => 'Dein Level und deine XP und was du auf der Seite gemacht hast.',
@@ -43,6 +45,10 @@ return [
         'quest_reward_xp' => '+:xp XP',
         'quest_reward_freezes' => 'Serien-Freezes: :count',
         'quest_reward_medal' => 'Medaille: :name',
+        'titles' => 'Titel',
+        'titles_hint' => 'Der gewählte Titel steht neben deinem Namen.',
+        'titles_none' => 'Noch kein Titel: Medaillen, Stufen und Ranglisten schalten sie frei.',
+        'title_show_none' => 'Keinen Titel zeigen',
     ],
     'medals' => [
         'title' => 'Medaillen',

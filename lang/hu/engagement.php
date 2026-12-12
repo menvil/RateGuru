@@ -8,6 +8,8 @@ return [
     'medals_earned' => 'Új érmek: :count',
     'streak_at_risk' => 'A sorozatod éjfélkor véget ér: tegyél ma valamit, hogy megtartsd. Napok egymás után: :days',
     'quest_completed' => 'Küldetés teljesítve: a jutalom a tiéd.',
+    'title_unlocked' => 'Új címet oldottál fel: válaszd ki az utadon, hogy a neved mellett látszódjon.',
+    'title_named' => 'Cím: :name',
     'journey' => [
         'title' => 'Utam guruvá',
         'description' => 'A szinted és az XP-d, és amit az oldalon csináltál.',
@@ -43,6 +45,10 @@ return [
         'quest_reward_xp' => '+:xp XP',
         'quest_reward_freezes' => 'Sorozatfagyasztások: :count',
         'quest_reward_medal' => 'Érem: :name',
+        'titles' => 'Címek',
+        'titles_hint' => 'A választott cím a neved mellett látszik.',
+        'titles_none' => 'Még nincs címed: érmek, szintek és ranglisták oldják fel őket.',
+        'title_show_none' => 'Ne mutass címet',
     ],
     'medals' => [
         'title' => 'Érmek',

@@ -8,6 +8,8 @@ return [
     'medals_earned' => '新奖章：:count',
     'streak_at_risk' => '你的连续记录将在午夜中断：今天做点什么来保持它。连续天数：:days',
     'quest_completed' => '任务完成：奖励归你了。',
+    'title_unlocked' => '你解锁了一个新称号：在你的历程中选择它，就会显示在你的名字旁。',
+    'title_named' => '称号：:name',
     'journey' => [
         'title' => '我的大师之旅',
         'description' => '你的等级和 XP，以及你在网站上做过的事。',
@@ -43,6 +45,10 @@ return [
         'quest_reward_xp' => '+:xp XP',
         'quest_reward_freezes' => '连续记录冻结：:count',
         'quest_reward_medal' => '奖牌：:name',
+        'titles' => '称号',
+        'titles_hint' => '你选择的称号会显示在名字旁。',
+        'titles_none' => '还没有称号：奖牌、等级和排行榜可以解锁。',
+        'title_show_none' => '不显示称号',
     ],
     'medals' => [
         'title' => '奖章',

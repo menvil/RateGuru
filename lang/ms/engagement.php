@@ -8,6 +8,8 @@ return [
     'medals_earned' => 'Pingat baharu: :count',
     'streak_at_risk' => 'Rentetan anda tamat pada tengah malam: lakukan sesuatu hari ini untuk mengekalkannya. Hari berturut-turut: :days',
     'quest_completed' => 'Misi selesai: ganjarannya milik anda.',
+    'title_unlocked' => 'Anda membuka gelaran baharu: pilih dalam perjalanan anda untuk dipaparkan di sebelah nama.',
+    'title_named' => 'Gelaran: :name',
     'journey' => [
         'title' => 'Perjalanan Guru Saya',
         'description' => 'Tahap dan XP anda, serta apa yang telah anda lakukan di laman.',
@@ -43,6 +45,10 @@ return [
         'quest_reward_xp' => '+:xp XP',
         'quest_reward_freezes' => 'Pembekuan rentetan: :count',
         'quest_reward_medal' => 'Pingat: :name',
+        'titles' => 'Gelaran',
+        'titles_hint' => 'Gelaran yang anda pilih dipaparkan di sebelah nama anda.',
+        'titles_none' => 'Belum ada gelaran: pingat, tahap dan papan pendahulu membukanya.',
+        'title_show_none' => 'Tanpa gelaran',
     ],
     'medals' => [
         'title' => 'Pingat',

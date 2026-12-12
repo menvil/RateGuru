@@ -8,6 +8,8 @@ return [
     'medals_earned' => 'নতুন পদক: :count',
     'streak_at_risk' => 'আপনার ধারাবাহিকতা মাঝরাতে শেষ হবে: ধরে রাখতে আজ কিছু করুন। টানা দিন: :days',
     'quest_completed' => 'মিশন শেষ: পুরস্কার আপনার।',
+    'title_unlocked' => 'আপনি একটি নতুন উপাধি আনলক করেছেন: নামের পাশে দেখাতে আপনার যাত্রায় এটি বেছে নিন।',
+    'title_named' => 'উপাধি: :name',
     'journey' => [
         'title' => 'আমার গুরু যাত্রা',
         'description' => 'আপনার লেভেল ও XP, এবং সাইটে আপনি যা করেছেন।',
@@ -43,6 +45,10 @@ return [
         'quest_reward_xp' => '+:xp XP',
         'quest_reward_freezes' => 'ধারাবাহিকতার ফ্রিজ: :count',
         'quest_reward_medal' => 'পদক: :name',
+        'titles' => 'উপাধি',
+        'titles_hint' => 'বেছে নেওয়া উপাধি আপনার নামের পাশে দেখা যায়।',
+        'titles_none' => 'এখনো কোনো উপাধি নেই: পদক, লেভেল ও লিডারবোর্ড এগুলো আনলক করে।',
+        'title_show_none' => 'কোনো উপাধি নয়',
     ],
     'medals' => [
         'title' => 'পদক',

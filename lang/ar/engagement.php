@@ -8,6 +8,8 @@ return [
     'medals_earned' => 'أوسمة جديدة: :count',
     'streak_at_risk' => 'تنتهي سلسلتك عند منتصف الليل: افعل شيئًا اليوم للحفاظ عليها. أيام متتالية: :days',
     'quest_completed' => 'اكتملت المهمة: المكافأة لك.',
+    'title_unlocked' => 'فتحت لقبًا جديدًا: اختره في رحلتك ليظهر بجانب اسمك.',
+    'title_named' => 'اللقب: :name',
     'journey' => [
         'title' => 'رحلتي نحو الاحتراف',
         'description' => 'مستواك ونقاط XP الخاصة بك، وما فعلته على الموقع.',
@@ -43,6 +45,10 @@ return [
         'quest_reward_xp' => '+:xp XP',
         'quest_reward_freezes' => 'تجميدات السلسلة: :count',
         'quest_reward_medal' => 'الميدالية: :name',
+        'titles' => 'الألقاب',
+        'titles_hint' => 'يظهر اللقب الذي تختاره بجانب اسمك.',
+        'titles_none' => 'لا ألقاب بعد: تفتحها الميداليات والمستويات ولوحات الصدارة.',
+        'title_show_none' => 'بلا لقب',
     ],
     'medals' => [
         'title' => 'الأوسمة',

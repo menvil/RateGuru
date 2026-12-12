@@ -8,6 +8,8 @@ return [
     'medals_earned' => 'מדליות חדשות: :count',
     'streak_at_risk' => 'הרצף שלך נגמר בחצות: עשו משהו היום כדי לשמור עליו. ימים ברציפות: :days',
     'quest_completed' => 'המשימה הושלמה: הפרס שלכם.',
+    'title_unlocked' => 'פתחתם תואר חדש: בחרו אותו במסע שלכם כדי שיופיע ליד השם.',
+    'title_named' => 'תואר: :name',
     'journey' => [
         'title' => 'המסע שלי לגורו',
         'description' => 'הרמה וה-XP שלך, ומה שעשית באתר.',
@@ -43,6 +45,10 @@ return [
         'quest_reward_xp' => '+:xp XP',
         'quest_reward_freezes' => 'הקפאות רצף: :count',
         'quest_reward_medal' => 'מדליה: :name',
+        'titles' => 'תארים',
+        'titles_hint' => 'התואר שתבחרו מופיע ליד השם שלכם.',
+        'titles_none' => 'אין עדיין תארים: מדליות, רמות וטבלאות מובילים פותחים אותם.',
+        'title_show_none' => 'בלי תואר',
     ],
     'medals' => [
         'title' => 'מדליות',

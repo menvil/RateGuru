@@ -8,6 +8,8 @@ return [
     'medals_earned' => 'Uusia mitaleja: :count',
     'streak_at_risk' => 'Putkesi katkeaa keskiyöllä: tee tänään jotain säilyttääksesi sen. Päiviä putkeen: :days',
     'quest_completed' => 'Tehtävä suoritettu: palkinto on sinun.',
+    'title_unlocked' => 'Avasit uuden tittelin: valitse se matkallasi, niin se näkyy nimesi vieressä.',
+    'title_named' => 'Titteli: :name',
     'journey' => [
         'title' => 'Guru-matkani',
         'description' => 'Tasosi ja XP-pisteesi sekä se, mitä olet tehnyt sivustolla.',
@@ -43,6 +45,10 @@ return [
         'quest_reward_xp' => '+:xp XP',
         'quest_reward_freezes' => 'Putken jäädytykset: :count',
         'quest_reward_medal' => 'Mitali: :name',
+        'titles' => 'Tittelit',
+        'titles_hint' => 'Valitsemasi titteli näkyy nimesi vieressä.',
+        'titles_none' => 'Ei vielä titteleitä: mitalit, tasot ja tulostaulut avaavat niitä.',
+        'title_show_none' => 'Ei titteliä',
     ],
     'medals' => [
         'title' => 'Mitalit',

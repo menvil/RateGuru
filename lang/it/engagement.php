@@ -8,6 +8,8 @@ return [
     'medals_earned' => 'Nuove medaglie: :count',
     'streak_at_risk' => 'La tua serie finisce a mezzanotte: fai qualcosa oggi per mantenerla. Giorni di fila: :days',
     'quest_completed' => 'Missione completata: la ricompensa è tua.',
+    'title_unlocked' => 'Hai sbloccato un nuovo titolo: sceglilo nel tuo percorso per mostrarlo accanto al tuo nome.',
+    'title_named' => 'Titolo: :name',
     'journey' => [
         'title' => 'Il mio percorso da guru',
         'description' => 'Il tuo livello e i tuoi XP, e quello che hai fatto sul sito.',
@@ -43,6 +45,10 @@ return [
         'quest_reward_xp' => '+:xp XP',
         'quest_reward_freezes' => 'Congelamenti della serie: :count',
         'quest_reward_medal' => 'Medaglia: :name',
+        'titles' => 'Titoli',
+        'titles_hint' => 'Il titolo scelto appare accanto al tuo nome.',
+        'titles_none' => 'Ancora nessun titolo: medaglie, livelli e classifiche li sbloccano.',
+        'title_show_none' => 'Nessun titolo',
     ],
     'medals' => [
         'title' => 'Medaglie',

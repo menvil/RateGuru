@@ -8,6 +8,8 @@ return [
     'medals_earned' => 'Jaunas medaļas: :count',
     'streak_at_risk' => 'Tava sērija beigsies pusnaktī: izdari šodien kaut ko, lai to saglabātu. Dienas pēc kārtas: :days',
     'quest_completed' => 'Uzdevums izpildīts: balva ir tava.',
+    'title_unlocked' => 'Tu atbloķēji jaunu titulu: izvēlies to savā ceļā, lai tas būtu redzams pie tava vārda.',
+    'title_named' => 'Tituls: :name',
     'journey' => [
         'title' => 'Mans gurū ceļš',
         'description' => 'Tavs līmenis un XP, un tas, ko esi paveicis vietnē.',
@@ -43,6 +45,10 @@ return [
         'quest_reward_xp' => '+:xp XP',
         'quest_reward_freezes' => 'Sērijas iesaldēšanas: :count',
         'quest_reward_medal' => 'Medaļa: :name',
+        'titles' => 'Tituli',
+        'titles_hint' => 'Izvēlētais tituls redzams pie tava vārda.',
+        'titles_none' => 'Titulu vēl nav: tos atbloķē medaļas, līmeņi un reitingi.',
+        'title_show_none' => 'Bez titula',
     ],
     'medals' => [
         'title' => 'Medaļas',
