@@ -191,7 +191,7 @@ This section is the target design from the prototype. Production builds it as de
   | Content | Categories · Tags · Rating groups |
   | Content Studio | Publications & plans · Action queue · Sample library |
   | Growth | Games · Experiments (comparisons running, neutral) · Analytics · Traffic sources · Notifications |
-  | Engagement | Levels and XP · Medals · Streaks · Quests · Leaderboards · Titles · Signals |
+  | Engagement | Overview · Levels and XP · Medals · Streaks · Quests · Leaderboards · Titles · Signals |
   | Localization | Languages · Translation Center (missing count, neutral) · Glossary · Translation AI |
   | Configuration | Project settings |
   | System | Media diagnostics (critical count, danger) |
@@ -1954,6 +1954,14 @@ the breadcrumb:
   the medal, remove; Add award.
 - **Tables (TBL-01):** Standings — Place, Member, Score; Closed periods — Period, Winner, Score, Members.
 - **Switched on:** an info notice with Duplicate; what it ranks is read-only.
+
+`EngagementOverviewPage` (`/admin/engagement`, `gauge`): Engagement at a glance.
+
+- **Header band:** “Engagement” with Members with XP, Quests running, Leaderboards running, Showing a title, Money
+  prizes (Off).
+- **Cards side by side:** Needs attention (flush) — a row a link: its icon, what waits, a chevron; Medals earned, last
+  7 days — a bar a medal, most first.
+- **Table (TBL-01):** Quests running — Quest, Kind, Completed, 7 days.
 
 `EngagementTitlesPage` (`/admin/engagement/titles`, `crown`): every title.
 

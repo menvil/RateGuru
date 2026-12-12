@@ -10449,6 +10449,80 @@
         margin-top: 2px;
     }
 
+    /* Engagement's overview: what waits, a row a link; the medals earned as bars. */
+    .rg-admin-overview__cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr));
+        align-items: start;
+        gap: var(--rg-admin-space-6);
+    }
+
+    .rg-admin-overview__none {
+        margin: 0;
+        padding: var(--rg-admin-space-4);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-overview__attention {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .rg-admin-overview__attention > li + li {
+        border-top: 1px solid var(--rg-admin-border-default);
+    }
+
+    .rg-admin-overview__item {
+        display: flex;
+        align-items: center;
+        gap: var(--rg-admin-space-3);
+        padding: var(--rg-admin-space-3) var(--rg-admin-space-4);
+        color: var(--rg-admin-text-strong);
+        text-decoration: none;
+    }
+
+    .rg-admin-overview__item > span {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .rg-admin-overview__item:hover {
+        background: var(--rg-admin-surface-hover);
+    }
+
+    .rg-admin-overview__item:focus-visible {
+        outline: 2px solid var(--rg-admin-focus-ring);
+        outline-offset: -2px;
+    }
+
+    .rg-admin-overview__bars {
+        display: grid;
+        gap: var(--rg-admin-space-2);
+        margin: 0;
+    }
+
+    .rg-admin-overview__bar {
+        display: grid;
+        grid-template-columns: minmax(110px, 0.8fr) minmax(0, 1.6fr);
+        align-items: center;
+        gap: var(--rg-admin-space-3);
+    }
+
+    .rg-admin-overview__bar dd {
+        display: flex;
+        align-items: center;
+        gap: var(--rg-admin-space-2);
+        margin: 0;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .rg-admin-overview__bar dd > span {
+        block-size: 8px;
+        border-radius: var(--rg-admin-radius-full);
+        background: var(--rg-admin-status-info-border);
+    }
+
     /* Quests: long cells wrap; weekday toggles; the season's dates side by side; rewards one a line. */
     .rg-admin-quests__wrap {
         white-space: normal;

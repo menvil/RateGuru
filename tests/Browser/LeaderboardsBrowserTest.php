@@ -48,4 +48,4 @@ it('fits Engagement → Leaderboards and a board’s page at every width', funct
     }
 
     $page->assertNoJavaScriptErrors();
-})->with(['/admin/engagement/boards', '/admin/engagement/boards/weekly-points', '/admin/engagement/titles']);
+})->with(['/admin/engagement/boards', '/admin/engagement/boards/weekly-points', '/admin/engagement/titles', '/admin/engagement']);

@@ -193,6 +193,19 @@ A medal's page has two tabs, saved together from the top bar:
   saved — each tier for a medal in tiers — and what share of members that is.
   An estimate, as the condition editor's is.
 
+## Overview
+
+Engagement → **Overview** (`/admin/engagement`) opens Engagement: how many
+members have XP, the quests and leaderboards running, how many members show a
+title, and money prizes (off — none are given yet). **Needs attention** lists
+what is waiting on someone, each a link to where it is done: Engagement still
+switched off for members (Project settings), medals waiting for a signal the
+site does not record yet (Signals), translations of Engagement's names made from
+English changed since (Translation Center's Needs update), and leaderboards
+closing within two days with how many play. Beside it, the medals earned most in
+the last 7 days; under them, the quests running with how many completed each in
+the last 7 days.
+
 ## Quests
 
 Engagement → **Quests** (`/admin/engagement/quests`) lists the quests of one
