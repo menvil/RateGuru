@@ -1,0 +1,75 @@
+resources/css/filament/admin/components.css
+  s_4b9dc6ab6b25d3::t_61829461e1fb8a 22842-22894
+tests/Feature/I18n/ProjectTranslationCompletenessTest.php
+  s_4b9dc6ab6b25d3::t_7cdbe795e8578f 17-18,20-21
+tests/Feature/I18n/ProjectTranslationCatalogTest.php
+  s_4b9dc6ab6b25d3::t_91695a4fbf7091 4,351-363,411,413
+app/Support/Translations/RepositoryTranslations.php
+  s_4b9dc6ab6b25d3::t_716a4c4e75257b 10-11,70-85
+resources/views/filament/pages/push-notifications.blade.php
+  s_4b9dc6ab6b25d3::t_bcb1842048eb54 27-38,40-46,48-52,54,56,58-72,74-84,86-99,102-103,105-115,117-128,131-132
+  s_4b9dc6ab6b25d3::t_5b6410c8907ae3 25
+resources/views/filament/pages/push-notifications/messages.blade.php
+  s_4b9dc6ab6b25d3::t_5b6410c8907ae3 50,59
+  s_4b9dc6ab6b25d3::t_fde148089e00a6 68
+  s_4b9dc6ab6b25d3::t_898e14b2296e3f 1-49,51-54,56-58,60-67,69-88
+  s_4b9dc6ab6b25d3::t_61829461e1fb8a 55
+tests/Feature/Push/PushMessagesTest.php
+  s_4b9dc6ab6b25d3::t_144fe0af39719d 1-10,12-26,28-36,39-42,45-72,74,77-79,81-121,123-129,135-141
+  s_4b9dc6ab6b25d3::t_1408c009bb07be 27,37-38,43-44,80,122
+  s_4b9dc6ab6b25d3::t_489f8b4c05b104 11,73
+  s_4b9dc6ab6b25d3::t_5b6410c8907ae3 130-134
+  s_4b9dc6ab6b25d3::t_4550e97cc7acdd 75-76
+docs/design/admin/design-contract.md
+  s_4b9dc6ab6b25d3::t_e7daace3f0b519 1784-1785,1791-1795
+app/Filament/Pages/PushNotificationsPage.php
+  s_4b9dc6ab6b25d3::t_5b6410c8907ae3 219-222
+  s_4b9dc6ab6b25d3::t_fde148089e00a6 224,226
+  s_4b9dc6ab6b25d3::t_bff85e9d9fe0d8 7,18,22,25,30,35-42,69-94,103-134,213-216,218,223,225,227-236,250-265
+tests/Feature/Console/TranslationsBaselineSourcesCommandTest.php
+  s_4b9dc6ab6b25d3::t_7cdbe795e8578f 16-17
+docs/architecture/push.md
+  s_4b9dc6ab6b25d3::t_e7daace3f0b519 10-13,30-71
+tests/Feature/Filament/LanguagesPageTest.php
+  s_4b9dc6ab6b25d3::t_7cdbe795e8578f 347
+app/Actions/Translations/BackfillProjectTranslationsAction.php
+  s_4b9dc6ab6b25d3::t_733b92fa287757 7,27-31,114-116
+app/Support/Translations/ProjectTranslationCatalog.php
+  s_4b9dc6ab6b25d3::t_74aa929ed250b3 6,16,138-141,194-196,442,450,464,491-496,668-676
+  s_4b9dc6ab6b25d3::t_716a4c4e75257b 165-167
+config/push_messages.php
+  s_4b9dc6ab6b25d3::t_b1f0fe30c66cbf 1-502
+database/migrations/2026_12_12_100000_create_push_messages_table.php
+  s_4b9dc6ab6b25d3::t_5472d44dac85f0 1-31,35,39-45,48-58
+  s_4b9dc6ab6b25d3::t_1408c009bb07be 32-34,36-38,46-47
+tests/Pest.php
+  s_4b9dc6ab6b25d3::t_7cdbe795e8578f 97,9532-9540
+app/Enums/PushKind.php
+  s_4b9dc6ab6b25d3::t_5472d44dac85f0 8-10,15-19,25-29,33-34,37-42,46-51,55-66
+tests/Feature/Architecture/RepositoryProjectContentLanguageTest.php
+  s_4b9dc6ab6b25d3::t_733b92fa287757 3,5,20-24,76-98
+app/Support/Translations/ProjectContentSection.php
+  s_4b9dc6ab6b25d3::t_5472d44dac85f0 23,39
+app/Filament/Support/TranslationSourceEditor.php
+  s_4b9dc6ab6b25d3::t_716a4c4e75257b 6,38-39
+app/Actions/Push/SavePushMessageAction.php
+  s_4b9dc6ab6b25d3::t_bff85e9d9fe0d8 1-48
+app/Models/PushMessage.php
+  s_4b9dc6ab6b25d3::t_74aa929ed250b3 1-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "8e5a7f958f4d5b3963e7ea9a356cc300b1cbda63",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
