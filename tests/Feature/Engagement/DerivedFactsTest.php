@@ -147,7 +147,9 @@ it('reads the first page of Hot once the hourly recount of hot scores has finish
 
     $post = Post::factory()->published()->for(User::factory())->create(['upvotes_count' => 12, 'hot_score' => 5.0]);
     $recount = $events->first(fn ($event): bool => str_contains((string) $event->command, 'posts:recalculate-hot-scores'));
-    $recount->run(app());
+    // What the scheduler does once the recount has succeeded, in this process: the recount itself runs as a process of
+    // its own, which reads a database of its own where tests keep theirs in memory or in a transaction.
+    $recount->finish(app(), 0);
 
     expect(EngagementFact::query()->where('signal', 'my_post.hot')->sole()->subject)->toBe("post:{$post->id}");
 });
