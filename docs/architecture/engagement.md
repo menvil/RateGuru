@@ -281,6 +281,9 @@ happens after, unless an administrator takes it back by hand.
   and not told one by one.
 - **Given by hand only:** a medal with no condition is never given by the engine nor from history; an
   administrator gives it. Not a medal in tiers, which climbs a condition.
+- **Texts:** a medal's name and description are English; their translations (`name_translations`,
+  `description_translations`) are Translation Center's, in its Medals section (`ProjectContentSection::
+  EngagementMedals`), which lists the medals members can see — active and archived, never a draft.
 - **Starting set:** the site starts with the brief's five collections and the medals in them it can already count,
   as drafts, for an administrator to read and switch on. The ones that need leaderboards, quests or referrals come
   with those.

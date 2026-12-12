@@ -5,16 +5,20 @@ namespace App\Filament\Pages;
 use App\Actions\Engagement\SaveEngagementMedalAction;
 use App\Enums\UserRole;
 use App\Exceptions\Engagement\CannotManageEngagementException;
+use App\Filament\Support\ContentTranslationStatus;
 use App\Livewire\Admin\EngagementConditionEditor;
 use App\Models\EngagementCollection;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
 use App\Models\User;
 use App\Queries\Engagement\EngagementMedalAwardsQuery;
+use App\Support\Translations\ProjectContentSection;
+use App\Support\Translations\ProjectTranslationCatalog;
 use Filament\Pages\Page;
 use Filament\Panel;
 use Filament\Support\Enums\Width;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
@@ -175,12 +179,47 @@ final class EngagementMedalPage extends Page
         $have = $awards->membersOf($this->medalId);
 
         return [
+            'translations' => $this->translations(),
             'members' => $members,
             'have' => $have,
             'byTier' => $byTier,
             'given' => EngagementMedalAward::query()->where('medal_id', $this->medalId)->exists(),
             'collections' => EngagementCollection::query()->orderBy('position')->pluck('name', 'key')->all(),
             'tierNames' => SaveEngagementMedalAction::TIERS,
+        ];
+    }
+
+    /**
+     * The medal's texts in the offered languages, as saved: “Translations: Русский complete · Deutsch missing the
+     * description · to update in Українська.”, with Translation Center on the first missing and on the first to
+     * update.
+     *
+     * @return array{text: string, translate: ?string, update: ?string}
+     */
+    private function translations(): array
+    {
+        $status = app(ContentTranslationStatus::class);
+        $medal = EngagementMedal::query()->find($this->medalId) ?? abort(404);
+
+        // Translation Center lists the medals members can see.
+        if ($medal->status === EngagementMedal::DRAFT) {
+            return ['text' => 'A draft is seen by nobody: its texts are translated in Translation Center once it is switched on.', 'translate' => null, 'update' => null];
+        }
+
+        $units = [];
+
+        foreach (['name', 'description'] as $field) {
+            if (filled($medal->{$field})) {
+                $units["engagement_medals:{$medal->id}:{$field}"] = $status->chips($medal->{"{$field}_translations"});
+            }
+        }
+
+        $outdated = $units === [] || $status->languages() === [] ? [] : $status->outdatedUnits(array_values(app(ProjectTranslationCatalog::class)->findMany(array_keys($units))));
+
+        return [
+            'text' => $status->summary($units, fn (string $unit): string => Str::afterLast($unit, ':'), $outdated),
+            'translate' => $units === [] || $status->languages() === [] || ! $status->canTranslate() ? null : $status->translateUnitsUrl(ProjectContentSection::EngagementMedals, $units),
+            'update' => $status->canTranslate() ? $status->updateUrl(ProjectContentSection::EngagementMedals, $outdated) : null,
         ];
     }
 

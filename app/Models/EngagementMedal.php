@@ -27,7 +27,9 @@ use LogicException;
  * @property string $key
  * @property int|null $collection_id
  * @property string $name
+ * @property array<string, string>|null $name_translations
  * @property string|null $description
+ * @property array<string, string>|null $description_translations
  * @property string $type
  * @property string|null $repeat
  * @property bool $hidden
@@ -61,6 +63,7 @@ class EngagementMedal extends Model
     {
         return [
             'collection_id' => 'integer', 'hidden' => 'boolean', 'condition' => 'array', 'xp' => 'integer',
+            'name_translations' => 'array', 'description_translations' => 'array',
             'available_from' => 'immutable_datetime', 'available_to' => 'immutable_datetime',
         ];
     }

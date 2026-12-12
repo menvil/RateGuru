@@ -1889,7 +1889,9 @@ the breadcrumb:
   Of members.
 - **Tabs (NAV-03, links):** General · Condition (Condition and tiers for a medal in tiers), kept in `?tab=`.
 - **General:** two cards side by side — Medal (FRM-01 Name, 40; FRM-04 Key, locked with “Fixed: members have it”
-  once given; textarea Description, 160; Collection) and How it is given (FRM-09 Once · Tiers · Again, with Each
+  once given; textarea Description, 160; Collection; its footer the translations status line, as Project settings
+  has it, with Translate → and Update →, or that a draft's texts are translated once it is switched on) and How it
+  is given (FRM-09 Once · Tiers · Again, with Each
   week / Each month FRM-08 for Again, read-only once given; XP for earning it as a settings row, not for tiers;
   FRM-06 Hidden until earned; Can be earned FRM-08 Always / Only in a period with the two days) — and Status
   (FRM-08 Draft · Active · Archived, with what switching it on or archiving it does).

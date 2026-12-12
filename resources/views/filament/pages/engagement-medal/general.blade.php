@@ -52,6 +52,18 @@
                 <p class="rg-admin-hint">Medals are shown on a profile by collection.</p>
             </div>
         </div>
+
+        <x-slot:footer class="rg-admin-settings__translations">
+            <x-admin.ui.icon name="languages" :size="16" />
+            <span class="rg-admin-settings__translations-text">{{ $translations['text'] }}</span>
+            @if ($translations['translate'] !== null)
+                <a href="{{ $translations['translate'] }}" class="rg-admin-link rg-admin-link--arrow">Translate <x-admin.ui.icon name="arrow-right" :size="14" /></a>
+            @endif
+            @if ($translations['update'] !== null)
+                {{-- A translation made from English since changed: Translation Center's Needs update, on the first. --}}
+                <a href="{{ $translations['update'] }}" class="rg-admin-link rg-admin-link--arrow">Update <x-admin.ui.icon name="arrow-right" :size="14" /></a>
+            @endif
+        </x-slot:footer>
     </x-admin.ui.card>
 
     <div class="rg-admin-engagement-medal__stack">

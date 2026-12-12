@@ -2,6 +2,7 @@
 
 use App\Filament\Pages\EngagementMedalPage;
 use App\Filament\Pages\EngagementMedalsPage;
+use App\Filament\Pages\TranslationCenterPage;
 use App\Jobs\Engagement\AwardMedalFromHistoryJob;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
@@ -134,6 +135,20 @@ it('counts the members with any tier of a medal in tiers in its figures', functi
     EngagementMedalAward::query()->create(['user_id' => User::factory()->create()->id, 'medal_id' => $voter->id, 'tier' => 3, 'source' => 'manual', 'awarded_at' => now()]);
 
     editMedal('voter')->assertSeeInOrder(['Have a tier of it', '1']);
+});
+
+it('says which offered languages miss which of a medal texts, once members can see it, and leads to Translation Center', function () {
+    [$first, $second] = twoTranslatedLocales();
+    offerLocales([$first, $second]);
+    $medal = EngagementMedal::query()->where('key', 'game-on')->sole();
+
+    expect(editMedal('game-on')->viewData('translations')['text'])->toStartWith('A draft is seen by nobody');
+
+    $medal->forceFill(['status' => EngagementMedal::ACTIVE, 'name_translations' => [$first => 'A', $second => 'B'], 'description_translations' => [$first => 'C']])->save();
+    $translations = editMedal('game-on')->viewData('translations');
+
+    expect($translations['text'])->toBe('Translations: '.config("locales.supported.{$first}.native").' complete · '.config("locales.supported.{$second}.native").' missing the description.')
+        ->and($translations['translate'])->toBe(TranslationCenterPage::getUrl(['locale' => $second, 'section' => 'engagement_medals', 'unit' => "engagement_medals:{$medal->id}:description"]));
 });
 
 it('is for administrators', function () {

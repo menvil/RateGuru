@@ -1,11 +1,13 @@
 <?php
 
+use App\Filament\Pages\EngagementMedalPage;
 use App\Filament\Pages\ProjectSettingsPage;
 use App\Filament\Pages\PushNotificationsPage;
 use App\Filament\Resources\Categories\Pages\ManageCategories;
 use App\Filament\Resources\RatingGroups\Pages\EditRatingGroup;
 use App\Filament\Resources\Tags\Pages\ManageTags;
 use App\Models\Category;
+use App\Models\EngagementMedal;
 use App\Models\ProjectSettings;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
@@ -145,6 +147,24 @@ it('lists every tag', function () {
         ->toBe([ProjectContentSection::Tags, $tag->id, 'zoomies', 'zoomies', 'name'])
         ->and(unitLimits($unit))->toBe([80, false])
         ->and($unit->translations)->toBe([]);
+});
+
+it('lists the name and description of a medal members can see, a medal in tiers keeping its {count}, never a draft', function () {
+    ProjectSettings::factory()->create();
+    $voter = EngagementMedal::query()->where('key', 'voter')->sole();
+    $voter->forceFill(['status' => EngagementMedal::ACTIVE, 'name_translations' => ['ru' => 'Голосующий']])->save();
+    $draft = EngagementMedal::query()->where('key', 'game-on')->sole();
+
+    $units = catalogUnits();
+    $name = $units["engagement_medals:{$voter->id}:name"];
+
+    expect([$name->section, $name->recordId, $name->key, $name->label, $name->field])
+        ->toBe([ProjectContentSection::EngagementMedals, $voter->id, 'voter', 'The Voter', 'name'])
+        ->and(unitLimits($name))->toBe([40, false])
+        ->and($name->translations)->toBe(['ru' => 'Голосующий'])
+        ->and(unitLimits($units["engagement_medals:{$voter->id}:description"]))->toBe([160, true])
+        ->and($units["engagement_medals:{$voter->id}:description"]->usage)->toContain('{count} is the tier’s threshold')
+        ->and($units)->not->toHaveKey("engagement_medals:{$draft->id}:name");
 });
 
 it('lists the label and description of an active rating group', function () {
@@ -361,6 +381,17 @@ it('holds every translation to the limits of the English field it translates', f
 
     expect($fields['push_messages']['body'][1])->toBeTrue()
         ->and($fields['push_messages']['title'][1])->toBeFalse();
+
+    // A medal's English, on its own page: one character over each limit is refused, the limit itself saved.
+    $medal = Livewire::test(EngagementMedalPage::class, ['medal' => 'game-on']);
+
+    foreach ($fields['engagement_medals'] as $field => [$limit]) {
+        $medal->set("data.{$field}", str_repeat('m', $limit + 1))->dispatch('save-engagement-medal')->assertHasErrors(["data.{$field}" => 'max'])
+            ->set("data.{$field}", str_repeat('m', $limit))->dispatch('save-engagement-medal')->assertHasNoErrors();
+    }
+
+    expect($fields['engagement_medals']['description'][1])->toBeTrue()
+        ->and($fields['engagement_medals']['name'][1])->toBeFalse();
 });
 
 it('translates the same settings and page fields the repository ships', function () {
@@ -408,8 +439,8 @@ it('reads all content with one query per section, however much of it there is', 
     $many = $queries();
 
     // The settings row, categories, rating groups, options and their groups, tags;
-    // games, then rounds, options, results and flow steps with what they belong to; the pushes' texts.
+    // games, then rounds, options, results and flow steps with what they belong to; the pushes' texts; the medals.
     expect($few)->toBe($many)
-        ->and($many)->toBeLessThanOrEqual(21)
+        ->and($many)->toBeLessThanOrEqual(22)
         ->and(count(catalogUnits()))->toBeGreaterThan(13 * 5);
 });
