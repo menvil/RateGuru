@@ -7,6 +7,7 @@ use App\Filament\Resources\Categories\Pages\ManageCategories;
 use App\Filament\Resources\RatingGroups\Pages\EditRatingGroup;
 use App\Filament\Resources\Tags\Pages\ManageTags;
 use App\Models\Category;
+use App\Models\EngagementCollection;
 use App\Models\EngagementLadderStep;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
@@ -181,6 +182,19 @@ it('lists the site levels while members see them, Engagement on the site', funct
     $unit = catalogUnits()["engagement_levels:{$level->id}:name"];
 
     expect([$unit->section, $unit->key, $unit->label, $unit->reference])->toBe([ProjectContentSection::EngagementLevels, 'level-4', 'Level 4', 'Connoisseur'])
+        ->and(unitLimits($unit))->toBe([40, false]);
+});
+
+it('lists the medal collections while members see them', function () {
+    ProjectSettings::factory()->create();
+    $welcome = EngagementCollection::query()->where('key', 'welcome')->sole();
+
+    expect(catalogUnits())->not->toHaveKey("engagement_collections:{$welcome->id}:name");
+
+    allowEngagementOnSite();
+    $unit = catalogUnits()["engagement_collections:{$welcome->id}:name"];
+
+    expect([$unit->section, $unit->key, $unit->reference])->toBe([ProjectContentSection::EngagementCollections, 'welcome', 'Welcome'])
         ->and(unitLimits($unit))->toBe([40, false]);
 });
 
@@ -485,8 +499,8 @@ it('reads all content with one query per section, however much of it there is', 
 
     // The settings row, categories, rating groups, options and their groups, tags;
     // games, then rounds, options, results and flow steps with what they belong to; the pushes' texts; the medals;
-    // the project's settings, for whether members see the site's levels, and those levels.
+    // the project's settings, for whether members see the site's levels and the medals' collections, and those.
     expect($few)->toBe($many)
-        ->and($many)->toBeLessThanOrEqual(24)
+        ->and($many)->toBeLessThanOrEqual(25)
         ->and(count(catalogUnits()))->toBeGreaterThan(13 * 5);
 });

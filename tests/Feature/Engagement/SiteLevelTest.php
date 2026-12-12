@@ -4,7 +4,7 @@ use App\Actions\Engagement\EvaluateEngagementAction;
 use App\Enums\CommentStatus;
 use App\Enums\EngagementSignal;
 use App\Livewire\Account\GuruJourneyPage;
-use App\Livewire\Engagement\LevelMoment;
+use App\Livewire\Engagement\EngagementMoment;
 use App\Livewire\Notifications\NotificationBell;
 use App\Livewire\Settings\LevelVisibilityForm;
 use App\Models\Comment;
@@ -126,8 +126,7 @@ it('shows a new level moment once, and marks its notice read when closed', funct
     allowEngagementOnSite();
     $this->member->notify(new LevelReachedNotification(4));
 
-    Livewire::actingAs($this->member)->test(LevelMoment::class)
-        ->call('claim')
+    Livewire::actingAs($this->member)->test(EngagementMoment::class)
         ->assertSee('New level!')
         ->assertSee('You are now level 4 · Connoisseur.')
         ->call('seen')
@@ -135,7 +134,7 @@ it('shows a new level moment once, and marks its notice read when closed', funct
 
     expect($this->member->unreadNotifications()->count())->toBe(0);
 
-    Livewire::actingAs($this->member)->test(LevelMoment::class)->assertDontSee('New level!');
+    Livewire::actingAs($this->member)->test(EngagementMoment::class)->assertDontSee('New level!');
 });
 
 it('shows a new level moment on the next page alone, closed or not, and never a level below the member’s now', function () {
@@ -191,8 +190,7 @@ it('shows the highest of two new levels once, and closing it reads both', functi
     $this->member->notify(new LevelReachedNotification(3));
     $this->member->notify(new LevelReachedNotification(4));
 
-    Livewire::actingAs($this->member)->test(LevelMoment::class)
-        ->call('claim')
+    Livewire::actingAs($this->member)->test(EngagementMoment::class)
         ->assertSee('You are now level 4 · Connoisseur.')
         ->call('seen');
 

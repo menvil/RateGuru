@@ -8,8 +8,10 @@ use App\Enums\UserRole;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
 use App\Models\User;
+use App\Notifications\MedalEarnedNotification;
 use App\Queries\Engagement\EngagementConditionQuery;
 use App\Support\Engagement\EngagementDay;
+use App\Support\Engagement\EngagementOnSite;
 use App\Support\Engagement\EngagementSubject;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -156,6 +158,16 @@ final class AwardMedalsAction
             // gives both.
             $this->facts->forMember($user, EngagementSignal::MedalEarned, $subject, $now, $xp, $filters);
             $this->had[self::slot($medal->id, $tier, $period)] = true;
+
+            // Told at once — but not one given for what came before, nor while members do not see Engagement: those
+            // are told together, later (TellMedalSummariesAction).
+            if ($source !== EngagementMedalAward::FROM_HISTORY && app(EngagementOnSite::class)->isOn()) {
+                DB::afterCommit(function () use ($user, $medal, $tier, $period, $now): void {
+                    $user->notify(new MedalEarnedNotification((int) $medal->id, $medal->key, $tier));
+                    EngagementMedalAward::query()->where('user_id', $user->id)->where('medal_id', $medal->id)->where('tier', $tier)->where('period', $period)
+                        ->update(['notified_at' => $now->utc()]);
+                });
+            }
         }
 
         return $given;

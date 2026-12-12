@@ -3,6 +3,8 @@
 namespace App\Livewire\Notifications;
 
 use App\Notifications\LevelReachedNotification;
+use App\Notifications\MedalEarnedNotification;
+use App\Notifications\MedalsSummaryNotification;
 use App\Support\Engagement\EngagementOnSite;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
@@ -47,8 +49,8 @@ final class NotificationBell extends Component
     }
 
     /**
-     * The notices the bell shows: a new level's only while members see Engagement (EngagementOnSite) — switched off,
-     * it says nothing of it, and its link would lead nowhere.
+     * The notices the bell shows: a new level's or a medal's only while members see Engagement (EngagementOnSite) —
+     * switched off, it says nothing of them, and their links would lead nowhere.
      *
      * @template TRelation of \Illuminate\Database\Eloquent\Relations\Relation
      *
@@ -57,7 +59,7 @@ final class NotificationBell extends Component
      */
     private function shown(mixed $notices): mixed
     {
-        return app(EngagementOnSite::class)->isOn() ? $notices : $notices->where('type', '!=', LevelReachedNotification::class);
+        return app(EngagementOnSite::class)->isOn() ? $notices : $notices->whereNotIn('type', [LevelReachedNotification::class, MedalEarnedNotification::class, MedalsSummaryNotification::class]);
     }
 
     public function markAsRead(string $notificationId): void

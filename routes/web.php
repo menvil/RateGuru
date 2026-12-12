@@ -23,6 +23,7 @@ use App\Http\Middleware\EnsureDevEnvironment;
 use App\Http\Middleware\EnsureGamesAreEnabled;
 use App\Http\Middleware\RequireSignInWhileGuestViewingIsOff;
 use App\Livewire\Account\GuruJourneyPage;
+use App\Livewire\Engagement\MedalPage;
 use App\Livewire\Feed\FeedPage;
 use App\Livewire\Games\PreviewGame;
 use App\Livewire\Posts\PostShow;
@@ -84,6 +85,9 @@ Route::middleware(RequireSignInWhileGuestViewingIsOff::class)->group(function ()
     Route::get('/posts/{post}/share/{provider}', SharePostController::class)->whereNumber('post')->name('posts.share');
 
     Route::get('/u/{username}', ProfilePage::class)->name('profile.show');
+
+    // A medal's page: there while Engagement is on the site (MedalPage).
+    Route::get('/medals/{key}', MedalPage::class)->where('key', '[a-z0-9_-]{1,40}')->name('medals.show');
 
     // Growth → Games: a live game, a shared result — a profile's, or a
     // player's own — and a share on its way to a provider. None of them

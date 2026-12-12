@@ -5,6 +5,7 @@ namespace App\Support\Translations;
 use App\Enums\GameStatus;
 use App\Enums\PushKind;
 use App\Models\Category;
+use App\Models\EngagementCollection;
 use App\Models\EngagementLadderStep;
 use App\Models\EngagementMedal;
 use App\Models\Game;
@@ -149,6 +150,9 @@ final class ProjectTranslationCatalog
         'engagement_levels' => [
             'name' => [40, false],
         ],
+        'engagement_collections' => [
+            'name' => [40, false],
+        ],
     ];
 
     /** Where a visitor meets each project setting, for whoever translates it. */
@@ -207,6 +211,7 @@ final class ProjectTranslationCatalog
                 ->flatMap(fn (PushMessage $message): array => $this->pushMessageUnits($message))->all(),
             ...$this->medals()->orderBy('id')->get()->flatMap(fn (EngagementMedal $medal): array => $this->medalUnits($medal))->all(),
             ...$this->levels()->orderBy('position')->get()->flatMap(fn (EngagementLadderStep $step): array => $this->levelUnits($step))->all(),
+            ...$this->collections()->orderBy('position')->orderBy('id')->get()->flatMap(fn (EngagementCollection $collection): array => $this->collectionUnits($collection))->all(),
         ];
     }
 
@@ -424,6 +429,11 @@ final class ProjectTranslationCatalog
             return array_values(array_filter($this->settingsUnits(ProjectSettings::query()->find(1)), fn (ProjectTranslationUnit $unit): bool => $unit->section === $section));
         }
 
+        // The collections in their order, as units() lists them.
+        if ($section === ProjectContentSection::EngagementCollections) {
+            return $this->collections()->orderBy('position')->orderBy('id')->get()->flatMap(fn (EngagementCollection $collection): array => $this->collectionUnits($collection))->values()->all();
+        }
+
         // The site's levels in their order, as units() lists them.
         if ($section === ProjectContentSection::EngagementLevels) {
             return $this->levels()->orderBy('position')->get()->flatMap(fn (EngagementLadderStep $step): array => $this->levelUnits($step))->values()->all();
@@ -473,6 +483,7 @@ final class ProjectTranslationCatalog
             $row instanceof PushMessage => $this->pushMessageUnits($row),
             $row instanceof EngagementMedal => $this->medalUnits($row),
             $row instanceof EngagementLadderStep => $this->levelUnits($row),
+            $row instanceof EngagementCollection => $this->collectionUnits($row),
             default => [],
         };
     }
@@ -480,7 +491,7 @@ final class ProjectTranslationCatalog
     /**
      * The records of a model section that the catalog lists.
      *
-     * @return Builder<Category>|Builder<RatingGroup>|Builder<RatingOption>|Builder<Tag>|Builder<Game>|Builder<GameRound>|Builder<GameRoundOption>|Builder<GameResultProfile>|Builder<GameFlowStep>|Builder<PushMessage>|Builder<EngagementMedal>|Builder<EngagementLadderStep>
+     * @return Builder<Category>|Builder<RatingGroup>|Builder<RatingOption>|Builder<Tag>|Builder<Game>|Builder<GameRound>|Builder<GameRoundOption>|Builder<GameResultProfile>|Builder<GameFlowStep>|Builder<PushMessage>|Builder<EngagementMedal>|Builder<EngagementLadderStep>|Builder<EngagementCollection>
      */
     private function records(ProjectContentSection $section): Builder
     {
@@ -497,6 +508,7 @@ final class ProjectTranslationCatalog
             ProjectContentSection::PushMessages => $this->pushMessages(),
             ProjectContentSection::EngagementMedals => $this->medals(),
             ProjectContentSection::EngagementLevels => $this->levels(),
+            ProjectContentSection::EngagementCollections => $this->collections(),
             default => throw new InvalidArgumentException("[{$section->value}] is not stored on records of its own."),
         };
     }
@@ -723,6 +735,24 @@ final class ProjectTranslationCatalog
     {
         return [
             $this->unit(ProjectContentSection::Tags, "tags:{$tag->id}:name", $tag->id, null, (string) $tag->slug, (string) $tag->name, 'name', $tag->name, $tag->name_translations, 'The tag’s name on posts and in the feed’s tag tabs.'),
+        ];
+    }
+
+    /**
+     * The medal collections a profile groups medals by, while members see them: Engagement on the site.
+     *
+     * @return Builder<EngagementCollection>
+     */
+    private function collections(): Builder
+    {
+        return EngagementCollection::query()->when(! app(EngagementOnSite::class)->isOn(), fn (Builder $query) => $query->whereIn('id', []));
+    }
+
+    /** @return list<ProjectTranslationUnit> */
+    private function collectionUnits(EngagementCollection $collection): array
+    {
+        return [
+            $this->unit(ProjectContentSection::EngagementCollections, "engagement_collections:{$collection->id}:name", $collection->id, null, $collection->key, $collection->name, 'name', $collection->name, $collection->name_translations, 'The name of a collection of medals: a heading over its medals on a member’s profile.'),
         ];
     }
 

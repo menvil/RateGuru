@@ -1,0 +1,182 @@
+<?php
+
+namespace App\Support\Engagement;
+
+use App\Enums\UserRole;
+use App\Models\EngagementCollection;
+use App\Models\EngagementMedal;
+use App\Models\EngagementMedalAward;
+use App\Models\User;
+use App\Queries\Engagement\EngagementConditionQuery;
+use App\Queries\Engagement\EngagementMedalAwardsQuery;
+use App\Support\Media\MedalArtPresenter;
+use App\Support\Translations\TranslatableField;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
+use InvalidArgumentException;
+
+/**
+ * The medals as members see them (docs/architecture/engagement.md, "On the
+ * site"): a medal's name and description in the reader's language — a tier's
+ * threshold in place of `{count}` — its picture, and how rare it is; a
+ * member's showcase, collection by collection, the medals they have in colour,
+ * those they have not yet greyed, and a hidden one they have not earned a
+ * silhouette. Only medals members can see: switched on, or archived and had.
+ */
+final class SiteMedals
+{
+    /** @var array<int, int>|null members who have each medal, by medal id: read once a request */
+    private ?array $members = null;
+
+    private ?int $memberCount = null;
+
+    public function __construct(
+        private readonly MedalArtPresenter $art,
+        private readonly EngagementMedalAwardsQuery $awards,
+        private readonly EngagementConditionQuery $conditions,
+    ) {}
+
+    /**
+     * A medal as a member reads it, at a tier (0 for one without tiers, or the first tier's threshold for "how").
+     *
+     * @return array{id: int, key: string, name: string, description: string, tier: int, tierName: string|null, art: string|null, rarity: float, hidden: bool}
+     */
+    public function present(EngagementMedal $medal, int $tier = 0, int $size = 96): array
+    {
+        $tierRow = $tier > 0 ? $medal->tiers->firstWhere('position', $tier) : null;
+        $threshold = $tierRow->threshold ?? $medal->tiers->first()?->threshold;
+        $description = TranslatableField::resolve($medal->description_translations, (string) $medal->description);
+
+        return [
+            'id' => (int) $medal->id,
+            'key' => $medal->key,
+            'name' => TranslatableField::resolve($medal->name_translations, $medal->name),
+            'description' => $threshold === null ? $description : str_replace('{count}', number_format($threshold), $description),
+            'tier' => $tier,
+            'tierName' => $tier > 0 ? __('engagement.medals.tier.'.$tier) : null,
+            'art' => $this->art->url($tierRow->artAsset ?? $medal->artAsset, $size),
+            'rarity' => $this->rarity((int) $medal->id),
+            'hidden' => (bool) $medal->hidden,
+        ];
+    }
+
+    /** The share of members who have a medal, any tier of it, to one decimal. */
+    public function rarity(int $medalId): float
+    {
+        $this->members ??= $this->awards->membersByMedal();
+        $this->memberCount ??= User::query()->where('role', UserRole::User->value)->whereNull('anonymized_at')->count();
+
+        return $this->memberCount === 0 ? 0.0 : round(($this->members[$medalId] ?? 0) * 100 / $this->memberCount, 1);
+    }
+
+    /**
+     * A member's showcase: each collection in its order with its medals — what they have, at the highest tier, in
+     * colour; what they have not, greyed, a hidden one a silhouette — and how many of its medals they have.
+     *
+     * @return list<array{name: string, earned: int, total: int, medals: list<array<string, mixed>>}>
+     */
+    public function showcase(User $user): array
+    {
+        $had = EngagementMedalAward::query()->where('user_id', $user->id)->whereNull('revoked_at')->get(['medal_id', 'tier', 'awarded_at'])
+            ->groupBy('medal_id')
+            ->map(fn (Collection $awards): array => ['tier' => (int) $awards->max('tier'), 'at' => $awards->min('awarded_at')]);
+        $medals = EngagementMedal::query()->with(['artAsset.variants', 'tiers.artAsset.variants'])
+            ->where(fn ($query) => $query->where('status', EngagementMedal::ACTIVE)->orWhereIn('id', $had->keys()))
+            ->orderBy('id')
+            ->get()
+            ->groupBy(fn (EngagementMedal $medal): int => (int) $medal->collection_id);
+        $showcase = [];
+
+        foreach (EngagementCollection::query()->orderBy('position')->orderBy('id')->get() as $collection) {
+            $inIt = $medals->get($collection->id, collect());
+
+            if ($inIt->isEmpty()) {
+                continue;
+            }
+
+            $showcase[] = [
+                'name' => TranslatableField::resolve($collection->name_translations, $collection->name),
+                'earned' => $inIt->filter(fn (EngagementMedal $medal): bool => $had->has($medal->id))->count(),
+                'total' => $inIt->count(),
+                'medals' => $inIt->map(function (EngagementMedal $medal) use ($had): array {
+                    $mine = $had->get($medal->id);
+
+                    return [
+                        ...$this->present($medal, $mine['tier'] ?? 0),
+                        'earned' => $mine !== null,
+                        'earnedAt' => $mine['at'] ?? null,
+                        // A hidden medal not earned shows nothing of itself.
+                        'silhouette' => $mine === null && $medal->hidden,
+                    ];
+                })->values()->all(),
+            ];
+        }
+
+        return $showcase;
+    }
+
+    /**
+     * The medals a member is closest to — not hidden, earned by a condition that counts "at least", the next tier of
+     * one in tiers — with how far they are: the closest first, a few at most. Held a few minutes a member.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function nextFor(User $user, CarbonImmutable $now, int $most = 3): array
+    {
+        $rows = Cache::remember('engagement.next_medals.'.$user->id, 300, function () use ($user, $now): array {
+            $had = EngagementMedalAward::query()->where('user_id', $user->id)->get(['medal_id', 'tier'])->groupBy('medal_id')->map(fn (Collection $awards): int => (int) $awards->max('tier'));
+            $next = [];
+
+            foreach (EngagementMedal::query()->active()->where('hidden', false)->whereNotNull('condition')->whereIn('type', [EngagementMedal::ONCE, EngagementMedal::TIERS])->with('tiers')->get() as $medal) {
+                if (! $medal->openAt($now)) {
+                    continue;
+                }
+
+                $tier = 0;
+
+                if ($medal->type === EngagementMedal::TIERS) {
+                    $tier = $medal->tiers->first(fn ($each): bool => $each->position > ($had[$medal->id] ?? 0))?->position;
+
+                    if ($tier === null) {
+                        continue;
+                    }
+                } elseif ($had->has($medal->id)) {
+                    continue;
+                }
+
+                try {
+                    $condition = $tier > 0 ? $medal->conditionAt((int) $medal->tiers->firstWhere('position', $tier)->threshold) : $medal->parsedCondition();
+                } catch (InvalidArgumentException) {
+                    continue;
+                }
+
+                $first = collect($this->conditions->progress($user, $condition, $now))->first(fn (array $row): bool => ! $row['row']->not);
+
+                if ($first === null || $first['row']->op !== 'gte' || $first['row']->value < 1) {
+                    continue;
+                }
+
+                $counted = min((int) ($first['counted'] ?? 0), $first['row']->value);
+                $next[] = ['medal' => (int) $medal->id, 'tier' => $tier, 'counted' => $counted, 'needed' => $first['row']->value, 'share' => $counted / $first['row']->value];
+            }
+
+            usort($next, fn (array $a, array $b): int => $b['share'] <=> $a['share']);
+
+            return $next;
+        });
+        $medals = EngagementMedal::query()->with(['artAsset.variants', 'tiers.artAsset.variants'])->whereKey(array_column($rows, 'medal'))->get()->keyBy('id');
+
+        return collect($rows)->filter(fn (array $row): bool => $medals->has($row['medal']) && $row['share'] < 1)->take($most)
+            ->map(fn (array $row): array => [...$this->present($medals[$row['medal']], $row['tier'], 48), 'counted' => $row['counted'], 'needed' => $row['needed'], 'progress' => (int) floor($row['share'] * 100)])
+            ->values()->all();
+    }
+
+    /** Whether a member may see a medal's page: one switched on, or had — and a hidden one only by who has it. */
+    public static function visibleTo(EngagementMedal $medal, ?User $viewer): bool
+    {
+        $had = $viewer !== null && EngagementMedalAward::query()->where('user_id', $viewer->id)->where('medal_id', $medal->id)->whereNull('revoked_at')->exists();
+
+        return $had || ($medal->status === EngagementMedal::ACTIVE && ! $medal->hidden);
+    }
+}

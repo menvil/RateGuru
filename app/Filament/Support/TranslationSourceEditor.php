@@ -4,6 +4,7 @@ namespace App\Filament\Support;
 
 use App\Filament\Pages\EngagementLevelsPage;
 use App\Filament\Pages\EngagementMedalPage;
+use App\Filament\Pages\EngagementMedalsPage;
 use App\Filament\Pages\ProjectSettingsPage;
 use App\Filament\Pages\PushNotificationsPage;
 use App\Filament\Resources\Categories\Pages\ManageCategories;
@@ -43,6 +44,8 @@ final class TranslationSourceEditor
             ProjectContentSection::EngagementMedals => EngagementMedalPage::getUrl(['medal' => $unit->recordId]),
             // A level's name opens on Levels and XP's Site levels.
             ProjectContentSection::EngagementLevels => EngagementLevelsPage::getUrl(['tab' => 'levels']),
+            // A collection's name opens on Medals, where the collections are edited.
+            ProjectContentSection::EngagementCollections => EngagementMedalsPage::getUrl(),
         };
     }
 }

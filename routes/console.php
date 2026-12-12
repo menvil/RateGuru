@@ -94,6 +94,10 @@ Schedule::command('engagement:purge-guest-facts')->daily()->withoutOverlapping()
 Schedule::command('engagement:record-kept-comments')->hourly()->withoutOverlapping(60);
 Schedule::command('engagement:record-anniversaries')->dailyAt('12:00')->withoutOverlapping(60);
 
+// The medals members were given without a word each — for what they had already done, or while members did not see
+// Engagement — told in one notice a member (docs/architecture/engagement.md, "On the site").
+Schedule::command('engagement:tell-medal-summaries')->everyTenMinutes()->withoutOverlapping(30);
+
 // What the tracker recorded (docs/architecture/traffic.md, "Retention"):
 // visits after traffic.retention_days.visits (400) with their conversions,
 // click details and postbacks after 90, spend figures and the block log after

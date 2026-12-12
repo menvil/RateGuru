@@ -11,6 +11,8 @@ use App\Queries\Posts\AuthorProcessingVideosQuery;
 use App\Queries\SavedPosts\SavedPostsQuery;
 use App\Queries\UserPublicPostsQuery;
 use App\Queries\UserRatingActivityQuery;
+use App\Support\Engagement\EngagementOnSite;
+use App\Support\Engagement\SiteMedals;
 use App\Support\Feed\PostCardViewerState;
 use App\Support\Profile\ProfileStats;
 use App\Support\Profile\ProfileStatsData;
@@ -28,6 +30,8 @@ use Livewire\WithPagination;
 
 /**
  * @property-read bool $isOwner
+ * @property-read bool $offersMedalsTab
+ * @property-read list<array{name: string, earned: int, total: int, medals: list<array<string, mixed>>}> $medalShowcase
  * @property-read LengthAwarePaginator<int, Post> $posts
  * @property-read LengthAwarePaginator<int, Post>|null $savedPosts
  */
@@ -62,7 +66,27 @@ final class ProfilePage extends Component
             $tabs[] = 'saved';
         }
 
+        if ($this->getOffersMedalsTabProperty()) {
+            $tabs[] = 'medals';
+        }
+
         return $tabs;
+    }
+
+    /** Whether the medals tab is offered: a member's profile, while Engagement is on the site. */
+    public function getOffersMedalsTabProperty(): bool
+    {
+        return app(EngagementOnSite::class)->isForMember($this->profileUser);
+    }
+
+    /**
+     * The member's showcase, collection by collection (SiteMedals::showcase()), on the medals tab.
+     *
+     * @return list<array{name: string, earned: int, total: int, medals: list<array<string, mixed>>}>
+     */
+    public function getMedalShowcaseProperty(): array
+    {
+        return $this->tab === 'medals' ? app(SiteMedals::class)->showcase($this->profileUser) : [];
     }
 
     /** Whether the saved posts tab is offered: to the owner, while the feature is on. */
