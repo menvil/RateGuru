@@ -6,6 +6,7 @@ return [
     'level_reached' => 'レベル:levelに到達しました',
     'medal_earned' => '新しいメダルを獲得しました',
     'medals_earned' => '新しいメダル：:count',
+    'streak_at_risk' => '連続記録は今夜0時に途切れます。続けるには今日何かしましょう。連続日数：:days',
     'journey' => [
         'title' => 'わたしのグル・ジャーニー',
         'description' => 'あなたのレベルとXP、そしてサイトでしてきたこと。',
@@ -14,6 +15,11 @@ return [
         'top' => '最高レベルに到達しました。',
         'active_days' => 'アクティブな日数',
         'games_played' => 'プレイしたゲーム',
+        'streak' => '連続記録',
+        'streak_days' => '連続日数：:count',
+        'streak_best' => '最高：:count',
+        'streak_freezes' => 'フリーズ：:count',
+        'streak_hint' => 'フリーズを使うと、休んだ日も連続記録が続きます。',
     ],
     'medals' => [
         'title' => 'メダル',

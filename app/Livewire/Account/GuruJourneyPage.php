@@ -4,10 +4,13 @@ namespace App\Livewire\Account;
 
 use App\Enums\EngagementSignal;
 use App\Models\EngagementFact;
+use App\Models\EngagementStreak;
 use App\Models\User;
+use App\Support\Engagement\EngagementDay;
 use App\Support\Engagement\EngagementOnSite;
 use App\Support\Engagement\SiteLevels;
 use App\Support\Engagement\SiteMedals;
+use App\Support\Engagement\StreakTracker;
 use App\Support\View\AppLayoutData;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
@@ -28,6 +31,7 @@ final class GuruJourneyPage extends Component
         $user = auth()->user();
         abort_unless($user instanceof User && $onSite->isForMember($user), 404);
         $user->loadMissing('engagementProfile');
+        $streak = EngagementStreak::query()->find($user->id);
         $count = fn (EngagementSignal $signal): int => EngagementFact::query()->where('user_id', $user->id)->where('signal', $signal->value)->count();
 
         return view('livewire.account.guru-journey-page', [
@@ -35,6 +39,8 @@ final class GuruJourneyPage extends Component
             'activeDays' => $count(EngagementSignal::DayActive),
             'gamesPlayed' => $count(EngagementSignal::GameCompleted),
             'next' => app(SiteMedals::class)->nextFor($user, CarbonImmutable::now()),
+            'streak' => $streak,
+            'streakDays' => StreakTracker::standing($streak, EngagementDay::forUser($user, CarbonImmutable::now())),
         ])->layout('layouts.app', app(AppLayoutData::class)->toArray())->title(__('engagement.journey.title'));
     }
 }

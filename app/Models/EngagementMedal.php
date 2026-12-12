@@ -123,6 +123,7 @@ class EngagementMedal extends Model
      */
     public static function signals(): array
     {
+        // A medal whose condition cannot be read is reported and passed over: every fact the site writes asks this.
         return Cache::remember(self::SIGNALS_KEY, 300, fn (): array => self::query()->where('status', self::ACTIVE)->get()
             ->flatMap(function (self $medal): array {
                 // A medal the engine cannot read is reported and passed over: the others' signals still count, and no

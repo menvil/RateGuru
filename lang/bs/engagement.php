@@ -6,6 +6,7 @@ return [
     'level_reached' => 'Dostigli ste nivo :level',
     'medal_earned' => 'Osvojili ste novu medalju',
     'medals_earned' => 'Nove medalje: :count',
+    'streak_at_risk' => 'Vaš niz završava u ponoć: uradite nešto danas da ga sačuvate. Dana zaredom: :days',
     'journey' => [
         'title' => 'Moj put gurua',
         'description' => 'Vaš nivo i XP, i ono što ste uradili na stranici.',
@@ -14,6 +15,11 @@ return [
         'top' => 'Dostigli ste najviši nivo.',
         'active_days' => 'Aktivni dani',
         'games_played' => 'Odigrane igre',
+        'streak' => 'Niz',
+        'streak_days' => 'Dana zaredom: :count',
+        'streak_best' => 'Najbolji: :count',
+        'streak_freezes' => 'Zamrzavanja: :count',
+        'streak_hint' => 'Zamrzavanje čuva vaš niz za dan koji propustite.',
     ],
     'medals' => [
         'title' => 'Medalje',

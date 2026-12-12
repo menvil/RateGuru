@@ -8,6 +8,8 @@ use App\Models\Concerns\LocksActorForWrite;
 use App\Models\EngagementFact;
 use App\Models\User;
 use App\Support\Engagement\EngagementDay;
+use App\Support\Engagement\StreakSettings;
+use App\Support\Engagement\StreakTracker;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -88,6 +90,13 @@ final class ClaimGuestEngagementFactsAction
 
                 EngagementFact::query()->whereKey($chunk->modelKeys())->delete();
             }
+
+            // The days the guest did a counted thing on are days of the account's streak, the earliest first.
+            $settings = StreakSettings::current();
+            $facts->filter(fn (EngagementFact $fact): bool => $settings->counts($fact->signal))
+                ->map(fn (EngagementFact $fact): string => EngagementDay::of(CarbonImmutable::instance($fact->occurred_at), $zone))
+                ->unique()->sort()
+                ->each(fn (string $day) => app(StreakTracker::class)->countDay((int) $locked->id, $day, CarbonImmutable::now()));
 
             // The facts the account now has are looked at for XP and the level, once the claim commits.
             if ($claimed > 0) {

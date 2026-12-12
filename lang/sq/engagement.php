@@ -6,6 +6,7 @@ return [
     'level_reached' => 'Arritët nivelin :level',
     'medal_earned' => 'Fituat një medalje të re',
     'medals_earned' => 'Medalje të reja: :count',
+    'streak_at_risk' => 'Seria juaj mbaron në mesnatë: bëni diçka sot për ta mbajtur. Ditë radhazi: :days',
     'journey' => [
         'title' => 'Rrugëtimi im si guru',
         'description' => 'Niveli dhe XP-të tuaja, dhe çfarë keni bërë në faqe.',
@@ -14,6 +15,11 @@ return [
         'top' => 'Arritët nivelin më të lartë.',
         'active_days' => 'Ditë aktive',
         'games_played' => 'Lojëra të luajtura',
+        'streak' => 'Seria',
+        'streak_days' => 'Ditë radhazi: :count',
+        'streak_best' => 'Më e mira: :count',
+        'streak_freezes' => 'Ngrirje: :count',
+        'streak_hint' => 'Një ngrirje e mban serinë tuaj në një ditë që e humbisni.',
     ],
     'medals' => [
         'title' => 'Medaljet',

@@ -6,6 +6,7 @@ return [
     'level_reached' => 'Jõudsid tasemele :level',
     'medal_earned' => 'Teenisid uue medali',
     'medals_earned' => 'Uued medalid: :count',
+    'streak_at_risk' => 'Sinu seeria lõpeb keskööl: tee täna midagi, et seda hoida. Päevi järjest: :days',
     'journey' => [
         'title' => 'Minu guru teekond',
         'description' => 'Sinu tase ja XP ning see, mida oled saidil teinud.',
@@ -14,6 +15,11 @@ return [
         'top' => 'Jõudsid kõrgeimale tasemele.',
         'active_days' => 'Aktiivsed päevad',
         'games_played' => 'Mängitud mängud',
+        'streak' => 'Seeria',
+        'streak_days' => 'Päevi järjest: :count',
+        'streak_best' => 'Parim: :count',
+        'streak_freezes' => 'Külmutused: :count',
+        'streak_hint' => 'Külmutus hoiab seeriat päeval, mille vahele jätad.',
     ],
     'medals' => [
         'title' => 'Medalid',

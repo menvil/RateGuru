@@ -6,6 +6,7 @@ return [
     'level_reached' => 'Du hast Level :level erreicht',
     'medal_earned' => 'Du hast eine neue Medaille erhalten',
     'medals_earned' => 'Neue Medaillen: :count',
+    'streak_at_risk' => 'Deine Serie endet um Mitternacht: Tu heute etwas, um sie zu halten. Tage in Folge: :days',
     'journey' => [
         'title' => 'Meine Guru-Reise',
         'description' => 'Dein Level und deine XP und was du auf der Seite gemacht hast.',
@@ -14,6 +15,11 @@ return [
         'top' => 'Du hast das höchste Level erreicht.',
         'active_days' => 'Aktive Tage',
         'games_played' => 'Gespielte Spiele',
+        'streak' => 'Serie',
+        'streak_days' => 'Tage in Folge: :count',
+        'streak_best' => 'Beste: :count',
+        'streak_freezes' => 'Freezes: :count',
+        'streak_hint' => 'Ein Freeze hält deine Serie über einen verpassten Tag.',
     ],
     'medals' => [
         'title' => 'Medaillen',

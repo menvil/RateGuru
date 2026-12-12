@@ -191,7 +191,7 @@ This section is the target design from the prototype. Production builds it as de
   | Content | Categories · Tags · Rating groups |
   | Content Studio | Publications & plans · Action queue · Sample library |
   | Growth | Games · Experiments (comparisons running, neutral) · Analytics · Traffic sources · Notifications |
-  | Engagement | Levels and XP · Medals · Signals |
+  | Engagement | Levels and XP · Medals · Streaks · Signals |
   | Localization | Languages · Translation Center (missing count, neutral) · Translation AI |
   | Configuration | Project settings |
   | System | Media diagnostics (critical count, danger) |
@@ -1913,6 +1913,17 @@ the breadcrumb:
   hidden file input, stored on choosing) and Remove (icon button); then Sizes on the site: 96 Showcase, 48
   Notification, 20 Next to a nickname.
 - **Preview:** a bar a tier (or Would have it), members and their share, with what switching it on does.
+- **Access:** an active administrator's (`manage-engagement`).
+
+`EngagementStreaksPage` (`/admin/engagement/streaks`, `flame`): the streaks' rules, one draft saved from the top bar
+(`save-engagement-streaks`).
+
+- **Header band:** “Streaks” with On a streak now, Longest current and Freezes used, 7 days.
+- **Cards side by side (flush):** An active day — an FRM-06 switch row an act; Freezes — Free each week and Most a
+  member holds as FRM-05 settings rows, One more for every week in a row a switch row; Reminder — the switch and At
+  (18:00 to 21:00, the member's own time), off while the reminder is.
+- **Milestones (TBL-01):** Days, Medal (a link to its page), XP, Members have it, Status — the Loyalty medals whose
+  condition counts the streak.
 - **Access:** an active administrator's (`manage-engagement`).
 
 **Condition editor** (`EngagementConditionEditor`, a Livewire component bound to its screen's condition with

@@ -6,6 +6,7 @@ return [
     'level_reached' => 'הגעת לרמה :level',
     'medal_earned' => 'קיבלת מדליה חדשה',
     'medals_earned' => 'מדליות חדשות: :count',
+    'streak_at_risk' => 'הרצף שלך נגמר בחצות: עשו משהו היום כדי לשמור עליו. ימים ברציפות: :days',
     'journey' => [
         'title' => 'המסע שלי לגורו',
         'description' => 'הרמה וה-XP שלך, ומה שעשית באתר.',
@@ -14,6 +15,11 @@ return [
         'top' => 'הגעת לרמה הגבוהה ביותר.',
         'active_days' => 'ימים פעילים',
         'games_played' => 'משחקים ששוחקו',
+        'streak' => 'רצף',
+        'streak_days' => 'ימים ברציפות: :count',
+        'streak_best' => 'הטוב ביותר: :count',
+        'streak_freezes' => 'הקפאות: :count',
+        'streak_hint' => 'הקפאה שומרת על הרצף ביום שאתם מפספסים.',
     ],
     'medals' => [
         'title' => 'מדליות',

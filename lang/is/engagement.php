@@ -6,6 +6,7 @@ return [
     'level_reached' => 'Þú náðir stigi :level',
     'medal_earned' => 'Þú fékkst nýja medalíu',
     'medals_earned' => 'Nýjar medalíur: :count',
+    'streak_at_risk' => 'Röðin þín endar á miðnætti: gerðu eitthvað í dag til að halda henni. Dagar í röð: :days',
     'journey' => [
         'title' => 'Gúrúferðin mín',
         'description' => 'Stigið þitt og XP, og það sem þú hefur gert á vefnum.',
@@ -14,6 +15,11 @@ return [
         'top' => 'Þú hefur náð hæsta stiginu.',
         'active_days' => 'Virkir dagar',
         'games_played' => 'Spilaðir leikir',
+        'streak' => 'Röð',
+        'streak_days' => 'Dagar í röð: :count',
+        'streak_best' => 'Besta: :count',
+        'streak_freezes' => 'Frystingar: :count',
+        'streak_hint' => 'Frysting heldur röðinni þinni yfir dag sem þú missir af.',
     ],
     'medals' => [
         'title' => 'Medalíur',

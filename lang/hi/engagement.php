@@ -6,6 +6,7 @@ return [
     'level_reached' => 'आप स्तर :level पर पहुँच गए',
     'medal_earned' => 'आपको एक नया पदक मिला',
     'medals_earned' => 'नए पदक: :count',
+    'streak_at_risk' => 'आपकी लगातार गिनती आधी रात को टूट जाएगी: इसे बनाए रखने के लिए आज कुछ करें। लगातार दिन: :days',
     'journey' => [
         'title' => 'मेरी गुरु यात्रा',
         'description' => 'आपका स्तर और XP, और साइट पर आपने जो किया।',
@@ -14,6 +15,11 @@ return [
         'top' => 'आप सबसे ऊँचे स्तर पर पहुँच गए हैं।',
         'active_days' => 'सक्रिय दिन',
         'games_played' => 'खेले गए गेम',
+        'streak' => 'लगातार गिनती',
+        'streak_days' => 'लगातार दिन: :count',
+        'streak_best' => 'सबसे अच्छी: :count',
+        'streak_freezes' => 'फ़्रीज़: :count',
+        'streak_hint' => 'फ़्रीज़ छूटे हुए दिन में भी आपकी गिनती बनाए रखता है।',
     ],
     'medals' => [
         'title' => 'पदक',

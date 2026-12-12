@@ -6,6 +6,7 @@ return [
     'level_reached' => 'آپ لیول :level تک پہنچ گئے',
     'medal_earned' => 'آپ کو ایک نیا تمغہ ملا',
     'medals_earned' => 'نئے تمغے: :count',
+    'streak_at_risk' => 'آپ کا تسلسل آدھی رات کو ٹوٹ جائے گا: اسے قائم رکھنے کے لیے آج کچھ کریں۔ مسلسل دن: :days',
     'journey' => [
         'title' => 'میرا گرو سفر',
         'description' => 'آپ کا لیول اور XP، اور جو آپ نے سائٹ پر کیا۔',
@@ -14,6 +15,11 @@ return [
         'top' => 'آپ سب سے اونچے لیول تک پہنچ گئے ہیں۔',
         'active_days' => 'فعال دن',
         'games_played' => 'کھیلے گئے گیمز',
+        'streak' => 'تسلسل',
+        'streak_days' => 'مسلسل دن: :count',
+        'streak_best' => 'بہترین: :count',
+        'streak_freezes' => 'فریز: :count',
+        'streak_hint' => 'فریز چھوٹے ہوئے دن پر آپ کا تسلسل قائم رکھتا ہے۔',
     ],
     'medals' => [
         'title' => 'تمغے',

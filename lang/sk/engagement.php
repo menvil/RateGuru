@@ -6,6 +6,7 @@ return [
     'level_reached' => 'Dosiahli ste úroveň :level',
     'medal_earned' => 'Získali ste novú medailu',
     'medals_earned' => 'Nové medaily: :count',
+    'streak_at_risk' => 'Vaša séria skončí o polnoci: urobte dnes niečo, aby ste ju udržali. Dní za sebou: :days',
     'journey' => [
         'title' => 'Moja cesta guru',
         'description' => 'Vaša úroveň a XP a to, čo ste na stránke urobili.',
@@ -14,6 +15,11 @@ return [
         'top' => 'Dosiahli ste najvyššiu úroveň.',
         'active_days' => 'Aktívne dni',
         'games_played' => 'Odohrané hry',
+        'streak' => 'Séria',
+        'streak_days' => 'Dní za sebou: :count',
+        'streak_best' => 'Najlepšia: :count',
+        'streak_freezes' => 'Zmrazenia: :count',
+        'streak_hint' => 'Zmrazenie udrží sériu cez vynechaný deň.',
     ],
     'medals' => [
         'title' => 'Medaily',

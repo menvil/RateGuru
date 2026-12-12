@@ -6,6 +6,7 @@ return [
     'level_reached' => 'Dosegli ste raven :level',
     'medal_earned' => 'Prejeli ste novo medaljo',
     'medals_earned' => 'Nove medalje: :count',
+    'streak_at_risk' => 'Vaš niz se konča ob polnoči: naredite danes nekaj, da ga ohranite. Dni zapored: :days',
     'journey' => [
         'title' => 'Moja pot guruja',
         'description' => 'Vaša raven in XP ter to, kar ste naredili na strani.',
@@ -14,6 +15,11 @@ return [
         'top' => 'Dosegli ste najvišjo raven.',
         'active_days' => 'Aktivni dnevi',
         'games_played' => 'Odigrane igre',
+        'streak' => 'Niz',
+        'streak_days' => 'Dni zapored: :count',
+        'streak_best' => 'Najboljši: :count',
+        'streak_freezes' => 'Zamrznitve: :count',
+        'streak_hint' => 'Zamrznitev ohrani niz čez dan, ki ga zamudite.',
     ],
     'medals' => [
         'title' => 'Medalje',

@@ -6,6 +6,7 @@ return [
     'level_reached' => 'Tu sasniedzi :level. līmeni',
     'medal_earned' => 'Tu ieguvi jaunu medaļu',
     'medals_earned' => 'Jaunas medaļas: :count',
+    'streak_at_risk' => 'Tava sērija beigsies pusnaktī: izdari šodien kaut ko, lai to saglabātu. Dienas pēc kārtas: :days',
     'journey' => [
         'title' => 'Mans gurū ceļš',
         'description' => 'Tavs līmenis un XP, un tas, ko esi paveicis vietnē.',
@@ -14,6 +15,11 @@ return [
         'top' => 'Tu esi sasniedzis augstāko līmeni.',
         'active_days' => 'Aktīvās dienas',
         'games_played' => 'Nospēlētās spēles',
+        'streak' => 'Sērija',
+        'streak_days' => 'Dienas pēc kārtas: :count',
+        'streak_best' => 'Labākā: :count',
+        'streak_freezes' => 'Iesaldēšanas: :count',
+        'streak_hint' => 'Iesaldēšana saglabā sēriju dienā, kuru izlaid.',
     ],
     'medals' => [
         'title' => 'Medaļas',

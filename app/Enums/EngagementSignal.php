@@ -31,7 +31,9 @@ enum EngagementSignal: string
     case RatingAnswered = 'rating.answered';
     case CommentKept = 'comment.kept';
     case CommentReplied = 'comment.replied';
+    case CommentPosted = 'comment.posted';
     case PostPublished = 'post.published';
+    case PostSubmitted = 'post.submitted';
     case PostSaved = 'post.saved';
     case AuthorFollowed = 'author.followed';
     case ReportUpheld = 'report.upheld';
@@ -62,21 +64,23 @@ enum EngagementSignal: string
     case DayActive = 'day.active';
     case LevelReached = 'level.reached';
     case MedalEarned = 'medal.earned';
+    case StreakDay = 'streak.day';
+    case DayFrozen = 'day.frozen';
 
     public function group(): EngagementSignalGroup
     {
         return match ($this) {
             self::AccountRegistered, self::AccountEmailConfirmed, self::AccountProfileCompleted, self::AccountSocialLinked,
             self::AccountAnniversary, self::AccountReturned, self::SiteOpened => EngagementSignalGroup::Account,
-            self::VoteCast, self::RatingAnswered, self::CommentKept, self::CommentReplied, self::PostPublished,
-            self::PostSaved, self::AuthorFollowed, self::ReportUpheld => EngagementSignalGroup::Content,
+            self::VoteCast, self::RatingAnswered, self::CommentKept, self::CommentReplied, self::CommentPosted, self::PostPublished,
+            self::PostSubmitted, self::PostSaved, self::AuthorFollowed, self::ReportUpheld => EngagementSignalGroup::Content,
             self::MyPostVoted, self::MyCommentUpvoted, self::MyCommentReplied, self::FollowerGained, self::MyPostHot,
             self::MyPostInGame => EngagementSignalGroup::Recognition,
             self::GameStarted, self::GameCompleted, self::GamePerfect, self::RoundAnswered, self::GamePoints,
             self::GameResultShared => EngagementSignalGroup::Games,
             self::DuelWon, self::DuelLost, self::DuelLadderCompleted, self::DuelSent, self::DuelAccepted => EngagementSignalGroup::Duels,
             self::InviteRegistered, self::InviteActivated => EngagementSignalGroup::Invites,
-            self::DayActive, self::LevelReached, self::MedalEarned => EngagementSignalGroup::Engine,
+            self::DayActive, self::LevelReached, self::MedalEarned, self::StreakDay, self::DayFrozen => EngagementSignalGroup::Engine,
         };
     }
 
@@ -120,6 +124,10 @@ enum EngagementSignal: string
             self::DayActive => 'Active day',
             self::LevelReached => 'Level reached',
             self::MedalEarned => 'Medal earned',
+            self::CommentPosted => 'Comment posted',
+            self::PostSubmitted => 'Post sent',
+            self::StreakDay => 'Streak day',
+            self::DayFrozen => 'Day frozen',
         };
     }
 
@@ -164,6 +172,10 @@ enum EngagementSignal: string
             self::DayActive => 'The first counted action of the member’s day, in their own time zone.',
             self::LevelReached => 'Reached a level of the site, once a level; its value is the level.',
             self::MedalEarned => 'Earned a medal, a tier of one, or a week or month of a repeated one; its value is the medal’s XP.',
+            self::CommentPosted => 'Posted a comment or a reply, once a comment, whatever becomes of it.',
+            self::PostSubmitted => 'Sent a post, published at once or for moderation, once a post.',
+            self::StreakDay => 'A day of the member’s streak: one an action the streak counts was done on, or one a freeze kept.',
+            self::DayFrozen => 'A day a freeze kept the member’s streak over, once a day.',
         };
     }
 
@@ -189,6 +201,9 @@ enum EngagementSignal: string
             self::DayActive => [EngagementCount::Count, EngagementCount::Streak, EngagementCount::First],
             self::LevelReached => [EngagementCount::Best, EngagementCount::First],
             self::MedalEarned => [EngagementCount::Count, EngagementCount::First],
+            self::CommentPosted, self::PostSubmitted => [EngagementCount::Count, EngagementCount::DistinctDays, EngagementCount::First],
+            self::StreakDay => [EngagementCount::Count, EngagementCount::Streak, EngagementCount::First],
+            self::DayFrozen => [EngagementCount::Count, EngagementCount::First],
             self::AccountAnniversary, self::MyPostVoted, self::MyCommentUpvoted, self::MyCommentReplied, self::FollowerGained,
             self::DuelLost => [EngagementCount::Count],
             self::CommentReplied, self::PostSaved, self::AuthorFollowed, self::ReportUpheld, self::MyPostHot, self::MyPostInGame,
@@ -206,7 +221,7 @@ enum EngagementSignal: string
     {
         return match ($this) {
             self::AccountReturned => [EngagementFilter::DaysAway],
-            self::VoteCast, self::RatingAnswered, self::CommentKept, self::PostPublished, self::MyPostVoted,
+            self::VoteCast, self::RatingAnswered, self::CommentKept, self::PostPublished, self::PostSubmitted, self::MyPostVoted,
             self::MyPostHot => [EngagementFilter::Category],
             self::RoundAnswered => [EngagementFilter::Game, EngagementFilter::RoundType, EngagementFilter::Outcome, EngagementFilter::Tag],
             self::MyPostInGame, self::GameStarted, self::GameCompleted, self::GamePerfect, self::GamePoints, self::GameResultShared,
@@ -246,7 +261,8 @@ enum EngagementSignal: string
             self::MyPostVoted, self::MyCommentUpvoted, self::MyCommentReplied, self::FollowerGained,
             self::SiteOpened, self::GameStarted, self::GameCompleted, self::GamePerfect, self::RoundAnswered,
             self::GamePoints, self::GameResultShared, self::DuelWon, self::DuelLost, self::DuelLadderCompleted,
-            self::DayActive, self::LevelReached, self::MedalEarned => EngagementSignalStatus::Recorded,
+            self::DayActive, self::LevelReached, self::MedalEarned, self::CommentPosted, self::PostSubmitted, self::StreakDay,
+            self::DayFrozen => EngagementSignalStatus::Recorded,
             self::DuelSent, self::DuelAccepted => EngagementSignalStatus::WithFriendDuels,
             self::InviteRegistered, self::InviteActivated => EngagementSignalStatus::WithReferrals,
         };

@@ -8,6 +8,7 @@ return [
     'level_reached' => 'You reached level :level',
     'medal_earned' => 'You earned a new medal',
     'medals_earned' => 'New medals: :count',
+    'streak_at_risk' => 'Your streak ends at midnight: do something today to keep it. Days in a row: :days',
     'journey' => [
         'title' => 'My Guru Journey',
         'description' => 'Your level and XP, and what you have done on the site.',
@@ -16,6 +17,11 @@ return [
         'top' => 'You have reached the top level.',
         'active_days' => 'Active days',
         'games_played' => 'Games played',
+        'streak' => 'Streak',
+        'streak_days' => 'Days in a row: :count',
+        'streak_best' => 'Best: :count',
+        'streak_freezes' => 'Freezes: :count',
+        'streak_hint' => 'A freeze keeps your streak over a day you miss.',
     ],
     'medals' => [
         'title' => 'Medals',

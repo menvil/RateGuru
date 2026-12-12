@@ -1,0 +1,103 @@
+<?php
+
+namespace App\Actions\Engagement;
+
+use App\Enums\UserRole;
+use App\Models\EngagementStreak;
+use App\Models\User;
+use App\Notifications\StreakAtRiskNotification;
+use App\Support\Engagement\EngagementDay;
+use App\Support\Engagement\EngagementOnSite;
+use App\Support\Engagement\StreakSettings;
+use App\Support\Engagement\StreakTracker;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * The streaks' own times (docs/architecture/engagement.md, "Streaks"): the
+ * freezes given each Monday, up to the most a member holds; and the evening
+ * reminder — at the hour the rules say, in the member's own time, to a member
+ * whose streak counted yesterday and not yet today, once that day, while
+ * members see Engagement.
+ */
+final class RunStreaksAction
+{
+    private const int AT_A_TIME = 500;
+
+    /** @return int the members given freezes */
+    public function giveWeeklyFreezes(): int
+    {
+        $settings = StreakSettings::current();
+
+        if ($settings->freeEachWeek === 0) {
+            return 0;
+        }
+
+        // Two statements, each on the freezes as they are when it runs, so a freeze spent meanwhile is never given
+        // back: first those within the week's freezes of the most are filled to it, then the rest are given the week's
+        // — in that order, or a member just given them would be filled again.
+        $room = $settings->mostFreezes - $settings->freeEachWeek;
+
+        return EngagementStreak::query()->where('freezes', '>', $room)->where('freezes', '<', $settings->mostFreezes)->update(['freezes' => $settings->mostFreezes, 'updated_at' => now()])
+            + EngagementStreak::query()->where('freezes', '<=', $room)->increment('freezes', $settings->freeEachWeek);
+    }
+
+    /** @return int the members reminded */
+    public function remind(CarbonImmutable $now): int
+    {
+        $settings = StreakSettings::current();
+
+        if (! $settings->remind || ! app(EngagementOnSite::class)->isOn()) {
+            return 0;
+        }
+
+        $reminded = 0;
+        // A streak still standing: its last day within the most freezes a member can hold, and a day either side.
+        $since = $now->utc()->subDays($settings->mostFreezes + 2)->format('Y-m-d');
+
+        EngagementStreak::query()->where('current', '>', 0)->where('last_day', '>=', $since)->orderBy('user_id')->chunkById(self::AT_A_TIME, function ($streaks) use ($now, $settings, &$reminded): void {
+            $users = User::query()->whereKey($streaks->pluck('user_id'))->where('role', UserRole::User->value)->whereNull('anonymized_at')->get()->keyBy('id');
+
+            foreach ($streaks as $streak) {
+                $user = $users->get($streak->user_id);
+
+                if ($user !== null && $this->due($streak, $user, $now, $settings)) {
+                    $reminded += $this->tell($streak, $user, $now) ? 1 : 0;
+                }
+            }
+        }, 'user_id');
+
+        return $reminded;
+    }
+
+    /**
+     * Due: the member's evening has come, and the streak ends at midnight unless they act today — the days missed by
+     * then one more than the freezes they hold — and they were not told today.
+     */
+    private function due(EngagementStreak $streak, User $user, CarbonImmutable $now, StreakSettings $settings): bool
+    {
+        $today = EngagementDay::forUser($user, $now);
+        $local = $now->setTimezone(EngagementDay::zoneOf($user));
+
+        return $streak->last_day !== null
+            && StreakTracker::daysBetween($streak->last_day, $today) === $streak->freezes + 1
+            && $streak->reminded_day !== $today
+            && $local->format('H:i') >= $settings->remindAt;
+    }
+
+    private function tell(EngagementStreak $streak, User $user, CarbonImmutable $now): bool
+    {
+        $today = EngagementDay::forUser($user, $now);
+
+        return DB::transaction(function () use ($streak, $user, $today): bool {
+            $told = EngagementStreak::query()->whereKey($streak->user_id)->where(fn ($query) => $query->whereNull('reminded_day')->orWhere('reminded_day', '!=', $today))
+                ->update(['reminded_day' => $today, 'updated_at' => now()]) === 1;
+
+            if ($told) {
+                DB::afterCommit(fn () => $user->notify(new StreakAtRiskNotification($streak->current)));
+            }
+
+            return $told;
+        });
+    }
+}

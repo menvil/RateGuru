@@ -353,6 +353,32 @@ happens after, unless an administrator takes it back by hand.
 - An account deleted, never confirmed, or taken back by the owner of its address from whoever created it loses
   what it gathered for Engagement — facts, XP and level, medals (`ForgetAccountEngagementAction`).
 
+## Streaks
+
+A member's streak is the days in a row — their own days — on which they did at least one thing the streak counts.
+
+- **What counts** (`StreakSettings`, Engagement → Streaks): votes and rating answers, comments and replies
+  (`comment.posted`), posts sent (`post.submitted`), games finished, duels played to the end — and, if switched on,
+  only opening the site. A change applies from the moment it is saved; days already counted stay.
+- **A streak day** (`streak.day`): the first counted action of a member's day writes it, as the fact is written, in
+  its transaction (`StreakTracker`); `engagement_streaks` keeps the days in a row, the best, the last day counted and
+  the freezes held.
+- **Freezes**: the days missed since the last are kept by freezes, used by themselves when the member comes back —
+  a `day.frozen` fact each, and a streak day too, so "days in a row" counts them as active. With too few, the streak
+  starts again; its best stays. Freezes are given each Monday (`engagement:streaks --freezes`), one more for every
+  week kept in a row if switched on, never past the most a member holds.
+- **The evening reminder** (`engagement:streaks`, every quarter of an hour): at the hour the rules say, in the
+  member's own time, to a member whose streak ends at midnight unless they act today — the days missed by then one
+  more than the freezes they hold — once that day, in the bell (`StreakAtRiskNotification`), while members see
+  Engagement.
+- **Brought in**: each active day the history brings in (`engagement:backfill`) is a streak day too, and a guest's
+  counted days are counted for the account that claims them. A member's streak row is made from their streak days so
+  far the first time they act, so a streak running in the history goes on.
+- **With no rules saved**, a day counts for votes, comments, posts, games and duels, as at first.
+- **Milestones** are Loyalty medals whose condition counts `streak.day` days in a row; the journey shows the streak
+  as it stands, its best and the freezes held.
+- Deleting an account deletes its streak.
+
 ## Days
 
 Streaks, daily limits and "today" are counted in the member's own day

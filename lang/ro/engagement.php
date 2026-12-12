@@ -6,6 +6,7 @@ return [
     'level_reached' => 'Ai ajuns la nivelul :level',
     'medal_earned' => 'Ai câștigat o medalie nouă',
     'medals_earned' => 'Medalii noi: :count',
+    'streak_at_risk' => 'Seria ta se încheie la miezul nopții: fă ceva azi ca s-o păstrezi. Zile la rând: :days',
     'journey' => [
         'title' => 'Drumul meu de guru',
         'description' => 'Nivelul și XP-ul tău și ce ai făcut pe site.',
@@ -14,6 +15,11 @@ return [
         'top' => 'Ai ajuns la cel mai înalt nivel.',
         'active_days' => 'Zile active',
         'games_played' => 'Jocuri jucate',
+        'streak' => 'Serie',
+        'streak_days' => 'Zile la rând: :count',
+        'streak_best' => 'Cea mai bună: :count',
+        'streak_freezes' => 'Înghețări: :count',
+        'streak_hint' => 'O înghețare îți păstrează seria într-o zi ratată.',
     ],
     'medals' => [
         'title' => 'Medalii',

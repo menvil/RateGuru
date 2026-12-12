@@ -6,6 +6,7 @@ return [
     'level_reached' => 'Je hebt level :level bereikt',
     'medal_earned' => 'Je hebt een nieuwe medaille verdiend',
     'medals_earned' => 'Nieuwe medailles: :count',
+    'streak_at_risk' => 'Je reeks eindigt om middernacht: doe vandaag iets om hem te houden. Dagen op rij: :days',
     'journey' => [
         'title' => 'Mijn guru-reis',
         'description' => 'Je level en XP, en wat je op de site hebt gedaan.',
@@ -14,6 +15,11 @@ return [
         'top' => 'Je hebt het hoogste level bereikt.',
         'active_days' => 'Actieve dagen',
         'games_played' => 'Gespeelde spellen',
+        'streak' => 'Reeks',
+        'streak_days' => 'Dagen op rij: :count',
+        'streak_best' => 'Beste: :count',
+        'streak_freezes' => 'Bevriezingen: :count',
+        'streak_hint' => 'Een bevriezing houdt je reeks vast over een gemiste dag.',
     ],
     'medals' => [
         'title' => 'Medailles',

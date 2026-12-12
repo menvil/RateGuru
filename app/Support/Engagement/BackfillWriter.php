@@ -35,6 +35,11 @@ final class BackfillWriter
     {
         $this->pending[] = ['user' => $userId, 'signal' => $signal, 'subject' => $subject, 'at' => $at, 'value' => $value, 'filters' => $filters];
 
+        // A day active in the history is a day of the member's streak too: the Loyalty medals count its days in a row.
+        if ($signal === EngagementSignal::DayActive) {
+            $this->pending[] = ['user' => $userId, 'signal' => EngagementSignal::StreakDay, 'subject' => $subject, 'at' => $at, 'value' => 1, 'filters' => []];
+        }
+
         if (count($this->pending) >= self::BATCH) {
             $this->flush();
         }
