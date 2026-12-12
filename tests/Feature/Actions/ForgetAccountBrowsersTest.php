@@ -95,7 +95,7 @@ it('gives a deleted account\'s browser a new hash everywhere, the same one in ev
     AccountAttribution::factory()->confirmed()->create(['user_id' => $member->id, 'visitor_hash' => $hash]);
     AnalyticsGamePid::query()->insert([['visitor_hash' => $hash, 'pid' => 7], ['visitor_hash' => $other, 'pid' => 8]]);
     fillAnalyticsRollup();
-    // The browser's guest subscription, not the account's: kept, under the new hash.
+    // The browser's guest subscription, not the account's: kept, without the browser.
     $guestDevice = PushSubscription::factory()->create(['visitor_hash' => $hash]);
     PushSubscription::factory()->create(['visitor_hash' => $other]);
 
@@ -108,7 +108,8 @@ it('gives a deleted account\'s browser a new hash everywhere, the same one in ev
     expect(rowsNamingBrowser($hash))->toBe([])
         ->and(rowsNamingBrowser($other))->toBe($otherRows);
 
-    expect($guestDevice->refresh()->visitor_hash)->not->toBe($hash)->not->toBeNull();
+    expect($guestDevice->refresh()->visitor_hash)->toBeNull()
+        ->and($guestDevice->gone_at)->toBeNull();
 
     // One new hash, carried by every row the old one was.
     $new = (string) TrafficVisit::query()->where('visitor_hash', '!=', $other)->value('visitor_hash');

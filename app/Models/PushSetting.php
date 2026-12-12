@@ -61,7 +61,8 @@ class PushSetting extends Model
      */
     public static function offeredTo(?User $user): bool
     {
-        $offer = Cache::remember(self::OFFER_KEY, now()->addDay(), function (): array {
+        // Five minutes at most: a read that raced a save can only keep an old offer that long.
+        $offer = Cache::remember(self::OFFER_KEY, now()->addMinutes(5), function (): array {
             $settings = self::current();
 
             return ['mode' => $settings->mode->value, 'keys' => $settings->hasKeys()];

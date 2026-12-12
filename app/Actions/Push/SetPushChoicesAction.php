@@ -24,10 +24,19 @@ final class SetPushChoicesAction
     {
         DB::transaction(function () use ($subscription, $user, $kind): void {
             $locked = PushSubscription::query()->whereKey($subscription->id)->lockForUpdate()->firstOrFail();
-            $off = $locked->kinds_off ?? [];
-            $off = in_array($kind->value, $off, true) ? array_values(array_diff($off, [$kind->value])) : [...$off, $kind->value];
+            // What this device shows is what is changed: the kind turned off where it was on, on where it was off —
+            // on each of a member's devices in its own list, which keeps every other choice there as it is.
+            $turningOff = ! in_array($kind->value, $locked->kinds_off ?? [], true);
 
-            $this->devices($locked, $user)->update(['kinds_off' => $off === [] ? null : json_encode($off, JSON_THROW_ON_ERROR)]);
+            foreach ($this->devices($locked, $user)->lockForUpdate()->get() as $device) {
+                $off = array_values(array_diff($device->kinds_off ?? [], [$kind->value]));
+
+                if ($turningOff) {
+                    $off[] = $kind->value;
+                }
+
+                PushSubscription::query()->whereKey($device->id)->update(['kinds_off' => $off === [] ? null : json_encode($off, JSON_THROW_ON_ERROR)]);
+            }
         });
     }
 

@@ -144,8 +144,12 @@ const seen = async () => {
     }
 }
 
-document.addEventListener('DOMContentLoaded', () => seen())
-document.addEventListener('livewire:navigated', () => seen())
+// Livewire fires livewire:navigated on the first page too: one listener, and one report at a time.
+let reporting = null
+
+document.addEventListener('livewire:navigated', () => {
+    reporting ??= seen().finally(() => (reporting = null))
+})
 
 // The Notifications page (resources/views/livewire/push/notification-settings-page.blade.php).
 document.addEventListener('alpine:init', () => {

@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Support\Games\Play\GameVisitorResolver;
 use App\Support\Privacy\MeasurementChoice;
 use App\Support\Push\PushServiceHosts;
+use App\Support\Push\PushSessionSubscriptions;
 use App\Support\View\AppLayoutData;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
@@ -50,6 +51,7 @@ final class NotificationSettingsPage extends Component
         if ($found !== null) {
             $browser = MeasurementChoice::isOff(request()) ? null : (new GameVisitorResolver(request()))->browserHash();
             app(MarkPushSubscriptionSeenAction::class)->handle($canonical, (string) $auth, $this->user(), app()->getLocale(), $browser, $standalone === true, $timezone);
+            PushSessionSubscriptions::remember(request(), (int) $found->id);
         }
     }
 

@@ -6,6 +6,7 @@ use App\Enums\PushGoneReason;
 use App\Enums\PushKind;
 use App\Enums\PushMode;
 use App\Livewire\Push\NotificationSettingsPage;
+use App\Models\PushDelivery;
 use App\Models\PushSetting;
 use App\Models\PushSubscription;
 use App\Models\User;
@@ -169,20 +170,33 @@ it('shows a guest this device\'s choices once the browser says which subscriptio
         ->and($device->gone_reason)->toBe(PushGoneReason::Unsubscribed);
 });
 
-it('carries a member\'s choices to every device they are signed in on', function () {
+it('carries a member\'s choice to every device they are signed in on, keeping each device\'s other choices', function () {
     sitePush();
     $member = User::factory()->create();
     $sent = browserPushSubscription();
-    $phone = PushSubscription::factory()->create(['user_id' => $member->id, 'endpoint' => $sent['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($sent['endpoint']), 'auth' => $sent['keys']['auth']]);
-    $laptop = PushSubscription::factory()->create(['user_id' => $member->id]);
+    $phone = PushSubscription::factory()->create(['user_id' => $member->id, 'kinds_off' => ['rematch'], 'endpoint' => $sent['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($sent['endpoint']), 'auth' => $sent['keys']['auth']]);
+    $laptop = PushSubscription::factory()->create(['user_id' => $member->id, 'kinds_off' => ['top_of_day']]);
     $someoneElse = PushSubscription::factory()->create(['user_id' => User::factory()->create()->id]);
 
     Livewire::actingAs($member)->test(NotificationSettingsPage::class)->call('identify', $sent)->call('toggleKind', 'come_back')->call('pause');
 
-    expect($laptop->refresh()->kinds_off)->toBe(['come_back'])
+    expect($laptop->refresh()->kinds_off)->toBe(['top_of_day', 'come_back'])
         ->and($laptop->paused_until)->not->toBeNull()
-        ->and($phone->refresh()->kinds_off)->toBe(['come_back'])
+        ->and($phone->refresh()->kinds_off)->toBe(['rematch', 'come_back'])
         ->and($someoneElse->refresh()->kinds_off)->toBeNull();
+});
+
+it('gives a device newly tied to a member the member\'s choices', function () {
+    sitePush();
+    $member = User::factory()->create();
+    PushSubscription::factory()->create(['user_id' => $member->id, 'kinds_off' => ['rematch'], 'last_seen_at' => now()->subHour()]);
+    $hash = asGuestBrowser();
+    $guestDevice = PushSubscription::factory()->create(['visitor_hash' => $hash, 'kinds_off' => ['new_duel']]);
+
+    event(new Login('web', $member, false));
+
+    expect($guestDevice->refresh()->user_id)->toBe($member->id)
+        ->and($guestDevice->kinds_off)->toBe(['rematch']);
 });
 
 it('offers the Notifications page in the menus only where notifications are offered, and says so on the page itself', function () {
@@ -216,4 +230,56 @@ it('hands everything an old subscription carried to the one the browser replaced
         ->and($renewed->kinds_off)->toBe(['rematch'])
         ->and($renewed->auth)->toBe($fresh['keys']['auth'])
         ->and($kept->refresh()->gone_reason)->toBe(PushGoneReason::Replaced);
+});
+
+it('unties a shared computer that lets the site measure nothing from its last person on sign-out, by what the session saw', function () {
+    sitePush();
+    $member = User::factory()->create();
+    $this->withCookie(MeasurementChoice::MEASUREMENT_COOKIE, 'off');
+    subscribeFromSite(browserPushSubscription())->assertOk();
+    $device = PushSubscription::query()->sole();
+    $request = request();
+    $request->setLaravelSession($session = app('session')->driver());
+    $session->put('push.subscriptions', [$device->id]);
+
+    event(new Login('web', $member, false));
+
+    expect($device->refresh()->user_id)->toBe($member->id)->and($device->visitor_hash)->toBeNull();
+
+    event(new Logout('web', $member));
+
+    expect($device->refresh()->user_id)->toBeNull();
+});
+
+it('drops the browser from its subscriptions the moment it stops letting the site measure', function () {
+    sitePush();
+    $hash = asGuestBrowser();
+    $device = PushSubscription::factory()->create(['visitor_hash' => $hash]);
+    $other = PushSubscription::factory()->create(['visitor_hash' => browserHashOf('AnotherBrowserToken000000000000000000001')]);
+
+    $this->post('/cookies/measurement', ['measuring' => '0'])->assertNoContent();
+
+    expect($device->refresh()->visitor_hash)->toBeNull()
+        ->and($device->gone_at)->toBeNull()
+        ->and($other->refresh()->visitor_hash)->not->toBeNull();
+});
+
+it('moves what was queued for a renewed subscription, and how many went unopened, to the new one', function () {
+    sitePush();
+    $old = browserPushSubscription();
+    $fresh = browserPushSubscription('https://fcm.googleapis.com/fcm/send/renewed-again');
+    $kept = PushSubscription::factory()->create(['unopened_in_row' => 3, 'last_sent_at' => now()->subDay(), 'endpoint' => $old['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($old['endpoint']), 'auth' => $old['keys']['auth']]);
+    $queued = PushDelivery::factory()->for($kept, 'subscription')->create();
+
+    $this->postJson('/push/subscriptions/renew', ['old' => ['endpoint' => $old['endpoint'], 'auth' => $old['keys']['auth']], 'subscription' => $fresh])->assertNoContent();
+    $renewed = PushSubscription::query()->where('endpoint_hash', PushSubscription::hashOf($fresh['endpoint']))->sole();
+
+    expect($renewed->unopened_in_row)->toBe(3)
+        ->and($renewed->last_sent_at)->not->toBeNull()
+        ->and($queued->refresh()->subscription_id)->toBe($renewed->id);
+
+    // Said again — the old one is gone now — it changes nothing.
+    $this->postJson('/push/subscriptions/renew', ['old' => ['endpoint' => $old['endpoint'], 'auth' => $old['keys']['auth']], 'subscription' => browserPushSubscription('https://fcm.googleapis.com/fcm/send/third')])->assertNoContent();
+
+    expect(PushSubscription::query()->active()->count())->toBe(1);
 });

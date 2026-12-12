@@ -13,8 +13,9 @@ use Illuminate\Http\Request;
 /**
  * A browser's subscriptions follow who is signed in on it: tied to the
  * account on sign-up and sign-in, untied on sign-out. Known by the browser's
- * visitor cookie, so a browser that doesn't let the site measure is tied by
- * the settings page instead, when its person opens it signed in.
+ * visitor cookie, and by the subscriptions this session has seen
+ * (PushSessionSubscriptions) — a browser that doesn't let the site measure
+ * has no cookie.
  */
 final class LinkPushSubscriptionsOnSignIn
 {
@@ -26,13 +27,14 @@ final class LinkPushSubscriptionsOnSignIn
     public function handle(Registered|Login|Logout $event): void
     {
         $browser = (new GameVisitorResolver($this->request))->browserHash();
+        $seen = PushSessionSubscriptions::of($this->request);
 
-        if ($browser === null || ! $event->user instanceof User) {
+        if (($browser === null && $seen === []) || ! $event->user instanceof User) {
             return;
         }
 
         $event instanceof Logout
-            ? $this->link->unlink($browser, $event->user)
-            : $this->link->link($browser, $event->user);
+            ? $this->link->unlink($browser, $seen, $event->user)
+            : $this->link->link($browser, $seen, $event->user);
     }
 }

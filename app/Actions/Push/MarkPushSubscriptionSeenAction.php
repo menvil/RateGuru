@@ -18,17 +18,22 @@ use SensitiveParameter;
  */
 final class MarkPushSubscriptionSeenAction
 {
-    public function __construct(private readonly PushServiceHosts $hosts) {}
+    public function __construct(
+        private readonly PushServiceHosts $hosts,
+        private readonly AdoptMemberPushChoicesAction $adopt,
+    ) {}
 
-    /** @return bool whether a subscription was found for what the browser said */
-    public function handle(#[SensitiveParameter] string $endpoint, #[SensitiveParameter] string $auth, ?User $user, string $locale, ?string $visitorHash, bool $standalone, mixed $timezone): bool
+    /** @return int|null the subscription found for what the browser said, or null */
+    public function handle(#[SensitiveParameter] string $endpoint, #[SensitiveParameter] string $auth, ?User $user, string $locale, ?string $visitorHash, bool $standalone, mixed $timezone): ?int
     {
         $canonical = $this->hosts->canonical($endpoint);
         $subscription = $canonical === null ? null : PushSubscription::identified($canonical, $auth);
 
         if ($subscription === null) {
-            return false;
+            return null;
         }
+
+        $newlyTied = $user !== null && $subscription->user_id !== (int) $user->getKey();
 
         $subscription->forceFill([
             'locale' => $locale,
@@ -40,6 +45,10 @@ final class MarkPushSubscriptionSeenAction
             'last_seen_at' => CarbonImmutable::now(),
         ])->save();
 
-        return true;
+        if ($newlyTied) {
+            $this->adopt->handle($subscription, $user);
+        }
+
+        return (int) $subscription->id;
     }
 }

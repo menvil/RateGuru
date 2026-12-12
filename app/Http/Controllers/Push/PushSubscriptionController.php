@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Support\Games\Play\GameVisitorResolver;
 use App\Support\Privacy\MeasurementChoice;
 use App\Support\Push\PushServiceHosts;
+use App\Support\Push\PushSessionSubscriptions;
 use App\Support\Push\PushSubscriptionInput;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -35,7 +36,8 @@ final class PushSubscriptionController extends Controller
         }
 
         try {
-            $save->handle($this->user($request), $input, app()->getLocale(), (string) $request->userAgent(), (bool) ($request->validated('standalone') ?? false), (string) $request->validated('key'), $this->browser($request));
+            $kept = $save->handle($this->user($request), $input, app()->getLocale(), (string) $request->userAgent(), (bool) ($request->validated('standalone') ?? false), (string) $request->validated('key'), $this->browser($request));
+            PushSessionSubscriptions::remember($request, (int) $kept->id);
         } catch (PushSubscriptionRefusedException) {
             return response()->json(['message' => __('push.refused')], 409);
         }
@@ -45,7 +47,11 @@ final class PushSubscriptionController extends Controller
 
     public function seen(IdentifyPushSubscriptionRequest $request, MarkPushSubscriptionSeenAction $seen): Response
     {
-        $seen->handle((string) $request->validated('endpoint'), (string) $request->validated('auth'), $this->user($request), app()->getLocale(), $this->browser($request), (bool) ($request->validated('standalone') ?? false), $request->validated('timezone'));
+        $found = $seen->handle((string) $request->validated('endpoint'), (string) $request->validated('auth'), $this->user($request), app()->getLocale(), $this->browser($request), (bool) ($request->validated('standalone') ?? false), $request->validated('timezone'));
+
+        if ($found !== null) {
+            PushSessionSubscriptions::remember($request, $found);
+        }
 
         return response()->noContent();
     }

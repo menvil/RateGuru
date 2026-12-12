@@ -26,6 +26,8 @@ use SensitiveParameter;
  */
 final class SavePushSubscriptionAction
 {
+    public function __construct(private readonly AdoptMemberPushChoicesAction $adopt) {}
+
     /**
      * @param  array{endpoint: string, p256dh: string, auth: string, timezone: string}  $subscription  as PushSubscriptionInput read it
      * @param  string  $subscribedWith  the public key the browser subscribed with, as the page that asked had it
@@ -68,6 +70,7 @@ final class SavePushSubscriptionAction
                 throw new PushSubscriptionRefusedException('This browser subscribed with keys that have since been replaced. Subscribe it again.');
             }
 
+            $tiedBefore = $kept?->user_id;
             $kept ??= new PushSubscription([
                 'endpoint' => $subscription['endpoint'],
                 'endpoint_hash' => $hash,
@@ -90,6 +93,11 @@ final class SavePushSubscriptionAction
 
             if ($kept->user_id !== null) {
                 $this->retireBeyondLimit((int) $kept->user_id, (int) $kept->id, $now);
+            }
+
+            // A device newly tied to a member takes the member's choices.
+            if ($owner !== null && $tiedBefore !== (int) $owner->id) {
+                $this->adopt->handle($kept, $owner);
             }
 
             return $kept;
