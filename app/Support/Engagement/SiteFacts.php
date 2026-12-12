@@ -215,6 +215,8 @@ final class SiteFacts
     {
         $this->quietly(function () use ($user, $at): void {
             $this->facts->record($user, EngagementSignal::AccountRegistered, EngagementSubject::once(), $at);
+            // The creator's XP went with their facts: the total is counted again.
+            EvaluateEngagementJob::dispatch((int) $user->id);
         });
     }
 

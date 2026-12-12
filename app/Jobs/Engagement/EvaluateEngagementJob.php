@@ -22,6 +22,9 @@ final class EvaluateEngagementJob implements ShouldBeUniqueUntilProcessing, Shou
 
     public bool $failOnTimeout = true;
 
+    /** How long a member's place in the queue is held: a job lost before it ran frees it within the hour. */
+    public int $uniqueFor = 3600;
+
     public function __construct(public readonly int $userId) {}
 
     public function uniqueId(): string

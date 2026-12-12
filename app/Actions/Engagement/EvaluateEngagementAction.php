@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Support\Engagement\EngagementSubject;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -30,8 +31,8 @@ use Illuminate\Support\Facades\DB;
  * new best in the game, and a quarter of all that — the rule says — when the
  * member had finished that version of the game before.
  *
- * Under the member's row lock, so two runs never give the same day's limit
- * twice; a Persona, staff or a deleted account gets nothing.
+ * One run a member at a time, so two never give the same day's limit twice; a
+ * Persona, staff or a deleted account gets nothing.
  */
 final class EvaluateEngagementAction
 {
@@ -43,8 +44,10 @@ final class EvaluateEngagementAction
     /** @return bool whether facts are left for another run */
     public function handle(int $userId): bool
     {
-        return DB::transaction(function () use ($userId): bool {
-            $user = User::query()->whereKey($userId)->lockForUpdate()->first();
+        // One run a member at a time, so two never give the same day's limit twice; the member's own requests are
+        // never held up by it, as a lock on their row would.
+        return Cache::lock('engagement-evaluate:'.$userId, 120)->block(30, function () use ($userId): bool {
+            $user = User::query()->find($userId);
 
             if ($user === null || $user->role !== UserRole::User || $user->anonymized_at !== null) {
                 return false;
@@ -53,6 +56,8 @@ final class EvaluateEngagementAction
             $rules = EngagementXpRule::query()->with('group')->get()->keyBy('signal');
             $facts = EngagementFact::query()
                 ->where('user_id', $userId)
+                // Only the signals worth XP: the rest — a round answered, a level reached — are never looked at.
+                ->whereIn('signal', $rules->keys()->all())
                 ->whereNotExists(fn ($query) => $query->from('engagement_xp_entries')->whereColumn('engagement_xp_entries.fact_id', 'engagement_facts.id'))
                 ->orderBy('occurred_at')
                 ->orderBy('id')
@@ -62,36 +67,48 @@ final class EvaluateEngagementAction
             foreach ($facts->take(self::BATCH) as $fact) {
                 $rule = $rules->get($fact->signal->value);
 
-                EngagementXpEntry::query()->create([
+                EngagementXpEntry::query()->insertOrIgnore([
                     'user_id' => $userId,
                     'fact_id' => $fact->id,
                     'signal' => $fact->signal->value,
                     'group_id' => $rule?->group_id,
-                    'xp' => $rule === null ? 0 : $this->xpFor($fact, $rule, $userId),
+                    'xp' => $rule === null ? 0 : $this->xpFor($fact, $rule, $rules, $userId),
                     'local_day' => $fact->local_day,
-                    'created_at' => CarbonImmutable::now(),
+                    'created_at' => CarbonImmutable::now()->utc(),
                 ]);
             }
 
-            $this->settle($user);
+            $this->settle($userId);
 
             return $facts->count() > self::BATCH;
         });
     }
 
-    /** The total and level of the member's XP as their entries stand, and a fact for every level newly reached. */
-    public function settle(User $user): void
+    /**
+     * The total of the member's XP as their entries stand, and their level: the highest they ever reached — a level
+     * once reached stays, as its fact does — with a fact for every level newly reached. Under a shared lock on the
+     * member's row, so an account deleted meanwhile gets no profile back.
+     */
+    public function settle(int $userId): void
     {
-        $profile = EngagementProfile::query()->firstOrNew(['user_id' => $user->id], ['xp' => 0, 'level' => 1]);
-        $before = $profile->exists ? (int) $profile->level : 1;
-        $total = (int) EngagementXpEntry::query()->where('user_id', $user->id)->sum('xp');
-        $level = self::levelOf($total, self::siteSteps());
+        DB::transaction(function () use ($userId): void {
+            $user = User::query()->whereKey($userId)->sharedLock()->first();
 
-        $profile->forceFill(['xp' => $total, 'level' => $level])->save();
+            if ($user === null || $user->role !== UserRole::User || $user->anonymized_at !== null) {
+                return;
+            }
 
-        for ($reached = $before + 1; $reached <= $level; $reached++) {
-            $this->facts->record($user, EngagementSignal::LevelReached, EngagementSubject::of('level', $reached), CarbonImmutable::now(), $reached);
-        }
+            $profile = EngagementProfile::query()->lockForUpdate()->firstOrNew(['user_id' => $userId], ['xp' => 0, 'level' => 1]);
+            $before = $profile->exists ? (int) $profile->level : 1;
+            $total = (int) EngagementXpEntry::query()->where('user_id', $userId)->sum('xp');
+            $level = max($before, self::levelOf($total, self::siteSteps()));
+
+            $profile->forceFill(['xp' => $total, 'level' => $level])->save();
+
+            for ($reached = $before + 1; $reached <= $level; $reached++) {
+                $this->facts->record($user, EngagementSignal::LevelReached, EngagementSubject::of('level', $reached), CarbonImmutable::now(), $reached);
+            }
+        });
     }
 
     /**
@@ -112,7 +129,8 @@ final class EvaluateEngagementAction
             ?? collect();
     }
 
-    private function xpFor(EngagementFact $fact, EngagementXpRule $rule, int $userId): int
+    /** @param  Collection<string, EngagementXpRule>  $rules */
+    private function xpFor(EngagementFact $fact, EngagementXpRule $rule, Collection $rules, int $userId): int
     {
         if ($rule->once && EngagementXpEntry::query()->where('user_id', $userId)->where('signal', $rule->signal)->where('xp', '>', 0)->exists()) {
             return 0;
@@ -123,7 +141,14 @@ final class EvaluateEngagementAction
             return 0;
         }
 
-        $xp = $fact->signal === EngagementSignal::GameCompleted ? $this->gameXp($fact, $rule, $userId) : $rule->xp;
+        $xp = match ($fact->signal) {
+            EngagementSignal::GameCompleted => $this->gameXp($fact, $rule, $userId),
+            // A perfect replay is worth the replay's share too, as the game it crowns is.
+            EngagementSignal::GamePerfect => $this->replayed($fact, $userId)
+                ? (int) round($rule->xp * ($rules->get(EngagementSignal::GameCompleted->value)?->option('replay_percent', 100) ?? 100) / 100)
+                : $rule->xp,
+            default => $rule->xp,
+        };
         $cap = $rule->group->daily_cap;
 
         if ($cap !== null) {
@@ -146,8 +171,8 @@ final class EvaluateEngagementAction
                 ->where('user_id', $userId)
                 ->where('signal', EngagementSignal::GameCompleted->value)
                 ->where('filters->game', $game)
-                ->where('id', '!=', $fact->id)
-                ->where('occurred_at', '<=', $fact->occurred_at)
+                ->where(fn ($query) => $query->where('occurred_at', '<', $fact->occurred_at)
+                    ->orWhere(fn ($same) => $same->where('occurred_at', $fact->occurred_at)->where('id', '<', $fact->id)))
                 ->max('value');
 
             if ($best !== null && $share > (int) $best) {
@@ -162,21 +187,40 @@ final class EvaluateEngagementAction
         return (int) round($xp);
     }
 
-    /** Whether the member had finished the same version of the game before this play. */
+    /**
+     * Whether the member had finished the same version of the game before this play: by their own earlier finished
+     * games, a guest's claimed with their facts included, whoever the attempts belong to now.
+     */
     private function replayed(EngagementFact $fact, int $userId): bool
     {
-        if (preg_match('/\Aattempt:(\d+)\z/', $fact->subject, $match) !== 1) {
+        $attempt = self::attemptOf($fact);
+
+        if ($attempt === null) {
             return false;
         }
 
-        $attempt = GameAttempt::query()->find((int) $match[1], ['id', 'version_id', 'completed_at']);
-
-        return $attempt !== null && $attempt->completed_at !== null && GameAttempt::query()
+        $earlier = EngagementFact::query()
             ->where('user_id', $userId)
-            ->where('version_id', $attempt->version_id)
-            ->where('id', '!=', $attempt->id)
-            ->whereNotNull('completed_at')
-            ->where('completed_at', '<', $attempt->completed_at)
-            ->exists();
+            ->where('signal', EngagementSignal::GameCompleted->value)
+            ->where(fn ($query) => $query->where('occurred_at', '<', $fact->occurred_at)
+                ->orWhere(fn ($same) => $same->where('occurred_at', $fact->occurred_at)->where('id', '<', $fact->id)))
+            ->pluck('subject')
+            ->map(fn (string $subject): ?int => preg_match('/\Aattempt:(\d+)\z/', $subject, $match) === 1 ? (int) $match[1] : null)
+            ->filter()
+            ->values()
+            ->all();
+
+        // Another play of the same version: the game a perfect crowns is no earlier play of its own.
+        $earlier = array_values(array_diff($earlier, [(int) $attempt->id]));
+
+        return $earlier !== [] && GameAttempt::query()->whereKey($earlier)->where('version_id', $attempt->version_id)->exists();
+    }
+
+    /** The play a game fact is about, by its subject. */
+    private static function attemptOf(EngagementFact $fact): ?GameAttempt
+    {
+        return preg_match('/\Aattempt:(\d+)\z/', $fact->subject, $match) === 1
+            ? GameAttempt::query()->find((int) $match[1], ['id', 'version_id'])
+            : null;
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Actions\Engagement\EvaluateEngagementAction;
+use App\Enums\UserRole;
 use App\Models\EngagementFact;
 use Illuminate\Console\Command;
 
@@ -23,6 +24,8 @@ final class EngagementEvaluateCommand extends Command
         $members = 0;
         $query = EngagementFact::query()
             ->whereNotNull('user_id')
+            // Members only: an account no longer one keeps facts no run gives XP for.
+            ->whereHas('user', fn ($query) => $query->where('role', UserRole::User->value)->whereNull('anonymized_at'))
             ->whereNotExists(fn ($query) => $query->from('engagement_xp_entries')->whereColumn('engagement_xp_entries.fact_id', 'engagement_facts.id'))
             ->when($this->option('user') !== null, fn ($query) => $query->where('user_id', (int) $this->option('user')))
             ->distinct()

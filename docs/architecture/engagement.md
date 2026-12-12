@@ -191,16 +191,22 @@ the site's ladder (`EvaluateEngagementAction`).
   are not capped beyond their rules.
 - **A finished game** (`game.completed`) is worth 10 for finishing and up to 30 for the score — as much of it as
   the score is a share of the best possible — plus 10 for a new best in the game, and a quarter of all that when the
-  member had finished that version before (the rule's `options`: `finished`, `best`, `replay_percent`).
-- **Entries** (`engagement_xp_entries`): every fact is looked at once, oldest first, and gets an entry with the XP
-  it was given — zero past its limit, its cap, or what is given once. The total is the sum of the entries, kept as
+  member had finished that version before (the rule's `options`: `finished`, `best`, `replay_percent`). A perfect
+  game played again gets the same share. "Before" reads the member's own earlier finished games, a guest's claimed
+  with their facts included, whoever the attempts belong to now.
+- **Entries** (`engagement_xp_entries`): every fact of a signal with a rule is looked at once, oldest first, and
+  gets an entry with the XP it was given — zero past its limit, its cap, or what is given once. Facts of other
+  signals are never looked at. The total is the sum of the entries, kept as
   one row in `engagement_profiles` with the level.
 - **Levels** (`engagement_ladders`, `engagement_ladder_steps`): the site's ladder, from Newbie at 0 to Supreme Guru
-  at 50,000. The level is the highest step the total reaches; each level reached is a fact (`level.reached`).
+  at 50,000. The level is the highest step the total has reached; a level once reached stays, as its fact does
+  (`level.reached`), even if a fact taken back lowers the total.
 - **When:** a member's new fact queues `EvaluateEngagementJob` once it commits — one waiting per member, however
   many facts come meanwhile — and so does a guest's facts claimed. The history brought in is looked at with
-  `engagement:evaluate`. The member's row is locked while their facts are looked at, so two runs never give the same
-  day's limit twice. A fact a decision takes back — a report reopened — takes its XP with it.
+  `engagement:evaluate`. One run a member at a time (a cache lock, not a lock on their row, so their own requests
+  are never held up), so two runs never give the same day's limit twice. A fact a decision takes back — a report
+  reopened, an account taken back by the owner of its address — takes its XP with it, and the total is counted
+  again.
 - **Only members:** a Persona, staff or a deleted account gets none. Deleting an account deletes its profile; its
   entries go with its facts.
 

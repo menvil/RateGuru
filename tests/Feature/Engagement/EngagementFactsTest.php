@@ -21,18 +21,13 @@ beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-12-10 10:00:00'));
 });
 
-function recordFact(User $user, EngagementSignal $signal, EngagementSubject $subject, string $at = '2026-12-10 10:00:00', ?int $value = null, array $filters = []): bool
-{
-    return app(RecordEngagementFactAction::class)->forMember($user, $signal, $subject, CarbonImmutable::parse($at), $value, $filters);
-}
-
 it('records a member fact once, however often the same thing is recorded again', function () {
     $member = User::factory()->create();
 
-    expect(recordFact($member, EngagementSignal::VoteCast, EngagementSubject::post(12), filters: ['category' => 'Showcase']))->toBeTrue()
+    expect(engagementFact($member, EngagementSignal::VoteCast, EngagementSubject::post(12), filters: ['category' => 'Showcase']))->toBeTrue()
         // The vote taken back and cast again an hour later: still the one fact, with its first moment.
-        ->and(recordFact($member, EngagementSignal::VoteCast, EngagementSubject::post(12), '2026-12-10 11:00:00'))->toBeFalse()
-        ->and(recordFact($member, EngagementSignal::VoteCast, EngagementSubject::post(13)))->toBeTrue();
+        ->and(engagementFact($member, EngagementSignal::VoteCast, EngagementSubject::post(12), '2026-12-10 11:00:00'))->toBeFalse()
+        ->and(engagementFact($member, EngagementSignal::VoteCast, EngagementSubject::post(13)))->toBeTrue();
 
     $fact = EngagementFact::query()->where('subject', 'post:12')->sole();
 
@@ -49,9 +44,9 @@ it('records a member fact once, however often the same thing is recorded again',
 it('keeps one fact a person has once, and the value a fact carries', function () {
     $member = User::factory()->create();
 
-    recordFact($member, EngagementSignal::AccountRegistered, EngagementSubject::once());
-    recordFact($member, EngagementSignal::AccountRegistered, EngagementSubject::once(), '2026-12-11 09:00:00');
-    recordFact($member, EngagementSignal::GamePoints, EngagementSubject::of('attempt', 7), value: 840, filters: ['game' => 'eagle-eye']);
+    engagementFact($member, EngagementSignal::AccountRegistered, EngagementSubject::once());
+    engagementFact($member, EngagementSignal::AccountRegistered, EngagementSubject::once(), '2026-12-11 09:00:00');
+    engagementFact($member, EngagementSignal::GamePoints, EngagementSubject::of('attempt', 7), value: 840, filters: ['game' => 'eagle-eye']);
 
     expect(EngagementFact::query()->where('signal', 'account.registered')->sole()->subject)->toBe('')
         ->and(EngagementFact::query()->where('signal', 'game.points')->sole()->value)->toBe(840);
@@ -64,8 +59,8 @@ it('dates a member fact on their own day, not the UTC one', function () {
     $newYork->forceFill(['timezone' => 'America/New_York'])->save();
 
     // Half past eleven at night in UTC: already tomorrow in Berlin, still the evening before in New York.
-    recordFact($berlin, EngagementSignal::VoteCast, EngagementSubject::post(1), '2026-12-10 23:30:00');
-    recordFact($newYork, EngagementSignal::VoteCast, EngagementSubject::post(1), '2026-12-11 03:30:00');
+    engagementFact($berlin, EngagementSignal::VoteCast, EngagementSubject::post(1), '2026-12-10 23:30:00');
+    engagementFact($newYork, EngagementSignal::VoteCast, EngagementSubject::post(1), '2026-12-11 03:30:00');
 
     expect(EngagementFact::query()->where('user_id', $berlin->id)->sole()->local_day)->toBe('2026-12-11')
         ->and(EngagementFact::query()->where('user_id', $newYork->id)->sole()->local_day)->toBe('2026-12-10');
@@ -74,7 +69,7 @@ it('dates a member fact on their own day, not the UTC one', function () {
 it('records nothing for a Persona or a member of staff', function (Closure $make) {
     $user = $make();
 
-    expect(recordFact($user, EngagementSignal::VoteCast, EngagementSubject::post(12)))->toBeFalse()
+    expect(engagementFact($user, EngagementSignal::VoteCast, EngagementSubject::post(12)))->toBeFalse()
         ->and(EngagementFact::query()->exists())->toBeFalse();
 })->with([
     'a Persona' => [fn () => User::factory()->persona()->create()],
@@ -118,7 +113,7 @@ it('reports a fact it cannot write, never in the member way', function () {
 });
 
 it('refuses a detail a signal does not carry, and an empty or overlong one', function (array $filters) {
-    recordFact(User::factory()->create(), EngagementSignal::RoundAnswered, EngagementSubject::of('attempt', 1, 'round', 1), filters: $filters);
+    engagementFact(User::factory()->create(), EngagementSignal::RoundAnswered, EngagementSubject::of('attempt', 1, 'round', 1), filters: $filters);
 })->with([
     'not carried' => [['category' => 'Showcase']],
     'empty' => [['game' => '']],

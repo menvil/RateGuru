@@ -3,6 +3,7 @@
 use App\Actions\Analytics\RefreshAnalyticsDayAction;
 use App\Actions\Analytics\RefreshAnalyticsGameCellsAction;
 use App\Actions\Auth\ScreenRegistrationAction;
+use App\Actions\Engagement\RecordEngagementFactAction;
 use App\Actions\Games\ApplyGameTrafficAction;
 use App\Actions\Games\ChangeGameStatusAction;
 use App\Actions\Games\CreateContentSetAction;
@@ -144,6 +145,7 @@ use App\Support\Analytics\CampaignKey;
 use App\Support\Auth\GoogleIdTokenVerifier;
 use App\Support\Auth\RecentConfirmation;
 use App\Support\Auth\RegistrationFormStamp;
+use App\Support\Engagement\EngagementSubject;
 use App\Support\Games\Drafts\ContentSetReport;
 use App\Support\Games\Flow\FlowStepDraft;
 use App\Support\Games\Flow\GameFlowValidator;
@@ -17078,4 +17080,10 @@ function engagementSignalsOf(User|string $owner): array
 
     return EngagementFact::query()->where('owner', $key)->pluck('signal')
         ->map(fn (EngagementSignal $signal): string => $signal->value)->unique()->sort()->values()->all();
+}
+
+/** A member's Engagement fact, written at once as a job or a test writes one (RecordEngagementFactAction::forMember()). */
+function engagementFact(User $user, EngagementSignal $signal, EngagementSubject $subject, string $at = '2026-12-10 10:00:00', ?int $value = null, array $filters = []): bool
+{
+    return app(RecordEngagementFactAction::class)->forMember($user, $signal, $subject, CarbonImmutable::parse($at), $value, $filters);
 }
