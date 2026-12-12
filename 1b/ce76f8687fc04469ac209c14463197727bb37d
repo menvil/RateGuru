@@ -1,0 +1,65 @@
+resources/views/filament/pages/engagement-medal/artwork.blade.php
+  s_b888557d4d545d::t_8872e763b450b4 1-44
+tests/Feature/Services/Media/MediaReferenceCheckerTest.php
+  s_b888557d4d545d::t_e8ce49de828205 3-4,128-133,136,140-142,151-152
+docs/design/admin/design-contract.md
+  s_b888557d4d545d::t_44baf773bfcead 1888-1889,1899-1903
+app/Services/Media/MediaVariantSpecificationRegistry.php
+  s_b888557d4d545d::t_81a5cc9b75ddaf 41-44
+app/Filament/Pages/EngagementMedalPage.php
+  s_b888557d4d545d::t_91b547109672fe 6,18-19,29-30,35-36,50-52,76-78,147-212,230,273,283-303
+app/Services/Media/MediaReferenceChecker.php
+  s_b888557d4d545d::t_152910af0e683f 7-8,51-52,74-75,103-104
+tests/Unit/Enums/MediaKindTest.php
+  s_b888557d4d545d::t_e8ce49de828205 5-6
+docs/admin/engagement.md
+  s_b888557d4d545d::t_44baf773bfcead 146-155
+app/Models/EngagementMedalTier.php
+  s_b888557d4d545d::t_152910af0e683f 6,17-18,26-32
+docs/architecture/media.md
+  s_b888557d4d545d::t_44baf773bfcead 5-8,762-767,1111-1119
+app/Enums/MediaVariantName.php
+  s_b888557d4d545d::t_81a5cc9b75ddaf 12-14
+app/Support/Media/MedalArtPresenter.php
+  s_b888557d4d545d::t_f699b5351f4c90 1-36
+app/Services/Media/MediaStoreRequest.php
+  s_b888557d4d545d::t_81a5cc9b75ddaf 50-61
+app/Services/Media/MediaPathGenerator.php
+  s_b888557d4d545d::t_81a5cc9b75ddaf 40
+tests/Feature/Filament/EngagementMedalsPageTest.php
+  s_b888557d4d545d::t_13fc4a6e86b1c1 4,11,14,16,176-208
+docs/architecture/engagement.md
+  s_b888557d4d545d::t_44baf773bfcead 288-289
+database/migrations/2026_12_12_140000_add_medal_art.php
+  s_b888557d4d545d::t_81a5cc9b75ddaf 1-31
+resources/views/filament/pages/engagement-medal/art.blade.php
+  s_b888557d4d545d::t_8872e763b450b4 1-22
+app/Enums/MediaKind.php
+  s_b888557d4d545d::t_81a5cc9b75ddaf 9
+config/media.php
+  s_b888557d4d545d::t_81a5cc9b75ddaf 50-51
+resources/css/filament/admin/components.css
+  s_b888557d4d545d::t_8872e763b450b4 22918-22994,22996-23004
+  s_b888557d4d545d::t_74c8cf0a45037b 22995
+app/Models/EngagementMedal.php
+  s_b888557d4d545d::t_152910af0e683f 41-42,68,73,147-150
+  s_b888557d4d545d::t_dce1a1236c8cc6 74,78-79,130,132
+app/Actions/Engagement/SetMedalArtAction.php
+  s_b888557d4d545d::t_dce1a1236c8cc6 1-123
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "1bce76f8687fc04469ac209c14463197727bb37d",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

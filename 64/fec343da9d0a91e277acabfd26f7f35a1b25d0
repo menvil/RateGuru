@@ -1,0 +1,50 @@
+app/Filament/Pages/ProjectSettingsPage.php
+  s_b888557d4d545d::t_3f81f3251cf6c6 363
+  s_b888557d4d545d::t_ea1f6a165cad68 611,652
+app/Support/Translations/ProjectContentSection.php
+  s_b888557d4d545d::t_84646e1598f0d0 24,41
+app/Filament/Pages/EngagementMedalPage.php
+  s_b888557d4d545d::t_6f11e83c91ef87 203-208
+  s_b888557d4d545d::t_5bc8ab2d95b582 8,15-16,21,182,192-202,209-222
+app/Models/EngagementMedal.php
+  s_b888557d4d545d::t_84646e1598f0d0 30,32,66
+resources/views/filament/pages/engagement-medal/general.blade.php
+  s_b888557d4d545d::t_5bc8ab2d95b582 55-66
+tests/Feature/Filament/EngagementMedalsPageTest.php
+  s_b888557d4d545d::t_ff337d0c306b12 5,140-151
+docs/admin/engagement.md
+  s_b888557d4d545d::t_3a9cf5f552b9ab 113-119
+app/Filament/Support/ContentTranslationStatus.php
+  s_b888557d4d545d::t_3f81f3251cf6c6 30-32,176-244
+  s_b888557d4d545d::t_1d12835adcc6f5 246-248
+docs/architecture/engagement.md
+  s_b888557d4d545d::t_3a9cf5f552b9ab 284-286
+docs/design/admin/design-contract.md
+  s_b888557d4d545d::t_3a9cf5f552b9ab 1890-1892
+tests/Feature/I18n/ProjectTranslationCatalogTest.php
+  s_b888557d4d545d::t_d9a987d0699f78 442,444
+  s_b888557d4d545d::t_3e1c361b128bd3 3,10,152-169,384-394
+app/Support/Translations/ProjectTranslationCatalog.php
+  s_b888557d4d545d::t_84646e1598f0d0 8,143-146,170-173,463,471,702-708
+  s_b888557d4d545d::t_6f11e83c91ef87 203,486,519-527
+app/Filament/Support/TranslationSourceEditor.php
+  s_b888557d4d545d::t_84646e1598f0d0 5,41-42
+database/migrations/2026_12_12_130000_add_medal_translations.php
+  s_b888557d4d545d::t_84646e1598f0d0 1-24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "64fec343da9d0a91e277acabfd26f7f35a1b25d0",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
