@@ -23,6 +23,8 @@ final class SetPushChoicesAction
     public function toggle(PushSubscription $subscription, ?User $user, PushKind $kind): void
     {
         DB::transaction(function () use ($subscription, $user, $kind): void {
+            // A member's choices change one at a time, and never while a device is being tied to them (TiePushDeviceToMemberAction).
+            $this->lockMember($user);
             $locked = PushSubscription::query()->whereKey($subscription->id)->lockForUpdate()->firstOrFail();
             // What this device shows is what is changed: the kind turned off where it was on, on where it was off —
             // on each of a member's devices in its own list, which keeps every other choice there as it is.
@@ -35,14 +37,25 @@ final class SetPushChoicesAction
                     $off[] = $kind->value;
                 }
 
-                PushSubscription::query()->whereKey($device->id)->update(['kinds_off' => $off === [] ? null : json_encode($off, JSON_THROW_ON_ERROR)]);
+                PushSubscription::query()->whereKey($device->id)->update(['kinds_off' => $off === [] ? null : json_encode($off, JSON_THROW_ON_ERROR), 'choices_set_at' => CarbonImmutable::now()]);
             }
         });
     }
 
     public function pause(PushSubscription $subscription, ?User $user, bool $resting): void
     {
-        $this->devices($subscription, $user)->update(['paused_until' => $resting ? CarbonImmutable::now()->addDays(self::PAUSE_DAYS) : null]);
+        DB::transaction(function () use ($subscription, $user, $resting): void {
+            $this->lockMember($user);
+            $now = CarbonImmutable::now();
+            $this->devices($subscription, $user)->update(['paused_until' => $resting ? $now->addDays(self::PAUSE_DAYS) : null, 'choices_set_at' => $now]);
+        });
+    }
+
+    private function lockMember(?User $user): void
+    {
+        if ($user !== null) {
+            User::query()->whereKey($user->getKey())->lockForUpdate()->first();
+        }
     }
 
     public function turnOff(PushSubscription $subscription): void

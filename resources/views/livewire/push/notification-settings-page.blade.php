@@ -40,11 +40,12 @@
                 <ul class="space-y-3">
                     @foreach ($kinds as $kind)
                         <li class="flex items-start gap-3" wire:key="push-kind-{{ $kind->value }}">
+                            {{-- The kit's checkbox shows no ring on a click; a keyboard's focus still shows. --}}
                             <x-ui.checkbox
                                 id="push-kind-{{ $kind->value }}"
                                 :checked="! in_array($kind->value, $subscription->kinds_off ?? [], true)"
                                 wire:click="toggleKind('{{ $kind->value }}')"
-                                class="mt-0.5"
+                                class="mt-0.5 focus-visible:ring-2 focus-visible:ring-rg-accent focus-visible:ring-offset-2 focus-visible:ring-offset-rg-card"
                             />
                             <div>
                                 <label for="push-kind-{{ $kind->value }}" class="cursor-pointer text-sm font-medium text-rg-text">{{ __('push.kinds.'.$kind->value.'.title') }}</label>

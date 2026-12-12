@@ -213,10 +213,14 @@ final class SendQueuedPushesAction
     {
         return DB::transaction(function () use ($id, $attempts, $attempt, $sentTo): PushDeliveryStatus {
             $now = CarbonImmutable::now();
+            // The subscription first, then the push — the order a renewal takes them in — so whether the address changed
+            // and what becomes of the push are decided together, never between a renewal's reads and writes.
+            $subscriptionId = PushDelivery::query()->whereKey($id)->value('subscription_id');
+            $subscription = $subscriptionId === null ? null : PushSubscription::query()->whereKey($subscriptionId)->lockForUpdate()->first();
             $delivery = PushDelivery::query()->whereKey($id)->lockForUpdate()->first();
 
-            if ($delivery === null) {
-                return PushDeliveryStatus::Failed;
+            if ($delivery === null || $subscription === null || (int) $delivery->subscription_id !== (int) $subscription->id) {
+                return $delivery->status ?? PushDeliveryStatus::Failed;
             }
 
             if ($delivery->status !== PushDeliveryStatus::Sending || $delivery->attempts !== $attempts) {
@@ -225,8 +229,7 @@ final class SendQueuedPushesAction
 
             $retryAt = $now->addSeconds(max($attempt->retryAfter ?? 0, self::BACKOFF_SECONDS[$attempts] ?? 0));
             // The old address gone because its browser renewed it meanwhile: tried again at the new one.
-            $renewed = $attempt->outcome === PushSendOutcome::Gone
-                && PushSubscription::query()->whereKey($delivery->subscription_id)->whereNull('gone_at')->where('endpoint_hash', '!=', $sentTo)->exists();
+            $renewed = $attempt->outcome === PushSendOutcome::Gone && $subscription->gone_at === null && $subscription->endpoint_hash !== $sentTo;
             $status = match ($attempt->outcome) {
                 PushSendOutcome::Accepted => PushDeliveryStatus::Sent,
                 PushSendOutcome::Gone => $renewed && $attempts < self::MAX_ATTEMPTS ? PushDeliveryStatus::Pending : PushDeliveryStatus::Gone,

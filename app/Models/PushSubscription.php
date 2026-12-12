@@ -41,6 +41,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $last_sent_at
  * @property CarbonImmutable|null $gone_at
  * @property PushGoneReason|null $gone_reason
+ * @property CarbonImmutable|null $choices_set_at when its person last chose here, all on included
  * @property int|null $replaced_by_id the subscription that took its place, when its browser renewed it to one the page had already subscribed
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
@@ -70,6 +71,7 @@ class PushSubscription extends Model
             'installed_app' => 'boolean',
             'kinds_off' => 'array',
             'paused_until' => 'immutable_datetime',
+            'choices_set_at' => 'immutable_datetime',
             'unopened_in_row' => 'integer',
             'last_seen_at' => 'immutable_datetime',
             'last_sent_at' => 'immutable_datetime',
@@ -102,6 +104,20 @@ class PushSubscription extends Model
         $subscription = self::query()->active()->where('endpoint_hash', self::hashOf($endpoint))->first();
 
         return $subscription !== null && hash_equals($subscription->auth, $auth) ? $subscription : null;
+    }
+
+    /**
+     * A subscription its browser can still renew (docs/architecture/push.md,
+     * "Service worker"): an active one, or one ended only because its push
+     * service said the old address was gone — the renewal the worker was
+     * still telling. Never one its person turned off or one made with keys
+     * since replaced.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeRenewable(Builder $query): void
+    {
+        $query->where(fn (Builder $renewable) => $renewable->whereNull('gone_at')->orWhere('gone_reason', PushGoneReason::Service));
     }
 
     /** @param  Builder<self>  $query */

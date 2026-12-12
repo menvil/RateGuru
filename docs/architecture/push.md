@@ -132,7 +132,9 @@ allowed notifications (`SavePushSubscriptionAction`).
 - **Limits.** An account keeps ten active subscriptions. A device tied to it
   past that — subscribed, seen or signed in on — retires the one seen
   longest ago, never itself (`TiePushDeviceToMemberAction`, which also gives
-  it the member's choices, all in one transaction).
+  it the member's choices, all in one transaction). Ties and a member's
+  choice changes take the member's row lock first, so two devices tied at
+  once both count, and the choices copied are the member's of now.
 - **Ending.** A subscription the push service says no longer exists, or that
   its person turned off, is kept with `gone_at` and the reason. It is never
   sent to again unless the browser subscribes anew.
@@ -158,8 +160,9 @@ subscription to `POST /push/subscriptions` (`PushSubscriptionController`).
   site's — a new CSRF token, kept in the browser only as a short fingerprint
   — so a session always knows the browser's subscription and a sign-out
   unties it (`POST /push/subscriptions/seen`). The answer says whether the
-  subscription was found; the page remembers having said it only then — a
-  renewal still on its way is said again on the next page. A browser that
+  subscription was found — still at that address, under its lock; the page
+  remembers having said it only then, so a renewal still on its way is said
+  again on the next page. A browser that
   can't store what it said says it on every page, one at a time. This brings its language, account,
   browser, time zone and app flag up to date, and its `last_seen_at`, which
   "come back" pushes are timed by.
@@ -295,16 +298,25 @@ so it is never cached forever. Its scope is the whole site.
     the old one ends as replaced, pointing at it (`replaced_by_id`), so a
     session that remembers the old one finds the new one on sign-out.
   - An address known by other keys is never taken over.
-  - Until the site answers, the report is kept in the worker's cache and told
-    again — on the next push, when a new version of the worker takes over,
-    and when a page asks it to with its seen — one retry at a time. A
-    renewal while one is waiting goes from the address the site knows to the
-    newest. A network error, 429 or a server error is tried again; any other
-    answer settles it.
+  - Until the site answers, each renewal is kept in the worker's cache, in
+    order, and told again — on the next push, when a new version of the
+    worker takes over, and when a page asks it to with its seen — one run at
+    a time. Told in order, a renewal the site already took changes nothing
+    and the next goes on from it, so the site ends at the browser's newest
+    address even when an earlier answer was lost. A network error, 429 or a
+    server error is tried again; any other answer settles that renewal.
+  - A renewal still being told when its push service already said the old
+    address was gone is taken all the same, and the subscription works again
+    (`PushSubscription::renewable`); one its person turned off, or made with
+    keys since replaced, never.
+  - A push's answer is decided under the subscription's lock, taken before
+    the push's, as a renewal takes them: a Gone from an address renewed
+    meanwhile is tried again at the new one.
   - Two reports of the same renewal at once take turns: the second finds the
     row renewed and changes nothing.
-  - The page's row keeps choices of its own — a member's, or ones made there —
-    and takes the old one's otherwise.
+  - The page's row keeps choices of its own — a member's, or ones made there,
+    all on again included (`choices_set_at`) — and takes the old one's
+    otherwise.
 
 ## Receipts
 

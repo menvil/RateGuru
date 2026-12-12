@@ -24,21 +24,26 @@ final class MarkPushSubscriptionSeenAction
         private readonly TiePushDeviceToMemberAction $tie,
     ) {}
 
-    /** @return int|null the subscription found for what the browser said, or null */
+    /** @return int|null the subscription found for what the browser said, or null — none, or one renewed or ended meanwhile */
     public function handle(#[SensitiveParameter] string $endpoint, #[SensitiveParameter] string $auth, ?User $user, string $locale, ?string $visitorHash, bool $standalone, mixed $timezone): ?int
     {
         $canonical = $this->hosts->canonical($endpoint);
-        $subscription = $canonical === null ? null : PushSubscription::identified($canonical, $auth);
+        $found = $canonical === null ? null : PushSubscription::identified($canonical, $auth);
 
-        if ($subscription === null) {
+        if ($found === null) {
             return null;
         }
 
-        $newlyTied = $user !== null && $subscription->user_id !== (int) $user->getKey();
         $now = CarbonImmutable::now();
 
-        // Seen and newly tied together, or neither: a retry finds it untied still and ties it then.
-        DB::transaction(function () use ($subscription, $user, $locale, $visitorHash, $standalone, $timezone, $newlyTied, $now): void {
+        // Found again under its lock, still at that address: a renewal that moved it meanwhile leaves the page to say seen again.
+        return DB::transaction(function () use ($found, $user, $locale, $visitorHash, $standalone, $timezone, $now): ?int {
+            $subscription = PushSubscription::query()->active()->whereKey($found->id)->where('endpoint_hash', $found->endpoint_hash)->lockForUpdate()->first();
+
+            if ($subscription === null) {
+                return null;
+            }
+
             $subscription->forceFill([
                 'locale' => $locale,
                 'visitor_hash' => $visitorHash,
@@ -48,11 +53,11 @@ final class MarkPushSubscriptionSeenAction
                 'last_seen_at' => $now,
             ])->save();
 
-            if ($newlyTied) {
+            if ($user !== null && $subscription->user_id !== (int) $user->getKey()) {
                 $this->tie->handle($subscription, $user, $now);
             }
-        });
 
-        return (int) $subscription->id;
+            return (int) $subscription->id;
+        });
     }
 }

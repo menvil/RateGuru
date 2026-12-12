@@ -2,6 +2,7 @@
 
 use App\Actions\Push\CreatePushKeysAction;
 use App\Actions\Push\LinkPushSubscriptionsToAccountAction;
+use App\Actions\Push\SetPushChoicesAction;
 use App\Actions\Push\SetPushModeAction;
 use App\Enums\PushDeliveryStatus;
 use App\Enums\PushGoneReason;
@@ -387,4 +388,42 @@ it('keeps an account within its devices when a browser it signed in on says it w
     expect($device->refresh()->user_id)->toBe($member->id)
         ->and($device->gone_at)->toBeNull()
         ->and($other->refresh()->gone_at)->not->toBeNull();
+});
+
+it('takes a renewal still being told for a subscription its push service already ended at the old address', function () {
+    sitePush();
+    $old = browserPushSubscription();
+    $fresh = browserPushSubscription('https://fcm.googleapis.com/fcm/send/renewed-after-gone');
+    $kept = PushSubscription::factory()->create(['endpoint' => $old['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($old['endpoint']), 'auth' => $old['keys']['auth'], 'gone_at' => now(), 'gone_reason' => PushGoneReason::Service]);
+    $off = PushSubscription::factory()->create(['endpoint' => 'https://fcm.googleapis.com/fcm/send/turned-off', 'endpoint_hash' => PushSubscription::hashOf('https://fcm.googleapis.com/fcm/send/turned-off'), 'auth' => $old['keys']['auth'], 'gone_at' => now(), 'gone_reason' => PushGoneReason::Unsubscribed]);
+
+    $this->postJson('/push/subscriptions/renew', ['old' => ['endpoint' => $old['endpoint'], 'auth' => $old['keys']['auth']], 'subscription' => $fresh])->assertNoContent();
+    $this->postJson('/push/subscriptions/renew', ['old' => ['endpoint' => 'https://fcm.googleapis.com/fcm/send/turned-off', 'auth' => $old['keys']['auth']], 'subscription' => browserPushSubscription('https://fcm.googleapis.com/fcm/send/never')])->assertNoContent();
+
+    expect($kept->refresh()->gone_at)->toBeNull()
+        ->and($kept->endpoint_hash)->toBe(PushSubscription::hashOf($fresh['endpoint']))
+        ->and($off->refresh()->gone_reason)->toBe(PushGoneReason::Unsubscribed);
+});
+
+it('keeps a guest\'s choices made back to all on when a renewal reaches their page\'s subscription', function () {
+    sitePush();
+    $old = browserPushSubscription();
+    $fresh = browserPushSubscription('https://fcm.googleapis.com/fcm/send/renewed-to-all-on');
+    PushSubscription::factory()->create(['kinds_off' => ['rematch'], 'endpoint' => $old['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($old['endpoint']), 'auth' => $old['keys']['auth']]);
+    $page = PushSubscription::factory()->create(['kinds_off' => ['rematch'], 'endpoint' => $fresh['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($fresh['endpoint']), 'auth' => $fresh['keys']['auth'], 'p256dh' => $fresh['keys']['p256dh']]);
+    app(SetPushChoicesAction::class)->toggle($page, null, PushKind::Rematch);
+
+    $this->postJson('/push/subscriptions/renew', ['old' => ['endpoint' => $old['endpoint'], 'auth' => $old['keys']['auth']], 'subscription' => $fresh])->assertNoContent();
+
+    expect($page->refresh()->kinds_off)->toBeNull()
+        ->and($page->choices_set_at)->not->toBeNull();
+});
+
+it('says a subscription seen is not found when its browser renewed it meanwhile', function () {
+    sitePush();
+    $sent = browserPushSubscription();
+    $device = PushSubscription::factory()->create(['endpoint' => $sent['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($sent['endpoint']), 'auth' => $sent['keys']['auth']]);
+    $device->forceFill(['endpoint' => 'https://fcm.googleapis.com/fcm/send/moved', 'endpoint_hash' => PushSubscription::hashOf('https://fcm.googleapis.com/fcm/send/moved')])->save();
+
+    $this->postJson('/push/subscriptions/seen', ['endpoint' => $sent['endpoint'], 'auth' => $sent['keys']['auth']])->assertOk()->assertExactJson(['found' => false]);
 });

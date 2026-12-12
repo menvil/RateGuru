@@ -16,6 +16,9 @@ return new class extends Migration
             $table->char('visitor_hash', 64)->nullable()->after('user_id');
             $table->json('kinds_off')->nullable()->after('installed_app');
             $table->dateTime('paused_until')->nullable()->after('kinds_off');
+            // When its person last chose — a kind on or off, a rest begun or ended — so choices made back to all on
+            // are told apart from none made at all.
+            $table->dateTime('choices_set_at')->nullable()->after('paused_until');
             // The subscription that took this one's place when its browser renewed it to an address the page had
             // already subscribed: what a session remembers of this one leads there.
             $table->foreignId('replaced_by_id')->nullable()->after('gone_reason')->constrained('push_subscriptions')->nullOnDelete();
@@ -29,7 +32,7 @@ return new class extends Migration
         Schema::table('push_subscriptions', function (Blueprint $table) {
             $table->dropForeign(['replaced_by_id']);
             $table->dropIndex('push_subscriptions_visitor_index');
-            $table->dropColumn(['visitor_hash', 'kinds_off', 'paused_until', 'replaced_by_id']);
+            $table->dropColumn(['visitor_hash', 'kinds_off', 'paused_until', 'choices_set_at', 'replaced_by_id']);
         });
     }
 };

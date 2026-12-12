@@ -78,8 +78,8 @@ final class SavePushSubscriptionAction
                 'auth' => $subscription['auth'],
             ]);
 
+            // The account is the tie's to set (below), with the choices that come with it.
             $kept->forceFill([
-                'user_id' => $owner->id ?? $kept->user_id,
                 'visitor_hash' => $visitorHash,
                 'locale' => $locale,
                 'timezone' => $subscription['timezone'],

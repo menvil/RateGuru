@@ -21,16 +21,29 @@ final class TiePushDeviceToMemberAction
     public function handle(PushSubscription $device, User $member, CarbonImmutable $now): void
     {
         DB::transaction(function () use ($device, $member, $now): void {
-            $model = PushSubscription::query()->active()->where('user_id', $member->getKey())->whereKeyNot($device->id)
-                ->orderByDesc('last_seen_at')->orderByDesc('id')->first();
+            // One tie or choice of the member's at a time: two devices tied at once both count against the limit, and
+            // the choices copied are the ones the member holds now (SetPushChoicesAction takes the same lock).
+            User::query()->whereKey($member->getKey())->lockForUpdate()->first();
+            $current = PushSubscription::query()->active()->whereKey($device->id)->lockForUpdate()->first();
 
-            PushSubscription::query()->whereKey($device->id)->update([
-                'user_id' => $member->getKey(),
-                ...($model === null ? [] : [
-                    'kinds_off' => $model->kinds_off === null || $model->kinds_off === [] ? null : json_encode($model->kinds_off, JSON_THROW_ON_ERROR),
-                    'paused_until' => $model->paused_until,
-                ]),
-            ]);
+            if ($current === null) {
+                return;
+            }
+
+            // Tied meanwhile by another request: its choices stand, only the limit is kept.
+            if ($current->user_id !== (int) $member->getKey()) {
+                $model = PushSubscription::query()->active()->where('user_id', $member->getKey())->whereKeyNot($device->id)
+                    ->orderByDesc('last_seen_at')->orderByDesc('id')->first();
+
+                PushSubscription::query()->whereKey($device->id)->update([
+                    'user_id' => $member->getKey(),
+                    ...($model === null ? [] : [
+                        'kinds_off' => $model->kinds_off === null || $model->kinds_off === [] ? null : json_encode($model->kinds_off, JSON_THROW_ON_ERROR),
+                        'paused_until' => $model->paused_until,
+                        'choices_set_at' => $model->choices_set_at,
+                    ]),
+                ]);
+            }
 
             $this->keepWithinLimit((int) $member->getKey(), (int) $device->id, $now);
         });

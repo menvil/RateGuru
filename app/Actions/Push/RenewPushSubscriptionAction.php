@@ -34,9 +34,10 @@ final class RenewPushSubscriptionAction
     public function handle(#[SensitiveParameter] string $oldEndpoint, #[SensitiveParameter] string $oldAuth, #[SensitiveParameter] array $fresh): bool
     {
         $canonical = $this->hosts->canonical($oldEndpoint);
-        $old = $canonical === null ? null : PushSubscription::identified($canonical, $oldAuth);
+        // The old address may already have come back gone from its push service: the worker's report still proves it.
+        $old = $canonical === null ? null : PushSubscription::query()->renewable()->where('endpoint_hash', PushSubscription::hashOf($canonical))->first();
 
-        if ($old === null || PushSubscription::hashOf($fresh['endpoint']) === $old->endpoint_hash) {
+        if ($old === null || ! hash_equals($old->auth, $oldAuth) || PushSubscription::hashOf($fresh['endpoint']) === $old->endpoint_hash) {
             return false;
         }
 
@@ -44,7 +45,7 @@ final class RenewPushSubscriptionAction
             $hash = PushSubscription::hashOf($fresh['endpoint']);
             // Two renewals at once — or a renewal and the page's own subscribing — take turns on the old row, and the
             // second finds it renewed already: still at the old address, or nothing to do.
-            $old = PushSubscription::query()->active()->whereKey($old->id)->where('endpoint_hash', $old->endpoint_hash)->lockForUpdate()->first();
+            $old = PushSubscription::query()->renewable()->whereKey($old->id)->where('endpoint_hash', $old->endpoint_hash)->lockForUpdate()->first();
 
             if ($old === null) {
                 return false;
@@ -53,7 +54,8 @@ final class RenewPushSubscriptionAction
             $taken = PushSubscription::query()->where('endpoint_hash', $hash)->lockForUpdate()->first();
 
             if ($taken === null) {
-                $old->forceFill(['endpoint' => $fresh['endpoint'], 'endpoint_hash' => $hash, 'p256dh' => $fresh['p256dh'], 'auth' => $fresh['auth']])->save();
+                // Back to work if the old address had already come back gone.
+                $old->forceFill(['endpoint' => $fresh['endpoint'], 'endpoint_hash' => $hash, 'p256dh' => $fresh['p256dh'], 'auth' => $fresh['auth'], 'gone_at' => null, 'gone_reason' => null])->save();
 
                 return true;
             }
@@ -62,13 +64,14 @@ final class RenewPushSubscriptionAction
                 return false;
             }
 
-            // The page's row keeps choices of its own — a member's, or ones its person made there — and takes the old one's otherwise.
-            $ownChoices = $taken->user_id !== null || $taken->kinds_off !== null || $taken->paused_until !== null;
+            // The page's row keeps choices of its own — a member's, or ones its person made there, all on included — and takes the old one's otherwise.
+            $ownChoices = $taken->user_id !== null || $taken->choices_set_at !== null;
             $taken->forceFill([
                 'user_id' => $taken->user_id ?? $old->user_id,
                 'visitor_hash' => $taken->visitor_hash ?? $old->visitor_hash,
                 'kinds_off' => $ownChoices ? $taken->kinds_off : $old->kinds_off,
                 'paused_until' => $ownChoices ? $taken->paused_until : $old->paused_until,
+                'choices_set_at' => $ownChoices ? $taken->choices_set_at : $old->choices_set_at,
                 'unopened_in_row' => max($taken->unopened_in_row, $old->unopened_in_row),
                 'last_sent_at' => $taken->last_sent_at === null || ($old->last_sent_at !== null && $old->last_sent_at->greaterThan($taken->last_sent_at)) ? $old->last_sent_at : $taken->last_sent_at,
             ])->save();
