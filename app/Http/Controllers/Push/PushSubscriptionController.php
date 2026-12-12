@@ -45,7 +45,8 @@ final class PushSubscriptionController extends Controller
         return response()->json(['subscribed' => true]);
     }
 
-    public function seen(IdentifyPushSubscriptionRequest $request, MarkPushSubscriptionSeenAction $seen): Response
+    /** Whether the subscription was found: the page remembers having said so only then, and says it again otherwise. */
+    public function seen(IdentifyPushSubscriptionRequest $request, MarkPushSubscriptionSeenAction $seen): JsonResponse
     {
         $found = $seen->handle((string) $request->validated('endpoint'), (string) $request->validated('auth'), $this->user($request), app()->getLocale(), $this->browser($request), (bool) ($request->validated('standalone') ?? false), $request->validated('timezone'));
 
@@ -53,7 +54,7 @@ final class PushSubscriptionController extends Controller
             PushSessionSubscriptions::remember($request, $found);
         }
 
-        return response()->noContent();
+        return response()->json(['found' => $found !== null]);
     }
 
     public function destroy(IdentifyPushSubscriptionRequest $request, UnsubscribeFromPushAction $unsubscribe): Response

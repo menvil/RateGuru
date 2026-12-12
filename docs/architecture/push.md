@@ -157,8 +157,10 @@ subscription to `POST /push/subscriptions` (`PushSubscriptionController`).
   site is shown to it in another language, and in every new session of the
   site's — a new CSRF token, kept in the browser only as a short fingerprint
   — so a session always knows the browser's subscription and a sign-out
-  unties it (`POST /push/subscriptions/seen`). A browser that can't store
-  what it said says it on every page, one at a time. This brings its language, account,
+  unties it (`POST /push/subscriptions/seen`). The answer says whether the
+  subscription was found; the page remembers having said it only then — a
+  renewal still on its way is said again on the next page. A browser that
+  can't store what it said says it on every page, one at a time. This brings its language, account,
   browser, time zone and app flag up to date, and its `last_seen_at`, which
   "come back" pushes are timed by.
 - **Off.** `DELETE /push/subscriptions` turns notifications off on the device.
@@ -294,9 +296,15 @@ so it is never cached forever. Its scope is the whole site.
     session that remembers the old one finds the new one on sign-out.
   - An address known by other keys is never taken over.
   - Until the site answers, the report is kept in the worker's cache and told
-    again — on the next push, when the worker starts, and when a page asks
-    it to with its daily seen. A network error, 429 or a server error is
-    tried again; any other answer settles it.
+    again — on the next push, when a new version of the worker takes over,
+    and when a page asks it to with its seen — one retry at a time. A
+    renewal while one is waiting goes from the address the site knows to the
+    newest. A network error, 429 or a server error is tried again; any other
+    answer settles it.
+  - Two reports of the same renewal at once take turns: the second finds the
+    row renewed and changes nothing.
+  - The page's row keeps choices of its own — a member's, or ones made there —
+    and takes the old one's otherwise.
 
 ## Receipts
 

@@ -154,7 +154,8 @@ const seen = async () => {
 
     const response = await post('/push/subscriptions/seen', { ...identity(subscription), standalone: standalone(), timezone: window.rgPush.timezone() }).catch(() => null)
 
-    if (response?.ok) {
+    // Not found — a renewal the worker is still telling — is said again on the next page.
+    if (response?.ok && (await response.json().catch(() => ({}))).found === true) {
         remember()
     }
 }

@@ -42,8 +42,9 @@ final class RenewPushSubscriptionAction
 
         return DB::transaction(function () use ($old, $fresh): bool {
             $hash = PushSubscription::hashOf($fresh['endpoint']);
-            // Two renewals at once — or a renewal and the page's own subscribing — take turns on the old row.
-            $old = PushSubscription::query()->active()->whereKey($old->id)->lockForUpdate()->first();
+            // Two renewals at once — or a renewal and the page's own subscribing — take turns on the old row, and the
+            // second finds it renewed already: still at the old address, or nothing to do.
+            $old = PushSubscription::query()->active()->whereKey($old->id)->where('endpoint_hash', $old->endpoint_hash)->lockForUpdate()->first();
 
             if ($old === null) {
                 return false;
@@ -57,17 +58,19 @@ final class RenewPushSubscriptionAction
                 return true;
             }
 
-            if ($taken->gone_at !== null || ! hash_equals($taken->auth, $fresh['auth']) || ! hash_equals($taken->p256dh, $fresh['p256dh'])) {
+            if ($taken->is($old) || $taken->gone_at !== null || ! hash_equals($taken->auth, $fresh['auth']) || ! hash_equals($taken->p256dh, $fresh['p256dh'])) {
                 return false;
             }
 
+            // The page's row keeps choices of its own — a member's, or ones its person made there — and takes the old one's otherwise.
+            $ownChoices = $taken->user_id !== null || $taken->kinds_off !== null || $taken->paused_until !== null;
             $taken->forceFill([
                 'user_id' => $taken->user_id ?? $old->user_id,
                 'visitor_hash' => $taken->visitor_hash ?? $old->visitor_hash,
-                'kinds_off' => $old->kinds_off,
-                'paused_until' => $old->paused_until,
-                'unopened_in_row' => $old->unopened_in_row,
-                'last_sent_at' => $old->last_sent_at,
+                'kinds_off' => $ownChoices ? $taken->kinds_off : $old->kinds_off,
+                'paused_until' => $ownChoices ? $taken->paused_until : $old->paused_until,
+                'unopened_in_row' => max($taken->unopened_in_row, $old->unopened_in_row),
+                'last_sent_at' => $taken->last_sent_at === null || ($old->last_sent_at !== null && $old->last_sent_at->greaterThan($taken->last_sent_at)) ? $old->last_sent_at : $taken->last_sent_at,
             ])->save();
             PushSubscription::query()->whereKey($old->id)->update(['gone_at' => CarbonImmutable::now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $taken->id]);
             // Queued or being sent: a send that fails and is tried again goes to the address that works.

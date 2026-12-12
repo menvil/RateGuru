@@ -103,11 +103,11 @@ it('hears a browser say it was seen, and turned notifications off, only with its
     $member = User::factory()->create();
 
     $this->actingAs($member)->withCredentials()
-        ->postJson('/push/subscriptions/seen', ['endpoint' => $sent['endpoint'], 'auth' => Base64Url::encode(random_bytes(16)), 'standalone' => true])->assertNoContent();
+        ->postJson('/push/subscriptions/seen', ['endpoint' => $sent['endpoint'], 'auth' => Base64Url::encode(random_bytes(16)), 'standalone' => true])->assertOk()->assertExactJson(['found' => false]);
 
     expect($kept->refresh()->last_seen_at->isToday())->toBeFalse()->and($kept->user_id)->toBeNull();
 
-    $this->actingAs($member)->postJson('/push/subscriptions/seen', ['endpoint' => strtoupper('https://FCM.googleapis.com').'/fcm/send/site-browser', 'auth' => $sent['keys']['auth'], 'standalone' => true, 'timezone' => 'Asia/Calcutta'])->assertNoContent();
+    $this->actingAs($member)->postJson('/push/subscriptions/seen', ['endpoint' => strtoupper('https://FCM.googleapis.com').'/fcm/send/site-browser', 'auth' => $sent['keys']['auth'], 'standalone' => true, 'timezone' => 'Asia/Calcutta'])->assertOk()->assertExactJson(['found' => true]);
 
     expect($kept->refresh()->last_seen_at->isToday())->toBeTrue()
         ->and($kept->user_id)->toBe($member->id)
@@ -341,4 +341,50 @@ it('moves what was queued for a renewed subscription, and how many went unopened
     $this->postJson('/push/subscriptions/renew', ['old' => ['endpoint' => $old['endpoint'], 'auth' => $old['keys']['auth']], 'subscription' => browserPushSubscription('https://fcm.googleapis.com/fcm/send/third')])->assertNoContent();
 
     expect(PushSubscription::query()->active()->count())->toBe(1);
+});
+
+it('changes nothing for the same renewal told twice', function () {
+    sitePush();
+    $old = browserPushSubscription();
+    $fresh = browserPushSubscription('https://fcm.googleapis.com/fcm/send/renewed-twice');
+    $kept = PushSubscription::factory()->create(['endpoint' => $old['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($old['endpoint']), 'auth' => $old['keys']['auth']]);
+    $report = ['old' => ['endpoint' => $old['endpoint'], 'auth' => $old['keys']['auth']], 'subscription' => $fresh];
+
+    $this->postJson('/push/subscriptions/renew', $report)->assertNoContent();
+    $this->postJson('/push/subscriptions/renew', $report)->assertNoContent();
+
+    expect($kept->refresh()->gone_at)->toBeNull()
+        ->and($kept->replaced_by_id)->toBeNull()
+        ->and($kept->endpoint_hash)->toBe(PushSubscription::hashOf($fresh['endpoint']));
+});
+
+it('leaves the page\'s own subscription its member and choices when a renewal reaches it', function () {
+    sitePush();
+    [$first, $second] = User::factory()->count(2)->create()->all();
+    $old = browserPushSubscription();
+    $fresh = browserPushSubscription('https://fcm.googleapis.com/fcm/send/renewed-to-a-member');
+    $kept = PushSubscription::factory()->create(['user_id' => $first->id, 'kinds_off' => ['rematch'], 'endpoint' => $old['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($old['endpoint']), 'auth' => $old['keys']['auth'], 'unopened_in_row' => 3]);
+    $page = PushSubscription::factory()->create(['user_id' => $second->id, 'kinds_off' => ['come_back'], 'endpoint' => $fresh['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($fresh['endpoint']), 'auth' => $fresh['keys']['auth'], 'p256dh' => $fresh['keys']['p256dh']]);
+
+    $this->postJson('/push/subscriptions/renew', ['old' => ['endpoint' => $old['endpoint'], 'auth' => $old['keys']['auth']], 'subscription' => $fresh])->assertNoContent();
+
+    expect($page->refresh()->user_id)->toBe($second->id)
+        ->and($page->kinds_off)->toBe(['come_back'])
+        ->and($page->unopened_in_row)->toBe(3)
+        ->and($kept->refresh()->replaced_by_id)->toBe($page->id);
+});
+
+it('keeps an account within its devices when a browser it signed in on says it was seen', function () {
+    sitePush();
+    config(['push.subscriptions_per_account' => 1]);
+    $member = User::factory()->create();
+    $other = PushSubscription::factory()->create(['user_id' => $member->id, 'last_seen_at' => now()->subDay()]);
+    $sent = browserPushSubscription();
+    $device = PushSubscription::factory()->create(['endpoint' => $sent['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($sent['endpoint']), 'auth' => $sent['keys']['auth']]);
+
+    $this->actingAs($member)->postJson('/push/subscriptions/seen', ['endpoint' => $sent['endpoint'], 'auth' => $sent['keys']['auth']])->assertOk();
+
+    expect($device->refresh()->user_id)->toBe($member->id)
+        ->and($device->gone_at)->toBeNull()
+        ->and($other->refresh()->gone_at)->not->toBeNull();
 });

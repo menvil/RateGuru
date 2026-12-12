@@ -1,9 +1,11 @@
 /*
  * The site's service worker (docs/architecture/push.md, "Service worker").
  *
- * It shows pushes and opens them, nothing else: no fetch handler and no
- * cache, so every page, Livewire request and asset goes to the network
- * exactly as it would without it.
+ * It shows pushes and opens them, and tells the site when the browser
+ * renewed its subscription: no fetch handler, and no cached page — its one
+ * cache entry is a renewal report waiting to be told — so every page,
+ * Livewire request and asset goes to the network exactly as it would
+ * without it.
  *
  * A push always shows something — Safari takes the permission back from a
  * site whose pushes show nothing — then tells the site it was shown, at the
@@ -70,17 +72,29 @@ const tell = async (report) => {
     return response !== null && response.status !== 429 && response.status < 500
 }
 
-const retryRenewal = async () => {
-    try {
-        const cache = await caches.open('rg-push')
-        const kept = await cache.match(PENDING)
+// One retry at a time, however many tabs and events ask; a report written meanwhile is never the one deleted.
+let retrying = null
 
-        if (kept && await tell(await kept.json())) {
-            await cache.delete(PENDING)
+const retryRenewal = () => {
+    retrying ??= (async () => {
+        try {
+            const cache = await caches.open('rg-push')
+            const kept = await cache.match(PENDING)
+            const text = kept ? await kept.text() : null
+
+            if (text !== null && await tell(JSON.parse(text))) {
+                const now = await cache.match(PENDING)
+
+                if (now && await now.text() === text) {
+                    await cache.delete(PENDING)
+                }
+            }
+        } catch {
+            // Kept for the next time.
         }
-    } catch {
-        // Kept for the next time.
-    }
+    })().finally(() => (retrying = null))
+
+    return retrying
 }
 
 self.addEventListener('pushsubscriptionchange', (event) => {
@@ -94,12 +108,16 @@ self.addEventListener('pushsubscriptionchange', (event) => {
 
         const fresh = event.newSubscription ?? await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
         const previous = old.toJSON()
-        const report = { old: { endpoint: previous.endpoint, auth: previous.keys?.auth ?? '' }, subscription: fresh.toJSON() }
+        const cache = await caches.open('rg-push').catch(() => null)
+        const pending = await cache?.match(PENDING)
+        // A renewal the site never heard of still names the address the site knows: the newest subscription goes with it.
+        const from = pending ? (await pending.json().catch(() => null))?.old : null
+        const report = { old: from ?? { endpoint: previous.endpoint, auth: previous.keys?.auth ?? '' }, subscription: fresh.toJSON() }
 
-        if (! await tell(report)) {
-            const cache = await caches.open('rg-push')
-
-            await cache.put(PENDING, new Response(JSON.stringify(report), { headers: { 'Content-Type': 'application/json' } }))
+        if (await tell(report)) {
+            await cache?.delete(PENDING)
+        } else {
+            await cache?.put(PENDING, new Response(JSON.stringify(report), { headers: { 'Content-Type': 'application/json' } }))
         }
     })())
 })
