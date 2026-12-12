@@ -240,7 +240,10 @@ final class SiteFacts
         });
     }
 
-    /** A game played through to its result: completed, its points, and perfect when every scored round came out right. */
+    /**
+     * A game played through to its result: completed, carrying the score as a share of the best possible — 0 to
+     * 100, whatever the game counts — its points, and perfect when every scored round came out right.
+     */
     public function gameCompleted(GameVisitor $visitor, GameAttempt $attempt, GameResult $result, CarbonImmutable $at): void
     {
         $this->quietly(function () use ($visitor, $attempt, $result, $at): void {
@@ -248,7 +251,7 @@ final class SiteFacts
             $subject = EngagementSubject::of('attempt', (int) $attempt->id);
             $game = $this->game($attempt);
 
-            $this->player($visitor, $member, EngagementSignal::GameCompleted, $subject, $at, $result->score, $game);
+            $this->player($visitor, $member, EngagementSignal::GameCompleted, $subject, $at, self::share($result->score, $result->maxScore), $game);
             $this->player($visitor, $member, EngagementSignal::GamePoints, $subject, $at, $result->score, $game);
 
             if ($result->scored > 0 && $result->matches === $result->scored) {
@@ -287,6 +290,12 @@ final class SiteFacts
                 $this->player($visitor, $member, EngagementSignal::DuelLadderCompleted, EngagementSubject::of('attempt', (int) $attempt->id), $at, null, $game);
             }
         });
+    }
+
+    /** A score as a share of the best possible, 0 to 100: what every game's result is measured by. */
+    public static function share(int $score, int $maxScore): int
+    {
+        return $maxScore > 0 ? (int) max(0, min(100, round($score * 100 / $maxScore))) : 0;
     }
 
     /** The member who plays, read once for all the facts of one moment; none for a guest. */

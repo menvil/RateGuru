@@ -14,6 +14,7 @@ use App\Models\GameAttempt;
 use App\Models\GameDuel;
 use App\Models\ProjectSettings;
 use App\Models\User;
+use App\Support\Engagement\SiteFacts;
 use App\Support\Games\Play\GameVisitor;
 use App\Support\Games\Scoring\GameScorer;
 use Carbon\CarbonImmutable;
@@ -60,7 +61,9 @@ it('records a member game from its start to its result, the day active, and noth
 
     expect(engagementSignalsOf($owner))->toContain('game.started', 'day.active', 'round.answered', 'game.completed', 'game.points')
         ->and(EngagementFact::query()->where('owner', $owner)->where('signal', 'round.answered')->count())->toBe(2)
-        ->and(EngagementFact::query()->where('signal', 'game.completed')->sole()->value)->toBe($attempt->fresh()->score)
+        // The score as a share of the best possible; the points on game.points.
+        ->and(EngagementFact::query()->where('signal', 'game.completed')->sole()->value)->toBe(SiteFacts::share((int) $attempt->fresh()->score, (int) $attempt->fresh()->max_score))
+        ->and(EngagementFact::query()->where('signal', 'game.points')->sole()->value)->toBe((int) $attempt->fresh()->score)
         ->and(EngagementFact::query()->where('signal', 'game.started')->sole()->filters)->toBe(['game' => (string) $draft['game']->id]);
 
     $round = EngagementFact::query()->where('signal', 'round.answered')->where('subject', "attempt:{$attempt->id}:round:0")->sole();

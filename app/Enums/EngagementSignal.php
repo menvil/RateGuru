@@ -145,7 +145,7 @@ enum EngagementSignal: string
             self::MyPostHot => 'The member’s post reached Hot, the first time.',
             self::MyPostInGame => 'A picture from the member’s post went into a game.',
             self::GameStarted => 'Opened the first round of a game.',
-            self::GameCompleted => 'Played a game through to its result.',
+            self::GameCompleted => 'Played a game through to its result; its value is the score as a share of the best possible, 0 to 100.',
             self::GamePerfect => 'Finished a game with every round right.',
             self::RoundAnswered => 'Answered one round of a game; the outcome says how it went.',
             self::GamePoints => 'The points a finished game gave.',

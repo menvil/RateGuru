@@ -100,7 +100,7 @@ Analytics records, and the shape of every fact lives in that one class.
 | Opens a page of the site, signed in | `site.opened`, once a day of their own (`TrackMemberVisit`), the first page after their midnight included | — |
 | Starts a game | `game.started`, with the game | — |
 | Answers a round | `round.answered`, once a round, with the game, the kind of round (`objective` or `crowd`) and, for a scored round, how it came out (`right` or `wrong`; against the crowd is a crowd round that came out wrong) | — |
-| Plays a game through | `game.completed` and `game.points`, both carrying the score; `game.perfect` too when every scored round came out right | — |
+| Plays a game through | `game.completed`, carrying the score as a share of the best possible (0 to 100, whatever the game counts), and `game.points`, carrying the points; `game.perfect` too when every scored round came out right | — |
 | Shares their own finished game's result | `game.result_shared`, once a play; nothing for sharing someone else's result | — |
 | Fights a duel to its end | `duel.won` or `duel.lost`, once a duel; `duel.ladder_completed` with the ladder's last win | — |
 
