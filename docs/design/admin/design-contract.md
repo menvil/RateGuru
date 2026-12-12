@@ -1785,8 +1785,8 @@ Deviations from the fifth delivery, each for the reason given:
 ### Notifications
 
 `PushNotificationsPage` (`/admin/notifications`, `bell-ring`), for active administrators
-(`manage-push-notifications`); web push is described in `docs/architecture/push.md`. Two tabs, Setup and
-Messages, kept in the address (`?tab=`). Setup's cards, top to bottom: Who
+(`manage-push-notifications`); web push is described in `docs/architecture/push.md`. Three tabs, Setup,
+Messages and Asking, kept in the address (`?tab=`). Setup's cards, top to bottom: Who
 gets notifications — FRM-08 Off, Test (administrators' devices only) and On, every option off until the keys
 exist; Keys — Create keys, then the creation time, the count of active subscriptions and the public key as a
 locked identifier, with Replace keys only while no browser is subscribed; My devices — Subscribe this browser,
@@ -1796,7 +1796,9 @@ opened. Messages: Preview in — FRM-11 over every installed language (`?preview
 push in the order of its priority, numbered, each with Send it, its English title and text with their limits, Save,
 a preview of the notification in the chosen language with example values (and a line when it would go in English),
 how many languages it is translated into with the first missing ones, and a link to Translation Center's Push
-Notifications. Every change answers with a toast; a refused one (no keys, a stale save, too many tests) names why.
+Notifications. Asking: When to ask — a checkbox per moment, the days of quiet after Not now (1 to 90) and Save — then
+the window's four texts in English, read only. Every change answers with a toast; a refused one (no keys, a stale save,
+too many tests) names why.
 
 ## Engagement
 

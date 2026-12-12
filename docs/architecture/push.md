@@ -208,6 +208,50 @@ A guest's choices are the device's (`kinds_off`, `paused_until`). A member's
 follow them to every device they are signed in on, all but turning one device
 off.
 
+## Asking
+
+The site asks a person to turn notifications on with a window of its own
+(`layouts/partials/push-ask.blade.php`, logic in `resources/js/push.js`).
+It asks only at a good moment, never on a page's load, and the browser's
+question comes only after "Notify me".
+
+The moments (`PushAskMoment`):
+
+- **Result** — a game's result appears on the page
+  (`data-testid="game-step-full_result"`);
+- **Duel** — a duel is won (`data-duel-phase="won|champion"`);
+- **Votes** — the 5th vote in the feed (`post-voted`). The 3rd already opens
+  the window about a guest's waiting votes, so this asks later;
+- **Visit** — a visit on another day than the browser's first.
+
+**Never:**
+- twice on one page;
+- in the days after "Not now" (`ask_again_days`, 14 by default);
+- to a browser that answered the browser's own question either way;
+- to one already subscribed.
+
+An administrator chooses the moments and the quiet days in Growth →
+Notifications, Asking (`SavePushAskingAction`). The window draws only where
+notifications are offered, from the cache (`PushSetting::askingFor`), so a
+page that doesn't ask costs nothing.
+
+The window has four texts (`lang/*/push.php`, `push.ask.*`), part of the
+site's interface and shipped translated with the code:
+
+- a game's (result, duel);
+- the feed's (votes);
+- the general one (visit);
+- an iPhone's or iPad's outside the Home Screen app, where "Show me how" lists
+  the two steps instead of asking.
+
+What became of each ask is counted in `push_asks` by moment, step and device,
+with nothing about who (`RecordPushAskAction`, `POST /push/asks`):
+
+1. **Shown**, then Notify me, Not now or Show me how.
+2. After Notify me, what the browser answered: **Allowed**, **Blocked** or
+   **No answer**. No answer means its question closed, or was never shown at
+   all — Chrome's quiet mode.
+
 ## Sending
 
 `push_deliveries` is the outbox: one push for one subscription. Its title,

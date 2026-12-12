@@ -601,5 +601,7 @@
                 ></div>
             </template>
         </div>
+
+        @include('layouts.partials.push-ask')
     </body>
 </html>

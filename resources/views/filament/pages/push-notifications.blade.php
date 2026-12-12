@@ -26,6 +26,8 @@
 
         @if ($tab === 'messages')
             @include('filament.pages.push-notifications.messages')
+        @elseif ($tab === 'asking')
+            @include('filament.pages.push-notifications.asking')
         @else
             <x-admin.ui.card title="Who gets notifications" description="Off: nothing is asked and nothing is sent. Test: only administrators’ devices. On: everyone who subscribed.">
                 <div x-data="{ mode: @js($mode->value) }" x-init="$watch('mode', (value) => $wire.setMode(value))" wire:key="push-mode-{{ $mode->value }}-{{ $lockVersion }}">

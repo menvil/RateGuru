@@ -244,3 +244,162 @@ document.addEventListener('alpine:init', () => {
         },
     }))
 })
+
+// The window that asks a person to turn notifications on (resources/views/layouts/partials/push-ask.blade.php), at a good
+// moment only (docs/architecture/push.md, "Asking"): a game's result or a duel won appearing on the page, the 5th vote in
+// the feed, a visit on another day. Never on a page's load, never twice on one page, never in the days after "Not now",
+// and never to a browser that has answered the browser's own question either way.
+const QUIET_KEY = 'rg.push.quiet-until'
+const FIRST_DAY_KEY = 'rg.push.first-day'
+const VOTES_KEY = 'rg.push.votes'
+
+const stored = (key) => {
+    try {
+        return localStorage.getItem(key)
+    } catch {
+        return null
+    }
+}
+
+const store = (key, value) => {
+    try {
+        localStorage.setItem(key, value)
+    } catch {
+        // Private browsing: the window may ask again on another page, which is all it costs.
+    }
+}
+
+document.addEventListener('alpine:init', () => {
+    window.Alpine.data('rgPushAsk', ({ publicKey, moments, againDays, texts }) => ({
+        open: false,
+        done: false,
+        how: false,
+        busy: false,
+        variant: 'any',
+        moment: null,
+        asked: false,
+        texts,
+
+        init() {
+            const push = window.rgPush
+
+            // A browser that can't get notifications at all — not even from the Home Screen — is never asked.
+            if (! push.supported() && ! push.needsHomeScreen()) {
+                return
+            }
+
+            if (push.supported() && Notification.permission !== 'default') {
+                return
+            }
+
+            if (Number(stored(QUIET_KEY) ?? 0) > Date.now()) {
+                return
+            }
+
+            this.watch()
+        },
+
+        watch() {
+            const seen = (selector) => document.querySelector(selector) !== null
+
+            if (moments.includes('result') || moments.includes('duel')) {
+                const look = () => {
+                    if (moments.includes('duel') && seen('[data-duel-phase="won"], [data-duel-phase="champion"]')) {
+                        this.ask('duel')
+                    } else if (moments.includes('result') && seen('[data-testid="game-step-full_result"]')) {
+                        this.ask('result')
+                    }
+                }
+
+                new MutationObserver(look).observe(document.body, { childList: true, subtree: true })
+            }
+
+            if (moments.includes('votes')) {
+                window.addEventListener('post-voted', () => {
+                    const votes = Number(sessionStorage.getItem(VOTES_KEY) ?? 0) + 1
+
+                    sessionStorage.setItem(VOTES_KEY, String(votes))
+
+                    // The 3rd vote of a guest already opens the window about their waiting votes: this asks later.
+                    if (votes === 5) {
+                        this.ask('votes')
+                    }
+                })
+            }
+
+            if (moments.includes('visit')) {
+                const today = new Date().toISOString().slice(0, 10)
+                const first = stored(FIRST_DAY_KEY)
+
+                if (first === null) {
+                    store(FIRST_DAY_KEY, today)
+                } else if (first < today) {
+                    setTimeout(() => this.ask('visit'), 8000)
+                }
+            }
+        },
+
+        async ask(moment) {
+            if (this.asked) {
+                return
+            }
+
+            this.asked = true
+
+            // Already subscribed in this browser: nothing to ask.
+            if (window.rgPush.supported() && (await window.rgPush.current().catch(() => null)) !== null) {
+                return
+            }
+
+            this.moment = moment
+            this.variant = window.rgPush.needsHomeScreen() ? 'ios' : ({ result: 'game', duel: 'game', votes: 'feed' })[moment] ?? 'any'
+            this.open = true
+            this.record('shown')
+        },
+
+        notNow() {
+            if (! this.done) {
+                this.record('dismissed')
+            }
+
+            store(QUIET_KEY, String(Date.now() + againDays * 86400000))
+            this.open = false
+        },
+
+        showHow() {
+            this.how = true
+            this.record('how_to')
+        },
+
+        async notify() {
+            this.busy = true
+            this.record('accepted')
+
+            try {
+                const subscription = await window.rgPush.subscribe(publicKey)
+                const answer = Notification.permission
+
+                this.record(answer === 'granted' ? 'allowed' : (answer === 'denied' ? 'blocked' : 'no_answer'))
+
+                if (subscription === null) {
+                    // Not now in the browser's own question, or Chrome's quiet mode: asked again after the quiet days.
+                    store(QUIET_KEY, String(Date.now() + againDays * 86400000))
+                    this.open = false
+
+                    return
+                }
+
+                this.done = true
+                setTimeout(() => (this.open = false), 4000)
+            } catch {
+                this.open = false
+            } finally {
+                this.busy = false
+            }
+        },
+
+        record(step) {
+            post('/push/asks', { moment: this.moment, step }).catch(() => undefined)
+        },
+    }))
+})
