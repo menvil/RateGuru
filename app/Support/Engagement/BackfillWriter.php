@@ -8,6 +8,7 @@ use App\Enums\UserRole;
 use App\Models\EngagementFact;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Writes the facts the site's history gives (BackfillEngagementFactsAction)
@@ -15,6 +16,10 @@ use Carbon\CarbonImmutable;
  * a member's — never a Persona's, staff's or a deleted account's — and each
  * once, however often the history is read again. A fact about the member's
  * day is about the day it is dated on.
+ *
+ * Each batch reads its members again under a shared lock and writes in the
+ * same transaction, as a single fact is written (RecordEngagementFactAction):
+ * an account deleted while the history is read takes none back.
  */
 final class BackfillWriter
 {
@@ -23,11 +28,9 @@ final class BackfillWriter
     /** @var list<array{user: int, signal: EngagementSignal, subject: EngagementSubject, at: CarbonImmutable, value: int|null, filters: array<string, string|int>}> */
     private array $pending = [];
 
-    /** @var array<int, string|false> each account's zone; false for one that is no member */
-    private array $zones = [];
-
     private int $written = 0;
 
+    /** @param  array<string, string|int>  $filters */
     public function add(int $userId, EngagementSignal $signal, EngagementSubject $subject, CarbonImmutable $at, ?int $value = null, array $filters = []): void
     {
         $this->pending[] = ['user' => $userId, 'signal' => $signal, 'subject' => $subject, 'at' => $at, 'value' => $value, 'filters' => $filters];
@@ -44,67 +47,38 @@ final class BackfillWriter
             return $this->written;
         }
 
-        $this->learnZones(array_values(array_unique(array_column($this->pending, 'user'))));
-        $rows = [];
-        $now = CarbonImmutable::now()->utc();
-
-        foreach ($this->pending as $fact) {
-            $zone = $this->zones[$fact['user']] ?? false;
-
-            if ($zone === false) {
-                continue;
-            }
-
-            $day = EngagementDay::of($fact['at'], $zone);
-            $subject = $fact['subject']->isTheDay() ? EngagementSubject::day($day) : $fact['subject'];
-            $filters = RecordEngagementFactAction::filters($fact['signal'], $fact['filters']);
-
-            $rows[] = [
-                'owner' => EngagementFact::ownerOfUser($fact['user']),
-                'user_id' => $fact['user'],
-                'signal' => $fact['signal']->value,
-                'subject' => $subject->key,
-                'occurred_at' => $fact['at']->utc(),
-                'local_day' => $day,
-                'value' => $fact['value'],
-                'filters' => $filters === [] ? null : json_encode($filters, JSON_THROW_ON_ERROR),
-                'created_at' => $now,
-            ];
-        }
-
+        $pending = $this->pending;
         $this->pending = [];
 
-        if ($rows !== []) {
-            $this->written += EngagementFact::query()->insertOrIgnore($rows);
-        }
+        $this->written += DB::transaction(function () use ($pending): int {
+            $zones = User::query()
+                ->whereKey(array_values(array_unique(array_column($pending, 'user'))))
+                ->where('role', UserRole::User->value)
+                ->whereNull('anonymized_at')
+                // Ascending, the order every write that holds several accounts takes them in.
+                ->orderBy('id')
+                ->sharedLock()
+                ->get(['id', 'timezone', 'visit_country', 'signup_country'])
+                ->mapWithKeys(fn (User $user): array => [(int) $user->id => EngagementDay::zoneOf($user)])
+                ->all();
+
+            $rows = [];
+
+            foreach ($pending as $fact) {
+                $zone = $zones[$fact['user']] ?? null;
+
+                if ($zone === null) {
+                    continue;
+                }
+
+                $day = EngagementDay::of($fact['at'], $zone);
+                $subject = $fact['subject']->isTheDay() ? EngagementSubject::day($day) : $fact['subject'];
+                $rows[] = RecordEngagementFactAction::row(EngagementFact::ownerOfUser($fact['user']), $fact['user'], $fact['signal'], $subject, $fact['at'], $day, $fact['value'], $fact['filters']);
+            }
+
+            return $rows === [] ? 0 : EngagementFact::query()->insertOrIgnore($rows);
+        });
 
         return $this->written;
-    }
-
-    /** @param  list<int>  $ids */
-    private function learnZones(array $ids): void
-    {
-        $unknown = array_values(array_filter($ids, fn (int $id): bool => ! array_key_exists($id, $this->zones)));
-
-        if ($unknown === []) {
-            return;
-        }
-
-        foreach ($unknown as $id) {
-            $this->zones[$id] = false;
-        }
-
-        User::query()->whereKey($unknown)
-            ->where('role', UserRole::User->value)
-            ->whereNull('anonymized_at')
-            ->get(['id', 'timezone', 'visit_country', 'signup_country'])
-            ->each(function (User $user): void {
-                $this->zones[(int) $user->id] = EngagementDay::zoneOf($user);
-            });
-
-        // A run over a large history should not keep every account it met.
-        if (count($this->zones) > 20_000) {
-            $this->zones = array_slice($this->zones, -10_000, null, true);
-        }
     }
 }

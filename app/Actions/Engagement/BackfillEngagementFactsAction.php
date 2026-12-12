@@ -103,58 +103,62 @@ final class BackfillEngagementFactsAction
         return $written;
     }
 
-    /** Signed up, confirmed, a profile completed, and every anniversary passed. */
+    /** Signed up, confirmed, a profile completed — when its avatar came — and every anniversary passed, on its date. */
     private function accounts(BackfillWriter $facts, CarbonImmutable $now): void
     {
-        $this->members()->select(['id', 'created_at', 'email_verified_at', 'email_first_verified_at', 'avatar_asset_id', 'display_name', 'bio', 'updated_at'])
-            ->chunkById(self::CHUNK, function ($users) use ($facts, $now): void {
-                foreach ($users as $user) {
-                    $id = (int) $user->id;
-                    $signedUp = self::at($user->created_at);
+        $query = User::query()
+            ->where('users.role', UserRole::User->value)
+            ->whereNull('users.anonymized_at')
+            ->leftJoin('media_assets', 'media_assets.id', '=', 'users.avatar_asset_id');
 
-                    if ($signedUp === null) {
-                        continue;
-                    }
+        $this->read($query, ['users.id', 'users.created_at', 'users.email_verified_at', 'users.email_first_verified_at', 'users.avatar_asset_id', 'users.display_name', 'users.bio', 'media_assets.created_at as avatar_at'], function (object $user) use ($facts, $now): void {
+            $id = (int) $user->id;
+            $signedUp = self::at($user->created_at);
 
-                    $facts->add($id, EngagementSignal::AccountRegistered, EngagementSubject::once(), $signedUp);
+            if ($signedUp === null) {
+                return;
+            }
 
-                    $confirmed = self::at($user->email_first_verified_at ?? $user->email_verified_at);
+            $facts->add($id, EngagementSignal::AccountRegistered, EngagementSubject::once(), $signedUp);
 
-                    if ($confirmed !== null) {
-                        $facts->add($id, EngagementSignal::AccountEmailConfirmed, EngagementSubject::once(), $confirmed);
-                    }
+            $confirmed = self::at($user->email_first_verified_at ?? $user->email_verified_at);
 
-                    if ($user->avatar_asset_id !== null && filled($user->display_name) && filled($user->bio)) {
-                        $facts->add($id, EngagementSignal::AccountProfileCompleted, EngagementSubject::once(), self::at($user->updated_at) ?? $signedUp);
-                    }
+            if ($confirmed !== null) {
+                $facts->add($id, EngagementSignal::AccountEmailConfirmed, EngagementSubject::once(), $confirmed);
+            }
 
-                    for ($years = 1; $signedUp->addYears($years)->lessThanOrEqualTo($now); $years++) {
-                        $facts->add($id, EngagementSignal::AccountAnniversary, EngagementSubject::of('year', $years), $signedUp->addYears($years), $years);
-                    }
-                }
-            });
+            // Complete once its last part came: the avatar, the one part that keeps the moment it was added.
+            if ($user->avatar_asset_id !== null && filled($user->display_name) && filled($user->bio)) {
+                $facts->add($id, EngagementSignal::AccountProfileCompleted, EngagementSubject::once(), self::at($user->getAttribute('avatar_at')) ?? $signedUp);
+            }
+
+            // On the date of each year, 29 February kept on 28 February in other years.
+            for ($years = 1; $signedUp->addYearsNoOverflow($years)->lessThanOrEqualTo($now); $years++) {
+                $facts->add($id, EngagementSignal::AccountAnniversary, EngagementSubject::of('year', $years), $signedUp->addYearsNoOverflow($years), $years);
+            }
+        }, 'users.id');
     }
 
     private function social(BackfillWriter $facts): void
     {
-        $this->read(SocialAccount::query(), ['id', 'user_id', 'provider', 'created_at'], function (object $row) use ($facts): void {
+        $query = self::byMembers(SocialAccount::query(), 'social_accounts.user_id');
+
+        $this->read($query, ['social_accounts.id', 'social_accounts.user_id', 'social_accounts.provider', 'social_accounts.created_at'], function (object $row) use ($facts): void {
             $facts->add((int) $row->user_id, EngagementSignal::AccountSocialLinked, EngagementSubject::of('provider', self::value($row->provider)), self::at($row->created_at) ?? CarbonImmutable::now());
-        });
+        }, 'social_accounts.id');
     }
 
-    /** A member's vote on a post, and the author's for it. */
+    /** A member's vote on a post — their day active — and the author's for it. */
     private function votes(BackfillWriter $facts): void
     {
-        $query = PostVote::query()
-            ->join('posts', 'posts.id', '=', 'post_votes.post_id')
-            ->join('users as voters', 'voters.id', '=', 'post_votes.user_id')
-            ->where('voters.role', UserRole::User->value);
+        $query = self::byMembers(PostVote::query(), 'post_votes.user_id')->join('posts', 'posts.id', '=', 'post_votes.post_id');
 
         $this->read($query, ['post_votes.id', 'post_votes.user_id', 'post_votes.post_id', 'post_votes.created_at', 'posts.user_id as author_id', 'posts.category_id'], function (object $row) use ($facts): void {
             $at = self::at($row->created_at) ?? CarbonImmutable::now();
             $filters = self::category($row->category_id);
 
             $facts->add((int) $row->user_id, EngagementSignal::VoteCast, EngagementSubject::post((int) $row->post_id), $at, null, $filters);
+            $facts->add((int) $row->user_id, EngagementSignal::DayActive, EngagementSubject::theDay(), $at);
 
             if ((int) $row->author_id !== (int) $row->user_id) {
                 $facts->add((int) $row->author_id, EngagementSignal::MyPostVoted, EngagementSubject::of('post', (int) $row->post_id, 'user', (int) $row->user_id), $at, null, $filters);
@@ -164,20 +168,24 @@ final class BackfillEngagementFactsAction
 
     private function ratings(BackfillWriter $facts): void
     {
-        $query = RatingVote::query()->join('posts', 'posts.id', '=', 'rating_votes.post_id');
+        $query = self::byMembers(RatingVote::query(), 'rating_votes.user_id')->join('posts', 'posts.id', '=', 'rating_votes.post_id');
 
         $this->read($query, ['rating_votes.id', 'rating_votes.user_id', 'rating_votes.post_id', 'rating_votes.rating_group_id', 'rating_votes.created_at', 'posts.category_id'], function (object $row) use ($facts): void {
-            $facts->add((int) $row->user_id, EngagementSignal::RatingAnswered, EngagementSubject::of('post', (int) $row->post_id, 'question', (int) $row->rating_group_id), self::at($row->created_at) ?? CarbonImmutable::now(), null, self::category($row->category_id));
+            $at = self::at($row->created_at) ?? CarbonImmutable::now();
+
+            $facts->add((int) $row->user_id, EngagementSignal::RatingAnswered, EngagementSubject::of('post', (int) $row->post_id, 'question', (int) $row->rating_group_id), $at, null, self::category($row->category_id));
+            $facts->add((int) $row->user_id, EngagementSignal::DayActive, EngagementSubject::theDay(), $at);
         }, 'rating_votes.id');
     }
 
-    /** A member's reply to someone else's comment, and that comment's author's for it. */
+    /**
+     * A member's reply to someone else's comment, and that comment's author's for it — a reply deleted since
+     * included: undoing what one did keeps its fact.
+     */
     private function replies(BackfillWriter $facts): void
     {
-        $query = Comment::query()->from('comments as replies')
+        $query = self::byMembers(Comment::withTrashed()->from('comments as replies'), 'replies.user_id')
             ->join('comments as parents', 'parents.id', '=', 'replies.parent_id')
-            ->join('users as repliers', 'repliers.id', '=', 'replies.user_id')
-            ->where('repliers.role', UserRole::User->value)
             ->whereColumn('parents.user_id', '!=', 'replies.user_id');
 
         $this->read($query, ['replies.id', 'replies.user_id', 'replies.parent_id', 'replies.created_at', 'parents.user_id as parent_author_id'], function (object $row) use ($facts): void {
@@ -188,13 +196,12 @@ final class BackfillEngagementFactsAction
         }, 'replies.id');
     }
 
-    /** A top-level comment visible 48 hours on, never removed nor deleted, on a post still published. */
+    /** A member's top-level comment visible 48 hours on, never removed nor deleted, on a post still published. */
     private function kept(BackfillWriter $facts, CarbonImmutable $now): void
     {
-        $query = Comment::query()
+        $query = self::byMembers(Comment::query(), 'comments.user_id')
             ->join('posts', 'posts.id', '=', 'comments.post_id')
             ->whereNull('comments.parent_id')
-            ->whereNull('comments.deleted_at')
             ->whereNull('comments.moderation_removed_at')
             ->where('comments.status', CommentStatus::Visible->value)
             ->where('comments.created_at', '<=', $now->subHours(RecordKeptCommentsAction::KEPT_HOURS))
@@ -211,10 +218,8 @@ final class BackfillEngagementFactsAction
     /** A member's upvote on someone else's comment, for its author. */
     private function upvotes(BackfillWriter $facts): void
     {
-        $query = CommentVote::query()
+        $query = self::byMembers(CommentVote::query(), 'comment_votes.user_id')
             ->join('comments', 'comments.id', '=', 'comment_votes.comment_id')
-            ->join('users as voters', 'voters.id', '=', 'comment_votes.user_id')
-            ->where('voters.role', UserRole::User->value)
             ->where('comment_votes.type', VoteType::Up->value)
             ->whereColumn('comments.user_id', '!=', 'comment_votes.user_id');
 
@@ -225,24 +230,24 @@ final class BackfillEngagementFactsAction
 
     private function posts(BackfillWriter $facts): void
     {
-        $this->read(Post::query()->withTrashed()->whereNotNull('published_at'), ['id', 'user_id', 'published_at', 'category_id'], function (object $row) use ($facts): void {
+        $query = self::byMembers(Post::query()->withTrashed(), 'posts.user_id')->whereNotNull('posts.published_at');
+
+        $this->read($query, ['posts.id', 'posts.user_id', 'posts.published_at', 'posts.category_id'], function (object $row) use ($facts): void {
             $facts->add((int) $row->user_id, EngagementSignal::PostPublished, EngagementSubject::post((int) $row->id), self::at($row->published_at) ?? CarbonImmutable::now(), null, self::category($row->category_id));
-        });
+        }, 'posts.id');
     }
 
     private function saves(BackfillWriter $facts): void
     {
-        $this->read(PostSave::query(), ['id', 'user_id', 'post_id', 'created_at'], function (object $row) use ($facts): void {
+        $this->read(self::byMembers(PostSave::query(), 'post_saves.user_id'), ['post_saves.id', 'post_saves.user_id', 'post_saves.post_id', 'post_saves.created_at'], function (object $row) use ($facts): void {
             $facts->add((int) $row->user_id, EngagementSignal::PostSaved, EngagementSubject::post((int) $row->post_id), self::at($row->created_at) ?? CarbonImmutable::now());
-        });
+        }, 'post_saves.id');
     }
 
     /** A member following someone, and the author's new follower. */
     private function follows(BackfillWriter $facts): void
     {
-        $query = Follow::query()->join('users as followers', 'followers.id', '=', 'follows.follower_id')->where('followers.role', UserRole::User->value);
-
-        $this->read($query, ['follows.id', 'follows.follower_id', 'follows.author_id', 'follows.created_at'], function (object $row) use ($facts): void {
+        $this->read(self::byMembers(Follow::query(), 'follows.follower_id'), ['follows.id', 'follows.follower_id', 'follows.author_id', 'follows.created_at'], function (object $row) use ($facts): void {
             $at = self::at($row->created_at) ?? CarbonImmutable::now();
 
             $facts->add((int) $row->follower_id, EngagementSignal::AuthorFollowed, EngagementSubject::user((int) $row->author_id), $at);
@@ -252,20 +257,29 @@ final class BackfillEngagementFactsAction
 
     private function reports(BackfillWriter $facts): void
     {
-        $this->read(Report::query()->where('status', ReportStatus::Resolved->value), ['id', 'reporter_id', 'resolved_at', 'updated_at'], function (object $row) use ($facts): void {
+        $query = self::byMembers(Report::query(), 'reports.reporter_id')->where('reports.status', ReportStatus::Resolved->value);
+
+        $this->read($query, ['reports.id', 'reports.reporter_id', 'reports.resolved_at', 'reports.updated_at'], function (object $row) use ($facts): void {
             $facts->add((int) $row->reporter_id, EngagementSignal::ReportUpheld, EngagementSubject::of('report', (int) $row->id), self::at($row->resolved_at ?? $row->updated_at) ?? CarbonImmutable::now());
-        });
+        }, 'reports.id');
     }
 
-    /** A member's games: started, and, played through, completed with its points — perfect when every scored round was right. */
+    /**
+     * A member's games: started — their day active — and, played through, completed with its points, perfect when
+     * every scored round was right.
+     */
     private function games(BackfillWriter $facts): void
     {
-        $this->read(GameAttempt::query()->whereNotNull('user_id'), ['id', 'user_id', 'game_id', 'version_id', 'status', 'matches', 'score', 'started_at', 'completed_at', 'created_at'], function (object $row) use ($facts): void {
+        $query = self::byMembers(GameAttempt::query(), 'game_attempts.user_id');
+
+        $this->read($query, ['game_attempts.id', 'game_attempts.user_id', 'game_attempts.game_id', 'game_attempts.version_id', 'game_attempts.matches', 'game_attempts.score', 'game_attempts.started_at', 'game_attempts.completed_at', 'game_attempts.created_at'], function (object $row) use ($facts): void {
             $user = (int) $row->user_id;
             $subject = EngagementSubject::of('attempt', (int) $row->id);
             $game = [EngagementFilter::Game->value => (string) $row->game_id];
+            $started = self::at($row->started_at ?? $row->created_at) ?? CarbonImmutable::now();
 
-            $facts->add($user, EngagementSignal::GameStarted, $subject, self::at($row->started_at ?? $row->created_at) ?? CarbonImmutable::now(), null, $game);
+            $facts->add($user, EngagementSignal::GameStarted, $subject, $started, null, $game);
+            $facts->add($user, EngagementSignal::DayActive, EngagementSubject::theDay(), $started);
 
             $completed = self::at($row->completed_at);
 
@@ -281,13 +295,13 @@ final class BackfillEngagementFactsAction
             if ($scored > 0 && (int) $row->matches === $scored) {
                 $facts->add($user, EngagementSignal::GamePerfect, $subject, $completed, $score, $game);
             }
-        });
+        }, 'game_attempts.id');
     }
 
     /** Each round a member answered: its kind, and for a scored round whether it came out right. */
     private function rounds(BackfillWriter $facts): void
     {
-        $query = GameAnswer::query()->join('game_attempts', 'game_attempts.id', '=', 'game_answers.attempt_id')->whereNotNull('game_attempts.user_id');
+        $query = self::byMembers(GameAnswer::query()->join('game_attempts', 'game_attempts.id', '=', 'game_answers.attempt_id'), 'game_attempts.user_id');
 
         $this->read($query, ['game_answers.id', 'game_answers.attempt_id', 'game_answers.round_index', 'game_answers.outcome', 'game_answers.answered_at', 'game_answers.created_at', 'game_attempts.user_id', 'game_attempts.game_id', 'game_attempts.version_id'], function (object $row) use ($facts): void {
             $filters = [EngagementFilter::Game->value => (string) $row->game_id];
@@ -310,9 +324,7 @@ final class BackfillEngagementFactsAction
     /** A member's duels fought to their end, and a ladder completed with its last win. */
     private function duels(BackfillWriter $facts): void
     {
-        $query = GameDuel::query()
-            ->join('game_attempts', 'game_attempts.id', '=', 'game_duels.attempt_id')
-            ->whereNotNull('game_attempts.user_id')
+        $query = self::byMembers(GameDuel::query()->join('game_attempts', 'game_attempts.id', '=', 'game_duels.attempt_id'), 'game_attempts.user_id')
             ->whereIn('game_duels.status', [GameDuelStatus::Won->value, GameDuelStatus::Lost->value]);
 
         $this->read($query, ['game_duels.id', 'game_duels.attempt_id', 'game_duels.rung', 'game_duels.status', 'game_duels.completed_at', 'game_duels.updated_at', 'game_attempts.user_id', 'game_attempts.game_id', 'game_attempts.version_id'], function (object $row) use ($facts): void {
@@ -331,45 +343,52 @@ final class BackfillEngagementFactsAction
         }, 'game_duels.id');
     }
 
-    /** The days Analytics counted a member coming back with an action: each an active day of their own. */
+    /**
+     * The rest of a member's active days, as the site counts them: every comment and every post they made — deleted
+     * since or not — besides the votes, answers and games read above, and the days Analytics kept.
+     */
     private function days(BackfillWriter $facts): void
     {
-        $this->read(UserActivityDay::query(), ['id', 'user_id', 'first_at'], function (object $row) use ($facts): void {
-            $at = self::at($row->first_at);
+        $active = fn (object $row) => ($at = self::at($row->created_at)) === null ? null : $facts->add((int) $row->user_id, EngagementSignal::DayActive, EngagementSubject::theDay(), $at);
 
-            if ($at !== null) {
-                $facts->add((int) $row->user_id, EngagementSignal::DayActive, EngagementSubject::theDay(), $at);
+        $this->read(self::byMembers(Comment::withTrashed(), 'comments.user_id'), ['comments.id', 'comments.user_id', 'comments.created_at'], $active, 'comments.id');
+        $this->read(self::byMembers(Post::withTrashed(), 'posts.user_id'), ['posts.id', 'posts.user_id', 'posts.created_at'], $active, 'posts.id');
+        $this->read(self::byMembers(UserActivityDay::query(), 'user_activity_days.user_id'), ['user_activity_days.id', 'user_activity_days.user_id', 'user_activity_days.first_at as created_at'], $active, 'user_activity_days.id');
+    }
+
+    /** A member's post whose picture a published game version used, once a post and game: read version by version. */
+    private function pictures(BackfillWriter $facts): void
+    {
+        GameVersion::query()->whereNotNull('published_at')->select(['id', 'game_id', 'published_at'])->chunkById(100, function ($versions) use ($facts): void {
+            foreach ($versions as $version) {
+                $gameId = (int) $version->game_id;
+                $at = self::at($version->published_at) ?? CarbonImmutable::now();
+
+                self::byMembers(GameVersionPost::query()->join('posts', 'posts.id', '=', 'game_version_posts.post_id'), 'posts.user_id')
+                    ->where('game_version_posts.version_id', $version->id)
+                    ->get(['game_version_posts.post_id', 'posts.user_id'])
+                    ->each(function (GameVersionPost $row) use ($facts, $gameId, $at): void {
+                        $postId = (int) $row->getAttribute('post_id');
+
+                        $facts->add((int) $row->getAttribute('user_id'), EngagementSignal::MyPostInGame, EngagementSubject::of('post', $postId, 'game', $gameId), $at, null, [EngagementFilter::Game->value => (string) $gameId]);
+                    });
             }
         });
     }
 
-    /** A member's post whose picture a published game version used, once a post and game. */
-    private function pictures(BackfillWriter $facts): void
+    /**
+     * A query narrowed to rows of members — no Persona, staff or deleted account — by the column naming the person.
+     *
+     * @template TModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
+    private static function byMembers(Builder $query, string $column): Builder
     {
-        $query = GameVersionPost::query()
-            ->join('game_versions', 'game_versions.id', '=', 'game_version_posts.version_id')
-            ->join('posts', 'posts.id', '=', 'game_version_posts.post_id')
-            ->whereNotNull('game_versions.published_at')
-            ->orderBy('game_version_posts.version_id')
-            ->orderBy('game_version_posts.post_id');
-
-        // A table without an id of its own: read in pages of the version and the post.
-        $query->select(['game_version_posts.post_id', 'game_versions.game_id', 'game_versions.published_at', 'posts.user_id'])
-            ->chunk(self::CHUNK, function ($rows) use ($facts): void {
-                foreach ($rows as $row) {
-                    $postId = (int) $row->getAttribute('post_id');
-                    $gameId = (int) $row->getAttribute('game_id');
-
-                    $facts->add((int) $row->getAttribute('user_id'), EngagementSignal::MyPostInGame, EngagementSubject::of('post', $postId, 'game', $gameId), self::at($row->getAttribute('published_at')) ?? CarbonImmutable::now(), null, [EngagementFilter::Game->value => (string) $gameId]);
-                }
-            });
-    }
-
-    /** The members — no Persona, staff or deleted account — whose own facts the history gives. */
-    /** @return Builder<User> */
-    private function members(): Builder
-    {
-        return User::query()->where('role', UserRole::User->value)->whereNull('anonymized_at');
+        return $query->join('users as members', 'members.id', '=', $column)
+            ->where('members.role', UserRole::User->value)
+            ->whereNull('members.anonymized_at');
     }
 
     /**

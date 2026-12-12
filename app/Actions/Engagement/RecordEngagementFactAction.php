@@ -119,10 +119,22 @@ final class RecordEngagementFactAction
     /** @param  array<string, string|int>  $filters */
     private function write(string $owner, ?int $userId, EngagementSignal $signal, EngagementSubject $subject, CarbonImmutable $at, string $localDay, ?int $value, array $filters): bool
     {
+        // One fact of a signal for a subject, however many requests race to write it.
+        return EngagementFact::query()->insertOrIgnore(self::row($owner, $userId, $signal, $subject, $at, $localDay, $value, $filters)) === 1;
+    }
+
+    /**
+     * A fact as the journal keeps it: the one row every writer of facts stores, the history brought in included
+     * (BackfillWriter).
+     *
+     * @param  array<string, string|int>  $filters
+     * @return array<string, mixed>
+     */
+    public static function row(string $owner, ?int $userId, EngagementSignal $signal, EngagementSubject $subject, CarbonImmutable $at, string $localDay, ?int $value, array $filters): array
+    {
         $filters = self::filters($signal, $filters);
 
-        // One fact of a signal for a subject, however many requests race to write it.
-        return EngagementFact::query()->insertOrIgnore([
+        return [
             'owner' => $owner,
             'user_id' => $userId,
             'signal' => $signal->value,
@@ -132,7 +144,7 @@ final class RecordEngagementFactAction
             'value' => $value,
             'filters' => $filters === [] ? null : json_encode($filters, JSON_THROW_ON_ERROR),
             'created_at' => CarbonImmutable::now()->utc(),
-        ]) === 1;
+        ];
     }
 
     /**

@@ -162,16 +162,21 @@ Analytics records, and the shape of every fact lives in that one class.
 the facts the site would have recorded had it been there all along, each dated when it happened, on the member's
 own day. Run it once before XP, medals or streaks are switched on, so they count what came before them.
 
-- **What it reads:** accounts (signed up, confirmed, a profile completed, every anniversary passed), Google and
-  Facebook links, votes and the authors' recognition, rating answers, replies, comments kept 48 hours, comment
-  upvotes, posts published, saves, follows, upheld reports, members' games and every round answered, duels,
-  Analytics' activity days as active days, and members' pictures in published game versions.
+- **What it reads:** accounts (signed up, confirmed, a profile completed — dated when its avatar came — and every
+  anniversary passed, 29 February kept on 28 February), Google and Facebook links, votes and the authors'
+  recognition, rating answers, replies (deleted since or not), comments kept 48 hours, comment upvotes, posts
+  published, saves, follows, upheld reports, members' games and every round answered, duels, and members' pictures
+  in published game versions. Active days come from every vote, answer, comment, post and game a member made, and
+  from the days Analytics kept, each on the member's own day.
+- **Members only, as the site writes:** each batch reads its members again under a shared lock and writes in the
+  same transaction, so an account deleted while the history is read takes nothing back. The rows read are
+  narrowed to members in the query, not after it.
 - **What it cannot read:** whatever the site never kept — the days a member opened the site without doing
   anything, the returns after days away, the posts once on the first page of Hot, and a guest's games.
 - **Once:** it writes in batches and ignores a fact already there, so it can run again — after a failure, or
   to pick up what came since — and adds only what is new. `--source=votes` reads one part.
-- **Only members, only what members did:** a Persona's, staff's or deleted account's facts are skipped, and so is
-  recognition for what a Persona or staff did. It sends no notification.
+- **Only what members did:** recognition for what a Persona or staff did is skipped too. It sends no
+  notification.
 
 ## Days
 

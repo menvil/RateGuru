@@ -55,7 +55,8 @@ it('brings in what members did, dated when they did it, and nothing twice', func
         ->and(engagementSignalsOf($author))->toContain('post.published', 'my_post.voted', 'follower.gained', 'my_comment.replied', 'my_comment.upvoted', 'comment.kept')
         // Half past eleven at night in UTC was the next morning in Berlin.
         ->and(EngagementFact::query()->where('signal', 'vote.cast')->sole()->local_day)->toBe('2026-03-03')
-        ->and(EngagementFact::query()->where('signal', 'day.active')->sole()->subject)->toBe('day:2026-03-03')
+        // The vote's day and the reply's, each once, the vote's counted by Analytics too.
+        ->and(EngagementFact::query()->where('user_id', $member->id)->where('signal', 'day.active')->orderBy('subject')->pluck('subject')->all())->toBe(['day:2026-03-03', 'day:2026-03-05'])
         ->and(EngagementFact::query()->where('signal', 'account.anniversary')->sole()->subject)->toBe('year:1')
         ->and(array_sum($written))->toBe(EngagementFact::query()->count());
 
@@ -101,11 +102,20 @@ it('brings in a member game as the site recorded it when it was played', functio
         app(RecordGameAnswerAction::class)->handle($attempt, $visitor, $round, 0);
     }
 
-    $games = ['game.started', 'game.completed', 'game.points', 'game.perfect', 'round.answered', 'my_post.in_game'];
+    $games = ['game.started', 'game.completed', 'game.points', 'game.perfect', 'round.answered', 'my_post.in_game', 'day.active'];
     $live = EngagementFact::query()->whereIn('signal', $games)->orderBy('signal')->orderBy('subject')->get()->map(fn (EngagementFact $fact): array => [$fact->signal->value, $fact->subject, $fact->value, $fact->filters])->all();
     EngagementFact::query()->delete();
 
     app(BackfillEngagementFactsAction::class)->handle(CarbonImmutable::now(), ['games', 'rounds', 'pictures']);
 
     expect(EngagementFact::query()->orderBy('signal')->orderBy('subject')->get()->map(fn (EngagementFact $fact): array => [$fact->signal->value, $fact->subject, $fact->value, $fact->filters])->all())->toBe($live);
+});
+
+it('keeps a leap-day sign-up anniversary on 28 February in other years', function () {
+    $member = User::factory()->unverified()->create(['created_at' => '2024-02-29 12:00:00']);
+
+    app(BackfillEngagementFactsAction::class)->handle(CarbonImmutable::now(), ['accounts']);
+
+    expect(EngagementFact::query()->where('signal', 'account.anniversary')->orderBy('subject')->get()->map(fn (EngagementFact $fact): array => [$fact->subject, $fact->local_day])->all())
+        ->toBe([['year:1', '2025-02-28'], ['year:2', '2026-02-28']]);
 });
