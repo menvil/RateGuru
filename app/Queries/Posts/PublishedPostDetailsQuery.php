@@ -3,6 +3,7 @@
 namespace App\Queries\Posts;
 
 use App\Models\Post;
+use App\Support\Engagement\EngagementOnSite;
 use Illuminate\Database\Eloquent\Builder;
 
 final class PublishedPostDetailsQuery
@@ -28,6 +29,8 @@ final class PublishedPostDetailsQuery
     {
         return Post::query()
             ->published()
-            ->with(['user', 'tags', 'category', 'imageAsset.variants', 'user.avatarAsset.variants']);
+            ->with(['user', 'tags', 'category', 'imageAsset.variants', 'user.avatarAsset.variants'])
+            // Authors' levels, where members see them (EngagementOnSite).
+            ->when(app(EngagementOnSite::class)->isOn(), fn (Builder $query) => $query->with('user.engagementProfile'));
     }
 }

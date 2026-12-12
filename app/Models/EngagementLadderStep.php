@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Support\Engagement\SiteLevels;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 /**
  * One step of a ladder: its position — the level — its English name, and the
@@ -12,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $ladder_id
  * @property int $position
  * @property string $name
+ * @property array<string, string>|null $name_translations
  * @property int $threshold
  */
 class EngagementLadderStep extends Model
@@ -20,6 +23,13 @@ class EngagementLadderStep extends Model
 
     protected function casts(): array
     {
-        return ['ladder_id' => 'integer', 'position' => 'integer', 'threshold' => 'integer'];
+        return ['ladder_id' => 'integer', 'position' => 'integer', 'threshold' => 'integer', 'name_translations' => 'array'];
+    }
+
+    protected static function booted(): void
+    {
+        // The site's levels are read from a cache (SiteLevels): a name, a translation or a threshold saved is read again.
+        static::saved(fn () => DB::afterCommit(fn () => SiteLevels::forget()));
+        static::deleted(fn () => DB::afterCommit(fn () => SiteLevels::forget()));
     }
 }

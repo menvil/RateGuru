@@ -7,6 +7,7 @@ use App\Filament\Resources\Categories\Pages\ManageCategories;
 use App\Filament\Resources\RatingGroups\Pages\EditRatingGroup;
 use App\Filament\Resources\Tags\Pages\ManageTags;
 use App\Models\Category;
+use App\Models\EngagementLadderStep;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
 use App\Models\ProjectSettings;
@@ -15,6 +16,7 @@ use App\Models\RatingOption;
 use App\Models\Tag;
 use App\Models\User;
 use App\Support\Settings\PresetSettingsBuilder;
+use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Translations\ProjectContentSection;
 use App\Support\Translations\ProjectTranslationCatalog;
 use App\Support\Translations\ProjectTranslationUnit;
@@ -167,6 +169,21 @@ it('lists the name and description of a medal members can see, a medal in tiers 
         ->and(unitLimits($units["engagement_medals:{$voter->id}:description"]))->toBe([160, true])
         ->and($units["engagement_medals:{$voter->id}:description"]->usage)->toContain('{count} is the tier’s threshold')
         ->and($units)->not->toHaveKey("engagement_medals:{$draft->id}:name");
+});
+
+it('lists the site levels while members see them, Engagement on the site', function () {
+    ProjectSettings::factory()->create();
+    $level = EngagementLadderStep::query()->where('position', 4)->sole();
+
+    expect(catalogUnits())->not->toHaveKey("engagement_levels:{$level->id}:name");
+
+    $settings = ProjectSettings::query()->sole();
+    $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'allow_engagement' => true]])->save();
+    app(ProjectSettingsManager::class)->flush();
+    $unit = catalogUnits()["engagement_levels:{$level->id}:name"];
+
+    expect([$unit->section, $unit->key, $unit->label, $unit->reference])->toBe([ProjectContentSection::EngagementLevels, 'level-4', 'Level 4', 'Connoisseur'])
+        ->and(unitLimits($unit))->toBe([40, false]);
 });
 
 it('lists an archived medal only while members have it', function () {
@@ -452,6 +469,8 @@ it('reads all content with one query per section, however much of it there is', 
         }
     };
     $queries = function (): int {
+        // As a request reads them: the project's settings once, for whether members see the site's levels.
+        app(App\Support\Settings\ProjectSettingsManager::class)->flush();
         DB::flushQueryLog();
         DB::enableQueryLog();
         translationCatalog()->units();
@@ -467,8 +486,9 @@ it('reads all content with one query per section, however much of it there is', 
     $many = $queries();
 
     // The settings row, categories, rating groups, options and their groups, tags;
-    // games, then rounds, options, results and flow steps with what they belong to; the pushes' texts; the medals.
+    // games, then rounds, options, results and flow steps with what they belong to; the pushes' texts; the medals;
+    // the project's settings, for whether members see the site's levels, and those levels.
     expect($few)->toBe($many)
-        ->and($many)->toBeLessThanOrEqual(22)
+        ->and($many)->toBeLessThanOrEqual(24)
         ->and(count(catalogUnits()))->toBeGreaterThan(13 * 5);
 });

@@ -58,7 +58,10 @@
             @endif
             <div class="min-w-0 flex-1">
                 @if($post->user?->public_username)
-                    <a href="{{ route('profile.show', $post->user->public_username) }}" wire:navigate x-on:click.stop {{ \App\Support\Locale\WrittenText::dir($post->user->resolved_display_name) }} class="block w-fit max-w-full truncate text-[13px] font-semibold text-rg-text hover:underline focus-visible:outline-none">{{ $post->user->resolved_display_name }}</a>
+                    <span class="flex min-w-0 items-center gap-1.5">
+                        <a href="{{ route('profile.show', $post->user->public_username) }}" wire:navigate x-on:click.stop {{ \App\Support\Locale\WrittenText::dir($post->user->resolved_display_name) }} class="block w-fit max-w-full truncate text-[13px] font-semibold text-rg-text hover:underline focus-visible:outline-none">{{ $post->user->resolved_display_name }}</a>
+                        <x-user.level :user="$post->user" />
+                    </span>
                 @else
                     <span {{ \App\Support\Locale\WrittenText::dir($post->user?->resolved_display_name ?? __('ui.user.unknown')) }} class="block w-fit max-w-full truncate text-[13px] font-semibold text-rg-text">{{ $post->user?->resolved_display_name ?? __('ui.user.unknown') }}</span>
                 @endif

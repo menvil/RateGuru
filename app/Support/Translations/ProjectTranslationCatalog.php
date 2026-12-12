@@ -5,6 +5,8 @@ namespace App\Support\Translations;
 use App\Enums\GameStatus;
 use App\Enums\PushKind;
 use App\Models\Category;
+use App\Models\EngagementLadder;
+use App\Models\EngagementLadderStep;
 use App\Models\EngagementMedal;
 use App\Models\Game;
 use App\Models\GameContentSet;
@@ -18,6 +20,7 @@ use App\Models\PushMessage;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
 use App\Models\Tag;
+use App\Support\Engagement\EngagementOnSite;
 use App\Support\Settings\PresetSettingsBuilder;
 use App\Support\Settings\ProjectSettingsManager;
 use Closure;
@@ -144,6 +147,9 @@ final class ProjectTranslationCatalog
             'name' => [40, false],
             'description' => [160, true],
         ],
+        'engagement_levels' => [
+            'name' => [40, false],
+        ],
     ];
 
     /** Where a visitor meets each project setting, for whoever translates it. */
@@ -201,6 +207,7 @@ final class ProjectTranslationCatalog
                 ->sortBy(fn (PushMessage $message): int => (int) array_search($message->kind, PushKind::messages(), true))
                 ->flatMap(fn (PushMessage $message): array => $this->pushMessageUnits($message))->all(),
             ...$this->medals()->orderBy('id')->get()->flatMap(fn (EngagementMedal $medal): array => $this->medalUnits($medal))->all(),
+            ...$this->levels()->orderBy('position')->get()->flatMap(fn (EngagementLadderStep $step): array => $this->levelUnits($step))->all(),
         ];
     }
 
@@ -461,6 +468,7 @@ final class ProjectTranslationCatalog
             $row instanceof GameFlowStep => $this->gameFlowStepUnits($row),
             $row instanceof PushMessage => $this->pushMessageUnits($row),
             $row instanceof EngagementMedal => $this->medalUnits($row),
+            $row instanceof EngagementLadderStep => $this->levelUnits($row),
             default => [],
         };
     }
@@ -468,7 +476,7 @@ final class ProjectTranslationCatalog
     /**
      * The records of a model section that the catalog lists.
      *
-     * @return Builder<Category>|Builder<RatingGroup>|Builder<RatingOption>|Builder<Tag>|Builder<Game>|Builder<GameRound>|Builder<GameRoundOption>|Builder<GameResultProfile>|Builder<GameFlowStep>|Builder<PushMessage>|Builder<EngagementMedal>
+     * @return Builder<Category>|Builder<RatingGroup>|Builder<RatingOption>|Builder<Tag>|Builder<Game>|Builder<GameRound>|Builder<GameRoundOption>|Builder<GameResultProfile>|Builder<GameFlowStep>|Builder<PushMessage>|Builder<EngagementMedal>|Builder<EngagementLadderStep>
      */
     private function records(ProjectContentSection $section): Builder
     {
@@ -484,6 +492,7 @@ final class ProjectTranslationCatalog
             ProjectContentSection::GameFlowSteps => $this->gameFlowSteps(),
             ProjectContentSection::PushMessages => $this->pushMessages(),
             ProjectContentSection::EngagementMedals => $this->medals(),
+            ProjectContentSection::EngagementLevels => $this->levels(),
             default => throw new InvalidArgumentException("[{$section->value}] is not stored on records of its own."),
         };
     }
@@ -527,6 +536,19 @@ final class ProjectTranslationCatalog
         return EngagementMedal::query()->where(fn (Builder $query) => $query
             ->where('status', EngagementMedal::ACTIVE)
             ->orWhere(fn (Builder $archived) => $archived->where('status', EngagementMedal::ARCHIVED)->whereHas('awards', fn (Builder $awards) => $awards->whereNull('revoked_at'))));
+    }
+
+    /**
+     * The site's levels, while members see them: Engagement on the site (EngagementOnSite). Off, nobody sees a level's
+     * name, and no language misses one.
+     *
+     * @return Builder<EngagementLadderStep>
+     */
+    private function levels(): Builder
+    {
+        return EngagementLadderStep::query()
+            ->whereIn('ladder_id', EngagementLadder::query()->where('key', EngagementLadder::SITE)->select('id'))
+            ->when(! app(EngagementOnSite::class)->isOn(), fn (Builder $query) => $query->whereIn('id', []));
     }
 
     /** @return Builder<Tag> */
@@ -697,6 +719,14 @@ final class ProjectTranslationCatalog
     {
         return [
             $this->unit(ProjectContentSection::Tags, "tags:{$tag->id}:name", $tag->id, null, (string) $tag->slug, (string) $tag->name, 'name', $tag->name, $tag->name_translations, 'The tag’s name on posts and in the feed’s tag tabs.'),
+        ];
+    }
+
+    /** @return list<ProjectTranslationUnit> */
+    private function levelUnits(EngagementLadderStep $step): array
+    {
+        return [
+            $this->unit(ProjectContentSection::EngagementLevels, "engagement_levels:{$step->id}:name", $step->id, null, 'level-'.$step->position, "Level {$step->position}", 'name', $step->name, $step->name_translations, "The name of site level {$step->position}: by a member’s level on their journey, and in the moment they reach it. Short: it sits beside the level’s number."),
         ];
     }
 

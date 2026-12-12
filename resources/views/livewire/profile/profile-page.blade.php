@@ -19,7 +19,7 @@
 
                 <div data-testid="profile-identity" class="min-w-0">
                     <h1 {{ \App\Support\Locale\WrittenText::dir($this->displayName) }} class="w-fit max-w-full truncate text-2xl font-semibold text-rg-text">{{ $this->displayName }}</h1>
-                    <p class="mt-0.5 text-sm text-rg-muted"><bdi>{{ '@' . $profileUser->username }}</bdi></p>
+                    <p class="mt-0.5 flex items-center gap-1.5 text-sm text-rg-muted"><bdi>{{ '@' . $profileUser->username }}</bdi> <x-user.level :user="$profileUser" /></p>
 
                     @if($profileUser->bio)
                         <p {{ \App\Support\Locale\WrittenText::dir($profileUser->bio) }} class="mt-2 max-w-md text-sm leading-relaxed text-rg-text2" data-testid="profile-bio">{{ $profileUser->bio }}</p>
