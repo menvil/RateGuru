@@ -7,7 +7,6 @@ return [
     'journey' => [
         'title' => 'Moja cesta guru',
         'description' => 'Vaša úroveň a XP a to, čo ste na stránke urobili.',
-        'level' => 'Úroveň',
         'xp' => ':xp XP',
         'to_next' => 'Ešte :xp XP do úrovne :level · :name',
         'top' => 'Dosiahli ste najvyššiu úroveň.',

@@ -205,7 +205,7 @@
                                         {{ __('ui.nav.profile') }}
                                     </a>
 
-                                    @if($projectSettings->featureFlag('allow_engagement'))
+                                    @if(app(\App\Support\Engagement\EngagementOnSite::class)->isForMember(auth()->user()))
                                     <a
                                         href="{{ route('account.journey') }}"
                                         data-testid="nav-guru-journey"
@@ -575,11 +575,9 @@
         @endif
 
         {{-- A new level's moment, once, while members see Engagement (LevelMoment). --}}
-        @auth
-            @if ($projectSettings->featureFlag('allow_engagement'))
-                <livewire:engagement.level-moment />
-            @endif
-        @endauth
+        @if (app(\App\Support\Engagement\EngagementOnSite::class)->isForMember(auth()->user()))
+            <livewire:engagement.level-moment />
+        @endif
 
         @if ($cookieNoticeDue)
             <x-cookie-notice />

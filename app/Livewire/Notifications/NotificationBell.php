@@ -2,6 +2,8 @@
 
 namespace App\Livewire\Notifications;
 
+use App\Notifications\LevelReachedNotification;
+use App\Support\Engagement\EngagementOnSite;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Notifications\DatabaseNotification;
@@ -18,9 +20,7 @@ final class NotificationBell extends Component
             return 0;
         }
 
-        return auth()->user()
-            ->unreadNotifications()
-            ->count();
+        return $this->shown(auth()->user()->unreadNotifications())->count();
     }
 
     /**
@@ -36,13 +36,27 @@ final class NotificationBell extends Component
         // and marked read; read ones fill whatever room is left. The id breaks
         // a tie in time, so the same ones are shown on every render.
         $user = auth()->user();
-        $unread = $user->unreadNotifications()->latest()->orderByDesc('id')->limit(self::SHOWN)->get();
+        $unread = $this->shown($user->unreadNotifications())->latest()->orderByDesc('id')->limit(self::SHOWN)->get();
 
         if ($unread->count() >= self::SHOWN) {
             return $unread;
         }
 
-        return $unread->concat($user->readNotifications()->latest()->orderByDesc('id')->limit(self::SHOWN - $unread->count())->get());
+        return $unread->concat($this->shown($user->readNotifications())->latest()->orderByDesc('id')->limit(self::SHOWN - $unread->count())->get());
+    }
+
+    /**
+     * The notices the bell shows: a new level's only while members see Engagement (EngagementOnSite) — switched off,
+     * it says nothing of it, and its link would lead nowhere.
+     *
+     * @template TRelation of \Illuminate\Database\Eloquent\Relations\Relation
+     *
+     * @param  TRelation  $notices
+     * @return TRelation
+     */
+    private function shown(mixed $notices): mixed
+    {
+        return app(EngagementOnSite::class)->isOn() ? $notices : $notices->where('type', '!=', LevelReachedNotification::class);
     }
 
     public function markAsRead(string $notificationId): void

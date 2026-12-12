@@ -7,7 +7,6 @@ return [
     'journey' => [
         'title' => 'Min guru-rejse',
         'description' => 'Dit niveau og dine XP, og hvad du har lavet på siden.',
-        'level' => 'Niveau',
         'xp' => ':xp XP',
         'to_next' => ':xp XP til niveau :level · :name',
         'top' => 'Du har nået det højeste niveau.',

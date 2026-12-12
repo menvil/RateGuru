@@ -7,7 +7,6 @@ return [
     'journey' => [
         'title' => 'わたしのグル・ジャーニー',
         'description' => 'あなたのレベルとXP、そしてサイトでしてきたこと。',
-        'level' => 'レベル',
         'xp' => ':xp XP',
         'to_next' => 'レベル:level · :nameまであと:xp XP',
         'top' => '最高レベルに到達しました。',

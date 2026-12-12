@@ -21,7 +21,8 @@ final class GuruJourneyPage extends Component
 {
     public function mount(EngagementOnSite $onSite): void
     {
-        abort_unless($onSite->isOn(), 404);
+        $user = auth()->user();
+        abort_unless($user instanceof User && $onSite->isForMember($user), 404);
     }
 
     public function render(SiteLevels $levels): View

@@ -5,7 +5,6 @@ namespace App\Support\Translations;
 use App\Enums\GameStatus;
 use App\Enums\PushKind;
 use App\Models\Category;
-use App\Models\EngagementLadder;
 use App\Models\EngagementLadderStep;
 use App\Models\EngagementMedal;
 use App\Models\Game;
@@ -425,6 +424,11 @@ final class ProjectTranslationCatalog
             return array_values(array_filter($this->settingsUnits(ProjectSettings::query()->find(1)), fn (ProjectTranslationUnit $unit): bool => $unit->section === $section));
         }
 
+        // The site's levels in their order, as units() lists them.
+        if ($section === ProjectContentSection::EngagementLevels) {
+            return $this->levels()->orderBy('position')->get()->flatMap(fn (EngagementLadderStep $step): array => $this->levelUnits($step))->values()->all();
+        }
+
         // The pushes' texts in the order of their priority, as units() lists them.
         if ($section === ProjectContentSection::PushMessages) {
             return $this->pushMessages()->get()
@@ -547,7 +551,7 @@ final class ProjectTranslationCatalog
     private function levels(): Builder
     {
         return EngagementLadderStep::query()
-            ->whereIn('ladder_id', EngagementLadder::query()->where('key', EngagementLadder::SITE)->select('id'))
+            ->ofTheSite()
             ->when(! app(EngagementOnSite::class)->isOn(), fn (Builder $query) => $query->whereIn('id', []));
     }
 

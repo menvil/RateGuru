@@ -32,7 +32,10 @@ final class LevelMoment extends Component
             return;
         }
 
-        $notice = $user->unreadNotifications()->where('type', LevelReachedNotification::class)->latest()->first();
+        // The highest level not yet seen: two reached before a page was opened are one moment, never a step back.
+        $notice = $user->unreadNotifications()->where('type', LevelReachedNotification::class)->get()
+            ->sortByDesc(fn (DatabaseNotification $notice): int => (int) ($notice->data['level'] ?? 0))
+            ->first();
 
         if ($notice instanceof DatabaseNotification) {
             $this->notificationId = (string) $notice->id;
@@ -40,14 +43,15 @@ final class LevelMoment extends Component
         }
     }
 
-    /** Seen: the notice is read, here and in the bell. */
+    /** Seen: every new level's notice is read, here and in the bell — the lower ones said with the highest. */
     public function seen(): void
     {
         $user = auth()->user();
 
         if ($user instanceof User && $this->notificationId !== null) {
-            // As the bell marks one: the member's own notice, read.
-            $user->notifications()->whereKey($this->notificationId)->first()?->markAsRead();
+            // As the bell marks one: each of the member's own notices, read.
+            $user->unreadNotifications()->where('type', LevelReachedNotification::class)->get()
+                ->each(fn (DatabaseNotification $notice) => $notice->markAsRead());
         }
 
         $this->notificationId = null;

@@ -9,7 +9,6 @@ return [
     'journey' => [
         'title' => 'My Guru Journey',
         'description' => 'Your level and XP, and what you have done on the site.',
-        'level' => 'Level',
         'xp' => ':xp XP',
         'to_next' => ':xp XP to level :level · :name',
         'top' => 'You have reached the top level.',

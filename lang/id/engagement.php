@@ -7,7 +7,6 @@ return [
     'journey' => [
         'title' => 'Perjalanan Guru Saya',
         'description' => 'Level dan XP kamu, serta apa yang sudah kamu lakukan di situs.',
-        'level' => 'Level',
         'xp' => ':xp XP',
         'to_next' => ':xp XP lagi ke level :level · :name',
         'top' => 'Kamu sudah mencapai level tertinggi.',

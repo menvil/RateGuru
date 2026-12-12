@@ -7,7 +7,6 @@ return [
     'journey' => [
         'title' => 'Mi camino de gurú',
         'description' => 'Tu nivel y tus XP, y lo que has hecho en el sitio.',
-        'level' => 'Nivel',
         'xp' => ':xp XP',
         'to_next' => 'Faltan :xp XP para el nivel :level · :name',
         'top' => 'Has alcanzado el nivel más alto.',

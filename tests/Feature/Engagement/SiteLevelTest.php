@@ -5,6 +5,7 @@ use App\Enums\CommentStatus;
 use App\Enums\EngagementSignal;
 use App\Livewire\Account\GuruJourneyPage;
 use App\Livewire\Engagement\LevelMoment;
+use App\Livewire\Notifications\NotificationBell;
 use App\Livewire\Settings\LevelVisibilityForm;
 use App\Models\Comment;
 use App\Models\EngagementLadderStep;
@@ -133,6 +134,36 @@ it('shows a new level moment once, and marks its notice read when closed', funct
     expect($this->member->unreadNotifications()->count())->toBe(0);
 
     Livewire::actingAs($this->member)->test(LevelMoment::class)->assertDontSee('New level!');
+});
+
+it('shows the highest of two new levels once, and closing it reads both', function () {
+    allowEngagementOnSite();
+    $this->member->notify(new LevelReachedNotification(3));
+    $this->member->notify(new LevelReachedNotification(4));
+
+    Livewire::actingAs($this->member)->test(LevelMoment::class)
+        ->assertSee('You are now level 4 · Connoisseur.')
+        ->call('seen');
+
+    expect($this->member->unreadNotifications()->count())->toBe(0);
+});
+
+it('says nothing of a new level in the bell once Engagement is switched off', function () {
+    allowEngagementOnSite();
+    $this->member->notify(new LevelReachedNotification(4));
+    allowEngagementOnSite(false);
+
+    Livewire::actingAs($this->member)->test(NotificationBell::class)
+        ->assertDontSee('You reached level 4')
+        ->assertDontSeeHtml('data-testid="notification-unread-count"');
+});
+
+it('keeps My Guru Journey and the level setting to members', function () {
+    allowEngagementOnSite();
+    $moderator = User::factory()->moderator()->create();
+
+    $this->actingAs($moderator)->get(route('account.journey'))->assertNotFound();
+    $this->actingAs($moderator)->get(route('profile.edit'))->assertOk()->assertDontSee('Show my level');
 });
 
 it('lets a member hide their level', function () {

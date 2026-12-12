@@ -7,7 +7,6 @@ return [
     'journey' => [
         'title' => 'Guru-matkani',
         'description' => 'Tasosi ja XP-pisteesi sekä se, mitä olet tehnyt sivustolla.',
-        'level' => 'Taso',
         'xp' => ':xp XP',
         'to_next' => ':xp XP tasoon :level · :name',
         'top' => 'Olet saavuttanut korkeimman tason.',

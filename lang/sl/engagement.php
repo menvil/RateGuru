@@ -7,7 +7,6 @@ return [
     'journey' => [
         'title' => 'Moja pot guruja',
         'description' => 'Vaša raven in XP ter to, kar ste naredili na strani.',
-        'level' => 'Raven',
         'xp' => ':xp XP',
         'to_next' => 'Še :xp XP do ravni :level · :name',
         'top' => 'Dosegli ste najvišjo raven.',

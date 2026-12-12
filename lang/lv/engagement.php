@@ -7,7 +7,6 @@ return [
     'journey' => [
         'title' => 'Mans gurū ceļš',
         'description' => 'Tavs līmenis un XP, un tas, ko esi paveicis vietnē.',
-        'level' => 'Līmenis',
         'xp' => ':xp XP',
         'to_next' => 'Vēl :xp XP līdz :level. līmenim · :name',
         'top' => 'Tu esi sasniedzis augstāko līmeni.',

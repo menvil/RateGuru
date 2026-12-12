@@ -7,7 +7,6 @@ return [
     'journey' => [
         'title' => '我的大师之旅',
         'description' => '你的等级和 XP，以及你在网站上做过的事。',
-        'level' => '等级',
         'xp' => ':xp XP',
         'to_next' => '距等级 :level · :name 还差 :xp XP',
         'top' => '你已达到最高等级。',

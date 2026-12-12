@@ -6,7 +6,6 @@ use App\Contracts\Persistence\RawSqlPersistenceBoundary;
 use App\Enums\CommentStatus;
 use App\Models\Comment;
 use App\Models\Post;
-use App\Support\Engagement\EngagementOnSite;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -35,12 +34,12 @@ final class CommentListQuery implements RawSqlPersistenceBoundary
                     $relation->getQuery()
                         ->where('status', CommentStatus::Visible)
                         ->with('user.avatarAsset.variants')
-                        ->when(app(EngagementOnSite::class)->isOn(), fn (Builder $query) => $query->with('user.engagementProfile'))
+                        ->withAuthorLevels()
                         ->oldest()
                         ->orderBy('id');
                 },
             ])
-            ->when(app(EngagementOnSite::class)->isOn(), fn (Builder $query) => $query->with('user.engagementProfile'));
+            ->withAuthorLevels();
 
         if ($viewerLanguage !== null) {
             $query->orderByRaw('CASE WHEN comments.language = ? OR comments.user_id = ? THEN 0 ELSE 1 END', [$viewerLanguage, $viewerId ?? 0]);

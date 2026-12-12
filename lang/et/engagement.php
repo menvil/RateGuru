@@ -7,7 +7,6 @@ return [
     'journey' => [
         'title' => 'Minu guru teekond',
         'description' => 'Sinu tase ja XP ning see, mida oled saidil teinud.',
-        'level' => 'Tase',
         'xp' => ':xp XP',
         'to_next' => ':xp XP tasemeni :level · :name',
         'top' => 'Jõudsid kõrgeimale tasemele.',

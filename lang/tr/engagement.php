@@ -7,7 +7,6 @@ return [
     'journey' => [
         'title' => 'Guru Yolculuğum',
         'description' => 'Seviyeniz, XP’niz ve sitede yaptıklarınız.',
-        'level' => 'Seviye',
         'xp' => ':xp XP',
         'to_next' => 'Seviye :level · :name için :xp XP kaldı',
         'top' => 'En yüksek seviyeye ulaştınız.',

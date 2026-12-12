@@ -5,7 +5,7 @@ namespace App\Actions\Engagement;
 use App\Enums\EngagementSignal;
 use App\Enums\UserRole;
 use App\Models\EngagementFact;
-use App\Models\EngagementLadder;
+use App\Models\EngagementLadderStep;
 use App\Models\EngagementProfile;
 use App\Models\EngagementXpEntry;
 use App\Models\EngagementXpRule;
@@ -176,9 +176,8 @@ final class EvaluateEngagementAction
     /** @return Collection<int, array{position: int, threshold: int}> */
     public static function siteSteps(): Collection
     {
-        return EngagementLadder::query()->where('key', EngagementLadder::SITE)->first()?->steps
-            ->map(fn ($step): array => ['position' => (int) $step->position, 'threshold' => (int) $step->threshold])->values()
-            ?? collect();
+        return EngagementLadderStep::query()->ofTheSite()->orderBy('position')->get()
+            ->map(fn (EngagementLadderStep $step): array => ['position' => $step->position, 'threshold' => $step->threshold])->values();
     }
 
     /** @param  Collection<string, EngagementXpRule>  $rules */

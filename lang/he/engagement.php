@@ -7,7 +7,6 @@ return [
     'journey' => [
         'title' => 'המסע שלי לגורו',
         'description' => 'הרמה וה-XP שלך, ומה שעשית באתר.',
-        'level' => 'רמה',
         'xp' => ':xp XP',
         'to_next' => 'עוד :xp XP לרמה :level · :name',
         'top' => 'הגעת לרמה הגבוהה ביותר.',

@@ -7,7 +7,6 @@ return [
     'journey' => [
         'title' => 'Drumul meu de guru',
         'description' => 'Nivelul și XP-ul tău și ce ai făcut pe site.',
-        'level' => 'Nivel',
         'xp' => ':xp XP',
         'to_next' => 'Încă :xp XP până la nivelul :level · :name',
         'top' => 'Ai ajuns la cel mai înalt nivel.',

@@ -26,6 +26,15 @@ final readonly class EngagementOnSite
     /** Whether a member's level is shown by their name: Engagement on, a member, and one who shows it. */
     public function showsLevelOf(?User $user): bool
     {
-        return $user !== null && $user->show_level && $user->role === UserRole::User && $user->anonymized_at === null && $this->isOn();
+        return $user !== null && $user->show_level && $this->isForMember($user);
+    }
+
+    /**
+     * Whether Engagement is there for this account: on, and a member's — staff and a Persona have no level, no journey
+     * and nothing to hide.
+     */
+    public function isForMember(?User $user): bool
+    {
+        return $user !== null && $user->role === UserRole::User && $user->anonymized_at === null && $this->isOn();
     }
 }

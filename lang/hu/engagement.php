@@ -7,7 +7,6 @@ return [
     'journey' => [
         'title' => 'Utam guruvá',
         'description' => 'A szinted és az XP-d, és amit az oldalon csináltál.',
-        'level' => 'Szint',
         'xp' => ':xp XP',
         'to_next' => 'Még :xp XP a(z) :level. szintig · :name',
         'top' => 'Elérted a legmagasabb szintet.',

@@ -4,6 +4,7 @@ namespace App\Livewire\Settings;
 
 use App\Actions\Users\UpdateLevelVisibilityAction;
 use App\Models\User;
+use App\Support\Engagement\EngagementOnSite;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
 
@@ -33,6 +34,11 @@ class LevelVisibilityForm extends Component
     public function save(): void
     {
         $this->saved = false;
+
+        /** @var User $member */
+        $member = auth()->user();
+        abort_unless(app(EngagementOnSite::class)->isForMember($member), 403);
+
         $this->validate(['show_level' => ['required', 'boolean']]);
 
         /** @var User $user */

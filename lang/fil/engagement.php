@@ -7,7 +7,6 @@ return [
     'journey' => [
         'title' => 'Ang Aking Guru Journey',
         'description' => 'Ang level at XP mo, at ang mga nagawa mo sa site.',
-        'level' => 'Level',
         'xp' => ':xp XP',
         'to_next' => ':xp XP pa bago ang level :level · :name',
         'top' => 'Naabot mo na ang pinakamataas na level.',

@@ -7,7 +7,6 @@ return [
     'journey' => [
         'title' => 'Gúrúferðin mín',
         'description' => 'Stigið þitt og XP, og það sem þú hefur gert á vefnum.',
-        'level' => 'Stig',
         'xp' => ':xp XP',
         'to_next' => ':xp XP eftir að stigi :level · :name',
         'top' => 'Þú hefur náð hæsta stiginu.',

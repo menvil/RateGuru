@@ -2,7 +2,6 @@
 
 namespace App\Support\Engagement;
 
-use App\Models\EngagementLadder;
 use App\Models\EngagementLadderStep;
 use App\Models\EngagementProfile;
 use App\Support\Translations\TranslatableField;
@@ -31,7 +30,7 @@ final class SiteLevels
     public function steps(): array
     {
         return $this->steps ??= Cache::remember(self::CACHE_KEY, 300, fn (): array => EngagementLadderStep::query()
-            ->whereIn('ladder_id', EngagementLadder::query()->where('key', EngagementLadder::SITE)->select('id'))
+            ->ofTheSite()
             ->orderBy('position')
             ->get()
             ->map(fn (EngagementLadderStep $step): array => [

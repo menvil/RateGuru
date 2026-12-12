@@ -7,7 +7,6 @@ return [
     'journey' => [
         'title' => 'Mano guru kelionė',
         'description' => 'Jūsų lygis ir XP bei tai, ką nuveikėte svetainėje.',
-        'level' => 'Lygis',
         'xp' => ':xp XP',
         'to_next' => 'Dar :xp XP iki :level lygio · :name',
         'top' => 'Pasiekėte aukščiausią lygį.',

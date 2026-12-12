@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\Engagement\SiteLevels;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
@@ -24,6 +25,16 @@ class EngagementLadderStep extends Model
     protected function casts(): array
     {
         return ['ladder_id' => 'integer', 'position' => 'integer', 'threshold' => 'integer', 'name_translations' => 'array'];
+    }
+
+    /**
+     * The site's levels: the steps of the `site` ladder, the one ladder members climb by XP.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeOfTheSite(Builder $query): void
+    {
+        $query->whereIn('ladder_id', EngagementLadder::query()->where('key', EngagementLadder::SITE)->select('id'));
     }
 
     protected static function booted(): void

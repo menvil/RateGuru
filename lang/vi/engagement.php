@@ -7,7 +7,6 @@ return [
     'journey' => [
         'title' => 'Hành trình guru của tôi',
         'description' => 'Cấp độ và XP của bạn, cùng những gì bạn đã làm trên trang.',
-        'level' => 'Cấp',
         'xp' => ':xp XP',
         'to_next' => 'Còn :xp XP nữa đến cấp :level · :name',
         'top' => 'Bạn đã đạt cấp cao nhất.',

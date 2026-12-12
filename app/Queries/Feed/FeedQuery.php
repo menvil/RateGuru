@@ -9,7 +9,6 @@ use App\Models\Category;
 use App\Models\Follow;
 use App\Models\Post;
 use App\Support\Database\LikePattern;
-use App\Support\Engagement\EngagementOnSite;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -48,8 +47,7 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
         $query = $this->base()
             ->published()
             ->with(['user.avatarAsset.variants', 'imageAsset.variants', 'tags', 'category'])
-            // Authors' levels, where members see them (EngagementOnSite).
-            ->when(app(EngagementOnSite::class)->isOn(), fn (Builder $query) => $query->with('user.engagementProfile'));
+            ->withAuthorLevels();
 
         $contentMode->constrain($query, $ownPostsOf);
 

@@ -177,9 +177,7 @@ it('lists the site levels while members see them, Engagement on the site', funct
 
     expect(catalogUnits())->not->toHaveKey("engagement_levels:{$level->id}:name");
 
-    $settings = ProjectSettings::query()->sole();
-    $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'allow_engagement' => true]])->save();
-    app(ProjectSettingsManager::class)->flush();
+    allowEngagementOnSite();
     $unit = catalogUnits()["engagement_levels:{$level->id}:name"];
 
     expect([$unit->section, $unit->key, $unit->label, $unit->reference])->toBe([ProjectContentSection::EngagementLevels, 'level-4', 'Level 4', 'Connoisseur'])

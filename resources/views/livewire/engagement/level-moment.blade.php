@@ -10,8 +10,6 @@
             aria-modal="false"
             aria-labelledby="level-moment-title"
             data-testid="level-moment"
-            x-data
-            x-on:keydown.escape.window="$wire.seen()"
         >
             <div class="w-full max-w-sm rounded-rgCard border border-rg-accentBorder bg-rg-card p-5 text-center shadow-rgPopover">
                 <p class="mx-auto mb-3 inline-flex size-12 items-center justify-center rounded-full bg-rg-accentSoft text-lg font-bold text-rg-accent" aria-hidden="true">{{ $level }}</p>
