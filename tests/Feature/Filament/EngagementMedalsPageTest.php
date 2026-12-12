@@ -60,7 +60,7 @@ it('makes, renames, orders and deletes collections in their drawer, and says wha
         ->and(EngagementCollection::query()->orderBy('position')->pluck('key')->all())->toBe(['welcome', 'loyalty', 'activity', 'expertise', 'seasonal', 'special']);
 
     $page->call('deleteCollection', EngagementCollection::query()->where('key', 'welcome')->value('id'))
-        ->assertDispatched('rg-admin-toast', message: 'Medals are in this collection: move them to another first.', tone: 'danger')
+        ->assertDispatched('rg-admin-toast', message: 'Medals are in this collection: move them to another first.', tone: 'error')
         ->call('deleteCollection', $seasonal->id)
         // Closed, the page reloads at the address the browser keeps, its filters with it.
         ->call('closeCollections')

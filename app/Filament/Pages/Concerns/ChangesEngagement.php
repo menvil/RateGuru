@@ -25,6 +25,6 @@ trait ChangesEngagement
 
     private function refused(CannotManageEngagementException $exception): void
     {
-        $this->dispatch('rg-admin-toast', message: $exception->isNotAllowed() ? 'You can no longer manage Engagement.' : $exception->getMessage(), tone: 'danger');
+        $this->dispatch('rg-admin-toast', message: $exception->isNotAllowed() ? 'You can no longer manage Engagement.' : $exception->getMessage(), tone: 'error');
     }
 }
