@@ -31,6 +31,7 @@ use App\Data\Studio\StudioVotesData;
 use App\Enums\AccountSignupMethod;
 use App\Enums\AccountSignupPlace;
 use App\Enums\CommentStatus;
+use App\Enums\EngagementSignal;
 use App\Enums\GameAccountOutcome;
 use App\Enums\GameAttemptStatus;
 use App\Enums\GameAudience;
@@ -73,6 +74,7 @@ use App\Models\AnalyticsGameCell;
 use App\Models\AnalyticsRollupState;
 use App\Models\Category;
 use App\Models\Comment;
+use App\Models\EngagementFact;
 use App\Models\Game;
 use App\Models\GameAssignment;
 use App\Models\GameAttempt;
@@ -17062,4 +17064,18 @@ function makeWaitingVote(string $owner, Post $post, array $attributes = []): Wai
         'vote_type' => VoteType::Up,
         ...$attributes,
     ]);
+}
+
+/**
+ * The signals a person has Engagement facts of, each once, sorted: a member by their account, or a guest's browser
+ * by its owner key (`b:` and the hash).
+ *
+ * @return list<string>
+ */
+function engagementSignalsOf(User|string $owner): array
+{
+    $key = $owner instanceof User ? EngagementFact::ownerOfUser((int) $owner->id) : $owner;
+
+    return EngagementFact::query()->where('owner', $key)->pluck('signal')
+        ->map(fn (EngagementSignal $signal): string => $signal->value)->unique()->sort()->values()->all();
 }

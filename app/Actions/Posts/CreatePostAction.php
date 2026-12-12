@@ -24,6 +24,7 @@ use App\Services\Media\MediaStoreRequest;
 use App\Services\Media\StoredMediaCleaner;
 use App\Support\AbuseGuards\ActionRateLimiter;
 use App\Support\AbuseGuards\RateLimitKey;
+use App\Support\Engagement\SiteFacts;
 use App\Support\Languages\LanguageProfile;
 use App\Support\Media\ImageUploadStorer;
 use App\Support\Media\MediaAssetCreator;
@@ -190,6 +191,7 @@ final class CreatePostAction
 
                 if ($publishedAt !== null) {
                     app(RecordAccountBonusAction::class)->firstPostQuietly((int) $user->id, CarbonImmutable::instance($publishedAt));
+                    app(SiteFacts::class)->postPublished($post, CarbonImmutable::instance($publishedAt));
                 }
 
                 if ($authorAnswers !== []) {

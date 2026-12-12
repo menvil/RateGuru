@@ -145,7 +145,7 @@ enum EngagementSignal: string
             self::MyPostHot => 'The member’s post reached Hot, the first time.',
             self::MyPostInGame => 'A picture from the member’s post went into a game.',
             self::GameStarted => 'Opened the first round of a game.',
-            self::GameCompleted => 'Played a game through to its result.',
+            self::GameCompleted => 'Played a game through to its result; its value is the score as a share of the best possible, 0 to 100.',
             self::GamePerfect => 'Finished a game with every round right.',
             self::RoundAnswered => 'Answered one round of a game; the outcome says how it went.',
             self::GamePoints => 'The points a finished game gave.',
@@ -216,10 +216,17 @@ enum EngagementSignal: string
         return in_array($this->group(), [EngagementSignalGroup::Games, EngagementSignalGroup::Duels], true);
     }
 
-    /** Whether the site records it yet. */
+    /** Whether the site records it yet: the actions that record each are in App\Support\Engagement\SiteFacts. */
     public function status(): EngagementSignalStatus
     {
         return match ($this) {
+            self::AccountRegistered, self::AccountEmailConfirmed, self::AccountSocialLinked,
+            self::VoteCast, self::RatingAnswered, self::CommentReplied, self::PostPublished, self::PostSaved,
+            self::AuthorFollowed, self::ReportUpheld,
+            self::MyPostVoted, self::MyCommentUpvoted, self::MyCommentReplied, self::FollowerGained,
+            self::SiteOpened, self::GameStarted, self::GameCompleted, self::GamePerfect, self::RoundAnswered,
+            self::GamePoints, self::GameResultShared, self::DuelWon, self::DuelLost, self::DuelLadderCompleted,
+            self::DayActive => EngagementSignalStatus::Recorded,
             self::DuelSent, self::DuelAccepted => EngagementSignalStatus::WithFriendDuels,
             self::InviteRegistered, self::InviteActivated => EngagementSignalStatus::WithReferrals,
             default => EngagementSignalStatus::NotYetRecorded,

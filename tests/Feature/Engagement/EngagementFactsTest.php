@@ -152,6 +152,6 @@ it('lets a guest have only game and duel facts, and lists referrals and friend d
     expect($guests)->toEqualCanonicalizing([EngagementSignalGroup::Games, EngagementSignalGroup::Duels])
         ->and(EngagementSignal::InviteRegistered->status())->toBe(EngagementSignalStatus::WithReferrals)
         ->and(EngagementSignal::DuelSent->status())->toBe(EngagementSignalStatus::WithFriendDuels)
-        // Nothing records a fact yet: every other signal says so.
-        ->and(EngagementSignal::VoteCast->status())->toBe(EngagementSignalStatus::NotYetRecorded);
+        ->and(EngagementSignal::VoteCast->status())->toBe(EngagementSignalStatus::Recorded)
+        ->and(EngagementSignal::CommentKept->status())->toBe(EngagementSignalStatus::NotYetRecorded);
 });

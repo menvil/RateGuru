@@ -15,6 +15,7 @@ use App\Livewire\Concerns\OpensAuthModal;
 use App\Livewire\Votes\WaitingVotesBar;
 use App\Models\Post;
 use App\Queries\Votes\WaitingVotesQuery;
+use App\Support\Engagement\SiteFacts;
 use App\Support\Games\Play\GameVisitorResolver;
 use App\Support\Observability\GuestVoteAttemptLog;
 use App\Support\Votes\WaitingVoters;
@@ -151,7 +152,9 @@ final class PostVoting extends Component
         // A vote cast where there was none, as the action found it under its lock — not as read above,
         // which a concurrent vote can have changed; one taken back or turned the other way is no new vote.
         if ($cast) {
-            app(RecordUserActivityAction::class)->quietly($user, UserActivity::Voted, $this->postId, app(GameVisitorResolver::class)->browserHash(), CarbonImmutable::now());
+            $now = CarbonImmutable::now();
+            app(RecordUserActivityAction::class)->quietly($user, UserActivity::Voted, $this->postId, app(GameVisitorResolver::class)->browserHash(), $now);
+            app(SiteFacts::class)->votedOnPost($user, $post, $now);
         }
 
         $this->dispatch('post-voted', postId: $this->postId);
