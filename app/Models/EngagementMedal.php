@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 /**
  * A medal (docs/architecture/engagement.md, "Medals"): a condition on the
@@ -62,8 +64,36 @@ class EngagementMedal extends Model
 
     protected static function booted(): void
     {
-        static::saved(fn () => Cache::forget(self::SIGNALS_KEY));
-        static::deleted(fn () => Cache::forget(self::SIGNALS_KEY));
+        static::saving(fn (self $medal) => $medal->ensureValid());
+        // Once what saved it commits: a read before then would keep what came before for minutes.
+        static::saved(fn () => DB::afterCommit(fn () => Cache::forget(self::SIGNALS_KEY)));
+        static::deleted(fn () => DB::afterCommit(fn () => Cache::forget(self::SIGNALS_KEY)));
+    }
+
+    /**
+     * A medal as the engine can give it: a key a fact can name it by, a kind it knows, a period for a repeated one,
+     * and a condition it can read — all of whose rows must be true for one in tiers, whose first row the tiers reach.
+     */
+    public function ensureValid(): void
+    {
+        if (preg_match('/\A[a-z0-9_-]{1,40}\z/', $this->key) !== 1) {
+            throw new InvalidArgumentException('A medal\'s key is 1 to 40 of a-z, 0-9, _ and -.');
+        }
+
+        if (! in_array($this->type, [self::ONCE, self::TIERS, self::REPEAT], true)
+            || ! in_array($this->status, [self::DRAFT, self::ACTIVE, self::ARCHIVED], true)) {
+            throw new InvalidArgumentException('A medal is given once, in tiers or again, and is a draft, active or archived.');
+        }
+
+        if (($this->type === self::REPEAT) !== in_array($this->repeat, ['week', 'month'], true)) {
+            throw new InvalidArgumentException('A repeated medal, and only one, is given again each week or month.');
+        }
+
+        if ($this->type === self::TIERS && $this->parsedCondition()->match !== EngagementCondition::ALL) {
+            throw new InvalidArgumentException('A medal in tiers needs all its rows: one of any would give every tier at once.');
+        }
+
+        $this->parsedCondition();
     }
 
     /**
@@ -125,11 +155,10 @@ class EngagementMedal extends Model
         return array_values(array_unique(array_map(fn (ConditionRow $row): string => $row->signal->value, $this->parsedCondition()->rows)));
     }
 
-    /** Whether it can be given at a moment: active, and within its window where it has one. */
-    public function availableAt(CarbonImmutable $at): bool
+    /** Whether a moment is within its window, where it has one. */
+    public function openAt(CarbonImmutable $at): bool
     {
-        return $this->status === self::ACTIVE
-            && ($this->available_from === null || $at->greaterThanOrEqualTo($this->available_from))
+        return ($this->available_from === null || $at->greaterThanOrEqualTo($this->available_from))
             && ($this->available_to === null || $at->lessThanOrEqualTo($this->available_to));
     }
 }

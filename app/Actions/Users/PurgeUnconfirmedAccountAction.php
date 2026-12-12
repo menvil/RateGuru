@@ -6,6 +6,7 @@ use App\Actions\Analytics\MarkAnalyticsDayAction;
 use App\Actions\Analytics\MarkAnalyticsGameCellsAction;
 use App\Actions\Analytics\MarkAnalyticsPeriodHourAction;
 use App\Actions\Counters\RecalculatePostCountersAction;
+use App\Actions\Engagement\ForgetAccountEngagementAction;
 use App\Actions\Profile\AnonymizeUserAccountAction;
 use App\Actions\Profile\ForgetAccountBrowsersAction;
 use App\Actions\Ranking\RecalculatePostScoreAction;
@@ -17,7 +18,6 @@ use App\Models\AccountAttribution;
 use App\Models\AccountBrowser;
 use App\Models\Comment;
 use App\Models\CommentVote;
-use App\Models\EngagementFact;
 use App\Models\GameAnswer;
 use App\Models\GameAssignment;
 use App\Models\GameAttempt;
@@ -153,7 +153,7 @@ final class PurgeUnconfirmedAccountAction
         WaitingVote::query()->where('user_id', $id)->delete();
         // A device that subscribed keeps its permission as the browser it is: only its tie to the account goes.
         PushSubscription::query()->where('user_id', $id)->update(['user_id' => null]);
-        EngagementFact::query()->where('user_id', $id)->delete();
+        app(ForgetAccountEngagementAction::class)->handle($id);
     }
 
     /**

@@ -255,7 +255,11 @@ happens after, unless an administrator takes it back by hand.
 
 - **Kinds** (`engagement_medals.type`): given **once**; in **tiers** (`engagement_medal_tiers`), each reached at its
   own threshold of the condition's first row of what must be true, lowest first — a tier not reached leaves the
-  ones above it; or **again** each week (`2026-w50`) or month (`2026-12`) of the member's own.
+  ones above it, and a medal in tiers needs all its rows; or **again** each week (`2026-w50`) or month (`2026-12`)
+  of the member's own.
+- **Kept valid:** a medal is saved only with a key a fact can name it by (a-z, 0-9, `_`, `-`; never changed once
+  given), a kind and period the engine knows and a condition it can read. One that cannot be read all the same —
+  an older or hand-edited row — is reported, and the member's other medals still looked at.
 - **Availability:** only an active medal is given, and one with a window (`available_from`, `available_to`) only
   within it. A hidden medal is given as any other; it is the showcase that hides it until earned.
 - **Collections** (`engagement_collections`) group medals for a profile; the collection is the detail
@@ -263,16 +267,19 @@ happens after, unless an administrator takes it back by hand.
 - **Awards** (`engagement_medal_awards`): one row a member and medal, tier or period, saying how it came —
   `rule`, `history` or `manual` — who gave it by hand and why, when the member was told, and when, by whom and why
   it was taken back. Each award is a fact, `medal.earned`, whose value is the medal's XP (a tier's own where it has
-  one), so the XP rule for it gives that.
+  one), so the XP rule for it gives that — in an XP group of its own, `medals`, never capped and never taking from
+  the day's actions.
 - **When:** a member's new fact of a signal an active medal reads queues the same job as XP
   (`EvaluateEngagementJob`); once their facts are all looked at for XP, their medals are checked
-  (`AwardMedalsAction`).
+  (`AwardMedalsAction`): what they have is read once, and only what they do not have yet is checked.
 - **From history:** switching a medal on (`ManageMedalsAction::activate()`) gives it in the background to the
   members whose facts already earn it (`AwardMedalFromHistoryJob`, a few hundred members a run), marked `history`
   and not told one by one.
-- **By hand:** an administrator can give a medal, or a tier of one, with why, and take one back with why — five
-  characters at least. Taken back, its fact goes and its XP with it, and its condition never gives it again.
-- Deleting an account deletes its awards.
+- **By hand:** an administrator can give a member a medal, or a tier of one — a repeated one in the member's own
+  week or month — and take one back, each with why, five characters at least. Never to staff, a Persona or a
+  deleted account. Taken back, its fact goes and its XP with it, and its condition never gives it again.
+- An account deleted, never confirmed, or taken back by the owner of its address from whoever created it loses
+  what it gathered for Engagement — facts, XP and level, medals (`ForgetAccountEngagementAction`).
 
 ## Days
 

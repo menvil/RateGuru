@@ -81,21 +81,20 @@ return new class extends Migration
             $table->index(['medal_id', 'revoked_at'], 'engagement_medal_awards_medal_revoked_index');
         });
 
-        // A medal's XP is the medal's: the fact of it carries it as its value.
-        $actions = DB::table('engagement_xp_groups')->where('key', 'actions')->value('id');
-
-        if ($actions !== null) {
-            $now = CarbonImmutable::now();
-            DB::table('engagement_xp_rules')->insert([
-                'signal' => 'medal.earned', 'group_id' => $actions, 'xp' => 0, 'daily_limit' => null, 'once' => false,
-                'options' => json_encode(['from_value' => 1]), 'created_at' => $now, 'updated_at' => $now,
-            ]);
-        }
+        // A medal's XP is the medal's: the fact of it carries it as its value, in a group of its own — never capped,
+        // nor taking from the day's actions.
+        $now = CarbonImmutable::now();
+        $medals = DB::table('engagement_xp_groups')->insertGetId(['key' => 'medals', 'daily_cap' => null, 'created_at' => $now, 'updated_at' => $now]);
+        DB::table('engagement_xp_rules')->insert([
+            'signal' => 'medal.earned', 'group_id' => $medals, 'xp' => 0, 'daily_limit' => null, 'once' => false,
+            'options' => json_encode(['from_value' => 1]), 'created_at' => $now, 'updated_at' => $now,
+        ]);
     }
 
     public function down(): void
     {
         DB::table('engagement_xp_rules')->where('signal', 'medal.earned')->delete();
+        DB::table('engagement_xp_groups')->where('key', 'medals')->delete();
         Schema::dropIfExists('engagement_medal_awards');
         Schema::dropIfExists('engagement_medal_tiers');
         Schema::dropIfExists('engagement_medals');

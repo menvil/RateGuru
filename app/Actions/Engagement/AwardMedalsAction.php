@@ -12,6 +12,7 @@ use App\Queries\Engagement\EngagementConditionQuery;
 use App\Support\Engagement\EngagementDay;
 use App\Support\Engagement\EngagementSubject;
 use Carbon\CarbonImmutable;
+use InvalidArgumentException;
 
 /**
  * Gives a member the medals their facts have earned (docs/architecture/engagement.md,
@@ -43,18 +44,31 @@ final class AwardMedalsAction
         $medals = EngagementMedal::query()->active()->with(['tiers', 'collection'])
             ->when($onlyMedalId !== null, fn ($query) => $query->whereKey($onlyMedalId))
             ->get()
-            ->filter(fn (EngagementMedal $medal): bool => $medal->availableAt($now));
+            ->filter(fn (EngagementMedal $medal): bool => $medal->openAt($now));
+
+        // What the member has — taken back or not — read once: a medal, tier or period they have is not looked at.
+        $this->had = array_fill_keys(EngagementMedalAward::query()->where('user_id', $user->id)->get(['medal_id', 'tier', 'period'])
+            ->map(fn (EngagementMedalAward $award): string => self::slot($award->medal_id, $award->tier, $award->period))
+            ->all(), true);
 
         foreach ($medals as $medal) {
-            $given += match ($medal->type) {
-                EngagementMedal::TIERS => $this->tiers($user, $medal, $now, $source),
-                EngagementMedal::REPEAT => $this->repeat($user, $medal, $now, $source),
-                default => $this->once($user, $medal, $now, $source),
-            };
+            // A medal the engine cannot read is reported, and the member's other medals still looked at.
+            try {
+                $given += match ($medal->type) {
+                    EngagementMedal::TIERS => $this->tiers($user, $medal, $now, $source),
+                    EngagementMedal::REPEAT => $this->repeat($user, $medal, $now, $source),
+                    default => $this->once($user, $medal, $now, $source),
+                };
+            } catch (InvalidArgumentException $exception) {
+                report($exception);
+            }
         }
 
         return $given;
     }
+
+    /** @var array<string, true> the member's medals, tiers and periods, as `slot()` names them */
+    private array $had = [];
 
     /**
      * Gives a member a medal, a tier or a period of it, unless they have it — taken back or not — and records the
@@ -64,6 +78,8 @@ final class AwardMedalsAction
      */
     public function give(User $user, EngagementMedal $medal, int $tier, string $period, CarbonImmutable $now, string $source, ?User $by = null, ?string $reason = null): bool
     {
+        // Built first: a medal its fact cannot name is never given without its fact.
+        $subject = self::subject($medal, $tier, $period);
         $given = EngagementMedalAward::query()->insertOrIgnore([
             'user_id' => $user->id,
             'medal_id' => $medal->id,
@@ -81,7 +97,8 @@ final class AwardMedalsAction
             $xp = $tier > 0 ? ($medal->tiers->firstWhere('position', $tier)->xp ?? $medal->xp) : $medal->xp;
             $filters = $medal->collection === null ? [] : [EngagementFilter::Collection->value => $medal->collection->key];
 
-            $this->facts->record($user, EngagementSignal::MedalEarned, self::subject($medal, $tier, $period), $now, $xp, $filters);
+            $this->facts->record($user, EngagementSignal::MedalEarned, $subject, $now, $xp, $filters);
+            $this->had[self::slot($medal->id, $tier, $period)] = true;
         }
 
         return $given;
@@ -148,6 +165,11 @@ final class AwardMedalsAction
 
     private function has(User $user, EngagementMedal $medal, int $tier, string $period): bool
     {
-        return EngagementMedalAward::query()->where('user_id', $user->id)->where('medal_id', $medal->id)->where('tier', $tier)->where('period', $period)->exists();
+        return isset($this->had[self::slot($medal->id, $tier, $period)]);
+    }
+
+    private static function slot(int $medalId, int $tier, string $period): string
+    {
+        return $medalId.'|'.$tier.'|'.$period;
     }
 }

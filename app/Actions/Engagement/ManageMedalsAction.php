@@ -2,6 +2,8 @@
 
 namespace App\Actions\Engagement;
 
+use App\Enums\EngagementSignal;
+use App\Enums\UserRole;
 use App\Exceptions\Engagement\CannotManageEngagementException;
 use App\Jobs\Engagement\AwardMedalFromHistoryJob;
 use App\Jobs\Engagement\EvaluateEngagementJob;
@@ -10,6 +12,7 @@ use App\Models\EngagementFact;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
 use App\Models\User;
+use App\Support\Engagement\EngagementDay;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -26,7 +29,7 @@ final class ManageMedalsAction
 {
     use LocksActorForWrite;
 
-    /** The fewest characters a reason to take a medal back holds. */
+    /** The fewest characters a reason to give or take back a medal by hand holds. */
     public const int LEAST_REASON = 5;
 
     public function __construct(private readonly AwardMedalsAction $medals) {}
@@ -42,28 +45,35 @@ final class ManageMedalsAction
         AwardMedalFromHistoryJob::dispatch((int) $medal->id)->afterCommit();
     }
 
-    /** Gives a member a medal, or a tier of one, by hand, with why. */
+    /** Gives a member a medal, or a tier of one, by hand, with why: a member, not staff nor a deleted account. */
     public function give(User $admin, User $member, EngagementMedal $medal, int $tier, string $reason): bool
     {
+        self::ensureReason($reason);
+
         return DB::transaction(function () use ($admin, $member, $medal, $tier, $reason): bool {
             $locked = $this->allowed($admin);
+            $recipient = User::query()->whereKey($member->id)->sharedLock()->first();
+
+            if ($recipient === null || $recipient->role !== UserRole::User || $recipient->anonymized_at !== null) {
+                throw CannotManageEngagementException::because('Medals are given to members.');
+            }
 
             if ($medal->type === EngagementMedal::TIERS ? $medal->tiers()->where('position', $tier)->doesntExist() : $tier !== 0) {
                 throw new InvalidArgumentException('That tier is not the medal\'s.');
             }
 
-            $period = $medal->type === EngagementMedal::REPEAT ? AwardMedalsAction::period($medal, CarbonImmutable::now()->format('Y-m-d')) : '';
+            $now = CarbonImmutable::now();
+            // The member's own week or month, as their condition would give it.
+            $period = $medal->type === EngagementMedal::REPEAT ? AwardMedalsAction::period($medal, EngagementDay::forUser($recipient, $now)) : '';
 
-            return $this->medals->give($member, $medal, $tier, $period, CarbonImmutable::now(), EngagementMedalAward::BY_HAND, $locked, trim($reason) === '' ? null : trim($reason));
+            return $this->medals->give($recipient, $medal, $tier, $period, $now, EngagementMedalAward::BY_HAND, $locked, trim($reason));
         });
     }
 
     /** Takes a medal back, with why: its fact goes, and its XP with it. */
     public function revoke(User $admin, EngagementMedalAward $award, string $reason): void
     {
-        if (mb_strlen(trim($reason)) < self::LEAST_REASON) {
-            throw new InvalidArgumentException('Say why, in '.self::LEAST_REASON.' characters at least.');
-        }
+        self::ensureReason($reason);
 
         DB::transaction(function () use ($admin, $award, $reason): void {
             $locked = $this->allowed($admin);
@@ -75,11 +85,18 @@ final class ManageMedalsAction
 
             $current->forceFill(['revoked_at' => CarbonImmutable::now(), 'revoked_by_user_id' => $locked->id, 'revoke_reason' => trim($reason)])->save();
 
-            EngagementFact::query()->where('user_id', $current->user_id)->where('signal', 'medal.earned')
+            EngagementFact::query()->where('user_id', $current->user_id)->where('signal', EngagementSignal::MedalEarned->value)
                 ->where('subject', AwardMedalsAction::subject($current->medal, $current->tier, $current->period)->key)->delete();
 
             EvaluateEngagementJob::dispatch((int) $current->user_id)->afterCommit();
         });
+    }
+
+    private static function ensureReason(string $reason): void
+    {
+        if (mb_strlen(trim($reason)) < self::LEAST_REASON) {
+            throw new InvalidArgumentException('Say why, in '.self::LEAST_REASON.' characters at least.');
+        }
     }
 
     private function allowed(User $admin): User

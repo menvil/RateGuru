@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Engagement\AwardMedalsAction;
+use App\Actions\Engagement\ForgetAccountEngagementAction;
 use App\Actions\Engagement\ManageMedalsAction;
 use App\Enums\EngagementSignal;
 use App\Exceptions\Engagement\CannotManageEngagementException;
@@ -9,6 +10,7 @@ use App\Models\EngagementFact;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
 use App\Models\EngagementProfile;
+use App\Models\EngagementXpGroup;
 use App\Models\User;
 use App\Support\Engagement\EngagementSubject;
 use Carbon\CarbonImmutable;
@@ -134,9 +136,67 @@ it('gives a medal by hand with why, and takes one back with why, its XP going wi
 it('refuses a reason too short, and anyone but an active administrator', function () {
     $admin = User::factory()->admin()->create();
     $medal = voterMedal();
-    app(ManageMedalsAction::class)->give($admin, $this->member, $medal, 0, '');
+    $manage = app(ManageMedalsAction::class);
+
+    expect(fn () => $manage->give($admin, $this->member, $medal, 0, 'no'))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $manage->give($admin, User::factory()->moderator()->create(), $medal, 0, 'For the contest.'))->toThrow(CannotManageEngagementException::class)
+        ->and(EngagementMedalAward::query()->exists())->toBeFalse();
+
+    $manage->give($admin, $this->member, $medal, 0, 'For the contest.');
     $award = EngagementMedalAward::query()->sole();
 
-    expect(fn () => app(ManageMedalsAction::class)->revoke($admin, $award, 'no'))->toThrow(InvalidArgumentException::class)
-        ->and(fn () => app(ManageMedalsAction::class)->revoke(User::factory()->moderator()->create(), $award, 'Not yours to take.'))->toThrow(CannotManageEngagementException::class);
+    expect(fn () => $manage->revoke($admin, $award, 'no'))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $manage->revoke(User::factory()->moderator()->create(), $award, 'Not yours to take.'))->toThrow(CannotManageEngagementException::class);
+});
+
+it('gives a repeated medal by hand in the member own week', function () {
+    // Sunday 22:00 in UTC is Monday 01:00 in Moscow: the member's week 51.
+    $this->travelTo(CarbonImmutable::parse('2026-12-13 22:00:00'));
+    $this->member->forceFill(['timezone' => 'Europe/Moscow'])->save();
+    $medal = voterMedal(['type' => EngagementMedal::REPEAT, 'repeat' => 'week']);
+
+    app(ManageMedalsAction::class)->give(User::factory()->admin()->create(), $this->member, $medal, 0, 'Weekly pick.');
+
+    expect(EngagementMedalAward::query()->sole()->period)->toBe('2026-w51');
+});
+
+it('refuses a medal the engine cannot give, and still gives the others when one cannot be read', function (array $attributes) {
+    expect(fn () => voterMedal(['key' => 'broken', ...$attributes]))->toThrow(InvalidArgumentException::class);
+})->with([
+    'a key a fact cannot name' => [['key' => 'First.Vote']],
+    'a repeated medal with no period' => [['type' => EngagementMedal::REPEAT]],
+    'a period for a medal given once' => [['repeat' => 'week']],
+    'tiers of any one row' => [['type' => EngagementMedal::TIERS, 'condition' => ['match' => 'any', 'rows' => [['signal' => 'vote.cast', 'count' => 'count', 'op' => 'gte', 'value' => 2]]]]],
+    'a condition it cannot read' => [['condition' => ['rows' => [['signal' => 'vote.cast', 'count' => 'sum', 'op' => 'gte', 'value' => 2]]]]],
+]);
+
+it('looks at the member other medals past one that cannot be read', function () {
+    voterMedal(['key' => 'first-voter', 'condition' => ['match' => 'all', 'rows' => [['signal' => 'vote.cast', 'count' => 'first', 'op' => 'gte', 'value' => 1]]]]);
+    $broken = voterMedal(['key' => 'broken']);
+    // Written past the model's own check, as an older or hand-edited row would be.
+    EngagementMedal::query()->whereKey($broken->id)->update(['condition' => json_encode(['rows' => [['signal' => 'vote.cast', 'count' => 'sum', 'op' => 'gte', 'value' => 2]]])]);
+
+    votes($this->member, 1);
+
+    expect(EngagementMedalAward::query()->sole()->medal_id)->not->toBe($broken->id);
+});
+
+it('keeps medal XP whole and the day of actions untouched, whatever their cap', function () {
+    EngagementXpGroup::query()->where('key', EngagementXpGroup::ACTIONS)->update(['daily_cap' => 2]);
+    voterMedal(['xp' => 500]);
+
+    votes($this->member, 3);
+
+    // 2 for the votes, the day's actions capped there, and the medal's 500 whole.
+    expect(EngagementProfile::query()->find($this->member->id)->xp)->toBe(502);
+});
+
+it('forgets the medals of an account taken back by the owner of its address', function () {
+    voterMedal();
+    votes($this->member, 2);
+
+    app(ForgetAccountEngagementAction::class)->handle($this->member->id);
+
+    expect(EngagementMedalAward::query()->exists())->toBeFalse()
+        ->and(EngagementProfile::query()->find($this->member->id))->toBeNull();
 });
