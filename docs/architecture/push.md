@@ -327,40 +327,53 @@ Two of the daily push's kinds are about a game's Duel
 (`DuelPushFactsQuery`). A person's attempts are their account's and their
 browsers' — the same browser hash the games keep.
 
-**New duel.** On a game's Versions tab, the newest version in traffic offers
-"Tell players about a new duel" (`TellPlayersAboutDuelAction`, gate
-`manage-push-notifications`):
+**New duel.** A game's Versions tab offers "Tell players about a new duel"
+(`TellPlayersAboutDuelAction`, gate `manage-push-notifications`) for the
+game's newest active version in traffic:
 
-- only when its Duel brings a rival the version before it didn't — a persona
-  new to the ladder, or one fought on rounds of posts it wasn't fought on
-  before (`NewDuelRivals`);
-- for an audience the administrator picks: those who lost a fight in the game,
-  those who played it, or everyone with notifications on;
-- once a version (`push_campaigns.version_id` unique). A campaign runs three
-  days; one on a newer version of the game ends the one before.
+- only when its Duel brings a rival players weren't told about
+  (`NewDuelRivals`): a persona new to the ladder, or one fought on rounds of
+  posts it wasn't fought on before. "Before" is the last version told about,
+  or — nothing told yet — the game's first version, so a quick fix published
+  over an untold version still tells about its rival;
+- only to the audiences — guests, members — the version holds all the
+  traffic of: anyone else might be given another version;
+- for an audience the administrator picks: those who lost a fight in the
+  game, those who played it, or everyone with notifications on;
+- once a version (`push_campaigns.version_id` unique), and only while
+  notifications and the New duel push are on — the action checks all of it
+  itself. A campaign runs three days; one on a newer version ends the one
+  before, and the tab shows the running one.
 
-While a campaign runs, each person in its audience who hasn't played its
-version is told once, at their evening slot, in the push's own words:
-`{game}` in their language, `{rival}` the new rival's handle. The push opens
-the game: the duel is a step of it, and a newcomer starts at the beginning.
+While a campaign runs, each person in its audience is told once, at their
+evening slot, unless they already played its version or a later one, or met
+its rival on its set. The push is in their language: `{game}` translated,
+`{rival}` the rival's handle. It opens the game: the duel is a step of it,
+and a newcomer starts at the beginning.
 
 **Rematch.** The evening after someone lost a fight, they are offered a
 rematch when:
 
-- that fight is still the last of their latest attempt of the game;
+- that fight is still the last of their latest attempt of the game — the
+  latest across their account and their browsers;
 - the attempt stands on the Duel;
 - the game is live and the version not archived;
 - the rival has rematches left (`DuelLadderState`).
 
-Each loss is offered once (`subject` `rematch:{attempt}:{rung}`), with
-`{rival}` and `{score}` filled in.
+Each loss is offered once (`subject` `rematch:{fight}`), so a rematch lost
+again is offered again while the rival has rematches left. `{rival}` and
+`{score}` are filled in.
+
+Both are checked again at the hour: a campaign that ended, or a rematch
+played meanwhile, cancels the push.
 
 The push opens a signed link (`GET /push/rematch/{attempt}`, `push.rematch`,
 seven days). It resumes the lost attempt only in the browser it belongs to:
-the guest's by their visitor cookie, or the signed-in member's. The session
-then remembers the attempt, and may resume it for an hour however long ago it
-was played (`GameSessionAttempts::grantResume`). Anyone else's browser starts
-the game afresh.
+the guest's by their visitor cookie, or the signed-in member's. A member's
+attempt in a signed-out browser goes through sign-in first, back to the
+link. The session then remembers the attempt, and may resume it for an hour
+however long ago it was played (`GameSessionAttempts::grantResume`). Anyone
+else's browser starts the game afresh.
 
 ## Sending
 

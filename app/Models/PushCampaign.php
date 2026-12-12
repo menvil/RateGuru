@@ -11,13 +11,17 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * "Tell players about a new duel" on a version (docs/architecture/push.md,
  * "Duel pushes"): while it runs, the daily push tells its audience about the
- * version's new rival, once each, unless they already played the version.
+ * version's new rival, once each — unless they already played the version,
+ * a later one, or this rival on this set.
  *
  * @property int $id
  * @property int $game_id
  * @property int $version_id
  * @property PushAudience $audience
- * @property string $rival the new rival's name, as the version froze it
+ * @property list<string> $reaches the GameAudience values the version holds all the traffic of: who would play it
+ * @property string $rival the new rival's handle, as the duel's screens name it
+ * @property int|null $persona_user_id the new rival
+ * @property string $set_key the set it is fought on
  * @property int|null $created_by_user_id
  * @property CarbonImmutable $starts_at
  * @property CarbonImmutable $ends_at
@@ -39,6 +43,8 @@ class PushCampaign extends Model
     {
         return [
             'audience' => PushAudience::class,
+            'reaches' => 'array',
+            'persona_user_id' => 'integer',
             'starts_at' => 'immutable_datetime',
             'ends_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',

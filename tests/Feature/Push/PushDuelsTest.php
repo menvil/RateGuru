@@ -1,16 +1,23 @@
 <?php
 
+use App\Actions\Games\ApplyGameTrafficAction;
+use App\Actions\Push\SendQueuedPushesAction;
 use App\Actions\Push\TellPlayersAboutDuelAction;
+use App\Enums\GameAudience;
 use App\Enums\PushAudience;
+use App\Enums\PushDeliveryStatus;
 use App\Enums\PushKind;
 use App\Filament\Resources\Games\Pages\GameVersions;
 use App\Livewire\Games\PlayGame;
 use App\Models\GameAttempt;
+use App\Models\GameDuel;
 use App\Models\GameVersion;
 use App\Models\PushCampaign;
 use App\Models\PushDelivery;
+use App\Models\PushSubscription;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 
@@ -132,7 +139,7 @@ it('tells players who lost here about a version\'s new rival, once, unless they 
         ->assertSee('A new duel in '.$this->draft['game']->title)
         ->set('tellAudience', 'lost')
         ->call('tellPlayers', $version->id)
-        ->assertSee('Telling “Lost a fight in this game”');
+        ->assertSee('V2 and @nina: telling “Lost a fight in this game”');
 
     $campaign = PushCampaign::query()->sole();
 
@@ -170,6 +177,7 @@ it('tells everyone who hasn\'t played the new version, and nobody once the campa
 });
 
 it('offers no card for a version without a new rival, and refuses to tell twice', function () {
+    pushReady();
     $this->actingAs($this->draft['admin']);
 
     Livewire::test(GameVersions::class, ['record' => $this->draft['game']->id])
@@ -184,4 +192,71 @@ it('offers no card for a version without a new rival, and refuses to tell twice'
     $same = frozenDuelVersion($this->draft, 3);
 
     expect(TellPlayersAboutDuelAction::newRivals($same))->toBe([]);
+});
+
+it('sends a signed-out member through sign-in from the rematch link, and resumes their attempt after it', function () {
+    $member = User::factory()->create();
+    $this->actingAs($member);
+    loseDuelAt('2026-12-11 08:00');
+    $attempt = GameAttempt::query()->sole();
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 19:05', 'UTC'));
+    auth()->logout();
+    session()->flush();
+    $link = URL::temporarySignedRoute('push.rematch', now()->addDays(7), ['attempt' => $attempt->public_id], absolute: false);
+
+    expect($attempt->user_id)->toBe($member->id);
+
+    $this->get($link)->assertRedirect('/login');
+
+    $this->actingAs($member)->get($link)->assertRedirect('/games/'.$this->draft['game']->slug);
+
+    Livewire::actingAs($member)->test(PlayGame::class, ['slug' => $this->draft['game']->slug])
+        ->assertSeeHtml('data-duel-phase="lost"');
+});
+
+it('offers no rematch for a loss when the person played the game again since, under their account', function () {
+    pushReady();
+    $lost = loseDuelAt('2026-12-11 15:00');
+    $member = User::factory()->create();
+    guestPushDevice(DUEL_PUSH_BROWSER, ['user_id' => $member->id]);
+    GameAttempt::factory()->create(['game_id' => $lost->game_id, 'version_id' => $lost->version_id, 'user_id' => $member->id, 'visitor_hash' => null]);
+
+    planDailyPushesAt('2026-12-12 18:30');
+
+    expect(PushDelivery::query()->where('kind', PushKind::Rematch)->exists())->toBeFalse();
+});
+
+it('tells only the audiences the version holds all the traffic of', function () {
+    pushReady();
+    loseDuelAt('2026-12-08 15:00');
+    $guest = guestPushDevice(DUEL_PUSH_BROWSER);
+    $version = versionWithNewRival();
+    app(ApplyGameTrafficAction::class)->handle($this->draft['admin'], $this->draft['game']->fresh(), GameAudience::Anonymous, [$this->version->id => 50, $version->id => 50]);
+    $member = User::factory()->create();
+    $memberDevice = PushSubscription::factory()->create(['user_id' => $member->id, 'timezone' => 'UTC', 'last_seen_at' => CarbonImmutable::parse('2026-12-12 10:00', 'UTC')]);
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 12:00', 'UTC'));
+    $campaign = app(TellPlayersAboutDuelAction::class)->handle($this->draft['admin'], $version, PushAudience::Everyone, CarbonImmutable::now());
+
+    expect($campaign->reaches)->toBe(['authenticated'])
+        ->and(planDailyPushesAt('2026-12-12 18:30'))->toBe(1)
+        ->and(PushDelivery::query()->sole()->subscription_id)->toBe($memberDevice->id)
+        ->and(PushDelivery::query()->where('subscription_id', $guest->id)->exists())->toBeFalse();
+});
+
+it('drops a queued rematch the person already played before it went', function () {
+    pushReady();
+    Http::fake();
+    loseDuelAt('2026-12-11 15:00');
+    $device = guestPushDevice(DUEL_PUSH_BROWSER);
+    planDailyPushesAt('2026-12-12 18:20');
+    $push = PushDelivery::query()->sole();
+    GameDuel::query()->forceCreate(['attempt_id' => GameAttempt::query()->sole()->id, 'rung' => 0, 'persona_user_id' => $this->alex->id, 'set_key' => 'c'.$this->rematchSet->id, 'target' => 1, 'is_rematch' => true, 'status' => 'started', 'rounds_answered' => 0, 'player_matches' => 0, 'started_at' => now()]);
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 19:00', 'UTC'));
+
+    app(SendQueuedPushesAction::class)->handle();
+
+    expect($push->fresh()->status)->toBe(PushDeliveryStatus::Cancelled)
+        ->and($push->subject)->toStartWith('rematch:')
+        ->and($device->id)->toBe($push->subscription_id);
+    Http::assertNothingSent();
 });

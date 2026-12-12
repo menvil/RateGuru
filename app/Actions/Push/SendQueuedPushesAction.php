@@ -8,6 +8,8 @@ use App\Enums\PushKind;
 use App\Enums\PushMode;
 use App\Enums\PushSendOutcome;
 use App\Enums\UserStatus;
+use App\Models\GameDuel;
+use App\Models\PushCampaign;
 use App\Models\PushDelivery;
 use App\Models\PushMessage;
 use App\Models\PushSetting;
@@ -215,8 +217,9 @@ final class SendQueuedPushesAction
     /**
      * Whether a queued push is still wanted when it comes up: its person's
      * account, if any, is still in good standing; they didn't turn its kind
-     * off or rest meanwhile, didn't leave five pushes in a row unopened, and —
-     * for "come back" — didn't come back.
+     * off or rest meanwhile, didn't leave five pushes in a row unopened, — for
+     * "come back" — didn't come back, and what a duel push is about still
+     * holds.
      */
     private function stillWanted(PushDelivery $delivery, CarbonImmutable $now): bool
     {
@@ -226,7 +229,25 @@ final class SendQueuedPushesAction
         return ($subscription->user === null || $subscription->user->status === UserStatus::Active)
             && $subscription->wants($delivery->kind, $now)
             && $subscription->unopened_in_row < (int) config('push.stop_after_unopened')
-            && ! ($delivery->kind === PushKind::ComeBack && $this->cameBack($delivery));
+            && ! ($delivery->kind === PushKind::ComeBack && $this->cameBack($delivery))
+            && $this->stillAbout($delivery, $now);
+    }
+
+    /**
+     * Whether what a duel push is about still holds (docs/architecture/push.md,
+     * "Duel pushes"): its campaign still runs, and its loss is still the last
+     * fight of its attempt — no rematch played meanwhile.
+     */
+    private function stillAbout(PushDelivery $delivery, CarbonImmutable $now): bool
+    {
+        $subject = (string) $delivery->subject;
+
+        return match (true) {
+            str_starts_with($subject, 'new_duel:') => PushCampaign::query()->whereKey((int) substr($subject, 9))->running($now)->exists(),
+            str_starts_with($subject, 'rematch:') => ($loss = GameDuel::query()->find((int) substr($subject, 8))) !== null
+                && ! GameDuel::query()->where('attempt_id', $loss->attempt_id)->where('id', '>', $loss->id)->exists(),
+            default => true,
+        };
     }
 
     /**

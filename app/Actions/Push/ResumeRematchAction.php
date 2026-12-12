@@ -11,12 +11,14 @@ use Illuminate\Contracts\Session\Session;
  * Where a rematch push's signed link leads (docs/architecture/push.md, "Duel
  * pushes"): the game, with the lost attempt resumed when it is this
  * browser's — the guest's own by their visitor cookie, or the signed-in
- * person's. Anyone else, a forwarded link say, starts the game afresh.
+ * person's. A member's attempt asks a signed-out browser to sign in first,
+ * and the link, kept as where to go after, proves it then. Anyone else, a
+ * forwarded link say, starts the game afresh.
  */
 final class ResumeRematchAction
 {
-    /** @return string|null the game's slug, or null when the attempt is gone */
-    public function handle(string $publicId, ?int $userId, ?string $browserHash, Session $session, CarbonImmutable $now): ?string
+    /** @return array{slug: string, signIn: bool}|null the game, and whether to sign in first; null when the attempt is gone */
+    public function handle(string $publicId, ?int $userId, ?string $browserHash, Session $session, CarbonImmutable $now): ?array
     {
         $attempt = GameAttempt::query()->where('public_id', $publicId)->with('game:id,slug')->first();
 
@@ -33,6 +35,6 @@ final class ResumeRematchAction
             GameSessionAttempts::grantResume($session, $attempt->public_id, $now);
         }
 
-        return $attempt->game->slug;
+        return ['slug' => $attempt->game->slug, 'signIn' => $attempt->user_id !== null && $userId === null];
     }
 }

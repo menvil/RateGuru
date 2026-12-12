@@ -9,14 +9,18 @@ return new class extends Migration
     public function up(): void
     {
         // An administrator's "Tell players about a new duel" on a version
-        // (docs/architecture/push.md, "Duel pushes"): whom it tells, which
-        // rival it names, and the days it lasts.
+        // (docs/architecture/push.md, "Duel pushes"): whom it tells — of the
+        // audiences the version holds all the traffic of — which rival it
+        // names and on which set, and the days it lasts.
         Schema::create('push_campaigns', function (Blueprint $table) {
             $table->id();
             $table->foreignId('game_id')->constrained('games')->cascadeOnDelete();
             $table->foreignId('version_id')->unique()->constrained('game_versions')->cascadeOnDelete();
             $table->string('audience', 16);
+            $table->json('reaches');
             $table->string('rival', 120);
+            $table->foreignId('persona_user_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->string('set_key', 40);
             $table->foreignId('created_by_user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('starts_at');
             $table->timestamp('ends_at');

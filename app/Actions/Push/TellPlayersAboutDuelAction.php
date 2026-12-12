@@ -2,23 +2,32 @@
 
 namespace App\Actions\Push;
 
+use App\Enums\GameAudience;
 use App\Enums\PushAudience;
+use App\Enums\PushKind;
+use App\Enums\PushMode;
+use App\Models\Game;
 use App\Models\GameVersion;
 use App\Models\PushCampaign;
+use App\Models\PushMessage;
+use App\Models\PushSetting;
 use App\Models\User;
 use App\Queries\Games\GameTrafficQuery;
 use App\Support\Push\NewDuelRivals;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 /**
  * "Tell players about a new duel" (docs/architecture/push.md, "Duel
- * pushes"): a campaign on a version that is in traffic and whose Duel brings
- * a rival the version before it didn't. It runs three days; one started on a
- * newer version of the game ends the one before. Once a version.
+ * pushes"): a campaign on the game's newest version in traffic, when its
+ * Duel brings a rival players weren't told about. It tells only the
+ * audiences the version holds all the traffic of — anyone else might be
+ * given another version — runs three days, and ends the game's campaign
+ * before it. Once a version.
  */
 final class TellPlayersAboutDuelAction
 {
@@ -29,40 +38,111 @@ final class TellPlayersAboutDuelAction
     {
         Gate::forUser($by)->authorize('manage-push-notifications');
 
-        $rival = self::newRivals($version)[0] ?? null;
+        $off = self::offReason();
 
-        if ($rival === null || ! $version->isActive() || ! in_array((int) $version->id, $this->traffic->versionsInTraffic([(int) $version->game_id])[(int) $version->game_id] ?? [], true)) {
-            throw ValidationException::withMessages(['audience' => 'Only a version in traffic with a new rival can be told about.']);
+        if ($off !== null) {
+            throw ValidationException::withMessages(['audience' => $off]);
         }
 
-        return DB::transaction(function () use ($by, $version, $audience, $rival, $now): PushCampaign {
-            if (PushCampaign::query()->where('version_id', $version->id)->lockForUpdate()->exists()) {
-                throw ValidationException::withMessages(['audience' => 'Players were already told about this version.']);
-            }
+        try {
+            return DB::transaction(function () use ($by, $version, $audience, $now): PushCampaign {
+                // One press at a time a game: the second sees the first's campaign.
+                Game::query()->whereKey($version->game_id)->lockForUpdate()->first();
+                $candidate = $this->candidate((int) $version->game_id);
 
-            PushCampaign::query()->where('game_id', $version->game_id)->running($now)->update(['ends_at' => $now]);
+                if ($candidate === null || (int) $candidate['version']->id !== (int) $version->id) {
+                    throw ValidationException::withMessages(['audience' => 'This version is no longer the newest in traffic with a new rival.']);
+                }
 
-            return PushCampaign::query()->create([
-                'game_id' => $version->game_id,
-                'version_id' => $version->id,
-                'audience' => $audience,
-                'rival' => mb_substr($rival, 0, 120),
-                'created_by_user_id' => $by->id,
-                'starts_at' => $now,
-                'ends_at' => $now->addDays(PushCampaign::DAYS),
-            ]);
-        });
+                if ($candidate['reaches'] === []) {
+                    throw ValidationException::withMessages(['audience' => 'Give '.$version->label().' all of an audience’s traffic first: anyone else might be given another version.']);
+                }
+
+                if (PushCampaign::query()->where('version_id', $version->id)->exists()) {
+                    throw self::alreadyTold();
+                }
+
+                PushCampaign::query()->where('game_id', $version->game_id)->running($now)->update(['ends_at' => $now]);
+                $rival = $candidate['rivals'][0];
+
+                return PushCampaign::query()->create([
+                    'game_id' => $version->game_id,
+                    'version_id' => $version->id,
+                    'audience' => $audience,
+                    'reaches' => $candidate['reaches'],
+                    'rival' => mb_substr($rival['handle'], 0, 120),
+                    'persona_user_id' => $rival['persona'],
+                    'set_key' => $rival['set'],
+                    'created_by_user_id' => $by->id,
+                    'starts_at' => $now,
+                    'ends_at' => $now->addDays(PushCampaign::DAYS),
+                ]);
+            });
+        } catch (UniqueConstraintViolationException) {
+            throw self::alreadyTold();
+        }
     }
 
     /**
-     * The rivals a version's Duel brings that the version before it didn't.
+     * What a game could tell players about now: its newest active version in
+     * traffic, the rivals it brings, and the audiences it holds all the
+     * traffic of. Null when that version brings nothing new.
      *
-     * @return list<string>
+     * @return array{version: GameVersion, rivals: non-empty-list<array{persona: int, handle: string, set: string}>, reaches: list<string>}|null
      */
-    public static function newRivals(GameVersion $version, ?GameVersion $before = null): array
+    public function candidate(int $gameId): ?array
     {
-        $before ??= GameVersion::query()->where('game_id', $version->game_id)->where('number', '<', $version->number)->orderByDesc('number')->first();
+        $inTraffic = $this->traffic->versionsInTraffic([$gameId])[$gameId] ?? [];
+        $version = GameVersion::query()->whereKey($inTraffic)->orderByDesc('number')->first();
 
-        return NewDuelRivals::of($before?->read()->duel, $version->read()->duel);
+        if ($version === null || ! $version->isActive()) {
+            return null;
+        }
+
+        $rivals = self::newRivals($version);
+
+        if ($rivals === []) {
+            return null;
+        }
+
+        $reaches = array_values(array_map(fn (GameAudience $audience): string => $audience->value, array_filter(
+            GameAudience::cases(),
+            fn (GameAudience $audience): bool => ($this->traffic->currentPeriod($gameId, $audience)?->shares() ?? []) === [(int) $version->id => 100],
+        )));
+
+        return ['version' => $version, 'rivals' => $rivals, 'reaches' => $reaches];
+    }
+
+    /**
+     * The rivals a version's Duel brings that players weren't told about:
+     * new since the last version told about, or — nothing told yet — since
+     * the game's first version.
+     *
+     * @return list<array{persona: int, handle: string, set: string}>
+     */
+    public static function newRivals(GameVersion $version): array
+    {
+        $earlier = GameVersion::query()->where('game_id', $version->game_id)->where('number', '<', $version->number);
+        $told = (clone $earlier)->whereIn('id', PushCampaign::query()->where('game_id', $version->game_id)->select('version_id'))->orderByDesc('number')->first();
+        $basis = $told ?? (clone $earlier)->orderBy('number')->first();
+
+        return NewDuelRivals::of($basis?->read()->duel, $version->read()->duel);
+    }
+
+    /** Why nobody would be told now, or null. */
+    public static function offReason(): ?string
+    {
+        $message = PushMessage::query()->where('kind', PushKind::NewDuel)->first();
+
+        return match (true) {
+            PushSetting::current()->mode === PushMode::Off => 'Notifications are off, so nobody would be told. Turn them on in Growth → Notifications.',
+            $message === null || ! $message->enabled => 'The New duel push is off in Growth → Notifications.',
+            default => null,
+        };
+    }
+
+    private static function alreadyTold(): ValidationException
+    {
+        return ValidationException::withMessages(['audience' => 'Players were already told about this version.']);
     }
 }

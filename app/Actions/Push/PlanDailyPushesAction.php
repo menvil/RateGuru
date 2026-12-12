@@ -2,6 +2,7 @@
 
 namespace App\Actions\Push;
 
+use App\Enums\GameAudience;
 use App\Enums\PushDeliveryStatus;
 use App\Enums\PushKind;
 use App\Enums\PushMode;
@@ -114,7 +115,7 @@ final class PlanDailyPushesAction
         // Votes wait only while the site lets them: with guest votes switched off, none is told about.
         $waiting = $votesWait ? $this->facts->newestWaitingVotes($allOwners) : [];
         $campaignOwners = $this->duels->campaignOwners($campaigns, $allOwners);
-        $rematches = in_array(PushKind::Rematch, $offered, true) ? $this->duels->rematches($allOwners, $now) : [];
+        $rematches = in_array(PushKind::Rematch, $offered, true) ? $this->duels->rematches($allOwners, $now) : ['losses' => [], 'latest' => []];
         $stopAfter = (int) config('push.stop_after_unopened');
         $rows = [];
 
@@ -137,9 +138,21 @@ final class PlanDailyPushesAction
             $newestVote = collect($owners)->map(fn (string $owner): ?CarbonImmutable => $waiting[$owner] ?? null)->filter()->max();
             $comeBacks = $lastSeen === null ? collect() : $ofKind(PushKind::ComeBack)->filter(fn (PushDelivery $push): bool => $push->due_at->greaterThan($lastSeen));
             $subjects = $sent->pluck('subject')->filter()->flip();
-            $campaign = $campaigns->first(fn (PushCampaign $campaign): bool => ! $subjects->has($campaign->subject()) && self::mayTell($campaignOwners[(int) $campaign->id] ?? null, $owners));
-            $rematch = collect($owners)->flatMap(fn (string $owner): array => $rematches[$owner] ?? [])
-                ->filter(fn (array $loss): bool => ! $subjects->has($loss['subject']) && $loss['lostAt']->greaterThanOrEqualTo($slot->yesterdayStart) && $loss['lostAt']->lessThan($slot->dayStart))
+            $member = str_starts_with((string) $key, 'u:');
+            $campaign = $campaigns->first(fn (PushCampaign $campaign): bool => ! $subjects->has($campaign->subject())
+                && in_array(($member ? GameAudience::Authenticated : GameAudience::Anonymous)->value, $campaign->reaches, true)
+                && self::mayTell($campaignOwners[(int) $campaign->id] ?? null, $owners));
+            // A loss on the person's latest game of its kind, whichever of their browsers or account it was played under.
+            $latest = [];
+
+            foreach ($owners as $owner) {
+                foreach ($rematches['latest'][$owner] ?? [] as $gameId => $attemptId) {
+                    $latest[$gameId] = max($latest[$gameId] ?? 0, $attemptId);
+                }
+            }
+
+            $rematch = collect($owners)->flatMap(fn (string $owner): array => $rematches['losses'][$owner] ?? [])
+                ->filter(fn (array $loss): bool => ($latest[$loss['gameId']] ?? 0) === $loss['attemptId'] && ! $subjects->has($loss['subject']) && $loss['lostAt']->greaterThanOrEqualTo($slot->yesterdayStart) && $loss['lostAt']->lessThan($slot->dayStart))
                 ->sortByDesc(fn (array $loss): int => $loss['lostAt']->getTimestamp())->first();
 
             $kind = DailyPushChooser::choose($wanted, [

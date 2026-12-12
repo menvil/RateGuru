@@ -28,9 +28,11 @@ use Illuminate\Support\Collection;
  * guest's. Read-only.
  *
  * - The campaigns running, each with the owners it may tell: its audience,
- *   less anyone who already played its version.
- * - The rematches waiting: an owner's latest attempt of a live game whose
- *   last fight, lost lately, left the rival rematches.
+ *   less anyone who already played its version or a later one, or fought
+ *   its rival on its set.
+ * - The rematches waiting: an attempt of a live game whose last fight, lost
+ *   lately, left the rival rematches — with each owner's latest attempt of
+ *   each game, so a person's newer game, under another owner, wins.
  */
 final class DuelPushFactsQuery
 {
@@ -45,7 +47,7 @@ final class DuelPushFactsQuery
     {
         return PushCampaign::query()->running($now)
             ->whereHas('game', fn ($game) => $game->where('status', GameStatus::Live))
-            ->with('game:id,slug,title,title_translations')
+            ->with(['game:id,slug,title,title_translations', 'version:id,number'])
             ->orderByDesc('id')
             ->get();
     }
@@ -65,11 +67,15 @@ final class DuelPushFactsQuery
         }
 
         $attempts = $owners === [] ? collect() : $this->ownedAttempts($owners, $campaigns->pluck('game_id')->map(intval(...))->unique()->values()->all());
-        $lost = GameDuel::query()->where('status', GameDuelStatus::Lost)->whereIn('attempt_id', $attempts->pluck('id'))->distinct()->pluck('attempt_id')->map(intval(...))->flip();
+        $fights = GameDuel::query()->whereIn('attempt_id', $attempts->pluck('id'))->get(['attempt_id', 'status', 'persona_user_id', 'set_key']);
+        $lost = $fights->where('status', GameDuelStatus::Lost)->pluck('attempt_id')->map(intval(...))->flip();
+        $numbers = GameVersion::query()->whereKey($attempts->pluck('version_id')->unique()->values()->all())->pluck('number', 'id');
         $facts = [];
 
         foreach ($campaigns as $campaign) {
             $inGame = $attempts->filter(fn (GameAttempt $attempt): bool => (int) $attempt->game_id === (int) $campaign->game_id);
+            $metRival = $fights->filter(fn (GameDuel $fight): bool => (int) $fight->persona_user_id === (int) $campaign->persona_user_id && $fight->set_key === $campaign->set_key)
+                ->pluck('attempt_id')->map(intval(...))->flip();
 
             $facts[(int) $campaign->id] = [
                 'may' => match ($campaign->audience) {
@@ -77,7 +83,7 @@ final class DuelPushFactsQuery
                     PushAudience::Played => self::ownerSet($inGame),
                     PushAudience::Lost => self::ownerSet($inGame->filter(fn (GameAttempt $attempt): bool => $lost->has((int) $attempt->id))),
                 },
-                'played' => self::ownerSet($inGame->filter(fn (GameAttempt $attempt): bool => (int) $attempt->version_id === (int) $campaign->version_id)),
+                'played' => self::ownerSet($inGame->filter(fn (GameAttempt $attempt): bool => (int) ($numbers[$attempt->version_id] ?? 0) >= (int) $campaign->version->number || $metRival->has((int) $attempt->id))),
             ];
         }
 
@@ -86,15 +92,16 @@ final class DuelPushFactsQuery
 
     /**
      * The rematches waiting for these owners: per owner, the losses whose
-     * rival is still there to beat.
+     * rival is still there to beat; and per owner, the latest attempt of
+     * each game, for the person to keep only a loss on their latest.
      *
      * @param  list<string>  $owners
-     * @return array<string, list<array{subject: string, lostAt: CarbonImmutable, publicId: string, slug: string, game: array{title: string, translations: array<string, string>|null}, rival: string, score: string}>>
+     * @return array{losses: array<string, list<array{subject: string, attemptId: int, gameId: int, lostAt: CarbonImmutable, publicId: string, slug: string, game: array{title: string, translations: array<string, string>|null}, rival: string, score: string}>>, latest: array<string, array<int, int>>}
      */
     public function rematches(array $owners, CarbonImmutable $now): array
     {
         if ($owners === []) {
-            return [];
+            return ['losses' => [], 'latest' => []];
         }
 
         $losses = GameDuel::query()->where('status', GameDuelStatus::Lost)->where('completed_at', '>', $now->subHours(self::LOSS_HOURS))
@@ -103,14 +110,17 @@ final class DuelPushFactsQuery
             ->get();
 
         if ($losses->isEmpty()) {
-            return [];
+            return ['losses' => [], 'latest' => []];
         }
 
         $attempts = $losses->map(fn (GameDuel $loss): GameAttempt => $loss->attempt)->unique('id');
         $fights = GameDuel::query()->whereIn('attempt_id', $attempts->pluck('id'))->orderBy('id')->get()->groupBy('attempt_id');
-        $latest = $this->ownedAttempts($owners, $attempts->pluck('game_id')->map(intval(...))->unique()->values()->all())
-            ->groupBy(fn (GameAttempt $attempt): string => self::ownerOf($attempt).'|'.$attempt->game_id)
-            ->map(fn (Collection $mine): int => (int) $mine->max('id'));
+        $latest = [];
+
+        foreach ($this->ownedAttempts($owners, $attempts->pluck('game_id')->map(intval(...))->unique()->values()->all()) as $mine) {
+            $latest[self::ownerOf($mine)][(int) $mine->game_id] = max($latest[self::ownerOf($mine)][(int) $mine->game_id] ?? 0, (int) $mine->id);
+        }
+
         $found = [];
 
         foreach ($losses as $loss) {
@@ -119,7 +129,7 @@ final class DuelPushFactsQuery
             /** @var Collection<int, GameDuel> $theirs */
             $theirs = $fights->get($attempt->id, collect());
 
-            if ($attempt->game->status !== GameStatus::Live || (int) $theirs->last()?->id !== (int) $loss->id || $latest->get($owner.'|'.$attempt->game_id) !== (int) $attempt->id) {
+            if ($attempt->game->status !== GameStatus::Live || (int) $theirs->last()?->id !== (int) $loss->id) {
                 continue;
             }
 
@@ -130,7 +140,10 @@ final class DuelPushFactsQuery
             }
 
             $found[$owner][] = [
-                'subject' => 'rematch:'.$attempt->id.':'.$loss->rung,
+                // Each loss once: a rematch lost again is offered again while the rival has rematches left.
+                'subject' => 'rematch:'.$loss->id,
+                'attemptId' => (int) $attempt->id,
+                'gameId' => (int) $attempt->game_id,
                 'lostAt' => $loss->completed_at ?? $now,
                 'publicId' => $attempt->public_id,
                 'slug' => $attempt->game->slug,
@@ -140,7 +153,7 @@ final class DuelPushFactsQuery
             ];
         }
 
-        return $found;
+        return ['losses' => $found, 'latest' => $latest];
     }
 
     /** A game's title in a language, falling back to its own. */
