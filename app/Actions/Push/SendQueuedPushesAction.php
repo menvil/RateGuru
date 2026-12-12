@@ -4,6 +4,7 @@ namespace App\Actions\Push;
 
 use App\Enums\PushDeliveryStatus;
 use App\Enums\PushGoneReason;
+use App\Enums\PushKind;
 use App\Enums\PushMode;
 use App\Enums\PushSendOutcome;
 use App\Models\PushDelivery;
@@ -176,6 +177,7 @@ final class SendQueuedPushesAction
                     $now->greaterThanOrEqualTo($delivery->expires_at) => PushDeliveryStatus::Expired,
                     $delivery->subscription->gone_at !== null => PushDeliveryStatus::Gone,
                     ! $delivery->kind->ignoresMode() && ! $this->reaches($mode, $delivery->subscription) => PushDeliveryStatus::Cancelled,
+                    ! $delivery->kind->ignoresMode() && ! $this->stillWanted($delivery, $now) => PushDeliveryStatus::Cancelled,
                     default => PushDeliveryStatus::Sending,
                 };
 
@@ -192,6 +194,20 @@ final class SendQueuedPushesAction
 
             return ['sending' => $sending, 'settled' => $settled];
         });
+    }
+
+    /**
+     * Whether a queued push is still wanted when it comes up: its person
+     * didn't turn its kind off or rest meanwhile, didn't leave five pushes in
+     * a row unopened, and — for "come back" — didn't come back.
+     */
+    private function stillWanted(PushDelivery $delivery, CarbonImmutable $now): bool
+    {
+        $subscription = $delivery->subscription;
+
+        return $subscription->wants($delivery->kind, $now)
+            && $subscription->unopened_in_row < (int) config('push.stop_after_unopened')
+            && ! ($delivery->kind === PushKind::ComeBack && $subscription->last_seen_at->greaterThan($delivery->created_at));
     }
 
     /** Whether the mode lets a push other than a test reach this subscription. */

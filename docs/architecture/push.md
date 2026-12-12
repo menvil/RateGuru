@@ -263,6 +263,41 @@ apart from the subscriptions and refused where the site doesn't ask):
    **No answer**. No answer means its question closed, or was never shown at
    all — Chrome's quiet mode.
 
+## The daily push
+
+`push:plan` runs every ten minutes (`PlanDailyPushesAction`) and queues each
+person's push for the day.
+
+- **A person** is an account (`u:{id}`), else a browser (`b:{visitor_hash}`),
+  else a device that is neither (`s:{id}`). Their devices are their active
+  subscriptions.
+- **The slot.** Their slot is 19:00 (`config/push.php` `send_at`) in the time
+  zone of their device seen last. It is open from an hour before until two
+  after (`DailySlot`), so a scheduler that was down at 19:00 still sends in
+  the evening, never in the night. The push is due at the hour, or at once
+  when the slot opened late.
+- **One a day.** A person who had a push on that day of theirs, or within the
+  last 18 hours, gets none. The 18 hours cover someone who moves across time
+  zones.
+- **What goes** (`DailyPushChooser`): the first kind due, in priority order,
+  among the kinds an administrator left on that at least one device still
+  wants. A device stops wanting a kind when the kind is turned off, while it
+  rests, and after five pushes in a row left unopened, so the browser never
+  takes the permission back.
+  - **Votes waiting** — a guest's (or an unconfirmed account's) votes still
+    wait for an account. It goes once the newest vote is a day old, and only
+    if they haven't been told since it was cast.
+  - **Come back** — not seen for 3 days, then once more at 7, then never.
+  - **Top of the day** — every day it is switched on, which it isn't by
+    default.
+
+  The new duel and the rematch come with the duel pushes.
+- **Fan-out.** The chosen kind is queued for each device that wants it, in
+  that device's language.
+- **Checked again at the hour** (`SendQueuedPushesAction`). A push is
+  cancelled if its person turned the kind off or rests, if their unopened run
+  reached five, or — for "come back" — if they came back since it was queued.
+
 ## Sending
 
 `push_deliveries` is the outbox: one push for one subscription. Its title,
@@ -429,4 +464,5 @@ so it is never cached forever. Its scope is the whole site.
 ## Retention
 
 `push:purge` runs daily and deletes the counts of asks (`push_asks`) after
-400 days (`PurgePushRecordsAction`).
+400 days (`PurgePushRecordsAction`). Deliveries are kept for the statistics
+until those are rolled up by day.

@@ -17,6 +17,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property int $id
  * @property int $subscription_id
+ * @property string|null $person_key u:{user}, b:{browser} or s:{subscription}: whom a daily push was for
+ * @property string|null $local_day that person's own date, Y-m-d
  * @property PushKind $kind
  * @property string $title
  * @property string $body

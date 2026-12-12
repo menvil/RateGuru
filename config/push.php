@@ -33,6 +33,12 @@ return [
     // Active subscriptions one account keeps: a new one past it retires the one seen longest ago.
     'subscriptions_per_account' => 10,
 
+    // The hour the daily push goes at, in each person's own time.
+    'send_at' => '19:00',
+
+    // A person's run of pushes left unopened that stops their pushes, so the browser never takes the permission back.
+    'stop_after_unopened' => 5,
+
     // A browser's time zone that cannot be read is taken as this.
     'default_timezone' => 'UTC',
 

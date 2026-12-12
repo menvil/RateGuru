@@ -119,6 +119,9 @@ Schedule::command('traffic:send-postbacks')->everyMinute()->withoutOverlapping(5
 // the one queue worker (docs/architecture/push.md, "Sending"). While web push
 // is off only an administrator's tests go.
 Schedule::command('push:send')->everyMinute()->withoutOverlapping(5)->runInBackground();
+// Each person's push for the day, queued while their evening slot is open
+// (docs/architecture/push.md, "The daily push"); push:send sends it at the hour.
+Schedule::command('push:plan')->everyTenMinutes()->withoutOverlapping(10)->runInBackground();
 // Web push's records past their keeping (docs/architecture/push.md, "Retention").
 Schedule::command('push:purge')->daily()->withoutOverlapping();
 
