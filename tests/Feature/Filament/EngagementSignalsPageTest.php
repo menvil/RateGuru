@@ -26,7 +26,7 @@ it('lists every signal with its key, meaning, counts, filters, guests and status
     $row = fn (string $key): string => trim(preg_replace('/\s+/', ' ', $dom->query('//*[@role="row"][@data-search][.//*[contains(@class, "rg-admin-engagement-signals__key")][normalize-space()="'.$key.'"]]')->item(0)?->textContent ?? ''));
 
     // The key reads whole, however it breaks across lines.
-    expect($row('vote.cast'))->toBe('Voted on a post vote.cast A vote on someone else’s post, once a post: taken back and cast again, it is still one. Content Count, Distinct days, Distinct posts, Distinct categories, First time Category — Not recorded yet')
+    expect($row('vote.cast'))->toBe('Voted on a post vote.cast A vote on someone else’s post, once a post: taken back and cast again, it is still one. Content Count, Distinct days, Distinct posts, Distinct categories, First time Category — Recorded')
         ->and($row('round.answered'))->toContain('Game, Round type, Outcome, Tag')
         ->and($row('duel.sent'))->toEndWith('Yes Arrives with friend duels')
         ->and($row('invite.registered'))->toEndWith('— Not planned · no referrals');
@@ -42,11 +42,12 @@ it('counts the signals recorded and those not recorded yet', function () {
     $stat = fn (string $label): string => trim($dom->query('//div[@class="rg-admin-stat"][dt[normalize-space()="'.$label.'"]]/dd')->item(0)?->textContent ?? '');
 
     // Only the signals waiting to be connected: friend duels and referrals are neither.
-    $waiting = collect(EngagementSignal::cases())->filter(fn (EngagementSignal $signal): bool => $signal->status() === EngagementSignalStatus::NotYetRecorded)->count();
+    $count = fn (EngagementSignalStatus $status): int => collect(EngagementSignal::cases())->filter(fn (EngagementSignal $signal): bool => $signal->status() === $status)->count();
 
-    expect($stat('Recorded'))->toBe('0')
-        ->and($stat('Not recorded yet'))->toBe((string) $waiting)
-        ->and($waiting)->toBe(count(EngagementSignal::cases()) - 4);
+    expect($stat('Recorded'))->toBe((string) $count(EngagementSignalStatus::Recorded))
+        ->and($stat('Not recorded yet'))->toBe((string) $count(EngagementSignalStatus::NotYetRecorded))
+        // Once the site records some, the note that nothing does is gone.
+        ->and($html)->not->toContain('Nothing records a fact yet');
 });
 
 it('opens on the group the address names, and on all of them for one it does not offer', function () {
