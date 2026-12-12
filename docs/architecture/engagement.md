@@ -214,6 +214,33 @@ the site's ladder (`EvaluateEngagementAction`).
   are written. A change applies from now on: entries already written keep their XP, and a level is looked at again
   only when the member is next given XP.
 
+## Conditions
+
+Medals, quests, challenges and leaderboards decide by one kind of condition (`EngagementCondition`), kept as one
+JSON shape:
+
+```json
+{"match": "all", "rows": [{"signal": "comment.kept", "count": "count", "op": "gte", "value": 25,
+  "period": {"type": "all"}, "filters": {"category": "3"}}]}
+```
+
+- **A row** (`ConditionRow`) is a signal counted one of the ways it may be (`EngagementSignal::counts()`) — how
+  many, on how many distinct days, posts, games or categories, the longest run of days, the sum or the best of its
+  values, the share that came out right, or whether there is one at all — compared `at least`, `exactly` or
+  `at most` to a threshold, over a period, narrowed by the details its facts carry. A signal is never counted a way
+  it cannot be, nor filtered by a detail it does not carry: a condition that asks is refused as it is read.
+- **Periods** (`ConditionPeriod`) are the member's own days: all time, today, this week (Monday on), this month,
+  the last N days, the first N days after signing up, or a season between two dates.
+- **Accuracy** — the share of a game's rounds that came out right — is judged only on at least the number of facts
+  the row names (`sample`): 85% of 100 rounds is not met by 9 of 10.
+- **One play at a time** (`per_play`): a game's signals can be counted within one play, the best play counting —
+  ten times against the crowd in one game is a crowd round that came out wrong, ten times in one play.
+- **All or any** (`match`), and rows of what must not be true (`not`): a condition is met when all its other rows
+  are, or any one, and none of these. A condition has 1 to 10 rows, one of what must be true at least.
+- **In words:** `describe()` says a condition as an administrator reads it, as the editor shows it.
+- **Checking** (`EngagementConditionQuery`): each row reads the member's facts of its signal over its days — narrowed
+  by its details in the database — and counts them; what each row counts is its progress towards its threshold.
+
 ## Days
 
 Streaks, daily limits and "today" are counted in the member's own day
