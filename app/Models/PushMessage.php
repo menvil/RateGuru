@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $body
  * @property array<string, string>|null $title_translations
  * @property array<string, string>|null $body_translations
- * @property list<string>|null $lent_locales "field:locale" of every translation the repository has lent the row
+ * @property list<string>|null $lent_locales "field:locale" of every translation the repository has lent the row, or the project has written since
  * @property int|null $updated_by_user_id
  * @property int $lock_version
  * @property CarbonImmutable $created_at

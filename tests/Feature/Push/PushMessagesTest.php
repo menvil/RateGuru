@@ -134,7 +134,7 @@ it('previews every push in the chosen language with example values, and says whe
         ->and($html)->toContain('Новая дуэль в Trust Your Taste')
         ->and($html)->toContain('@mia ждёт тебя с новыми постами.')
         ->and($html)->toContain('id="push-message-top_of_day"')
-        ->and($html)->toContain('Not translated into this language yet: it goes out in English.')
+        ->and($html)->toContain('Not fully translated into this language: what is missing goes out in English.')
         ->and($html)->toContain('Translated into 0 of 44 languages.');
 
     expect(Livewire::actingAs(User::factory()->admin()->create())->withQueryParams(['tab' => 'messages', 'preview' => 'xx'])->test(PushNotificationsPage::class)->get('previewLocale'))->toBe('en');
@@ -181,5 +181,19 @@ it('says a push would go in English when either of its texts is not translated i
 
     $html = Livewire::actingAs(User::factory()->admin()->create())->withQueryParams(['tab' => 'messages', 'preview' => 'de'])->test(PushNotificationsPage::class)->html();
 
-    expect(substr_count($html, 'Not translated into this language yet: it goes out in English.'))->toBe(1);
+    expect(substr_count($html, 'Not fully translated into this language: what is missing goes out in English.'))->toBe(1);
+});
+
+it('never lends a language the project has written or removed in Translation Center, even one it never lent', function () {
+    PushMessage::query()->update(['title_translations' => null, 'body_translations' => null, 'lent_locales' => null]);
+    $catalog = app(ProjectTranslationCatalog::class);
+    $title = collect($catalog->unitsIn(ProjectContentSection::PushMessages))->firstWhere(fn ($unit): bool => $unit->key === 'rematch' && $unit->field === 'title');
+
+    DB::transaction(fn () => $catalog->write($title->id, 'ja', 'ライバルが待ってる', fn () => null));
+    DB::transaction(fn () => $catalog->write($title->id, 'ja', '', fn () => null));
+
+    app(BackfillProjectTranslationsAction::class)->handle();
+
+    expect(pushMessage(PushKind::Rematch)->title_translations)->not->toHaveKey('ja')
+        ->and(pushMessage(PushKind::Rematch)->title_translations['ko'] ?? pushMessage(PushKind::Rematch)->title_translations['de'])->not->toBeNull();
 });

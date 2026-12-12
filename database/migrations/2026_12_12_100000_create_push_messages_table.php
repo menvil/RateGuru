@@ -22,8 +22,8 @@ return new class extends Migration
             $table->string('body', 160);
             $table->json('title_translations')->nullable();
             $table->json('body_translations')->nullable();
-            // "field:locale" of every translation the repository has ever lent the row: never lent again, so one the
-            // project removes stays removed.
+            // "field:locale" of every translation the repository has ever lent the row, or the project has written in
+            // Translation Center since: never lent again, so one the project removes stays removed.
             $table->json('lent_locales')->nullable();
             $table->unsignedBigInteger('updated_by_user_id')->nullable();
             $table->unsignedInteger('lock_version')->default(1);

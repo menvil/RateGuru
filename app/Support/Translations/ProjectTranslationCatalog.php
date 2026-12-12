@@ -353,6 +353,12 @@ final class ProjectTranslationCatalog
             $row->setAttribute($column, $this->withText($row->getAttribute($column), $locale, $text));
         }
 
+        // A push's language the project has written — saved or removed — is the project's: the deploy's backfill never
+        // lends it again (docs/architecture/push.md, "Texts").
+        if ($row instanceof PushMessage) {
+            $row->setAttribute('lent_locales', array_values(array_unique([...($row->lent_locales ?? []), "{$address['field']}:{$locale}"])));
+        }
+
         $row->save();
 
         return $unit->withTranslation($locale, $text);

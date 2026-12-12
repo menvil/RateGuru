@@ -54,6 +54,7 @@
                     hint="English"
                     rows="2"
                     limit="160"
+                    :value="$drafts[$key]['body'] ?? ''"
                     wire:model="drafts.{{ $key }}.body"
                     :error="$errors->first('drafts.'.$key.'.body') ?: null"
                 />
@@ -70,7 +71,7 @@
                         <span class="rg-admin-push__preview-body">{{ $preview['body'] }}</span>
                     </div>
                     @unless ($preview['translated'])
-                        <p class="rg-admin-table__meta">Not translated into this language yet: it goes out in English.</p>
+                        <p class="rg-admin-table__meta">Not fully translated into this language: what is missing goes out in English.</p>
                     @endunless
                 @endif
 
