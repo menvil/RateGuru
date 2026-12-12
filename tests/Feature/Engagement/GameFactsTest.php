@@ -18,6 +18,7 @@ use App\Support\Engagement\SiteFacts;
 use App\Support\Games\Play\GameVisitor;
 use App\Support\Games\Scoring\GameScorer;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
 /*
@@ -68,8 +69,9 @@ it('records a member game from its start to its result, the day active, and noth
 
     $round = EngagementFact::query()->where('signal', 'round.answered')->where('subject', "attempt:{$attempt->id}:round:0")->sole();
 
+    // The draft's rounds are against the crowd.
     expect($round->filters)->toHaveKeys(['game', 'round_type'])
-        ->and($round->filters['round_type'])->toBeIn(['crowd', 'objective']);
+        ->and($round->filters['round_type'])->toBe('crowd');
 });
 
 it('marks a game perfect when every scored round came out right, and not otherwise', function (bool $allRight) {
@@ -138,6 +140,24 @@ it('records a finished game result shared, once a play', function () {
     expect(EngagementFact::query()->where('signal', 'game.result_shared')->sole()->user_id)->toBe($member->id);
 });
 
+it('records a share of a game played as a guest in this browser and finished after signing in, for the member', function () {
+    ProjectSettings::factory()->create();
+    $draft = publishableGameDraft(1);
+    liveGame($draft);
+    $token = 'GuestBrowserToken00000000000000000000002';
+    Livewire::withCookie((string) config('games.visitor_cookie.name'), $token)
+        ->test(PlayGame::class, ['slug' => $draft['game']->slug])->call('init')->call('continue');
+    $attempt = answerEveryRound(GameAttempt::query()->sole(), new GameVisitor(GameAudience::Anonymous, null, browserHashOf($token), browserHashOf($token)));
+    $member = User::factory()->create();
+
+    // Signed in a day after it started: the sign-in left the play the browser's.
+    app(RecordGameInteractionAction::class)->handle(GameEventType::ShareClicked, $draft['game'], new GameVisitor(GameAudience::Authenticated, $member->id, null, browserHashOf($token)), $attempt->fresh(), detail: 'copy');
+    // Another browser's member shares nothing of it.
+    app(RecordGameInteractionAction::class)->handle(GameEventType::ShareClicked, $draft['game'], new GameVisitor(GameAudience::Authenticated, User::factory()->create()->id, null, browserHashOf('AnotherBrowserToken000000000000000000001')), $attempt->fresh(), detail: 'copy');
+
+    expect(EngagementFact::query()->where('signal', 'game.result_shared')->sole()->user_id)->toBe($member->id);
+});
+
 it('records duels won and lost, and the ladder completed with its last win', function () {
     ProjectSettings::factory()->create();
     $draft = publishableGameDraft(2);
@@ -191,11 +211,29 @@ it('records the site opened once a day of the member own', function () {
 });
 
 it('counts the first page after the member midnight as the site opened that day, whatever the visit throttle says', function () {
-    $member = User::factory()->create();
-    $this->travelTo(CarbonImmutable::parse('2026-12-10 23:58:00'));
+    // Midnight in Tokyo is 15:00 UTC: the member's own midnight, not UTC's.
+    $member = User::factory()->create(['timezone' => 'Asia/Tokyo']);
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 14:58:00'));
     $this->actingAs($member)->get('/')->assertOk();
-    $this->travelTo(CarbonImmutable::parse('2026-12-11 00:01:00'));
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 15:01:00'));
     $this->actingAs($member)->get('/')->assertOk();
 
     expect(EngagementFact::query()->where('signal', 'site.opened')->orderBy('subject')->pluck('subject')->all())->toBe(['day:2026-12-10', 'day:2026-12-11']);
+});
+
+it('tries the site opened again on the next page when its fact could not be written', function () {
+    $member = User::factory()->create();
+    $failing = true;
+    DB::listen(function ($query) use (&$failing): void {
+        if ($failing && str_contains($query->sql, 'insert') && str_contains($query->sql, 'engagement_facts')) {
+            throw new RuntimeException('The database is away.');
+        }
+    });
+
+    $this->actingAs($member)->get('/')->assertOk();
+    $failing = false;
+    $this->travel(1)->minutes();
+    $this->actingAs($member)->get('/')->assertOk();
+
+    expect(EngagementFact::query()->where('signal', 'site.opened')->count())->toBe(1);
 });

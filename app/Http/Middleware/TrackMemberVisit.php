@@ -50,8 +50,8 @@ final class TrackMemberVisit
                 // few minutes say — the first page after midnight counts.
                 $day = EngagementDay::forUser($user, $now);
 
-                if ($request->session()->get(self::OPENED_KEY) !== $day) {
-                    $this->facts->siteOpened($user, $now);
+                // Remembered only once the day's fact is there: one that could not be written is tried on the next page.
+                if ($request->session()->get(self::OPENED_KEY) !== $day && $this->facts->siteOpened($user, $now)) {
                     $request->session()->put(self::OPENED_KEY, $day);
                 }
             }

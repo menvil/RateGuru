@@ -73,7 +73,8 @@ final class RecordEngagementFactAction
         }
 
         // Most facts recorded again — the day already active, a vote cast again — are there already: no lock for them.
-        $known = $subject->isTheDay() ? EngagementSubject::day(EngagementDay::forUser($user, $at)) : $subject;
+        // A day is the account's as it is now, read again: a copy of it from before its zone changed names another.
+        $known = $subject->isTheDay() ? EngagementSubject::day(EngagementDay::forUser(User::query()->find($user->getKey()) ?? $user, $at)) : $subject;
 
         if (EngagementFact::query()->where('owner', EngagementFact::ownerOfUser((int) $user->id))->where('signal', $signal->value)->where('subject', $known->key)->exists()) {
             return false;

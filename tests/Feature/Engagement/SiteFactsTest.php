@@ -10,6 +10,7 @@ use App\Actions\Posts\UnsavePostAction;
 use App\Actions\Reports\ReopenReportAction;
 use App\Actions\Reports\ResolveReportAction;
 use App\Actions\Votes\CountWaitingVotesAction;
+use App\Actions\Votes\VoteCommentAction;
 use App\Data\Auth\SocialIdentity;
 use App\Enums\CommentStatus;
 use App\Enums\PostStatus;
@@ -23,6 +24,7 @@ use App\Livewire\Posts\PostVoting;
 use App\Livewire\Voting\RatingVoting;
 use App\Models\Category;
 use App\Models\Comment;
+use App\Models\CommentVote;
 use App\Models\EngagementFact;
 use App\Models\Post;
 use App\Models\ProjectSettings;
@@ -38,7 +40,9 @@ use App\Support\Votes\WaitingVoter;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Events\Verified;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 
 /*
@@ -146,6 +150,18 @@ it('recognises the author of a comment upvoted, once a voter however often it is
         ->and(engagementSignalsOf($voter))->toBe([]);
 });
 
+it('recognises an upvote only where the write leaves one: an upvote taken back by a second press is none', function () {
+    $author = User::factory()->create();
+    $voter = User::factory()->create();
+    $comment = Comment::factory()->for(Post::factory()->published())->for($author)->create(['status' => CommentStatus::Visible]);
+    // Pressed twice before either request read the other's vote: the second takes the first back.
+    CommentVote::query()->create(['user_id' => $voter->id, 'comment_id' => $comment->id, 'type' => VoteType::Up]);
+
+    app(VoteCommentAction::class)->handle($voter, $comment, VoteType::Up);
+
+    expect(engagementSignalsOf($author))->toBe([]);
+});
+
 it('records a post going live for its author, once, and nothing for a Persona post', function () {
     $moderator = User::factory()->moderator()->create();
     $author = User::factory()->create();
@@ -201,6 +217,20 @@ it('records a report upheld for the member who sent it, and takes it back with t
     expect(engagementSignalsOf($reporter))->toBe([]);
 });
 
+it('writes no upheld fact for a report reopened before its fact came to be written', function () {
+    $reporter = User::factory()->create();
+    $moderator = User::factory()->moderator()->create();
+    $report = Report::factory()->create(['reporter_id' => $reporter->id, 'status' => ReportStatus::Open, 'resolved_by' => null, 'resolved_at' => null]);
+
+    // Resolved, reopened by another moderator, and only then the resolving request gets to its fact.
+    DB::transaction(function () use ($moderator, $report): void {
+        app(ResolveReportAction::class)->handle($moderator, $report, 'Handled.');
+        Report::query()->whereKey($report->id)->update(['status' => ReportStatus::Open->value, 'resolved_by' => null, 'resolved_at' => null]);
+    });
+
+    expect(engagementSignalsOf($reporter))->toBe([]);
+});
+
 it('records a post restored to the feed for its author, once a post', function () {
     $moderator = User::factory()->moderator()->create();
     $author = User::factory()->create();
@@ -248,6 +278,18 @@ it('records a provider linked later, once a provider', function () {
     expect(engagementSignalsOf($member))->toBe(['account.social_linked']);
 });
 
+it('records a provider linked even when its notice cannot be sent', function () {
+    $member = User::factory()->create();
+    Notification::shouldReceive('send')->andThrow(new RuntimeException('Mail is away.'));
+
+    try {
+        app(LinkSocialAccountAction::class)->execute($member, new SocialIdentity(SocialProvider::Google, 'g-3', (string) $member->email, 'Member', null, true));
+    } catch (RuntimeException) {
+    }
+
+    expect(engagementSignalsOf($member))->toBe(['account.social_linked']);
+});
+
 it('records nothing for what staff do on the site', function () {
     $moderator = User::factory()->moderator()->create();
     $author = User::factory()->create();
@@ -271,6 +313,18 @@ it('dates the active day on the zone of the account as the fact is written, not 
 
     expect($fact->local_day)->toBe('2026-12-09')
         ->and($fact->subject)->toBe('day:2026-12-09');
+});
+
+it('records the active day of the zone the account has now, though a stale copy already has another day', function () {
+    $member = User::factory()->create();
+    $stale = User::query()->findOrFail($member->id);
+    // December 10 is there already, in UTC.
+    app(SiteFacts::class)->activeDay($stale, CarbonImmutable::parse('2026-12-10 01:00:00'));
+    $member->forceFill(['timezone' => 'America/Los_Angeles'])->save();
+
+    app(SiteFacts::class)->activeDay($stale, CarbonImmutable::parse('2026-12-10 03:00:00'));
+
+    expect(EngagementFact::query()->orderBy('subject')->pluck('subject')->all())->toBe(['day:2026-12-09', 'day:2026-12-10']);
 });
 
 it('records where the account is before anything is dated for Engagement at sign-in', function () {

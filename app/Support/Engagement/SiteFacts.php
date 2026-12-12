@@ -7,6 +7,7 @@ use App\Enums\EngagementFilter;
 use App\Enums\EngagementSignal;
 use App\Enums\GameAnswerOutcome;
 use App\Enums\GameRoundMode;
+use App\Enums\ReportStatus;
 use App\Enums\SocialProvider;
 use App\Enums\UserRole;
 use App\Models\Comment;
@@ -163,11 +164,17 @@ final class SiteFacts
     public function reportUpheld(Report $report, CarbonImmutable $at): void
     {
         $this->quietly(function () use ($report, $at): void {
-            $reporter = $report->reporter;
+            DB::transaction(function () use ($report, $at): void {
+                // The reporter, then the report as it is now, held while its fact is written (User -> Report, as the
+                // moderators' own actions lock): a reopening committed meanwhile is seen, and one under way waits for
+                // the fact and then takes it back.
+                $reporter = User::query()->whereKey($report->reporter_id)->sharedLock()->first();
+                $current = Report::query()->whereKey($report->id)->lockForUpdate()->first();
 
-            if ($reporter instanceof User) {
-                $this->facts->record($reporter, EngagementSignal::ReportUpheld, EngagementSubject::of('report', (int) $report->id), $at);
-            }
+                if ($reporter instanceof User && $current?->status === ReportStatus::Resolved) {
+                    $this->facts->forMember($reporter, EngagementSignal::ReportUpheld, EngagementSubject::of('report', (int) $current->id), $at);
+                }
+            });
         });
     }
 
@@ -202,12 +209,22 @@ final class SiteFacts
         });
     }
 
-    /** A page of the site opened by a signed-in member: once a day of their own. */
-    public function siteOpened(User $user, CarbonImmutable $at): void
+    /**
+     * A page of the site opened by a signed-in member: once a day of their own. Outside any transaction, at once.
+     *
+     * @return bool whether the day's fact is there now — written, or there already; false where it could not be written
+     */
+    public function siteOpened(User $user, CarbonImmutable $at): bool
     {
-        $this->quietly(function () use ($user, $at): void {
-            $this->facts->record($user, EngagementSignal::SiteOpened, EngagementSubject::theDay(), $at);
-        });
+        try {
+            $this->facts->forMember($user, EngagementSignal::SiteOpened, EngagementSubject::theDay(), $at);
+
+            return true;
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return false;
+        }
     }
 
     /** A game started, by a member — their day active too — or by a guest's browser. */
@@ -267,9 +284,11 @@ final class SiteFacts
     public function resultShared(GameVisitor $visitor, GameAttempt $attempt, CarbonImmutable $at): void
     {
         $this->quietly(function () use ($visitor, $attempt, $at): void {
-            $theirs = $visitor->userId !== null
-                ? (int) $attempt->user_id === $visitor->userId
-                : $visitor->visitorHash !== null && $attempt->user_id === null && $attempt->visitor_hash === $visitor->visitorHash;
+            // A member's own, or one played in this browser that no account has taken yet — a guest's, or theirs from
+            // before they signed in, which a sign-in does not take once a day has passed.
+            $browser = $visitor->visitorHash ?? $visitor->browserHash;
+            $theirs = ($visitor->userId !== null && (int) $attempt->user_id === $visitor->userId)
+                || ($attempt->user_id === null && $browser !== null && $attempt->visitor_hash === $browser);
 
             if ($theirs) {
                 $this->player($visitor, $this->member($visitor), EngagementSignal::GameResultShared, EngagementSubject::of('attempt', (int) $attempt->id), $at, null, $this->game($attempt));

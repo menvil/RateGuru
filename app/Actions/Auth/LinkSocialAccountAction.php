@@ -128,8 +128,10 @@ final class LinkSocialAccountAction
         if ($account->wasRecentlyCreated) {
             // Confirmed first: a repeat finds the link already there and would never confirm it.
             $this->confirmNewAccount($user);
-            $user->notify(new SocialAccountConnectedNotification($identity->provider, $identity->email));
+            // Recorded before the notice: a notice that cannot be sent leaves the link without its fact otherwise, and
+            // a repeat finds the link there and records nothing.
             app(SiteFacts::class)->socialLinked($user, $identity->provider, CarbonImmutable::now());
+            $user->notify(new SocialAccountConnectedNotification($identity->provider, $identity->email));
         }
 
         return $account;
