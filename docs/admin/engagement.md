@@ -111,8 +111,8 @@ A medal's page has two tabs, saved together from the top bar:
 - **General**
   - **Name** and **Description**: the English text members read. Other
     languages are Translation Center's, in its **Medals** section, which lists
-    the medals members can see — active and archived — so a draft's texts are
-    translated once it is switched on. The card's footer says which offered
+    the medals members can see — active ones, and archived ones members still
+    have — so a draft's texts are translated once it is switched on. The card's footer says which offered
     languages miss which text, or have one to update since the English
     changed, with **Translate** and **Update** to Translation Center. In a
     medal in tiers, `{count}` in the description is the tier's threshold, and
