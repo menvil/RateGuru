@@ -1,0 +1,35 @@
+app/Actions/Push/RenewPushSubscriptionAction.php
+  s_4b9dc6ab6b25d3::t_e96016c9007200 7,38-39,61
+app/Http/Controllers/Push/RenewPushSubscriptionController.php
+  s_4b9dc6ab6b25d3::t_e96016c9007200 6,25-30
+tests/Feature/Push/PushSendingTest.php
+  s_4b9dc6ab6b25d3::t_e9d546798c6a6f 528-532,534-541,549-551,556-573
+  s_4b9dc6ab6b25d3::t_98424885e9b2a9 4,22,24
+app/Actions/Push/SavePushSubscriptionAction.php
+  s_4b9dc6ab6b25d3::t_e96016c9007200 43-54,108-110
+app/Exceptions/Push/PushRenewalContendedException.php
+  s_4b9dc6ab6b25d3::t_e96016c9007200 1-12
+app/Actions/Push/MarkPushOpenedAction.php
+  s_4b9dc6ab6b25d3::t_17bc0ab0222914 24-45,52-57,63-66,69
+tests/Feature/Push/PushSubscriptionsFromSiteTest.php
+  s_4b9dc6ab6b25d3::t_e9d546798c6a6f 485-502,511-514
+  s_4b9dc6ab6b25d3::t_d0ef462aa6c939 21-22,503-510,515-517
+docs/architecture/push.md
+  s_4b9dc6ab6b25d3::t_b723aa9f6995f8 300-301,322-324
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "02e7f2195773aa4466462508c5617caa83ff3c15",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
