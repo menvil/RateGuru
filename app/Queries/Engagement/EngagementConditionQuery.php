@@ -39,18 +39,52 @@ final class EngagementConditionQuery
         }, $condition->rows);
     }
 
+    /**
+     * Whether the condition is met: all its rows of what must be true, or any one, as it says — read no further than
+     * that decides — and none of its rows of what must not be. A row of what must not be true that cannot be judged
+     * yet holds the condition back: it may still turn out true.
+     */
     public function met(User $user, EngagementCondition $condition, CarbonImmutable $now): bool
     {
-        $progress = $this->progress($user, $condition, $now);
-        $positive = array_values(array_filter($progress, fn (array $row): bool => ! $row['row']->not));
-        $negative = array_values(array_filter($progress, fn (array $row): bool => $row['row']->not));
-        $met = fn (array $row): bool => $row['met'];
+        $today = EngagementDay::forUser($user, $now);
+        $signedUp = $user->created_at === null ? null : EngagementDay::forUser($user, CarbonImmutable::instance($user->created_at));
+        $judge = fn (ConditionRow $row): ?int => $this->count((int) $user->id, $row, $today, $signedUp);
+        $any = false;
 
-        $positiveMet = $condition->match === EngagementCondition::ALL
-            ? count(array_filter($positive, $met)) === count($positive)
-            : array_filter($positive, $met) !== [];
+        foreach ($condition->rows as $row) {
+            if ($row->not) {
+                continue;
+            }
 
-        return $positiveMet && array_filter($negative, $met) === [];
+            $counted = $judge($row);
+            $met = $counted !== null && $row->meets($counted);
+
+            if ($condition->match === EngagementCondition::ALL && ! $met) {
+                return false;
+            }
+
+            if ($condition->match === EngagementCondition::ANY && $met) {
+                $any = true;
+
+                break;
+            }
+        }
+
+        if ($condition->match === EngagementCondition::ANY && ! $any) {
+            return false;
+        }
+
+        foreach ($condition->rows as $row) {
+            if ($row->not) {
+                $counted = $judge($row);
+
+                if ($counted === null || $row->meets($counted)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     /** What a row counts for a member now; null where it cannot be judged yet. */
@@ -67,17 +101,35 @@ final class EngagementConditionQuery
             $query->where('filters->'.$key, $value);
         }
 
-        $facts = $query->get(['local_day', 'subject', 'value', 'filters']);
-
         if (! $row->perPlay) {
-            return self::counted($row, $facts);
+            // Counted in the database where one figure is all that is wanted; the rest from the facts themselves.
+            return match ($row->count) {
+                EngagementCount::Count => $query->count(),
+                EngagementCount::First => $query->exists() ? 1 : 0,
+                EngagementCount::DistinctDays => $query->distinct()->count('local_day'),
+                EngagementCount::Sum => (int) $query->sum('value'),
+                EngagementCount::Best => (int) ($query->max('value') ?? 0),
+                default => self::counted($row, $query->get(['local_day', 'subject', 'value', 'filters'])),
+            };
         }
 
-        // Within one play at a time: the best play counts.
-        $plays = $facts->groupBy(fn (EngagementFact $fact): string => preg_match('/\A((?:attempt|duel):\d+)/', $fact->subject, $match) === 1 ? $match[1] : $fact->subject);
-        $counts = $plays->map(fn (Collection $play): ?int => self::counted($row, $play))->filter(fn (?int $count): bool => $count !== null);
+        // Within one play at a time: the play that decides the row counts — the most for "at least", the fewest for
+        // "at most", one that matches for "exactly".
+        $counts = $query->get(['local_day', 'subject', 'value', 'filters'])
+            ->groupBy(fn (EngagementFact $fact): string => preg_match('/\A((?:attempt|duel):\d+)/', $fact->subject, $match) === 1 ? $match[1] : $fact->subject)
+            ->map(fn (Collection $play): ?int => self::counted($row, $play))
+            ->filter(fn (?int $count): bool => $count !== null)
+            ->values();
 
-        return $counts->isEmpty() ? ($row->count === EngagementCount::Accuracy ? null : 0) : (int) $counts->max();
+        if ($counts->isEmpty()) {
+            return $row->count === EngagementCount::Accuracy ? null : 0;
+        }
+
+        return match ($row->op) {
+            'lte' => (int) $counts->min(),
+            'eq' => $counts->contains($row->value) ? $row->value : (int) $counts->max(),
+            default => (int) $counts->max(),
+        };
     }
 
     /** @param  Collection<int, EngagementFact>  $facts */
@@ -113,7 +165,8 @@ final class EngagementConditionQuery
 
         $right = $judged->filter(fn (EngagementFact $fact): bool => $fact->filters['outcome'] === 'right')->count();
 
-        return $judged->isEmpty() ? null : (int) floor($right * 100 / $judged->count());
+        // At least one fact judged: the sample is one at least.
+        return (int) floor($right * 100 / $judged->count());
     }
 
     /**

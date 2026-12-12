@@ -3,6 +3,7 @@
 namespace App\Support\Engagement\Conditions;
 
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use InvalidArgumentException;
 use LogicException;
 
@@ -31,14 +32,17 @@ final readonly class ConditionPeriod
         }
     }
 
-    /** @param  array<string, mixed>  $data */
+    /** @param  array<string, mixed>  $data  only what the type reads is kept: days for the last or the first days, dates for a season */
     public static function fromArray(array $data): self
     {
+        $type = is_string($data['type'] ?? null) ? $data['type'] : 'all';
+        $counted = in_array($type, ['rolling', 'signup'], true);
+
         return new self(
-            is_string($data['type'] ?? null) ? $data['type'] : 'all',
-            isset($data['days']) && is_numeric($data['days']) ? (int) $data['days'] : null,
-            is_string($data['from'] ?? null) ? $data['from'] : null,
-            is_string($data['to'] ?? null) ? $data['to'] : null,
+            $type,
+            $counted && isset($data['days']) && is_numeric($data['days']) ? (int) $data['days'] : null,
+            $type === 'season' && is_string($data['from'] ?? null) ? $data['from'] : null,
+            $type === 'season' && is_string($data['to'] ?? null) ? $data['to'] : null,
         );
     }
 
@@ -61,7 +65,7 @@ final readonly class ConditionPeriod
         return match ($this->type) {
             'all' => [null, null],
             'today' => [$today, $today],
-            'week' => [$day->startOfWeek()->format('Y-m-d'), $today],
+            'week' => [$day->startOfWeek(CarbonInterface::MONDAY)->format('Y-m-d'), $today],
             'month' => [$day->startOfMonth()->format('Y-m-d'), $today],
             'rolling' => [$day->subDays((int) $this->days - 1)->format('Y-m-d'), $today],
             'signup' => $signedUp === null ? ['9999-12-31', '0000-01-01'] : [$signedUp, CarbonImmutable::parse($signedUp, 'UTC')->addDays((int) $this->days - 1)->format('Y-m-d')],
@@ -84,8 +88,13 @@ final readonly class ConditionPeriod
         };
     }
 
+    /** A real calendar day, Y-m-d: not 31 February. */
     private static function isDay(?string $value): bool
     {
-        return $value !== null && preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $value) === 1;
+        if ($value === null || preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $value, $parts) !== 1) {
+            return false;
+        }
+
+        return checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1]);
     }
 }

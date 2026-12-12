@@ -177,7 +177,7 @@ enum EngagementSignal: string
             self::SiteOpened => [EngagementCount::Count, EngagementCount::DistinctDays, EngagementCount::Streak, EngagementCount::First],
             self::VoteCast => [EngagementCount::Count, EngagementCount::DistinctDays, EngagementCount::DistinctPosts, EngagementCount::DistinctCategories, EngagementCount::First],
             self::RatingAnswered => [EngagementCount::Count, EngagementCount::DistinctPosts, EngagementCount::First],
-            self::CommentKept => [EngagementCount::Count, EngagementCount::DistinctPosts, EngagementCount::DistinctDays, EngagementCount::First],
+            self::CommentKept => [EngagementCount::Count, EngagementCount::DistinctDays, EngagementCount::First],
             self::PostPublished => [EngagementCount::Count, EngagementCount::DistinctCategories, EngagementCount::First],
             self::GameStarted, self::GameCompleted => [EngagementCount::Count, EngagementCount::DistinctGames, EngagementCount::DistinctDays, EngagementCount::First],
             self::RoundAnswered => [EngagementCount::Count, EngagementCount::Accuracy],

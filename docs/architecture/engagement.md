@@ -233,13 +233,20 @@ JSON shape:
   the last N days, the first N days after signing up, or a season between two dates.
 - **Accuracy** — the share of a game's rounds that came out right — is judged only on at least the number of facts
   the row names (`sample`): 85% of 100 rounds is not met by 9 of 10.
-- **One play at a time** (`per_play`): a game's signals can be counted within one play, the best play counting —
-  ten times against the crowd in one game is a crowd round that came out wrong, ten times in one play.
+- **One play at a time** (`per_play`): a game's signals can be counted within one play, the play that decides the
+  row counting — the most for "at least", the fewest for "at most", one that matches for "exactly". Ten times
+  against the crowd in one game is a crowd round that came out wrong, ten times in one play.
 - **All or any** (`match`), and rows of what must not be true (`not`): a condition is met when all its other rows
-  are, or any one, and none of these. A condition has 1 to 10 rows, one of what must be true at least.
+  are, or any one, and none of these — one that cannot be judged yet holds the condition back. A condition has 1 to
+  10 rows, one of what must be true at least.
+- **Days in a row** is the longest run of the member's days in the period: a medal remembers a run once reached.
+  The run going on now is the streaks' own (see Streaks, when they come).
+- **Whether there is one at all** is 0 or 1: "at least once" or "never".
 - **In words:** `describe()` says a condition as an administrator reads it, as the editor shows it.
-- **Checking** (`EngagementConditionQuery`): each row reads the member's facts of its signal over its days — narrowed
-  by its details in the database — and counts them; what each row counts is its progress towards its threshold.
+- **Checking** (`EngagementConditionQuery`): each row reads the member's facts of its signal over its days, narrowed
+  by its details in the database — a count, whether there is one, distinct days, a sum or a best are counted there,
+  the rest from the facts — and what each row counts is its progress towards its threshold. Checking whether a
+  condition is met reads no further than decides it.
 
 ## Days
 

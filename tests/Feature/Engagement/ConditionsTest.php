@@ -3,9 +3,11 @@
 use App\Enums\EngagementSignal;
 use App\Models\User;
 use App\Queries\Engagement\EngagementConditionQuery;
+use App\Support\Engagement\Conditions\ConditionPeriod;
 use App\Support\Engagement\Conditions\ConditionRow;
 use App\Support\Engagement\Conditions\EngagementCondition;
 use App\Support\Engagement\EngagementSubject;
+use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 
 /*
@@ -88,7 +90,29 @@ it('counts within one play at a time, the best play counting', function () {
     $inOnePlay = fn (int $value) => condition([['signal' => 'round.answered', 'count' => 'count', 'op' => 'gte', 'value' => $value, 'period' => ['type' => 'all'], 'filters' => ['outcome' => 'wrong'], 'per_play' => true]]);
 
     expect(conditionMet($this->member, $inOnePlay(6)))->toBeTrue()
-        ->and(conditionMet($this->member, $inOnePlay(7)))->toBeFalse();
+        ->and(conditionMet($this->member, $inOnePlay(7)))->toBeFalse()
+        // At most 4 wrong in one play: the second play is that play.
+        ->and(conditionMet($this->member, condition([['signal' => 'round.answered', 'count' => 'count', 'op' => 'lte', 'value' => 4, 'period' => ['type' => 'all'], 'filters' => ['outcome' => 'wrong'], 'per_play' => true]])))->toBeTrue();
+});
+
+it('holds a condition back on a row of what must not be true that cannot be judged yet', function () {
+    engagementFact($this->member, EngagementSignal::VoteCast, EngagementSubject::post(1));
+    engagementFact($this->member, EngagementSignal::RoundAnswered, EngagementSubject::of('attempt', 1, 'round', 1), filters: ['game' => '7', 'outcome' => 'wrong']);
+
+    $condition = condition([
+        ['signal' => 'vote.cast', 'count' => 'first', 'op' => 'gte', 'value' => 1, 'period' => ['type' => 'all']],
+        ['signal' => 'round.answered', 'count' => 'accuracy', 'op' => 'lte', 'value' => 40, 'period' => ['type' => 'all'], 'sample' => 20, 'not' => true],
+    ]);
+
+    expect(conditionMet($this->member, $condition))->toBeFalse();
+});
+
+it('starts the week on Monday, whatever the language of the request', function () {
+    // Thursday the 10th: the week began on Monday the 7th.
+    app()->setLocale('en_US');
+    Carbon::setLocale('en_US');
+
+    expect(ConditionPeriod::fromArray(['type' => 'week'])->days('2026-12-10', null))->toBe(['2026-12-07', '2026-12-10']);
 });
 
 it('matches all rows or any one, and never a row of what must not be true', function () {
@@ -125,4 +149,15 @@ it('refuses a row a signal cannot be counted or filtered by, and a condition of 
     'only what must not be' => [['rows' => [['signal' => 'vote.cast', 'count' => 'first', 'op' => 'gte', 'value' => 1, 'not' => true]]]],
     'a season backwards' => [['rows' => [['signal' => 'vote.cast', 'count' => 'count', 'op' => 'gte', 'value' => 1, 'period' => ['type' => 'season', 'from' => '2026-12-31', 'to' => '2026-12-01']]]]],
     'no rows' => [['rows' => []]],
+    'whether there is one, five times' => [['rows' => [['signal' => 'vote.cast', 'count' => 'first', 'op' => 'gte', 'value' => 5]]]],
+    'a yes or no that is neither' => [['rows' => [['signal' => 'vote.cast', 'count' => 'first', 'op' => 'gte', 'value' => 1, 'not' => 'maybe']]]],
+    'a day that is no day' => [['rows' => [['signal' => 'vote.cast', 'count' => 'count', 'op' => 'gte', 'value' => 1, 'period' => ['type' => 'season', 'from' => '2026-02-31', 'to' => '2026-03-31']]]]],
+    'distinct posts of comments kept' => [['rows' => [['signal' => 'comment.kept', 'count' => 'distinct_posts', 'op' => 'gte', 'value' => 1]]]],
 ])->throws(InvalidArgumentException::class);
+
+it('reads "false" as no, and keeps only what a period type reads', function () {
+    $row = ConditionRow::fromArray(['signal' => 'vote.cast', 'count' => 'first', 'op' => 'gte', 'value' => 1, 'not' => 'false', 'period' => ['type' => 'all', 'days' => 7]]);
+
+    expect($row->not)->toBeFalse()
+        ->and($row->toArray()['period'])->toBe(['type' => 'all']);
+});

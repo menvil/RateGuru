@@ -52,6 +52,10 @@ final readonly class ConditionRow
             }
         }
 
+        if ($count === EngagementCount::First && ! in_array($value, [0, 1], true)) {
+            throw new InvalidArgumentException('Whether there is one at all is counted 0 or 1.');
+        }
+
         if ($count === EngagementCount::Accuracy && ($sample === null || $sample < 1)) {
             throw new InvalidArgumentException('Accuracy is judged on at least one fact: give the least number of facts.');
         }
@@ -80,10 +84,22 @@ final readonly class ConditionRow
             isset($data['value']) && is_numeric($data['value']) ? (int) $data['value'] : -1,
             ConditionPeriod::fromArray(is_array($data['period'] ?? null) ? $data['period'] : []),
             $filters,
-            (bool) ($data['not'] ?? false),
+            self::flag($data['not'] ?? false, 'not'),
             isset($data['sample']) && is_numeric($data['sample']) ? (int) $data['sample'] : null,
-            (bool) ($data['per_play'] ?? false),
+            self::flag($data['per_play'] ?? false, 'per_play'),
         );
+    }
+
+    /** A yes or no as stored: a true or false, 1 or 0, "true" or "false" — never "no" read as yes. */
+    private static function flag(mixed $value, string $name): bool
+    {
+        $flag = is_bool($value) ? $value : filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+
+        if ($flag === null) {
+            throw new InvalidArgumentException("A row's [{$name}] is yes or no.");
+        }
+
+        return $flag;
     }
 
     /** @return array<string, mixed> */
@@ -117,8 +133,12 @@ final readonly class ConditionRow
     public function describe(): string
     {
         $what = $this->count === EngagementCount::First
-            ? ($this->value > 0 ? 'at least once' : 'never')
-            : mb_strtolower($this->count->label()).' '.self::OPS[$this->op].' '.number_format($this->value).($this->count === EngagementCount::Accuracy ? '%' : '');
+            ? match (true) {
+                $this->meets(1) && ! $this->meets(0) => 'at least once',
+                $this->meets(0) && ! $this->meets(1) => 'never',
+                default => 'whether or not',
+            }
+        : mb_strtolower($this->count->label()).' '.self::OPS[$this->op].' '.number_format($this->value).($this->count === EngagementCount::Accuracy ? '%' : '');
         $filters = array_map(fn (string $key, string $value): string => (EngagementFilter::tryFrom($key)?->label() ?? $key).' '.$value, array_keys($this->filters), $this->filters);
         $extra = array_filter([
             $this->period->describe(),
