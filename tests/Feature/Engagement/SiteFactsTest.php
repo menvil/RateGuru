@@ -201,6 +201,29 @@ it('records a follow for the follower and a new follower for the author, once ho
         ->and(engagementSignalsOf($author))->toBe(['follower.gained']);
 });
 
+it('records a report resolved, reopened and resolved again in one transaction by its last decision', function () {
+    $reporter = User::factory()->create();
+    $moderator = User::factory()->moderator()->create();
+    $report = Report::factory()->create(['reporter_id' => $reporter->id, 'status' => ReportStatus::Open, 'resolved_by' => null, 'resolved_at' => null]);
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 09:00:00'));
+
+    DB::transaction(function () use ($moderator, $report): void {
+        app(ResolveReportAction::class)->handle($moderator, $report, 'Handled.');
+        app(ReopenReportAction::class)->handle($moderator, $report->fresh());
+        $this->travelTo(CarbonImmutable::parse('2026-12-10 15:00:00'));
+        app(ResolveReportAction::class)->handle($moderator, $report->fresh(), 'Handled again.');
+    });
+
+    expect(EngagementFact::query()->sole()->occurred_at->utc()->format('H:i'))->toBe('15:00');
+});
+
+it('records no day for a visit of an account whose facts are not kept, so a member’s later visit is', function () {
+    $moderator = User::factory()->moderator()->create();
+
+    expect(app(SiteFacts::class)->siteOpened($moderator, CarbonImmutable::now()))->toBeFalse()
+        ->and(app(SiteFacts::class)->siteOpened(User::factory()->create(), CarbonImmutable::now()))->toBeTrue();
+});
+
 it('records a report upheld for the member who sent it, and takes it back with the decision', function () {
     $reporter = User::factory()->create();
     $moderator = User::factory()->moderator()->create();

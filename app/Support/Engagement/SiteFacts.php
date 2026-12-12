@@ -160,18 +160,25 @@ final class SiteFacts
         });
     }
 
-    /** A report a moderator agreed with, for the member who sent it: once a report, again only once reopened. */
+    /**
+     * A report a moderator agreed with, for the member who sent it: once a report, again only once reopened. Bound to
+     * the decision it is for — the report's resolution as it was given — so one reopened and resolved again before
+     * this runs is recorded by its own decision, never this earlier one.
+     */
     public function reportUpheld(Report $report, CarbonImmutable $at): void
     {
-        $this->quietly(function () use ($report, $at): void {
-            DB::transaction(function () use ($report, $at): void {
+        $resolvedAt = $report->resolved_at?->toImmutable();
+
+        $this->quietly(function () use ($report, $at, $resolvedAt): void {
+            DB::transaction(function () use ($report, $at, $resolvedAt): void {
                 // The reporter, then the report as it is now, held while its fact is written (User -> Report, as the
                 // moderators' own actions lock): a reopening committed meanwhile is seen, and one under way waits for
                 // the fact and then takes it back.
                 $reporter = User::query()->whereKey($report->reporter_id)->sharedLock()->first();
                 $current = Report::query()->whereKey($report->id)->lockForUpdate()->first();
 
-                if ($reporter instanceof User && $current?->status === ReportStatus::Resolved) {
+                if ($reporter instanceof User && $current?->status === ReportStatus::Resolved && $resolvedAt !== null
+                    && $current->resolved_at?->equalTo($resolvedAt) === true) {
                     $this->facts->forMember($reporter, EngagementSignal::ReportUpheld, EngagementSubject::of('report', (int) $current->id), $at);
                 }
             });
@@ -212,10 +219,17 @@ final class SiteFacts
     /**
      * A page of the site opened by a signed-in member: once a day of their own. Outside any transaction, at once.
      *
-     * @return bool whether the day's fact is there now — written, or there already; false where it could not be written
+     * @return bool whether the day's fact is there now — written, or there already; false for an account whose facts
+     *              are not kept — a Persona, staff, a deleted one — and where it could not be written
      */
     public function siteOpened(User $user, CarbonImmutable $at): bool
     {
+        // An account that is not a member's keeps no fact: its day is never recorded, so its visits are looked at
+        // again — as a member's, once it becomes one.
+        if ($user->role !== UserRole::User || $user->anonymized_at !== null) {
+            return false;
+        }
+
         try {
             $this->facts->forMember($user, EngagementSignal::SiteOpened, EngagementSubject::theDay(), $at);
 
