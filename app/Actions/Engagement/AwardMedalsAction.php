@@ -44,7 +44,8 @@ final class AwardMedalsAction
         $medals = EngagementMedal::query()->active()->with(['tiers', 'collection'])
             ->when($onlyMedalId !== null, fn ($query) => $query->whereKey($onlyMedalId))
             ->get()
-            ->filter(fn (EngagementMedal $medal): bool => $medal->openAt($now));
+            // A medal given by hand only is never given by a condition.
+            ->filter(fn (EngagementMedal $medal): bool => ! $medal->byHand() && $medal->openAt($now));
 
         // What the member has — taken back or not — read once: a medal, tier or period they have is not looked at.
         $this->had = array_fill_keys(EngagementMedalAward::query()->where('user_id', $user->id)->get(['medal_id', 'tier', 'period'])
@@ -116,7 +117,9 @@ final class AwardMedalsAction
 
     private function once(User $user, EngagementMedal $medal, CarbonImmutable $now, string $source): int
     {
-        if ($this->has($user, $medal, 0, '') || ! $this->conditions->met($user, $medal->parsedCondition(), $now)) {
+        $condition = $medal->parsedCondition();
+
+        if ($condition === null || $this->has($user, $medal, 0, '') || ! $this->conditions->met($user, $condition, $now)) {
             return 0;
         }
 
@@ -148,7 +151,9 @@ final class AwardMedalsAction
     {
         $period = self::period($medal, EngagementDay::forUser($user, $now));
 
-        if ($this->has($user, $medal, 0, $period) || ! $this->conditions->met($user, $medal->parsedCondition(), $now)) {
+        $condition = $medal->parsedCondition();
+
+        if ($condition === null || $this->has($user, $medal, 0, $period) || ! $this->conditions->met($user, $condition, $now)) {
             return 0;
         }
 

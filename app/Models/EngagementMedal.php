@@ -13,13 +13,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use LogicException;
 
 /**
  * A medal (docs/architecture/engagement.md, "Medals"): a condition on the
  * member's facts, given once, in tiers — each at its own threshold of the
  * condition's first row of what must be true — or again every week or month.
  * A hidden medal is not shown until it is earned; one available only between
- * two moments is given only then. Its key never changes once it is given.
+ * two moments is given only then; one with no condition is given by hand only.
+ * Its key never changes once it is given.
  *
  * @property int $id
  * @property string $key
@@ -32,7 +34,7 @@ use InvalidArgumentException;
  * @property CarbonImmutable|null $available_from
  * @property CarbonImmutable|null $available_to
  * @property string $status
- * @property array<string, mixed> $condition
+ * @property array<string, mixed>|null $condition
  * @property int $xp
  * @property-read EngagementCollection|null $collection
  */
@@ -90,15 +92,19 @@ class EngagementMedal extends Model
             throw new InvalidArgumentException('A repeated medal, and only one, is given again each week or month.');
         }
 
-        if ($this->type === self::TIERS && $this->parsedCondition()->match !== EngagementCondition::ALL) {
+        $condition = $this->parsedCondition();
+
+        if ($this->type === self::TIERS && $condition === null) {
+            throw new InvalidArgumentException('A medal in tiers climbs a condition: one given by hand only is given once or again.');
+        }
+
+        if ($this->type === self::TIERS && $condition->match !== EngagementCondition::ALL) {
             throw new InvalidArgumentException('A medal in tiers needs all its rows: one of any would give every tier at once.');
         }
 
-        if ($this->type === self::TIERS && ! self::takesTiers($this->parsedCondition())) {
+        if ($this->type === self::TIERS && ! self::takesTiers($condition)) {
             throw new InvalidArgumentException('A medal in tiers counts its first row a way a threshold can climb: not whether there is one at all.');
         }
-
-        $this->parsedCondition();
     }
 
     /**
@@ -130,9 +136,16 @@ class EngagementMedal extends Model
         return $this->hasMany(EngagementMedalTier::class, 'medal_id')->orderBy('position');
     }
 
-    public function parsedCondition(): EngagementCondition
+    /** Its condition, or null for a medal given by hand only. */
+    public function parsedCondition(): ?EngagementCondition
     {
-        return EngagementCondition::fromArray($this->condition);
+        return $this->condition === null ? null : EngagementCondition::fromArray($this->condition);
+    }
+
+    /** Whether it is given by hand only: it has no condition. */
+    public function byHand(): bool
+    {
+        return $this->condition === null;
     }
 
     /**
@@ -140,7 +153,7 @@ class EngagementMedal extends Model
      */
     public function conditionAt(int $threshold): EngagementCondition
     {
-        $condition = $this->parsedCondition();
+        $condition = $this->parsedCondition() ?? throw new LogicException('A medal given by hand only has no tiers to climb.');
         $rows = $condition->rows;
 
         foreach ($rows as $index => $row) {
@@ -169,7 +182,7 @@ class EngagementMedal extends Model
     /** @return list<string> */
     public function readsSignals(): array
     {
-        return array_values(array_unique(array_map(fn (ConditionRow $row): string => $row->signal->value, $this->parsedCondition()->rows)));
+        return array_values(array_unique(array_map(fn (ConditionRow $row): string => $row->signal->value, $this->parsedCondition()->rows ?? [])));
     }
 
     /** Whether a moment is within its window, where it has one. */

@@ -191,7 +191,7 @@ This section is the target design from the prototype. Production builds it as de
   | Content | Categories · Tags · Rating groups |
   | Content Studio | Publications & plans · Action queue · Sample library |
   | Growth | Games · Experiments (comparisons running, neutral) · Analytics · Traffic sources · Notifications |
-  | Engagement | Levels and XP · Signals |
+  | Engagement | Levels and XP · Medals · Signals |
   | Localization | Languages · Translation Center (missing count, neutral) · Translation AI |
   | Configuration | Project settings |
   | System | Media diagnostics (critical count, danger) |
@@ -1864,6 +1864,38 @@ the database and nothing to edit.
   Arrives with friend duels and Not planned · no referrals outline). In the enum's order; the grid scrolls inside its
   card below 1440. Empty: “No signal matches these filters” with Clear filters. The footer says what Guests means.
 - **Access:** an active administrator's (`manage-engagement`): the navigation item and the page.
+
+`EngagementMedalsPage` (`/admin/engagement/medals`, `award`), drawn in Admin v2 from the start: every medal, a few
+dozen at most, so the tabs, search and filter run in the browser.
+
+- **Top bar:** Create medal (a draft, opened at once).
+- **Header band:** “Medals” and “A medal remembers what a member did. Changing a threshold later never takes back a
+  medal already given.”, with Active and Drafts as its figures.
+- **Tabs (NAV-03, toggles):** All · Active · Draft · Archived, each with its count.
+- **Toolbar (TBL-02):** the search over the name and the key (“Search medal name or key”); Collection (FRM-10, All
+  collections and each); the count of medals shown. All three kept in the address (`?status=`, `?q=`, `?collection=`)
+  with replaceState.
+- **Table (TBL-01):** Medal — its name, a link to its page, and its key in mono; Collection; Given (Once, 5 tiers,
+  Each week or Each month); Condition — its first row in words, a medal in tiers' thresholds under it, and “Waits for
+  a signal not recorded yet” in the warning tone where it does; Members have it, with the share of members; Status
+  (STS-01: Active success, Draft neutral, Archived outline). By collection, then as made; the grid scrolls inside
+  its card below 960. Empty: “No medal matches these filters” with Clear filters.
+
+`EngagementMedalPage` (`/admin/engagement/medals/{key}`), one medal, the Medals item active in the navigation and
+the breadcrumb:
+
+- **Top bar:** the unsaved state, Discard and Save (`save-engagement-medal`).
+- **Header band:** the name and its status badge, the description; Have it now (Have Bronze or higher for tiers)
+  and Of members.
+- **Tabs (NAV-03, links):** General · Condition (Condition and tiers for a medal in tiers), kept in `?tab=`.
+- **General:** two cards side by side — Medal (FRM-01 Name, 40; FRM-04 Key, locked with “Fixed: members have it”
+  once given; textarea Description, 160; Collection) and How it is given (FRM-09 Once · Tiers · Again, with Each
+  week / Each month FRM-08 for Again, read-only once given; XP for earning it as a settings row, not for tiers;
+  FRM-06 Hidden until earned; Can be earned FRM-08 Always / Only in a period with the two days) — and Status
+  (FRM-08 Draft · Active · Archived, with what switching it on or archiving it does).
+- **Condition:** Given by hand only (FRM-06, not for tiers), the condition editor; for tiers, a table of Bronze to
+  Diamond — FRM-05 threshold and XP, members now — with what reaching a tier at once does in its footer.
+- **Access:** an active administrator's (`manage-engagement`).
 
 **Condition editor** (`EngagementConditionEditor`, a Livewire component bound to its screen's condition with
 `wire:model`, taking it as it holds one on every request, and following the screen's tiers; the screen saves it):

@@ -1,0 +1,172 @@
+<?php
+
+namespace App\Actions\Engagement;
+
+use App\Enums\EngagementCount;
+use App\Enums\EngagementSignalStatus;
+use App\Exceptions\Engagement\CannotManageEngagementException;
+use App\Jobs\Engagement\AwardMedalFromHistoryJob;
+use App\Models\Concerns\LocksActorForWrite;
+use App\Models\EngagementCollection;
+use App\Models\EngagementMedal;
+use App\Models\EngagementMedalAward;
+use App\Models\User;
+use App\Support\Engagement\Conditions\ConditionRow;
+use App\Support\Engagement\Conditions\EngagementCondition;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
+
+/**
+ * Saves a medal from its editor (docs/admin/engagement.md, "Medals"): its
+ * texts, collection, how it is given, its window, its condition — or none, for
+ * one given by hand only — its tiers and its status, with the administrator
+ * read again under lock and the medal locked while it is written.
+ *
+ * What a given medal is cannot change under the members who have it: its key,
+ * which their awards and facts name it by, and how it is given. Switching one
+ * on gives it, quietly, to the members whose history earns it; so does
+ * changing the condition or the tiers of one already on, for the members it
+ * now takes in — nobody loses one. A medal waiting for a signal the site does
+ * not record yet stays a draft.
+ */
+final class SaveEngagementMedalAction
+{
+    use LocksActorForWrite;
+
+    /** A tiered medal's steps, lowest first. */
+    public const array TIERS = ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond'];
+
+    /** The most XP one award, or one tier, gives. */
+    public const int MOST_XP = 10_000;
+
+    /**
+     * @param  array{name: string, key: string, description: string|null, collection: string|null, type: string, repeat: string|null, xp: int, hidden: bool, from: string|null, to: string|null, status: string, condition: array<string, mixed>|null, tiers: list<array{threshold: int, xp: int}>}  $data
+     */
+    public function handle(User $admin, EngagementMedal $medal, array $data): EngagementMedal
+    {
+        $switchedOn = false;
+        $changed = false;
+
+        $saved = DB::transaction(function () use ($admin, $medal, $data, &$switchedOn, &$changed): EngagementMedal {
+            $locked = $this->lockActor($admin);
+
+            if ($locked === null || ! Gate::forUser($locked)->allows('manage-engagement')) {
+                throw CannotManageEngagementException::becauseUserIsNotAllowed();
+            }
+
+            $current = EngagementMedal::query()->whereKey($medal->id)->lockForUpdate()->first() ?? throw CannotManageEngagementException::because('This medal was deleted meanwhile.');
+            $given = EngagementMedalAward::query()->where('medal_id', $current->id)->exists();
+            $condition = $this->condition($data['condition']);
+            $repeat = $data['type'] === EngagementMedal::REPEAT ? $data['repeat'] : null;
+
+            if ($given && $data['key'] !== $current->key) {
+                throw ValidationException::withMessages(['data.key' => 'Members have this medal: their awards name it by its key, so it stays.']);
+            }
+
+            if ($given && ($data['type'] !== $current->type || $repeat !== $current->repeat)) {
+                throw ValidationException::withMessages(['data.type' => 'Members have this medal: how it is given stays. Make a new medal to give it another way.']);
+            }
+
+            if ($data['key'] !== $current->key && EngagementMedal::query()->where('key', $data['key'])->exists()) {
+                throw ValidationException::withMessages(['data.key' => 'Another medal has this key.']);
+            }
+
+            if ($data['status'] === EngagementMedal::ACTIVE && $condition !== null && self::waiting($condition)) {
+                throw ValidationException::withMessages(['data.status' => 'Its condition reads a signal the site does not record yet: it stays a draft until the site does.']);
+            }
+
+            $tiers = $data['type'] === EngagementMedal::TIERS ? $this->tiers($data['tiers'], $condition) : [];
+            $before = [$current->condition, $current->tiers()->get(['position', 'threshold'])->map(fn ($tier): array => [(int) $tier->position, (int) $tier->threshold])->all()];
+
+            $current->forceFill([
+                'key' => $data['key'],
+                'name' => $data['name'],
+                'description' => $data['description'],
+                'collection_id' => $data['collection'] === null ? null : EngagementCollection::query()->where('key', $data['collection'])->value('id'),
+                'type' => $data['type'],
+                'repeat' => $repeat,
+                'xp' => $data['type'] === EngagementMedal::TIERS ? 0 : $data['xp'],
+                'hidden' => $data['hidden'],
+                'available_from' => $data['from'] === null ? null : CarbonImmutable::parse($data['from'], 'UTC')->startOfDay(),
+                'available_to' => $data['to'] === null ? null : CarbonImmutable::parse($data['to'], 'UTC')->endOfDay(),
+                'condition' => $condition?->toArray(),
+            ]);
+            $switchedOn = $data['status'] === EngagementMedal::ACTIVE && $current->status !== EngagementMedal::ACTIVE;
+            $current->status = $data['status'];
+
+            try {
+                $current->save();
+            } catch (InvalidArgumentException $exception) {
+                throw ValidationException::withMessages(['data.condition' => $exception->getMessage()]);
+            }
+
+            foreach ($tiers as $index => $tier) {
+                $current->tiers()->updateOrCreate(['position' => $index + 1], ['threshold' => $tier['threshold'], 'xp' => $tier['xp']]);
+            }
+
+            $current->tiers()->where('position', '>', count($tiers))->delete();
+            $after = [$current->condition, array_map(fn (array $tier, int $index): array => [$index + 1, $tier['threshold']], $tiers, array_keys($tiers))];
+            $changed = $before !== $after;
+
+            return $current;
+        });
+
+        // On now, and taking in members it did not before: those whose history earns it get it, without a word each.
+        if ($saved->status === EngagementMedal::ACTIVE && ($switchedOn || $changed)) {
+            AwardMedalFromHistoryJob::dispatch((int) $saved->id);
+        }
+
+        return $saved->refresh();
+    }
+
+    /** @param  array<string, mixed>|null  $condition */
+    private function condition(?array $condition): ?EngagementCondition
+    {
+        if ($condition === null) {
+            return null;
+        }
+
+        try {
+            return EngagementCondition::fromArray($condition);
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['data.condition' => $exception->getMessage()]);
+        }
+    }
+
+    /**
+     * Five steps, each further than the one before, within what the row tiers climb can count — a share at most 100.
+     *
+     * @param  list<array{threshold: int, xp: int}>  $tiers
+     * @return list<array{threshold: int, xp: int}>
+     */
+    private function tiers(array $tiers, ?EngagementCondition $condition): array
+    {
+        $first = $condition === null ? null : collect($condition->rows)->first(fn (ConditionRow $row): bool => ! $row->not);
+        $most = $first?->count === EngagementCount::Accuracy ? 100 : 1_000_000;
+
+        if (count($tiers) !== count(self::TIERS)) {
+            throw ValidationException::withMessages(['data.tiers' => 'A medal in tiers has '.count(self::TIERS).' tiers, Bronze to Diamond.']);
+        }
+
+        foreach ($tiers as $index => $tier) {
+            if ($tier['threshold'] < 1 || $tier['threshold'] > $most) {
+                throw ValidationException::withMessages(["data.tiers.{$index}.threshold" => 'Enter a whole number from 1 to '.number_format($most).'.']);
+            }
+
+            if ($index > 0 && $tier['threshold'] <= $tiers[$index - 1]['threshold']) {
+                throw ValidationException::withMessages(["data.tiers.{$index}.threshold" => self::TIERS[$index].' needs a higher threshold than '.self::TIERS[$index - 1].'.']);
+            }
+        }
+
+        return $tiers;
+    }
+
+    /** Whether the condition reads a signal the site does not record yet. */
+    public static function waiting(EngagementCondition $condition): bool
+    {
+        return collect($condition->rows)->contains(fn (ConditionRow $row): bool => $row->signal->status() !== EngagementSignalStatus::Recorded);
+    }
+}

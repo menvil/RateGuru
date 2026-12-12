@@ -8,6 +8,7 @@ use App\Exceptions\Engagement\CannotManageEngagementException;
 use App\Jobs\Engagement\AwardMedalFromHistoryJob;
 use App\Jobs\Engagement\EvaluateEngagementJob;
 use App\Models\Concerns\LocksActorForWrite;
+use App\Models\EngagementCollection;
 use App\Models\EngagementFact;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
@@ -33,6 +34,33 @@ final class ManageMedalsAction
     public const int LEAST_REASON = 5;
 
     public function __construct(private readonly AwardMedalsAction $medals) {}
+
+    /**
+     * A new medal, a draft to fill in: once, for ten votes to start from, in Special where there is one. Its key is
+     * `new-medal`, numbered past one taken.
+     */
+    public function create(User $admin): EngagementMedal
+    {
+        return DB::transaction(function () use ($admin): EngagementMedal {
+            $this->allowed($admin);
+            $taken = EngagementMedal::query()->where('key', 'like', 'new-medal%')->pluck('key')->all();
+            $key = 'new-medal';
+
+            for ($number = 2; in_array($key, $taken, true); $number++) {
+                $key = 'new-medal-'.$number;
+            }
+
+            return EngagementMedal::query()->create([
+                'key' => $key,
+                'collection_id' => EngagementCollection::query()->where('key', 'special')->value('id'),
+                'name' => 'New medal',
+                'type' => EngagementMedal::ONCE,
+                'status' => EngagementMedal::DRAFT,
+                'condition' => ['match' => 'all', 'rows' => [['signal' => EngagementSignal::VoteCast->value, 'count' => 'count', 'op' => 'gte', 'value' => 10, 'period' => ['type' => 'all']]]],
+                'xp' => 25,
+            ]);
+        });
+    }
 
     /** Switches a medal on, and gives it from the members' history in the background. */
     public function activate(User $admin, EngagementMedal $medal): void

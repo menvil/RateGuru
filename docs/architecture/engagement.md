@@ -279,6 +279,14 @@ happens after, unless an administrator takes it back by hand.
 - **From history:** switching a medal on (`ManageMedalsAction::activate()`) gives it in the background to the
   members whose facts already earn it (`AwardMedalFromHistoryJob`, a few hundred members a run), marked `history`
   and not told one by one.
+- **Given by hand only:** a medal with no condition is never given by the engine nor from history; an
+  administrator gives it. Not a medal in tiers, which climbs a condition.
+- **Starting set:** the site starts with the brief's five collections and the medals in them it can already count,
+  as drafts, for an administrator to read and switch on. The ones that need leaderboards, quests or referrals come
+  with those.
+- **Editing** (`SaveEngagementMedalAction`, from Engagement → Medals): a medal members have keeps its key and how it
+  is given. Saving one as active, or changing the condition or the tiers of one already active, gives it from history
+  in the background; nobody loses a medal. One whose condition reads a signal not recorded yet stays a draft.
 - **By hand:** an administrator can give a member a medal, or a tier of one — a repeated one in the member's own
   week or month — and take one back, each with why, five characters at least. Never to staff, a Persona or a
   deleted account. Taken back, its fact goes and its XP with it, and its condition never gives it again.

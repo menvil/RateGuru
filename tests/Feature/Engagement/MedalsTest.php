@@ -30,8 +30,8 @@ beforeEach(function () {
 function voterMedal(array $attributes = [], array $tiers = []): EngagementMedal
 {
     $medal = EngagementMedal::query()->create([
-        'key' => 'voter',
-        'name' => 'The Voter',
+        'key' => 'test-voter',
+        'name' => 'Test Voter',
         'type' => EngagementMedal::ONCE,
         'status' => EngagementMedal::ACTIVE,
         'condition' => ['match' => 'all', 'rows' => [['signal' => 'vote.cast', 'count' => 'count', 'op' => 'gte', 'value' => 2, 'period' => ['type' => 'all']]]],
@@ -54,8 +54,7 @@ function votes(User $member, int $count, int $from = 1): void
 }
 
 it('gives a medal once its condition is met, as a fact carrying its XP and collection', function () {
-    $collection = EngagementCollection::query()->create(['key' => 'activity', 'name' => 'Activity']);
-    voterMedal(['collection_id' => $collection->id]);
+    voterMedal(['collection_id' => EngagementCollection::query()->where('key', 'activity')->value('id')]);
 
     votes($this->member, 1);
     expect(EngagementMedalAward::query()->exists())->toBeFalse();
@@ -65,10 +64,32 @@ it('gives a medal once its condition is met, as a fact carrying its XP and colle
     $fact = EngagementFact::query()->where('signal', 'medal.earned')->sole();
 
     expect(EngagementMedalAward::query()->sole())->source->toBe('rule')->tier->toBe(0)
-        ->and($fact->subject)->toBe('medal:voter')
+        ->and($fact->subject)->toBe('medal:test-voter')
         ->and($fact->filters)->toBe(['collection' => 'activity'])
         // 3 votes and the medal's 10.
         ->and(EngagementProfile::query()->find($this->member->id)->xp)->toBe(13);
+});
+
+it('starts with the brief medals as drafts, in its five collections, each one the engine can give', function () {
+    $medals = EngagementMedal::query()->get();
+
+    expect(EngagementCollection::query()->orderBy('position')->pluck('key')->all())->toBe(['welcome', 'loyalty', 'activity', 'expertise', 'special'])
+        ->and($medals)->toHaveCount(27)
+        ->and($medals->pluck('status')->unique()->all())->toBe([EngagementMedal::DRAFT])
+        ->and(EngagementMedal::query()->where('key', 'voter')->sole()->tiers()->pluck('threshold')->all())->toBe([10, 50, 250, 1000, 5000])
+        ->and(EngagementMedal::query()->where('key', 'bug-hunter')->sole()->byHand())->toBeTrue();
+
+    $medals->each(fn (EngagementMedal $medal) => $medal->ensureValid());
+});
+
+it('never gives a medal given by hand only by a condition, nor from history', function () {
+    $medal = voterMedal(['condition' => null]);
+    votes($this->member, 3);
+
+    app(ManageMedalsAction::class)->activate(User::factory()->admin()->create(), $medal);
+
+    expect(EngagementMedalAward::query()->exists())->toBeFalse()
+        ->and(app(ManageMedalsAction::class)->give(User::factory()->admin()->create(), $this->member, $medal, 0, 'Found a bug.'))->toBeTrue();
 });
 
 it('gives tiers one by one, each at its own threshold', function () {
@@ -167,6 +188,7 @@ it('refuses a medal the engine cannot give, and still gives the others when one 
     'a repeated medal with no period' => [['type' => EngagementMedal::REPEAT]],
     'a period for a medal given once' => [['repeat' => 'week']],
     'tiers of any one row' => [['type' => EngagementMedal::TIERS, 'condition' => ['match' => 'any', 'rows' => [['signal' => 'vote.cast', 'count' => 'count', 'op' => 'gte', 'value' => 2]]]]],
+    'tiers given by hand' => [['type' => EngagementMedal::TIERS, 'condition' => null]],
     'tiers of whether there is one' => [['type' => EngagementMedal::TIERS, 'condition' => ['match' => 'all', 'rows' => [['signal' => 'vote.cast', 'count' => 'first', 'op' => 'gte', 'value' => 1]]]]],
     'a condition it cannot read' => [['condition' => ['rows' => [['signal' => 'vote.cast', 'count' => 'sum', 'op' => 'gte', 'value' => 2]]]]],
 ]);

@@ -37,7 +37,7 @@ final class AwardMedalFromHistoryJob implements ShouldQueue
     {
         $medal = EngagementMedal::query()->find($this->medalId);
 
-        if ($medal === null || $medal->status !== EngagementMedal::ACTIVE) {
+        if ($medal === null || $medal->status !== EngagementMedal::ACTIVE || $medal->byHand()) {
             return;
         }
 

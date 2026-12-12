@@ -264,6 +264,13 @@ parameters:
                 bindings: literal_only
                 behaviorTests: [tests/Feature/Queries/EngagementConditionPreviewQueryTest.php]
                 status: approved
+            -
+                class: App\Queries\Engagement\EngagementMedalAwardsQuery
+                methods: [selectRaw]
+                reason: 'How many members have each medal, or each tier of one: a COUNT of distinct members grouped by medal or tier, in one read, without hydrating the awards.'
+                bindings: literal_only
+                behaviorTests: [tests/Feature/Queries/EngagementMedalAwardsQueryTest.php]
+                status: approved
         paginationBoundaries:
             -
                 class: App\Queries\Traffic\TrafficLogsQuery

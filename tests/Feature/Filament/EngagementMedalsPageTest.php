@@ -1,0 +1,132 @@
+<?php
+
+use App\Filament\Pages\EngagementMedalPage;
+use App\Filament\Pages\EngagementMedalsPage;
+use App\Jobs\Engagement\AwardMedalFromHistoryJob;
+use App\Models\EngagementMedal;
+use App\Models\EngagementMedalAward;
+use App\Models\User;
+use Illuminate\Support\Facades\Bus;
+use Livewire\Features\SupportTesting\Testable;
+use Livewire\Livewire;
+
+/*
+ * Engagement → Medals (docs/admin/engagement.md, "Medals"): the list of every
+ * medal, a new draft made from it, and one medal's editor — its texts, how it
+ * is given, its condition and tiers, its status — saved from the top bar.
+ */
+beforeEach(function () {
+    $this->admin = User::factory()->admin()->create();
+    $this->actingAs($this->admin);
+});
+
+function editMedal(string $key): Testable
+{
+    return Livewire::test(EngagementMedalPage::class, ['medal' => $key]);
+}
+
+it('lists every medal by collection, with how it is given, its condition in words and how many have it', function () {
+    EngagementMedalAward::query()->create(['user_id' => User::factory()->create()->id, 'medal_id' => EngagementMedal::query()->where('key', 'game-on')->value('id'), 'source' => 'rule', 'awarded_at' => now()]);
+
+    Livewire::test(EngagementMedalsPage::class)
+        ->assertOk()
+        ->assertSeeInOrder(['Hello, Guru!', 'Welcome Back', 'The Voter', 'Sharp Eye', 'Bug Hunter'])
+        ->assertSee('Game completed: at least once, all time')
+        ->assertSee('Voted on a post: count at least each tier’s threshold, all time', false)
+        ->assertSee('10 · 50 · 250 · 1,000 · 5,000')
+        ->assertSee('Given by hand');
+});
+
+it('makes a new draft medal and opens it', function () {
+    Livewire::test(EngagementMedalsPage::class)
+        ->dispatch('create-medal')
+        ->assertRedirect(EngagementMedalPage::getUrl(['medal' => 'new-medal']));
+
+    expect(EngagementMedal::query()->where('key', 'new-medal')->sole())->status->toBe('draft')->name->toBe('New medal');
+
+    Livewire::test(EngagementMedalsPage::class)->dispatch('create-medal');
+
+    expect(EngagementMedal::query()->where('key', 'new-medal-2')->exists())->toBeTrue();
+});
+
+it('saves a medal texts, how it is given and its window', function () {
+    editMedal('game-on')
+        ->set('data.name', 'Game On!')
+        ->set('data.description', 'Finish a game.')
+        ->set('data.xp', 40)
+        ->set('data.hidden', true)
+        ->set('data.available', 'period')
+        ->set('data.from', '2026-12-20')
+        ->set('data.to', '2026-12-31')
+        ->dispatch('save-engagement-medal')
+        ->assertHasNoErrors()
+        ->assertSet('saved.name', 'Game On!');
+
+    expect(EngagementMedal::query()->where('key', 'game-on')->sole())
+        ->name->toBe('Game On!')->xp->toBe(40)->hidden->toBeTrue()
+        ->available_from->format('Y-m-d H:i')->toBe('2026-12-20 00:00')
+        ->available_to->format('Y-m-d H:i:s')->toBe('2026-12-31 23:59:59');
+});
+
+it('switches a medal on, giving it from history in the background, and keeps one that waits for a signal a draft', function () {
+    Bus::fake([AwardMedalFromHistoryJob::class]);
+
+    editMedal('game-on')->set('data.status', 'active')->dispatch('save-engagement-medal')->assertHasNoErrors();
+
+    Bus::assertDispatched(AwardMedalFromHistoryJob::class);
+
+    $waiting = EngagementMedal::query()->where('key', 'sharp-eye')->sole();
+    $waiting->forceFill(['condition' => ['match' => 'all', 'rows' => [['signal' => 'invite.activated', 'count' => 'count', 'op' => 'gte', 'value' => 1, 'period' => ['type' => 'all']]]]])->save();
+
+    editMedal('sharp-eye')->set('data.status', 'active')->dispatch('save-engagement-medal')->assertHasErrors(['data.status']);
+});
+
+it('keeps the key and how it is given of a medal members have', function () {
+    $medal = EngagementMedal::query()->where('key', 'game-on')->sole();
+    EngagementMedalAward::query()->create(['user_id' => User::factory()->create()->id, 'medal_id' => $medal->id, 'source' => 'rule', 'awarded_at' => now()]);
+
+    editMedal('game-on')->set('data.key', 'game-on-2')->dispatch('save-engagement-medal')->assertHasErrors(['data.key']);
+    editMedal('game-on')->set('data.type', 'repeat')->dispatch('save-engagement-medal')->assertHasErrors(['data.type']);
+
+    // A medal nobody has can take a new key, and opens at it.
+    editMedal('sharp-eye')->set('data.key', 'eagle-eye')->dispatch('save-engagement-medal')
+        ->assertRedirect(EngagementMedalPage::getUrl(['medal' => 'eagle-eye']));
+});
+
+it('saves a medal in tiers, each tier further than the one before', function () {
+    editMedal('voter')
+        ->set('data.tiers.2.threshold', 40)
+        ->dispatch('save-engagement-medal')
+        ->assertHasErrors(['data.tiers.2.threshold']);
+
+    editMedal('voter')
+        ->set('data.tiers.4.threshold', 9000)
+        ->set('data.tiers.4.xp', 300)
+        ->dispatch('save-engagement-medal')
+        ->assertHasNoErrors();
+
+    expect(EngagementMedal::query()->where('key', 'voter')->sole()->tiers()->pluck('threshold')->all())->toBe([10, 50, 250, 1000, 9000]);
+});
+
+it('starts a medal turned to tiers from five tiers, and gives one by hand only no condition', function () {
+    editMedal('game-on')->set('data.type', 'tiers')->assertCount('data.tiers', 5);
+
+    editMedal('game-on')->set('data.by_hand', true)->dispatch('save-engagement-medal')->assertHasNoErrors();
+
+    expect(EngagementMedal::query()->where('key', 'game-on')->sole()->byHand())->toBeTrue();
+});
+
+it('saves the condition the editor holds', function () {
+    $condition = ['match' => 'all', 'rows' => [['signal' => 'game.completed', 'count' => 'count', 'op' => 'gte', 'value' => 3, 'period' => ['type' => 'week']]]];
+
+    editMedal('game-on')->set('data.condition', $condition)->dispatch('save-engagement-medal')->assertHasNoErrors();
+
+    expect(EngagementMedal::query()->where('key', 'game-on')->sole()->parsedCondition()->describe())->toBe('Game completed: count at least 3, this week.');
+});
+
+it('is for administrators', function () {
+    $this->actingAs(User::factory()->moderator()->create());
+
+    $this->get(EngagementMedalsPage::getUrl())->assertForbidden();
+    $this->get(EngagementMedalPage::getUrl(['medal' => 'game-on']))->assertForbidden();
+});

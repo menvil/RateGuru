@@ -125,6 +125,8 @@ The reviewed boundaries are:
   list.
 - `EngagementLevelMembersQuery` for how many members with XP are at each site level: a `COUNT` aggregate
   grouped by level.
+- `EngagementMedalAwardsQuery` for how many members have each medal, or each tier of one: a `COUNT(DISTINCT user_id)`
+  grouped by medal or tier.
 - `FeedQuery` for arithmetic vote ordering, the viewer's language first (one `CASE` of bound values) and literal LIKE searches.
 - `GameMetricsQuery` for a game's figures: conditional and distinct counts of
   its attempts, answers, emails and events, per version, flow or content set,

@@ -89,11 +89,59 @@ Search finds a signal by its name, key or meaning. **Group** narrows the list
 to one part of the site. Both are kept in the page's address, so a link opens
 the same list.
 
+## Medals
+
+Engagement → **Medals** (`/admin/engagement/medals`) lists every medal by
+collection: its name and key, the collection, how it is given, its condition in
+words (a medal in tiers lists its thresholds under it), how many members have
+it now and what share of members that is, and its status. **All**, **Active**,
+**Draft** and **Archived** narrow the list; search finds a medal by its name or
+key, and **Collection** keeps one collection. All three are kept in the page's
+address. A medal that waits for a signal the site does not record yet says so.
+
+The site starts with the medals of the brief's five collections — Welcome,
+Loyalty, Activity, Expertise and Special — as **drafts**: read each, change what
+you like, and switch it on. The ones that need leaderboards, quests or
+referrals come with those.
+
+**Create medal** makes a draft — once, for ten votes, in Special — and opens it.
+
+A medal's page has two tabs, saved together from the top bar:
+
+- **General**
+  - **Name** and **Description**: the English text members read. Other
+    languages are Translation Center's. In a medal in tiers, `{count}` in the
+    description is the tier's threshold.
+  - **Key**: what awards name the medal by. It is fixed once a member has the
+    medal, so renaming the medal never touches them.
+  - **Collection**: where the medal is shown on a profile.
+  - **How it is given**: **Once**; in **Tiers**, one medal that grows from
+    Bronze to Diamond; or **Again** each week or month the member meets it,
+    counted in their own week or month. Fixed once a member has the medal.
+  - **XP for earning it** — for a medal in tiers, each tier's own, on the
+    Condition tab.
+  - **Hidden until earned**: members see a silhouette and no condition.
+  - **Can be earned**: always, or only between two days (UTC).
+  - **Status**: a **draft** is given to nobody. **Active** gives it: saving a
+    medal as Active gives it in the background to the members who already earn
+    it, with its XP, without telling each of them on their own. Changing the
+    condition or the tiers of an active medal does the same for the members it
+    now takes in; nobody loses a medal. **Archived** stays on the profiles of
+    the members who have it, and nobody new earns it. A medal whose condition
+    reads a signal the site does not record yet cannot be switched on.
+- **Condition** (**Condition and tiers** for a medal in tiers)
+  - **Given by hand only**: no condition; an administrator gives it to a
+    member with a reason. Not for a medal in tiers.
+  - The condition, built in the condition editor (below).
+  - **Tiers**: Bronze, Silver, Gold, Platinum and Diamond, each with its
+    threshold — higher than the one before — and its XP, and how many members
+    have each now. A member who reaches Gold at once gets Bronze, Silver and
+    Gold together, with the XP of all three.
+
 ## Condition editor
 
 Medals — and later quests and challenges — say who earns them with a
-**condition**, built in the condition editor. It opens on the medal's
-Condition tab.
+**condition**, built in the condition editor, on a medal's Condition tab.
 
 - **The condition in words** heads the editor and follows every change:
   “Comment kept after moderation (48 h): count at least 25, all time.” Until
