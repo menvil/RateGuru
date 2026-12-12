@@ -2,9 +2,11 @@
 // days in (docs/architecture/engagement.md, "Days"): the page's head carries
 // the zone kept for them (rg-timezone, members only), and the browser's own
 // goes back only when it differs — once while it is on its way, however many
-// pages a wire:navigate move brings in, and again only if it was not taken or
-// a page later carries another zone.
-var rgTimezoneSent = null;
+// pages a wire:navigate move brings in, and again by a later page that still
+// differs once that request is done.
+// The zone on its way to the site, if one is: sent once while it is, and again by a later page that still differs —
+// one carrying a zone another device set meanwhile included — once it is done, taken or not.
+var rgTimezonePending = null;
 
 function rgSendTimezone() {
     var kept = document.querySelector('meta[name="rg-timezone"]');
@@ -21,16 +23,17 @@ function rgSendTimezone() {
         return;
     }
 
-    // A page that carries the zone sent says it was taken: a later difference is sent again.
-    if (kept.content === rgTimezoneSent) {
-        rgTimezoneSent = null;
-    }
-
-    if (!zone || zone === kept.content || zone === rgTimezoneSent) {
+    if (!zone || zone === kept.content || zone === rgTimezonePending) {
         return;
     }
 
-    rgTimezoneSent = zone;
+    rgTimezonePending = zone;
+
+    var done = function () {
+        if (rgTimezonePending === zone) {
+            rgTimezonePending = null;
+        }
+    };
 
     var csrf = document.querySelector('meta[name="csrf-token"]');
 
@@ -40,19 +43,10 @@ function rgSendTimezone() {
             credentials: 'same-origin',
             headers: { 'X-CSRF-TOKEN': csrf ? csrf.content : '', 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
             body: new URLSearchParams({ timezone: zone }).toString(),
-        }).then(function (response) {
-            // Not taken: the next page may try again.
-            if (!response.ok && rgTimezoneSent === zone) {
-                rgTimezoneSent = null;
-            }
-        }).catch(function () {
-            if (rgTimezoneSent === zone) {
-                rgTimezoneSent = null;
-            }
-        });
+        }).then(done, done);
     } catch (e) {
         // Never in the member's way.
-        rgTimezoneSent = null;
+        done();
     }
 }
 

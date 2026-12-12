@@ -249,3 +249,23 @@ it('claims after the sign-in has recorded where the account is, so its facts are
 
     expect($order->search(RecordMemberPlaceOnSignIn::class))->toBeLessThan($order->search(ClaimGuestEngagementFactsOnSignIn::class));
 });
+
+it('dates a new account claimed facts in the usual zone of the country it signed up from, before its browser names one', function () {
+    geoDirectory();
+    installGeoDatabase();
+    $browser = asGuestBrowser();
+    // 02:00 UTC on the 10th is still the evening of the 9th in New York.
+    guestFact($browser, EngagementSignal::GameStarted, EngagementSubject::of('attempt', 1), '2026-12-10 02:00:00');
+
+    $this->withServerVariables(['REMOTE_ADDR' => '216.160.83.56'])->post('/register', screenedSignUp())->assertRedirect();
+
+    $member = User::query()->where('email', 'new@example.com')->sole();
+
+    expect($member->timezone)->toBeNull()
+        ->and($member->signup_country)->toBe('US')
+        ->and(EngagementFact::query()->where('signal', 'game.started')->sole())
+        ->user_id->toBe($member->id)
+        ->local_day->toBe('2026-12-09');
+
+    removeGeoDirectory($this);
+});

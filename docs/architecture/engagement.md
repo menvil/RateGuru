@@ -93,9 +93,10 @@ Streaks, daily limits and "today" are counted in the member's own day
   too, so the page stops sending it, and the member's days are counted as if
   there were none until the server knows it. Anything else is refused.
   Changing it does not touch the account's `updated_at`, and a deleted
-  account takes none, however late the request arrives. A zone not taken —
-  the request failed — is sent again by the next page, as is the browser's
-  zone when a later page carries another (one set from another device).
+  account takes none, however late the request arrives. While a zone is on
+  its way it is not sent again; once that request is done, taken or not, a
+  later page that still differs sends it again — one carrying a zone another
+  device set meanwhile included.
 - **Before a browser has said**, the member's days are counted in the usual
   zone of the country they visit from, then the one they signed up in. A
   country with several zones uses the one most of its people live in. Only

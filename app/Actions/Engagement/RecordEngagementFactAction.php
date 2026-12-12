@@ -66,8 +66,9 @@ final class RecordEngagementFactAction
      */
     public function forMember(User $user, EngagementSignal $signal, EngagementSubject $subject, CarbonImmutable $at, ?int $value = null, array $filters = []): bool
     {
-        // A deleted account is a member by role, and its facts went with it: none comes back.
-        if ($user->role !== UserRole::User || $user->anonymized_at !== null) {
+        // A deleted account is a member by role, and its facts went with it: none comes back. An account just made
+        // carries no role until it is read again; the read below settles it.
+        if (($user->role !== null && $user->role !== UserRole::User) || $user->anonymized_at !== null) {
             return false;
         }
 

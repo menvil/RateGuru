@@ -32,7 +32,8 @@ final class ClaimGuestEngagementFactsAction
     /** @return int the facts the account has now that were the browser's */
     public function handle(User $user, string $browserHash): int
     {
-        if ($user->role !== UserRole::User) {
+        // A role known and not a member's settles it; an account just made carries none until it is read again.
+        if ($user->role !== null && $user->role !== UserRole::User) {
             return 0;
         }
 
