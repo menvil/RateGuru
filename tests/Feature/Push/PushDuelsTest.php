@@ -1,0 +1,187 @@
+<?php
+
+use App\Actions\Push\TellPlayersAboutDuelAction;
+use App\Enums\PushAudience;
+use App\Enums\PushKind;
+use App\Filament\Resources\Games\Pages\GameVersions;
+use App\Livewire\Games\PlayGame;
+use App\Models\GameAttempt;
+use App\Models\GameVersion;
+use App\Models\PushCampaign;
+use App\Models\PushDelivery;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
+
+/*
+ * The duel pushes (docs/architecture/push.md, "Duel pushes"): a rematch the
+ * evening after a lost fight, its signed link resuming the attempt for its
+ * own browser, and "Tell players about a new duel" on a version that brings a
+ * new rival.
+ */
+
+const DUEL_PUSH_BROWSER = 'duelpushbrowser0000000000000000000000001';
+
+beforeEach(function () {
+    bindFakeHostResolver(['fcm.googleapis.com' => ['142.250.74.42']]);
+    $this->draft = publishableGameDraft(2);
+    $this->alex = User::factory()->persona()->create(['username' => 'alex']);
+    $this->first = duelSetAnsweredBy($this->draft, 'Duel A', $this->alex, 1);
+    $this->rematchSet = duelSetAnsweredBy($this->draft, 'Rematch', $this->alex, 1);
+    $this->step = addDuelStep($this->draft, "{$this->alex->id}:{$this->first->id}", (string) $this->rematchSet->id);
+    $this->version = liveDuelGame($this->draft);
+});
+
+/** The guest in the duel's browser loses their first fight, at this moment in UTC. */
+function loseDuelAt(string $utc): GameAttempt
+{
+    test()->travelTo(CarbonImmutable::parse($utc, 'UTC'));
+    $play = playToResult(test()->draft['game']->slug, 2, DUEL_PUSH_BROWSER)->call('acceptDuel')->call('fight');
+
+    for ($round = 0; $round < 2; $round++) {
+        $play->call('choose', 1, $round)->call('next');
+    }
+
+    $play->assertSeeHtml('data-duel-phase="lost"');
+
+    return GameAttempt::query()->sole();
+}
+
+it('offers a rematch the evening after a lost fight, naming the rival and the score, once', function () {
+    pushReady();
+    loseDuelAt('2026-12-11 15:00');
+    guestPushDevice(DUEL_PUSH_BROWSER);
+
+    expect(planDailyPushesAt('2026-12-11 18:30'))->toBe(0)
+        ->and(planDailyPushesAt('2026-12-12 18:30'))->toBe(1);
+
+    $push = PushDelivery::query()->sole();
+
+    expect($push->kind)->toBe(PushKind::Rematch)
+        ->and($push->title)->toBe('@alex is waiting for a rematch')
+        ->and($push->body)->toBe('Last time it was 0 : 1. One more try with new posts?')
+        ->and($push->url)->toStartWith('/push/rematch/'.GameAttempt::query()->sole()->public_id.'?expires=')
+        ->and(planDailyPushesAt('2026-12-13 18:30'))->toBe(0);
+});
+
+it('offers no rematch once the rival\'s rematches are spent, nor to anyone else\'s browser', function () {
+    pushReady();
+    changeDuelSettings($this->version, ['settings' => [...$this->version->read()->toArray()['flow']['steps'][3]['settings'], 'rematches' => 0]]);
+    loseDuelAt('2026-12-11 15:00');
+    guestPushDevice(DUEL_PUSH_BROWSER);
+    guestPushDevice('someoneelsesbrowser000000000000000000001');
+
+    expect(planDailyPushesAt('2026-12-12 18:30'))->toBe(0);
+});
+
+it('resumes the lost attempt from the rematch link for its own browser, long after the usual hours', function () {
+    $attempt = loseDuelAt('2026-12-11 08:00');
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 19:05', 'UTC'));
+    $link = URL::temporarySignedRoute('push.rematch', now()->addDays(7), ['attempt' => $attempt->public_id], absolute: false);
+
+    Livewire::withCookie((string) config('games.visitor_cookie.name'), DUEL_PUSH_BROWSER)
+        ->test(PlayGame::class, ['slug' => $this->draft['game']->slug])
+        ->assertDontSeeHtml('data-duel-phase="lost"');
+
+    $this->withCookie((string) config('games.visitor_cookie.name'), DUEL_PUSH_BROWSER)->get($link)
+        ->assertRedirect('/games/'.$this->draft['game']->slug);
+
+    Livewire::withCookie((string) config('games.visitor_cookie.name'), DUEL_PUSH_BROWSER)
+        ->test(PlayGame::class, ['slug' => $this->draft['game']->slug])
+        ->assertSeeHtml('data-duel-phase="lost"')
+        ->assertSeeHtml('data-testid="game-duel-rematch"');
+});
+
+it('starts the game afresh for a browser the attempt isn\'t, and refuses a link not signed', function () {
+    $attempt = loseDuelAt('2026-12-11 08:00');
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 19:05', 'UTC'));
+    session()->flush();
+    $link = URL::temporarySignedRoute('push.rematch', now()->addDays(7), ['attempt' => $attempt->public_id], absolute: false);
+
+    $this->withCookie((string) config('games.visitor_cookie.name'), 'anotherbrowser00000000000000000000000001')->get($link)
+        ->assertRedirect('/games/'.$this->draft['game']->slug);
+
+    expect(session('games.resume_grants'))->toBeNull();
+
+    $this->get('/push/rematch/'.$attempt->public_id)->assertForbidden();
+});
+
+/** A second version whose Duel brings a new rival, in traffic. */
+function versionWithNewRival(): GameVersion
+{
+    $nina = User::factory()->persona()->create(['username' => 'nina']);
+    $ninaSet = duelSetAnsweredBy(test()->draft, 'Duel N', $nina, 2);
+    test()->step->forceFill(['settings' => [...test()->step->settings, 'rungs' => test()->alex->id.':'.test()->first->id.','.$nina->id.':'.$ninaSet->id]])->save();
+
+    return playableVersion(test()->draft, frozenDuelVersion(test()->draft, 2));
+}
+
+it('tells players who lost here about a version\'s new rival, once, unless they played it', function () {
+    pushReady();
+    loseDuelAt('2026-12-08 15:00');
+    $loser = guestPushDevice(DUEL_PUSH_BROWSER);
+    $stranger = guestPushDevice('strangerbrowser0000000000000000000000001');
+    $version = versionWithNewRival();
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 12:00', 'UTC'));
+    $this->actingAs($this->draft['admin']);
+
+    Livewire::test(GameVersions::class, ['record' => $this->draft['game']->id])
+        ->assertSeeHtml('data-testid="game-versions-tell-players"')
+        ->assertSee('V2 brings @nina')
+        ->assertSee('A new duel in '.$this->draft['game']->title)
+        ->set('tellAudience', 'lost')
+        ->call('tellPlayers', $version->id)
+        ->assertSee('Telling “Lost a fight in this game”');
+
+    $campaign = PushCampaign::query()->sole();
+
+    expect($campaign->audience)->toBe(PushAudience::Lost)
+        ->and($campaign->rival)->toBe('@nina')
+        ->and(planDailyPushesAt('2026-12-12 18:30'))->toBe(1);
+
+    $push = PushDelivery::query()->sole();
+
+    expect($push->subscription_id)->toBe($loser->id)
+        ->and($push->kind)->toBe(PushKind::NewDuel)
+        ->and($push->title)->toBe('A new duel in '.$this->draft['game']->title)
+        ->and($push->body)->toStartWith('@nina is waiting')
+        ->and($push->url)->toBe('/games/'.$this->draft['game']->slug)
+        ->and(planDailyPushesAt('2026-12-13 18:30'))->toBe(0)
+        ->and(PushDelivery::query()->where('subscription_id', $stranger->id)->exists())->toBeFalse();
+});
+
+it('tells everyone who hasn\'t played the new version, and nobody once the campaign is over', function () {
+    pushReady();
+    $version = versionWithNewRival();
+    $played = guestPushDevice('playednewversion000000000000000000000001');
+    GameAttempt::factory()->create(['game_id' => $this->draft['game']->id, 'version_id' => $version->id, 'visitor_hash' => $played->visitor_hash]);
+    $fresh = guestPushDevice('freshbrowser0000000000000000000000000001');
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 12:00', 'UTC'));
+    app(TellPlayersAboutDuelAction::class)->handle($this->draft['admin'], $version, PushAudience::Everyone, CarbonImmutable::now());
+
+    expect(planDailyPushesAt('2026-12-12 18:30'))->toBe(1)
+        ->and(PushDelivery::query()->sole()->subscription_id)->toBe($fresh->id);
+
+    PushDelivery::query()->delete();
+    planDailyPushesAt('2026-12-15 18:30');
+
+    expect(PushDelivery::query()->where('kind', PushKind::NewDuel)->exists())->toBeFalse();
+});
+
+it('offers no card for a version without a new rival, and refuses to tell twice', function () {
+    $this->actingAs($this->draft['admin']);
+
+    Livewire::test(GameVersions::class, ['record' => $this->draft['game']->id])
+        ->assertSeeHtml('data-testid="game-versions-tell-players"');
+
+    $version = versionWithNewRival();
+    app(TellPlayersAboutDuelAction::class)->handle($this->draft['admin'], $version, PushAudience::Played, CarbonImmutable::now());
+
+    expect(fn () => app(TellPlayersAboutDuelAction::class)->handle($this->draft['admin'], $version, PushAudience::Played, CarbonImmutable::now()))
+        ->toThrow(ValidationException::class, 'Players were already told about this version.');
+
+    $same = frozenDuelVersion($this->draft, 3);
+
+    expect(TellPlayersAboutDuelAction::newRivals($same))->toBe([]);
+});

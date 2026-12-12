@@ -10,13 +10,13 @@ use Carbon\CarbonImmutable;
  * daily push"): the first kind that is due for them, in the order of the
  * kinds' priority. Pure: the facts are given.
  *
+ * - New duel: a campaign running that may tell them (the facts say so).
+ * - Rematch: a fight lost the day before, its rival still there to beat.
  * - Votes waiting: a guest's votes still wait for an account, the newest a
  *   day old at least, and nobody has told them since it was cast.
  * - Come back: not seen for 3 days — once; then once more at 7, 4 days after
  *   the first at the earliest; never after 30, when both have had their day.
  * - Top of the day: every day it is switched on.
- *
- * A new duel and a rematch come with the duel pushes.
  */
 final class DailyPushChooser
 {
@@ -29,7 +29,7 @@ final class DailyPushChooser
 
     /**
      * @param  list<PushKind>  $offered  the kinds switched on, that some device of the person still wants
-     * @param  array{newestWaitingVote: ?CarbonImmutable, lastVotesWaiting: ?CarbonImmutable, lastSeen: ?CarbonImmutable, comeBacksSinceSeen: int, lastComeBack: ?CarbonImmutable}  $facts
+     * @param  array{newDuel?: bool, rematch?: bool, newestWaitingVote: ?CarbonImmutable, lastVotesWaiting: ?CarbonImmutable, lastSeen: ?CarbonImmutable, comeBacksSinceSeen: int, lastComeBack: ?CarbonImmutable}  $facts
      */
     public static function choose(array $offered, array $facts, CarbonImmutable $now): ?PushKind
     {
@@ -42,10 +42,12 @@ final class DailyPushChooser
         return null;
     }
 
-    /** @param  array{newestWaitingVote: ?CarbonImmutable, lastVotesWaiting: ?CarbonImmutable, lastSeen: ?CarbonImmutable, comeBacksSinceSeen: int, lastComeBack: ?CarbonImmutable}  $facts */
+    /** @param  array{newDuel?: bool, rematch?: bool, newestWaitingVote: ?CarbonImmutable, lastVotesWaiting: ?CarbonImmutable, lastSeen: ?CarbonImmutable, comeBacksSinceSeen: int, lastComeBack: ?CarbonImmutable}  $facts */
     private static function due(PushKind $kind, array $facts, CarbonImmutable $now): bool
     {
         return match ($kind) {
+            PushKind::NewDuel => $facts['newDuel'] ?? false,
+            PushKind::Rematch => $facts['rematch'] ?? false,
             PushKind::VotesWaiting => $facts['newestWaitingVote'] !== null
                 && $facts['newestWaitingVote']->lessThanOrEqualTo($now->subDay())
                 && ($facts['lastVotesWaiting'] === null || $facts['lastVotesWaiting']->lessThan($facts['newestWaitingVote'])),

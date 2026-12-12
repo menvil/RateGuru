@@ -2,6 +2,7 @@
 
 namespace App\Support\Games\Play;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Session\Session;
 
 /**
@@ -12,6 +13,11 @@ use Illuminate\Contracts\Session\Session;
 final class GameSessionAttempts
 {
     private const KEY = 'games.attempts';
+
+    private const GRANTS = 'games.resume_grants';
+
+    /** Minutes a grant to resume an older attempt lasts in the session. */
+    public const int GRANT_MINUTES = 60;
 
     /** @return list<string> */
     public static function all(Session $session): array
@@ -31,5 +37,32 @@ final class GameSessionAttempts
     public static function holds(Session $session, string $publicId): bool
     {
         return in_array($publicId, self::all($session), true);
+    }
+
+    /**
+     * Lets this session resume an attempt of its own past the hours an
+     * attempt is usually left after (`games.abandoned_after_hours`) — for a
+     * while, as a rematch push's signed link does after proving the attempt
+     * is the browser's (docs/architecture/push.md, "Duel pushes").
+     */
+    public static function grantResume(Session $session, string $publicId, CarbonImmutable $now): void
+    {
+        $grants = array_filter(self::grants($session), fn (int $until): bool => $until > $now->getTimestamp());
+        $grants[$publicId] = $now->addMinutes(self::GRANT_MINUTES)->getTimestamp();
+        $session->put(self::GRANTS, array_slice($grants, -5, preserve_keys: true));
+    }
+
+    /** @return list<string> the attempts this session may resume however long ago they were played */
+    public static function granted(Session $session, CarbonImmutable $now): array
+    {
+        return array_map('strval', array_keys(array_filter(self::grants($session), fn (int $until): bool => $until > $now->getTimestamp())));
+    }
+
+    /** @return array<string, int> */
+    private static function grants(Session $session): array
+    {
+        $grants = $session->get(self::GRANTS, []);
+
+        return is_array($grants) ? array_map(intval(...), array_filter($grants, fn (mixed $until, mixed $id): bool => is_string($id) && is_int($until), ARRAY_FILTER_USE_BOTH)) : [];
     }
 }

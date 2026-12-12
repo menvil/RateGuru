@@ -13,6 +13,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Push\OpenPushController;
 use App\Http\Controllers\Push\PushSubscriptionController;
 use App\Http\Controllers\Push\RecordPushAskController;
+use App\Http\Controllers\Push\ResumeRematchController;
 use App\Http\Controllers\Sharing\SharePostController;
 use App\Http\Controllers\SiteManifestController;
 use App\Http\Controllers\StaticPageController;
@@ -54,6 +55,13 @@ Route::get('/push/open/{delivery}', OpenPushController::class)
     ->whereNumber('delivery')
     ->middleware(['signed:relative', 'throttle:push-receipt'])
     ->name('push.open');
+
+// Where a rematch push leads (docs/architecture/push.md, "Duel pushes"):
+// signed, it resumes the lost attempt when it is this browser's.
+Route::get('/push/rematch/{attempt}', ResumeRematchController::class)
+    ->where('attempt', '[A-Za-z0-9_-]+')
+    ->middleware(['signed:relative', 'throttle:push-receipt'])
+    ->name('push.rematch');
 
 // What the site's script says about this browser's subscription, and the page
 // where its person chooses what they get (docs/architecture/push.md,

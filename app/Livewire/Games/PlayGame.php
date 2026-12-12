@@ -548,10 +548,12 @@ final class PlayGame extends Component
     {
         $ids = GameSessionAttempts::all(session()->driver());
         $since = now()->subHours((int) config('games.abandoned_after_hours', 24));
+        // A rematch push's link lets one older attempt of this browser's back in (docs/architecture/push.md, "Duel pushes").
+        $granted = GameSessionAttempts::granted(session()->driver(), CarbonImmutable::now());
 
         $attempt = GameAttempt::query()
             ->where('game_id', $game->id)
-            ->where('last_activity_at', '>=', $since)
+            ->where(fn ($recent) => $recent->where('last_activity_at', '>=', $since)->when($granted !== [], fn ($older) => $older->orWhereIn('public_id', $granted)))
             ->where(fn ($mine) => $mine->whereIn('public_id', $ids)->when($visitor->userId !== null, fn ($own) => $own->orWhere('user_id', $visitor->userId)))
             ->latest('id')
             ->first();

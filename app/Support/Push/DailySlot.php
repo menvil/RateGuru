@@ -27,6 +27,9 @@ final readonly class DailySlot
         // The hour it is sent at, that day, in UTC.
         public CarbonImmutable $sendAt,
         public bool $open,
+        // When the person's day began, and the day before it, in UTC.
+        public CarbonImmutable $dayStart,
+        public CarbonImmutable $yesterdayStart,
     ) {}
 
     /** @param  string  $hour  H:i in the person's own time */
@@ -39,7 +42,7 @@ final readonly class DailySlot
         $sendAt = $local->setTime($h, $m)->utc();
         $open = $now->greaterThanOrEqualTo($sendAt->subMinutes(self::OPENS_MINUTES_BEFORE)) && $now->lessThan($sendAt->addMinutes(self::CLOSES_MINUTES_AFTER));
 
-        return new self($local->format('Y-m-d'), $sendAt, $open);
+        return new self($local->format('Y-m-d'), $sendAt, $open, $local->startOfDay()->utc(), $local->startOfDay()->subDay()->utc());
     }
 
     /** When the push is due: the hour itself, or now when the slot opened late. */
