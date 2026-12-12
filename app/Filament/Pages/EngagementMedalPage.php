@@ -10,16 +10,20 @@ use App\Livewire\Admin\EngagementConditionEditor;
 use App\Models\EngagementCollection;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
+use App\Models\EngagementMedalTier;
 use App\Models\User;
+use App\Queries\Engagement\EngagementConditionPreviewQuery;
 use App\Queries\Engagement\EngagementMedalAwardsQuery;
 use App\Support\Translations\ProjectContentSection;
 use App\Support\Translations\ProjectTranslationCatalog;
 use App\Support\Translations\ProjectTranslationUnit;
+use Carbon\CarbonImmutable;
 use Filament\Pages\Page;
 use Filament\Panel;
 use Filament\Support\Enums\Width;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
@@ -36,7 +40,7 @@ use Livewire\Attributes\Url;
  */
 final class EngagementMedalPage extends Page
 {
-    public const array TABS = ['general' => 'General', 'condition' => 'Condition'];
+    public const array TABS = ['general' => 'General', 'condition' => 'Condition', 'preview' => 'Preview'];
 
     /** The tiers a new medal in tiers starts from: thresholds and XP, Bronze to Diamond. */
     private const array STARTING_TIERS = [[5, 10], [25, 25], [100, 50], [500, 100], [1000, 250]];
@@ -192,6 +196,7 @@ final class EngagementMedalPage extends Page
         return [
             // Its footer is on General alone.
             'translations' => $this->tab === 'general' ? $this->translations() : null,
+            'preview' => $this->tab === 'preview' ? $this->preview() : null,
             'members' => $members,
             'have' => $have,
             'byTier' => $byTier,
@@ -199,6 +204,38 @@ final class EngagementMedalPage extends Page
             'collections' => EngagementCollection::query()->orderBy('position')->pluck('name', 'key')->all(),
             'tierNames' => SaveEngagementMedalAction::TIERS,
         ];
+    }
+
+    /**
+     * Who would have the medal were it switched on now, as saved — each tier for a medal in tiers — read as the
+     * condition editor's preview reads it: an estimate, every member's days as UTC days. Nothing for a medal given by
+     * hand only, nor one whose condition cannot be read.
+     *
+     * @return array{byHand: bool, rows: list<array{label: string, members: int}>, error: ?string}
+     */
+    private function preview(): array
+    {
+        $medal = EngagementMedal::query()->with('tiers')->find($this->medalId) ?? abort(404);
+
+        if ($medal->byHand()) {
+            return ['byHand' => true, 'rows' => [], 'error' => null];
+        }
+
+        $query = app(EngagementConditionPreviewQuery::class);
+        $now = CarbonImmutable::now();
+
+        try {
+            $rows = $medal->type === EngagementMedal::TIERS
+                ? $medal->tiers->map(fn (EngagementMedalTier $tier): array => [
+                    'label' => (SaveEngagementMedalAction::TIERS[$tier->position - 1] ?? 'Tier '.$tier->position).' · '.number_format($tier->threshold),
+                    'members' => $query->matching($medal->conditionAt($tier->threshold), $now),
+                ])->values()->all()
+                : [['label' => 'Would have it', 'members' => $query->matching($medal->parsedCondition() ?? throw new InvalidArgumentException('No condition.'), $now)]];
+        } catch (InvalidArgumentException $exception) {
+            return ['byHand' => false, 'rows' => [], 'error' => $exception->getMessage()];
+        }
+
+        return ['byHand' => false, 'rows' => $rows, 'error' => null];
     }
 
     /**

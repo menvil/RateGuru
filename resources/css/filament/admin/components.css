@@ -22920,6 +22920,10 @@
         opacity: 0.6;
     }
 
+    .rg-admin-engagement-medal__preview-row {
+        grid-template-columns: 160px minmax(0, 1fr);
+    }
+
     .rg-admin-engagement-medal__dates {
         display: flex;
         flex-wrap: wrap;

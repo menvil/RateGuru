@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\EngagementSignal;
 use App\Filament\Pages\EngagementMedalPage;
 use App\Filament\Pages\EngagementMedalsPage;
 use App\Filament\Pages\TranslationCenterPage;
@@ -7,6 +8,7 @@ use App\Jobs\Engagement\AwardMedalFromHistoryJob;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
 use App\Models\User;
+use App\Support\Engagement\EngagementSubject;
 use Illuminate\Support\Facades\Bus;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -149,6 +151,22 @@ it('says which offered languages miss which of a medal texts, once members can s
 
     expect($translations['text'])->toBe('Translations: '.config("locales.supported.{$first}.native").' complete · '.config("locales.supported.{$second}.native").' missing the description.')
         ->and($translations['translate'])->toBe(TranslationCenterPage::getUrl(['locale' => $second, 'section' => 'engagement_medals', 'unit' => "engagement_medals:{$medal->id}:description"]));
+});
+
+it('previews who would have a medal switched on now, each tier of one in tiers', function () {
+    $member = User::factory()->create();
+
+    foreach (range(1, 12) as $post) {
+        engagementFact($member, EngagementSignal::VoteCast, EngagementSubject::post($post));
+    }
+
+    $preview = Livewire::test(EngagementMedalPage::class, ['medal' => 'voter'])->set('tab', 'preview')->viewData('preview');
+
+    // 12 votes: Bronze at 10, not Silver at 50.
+    expect(array_column($preview['rows'], 'members'))->toBe([1, 0, 0, 0, 0])
+        ->and($preview['rows'][0]['label'])->toBe('Bronze · 10');
+
+    expect(Livewire::test(EngagementMedalPage::class, ['medal' => 'bug-hunter'])->set('tab', 'preview')->viewData('preview')['byHand'])->toBeTrue();
 });
 
 it('opens a medal linked by its id at its key', function () {
