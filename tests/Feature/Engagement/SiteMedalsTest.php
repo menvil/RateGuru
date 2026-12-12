@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Notifications\MedalEarnedNotification;
 use App\Notifications\MedalsSummaryNotification;
 use App\Support\Engagement\EngagementSubject;
+use App\Support\Engagement\SiteMedals;
 use Carbon\CarbonImmutable;
 use Livewire\Livewire;
 
@@ -56,7 +57,8 @@ it('tells a medal earned at once while Engagement is on, and keeps the medals gi
     $this->travel(TellMedalSummariesAction::SETTLE_MINUTES + 1)->minutes();
 
     expect(app(TellMedalSummariesAction::class)->handle(CarbonImmutable::now()))->toBe(1)
-        ->and($this->member->notifications()->where('type', MedalsSummaryNotification::class)->sole()->data['count'])->toBe(1)
+        ->and($this->member->notifications()->where('type', MedalsSummaryNotification::class)->sole())
+        ->data->toMatchArray(['count' => 1, 'message_params' => ['count' => 1]])
         ->and(EngagementMedalAward::query()->whereNull('notified_at')->exists())->toBeFalse();
 });
 
@@ -83,6 +85,39 @@ it('shows a member showcase on their profile, a hidden medal not earned as a sil
         ->assertDontSee('Eternal Guru')
         // Of Activity's medals switched on, The Voter alone.
         ->assertSee('1 of 1');
+});
+
+it('links a showcase medal only where the viewer may open its page', function () {
+    allowEngagementOnSite();
+    EngagementMedal::query()->where('key', 'eternal-guru')->update(['condition' => json_encode(['match' => 'all', 'rows' => [['signal' => 'vote.cast', 'count' => 'first', 'op' => 'gte', 'value' => 1, 'period' => ['type' => 'all']]]])]);
+    castVotes($this->member, 1);
+    $showcase = fn (?User $viewer) => collect(app(SiteMedals::class)->showcase($this->member, $viewer))->flatMap(fn (array $collection): array => $collection['medals'])->keyBy('key');
+
+    expect($showcase($this->member)['eternal-guru']['linked'])->toBeTrue()
+        ->and($showcase(User::factory()->create())['eternal-guru']['linked'])->toBeFalse()
+        ->and($showcase(null)['voter']['linked'])->toBeTrue();
+});
+
+it('shows a medal moment at the highest tier one count gave, reading its tiers together', function () {
+    allowEngagementOnSite();
+    castVotes($this->member, 50);
+
+    Livewire::actingAs($this->member)->test(EngagementMoment::class)
+        ->assertSee('The Voter · Silver')
+        ->call('seen');
+
+    expect($this->member->unreadNotifications()->count())->toBe(0);
+});
+
+it('lists each member once among those who earned a medal recently, members only', function () {
+    allowEngagementOnSite();
+    castVotes($this->member, 50);
+    $moderator = User::factory()->moderator()->create();
+    EngagementMedalAward::query()->create(['user_id' => $moderator->id, 'medal_id' => EngagementMedal::query()->where('key', 'voter')->value('id'), 'tier' => 1, 'source' => 'manual', 'awarded_at' => now()]);
+
+    $recent = Livewire::test(MedalPage::class, ['key' => 'voter'])->viewData('recent');
+
+    expect($recent->pluck('user_id')->all())->toBe([$this->member->id]);
 });
 
 it('shows a medal page while Engagement is on, a hidden one only to who has it', function () {

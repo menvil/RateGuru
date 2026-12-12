@@ -5,7 +5,7 @@ return [
     'level_named' => 'Cấp :level · :name',
     'level_reached' => 'Bạn đã đạt cấp :level',
     'medal_earned' => 'Bạn đã nhận được một huy chương mới',
-    'medals_earned' => 'Huy chương cho những gì bạn đã làm: :count',
+    'medals_earned' => 'Huy chương mới: :count',
     'journey' => [
         'title' => 'Hành trình guru của tôi',
         'description' => 'Cấp độ và XP của bạn, cùng những gì bạn đã làm trên trang.',

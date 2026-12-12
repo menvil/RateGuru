@@ -5,7 +5,7 @@ return [
     'level_named' => 'Seviye :level · :name',
     'level_reached' => 'Seviye :level oldunuz',
     'medal_earned' => 'Yeni bir madalya kazandınız',
-    'medals_earned' => 'Daha önce yaptıklarınız için madalyalar: :count',
+    'medals_earned' => 'Yeni madalyalar: :count',
     'journey' => [
         'title' => 'Guru Yolculuğum',
         'description' => 'Seviyeniz, XP’niz ve sitede yaptıklarınız.',

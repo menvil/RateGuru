@@ -5,7 +5,7 @@ return [
     'level_named' => 'Szint :level · :name',
     'level_reached' => 'Elérted a(z) :level. szintet',
     'medal_earned' => 'Új érmet szereztél',
-    'medals_earned' => 'Érmek azért, amit már megtettél: :count',
+    'medals_earned' => 'Új érmek: :count',
     'journey' => [
         'title' => 'Utam guruvá',
         'description' => 'A szinted és az XP-d, és amit az oldalon csináltál.',

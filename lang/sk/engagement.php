@@ -5,7 +5,7 @@ return [
     'level_named' => 'Úroveň :level · :name',
     'level_reached' => 'Dosiahli ste úroveň :level',
     'medal_earned' => 'Získali ste novú medailu',
-    'medals_earned' => 'Medaily za to, čo ste už urobili: :count',
+    'medals_earned' => 'Nové medaily: :count',
     'journey' => [
         'title' => 'Moja cesta guru',
         'description' => 'Vaša úroveň a XP a to, čo ste na stránke urobili.',

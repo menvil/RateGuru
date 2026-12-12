@@ -5,7 +5,7 @@ return [
     'level_named' => 'Stig :level · :name',
     'level_reached' => 'Þú náðir stigi :level',
     'medal_earned' => 'Þú fékkst nýja medalíu',
-    'medals_earned' => 'Medalíur fyrir það sem þú hafðir þegar gert: :count',
+    'medals_earned' => 'Nýjar medalíur: :count',
     'journey' => [
         'title' => 'Gúrúferðin mín',
         'description' => 'Stigið þitt og XP, og það sem þú hefur gert á vefnum.',

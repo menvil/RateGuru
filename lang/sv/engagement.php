@@ -5,7 +5,7 @@ return [
     'level_named' => 'Nivå :level · :name',
     'level_reached' => 'Du har nått nivå :level',
     'medal_earned' => 'Du har fått en ny medalj',
-    'medals_earned' => 'Medaljer för det du redan hade gjort: :count',
+    'medals_earned' => 'Nya medaljer: :count',
     'journey' => [
         'title' => 'Min gururesa',
         'description' => 'Din nivå och dina XP, och vad du har gjort på sajten.',

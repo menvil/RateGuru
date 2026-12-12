@@ -5,7 +5,7 @@ return [
     'level_named' => 'רמה :level · :name',
     'level_reached' => 'הגעת לרמה :level',
     'medal_earned' => 'קיבלת מדליה חדשה',
-    'medals_earned' => 'מדליות על מה שכבר עשית: :count',
+    'medals_earned' => 'מדליות חדשות: :count',
     'journey' => [
         'title' => 'המסע שלי לגורו',
         'description' => 'הרמה וה-XP שלך, ומה שעשית באתר.',

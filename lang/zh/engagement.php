@@ -5,7 +5,7 @@ return [
     'level_named' => '等级 :level · :name',
     'level_reached' => '你已达到等级 :level',
     'medal_earned' => '你获得了一枚新奖章',
-    'medals_earned' => '你已完成之事所得的奖章：:count',
+    'medals_earned' => '新奖章：:count',
     'journey' => [
         'title' => '我的大师之旅',
         'description' => '你的等级和 XP，以及你在网站上做过的事。',

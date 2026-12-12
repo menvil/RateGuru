@@ -5,7 +5,7 @@ return [
     'level_named' => 'Nivelul :level · :name',
     'level_reached' => 'Ai ajuns la nivelul :level',
     'medal_earned' => 'Ai câștigat o medalie nouă',
-    'medals_earned' => 'Medalii pentru ce făcuseși deja: :count',
+    'medals_earned' => 'Medalii noi: :count',
     'journey' => [
         'title' => 'Drumul meu de guru',
         'description' => 'Nivelul și XP-ul tău și ce ai făcut pe site.',

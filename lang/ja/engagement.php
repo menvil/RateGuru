@@ -5,7 +5,7 @@ return [
     'level_named' => 'レベル:level · :name',
     'level_reached' => 'レベル:levelに到達しました',
     'medal_earned' => '新しいメダルを獲得しました',
-    'medals_earned' => 'すでにしてきたことへのメダル：:count',
+    'medals_earned' => '新しいメダル：:count',
     'journey' => [
         'title' => 'わたしのグル・ジャーニー',
         'description' => 'あなたのレベルとXP、そしてサイトでしてきたこと。',

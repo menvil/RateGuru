@@ -5,7 +5,7 @@ return [
     'level_named' => 'লেভেল :level · :name',
     'level_reached' => 'আপনি লেভেল :level-এ পৌঁছেছেন',
     'medal_earned' => 'আপনি একটি নতুন পদক পেয়েছেন',
-    'medals_earned' => 'আগেই যা করেছেন তার জন্য পদক: :count',
+    'medals_earned' => 'নতুন পদক: :count',
     'journey' => [
         'title' => 'আমার গুরু যাত্রা',
         'description' => 'আপনার লেভেল ও XP, এবং সাইটে আপনি যা করেছেন।',

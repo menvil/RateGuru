@@ -422,7 +422,8 @@ final class EngagementMedalPage extends Page
             // as its key. One kept as it was stays, as a medal members have keeps its key.
             'data.key' => ['required', 'string', 'max:40', 'regex:/\A[a-z0-9_-]+\z/', ...($this->data['key'] === $this->saved['key'] ? [] : ['not_regex:/\A[0-9]+\z/'])],
             'data.description' => ['nullable', 'string', 'max:160'],
-            'data.collection' => ['nullable', 'string', 'in:'.implode(',', [...EngagementCollection::query()->pluck('key')->all(), ''])],
+            // Every medal is in a collection: a profile shows medals by collection.
+            'data.collection' => ['required', 'string', 'in:'.implode(',', EngagementCollection::query()->pluck('key')->all())],
             'data.type' => ['required', 'in:once,tiers,repeat'],
             'data.repeat' => [$this->data['type'] === EngagementMedal::REPEAT ? 'required' : 'nullable', 'in:week,month'],
             'data.xp' => ['required', 'integer', 'between:0,'.SaveEngagementMedalAction::MOST_XP],
@@ -439,6 +440,7 @@ final class EngagementMedalPage extends Page
         ];
         $messages = [
             'data.name.required' => 'Give the medal a name.',
+            'data.collection.*' => 'Put the medal in a collection: a profile shows medals by collection.',
             'data.name.max' => 'A name is 40 characters at most.',
             'data.key.regex' => 'A key is a-z, 0-9, _ and -.',
             'data.key.not_regex' => 'A key is not a number alone: it would read as another medal’s id.',

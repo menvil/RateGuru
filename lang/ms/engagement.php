@@ -5,7 +5,7 @@ return [
     'level_named' => 'Tahap :level · :name',
     'level_reached' => 'Anda mencapai tahap :level',
     'medal_earned' => 'Anda menerima pingat baharu',
-    'medals_earned' => 'Pingat untuk apa yang telah anda lakukan: :count',
+    'medals_earned' => 'Pingat baharu: :count',
     'journey' => [
         'title' => 'Perjalanan Guru Saya',
         'description' => 'Tahap dan XP anda, serta apa yang telah anda lakukan di laman.',

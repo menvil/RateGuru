@@ -5,7 +5,7 @@ return [
     'level_named' => 'المستوى :level · :name',
     'level_reached' => 'وصلت إلى المستوى :level',
     'medal_earned' => 'حصلت على وسام جديد',
-    'medals_earned' => 'أوسمة لما قمت به من قبل: :count',
+    'medals_earned' => 'أوسمة جديدة: :count',
     'journey' => [
         'title' => 'رحلتي نحو الاحتراف',
         'description' => 'مستواك ونقاط XP الخاصة بك، وما فعلته على الموقع.',

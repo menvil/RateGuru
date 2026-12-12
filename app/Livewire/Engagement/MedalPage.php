@@ -2,6 +2,8 @@
 
 namespace App\Livewire\Engagement;
 
+use App\Actions\Engagement\SaveEngagementMedalAction;
+use App\Enums\UserRole;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
 use App\Models\User;
@@ -49,12 +51,13 @@ final class MedalPage extends Component
             'medal' => $presented,
             'mine' => $mine,
             'tiers' => $medal->tiers->map(fn ($tier): array => $medals->present($medal, (int) $tier->position, 48))->values()->all(),
+            // Members, each once — a member climbing tiers is one of them — newest first.
             'recent' => EngagementMedalAward::query()->where('medal_id', $medal->id)->whereNull('revoked_at')
-                ->whereHas('user', fn ($user) => $user->whereNull('anonymized_at')->whereNotNull('username'))
+                ->whereHas('user', fn ($user) => $user->where('role', UserRole::User->value)->whereNull('anonymized_at')->whereNotNull('username'))
                 ->with('user.avatarAsset.variants')
                 ->latest('awarded_at')->orderByDesc('id')
-                ->limit(self::RECENT)->get()
-                ->unique('user_id')->values(),
+                ->limit(self::RECENT * SaveEngagementMedalAction::TIER_COUNT)->get()
+                ->unique('user_id')->take(self::RECENT)->values(),
         ])->layout('layouts.app', app(AppLayoutData::class)->toArray())->title($presented['name']);
     }
 }

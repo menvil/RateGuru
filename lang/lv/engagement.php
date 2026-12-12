@@ -5,7 +5,7 @@ return [
     'level_named' => 'Līmenis :level · :name',
     'level_reached' => 'Tu sasniedzi :level. līmeni',
     'medal_earned' => 'Tu ieguvi jaunu medaļu',
-    'medals_earned' => 'Medaļas par to, ko jau biji paveicis: :count',
+    'medals_earned' => 'Jaunas medaļas: :count',
     'journey' => [
         'title' => 'Mans gurū ceļš',
         'description' => 'Tavs līmenis un XP, un tas, ko esi paveicis vietnē.',

@@ -5,7 +5,7 @@ return [
     'level_named' => 'Taso :level · :name',
     'level_reached' => 'Saavutit tason :level',
     'medal_earned' => 'Sait uuden mitalin',
-    'medals_earned' => 'Mitalit siitä, mitä olit jo tehnyt: :count',
+    'medals_earned' => 'Uusia mitaleja: :count',
     'journey' => [
         'title' => 'Guru-matkani',
         'description' => 'Tasosi ja XP-pisteesi sekä se, mitä olet tehnyt sivustolla.',

@@ -5,7 +5,7 @@ return [
     'level_named' => 'Ниво :level · :name',
     'level_reached' => 'Достигнахте ниво :level',
     'medal_earned' => 'Получихте нов медал',
-    'medals_earned' => 'Медали за това, което вече сте направили: :count',
+    'medals_earned' => 'Нови медали: :count',
     'journey' => [
         'title' => 'Моят път на гуру',
         'description' => 'Вашето ниво и XP, и това, което сте направили в сайта.',

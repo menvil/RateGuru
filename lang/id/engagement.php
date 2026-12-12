@@ -5,7 +5,7 @@ return [
     'level_named' => 'Level :level · :name',
     'level_reached' => 'Kamu mencapai level :level',
     'medal_earned' => 'Kamu mendapat medali baru',
-    'medals_earned' => 'Medali untuk apa yang sudah kamu lakukan: :count',
+    'medals_earned' => 'Medali baru: :count',
     'journey' => [
         'title' => 'Perjalanan Guru Saya',
         'description' => 'Level dan XP kamu, serta apa yang sudah kamu lakukan di situs.',

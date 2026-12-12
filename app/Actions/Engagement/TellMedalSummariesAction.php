@@ -49,6 +49,12 @@ final class TellMedalSummariesAction
         return $told;
     }
 
+    /** Where a member's medals are: their profile's Medals tab, or their journey for an account with no name yet. */
+    public static function medalsUrl(User $user): string
+    {
+        return filled($user->username) ? route('profile.show', ['username' => $user->username, 'tab' => 'medals']) : route('account.journey');
+    }
+
     private function tell(User $user, CarbonImmutable $settled, CarbonImmutable $now): bool
     {
         return DB::transaction(function () use ($user, $settled, $now): bool {
@@ -59,8 +65,10 @@ final class TellMedalSummariesAction
                 return false;
             }
 
+            // Worked out before anything is written: their medals on their profile, or their journey without a name.
+            $notice = new MedalsSummaryNotification($awards->count(), self::medalsUrl($user));
             EngagementMedalAward::query()->whereKey($awards->pluck('id'))->update(['notified_at' => $now->utc()]);
-            DB::afterCommit(fn () => $user->notify(new MedalsSummaryNotification($awards->count(), route('profile.show', ['username' => $user->username, 'tab' => 'medals']))));
+            DB::afterCommit(fn () => $user->notify($notice));
 
             return true;
         });

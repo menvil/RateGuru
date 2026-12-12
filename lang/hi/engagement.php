@@ -5,7 +5,7 @@ return [
     'level_named' => 'स्तर :level · :name',
     'level_reached' => 'आप स्तर :level पर पहुँच गए',
     'medal_earned' => 'आपको एक नया पदक मिला',
-    'medals_earned' => 'जो आप पहले कर चुके थे उसके लिए पदक: :count',
+    'medals_earned' => 'नए पदक: :count',
     'journey' => [
         'title' => 'मेरी गुरु यात्रा',
         'description' => 'आपका स्तर और XP, और साइट पर आपने जो किया।',

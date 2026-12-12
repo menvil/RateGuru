@@ -5,7 +5,7 @@ return [
     'level_named' => 'เลเวล :level · :name',
     'level_reached' => 'คุณถึงเลเวล :level แล้ว',
     'medal_earned' => 'คุณได้รับเหรียญใหม่',
-    'medals_earned' => 'เหรียญสำหรับสิ่งที่คุณทำไปแล้ว: :count',
+    'medals_earned' => 'เหรียญใหม่: :count',
     'journey' => [
         'title' => 'เส้นทางกูรูของฉัน',
         'description' => 'เลเวลและ XP ของคุณ และสิ่งที่คุณทำบนเว็บไซต์',

@@ -5,7 +5,7 @@ return [
     'level_named' => 'Level :level · :name',
     'level_reached' => 'Je hebt level :level bereikt',
     'medal_earned' => 'Je hebt een nieuwe medaille verdiend',
-    'medals_earned' => 'Medailles voor wat je al had gedaan: :count',
+    'medals_earned' => 'Nieuwe medailles: :count',
     'journey' => [
         'title' => 'Mijn guru-reis',
         'description' => 'Je level en XP, en wat je op de site hebt gedaan.',

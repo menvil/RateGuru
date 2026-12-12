@@ -41,6 +41,9 @@ final class SaveEngagementMedalAction
     /** A tiered medal's steps, lowest first. */
     public const array TIERS = ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond'];
 
+    /** How many tiers a medal in tiers has. */
+    public const int TIER_COUNT = 5;
+
     /** The most XP one award, or one tier, gives. */
     public const int MOST_XP = 10_000;
 

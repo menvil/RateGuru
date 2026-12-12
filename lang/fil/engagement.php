@@ -5,7 +5,7 @@ return [
     'level_named' => 'Level :level · :name',
     'level_reached' => 'Naabot mo ang level :level',
     'medal_earned' => 'Nakakuha ka ng bagong medalya',
-    'medals_earned' => 'Mga medalya para sa nagawa mo na: :count',
+    'medals_earned' => 'Mga bagong medalya: :count',
     'journey' => [
         'title' => 'Ang Aking Guru Journey',
         'description' => 'Ang level at XP mo, at ang mga nagawa mo sa site.',

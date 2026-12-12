@@ -5,7 +5,7 @@ return [
     'level_named' => 'Niveli :level · :name',
     'level_reached' => 'Arritët nivelin :level',
     'medal_earned' => 'Fituat një medalje të re',
-    'medals_earned' => 'Medalje për atë që kishit bërë tashmë: :count',
+    'medals_earned' => 'Medalje të reja: :count',
     'journey' => [
         'title' => 'Rrugëtimi im si guru',
         'description' => 'Niveli dhe XP-të tuaja, dhe çfarë keni bërë në faqe.',

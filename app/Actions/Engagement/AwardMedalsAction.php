@@ -13,6 +13,7 @@ use App\Queries\Engagement\EngagementConditionQuery;
 use App\Support\Engagement\EngagementDay;
 use App\Support\Engagement\EngagementOnSite;
 use App\Support\Engagement\EngagementSubject;
+use App\Support\Engagement\SiteMedals;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -158,6 +159,7 @@ final class AwardMedalsAction
             // gives both.
             $this->facts->forMember($user, EngagementSignal::MedalEarned, $subject, $now, $xp, $filters);
             $this->had[self::slot($medal->id, $tier, $period)] = true;
+            DB::afterCommit(fn () => SiteMedals::forgetNext((int) $user->id));
 
             // Told at once — but not one given for what came before, nor while members do not see Engagement: those
             // are told together, later (TellMedalSummariesAction).

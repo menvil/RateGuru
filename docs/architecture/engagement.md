@@ -234,7 +234,7 @@ settings → Show Engagement on the site), off on every installation until an ad
   read in one write, so two claims at once wait for each other and none is lost half claimed) — never as a page is
   fetched ahead of a click, never on two devices at once, never again from history — and drawing the bell again on
   every device that counted it unread; one below the member's level now is let go without a word. The bell leaves
-  level notices out while Engagement is off.
+  Engagement's notices out while it is off.
 - **Medals on the site** (`SiteMedals`): a member's showcase, the profile's Medals tab — collection by collection
   (their names Translation Center's, in its Medal Collections section, listed while Engagement is on), the medals
   they have in colour at their highest tier, those they have not greyed, a hidden one not earned a silhouette, and how
@@ -243,7 +243,7 @@ settings → Show Engagement on the site), off on every installation until an ad
   one only for who has it; and on the journey, the medals a member is closest to, by the first row of their
   condition (held five minutes a member).
 - **A medal earned** (`MedalEarnedNotification`) is told at once, after it commits, while Engagement is on — the
-  moment shows it, its picture and tier. The medals given without a word — for what a member had already done when
+  moment shows it, its picture and the highest tier one count gave. The medals given without a word — for what a member had already done when
   a medal was switched on, or while Engagement was off — are told together (`MedalsSummaryNotification`,
   `engagement:tell-medal-summaries` every ten minutes): one notice a member for all of theirs not told yet, once the
   newest is five minutes old, so a run of medals switched on one after another, or the launch itself, is one notice.

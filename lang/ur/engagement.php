@@ -5,7 +5,7 @@ return [
     'level_named' => 'لیول :level · :name',
     'level_reached' => 'آپ لیول :level تک پہنچ گئے',
     'medal_earned' => 'آپ کو ایک نیا تمغہ ملا',
-    'medals_earned' => 'جو آپ پہلے کر چکے تھے اس کے تمغے: :count',
+    'medals_earned' => 'نئے تمغے: :count',
     'journey' => [
         'title' => 'میرا گرو سفر',
         'description' => 'آپ کا لیول اور XP، اور جو آپ نے سائٹ پر کیا۔',

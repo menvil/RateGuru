@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Engagement;
 
+use App\Actions\Engagement\TellMedalSummariesAction;
 use App\Models\EngagementMedal;
 use App\Models\User;
 use App\Notifications\LevelReachedNotification;
@@ -47,14 +48,18 @@ final class EngagementMoment extends Component
         /** @var Collection<int, DatabaseNotification> $unread */
         $unread = $user->unreadNotifications()->whereIn('type', [LevelReachedNotification::class, MedalEarnedNotification::class, MedalsSummaryNotification::class])->latest()->orderByDesc('id')->get();
         $levels = $unread->where('type', LevelReachedNotification::class);
-        $medal = $unread->firstWhere('type', MedalEarnedNotification::class);
+        // The newest medal, at the highest tier one count gave — its tiers earned together are one moment.
+        $medalNotices = $unread->where('type', MedalEarnedNotification::class);
+        $newest = $medalNotices->first();
+        $sameMedal = $newest === null ? collect() : $medalNotices->filter(fn (DatabaseNotification $notice): bool => ($notice->data['medal_id'] ?? null) === ($newest->data['medal_id'] ?? null));
+        $medal = $sameMedal->sortByDesc(fn (DatabaseNotification $notice): int => (int) ($notice->data['tier'] ?? 0))->first();
         $summary = $unread->firstWhere('type', MedalsSummaryNotification::class);
 
         // Two levels reached before a page was opened are one moment, of the highest — never a step back.
         if ($levels->isNotEmpty()) {
             $this->say('level', $levels, ['level' => (int) $levels->max(fn (DatabaseNotification $notice): int => (int) ($notice->data['level'] ?? 0))]);
         } elseif ($medal instanceof DatabaseNotification) {
-            $this->say('medal', collect([$medal]), ['medal' => (int) ($medal->data['medal_id'] ?? 0), 'tier' => (int) ($medal->data['tier'] ?? 0)]);
+            $this->say('medal', $sameMedal->values(), ['medal' => (int) ($medal->data['medal_id'] ?? 0), 'tier' => (int) ($medal->data['tier'] ?? 0)]);
         } elseif ($summary instanceof DatabaseNotification) {
             $this->say('medals', collect([$summary]), ['count' => (int) ($summary->data['count'] ?? 0)]);
         }
@@ -111,7 +116,7 @@ final class EngagementMoment extends Component
         return match ($this->kind) {
             'level' => route('account.journey'),
             'medal' => ($key = EngagementMedal::query()->whereKey($this->what['medal'] ?? 0)->value('key')) === null ? null : route('medals.show', $key),
-            'medals' => $user instanceof User ? route('profile.show', ['username' => $user->username, 'tab' => 'medals']) : null,
+            'medals' => $user instanceof User ? TellMedalSummariesAction::medalsUrl($user) : null,
             default => null,
         };
     }

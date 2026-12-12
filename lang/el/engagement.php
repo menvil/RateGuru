@@ -5,7 +5,7 @@ return [
     'level_named' => 'Επίπεδο :level · :name',
     'level_reached' => 'Φτάσατε στο επίπεδο :level',
     'medal_earned' => 'Κερδίσατε νέο μετάλλιο',
-    'medals_earned' => 'Μετάλλια για όσα είχατε ήδη κάνει: :count',
+    'medals_earned' => 'Νέα μετάλλια: :count',
     'journey' => [
         'title' => 'Το ταξίδι μου ως γκουρού',
         'description' => 'Το επίπεδό σας και οι XP σας, και όσα έχετε κάνει στον ιστότοπο.',

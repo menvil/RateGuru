@@ -26,6 +26,8 @@ use InvalidArgumentException;
  */
 final class SiteMedals
 {
+    private const string NEXT_KEY = 'engagement.next_medals.';
+
     /** @var array<int, int>|null members who have each medal, by medal id: read once a request */
     private ?array $members = null;
 
@@ -76,11 +78,11 @@ final class SiteMedals
      *
      * @return list<array{name: string, earned: int, total: int, medals: list<array<string, mixed>>}>
      */
-    public function showcase(User $user): array
+    public function showcase(User $user, ?User $viewer = null): array
     {
-        $had = EngagementMedalAward::query()->where('user_id', $user->id)->whereNull('revoked_at')->get(['medal_id', 'tier', 'awarded_at'])
+        $had = EngagementMedalAward::query()->where('user_id', $user->id)->whereNull('revoked_at')->get(['medal_id', 'tier'])
             ->groupBy('medal_id')
-            ->map(fn (Collection $awards): array => ['tier' => (int) $awards->max('tier'), 'at' => $awards->min('awarded_at')]);
+            ->map(fn (Collection $awards): array => ['tier' => (int) $awards->max('tier')]);
         $medals = EngagementMedal::query()->with(['artAsset.variants', 'tiers.artAsset.variants'])
             ->where(fn ($query) => $query->where('status', EngagementMedal::ACTIVE)->orWhereIn('id', $had->keys()))
             ->orderBy('id')
@@ -99,15 +101,16 @@ final class SiteMedals
                 'name' => TranslatableField::resolve($collection->name_translations, $collection->name),
                 'earned' => $inIt->filter(fn (EngagementMedal $medal): bool => $had->has($medal->id))->count(),
                 'total' => $inIt->count(),
-                'medals' => $inIt->map(function (EngagementMedal $medal) use ($had): array {
+                'medals' => $inIt->map(function (EngagementMedal $medal) use ($had, $viewer): array {
                     $mine = $had->get($medal->id);
 
                     return [
                         ...$this->present($medal, $mine['tier'] ?? 0),
                         'earned' => $mine !== null,
-                        'earnedAt' => $mine['at'] ?? null,
                         // A hidden medal not earned shows nothing of itself.
                         'silhouette' => $mine === null && $medal->hidden,
+                        // Its page, where the viewer may open it.
+                        'linked' => self::visibleTo($medal, $viewer),
                     ];
                 })->values()->all(),
             ];
@@ -124,7 +127,7 @@ final class SiteMedals
      */
     public function nextFor(User $user, CarbonImmutable $now, int $most = 3): array
     {
-        $rows = Cache::remember('engagement.next_medals.'.$user->id, 300, function () use ($user, $now): array {
+        $rows = Cache::remember(self::NEXT_KEY.$user->id, 300, function () use ($user, $now): array {
             $had = EngagementMedalAward::query()->where('user_id', $user->id)->get(['medal_id', 'tier'])->groupBy('medal_id')->map(fn (Collection $awards): int => (int) $awards->max('tier'));
             $next = [];
 
@@ -172,11 +175,23 @@ final class SiteMedals
             ->values()->all();
     }
 
-    /** Whether a member may see a medal's page: one switched on, or had — and a hidden one only by who has it. */
+    /**
+     * Whether a viewer may open a medal's page: one switched on, or archived and still on profiles — and a hidden one
+     * only by who has it.
+     */
     public static function visibleTo(EngagementMedal $medal, ?User $viewer): bool
     {
-        $had = $viewer !== null && EngagementMedalAward::query()->where('user_id', $viewer->id)->where('medal_id', $medal->id)->whereNull('revoked_at')->exists();
+        if (! $medal->hidden && $medal->status !== EngagementMedal::DRAFT) {
+            return true;
+        }
 
-        return $had || ($medal->status === EngagementMedal::ACTIVE && ! $medal->hidden);
+        return $viewer !== null && $medal->status !== EngagementMedal::DRAFT
+            && EngagementMedalAward::query()->where('user_id', $viewer->id)->where('medal_id', $medal->id)->whereNull('revoked_at')->exists();
+    }
+
+    /** The medals a member is closest to are read again: a medal or a tier earned leaves the list. */
+    public static function forgetNext(int $userId): void
+    {
+        Cache::forget(self::NEXT_KEY.$userId);
     }
 }

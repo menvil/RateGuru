@@ -5,7 +5,7 @@ return [
     'level_named' => 'Tase :level · :name',
     'level_reached' => 'Jõudsid tasemele :level',
     'medal_earned' => 'Teenisid uue medali',
-    'medals_earned' => 'Medalid selle eest, mida olid juba teinud: :count',
+    'medals_earned' => 'Uued medalid: :count',
     'journey' => [
         'title' => 'Minu guru teekond',
         'description' => 'Sinu tase ja XP ning see, mida oled saidil teinud.',

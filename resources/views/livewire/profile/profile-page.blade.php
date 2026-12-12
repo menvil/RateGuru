@@ -244,7 +244,7 @@
                                                 <p class="text-[11px] text-rg-muted">{{ __('engagement.medals.hidden_hint') }}</p>
                                             </div>
                                         @else
-                                            <a href="{{ route('medals.show', $medal['key']) }}" wire:navigate class="flex h-full flex-col items-center gap-2 rounded-xl border border-rg-border bg-rg-card p-3 text-center hover:bg-rg-card2">
+                                            <a @if($medal['linked']) href="{{ route('medals.show', $medal['key']) }}" wire:navigate @endif class="flex h-full flex-col items-center gap-2 rounded-xl border border-rg-border bg-rg-card p-3 text-center {{ $medal['linked'] ? 'hover:bg-rg-card2' : '' }}">
                                                 @include('engagement.medal-art', ['art' => $medal['earned'] ? $medal['art'] : null, 'tier' => $medal['tier'], 'size' => 56, 'alt' => $label, 'silhouette' => ! $medal['earned']])
                                                 <p class="text-xs font-semibold text-rg-text">{{ $label }}</p>
                                                 <p class="text-[11px] text-rg-muted">

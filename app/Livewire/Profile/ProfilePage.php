@@ -86,7 +86,9 @@ final class ProfilePage extends Component
      */
     public function getMedalShowcaseProperty(): array
     {
-        return $this->tab === 'medals' ? app(SiteMedals::class)->showcase($this->profileUser) : [];
+        $viewer = auth()->user();
+
+        return $this->tab === 'medals' ? app(SiteMedals::class)->showcase($this->profileUser, $viewer instanceof User ? $viewer : null) : [];
     }
 
     /** Whether the saved posts tab is offered: to the owner, while the feature is on. */

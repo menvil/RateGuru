@@ -5,7 +5,7 @@ return [
     'level_named' => 'Raven :level · :name',
     'level_reached' => 'Dosegli ste raven :level',
     'medal_earned' => 'Prejeli ste novo medaljo',
-    'medals_earned' => 'Medalje za to, kar ste že naredili: :count',
+    'medals_earned' => 'Nove medalje: :count',
     'journey' => [
         'title' => 'Moja pot guruja',
         'description' => 'Vaša raven in XP ter to, kar ste naredili na strani.',

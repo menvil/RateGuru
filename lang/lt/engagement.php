@@ -5,7 +5,7 @@ return [
     'level_named' => 'Lygis :level · :name',
     'level_reached' => 'Pasiekėte :level lygį',
     'medal_earned' => 'Gavote naują medalį',
-    'medals_earned' => 'Medaliai už tai, ką jau buvote nuveikę: :count',
+    'medals_earned' => 'Nauji medaliai: :count',
     'journey' => [
         'title' => 'Mano guru kelionė',
         'description' => 'Jūsų lygis ir XP bei tai, ką nuveikėte svetainėje.',

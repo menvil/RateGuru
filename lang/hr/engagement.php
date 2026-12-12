@@ -5,7 +5,7 @@ return [
     'level_named' => 'Razina :level · :name',
     'level_reached' => 'Dosegnuli ste razinu :level',
     'medal_earned' => 'Osvojili ste novu medalju',
-    'medals_earned' => 'Medalje za ono što ste već napravili: :count',
+    'medals_earned' => 'Nove medalje: :count',
     'journey' => [
         'title' => 'Moj put gurua',
         'description' => 'Vaša razina i XP te ono što ste napravili na stranici.',

@@ -5,7 +5,7 @@ return [
     'level_named' => 'დონე :level · :name',
     'level_reached' => 'თქვენ მიაღწიეთ :level დონეს',
     'medal_earned' => 'თქვენ მიიღეთ ახალი მედალი',
-    'medals_earned' => 'მედლები იმისთვის, რაც უკვე გააკეთეთ: :count',
+    'medals_earned' => 'ახალი მედლები: :count',
     'journey' => [
         'title' => 'ჩემი გურუს გზა',
         'description' => 'თქვენი დონე და XP და ის, რაც საიტზე გააკეთეთ.',
