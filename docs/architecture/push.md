@@ -64,11 +64,18 @@ A language a row has no text for is sent in English (`PushMessage::textIn`).
   `RepositoryProjectContentLanguageTest` holds every shipped language to the
   English text's placeholders and to the length limits.
 - **How they reach a project.** The migration that makes the rows writes them
-  with every language. A language a later release adds reaches existing rows
-  through the deploy's translation backfill
-  (`rateguru:translations:backfill`). The backfill writes a language only
-  where the row has none and its English is still exactly the shipped one,
-  so the project's own changes are never overwritten.
+  with every language. After that, the deploy's translation backfill
+  (`rateguru:translations:backfill`) takes over:
+  - **A kind a later release adds** gets its row as shipped, English and every
+    language. This is the one piece of content the backfill makes.
+  - **A language a later release adds** reaches existing rows. The backfill
+    writes a language only where the row has none, the row's English is still
+    exactly the shipped one, and the repository has never lent that language
+    to that field before (`lent_locales`).
+  - **The project's own changes are never overwritten**, including a
+    translation it removed.
+  - **A release that changes a shipped English text** changes it for new
+    installations only; a project keeps its own.
 
 ## Keys
 

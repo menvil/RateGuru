@@ -75,9 +75,11 @@ final class PushNotificationsPage extends Page
     public mixed $previewLocale = 'en';
 
     /**
-     * Each kind's English texts and switch as they are being edited, by kind.
+     * Each kind's English texts and switch as they are being edited, by kind:
+     * title, body and enabled — or whatever the browser sent, which saving
+     * validates first.
      *
-     * @var array<string, array{title: string, body: string, enabled: bool}>
+     * @var array<string, array<string, mixed>>
      */
     public array $drafts = [];
 
@@ -122,13 +124,13 @@ final class PushNotificationsPage extends Page
         $this->validate([
             "drafts.{$chosen->value}.title" => ['required', 'string', 'max:60'],
             "drafts.{$chosen->value}.body" => ['required', 'string', 'max:160'],
-            "drafts.{$chosen->value}.enabled" => ['boolean'],
+            "drafts.{$chosen->value}.enabled" => ['required', 'boolean'],
         ], attributes: ["drafts.{$chosen->value}.title" => 'title', "drafts.{$chosen->value}.body" => 'text']);
 
         $draft = $this->drafts[$chosen->value];
 
         $this->attempt(function () use ($chosen, $draft): void {
-            $message = app(SavePushMessageAction::class)->handle($this->admin(), $chosen, $draft['title'], $draft['body'], (bool) $draft['enabled'], $this->messageVersions[$chosen->value] ?? 0);
+            $message = app(SavePushMessageAction::class)->handle($this->admin(), $chosen, (string) $draft['title'], (string) $draft['body'], (bool) ($draft['enabled'] ?? false), $this->messageVersions[$chosen->value] ?? 0);
             $this->messageVersions[$chosen->value] = $message->lock_version;
             $this->toast($chosen->label().' saved', 'success');
         });
@@ -227,7 +229,8 @@ final class PushNotificationsPage extends Page
             'previews' => $messages->map(fn (PushMessage $message): array => [
                 'title' => strtr($message->textIn('title', (string) $this->previewLocale), self::EXAMPLES),
                 'body' => strtr($message->textIn('body', (string) $this->previewLocale), self::EXAMPLES),
-                'translated' => $this->previewLocale === TranslatableField::REFERENCE_LOCALE || TranslatableField::isPresent($message->title_translations[(string) $this->previewLocale] ?? null),
+                'translated' => $this->previewLocale === TranslatableField::REFERENCE_LOCALE
+                    || (TranslatableField::isPresent($message->title_translations[(string) $this->previewLocale] ?? null) && TranslatableField::isPresent($message->body_translations[(string) $this->previewLocale] ?? null)),
             ])->all(),
             'translations' => $messages->map(fn (PushMessage $message): array => [
                 'done' => count(array_filter($others, fn (string $locale): bool => TranslatableField::isPresent($message->title_translations[$locale] ?? null) && TranslatableField::isPresent($message->body_translations[$locale] ?? null))),

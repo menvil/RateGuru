@@ -40,8 +40,8 @@ it('starts every kind a person can be sent as shipped, in every language, the to
 });
 
 it('lends every installed language on deploy, never over a project\'s own translation or to English the project changed', function () {
-    // As a language a later release adds finds them: no translation yet.
-    PushMessage::query()->update(['title_translations' => null, 'body_translations' => null]);
+    // As languages a later release adds find them: no translation yet, none ever lent.
+    PushMessage::query()->update(['title_translations' => null, 'body_translations' => null, 'lent_locales' => null]);
     $rematch = pushMessage(PushKind::Rematch);
     $rematch->forceFill(['title_translations' => ['ru' => 'Наш собственный заголовок']])->save();
     pushMessage(PushKind::ComeBack)->forceFill(['title' => 'We miss you'])->save();
@@ -138,4 +138,48 @@ it('previews every push in the chosen language with example values, and says whe
         ->and($html)->toContain('Translated into 0 of 44 languages.');
 
     expect(Livewire::actingAs(User::factory()->admin()->create())->withQueryParams(['tab' => 'messages', 'preview' => 'xx'])->test(PushNotificationsPage::class)->get('previewLocale'))->toBe('en');
+});
+
+it('never lends a language again once the project has removed it, and makes the row of a kind a release adds', function () {
+    $rematch = pushMessage(PushKind::Rematch);
+    $translations = $rematch->title_translations;
+    unset($translations['ja']);
+    $rematch->forceFill(['title_translations' => $translations])->save();
+    pushMessage(PushKind::TopOfDay)->delete();
+
+    app(BackfillProjectTranslationsAction::class)->handle();
+
+    $topOfDay = pushMessage(PushKind::TopOfDay);
+
+    expect(pushMessage(PushKind::Rematch)->title_translations)->not->toHaveKey('ja')
+        ->and($topOfDay->title)->toBe(config('push_messages.top_of_day.title.en'))
+        ->and($topOfDay->enabled)->toBeFalse()
+        ->and($topOfDay->body_translations['pl'])->toBe(config('push_messages.top_of_day.body.pl'))
+        ->and($topOfDay->lent_locales)->toContain('title:ja', 'body:he');
+
+    // A second run lends nothing more.
+    $report = app(BackfillProjectTranslationsAction::class)->handle();
+
+    expect(pushMessage(PushKind::Rematch)->title_translations)->not->toHaveKey('ja')
+        ->and($report->filled)->toBe(0);
+});
+
+it('refuses a save whose switch the browser left out, rather than failing', function () {
+    Livewire::actingAs(User::factory()->admin()->create())->test(PushNotificationsPage::class)
+        ->set('drafts.new_duel', ['title' => 'A', 'body' => 'B'])
+        ->call('saveMessage', 'new_duel')
+        ->assertHasErrors(['drafts.new_duel.enabled' => 'required']);
+
+    expect(pushMessage(PushKind::NewDuel)->title)->toBe(config('push_messages.new_duel.title.en'));
+});
+
+it('says a push would go in English when either of its texts is not translated into the previewed language', function () {
+    $message = pushMessage(PushKind::Rematch);
+    $body = $message->body_translations;
+    unset($body['de']);
+    $message->forceFill(['body_translations' => $body])->save();
+
+    $html = Livewire::actingAs(User::factory()->admin()->create())->withQueryParams(['tab' => 'messages', 'preview' => 'de'])->test(PushNotificationsPage::class)->html();
+
+    expect(substr_count($html, 'Not translated into this language yet: it goes out in English.'))->toBe(1);
 });

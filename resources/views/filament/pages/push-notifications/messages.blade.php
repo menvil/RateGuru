@@ -45,16 +45,15 @@
                     id="rg-admin-push-title-{{ $key }}"
                     label="Title"
                     tag="English · up to 60"
-                    maxlength="60"
                     wire:model="drafts.{{ $key }}.title"
                     :error="$errors->first('drafts.'.$key.'.title') ?: null"
                 />
                 <x-admin.ui.textarea
                     id="rg-admin-push-body-{{ $key }}"
                     label="Text"
-                    hint="English · up to 160 characters"
+                    hint="English"
                     rows="2"
-                    maxlength="160"
+                    limit="160"
                     wire:model="drafts.{{ $key }}.body"
                     :error="$errors->first('drafts.'.$key.'.body') ?: null"
                 />

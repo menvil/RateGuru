@@ -22,6 +22,9 @@ return new class extends Migration
             $table->string('body', 160);
             $table->json('title_translations')->nullable();
             $table->json('body_translations')->nullable();
+            // "field:locale" of every translation the repository has ever lent the row: never lent again, so one the
+            // project removes stays removed.
+            $table->json('lent_locales')->nullable();
             $table->unsignedBigInteger('updated_by_user_id')->nullable();
             $table->unsignedInteger('lock_version')->default(1);
             $table->timestamps();
@@ -36,6 +39,10 @@ return new class extends Migration
         $translations = fn (mixed $texts): ?string => is_array($texts) && array_diff_key($texts, ['en' => true]) !== []
             ? json_encode(array_diff_key($texts, ['en' => true]), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)
             : null;
+        $lent = fn (array $message): string => json_encode(array_values(array_merge(...array_map(
+            fn (string $field): array => array_map(fn (int|string $locale): string => "{$field}:{$locale}", array_keys(array_diff_key((array) ($message[$field] ?? []), ['en' => true]))),
+            ['title', 'body'],
+        ))), JSON_THROW_ON_ERROR);
 
         foreach ((array) config('push_messages', []) as $kind => $message) {
             DB::table('push_messages')->insert([
@@ -45,6 +52,7 @@ return new class extends Migration
                 'body' => (string) ($message['body']['en'] ?? ''),
                 'title_translations' => $translations($message['title'] ?? null),
                 'body_translations' => $translations($message['body'] ?? null),
+                'lent_locales' => $lent(is_array($message) ? $message : []),
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);

@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $body
  * @property array<string, string>|null $title_translations
  * @property array<string, string>|null $body_translations
+ * @property list<string>|null $lent_locales "field:locale" of every translation the repository has lent the row
  * @property int|null $updated_by_user_id
  * @property int $lock_version
  * @property CarbonImmutable $created_at
@@ -42,6 +43,7 @@ class PushMessage extends Model
             'enabled' => 'boolean',
             'title_translations' => 'array',
             'body_translations' => 'array',
+            'lent_locales' => 'array',
             'updated_by_user_id' => 'integer',
             'lock_version' => 'integer',
             'created_at' => 'immutable_datetime',

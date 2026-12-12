@@ -405,6 +405,13 @@ final class ProjectTranslationCatalog
             return array_values(array_filter($this->settingsUnits(ProjectSettings::query()->find(1)), fn (ProjectTranslationUnit $unit): bool => $unit->section === $section));
         }
 
+        // The pushes' texts in the order of their priority, as units() lists them.
+        if ($section === ProjectContentSection::PushMessages) {
+            return $this->pushMessages()->get()
+                ->sortBy(fn (PushMessage $message): int => (int) array_search($message->kind, PushKind::messages(), true))
+                ->flatMap(fn (PushMessage $message): array => $this->pushMessageUnits($message))->values()->all();
+        }
+
         return $this->records($section)->orderBy('id')->get()->flatMap(fn (Model $row): array => $this->rowUnits($section, $row))->values()->all();
     }
 
