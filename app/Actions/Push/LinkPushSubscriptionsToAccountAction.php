@@ -38,18 +38,20 @@ final class LinkPushSubscriptionsToAccountAction
     /** @param  list<int>  $sessionSubscriptions */
     public function unlink(?string $visitorHash, array $sessionSubscriptions, User $user): void
     {
-        $this->found($visitorHash, $sessionSubscriptions)->where('user_id', $user->getKey())->update(['user_id' => null]);
+        // Ended ones a renewal could still bring back too: they come back untied.
+        $this->found($visitorHash, $sessionSubscriptions, renewable: true)->where('user_id', $user->getKey())->update(['user_id' => null]);
     }
 
     /**
      * @param  list<int>  $sessionSubscriptions
      * @return Builder<PushSubscription>
      */
-    private function found(?string $visitorHash, array $sessionSubscriptions)
+    private function found(?string $visitorHash, array $sessionSubscriptions, bool $renewable = false)
     {
         $remembered = $sessionSubscriptions === [] ? [0] : $sessionSubscriptions;
+        $query = $renewable ? PushSubscription::query()->renewable() : PushSubscription::query()->active();
 
-        return PushSubscription::query()->active()->where(function ($query) use ($visitorHash, $remembered): void {
+        return $query->where(function ($query) use ($visitorHash, $remembered): void {
             // What the session remembers, and what took its place when its browser renewed it.
             $query->whereKey($remembered)
                 ->orWhereIn('id', PushSubscription::query()->whereKey($remembered)->whereNotNull('replaced_by_id')->select('replaced_by_id'));

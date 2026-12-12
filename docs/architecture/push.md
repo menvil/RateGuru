@@ -137,7 +137,10 @@ allowed notifications (`SavePushSubscriptionAction`).
   once both count, and the choices copied are the member's of now.
 - **Ending.** A subscription the push service says no longer exists, or that
   its person turned off, is kept with `gone_at` and the reason. It is never
-  sent to again unless the browser subscribes anew.
+  sent to again unless the browser subscribes anew — or, for one its push
+  service ended, its worker tells a renewal it couldn't tell before (see
+  "Service worker"). A sign-out unties those too, and new keys end them with
+  the active ones.
 
 Administrators subscribe their own browsers from Growth → Notifications
 ("Subscribe this browser").

@@ -38,6 +38,11 @@ final class MarkPushSubscriptionSeenAction
 
         // Found again under its lock, still at that address: a renewal that moved it meanwhile leaves the page to say seen again.
         return DB::transaction(function () use ($found, $user, $locale, $visitorHash, $standalone, $timezone, $now): ?int {
+            // A device about to be tied takes the member's lock first, as subscribing and choosing do, so they never deadlock.
+            if ($user !== null && $found->user_id !== (int) $user->getKey()) {
+                User::query()->whereKey($user->getKey())->lockForUpdate()->first();
+            }
+
             $subscription = PushSubscription::query()->active()->whereKey($found->id)->where('endpoint_hash', $found->endpoint_hash)->lockForUpdate()->first();
 
             if ($subscription === null) {

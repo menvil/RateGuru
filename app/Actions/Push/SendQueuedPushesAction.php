@@ -215,9 +215,16 @@ final class SendQueuedPushesAction
             $now = CarbonImmutable::now();
             // The subscription first, then the push — the order a renewal takes them in — so whether the address changed
             // and what becomes of the push are decided together, never between a renewal's reads and writes.
-            $subscriptionId = PushDelivery::query()->whereKey($id)->value('subscription_id');
-            $subscription = $subscriptionId === null ? null : PushSubscription::query()->whereKey($subscriptionId)->lockForUpdate()->first();
-            $delivery = PushDelivery::query()->whereKey($id)->lockForUpdate()->first();
+            // A renewal may move the push to the device's new row between the read and the locks: read again then.
+            for ($try = 0; $try < 3; $try++) {
+                $subscriptionId = PushDelivery::query()->whereKey($id)->value('subscription_id');
+                $subscription = $subscriptionId === null ? null : PushSubscription::query()->whereKey($subscriptionId)->lockForUpdate()->first();
+                $delivery = PushDelivery::query()->whereKey($id)->lockForUpdate()->first();
+
+                if ($delivery === null || $subscription === null || (int) $delivery->subscription_id === (int) $subscription->id) {
+                    break;
+                }
+            }
 
             if ($delivery === null || $subscription === null || (int) $delivery->subscription_id !== (int) $subscription->id) {
                 return $delivery->status ?? PushDeliveryStatus::Failed;

@@ -419,11 +419,42 @@ it('keeps a guest\'s choices made back to all on when a renewal reaches their pa
         ->and($page->choices_set_at)->not->toBeNull();
 });
 
-it('says a subscription seen is not found when its browser renewed it meanwhile', function () {
+it('says a subscription seen is not found when its browser renewed it between being found and being locked', function () {
     sitePush();
     $sent = browserPushSubscription();
-    $device = PushSubscription::factory()->create(['endpoint' => $sent['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($sent['endpoint']), 'auth' => $sent['keys']['auth']]);
-    $device->forceFill(['endpoint' => 'https://fcm.googleapis.com/fcm/send/moved', 'endpoint_hash' => PushSubscription::hashOf('https://fcm.googleapis.com/fcm/send/moved')])->save();
+    $device = PushSubscription::factory()->create(['endpoint' => $sent['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($sent['endpoint']), 'auth' => $sent['keys']['auth'], 'last_seen_at' => now()->subDays(3)]);
+    $moved = false;
+    // The renewal lands right after the subscription is found by its old address.
+    PushSubscription::retrieved(function (PushSubscription $found) use (&$moved): void {
+        if (! $moved) {
+            $moved = true;
+            PushSubscription::query()->whereKey($found->id)->update(['endpoint_hash' => PushSubscription::hashOf('https://fcm.googleapis.com/fcm/send/moved')]);
+        }
+    });
 
     $this->postJson('/push/subscriptions/seen', ['endpoint' => $sent['endpoint'], 'auth' => $sent['keys']['auth']])->assertOk()->assertExactJson(['found' => false]);
+
+    expect($moved)->toBeTrue()
+        ->and($device->refresh()->last_seen_at->isToday())->toBeFalse();
+});
+
+it('unties an ended subscription on sign-out, so a renewal brings it back to nobody, and ends it with new keys', function () {
+    sitePush();
+    $member = User::factory()->create();
+    $old = browserPushSubscription();
+    $kept = PushSubscription::factory()->create(['user_id' => $member->id, 'endpoint' => $old['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($old['endpoint']), 'auth' => $old['keys']['auth'], 'gone_at' => now(), 'gone_reason' => PushGoneReason::Service]);
+
+    app(LinkPushSubscriptionsToAccountAction::class)->unlink(null, [$kept->id], $member);
+    $this->postJson('/push/subscriptions/renew', ['old' => ['endpoint' => $old['endpoint'], 'auth' => $old['keys']['auth']], 'subscription' => browserPushSubscription('https://fcm.googleapis.com/fcm/send/back-to-nobody')])->assertNoContent();
+
+    expect($kept->refresh()->user_id)->toBeNull()
+        ->and($kept->gone_at)->toBeNull();
+
+    $kept->forceFill(['gone_at' => now(), 'gone_reason' => PushGoneReason::Service])->save();
+    $admin = User::factory()->admin()->create();
+    // Keys that can't be read any more are the one case new ones are made over old: every renewable row ends with them.
+    PushSetting::query()->whereKey(1)->update(['vapid_private_key' => 'unreadable']);
+    app(CreatePushKeysAction::class)->handle($admin, PushSetting::current()->lock_version);
+
+    expect($kept->refresh()->gone_reason)->toBe(PushGoneReason::KeysReplaced);
 });

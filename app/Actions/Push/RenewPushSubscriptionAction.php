@@ -26,7 +26,10 @@ use SensitiveParameter;
  */
 final class RenewPushSubscriptionAction
 {
-    public function __construct(private readonly PushServiceHosts $hosts) {}
+    public function __construct(
+        private readonly PushServiceHosts $hosts,
+        private readonly TiePushDeviceToMemberAction $tie,
+    ) {}
 
     /**
      * @param  array{endpoint: string, p256dh: string, auth: string, timezone: string}  $fresh  as PushSubscriptionInput read it
@@ -57,6 +60,11 @@ final class RenewPushSubscriptionAction
                 // Back to work if the old address had already come back gone.
                 $old->forceFill(['endpoint' => $fresh['endpoint'], 'endpoint_hash' => $hash, 'p256dh' => $fresh['p256dh'], 'auth' => $fresh['auth'], 'gone_at' => null, 'gone_reason' => null])->save();
 
+                // A member's device brought back counts against their devices again.
+                if ($old->user_id !== null) {
+                    $this->tie->keepWithinLimit((int) $old->user_id, (int) $old->id, CarbonImmutable::now());
+                }
+
                 return true;
             }
 
@@ -78,6 +86,10 @@ final class RenewPushSubscriptionAction
             PushSubscription::query()->whereKey($old->id)->update(['gone_at' => CarbonImmutable::now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $taken->id]);
             // Queued or being sent: a send that fails and is tried again goes to the address that works.
             PushDelivery::query()->where('subscription_id', $old->id)->whereIn('status', [PushDeliveryStatus::Pending, PushDeliveryStatus::Sending])->update(['subscription_id' => $taken->id]);
+
+            if ($taken->user_id !== null) {
+                $this->tie->keepWithinLimit((int) $taken->user_id, (int) $taken->id, CarbonImmutable::now());
+            }
 
             return true;
         });
