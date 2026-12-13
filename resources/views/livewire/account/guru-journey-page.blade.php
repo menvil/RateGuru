@@ -160,7 +160,7 @@
                         x-cloak
                         x-show="rules || joining"
                         x-on:keydown.escape.window="rules = false; joining = false"
-                        class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center"
+                        class="fixed inset-0 z-50 flex items-end justify-center bg-rg-overlay px-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center"
                         role="dialog"
                         aria-modal="true"
                         aria-labelledby="journey-challenge-rules-{{ $loop->index }}"
