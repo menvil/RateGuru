@@ -2,6 +2,7 @@
 
 use App\Actions\Push\CreatePushKeysAction;
 use App\Actions\Push\LinkPushSubscriptionsToAccountAction;
+use App\Actions\Push\MarkPushOpenedAction;
 use App\Actions\Push\SetPushChoicesAction;
 use App\Actions\Push\SetPushModeAction;
 use App\Enums\PushDeliveryStatus;
@@ -517,14 +518,37 @@ it('brings a device back untied when a guest subscribes on it after its member s
         ->and($kept->refresh()->gone_at)->toBeNull();
 });
 
-it('forgets what replaced a device once subscribing brings it back into use', function () {
+it('opens a push sent before a device was replaced on its replacement, and one sent after it came back on itself', function () {
     sitePush();
     $sent = browserPushSubscription();
-    $replacement = PushSubscription::factory()->create();
-    $device = PushSubscription::factory()->create(['endpoint' => $sent['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($sent['endpoint']), 'auth' => $sent['keys']['auth'], 'p256dh' => $sent['keys']['p256dh'], 'gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $replacement->id]);
+    $replacement = PushSubscription::factory()->create(['unopened_in_row' => 3]);
+    $device = PushSubscription::factory()->create(['endpoint' => $sent['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($sent['endpoint']), 'auth' => $sent['keys']['auth'], 'p256dh' => $sent['keys']['p256dh'], 'unopened_in_row' => 1]);
+    $before = PushDelivery::factory()->create(['subscription_id' => $device->id, 'status' => PushDeliveryStatus::Sent, 'sent_at' => now()->subHour()]);
+    $device->forceFill(['gone_at' => now()->subMinutes(30), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $replacement->id, 'replaced_at' => now()->subMinutes(30)])->save();
 
     subscribeFromSite($sent)->assertOk();
+    $after = PushDelivery::factory()->create(['subscription_id' => $device->id, 'status' => PushDeliveryStatus::Sent, 'sent_at' => now()]);
+    $device->refresh()->forceFill(['unopened_in_row' => 1])->save();
 
-    expect($device->refresh()->gone_at)->toBeNull()
-        ->and($device->replaced_by_id)->toBeNull();
+    app(MarkPushOpenedAction::class)->handle($before->id);
+
+    expect($replacement->refresh()->unopened_in_row)->toBe(0)
+        ->and($device->refresh()->unopened_in_row)->toBe(1);
+
+    app(MarkPushOpenedAction::class)->handle($after->id);
+
+    expect($device->refresh()->unopened_in_row)->toBe(0)
+        ->and($device->gone_at)->toBeNull();
+});
+
+it('never follows on sign-out a link from a row ended by something other than its replacement', function () {
+    sitePush();
+    $member = User::factory()->create();
+    $stale = PushSubscription::factory()->create(['user_id' => $member->id]);
+    // Replaced, back in use, then turned off: its old link leads nowhere now.
+    $row = PushSubscription::factory()->create(['replaced_by_id' => $stale->id, 'replaced_at' => now()->subDay(), 'gone_at' => now(), 'gone_reason' => PushGoneReason::Unsubscribed]);
+
+    app(LinkPushSubscriptionsToAccountAction::class)->unlink(null, [$row->id], $member);
+
+    expect($stale->refresh()->user_id)->toBe($member->id);
 });

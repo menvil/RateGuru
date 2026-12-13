@@ -15,9 +15,6 @@ use Illuminate\Support\Facades\DB;
  */
 final class MarkPushOpenedAction
 {
-    /** Renewals followed from a push's row to its device's row of now: far more than a device goes through between a push and its open. */
-    private const int HOPS = 5;
-
     /**
      * @return array{path: string, first: bool}|null the site's own path the push leads to, and whether this was its
      *                                               first open; null when there is no such push
@@ -41,8 +38,8 @@ final class MarkPushOpenedAction
         // transaction, holding no lock, rather than the open going without it.
         if ($opened['resetLater'] !== null) {
             // Only a row still in use: one a renewal ended meanwhile hands its run on, so it is followed again.
-            for ($hop = 0; $hop < self::HOPS; $hop++) {
-                if (PushSubscription::query()->whereKey(self::current($opened['resetLater']))->whereNull('gone_at')->update(['unopened_in_row' => 0]) > 0) {
+            for ($try = 0; $try < 3; $try++) {
+                if (PushSubscription::query()->whereKey(self::current($opened['resetLater'], $opened['sentAt']))->whereNull('gone_at')->update(['unopened_in_row' => 0]) > 0) {
                     break;
                 }
             }
@@ -58,17 +55,23 @@ final class MarkPushOpenedAction
      * replacement, and that one's, as far as renewals replaced them, each
      * locked after the one before as the renewals took them.
      *
-     * @return array{path: string, first: bool, resetLater: int|null}|false|null false when the push moved to another row meanwhile and it may be tried again
+     * @return array{path: string, first: bool, resetLater: int|null, sentAt: CarbonImmutable|null}|false|null false when the push moved to another row meanwhile and it may be tried again
      */
     private function openOnce(int $deliveryId, bool $last): array|false|null
     {
         return DB::transaction(function () use ($deliveryId, $last): array|false|null {
-            $subscriptionId = PushDelivery::query()->whereKey($deliveryId)->value('subscription_id');
-            $subscription = $subscriptionId === null ? null : PushSubscription::query()->whereKey($subscriptionId)->lockForUpdate()->first();
+            $read = PushDelivery::query()->whereKey($deliveryId)->first(['subscription_id', 'sent_at']);
+            $subscription = $read === null ? null : PushSubscription::query()->whereKey($read->subscription_id)->lockForUpdate()->first();
             $device = $subscription;
+            $seen = [];
+            // When the device was on the row in hand: the push's sending, then each replacement's moment.
+            $since = $read?->sent_at;
 
-            // Only an ended row leads on: a row in use again keeps its own run, whatever it once pointed at.
-            for ($hop = 0; $device !== null && $device->gone_at !== null && $device->replaced_by_id !== null && $hop < self::HOPS; $hop++) {
+            // A row replaced after the device was on it leads on to the row that replaced it, however many renewals on;
+            // a row the device reached after it came back into use stays its own.
+            while ($device !== null && self::ledOn($device, $since) && ! isset($seen[$device->id])) {
+                $seen[$device->id] = true;
+                $since = $device->replaced_at;
                 $next = PushSubscription::query()->whereKey($device->replaced_by_id)->lockForUpdate()->first();
 
                 if ($next === null) {
@@ -101,21 +104,32 @@ final class MarkPushOpenedAction
                 }
             }
 
-            return ['path' => $delivery->url, 'first' => $first, 'resetLater' => $first && $moved ? (int) $delivery->subscription_id : null];
+            return ['path' => $delivery->url, 'first' => $first, 'resetLater' => $first && $moved ? (int) $delivery->subscription_id : null, 'sentAt' => $delivery->sent_at];
             // An account deleted meanwhile takes its rows in its own order: a deadlock with it is tried again.
         }, 3);
     }
 
-    /** The row a device has now, following ended rows to their replacements, read without locks. */
-    private static function current(int $subscriptionId): int
+    /** Whether the device, on this row since then, went on to its replacement: the row was replaced after. A push never sent stays put. */
+    private static function ledOn(PushSubscription $row, ?CarbonImmutable $since): bool
     {
-        for ($hop = 0; $hop < self::HOPS; $hop++) {
-            $row = PushSubscription::query()->whereKey($subscriptionId)->first(['id', 'gone_at', 'replaced_by_id']);
+        return $row->replaced_by_id !== null && $row->replaced_at !== null && $since !== null && $since->lessThanOrEqualTo($row->replaced_at);
+    }
 
-            if ($row === null || $row->gone_at === null || $row->replaced_by_id === null) {
+    /** The row a device has now for a push sent then, following replacements without locks, never round in a circle. */
+    private static function current(int $subscriptionId, ?CarbonImmutable $sentAt): int
+    {
+        $seen = [];
+        $since = $sentAt;
+
+        while (! isset($seen[$subscriptionId])) {
+            $seen[$subscriptionId] = true;
+            $row = PushSubscription::query()->whereKey($subscriptionId)->first(['id', 'replaced_by_id', 'replaced_at']);
+
+            if ($row === null || ! self::ledOn($row, $since)) {
                 break;
             }
 
+            $since = $row->replaced_at;
             $subscriptionId = (int) $row->replaced_by_id;
         }
 
