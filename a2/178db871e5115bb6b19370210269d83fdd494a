@@ -1,0 +1,9 @@
+tests/Browser/PushNotificationsBrowserTest.php
+  ai_agent 219-220
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "a2178db871e5115bb6b19370210269d83fdd494a",
+  "prompts": {}
+}
