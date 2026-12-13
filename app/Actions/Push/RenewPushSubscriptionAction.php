@@ -145,10 +145,11 @@ final class RenewPushSubscriptionAction
             // works, and one sent is opened on the row the device has now, whatever becomes of the old one later. Never
             // onto another member's row: one member's pushes stay theirs, and go with their account; queued, they end.
             if ($old->user_id === null || (int) $taken->user_id === (int) $old->user_id) {
-                // A device takes one push a day. A day both rows have keeps the push further on its way — gone out or
-                // going over queued, queued over one that ended without reaching anyone; the new row's when they are
-                // even — and the other gives up the day: ended if it was still queued or going, else kept as it is. Then every push moves,
-                // so the one kept goes on at the address that works and the history stays the device's.
+                // A device takes one push a day. A day both rows have keeps the push further on its way — gone out, going,
+                // or tried and ended, over queued; queued over one that ended before it was ever tried; the new row's when
+                // they are even — and the other gives up the day: ended if it was still queued or going, else kept as it
+                // is. Then every push moves, so the one kept goes on at the address that works and the history stays the
+                // device's.
                 $days = array_values(array_intersect(
                     PushDelivery::query()->where('subscription_id', $old->id)->whereNotNull('local_day')->pluck('local_day')->all(),
                     PushDelivery::query()->where('subscription_id', $taken->id)->whereNotNull('local_day')->pluck('local_day')->all(),
@@ -159,11 +160,13 @@ final class RenewPushSubscriptionAction
                 $shared = PushDelivery::query()
                     ->where(fn ($query) => $query->where('subscription_id', $old->id)
                         ->when($days !== [], fn ($query) => $query->orWhere(fn ($query) => $query->where('subscription_id', $taken->id)->whereIn('local_day', $days))))
-                    ->orderBy('id')->lockForUpdate()->get(['id', 'subscription_id', 'local_day', 'status'])
+                    ->orderBy('id')->lockForUpdate()->get(['id', 'subscription_id', 'local_day', 'status', 'attempts'])
                     ->whereIn('local_day', $days)->groupBy('local_day');
-                $reach = fn (PushDelivery $push): int => match ($push->status) {
-                    PushDeliveryStatus::Sending, PushDeliveryStatus::Sent => 2,
-                    PushDeliveryStatus::Pending => 1,
+                // A push already tried — queued again after a failed try, or ended since — may have reached the phone,
+                // and keeps its day as the planner keeps it.
+                $reach = fn (PushDelivery $push): int => match (true) {
+                    in_array($push->status, [PushDeliveryStatus::Sending, PushDeliveryStatus::Sent], true), $push->attempts > 0 => 2,
+                    $push->status === PushDeliveryStatus::Pending => 1,
                     default => 0,
                 };
                 $ending = [];

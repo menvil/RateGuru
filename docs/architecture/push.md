@@ -415,18 +415,18 @@ so it is never cached forever. Its scope is the whole site.
     queued, being sent or sent; never onto another member's row, where a
     member's pushes stay with their account, and the ones queued or being
     sent end as gone there and then. A day both rows have a push for keeps
-    the one further on its way — the old row's once it has gone out or is
-    going and the new row's hasn't, otherwise the new row's — and the other
-    gives up the day: ended unless it already went, then kept for the
-    device's history. Then every push moves, so one still being sent is
-    tried again at the new address. A push the planner queues for
-    the new row meanwhile meets the
-    move at the one-a-day index; on PostgreSQL one of the two may be stopped,
-    and the renewal is tried again —
-    and the old one ends as replaced, pointing
-    at it (`replaced_by_id`), so a session that remembers the old one finds
-    the new one on sign-in and sign-out. The link holds only while that renewal is what
-    ended the row: a row brought back into use loses it.
+    the one further on its way — gone out, going or already tried, over
+    queued; queued over one that ended before it was ever tried; the new
+    row's when they are even — and the other gives up the day: ended if it
+    was still queued or going, else kept for the device's history. Then
+    every push moves, so one still being sent is tried again at the new
+    address. A push the planner queues for the new row meanwhile meets the
+    move at the one-a-day index; on PostgreSQL one of the two may be
+    stopped, and the renewal is tried again — and the old one ends as
+    replaced, pointing at it (`replaced_by_id`), so a session that remembers
+    the old one finds the new one on sign-in and sign-out. The link holds
+    only while that renewal is what ended the row: a row brought back into
+    use loses it.
   - Opening a push resets the unopened run of the row its device has now, in
     the same transaction: the push's row, or — when a renewal ended it — the
     row that replaced it, however many renewals on and never in a circle,
