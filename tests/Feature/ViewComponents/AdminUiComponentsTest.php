@@ -976,6 +976,23 @@ it('steps a number with buttons named after the field, within its bounds', funct
         ->toContain('x-on:blur="justFocused = false; if (! whole($el.value)) restore($el)"');
 });
 
+it('keeps a stepper\'s label for assistive technology alone where a table or a row says it, and lets its unit follow the number', function () {
+    $view = (string) $this->blade(<<<'BLADE'
+        <x-admin.ui.number-stepper hide-label label="Voted on a post daily limit" id="limit" value="0" :min="0" :max="1000" error="Enter a whole number." aria-describedby="limit-about" wire:model="data.limit">
+            <x-slot:unit x-text="Number($wire.$get('data.limit')) === 0 ? 'No limit' : 'a day'">No limit</x-slot:unit>
+        </x-admin.ui.number-stepper>
+        BLADE);
+
+    expect($view)
+        ->toContain('<label for="limit" class="rg-admin-label rg-admin-sr-only">Voted on a post daily limit</label>')
+        // The caller's description first, then the field's own error.
+        ->toContain('aria-describedby="limit-about limit-error"')
+        ->toContain('<span class="rg-admin-stepper-field__unit" x-text="Number($wire.$get(\'data.limit\')) === 0 ? \'No limit\' : \'a day\'">No limit</span>');
+
+    expect((string) $this->blade('<x-admin.ui.text-field hide-label label="Level 2 name" id="level-2" />'))
+        ->toContain('<div class="rg-admin-field__head rg-admin-sr-only">');
+});
+
 it('draws a switch as a real button with role switch, its state in words and a hint for each state', function () {
     $view = (string) $this->blade('<x-admin.ui.switch label="Active" id="active" :checked="true" on="Shown to visitors" off="Hidden from visitors" on-hint="Listed in navigation." off-hint="Existing posts keep it." wire:model="draftActive" />');
 

@@ -3,6 +3,7 @@
 use App\Actions\Analytics\RefreshAnalyticsDayAction;
 use App\Actions\Analytics\RefreshAnalyticsGameCellsAction;
 use App\Actions\Auth\ScreenRegistrationAction;
+use App\Actions\Engagement\RecordEngagementFactAction;
 use App\Actions\Games\ApplyGameTrafficAction;
 use App\Actions\Games\ChangeGameStatusAction;
 use App\Actions\Games\CreateContentSetAction;
@@ -33,6 +34,7 @@ use App\Data\Studio\StudioVotesData;
 use App\Enums\AccountSignupMethod;
 use App\Enums\AccountSignupPlace;
 use App\Enums\CommentStatus;
+use App\Enums\EngagementSignal;
 use App\Enums\GameAccountOutcome;
 use App\Enums\GameAttemptStatus;
 use App\Enums\GameAudience;
@@ -76,6 +78,9 @@ use App\Models\AnalyticsGameCell;
 use App\Models\AnalyticsRollupState;
 use App\Models\Category;
 use App\Models\Comment;
+use App\Models\EngagementFact;
+use App\Models\EngagementLadderStep;
+use App\Models\EngagementXpRule;
 use App\Models\Game;
 use App\Models\GameAssignment;
 use App\Models\GameAttempt;
@@ -146,6 +151,7 @@ use App\Support\Analytics\CampaignKey;
 use App\Support\Auth\GoogleIdTokenVerifier;
 use App\Support\Auth\RecentConfirmation;
 use App\Support\Auth\RegistrationFormStamp;
+use App\Support\Engagement\EngagementSubject;
 use App\Support\Games\Drafts\ContentSetReport;
 use App\Support\Games\Flow\FlowStepDraft;
 use App\Support\Games\Flow\GameFlowValidator;
@@ -17091,4 +17097,36 @@ function makeWaitingVote(string $owner, Post $post, array $attributes = []): Wai
         'vote_type' => VoteType::Up,
         ...$attributes,
     ]);
+}
+
+/**
+ * The signals a person has Engagement facts of, each once, sorted: a member by their account, or a guest's browser
+ * by its owner key (`b:` and the hash).
+ *
+ * @return list<string>
+ */
+function engagementSignalsOf(User|string $owner): array
+{
+    $key = $owner instanceof User ? EngagementFact::ownerOfUser((int) $owner->id) : $owner;
+
+    return EngagementFact::query()->where('owner', $key)->pluck('signal')
+        ->map(fn (EngagementSignal $signal): string => $signal->value)->unique()->sort()->values()->all();
+}
+
+/** A member's Engagement fact, written at once as a job or a test writes one (RecordEngagementFactAction::forMember()). */
+function engagementFact(User $user, EngagementSignal $signal, EngagementSubject $subject, string $at = '2026-12-10 10:00:00', ?int $value = null, array $filters = []): bool
+{
+    return app(RecordEngagementFactAction::class)->forMember($user, $signal, $subject, CarbonImmutable::parse($at), $value, $filters);
+}
+
+/** The site's level at a position, as stored (the `site` ladder is the only one). */
+function siteLevelStep(int $position): EngagementLadderStep
+{
+    return EngagementLadderStep::query()->where('position', $position)->sole();
+}
+
+/** The XP rule of a signal, as stored. */
+function xpRule(string $signal): EngagementXpRule
+{
+    return EngagementXpRule::query()->where('signal', $signal)->sole();
 }

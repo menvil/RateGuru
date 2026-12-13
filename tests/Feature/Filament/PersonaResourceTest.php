@@ -37,6 +37,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 
 /**
@@ -116,9 +117,11 @@ it('draws the list in Admin v2, every column read on the server', function () {
         ->toContain('Create persona')
         ->toContain('Languages covered')
         ->toContain('Last active')
-        ->not->toContain('Engagement')
         ->not->toContain('Max a day')
         ->not->toContain('fi-ta-table');
+
+    // A persona has no engagement settings any more: the word is the sidebar's section of that name alone.
+    expect(Str::after($this->get(PersonaResource::getUrl('index'))->getContent(), 'class="rg-admin rg-admin-screen'))->not->toContain('Engagement');
 
     expect(listedRow(Livewire::test(ListPersonas::class), $persona))->toMatchArray([
         'name' => 'Night Owl',
@@ -302,13 +305,14 @@ it('opens a new persona in the drawer over the list, from Create persona in the 
         ->not->toContain('Short description')
         ->not->toContain('Speech style')
         ->not->toContain('Never writes about')
-        ->not->toContain('Engagement')
         ->not->toContain('Max replies a day')
         ->not->toContain('City')
         ->not->toContain('Country')
         ->not->toContain('Generate avatar')
         ->not->toContain('Try it')
         ->not->toContain('Active from');
+
+    expect(Str::after($this->get(ListPersonas::getUrl(['persona' => 'new']))->getContent(), 'class="rg-admin rg-admin-screen'))->not->toContain('Engagement');
 });
 
 it('creates a persona from the drawer, which then closes on the list showing it', function () {

@@ -5,7 +5,9 @@ namespace App\Actions\Engagement;
 use App\Enums\EngagementFilter;
 use App\Enums\EngagementSignal;
 use App\Enums\UserRole;
+use App\Jobs\Engagement\EvaluateEngagementJob;
 use App\Models\EngagementFact;
+use App\Models\EngagementXpRule;
 use App\Models\User;
 use App\Support\Engagement\EngagementDay;
 use App\Support\Engagement\EngagementSubject;
@@ -72,6 +74,14 @@ final class RecordEngagementFactAction
             return false;
         }
 
+        // Most facts recorded again — the day already active, a vote cast again — are there already: no lock for them.
+        // A day is the account's as it is now, read again: a copy of it from before its zone changed names another.
+        $known = $subject->isTheDay() ? EngagementSubject::day(EngagementDay::forUser(User::query()->find($user->getKey()) ?? $user, $at)) : $subject;
+
+        if (EngagementFact::query()->where('owner', EngagementFact::ownerOfUser((int) $user->id))->where('signal', $signal->value)->where('subject', $known->key)->exists()) {
+            return false;
+        }
+
         return DB::transaction(function () use ($user, $signal, $subject, $at, $value, $filters): bool {
             // The account as it is now, held while the fact is written: a deletion committed meanwhile, through another
             // copy of the account, is seen, and one under way waits for the fact and then deletes it with the rest.
@@ -81,7 +91,9 @@ final class RecordEngagementFactAction
                 return false;
             }
 
-            return $this->write(EngagementFact::ownerOfUser((int) $current->id), (int) $current->id, $signal, $subject, $at, EngagementDay::forUser($current, $at), $value, $filters);
+            $day = EngagementDay::forUser($current, $at);
+
+            return $this->write(EngagementFact::ownerOfUser((int) $current->id), (int) $current->id, $signal, $subject->isTheDay() ? EngagementSubject::day($day) : $subject, $at, $day, $value, $filters);
         });
     }
 
@@ -101,16 +113,37 @@ final class RecordEngagementFactAction
         }
 
         // In UTC until it is an account's: dated again in the account's zone then (ClaimGuestEngagementFactsAction).
-        return $this->write(EngagementFact::ownerOfBrowser($browserHash), null, $signal, $subject, $at, EngagementDay::of($at, 'UTC'), $value, $filters);
+        $day = EngagementDay::of($at, 'UTC');
+
+        return $this->write(EngagementFact::ownerOfBrowser($browserHash), null, $signal, $subject->isTheDay() ? EngagementSubject::day($day) : $subject, $at, $day, $value, $filters);
     }
 
     /** @param  array<string, string|int>  $filters */
     private function write(string $owner, ?int $userId, EngagementSignal $signal, EngagementSubject $subject, CarbonImmutable $at, string $localDay, ?int $value, array $filters): bool
     {
-        $filters = $this->filters($signal, $filters);
-
         // One fact of a signal for a subject, however many requests race to write it.
-        return EngagementFact::query()->insertOrIgnore([
+        $written = EngagementFact::query()->insertOrIgnore(self::row($owner, $userId, $signal, $subject, $at, $localDay, $value, $filters)) === 1;
+
+        // A member's new fact worth XP is looked at for it and the level, once what wrote it commits.
+        if ($written && $userId !== null && in_array($signal->value, EngagementXpRule::signals(), true)) {
+            EvaluateEngagementJob::dispatch($userId)->afterCommit();
+        }
+
+        return $written;
+    }
+
+    /**
+     * A fact as the journal keeps it: the one row every writer of facts stores, the history brought in included
+     * (BackfillWriter).
+     *
+     * @param  array<string, string|int>  $filters
+     * @return array<string, mixed>
+     */
+    public static function row(string $owner, ?int $userId, EngagementSignal $signal, EngagementSubject $subject, CarbonImmutable $at, string $localDay, ?int $value, array $filters): array
+    {
+        $filters = self::filters($signal, $filters);
+
+        return [
             'owner' => $owner,
             'user_id' => $userId,
             'signal' => $signal->value,
@@ -120,16 +153,17 @@ final class RecordEngagementFactAction
             'value' => $value,
             'filters' => $filters === [] ? null : json_encode($filters, JSON_THROW_ON_ERROR),
             'created_at' => CarbonImmutable::now()->utc(),
-        ]) === 1;
+        ];
     }
 
     /**
-     * The details, each one the signal carries, as short strings in a fixed order.
+     * The details, each one the signal carries, as short strings in a fixed order: what every writer of facts
+     * stores, the history brought in included (BackfillEngagementFactsAction).
      *
      * @param  array<string, string|int>  $filters
      * @return array<string, string>
      */
-    private function filters(EngagementSignal $signal, array $filters): array
+    public static function filters(EngagementSignal $signal, array $filters): array
     {
         $allowed = array_map(fn (EngagementFilter $filter): string => $filter->value, $signal->filters());
         $kept = [];

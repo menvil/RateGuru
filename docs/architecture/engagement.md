@@ -7,9 +7,9 @@ happens to them — is written to the journal once, and every rule only reads
 the journal. Nothing in Engagement looks at votes, comments or games
 directly.
 
-This page describes the foundation: the signals, the journal, the member's
-own days and a guest's facts. The parts built on it are added below as they
-arrive.
+This page describes the foundation: the signals, the journal, what the site
+records, the history brought in, the member's own days and a guest's facts. The parts built on it are
+added below as they arrive.
 
 ## Signals
 
@@ -77,6 +77,142 @@ renamed once facts carry it.
 - **Strict about details.** A detail the signal does not carry, or a guest
   fact of a signal only an account has, is a programming error and throws;
   through `record()` it is reported.
+
+## What the site records
+
+`App\Support\Engagement\SiteFacts` names the facts each of the site's own
+actions gives. A screen or an action calls one line beside the activity day
+Analytics records, and the shape of every fact lives in that one class.
+
+| What the member does | Their facts | The author's |
+|---|---|---|
+| Signs up | `account.registered`; with Google or Facebook, `account.email_confirmed` and `account.social_linked` too | — |
+| Confirms an address | `account.email_confirmed`, once whatever address | — |
+| Links Google or Facebook | `account.social_linked`, once a provider | — |
+| A new vote on a post | `vote.cast`, once a post, with its category | `my_post.voted`, once a voter |
+| A first answer to a rating question | `rating.answered`, once a question | — |
+| A reply to someone else's comment | `comment.replied`, once a comment replied to | `my_comment.replied`, once a replier |
+| An upvote on a comment, a down vote turned up included | — | `my_comment.upvoted`, once a voter |
+| A post goes live — at once, approved, its video ready, or restored | `post.published`, once a post | — |
+| Saves a post | `post.saved`, once a post | — |
+| Follows someone | `author.followed` | `follower.gained` |
+| A report a moderator upholds | `report.upheld`, once a report | — |
+| Opens a page of the site, signed in | `site.opened`, once a day of their own (`TrackMemberVisit`), the first page after their midnight included | — |
+| Starts a game | `game.started`, with the game | — |
+| Answers a round | `round.answered`, once a round, with the game, the kind of round (`objective` or `crowd`) and, for a scored round, how it came out (`right` or `wrong`; against the crowd is a crowd round that came out wrong) | — |
+| Plays a game through | `game.completed`, carrying the score as a share of the best possible (0 to 100, whatever the game counts), and `game.points`, carrying the points; `game.perfect` too when every scored round came out right | — |
+| Shares their own finished game's result | `game.result_shared`, once a play; nothing for sharing someone else's result | — |
+| Fights a duel to its end | `duel.won` or `duel.lost`, once a duel; `duel.ladder_completed` with the ladder's last win | — |
+
+- **Replies count once each way.** A back-and-forth between two members gives
+  each one reply fact and one recognition, however long it runs, as votes and
+  follows count once a voter.
+- **A moderator's decision taken back takes its fact with it.** A report
+  reopened loses its `report.upheld`, and gets it again if it is upheld again.
+  This is a correction. A member undoing what they did — a vote taken back —
+  keeps its fact.
+- **An account the owner of its address takes back** loses its creator's facts
+  (see "Privacy and the account's life") and is the owner's from then on:
+  `account.registered` is recorded for them again.
+- **Never in the way.** Whatever a fact needs to read — a post's author, a
+  comment's parent, the member playing — is read once what the member did
+  commits, outside its transaction, inside the same guard as the write. A read
+  that fails is reported and never spoils the transaction or refuses what the
+  member did.
+
+- **What the site learns over time.** Some facts come from the site as it
+  stands rather than from one action:
+
+  | Fact | When | How |
+  |---|---|---|
+  | `account.profile_completed` | a profile saved with an avatar, a display name and a few words, once | `UpdateUserProfileAction` |
+  | `account.returned` | a new visit after 14 days away or more, once a visit, filtered by the longest of 14, 30 and 60 days it reached, the days away as its value — a condition on "at least N days" reads the value | `TouchMemberVisitAction` |
+  | `comment.kept` | a top-level comment visible 48 hours on — neither removed nor deleted then; one a moderator hid and restored counts, the moderator having had their say — on a post still published, dated when the 48 hours ran out | `engagement:record-kept-comments`, hourly, from where the last run stopped, a week back at most |
+  | `my_post.hot` | a post on the first page of Hot — a page of the published posts by hot score, before any viewer's languages or content mode — that has gathered as much as a feed's hit needs (`FeedQuery::gathered()`), the first time | `engagement:record-hot-posts`, run once the hourly recount of hot scores has finished |
+  | `my_post.in_game` | a member's post whose picture a published game version uses, once a post and game | `PublishGameVersionAction` |
+  | `account.anniversary` | the member's own date is the date they signed up on, a year or more before — 29 February kept on 28 February in other years — once a year, the year as its value | `engagement:record-anniversaries`, daily at noon UTC: every member's own date contains that moment once |
+
+  A Persona's comments and posts give nothing, as everywhere else.
+- **Games and duels are a guest's too.** A guest's game, round, share and duel
+  facts are recorded under their browser and become the account's when it
+  signs up or in there (see "Guests"). Only a member's game makes a day active.
+  A round's tags are not carried yet.
+- **The active day.** A vote, an answer, a comment, a reply, a post or a game
+  started also makes the member's day active (`day.active`, once a day of their own). These
+  are the same actions Analytics counts as coming back (`UserActivity`), but
+  recorded on their own: Analytics' day is UTC and counts a waiting vote when it
+  counts, while Engagement's is the member's and dates it when it was cast. The
+  day is worked out as the fact is written, from the account as it is then, so
+  the day it is about and the day it is dated on are the same one.
+- **Waiting votes keep their moment.** A vote that waited for the account is
+  dated when it was cast once it counts (`CountWaitingVotesAction`), so it
+  counts on the day it happened.
+- **A top-level comment is not a fact of its own.** It counts once it has
+  stayed up through moderation (`comment.kept`, below).
+- **What a Persona or staff does gives nobody a fact.** The facts are recorded
+  where members act — the screens, and the actions only members reach — so
+  Content Studio's votes, comments and replies, run as Personas through the
+  same actions, record nothing. An author is recognised for what members do
+  with their posts. A member's post approved by a moderator is the member's
+  `post.published`.
+
+## The history
+
+`php artisan engagement:backfill` (`BackfillEngagementFactsAction`) brings in what members did before Engagement:
+the facts the site would have recorded had it been there all along, each dated when it happened, on the member's
+own day. Run it once before XP, medals or streaks are switched on, so they count what came before them.
+
+- **What it reads:** accounts (signed up, confirmed, a profile completed — dated when its avatar came — and every
+  anniversary passed, 29 February kept on 28 February), Google and Facebook links, votes and the authors'
+  recognition, rating answers, replies (deleted since or not), comments kept 48 hours, comment upvotes, posts
+  published, saves, follows, upheld reports, members' games and every round answered, duels, and members' pictures
+  in published game versions. Active days come from every vote, answer, comment, post and game a member made, and
+  from the days Analytics kept, each on the member's own day.
+- **Members only, as the site writes:** each batch reads its members again under a shared lock and writes in the
+  same transaction, so an account deleted while the history is read takes nothing back. The rows read are
+  narrowed to members in the query, not after it.
+- **What it cannot read:** whatever the site never kept — the days a member opened the site without doing
+  anything, the returns after days away, the posts once on the first page of Hot, and a guest's games.
+- **Once:** it writes in batches and ignores a fact already there, so it can run again — after a failure, or
+  to pick up what came since — and adds only what is new. `--source=votes` reads one part.
+- **Only what members did:** recognition for what a Persona or staff did is skipped too. It sends no
+  notification.
+
+## XP and levels
+
+XP measures taking part and only grows: a member is given it for their facts, and its total sets their level on
+the site's ladder (`EvaluateEngagementAction`).
+
+- **Rules** (`engagement_xp_rules`): a signal's XP, how many of the member's day give it (`daily_limit`), and
+  whether it is given once in an account's life (`once`). The starting rules: signed up 25 and email confirmed 25
+  once, profile completed 20 once, a vote 1 (30 a day), a comment kept 5 (5 a day), a post published 20 (3 a day),
+  an active day 10 (1 a day), a perfect game 15, a duel won 20, a duel lost 5.
+- **Groups** (`engagement_xp_groups`) cap a day's XP together: games and duels at 300 a day; the site's actions
+  are not capped beyond their rules.
+- **A finished game** (`game.completed`) is worth 10 for finishing and up to 30 for the score — as much of it as
+  the score is a share of the best possible — plus 10 for a new best in the game, and a quarter of all that when the
+  member had finished that version before (the rule's `options`: `finished`, `best`, `replay_percent`). A perfect
+  game played again gets the same share. "Before" reads the member's own earlier finished games, a guest's claimed
+  with their facts included, whoever the attempts belong to now.
+- **Entries** (`engagement_xp_entries`): every fact of a signal with a rule is looked at once, oldest first, and
+  gets an entry with the XP it was given — zero past its limit, its cap, or what is given once. Facts of other
+  signals are never looked at. The total is the sum of the entries, kept as
+  one row in `engagement_profiles` with the level.
+- **Levels** (`engagement_ladders`, `engagement_ladder_steps`): the site's ladder, from Newbie at 0 to Supreme Guru
+  at 50,000. The level is the highest step the total has reached; a level once reached stays, as its fact does
+  (`level.reached`), even if a fact taken back lowers the total.
+- **When:** a member's new fact queues `EvaluateEngagementJob` once it commits — one waiting per member, however
+  many facts come meanwhile — and so does a guest's facts claimed. The history brought in is looked at with
+  `engagement:evaluate`. One run a member at a time (a cache lock, not a lock on their row, so their own requests
+  are never held up), so two runs never give the same day's limit twice. A fact a decision takes back — a report
+  reopened, an account taken back by the owner of its address — takes its XP with it, and the total is counted
+  again.
+- **Only members:** a Persona, staff or a deleted account gets none. Deleting an account deletes its profile; its
+  entries go with its facts.
+- **Edited** in Engagement → Levels and XP (`SaveEngagementXpSettingsAction`): a rule's XP and daily limit, a
+  finished game's options, the games' daily cap, and the site's level names and thresholds. Only the values changed
+  are written. A change applies from now on: entries already written keep their XP, and a level is looked at again
+  only when the member is next given XP.
 
 ## Days
 

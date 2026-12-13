@@ -27,6 +27,7 @@ use App\Services\Media\Exceptions\ImageIngestException;
 use App\Services\Media\Exceptions\VideoIngestException;
 use App\Services\Media\Exceptions\VideoTooLargeException;
 use App\Services\Media\Exceptions\VideoTooLongException;
+use App\Support\Engagement\SiteFacts;
 use App\Support\Games\Play\GameVisitorResolver;
 use App\Support\Posts\PostContentRules;
 use App\Support\Rating\RatingConfigurationManager;
@@ -358,7 +359,9 @@ final class UploadPostForm extends Component
                 $author = auth()->user();
 
                 if ($author instanceof User) {
-                    app(RecordUserActivityAction::class)->quietly($author, UserActivity::Posted, (int) $post->id, app(GameVisitorResolver::class)->browserHash(), CarbonImmutable::now());
+                    $now = CarbonImmutable::now();
+                    app(RecordUserActivityAction::class)->quietly($author, UserActivity::Posted, (int) $post->id, app(GameVisitorResolver::class)->browserHash(), $now);
+                    app(SiteFacts::class)->posted($author, $now);
                 }
 
                 $this->dispatch('post-uploaded', postId: $post->id);

@@ -2,11 +2,14 @@
 
 namespace App\Actions\Auth;
 
+use App\Enums\EngagementSignal;
 use App\Models\Concerns\LocksActorForWrite;
 use App\Models\EngagementFact;
 use App\Models\User;
 use App\Models\WaitingVote;
 use App\Support\Auth\SessionGeneration;
+use App\Support\Engagement\SiteFacts;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Contracts\Hashing\Hasher;
@@ -89,8 +92,10 @@ final class ResetPasswordAction
                         // Nor are the votes its creator left waiting: the confirmation that follows would count them.
                         WaitingVote::query()->where('user_id', $locked->id)->delete();
                         // Nor what its creator's browser gathered for Engagement, nor the time zone that browser named.
-                        EngagementFact::query()->where('user_id', $locked->id)->delete();
+                        EngagementFact::query()->where('user_id', $locked->id)->where('signal', '!=', EngagementSignal::LevelReached->value)->delete();
                         $locked->forceFill(['timezone' => null])->save();
+                        // The account is the owner's from now on, signed up as far as Engagement counts.
+                        app(SiteFacts::class)->accountTakenBack($locked, CarbonImmutable::now());
                     }
 
                     $locked->forceFill([

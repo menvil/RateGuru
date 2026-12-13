@@ -11,6 +11,7 @@ use App\Http\Middleware\RequireSignInWhileGuestViewingIsOff;
 use App\Models\Category;
 use App\Models\Tag;
 use App\Models\TrafficSetting;
+use App\Policies\EngagementPolicy;
 use App\Policies\GamePolicy;
 use App\Policies\MediaDiagnosticsPolicy;
 use App\Policies\ModerationPolicy;
@@ -40,6 +41,7 @@ use App\Support\Auth\RememberSessionGenerationOnLogin;
 use App\Support\Auth\SendConfirmationMailOnSignUp;
 use App\Support\Auth\SocialProviderAvailability;
 use App\Support\Engagement\ClaimGuestEngagementFactsOnSignIn;
+use App\Support\Engagement\RecordAccountFactsOnSignUp;
 use App\Support\Feed\FeedAddress;
 use App\Support\Feed\SyncContentModeOnSignIn;
 use App\Support\Games\Play\ClaimGameAttemptsOnSignIn;
@@ -188,6 +190,8 @@ class AppServiceProvider extends ServiceProvider
         // Stamps every signed-in session with its account's session
         // generation; EnsureSessionGenerationIsCurrent ends older ones.
         Event::listen(Login::class, RememberSessionGenerationOnLogin::class);
+        // Where the account is, first: what the listeners below record for Engagement is dated in its zone.
+        Event::listen([Registered::class, Login::class], RecordMemberPlaceOnSignIn::class);
         Event::listen([Registered::class, Login::class], ClaimGameAttemptsOnSignIn::class);
         // The votes that waited for an account: counted once it may vote, taken over to wait for its confirmation
         // until then (docs/architecture/guest-votes.md).
@@ -196,10 +200,10 @@ class AppServiceProvider extends ServiceProvider
         // has just made its own (docs/architecture/traffic.md, "Accounts").
         Event::listen([Registered::class, Login::class], AttributeAccountOnSignIn::class);
         Event::listen(Verified::class, ConfirmAttributionOnVerified::class);
-        Event::listen([Registered::class, Login::class], RecordMemberPlaceOnSignIn::class);
+        // The account's own facts for Engagement, dated in the zone of the place recorded above.
+        Event::listen([Registered::class, Verified::class], RecordAccountFactsOnSignUp::class);
         // What a guest's browser gathered for Engagement — games, duels — becomes the account's
-        // (docs/architecture/engagement.md, "Guests"): after the place, so a new account's facts are dated on the
-        // days of the country it signed up in.
+        // (docs/architecture/engagement.md, "Guests"), dated on the days of the place recorded above.
         Event::listen([Registered::class, Login::class], ClaimGuestEngagementFactsOnSignIn::class);
         Event::listen([Registered::class, Login::class], SyncContentModeOnSignIn::class);
         // A browser's push subscriptions follow who is signed in on it (docs/architecture/push.md).
@@ -241,6 +245,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-personas', [PersonaPolicy::class, 'manage']);
         Gate::define('manage-studio-plans', [StudioPlanPolicy::class, 'manage']);
         Gate::define('manage-games', [GamePolicy::class, 'manage']);
+        Gate::define('manage-engagement', [EngagementPolicy::class, 'manage']);
         Gate::define('manage-traffic-sources', [TrafficSourcePolicy::class, 'manage']);
         Gate::define('manage-push-notifications', [PushNotificationPolicy::class, 'manage']);
 

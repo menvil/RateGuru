@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\EngagementLevelsPage;
 use App\Filament\Pages\ExperimentsPage;
 use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Filament\Pages\MediaDiagnosticsPage;
@@ -109,6 +110,11 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::TOPBAR_END,
                 fn (): string => self::editorActions('Save changes', null, 'discard-project-settings', 'save-project-settings'),
                 scopes: ProjectSettingsPage::class,
+            )
+            ->renderHook(
+                PanelsRenderHook::TOPBAR_END,
+                fn (): string => self::editorActions('Save', null, 'discard-engagement-levels', 'save-engagement-levels'),
+                scopes: EngagementLevelsPage::class,
             )
             // A Persona is made and edited in the drawer over the list.
             ->renderHook(

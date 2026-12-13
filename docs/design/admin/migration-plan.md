@@ -343,6 +343,23 @@ integrations — since no outside API comes without a task of its own and the si
 gaps the contract lists. Whether Record site visits is switched on in production is the owner's decision, after
 the privacy page says what it records.
 
+### Engagement
+
+Engagement is a section of its own, built from the Engagement prototype rather than migrated from v1, one working
+screen at a time like Growth; each screen brings its navigation item, and no item comes before its screen. The
+contract's [Engagement](design-contract.md#engagement) section describes what runs.
+
+| Order | Screen | Status |
+|---|---|---|
+| 1 | Signals — everything Engagement can count, read from code | **done** |
+| 2 | Levels and XP — the XP rules for actions, games and duels, and the site's levels | **done** |
+
+**Signals. Status: done.** `docs/architecture/engagement.md`; the operator guide is `docs/admin/engagement.md`.
+
+**Levels and XP. Status: done.** Saved through `SaveEngagementXpSettingsAction`; the operator guide is
+`docs/admin/engagement.md`. The prototype's Ranks in games and Try the numbers tabs, a game's own weight and a duel's
+XP by the opponent's rating wait for the features they describe.
+
 ### Content Studio
 
 Content Studio is a section of its own, built one working screen at a time from the current prototype rather than

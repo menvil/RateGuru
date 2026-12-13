@@ -8,8 +8,10 @@ use App\Exceptions\Follows\FollowFeatureDisabledException;
 use App\Models\Concerns\LocksUsersInOrder;
 use App\Models\Follow;
 use App\Models\User;
+use App\Support\Engagement\SiteFacts;
 use App\Support\Observability\DomainLogger;
 use App\Support\Settings\ProjectSettingsManager;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 final class FollowAuthorAction
@@ -45,7 +47,7 @@ final class FollowAuthorAction
             throw CannotFollowAuthorException::authorNotViewable();
         }
 
-        DB::transaction(function () use ($follower, $author): void {
+        $created = DB::transaction(function () use ($follower, $author): bool {
             // Two-user operation: lock both rows one at a time in
             // ascending primary-key order (the uniform deterministic order
             // for user pairs, see docs/architecture/user-lifecycle.md),
@@ -65,12 +67,17 @@ final class FollowAuthorAction
                 throw CannotFollowAuthorException::authorNotViewable();
             }
 
-            Follow::query()->firstOrCreate([
+            return Follow::query()->firstOrCreate([
                 'follower_id' => $follower->id,
                 'author_id' => $author->id,
-            ]);
+            ])->wasRecentlyCreated;
         });
 
         $this->logger->info('follows.followed', ['user_id' => $follower->id, 'author_id' => $author->id]);
+
+        // A follow where there was none: following again what is followed already is no new one.
+        if ($created) {
+            app(SiteFacts::class)->followed($follower, $author, CarbonImmutable::now());
+        }
     }
 }

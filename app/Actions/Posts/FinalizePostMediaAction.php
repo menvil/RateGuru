@@ -11,6 +11,7 @@ use App\Models\Concerns\LocksActorForWrite;
 use App\Models\MediaAsset;
 use App\Models\Post;
 use App\Notifications\VideoPostProcessedNotification;
+use App\Support\Engagement\SiteFacts;
 use App\Support\Media\MediaAssetMetadata;
 use App\Support\Observability\DomainLogger;
 use App\Support\Posts\PostPublicationRule;
@@ -86,6 +87,7 @@ final class FinalizePostMediaAction
 
             if ($publishesAtOnce) {
                 app(RecordAccountBonusAction::class)->firstPostQuietly((int) $post->user_id, CarbonImmutable::instance($post->published_at));
+                app(SiteFacts::class)->postPublished($post, CarbonImmutable::instance($post->published_at));
             }
 
             return $post;
