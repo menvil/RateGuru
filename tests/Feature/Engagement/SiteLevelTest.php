@@ -160,7 +160,7 @@ it('shows a new level moment on the next page alone, closed or not, and never a 
     // reads nothing of it either.
     EngagementProfile::query()->updateOrCreate(['user_id' => $this->member->id], ['xp' => 0, 'level' => 5]);
     $this->member->notify(new LevelReachedNotification(3));
-    Livewire::actingAs($this->member)->test(LevelMoment::class)->assertNotDispatched('engagement-notices-read');
+    Livewire::actingAs($this->member)->test(EngagementMoment::class)->assertNotDispatched('engagement-notices-read');
 
     expect($this->member->unreadNotifications()->count())->toBe(1);
 
@@ -257,7 +257,7 @@ it('stops an open journey once Engagement is switched off', function () {
 it('shows the level reached between the page being read and shown, the highest, and reads the lower with it', function () {
     allowEngagementOnSite();
     $this->member->notify(new LevelReachedNotification(3));
-    $page = Livewire::actingAs($this->member)->test(LevelMoment::class);
+    $page = Livewire::actingAs($this->member)->test(EngagementMoment::class);
 
     // Level 4 comes before the page is shown.
     $this->member->notify(new LevelReachedNotification(4));

@@ -31,9 +31,12 @@ use Livewire\Component;
  */
 final class EngagementMoment extends Component
 {
-    /** @var list<string> the notices the page may say, the one it is of first: claimed once it is shown (claim()) */
+    /** The notices it may say. */
+    private const array TYPES = [LevelReachedNotification::class, MedalEarnedNotification::class, MedalsSummaryNotification::class];
+
+    /** Whether the page may say something: what it says is chosen and claimed once it is shown (claim()). */
     #[Locked]
-    public array $pending = [];
+    public bool $due = false;
 
     /** @var list<string> the notices this moment says, once claimed */
     #[Locked]
@@ -47,16 +50,52 @@ final class EngagementMoment extends Component
     #[Locked]
     public array $what = [];
 
+    /** Nothing read nor chosen here: a page fetched ahead of a click and never opened changes nothing. */
     public function mount(): void
     {
         $user = auth()->user();
+        $this->due = $user instanceof User && $user->unreadNotifications()->whereIn('type', self::TYPES)->exists();
+    }
 
-        if (! $user instanceof User) {
+    /**
+     * The page is shown: what the moment says chosen now — a level or medal come since the page was read counts — the
+     * notice it is of claimed (read by this request alone, so a second device or tab showing it at once does not) and
+     * the notices said with it read along.
+     */
+    public function claim(ClaimEngagementNoticeAction $claim, EngagementOnSite $onSite): void
+    {
+        $user = auth()->user();
+        $due = $this->due;
+        $this->due = false;
+
+        // A member's, while members see Engagement: switched off since the page was read, nothing is shown.
+        if (! $due || ! $user instanceof User || ! $onSite->isForMember($user)) {
             return;
         }
 
+        $chosen = $this->choose($user);
+
+        if ($chosen === null || $claim->handle($user, $chosen['notices'][0]) === null) {
+            return;
+        }
+
+        $claim->readAlong($user, array_slice($chosen['notices'], 1));
+        $this->kind = $chosen['kind'];
+        $this->what = $chosen['what'];
+        $this->notices = $chosen['notices'];
+        $this->dispatch('engagement-notices-read');
+    }
+
+    /**
+     * A new level first, the highest; else the newest medal; else the medals told together — with its notices, the
+     * one it is of first.
+     *
+     * @return array{kind: string, what: array<string, int>, notices: non-empty-list<string>}|null
+     */
+    private function choose(User $user): ?array
+    {
         /** @var Collection<int, DatabaseNotification> $unread */
-        $unread = $user->unreadNotifications()->whereIn('type', [LevelReachedNotification::class, MedalEarnedNotification::class, MedalsSummaryNotification::class])->latest()->orderByDesc('id')->get();
+        $unread = $user->unreadNotifications()->whereIn('type', self::TYPES)->latest()->orderByDesc('id')->get();
         $levels = $unread->where('type', LevelReachedNotification::class);
 
         // A level below the member's now — its notice left unread while a higher one was read in the bell, or one from
@@ -78,37 +117,16 @@ final class EngagementMoment extends Component
         // The summaries not read yet are one moment, of all their medals.
         $summaries = $unread->where('type', MedalsSummaryNotification::class)->values();
 
-        // Two levels reached before a page was opened are one moment, of the highest — never a step back.
+        // Two levels reached before a page was shown are one moment, of the highest — never a step back.
         if ($levels->isNotEmpty()) {
-            $this->say('level', $levels, ['level' => (int) $levels->max(fn (DatabaseNotification $notice): int => (int) ($notice->data['level'] ?? 0))]);
-        } elseif ($medal instanceof DatabaseNotification) {
-            $this->say('medal', $sameMedal->values(), ['medal' => (int) ($medal->data['medal_id'] ?? 0), 'tier' => (int) ($medal->data['tier'] ?? 0)]);
-        } elseif ($summaries->isNotEmpty()) {
-            $this->say('medals', $summaries, ['count' => (int) $summaries->sum(fn (DatabaseNotification $notice): int => (int) ($notice->data['count'] ?? 0))]);
-        }
-    }
-
-    /**
-     * The page is shown: the notice the moment is of claimed — read by this request alone, so a second device or tab
-     * showing it at once does not — and the moment shown, the notices said with it read along.
-     */
-    public function claim(ClaimEngagementNoticeAction $claim, EngagementOnSite $onSite): void
-    {
-        $user = auth()->user();
-        $pending = $this->pending;
-        $this->pending = [];
-
-        // A member's, while members see Engagement: switched off since the page was read, nothing is shown.
-        if (! $user instanceof User || $pending === [] || ! $onSite->isForMember($user) || $claim->handle($user, $pending[0]) === null) {
-            $this->kind = '';
-            $this->what = [];
-
-            return;
+            return $this->chosen('level', $levels, ['level' => (int) $levels->max(fn (DatabaseNotification $notice): int => (int) ($notice->data['level'] ?? 0))]);
         }
 
-        $claim->readAlong($user, array_slice($pending, 1));
-        $this->notices = $pending;
-        $this->dispatch('engagement-notices-read');
+        if ($medal instanceof DatabaseNotification) {
+            return $this->chosen('medal', $sameMedal, ['medal' => (int) ($medal->data['medal_id'] ?? 0), 'tier' => (int) ($medal->data['tier'] ?? 0)]);
+        }
+
+        return $summaries->isEmpty() ? null : $this->chosen('medals', $summaries, ['count' => (int) $summaries->sum(fn (DatabaseNotification $notice): int => (int) ($notice->data['count'] ?? 0))]);
     }
 
     /** Closed: its notices were read as it was shown. */
@@ -140,15 +158,16 @@ final class EngagementMoment extends Component
     }
 
     /**
-     * @param  Collection<int, DatabaseNotification>  $notices
+     * @param  Collection<int, DatabaseNotification>  $notices  never empty
      * @param  array<string, int>  $what
+     * @return array{kind: string, what: array<string, int>, notices: non-empty-list<string>}
      */
-    private function say(string $kind, Collection $notices, array $what): void
+    private function chosen(string $kind, Collection $notices, array $what): array
     {
-        $this->kind = $kind;
-        $this->what = $what;
-        // Shown once, over the next page alone: claimed as it is shown, here and in the bell.
-        $this->pending = $notices->map(fn (DatabaseNotification $notice): string => (string) $notice->id)->values()->all();
+        /** @var non-empty-list<string> $ids */
+        $ids = $notices->map(fn (DatabaseNotification $notice): string => (string) $notice->id)->values()->all();
+
+        return ['kind' => $kind, 'what' => $what, 'notices' => $ids];
     }
 
     /**

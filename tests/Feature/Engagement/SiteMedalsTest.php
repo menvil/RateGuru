@@ -196,7 +196,7 @@ it('takes back a medal’s notice with it, and never says it in a moment', funct
     $this->actingAs($this->member);
 
     expect($this->member->notifications()->where('type', MedalEarnedNotification::class)->exists())->toBeFalse();
-    Livewire::test(EngagementMoment::class)->assertSet('kind', '');
+    Livewire::test(EngagementMoment::class)->call('claim')->assertSet('kind', '');
 });
 
 it('counts the medals of a summary, not their tiers, and says every summary not read in one moment', function () {
@@ -215,8 +215,8 @@ it('counts the medals of a summary, not their tiers, and says every summary not 
     app(TellMedalSummariesAction::class)->handle(CarbonImmutable::now());
     $this->actingAs($this->member);
 
-    Livewire::test(EngagementMoment::class)->assertSet('kind', 'medals')->assertSet('what.count', 2)->assertCount('pending', 2)
-        ->call('claim')->assertCount('notices', 2);
+    Livewire::test(EngagementMoment::class)->assertSet('kind', '')
+        ->call('claim')->assertSet('kind', 'medals')->assertSet('what.count', 2)->assertCount('notices', 2);
 
     expect($this->member->unreadNotifications()->count())->toBe(0);
 });
