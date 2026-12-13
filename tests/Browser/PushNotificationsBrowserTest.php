@@ -1,14 +1,20 @@
 <?php
 
+use App\Enums\PushAskMoment;
+use App\Enums\PushAskStep;
+use App\Models\PushAsk;
 use App\Models\PushSubscription;
 
 /*
- * Notifications in a real browser (docs/architecture/push.md, "Subscriptions"):
- * the Notifications page turns them on through the browser's own question and
- * its push manager, and the site keeps the subscription; turned off, the site
- * ends it. A test browser has no push service, so the question and the push
- * manager are stood in for — before the page that uses them is drawn, which a
- * wire:navigate visit allows.
+ * Notifications in a real browser (docs/architecture/push.md, "Subscriptions"
+ * and "Asking"): the Notifications page turns them on through the browser's
+ * own question and its push manager, and the site keeps the subscription;
+ * turned off, the site ends it. The site's own window asks at a good moment,
+ * on the screen whatever its size, and keeps quiet after Not now.
+ *
+ * A test browser has its notifications denied and no push service, so the
+ * question and the push manager are stood in for, before a wire:navigate
+ * visit draws the page that uses them.
  */
 
 /**
@@ -39,10 +45,22 @@ function standInForBrowserPush(mixed $page, array $subscription, string $answer 
     })()');
 }
 
-/** Whether the element is laid out on the page, not hidden by x-show or x-cloak. */
+/** Whether the element is laid out on the page, not hidden by x-show or x-cloak — fixed in place or not. */
 function shownOnPage(string $testId): string
 {
-    return "(() => { const element = document.querySelector('[data-testid=\"{$testId}\"]'); return element !== null && element.offsetParent !== null; })()";
+    return "(() => { const element = document.querySelector('[data-testid=\"{$testId}\"]'); return element !== null && element.getClientRects().length > 0; })()";
+}
+
+/**
+ * Goes to $path as a wire:navigate link does, keeping what was stood in for,
+ * and returns once the new page is drawn. Livewire starts Alpine on the new
+ * page before it fires livewire:navigated, so the page's components are
+ * listening by then.
+ */
+function navigateKeepingStandIns(mixed $page, string $path): void
+{
+    $page->script("() => { window.__rgArrived = false; document.addEventListener('livewire:navigated', () => { window.__rgArrived = true; }, { once: true }); setTimeout(() => window.Livewire.navigate(".json_encode($path).'), 0); return true; }');
+    waitForScript($page, 'window.__rgArrived === true && location.pathname === '.json_encode($path));
 }
 
 it('turns notifications on from the Notifications page through the browser\'s question, and off again', function () {
@@ -52,7 +70,7 @@ it('turns notifications on from the Notifications page through the browser\'s qu
 
     $page = visit('/about');
     standInForBrowserPush($page, $subscription);
-    $page->script("() => { setTimeout(() => window.Livewire.navigate('/notifications'), 0); return true; }");
+    navigateKeepingStandIns($page, '/notifications');
 
     waitForScript($page, shownOnPage('push-settings-turn-on'));
     $page->click('[data-testid="push-settings-turn-on"]');
@@ -76,13 +94,102 @@ it('keeps notifications off when the browser\'s question is answered no', functi
 
     $page = visit('/about');
     standInForBrowserPush($page, $subscription, 'denied');
-    $page->script("() => { setTimeout(() => window.Livewire.navigate('/notifications'), 0); return true; }");
+    navigateKeepingStandIns($page, '/notifications');
 
     waitForScript($page, shownOnPage('push-settings-turn-on'));
     $page->click('[data-testid="push-settings-turn-on"]');
     waitForScript($page, "window.Alpine.\$data(document.querySelector('[data-testid=\"push-settings-page\"]')).state", 'blocked');
 
     expect(PushSubscription::query()->count())->toBe(0);
+
+    $page->assertNoJavaScriptErrors();
+});
+
+/** The votes a person casts in the feed, as the voting component tells the page of each. */
+function castVotesOnPage(mixed $page, int $votes): void
+{
+    $page->script("() => { for (let vote = 0; vote < {$votes}; vote++) { window.dispatchEvent(new CustomEvent('post-voted', { detail: { postId: 0 } })); } return true; }");
+}
+
+/** Whether the asking window lies wholly on the screen. */
+const PUSH_ASK_ON_SCREEN = <<<'JS'
+    (() => {
+        const rect = document.querySelector('[data-testid="push-ask"]').getBoundingClientRect();
+
+        return rect.width > 0 && rect.left >= 0 && rect.top >= 0 && rect.right <= window.innerWidth && rect.bottom <= window.innerHeight;
+    })()
+JS;
+
+/** @return list<string> the steps counted for this moment, in the order they landed */
+function pushAskSteps(PushAskMoment $moment): array
+{
+    return PushAsk::query()->where('moment', $moment)->orderBy('id')->pluck('step')->map(fn (PushAskStep $step): string => $step->value)->all();
+}
+
+it('asks at the fifth vote, on the screen, and keeps quiet after Not now', function (int $width, int $height) {
+    pushReady();
+
+    $page = resizeAndSettle(visit('/about'), $width, $height);
+    standInForBrowserPush($page, browserPushSubscription());
+    navigateKeepingStandIns($page, '/');
+
+    castVotesOnPage($page, 4);
+    proveNothingHappensFor($page, 0.5, 'the window asking before the fifth vote');
+    expect($page->script(shownOnPage('push-ask')))->toBeFalse();
+
+    castVotesOnPage($page, 1);
+    waitForScript($page, shownOnPage('push-ask'));
+    waitForScript($page, PUSH_ASK_ON_SCREEN);
+
+    $page->click('[data-testid="push-ask-not-now"]');
+    waitForScript($page, shownOnPage('push-ask'), false);
+
+    // Each step is counted by a request of its own, not waited for: they may land in either order.
+    eventually(fn () => expect(pushAskSteps(PushAskMoment::Votes))->toEqualCanonicalizing(['shown', 'dismissed']));
+
+    // Not now keeps quiet for the days an administrator chose — 14 here — not the one day a window shown and left gets.
+    expect($page->script("Number(localStorage.getItem('rg.push.quiet-until')) - Date.now()"))->toBeGreaterThan(13 * 86400000);
+
+    // Another visit in the quiet days — its votes counted from none again — and a fifth vote: the window doesn't come.
+    $page->script("() => { sessionStorage.removeItem('rg.push.votes'); return true; }");
+    navigateKeepingStandIns($page, '/about');
+    castVotesOnPage($page, 5);
+    proveNothingHappensFor($page, 0.5, 'the window asking again in its quiet days');
+
+    expect($page->script(shownOnPage('push-ask')))->toBeFalse()
+        ->and(pushAskSteps(PushAskMoment::Votes))->toEqualCanonicalizing(['shown', 'dismissed']);
+
+    // The quiet days over, the next visit is asked again.
+    $page->script("() => { localStorage.setItem('rg.push.quiet-until', String(Date.now() - 1000)); sessionStorage.removeItem('rg.push.votes'); return true; }");
+    navigateKeepingStandIns($page, '/');
+    castVotesOnPage($page, 5);
+    waitForScript($page, shownOnPage('push-ask'));
+
+    $page->assertNoJavaScriptErrors();
+})->with([
+    'a phone' => [390, 844],
+    'a desktop' => [1440, 900],
+]);
+
+it('subscribes the browser from the asking window once its question is answered yes', function () {
+    pushReady();
+    $subscription = browserPushSubscription('https://fcm.googleapis.com/fcm/send/browser-asking-window');
+
+    $page = visit('/about');
+    standInForBrowserPush($page, $subscription);
+    navigateKeepingStandIns($page, '/');
+
+    castVotesOnPage($page, 5);
+    waitForScript($page, shownOnPage('push-ask-notify'));
+    $page->click('[data-testid="push-ask-notify"]');
+
+    // Done: it says so, and the buttons are gone.
+    waitForScript($page, shownOnPage('push-ask-notify'), false);
+    waitForScript($page, shownOnPage('push-ask'));
+
+    expect(PushSubscription::query()->where('endpoint_hash', PushSubscription::hashOf($subscription['endpoint']))->whereNull('gone_at')->exists())->toBeTrue();
+    // Notify me is counted without waiting for it: it may land after the browser's answer.
+    eventually(fn () => expect(pushAskSteps(PushAskMoment::Votes))->toEqualCanonicalizing(['shown', 'accepted', 'allowed']));
 
     $page->assertNoJavaScriptErrors();
 });

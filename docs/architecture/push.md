@@ -208,6 +208,61 @@ A guest's choices are the device's (`kinds_off`, `paused_until`). A member's
 follow them to every device they are signed in on, all but turning one device
 off.
 
+## Asking
+
+The site asks a person to turn notifications on with a window of its own
+(`layouts/partials/push-ask.blade.php`, logic in `resources/js/push.js`).
+It asks only at a good moment, never on a page's load, and the browser's
+question comes only after "Notify me".
+
+The moments (`PushAskMoment`):
+
+- **Result** — a game's result appears on the page
+  (`data-testid="game-step-full_result"`);
+- **Duel** — a duel is won (`data-duel-phase="won|champion"`);
+- **Votes** — the 5th vote of a session, in the feed or on a post
+  (`post-voted`). The 3rd already opens the window about a guest's waiting
+  votes, so this asks later;
+- **Visit** — a visit on another day than the browser's first, away from a
+  game's screens.
+
+A result or a duel won counts only when it appears on the page, not when the
+page came with it — a reload, a return from sign-up. The card locked behind
+sign-up is no moment either: the sign-up is what is asked there.
+
+**Never:**
+- twice on one page;
+- the day after it was shown and left alone;
+- in the days after "Not now" (`ask_again_days`, 14 by default);
+- to a browser that answered the browser's own question either way;
+- to one already subscribed.
+
+An administrator chooses the moments and the quiet days in Growth →
+Notifications, Asking (`SavePushAskingAction`). The window draws only where
+notifications are offered, from the cache (`PushSetting::askingFor`), so a
+page that doesn't ask costs nothing.
+
+The window has four texts (`lang/*/push.php`, `push.ask.*`), part of the
+site's interface and shipped translated with the code:
+
+- a game's (result, duel);
+- the feed's (votes);
+- the general one (visit);
+- an iPhone's or iPad's outside the Home Screen app, where "Show me how" lists
+  the two steps instead of asking.
+
+The window is not modal: it takes no focus, is announced to screen readers,
+closes with Escape, and sits above the cookie notice and an open post's panel.
+
+What became of each ask is counted in `push_asks` by moment, step and device,
+with nothing about who (`RecordPushAskAction`, `POST /push/asks`, limited
+apart from the subscriptions and refused where the site doesn't ask):
+
+1. **Shown**, then Notify me, Not now or Show me how.
+2. After Notify me, what the browser answered: **Allowed**, **Blocked** or
+   **No answer**. No answer means its question closed, or was never shown at
+   all — Chrome's quiet mode.
+
 ## Sending
 
 `push_deliveries` is the outbox: one push for one subscription. Its title,
@@ -370,3 +425,8 @@ so it is never cached forever. Its scope is the whole site.
   re-hashed with every other table's (`ForgetAccountBrowsersAction`).
 - **Purging an unconfirmed account** (`PurgeUnconfirmedAccountAction`) keeps
   a subscription as the browser it is and drops only its tie to the account.
+
+## Retention
+
+`push:purge` runs daily and deletes the counts of asks (`push_asks`) after
+400 days (`PurgePushRecordsAction`).

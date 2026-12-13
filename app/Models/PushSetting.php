@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\PushAskMoment;
 use App\Enums\PushMode;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -18,6 +19,8 @@ use Illuminate\Support\Facades\DB;
  *
  * @property int $id
  * @property PushMode $mode
+ * @property list<string>|null $ask_moments the PushAskMoment values the site asks at; null for all of them
+ * @property int $ask_again_days
  * @property string|null $vapid_public_key the raw public point, URL-safe Base64
  * @property string|null $vapid_private_key the private key, PEM
  * @property CarbonImmutable|null $vapid_created_at
@@ -41,6 +44,8 @@ class PushSetting extends Model
     {
         return [
             'mode' => PushMode::class,
+            'ask_moments' => 'array',
+            'ask_again_days' => 'integer',
             'vapid_private_key' => 'encrypted',
             'vapid_created_at' => 'immutable_datetime',
             'updated_by_user_id' => 'integer',
@@ -51,28 +56,48 @@ class PushSetting extends Model
     }
 
     /** Where every page reads whom notifications are offered to, without a query; a save stores it afresh. */
-    private const string OFFER_KEY = 'push-settings-offer';
+    private const string OFFER_KEY = 'push-settings-offer:asking';
 
     /**
      * Whether the site offers notifications to this person — a link to the
-     * Notifications page, an ask — read from the cache, so a page that asks
-     * costs no query: everyone in the On mode, administrators in the Test
-     * mode, nobody without keys.
+     * Notifications page, an ask: everyone in the On mode, administrators in
+     * the Test mode, nobody without keys that can sign.
      */
     public static function offeredTo(?User $user): bool
+    {
+        return self::askingFor($user) !== null;
+    }
+
+    /**
+     * What a page needs to ask this person to turn notifications on, or null
+     * when they are not offered: the site's public key, the moments it asks
+     * at and how many days it stays quiet after "Not now". Read from the
+     * cache, so a page that asks costs no query.
+     *
+     * @return array{publicKey: string, moments: list<string>, againDays: int}|null
+     */
+    public static function askingFor(?User $user): ?array
     {
         // Five minutes at most: a read that raced a save can only keep an old offer that long.
         $offer = Cache::remember(self::OFFER_KEY, now()->addMinutes(5), function (): array {
             $settings = self::current();
 
-            return ['mode' => $settings->mode->value, 'keys' => $settings->hasKeys()];
+            return [
+                'mode' => $settings->mode->value,
+                'keys' => $settings->readablePrivateKey() !== null,
+                'publicKey' => (string) $settings->vapid_public_key,
+                'moments' => array_map(fn (PushAskMoment $moment): string => $moment->value, $settings->askMoments()),
+                'againDays' => $settings->ask_again_days,
+            ];
         });
 
-        return $offer['keys'] && match ($offer['mode']) {
+        $offered = $offer['keys'] && match ($offer['mode']) {
             PushMode::On->value => true,
             PushMode::Test->value => $user?->can('manage-push-notifications') ?? false,
             default => false,
         };
+
+        return $offered ? ['publicKey' => $offer['publicKey'], 'moments' => $offer['moments'], 'againDays' => $offer['againDays']] : null;
     }
 
     protected static function booted(): void
@@ -87,6 +112,8 @@ class PushSetting extends Model
         return self::query()->find(1) ?? (new self)->forceFill(['id' => 1])->setRawAttributes([
             'id' => 1,
             'mode' => PushMode::Off->value,
+            'ask_moments' => null,
+            'ask_again_days' => 14,
             'vapid_public_key' => null,
             'vapid_private_key' => null,
             'vapid_created_at' => null,
@@ -114,6 +141,16 @@ class PushSetting extends Model
         }
 
         return $key !== '' ? $key : null;
+    }
+
+    /** @return list<PushAskMoment> the moments the site asks at */
+    public function askMoments(): array
+    {
+        $chosen = $this->ask_moments;
+
+        return is_array($chosen)
+            ? array_values(array_filter(PushAskMoment::cases(), fn (PushAskMoment $moment): bool => in_array($moment->value, $chosen, true)))
+            : PushAskMoment::cases();
     }
 
     public function hasKeys(): bool

@@ -4,10 +4,12 @@ namespace App\Filament\Pages;
 
 use App\Actions\Push\CreatePushKeysAction;
 use App\Actions\Push\RemovePushSubscriptionAction;
+use App\Actions\Push\SavePushAskingAction;
 use App\Actions\Push\SavePushMessageAction;
 use App\Actions\Push\SavePushSubscriptionAction;
 use App\Actions\Push\SendPushTestAction;
 use App\Actions\Push\SetPushModeAction;
+use App\Enums\PushAskMoment;
 use App\Enums\PushDeliveryStatus;
 use App\Enums\PushKind;
 use App\Enums\PushMode;
@@ -92,6 +94,16 @@ final class PushNotificationsPage extends Page
     #[Locked]
     public array $messageVersions = [];
 
+    /**
+     * The moments the site asks at, as being edited: moment => on.
+     *
+     * @var array<string, mixed>
+     */
+    public array $askMoments = [];
+
+    /** Days of quiet after "Not now", as being edited. */
+    public mixed $askAgainDays = 14;
+
     /** Example values the previews fill the placeholders with. */
     private const array EXAMPLES = ['{game}' => 'Trust Your Taste', '{rival}' => '@mia', '{score}' => '5 : 7'];
 
@@ -102,9 +114,21 @@ final class PushNotificationsPage extends Page
 
     public function mount(): void
     {
-        $this->lockVersion = PushSetting::current()->lock_version;
         $this->normalize();
         $this->loadDrafts();
+        $this->loadSettings(PushSetting::current());
+    }
+
+    public function saveAsking(): void
+    {
+        $this->validate(['askAgainDays' => ['required', 'integer', 'min:1', 'max:90']], attributes: ['askAgainDays' => 'days']);
+        $moments = array_values(array_filter(PushAskMoment::cases(), fn (PushAskMoment $moment): bool => ($this->askMoments[$moment->value] ?? false) === true));
+
+        $this->attempt(function () use ($moments): void {
+            $settings = app(SavePushAskingAction::class)->handle($this->admin(), $moments, (int) $this->askAgainDays, $this->lockVersion);
+            $this->lockVersion = $settings->lock_version;
+            $this->toast('Asking saved', 'success');
+        });
     }
 
     public function updated(string $property): void
@@ -222,8 +246,11 @@ final class PushNotificationsPage extends Page
             'tabItems' => [
                 ['id' => 'setup', 'label' => 'Setup', 'attributes' => ['wire:click' => "\$set('tab', 'setup')"]],
                 ['id' => 'messages', 'label' => 'Messages', 'attributes' => ['wire:click' => "\$set('tab', 'messages')"]],
+                ['id' => 'asking', 'label' => 'Asking', 'attributes' => ['wire:click' => "\$set('tab', 'asking')"]],
             ],
             'kinds' => PushKind::messages(),
+            'askChoices' => PushAskMoment::cases(),
+            'askTexts' => ['game' => 'After a game result or a duel win', 'feed' => 'After votes in the feed', 'any' => 'On a visit on another day', 'ios' => 'iPhone and iPad, before the Home Screen app'],
             'locales' => array_map(fn (array $locale): string => $locale['label'].' · '.$locale['native'], $locales),
             'previewLocale' => (string) $this->previewLocale,
             'previewDirection' => app(LocaleManager::class)->direction((string) $this->previewLocale),
@@ -265,7 +292,7 @@ final class PushNotificationsPage extends Page
     /** Whatever a link or a forged update put in the URL, read as something the page offers. */
     private function normalize(): void
     {
-        $this->tab = in_array($this->tab, ['setup', 'messages'], true) ? $this->tab : 'setup';
+        $this->tab = in_array($this->tab, ['setup', 'messages', 'asking'], true) ? $this->tab : 'setup';
         $this->previewLocale = is_string($this->previewLocale) && array_key_exists($this->previewLocale, app(LocaleManager::class)->supported())
             ? $this->previewLocale
             : TranslatableField::REFERENCE_LOCALE;
@@ -280,14 +307,27 @@ final class PushNotificationsPage extends Page
         return $user;
     }
 
+    /**
+     * The settings' version with the values it holds, never one without the
+     * other: a Save after someone else's sends what this page now shows.
+     */
+    private function loadSettings(PushSetting $settings): void
+    {
+        $this->lockVersion = $settings->lock_version;
+        $chosen = $settings->askMoments();
+        $this->askMoments = collect(PushAskMoment::cases())->mapWithKeys(fn (PushAskMoment $moment): array => [$moment->value => in_array($moment, $chosen, true)])->all();
+        $this->askAgainDays = $settings->ask_again_days;
+    }
+
     /** @param  callable(): void  $change */
     private function attempt(callable $change): void
     {
         try {
             $change();
         } catch (CannotManagePushException $exception) {
+            // Changed by someone else meanwhile: what they saved replaces this page's draft, for a fresh look first.
             if ($exception->isStale()) {
-                $this->lockVersion = PushSetting::current()->lock_version;
+                $this->loadSettings(PushSetting::current());
             }
 
             $this->toast($exception->getMessage(), 'danger');

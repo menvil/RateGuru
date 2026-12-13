@@ -12,6 +12,7 @@ use App\Http\Controllers\Profile\MemberTimezoneController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Push\OpenPushController;
 use App\Http\Controllers\Push\PushSubscriptionController;
+use App\Http\Controllers\Push\RecordPushAskController;
 use App\Http\Controllers\Sharing\SharePostController;
 use App\Http\Controllers\SiteManifestController;
 use App\Http\Controllers\StaticPageController;
@@ -62,6 +63,8 @@ Route::middleware('throttle:push-subscription')->group(function () {
     Route::post('/push/subscriptions/seen', [PushSubscriptionController::class, 'seen'])->name('push.subscriptions.seen');
     Route::delete('/push/subscriptions', [PushSubscriptionController::class, 'destroy'])->name('push.subscriptions.destroy');
 });
+// What became of an ask, limited apart from the subscriptions, so counts never crowd out a subscribing browser.
+Route::post('/push/asks', RecordPushAskController::class)->middleware('throttle:push-ask')->name('push.asks.store');
 Route::get('/notifications', NotificationSettingsPage::class)->name('push.settings');
 
 Route::middleware(RequireSignInWhileGuestViewingIsOff::class)->group(function () {

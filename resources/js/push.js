@@ -244,3 +244,222 @@ document.addEventListener('alpine:init', () => {
         },
     }))
 })
+
+// The window that asks a person to turn notifications on (resources/views/layouts/partials/push-ask.blade.php), at a good
+// moment only (docs/architecture/push.md, "Asking"): a game's result or a duel won appearing on the page — not one already
+// there when the page came — the 5th vote, a visit on another day away from a game. Never on a page's load, never twice on
+// one page, never in the quiet days after "Not now" or the day after it was shown and left, and never to a browser that has
+// answered the browser's own question either way.
+const QUIET_KEY = 'rg.push.quiet-until'
+const FIRST_DAY_KEY = 'rg.push.first-day'
+const VOTES_KEY = 'rg.push.votes'
+const DAY = 86400000
+
+const stored = (key, storage = 'localStorage') => {
+    try {
+        return window[storage].getItem(key)
+    } catch {
+        return null
+    }
+}
+
+const store = (key, value, storage = 'localStorage') => {
+    try {
+        window[storage].setItem(key, value)
+    } catch {
+        // Private browsing: the window may ask again on another page, which is all it costs.
+    }
+}
+
+const quietFor = (milliseconds) => store(QUIET_KEY, String(Date.now() + milliseconds))
+
+// A result a person may see — not the card locked behind sign-up, where the sign-up is what is asked — and a duel won.
+const RESULT = '[data-testid="game-step-full_result"]:not([data-result-locked])'
+const DUEL_WON = '[data-duel-phase="won"], [data-duel-phase="champion"]'
+
+document.addEventListener('alpine:init', () => {
+    window.Alpine.data('rgPushAsk', ({ publicKey, moments, againDays, texts }) => ({
+        open: false,
+        done: false,
+        how: false,
+        busy: false,
+        variant: 'any',
+        moment: null,
+        asked: false,
+        texts,
+        observer: null,
+        timer: null,
+        onVote: null,
+        destroyed: false,
+
+        init() {
+            if (this.eligible()) {
+                this.watch()
+            }
+        },
+
+        // Whether this browser may be asked now: it can get notifications — or could, from the Home Screen — it hasn't
+        // answered the browser's own question, and its quiet days are over. Read again as the window is about to open:
+        // another tab may have been answered, or told Not now, meanwhile.
+        eligible() {
+            const push = window.rgPush
+
+            if (! push.supported() && ! push.needsHomeScreen()) {
+                return false
+            }
+
+            if (push.supported() && Notification.permission !== 'default') {
+                return false
+            }
+
+            return Number(stored(QUIET_KEY) ?? 0) <= Date.now()
+        },
+
+        // A page swapped by wire:navigate takes the window with it: nothing it set up outlives it, nor does an ask
+        // still waiting on the browser.
+        destroy() {
+            this.destroyed = true
+            this.observer?.disconnect()
+            clearTimeout(this.timer)
+
+            if (this.onVote) {
+                window.removeEventListener('post-voted', this.onVote)
+            }
+        },
+
+        watch() {
+            const present = (selector) => document.querySelector(selector) !== null
+
+            if (moments.includes('result') || moments.includes('duel')) {
+                // What the page came with is no moment: only what appears after.
+                let result = present(RESULT)
+                let won = present(DUEL_WON)
+
+                this.observer = new MutationObserver(() => {
+                    const nowResult = present(RESULT)
+                    const nowWon = present(DUEL_WON)
+
+                    if (moments.includes('duel') && nowWon && ! won) {
+                        this.ask('duel')
+                    } else if (moments.includes('result') && nowResult && ! result) {
+                        this.ask('result')
+                    }
+
+                    result = nowResult
+                    won = nowWon
+                })
+                this.observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-duel-phase', 'data-testid'] })
+            }
+
+            if (moments.includes('votes')) {
+                this.onVote = () => {
+                    const votes = Number(stored(VOTES_KEY, 'sessionStorage') ?? 0) + 1
+
+                    store(VOTES_KEY, String(votes), 'sessionStorage')
+
+                    // The 3rd vote of a guest already opens the window about their waiting votes: this asks later.
+                    if (votes === 5) {
+                        this.ask('votes')
+                    }
+                }
+                window.addEventListener('post-voted', this.onVote)
+            }
+
+            // A visit on another day, asked away from a game: a game's screens are the game's. The first day is kept
+            // wherever it came, a game's screen too.
+            if (moments.includes('visit')) {
+                const today = new Date().toISOString().slice(0, 10)
+                const first = stored(FIRST_DAY_KEY)
+
+                if (first === null) {
+                    store(FIRST_DAY_KEY, today)
+                } else if (first < today && ! present('[data-testid="game-page"]')) {
+                    this.timer = setTimeout(() => this.ask('visit'), 8000)
+                }
+            }
+        },
+
+        async ask(moment) {
+            if (this.asked) {
+                return
+            }
+
+            this.asked = true
+
+            // Already subscribed in this browser: nothing to ask.
+            if (window.rgPush.supported() && (await window.rgPush.current().catch(() => null)) !== null) {
+                return
+            }
+
+            if (this.destroyed || ! this.eligible()) {
+                return
+            }
+
+            this.moment = moment
+            this.variant = window.rgPush.needsHomeScreen() ? 'ios' : ({ result: 'game', duel: 'game', votes: 'feed' })[moment] ?? 'any'
+            this.lift()
+            this.open = true
+            // Shown and left alone, it doesn't come back on every page: a day of quiet, longer after "Not now".
+            quietFor(DAY)
+            this.record('shown')
+        },
+
+        // Above the cookie notice while it shows at the bottom of the screen.
+        lift() {
+            const notice = document.querySelector('[data-testid="cookie-notice"]')
+            const rect = notice?.getBoundingClientRect()
+
+            if (rect && rect.height > 0 && rect.bottom > window.innerHeight - 200) {
+                this.$el.style.bottom = `${Math.ceil(window.innerHeight - rect.top + 8)}px`
+            }
+        },
+
+        notNow() {
+            if (! this.done && ! this.how) {
+                this.record('dismissed')
+            }
+
+            quietFor(againDays * DAY)
+            this.open = false
+        },
+
+        showHow() {
+            this.how = true
+            this.record('how_to')
+        },
+
+        async notify() {
+            this.busy = true
+            this.record('accepted')
+
+            let subscription = null
+
+            try {
+                subscription = await window.rgPush.subscribe(publicKey)
+            } catch {
+                subscription = null
+            }
+
+            // What the browser's own question was answered, whether or not the site then kept the subscription.
+            const answer = Notification.permission
+
+            this.record(answer === 'granted' ? 'allowed' : (answer === 'denied' ? 'blocked' : 'no_answer'))
+            this.busy = false
+
+            if (subscription === null) {
+                // Not now in the browser's question, Chrome's quiet mode, or a save that failed: asked again after the quiet days.
+                quietFor(againDays * DAY)
+                this.open = false
+
+                return
+            }
+
+            this.done = true
+            setTimeout(() => (this.open = false), 4000)
+        },
+
+        record(step) {
+            post('/push/asks', { moment: this.moment, step }).catch(() => undefined)
+        },
+    }))
+})
