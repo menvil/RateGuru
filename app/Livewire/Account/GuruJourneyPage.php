@@ -19,16 +19,11 @@ use Livewire\Component;
  */
 final class GuruJourneyPage extends Component
 {
-    public function mount(EngagementOnSite $onSite): void
+    public function render(SiteLevels $levels, EngagementOnSite $onSite): View
     {
+        // Every request, not only the first: an open page stops once Engagement is switched off.
         $user = auth()->user();
         abort_unless($user instanceof User && $onSite->isForMember($user), 404);
-    }
-
-    public function render(SiteLevels $levels): View
-    {
-        $user = auth()->user();
-        abort_unless($user instanceof User, 403);
         $user->loadMissing('engagementProfile');
         $count = fn (EngagementSignal $signal): int => EngagementFact::query()->where('user_id', $user->id)->where('signal', $signal->value)->count();
 

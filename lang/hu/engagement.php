@@ -21,6 +21,6 @@ return [
     ],
     'settings' => [
         'show_level' => 'A szintem mutatása',
-        'show_level_description' => 'A szinted mindenki látja a neved mellett. Kikapcsolva csak te látod.',
+        'show_level_description' => 'A szintedet mindenki látja a neved mellett. Kikapcsolva csak te látod.',
     ],
 ];

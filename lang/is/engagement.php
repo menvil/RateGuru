@@ -8,7 +8,7 @@ return [
         'title' => 'Gúrúferðin mín',
         'description' => 'Stigið þitt og XP, og það sem þú hefur gert á vefnum.',
         'xp' => ':xp XP',
-        'to_next' => ':xp XP eftir að stigi :level · :name',
+        'to_next' => ':xp XP eftir til að ná stigi :level · :name',
         'top' => 'Þú hefur náð hæsta stiginu.',
         'active_days' => 'Virkir dagar',
         'games_played' => 'Spilaðir leikir',

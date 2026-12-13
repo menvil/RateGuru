@@ -161,7 +161,9 @@ final class EvaluateEngagementAction
             // Told once, of the highest, while members see Engagement — never of the levels a first count gives, nor of
             // those a history brought in reaches, however many batches it takes.
             if ($level > $before && $existed && $tell && app(EngagementOnSite::class)->isOn()) {
-                DB::afterCommit(fn () => $user->notify(new LevelReachedNotification($level)));
+                // In the settlement's transaction: a notice that cannot be written takes the level back with it, so the
+                // next run reaches it again and tells it.
+                $user->notify(new LevelReachedNotification($level));
             }
         });
     }

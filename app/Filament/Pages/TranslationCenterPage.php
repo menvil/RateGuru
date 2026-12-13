@@ -16,6 +16,7 @@ use App\Filament\Support\TranslationSourceEditor;
 use App\Models\ProjectTranslationSource;
 use App\Models\User;
 use App\Queries\Translations\ProjectTranslationSourcesQuery;
+use App\Support\Engagement\EngagementOnSite;
 use App\Support\Locale\LocaleManager;
 use App\Support\TranslationEngine\Exceptions\InvalidTranslationRequestException;
 use App\Support\Translations\EnglishChange;
@@ -518,7 +519,7 @@ final class TranslationCenterPage extends Page
                 'locale' => $locale,
                 'label' => $targets[$locale]['label'],
                 'targets' => array_map(fn (array $target): string => $target['label'], $targets),
-                'sections' => array_map(fn (ProjectContentSection $section): string => $section->value, ProjectContentSection::cases()),
+                'sections' => array_map(fn (ProjectContentSection $section): string => $section->value, self::sections()),
                 'games' => array_values(array_filter(array_column($games, 'value'), fn (string $game): bool => $game !== '')),
                 'modes' => self::MODES,
                 'queryLimit' => self::QUERY_LIMIT,
@@ -695,7 +696,7 @@ final class TranslationCenterPage extends Page
     {
         $options = [['value' => '', 'label' => 'All sections', 'trigger' => 'All']];
 
-        foreach (ProjectContentSection::cases() as $section) {
+        foreach (self::sections() as $section) {
             $missing = count(array_filter($rows, fn (array $row): bool => $row['sectionValue'] === $section->value && $row['stored'] === ''));
 
             $options[] = [
@@ -707,6 +708,18 @@ final class TranslationCenterPage extends Page
         }
 
         return $options;
+    }
+
+    /**
+     * The sections offered: Engagement's only while members see Engagement, as their texts are listed then alone.
+     *
+     * @return list<ProjectContentSection>
+     */
+    private static function sections(): array
+    {
+        $on = app(EngagementOnSite::class)->isOn();
+
+        return array_values(array_filter(ProjectContentSection::cases(), fn (ProjectContentSection $section): bool => $on || ! $section->isEngagement()));
     }
 
     /**
@@ -726,7 +739,8 @@ final class TranslationCenterPage extends Page
 
         return [
             'query' => is_string($query) ? Str::limit(trim($query), self::QUERY_LIMIT, '') : '',
-            'section' => is_string($section) && ProjectContentSection::tryFrom($section) !== null ? $section : '',
+            // A section not offered now — Engagement's while it is off — is All.
+            'section' => is_string($section) && in_array(ProjectContentSection::tryFrom($section), self::sections(), true) ? $section : '',
             'game' => is_string($game) && ctype_digit($game) ? $game : '',
             'mode' => in_array($mode, self::MODES, true) ? $mode : 'all',
             'unit' => is_string($unit) ? $unit : null,

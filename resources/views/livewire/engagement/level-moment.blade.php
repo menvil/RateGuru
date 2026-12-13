@@ -3,8 +3,18 @@
     level and its name, Close and See your journey. Nothing when there is none.
 --}}
 <div>
+    {{-- Shown: the notice is claimed now, not when the page was fetched ahead of a click. --}}
+    @if ($pending !== null)
+        <div x-init="$wire.claim()" hidden></div>
+    @endif
+
     @if ($notificationId !== null)
+        {{-- Gone before the page is kept for Back, and from a page the browser keeps whole: a moment shown once is never
+             shown again from history. --}}
         <div
+            x-data
+            x-on:livewire:navigating.window="$el.remove()"
+            x-on:pageshow.window="$event.persisted && $el.remove()"
             class="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-auto sm:top-20"
             role="dialog"
             aria-modal="false"

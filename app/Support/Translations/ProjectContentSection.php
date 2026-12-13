@@ -55,4 +55,13 @@ enum ProjectContentSection: string
     {
         return [self::ProjectSettings, self::StaticPages, self::Categories, self::RatingGroups, self::RatingOptions, self::Tags];
     }
+
+    /**
+     * Whether its texts are listed only while members see Engagement, and the section offered then alone: every one of
+     * Engagement's but its medals, which are listed whatever the switch says.
+     */
+    public function isEngagement(): bool
+    {
+        return $this !== self::EngagementMedals && str_starts_with($this->value, 'engagement_');
+    }
 }
