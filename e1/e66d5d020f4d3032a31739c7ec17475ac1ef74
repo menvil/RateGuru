@@ -1,0 +1,9 @@
+tests/Feature/Push/PushSubscriptionsFromSiteTest.php
+  ai_agent 354
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "e1e66d5d020f4d3032a31739c7ec17475ac1ef74",
+  "prompts": {}
+}
