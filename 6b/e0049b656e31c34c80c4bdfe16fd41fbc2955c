@@ -1,0 +1,69 @@
+tests/Pest.php
+  s_6a0f90a935e849::t_627f939ba6340d 169,179,14803-14810,14812,14814
+  s_6a0f90a935e849::t_3e6fcbc7889206 14811,14813,14815-14819
+infrastructure/templates/environment/staging.env.example
+  s_6a0f90a935e849::t_93dfe4a5c00259 152
+tests/Feature/Auth/RegistrationScreeningTest.php
+  s_6a0f90a935e849::t_0349ba67034f30 1-9,12-35,38,44-75,80-97,103-132,137-146,148-152,154-155,158-164,166-172,174-176,178,181-183,185-187,189-222,224,228-250,252,257,259
+  s_6a0f90a935e849::t_627f939ba6340d 10-11,36-37,39-43,76-79,147,153,156-157,165,173,177,179-180,184,188,223
+  s_6a0f90a935e849::t_88390caca1d9c2 100,133
+  s_6a0f90a935e849::t_046831d0a3b53a 134
+  s_6a0f90a935e849::t_2c05d261b6e3c7 225-227
+  s_6a0f90a935e849::t_403f35ddc5b42a 251
+  s_6a0f90a935e849::t_4c9ffea324eee1 253,256
+  s_6a0f90a935e849::t_73331cd3c6071c 254-255
+  s_6a0f90a935e849::t_7d768c3381b271 258
+infrastructure/templates/environment/tits-guru.env.example
+  s_6a0f90a935e849::t_93dfe4a5c00259 152
+config/rate_limits.php
+  s_6a0f90a935e849::t_93dfe4a5c00259 16-22
+resources/views/components/auth/registration-guard.blade.php
+  s_6a0f90a935e849::t_23b9d94609c594 1-17
+app/Enums/RegistrationScreeningMode.php
+  s_6a0f90a935e849::t_0d2db5b7207a80 1-21
+resources/views/livewire/games/steps/signup.blade.php
+  s_6a0f90a935e849::t_93dfe4a5c00259 107,110-113
+app/Support/Observability/GuestVoteAttemptLog.php
+  s_6a0f90a935e849::t_d96dc510047c7e 6-9,19,27-30
+app/Http/Requests/Auth/RegisterUserRequest.php
+  s_6a0f90a935e849::t_93dfe4a5c00259 5,10,24-27
+app/Support/Observability/SecurityLog.php
+  s_6a0f90a935e849::t_fd9da418bdb86b 1-87
+config/registration.php
+  s_6a0f90a935e849::t_b376b69f9d37e5 1-11
+infrastructure/config/environment-contract.json
+  s_6a0f90a935e849::t_93dfe4a5c00259 430-434
+resources/views/components/auth/register-form.blade.php
+  s_6a0f90a935e849::t_93dfe4a5c00259 91-93
+app/Support/AbuseGuards/RateLimitKey.php
+  s_6a0f90a935e849::t_93dfe4a5c00259 24-49
+app/Http/Controllers/Auth/RegisteredUserController.php
+  s_6a0f90a935e849::t_93dfe4a5c00259 6,31,38,40,46
+docs/dev/auth-modal.md
+  s_6a0f90a935e849::t_93dfe4a5c00259 118-129,131-142
+app/Actions/Auth/ScreenRegistrationAction.php
+  s_6a0f90a935e849::t_7e1320732559b7 1-50,52-55,57-63,65-67,69-81,83-112,116-125,127-130,135-137,139-149
+  s_6a0f90a935e849::t_88390caca1d9c2 82
+app/Support/Auth/RegistrationFormStamp.php
+  s_6a0f90a935e849::t_c8cc731a7accbc 1-52
+.env.example
+  s_6a0f90a935e849::t_93dfe4a5c00259 119-122
+phpunit.xml
+  s_6a0f90a935e849::t_93dfe4a5c00259 65-66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "6be0049b656e31c34c80c4bdfe16fd41fbc2955c",
+  "prompts": {},
+  "sessions": {
+    "s_6a0f90a935e849": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0c534e04-92e1-423d-8dc4-9f4bf22e3c99",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
