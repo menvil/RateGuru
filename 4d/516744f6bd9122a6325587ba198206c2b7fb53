@@ -1,0 +1,38 @@
+tests/Feature/Push/PushSendingTest.php
+  s_4b9dc6ab6b25d3::t_cfe1e1b0e832e3 590,598,614,630-638,640-646,648-649
+  s_4b9dc6ab6b25d3::t_98c8a31df8d194 221,460,463,579,591,599,610,650-663
+  s_4b9dc6ab6b25d3::t_cb0b874861f1f7 639,647
+docs/architecture/push.md
+  s_4b9dc6ab6b25d3::t_8ad9a3744fd55e 302-309
+app/Actions/Push/LinkPushSubscriptionsToAccountAction.php
+  s_4b9dc6ab6b25d3::t_ee05383bf9b3cc 62-64
+app/Actions/Push/RenewPushSubscriptionAction.php
+  s_4b9dc6ab6b25d3::t_4b5a446d6ecf98 101,126-127
+database/migrations/2026_12_12_110000_add_browser_and_choices_to_push_subscriptions_table.php
+  s_4b9dc6ab6b25d3::t_4b5a446d6ecf98 25-26,37
+tests/Feature/Push/PushSubscriptionsFromSiteTest.php
+  s_4b9dc6ab6b25d3::t_cfe1e1b0e832e3 5,521,524-525,527,531,533-541
+  s_4b9dc6ab6b25d3::t_98c8a31df8d194 526,530,542-553
+app/Models/PushSubscription.php
+  s_4b9dc6ab6b25d3::t_4b5a446d6ecf98 45,76
+app/Actions/Push/MarkPushOpenedAction.php
+  s_4b9dc6ab6b25d3::t_48355695661a5a 41-42,64,66,73,116-119,121,123-126
+  s_4b9dc6ab6b25d3::t_fe7133dbf5cad8 114
+  s_4b9dc6ab6b25d3::t_ee05383bf9b3cc 58,63,67-72,74,107,112-113,115,122,128,132
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "4d516744f6bd9122a6325587ba198206c2b7fb53",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": null
+    }
+  }
+}
