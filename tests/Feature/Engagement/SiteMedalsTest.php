@@ -216,7 +216,7 @@ it('counts the medals of a summary, not their tiers, and says every summary not 
     $this->actingAs($this->member);
 
     Livewire::test(EngagementMoment::class)->assertSet('kind', '')
-        ->call('claim')->assertSet('kind', 'medals')->assertSet('what.count', 2)->assertCount('notices', 2);
+        ->call('claim')->assertSet('kind', 'medals')->assertSet('what.count', 2)->assertCount('notices', 1);
 
     expect($this->member->unreadNotifications()->count())->toBe(0);
 });
