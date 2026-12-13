@@ -299,8 +299,10 @@ so it is never cached forever. Its scope is the whole site.
     stay. A push that was on its way to the old address and finds it gone is
     tried again at the new one; the old address ends a subscription only
     while the subscription still has it. Opening a push resets the unopened
-    run of the row its device has now — the replacement of a row a renewal
-    replaced — in the same transaction.
+    run of the row its device has now — following ended rows to the rows
+    that replaced them, never from a row in use again — in the same
+    transaction; a push still moving after three tries is reset right after
+    it. A row in use again forgets what once replaced it.
   - When the page had already subscribed the new address with the same keys,
     that row is the device: it takes the old one's choices and pushes, and
     the old one ends as replaced, pointing at it (`replaced_by_id`), so a

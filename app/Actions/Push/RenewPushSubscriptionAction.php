@@ -98,7 +98,7 @@ final class RenewPushSubscriptionAction
 
             if ($taken === null) {
                 // Back to work if the old address had already come back gone.
-                $old->forceFill(['endpoint' => $fresh['endpoint'], 'endpoint_hash' => $hash, 'p256dh' => $fresh['p256dh'], 'auth' => $fresh['auth'], 'gone_at' => null, 'gone_reason' => null])->save();
+                $old->forceFill(['endpoint' => $fresh['endpoint'], 'endpoint_hash' => $hash, 'p256dh' => $fresh['p256dh'], 'auth' => $fresh['auth'], 'gone_at' => null, 'gone_reason' => null, 'replaced_by_id' => null])->save();
 
                 // A member's device brought back counts against their devices again.
                 if ($old->user_id !== null) {

@@ -583,3 +583,42 @@ it('resets the unopened run of the device\'s row of now when a push sent to a ro
     expect($renewed->refresh()->unopened_in_row)->toBe(0)
         ->and($push->refresh()->opened_at)->not->toBeNull();
 });
+
+it('follows renewals all the way to the device\'s row of now when a push to a long-replaced row opens, and never from a row in use again', function () {
+    pushReady();
+    $now = PushSubscription::factory()->create(['unopened_in_row' => 4]);
+    $between = PushSubscription::factory()->create(['gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $now->id, 'unopened_in_row' => 3]);
+    $push = queuedPush(['gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $between->id, 'unopened_in_row' => 2], ['status' => PushDeliveryStatus::Sent]);
+
+    app(MarkPushOpenedAction::class)->handle($push->id);
+
+    expect($now->refresh()->unopened_in_row)->toBe(0)
+        ->and($between->refresh()->unopened_in_row)->toBe(3);
+
+    $inUse = queuedPush(['replaced_by_id' => $between->id, 'unopened_in_row' => 2], ['status' => PushDeliveryStatus::Sent]);
+    $between->forceFill(['unopened_in_row' => 3])->save();
+
+    app(MarkPushOpenedAction::class)->handle($inUse->id);
+
+    expect($inUse->subscription->refresh()->unopened_in_row)->toBe(0)
+        ->and($between->refresh()->unopened_in_row)->toBe(3);
+});
+
+it('still resets the device when its push kept moving through every try of the open', function () {
+    pushReady();
+    $push = queuedPush([], ['status' => PushDeliveryStatus::Sending]);
+    $rows = PushSubscription::factory()->count(3)->create(['unopened_in_row' => 2])->all();
+    $moves = 0;
+    PushSubscription::retrieved(function () use (&$moves, $push, $rows): void {
+        if ($moves < 3) {
+            PushDelivery::query()->whereKey($push->id)->update(['subscription_id' => $rows[$moves]->id]);
+            $moves++;
+        }
+    });
+
+    $opened = app(MarkPushOpenedAction::class)->handle($push->id);
+
+    expect($opened['first'])->toBeTrue()
+        ->and($push->refresh()->opened_at)->not->toBeNull()
+        ->and($rows[2]->refresh()->unopened_in_row)->toBe(0);
+});
