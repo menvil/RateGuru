@@ -106,6 +106,7 @@ it('shows a medal moment at the highest tier one count gave, reading its tiers t
     castVotes($this->member, 50);
 
     Livewire::actingAs($this->member)->test(EngagementMoment::class)
+        ->call('claim')
         ->assertSee('The Voter · Silver')
         ->call('seen');
 
@@ -144,6 +145,7 @@ it('shows the medal a moment says, and reads its notice when closed', function (
     castVotes($this->member, 10);
 
     Livewire::actingAs($this->member)->test(EngagementMoment::class)
+        ->call('claim')
         ->assertSee('New medal!')
         ->assertSee('The Voter · Bronze')
         ->call('seen');
@@ -213,7 +215,10 @@ it('counts the medals of a summary, not their tiers, and says every summary not 
     app(TellMedalSummariesAction::class)->handle(CarbonImmutable::now());
     $this->actingAs($this->member);
 
-    Livewire::test(EngagementMoment::class)->assertSet('kind', 'medals')->assertSet('what.count', 2)->assertCount('notices', 2);
+    Livewire::test(EngagementMoment::class)->assertSet('kind', 'medals')->assertSet('what.count', 2)->assertCount('pending', 2)
+        ->call('claim')->assertCount('notices', 2);
+
+    expect($this->member->unreadNotifications()->count())->toBe(0);
 });
 
 it('gives quietly a medal a member’s facts earn while its history is still being read', function () {

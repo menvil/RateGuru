@@ -127,6 +127,7 @@ it('shows a new level moment once, and marks its notice read when closed', funct
     $this->member->notify(new LevelReachedNotification(4));
 
     Livewire::actingAs($this->member)->test(EngagementMoment::class)
+        ->call('claim')
         ->assertSee('New level!')
         ->assertSee('You are now level 4 · Connoisseur.')
         ->call('seen')
@@ -141,20 +142,19 @@ it('shows a new level moment on the next page alone, closed or not, and never a 
     allowEngagementOnSite();
     $this->member->notify(new LevelReachedNotification(4));
 
-    Livewire::actingAs($this->member)->test(EngagementMoment::class)->assertSee('New level!')->assertDispatched('engagement-notices-read');
-    // Not closed: the page after says nothing again.
+    // Fetched ahead and never shown: nothing read.
     Livewire::actingAs($this->member)->test(EngagementMoment::class)->assertDontSee('New level!');
 
     expect($this->member->unreadNotifications()->count())->toBe(1);
 
     // Two devices at once: the one that claims it shows it, the other nothing.
-    $first = Livewire::actingAs($this->member)->test(LevelMoment::class);
-    $second = Livewire::actingAs($this->member)->test(LevelMoment::class);
+    $first = Livewire::actingAs($this->member)->test(EngagementMoment::class);
+    $second = Livewire::actingAs($this->member)->test(EngagementMoment::class);
     $first->call('claim')->assertSee('New level!')->assertDispatched('engagement-notices-read');
     // The other draws its bell again all the same: the notice it counted unread is read now.
     $second->call('claim')->assertDontSee('New level!')->assertDispatched('engagement-notices-read');
     // Not closed: the page after says nothing again.
-    Livewire::actingAs($this->member)->test(LevelMoment::class)->call('claim')->assertDontSee('New level!');
+    Livewire::actingAs($this->member)->test(EngagementMoment::class)->call('claim')->assertDontSee('New level!');
 
     // A notice of level 3 left unread while level 5 was read in the bell: no step back — and a page fetched ahead
     // reads nothing of it either.
@@ -164,7 +164,7 @@ it('shows a new level moment on the next page alone, closed or not, and never a 
 
     expect($this->member->unreadNotifications()->count())->toBe(1);
 
-    Livewire::actingAs($this->member)->test(EngagementMoment::class)->assertDontSee('New level!');
+    Livewire::actingAs($this->member)->test(EngagementMoment::class)->call('claim')->assertDontSee('New level!');
 
     expect($this->member->unreadNotifications()->count())->toBe(0);
 });
@@ -192,6 +192,7 @@ it('shows the highest of two new levels once, and closing it reads both', functi
     $this->member->notify(new LevelReachedNotification(4));
 
     Livewire::actingAs($this->member)->test(EngagementMoment::class)
+        ->call('claim')
         ->assertSee('You are now level 4 · Connoisseur.')
         ->call('seen');
 

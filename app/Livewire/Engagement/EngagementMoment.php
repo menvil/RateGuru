@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Engagement;
 
+use App\Actions\Engagement\ClaimEngagementNoticeAction;
 use App\Actions\Engagement\TellMedalSummariesAction;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
@@ -10,6 +11,7 @@ use App\Models\User;
 use App\Notifications\LevelReachedNotification;
 use App\Notifications\MedalEarnedNotification;
 use App\Notifications\MedalsSummaryNotification;
+use App\Support\Engagement\EngagementOnSite;
 use App\Support\Engagement\SiteLevels;
 use App\Support\Engagement\SiteMedals;
 use Illuminate\Contracts\View\View;
@@ -23,12 +25,17 @@ use Livewire\Component;
  * (docs/architecture/engagement.md, "On the site"): over the next page they
  * open, once — a new level first, the highest; else the newest medal; else
  * the medals told together. Read from the bell's own notices still unread,
- * which it marks read as it shows them; never a level below the member's
- * now.
+ * which it claims as the page is shown — not as it is fetched ahead — so it is
+ * never shown twice, nor on two devices at once; never a level below the
+ * member's now.
  */
 final class EngagementMoment extends Component
 {
-    /** @var list<string> the notices this moment says */
+    /** @var list<string> the notices the page may say, the one it is of first: claimed once it is shown (claim()) */
+    #[Locked]
+    public array $pending = [];
+
+    /** @var list<string> the notices this moment says, once claimed */
     #[Locked]
     public array $notices = [];
 
@@ -55,7 +62,7 @@ final class EngagementMoment extends Component
         // A level below the member's now — its notice left unread while a higher one was read in the bell, or one from
         // before Engagement was switched off and on — says nothing new: let go without a word.
         if ($levels->isNotEmpty() && (int) $levels->max(fn (DatabaseNotification $notice): int => (int) ($notice->data['level'] ?? 0)) < (int) EngagementProfile::query()->whereKey($user->id)->value('level')) {
-            $this->read($levels);
+            $this->read($user, $levels);
             $levels = collect();
         }
 
@@ -81,6 +88,29 @@ final class EngagementMoment extends Component
         }
     }
 
+    /**
+     * The page is shown: the notice the moment is of claimed — read by this request alone, so a second device or tab
+     * showing it at once does not — and the moment shown, the notices said with it read along.
+     */
+    public function claim(ClaimEngagementNoticeAction $claim, EngagementOnSite $onSite): void
+    {
+        $user = auth()->user();
+        $pending = $this->pending;
+        $this->pending = [];
+
+        // A member's, while members see Engagement: switched off since the page was read, nothing is shown.
+        if (! $user instanceof User || $pending === [] || ! $onSite->isForMember($user) || $claim->handle($user, $pending[0]) === null) {
+            $this->kind = '';
+            $this->what = [];
+
+            return;
+        }
+
+        $claim->readAlong($user, array_slice($pending, 1));
+        $this->notices = $pending;
+        $this->dispatch('engagement-notices-read');
+    }
+
     /** Closed: its notices were read as it was shown. */
     public function seen(): void
     {
@@ -99,10 +129,12 @@ final class EngagementMoment extends Component
 
     public function render(SiteLevels $levels, SiteMedals $medals): View
     {
-        $medal = $this->kind === 'medal' ? EngagementMedal::query()->with(['artAsset.variants', 'tiers.artAsset.variants'])->find($this->what['medal'] ?? 0) : null;
+        // Drawn once it is claimed: a page that may show it reads nothing more.
+        $shown = $this->notices !== [];
+        $medal = $shown && $this->kind === 'medal' ? EngagementMedal::query()->with(['artAsset.variants', 'tiers.artAsset.variants'])->find($this->what['medal'] ?? 0) : null;
 
         return view('livewire.engagement.engagement-moment', [
-            'levelName' => $this->kind === 'level' ? $levels->name($this->what['level']) : '',
+            'levelName' => $shown && $this->kind === 'level' ? $levels->name($this->what['level']) : '',
             'medal' => $medal === null ? null : $medals->present($medal, (int) ($this->what['tier'] ?? 0)),
         ]);
     }
@@ -115,9 +147,8 @@ final class EngagementMoment extends Component
     {
         $this->kind = $kind;
         $this->what = $what;
-        $this->notices = $notices->map(fn (DatabaseNotification $notice): string => (string) $notice->id)->values()->all();
-        // Shown once, over the next page alone: read as it is shown, here and in the bell.
-        $this->read($notices);
+        // Shown once, over the next page alone: claimed as it is shown, here and in the bell.
+        $this->pending = $notices->map(fn (DatabaseNotification $notice): string => (string) $notice->id)->values()->all();
     }
 
     /**
@@ -125,9 +156,9 @@ final class EngagementMoment extends Component
      *
      * @param  Collection<int, DatabaseNotification>  $notices
      */
-    private function read(Collection $notices): void
+    private function read(User $user, Collection $notices): void
     {
-        $notices->each(fn (DatabaseNotification $notice) => $notice->markAsRead());
+        app(ClaimEngagementNoticeAction::class)->readAlong($user, $notices->map(fn (DatabaseNotification $notice): string => (string) $notice->id)->values()->all());
         $this->dispatch('engagement-notices-read');
     }
 
