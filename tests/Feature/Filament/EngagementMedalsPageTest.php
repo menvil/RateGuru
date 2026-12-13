@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Engagement\ManageCollectionsAction;
+use App\Actions\Engagement\SaveEngagementMedalAction;
 use App\Enums\EngagementSignal;
 use App\Enums\MediaKind;
 use App\Exceptions\Engagement\CannotManageEngagementException;
@@ -17,6 +18,7 @@ use App\Support\Engagement\EngagementSubject;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
@@ -49,7 +51,7 @@ it('lists every medal by collection, with how it is given, its condition in word
 
 it('makes, renames, orders and deletes collections in their drawer, and says what collecting one asks for', function () {
     $page = Livewire::test(EngagementMedalsPage::class)->call('openCollections')
-        ->assertSee('The Initiation is earned by collecting 7 of them.')
+        ->assertSee('The Initiation is earned by 7 awards from it.')
         ->set('collectionName', 'Seasonal')->call('addCollection')->assertHasNoErrors();
 
     $seasonal = EngagementCollection::query()->where('key', 'seasonal')->sole();
@@ -94,8 +96,8 @@ it('says a medal a collection keeps a member from is not given for collecting it
     EngagementMedal::query()->where('key', 'game-on')->sole()->forceFill(['condition' => $exclusion])->save();
 
     Livewire::test(EngagementMedalsPage::class)->call('openCollections')
-        ->assertSee('Game On is not given to a member who collected its medals.')
-        ->assertDontSee('Game On is earned by collecting');
+        ->assertSee('Game On has an exclusion counting the awards earned in it.')
+        ->assertDontSee('Game On is earned by');
 
     // Its editor opened while Seasonal was there; deleted before it saves.
     $editor = editMedal('first-words')->set('data.condition', $exclusion);
@@ -103,6 +105,14 @@ it('says a medal a collection keeps a member from is not given for collecting it
     $seasonal->delete();
 
     $editor->dispatch('save-engagement-medal')->assertHasErrors(['data.condition']);
+});
+
+it('refuses a collection chosen for a medal and deleted before it saves, rather than dropping it', function () {
+    $medal = EngagementMedal::query()->where('key', 'game-on')->sole();
+    $data = ['name' => 'Game On', 'key' => 'game-on', 'description' => null, 'collection' => 'gone', 'type' => 'once', 'repeat' => null, 'xp' => 15, 'hidden' => false, 'from' => null, 'to' => null, 'status' => 'draft', 'condition' => $medal->condition, 'tiers' => []];
+
+    expect(fn () => app(SaveEngagementMedalAction::class)->handle($this->admin, $medal, $data))->toThrow(ValidationException::class)
+        ->and($medal->fresh()->collection_id)->toBe($medal->collection_id);
 });
 
 it('refuses a medal key that is a number alone, read as another medal’s id', function () {

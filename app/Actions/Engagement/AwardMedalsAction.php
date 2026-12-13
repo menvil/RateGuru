@@ -99,8 +99,11 @@ final class AwardMedalsAction
 
             // A medal earned by its condition is given as it was judged: one whose condition, tiers or way of being
             // given changed since, switched off or out of its window, is judged again on the next look.
+            // So is a member whose time zone changed meanwhile: their days, which the condition and a repeated medal's
+            // week or month were read by, are others now.
             if (in_array($source, [EngagementMedalAward::BY_RULE, EngagementMedalAward::FROM_HISTORY], true)
-                && ($current->status !== EngagementMedal::ACTIVE || ! $current->openAt($now) || ! self::judgedAlike($medal, $current))) {
+                && ($current->status !== EngagementMedal::ACTIVE || ! $current->openAt($now) || ! self::judgedAlike($medal, $current)
+                    || $holder->timezone !== $user->timezone)) {
                 return false;
             }
 

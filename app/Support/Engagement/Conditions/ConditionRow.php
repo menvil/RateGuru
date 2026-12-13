@@ -90,10 +90,15 @@ final readonly class ConditionRow
         );
     }
 
-    /** A yes or no as stored: a true or false, 1 or 0, "true" or "false" — never "no" read as yes. */
+    /** A yes or no as stored: a true or false, 1 or 0, "true" or "false" — never "no" read as yes; null for none of them. */
+    public static function flagOf(mixed $value): ?bool
+    {
+        return is_bool($value) ? $value : filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+    }
+
     private static function flag(mixed $value, string $name): bool
     {
-        $flag = is_bool($value) ? $value : filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+        $flag = self::flagOf($value);
 
         if ($flag === null) {
             throw new InvalidArgumentException("A row's [{$name}] is yes or no.");

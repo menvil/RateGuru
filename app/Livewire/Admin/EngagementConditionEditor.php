@@ -313,9 +313,10 @@ class EngagementConditionEditor extends Component
             'value' => $row['value'] ?? 1,
             'period' => ['type' => (string) ($period['type'] ?? 'all'), ...array_intersect_key($period, array_flip(['days', 'from', 'to']))],
             'filters' => is_array($row['filters'] ?? null) ? array_map(strval(...), $row['filters']) : [],
-            'not' => (bool) ($row['not'] ?? false),
+            // Read as a row reads them: "false" is no, and what is neither yes nor no is no.
+            'not' => ConditionRow::flagOf($row['not'] ?? false) ?? false,
             'sample' => $row['sample'] ?? null,
-            'per_play' => (bool) ($row['per_play'] ?? false),
+            'per_play' => ConditionRow::flagOf($row['per_play'] ?? false) ?? false,
         ];
     }
 

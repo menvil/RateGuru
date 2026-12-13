@@ -111,7 +111,7 @@ final class ManageCollectionsAction
             }
 
             if (self::countedBy($locked->key) !== []) {
-                throw CannotManageEngagementException::because('A medal is earned by collecting this collection: change its condition first.');
+                throw CannotManageEngagementException::because('A medal’s condition counts the awards earned in this collection: change its condition first.');
             }
 
             $locked->delete();

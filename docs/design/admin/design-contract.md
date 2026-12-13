@@ -1883,7 +1883,8 @@ dozen at most, so the tabs, search and filter run in the browser.
 
 - **Collections drawer (OVL-02, wide):** a row a collection in order — FRM-01 name, saved on leaving it, its key in
   mono, Up, Down and Delete (icon buttons; Delete off while a medal is in it), and under them how many medals are in
-  it and each medal earned by collecting it with how many it asks for, in the warning tone where that is not all;
+  it and each medal earned by awards from it with how many it asks for, in the warning tone where that is not the
+  number of medals in it, and each medal whose exclusion counts them;
   then New collection with Add collection. Closing draws the list again where anything changed.
 
 `EngagementMedalPage` (`/admin/engagement/medals/{key}`), one medal, the Medals item active in the navigation and

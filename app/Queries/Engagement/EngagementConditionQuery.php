@@ -24,8 +24,14 @@ use LogicException;
 final class EngagementConditionQuery
 {
     /**
+     * What a row of one play counts where the member has no play of its kind: no count, but judged — nothing of it
+     * happened, so no comparison meets it and a row of what must not be true is not met either.
+     */
+    public const int NO_PLAY = -1;
+
+    /**
      * Each row with what it counts now and whether it is met: null where it cannot be judged yet — accuracy on too
-     * few facts.
+     * few facts — and none for a row of one play with no play.
      *
      * @return list<array{row: ConditionRow, counted: int|null, met: bool}>
      */
@@ -37,14 +43,20 @@ final class EngagementConditionQuery
         return array_map(function (ConditionRow $row) use ($user, $today, $signedUp): array {
             $counted = $this->count((int) $user->id, $row, $today, $signedUp);
 
-            return ['row' => $row, 'counted' => $counted, 'met' => $counted !== null && $row->meets($counted)];
+            return ['row' => $row, 'counted' => $counted === self::NO_PLAY ? 0 : $counted, 'met' => self::meets($row, $counted)];
         }, $condition->rows);
+    }
+
+    /** Whether what a row counted meets it: never where it cannot be judged yet, nor where there was no play. */
+    public static function meets(ConditionRow $row, ?int $counted): bool
+    {
+        return $counted !== null && $counted !== self::NO_PLAY && $row->meets($counted);
     }
 
     /**
      * Whether the condition is met: all its rows of what must be true, or any one, as it says — read no further than
      * that decides — and none of its rows of what must not be. A row of what must not be true that cannot be judged
-     * yet holds the condition back: it may still turn out true.
+     * yet holds the condition back: it may still turn out true. One of one play with no play is judged: not met.
      */
     public function met(User $user, EngagementCondition $condition, CarbonImmutable $now): bool
     {
@@ -59,7 +71,7 @@ final class EngagementConditionQuery
             }
 
             $counted = $judge($row);
-            $met = $counted !== null && $row->meets($counted);
+            $met = self::meets($row, $counted);
 
             if ($condition->match === EngagementCondition::ALL && ! $met) {
                 return false;
@@ -80,7 +92,7 @@ final class EngagementConditionQuery
             if ($row->not) {
                 $counted = $judge($row);
 
-                if ($counted === null || $row->meets($counted)) {
+                if ($counted === null || self::meets($row, $counted)) {
                     return false;
                 }
             }
@@ -141,7 +153,8 @@ final class EngagementConditionQuery
 
     /**
      * What a row counts from one member's facts of its signal over its days, narrowed by its details: null where it
-     * cannot be judged yet — accuracy on too few facts.
+     * cannot be judged yet — accuracy on too few facts — and NO_PLAY within one play where there is no play of its
+     * kind.
      *
      * @param  Collection<int, EngagementFact>  $facts  narrowed as filtersInDatabase() says
      */
@@ -154,17 +167,22 @@ final class EngagementConditionQuery
         // Within one play at a time: the play that decides the row counts — the most for "at least", the fewest for
         // "at most", one that matches for "exactly" — each counting its facts of the row's details. A play with facts of
         // all of them but the outcome — crowd rounds, for "no wrong crowd round" — counts none where none came out so.
-        $counts = $facts
+        $plays = $facts
             ->groupBy(fn (EngagementFact $fact): string => preg_match('/\A((?:attempt|duel):\d+)/', $fact->subject, $match) === 1 ? $match[1] : $fact->subject)
-            ->filter(fn (Collection $play): bool => $play->contains(fn (EngagementFact $fact): bool => self::narrowed($row, $fact, except: EngagementFilter::Outcome->value)))
+            ->filter(fn (Collection $play): bool => $play->contains(fn (EngagementFact $fact): bool => self::narrowed($row, $fact, except: EngagementFilter::Outcome->value)));
+
+        if ($plays->isEmpty()) {
+            return self::NO_PLAY;
+        }
+
+        $counts = $plays
             ->map(fn (Collection $play): ?int => self::counted($row, $play->filter(fn (EngagementFact $fact): bool => self::narrowed($row, $fact))->values()))
             ->filter(fn (?int $count): bool => $count !== null)
             ->values();
 
-        // No play of the row's kind: no play meets it, "at most" and "exactly" included — a figure the row's comparison
-        // never meets, so a row of what must not be true is not either.
+        // Plays, every one's share on too few facts yet: it cannot be judged.
         if ($counts->isEmpty()) {
-            return $row->count === EngagementCount::Accuracy ? null : ($row->op === 'gte' ? $row->value - 1 : $row->value + 1);
+            return null;
         }
 
         return match ($row->op) {

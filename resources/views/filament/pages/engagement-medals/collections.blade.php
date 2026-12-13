@@ -1,7 +1,8 @@
 {{--
     The collections drawer (OVL-02, wide): each collection in order — its name
     renamed as it is left, Up and Down, how many medals are in it and the
-    medals earned by collecting it, with how many of its medals each asks for;
+    medals earned by awards from it, with how many each asks for, and those
+    whose exclusion counts them;
     Delete while it is empty. A new collection at the foot. Each change is
     saved as it is made; closing draws the list again if anything changed.
 --}}
@@ -32,12 +33,13 @@
                     {{ $collection['medals'] === 1 ? '1 medal' : $collection['medals'].' medals' }} in it.
                     @foreach ($collection['collectedBy'] as $meta)
                         @if ($meta['excludes'])
-                            <span>{{ $meta['name'] }} is not given to a member who collected its medals.</span>
+                            <span>{{ $meta['name'] }} has an exclusion counting the awards earned in it.</span>
                         @elseif ($meta['needs'] === null)
-                            <span>{{ $meta['name'] }} counts the medals earned in it.</span>
+                            <span>{{ $meta['name'] }} counts the awards earned in it.</span>
                         @else
+                            {{-- Awards, not medals: a tier or a week's medal is an award of its own. --}}
                             <span @class(['rg-admin-engagement-medals__waiting' => $meta['needs'] !== $collection['medals']])>
-                                {{ $meta['name'] }} is earned by collecting {{ $meta['needs'] }} of them{{ $meta['needs'] !== $collection['medals'] ? ' — not all '.$collection['medals'] : '' }}.
+                                {{ $meta['name'] }} is earned by {{ $meta['needs'] }} {{ $meta['needs'] === 1 ? 'award' : 'awards' }} from it{{ $meta['needs'] !== $collection['medals'] ? ', against '.$collection['medals'].' '.($collection['medals'] === 1 ? 'medal' : 'medals').' in it' : '' }}.
                             </span>
                         @endif
                     @endforeach

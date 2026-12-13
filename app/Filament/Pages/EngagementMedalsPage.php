@@ -162,8 +162,9 @@ final class EngagementMedalsPage extends Page
     }
 
     /**
-     * The collections in order, each with how many medals are in it and the medals that are earned by collecting it:
-     * how many of its medals they ask for, against how many there are besides them.
+     * The collections in order, each with how many medals are in it and the medals whose condition counts the awards
+     * earned in it: how many awards they ask for — a tier or a week's medal each one — against how many medals there
+     * are besides them, or that it is an exclusion.
      *
      * @return list<array{id: int, key: string, medals: int, collectedBy: list<array{name: string, excludes: bool, needs: int|null}>}>
      */
@@ -183,10 +184,10 @@ final class EngagementMedalsPage extends Page
                 'medals' => $inIt,
                 'collectedBy' => array_map(fn (array $each): array => [
                     'name' => $each['medal']->name,
-                    // A row of what must not be true keeps a member who collected it from the medal.
-                    'excludes' => (bool) ($each['row']['not'] ?? false),
-                    // "Collecting N of them" only where the row asks for at least N, and the condition for all its rows.
-                    'needs' => ! ($each['row']['not'] ?? false) && ($each['row']['op'] ?? 'gte') === 'gte' && ($each['match'] === 'all' || count($each['medal']->condition['rows'] ?? []) === 1) ? (int) ($each['row']['value'] ?? 0) : null,
+                    // A row of what must not be true: an exclusion, whatever it compares.
+                    'excludes' => ConditionRow::flagOf($each['row']['not'] ?? false) ?? false,
+                    // "Earned by N awards" only where the row asks for at least N, and the condition for all its rows.
+                    'needs' => ! (ConditionRow::flagOf($each['row']['not'] ?? false) ?? false) && ($each['row']['op'] ?? 'gte') === 'gte' && ($each['match'] === 'all' || count($each['medal']->condition['rows'] ?? []) === 1) ? (int) ($each['row']['value'] ?? 0) : null,
                 ], $counting),
             ];
         })->all();

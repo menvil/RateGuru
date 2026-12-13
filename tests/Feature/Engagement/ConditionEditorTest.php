@@ -116,6 +116,12 @@ it('says a stored row of whether there is one as it reads: never, where it count
         ->and(EngagementConditionEditor::firstSays(['op' => 'eq', 'value' => 1, 'not' => true]))->toBe('happened');
 });
 
+it('reads a stored row’s yes and no as a condition row does: "false" is no', function () {
+    Livewire::test(EngagementConditionEditor::class, ['condition' => ['match' => 'all', 'rows' => [['signal' => 'round.answered', 'count' => 'count', 'op' => 'gte', 'value' => 1, 'not' => 'false', 'per_play' => 'false']]]])
+        ->assertSet('condition.rows.0.not', false)
+        ->assertSet('condition.rows.0.per_play', false);
+});
+
 it('stops reading members for an administrator who lost the right meanwhile', function () {
     $editor = Livewire::test(EngagementConditionEditor::class);
     auth()->user()->forceFill(['role' => 'moderator'])->save();

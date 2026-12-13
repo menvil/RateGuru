@@ -104,6 +104,36 @@ it('counts none only for a play of the row’s kind: no wrong crowd round needs 
     expect(conditionMet($this->member, $noWrongCrowd))->toBeTrue();
 });
 
+it('reads no play of a row’s kind as nothing of it happened: no row of one play met, no exclusion of one either, in the preview too', function () {
+    $noneWrong = ['signal' => 'round.answered', 'count' => 'count', 'op' => 'lte', 'value' => 0, 'period' => ['type' => 'all'], 'filters' => ['outcome' => 'wrong'], 'per_play' => true];
+    $voted = ['signal' => 'vote.cast', 'count' => 'count', 'op' => 'gte', 'value' => 1, 'period' => ['type' => 'all']];
+    engagementFact($this->member, EngagementSignal::VoteCast, EngagementSubject::post(1));
+    $preview = app(EngagementConditionPreviewQuery::class);
+    $excluded = engagementCondition([$voted, [...$noneWrong, 'op' => 'gte', 'value' => 3, 'not' => true]]);
+
+    expect(conditionMet($this->member, engagementCondition([$noneWrong])))->toBeFalse()
+        ->and($preview->matching(engagementCondition([$noneWrong]), CarbonImmutable::now()))->toBe(0)
+        // Not three wrong in one game: never having played, they never did.
+        ->and(conditionMet($this->member, $excluded))->toBeTrue()
+        ->and($preview->matching($excluded, CarbonImmutable::now()))->toBe(1)
+        ->and($preview->histogram(ConditionRow::fromArray([...$noneWrong, 'op' => 'gte', 'value' => 10]), CarbonImmutable::now()))->toBe([]);
+});
+
+it('holds a condition back on an exclusion of one play whose plays are all too short to judge yet, unlike one with no play', function () {
+    $voted = ['signal' => 'vote.cast', 'count' => 'count', 'op' => 'gte', 'value' => 1, 'period' => ['type' => 'all']];
+    $poorPlay = ['signal' => 'round.answered', 'count' => 'accuracy', 'op' => 'lte', 'value' => 20, 'sample' => 5, 'period' => ['type' => 'all'], 'per_play' => true, 'not' => true];
+    engagementFact($this->member, EngagementSignal::VoteCast, EngagementSubject::post(1));
+
+    expect(conditionMet($this->member, engagementCondition([$voted, $poorPlay])))->toBeTrue();
+
+    // A play of three answers: short of the five a share is judged on.
+    foreach ([1, 2, 3] as $round) {
+        engagementFact($this->member, EngagementSignal::RoundAnswered, EngagementSubject::of('attempt', 1, 'round', $round), filters: ['game' => '7', 'round_type' => 'crowd', 'outcome' => 'wrong']);
+    }
+
+    expect(conditionMet($this->member, engagementCondition([$voted, $poorPlay])))->toBeFalse();
+});
+
 it('counts a play none of whose rounds match the row as a play counting none: a game with no wrong answer', function () {
     $noneWrong = engagementCondition([['signal' => 'round.answered', 'count' => 'count', 'op' => 'lte', 'value' => 0, 'period' => ['type' => 'all'], 'filters' => ['outcome' => 'wrong'], 'per_play' => true]]);
     engagementFact($this->member, EngagementSignal::RoundAnswered, EngagementSubject::of('attempt', 1, 'round', 1), filters: ['game' => '7', 'round_type' => 'crowd', 'outcome' => 'wrong']);

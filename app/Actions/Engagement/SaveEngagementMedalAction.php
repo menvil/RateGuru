@@ -69,6 +69,15 @@ final class SaveEngagementMedalAction
                 throw ValidationException::withMessages(['data.key' => 'Another medal has this key.']);
             }
 
+            // The collection chosen is one there is, held while the medal is saved: one deleted meanwhile is refused, not
+            // dropped.
+            $collectionId = null;
+
+            if ($data['collection'] !== null) {
+                $collectionId = EngagementCollection::query()->where('key', $data['collection'])->sharedLock()->value('id')
+                    ?? throw ValidationException::withMessages(['data.collection' => 'This collection was deleted meanwhile: choose another.']);
+            }
+
             // A collection a row comes to count is one there is, held while the medal is saved: one deleted meanwhile is
             // refused, and none is deleted under it. One it counted before is not asked about again.
             $before = collect($current->condition['rows'] ?? [])->map(fn (mixed $row): ?string => is_array($row) ? ($row['filters'][EngagementFilter::Collection->value] ?? null) : null)->filter();
@@ -92,7 +101,7 @@ final class SaveEngagementMedalAction
                 'key' => $data['key'],
                 'name' => $data['name'],
                 'description' => $data['description'],
-                'collection_id' => $data['collection'] === null ? null : EngagementCollection::query()->where('key', $data['collection'])->value('id'),
+                'collection_id' => $collectionId,
                 'type' => $data['type'],
                 'repeat' => $repeat,
                 'xp' => $data['type'] === EngagementMedal::TIERS ? 0 : $data['xp'],

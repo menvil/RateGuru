@@ -13,6 +13,7 @@ use App\Models\EngagementMedalAward;
 use App\Models\EngagementProfile;
 use App\Models\EngagementXpGroup;
 use App\Models\User;
+use App\Support\Engagement\EngagementDay;
 use App\Support\Engagement\EngagementSubject;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Bus;
@@ -270,6 +271,20 @@ it('stops a history run asked for before at its next batch, the one asked for si
     $later->handle(app(AwardMedalsAction::class));
 
     expect(EngagementMedalAward::query()->sole()->source)->toBe(EngagementMedalAward::FROM_HISTORY);
+});
+
+it('gives a medal earned by its condition only on the days the member was judged by, their time zone changed meanwhile', function () {
+    // Sunday night in UTC: Monday, the next week, in Tokyo.
+    $this->travelTo(CarbonImmutable::parse('2026-12-13 23:30:00'));
+    $medal = voterMedal(['type' => EngagementMedal::REPEAT, 'repeat' => 'week']);
+    $judged = AwardMedalsAction::period($medal, EngagementDay::forUser($this->member, CarbonImmutable::now()));
+    User::query()->whereKey($this->member->id)->update(['timezone' => 'Asia/Tokyo']);
+    $give = fn (User $member, string $period): bool => app(AwardMedalsAction::class)->give($member, $medal, 0, $period, CarbonImmutable::now(), EngagementMedalAward::BY_RULE);
+
+    // Judged in UTC's week; given only as read again in Tokyo's.
+    expect($judged)->toBe('2026-w50')
+        ->and($give($this->member, $judged))->toBeFalse()
+        ->and($give($this->member->fresh(), '2026-w51'))->toBeTrue();
 });
 
 it('reads the signals of the medals it can, past one it cannot', function () {

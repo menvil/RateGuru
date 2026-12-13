@@ -108,10 +108,11 @@ referrals come with those.
 
 **Collections** opens the collections a profile groups medals by, in their
 order: rename one (saved as you leave the field), move it up or down, add one,
-or delete one no medal is in and no medal is earned by collecting. Each says how many medals are in it, and which
-medal is earned by collecting it and how many of its medals that asks for —
-in the warning colour when that is not all of them, as when a medal was added
-to the collection after. A collection's key is made from its first name and
+or delete one no medal is in and no medal's condition counts. Each says how many medals are in it, and which
+medal is earned by awards from it and how many it asks for — an award each,
+a tier or a week's medal counting as one — in the warning colour when that is
+not the number of medals in it, as when a medal was added to the collection
+after. A medal whose exclusion counts its awards says so. A collection's key is made from its first name and
 never changes: a medal earned records it, so a collection made later under the
 name of one deleted gets a key of its own.
 

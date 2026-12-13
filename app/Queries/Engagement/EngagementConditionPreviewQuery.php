@@ -96,7 +96,7 @@ final class EngagementConditionPreviewQuery implements RawSqlPersistenceBoundary
         // The members only, as who matches is counted among.
         $values = array_filter(
             array_intersect_key($this->values($row, $now->utc()->format('Y-m-d')), $this->memberDays()),
-            fn (?int $value): bool => $value !== null && ($value > 0 || $share),
+            fn (?int $value): bool => $value !== null && $value !== EngagementConditionQuery::NO_PLAY && ($value > 0 || $share),
         );
 
         if ($values === []) {
@@ -126,7 +126,8 @@ final class EngagementConditionPreviewQuery implements RawSqlPersistenceBoundary
     }
 
     /**
-     * What the row counts for each member with a fact of its signal over its days: null where it cannot be judged.
+     * What the row counts for each member with a fact of its signal over its days: null where it cannot be judged, and
+     * NO_PLAY within one play where they have no play of its kind.
      * Held whatever the row's threshold and comparison, which decide nothing here — but within one play, where they
      * choose the play that counts.
      *
@@ -207,8 +208,14 @@ final class EngagementConditionPreviewQuery implements RawSqlPersistenceBoundary
      */
     private function meeting(ConditionRow $row, array $values, array $members, bool $judgedOnly): array
     {
-        $none = $row->count === EngagementCount::Accuracy ? null : 0;
-        $true = fn (?int $value): bool => $value === null ? ! $judgedOnly : $row->meets($value);
+        // A member with no fact counts none — or, within one play, has no play, which no comparison meets.
+        $none = match (true) {
+            $row->perPlay => EngagementConditionQuery::NO_PLAY,
+            $row->count === EngagementCount::Accuracy => null,
+            default => 0,
+        };
+        // No value: cannot be judged yet, held back where judgedOnly says so.
+        $true = fn (?int $value): bool => $value === null ? ! $judgedOnly : EngagementConditionQuery::meets($row, $value);
         $meeting = [];
 
         foreach (array_keys($members) as $id) {
