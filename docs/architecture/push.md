@@ -299,6 +299,8 @@ person's push for the day.
     never while guest votes are switched off.
   - **Come back** — not seen for 3 days, then once more at 7 and at least 4
     days after the first, then never; nobody away 30 days or more is asked.
+    Each evening counts once, however many of the person's devices it went
+    to.
     Seen means on any of their devices, or — a member — in their account.
   - **Top of the day** — every day it is switched on, which it isn't by
     default.
@@ -307,9 +309,10 @@ person's push for the day.
 - **Fan-out.** The chosen kind is queued for each device that wants it, in
   that device's language.
 - **Checked again at the hour** (`SendQueuedPushesAction`). A push is
-  cancelled if its person turned the kind off or rests, if their unopened run
-  reached five, or — for "come back" — if they came back since it was queued,
-  on any of their devices or in their account.
+  cancelled if an administrator switched its kind off, if its person's
+  account is no longer in good standing, if they turned the kind off or rest,
+  if their unopened run reached five, or — for "come back" — if they came
+  back since it was queued, on any of their devices or in their account.
 
 ## Sending
 
@@ -408,9 +411,11 @@ so it is never cached forever. Its scope is the whole site.
     member's pushes stay with their account, and the ones queued or being
     sent end as gone there and then. A day both rows have a push for keeps
     the one further on its way — the old row's once it has gone out or is
-    going, the new row's queued one then ending; otherwise the new row's,
-    the old row's queued one ending — and what stays behind is opened through
-    its link. A push the planner queues for the new row meanwhile meets the
+    going and the new row's hasn't, otherwise the new row's — and the other
+    gives up the day: ended unless it already went, then kept for the
+    device's history. Then every push moves, so one still being sent is
+    tried again at the new address. A push the planner queues for
+    the new row meanwhile meets the
     move at the one-a-day index; on PostgreSQL one of the two may be stopped,
     and the renewal is tried again —
     and the old one ends as replaced, pointing

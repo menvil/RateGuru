@@ -351,7 +351,7 @@ it('changes nothing for the same renewal told twice', function () {
         ->and($kept->endpoint_hash)->toBe(PushSubscription::hashOf($fresh['endpoint']));
 });
 
-it('moves a renewed device\'s pushes to the page\'s row, keeping for a day both have the one further on its way', function () {
+it('moves every push of a renewed device to the page\'s row, a day both have keeping the one further on its way', function () {
     pushReady();
     $old = browserPushSubscription();
     $fresh = browserPushSubscription('https://fcm.googleapis.com/fcm/send/renewed-same-day');
@@ -359,28 +359,36 @@ it('moves a renewed device\'s pushes to the page\'s row, keeping for a day both 
     $page = PushSubscription::factory()->create(['endpoint' => $fresh['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($fresh['endpoint']), 'auth' => $fresh['keys']['auth'], 'p256dh' => $fresh['keys']['p256dh']]);
     $push = fn (PushSubscription $row, string $day, PushDeliveryStatus $status): PushDelivery => PushDelivery::factory()->create(['subscription_id' => $row->id, 'local_day' => $day, 'status' => $status, 'sent_at' => $status === PushDeliveryStatus::Sent ? now() : null, 'claimed_at' => $status === PushDeliveryStatus::Sending ? now() : null]);
     $yesterday = $push($kept, '2026-12-11', PushDeliveryStatus::Sent);
-    // The old row's went out: the page's queued one for that day ends.
+    // The old row's went out: it keeps the day, and the page's queued one ends.
     $today = $push($kept, '2026-12-12', PushDeliveryStatus::Sent);
     $pagesToday = $push($page, '2026-12-12', PushDeliveryStatus::Pending);
-    // The old row's is still queued: it ends, the page's stays.
+    // The old row's is only queued: it ends, the page's keeps the day.
     $tomorrow = $push($kept, '2026-12-13', PushDeliveryStatus::Pending);
     $pagesTomorrow = $push($page, '2026-12-13', PushDeliveryStatus::Sent);
-    // The old row's is being sent: it is left to finish, and the page's queued one ends.
+    // The old row's is being sent: it goes on at the page's row, and the page's queued one ends.
     $later = $push($kept, '2026-12-14', PushDeliveryStatus::Sending);
     $pagesLater = $push($page, '2026-12-14', PushDeliveryStatus::Pending);
+    // Both went: the page's keeps the day, the old row's stays in the device's history all the same.
+    $both = $push($kept, '2026-12-15', PushDeliveryStatus::Sent);
+    $pagesBoth = $push($page, '2026-12-15', PushDeliveryStatus::Sent);
+    // The page's went and the old row's is still being sent: the old row's ends, never to be sent again.
+    $last = $push($kept, '2026-12-16', PushDeliveryStatus::Sending);
+    $pagesLast = $push($page, '2026-12-16', PushDeliveryStatus::Sent);
 
     $this->postJson('/push/subscriptions/renew', ['old' => ['endpoint' => $old['endpoint'], 'auth' => $old['keys']['auth']], 'subscription' => $fresh])->assertNoContent();
 
-    expect($yesterday->refresh()->subscription_id)->toBe($page->id)
-        ->and($today->refresh()->subscription_id)->toBe($kept->id)
-        ->and($today->status)->toBe(PushDeliveryStatus::Sent)
-        ->and($pagesToday->refresh()->status)->toBe(PushDeliveryStatus::Gone)
-        ->and($tomorrow->refresh()->subscription_id)->toBe($kept->id)
-        ->and($tomorrow->status)->toBe(PushDeliveryStatus::Gone)
-        ->and($pagesTomorrow->refresh()->status)->toBe(PushDeliveryStatus::Sent)
-        ->and($later->refresh()->subscription_id)->toBe($kept->id)
-        ->and($later->status)->toBe(PushDeliveryStatus::Sending)
+    expect(PushDelivery::query()->where('subscription_id', $kept->id)->exists())->toBeFalse()
+        ->and($yesterday->refresh()->subscription_id)->toBe($page->id)
+        ->and($today->refresh()->only(['local_day', 'status']))->toBe(['local_day' => '2026-12-12', 'status' => PushDeliveryStatus::Sent])
+        ->and($pagesToday->refresh()->only(['local_day', 'status']))->toBe(['local_day' => null, 'status' => PushDeliveryStatus::Gone])
+        ->and($tomorrow->refresh()->only(['local_day', 'status']))->toBe(['local_day' => null, 'status' => PushDeliveryStatus::Gone])
+        ->and($pagesTomorrow->refresh()->only(['local_day', 'status']))->toBe(['local_day' => '2026-12-13', 'status' => PushDeliveryStatus::Sent])
+        ->and($later->refresh()->only(['subscription_id', 'local_day', 'status']))->toBe(['subscription_id' => $page->id, 'local_day' => '2026-12-14', 'status' => PushDeliveryStatus::Sending])
         ->and($pagesLater->refresh()->status)->toBe(PushDeliveryStatus::Gone)
+        ->and($both->refresh()->only(['subscription_id', 'local_day', 'status']))->toBe(['subscription_id' => $page->id, 'local_day' => null, 'status' => PushDeliveryStatus::Sent])
+        ->and($pagesBoth->refresh()->local_day)->toBe('2026-12-15')
+        ->and($last->refresh()->only(['subscription_id', 'local_day', 'status']))->toBe(['subscription_id' => $page->id, 'local_day' => null, 'status' => PushDeliveryStatus::Gone])
+        ->and($pagesLast->refresh()->only(['local_day', 'status']))->toBe(['local_day' => '2026-12-16', 'status' => PushDeliveryStatus::Sent])
         ->and($kept->refresh()->replaced_by_id)->toBe($page->id);
 });
 

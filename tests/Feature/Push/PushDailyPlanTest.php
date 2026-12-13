@@ -256,3 +256,44 @@ it('waits four evenings before the second come-back for someone already a week a
         ->and(planAt('2026-12-15 20:30'))->toBe(0)
         ->and(planAt('2026-12-16 18:05'))->toBe(1);
 });
+
+it('cancels a queued push whose kind an administrator switched off, or whose member was banned, before it went', function () {
+    pushReady();
+    Http::fake();
+    $away = ['timezone' => 'UTC', 'last_seen_at' => CarbonImmutable::parse('2026-12-01 12:00', 'UTC')];
+    $member = User::factory()->create();
+    PushSubscription::factory()->create(['user_id' => $member->id, ...$away]);
+    $guest = guestDevice('GuestKindOffToken00000000000000000000001', $away);
+    planAt('2026-12-12 18:30');
+    $member->forceFill(['status' => UserStatus::Banned])->save();
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 19:00', 'UTC'));
+
+    app(SendQueuedPushesAction::class)->handle();
+
+    expect(PushDelivery::query()->where('person_key', 'u:'.$member->id)->sole()->status)->toBe(PushDeliveryStatus::Cancelled)
+        ->and(PushDelivery::query()->where('subscription_id', $guest->id)->sole()->status)->not->toBe(PushDeliveryStatus::Cancelled);
+
+    PushDelivery::query()->delete();
+    planAt('2026-12-14 18:30');
+    PushMessage::query()->where('kind', PushKind::ComeBack)->update(['enabled' => false]);
+    $this->travelTo(CarbonImmutable::parse('2026-12-14 19:00', 'UTC'));
+
+    app(SendQueuedPushesAction::class)->handle();
+
+    expect(PushDelivery::query()->where('subscription_id', $guest->id)->sole()->status)->toBe(PushDeliveryStatus::Cancelled);
+});
+
+it('counts a come-back to a person\'s two devices as one evening, and still sends the second four evenings later', function () {
+    pushReady();
+    $member = User::factory()->create();
+    PushSubscription::factory()->count(2)->create(['user_id' => $member->id, 'timezone' => 'UTC', 'last_seen_at' => CarbonImmutable::parse('2026-12-08 10:00', 'UTC')]);
+
+    expect(planAt('2026-12-12 18:30'))->toBe(2);
+
+    // One went at once, the other after a try-again moved its due time: still one evening.
+    PushDelivery::query()->update(['status' => PushDeliveryStatus::Sent]);
+    PushDelivery::query()->latest('id')->first()->forceFill(['due_at' => CarbonImmutable::parse('2026-12-12 19:05', 'UTC')])->save();
+
+    expect(planAt('2026-12-15 18:30'))->toBe(0)
+        ->and(planAt('2026-12-16 18:30'))->toBe(2);
+});

@@ -118,7 +118,10 @@ final class PlanDailyPushesAction
             $lastSeen = self::lastSeen((string) $key, $devices, $accountsSeen);
             $ofKind = fn (PushKind $kind): Collection => $sent->filter(fn (PushDelivery $push): bool => $push->kind === $kind);
             $newestVote = collect($this->owners((string) $key, $devices))->map(fn (string $owner): ?CarbonImmutable => $waiting[$owner] ?? null)->filter()->max();
-            $comeBacks = $lastSeen === null ? collect() : $ofKind(PushKind::ComeBack)->filter(fn (PushDelivery $push): bool => $push->due_at->greaterThan($lastSeen));
+            // Each evening once, however many of the person's devices it went to — by its day, which a retried push
+            // keeps though its due time moves; one that gave up its day to a renewal by the day it was due.
+            $comeBacks = $lastSeen === null ? collect() : $ofKind(PushKind::ComeBack)->filter(fn (PushDelivery $push): bool => $push->due_at->greaterThan($lastSeen))
+                ->unique(fn (PushDelivery $push): string => $push->local_day ?? $push->due_at->toDateString());
 
             $kind = DailyPushChooser::choose($wanted, [
                 'newestWaitingVote' => $newestVote,

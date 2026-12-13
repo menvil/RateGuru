@@ -145,21 +145,28 @@ final class RenewPushSubscriptionAction
             // works, and one sent is opened on the row the device has now, whatever becomes of the old one later. Never
             // onto another member's row: one member's pushes stay theirs, and go with their account; queued, they end.
             if ($old->user_id === null || (int) $taken->user_id === (int) $old->user_id) {
-                // A device takes one push a day. A day both rows have keeps the push further on its way: the old row's
-                // when it has gone out or is going — the new row's queued one for that day ends — and the new row's
-                // otherwise, the old row's queued one ending. What stays on the old row is opened through its link.
+                // A device takes one push a day. A day both rows have keeps the push further on its way — the old row's
+                // when it has gone out or is going and the new row's hasn't, the new row's otherwise — and the other gives
+                // up the day: ended unless it already went, then kept for the device's history. Then every push moves,
+                // so the one kept goes on at the address that works and the history stays the device's.
                 $days = PushDelivery::query()->where('subscription_id', $taken->id)->whereNotNull('local_day')->pluck('local_day')->all();
-                $out = $days === [] ? [] : PushDelivery::query()->where('subscription_id', $old->id)->whereIn('local_day', $days)
-                    ->whereIn('status', [PushDeliveryStatus::Sending, PushDeliveryStatus::Sent])->pluck('local_day')->all();
+                $colliding = $days === [] ? collect() : PushDelivery::query()->where('subscription_id', $old->id)->whereIn('local_day', $days)->get(['id', 'local_day', 'status']);
+                $theirs = $colliding->isEmpty() ? collect() : PushDelivery::query()->where('subscription_id', $taken->id)->whereIn('local_day', $colliding->pluck('local_day')->all())
+                    ->get(['id', 'local_day', 'status'])->keyBy('local_day');
+                $out = [PushDeliveryStatus::Sending, PushDeliveryStatus::Sent];
 
-                if ($out !== []) {
-                    PushDelivery::query()->where('subscription_id', $taken->id)->whereIn('local_day', $out)->where('status', PushDeliveryStatus::Pending)->update(['status' => PushDeliveryStatus::Gone]);
+                foreach ($colliding as $mine) {
+                    $other = $theirs->get($mine->local_day);
+                    $loser = $other !== null && in_array($mine->status, $out, true) && ! in_array($other->status, $out, true) ? $other : $mine;
+
+                    // One still being sent ends too: its answer, written over an ended push, never puts it back in the queue.
+                    PushDelivery::query()->whereKey($loser->id)->update([
+                        'local_day' => null,
+                        'status' => in_array($loser->status, [PushDeliveryStatus::Pending, PushDeliveryStatus::Sending], true) ? PushDeliveryStatus::Gone : $loser->status,
+                    ]);
                 }
 
-                PushDelivery::query()->where('subscription_id', $old->id)
-                    ->where(fn ($query) => $query->whereNull('local_day')->orWhereNotIn('local_day', $days))
-                    ->update(['subscription_id' => $taken->id]);
-                PushDelivery::query()->where('subscription_id', $old->id)->where('status', PushDeliveryStatus::Pending)->update(['status' => PushDeliveryStatus::Gone]);
+                PushDelivery::query()->where('subscription_id', $old->id)->update(['subscription_id' => $taken->id]);
             } else {
                 // Now, not at the sender's claim: the old address brought back by then would send them on. One being sent
                 // ends too, so a try-again answer or a dead claim never puts it back in the queue.

@@ -7,7 +7,9 @@ use App\Enums\PushGoneReason;
 use App\Enums\PushKind;
 use App\Enums\PushMode;
 use App\Enums\PushSendOutcome;
+use App\Enums\UserStatus;
 use App\Models\PushDelivery;
+use App\Models\PushMessage;
 use App\Models\PushSetting;
 use App\Models\PushSubscription;
 use App\Models\User;
@@ -168,6 +170,8 @@ final class SendQueuedPushesAction
             $sending = [];
             $settled = [];
             $deliveries = PushDelivery::query()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->with('subscription.user')->get();
+            // The kinds an administrator still has on: one switched off after it was queued goes no further.
+            $enabled = PushMessage::query()->where('enabled', true)->pluck('kind')->map(fn (PushKind $kind): string => $kind->value)->flip();
 
             foreach ($deliveries as $delivery) {
                 if ($delivery->status !== PushDeliveryStatus::Pending || $delivery->due_at->greaterThan($now)) {
@@ -178,7 +182,7 @@ final class SendQueuedPushesAction
                     $now->greaterThanOrEqualTo($delivery->expires_at) => PushDeliveryStatus::Expired,
                     $delivery->subscription->gone_at !== null => PushDeliveryStatus::Gone,
                     ! $delivery->kind->ignoresMode() && ! $this->reaches($mode, $delivery->subscription) => PushDeliveryStatus::Cancelled,
-                    ! $delivery->kind->ignoresMode() && ! $this->stillWanted($delivery, $now) => PushDeliveryStatus::Cancelled,
+                    ! $delivery->kind->ignoresMode() && (! $enabled->has($delivery->kind->value) || ! $this->stillWanted($delivery, $now)) => PushDeliveryStatus::Cancelled,
                     default => PushDeliveryStatus::Sending,
                 };
 
@@ -198,15 +202,18 @@ final class SendQueuedPushesAction
     }
 
     /**
-     * Whether a queued push is still wanted when it comes up: its person
-     * didn't turn its kind off or rest meanwhile, didn't leave five pushes in
-     * a row unopened, and — for "come back" — didn't come back.
+     * Whether a queued push is still wanted when it comes up: its person's
+     * account, if any, is still in good standing; they didn't turn its kind
+     * off or rest meanwhile, didn't leave five pushes in a row unopened, and —
+     * for "come back" — didn't come back.
      */
     private function stillWanted(PushDelivery $delivery, CarbonImmutable $now): bool
     {
         $subscription = $delivery->subscription;
 
-        return $subscription->wants($delivery->kind, $now)
+        // A member limited, banned or hidden since it was queued gets it no more than one planned for them now would.
+        return ($subscription->user === null || $subscription->user->status === UserStatus::Active)
+            && $subscription->wants($delivery->kind, $now)
             && $subscription->unopened_in_row < (int) config('push.stop_after_unopened')
             && ! ($delivery->kind === PushKind::ComeBack && $this->cameBack($delivery));
     }
