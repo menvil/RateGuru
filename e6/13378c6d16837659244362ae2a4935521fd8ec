@@ -1,0 +1,61 @@
+app/Http/Controllers/ProfileController.php
+  s_6a0f90a935e849::t_07b98d0ee00e80 5,46,54
+composer.lock
+  ai_agent 7,5072-5146
+app/Actions/Auth/ScreenEmailChangeAction.php
+  s_6a0f90a935e849::t_24e8181c72dd82 1-57
+docs/dev/auth-modal.md
+  s_6a0f90a935e849::t_93dfe4a5c00259 118-127,137-146,157
+  s_6a0f90a935e849::t_07b98d0ee00e80 134-136,147-152
+app/Support/Auth/EmailQualityCheck.php
+  s_6a0f90a935e849::t_c34c6d1f649bce 1-54
+routes/console.php
+  s_6a0f90a935e849::t_07b98d0ee00e80 141-144
+tests/Feature/Auth/RegistrationScreeningTest.php
+  s_6a0f90a935e849::t_0349ba67034f30 1-8,10,14-19,22,28-59,64-81,87,96-125,138,158,213-224,226-230,232-233,236-242,244-250,252-254,256,259-261,263-265,267-300,302,306-328,330,335,337
+  s_6a0f90a935e849::t_627f939ba6340d 12-13,20-21,23-27,60-63,225,231,234-235,243,251,255,257-258,262,266,301
+  s_6a0f90a935e849::t_2c05d261b6e3c7 303-305
+  s_6a0f90a935e849::t_403f35ddc5b42a 329
+  s_6a0f90a935e849::t_4c9ffea324eee1 331,334
+  s_6a0f90a935e849::t_73331cd3c6071c 332-333
+  s_6a0f90a935e849::t_7d768c3381b271 336
+tests/Feature/Auth/RegistrationEmailQualityTest.php
+  s_6a0f90a935e849::t_b4138235825b9c 1-6,8-68,71-72,74-130,132-164,167-171,174-191
+  s_6a0f90a935e849::t_07b98d0ee00e80 7,131
+  s_6a0f90a935e849::t_5184f3567947c9 69-70,73
+  ai_agent 165-166,172-173
+config/disposable-email.php
+  s_6a0f90a935e849::t_46bc27fbed987d 1-15
+composer.json
+  s_6a0f90a935e849::t_dc9debdc95bfbf 22
+app/Models/User.php
+  s_6a0f90a935e849::t_07b98d0ee00e80 9,39,43,67-71
+tests/Pest.php
+  s_6a0f90a935e849::t_07b98d0ee00e80 5,120,14805-14820
+  s_6a0f90a935e849::t_627f939ba6340d 171,181,14823-14830,14832,14834
+  s_6a0f90a935e849::t_3e6fcbc7889206 14831,14833,14835-14839
+database/migrations/2026_11_22_150000_add_email_canonical_to_users_table.php
+  s_6a0f90a935e849::t_3224b131771107 1-20,27-55
+  s_6a0f90a935e849::t_5184f3567947c9 21-26
+app/Actions/Auth/ScreenRegistrationAction.php
+  s_6a0f90a935e849::t_7e1320732559b7 1-7,9-12,14-17,20-22,31-43,46-53,55-59,62-64,66-69,71-72,79-82,85-87,89-100,133-163,169,172-180,182-185,197,200-201,203-213
+  s_6a0f90a935e849::t_07b98d0ee00e80 8,18-19,23-25,54,73-77,103-107
+app/Support/Auth/EmailCanonicalizer.php
+  s_6a0f90a935e849::t_44264b7c3c63bd 1-30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "e613378c6d16837659244362ae2a4935521fd8ec",
+  "prompts": {},
+  "sessions": {
+    "s_6a0f90a935e849": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0c534e04-92e1-423d-8dc4-9f4bf22e3c99",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

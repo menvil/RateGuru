@@ -1,0 +1,155 @@
+app/Actions/Auth/SendEmailVerificationNotificationAction.php
+  s_6a0f90a935e849::t_526cdb67d1d9d2 5,7-8,10,14-22,24,43-46,49,54-68,35,41-42
+  s_6a0f90a935e849::t_6e7f2b25f00fa9 23
+  s_6a0f90a935e849::t_22a2620237a803 9,33-34,36-40,48
+lang/hr/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/nb/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/sv/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/pl/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/tr/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+tests/Feature/Auth/EmailConfirmationPathTest.php
+  s_6a0f90a935e849::t_5485e1a2f320c9 1-119,121-140,172-192,194,198-266,268-275,277-296,298-309,341-348,350-368,142,145,151,153,156-157,159,162,168,170-171,313,316,320,322-323,325,327-328,330,332,334,337,339-340
+  s_6a0f90a935e849::t_3cdd9e47c79224 193,195-197
+  s_6a0f90a935e849::t_22a2620237a803 310,120,141,143-144,146-150,152,154-155,158,160-161,163-167,169,276,297,311-312,314-315,317-319,321,324,326,329,331,333,335-336,338,349
+  ai_agent 267
+lang/en/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/it/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/et/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/uk/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/ms/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/pt/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/sl/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/de/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/bg/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/is/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/nl/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/th/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/bs/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/el/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+app/Actions/Moderation/ConfirmUserEmailAction.php
+  s_6a0f90a935e849::t_b31edc69485d13 1-25,28-32,34-35,39-59
+  s_6a0f90a935e849::t_22a2620237a803 26-27,33,36-38
+lang/ru/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/ro/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/cs/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/da/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/sq/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/vi/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+app/Filament/Resources/Users/Concerns/ModeratesUsers.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 6,53,115-120,149,173-179,104
+  s_6a0f90a935e849::t_22a2620237a803 42,54-55,76,100-103,105,189,206,213
+lang/lt/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+resources/views/components/account-confirmation-notice.blade.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 6-8
+  s_6a0f90a935e849::t_22a2620237a803 9-10
+lang/cnr/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/zh/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/fi/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/fr/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/sr/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/ja/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/sk/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/es/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+resources/views/filament/pages/users/sanction.blade.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 8-9,20,25,27-29,79
+  s_6a0f90a935e849::t_22a2620237a803 26
+lang/hu/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/lv/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/ka/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/fil/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+lang/mk/auth.php
+  s_6a0f90a935e849::t_27cf2f12cadd46 57-59
+  s_6a0f90a935e849::t_22a2620237a803 55,60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "59fbd2e1a320346ec707e928f8293f75f7607281",
+  "prompts": {},
+  "sessions": {
+    "s_6a0f90a935e849": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0c534e04-92e1-423d-8dc4-9f4bf22e3c99",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
