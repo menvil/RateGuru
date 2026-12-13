@@ -11,6 +11,8 @@ return [
     'challenge_completed' => 'Udfordring klaret: belønningen er din.',
     'challenge_completed_review' => 'Udfordring klaret: din præmie bliver tjekket.',
     'challenge_completed_missed' => 'Udfordring klaret: præmierne slap op, belønningen er din.',
+    'challenge_prize_given' => 'Din præmie fra udfordringen er klar.',
+    'challenge_prize_refused' => 'Din præmie fra udfordringen blev ikke givet.',
     'title_unlocked' => 'Du har låst en ny titel op: vælg den på din rejse for at vise den ved dit navn.',
     'title_named' => 'Titel: :name',
     'journey' => [
@@ -110,6 +112,9 @@ return [
         'prize_approved' => 'Din præmie er klar.',
         'prize_rejected' => 'Din præmie blev ikke givet.',
         'prize_missed' => 'Præmierne slap op, før du blev færdig: belønningen er din.',
+        'your_code' => 'Din kode:',
+        'copy' => 'Kopiér',
+        'copied' => 'Kopieret',
         'cannot' => [
             'rules' => 'Sæt kryds i feltet for at acceptere reglerne.',
             'not_for_them' => 'Denne udfordring er ikke åben for dig.',

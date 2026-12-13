@@ -6,6 +6,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * A member a challenge was for (docs/architecture/engagement.md, "Challenges"):
@@ -24,7 +25,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $completed_at
  * @property CarbonImmutable|null $expired_at
  * @property string $prize
+ * @property CarbonImmutable|null $decided_at
+ * @property int|null $decided_by_user_id
+ * @property string|null $decision_reason
  * @property-read EngagementChallenge $challenge
+ * @property-read EngagementChallengeCode|null $code
+ * @property-read User $user
+ * @property-read User|null $decidedBy
  */
 class EngagementChallengeEntry extends Model
 {
@@ -61,6 +68,7 @@ class EngagementChallengeEntry extends Model
             'due_at' => 'immutable_datetime',
             'completed_at' => 'immutable_datetime',
             'expired_at' => 'immutable_datetime',
+            'decided_at' => 'immutable_datetime',
         ];
     }
 
@@ -68,6 +76,18 @@ class EngagementChallengeEntry extends Model
     public function challenge(): BelongsTo
     {
         return $this->belongsTo(EngagementChallenge::class, 'challenge_id');
+    }
+
+    /** @return HasOne<EngagementChallengeCode, $this> the code given as their prize */
+    public function code(): HasOne
+    {
+        return $this->hasOne(EngagementChallengeCode::class, 'entry_id');
+    }
+
+    /** @return BelongsTo<User, $this> who decided their prize */
+    public function decidedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'decided_by_user_id');
     }
 
     /** @return BelongsTo<User, $this> */

@@ -11,6 +11,8 @@ return [
     'challenge_completed' => 'Výzva splněna: odměna je vaše.',
     'challenge_completed_review' => 'Výzva splněna: vaše výhra se ověřuje.',
     'challenge_completed_missed' => 'Výzva splněna: výhry došly, odměna je vaše.',
+    'challenge_prize_given' => 'Vaše výhra z výzvy je připravena.',
+    'challenge_prize_refused' => 'Vaše výhra z výzvy nebyla udělena.',
     'title_unlocked' => 'Odemkli jste nový titul: vyberte ho na své cestě, aby se zobrazoval u vašeho jména.',
     'title_named' => 'Titul: :name',
     'journey' => [
@@ -110,6 +112,9 @@ return [
         'prize_approved' => 'Vaše výhra je připravena.',
         'prize_rejected' => 'Vaše výhra nebyla udělena.',
         'prize_missed' => 'Výhry došly dřív, než jste skončili: odměna je vaše.',
+        'your_code' => 'Váš kód:',
+        'copy' => 'Kopírovat',
+        'copied' => 'Zkopírováno',
         'cannot' => [
             'rules' => 'Zaškrtněte políčko a přijměte pravidla.',
             'not_for_them' => 'Tato výzva pro vás není otevřená.',

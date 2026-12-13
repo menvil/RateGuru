@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\EngagementChallenge;
+use App\Models\EngagementChallengeEntry;
 use App\Models\User;
 
 use function Pest\Laravel\actingAs;
@@ -54,6 +55,33 @@ it('saves a challenge’s task, counted in a member’s days in it, and its priz
 
     expect($challenge->tasks['rows'][0])->toMatchArray(['signal' => 'game.completed', 'period' => ['type' => 'joined']])
         ->and($challenge->overbooking)->toBe(100);
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('gives a prize from Engagement → Prizes in its dialog, and fits every width', function () {
+    $challenge = EngagementChallenge::query()->where('key', 'us-welcome')->sole();
+    $member = User::factory()->create(['username' => 'kestrel_ny']);
+    EngagementChallengeEntry::query()->create([
+        'challenge_id' => $challenge->id, 'user_id' => $member->id, 'group' => 'shown', 'seen_at' => now(), 'joined_at' => now()->subHour(),
+        'consented_at' => now()->subHour(), 'due_at' => now()->addDays(6), 'completed_at' => now(), 'prize' => 'review',
+    ]);
+    $page = visitAdminEditor('/admin/engagement/prizes');
+
+    foreach ([1440, 1024, 390] as $width) {
+        resizeAndSettle($page, $width, 900);
+
+        expect($page->script('document.documentElement.scrollWidth > window.innerWidth'))->toBeFalse("the page scrolls sideways at {$width}");
+    }
+
+    resizeAndSettle($page, 1440, 900);
+    $page->assertSee('kestrel_ny')->click('Give');
+    waitForScript($page, "document.querySelector('#rg-admin-prize-code') !== null", true);
+    $page->type('#rg-admin-prize-code', 'GIFT-123');
+    $page->click('Give the prize');
+    waitForScript($page, "document.querySelector('.rg-admin-toast .rg-admin-toast__text')?.textContent.trim()", 'Prize given.');
+
+    expect(EngagementChallengeEntry::query()->sole()->prize)->toBe('approved');
 
     $page->assertNoJavaScriptErrors();
 });

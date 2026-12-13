@@ -11,6 +11,8 @@ return [
     'challenge_completed' => 'Desafio concluído: a recompensa é sua.',
     'challenge_completed_review' => 'Desafio concluído: seu prêmio está sendo verificado.',
     'challenge_completed_missed' => 'Desafio concluído: os prêmios acabaram, a recompensa é sua.',
+    'challenge_prize_given' => 'Seu prêmio do desafio está pronto.',
+    'challenge_prize_refused' => 'Seu prêmio do desafio não foi concedido.',
     'title_unlocked' => 'Você desbloqueou um novo título: escolha-o na sua jornada para mostrá-lo ao lado do seu nome.',
     'title_named' => 'Título: :name',
     'journey' => [
@@ -110,6 +112,9 @@ return [
         'prize_approved' => 'Seu prêmio está pronto.',
         'prize_rejected' => 'Seu prêmio não foi concedido.',
         'prize_missed' => 'Os prêmios acabaram antes de você terminar: a recompensa é sua.',
+        'your_code' => 'Seu código:',
+        'copy' => 'Copiar',
+        'copied' => 'Copiado',
         'cannot' => [
             'rules' => 'Marque a caixa para aceitar as regras.',
             'not_for_them' => 'Este desafio não está aberto para você.',

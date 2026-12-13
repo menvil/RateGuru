@@ -13,6 +13,8 @@ return [
     'challenge_completed' => 'Challenge done: its reward is yours.',
     'challenge_completed_review' => 'Challenge done: your prize is being checked.',
     'challenge_completed_missed' => 'Challenge done: the prizes ran out, the reward is yours.',
+    'challenge_prize_given' => 'Your challenge prize is ready.',
+    'challenge_prize_refused' => 'Your challenge prize was not given.',
     'title_unlocked' => 'You unlocked a new title: choose it on your journey to show it by your name.',
     'title_named' => 'Title: :name',
     'journey' => [
@@ -114,6 +116,9 @@ return [
         'prize_approved' => 'Your prize is ready.',
         'prize_rejected' => 'Your prize was not given.',
         'prize_missed' => 'The prizes ran out before you finished: the reward is yours.',
+        'your_code' => 'Your code:',
+        'copy' => 'Copy',
+        'copied' => 'Copied',
         'cannot' => [
             'rules' => 'Tick the box to accept the rules.',
             'not_for_them' => 'This challenge is not open to you.',

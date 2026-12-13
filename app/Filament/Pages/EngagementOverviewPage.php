@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Filament\Support\AdminNavigationGroup;
 use App\Models\EngagementBoard;
+use App\Models\EngagementChallengeEntry;
 use App\Models\EngagementMedal;
 use App\Models\EngagementProfile;
 use App\Models\EngagementQuest;
@@ -108,6 +109,12 @@ final class EngagementOverviewPage extends Page
 
         if ($waiting !== []) {
             $items[] = ['icon' => 'radio', 'text' => count($waiting).' '.(count($waiting) === 1 ? 'medal waits' : 'medals wait').' for a signal the site does not record yet: '.implode(', ', array_map(fn (EngagementMedal $medal): string => $medal->name, array_slice($waiting, 0, 3))).(count($waiting) > 3 ? ' and more' : '').'.', 'href' => EngagementSignalsPage::getUrl()];
+        }
+
+        $prizes = EngagementChallengeEntry::query()->where('prize', EngagementChallengeEntry::IN_REVIEW)->count();
+
+        if ($prizes > 0) {
+            $items[] = ['icon' => 'badge-check', 'text' => number_format($prizes).' challenge '.($prizes === 1 ? 'prize waits' : 'prizes wait').' for a check.', 'href' => EngagementPrizesPage::getUrl()];
         }
 
         [$outdated, $first] = $this->outdated();

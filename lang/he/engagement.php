@@ -11,6 +11,8 @@ return [
     'challenge_completed' => 'האתגר הושלם: הפרס שלכם.',
     'challenge_completed_review' => 'האתגר הושלם: השובר שלכם בבדיקה.',
     'challenge_completed_missed' => 'האתגר הושלם: השוברים אזלו, הפרס שלכם.',
+    'challenge_prize_given' => 'השובר שלכם מהאתגר מוכן.',
+    'challenge_prize_refused' => 'השובר שלכם מהאתגר לא ניתן.',
     'title_unlocked' => 'פתחתם תואר חדש: בחרו אותו במסע שלכם כדי שיופיע ליד השם.',
     'title_named' => 'תואר: :name',
     'journey' => [
@@ -110,6 +112,9 @@ return [
         'prize_approved' => 'השובר שלכם מוכן.',
         'prize_rejected' => 'השובר שלכם לא ניתן.',
         'prize_missed' => 'השוברים אזלו לפני שסיימתם: הפרס שלכם.',
+        'your_code' => 'הקוד שלכם:',
+        'copy' => 'העתקה',
+        'copied' => 'הועתק',
         'cannot' => [
             'rules' => 'סמנו את התיבה כדי לקבל את הכללים.',
             'not_for_them' => 'האתגר הזה לא פתוח עבורכם.',

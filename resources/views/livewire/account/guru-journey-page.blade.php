@@ -144,6 +144,17 @@
                     @if ($challenge['state'] === 'done' && $challenge['prizeState'] !== 'none')
                         <p class="mt-2 text-sm text-rg-text" data-testid="journey-challenge-prize">{{ __('engagement.challenges.prize_'.$challenge['prizeState']) }}</p>
                     @endif
+                    @if ($challenge['code'] !== null)
+                        {{-- The code given as their prize: theirs to copy. --}}
+                        <div class="mt-2 flex flex-wrap items-center gap-2" x-data="{ copied: false }" data-testid="journey-challenge-code">
+                            <span class="text-sm text-rg-text2">{{ __('engagement.challenges.your_code') }}</span>
+                            <code class="min-w-0 break-all rounded-md border border-rg-border bg-rg-card2 px-2 py-1 text-sm font-semibold text-rg-text" x-ref="code">{{ $challenge['code'] }}</code>
+                            <x-ui.button variant="secondary" size="sm" x-on:click="navigator.clipboard?.writeText($refs.code.textContent.trim()).then(() => { copied = true; setTimeout(() => copied = false, 2000) })">
+                                <span x-show="! copied">{{ __('engagement.challenges.copy') }}</span>
+                                <span x-show="copied" x-cloak>{{ __('engagement.challenges.copied') }}</span>
+                            </x-ui.button>
+                        </div>
+                    @endif
                     <div class="mt-3 flex flex-wrap items-center gap-2">
                         @if ($challenge['rules'] !== null)
                             <x-ui.button variant="secondary" size="sm" x-on:click="rules = true">{{ __('engagement.challenges.rules') }}</x-ui.button>

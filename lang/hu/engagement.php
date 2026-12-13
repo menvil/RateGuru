@@ -11,6 +11,8 @@ return [
     'challenge_completed' => 'Kihívás teljesítve: a jutalom a tiéd.',
     'challenge_completed_review' => 'Kihívás teljesítve: a nyereményedet ellenőrizzük.',
     'challenge_completed_missed' => 'Kihívás teljesítve: a nyeremények elfogytak, a jutalom a tiéd.',
+    'challenge_prize_given' => 'A kihívás nyereményed elkészült.',
+    'challenge_prize_refused' => 'A kihívás nyereményedet nem adtuk ki.',
     'title_unlocked' => 'Új címet oldottál fel: válaszd ki az utadon, hogy a neved mellett látszódjon.',
     'title_named' => 'Cím: :name',
     'journey' => [
@@ -110,6 +112,9 @@ return [
         'prize_approved' => 'A nyereményed elkészült.',
         'prize_rejected' => 'A nyereményedet nem adtuk ki.',
         'prize_missed' => 'A nyeremények elfogytak, mielőtt végeztél: a jutalom a tiéd.',
+        'your_code' => 'A kódod:',
+        'copy' => 'Másolás',
+        'copied' => 'Másolva',
         'cannot' => [
             'rules' => 'Pipáld ki a négyzetet a szabályok elfogadásához.',
             'not_for_them' => 'Ez a kihívás nem nyitott számodra.',

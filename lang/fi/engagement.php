@@ -11,6 +11,8 @@ return [
     'challenge_completed' => 'Haaste suoritettu: palkinto on sinun.',
     'challenge_completed_review' => 'Haaste suoritettu: voittosi tarkistetaan.',
     'challenge_completed_missed' => 'Haaste suoritettu: voitot loppuivat, palkinto on sinun.',
+    'challenge_prize_given' => 'Haasteen voittosi on valmis.',
+    'challenge_prize_refused' => 'Haasteen voittoasi ei myönnetty.',
     'title_unlocked' => 'Avasit uuden tittelin: valitse se matkallasi, niin se näkyy nimesi vieressä.',
     'title_named' => 'Titteli: :name',
     'journey' => [
@@ -110,6 +112,9 @@ return [
         'prize_approved' => 'Voittosi on valmis.',
         'prize_rejected' => 'Voittoasi ei myönnetty.',
         'prize_missed' => 'Voitot loppuivat ennen kuin ehdit valmiiksi: palkinto on sinun.',
+        'your_code' => 'Koodisi:',
+        'copy' => 'Kopioi',
+        'copied' => 'Kopioitu',
         'cannot' => [
             'rules' => 'Hyväksy säännöt valitsemalla ruutu.',
             'not_for_them' => 'Tämä haaste ei ole avoinna sinulle.',

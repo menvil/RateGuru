@@ -33,6 +33,11 @@ return [
         'body' => 'הודעה',
     ],
 
+    'challenge_prize' => [
+        'subject' => 'השובר שלכם מ־:site מוכן',
+        'line' => 'כל הכבוד: השלמתם את :challenge. הנה השובר שלכם:',
+        'action' => 'צפייה בשובר',
+    ],
     'email_changed' => [
         'subject' => 'כתובת האימייל שלך ב-:site שונתה',
         'line' => 'כתובת האימייל של החשבון שלך ב-:site שונתה ל-:email.',

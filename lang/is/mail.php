@@ -33,6 +33,11 @@ return [
         'body' => 'Skilaboð',
     ],
 
+    'challenge_prize' => [
+        'subject' => 'Vinningurinn þinn frá :site er tilbúinn',
+        'line' => 'Vel gert: þú laukst :challenge. Hér er vinningurinn þinn:',
+        'action' => 'Skoða vinninginn',
+    ],
     'email_changed' => [
         'subject' => 'Netfanginu þínu á :site var breytt',
         'line' => 'Netfangi :site-aðgangsins þíns var breytt í :email.',

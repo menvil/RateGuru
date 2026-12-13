@@ -11,6 +11,8 @@ return [
     'challenge_completed' => 'Cabaran selesai: ganjarannya milik anda.',
     'challenge_completed_review' => 'Cabaran selesai: hadiah anda sedang disemak.',
     'challenge_completed_missed' => 'Cabaran selesai: hadiah sudah habis, ganjarannya milik anda.',
+    'challenge_prize_given' => 'Hadiah cabaran anda sudah sedia.',
+    'challenge_prize_refused' => 'Hadiah cabaran anda tidak diberikan.',
     'title_unlocked' => 'Anda membuka gelaran baharu: pilih dalam perjalanan anda untuk dipaparkan di sebelah nama.',
     'title_named' => 'Gelaran: :name',
     'journey' => [
@@ -110,6 +112,9 @@ return [
         'prize_approved' => 'Hadiah anda sudah sedia.',
         'prize_rejected' => 'Hadiah anda tidak diberikan.',
         'prize_missed' => 'Hadiah habis sebelum anda selesai: ganjarannya milik anda.',
+        'your_code' => 'Kod anda:',
+        'copy' => 'Salin',
+        'copied' => 'Disalin',
         'cannot' => [
             'rules' => 'Tandakan kotak untuk menerima peraturan.',
             'not_for_them' => 'Cabaran ini tidak dibuka untuk anda.',

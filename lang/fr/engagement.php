@@ -11,6 +11,8 @@ return [
     'challenge_completed' => 'Défi terminé : la récompense est à vous.',
     'challenge_completed_review' => 'Défi terminé : votre prix est en cours de vérification.',
     'challenge_completed_missed' => 'Défi terminé : les prix sont épuisés, la récompense est à vous.',
+    'challenge_prize_given' => 'Votre prix du défi est prêt.',
+    'challenge_prize_refused' => 'Votre prix du défi n’a pas été attribué.',
     'title_unlocked' => 'Vous avez débloqué un nouveau titre : choisissez-le sur votre parcours pour l’afficher près de votre nom.',
     'title_named' => 'Titre : :name',
     'journey' => [
@@ -110,6 +112,9 @@ return [
         'prize_approved' => 'Votre prix est prêt.',
         'prize_rejected' => 'Votre prix n’a pas été attribué.',
         'prize_missed' => 'Les prix étaient épuisés avant que vous ayez terminé : la récompense est à vous.',
+        'your_code' => 'Votre code :',
+        'copy' => 'Copier',
+        'copied' => 'Copié',
         'cannot' => [
             'rules' => 'Cochez la case pour accepter les règles.',
             'not_for_them' => 'Ce défi ne vous est pas ouvert.',

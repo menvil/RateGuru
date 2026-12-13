@@ -32,7 +32,7 @@ final readonly class SiteChallenges
     ) {}
 
     /**
-     * @return list<array{key: string, name: string, description: string|null, prize: string|null, prizesLeft: int|null, reward: string, rules: string|null, state: string, prizeState: string, days: int, timeLeft: string|null, tasks: list<array{text: string, counted: int, needed: int, done: bool}>}>
+     * @return list<array{key: string, name: string, description: string|null, prize: string|null, prizesLeft: int|null, reward: string, rules: string|null, state: string, prizeState: string, code: string|null, days: int, timeLeft: string|null, tasks: list<array{text: string, counted: int, needed: int, done: bool}>}>
      */
     public function for(User $member, CarbonImmutable $now): array
     {
@@ -65,12 +65,15 @@ final readonly class SiteChallenges
         ))->filter()->values()->all();
     }
 
-    /** Whether an entry was done or ran out of time before a moment. */
+    /**
+     * Whether an entry was settled before a moment — done or out of time, and its prize decided — so it has left the
+     * journey: a prize waiting for a check stays, and a prize given stays its while from when it was given.
+     */
     private static function settledBefore(EngagementChallengeEntry $entry, CarbonImmutable $since): bool
     {
-        $settled = $entry->completed_at ?? $entry->expired_at;
+        $settled = $entry->decided_at ?? $entry->completed_at ?? $entry->expired_at;
 
-        return $settled !== null && $settled->lt($since);
+        return $entry->prize !== EngagementChallengeEntry::IN_REVIEW && $settled !== null && $settled->lt($since);
     }
 
     /**
@@ -113,6 +116,8 @@ final readonly class SiteChallenges
             'rules' => filled($challenge->rules) ? TranslatableField::resolve($challenge->rules_translations, (string) $challenge->rules) : null,
             'state' => $state,
             'prizeState' => $entry->prize,
+            // Their code once it is given: theirs alone, as this page is theirs.
+            'code' => $entry->prize === EngagementChallengeEntry::APPROVED ? $entry->code?->code : null,
             'days' => $challenge->days,
             'timeLeft' => match ($state) {
                 // Due and its last moments still looked at: no time left to say.

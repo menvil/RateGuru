@@ -11,6 +11,8 @@ return [
     'challenge_completed' => 'Väljakutse tehtud: auhind on sinu.',
     'challenge_completed_review' => 'Väljakutse tehtud: sinu preemiat kontrollitakse.',
     'challenge_completed_missed' => 'Väljakutse tehtud: preemiad said otsa, auhind on sinu.',
+    'challenge_prize_given' => 'Sinu väljakutse preemia on valmis.',
+    'challenge_prize_refused' => 'Sinu väljakutse preemiat ei antud.',
     'title_unlocked' => 'Avasid uue tiitli: vali see oma teekonnal, et see paistaks su nime juures.',
     'title_named' => 'Tiitel: :name',
     'journey' => [
@@ -110,6 +112,9 @@ return [
         'prize_approved' => 'Sinu preemia on valmis.',
         'prize_rejected' => 'Sinu preemiat ei antud.',
         'prize_missed' => 'Preemiad said otsa enne, kui lõpetasid: auhind on sinu.',
+        'your_code' => 'Sinu kood:',
+        'copy' => 'Kopeeri',
+        'copied' => 'Kopeeritud',
         'cannot' => [
             'rules' => 'Reeglitega nõustumiseks märgi ruut.',
             'not_for_them' => 'See väljakutse pole sulle avatud.',

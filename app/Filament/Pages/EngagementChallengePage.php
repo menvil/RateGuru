@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Actions\Engagement\AddChallengeCodesAction;
 use App\Actions\Engagement\SaveEngagementChallengeAction;
 use App\Exceptions\Engagement\CannotManageEngagementException;
 use App\Filament\Pages\Concerns\ChangesEngagement;
@@ -80,6 +81,9 @@ final class EngagementChallengePage extends Page
     /** Where Translation Center lists its texts — none while it does not — found as the page opens and once it is saved. */
     #[Locked]
     public ?string $translateHref = null;
+
+    /** Prize codes pasted to load, one a line. */
+    public string $codes = '';
 
     /** @var array{entered: bool, joined: bool}|null whether members were entered in it and joined, read once a request */
     private ?array $members = null;
@@ -211,6 +215,28 @@ final class EngagementChallengePage extends Page
         $this->dispatch('rg-admin-toast', message: "Saved {$saved->name}.", tone: 'success');
     }
 
+    /** Codes loaded ahead (AddChallengeCodesAction): each given to one member as their prize is given, the oldest first. */
+    public function addCodes(): void
+    {
+        $this->resetErrorBag('codes');
+        $challenge = EngagementChallenge::query()->find($this->challengeId) ?? abort(404);
+
+        try {
+            $added = app(AddChallengeCodesAction::class)->handle($this->engagementAdmin(), $challenge, $this->codes);
+        } catch (CannotManageEngagementException $exception) {
+            if ($exception->isNotAllowed()) {
+                $this->refused($exception);
+            } else {
+                $this->addError('codes', $exception->getMessage());
+            }
+
+            return;
+        }
+
+        $this->codes = '';
+        $this->dispatch('rg-admin-toast', message: 'Loaded '.number_format($added).' '.($added === 1 ? 'code' : 'codes').'.', tone: 'success');
+    }
+
     public function duplicate(): void
     {
         $challenge = EngagementChallenge::query()->find($this->challengeId) ?? abort(404);
@@ -246,6 +272,11 @@ final class EngagementChallengePage extends Page
                 ? 'Up to '.number_format($seats).' members can be in it at once for '.number_format($prizes).' '.($prizes === 1 ? 'prize' : 'prizes').'.'
                 : 'Without a prize, any number can join.',
             'joinedPeriod' => ['type' => ConditionPeriod::JOINED],
+            // Its codes: loaded, and those left to give.
+            'codeCounts' => $challenge->prizes > 0 ? [
+                'loaded' => $challenge->codes()->count(),
+                'left' => $challenge->codes()->whereNull('given_at')->count(),
+            ] : null,
             // The medals a challenge can give — switched on, not hidden, not in tiers — and the one it gives already, said so.
             'medals' => EngagementMedal::query()->where('type', '!=', EngagementMedal::TIERS)
                 ->where(fn ($query) => $query->where(fn ($givable) => $givable->where('status', EngagementMedal::ACTIVE)->where('hidden', false))

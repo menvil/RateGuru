@@ -117,8 +117,9 @@ it('says time is up once a member’s last moments were looked at, and lets a ch
 
     expect(app(SiteChallenges::class)->for($this->member, CarbonImmutable::now())[0])->toMatchArray(['state' => 'out', 'timeLeft' => null]);
 
-    // Done instead, its challenge still open: there for two weeks, then gone.
-    EngagementChallengeEntry::query()->update(['completed_at' => '2026-12-12 12:00:00', 'prize' => 'review']);
+    // Done instead and its prize given, its challenge still open: there for two weeks from then, then gone. A prize
+    // waiting for a check stays until it is decided.
+    EngagementChallengeEntry::query()->update(['completed_at' => '2026-12-12 12:00:00', 'prize' => 'approved', 'decided_at' => '2026-12-12 13:00:00']);
 
     expect(app(SiteChallenges::class)->for($this->member, CarbonImmutable::now()))->toHaveCount(1);
 

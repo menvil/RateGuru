@@ -11,6 +11,8 @@ return [
     'challenge_completed' => 'Meydan okuma tamamlandı: ödül senin.',
     'challenge_completed_review' => 'Meydan okuma tamamlandı: hediyen kontrol ediliyor.',
     'challenge_completed_missed' => 'Meydan okuma tamamlandı: hediyeler tükendi, ödül senin.',
+    'challenge_prize_given' => 'Meydan okuma hediyen hazır.',
+    'challenge_prize_refused' => 'Meydan okuma hediyen verilmedi.',
     'title_unlocked' => 'Yeni bir unvanın kilidini açtın: adının yanında göstermek için yolculuğunda seç.',
     'title_named' => 'Unvan: :name',
     'journey' => [
@@ -110,6 +112,9 @@ return [
         'prize_approved' => 'Hediyen hazır.',
         'prize_rejected' => 'Hediyen verilmedi.',
         'prize_missed' => 'Sen bitirmeden hediyeler tükendi: ödül senin.',
+        'your_code' => 'Kodun:',
+        'copy' => 'Kopyala',
+        'copied' => 'Kopyalandı',
         'cannot' => [
             'rules' => 'Kuralları kabul etmek için kutuyu işaretle.',
             'not_for_them' => 'Bu meydan okuma sana açık değil.',

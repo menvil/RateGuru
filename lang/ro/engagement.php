@@ -11,6 +11,8 @@ return [
     'challenge_completed' => 'Provocare îndeplinită: recompensa este a ta.',
     'challenge_completed_review' => 'Provocare îndeplinită: premiul tău este verificat.',
     'challenge_completed_missed' => 'Provocare îndeplinită: premiile s-au terminat, recompensa este a ta.',
+    'challenge_prize_given' => 'Premiul tău din provocare este gata.',
+    'challenge_prize_refused' => 'Premiul tău din provocare nu a fost acordat.',
     'title_unlocked' => 'Ai deblocat un titlu nou: alege-l în parcursul tău ca să apară lângă nume.',
     'title_named' => 'Titlu: :name',
     'journey' => [
@@ -110,6 +112,9 @@ return [
         'prize_approved' => 'Premiul tău este gata.',
         'prize_rejected' => 'Premiul tău nu a fost acordat.',
         'prize_missed' => 'Premiile s-au terminat înainte să termini: recompensa este a ta.',
+        'your_code' => 'Codul tău:',
+        'copy' => 'Copiază',
+        'copied' => 'Copiat',
         'cannot' => [
             'rules' => 'Bifează căsuța pentru a accepta regulile.',
             'not_for_them' => 'Această provocare nu este deschisă pentru tine.',

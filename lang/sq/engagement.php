@@ -11,6 +11,8 @@ return [
     'challenge_completed' => 'Sfida u krye: shpërblimi është yti.',
     'challenge_completed_review' => 'Sfida u krye: çmimi yt po kontrollohet.',
     'challenge_completed_missed' => 'Sfida u krye: çmimet mbaruan, shpërblimi është yti.',
+    'challenge_prize_given' => 'Çmimi yt nga sfida është gati.',
+    'challenge_prize_refused' => 'Çmimi yt nga sfida nuk u dha.',
     'title_unlocked' => 'Zhbllokove një titull të ri: zgjidhe në rrugëtimin tënd që të shfaqet pranë emrit.',
     'title_named' => 'Titulli: :name',
     'journey' => [
@@ -110,6 +112,9 @@ return [
         'prize_approved' => 'Çmimi yt është gati.',
         'prize_rejected' => 'Çmimi yt nuk u dha.',
         'prize_missed' => 'Çmimet mbaruan para se të mbaroje: shpërblimi është yti.',
+        'your_code' => 'Kodi yt:',
+        'copy' => 'Kopjo',
+        'copied' => 'U kopjua',
         'cannot' => [
             'rules' => 'Shëno kutinë për të pranuar rregullat.',
             'not_for_them' => 'Kjo sfidë nuk është e hapur për ty.',

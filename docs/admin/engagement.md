@@ -280,6 +280,24 @@ rules: **Duplicate** copies it into a new draft. Its name, description,
 closing, overbooking and status still change, its prizes only grow, and it
 never goes back to a draft; a finished one stays finished.
 
+**Codes**, under a challenge with a prize, loads its prize codes ahead — one a
+line, a gift card's code or a link to claim it, kept encrypted — and says how
+many of those loaded are left.
+
+Engagement → **Prizes** (`/admin/engagement/prizes`) is where they are given:
+the prizes waiting for a check, the oldest first, each with its member, their
+challenge and country, how long it has waited, and what to weigh — the same
+browser as other accounts, visits from a hosting, cloud or VPN network or from
+another country than the one they signed up in while they did it, and done
+within half an hour — as low, medium or high. **Give** hands them the next code
+loaded on its challenge, or one typed there; they get it on their journey and
+by email. A code loaded twice, or typed when it was loaded or given already, is
+passed over or refused: no code goes out twice. **Refuse** asks why; the member
+is told it was not given, the reason stays in the log, and the prize goes back
+to the challenge — to the first member who did it once the prizes had run out,
+whose prize then waits here, or else to whoever does it next. The Given and
+Refused tabs are the log: who decided, when, and why.
+
 Its **Report** shows who was shown it and who was kept out, who joined and
 how many seats are taken, who is doing it, did it or ran out of time, its
 prizes waiting, given and refused and the members who did it once they ran

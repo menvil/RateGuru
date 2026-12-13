@@ -11,6 +11,8 @@ return [
     'challenge_completed' => 'Utfordringen er fullført: belønningen er din.',
     'challenge_completed_review' => 'Utfordringen er fullført: premien din sjekkes.',
     'challenge_completed_missed' => 'Utfordringen er fullført: premiene tok slutt, belønningen er din.',
+    'challenge_prize_given' => 'Premien din fra utfordringen er klar.',
+    'challenge_prize_refused' => 'Premien din fra utfordringen ble ikke gitt.',
     'title_unlocked' => 'Du har låst opp en ny tittel: velg den på reisen din for å vise den ved navnet ditt.',
     'title_named' => 'Tittel: :name',
     'journey' => [
@@ -110,6 +112,9 @@ return [
         'prize_approved' => 'Premien din er klar.',
         'prize_rejected' => 'Premien din ble ikke gitt.',
         'prize_missed' => 'Premiene tok slutt før du ble ferdig: belønningen er din.',
+        'your_code' => 'Koden din:',
+        'copy' => 'Kopier',
+        'copied' => 'Kopiert',
         'cannot' => [
             'rules' => 'Kryss av i boksen for å godta reglene.',
             'not_for_them' => 'Denne utfordringen er ikke åpen for deg.',

@@ -11,6 +11,8 @@ return [
     'challenge_completed' => 'Hoàn thành thử thách: phần thưởng là của bạn.',
     'challenge_completed_review' => 'Hoàn thành thử thách: giải thưởng của bạn đang được kiểm tra.',
     'challenge_completed_missed' => 'Hoàn thành thử thách: giải thưởng đã hết, phần thưởng là của bạn.',
+    'challenge_prize_given' => 'Giải thưởng thử thách của bạn đã sẵn sàng.',
+    'challenge_prize_refused' => 'Giải thưởng thử thách của bạn không được trao.',
     'title_unlocked' => 'Bạn đã mở khóa một danh hiệu mới: chọn nó trong hành trình để hiện cạnh tên bạn.',
     'title_named' => 'Danh hiệu: :name',
     'journey' => [
@@ -110,6 +112,9 @@ return [
         'prize_approved' => 'Giải thưởng của bạn đã sẵn sàng.',
         'prize_rejected' => 'Giải thưởng của bạn không được trao.',
         'prize_missed' => 'Giải thưởng đã hết trước khi bạn hoàn thành: phần thưởng là của bạn.',
+        'your_code' => 'Mã của bạn:',
+        'copy' => 'Sao chép',
+        'copied' => 'Đã sao chép',
         'cannot' => [
             'rules' => 'Đánh dấu vào ô để chấp nhận luật.',
             'not_for_them' => 'Thử thách này không mở cho bạn.',

@@ -11,6 +11,8 @@ return [
     'challenge_completed' => '挑战完成：奖励归你了。',
     'challenge_completed_review' => '挑战完成：你的奖品正在审核。',
     'challenge_completed_missed' => '挑战完成：奖品已发完，奖励归你了。',
+    'challenge_prize_given' => '你的挑战奖品已准备好。',
+    'challenge_prize_refused' => '你的挑战奖品未发放。',
     'title_unlocked' => '你解锁了一个新称号：在你的历程中选择它，就会显示在你的名字旁。',
     'title_named' => '称号：:name',
     'journey' => [
@@ -110,6 +112,9 @@ return [
         'prize_approved' => '你的奖品已准备好。',
         'prize_rejected' => '你的奖品未发放。',
         'prize_missed' => '你完成前奖品已发完：奖励归你了。',
+        'your_code' => '你的兑换码：',
+        'copy' => '复制',
+        'copied' => '已复制',
         'cannot' => [
             'rules' => '请勾选方框以接受规则。',
             'not_for_them' => '这个挑战不对你开放。',

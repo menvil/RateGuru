@@ -11,6 +11,8 @@ return [
     'challenge_completed' => 'Challenge geschafft: Die Belohnung gehört dir.',
     'challenge_completed_review' => 'Challenge geschafft: Dein Preis wird geprüft.',
     'challenge_completed_missed' => 'Challenge geschafft: Die Preise sind vergeben, die Belohnung gehört dir.',
+    'challenge_prize_given' => 'Dein Challenge-Preis ist bereit.',
+    'challenge_prize_refused' => 'Dein Challenge-Preis wurde nicht vergeben.',
     'title_unlocked' => 'Du hast einen neuen Titel freigeschaltet: Wähle ihn auf deiner Reise, um ihn neben deinem Namen zu zeigen.',
     'title_named' => 'Titel: :name',
     'journey' => [
@@ -110,6 +112,9 @@ return [
         'prize_approved' => 'Dein Preis ist bereit.',
         'prize_rejected' => 'Dein Preis wurde nicht vergeben.',
         'prize_missed' => 'Die Preise waren vergeben, bevor du fertig warst: Die Belohnung gehört dir.',
+        'your_code' => 'Dein Code:',
+        'copy' => 'Kopieren',
+        'copied' => 'Kopiert',
         'cannot' => [
             'rules' => 'Setze das Häkchen, um die Regeln zu akzeptieren.',
             'not_for_them' => 'Diese Challenge ist nicht für dich offen.',

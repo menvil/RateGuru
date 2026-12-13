@@ -11,6 +11,8 @@ return [
     'challenge_completed' => 'Izziv je opravljen: nagrada je vaša.',
     'challenge_completed_review' => 'Izziv je opravljen: vaš dobitek preverjamo.',
     'challenge_completed_missed' => 'Izziv je opravljen: dobitkov je zmanjkalo, nagrada je vaša.',
+    'challenge_prize_given' => 'Vaš dobitek iz izziva je pripravljen.',
+    'challenge_prize_refused' => 'Vaš dobitek iz izziva ni bil podeljen.',
     'title_unlocked' => 'Odklenili ste nov naziv: izberite ga na svoji poti, da bo prikazan ob vašem imenu.',
     'title_named' => 'Naziv: :name',
     'journey' => [
@@ -110,6 +112,9 @@ return [
         'prize_approved' => 'Vaš dobitek je pripravljen.',
         'prize_rejected' => 'Vaš dobitek ni bil podeljen.',
         'prize_missed' => 'Dobitkov je zmanjkalo, preden ste končali: nagrada je vaša.',
+        'your_code' => 'Vaša koda:',
+        'copy' => 'Kopiraj',
+        'copied' => 'Kopirano',
         'cannot' => [
             'rules' => 'Označite polje, da sprejmete pravila.',
             'not_for_them' => 'Ta izziv za vas ni odprt.',

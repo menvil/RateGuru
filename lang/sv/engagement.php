@@ -11,6 +11,8 @@ return [
     'challenge_completed' => 'Utmaningen klar: belöningen är din.',
     'challenge_completed_review' => 'Utmaningen klar: ditt pris kontrolleras.',
     'challenge_completed_missed' => 'Utmaningen klar: priserna tog slut, belöningen är din.',
+    'challenge_prize_given' => 'Ditt pris från utmaningen är klart.',
+    'challenge_prize_refused' => 'Ditt pris från utmaningen delades inte ut.',
     'title_unlocked' => 'Du har låst upp en ny titel: välj den på din resa för att visa den vid ditt namn.',
     'title_named' => 'Titel: :name',
     'journey' => [
@@ -110,6 +112,9 @@ return [
         'prize_approved' => 'Ditt pris är klart.',
         'prize_rejected' => 'Ditt pris delades inte ut.',
         'prize_missed' => 'Priserna tog slut innan du blev klar: belöningen är din.',
+        'your_code' => 'Din kod:',
+        'copy' => 'Kopiera',
+        'copied' => 'Kopierad',
         'cannot' => [
             'rules' => 'Kryssa i rutan för att godkänna reglerna.',
             'not_for_them' => 'Den här utmaningen är inte öppen för dig.',

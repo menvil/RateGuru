@@ -11,6 +11,8 @@ return [
     'challenge_completed' => 'Uitdaging voltooid: de beloning is van jou.',
     'challenge_completed_review' => 'Uitdaging voltooid: je prijs wordt gecontroleerd.',
     'challenge_completed_missed' => 'Uitdaging voltooid: de prijzen zijn op, de beloning is van jou.',
+    'challenge_prize_given' => 'Je prijs van de uitdaging staat klaar.',
+    'challenge_prize_refused' => 'Je prijs van de uitdaging is niet toegekend.',
     'title_unlocked' => 'Je hebt een nieuwe titel vrijgespeeld: kies hem op je reis om hem bij je naam te tonen.',
     'title_named' => 'Titel: :name',
     'journey' => [
@@ -110,6 +112,9 @@ return [
         'prize_approved' => 'Je prijs staat klaar.',
         'prize_rejected' => 'Je prijs is niet toegekend.',
         'prize_missed' => 'De prijzen waren op voordat je klaar was: de beloning is van jou.',
+        'your_code' => 'Je code:',
+        'copy' => 'Kopiëren',
+        'copied' => 'Gekopieerd',
         'cannot' => [
             'rules' => 'Vink het vakje aan om akkoord te gaan met de regels.',
             'not_for_them' => 'Deze uitdaging staat niet voor je open.',

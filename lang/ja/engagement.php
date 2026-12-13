@@ -11,6 +11,8 @@ return [
     'challenge_completed' => 'チャレンジ達成！報酬を受け取りました。',
     'challenge_completed_review' => 'チャレンジ達成！賞品を確認しています。',
     'challenge_completed_missed' => 'チャレンジ達成！賞品はなくなりましたが、報酬を受け取りました。',
+    'challenge_prize_given' => 'チャレンジの賞品の準備ができました。',
+    'challenge_prize_refused' => 'チャレンジの賞品は付与されませんでした。',
     'title_unlocked' => '新しい称号を獲得しました。名前の横に表示するには、あなたの歩みで選んでください。',
     'title_named' => '称号：:name',
     'journey' => [
@@ -110,6 +112,9 @@ return [
         'prize_approved' => '賞品の準備ができました。',
         'prize_rejected' => '賞品は付与されませんでした。',
         'prize_missed' => '達成前に賞品がなくなりました。報酬はあなたのものです。',
+        'your_code' => 'あなたのコード：',
+        'copy' => 'コピー',
+        'copied' => 'コピーしました',
         'cannot' => [
             'rules' => 'ルールに同意するにはチェックを入れてください。',
             'not_for_them' => 'このチャレンジには参加できません。',

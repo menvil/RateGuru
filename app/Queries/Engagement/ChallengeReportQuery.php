@@ -4,7 +4,6 @@ namespace App\Queries\Engagement;
 
 use App\Models\EngagementChallenge;
 use App\Models\EngagementChallengeEntry;
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 
@@ -71,8 +70,7 @@ final class ChallengeReportQuery
         $conditions = app(EngagementConditionQuery::class);
         $share = function (string $group) use ($challenge, $tasks, $now, $conditions): ?float {
             $entries = EngagementChallengeEntry::query()->with('user')->where('challenge_id', $challenge->id)->where('group', $group)
-                ->where('seen_at', '<=', $now->subDays($challenge->days)->utc())->orderByDesc('seen_at')->orderByDesc('id')->limit(self::SAMPLE)->get()
-                ->filter(fn (EngagementChallengeEntry $entry): bool => $entry->user instanceof User);
+                ->where('seen_at', '<=', $now->subDays($challenge->days)->utc())->orderByDesc('seen_at')->orderByDesc('id')->limit(self::SAMPLE)->get();
 
             if ($entries->isEmpty()) {
                 return null;

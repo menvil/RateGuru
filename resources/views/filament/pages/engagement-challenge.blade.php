@@ -230,6 +230,20 @@
             </x-admin.ui.card>
         </div>
 
+        @if ($codeCounts !== null)
+            <x-admin.ui.card title="Codes" :description="number_format($codeCounts['left']).' of '.number_format($codeCounts['loaded']).' loaded left to give. Engagement → Prizes gives the next one as a prize is given, or one typed there.'">
+                <div class="rg-admin-engagement-medal__fields">
+                    <x-admin.ui.textarea label="Codes to load" id="rg-admin-engagement-challenge-codes" :value="$codes" :rows="4" hint="One a line: a gift card's code, or a link to claim it. Kept encrypted." wire:model="codes" />
+                    @error('codes')
+                        <x-admin.ui.inline-notice tone="warning">{{ $message }}</x-admin.ui.inline-notice>
+                    @enderror
+                    <div>
+                        <x-admin.ui.button size="sm" icon="plus" wire:click="addCodes">Load codes</x-admin.ui.button>
+                    </div>
+                </div>
+            </x-admin.ui.card>
+        @endif
+
         <div class="rg-admin-engagement-levels__cards">
             <x-admin.ui.card title="Control group" description="Members it is for who never see it, to measure what it changes.">
                 <div class="rg-admin-engagement-medal__fields">

@@ -444,6 +444,22 @@ does them gets and, for the first ones, a prize: a gift card's code.
 - **Done** (`ChallengeCompletedNotification`): told in the bell once it commits, while members see Engagement — its
   reward theirs, and their prize waiting for a check or gone before they finished. The bell leaves it out while
   Engagement is off, as every Engagement notice.
+- **Prizes** (`DecideChallengePrizeAction`, Engagement → Prizes): each prize waiting is checked by an
+  administrator, with what to weigh beside it (`ChallengeRiskQuery`: browsers other accounts signed in with too —
+  `account_browsers` — visits from a hosting, cloud or VPN network and from countries other than the one of sign-up
+  while they did it — `traffic_visits`, `BotSignals::DATACENTER` — and done in under half an hour; low, medium or
+  high), and given or refused, once, under the entry's lock, by whom and when kept on it (`decided_at`,
+  `decided_by_user_id`, `decision_reason`). Given, it takes the code typed, or the oldest of those loaded ahead
+  (`engagement_challenge_codes`, encrypted, `AddChallengeCodesAction`, a few hundred a write) by a write that holds
+  only while it is still left, so two given at once take two; every code has a keyed fingerprint under a unique
+  index, so the same code is never loaded, nor given, twice. The member is told by email with the code, in their
+  language — even while Engagement is off — and in the bell while it is on (`ChallengePrizeGivenNotification`,
+  queued once it commits; the code escaped, never read as Markdown); the code shows on their journey, theirs alone,
+  to copy, while the prize is recent. Refused, the member is told in the bell while Engagement is on
+  (`ChallengePrizeRefusedNotification`); the reason stays the administrators'. The prize goes back to the challenge:
+  to the first member who did it once the prizes had run out — their prize waits for a check now, and they are told
+  — and otherwise to whoever does it next. A code keeps the moment it was given when its account is deleted, so it
+  is never given twice.
 - Deleting an account deletes its entries.
 
 ## Leaderboards

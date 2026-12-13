@@ -11,6 +11,8 @@ return [
     'challenge_completed' => 'Áskorun lokið: verðlaunin eru þín.',
     'challenge_completed_review' => 'Áskorun lokið: vinningurinn þinn er í skoðun.',
     'challenge_completed_missed' => 'Áskorun lokið: vinningarnir kláruðust, verðlaunin eru þín.',
+    'challenge_prize_given' => 'Vinningurinn þinn úr áskoruninni er tilbúinn.',
+    'challenge_prize_refused' => 'Vinningurinn þinn úr áskoruninni var ekki veittur.',
     'title_unlocked' => 'Þú opnaðir nýjan titil: veldu hann á vegferð þinni til að sýna hann við nafnið þitt.',
     'title_named' => 'Titill: :name',
     'journey' => [
@@ -110,6 +112,9 @@ return [
         'prize_approved' => 'Vinningurinn þinn er tilbúinn.',
         'prize_rejected' => 'Vinningurinn þinn var ekki veittur.',
         'prize_missed' => 'Vinningarnir kláruðust áður en þú laukst: verðlaunin eru þín.',
+        'your_code' => 'Kóðinn þinn:',
+        'copy' => 'Afrita',
+        'copied' => 'Afritað',
         'cannot' => [
             'rules' => 'Hakaðu í reitinn til að samþykkja reglurnar.',
             'not_for_them' => 'Þessi áskorun er ekki opin þér.',

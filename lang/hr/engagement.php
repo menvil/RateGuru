@@ -11,6 +11,8 @@ return [
     'challenge_completed' => 'Izazov je ispunjen: nagrada je vaša.',
     'challenge_completed_review' => 'Izazov je ispunjen: vaš poklon se provjerava.',
     'challenge_completed_missed' => 'Izazov je ispunjen: pokloni su potrošeni, nagrada je vaša.',
+    'challenge_prize_given' => 'Vaš poklon iz izazova je spreman.',
+    'challenge_prize_refused' => 'Vaš poklon iz izazova nije dodijeljen.',
     'title_unlocked' => 'Otključali ste novu titulu: odaberite je na svom putu da se prikazuje uz vaše ime.',
     'title_named' => 'Titula: :name',
     'journey' => [
@@ -110,6 +112,9 @@ return [
         'prize_approved' => 'Vaš poklon je spreman.',
         'prize_rejected' => 'Vaš poklon nije dodijeljen.',
         'prize_missed' => 'Pokloni su potrošeni prije nego što ste završili: nagrada je vaša.',
+        'your_code' => 'Vaš kod:',
+        'copy' => 'Kopiraj',
+        'copied' => 'Kopirano',
         'cannot' => [
             'rules' => 'Označite polje kako biste prihvatili pravila.',
             'not_for_them' => 'Ovaj izazov nije otvoren za vas.',

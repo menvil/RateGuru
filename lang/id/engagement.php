@@ -11,6 +11,8 @@ return [
     'challenge_completed' => 'Tantangan selesai: hadiahnya milikmu.',
     'challenge_completed_review' => 'Tantangan selesai: hadiah utamamu sedang diperiksa.',
     'challenge_completed_missed' => 'Tantangan selesai: hadiah utama sudah habis, hadiahnya milikmu.',
+    'challenge_prize_given' => 'Hadiah utama tantanganmu sudah siap.',
+    'challenge_prize_refused' => 'Hadiah utama tantanganmu tidak diberikan.',
     'title_unlocked' => 'Kamu membuka gelar baru: pilih di perjalananmu agar tampil di samping namamu.',
     'title_named' => 'Gelar: :name',
     'journey' => [
@@ -110,6 +112,9 @@ return [
         'prize_approved' => 'Hadiah utamamu sudah siap.',
         'prize_rejected' => 'Hadiah utamamu tidak diberikan.',
         'prize_missed' => 'Hadiah utama habis sebelum kamu selesai: hadiahnya milikmu.',
+        'your_code' => 'Kodemu:',
+        'copy' => 'Salin',
+        'copied' => 'Tersalin',
         'cannot' => [
             'rules' => 'Centang kotak untuk menerima aturannya.',
             'not_for_them' => 'Tantangan ini tidak terbuka untukmu.',

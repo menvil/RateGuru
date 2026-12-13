@@ -11,6 +11,8 @@ return [
     'challenge_completed' => 'Tapos na ang hamon: iyo na ang gantimpala.',
     'challenge_completed_review' => 'Tapos na ang hamon: sinusuri ang premyo mo.',
     'challenge_completed_missed' => 'Tapos na ang hamon: naubos ang mga premyo, iyo na ang gantimpala.',
+    'challenge_prize_given' => 'Handa na ang premyo mo sa hamon.',
+    'challenge_prize_refused' => 'Hindi naibigay ang premyo mo sa hamon.',
     'title_unlocked' => 'Nag-unlock ka ng bagong titulo: piliin ito sa iyong journey para lumabas sa tabi ng pangalan mo.',
     'title_named' => 'Titulo: :name',
     'journey' => [
@@ -110,6 +112,9 @@ return [
         'prize_approved' => 'Handa na ang premyo mo.',
         'prize_rejected' => 'Hindi naibigay ang premyo mo.',
         'prize_missed' => 'Naubos ang mga premyo bago ka natapos: iyo na ang gantimpala.',
+        'your_code' => 'Ang code mo:',
+        'copy' => 'Kopyahin',
+        'copied' => 'Nakopya na',
         'cannot' => [
             'rules' => 'Lagyan ng tsek ang kahon para tanggapin ang mga patakaran.',
             'not_for_them' => 'Hindi bukas sa iyo ang hamong ito.',

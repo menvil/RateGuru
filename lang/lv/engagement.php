@@ -11,6 +11,8 @@ return [
     'challenge_completed' => 'Izaicinājums izpildīts: balva ir tava.',
     'challenge_completed_review' => 'Izaicinājums izpildīts: tavs laimests tiek pārbaudīts.',
     'challenge_completed_missed' => 'Izaicinājums izpildīts: laimesti beigušies, balva ir tava.',
+    'challenge_prize_given' => 'Tavs izaicinājuma laimests ir gatavs.',
+    'challenge_prize_refused' => 'Tavs izaicinājuma laimests netika piešķirts.',
     'title_unlocked' => 'Tu atbloķēji jaunu titulu: izvēlies to savā ceļā, lai tas būtu redzams pie tava vārda.',
     'title_named' => 'Tituls: :name',
     'journey' => [
@@ -110,6 +112,9 @@ return [
         'prize_approved' => 'Tavs laimests ir gatavs.',
         'prize_rejected' => 'Tavs laimests netika piešķirts.',
         'prize_missed' => 'Laimesti beidzās, pirms tu pabeidzi: balva ir tava.',
+        'your_code' => 'Tavs kods:',
+        'copy' => 'Kopēt',
+        'copied' => 'Nokopēts',
         'cannot' => [
             'rules' => 'Atzīmē lodziņu, lai piekristu noteikumiem.',
             'not_for_them' => 'Šis izaicinājums tev nav atvērts.',

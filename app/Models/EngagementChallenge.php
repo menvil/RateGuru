@@ -140,6 +140,12 @@ class EngagementChallenge extends Model
             ->where(fn (Builder $open) => $open->whereNull('closes_at')->orWhere('closes_at', '>', $now->utc()));
     }
 
+    /** @return HasMany<EngagementChallengeCode, $this> its prize codes, loaded ahead or typed as given */
+    public function codes(): HasMany
+    {
+        return $this->hasMany(EngagementChallengeCode::class, 'challenge_id');
+    }
+
     /** @return HasMany<EngagementChallengeEntry, $this> */
     public function entries(): HasMany
     {

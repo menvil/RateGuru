@@ -11,6 +11,8 @@ return [
     'challenge_completed' => 'اكتمل التحدي: المكافأة لك.',
     'challenge_completed_review' => 'اكتمل التحدي: جائزتك قيد المراجعة.',
     'challenge_completed_missed' => 'اكتمل التحدي: نفدت الجوائز، والمكافأة لك.',
+    'challenge_prize_given' => 'جائزة التحدي جاهزة.',
+    'challenge_prize_refused' => 'لم تُمنح جائزة التحدي.',
     'title_unlocked' => 'فتحت لقبًا جديدًا: اختره في رحلتك ليظهر بجانب اسمك.',
     'title_named' => 'اللقب: :name',
     'journey' => [
@@ -110,6 +112,9 @@ return [
         'prize_approved' => 'جائزتك جاهزة.',
         'prize_rejected' => 'لم تُمنح جائزتك.',
         'prize_missed' => 'نفدت الجوائز قبل أن تنتهي: المكافأة لك.',
+        'your_code' => 'رمزك:',
+        'copy' => 'نسخ',
+        'copied' => 'تم النسخ',
         'cannot' => [
             'rules' => 'ضع علامة في المربع للموافقة على القواعد.',
             'not_for_them' => 'هذا التحدي غير متاح لك.',

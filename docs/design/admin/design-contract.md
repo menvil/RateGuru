@@ -191,7 +191,7 @@ This section is the target design from the prototype. Production builds it as de
   | Content | Categories · Tags · Rating groups |
   | Content Studio | Publications & plans · Action queue · Sample library |
   | Growth | Games · Experiments (comparisons running, neutral) · Analytics · Traffic sources · Notifications |
-  | Engagement | Overview · Levels and XP · Medals · Streaks · Quests · Challenges · Leaderboards · Titles · Signals |
+  | Engagement | Overview · Levels and XP · Medals · Streaks · Quests · Challenges · Prizes · Leaderboards · Titles · Signals |
   | Localization | Languages · Translation Center (missing count, neutral) · Glossary · Translation AI |
   | Configuration | Project settings |
   | System | Media diagnostics (critical count, danger) |

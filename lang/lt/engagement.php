@@ -11,6 +11,8 @@ return [
     'challenge_completed' => 'Iššūkis įvykdytas: prizas jūsų.',
     'challenge_completed_review' => 'Iššūkis įvykdytas: jūsų laimėjimas tikrinamas.',
     'challenge_completed_missed' => 'Iššūkis įvykdytas: laimėjimai baigėsi, prizas jūsų.',
+    'challenge_prize_given' => 'Jūsų iššūkio laimėjimas paruoštas.',
+    'challenge_prize_refused' => 'Jūsų iššūkio laimėjimas nebuvo suteiktas.',
     'title_unlocked' => 'Atrakinote naują titulą: pasirinkite jį savo kelyje, kad jis būtų rodomas prie jūsų vardo.',
     'title_named' => 'Titulas: :name',
     'journey' => [
@@ -110,6 +112,9 @@ return [
         'prize_approved' => 'Jūsų laimėjimas paruoštas.',
         'prize_rejected' => 'Jūsų laimėjimas nebuvo suteiktas.',
         'prize_missed' => 'Laimėjimai baigėsi, kol baigėte: prizas jūsų.',
+        'your_code' => 'Jūsų kodas:',
+        'copy' => 'Kopijuoti',
+        'copied' => 'Nukopijuota',
         'cannot' => [
             'rules' => 'Pažymėkite langelį, kad sutiktumėte su taisyklėmis.',
             'not_for_them' => 'Šis iššūkis jums neatviras.',

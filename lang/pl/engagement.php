@@ -11,6 +11,8 @@ return [
     'challenge_completed' => 'Wyzwanie ukończone: nagroda jest Twoja.',
     'challenge_completed_review' => 'Wyzwanie ukończone: Twoja wygrana jest sprawdzana.',
     'challenge_completed_missed' => 'Wyzwanie ukończone: wygrane się skończyły, nagroda jest Twoja.',
+    'challenge_prize_given' => 'Twoja wygrana z wyzwania jest gotowa.',
+    'challenge_prize_refused' => 'Twoja wygrana z wyzwania nie została przyznana.',
     'title_unlocked' => 'Odblokowano nowy tytuł: wybierz go na swojej ścieżce, aby pokazywać go przy imieniu.',
     'title_named' => 'Tytuł: :name',
     'journey' => [
@@ -110,6 +112,9 @@ return [
         'prize_approved' => 'Twoja wygrana jest gotowa.',
         'prize_rejected' => 'Twoja wygrana nie została przyznana.',
         'prize_missed' => 'Wygrane skończyły się, zanim skończyłeś: nagroda jest Twoja.',
+        'your_code' => 'Twój kod:',
+        'copy' => 'Kopiuj',
+        'copied' => 'Skopiowano',
         'cannot' => [
             'rules' => 'Zaznacz pole, aby zaakceptować zasady.',
             'not_for_them' => 'To wyzwanie nie jest dla Ciebie otwarte.',
